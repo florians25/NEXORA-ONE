@@ -44,6 +44,8 @@ export interface RecordOptions {
 	changed?: (name: string, model: JSONModel) => void | Promise<void>;
 	remove?: { text: string; action: () => Promise<unknown> };
 	extra?: Control[];
+	/** Breite Dialoge zeigen die Felder zweispaltig */
+	wide?: boolean;
 }
 
 /** Ortszeit für Datumsfelder "yyyy-MM-ddTHH:mm" */
@@ -95,7 +97,7 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 			default: return new Input({ ...common, value: `{${path}}`, maxLength: f.maxLength ?? 200, ...(f.type === "number" ? { textAlign: "End" as const } : {}), placeholder: f.hint && text(f.hint), change });
 		}
 	};
-	model.setProperty("/options", Object.fromEntries(options.fields.filter((f) => f.options).map((f) => [f.name, f.options])));
+	model.setProperty("/options", { ...(options.data.options as object | undefined), ...Object.fromEntries(options.fields.filter((f) => f.options).map((f) => [f.name, f.options])) });
 	const content = options.fields.flatMap((f) => {
 		const field = control(f);
 		return [new Label({ text: text(f.label), required: f.required ?? false, labelFor: field, ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) }), field];
@@ -110,8 +112,8 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 			dialog.close();
 		};
 		const dialog: Dialog = new Dialog({
-			title: options.title, contentWidth: "40rem",
-			content: [new SimpleForm({ editable: true, layout: "ResponsiveGridLayout", labelSpanXL: 12, labelSpanL: 12, labelSpanM: 12, labelSpanS: 12, columnsL: 1, columnsM: 1, content }), ...(options.extra ?? [])],
+			title: options.title, contentWidth: options.wide ? "78rem" : "40rem",
+			content: [new SimpleForm({ editable: true, layout: "ResponsiveGridLayout", labelSpanXL: 12, labelSpanL: 12, labelSpanM: 12, labelSpanS: 12, columnsXL: options.wide ? 2 : 1, columnsL: options.wide ? 2 : 1, columnsM: 1, content }), ...(options.extra ?? [])],
 			buttons: [
 				new Button({ text: options.saveText ?? text("save"), type: "Emphasized", press: () => void act(() => options.save(model.getData() as Values, model)) }),
 				...(options.remove ? [new Button({ text: options.remove.text, press: () => void act(options.remove!.action) })] : []),

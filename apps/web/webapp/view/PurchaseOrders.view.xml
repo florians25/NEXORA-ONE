@@ -1,0 +1,43 @@
+<mvc:View controllerName="nexora.web.controller.PurchaseOrders" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>pur.nav.orders}" level="H1"/></f:heading>
+				<f:actions><Button id="create" text="{i18n>pur.po.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/purchase_write} }"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noOrders}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/PurchaseOrders', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.nav.orders} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" app:key="number"><Text text="{i18n>number}"/></Column>
+					<Column importance="Low" width="8rem" app:key="date"><Text text="{i18n>pur.orderDate}"/></Column>
+					<Column importance="Medium" width="8rem" app:key="expected"><Text text="{i18n>pur.expectedOn}"/></Column>
+					<Column importance="Medium" width="9rem" app:key="received"><Text text="{i18n>pur.receivedShare}"/></Column>
+					<Column importance="High" width="9rem" hAlign="End" app:key="net"><Text text="{i18n>pur.netTotal}"/></Column>
+					<Column importance="Low" width="8rem" app:key="direct" visible="false"><Text text="{i18n>pur.direct}"/></Column>
+					<Column importance="Low" app:key="by" visible="false"><Text text="{i18n>pur.by}"/></Column>
+					<Column importance="High" width="10rem" app:key="status"><Text text="{i18n>status}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<ObjectIdentifier title="{Number}" text="{SupplierName}"/>
+						<Text text="{path: 'OrderDate', targetType: 'any', formatter: '.of.day'}"/>
+						<ObjectStatus text="{path: 'ExpectedOn', targetType: 'any', formatter: '.of.day'}" state="{= ${path: 'Overdue', targetType: 'any'} ? 'Error' : 'None' }"/>
+						<ProgressIndicator percentValue="{ReceivedPercent}" displayValue="{ReceivedPercent} %" ariaLabelledBy="tableTitle" width="100%"/>
+						<Text text="{path: 'NetTotal', targetType: 'any', formatter: '.of.money'}"/>
+						<Text text="{= ${path: 'Direct', targetType: 'any'} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
+						<Text text="{CreatedByName}"/>
+						<ObjectStatus text="{path: 'Status', formatter: '.sf.orderStatus'}" state="{path: 'Status', formatter: '.sf.orderState'}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

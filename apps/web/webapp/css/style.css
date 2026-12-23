@@ -212,3 +212,15 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .nxFinNotice { border-top: 1px solid var(--sapGroup_TitleBorderColor, #a8b2bd); padding-top: 1rem; }
 .nxFinNotice > * + * { margin-top: 0.75rem; }
 @media (max-width: 800px) { .nxFinMatch { grid-template-columns: minmax(0, 1fr); } }
+/* Einkauf und Lager: Positionskarten in Dialogen, Suche, Kopfbereich */
+.purLines { display: flex; flex-direction: column; gap: 0.75rem; }
+.purLine { border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.75rem; padding: 0.5rem 1rem 0.75rem; }
+.purGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: 0.25rem 1rem; align-items: start; }
+.purCell { min-width: 0; }
+.purCell .sapMInputBase, .purCell .sapMSlt { width: 100%; }
+.purCell > .sapMText { padding-top: 0.5rem; }
+.purWide { grid-column: span 2; }
+.purEditor { padding-bottom: 1rem; }
+.purFind { max-width: 32rem; }
+@media (max-width: 599px) { .purWide { grid-column: 1 / -1; } }
+.purLinks .sapMLnk { display: inline-block; min-height: 1.5rem; line-height: 1.5rem; }

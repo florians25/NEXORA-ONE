@@ -1,0 +1,480 @@
+import { randomUUID } from "node:crypto";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { round } from "@nexora/domain";
+import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
+
+let sys: TestSystem;
+let nord: TestClient, sued: TestClient, mara: TestClient, voss: TestClient, tech: TestClient, books: TestClient;
+let tenant: string, bakery: string, office: string, supplier: string, main: string, quarantine: string, van: string;
+const O = "/odata/v4", R = "/api/v1", any = { "if-match": "*" };
+const one = async (sql: string, values: unknown[] = []) => (await sys.owner.query(sql, values)).rows[0];
+
+beforeAll(async () => {
+  sys = await startTestSystem();
+  [nord, sued, mara, voss, tech, books] = await Promise.all(["inhaber@nordlicht.example", "inhaber@suedwind.example", "mara@lindental.example",
+    "h.voss@voss-partner.example", "technik@nordlicht.example", "buchhaltung@nordlicht.example"].map((e) => sys.login(e))) as [TestClient, TestClient, TestClient, TestClient, TestClient, TestClient];
+  const partner = (name: string) => one("SELECT id, tenant_id FROM business_partner WHERE name LIKE $1", [`${name}%`]);
+  ({ id: bakery, tenant_id: tenant } = await partner("Bäckerei"));
+  office = (await partner("Kanzlei")).id; supplier = (await partner("Alpen Distribution")).id;
+  const at = async (kind: string) => (await one("SELECT id FROM stock_location WHERE tenant_id = $1 AND kind = $2 ORDER BY code LIMIT 1", [tenant, kind])).id;
+  main = await at("warehouse"); quarantine = await at("quarantine");
+  van = await at("vehicle");
+});
+afterAll(() => sys?.stop());
+// Nach jedem Test: der Saldo entspricht dem Journal, über alle Mandanten
+afterEach(async () => { expect((await sys.owner.query("SELECT * FROM stock_reconciliation")).rows).toEqual([]); });
+
+let count = 0;
+const product = async (tracking = "none", more: Record<string, unknown> = {}) => {
+  const row = { tenant_id: tenant, number: `T-${++count}`, kind: "goods", name: `Testartikel ${count}`, unit: "Stück", stocked: true, tracking, sales_price: "150.00", purchase_price: "80", ...more };
+  const keys = Object.keys(row);
+  return (await one(`INSERT INTO product (${keys.join(",")}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(",")}) RETURNING id`, Object.values(row))).id as string;
+};
+const sale = async (partner: string, items: { product: string; quantity: string; price?: string; discount?: string }[], more: { discount?: string } = {}) => {
+  const doc = (await one("INSERT INTO sales_document (tenant_id, kind, number, partner_id, status, title, document_date, discount_percent) VALUES ($1,'order',$2,$3,'open','Testauftrag',current_date,$4) RETURNING id", [tenant, `KT-${++count}`, partner, more.discount ?? "0"])).id as string;
+  const ids: string[] = [];
+  for (const [i, x] of items.entries())
+    ids.push((await one("INSERT INTO sales_item (tenant_id, partner_id, document_id, position, product_id, name, quantity, unit_price, discount_percent) VALUES ($1,$2,$3,$4,$5,'Position',$6,$7,$8) RETURNING id", [tenant, partner, doc, i + 1, x.product, x.quantity, x.price ?? "150", x.discount ?? "0"])).id);
+  return { doc, items: ids };
+};
+const ok = async (call: Promise<{ status: number; body: unknown }>, status = 201) => {
+  const res = await call;
+  if (res.status !== status) throw new Error(`${res.status}: ${JSON.stringify(res.body)}`);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return res.body as any;
+};
+const code = async (call: Promise<{ status: number; body: { error?: { code: string } } }>) => { const r = await call; return [r.status, r.body.error?.code]; };
+const act = (who: TestClient, path: string, body: object = {}) => who.call("POST", `${R}/${path}`, body, any);
+const opening = (id: string, quantity: string, more: object = {}, who = nord) => who.call("POST", `${R}/stock/postings`, { operationId: randomUUID(), kind: "opening", productId: id, quantity, toLocationId: main, reason: "Anfangsbestand", ...more });
+const three = (value: string) => round(value, 3);
+const stock = async (id: string) => {
+  const b = await ok(nord.get(`${R}/stock/products/${id}`), 200);
+  return { available: three(b.available), reserved: three(b.reserved), blocked: three(b.blocked), defective: three(b.defective) };
+};
+const placeOrder = async (items: object[], more: object = {}) => {
+  const po = await ok(nord.call("POST", `${R}/purchase/orders`, { supplierId: supplier, items, ...more }));
+  if ((await ok(act(nord, `purchase/orders/${po.id}/submit`), 200)).status === "approval") await ok(act(nord, `purchase/orders/${po.id}/approve`), 200);
+  await ok(act(nord, `purchase/orders/${po.id}/order`), 200);
+  return ok(nord.get(`${R}/purchase/orders/${po.id}`), 200);
+};
+const receive = (po: string, items: object[], more: object = {}, who = nord) => who.call("POST", `${R}/purchase/orders/${po}/receipts`, { operationId: randomUUID(), items, ...more });
+const billable = async (type: string, id: string) => (await sys.owner.query("SELECT quantity::text, net_amount::text AS net, cost_amount::text AS cost, status FROM billable_item WHERE source_type = $1 AND source_id = $2", [type, id])).rows[0];
+
+describe("Abnahmefall 13.3: fünf Geräte mit Seriennummer", () => {
+  let item: string, doc: string, position: string, po: string, orderItem: string, first: string;
+  test("Bestellung aus dem Kundenauftrag, zwei Wareneingänge, Rückstand", async () => {
+    item = await product("serial");
+    const s = await sale(bakery, [{ product: item, quantity: "5", price: "199.99", discount: "10" }]);
+    doc = s.doc; position = s.items[0]!;
+    const { ids } = await ok(nord.call("POST", `${R}/purchase/requests`, { items: [{ productId: item, quantity: "5", salesItemId: position, supplierId: supplier }] }));
+    const { orders } = await ok(nord.call("POST", `${R}/purchase/requests/order`, { operationId: randomUUID(), ids }));
+    po = orders[0].id;
+    expect((await ok(act(nord, `purchase/orders/${po}/submit`), 200)).status).toBe("approved"); // 5 × 80 liegt unter der Freigabegrenze
+    expect(await code(receive(po, [{ orderItemId: randomUUID(), quantity: "1" }]))).toEqual([409, "STATE_INVALID"]);
+    await ok(act(nord, `purchase/orders/${po}/order`), 200);
+    orderItem = (await ok(nord.get(`${R}/purchase/orders/${po}`), 200)).items[0].id;
+    await ok(receive(po, [{ orderItemId: orderItem, quantity: "2", serials: ["SN-1", "SN-2"] }], { supplierNote: "LF-100" }));
+    let view = await ok(nord.get(`${R}/purchase/orders/${po}`), 200);
+    expect(view).toMatchObject({ status: "ordered", receivedPercent: 40, items: [{ received: "2.000", open: "3.000" }] });
+    // Der Eingang ist sofort für den Auftrag reserviert
+    expect(await stock(item)).toMatchObject({ available: "0.000", reserved: "2.000" });
+    expect((await ok(nord.get(`${R}/fulfilment/${doc}`), 200)).items[0]).toMatchObject({ open: "5.000", reserved: "2.000", onOrder: "3.000", uncovered: "0.000" });
+
+    // Teillieferung 1
+    const d = await ok(act(nord, "deliveries", { salesDocumentId: doc }));
+    first = d.id;
+    await ok(act(nord, `deliveries/${first}/pick`, {}), 200);
+    await ok(act(nord, `deliveries/${first}/post`), 200);
+    expect((await ok(nord.get(`${R}/fulfilment/${doc}`), 200)).items[0]).toMatchObject({ delivered: "2.000", open: "3.000", reserved: "0.000" });
+
+    await ok(receive(po, [{ orderItemId: orderItem, quantity: "3", serials: ["SN-3", "SN-4", "SN-5"] }], { supplierNote: "LF-101" }));
+    view = await ok(nord.get(`${R}/purchase/orders/${po}`), 200);
+    expect(view).toMatchObject({ status: "completed", receivedPercent: 100, items: [{ open: "0.000" }] });
+    expect(view.receipts).toHaveLength(2);
+  });
+  test("Teillieferungen berechnen Preis und Rabatt der Auftragsposition mit den Kosten der Bewegung", async () => {
+    const [i] = (await ok(nord.get(`${R}/deliveries/${first}`), 200)).items;
+    expect(await billable("delivery_item", i.id)).toEqual({ quantity: "2.000", net: "359.98", cost: "160.00", status: "open" });
+    const d = await ok(act(nord, "deliveries", { salesDocumentId: doc, items: [{ salesItemId: position, quantity: "1", locationId: main, serials: ["SN-4"] }] }));
+    await ok(act(nord, `deliveries/${d.id}/post`), 200);
+    expect((await ok(nord.get(`${R}/fulfilment/${doc}`), 200)).items[0]).toMatchObject({ delivered: "3.000", open: "2.000", reserved: "2.000" });
+    expect(await code(act(nord, `deliveries/${d.id}/post`))).toEqual([409, "DOCUMENT_FINAL"]);
+  });
+  test("drei Geräte beim Kunden mit nachvollziehbarem Lebenslauf", async () => {
+    const { value } = (await nord.get(`${O}/StockSerials?$filter=ProductID eq ${item} and Status eq 'delivered'&$orderby=Number`)).body;
+    expect(value.map((s: { Number: string }) => s.Number)).toEqual(["SN-1", "SN-2", "SN-4"]);
+    for (const s of value) await ok(nord.call("POST", `${R}/stock/serials/${s.ID}/asset`, { type: "workstation" }));
+    expect(await code(nord.call("POST", `${R}/stock/serials/${value[0].ID}/asset`, {}))).toEqual([409, "DUPLICATE"]);
+    const own = (await mara.get(`${O}/ConfigurationItems?$filter=startswith(SerialNumber,'SN-')`)).body.value;
+    expect(own).toHaveLength(3);
+    const record = await ok(nord.get(`${R}/stock/serials/${value[0].ID}`), 200);
+    expect(record.movements.map((m: { kind: string }) => m.kind)).toEqual(["receipt", "reserve", "delivery"]);
+    expect(record.links.map((l: { type: string }) => l.type).sort()).toEqual(["configuration_item", "delivery", "goods_receipt", "order", "purchase_order"]);
+    const label = await nord.raw("GET", `${R}/stock/labels?ids=${value[0].ID}`);
+    expect(label.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
+    expect((await ok(nord.get(`${R}/stock/find?code=sn-1`), 200)).value.map((x: { type: string }) => x.type).sort()).toEqual(["asset", "serial"]);
+  });
+  test("Seriennummern sind je Artikel eindeutig und nicht änderbar", async () => {
+    const again = await placeOrder([{ productId: item, quantity: "2" }]);
+    expect(await code(receive(again.id, [{ orderItemId: again.items[0].id, quantity: "1", serials: ["sn 1"] }]))).toEqual([201, undefined]); // andere Schreibweise ohne Bindestrich ist eine andere Nummer
+    expect(await code(receive(again.id, [{ orderItemId: again.items[0].id, quantity: "1", serials: ["sn-1"] }]))).toEqual([409, "SERIAL_DUPLICATE"]);
+    expect(await code(receive(again.id, [{ orderItemId: again.items[0].id, quantity: "2", serials: ["A", "a"], reason: "x" }]))).toEqual([422, "VALIDATION"]);
+    await expect(sys.owner.query("UPDATE stock_serial SET number = 'X' WHERE number = 'SN-1'")).rejects.toThrow(/immutable/);
+    await expect(sys.owner.query("UPDATE stock_movement SET quantity = 2")).rejects.toThrow(/append-only/);
+    await expect(sys.owner.query("DELETE FROM stock_movement")).rejects.toThrow(/append-only/);
+  });
+});
+
+describe("Bestand", () => {
+  test("Umlagerung, Zustandswechsel, Verlust, Gegenbewegung; nie negativ", async () => {
+    const p = await product();
+    await ok(opening(p, "10"));
+    const post = (more: object, who = tech) => who.call("POST", `${R}/stock/postings`, { operationId: randomUUID(), productId: p, fromLocationId: main, ...more });
+    await ok(post({ kind: "transfer", quantity: "4", toLocationId: van }));
+    expect(await code(post({ kind: "transfer", quantity: "6.001", toLocationId: van }))).toEqual([409, "STOCK_INSUFFICIENT"]);
+    await ok(post({ kind: "state_change", quantity: "2", toState: "defective" }));
+    expect(await code(post({ kind: "loss", quantity: "1" }))).toEqual([422, "VALIDATION"]);
+    await ok(post({ kind: "loss", quantity: "1", reason: "Diebstahl" }));
+    expect(await stock(p)).toEqual({ available: "7.000", reserved: "0.000", blocked: "0.000", defective: "2.000" });
+    const [m] = (await nord.get(`${O}/StockMovements?$filter=ProductID eq ${p} and Kind eq 'loss'`)).body.value;
+    const reverse = (operationId = randomUUID()) => nord.call("POST", `${R}/stock/movements/${m.ID}/reverse`, { operationId, reason: "Wiedergefunden" });
+    await ok(reverse());
+    expect(await code(reverse())).toEqual([409, "MOVEMENT_REVERSED"]);
+    expect((await stock(p)).available).toBe("8.000");
+    // Kosten sieht nur, wer Einkaufspreise sehen darf
+    expect(m.UnitCost).toBe(80);
+    expect((await tech.get(`${O}/StockMovements?$filter=ProductID eq ${p}`)).body.value[0]).not.toHaveProperty("UnitCost");
+    await expect(sys.owner.query("UPDATE product SET stocked = false WHERE id = $1", [p])).rejects.toThrow(/stock movements/);
+    expect(await code(nord.call("PATCH", `${O}/StockLocations(${van})`, { Active: false }, any))).toEqual([409, "IN_USE"]);
+  });
+  test("Wiederholung mit derselben operationId bucht einmal; anderer Inhalt wird abgelehnt", async () => {
+    const p = await product(), operationId = randomUUID();
+    const [a, b] = await Promise.all([ok(opening(p, "3", { operationId })), ok(opening(p, "3", { operationId }))]);
+    expect(b).toEqual(a);
+    expect((await stock(p)).available).toBe("3.000");
+    expect(await code(opening(p, "4", { operationId }))).toEqual([409, "OPERATION_REUSED"]);
+  });
+  test("gleichzeitige Entnahmen überziehen den Bestand nicht", async () => {
+    const p = await product(), s = await product("serial");
+    await ok(opening(p, "5"));
+    await ok(opening(s, "1", { serials: ["EINZEL"] }));
+    const take = (more: object) => nord.call("POST", `${R}/stock/postings`, { operationId: randomUUID(), kind: "transfer", productId: p, quantity: "1", fromLocationId: main, toLocationId: van, ...more });
+    const results = await Promise.all(Array.from({ length: 8 }, () => code(take({}))));
+    expect(results.filter(([status]) => status === 201)).toHaveLength(5);
+    expect(results.filter(([, c]) => c === "STOCK_INSUFFICIENT")).toHaveLength(3);
+    const units = await Promise.all(Array.from({ length: 4 }, () => code(take({ productId: s, serials: ["EINZEL"] }))));
+    expect(units.map(([status]) => status).sort()).toEqual([201, 409, 409, 409]);
+  });
+  test("Fremdeigentum zählt nicht zum eigenen Bestand", async () => {
+    const p = await product("serial");
+    const custody = (kind: string, place: object) => nord.call("POST", `${R}/stock/postings`, { operationId: randomUUID(), kind, productId: p, quantity: "1", serials: ["KUNDE-1"], ownerId: bakery, ...place });
+    await ok(custody("custody_in", { toLocationId: main }));
+    expect((await stock(p)).available).toBe("0.000");
+    expect(await code(nord.call("POST", `${R}/stock/postings`, { operationId: randomUUID(), kind: "transfer", productId: p, quantity: "1", serials: ["KUNDE-1"], fromLocationId: main, toLocationId: van }))).toEqual([409, "SERIAL_ELSEWHERE"]);
+    await ok(custody("custody_out", { fromLocationId: main }));
+  });
+  test("Inventur: verdeckt zählen, Differenz begründen, Bestandsänderung verlangt neue Zählung", async () => {
+    const place = (await ok(nord.call("POST", `${O}/StockLocations`, { Code: `Z-${++count}`, Name: "Zählort", Kind: "warehouse" }))).ID;
+    const p = await product(), s = await product("serial");
+    await ok(opening(p, "10", { toLocationId: place }));
+    await ok(opening(s, "2", { toLocationId: place, serials: ["Z1", "Z2"] }));
+    const c = await ok(tech.call("POST", `${R}/stock/counts`, { locationId: place }));
+    let list = await ok(tech.get(`${R}/stock/counts/${c.id}`), 200);
+    expect(list.items).toHaveLength(3);
+    expect(list.items.every((i: { expected: unknown }) => i.expected === null)).toBe(true);
+    const save = (counted: object[]) => tech.call("PUT", `${R}/stock/counts/${c.id}/items`, { counted }, any);
+    const line = (key: string) => list.items.find((i: { serial: string | null; productId: string }) => i.serial === key || (!i.serial && i.productId === key)).id;
+    await ok(save([{ id: line(p), quantity: "8" }, { id: line("Z1"), quantity: "1" }]), 200);
+    expect(await code(act(tech, `stock/counts/${c.id}/post`))).toEqual([409, "COUNT_INCOMPLETE"]);
+    await ok(save([{ id: line("Z2"), quantity: "0", reason: "Fehlt" }]), 200);
+    expect(await code(act(tech, `stock/counts/${c.id}/post`))).toEqual([422, "REASON_REQUIRED"]);
+    await ok(save([{ id: line(p), quantity: "8", reason: "Schwund" }]), 200);
+    await ok(opening(p, "1", { toLocationId: place }));
+    expect(await code(act(tech, `stock/counts/${c.id}/post`))).toEqual([409, "COUNT_OUTDATED"]);
+    list = await ok(tech.get(`${R}/stock/counts/${c.id}`), 200);
+    expect(list.items.find((i: { productId: string }) => i.productId === p).counted).toBeNull();
+    await ok(save([{ id: line(p), quantity: "9", reason: "Schwund" }]), 200);
+    expect(await ok(act(tech, `stock/counts/${c.id}/post`), 200)).toEqual({ differences: 2, items: 3 });
+    expect((await stock(p)).available).toBe("9.000");
+    expect((await stock(s)).available).toBe("1.000");
+    expect(await code(act(tech, `stock/counts/${c.id}/post`))).toEqual([409, "DOCUMENT_FINAL"]);
+  });
+});
+
+describe("Einkauf", () => {
+  test("Mindestbestand → Vorschlag → Bedarf → Bestellung in ganzen Verpackungseinheiten", async () => {
+    const p = await product();
+    await ok(nord.call("POST", `${O}/ProductSuppliers`, { ProductID: p, SupplierID: supplier, SupplierNumber: "AD-77", Price: "12.5", MinimumQuantity: "5", PackSize: "5", Preferred: true }));
+    await ok(nord.call("PUT", `${R}/stock/products/${p}/planning`, { minimumStock: "4", targetStock: "12" }, { "if-match": 'W/"0"' }), 204);
+    const suggestion = async () => (await ok(nord.get(`${R}/purchase/suggestions`), 200)).value.find((s: { productId: string }) => s.productId === p);
+    expect(await suggestion()).toMatchObject({ quantity: "15.000", supplierId: supplier, price: "12.5000" });
+    const { ids } = await ok(nord.call("POST", `${R}/purchase/requests`, { items: [{ productId: p, quantity: "12", source: "minimum_stock" }] }));
+    expect(await suggestion()).toBeUndefined();
+    const operationId = randomUUID(), collect = () => nord.call("POST", `${R}/purchase/requests/order`, { operationId, ids });
+    const { orders } = await ok(collect());
+    expect((await ok(collect())).orders).toEqual(orders);
+    const po = await ok(nord.get(`${R}/purchase/orders/${orders[0].id}`), 200);
+    expect(po).toMatchObject({ status: "draft", netTotal: "187.50", items: [{ quantity: "15.000", unitPrice: "12.5000", supplierNumber: "AD-77" }] });
+    // Stornierung öffnet den Bedarf wieder
+    await ok(act(nord, `purchase/orders/${po.id}/cancel`, { reason: "Doppelt" }), 200);
+    expect((await nord.get(`${O}/PurchaseRequests(${ids[0]})`)).body.Status).toBe("open");
+  });
+  test("Freigabe über der Grenze, Selbstfreigabe vermerkt, Fassungen", async () => {
+    const make = (price: string) => nord.call("POST", `${R}/purchase/orders`, { supplierId: supplier, items: [{ name: "Beratung", quantity: "1", unitPrice: price }] });
+    const small = await ok(make("999.99")), large = await ok(make("1000"));
+    expect((await ok(act(nord, `purchase/orders/${small.id}/submit`), 200)).status).toBe("approved");
+    expect((await ok(act(nord, `purchase/orders/${large.id}/submit`), 200)).status).toBe("approval");
+    expect(await code(act(nord, `purchase/orders/${large.id}/order`))).toEqual([409, "STATE_INVALID"]);
+    expect((await act(tech, `purchase/orders/${large.id}/approve`)).status).toBe(403);
+    await ok(act(nord, `purchase/orders/${large.id}/approve`), 200);
+    expect((await ok(nord.get(`${R}/purchase/orders/${large.id}`), 200)).approvalKind).toBe("self");
+    expect((await one("SELECT count(*)::int AS n FROM audit_event WHERE action = 'self_approval' AND entity_id = $1", [large.id])).n).toBe(1);
+    await ok(act(nord, `purchase/orders/${large.id}/order`), 200);
+    const pdf = () => nord.raw("GET", `${R}/purchase/orders/${large.id}/pdf`);
+    expect((await pdf()).rawPayload.equals((await pdf()).rawPayload)).toBe(true);
+    expect(await code(nord.call("PUT", `${R}/purchase/orders/${large.id}`, { supplierId: supplier, items: [{ name: "Beratung", quantity: "2", unitPrice: "1" }] }, any))).toEqual([409, "DOCUMENT_FINAL"]);
+    await expect(sys.owner.query("UPDATE purchase_order_item SET quantity = 9 WHERE order_id = $1", [large.id])).rejects.toThrow(/final/);
+    await ok(act(nord, `purchase/orders/${large.id}/revise`), 200);
+    expect(await ok(nord.get(`${R}/purchase/orders/${large.id}`), 200)).toMatchObject({ revision: 2, status: "draft", approvalKind: null });
+    expect((await nord.call("POST", `${R}/purchase/orders/${large.id}/submit`)).status).toBe(428);
+  });
+  test("Über- und Unterlieferung, Restmenge schließen, Storno des Wareneingangs", async () => {
+    const p = await product(), po = await placeOrder([{ productId: p, quantity: "10" }]), line = po.items[0].id;
+    const { id } = await ok(receive(po.id, [{ orderItemId: line, quantity: "4" }]));
+    expect(await code(receive(po.id, [{ orderItemId: line, quantity: "7" }]))).toEqual([422, "OVER_DELIVERY"]);
+    await ok(nord.call("POST", `${R}/purchase/receipts/${id}/reverse`, { operationId: randomUUID(), reason: "Falsche Bestellung" }));
+    expect((await stock(p)).available).toBe("0.000");
+    expect(await code(nord.call("POST", `${R}/purchase/receipts/${id}/reverse`, { operationId: randomUUID(), reason: "Nochmal" }))).toEqual([409, "MOVEMENT_REVERSED"]);
+    await ok(receive(po.id, [{ orderItemId: line, quantity: "8" }]));
+    expect(await code(act(nord, `purchase/orders/${po.id}/close-items`, { reason: " " }))).toEqual([422, "VALIDATION"]);
+    expect((await ok(act(nord, `purchase/orders/${po.id}/close-items`, { reason: "Lieferant liefert Rest nicht" }), 200)).status).toBe("completed");
+    const over = await placeOrder([{ productId: p, quantity: "10" }]);
+    await ok(receive(over.id, [{ orderItemId: over.items[0].id, quantity: "11", reason: "Gratiszugabe" }]));
+    expect((await stock(p)).available).toBe("19.000");
+  });
+  test("Quarantäne: prüfen, annehmen, ablehnen, an den Lieferanten zurück mit Ersatz", async () => {
+    const p = await product("serial"), po = await placeOrder([{ productId: p, quantity: "2" }]), line = po.items[0].id;
+    const { id } = await ok(receive(po.id, [{ orderItemId: line, quantity: "1", serials: ["Q1"], inspect: true }, { orderItemId: line, quantity: "1", serials: ["Q2"], condition: "damaged", reason: "Karton offen" }]));
+    expect(await stock(p)).toMatchObject({ available: "0.000", blocked: "2.000" });
+    const items = (await ok(tech.get(`${R}/purchase/receipts/${id}`), 200)).items;
+    const inspect = (item: string, body: object) => tech.call("POST", `${R}/purchase/receipt-items/${item}/inspection`, body);
+    await ok(inspect(items[0].id, { passed: true }), 204);
+    expect(await code(inspect(items[0].id, { passed: true }))).toEqual([409, "STATE_INVALID"]);
+    expect(await code(inspect(items[1].id, { passed: false }))).toEqual([422, "VALIDATION"]);
+    await ok(inspect(items[1].id, { passed: false, note: "Display gebrochen" }), 204);
+    expect(await stock(p)).toMatchObject({ available: "1.000", defective: "1.000" });
+    const back = await ok(nord.call("POST", `${R}/purchase/orders/${po.id}/returns`, { operationId: randomUUID(), replacement: true, items: [{ orderItemId: line, quantity: "1", locationId: quarantine, state: "defective", serials: ["Q2"], reason: "Transportschaden" }] }));
+    expect(back.number).toMatch(/^WE-/);
+    expect(await ok(nord.get(`${R}/purchase/orders/${po.id}`), 200)).toMatchObject({ status: "ordered", items: [{ received: "2.000", returned: "1.000", open: "1.000" }] });
+    await ok(receive(po.id, [{ orderItemId: line, quantity: "1", serials: ["Q3"] }]));
+    expect((await ok(nord.get(`${R}/purchase/orders/${po.id}`), 200)).status).toBe("completed");
+  });
+  test("Direktlieferung: Eingang wird sofort Lieferung an den Kunden", async () => {
+    const p = await product("serial"), s = await sale(office, [{ product: p, quantity: "1" }]);
+    const po = await placeOrder([{ productId: p, quantity: "1", salesItemId: s.items[0] }], { shipPartnerId: office, salesDocumentId: s.doc });
+    const r = await ok(receive(po.id, [{ orderItemId: po.items[0].id, quantity: "1", serials: ["DIREKT-1"] }]));
+    expect(r.deliveryNumber).toMatch(/^LS-/);
+    expect((await ok(nord.get(`${R}/fulfilment/${s.doc}`), 200)).items[0]).toMatchObject({ delivered: "1.000", open: "0.000" });
+    expect((await stock(p)).available).toBe("0.000");
+    expect((await nord.get(`${O}/StockSerials?$filter=Number eq 'DIREKT-1'`)).body.value[0]).toMatchObject({ Status: "delivered", PartnerID: office });
+  });
+  test("Chargen: getrennte Salden, Nummer ist Pflicht", async () => {
+    const p = await product("batch"), po = await placeOrder([{ productId: p, quantity: "10" }]), line = po.items[0].id;
+    expect(await code(receive(po.id, [{ orderItemId: line, quantity: "4" }]))).toEqual([422, "VALIDATION"]);
+    await ok(receive(po.id, [{ orderItemId: line, quantity: "4", batch: { number: "C1", expiresOn: "2030-01-31" } }, { orderItemId: line, quantity: "6", batch: { number: "C2", expiresOn: "2029-01-31" } }]));
+    const s = await sale(bakery, [{ product: p, quantity: "7" }]);
+    expect(await ok(nord.call("POST", `${R}/fulfilment/${s.doc}/reserve`, { operationId: randomUUID() }), 200)).toMatchObject({ reserved: "7.000" });
+    // Früheres Ablaufdatum zuerst
+    expect((await ok(nord.get(`${R}/fulfilment/${s.doc}`), 200)).reservations.map((r: { batch: string; quantity: string }) => [r.batch, r.quantity])).toEqual(expect.arrayContaining([["C2", "6.000"], ["C1", "1.000"]]));
+  });
+});
+
+describe("Lieferung und Retoure", () => {
+  const delivered = async (quantity = "4", more = {}) => {
+    const p = await product(), s = await sale(bakery, [{ product: p, quantity, price: "100" }], more);
+    await ok(opening(p, "10"));
+    await ok(nord.call("POST", `${R}/fulfilment/${s.doc}/reserve`, { operationId: randomUUID() }), 200);
+    const { id } = await ok(act(nord, "deliveries", { salesDocumentId: s.doc }));
+    await ok(act(nord, `deliveries/${id}/post`), 200);
+    return { p, ...s, id, item: (await ok(nord.get(`${R}/deliveries/${id}`), 200)).items[0].id as string };
+  };
+  const giveBack = (d: { id: string; item: string }, quantity: string, more: object = {}) =>
+    nord.call("POST", `${R}/deliveries/${d.id}/returns`, { operationId: randomUUID(), reason: "Falsch bestellt", items: [{ itemId: d.item, quantity, locationId: main, state: "available" }], ...more });
+
+  test("Retoure kürzt den offenen Fakturavorrat anteilig und storniert ihn bei voller Rückgabe", async () => {
+    const d = await delivered();
+    await ok(giveBack(d, "1"));
+    expect(await billable("delivery_item", d.item)).toEqual({ quantity: "3.000", net: "300.00", cost: "240.00", status: "open" });
+    expect(await code(giveBack(d, "4"))).toEqual([422, "VALIDATION"]);
+    await ok(giveBack(d, "3"));
+    expect((await billable("delivery_item", d.item)).status).toBe("cancelled");
+    expect((await stock(d.p)).available).toBe("10.000");
+    expect((await ok(nord.get(`${R}/fulfilment/${d.doc}`), 200)).items[0]).toMatchObject({ delivered: "4.000", returned: "4.000", open: "0.000" });
+  });
+  test("bereits abgerechnet: negative Zeile; Ersatz öffnet die Menge wieder", async () => {
+    const d = await delivered();
+    await sys.owner.query("UPDATE billable_item SET status = 'invoiced' WHERE source_id = $1", [d.item]);
+    const r = await ok(giveBack(d, "1", { replacement: true }));
+    const line = (await ok(nord.get(`${R}/deliveries/${r.id}`), 200)).items[0].id;
+    expect(await billable("delivery_item", line)).toEqual({ quantity: "-1.000", net: "-100.00", cost: "-80.00", status: "open" });
+    expect(await billable("delivery_item", d.item)).toMatchObject({ quantity: "4.000", status: "invoiced" });
+    expect((await ok(nord.get(`${R}/fulfilment/${d.doc}`), 200)).items[0].open).toBe("1.000");
+  });
+  test("Belegrabatt des Auftrags gilt für jede Teillieferung", async () => {
+    const d = await delivered("2", { discount: "5" });
+    expect((await billable("delivery_item", d.item)).net).toBe("190.00");
+  });
+  test("gleichzeitige Buchung derselben Lieferung und zweier Entwürfe liefert nur einmal aus", async () => {
+    const p = await product(), s = await sale(bakery, [{ product: p, quantity: "3" }]);
+    await ok(opening(p, "10"));
+    const draft = () => ok(act(nord, "deliveries", { salesDocumentId: s.doc, items: [{ salesItemId: s.items[0], quantity: "3", locationId: main }] }));
+    const [a, b] = [await draft(), await draft()];
+    const results = await Promise.all([a, a, b].map((d) => code(act(nord, `deliveries/${d.id}/post`))));
+    expect(results.filter(([status]) => status === 200)).toHaveLength(1);
+    expect((await stock(p)).available).toBe("7.000");
+    expect((await one("SELECT count(*)::int AS n FROM billable_item WHERE product_id = $1", [p])).n).toBe(1);
+  });
+  test("Reservierter Bestand ist für andere Aufträge gesperrt und lässt sich freigeben", async () => {
+    const p = await product(), a = await sale(bakery, [{ product: p, quantity: "2" }]), b = await sale(office, [{ product: p, quantity: "2" }]);
+    await ok(opening(p, "2"));
+    const reserve = (doc: string) => ok(nord.call("POST", `${R}/fulfilment/${doc}/reserve`, { operationId: randomUUID() }), 200);
+    expect(await reserve(a.doc)).toMatchObject({ reserved: "2.000", missing: "0.000" });
+    expect(await reserve(b.doc)).toMatchObject({ missing: "2.000" });
+    const d = await ok(act(nord, "deliveries", { salesDocumentId: b.doc, items: [{ salesItemId: b.items[0], quantity: "2", locationId: main }] }));
+    expect(await code(act(nord, `deliveries/${d.id}/post`))).toEqual([409, "STOCK_INSUFFICIENT"]);
+    expect(await ok(act(nord, `fulfilment/${a.doc}/release`), 200)).toEqual({ released: 1 });
+    await ok(act(nord, `deliveries/${d.id}/post`), 200);
+  });
+  test("Portal: nur eigene gebuchte Lieferungen, keine internen Angaben; Übergabe ergibt neue Fassung", async () => {
+    const d = await delivered("1");
+    const pdf = () => mara.raw("GET", `${R}/portal/deliveries/${d.id}/pdf`);
+    const before = (await pdf()).rawPayload;
+    await ok(nord.call("POST", `${R}/deliveries/${d.id}/handover`, { name: "Mara Lindental", handedOverAt: new Date().toISOString() }), 204);
+    expect((await pdf()).rawPayload.equals(before)).toBe(false);
+    const list = (await ok(mara.get(`${R}/portal/deliveries`), 200)).value, own = list.find((x: { id: string }) => x.id === d.id);
+    expect(own.receiver).toBe("Mara Lindental");
+    expect(Object.keys(own).sort()).toEqual(["carrier", "customerReference", "deliveredOn", "handedOverAt", "id", "items", "kind", "number", "orderNumber", "receiver", "shipping", "trackingNumber"]);
+    expect((await ok(voss.get(`${R}/portal/deliveries`), 200)).value.map((x: { id: string }) => x.id)).not.toContain(d.id);
+    expect((await voss.get(`${R}/portal/deliveries/${d.id}/pdf`)).status).toBe(404);
+    const draft = await ok(act(nord, "deliveries", { salesDocumentId: (await sale(bakery, [{ product: d.p, quantity: "1" }])).doc, items: undefined }).then(async (r) => r.status === 422 ? { status: 201, body: null } : r));
+    expect(draft).toBeNull(); // ohne Reservierung entsteht kein leerer Entwurf
+  });
+});
+
+describe("Material am Serviceauftrag", () => {
+  const serviceOrder = async () => (await ok(nord.call("POST", `${O}/ServiceOrders`, { PartnerID: bakery, Title: "Gerät tauschen", Type: "onsite" }))).ID as string;
+  const withdraw = (order: string, body: object, who = tech) => who.call("POST", `${R}/service-orders/${order}/material`, { operationId: randomUUID(), kind: "issue_service", ...body });
+
+  test("aus dem Technikerbestand entnehmen, doppelte Übertragung, Rückgabe", async () => {
+    const p = await product("serial"), order = await serviceOrder();
+    await ok(opening(p, "2", { toLocationId: van, serials: ["M1", "M2"] }));
+    const body = { operationId: randomUUID(), productId: p, quantity: "2", locationId: van, serials: ["M1", "M2"] };
+    const [a, b] = await Promise.all([ok(withdraw(order, body)), ok(withdraw(order, body))]);
+    expect(b).toEqual(a);
+    const view = await ok(tech.get(`${R}/service-orders/${order}/material`), 200);
+    expect(view.movements).toHaveLength(2);
+    expect(view.ownLocationId).toBe(van);
+    expect(view.movements[0]).not.toHaveProperty("unitCost");
+    expect(await billable("stock_movement", a.movementIds[0])).toEqual({ quantity: "1.000", net: "150.00", cost: "80.00", status: "open" });
+    const back = (more = {}) => tech.call("POST", `${R}/service-orders/${order}/material/return`, { operationId: randomUUID(), movementId: a.movementIds[0], quantity: "1", locationId: van, ...more });
+    expect(await ok(back())).toMatchObject({ billing: "cancelled" });
+    expect(await code(back())).toEqual([422, "VALIDATION"]);
+    expect((await stock(p)).available).toBe("1.000");
+    expect((await tech.call("POST", `${R}/service-orders/${order}/material`, { kind: "issue_service", ...body, operationId: randomUUID(), unitPrice: "1" })).status).toBe(403);
+  });
+  test("Garantie und Verbrauch berechnen nichts; Leistungsnachweis enthält Material; danach gesperrt", async () => {
+    const p = await product("none", { name: "Patchkabel Test" }), order = await serviceOrder();
+    await ok(opening(p, "10", { toLocationId: van }));
+    expect(await code(withdraw(order, { kind: "issue_warranty", productId: p, quantity: "1", locationId: van }))).toEqual([422, "VALIDATION"]);
+    const w = await ok(withdraw(order, { kind: "issue_warranty", productId: p, quantity: "1", locationId: van, reason: "Garantiefall" }));
+    await ok(withdraw(order, { kind: "loss", productId: p, quantity: "1", locationId: van, reason: "Beschädigt" }));
+    await ok(withdraw(order, { productId: p, quantity: "3", locationId: van }));
+    expect(await billable("stock_movement", w.movementIds[0])).toBeUndefined();
+    const lines = await sys.db.asPrincipal(await principal(), async (c) => (await import("../src/modules/supply/deliveries.ts")).orderMaterial(c, order));
+    expect(lines.map((l) => [l.description, l.quantity])).toEqual([["Patchkabel Test – Garantie", "1.000"], ["Patchkabel Test", "3.000"]]);
+    expect((await nord.raw("GET", `${R}/service-orders/${order}/report-preview`)).statusCode).toBe(200);
+    for (const body of [{ status: "in_progress" }, { status: "completed", workSummary: "Fertig" }]) await ok(nord.call("POST", `${R}/service-orders/${order}/status`, body, any), 204);
+    expect(await code(withdraw(order, { productId: p, quantity: "1", locationId: van }))).toEqual([409, "ORDER_CLOSED"]);
+  });
+  test("Reservierung für den Auftrag wird bei der Entnahme verbraucht", async () => {
+    const p = await product(), order = await serviceOrder();
+    await ok(opening(p, "5"));
+    expect(await ok(tech.call("POST", `${R}/service-orders/${order}/material/reserve`, { operationId: randomUUID(), productId: p, quantity: "3" }))).toMatchObject({ reserved: "3.000" });
+    await ok(withdraw(order, { productId: p, quantity: "4", locationId: main }));
+    expect(await stock(p)).toMatchObject({ available: "1.000", reserved: "0.000" });
+  });
+  const principal = async () => {
+    const m = await one("SELECT m.id, m.user_id FROM membership m JOIN app_user u ON u.id = m.user_id WHERE u.email = 'inhaber@nordlicht.example'");
+    return { tenantId: tenant, userId: m.user_id, membershipId: m.id, partnerId: null, permissions: new Set<string>() };
+  };
+});
+
+describe("Eingangsrechnungen", () => {
+  const invoice = (items: object[], net: string, tax: string, gross: string, more: object = {}, who = nord) => who.call("POST", `${R}/supplier-invoices`, {
+    supplierId: supplier, supplierNumber: `RE-${++count}`, invoiceDate: "2026-01-10", receivedOn: "2026-01-12", dueOn: "2026-02-10", netTotal: net, taxTotal: tax, grossTotal: gross, items, ...more });
+  const view = (id: string) => ok(nord.get(`${R}/supplier-invoices/${id}`), 200);
+  const codes = (v: { deviations: { code: string }[] }) => v.deviations.map((d) => d.code);
+
+  test("Teilrechnungen zu Teilwareneingängen, Fracht, Abweichung nur mit Begründung", async () => {
+    const p = await product(), po = await placeOrder([{ productId: p, quantity: "5" }]), line = po.items[0].id;
+    await ok(receive(po.id, [{ orderItemId: line, quantity: "2" }]));
+    const goods = (quantity: string, price: string, net: string) => ({ name: "Ware", category: "goods", orderItemId: line, productId: p, quantity, unitPrice: price, netAmount: net, taxRate: "19" });
+    const a = await ok(invoice([goods("2", "80", "160.00"), { name: "Versand", category: "freight", quantity: "1", unitPrice: "4.90", netAmount: "4.90", taxRate: "19" }], "164.90", "31.33", "196.23"));
+    expect(codes(await view(a.id))).toEqual([]);
+    expect(await ok(act(nord, `supplier-invoices/${a.id}/approve`), 200)).toMatchObject({ status: "approved" });
+    expect(await code(act(nord, `supplier-invoices/${a.id}/approve`))).toEqual([409, "DOCUMENT_FINAL"]);
+    await expect(sys.owner.query("UPDATE supplier_invoice SET net_total = 1 WHERE id = $1", [a.id])).rejects.toThrow(/final/);
+    await expect(sys.owner.query("DELETE FROM supplier_invoice_item WHERE invoice_id = $1", [a.id])).rejects.toThrow(/final/);
+
+    const b = await ok(invoice([goods("3", "85", "255.00")], "255.00", "48.45", "303.45"));
+    expect(codes(await view(b.id))).toEqual(["QUANTITY", "PRICE"]);
+    await ok(receive(po.id, [{ orderItemId: line, quantity: "3" }]));
+    expect(codes(await view(b.id))).toEqual(["PRICE"]);
+    expect(await code(act(nord, `supplier-invoices/${b.id}/approve`))).toEqual([422, "DEVIATION_REASON"]);
+    expect((await act(tech, `supplier-invoices/${b.id}/approve`)).status).toBe(403);
+    await ok(act(books, `supplier-invoices/${b.id}/approve`, { note: "Preiserhöhung bestätigt" }), 200);
+    expect(await view(b.id)).toMatchObject({ approvalKind: "other", approvedBy: "Robin Sommer", deviations: [{ code: "PRICE", position: 1 }] });
+    expect((await ok(nord.get(`${R}/purchase/orders/${po.id}`), 200)).items[0].invoiced).toBe("5.000");
+
+    const credit = await ok(invoice([goods("1", "80", "80.00")], "80.00", "15.20", "95.20", { kind: "credit_note", correctsId: a.id }));
+    expect(await view(credit.id)).toMatchObject({ correctsNumber: a.number, deviations: [] });
+  });
+  test("Leistungsrechnung ohne Wareneingang, Dublette, rechnerische Prüfung", async () => {
+    const service = { name: "Hosting", category: "service", quantity: "1", unitPrice: "50", netAmount: "50.00", taxRate: "19", serviceFrom: "2026-01-01", serviceTo: "2026-01-31" };
+    const a = await ok(invoice([service], "50.00", "9.50", "59.50", { supplierNumber: "HOST-1" }));
+    expect(codes(await view(a.id))).toEqual(["NO_ASSIGNMENT"]);
+    expect(await code(invoice([service], "50.00", "9.50", "59.50", { supplierNumber: "HOST-1" }))).toEqual([409, "DUPLICATE"]);
+    expect(await code(invoice([service], "50.00", "9.50", "60.00"))).toEqual([422, "VALIDATION"]);
+    const wrong = await ok(invoice([service], "49.00", "9.50", "58.50"));
+    expect(codes(await view(wrong.id))).toContain("NET_TOTAL");
+    expect(await code(act(nord, `supplier-invoices/${wrong.id}/approve`, { note: "egal" }))).toEqual([422, "VALIDATION"]);
+    await ok(act(nord, `supplier-invoices/${wrong.id}/reject`, { note: "Summe falsch" }), 200);
+  });
+  test("Originaldatei: Prüfsumme, Dublette, Download; fremder Mandant sieht nichts", async () => {
+    const { id } = await ok(invoice([{ name: "X", quantity: "1", unitPrice: "1", netAmount: "1.00", taxRate: "0" }], "1.00", "0", "1.00"));
+    const file = Buffer.from("%PDF-1.4\nTest\n%%EOF"), upload = (key = id) => nord.raw("POST", `${R}/supplier-invoices/${key}/files?fileName=Rechnung.pdf`, { payload: file, headers: { "content-type": "application/octet-stream", "content-length": String(file.length) } });
+    const saved = await upload();
+    expect(saved.statusCode).toBe(201);
+    expect((await upload()).json().error.code).toBe("FILE_DUPLICATE");
+    const url = `${R}/supplier-invoice-files/${saved.json().id}/content`;
+    expect((await nord.raw("GET", url)).rawPayload.equals(file)).toBe(true);
+    expect((await sued.get(url)).status).toBe(404);
+    expect((await mara.get(url)).status).toBe(403);
+  });
+});
+
+test("Rechte und Mandanten: fremde und externe Benutzer erreichen keine Bestandsdaten", async () => {
+  const p = await product("serial");
+  await ok(opening(p, "1", { serials: ["GEHEIM"] }));
+  const serial = (await nord.get(`${O}/StockSerials?$filter=ProductID eq ${p}`)).body.value[0].ID;
+  for (const set of ["StockProducts", "StockMovements", "StockSerials", "Deliveries", "PurchaseOrders", "PurchaseRequests", "GoodsReceipts", "Fulfilments", "SupplierInvoices", "ProductSuppliers", "StockCounts"]) {
+    expect([set, (await mara.get(`${O}/${set}`)).status]).toEqual([set, 403]);
+    expect([set, (await sued.get(`${O}/${set}`)).body.value.length]).toEqual([set, 0]);
+  }
+  expect((await sued.get(`${R}/stock/serials/${serial}`)).status).toBe(404);
+  expect((await sued.get(`${R}/stock/products/${p}`)).status).toBe(404);
+  expect(await code(opening(p, "1", { serials: ["X"] }, sued))).toEqual([409, "REFERENCE_INVALID"]);
+  expect((await mara.get(`${R}/stock/find?code=GEHEIM`)).status).toBe(403);
+  expect((await tech.get(`${O}/PurchaseOrders`)).status).toBe(403);
+  expect((await tech.get(`${O}/StockSerials(${serial})`)).body).not.toHaveProperty("UnitCost");
+});

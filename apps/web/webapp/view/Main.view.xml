@@ -63,6 +63,20 @@
 						<tnt:NavigationListItem key="finLedger" text="{i18n>fin.ledger}" visible="{= !!${session>/can/finance_read} }"/>
 						<tnt:NavigationListItem key="finSettings" text="{i18n>fin.settings}" visible="{= !!${session>/can/finance_read} }"/>
 					</tnt:NavigationListItem>
+					<tnt:NavigationListItem key="stock" text="{i18n>pur.nav.stockGroup}" icon="sap-icon://product" visible="{= !!${session>/can/stock_read} }" expanded="false">
+						<tnt:NavigationListItem key="receiving" text="{i18n>pur.nav.receiving}"/>
+						<tnt:NavigationListItem key="fulfilments" text="{i18n>pur.nav.fulfilment}"/>
+						<tnt:NavigationListItem key="deliveries" text="{i18n>pur.nav.deliveries}"/>
+						<tnt:NavigationListItem key="stockSerials" text="{i18n>pur.nav.serials}"/>
+						<tnt:NavigationListItem key="stockMovements" text="{i18n>pur.nav.movements}"/>
+						<tnt:NavigationListItem key="stockCounts" text="{i18n>pur.nav.counts}"/>
+						<tnt:NavigationListItem key="stockSetup" text="{i18n>pur.nav.setup}"/>
+					</tnt:NavigationListItem>
+					<tnt:NavigationListItem key="purchaseOrders" text="{i18n>pur.nav.purchasing}" icon="sap-icon://supplier" visible="{= !!${session>/can/purchase_read} }" expanded="false">
+						<tnt:NavigationListItem key="purchaseDemand" text="{i18n>pur.nav.demand}"/>
+						<tnt:NavigationListItem key="supplierInvoices" text="{i18n>pur.nav.invoices}"/>
+					</tnt:NavigationListItem>
+					<tnt:NavigationListItem key="myDeliveries" text="{i18n>pur.nav.mine}" icon="sap-icon://shipping-status" visible="{= !!${session>/external} &amp;&amp; !!${session>/can/order_read} }"/>
 				</tnt:NavigationList>
 				<tnt:fixedItem>
 					<tnt:NavigationList>

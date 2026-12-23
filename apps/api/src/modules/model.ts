@@ -6,6 +6,7 @@ import { cmdb } from "./cmdb.ts";
 import { contracts } from "./contracts/entities.ts";
 import { finance } from "./finance/entities.ts";
 import { orders } from "./orders.ts";
+import { supplyModel } from "./supply/index.ts";
 import { serviceDesk } from "./tickets.ts";
 
 /** Höchstens ein Haupteintrag je Partner: der neue löst den bisherigen ab. */
@@ -182,4 +183,5 @@ export const model: Model = {
   ...orders,
   ...contracts,
   ...finance,
+  ...supplyModel,
 };

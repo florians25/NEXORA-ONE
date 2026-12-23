@@ -25,6 +25,7 @@ import { reportsPlugin } from "./modules/reports.ts";
 import { schedulingPlugin } from "./modules/scheduling.ts";
 import { serviceDeskPlugin } from "./modules/service-desk.ts";
 import { viewsPlugin } from "./modules/views.ts";
+import { supplyPlugin } from "./modules/supply/index.ts";
 import { timePlugin } from "./modules/time.ts";
 import { workspacePlugin } from "./modules/workspace.ts";
 import { odataPlugin } from "./odata/plugin.ts";
@@ -105,6 +106,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(contractsPlugin, { db });
   await app.register(reportsPlugin, { db });
   await app.register(financePlugin, { db, config, stores: new Stores(storageOf(config)) });
+  await app.register(supplyPlugin, { db, config });
   await app.register(odataPlugin, { db, model });
   await app.register(importPlugin, { db, model });
   await app.register(communicationPlugin, { db, config, model });

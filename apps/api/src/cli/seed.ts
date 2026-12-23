@@ -11,6 +11,7 @@ import { asOwner } from "./owner.ts";
 import { seedContracts } from "./seed-contracts.ts";
 import { seedFinance } from "./seed-finance.ts";
 import { seedOrders } from "./seed-orders.ts";
+import { seedSupply } from "./seed-supply.ts";
 
 export const DEMO_PASSWORD = "Demo-Zugang-2026!";
 
@@ -81,6 +82,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
   await seedOrders(db, principals.nord, principals.technician, ids, cashRegister, create);
   await seedContracts(db, principals.nord, ids, create);
   await seedFinance(db, principals.nord, ids);
+  await seedSupply(db, principals.nord, principals.technician, ids, create);
   await db.pool.end();
 
   // Externe Benutzer zweier Kunden desselben Mandanten

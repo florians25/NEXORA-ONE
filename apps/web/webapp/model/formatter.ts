@@ -21,9 +21,11 @@ function show(value: unknown, c: Controller): string {
 
 /** Spalten mit technischen Codes und die Textpräfixe, unter denen ihre Bedeutung steht. */
 const CODES: Record<string, string[]> = {
-	rollover_rule: ["con.rollover."], overdraft_rule: ["con.overdraft."], mode: ["con.coverage.", "con.priceMode."], method: ["con.method."], proration: ["con.proration."], timing: ["con.timing."], settlement: ["con.settlement."], terminated_by: ["con.by."],
-	status: ["status.", "ticketStatus.", "order.status.", "appt.status.", "time.status.", "con.status.", "con.run.", "con.booking.", "con.allocation."], kind: ["kind.", "pos.kind.", "time.kind.", "fs.absence.", "con.kind."], type: ["con.entry.", "ticketType.", "ciType.", "order.type."], wait_reason: ["waitReason."], approval: ["approval."],
-	customer_state: ["appt.customer."], state: ["item.state."], interval_unit: ["fs.unit."], rounding_mode: ["fs.mode."], channel: ["report.channel."],
+	rollover_rule: ["con.rollover."], overdraft_rule: ["con.overdraft."], mode: ["con.coverage.", "con.priceMode."], method: ["con.method."], proration: ["con.proration."], timing: ["con.timing."],
+	settlement: ["con.settlement."], terminated_by: ["con.by."], status: ["status.", "ticketStatus.", "order.status.", "appt.status.", "time.status.", "con.status.", "con.run.", "con.booking.", "con.allocation.", "pur.po.", "pur.delivery.", "pur.invoice.", "pur.count.", "pur.request.", "pur.serial."], kind: ["kind.", "pos.kind.", "time.kind.", "fs.absence.", "con.kind.", "pur.kind.", "pur.deliveryKind.", "pur.receiptKind.", "pur.invoiceKind.", "pur.location."], type: ["con.entry.", "ticketType.", "ciType.", "order.type."], wait_reason: ["waitReason."],
+	approval: ["approval."], customer_state: ["appt.customer."], state: ["item.state.", "pur.state."], interval_unit: ["fs.unit."], rounding_mode: ["fs.mode."], channel: ["report.channel."],
+	from_state: ["pur.state."], to_state: ["pur.state."], shipping: ["pur.shipping."], condition: ["pur.condition."], inspection: ["pur.inspection."], category: ["pur.category."],
+	approval_kind: ["pur.approval."],
 	target: ["slaTarget."], priority: ["priority."], impact: ["impact."], urgency: ["urgency."], criticality: ["criticality."]
 };
 const code = (c: Controller, column: string, raw: unknown) =>

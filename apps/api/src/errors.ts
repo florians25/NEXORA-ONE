@@ -175,6 +175,28 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   EINVOICE_LINES: ["Die Rechnung enthält keine Positionen.", "The invoice has no items."],
   EINVOICE_SUM: ["Netto, Steuer und Brutto passen rechnerisch nicht zusammen.", "Net, tax and gross amounts do not add up."],
   EINVOICE_TAX: ["Die Steuer passt nicht zu Satz und Betrag.", "The tax does not match rate and base."],
+  // Einkauf und Lager
+  STOCK_INSUFFICIENT: ["Am gewählten Ort ist nicht genügend verfügbarer Bestand vorhanden.", "There is not enough available stock at the selected location."],
+  SERIAL_ELSEWHERE: ["Ein Exemplar befindet sich nicht am gewählten Ort oder in einem anderen Zustand.", "A serial number is not at the selected location or is in a different state."],
+  SERIAL_IN_STOCK: ["Dieses Exemplar ist bereits im Bestand.", "This serial number is already in stock."],
+  SERIAL_DUPLICATE: ["Diese Seriennummer gibt es für den Artikel bereits.", "This serial number already exists for the product."],
+  SERIAL_UNKNOWN: ["Diese Seriennummer ist für den Artikel nicht bekannt.", "This serial number is not known for the product."],
+  SERIAL_COUNT: ["Die Zahl der Seriennummern muss der Menge entsprechen.", "The number of serial numbers must match the quantity."],
+  SERIAL_REQUIRED: ["Für diesen Artikel ist eine Seriennummer oder Charge nötig.", "This product requires a serial or batch number."],
+  DOCUMENT_FINAL: ["Der Beleg ist abgeschlossen und kann nicht mehr geändert werden. Bitte einen Folgebeleg anlegen.", "The document is final and can no longer be changed. Please create a follow-up document."],
+  PRODUCT_HAS_STOCK: ["Der Artikel hat bereits Lagerbewegungen. Einheit, Lagerführung und Serienpflicht stehen damit fest.", "The product already has stock movements. Unit, stock keeping and serial tracking are therefore fixed."],
+  PRODUCT_NOT_STOCKED: ["Dieser Artikel wird nicht im Lager geführt.", "This product is not kept in stock."],
+  MOVEMENT_REVERSED: ["Diese Bewegung wurde bereits zurückgebucht.", "This movement has already been reversed."],
+  LOCATION_MISSING: ["Es fehlt ein aktiver Lagerort dieser Art. Bitte zuerst anlegen.", "An active location of this kind is missing. Please create one first."],
+  QUANTITY_EXCEEDED: ["Die Menge übersteigt die offene Menge.", "The quantity exceeds the open quantity."],
+  OVER_DELIVERY: ["Die Menge übersteigt die Bestellung über die Toleranz hinaus. Bitte begründen.", "The quantity exceeds the order beyond the tolerance. Please give a reason."],
+  REASON_REQUIRED: ["Bitte geben Sie eine Begründung an.", "Please give a reason."],
+  COUNT_INCOMPLETE: ["Es fehlen noch Zählergebnisse.", "Some counting results are still missing."],
+  COUNT_RESERVED: ["Reservierter Bestand weicht ab. Bitte zuerst die Reservierung am Auftrag freigeben und dann neu zählen.", "Reserved stock differs. Please release the reservation on the order first and then recount."],
+  COUNT_OUTDATED: ["Der Bestand hat sich seit Beginn der Zählung geändert. Die Zählliste wurde aktualisiert, bitte die markierten Zeilen neu zählen.", "Stock has changed since counting began. The list was updated, please recount the marked rows."],
+  DEVIATION_REASON: ["Die Rechnung weicht von Bestellung oder Wareneingang ab. Bitte die Freigabe begründen.", "The invoice differs from the order or goods receipt. Please give a reason for the approval."],
+  FILE_DUPLICATE: ["Diese Datei ist an der Rechnung bereits hinterlegt.", "This file is already attached to the invoice."],
+  BUSY: ["Der Bestand wird gerade von einer anderen Buchung geändert. Bitte erneut versuchen.", "Stock is being changed by another posting right now. Please try again."],
   INTERNAL: ["Es ist ein unerwarteter Fehler aufgetreten.", "An unexpected error occurred."],
   // Verträge und Abrechnung
   ACCOUNT_OVERDRAWN: ["Das freie Guthaben reicht für diese Buchung nicht aus.", "The free balance is not sufficient for this entry."],
@@ -261,6 +283,14 @@ export function toAppError(error: unknown): AppError {
     case "NX124": return new AppError(409, "JOURNAL_UNBALANCED");
     case "NX125": return new AppError(409, "PERIOD_CLOSED");
     case "NX126": return new AppError(409, "DOCUMENT_IN_USE");
+    // Trigger aus 0011_supply.sql
+    case "NX111": return new AppError(409, "STOCK_INSUFFICIENT");
+    case "NX112": return new AppError(409, "SERIAL_ELSEWHERE");
+    case "NX113": return new AppError(409, "SERIAL_IN_STOCK");
+    case "NX114": return new AppError(409, "DOCUMENT_FINAL");
+    case "NX115": return new AppError(422, "SERIAL_REQUIRED");
+    case "NX116": return new AppError(409, "PRODUCT_HAS_STOCK");
+    case "40P01": return new AppError(409, "BUSY");
     case "42501": return new AppError(403, "FORBIDDEN");
   }
   // Leser aus der Domäne (Kontoauszug, XML, CSV) melden fachliche Codes, teils mit Zeile
