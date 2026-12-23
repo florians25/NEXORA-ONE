@@ -1,83 +1,113 @@
-<mvc:View controllerName="nexora.web.controller.Ticket" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap">
-	<uxap:ObjectPageLayout id="page" visible="{= ${t>/state} === 'ready' }" upperCaseAnchorBar="false">
-		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
-		<uxap:headerTitle>
-			<uxap:ObjectPageDynamicHeaderTitle>
-				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>tickets}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
-				<uxap:heading><Title id="title" text="{t>/Title}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:actions>
-					<Button id="toProgress" text="{t>/labels/in_progress}" type="Emphasized" press=".onStatus" visible="{= !!${t>/can/in_progress} &amp;&amp; !${t>/can/closed} }"><customData><core:CustomData key="to" value="in_progress"/></customData></Button>
-					<Button id="toClosed" text="{t>/labels/closed}" type="Emphasized" press=".onStatus" visible="{= !!${t>/can/closed} }"><customData><core:CustomData key="to" value="closed"/></customData></Button>
-					<Button id="toResolved" text="{t>/labels/resolved}" type="{= ${t>/can/in_progress} ? 'Default' : 'Emphasized' }" press=".onStatus" visible="{= !!${t>/can/resolved} }"><customData><core:CustomData key="to" value="resolved"/></customData></Button>
-					<Button id="toReopen" text="{t>/labels/in_progress}" press=".onStatus" visible="{= !!${t>/can/in_progress} &amp;&amp; !!${t>/can/closed} }"><customData><core:CustomData key="to" value="in_progress"/></customData></Button>
-					<Button id="toWaiting" text="{t>/labels/waiting}" press=".onStatus" visible="{= !!${t>/can/waiting} }"><customData><core:CustomData key="to" value="waiting"/></customData></Button>
-					<Button id="toApproval" text="{t>/labels/approval}" press=".onStatus" visible="{= !!${t>/can/approval} }"><customData><core:CustomData key="to" value="approval"/></customData></Button>
-					<Button id="toRejected" text="{t>/labels/rejected}" press=".onStatus" visible="{= !!${t>/can/rejected} }"><customData><core:CustomData key="to" value="rejected"/></customData></Button>
-					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{t>/editable}"/>
-					<Button id="toCancelled" text="{t>/labels/cancelled}" type="Transparent" press=".onStatus" visible="{= !!${t>/can/cancelled} }"><customData><core:CustomData key="to" value="cancelled"/></customData></Button>
-				</uxap:actions>
-			</uxap:ObjectPageDynamicHeaderTitle>
-		</uxap:headerTitle>
-		<uxap:headerContent>
-			<FlexBox wrap="Wrap" class="nxTiles">
-				<ObjectAttribute title="{i18n>number}" text="{t>/Number}"/>
-				<ObjectStatus title="{i18n>status}" text="{parts: ['t>/Status', 't>/WaitReason'], formatter: '.formatter.ticketStatus'}" state="{path: 't>/Status', formatter: '.formatter.ticketStatusState'}"/>
-				<ObjectStatus title="{i18n>priority}" text="{path: 't>/Priority', formatter: '.formatter.priority'}" state="{path: 't>/Priority', formatter: '.formatter.priorityState'}"/>
-				<ObjectStatus title="{i18n>dueAt}" visible="{t>/internal}" text="{parts: ['t>/DueAt', 't>/Status'], formatter: '.formatter.due'}" state="{path: 't>/DueAt', formatter: '.formatter.dueState'}"/>
-				<ObjectAttribute title="{i18n>assignee}" visible="{t>/internal}" text="{= ${t>/Assignee/DisplayName} || ${i18n>unassigned} }"/>
-			</FlexBox>
-		</uxap:headerContent>
-		<uxap:sections>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>conversation}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack">
+<mvc:View controllerName="nexora.web.controller.Ticket" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" visible="{= ${t>/state} === 'ready' }" preserveHeaderStateOnScroll="false">
+		<f:dependents>
+			<core:CommandExecution command="Edit" execute=".onEdit"/>
+			<core:CommandExecution command="Send" execute=".onSend"/>
+			<core:CommandExecution command="Reply" execute=".onFocusReply"/>
+			<core:CommandExecution command="AssignMe" execute=".onAssignMe"/>
+		</f:dependents>
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:breadcrumbs><Breadcrumbs visible="{= !${desk>/split} || ${desk>/narrow} }"><Link text="{i18n>tickets}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+				<f:heading><Title id="title" text="{t>/Title}" level="H1" wrapping="true"/></f:heading>
+				<f:actions>
+					<Button id="toProgress" text="{t>/labels/in_progress}" type="Emphasized" press=".onStatus" app:to="in_progress" visible="{= !!${t>/can/in_progress} &amp;&amp; !${t>/can/closed} }"/>
+					<Button id="toClosed" text="{t>/labels/closed}" type="Emphasized" press=".onStatus" app:to="closed" visible="{= !!${t>/can/closed} }"/>
+					<Button id="toResolved" text="{t>/labels/resolved}" type="{= ${t>/can/in_progress} ? 'Default' : 'Emphasized' }" press=".onStatus" app:to="resolved" visible="{= !!${t>/can/resolved} }"/>
+					<Button id="toReopen" text="{t>/labels/in_progress}" press=".onStatus" app:to="in_progress" visible="{= !!${t>/can/in_progress} &amp;&amp; !!${t>/can/closed} }"/>
+					<Button id="toWaiting" text="{t>/labels/waiting}" press=".onStatus" app:to="waiting" visible="{= !!${t>/can/waiting} }"/>
+					<Button id="toApproval" text="{t>/labels/approval}" press=".onStatus" app:to="approval" visible="{= !!${t>/can/approval} }"/>
+					<Button id="toRejected" text="{t>/labels/rejected}" press=".onStatus" app:to="rejected" visible="{= !!${t>/can/rejected} }"/>
+					<Button id="assignMe" text="{i18n>tk.assignMe}" press=".onAssignMe" visible="{= !!${t>/assignable} }"/>
+					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${t>/editable} }"/>
+					<Button id="toCancelled" text="{t>/labels/cancelled}" type="Transparent" press=".onStatus" app:to="cancelled" visible="{= !!${t>/can/cancelled} }"/>
+				</f:actions>
+				<f:navigationActions>
+					<Button id="shortcuts" icon="sap-icon://keyboard-and-mouse" type="Transparent" tooltip="{i18n>tk.shortcuts}" ariaHasPopup="Dialog" press=".onShortcuts" visible="{= !${desk>/narrow} }"/>
+					<Button id="full" icon="sap-icon://full-screen" type="Transparent" tooltip="{i18n>tk.full}" press=".onFull" visible="{= ${desk>/split} &amp;&amp; !${desk>/narrow} }"/>
+					<Button id="closeSplit" icon="sap-icon://decline" type="Transparent" tooltip="{i18n>tk.closeSplit}" press=".onCloseSplit" visible="{= ${desk>/split} &amp;&amp; !${desk>/narrow} }"/>
+				</f:navigationActions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+					<ObjectAttribute title="{i18n>number}" text="{t>/Number}"/>
+					<ObjectStatus title="{i18n>status}" text="{parts: ['t>/Status', 't>/WaitReason'], formatter: '.formatter.ticketStatus'}" state="{path: 't>/Status', formatter: '.formatter.ticketStatusState'}"/>
+					<ObjectStatus title="{i18n>priority}" text="{path: 't>/Priority', formatter: '.formatter.priority'}" state="{path: 't>/Priority', formatter: '.formatter.priorityState'}"/>
+					<ObjectAttribute title="{i18n>assignee}" visible="{= !!${t>/internal} }" text="{= ${t>/Assignee/DisplayName} || ${i18n>unassigned} }"/>
+				</FlexBox>
+				<HBox id="clocks" class="nxClocks" renderType="Bare" items="{path: 't>/SlaClocks', templateShareable: false}">
+					<nx:Countdown label="{parts: ['t>Target', 't>TargetMinutes'], formatter: '.clockLabel'}" started="{t>StartedAt}" due="{t>DueAt}" paused="{t>PausedAt}" stopped="{t>StoppedAt}"/>
+				</HBox>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
+				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<MessageStrip type="Success" showIcon="true" visible="{= !!${t>/Resolution} &amp;&amp; (${t>/Status} === 'resolved' || ${t>/Status} === 'closed') }" text="{i18n>resolution}: {t>/Resolution}"/>
-					<VBox visible="{t>/canReply}" renderType="Bare" class="nxStack">
+					<VBox visible="{= !!${t>/canReply} }" renderType="Bare" class="nxStack nxCard" id="composer">
 						<core:InvisibleText id="visibilityLabel" text="{i18n>col.visibility}"/>
-						<SegmentedButton id="visibility" ariaLabelledBy="visibilityLabel" visible="{t>/internal}" selectedKey="{reply>/Visibility}"><items><SegmentedButtonItem key="public" text="{i18n>replyPublic}"/><SegmentedButtonItem key="internal" text="{i18n>replyInternal}"/></items></SegmentedButton>
+						<SegmentedButton id="visibility" ariaLabelledBy="visibilityLabel" visible="{= !!${t>/internal} }" selectedKey="{reply>/Visibility}" selectionChange=".onDraft"><items><SegmentedButtonItem key="public" text="{i18n>replyPublic}"/><SegmentedButtonItem key="internal" text="{i18n>replyInternal}"/></items></SegmentedButton>
 						<Label text="{= ${reply>/Visibility} === 'internal' ? ${i18n>replyInternal} : ${i18n>message} }" labelFor="reply"/>
-						<TextArea id="reply" value="{reply>/Body}" valueLiveUpdate="true" rows="4" width="100%" maxLength="10000" placeholder="{= ${reply>/Visibility} === 'internal' ? ${i18n>replyInternalHint} : ${i18n>replyPublicHint} }"/>
-						<Button id="send" text="{= ${reply>/Visibility} === 'internal' ? ${i18n>saveNote} : ${i18n>send} }" type="Emphasized" enabled="{= ${reply>/Body}.trim().length > 0 }" press=".onSend"/>
+						<TextArea id="reply" value="{reply>/Body}" valueLiveUpdate="true" liveChange=".onDraft" rows="4" growing="true" growingMaxLines="16" width="100%" maxLength="10000" placeholder="{= ${reply>/Visibility} === 'internal' ? ${i18n>replyInternalHint} : ${i18n>replyPublicHint} }"/>
+						<HBox renderType="Bare" alignItems="Center" wrap="Wrap" class="nxRow">
+							<Button id="send" text="{= ${reply>/Visibility} === 'internal' ? ${i18n>saveNote} : ${i18n>send} }" type="Emphasized" enabled="{= ${reply>/Body}.trim().length > 0 }" press=".onSend"/>
+							<Button id="discard" text="{i18n>tk.discardDraft}" type="Transparent" visible="{= ${reply>/Body}.trim().length > 0 }" press=".onDiscardDraft"/>
+							<Text id="draftHint" class="nxMuted" text="{i18n>tk.draftHint}" visible="{= ${reply>/Body}.trim().length > 0 }"/>
+						</HBox>
 					</VBox>
-					<List id="messages" items="{path: 't>/Messages', templateShareable: false}" showNoData="false">
-						<FeedListItem sender="{t>AuthorName}" text="{t>Body}" timestamp="{path: 't>CreatedAt', formatter: '.formatter.dateTime'}" senderActive="false" showIcon="false" convertLinksToAnchorTags="None"
-							info="{parts: ['t>Visibility', 't>FromCustomer'], formatter: '.formatter.messageKind'}" maxCharacters="2000"/>
-					</List>
-					<Title text="{i18n>originalReport}" level="H4"/>
-					<List showNoData="false"><FeedListItem sender="{t>/CreatedByName}" text="{t>/Description}" timestamp="{path: 't>/CreatedAt', formatter: '.formatter.dateTime'}" senderActive="false" showIcon="false" maxCharacters="4000"/></List>
+					<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="nxRow">
+						<Title text="{i18n>conversation}" level="H2"/>
+						<core:InvisibleText id="historyLabel" text="{i18n>tk.show}"/>
+						<SegmentedButton id="historyFilter" ariaLabelledBy="historyLabel" selectedKey="{t>/show}" selectionChange=".onShow"><items><SegmentedButtonItem key="all" text="{i18n>view.all}"/><SegmentedButtonItem key="messages" text="{i18n>tk.showMessages}"/><SegmentedButtonItem key="notes" text="{i18n>tk.showNotes}" visible="{= !!${t>/internal} }"/></items></SegmentedButton>
+					</HBox>
+					<List id="messages" class="nxTimeline" showSeparators="None" noDataText="{i18n>tk.noNotes}" items="{path: 't>/events', factory: '.timelineItem', templateShareable: false}"/>
 				</VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>details}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
-					<core:Title text="{i18n>general}"/>
-					<Label text="{i18n>ticketType}"/><Text text="{path: 't>/Type', formatter: '.formatter.ticketType'}"/>
-					<Label text="{i18n>impact}"/><Text text="{path: 't>/Impact', formatter: '.formatter.impact'}"/>
-					<Label text="{i18n>urgency}"/><Text text="{path: 't>/Urgency', formatter: '.formatter.urgency'}"/>
-					<Label text="{i18n>category}" visible="{t>/internal}"/><Text visible="{t>/internal}" text="{= ${t>/Category/Name} || '–' }"/>
-					<Label text="{i18n>approval}" visible="{= ${t>/Type} === 'request' }"/><Text visible="{= ${t>/Type} === 'request' }" text="{parts: ['t>/Request/Approval', 't>/Request/ApprovalByName', 't>/Request/ApprovalAt'], formatter: '.formatter.approval'}"/>
-					<core:Title text="{i18n>customer}"/>
-					<Label text="{i18n>customer}"/><Link text="{t>/Partner/Name}" press=".onOpenPartner"/>
-					<Label text="{i18n>site}"/><Text text="{= ${t>/Site/Name} || '–' }"/>
-					<Label text="{i18n>contact}" visible="{t>/internal}"/><Text visible="{t>/internal}" text="{parts: ['t>/Contact/FirstName', 't>/Contact/LastName', 't>/Contact/Phone'], formatter: '.formatter.contactLine'}"/>
-					<Label text="{i18n>reportedAt}"/><Text text="{path: 't>/CreatedAt', formatter: '.formatter.dateTime'}"/>
-				</form:SimpleForm>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>sla}" visible="{t>/internal}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack">
-					<Table items="{path: 't>/SlaClocks', templateShareable: false}" autoPopinMode="true">
-						<columns><Column importance="High"><Text text="{i18n>slaTarget}"/></Column><Column importance="Medium"><Text text="{i18n>slaDuration}"/></Column><Column importance="High"><Text text="{i18n>dueAt}"/></Column><Column importance="High"><Text text="{i18n>slaState}"/></Column></columns>
-						<items><ColumnListItem>
-							<Text text="{path: 't>Target', formatter: '.formatter.slaTarget'}"/>
-							<Text text="{path: 't>TargetMinutes', formatter: '.formatter.duration'}"/>
-							<Text text="{path: 't>DueAt', formatter: '.formatter.dateTime'}"/>
-							<ObjectStatus text="{parts: ['t>DueAt', 't>PausedAt', 't>StoppedAt'], formatter: '.formatter.clockText'}" state="{parts: ['t>DueAt', 't>PausedAt', 't>StoppedAt'], formatter: '.formatter.clockState'}"/>
-						</ColumnListItem></items>
-					</Table>
-					<Text text="{i18n>slaHint}"/>
-					<Title text="{i18n>cause}" level="H4" visible="{= !!${t>/Incident/Cause} }"/>
-					<Text text="{t>/Incident/Cause}" visible="{= !!${t>/Incident/Cause} }" renderWhitespace="true"/>
+				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+					<VBox renderType="Bare" class="nxCard">
+						<Title text="{i18n>customer}" level="H2"/>
+						<Link text="{t>/Partner/Name}" press=".onOpenPartner" emphasized="true"/>
+						<Text visible="{= !!${t>/Site} }" text="{t>/Site/Name}"/>
+						<Text class="nxMuted" visible="{= !!${t>/Site} }" text="{parts: ['t>/Site/Street', 't>/Site/PostalCode', 't>/Site/City', 't>/Site/Country'], formatter: '.siteAddress'}"/>
+						<VBox renderType="Bare" class="nxContact" visible="{= !!${t>/Contact} }">
+							<Text text="{parts: ['t>/Contact/FirstName', 't>/Contact/LastName'], formatter: '.formatter.fullName'}"/>
+							<Text class="nxMuted" text="{t>/Contact/JobTitle}" visible="{= !!${t>/Contact/JobTitle} }"/>
+							<Link text="{t>/Contact/Phone}" href="{path: 't>/Contact/Phone', formatter: '.tel'}" visible="{= !!${t>/Contact/Phone} }" ariaLabelledBy="callLabel"/>
+							<Link text="{t>/Contact/Mobile}" href="{path: 't>/Contact/Mobile', formatter: '.tel'}" visible="{= !!${t>/Contact/Mobile} }" ariaLabelledBy="callLabel"/>
+							<Link text="{t>/Contact/Email}" href="{parts: ['t>/Contact/Email', 't>/Number', 't>/Title'], formatter: '.mail'}" visible="{= !!${t>/Contact/Email} }" ariaLabelledBy="mailLabel"/>
+						</VBox>
+						<core:InvisibleText id="callLabel" text="{i18n>tk.call}"/><core:InvisibleText id="mailLabel" text="{i18n>tk.mail}"/>
+						<Text class="nxMuted" text="{i18n>tk.noContact}" visible="{= !!${t>/internal} &amp;&amp; !${t>/Contact} }"/>
+					</VBox>
+					<VBox renderType="Bare" class="nxCard">
+						<Title text="{i18n>details}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>ticketType}"/><Text text="{path: 't>/Type', formatter: '.formatter.ticketType'}"/>
+							<Label text="{i18n>impact}"/><Text text="{path: 't>/Impact', formatter: '.formatter.impact'}"/>
+							<Label text="{i18n>urgency}"/><Text text="{path: 't>/Urgency', formatter: '.formatter.urgency'}"/>
+							<Label text="{i18n>category}" visible="{= !!${t>/internal} }"/><Text visible="{= !!${t>/internal} }" text="{= ${t>/Category/Name} || '–' }"/>
+							<Label text="{i18n>approval}" visible="{= ${t>/Type} === 'request' }"/><Text visible="{= ${t>/Type} === 'request' }" text="{parts: ['t>/Request/Approval', 't>/Request/ApprovalByName', 't>/Request/ApprovalAt'], formatter: '.formatter.approval'}"/>
+							<Label text="{i18n>reportedAt}"/><Text text="{path: 't>/CreatedAt', formatter: '.formatter.dateTime'}"/>
+							<Label text="{i18n>cause}" visible="{= !!${t>/Incident/Cause} }"/><Text text="{t>/Incident/Cause}" visible="{= !!${t>/Incident/Cause} }" renderWhitespace="true"/>
+						</form:SimpleForm>
+						<Text class="nxMuted" text="{i18n>slaHint}" visible="{= !!${t>/internal} }"/>
+					</VBox>
+					<VBox renderType="Bare" class="nxCard" visible="{= !!${session>/can/ci_read} }">
+						<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center"><Title text="{i18n>assets}" level="H2"/><Button id="addDevice" icon="sap-icon://add" type="Transparent" tooltip="{i18n>tk.addDevice}" press=".onAddDevice" visible="{= !!${t>/editable} &amp;&amp; !!${session>/can/ci_write} }"/></HBox>
+						<List id="devices" items="{path: 't>/devices', templateShareable: false}" noDataText="{i18n>tk.noDevices}" showSeparators="Inner" mode="{= !!${t>/editable} &amp;&amp; !!${session>/can/ci_write} ? 'Delete' : 'None' }" delete=".onRemoveDevice" ariaLabelledBy="title">
+							<StandardListItem title="{t>Ci/Name}" description="{t>Ci/Number}" info="{path: 't>Ci/Type', formatter: '.formatter.ciType'}" type="Navigation" press=".onOpenDevice" wrapping="true"/>
+						</List>
+					</VBox>
+					<VBox renderType="Bare" class="nxCard">
+						<Title text="{i18n>tk.others}" level="H2"/>
+						<List id="others" items="{path: 't>/others', templateShareable: false}" noDataText="{i18n>tk.noOthers}" showSeparators="Inner" ariaLabelledBy="title">
+							<StandardListItem title="{t>Title}" description="{t>Number}" info="{parts: ['t>Status', 't>WaitReason'], formatter: '.formatter.ticketStatus'}" infoState="{path: 't>Status', formatter: '.formatter.ticketStatusState'}" type="Navigation" press=".onOpenOther" wrapping="true"/>
+						</List>
+					</VBox>
 				</VBox>
-			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-		</uxap:sections>
-	</uxap:ObjectPageLayout>
+			</VBox></VBox>
+		</f:content>
+	</f:DynamicPage>
 	<IllustratedMessage visible="{= ${t>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
 </mvc:View>

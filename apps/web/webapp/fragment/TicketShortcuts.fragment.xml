@@ -1,0 +1,10 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Popover title="{i18n>tk.shortcuts}" placement="Bottom">
+		<List showSeparators="Inner">
+			<StandardListItem title="{i18n>tk.keySend}" info="{i18n>tk.keySendKeys}"/>
+			<StandardListItem title="{i18n>tk.keyReply}" info="{i18n>tk.keyReplyKeys}"/>
+			<StandardListItem title="{i18n>tk.assignMe}" info="{i18n>tk.keyAssignKeys}" visible="{= !!${t>/internal} }"/>
+			<StandardListItem title="{i18n>edit}" info="{i18n>tk.keyEditKeys}" visible="{= !!${session>/can/ticket_write} }"/>
+		</List>
+	</Popover>
+</core:FragmentDefinition>

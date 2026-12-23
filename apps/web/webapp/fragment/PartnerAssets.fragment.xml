@@ -1,0 +1,16 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<!-- Nur mit dem Recht ci.read laden -->
+	<uxap:ObjectPageSection id="partnerAssets" titleUppercase="false" title="{i18n>assets}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<Table id="assetTable" autoPopinMode="true" noDataText="{i18n>noAssets}" growing="true" growingThreshold="10" items="{path: 'ConfigurationItems', parameters: {$$ownRequest: true, $orderby: 'Name'}, templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>assets}" level="H3"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>assetType}"/></Column><Column importance="Medium"><Text text="{i18n>status}"/></Column><Column importance="Low"><Text text="{i18n>expiresOn}"/></Column><Column importance="Low"><Text text="{i18n>warrantyUntil}"/></Column></columns>
+			<items><ColumnListItem type="Navigation" press=".onOpenAsset">
+				<ObjectIdentifier title="{Name}" text="{Number}"/>
+				<Text text="{path: 'Type', formatter: '.formatter.ciType'}"/>
+				<ObjectStatus text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.ciState'}"/>
+				<Text text="{path: 'ExpiresOn', targetType: 'any', formatter: '.formatter.day'}"/>
+				<Text text="{path: 'WarrantyUntil', targetType: 'any', formatter: '.formatter.day'}"/>
+			</ColumnListItem></items>
+		</Table>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

@@ -1,100 +1,215 @@
+import type { Button$PressEvent } from "sap/m/Button";
 import Column from "sap/m/Column";
 import type ColumnListItem from "sap/m/ColumnListItem";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
+import type Dialog from "sap/m/Dialog";
+import type HBox from "sap/m/HBox";
 import ObjectStatus from "sap/m/ObjectStatus";
-import type { SearchField$SearchEvent } from "sap/m/SearchField";
 import type Table from "sap/m/Table";
 import Text from "sap/m/Text";
+import CustomData from "sap/ui/core/CustomData";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type { AggregationBindingInfo } from "sap/ui/base/ManagedObject";
 import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
-import Sorter from "sap/ui/model/Sorter";
+import type JSONModel from "sap/ui/model/json/JSONModel";
+import type Context from "sap/ui/model/odata/v4/Context";
 import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataListBinding";
-import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
-import TicketFormController from "./TicketFormController";
+import { request } from "../service/Api";
+import { runBulk } from "../service/bulk";
+import { berlinDay, berlinStart } from "../service/dates";
+import ListSupport, { type State } from "../service/ListSupport";
+import TicketActions, { type TicketRef } from "./TicketActions";
+import TicketBoard from "./TicketBoard";
 
 const FINAL = ["resolved", "closed", "rejected", "cancelled"];
-const DEFAULTS: Record<string, string> = { q: "", view: "open", type: "all", sort: "CreatedAt" };
+const STATUSES = ["new", "approval", "in_progress", "waiting", ...FINAL];
+type Named = { value: { ID: string; Name?: string; DisplayName?: string; Active: boolean }[] };
+const eq = (path: string, value: unknown) => new Filter(path, FilterOperator.EQ, value);
 
 /**
  * @namespace nexora.web.controller
  */
-export default class Tickets extends TicketFormController {
+export default class Tickets extends TicketActions {
 	private internal: boolean;
+	private list: ListSupport;
+	private board: TicketBoard | undefined;
+	private selectedId: string | undefined;
+	private narrowed = false;
 
 	onInit() {
 		this.internal = this.may("ticket.internal");
-		const options = (prefix: string, keys: string[]) => keys.map((key) => ({ key, text: this.text(prefix + key) }));
-		this.setJson("filter", {
-			...DEFAULTS, count: 0,
-			views: options("ticketView.", ["open", ...(this.internal ? ["mine", "unassigned", "overdue", "unanswered"] : []), "waiting", "approval", "resolved", "all"]),
-			sorts: options("sort.", ["CreatedAt", ...(this.internal ? ["DueAt"] : []), "Priority", "UpdatedAt"])
-		});
 		if (this.internal) this.addInternalColumns();
-		this.router().getRoute("tickets")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
-			const query = ((event.getParameter("arguments") as Record<string, Record<string, string>>)["?query"]) ?? {};
-			this.json("filter").setData(Object.fromEntries(Object.keys(DEFAULTS).map((k) => [k, query[k] ?? DEFAULTS[k]])), true);
-			this.applyFilter();
-			if (query.newFor) {
+		// Vor der Liste anmelden: sie richtet sich nach dem gewählten Ticket
+		for (const route of ["tickets", "ticketSplit"])
+			this.router().getRoute(route)!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
+				const args = event.getParameter("arguments") as { id?: string; "?query"?: State };
+				this.selectedId = args.id;
+				this.markSelected();
+				const newFor = args["?query"]?.newFor;
+				if (!newFor) return;
 				// Parameter verbrauchen, damit Neuladen und Zurück den Dialog nicht erneut öffnen
 				this.router().navTo("tickets", {}, true);
-				void this.openTicketForm(query.newFor === "me" ? undefined : query.newFor);
-			}
+				void this.openTicketForm(newFor === "me" ? undefined : newFor);
+			});
+		this.getOwnerComponent()!.getEventBus().subscribe("ticket", "changed", () => { this.list.refresh(); this.board?.refresh(); });
+		this.list = new ListSupport(this, {
+			list: "tickets", route: "tickets", detailRoute: "ticketSplit", bar: "bar", table: "table", toolbar: "toolbar",
+			extra: { mode: "table" },
+			fields: [
+				{ key: "q", label: "search", kind: "search" },
+				{ key: "view", label: "tk.scope", kind: "select", initial: "open", options: this.options("ticketView.", ["open", ...(this.internal ? ["mine", "unassigned", "overdue", "dueToday", "unanswered"] : []), "waiting", "approval", "resolved", "all"]), filter: ([v]) => this.scope(v) },
+				{ key: "status", label: "status", kind: "multi", path: "Status", options: this.options("ticketStatus.", STATUSES) },
+				{ key: "prio", label: "priority", kind: "multi", path: "Priority", numeric: true, options: this.options("priority.", ["1", "2", "3", "4"]) },
+				...(this.internal ? [
+					{ key: "partner", label: "customer", kind: "partner" as const, path: "PartnerID" },
+					{ key: "category", label: "category", kind: "multi" as const, options: () => this.names("TicketCategories?$select=ID,Name,Active"), filter: (ids: string[]) => this.anyOf("CategoryID", ids) },
+					{ key: "assignee", label: "assignee", kind: "multi" as const, options: () => this.names("Agents?$select=ID,DisplayName,Active"), filter: (ids: string[]) => this.anyOf("AssigneeID", ids) }
+				] : []),
+				{ key: "type", label: "ticketType", kind: "select", initial: "all", path: "Type", options: [{ key: "all", text: this.text("view.all") }, ...this.options("ticketType.", ["incident", "request"])] },
+				{ key: "period", label: "tk.period", kind: "period", path: "CreatedAt" }
+			],
+			sorts: [
+				{ key: "CreatedAt", label: "sort.CreatedAt", desc: true },
+				...(this.internal ? [{ key: "DueAt", label: "sort.DueAt", filter: new Filter("DueAt", FilterOperator.NE, null) }] : []),
+				{ key: "Priority", label: "sort.Priority" }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true }, { key: "Partner", label: "customer", path: "Partner/Name" }
+			],
+			groups: [
+				{ key: "status", label: "status", path: "Status", text: (r) => this.formatter.ticketStatus.call(this, r.getProperty("Status") as string, null) },
+				{ key: "prio", label: "priority", path: "Priority", text: (r) => this.formatter.priority.call(this, r.getProperty("Priority") as number) },
+				...(this.session().external ? [] : [{ key: "partner", label: "customer", path: "Partner/Name", text: (r: Context) => r.getProperty("Partner/Name") as string }]),
+				...(this.internal ? [{ key: "assignee", label: "assignee", path: "Assignee/DisplayName", text: (r: Context) => (r.getProperty("Assignee/DisplayName") as string | null) ?? this.text("unassigned") }] : [])
+			],
+			onState: (state) => this.showMode(state), tableActive: (state) => state.mode !== "board"
 		});
 	}
 
-	/** Frist und Zuständigkeit nur mit Recht binden; die Bindung allein würde sonst abgelehnte Anfragen auslösen. */
+	// ── Filter ──
+	private options(prefix: string, keys: string[]) { return keys.map((key) => ({ key, text: this.text(prefix + key) })); }
+	/** Auswahlliste mit „–“ für „nicht gesetzt“; Ausgeschiedene bleiben filterbar, stehen aber hinten. */
+	private async names(url: string) {
+		const { value } = await request<Named>("GET", `/odata/v4/${url}`);
+		return [{ key: "none", text: this.text("tk.none") }, ...value.sort((a, b) => Number(b.Active) - Number(a.Active)).map((x) => ({ key: x.ID, text: x.Name ?? x.DisplayName! }))];
+	}
+	private anyOf(path: string, ids: string[]) {
+		return ids.length ? new Filter({ and: false, filters: ids.map((id) => eq(path, id === "none" ? null : id)) }) : undefined;
+	}
+	private scope(view: string): Filter[] {
+		// Am Board bestimmen die Spalten den Status; „Gelöst“ soll dort nicht leer bleiben
+		const open = this.list.state.mode === "board" ? [] : FINAL.map((s) => new Filter("Status", FilterOperator.NE, s));
+		// Ein ausdrücklich gewählter Status hat Vorrang vor der Voreinstellung „Offen“
+		if (view === "open") return this.list.state.status ? [] : open;
+		return ({
+			all: [], waiting: [eq("Status", "waiting")], approval: [eq("Status", "approval")], resolved: [eq("Status", "resolved")],
+			...(this.internal ? {
+				mine: [...open, eq("AssigneeID", this.session().id)], unassigned: [...open, eq("AssigneeID", null)], unanswered: [...open, eq("Unanswered", true)],
+				overdue: [new Filter("DueAt", FilterOperator.LT, new Date().toISOString())],
+				dueToday: [new Filter("DueAt", FilterOperator.GE, new Date().toISOString()), new Filter("DueAt", FilterOperator.LT, berlinStart(berlinDay(1)))]
+			} : {})
+		} as Record<string, Filter[]>)[view] ?? open;
+	}
+
+	/** Frist, Zuständigkeit und Kategorie nur mit Recht binden; die Bindung allein würde sonst abgelehnte Anfragen auslösen. */
 	private addInternalColumns() {
 		const table = this.byId("table") as Table;
+		// Frist und Zuständigkeit sind intern wichtiger; das Meldedatum bleibt über „Spalten“ wählbar
+		table.getColumns().find((c) => c.data("key") === "created")!.setVisible(false);
 		const item = (table.getBindingInfo("items") as AggregationBindingInfo).template as ColumnListItem;
 		const raw = (path: string) => ({ path, targetType: "any" });
-		const add = (key: string, width: string, cell: ObjectStatus | Text) => {
-			table.addColumn(new Column({ importance: "Medium", width, header: new Text({ text: this.text(key) }) }));
+		const add = (key: string, label: string, width: string, cell: ObjectStatus | Text, visible = true) => {
+			table.addColumn(new Column({ importance: "Medium", width, visible, header: new Text({ text: this.text(label) }), customData: [new CustomData({ key: "key", value: key })] }));
 			item.addCell(cell);
 		};
-		add("dueAt", "9rem", new ObjectStatus({
+		add("due", "dueAt", "8.5rem", new ObjectStatus({
 			text: { parts: [raw("DueAt"), raw("Status")], formatter: this.formatter.due.bind(this) },
 			state: { parts: [raw("DueAt")], formatter: this.formatter.dueState }
 		}));
-		add("assignee", "9rem", new Text({ text: { path: "Assignee/DisplayName" } }));
+		add("assignee", "assignee", "8rem", new Text({ text: { path: "Assignee/DisplayName" } }));
+		add("category", "category", "9rem", new Text({ text: { path: "Category/Name" } }), false);
 	}
 
-	onFilterChange() {
-		const data = this.json("filter").getData() as Record<string, string>;
-		this.router().navTo("tickets", { "?query": Object.fromEntries(Object.keys(DEFAULTS).filter((k) => data[k] !== DEFAULTS[k]).map((k) => [k, data[k]])) }, true);
+	// ── Darstellung: Tabelle, Board, zwei Spalten ──
+	onMode() {
+		const mode = this.json("filter").getProperty("/mode") as string;
+		if (mode !== "split" && this.selectedId) this.router().navTo("tickets", { "?query": this.list.query({ ...this.list.state, mode }) }, true);
+		else this.list.set({ mode });
 	}
-	onSearch(event: SearchField$SearchEvent) { this.json("filter").setProperty("/q", event.getParameter("query") ?? ""); this.onFilterChange(); }
-	onResetFilter() { this.router().navTo("tickets", {}, true); }
-
-	private applyFilter() {
-		const { q, view, type, sort } = this.json("filter").getData() as Record<string, string>;
-		const eq = (path: string, value: unknown) => new Filter(path, FilterOperator.EQ, value);
-		const open = FINAL.map((s) => new Filter("Status", FilterOperator.NE, s));
-		const filters: Record<string, Filter[]> = {
-			open, all: [], waiting: [eq("Status", "waiting")], approval: [eq("Status", "approval")], resolved: [eq("Status", "resolved")],
-			...(this.internal ? {
-				mine: [...open, eq("AssigneeID", this.session().id)], unassigned: [...open, eq("AssigneeID", null)], unanswered: [...open, eq("Unanswered", true)],
-				overdue: [new Filter("DueAt", FilterOperator.LT, new Date().toISOString())]
-			} : {})
-		};
-		const binding = this.listBinding();
-		binding.changeParameters({ $search: q.trim() || undefined });
-		binding.filter([...(filters[view] ?? open), ...(type === "all" ? [] : [eq("Type", type)])]);
-		// Ohne laufende Frist ans Ende: absteigend sortiert der Server leere Werte nach hinten, aufsteigend nach vorn
-		if (sort === "DueAt" && this.internal && view !== "overdue") binding.filter([...(filters[view] ?? open), ...(type === "all" ? [] : [eq("Type", type)]), new Filter("DueAt", FilterOperator.NE, null)]);
-		binding.sort(new Sorter(sort === "DueAt" && !this.internal ? "CreatedAt" : sort, sort === "CreatedAt" || sort === "UpdatedAt"));
-		if (binding.isSuspended()) binding.resume();
-		else binding.refresh();
+	private showMode(state: State) {
+		const table = this.byId("table") as Table;
+		const split = state.mode === "split";
+		if (!!this.selectedId !== this.narrowed) this.list.showBar(!this.selectedId);
+		this.narrowed = !!this.selectedId;
+		table.setMode(this.may("ticket.write") && !this.selectedId ? "MultiSelect" : "None");
+		if (this.selectedId) table.getColumns().forEach((c) => c.setVisible(["title", "status"].includes(c.data("key") as string)));
+		// Zwei Spalten passen auch in die schmale Liste; feste Breite verhindert das Umbrechen unter den Betreff
+		table.setContextualWidth(this.selectedId ? "Desktop" : "Auto");
+		this.json("filter").setProperty("/selected", 0);
+		table.removeSelections(true);
+		if (state.mode === "board") {
+			this.board ??= new TicketBoard(this, this.byId("board") as HBox, this.internal);
+			this.board.load(this.list.filters(), this.list.order(), this.list.search());
+		} else if (split) this.markSelected();
 	}
-	private listBinding() { return (this.byId("table") as Table).getBinding("items") as ODataListBinding; }
+	onUpdateFinished() { this.list.updateCount(); this.markSelected(); }
+	private markSelected() {
+		for (const item of (this.byId("table") as Table).getItems()) {
+			const context = item.getBindingContext() as Context | undefined; // Gruppenköpfe haben keinen Eintrag
+			item.setProperty("navigated", !!this.selectedId && context?.getProperty("ID") === this.selectedId);
+		}
+	}
 	onDataReceived(event: ODataListBinding$DataReceivedEvent) {
 		const error = event.getParameter("error");
-		if (error) this.showError(error);
-		this.updateCount();
+		if (error) { this.showError(error); return; }
+		this.list.updateCount();
+		// Zwei-Spalten-Ansicht ohne Auswahl: am großen Bildschirm gleich den ersten Vorgang zeigen
+		if (this.list.state.mode !== "split" || this.selectedId || this.deskIsNarrow()) return;
+		const first = this.list.binding().getCurrentContexts()[0];
+		if (first) this.openTicket(first.getProperty("ID") as string, true);
 	}
-	updateCount() { this.json("filter").setProperty("/count", this.listBinding().getCount() ?? 0); }
-	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("ticket", { id: event.getSource().getBindingContext()!.getProperty("ID") as string }); }
+	onOpen(event: ListItemBase$PressEvent) { this.openTicket((event.getSource().getBindingContext() as Context).getProperty("ID") as string); }
+	openTicket(id: string, replace = false) {
+		if (this.list.state.mode === "split") this.router().navTo("ticketSplit", { id, "?query": this.list.query() }, replace);
+		else this.router().navTo("ticket", { id });
+	}
+	private deskIsNarrow() { return (this.getOwnerComponent()!.getModel("desk") as JSONModel).getProperty("/narrow") as boolean; }
+	/** Das ausgeblendete Board aktualisiert sich weiter, zählt dann aber nicht mit. */
+	setCount(count: number) { if (this.json("filter").getProperty("/mode") === "board") this.json("filter").setProperty("/count", count); }
+
 	onCreate() { void this.openTicketForm(); }
-	protected ticketSaved(id: string) { this.router().navTo("ticket", { id }); }
+	protected ticketSaved(id: string) { this.openTicket(id); }
+
+	// ── Status am Board ──
+	/** Fragt den Server nach erlaubten Wechseln: die Regeln stehen nur dort. */
+	async transitions(id: string) { return (await request<{ value: string[] }>("GET", `/api/v1/tickets/${id}/transitions`)).value; }
+	transitionLabel(from: string, to: string) { return this.actionLabel(from, to); }
+	moveTicket(ticket: TicketRef, to: string) { this.startStatus(ticket, to); }
+	protected ticketChanged() { this.board?.refresh(); this.list.refresh(); return Promise.resolve(); }
+
+	// ── Mehrfachaktionen ──
+	onSelection() { this.json("filter").setProperty("/selected", (this.byId("table") as Table).getSelectedContexts().length); }
+	async onBulk(event: Button$PressEvent) {
+		const kind = event.getSource().data("kind") as string;
+		await this.run(async () => {
+			const options = kind === "assign" ? await this.active("Agents?$select=ID,DisplayName,Active") : kind === "category" ? await this.active("TicketCategories?$select=ID,Name,Active") : [];
+			this.setJson("bulkForm", { kind, options, value: kind === "assign" ? this.session().id : "", Impact: "3", Urgency: "3", title: this.text(kind === "assign" ? "tk.assign" : kind === "category" ? "tk.setCategory" : "tk.setPriority"), count: this.json("filter").getProperty("/selected") as number });
+			await this.openDialog("TicketBulk");
+		});
+	}
+	/** Vorschau; verbindlich rechnet der Server mit derselben Matrix */
+	priorityFrom(impact: string, urgency: string) { return impact && urgency ? this.formatter.priority.call(this, Math.min(4, Number(impact) + Number(urgency) - 1)) : ""; }
+	private async active(url: string) {
+		const { value } = await request<Named>("GET", `/odata/v4/${url}`);
+		return [{ key: "", text: "–" }, ...value.filter((x) => x.Active).map((x) => ({ key: x.ID, text: x.Name ?? x.DisplayName! }))];
+	}
+	async onRunBulk() {
+		const f = this.json("bulkForm").getData() as Record<string, string>;
+		const body = f.kind === "assign" ? { AssigneeID: f.value || null } : f.kind === "category" ? { CategoryID: f.value || null } : { Impact: Number(f.Impact), Urgency: Number(f.Urgency) };
+		const table = this.byId("table") as Table;
+		const items = (table.getSelectedContexts() as Context[]).map((c) => ({ id: c.getProperty("ID") as string, label: `${c.getProperty("Number") as string} ${c.getProperty("Title") as string}`, etag: c.getProperty("@odata.etag") as string }));
+		(this.byId("ticketBulk") as Dialog).close();
+		await runBulk(this, f.title, items, (item) => request("PATCH", `/odata/v4/Tickets(${item.id})`, body, { "If-Match": item.etag }));
+		table.removeSelections(true);
+		this.onSelection();
+		this.list.refresh();
+	}
 }

@@ -1,57 +1,79 @@
-<mvc:View controllerName="nexora.web.controller.Home" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<mvc:View controllerName="nexora.web.controller.Home" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<f:DynamicPage id="page">
-		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>home}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>home}" level="H1"/></f:heading>
+				<f:snappedContent><Text text="{home>/subtitle}"/></f:snappedContent>
+				<f:expandedContent><Text text="{home>/subtitle}"/></f:expandedContent>
+				<f:actions>
+					<Button id="report" text="{i18n>createTicket}" type="Emphasized" press=".onReport" visible="{= !!${session>/can/ticket_create} }"/>
+					<Button id="arrange" icon="sap-icon://action-settings" type="Transparent" tooltip="{i18n>hm.arrange}" press=".onArrange"/>
+					<Button id="refresh" icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>hm.refresh}" press=".onRefresh"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
 		<f:content>
-			<VBox renderType="Bare" class="nxStack">
-			<HBox wrap="Wrap" class="nxTiles" visible="{= !!${session>/can/ticket_read} }">
-				<GenericTile header="{i18n>ticketTile.mine}" press=".onTicketTile" app:view="mine" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/can/ticket_internal} }">
-					<TileContent><NumericContent value="{home>/tickets/mine}" withMargin="false" truncateValueTo="8"/></TileContent>
-				</GenericTile>
-				<GenericTile header="{i18n>ticketTile.unassigned}" press=".onTicketTile" app:view="unassigned" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/can/ticket_internal} }">
-					<TileContent><NumericContent value="{home>/tickets/unassigned}" withMargin="false" truncateValueTo="8"/></TileContent>
-				</GenericTile>
-				<GenericTile header="{i18n>ticketTile.overdue}" press=".onTicketTile" app:view="overdue" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/can/ticket_internal} }">
-					<TileContent><NumericContent value="{home>/tickets/overdue}" withMargin="false" truncateValueTo="8" valueColor="{= ${home>/tickets/overdue} > 0 ? 'Error' : 'Neutral' }"/></TileContent>
-				</GenericTile>
-				<GenericTile header="{i18n>ticketTile.unanswered}" press=".onTicketTile" app:view="unanswered" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/can/ticket_internal} }">
-					<TileContent><NumericContent value="{home>/tickets/unanswered}" withMargin="false" truncateValueTo="8"/></TileContent>
-				</GenericTile>
-				<GenericTile header="{i18n>ticketTile.open}" press=".onTicketTile" app:view="open" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/external} }">
-					<TileContent><NumericContent value="{home>/tickets/open}" withMargin="false" truncateValueTo="8"/></TileContent>
-				</GenericTile>
-				<GenericTile header="{i18n>ticketTile.resolved}" press=".onTicketTile" app:view="resolved" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/external} }">
-					<TileContent><NumericContent value="{home>/tickets/resolved}" withMargin="false" truncateValueTo="8"/></TileContent>
-				</GenericTile>
-				<GenericTile header="{i18n>ticketTile.approval}" press=".onTicketTile" app:view="approval" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/external} &amp;&amp; !!${session>/can/ticket_approve} }">
-					<TileContent><NumericContent value="{home>/tickets/approval}" withMargin="false" truncateValueTo="8"/></TileContent>
-				</GenericTile>
-			</HBox>
-			<Button id="report" text="{i18n>createTicket}" type="Emphasized" press=".onReport" visible="{= !!${session>/external} &amp;&amp; !!${session>/can/ticket_create} }" class="sapUiSmallMarginBottom"/>
-			<HBox wrap="Wrap" class="nxTiles" visible="{= !${session>/external} }">
-				<GenericTile header="{i18n>customers}" press=".onTile" app:view="customers" frameType="OneByHalf" class="sapUiTinyMarginEnd">
-					<TileContent><NumericContent value="{home>/counts/customers}" withMargin="false" truncateValueTo="8"/></TileContent>
-				</GenericTile>
-				<GenericTile header="{i18n>prospects}" press=".onTile" app:view="prospects" frameType="OneByHalf" class="sapUiTinyMarginEnd">
-					<TileContent><NumericContent value="{home>/counts/prospects}" withMargin="false" truncateValueTo="8"/></TileContent>
-				</GenericTile>
-				<GenericTile header="{i18n>suppliers}" press=".onTile" app:view="suppliers" frameType="OneByHalf" class="sapUiTinyMarginEnd">
-					<TileContent><NumericContent value="{home>/counts/suppliers}" withMargin="false" truncateValueTo="8"/></TileContent>
-				</GenericTile>
-			</HBox>
-			<MessageStrip visible="{= ${home>/counts/withoutBillingAddress} > 0 &amp;&amp; !${session>/external} }" type="Information" showIcon="true" class="sapUiSmallMarginBottom"
-				text="{i18n>withoutBillingAddress}: {home>/counts/withoutBillingAddress}"/>
-			<FlexBox wrap="Wrap" class="nxTiles" visible="{= !${session>/external} }">
-				<List items="{path: 'home>/favorites', templateShareable: false}" noDataText="{i18n>noFavorites}" busy="{home>/loading}">
-					<headerToolbar><Toolbar><Title text="{i18n>favorites}" level="H2"/></Toolbar></headerToolbar>
-					<layoutData><FlexItemData growFactor="1" baseSize="20rem"/></layoutData>
-					<StandardListItem title="{home>name}" info="{home>number}" type="Navigation" press=".onOpen"/>
-				</List>
-				<List items="{path: 'home>/recent', templateShareable: false}" noDataText="{i18n>noRecent}" busy="{home>/loading}">
-					<headerToolbar><Toolbar><Title text="{i18n>recent}" level="H2"/></Toolbar></headerToolbar>
-					<layoutData><FlexItemData growFactor="1" baseSize="20rem"/></layoutData>
-					<StandardListItem title="{home>name}" info="{home>number}" type="Navigation" press=".onOpen"/>
-				</List>
-			</FlexBox>
+			<VBox renderType="Bare" class="nxStack" busy="{home>/loading}" busyIndicatorDelay="400">
+				<MessageStrip type="Error" showIcon="true" visible="{= !!${home>/failed} }" text="{i18n>hm.failed}"/>
+				<MessageStrip visible="{= ${home>/withoutBilling} > 0 }" type="Information" showIcon="true" text="{i18n>withoutBillingAddress}: {home>/withoutBilling}"/>
+				<FlexBox id="kpis" class="nxKpis" renderType="Bare" visible="{= ${home>/kpis}.length > 0 }" items="{path: 'home>/kpis', templateShareable: false}">
+					<nx:Kpi label="{home>label}" value="{home>value}" hint="{home>hint}" state="{home>state}" press=".onKpi"/>
+				</FlexBox>
+				<VBox id="cards" renderType="Bare" class="nxCockpit">
+					<VBox id="card-due" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>hm.section.due}" level="H2"/><Button text="{i18n>hm.all}" type="Transparent" press=".onAll" app:to="tickets open DueAt"/></HBox>
+						<List items="{path: 'home>/due', templateShareable: false}" noDataText="{i18n>hm.noDue}" showSeparators="Inner"><StandardListItem title="{home>title}" description="{parts: ['home>number', 'home>partner', 'home>assignee'], formatter: '.facts'}" info="{parts: ['home>dueAt', 'home>status'], formatter: '.formatter.due'}" infoState="{path: 'home>dueAt', formatter: '.formatter.dueState'}" type="Navigation" press=".onOpenTicket"/></List>
+					</VBox>
+					<VBox id="card-waiting" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>hm.section.waiting}" level="H2"/></HBox>
+						<List items="{path: 'home>/waiting', templateShareable: false}" noDataText="{i18n>hm.noWaiting}" showSeparators="Inner"><StandardListItem title="{home>title}" description="{parts: ['home>number', 'home>partner'], formatter: '.waitingFacts'}" info="{path: 'home>reason', formatter: '.reason'}" infoState="{path: 'home>reason', formatter: '.reasonState'}" type="Navigation" press=".onOpenTicket"/></List>
+					</VBox>
+					<VBox id="card-latest" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>hm.section.latest}" level="H2"/><Button text="{i18n>hm.all}" type="Transparent" press=".onAll" app:to="tickets open"/></HBox>
+						<List items="{path: 'home>/latest', templateShareable: false}" noDataText="{i18n>noTickets}" showSeparators="Inner"><StandardListItem title="{home>title}" description="{home>number}" info="{parts: ['home>status', 'home>waitReason'], formatter: '.formatter.ticketStatus'}" infoState="{path: 'home>status', formatter: '.formatter.ticketStatusState'}" type="Navigation" press=".onOpenTicket"/></List>
+					</VBox>
+					<VBox id="card-flow" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{home>/flowTitle}" level="H2"/></HBox>
+						<Text class="nxMuted" text="{home>/flowSummary}"/>
+						<nx:DayBars days="{home>/days}" series="{home>/series}" caption="{home>/flowTitle}" dayHeader="{i18n>hm.day}" tableText="{i18n>hm.asTable}"/>
+					</VBox>
+					<VBox id="card-backlog" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>hm.section.backlog}" level="H2"/></HBox>
+						<nx:BarList rows="{home>/backlogRows}" visible="{= ${home>/backlogRows/length} > 0 }" caption="{i18n>hm.section.backlog}" rowHeader="{i18n>hm.age}" endHeader="{i18n>hm.total}"/>
+						<Text class="nxMuted" text="{i18n>hm.noOpen}" visible="{= ${home>/backlogRows/length} === 0 }"/>
+					</VBox>
+					<VBox id="card-sla" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{home>/slaTitle}" level="H2"/></HBox>
+						<nx:BarList rows="{home>/slaRows}" share="true" visible="{= ${home>/slaRows/length} > 0 }" caption="{home>/slaTitle}" rowHeader="{i18n>slaTarget}" endHeader="{i18n>hm.met}"/>
+						<Text class="nxMuted" text="{= ${home>/slaRows/length} > 0 ? ${i18n>hm.slaHint} : ${i18n>hm.noSla} }"/>
+					</VBox>
+					<VBox id="card-workload" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>hm.section.workload}" level="H2"/></HBox>
+						<nx:BarList rows="{home>/workloadRows}" visible="{= ${home>/workloadRows/length} > 0 }" caption="{i18n>hm.section.workload}" rowHeader="{i18n>assignee}" endHeader="{i18n>hm.total}" rowPress=".onWorkload"/>
+						<Text class="nxMuted" text="{i18n>hm.noOpen}" visible="{= ${home>/workloadRows/length} === 0 }"/>
+					</VBox>
+					<VBox id="card-expiring" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{home>/expiringTitle}" level="H2"/><Button text="{i18n>hm.all}" type="Transparent" press=".onAll" app:to="assets expiring"/></HBox>
+						<List items="{path: 'home>/expiring', templateShareable: false}" noDataText="{i18n>hm.noExpiring}" showSeparators="Inner"><StandardListItem title="{home>name}" description="{parts: ['home>kind', 'home>day', 'home>partner'], formatter: '.expiryText'}" info="{path: 'home>days', formatter: '.expiryLeft'}" infoState="{path: 'home>days', formatter: '.expiryState'}" type="Navigation" press=".onOpenAsset"/></List>
+					</VBox>
+					<VBox id="card-activity" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>hm.section.activity}" level="H2"/></HBox>
+						<List items="{path: 'home>/activity', templateShareable: false}" noDataText="{i18n>hm.noActivity}" showSeparators="Inner"><StandardListItem icon="{path: 'home>kind', formatter: '.activityIcon'}" title="{home>title}" description="{parts: ['home>kind', 'home>actor', 'home>at', 'home>number'], formatter: '.activityText'}" type="Navigation" press=".onOpenTicket"/></List>
+					</VBox>
+					<VBox id="card-partners" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>partners}" level="H2"/></HBox>
+						<FlexBox renderType="Bare" class="nxKpis" items="{path: 'home>/partners', templateShareable: false}"><nx:Kpi label="{home>label}" value="{home>value}" press=".onKpi"/></FlexBox>
+					</VBox>
+					<VBox id="card-favorites" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>favorites}" level="H2"/></HBox>
+						<List items="{path: 'home>/favorites', templateShareable: false}" noDataText="{i18n>noFavorites}" showSeparators="Inner"><StandardListItem title="{home>name}" info="{home>number}" type="Navigation" press=".onOpen"/></List>
+					</VBox>
+					<VBox id="card-recent" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>recent}" level="H2"/></HBox>
+						<List items="{path: 'home>/recent', templateShareable: false}" noDataText="{i18n>noRecent}" showSeparators="Inner"><StandardListItem title="{home>name}" info="{home>number}" type="Navigation" press=".onOpen"/></List>
+					</VBox>
+				</VBox>
+				<Text class="nxMuted" text="{home>/stand}"/>
 			</VBox>
 		</f:content>
 	</f:DynamicPage>

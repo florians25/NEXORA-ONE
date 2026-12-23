@@ -3,7 +3,7 @@
 	<uxap:ObjectPageSection titleUppercase="false" title="{i18n>linkedTickets}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 		<Table id="tickets" autoPopinMode="true" growing="true" noDataText="{i18n>noLinkedTickets}" items="{path: 'TicketLinks', parameters: {$$ownRequest: true}, templateShareable: false}">
 			<columns><Column importance="High" width="9rem"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>assetTicketTitle}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>status}"/></Column></columns>
-			<items><ColumnListItem><Text text="{Ticket/Number}"/><Text text="{Ticket/Title}"/><Text text="{path: 'Ticket/Status', formatter: '.formatter.status'}"/></ColumnListItem></items>
+			<items><ColumnListItem type="Navigation" press=".onOpenTicket"><Text text="{Ticket/Number}"/><Text text="{Ticket/Title}"/><ObjectStatus text="{path: 'Ticket/Status', formatter: '.formatter.ticketStatus'}" state="{path: 'Ticket/Status', formatter: '.formatter.ticketStatusState'}"/><customData><core:CustomData key="ref" value="{Ticket/ID}"/></customData></ColumnListItem></items>
 		</Table>
 	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 </core:FragmentDefinition>

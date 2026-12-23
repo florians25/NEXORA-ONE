@@ -792,6 +792,318 @@
         }
       }
     },
+    "/api/v1/cockpit": {
+      "get": {
+        "summary": "Startseite: Kennzahlen und Listen passend zu den Rechten; Externe nur eigene Daten",
+        "tags": [
+          "workspace"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/partners/{id}/summary": {
+      "get": {
+        "summary": "Kennzahlen eines Geschäftspartners für den Kopf der Kundenakte",
+        "tags": [
+          "workspace"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/timeline": {
+      "get": {
+        "summary": "Wechsel von Status und Priorität aus dem Änderungsprotokoll; Zuständigkeit nur intern",
+        "tags": [
+          "tickets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/configuration-items/{id}/map": {
+      "get": {
+        "summary": "Umfeld eines Geräts: Nachbarn bis zwei Schritte entfernt, höchstens 40",
+        "tags": [
+          "cmdb"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/views": {
+      "get": {
+        "summary": "Eigene und geteilte Ansichten einer Liste samt persönlichem Standard",
+        "tags": [
+          "workspace"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z-]{0,39}$"
+            },
+            "in": "query",
+            "name": "list",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Ansicht speichern",
+        "tags": [
+          "workspace"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "shared",
+                  "state",
+                  "list"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "shared": {
+                    "type": "boolean",
+                    "description": "für das interne Team sichtbar; nicht für Externe"
+                  },
+                  "state": {
+                    "type": "object",
+                    "maxProperties": 40,
+                    "propertyNames": {
+                      "maxLength": 40
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 1000
+                    },
+                    "description": "URL-Parameter der Liste"
+                  },
+                  "list": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z-]{0,39}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/views/{id}": {
+      "put": {
+        "summary": "Eigene Ansicht ändern; verlangt If-Match",
+        "tags": [
+          "workspace"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "shared",
+                  "state"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "shared": {
+                    "type": "boolean",
+                    "description": "für das interne Team sichtbar; nicht für Externe"
+                  },
+                  "state": {
+                    "type": "object",
+                    "maxProperties": 40,
+                    "propertyNames": {
+                      "maxLength": 40
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 1000
+                    },
+                    "description": "URL-Parameter der Liste"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Eigene Ansicht löschen, geteilte auch mit dem Recht tenant.write; verlangt If-Match",
+        "tags": [
+          "workspace"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/preferences/{key}": {
+      "get": {
+        "summary": "Persönliche Einstellung lesen",
+        "tags": [
+          "workspace"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-z][a-z-]*(:[a-z][a-z-]*)?$"
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Persönliche Einstellung speichern",
+        "tags": [
+          "workspace"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "value"
+                ],
+                "properties": {
+                  "value": {}
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "pattern": "^[a-z][a-z-]*(:[a-z][a-z-]*)?$"
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/tickets/{id}/transitions": {
       "get": {
         "summary": "Für den Aufrufer erlaubte Statuswechsel",

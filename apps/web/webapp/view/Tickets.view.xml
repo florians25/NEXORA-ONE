@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.Tickets" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+<mvc:View controllerName="nexora.web.controller.Tickets" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<f:DynamicPage id="page">
 		<f:dependents><core:CommandExecution command="Create" execute=".onCreate" enabled="{= !!${session>/can/ticket_create} }"/></f:dependents>
 		<f:title>
@@ -7,38 +7,52 @@
 				<f:actions><Button id="create" text="{i18n>createTicket}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/ticket_create} }"/></f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
-		<f:header>
-			<f:DynamicPageHeader pinnable="false">
-				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
-					<VBox><Label text="{i18n>search}" labelFor="search"/><SearchField id="search" value="{filter>/q}" search=".onSearch" width="18rem"/></VBox>
-					<VBox><Label text="{i18n>ticketView}" labelFor="view"/><Select id="view" selectedKey="{filter>/view}" change=".onFilterChange" items="{path: 'filter>/views', templateShareable: false}"><core:Item key="{filter>key}" text="{filter>text}"/></Select></VBox>
-					<VBox><Label text="{i18n>ticketType}" labelFor="type"/><Select id="type" selectedKey="{filter>/type}" change=".onFilterChange"><core:Item key="all" text="{i18n>view.all}"/><core:Item key="incident" text="{i18n>ticketType.incident}"/><core:Item key="request" text="{i18n>ticketType.request}"/></Select></VBox>
-					<VBox><Label text="{i18n>sortBy}" labelFor="sort"/><Select id="sort" selectedKey="{filter>/sort}" change=".onFilterChange" items="{path: 'filter>/sorts', templateShareable: false}"><core:Item key="{filter>key}" text="{filter>text}"/></Select></VBox>
-					<Button text="{i18n>resetFilter}" type="Transparent" press=".onResetFilter"/>
-				</FlexBox>
-			</f:DynamicPageHeader>
-		</f:header>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/></f:DynamicPageHeader></f:header>
 		<f:content>
-			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>noTickets}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
-				items="{path: '/Tickets', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
-				<headerToolbar><Toolbar><Title id="tableTitle" text="{i18n>tickets} ({filter>/count})" level="H2"/></Toolbar></headerToolbar>
-				<columns>
-					<Column importance="High" autoPopinWidth="18"><Text text="{i18n>ticketTitle}"/></Column>
-					<Column importance="Medium" autoPopinWidth="12"><Text text="{i18n>customer}"/></Column>
-					<Column importance="High" width="7rem"><Text text="{i18n>priority}"/></Column>
-					<Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column>
-					<Column importance="Low" width="9rem"><Text text="{i18n>reportedAt}"/></Column>
-				</columns>
-				<items>
-					<ColumnListItem type="Navigation" press=".onOpen">
-						<ObjectIdentifier title="{Title}" text="{Number}"/>
-						<Text text="{Partner/Name}"/>
-						<ObjectStatus text="{path: 'Priority', targetType: 'any', formatter: '.formatter.priority'}" state="{path: 'Priority', targetType: 'any', formatter: '.formatter.priorityState'}"/>
-						<ObjectStatus text="{parts: ['Status', 'WaitReason'], formatter: '.formatter.ticketStatus'}" state="{path: 'Status', formatter: '.formatter.ticketStatusState'}"/>
-						<Text text="{path: 'CreatedAt', targetType: 'any', formatter: '.formatter.dateTime'}"/>
-					</ColumnListItem>
-				</items>
-			</Table>
+			<VBox renderType="Bare">
+				<OverflowToolbar id="toolbar" design="Transparent">
+					<Title id="tableTitle" text="{i18n>tickets} ({filter>/count})" level="H2"/>
+					<Text id="selectedText" text="{= ${filter>/selected} + ' ' + ${i18n>ls.selected} }" visible="{= ${filter>/selected} > 0 }"/>
+					<Button id="bulkAssign" text="{i18n>tk.assign}" press=".onBulk" app:kind="assign" visible="{= ${filter>/selected} > 0 }"/>
+					<Button id="bulkCategory" text="{i18n>tk.setCategory}" press=".onBulk" app:kind="category" visible="{= ${filter>/selected} > 0 }"/>
+					<Button id="bulkPriority" text="{i18n>tk.setPriority}" press=".onBulk" app:kind="priority" visible="{= ${filter>/selected} > 0 }"/>
+					<ToolbarSpacer/>
+					<core:InvisibleText id="modeLabel" text="{i18n>tk.mode}"/>
+					<SegmentedButton id="mode" ariaLabelledBy="modeLabel" selectedKey="{filter>/mode}" selectionChange=".onMode">
+						<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+						<items><SegmentedButtonItem key="table" icon="sap-icon://table-view" tooltip="{i18n>tk.modeTable}"/><SegmentedButtonItem key="board" icon="sap-icon://screen-split-three" tooltip="{i18n>tk.modeBoard}"/><SegmentedButtonItem key="split" icon="sap-icon://screen-split-one" tooltip="{i18n>tk.modeSplit}"/></items>
+					</SegmentedButton>
+				</OverflowToolbar>
+				<Table id="table" visible="{= ${filter>/mode} !== 'board' }" growing="true" growingThreshold="50" sticky="ColumnHeaders" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>noTickets}"
+					updateFinished=".onUpdateFinished" selectionChange=".onSelection" ariaLabelledBy="tableTitle"
+					items="{path: '/Tickets', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+					<columns>
+						<Column importance="High" autoPopinWidth="13" app:key="title"><Text text="{i18n>ticketTitle}"/></Column>
+						<Column importance="Medium" autoPopinWidth="9" app:key="partner"><Text text="{i18n>customer}"/></Column>
+						<Column importance="High" width="6.5rem" app:key="priority"><Text text="{i18n>priority}"/></Column>
+						<Column importance="High" width="9rem" app:key="status"><Text text="{i18n>status}"/></Column>
+						<Column importance="Low" width="8.5rem" app:key="created"><Text text="{i18n>reportedAt}"/></Column>
+						<Column importance="Low" width="7rem" app:key="type" visible="false"><Text text="{i18n>ticketType}"/></Column>
+						<Column importance="Low" width="10rem" app:key="site" visible="false"><Text text="{i18n>site}"/></Column>
+						<Column importance="Low" width="10rem" app:key="reporter" visible="false"><Text text="{i18n>tk.reporter}"/></Column>
+						<Column importance="Low" width="9rem" app:key="updated" visible="false"><Text text="{i18n>sort.UpdatedAt}"/></Column>
+					</columns>
+					<items>
+						<ColumnListItem type="Navigation" press=".onOpen">
+							<ObjectIdentifier title="{Title}" text="{Number}"/>
+							<Text text="{Partner/Name}"/>
+							<ObjectStatus text="{path: 'Priority', targetType: 'any', formatter: '.formatter.priority'}" state="{path: 'Priority', targetType: 'any', formatter: '.formatter.priorityState'}"/>
+							<ObjectStatus text="{parts: ['Status', 'WaitReason'], formatter: '.formatter.ticketStatus'}" state="{path: 'Status', formatter: '.formatter.ticketStatusState'}"/>
+							<Text text="{path: 'CreatedAt', targetType: 'any', formatter: '.formatter.dateTime'}"/>
+							<Text text="{path: 'Type', formatter: '.formatter.ticketType'}"/>
+							<Text text="{Site/Name}"/>
+							<Text text="{CreatedByName}"/>
+							<Text text="{path: 'UpdatedAt', targetType: 'any', formatter: '.formatter.dateTime'}"/>
+						</ColumnListItem>
+					</items>
+				</Table>
+				<HBox id="board" class="nxBoard" visible="{= ${filter>/mode} === 'board' }" renderType="Bare" alignItems="Start"/>
+			</VBox>
 		</f:content>
 	</f:DynamicPage>
 </mvc:View>

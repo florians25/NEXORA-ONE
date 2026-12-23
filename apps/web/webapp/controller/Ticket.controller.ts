@@ -1,35 +1,60 @@
+import type Button from "sap/m/Button";
 import type { Button$PressEvent } from "sap/m/Button";
-import type Dialog from "sap/m/Dialog";
-import MessageBox from "sap/m/MessageBox";
+import CustomListItem from "sap/m/CustomListItem";
+import FeedListItem from "sap/m/FeedListItem";
+import HBox from "sap/m/HBox";
+import type { ListBase$DeleteEvent } from "sap/m/ListBase";
+import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import MessageToast from "sap/m/MessageToast";
+import type Popover from "sap/m/Popover";
+import type SelectDialog from "sap/m/SelectDialog";
+import type { SelectDialog$ConfirmEvent, SelectDialog$SearchEvent } from "sap/m/SelectDialog";
+import Text from "sap/m/Text";
+import type TextArea from "sap/m/TextArea";
+import Icon from "sap/ui/core/Icon";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
+import type Context from "sap/ui/model/Context";
+import type JSONModel from "sap/ui/model/json/JSONModel";
+import type VBox from "sap/m/VBox";
 import type { Ticket as TicketData } from "../model/types";
 import { ApiError, request } from "../service/Api";
-import TicketFormController from "./TicketFormController";
+import { type Draft, readDraft, writeDraft } from "../service/drafts";
+import TicketActions from "./TicketActions";
 
+const O = "/odata/v4";
 const FINAL = ["closed", "rejected", "cancelled"];
-/** Diese Wechsel brauchen keine weiteren Angaben. */
-const DIRECT = ["in_progress", "approval", "closed"];
+const EMPTY = (): Draft => ({ Body: "", Visibility: "public" });
+
+interface Change<T> { old: T; new: T }
+interface TimelineEvent { at: string; actor: string; status: Change<string> | null; waitReason: string | null; priority: Change<number> | null; assignee?: { new: string | null } }
+interface Message { CreatedAt: string; AuthorName: string; Body: string; Visibility: string; FromCustomer: boolean }
+interface Entry { at: string; actor: string; text: string; kind: "message" | "note" | "event"; info: string; icon: string }
+type Loaded = TicketData & { state: string; events: Entry[]; all: Entry[]; show: string; editable?: boolean; assignable?: boolean; CreatedAt: string; CreatedByName: string; Messages: Message[] };
 
 /**
  * @namespace nexora.web.controller
  */
-export default class Ticket extends TicketFormController {
+export default class Ticket extends TicketActions {
 	private ticketId = "";
+	private help: Promise<Popover> | undefined;
+	private picker: Promise<SelectDialog> | undefined;
 
 	onInit() {
 		this.setJson("t", { state: "loading" });
-		this.setJson("reply", { Body: "", Visibility: "public" });
+		this.setJson("reply", EMPTY());
 		this.setJson("change", {});
-		this.router().getRoute("ticket")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
-			const { id } = event.getParameter("arguments") as { id: string };
-			if (id !== this.ticketId) {
-				this.json("t").setData({ state: "loading" });
-				this.json("reply").setData({ Body: "", Visibility: "public" });
-			}
-			this.ticketId = id;
-			void this.load();
-		});
+		this.setJson("picker", { value: [] });
+		for (const route of ["ticket", "ticketSplit"])
+			this.router().getRoute(route)!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
+				const { id } = event.getParameter("arguments") as { id: string };
+				if (id !== this.ticketId) {
+					this.json("t").setData({ state: "loading" });
+					const draft = readDraft(this.session().id, id) ?? EMPTY();
+					this.setReply(draft.Visibility === "internal" && !this.may("ticket.internal") ? EMPTY() : draft);
+				}
+				this.ticketId = id;
+				void this.load();
+			});
 	}
 
 	/** Lädt über JSON statt Bindung: welche Verknüpfungen erlaubt sind, hängt von den Rechten ab. */
@@ -37,82 +62,155 @@ export default class Ticket extends TicketFormController {
 		const id = this.ticketId;
 		if (!/^[0-9a-f-]{36}$/i.test(id)) { this.json("t").setData({ state: "missing" }); return; }
 		const internal = this.may("ticket.internal");
-		const expand = ["Partner($select=Name)", "Site($select=Name)", "Messages", "Request",
-			...(internal ? ["Assignee($select=DisplayName)", "Category($select=Name)", "Contact($select=FirstName,LastName,Phone)", "SlaClocks", "Incident"] : [])].join(",");
+		const expand = ["Partner($select=Name)", "Site($select=Name,Street,PostalCode,City,Country)", "Messages", "Request",
+			...(internal ? ["Assignee($select=DisplayName)", "Category($select=Name)", "Contact($select=FirstName,LastName,JobTitle,Phone,Mobile,Email)", "SlaClocks", "Incident"] : [])].join(",");
 		try {
-			const [ticket, transitions] = await Promise.all([
-				request<TicketData>("GET", `/odata/v4/Tickets(${id})?$expand=${expand}`),
-				request<{ etag: string; value: string[] }>("GET", `/api/v1/tickets/${id}/transitions`)
+			const [ticket, transitions, timeline, devices] = await Promise.all([
+				request<Loaded>("GET", `${O}/Tickets(${id})?$expand=${expand}`),
+				request<{ value: string[] }>("GET", `/api/v1/tickets/${id}/transitions`),
+				request<{ value: TimelineEvent[] }>("GET", `/api/v1/tickets/${id}/timeline`),
+				this.may("ci.read") ? request<{ value: object[] }>("GET", `${O}/Tickets(${id})/Items?$expand=Ci($select=ID,Name,Number,Type)`) : { value: [] }
 			]);
+			const others = await request<{ value: object[] }>("GET", `${O}/Tickets?${new URLSearchParams({
+				$select: "ID,Number,Title,Status,WaitReason", $top: "6", $orderby: "CreatedAt desc",
+				$filter: `PartnerID eq ${ticket.PartnerID} and ID ne ${id} and ${["resolved", ...FINAL].map((s) => `Status ne '${s}'`).join(" and ")}`
+			}).toString()}`);
 			if (id !== this.ticketId) return;
 			const final = FINAL.includes(ticket.Status);
+			const editable = !final && this.may("ticket.write");
+			const all = this.entries(ticket, timeline.value);
+			const show = (this.json("t").getProperty("/show") as string | undefined) ?? "all";
 			this.json("t").setData({
-				...ticket, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable: !final && this.may("ticket.write"),
+				...ticket, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable, assignable: editable && internal && ticket.AssigneeID !== this.session().id,
 				can: Object.fromEntries(transitions.value.map((s) => [s, true])),
-				labels: Object.fromEntries(transitions.value.map((s) => [s, this.actionLabel(ticket.Status, s)]))
+				labels: Object.fromEntries(transitions.value.map((s) => [s, this.actionLabel(ticket.Status, s)])),
+				devices: devices.value, others: others.value, all, events: [], show
 			});
+			this.onShow();
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("t").setData({ state: "missing" });
 			else this.showError(e);
 		}
 	}
-	private ticket() { return this.json("t").getData() as TicketData & { editable?: boolean }; }
-	private actionLabel(from: string, to: string) {
-		if (to === "in_progress") return this.text(from === "approval" ? "do.approve" : from === "resolved" ? "do.reopen" : from === "waiting" ? "do.continue" : "do.start");
-		if (this.session().external && (to === "closed" || to === "cancelled")) return this.text(to === "closed" ? "do.confirm" : "do.withdraw");
-		return this.text(`do.${to}`);
+	private ticket() { return this.json("t").getData() as Loaded; }
+
+	// ── Verlauf ──
+	private entries(ticket: Loaded, events: TimelineEvent[]): Entry[] {
+		const label = (prefix: string, value: string | number) => this.text(`${prefix}.${value}`);
+		const changes = events.map((e): Entry => ({
+			at: e.at, actor: e.actor, kind: "event", info: "", icon: e.status ? "sap-icon://process" : e.priority ? "sap-icon://flag" : "sap-icon://employee",
+			text: [
+				e.status && this.text("tk.evStatus", [label("ticketStatus", e.status.old), e.status.new === "waiting" && e.waitReason ? label("waiting", e.waitReason) : label("ticketStatus", e.status.new)]),
+				e.priority && this.text("tk.evPriority", [label("priority", e.priority.old), label("priority", e.priority.new)]),
+				e.assignee && this.text("tk.evAssignee", [e.assignee.new ?? this.text("unassigned")])
+			].filter(Boolean).join(" · ")
+		}));
+		const messages = ticket.Messages.map((m): Entry => ({
+			at: m.CreatedAt, actor: m.AuthorName, text: m.Body, kind: m.Visibility === "internal" ? "note" : "message", icon: "", info: this.formatter.messageKind.call(this, m.Visibility, m.FromCustomer)
+		}));
+		return [...changes, ...messages].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+			.concat({ at: ticket.CreatedAt, actor: ticket.CreatedByName, text: ticket.Description, kind: "message", icon: "", info: this.text("originalReport") });
+	}
+	onShow() {
+		const { show, all } = this.ticket();
+		this.json("t").setProperty("/events", all.filter((e) => show === "all" || (show === "notes" ? e.kind === "note" : e.kind !== "event")));
+	}
+	timelineItem(id: string, context: Context) {
+		const entry = context.getObject() as Entry;
+		const at = this.formatter.dateTime(entry.at);
+		// Text statt Bindung: Eingaben von Kunden dürfen nie als Bindungsausdruck gelesen werden
+		if (entry.kind === "event") {
+			const text = new Text();
+			text.setText(`${entry.text} (${[entry.actor, at].filter(Boolean).join(", ")})`);
+			return new CustomListItem(id, { content: [new HBox({ renderType: "Bare", alignItems: "Center", items: [new Icon({ src: entry.icon, decorative: true }), text] }).addStyleClass("nxEvent")] });
+		}
+		const item = new FeedListItem(id, { senderActive: false, showIcon: false, convertLinksToAnchorTags: "None", maxCharacters: 4000 });
+		item.setSender(entry.actor).setText(entry.text).setTimestamp(at).setInfo(entry.info);
+		return item.addStyleClass(entry.kind === "note" ? "nxFeed nxFeedNote" : "nxFeed");
 	}
 
-	onNavBack() { this.router().navTo("tickets"); }
+	// ── Anzeige ──
+	clockLabel(target: string | null, minutes: number | null) { return target ? `${this.formatter.slaTarget.call(this, target)} (${this.formatter.duration(minutes)})` : ""; }
+	siteAddress(street: string, postalCode: string, city: string, country: string) { return this.formatter.address(street ?? "", postalCode ?? "", city ?? "", country ?? "DE"); }
+	tel(phone: string | null) { return phone ? `tel:${phone.replace(/[^\d+]/g, "")}` : ""; }
+	mail(address: string | null, number: string, title: string) { return address ? `mailto:${encodeURIComponent(address).replace("%40", "@")}?subject=${encodeURIComponent(`${number} ${title}`)}` : ""; }
+
+	// ── Navigation ──
+	private listQuery() { return (this.getOwnerComponent()!.getModel("desk") as JSONModel).getProperty("/query") as Record<string, string>; }
+	onNavBack() { this.router().navTo("tickets", { "?query": this.listQuery() }); }
+	onFull() { this.router().navTo("ticket", { id: this.ticketId }); }
+	onCloseSplit() { const { mode: _split, ...query } = this.listQuery(); this.router().navTo("tickets", { "?query": query }); }
 	onOpenPartner() { this.router().navTo("partner", { id: this.ticket().PartnerID }); }
+	onOpenOther(event: ListItemBase$PressEvent) { this.router().navTo("ticket", { id: event.getSource().getBindingContext("t")!.getProperty("ID") as string }); }
+	onOpenDevice(event: ListItemBase$PressEvent) { this.router().navTo("asset", { id: event.getSource().getBindingContext("t")!.getProperty("Ci/ID") as string }); }
+	async onShortcuts(event: Button$PressEvent) {
+		const source = event.getSource() as Button;
+		(await (this.help ??= this.loadFragment({ name: "nexora.web.fragment.TicketShortcuts" }) as Promise<Popover>)).openBy(source);
+	}
+
+	// ── Bearbeiten und Status ──
 	onEdit() { if (this.ticket().editable) void this.openTicketForm(undefined, this.ticket()); }
-	protected ticketSaved() { void this.load(); }
-
-	/** Bei veraltetem Stand neu laden, statt etwas zu überschreiben, das niemand gesehen hat. */
-	private async act(action: () => Promise<unknown>, dialog?: Dialog): Promise<boolean> {
-		return this.run(async () => {
-			try { await action(); }
-			catch (e) {
-				if (e instanceof ApiError && (e.status === 412 || e.code === "TRANSITION_INVALID" || e.code === "TICKET_CLOSED")) await this.load();
-				throw e;
-			}
-		}, dialog);
+	protected ticketSaved() { void this.ticketChanged(); }
+	protected async ticketChanged() {
+		this.getOwnerComponent()!.getEventBus().publish("ticket", "changed");
+		await this.load();
 	}
-
-	onStatus(event: Button$PressEvent) {
-		const to = event.getSource().data("to") as string;
-		const from = this.ticket().Status;
-		const title = this.actionLabel(from, to);
-		if (DIRECT.includes(to) && !(from === "resolved" && to === "in_progress")) {
-			const go = () => void this.change({ status: to });
-			if (to === "closed") MessageBox.confirm(this.text("closeConfirm"), { actions: [title, MessageBox.Action.CANCEL], emphasizedAction: title, onClose: (a: string | null) => { if (a === title) go(); } });
-			else go();
-			return;
+	onStatus(event: Button$PressEvent) { this.startStatus(this.ticket(), event.getSource().data("to") as string); }
+	async onAssignMe() {
+		const { ID, assignable, "@odata.etag": etag } = this.ticket();
+		if (!assignable) return;
+		if (await this.act(ID, () => request("PATCH", `${O}/Tickets(${ID})`, { AssigneeID: this.session().id }, { "If-Match": etag! }))) {
+			MessageToast.show(this.text("tk.assignedMe"));
+			await this.ticketChanged();
 		}
-		this.json("change").setData({ status: to, title, waitReason: "customer", note: "", resolution: "", cause: "", incident: this.ticket().Type === "incident", noteRequired: to !== "waiting" });
-		void this.openDialog("TicketStatus");
-	}
-	async onSaveStatus() {
-		const { status, waitReason, note, resolution, cause, incident } = this.json("change").getData() as Record<string, string>;
-		const dialog = this.byId("ticketStatus") as Dialog;
-		const body = {
-			status, ...(status === "waiting" ? { waitReason } : {}),
-			...(status === "resolved" ? { resolution, ...(incident && cause.trim() ? { cause } : {}) } : note.trim() ? { note } : {})
-		};
-		if (await this.change(body, dialog)) dialog.close();
-	}
-	private async change(body: object, dialog?: Dialog) {
-		const done = await this.act(() => request("POST", `/api/v1/tickets/${this.ticketId}/status`, body, { "If-Match": this.ticket()["@odata.etag"]! }), dialog);
-		if (done) { MessageToast.show(this.text("saved")); await this.load(); }
-		return done;
 	}
 
+	// ── Antwort und Entwurf ──
+	private setReply(draft: Draft) {
+		this.json("reply").setData({ ...draft });
+		(this.byId("composer") as VBox).toggleStyleClass("nxNote", draft.Visibility === "internal");
+	}
+	onFocusReply() { (this.byId("reply") as TextArea).focus(); }
+	onDraft() {
+		const draft = this.json("reply").getData() as Draft;
+		(this.byId("composer") as VBox).toggleStyleClass("nxNote", draft.Visibility === "internal");
+		writeDraft(this.session().id, this.ticketId, draft);
+	}
+	onDiscardDraft() { this.setReply({ Body: "", Visibility: (this.json("reply").getData() as Draft).Visibility }); this.onDraft(); this.onFocusReply(); }
 	async onSend() {
-		const reply = this.json("reply").getData() as { Body: string; Visibility: string };
-		if (!reply.Body.trim()) return;
-		if (await this.act(() => request("POST", `/odata/v4/Tickets(${this.ticketId})/Messages`, reply))) {
-			this.json("reply").setProperty("/Body", "");
-			await this.load();
-		}
+		const id = this.ticketId;
+		const reply = { ...(this.json("reply").getData() as Draft) };
+		if (!reply.Body.trim() || !this.json("t").getProperty("/canReply")) return;
+		if (!(await this.act(id, () => request("POST", `${O}/Tickets(${id})/Messages`, reply)))) return;
+		writeDraft(this.session().id, id, EMPTY());
+		if (id === this.ticketId) this.json("reply").setProperty("/Body", "");
+		await this.ticketChanged();
+	}
+
+	// ── Geräte ──
+	async onAddDevice() {
+		await this.findDevices("");
+		(await (this.picker ??= this.loadFragment({ name: "nexora.web.fragment.TicketDevices" }) as Promise<SelectDialog>)).open("");
+	}
+	onSearchDevice(event: SelectDialog$SearchEvent) { void this.findDevices((event.getParameter("value") ?? "").trim()); }
+	private async findDevices(term: string) {
+		const { PartnerID } = this.ticket();
+		const linked = new Set((this.json("t").getProperty("/devices") as { CiID: string }[]).map((d) => d.CiID));
+		try {
+			const query = new URLSearchParams({ $select: "ID,Name,Number,Type", $filter: `PartnerID eq ${PartnerID}`, $top: "50", ...(term ? { $search: term } : {}) }).toString();
+			const { value } = await request<{ value: { ID: string }[] }>("GET", `${O}/ConfigurationItems?${query}`);
+			this.json("picker").setProperty("/value", value.filter((d) => !linked.has(d.ID)));
+		} catch (e) { this.showError(e); }
+	}
+	async onDevicesChosen(event: SelectDialog$ConfirmEvent) {
+		const ids = (event.getParameter("selectedContexts") as Context[]).map((c) => c.getProperty("ID") as string);
+		if (!ids.length) return;
+		await this.run(async () => { for (const CiID of ids) await request("POST", `${O}/Tickets(${this.ticketId})/Items`, { CiID }); });
+		await this.load();
+	}
+	async onRemoveDevice(event: ListBase$DeleteEvent) {
+		const link = event.getParameter("listItem")!.getBindingContext("t")!.getObject() as { ID: string; "@odata.etag": string };
+		if (await this.run(() => request("DELETE", `${O}/TicketItems(${link.ID})`, undefined, { "If-Match": link["@odata.etag"] }))) MessageToast.show(this.text("tk.deviceRemoved"));
+		await this.load();
 	}
 }

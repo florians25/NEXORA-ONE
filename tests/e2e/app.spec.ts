@@ -92,7 +92,7 @@ test("Technik: liest Partner, sieht weder interne Angaben noch Verwaltung", asyn
   await page.goto("/#/partners?q=Lindental");
   await page.getByRole("row", { name: /Bäckerei Lindental GmbH/ }).click();
   await expect(heading(page, "Bäckerei Lindental GmbH")).toBeVisible();
-  await expect(page.getByText("Filiale Potsdam")).toBeVisible();
+  await expect(page.getByText("Filiale Potsdam", { exact: true })).toBeVisible();
   await expect(page.getByText("Interne Angaben")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Bearbeiten" })).toHaveCount(0);
   expectClean(page);

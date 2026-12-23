@@ -1,19 +1,16 @@
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type Dialog from "sap/m/Dialog";
-import type { SearchField$SearchEvent } from "sap/m/SearchField";
 import type Table from "sap/m/Table";
 import type ListBinding from "sap/ui/model/ListBinding";
 import MessageToast from "sap/m/MessageToast";
-import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
-import Sorter from "sap/ui/model/Sorter";
 import { URLHelper } from "sap/m/library";
 import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
 import type FileUploader from "sap/ui/unified/FileUploader";
-import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
 import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataListBinding";
 import { request } from "../service/Api";
+import ListSupport from "../service/ListSupport";
 import BaseController from "./BaseController";
 
 const VIEWS: Record<string, string> = { customers: "IsCustomer", suppliers: "IsSupplier", prospects: "IsProspect" };
@@ -35,47 +32,30 @@ const emptyImport = () => ({ report: null as ImportReport | null, rows: [] as (I
  * @namespace nexora.web.controller
  */
 export default class Partners extends BaseController {
+	private list: ListSupport;
+
 	onInit() {
-		this.setJson("filter", { q: "", view: "all", status: "open", sort: "Name", count: 0 });
 		this.setJson("create", emptyForm());
 		this.setJson("import", emptyImport());
-		this.router().getRoute("partners")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
-			const query = ((event.getParameter("arguments") as Record<string, Record<string, string>>)["?query"]) ?? {};
-			this.json("filter").setData({ q: query.q ?? "", view: query.view ?? "all", status: query.status ?? "open", sort: query.sort ?? "Name" }, true);
-			this.applyFilter();
+		const options = (prefix: string, keys: string[]) => keys.map((key) => ({ key, text: this.text(prefix + key) }));
+		this.list = new ListSupport(this, {
+			list: "partners", route: "partners", bar: "bar", table: "table", toolbar: "toolbar",
+			fields: [
+				{ key: "q", label: "search", kind: "search" },
+				{ key: "view", label: "role", kind: "select", initial: "all", options: options("view.", ["all", "customers", "prospects", "suppliers"]), filter: ([v]) => (VIEWS[v] ? new Filter(VIEWS[v], FilterOperator.EQ, true) : undefined) },
+				{ key: "status", label: "status", kind: "select", initial: "open", options: options("status.", ["open", "active", "blocked", "archived", "all"]), filter: ([v]) => (v === "all" ? undefined : new Filter("Status", v === "open" ? FilterOperator.NE : FilterOperator.EQ, v === "open" ? "archived" : v)) },
+				{ key: "kind", label: "ls.kind", kind: "select", initial: "all", path: "Kind", options: [{ key: "all", text: this.text("view.all") }, { key: "company", text: this.text("ls.kindCompany") }, { key: "person", text: this.text("ls.kindPerson") }] }
+			],
+			sorts: [{ key: "Name", label: "sort.Name" }, { key: "Number", label: "sort.Number" }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true }, { key: "CreatedAt", label: "sort.CreatedAt", desc: true }],
+			groups: [{ key: "status", label: "status", path: "Status", text: (r) => this.formatter.status.call(this, r.getProperty("Status") as string) }]
 		});
-	}
-
-	/** Der Filterzustand steht in der URL: Ansichten sind so als Lesezeichen speicherbar. */
-	onFilterChange() {
-		const { q, view, status, sort } = this.json("filter").getData() as Record<string, string>;
-		const defaults: Record<string, string> = { q: "", view: "all", status: "open", sort: "Name" };
-		const query = Object.fromEntries(Object.entries({ q, view, status, sort }).filter(([k, v]) => v !== defaults[k]));
-		this.router().navTo("partners", { "?query": query }, true);
-	}
-	onSearch(event: SearchField$SearchEvent) { this.json("filter").setProperty("/q", event.getParameter("query") ?? ""); this.onFilterChange(); }
-	onResetFilter() { this.router().navTo("partners", {}, true); }
-
-	private applyFilter() {
-		const { q, view, status, sort } = this.json("filter").getData() as Record<string, string>;
-		const filters: Filter[] = [];
-		if (VIEWS[view]) filters.push(new Filter(VIEWS[view], FilterOperator.EQ, true));
-		if (status === "open") filters.push(new Filter("Status", FilterOperator.NE, "archived"));
-		else if (status !== "all") filters.push(new Filter("Status", FilterOperator.EQ, status));
-		const binding = (this.byId("table") as Table).getBinding("items") as ODataListBinding;
-		binding.changeParameters({ $search: q.trim() ? q.trim() : undefined });
-		binding.filter(filters);
-		binding.sort(new Sorter(sort, sort !== "Name" && sort !== "Number"));
-		if (binding.isSuspended()) binding.resume();
 	}
 	onDataReceived(event: ODataListBinding$DataReceivedEvent) {
 		const error = event.getParameter("error");
 		if (error) this.showError(error);
 		this.updateCount();
 	}
-	updateCount() {
-		this.json("filter").setProperty("/count", ((this.byId("table") as Table).getBinding("items") as ODataListBinding).getCount() ?? 0);
-	}
+	updateCount() { this.list.updateCount(); }
 	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("partner", { id: event.getSource().getBindingContext()!.getProperty("ID") as string }); }
 
 	onCreate() {
@@ -105,7 +85,7 @@ export default class Partners extends BaseController {
 		if (await this.run(async () => { id = (await request<{ ID: string }>("POST", "/odata/v4/BusinessPartners", body)).ID; }, dialog)) {
 			dialog.close();
 			MessageToast.show(this.text("saved"));
-			((this.byId("table") as Table).getBinding("items") as ODataListBinding).refresh();
+			this.list.refresh();
 			this.router().navTo("partner", { id });
 		}
 	}
@@ -172,7 +152,7 @@ export default class Partners extends BaseController {
 		if (await this.run(async () => { created = (await this.send(file, false, includeDuplicates)).created; }, dialog)) {
 			dialog.close();
 			MessageToast.show(this.text("import.done", [String(created)]));
-			((this.byId("table") as Table).getBinding("items") as ODataListBinding).refresh();
+			this.list.refresh();
 		}
 	}
 }

@@ -9,12 +9,14 @@ import type SideNavigation from "sap/tnt/SideNavigation";
 import type ToolPage from "sap/tnt/ToolPage";
 import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import { request } from "../service/Api";
+import { clearDrafts } from "../service/drafts";
 import BaseController from "./BaseController";
 
 /** Eintrag der Seitennavigation, zu dem eine Detailseite gehört. */
 const PARENT: Record<string, string> = {
 	partner: "partners",
 	ticket: "tickets",
+	ticketSplit: "tickets",
 	asset: "assets",
 	profile: ""
 };
@@ -78,6 +80,9 @@ export default class Main extends BaseController {
 		if (id !== this.session().tenant.id && (await this.run(() => request("POST", "/api/v1/auth/switch-tenant", { tenantId: id })))) window.location.assign("/");
 	}
 	async onLogout() {
-		if (await this.run(() => request("POST", "/api/v1/auth/logout"))) window.location.assign("/");
+		if (await this.run(() => request("POST", "/api/v1/auth/logout"))) {
+			clearDrafts();
+			window.location.assign("/");
+		}
 	}
 }

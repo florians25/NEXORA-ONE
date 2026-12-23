@@ -8,11 +8,15 @@ import type Table from "sap/m/Table";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type ObjectPageSection from "sap/uxap/ObjectPageSection";
+import type Event from "sap/ui/base/Event";
 import type Context from "sap/ui/model/odata/v4/Context";
 import type { ODataContextBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataContextBinding";
 import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
 import { request } from "../service/Api";
+import type { MapEdge, MapNode } from "../control/ServiceMap";
 import AssetBase, { emptyAsset } from "./AssetBase";
+
+interface RawNode { id: string; name: string; type: string; status: string; depth: number }
 
 /**
  * @namespace nexora.web.controller
@@ -24,6 +28,7 @@ export default class Asset extends AssetBase {
 		this.setJson("ui", { found: true });
 		this.setJson("ci", emptyAsset());
 		this.setJson("impact", { value: [] });
+		this.setJson("map", { nodes: [], edges: [], rows: [], show: "map" });
 		this.setJson("relation", { Kind: "depends_on", TargetID: "", targets: [] });
 		const sections = this.addPermittedSections();
 		this.router().getRoute("asset")!.attachPatternMatched(async (event: Route$PatternMatchedEvent) => {
@@ -61,8 +66,26 @@ export default class Asset extends AssetBase {
 		});
 		void this.loadImpact();
 	}
+	private async loadMap() {
+		const id = this.assetId;
+		const { nodes, edges, truncated } = await request<{ nodes: RawNode[]; edges: { source: string; target: string; kind: string }[]; truncated: boolean }>("GET", `/api/v1/configuration-items/${id}/map`);
+		if (id !== this.assetId) return;
+		const name = new Map(nodes.map((n) => [n.id, n.name]));
+		this.json("map").setData({
+			truncated, count: edges.length,
+			nodes: nodes.map((n): MapNode => ({
+				id: n.id, name: n.name, depth: n.depth, detail: `${this.formatter.ciType.call(this, n.type)} · ${this.formatter.status.call(this, n.status)}`,
+				css: n.status === "in_repair" ? "nxMapWarn" : n.status === "active" ? "nxMapOk" : "nxMapOff"
+			})),
+			edges: edges.map((e): MapEdge => ({ source: e.source, target: e.target, label: this.formatter.ciKind.call(this, e.kind), directed: e.kind !== "connected_to" })),
+			rows: edges.map((e) => ({ text: `${name.get(e.source)} ${this.formatter.ciKind.call(this, e.kind)} ${name.get(e.target)}` }))
+		}, true);
+	}
+	onOpenNode(event: Event<{ id: string }>) { this.router().navTo("asset", { id: event.getParameter("id") }); }
+	onOpenTicket(event: ListItemBase$PressEvent) { this.router().navTo("ticket", { id: event.getSource().data("ref") as string }); }
 	private async loadImpact() {
 		try {
+			await this.loadMap();
 			this.json("impact").setData(await request<object>("GET", `/api/v1/configuration-items/${this.assetId}/impact`));
 		} catch (e) {
 			if ((e as { status?: number }).status !== 404) this.showError(e);
