@@ -1,0 +1,554 @@
+import type { FastifyInstance } from "fastify";
+import { add, compare, exceeds, isQuantity, isPrice, lineAmount, netUnitPrice, orderQuantity, percentOf, subtract, TAX_CLASSES, taxRateOn, type TaxClass } from "@nexora/domain";
+import type { Client, Database, Principal } from "../../db.ts";
+import { audit } from "../../db.ts";
+import { AppError } from "../../errors.ts";
+import type { Model } from "../../odata/edm.ts";
+import { requirePrincipal } from "../auth.ts";
+import { linkDocuments } from "../erp.ts";
+import { flag, nextNumber } from "../fields.ts";
+import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
+import {
+  actorName, at, batchId, batchSchema, book, day, findSerials, guid, int, invalid, listSet, loadProduct, locationOfKind, money, newSerials, noteSchema, nullableDay, nullableUuid, once, openReservations, percentSchema, priceSchema, qty,
+  quantitySchema, releaseReservation, reserveStock, reverseMovement, serialsSchema, str, today, type BatchInput, type Booking, type StockProduct,
+} from "./core.ts";
+import { completeDelivery } from "./deliveries.ts";
+import { germanDay, germanNumber, paperTenant, renderPaper, storedPaper, storePaper, type PaperContent } from "./pdf.ts";
+
+export const purchasingModel: Model = {
+  PurchaseOrders: listSet("PurchaseOrders", "PurchaseOrder", "purchase_order_list", "purchase.read", ["Number", "SupplierName"], "CreatedAt desc", {
+    Number: str("number", 20), Revision: int("revision"), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"), Status: str("status", 20), OrderDate: day("order_date"), ExpectedOn: day("expected_on"), ConfirmedOn: day("confirmed_on"),
+    AnnouncedOn: day("announced_on"), NetTotal: money("net_total"), Currency: str("currency", 3), CreatedByName: str("created_by_name"), Direct: flag("direct"), Items: int("items"), OpenItems: int("open_items"), ReceivedPercent: int("received_percent"),
+    Overdue: flag("overdue"), CreatedAt: at("created_at"), UpdatedAt: at("updated_at"),
+  }),
+  PurchaseRequests: listSet("PurchaseRequests", "PurchaseRequest", "purchase_request_list", "stock.read", ["Name", "ProductNumber", "SupplierName", "Reference", "Note"], "CreatedAt desc", {
+    ProductID: guid("product_id"), ProductNumber: str("product_number", 20), Name: str("name"), Quantity: qty("quantity"), Unit: str("unit", 20), NeededOn: day("needed_on"), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"),
+    Source: str("source", 20), SalesDocumentID: guid("sales_document_id"), ServiceOrderID: guid("service_order_id"), Reference: str("reference", 20), Note: str("note", 2000), Status: str("status", 20), OrderID: guid("order_id"), OrderNumber: str("order_number", 20),
+    CreatedByName: str("created_by_name"), CreatedAt: at("created_at"),
+  }),
+  GoodsReceipts: listSet("GoodsReceipts", "GoodsReceipt", "goods_receipt_list", "stock.read", ["Number", "OrderNumber", "SupplierName", "SupplierNote"], "CreatedAt desc", {
+    Number: str("number", 20), Kind: str("kind", 20), OrderID: guid("order_id"), OrderNumber: str("order_number", 20), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"), SupplierNote: str("supplier_note"), DeliveredOn: day("delivered_on"),
+    Items: int("items"), Pending: int("pending"), Reversed: flag("reversed"), CreatedByName: str("created_by_name"), CreatedAt: at("created_at"),
+  }),
+};
+
+interface Order {
+  id: string; version: number; number: string; revision: number; supplier_id: string; status: string; net_total: string; created_by: string | null; ship_partner_id: string | null; ship_site_id: string | null; sales_document_id: string | null;
+}
+async function lockPurchase(c: Client, orderId: string, ifMatch?: string | undefined, check = true): Promise<Order> {
+  const { rows } = await c.query("SELECT *, net_total::text AS net_total FROM purchase_order WHERE id = $1 FOR UPDATE", [orderId]);
+  if (!rows[0]) throw new AppError(404, "NOT_FOUND");
+  if (check) assertVersion(ifMatch, rows[0].version);
+  return rows[0];
+}
+const inState = (order: Order, ...states: string[]) => { if (!states.includes(order.status)) throw new AppError(409, "STATE_INVALID"); };
+
+interface ItemInput {
+  productId?: string | null; name?: string; description?: string; supplierNumber?: string; quantity: string; unit?: string; unitPrice?: string; discountPercent?: string; taxClass?: TaxClass; expectedOn?: string | null; salesItemId?: string | null; costCenterId?: string | null;
+  requestIds?: string[];
+}
+interface OrderInput {
+  supplierId: string; contactId?: string | null; expectedOn?: string | null; paymentTermId?: string | null; note?: string; internalNote?: string; shipPartnerId?: string | null; shipSiteId?: string | null; salesDocumentId?: string | null; items: ItemInput[];
+}
+/** Schreibt Positionen eines Entwurfs neu. Preis und Nummer kommen ohne Angabe aus dem Lieferantenartikel. */
+async function writeItems(c: Client, p: Principal, orderId: string, b: OrderInput) {
+  await c.query("UPDATE purchase_request SET status = 'open', order_item_id = NULL WHERE order_item_id IN (SELECT id FROM purchase_order_item WHERE order_id = $1)", [orderId]);
+  await c.query("DELETE FROM purchase_order_item WHERE order_id = $1", [orderId]);
+  let total = "0.00";
+  for (const [index, x] of b.items.entries()) {
+    if (!isQuantity(x.quantity)) throw invalid(`items/${index}/quantity`);
+    const product = x.productId ? await loadProduct(c, x.productId) : null;
+    const name = x.name?.trim() || product?.name;
+    if (!name) throw invalid(`items/${index}/name`, "REQUIRED");
+    const offer = product ? (await c.query("SELECT price::text, supplier_number FROM product_supplier WHERE product_id = $1 AND supplier_id = $2", [product.id, b.supplierId])).rows[0] : null;
+    const price = x.unitPrice ?? offer?.price ?? product?.purchase_price ?? "0", discount = x.discountPercent ?? "0";
+    if (!isPrice(price)) throw invalid(`items/${index}/unitPrice`);
+    if (x.salesItemId && !(await c.query("SELECT 1 FROM sales_item i JOIN sales_document d ON d.id = i.document_id WHERE i.id = $1 AND d.kind = 'order' AND d.status = 'open' AND i.product_id = $2", [x.salesItemId, x.productId ?? null])).rowCount) throw invalid(`items/${index}/salesItemId`, "REFERENCE_INVALID");
+    const net = lineAmount(x.quantity, price, discount);
+    total = add(total, net);
+    const { rows } = await c.query(
+      `INSERT INTO purchase_order_item (tenant_id, order_id, position, product_id, supplier_number, name, description, quantity, unit, unit_price, discount_percent, net_amount, tax_class, expected_on, sales_item_id, cost_center_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`,
+      [p.tenantId, orderId, index + 1, product?.id ?? null, x.supplierNumber ?? offer?.supplier_number ?? "", name.slice(0, 200), x.description ?? "", x.quantity, x.unit?.trim() || product?.unit || "Stück", price, discount, net, x.taxClass ?? product?.tax_class ?? "standard",
+        x.expectedOn ?? null, x.salesItemId ?? null, x.costCenterId ?? null]);
+    if (x.requestIds?.length) await c.query("UPDATE purchase_request SET status = 'ordered', order_item_id = $2 WHERE id = ANY($1::uuid[]) AND status = 'open'", [x.requestIds, rows[0].id]);
+  }
+  await c.query("UPDATE purchase_order SET net_total = $2 WHERE id = $1", [orderId, total]);
+}
+async function checkHead(c: Client, b: OrderInput) {
+  if (!(await c.query("SELECT 1 FROM business_partner WHERE id = $1 AND is_supplier", [b.supplierId])).rowCount) throw invalid("supplierId", "REFERENCE_INVALID");
+  if (b.shipPartnerId && !b.salesDocumentId) throw invalid("salesDocumentId", "REQUIRED");
+  if (!b.shipPartnerId && (b.shipSiteId || b.salesDocumentId)) throw invalid("shipPartnerId", "REQUIRED");
+  // Direktlieferung: jede Position gehört zu genau diesem Kundenauftrag, sonst ließe sich die Lieferung nicht zuordnen
+  if (b.shipPartnerId) {
+    const ids = b.items.map((i) => i.salesItemId);
+    const known = ids.every(Boolean) ? (await c.query("SELECT count(DISTINCT id)::int AS n FROM sales_item WHERE document_id = $1 AND partner_id = $2 AND id = ANY($3::uuid[])", [b.salesDocumentId, b.shipPartnerId, ids])).rows[0].n : 0;
+    if (known !== new Set(ids).size || !known) throw invalid("items", "REFERENCE_INVALID");
+  }
+}
+export async function createPurchaseOrder(c: Client, p: Principal, b: OrderInput): Promise<{ id: string; number: string }> {
+  await checkHead(c, b);
+  const number = await nextNumber(c, "purchase_order");
+  const { rows } = await c.query(
+    `INSERT INTO purchase_order (tenant_id, number, supplier_id, contact_id, order_date, expected_on, payment_term_id, note, internal_note, ship_partner_id, ship_site_id, sales_document_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+    [p.tenantId, number, b.supplierId, b.contactId ?? null, await today(c), b.expectedOn ?? null, b.paymentTermId ?? null, b.note ?? "", b.internalNote ?? "", b.shipPartnerId ?? null, b.shipSiteId ?? null, b.salesDocumentId ?? null]);
+  await writeItems(c, p, rows[0].id, b);
+  for (const id of new Set((await c.query("SELECT DISTINCT s.document_id FROM purchase_order_item i JOIN sales_item s ON s.id = i.sales_item_id WHERE i.order_id = $1", [rows[0].id])).rows.map((r) => r.document_id as string)))
+    await linkDocuments(c, p, { type: "order", id }, { type: "purchase_order", id: rows[0].id });
+  return { id: rows[0].id, number };
+}
+
+/** Beendet eine Bestellung ohne offene Menge und öffnet sie wieder, sobald durch Rücksendung oder Storno etwas fehlt. */
+async function refreshOrder(c: Client, orderId: string) {
+  await c.query(
+    `UPDATE purchase_order o SET status = CASE WHEN x.open THEN 'ordered' ELSE 'completed' END FROM (SELECT coalesce(bool_or(open > 0), false) AS open FROM purchase_order_item_progress WHERE order_id = $1) x
+     WHERE o.id = $1 AND o.status IN ('ordered', 'completed') AND (o.status = 'ordered') <> x.open`, [orderId]);
+}
+
+async function paper(c: Client, p: Principal, orderId: string, draft: boolean): Promise<{ content: PaperContent; revision: number }> {
+  const o = (await c.query(
+    `SELECT o.*, o.order_date::text AS ordered_on, o.expected_on::text AS expected, o.net_total::text AS net, b.name AS supplier, b.name_addition, b.supplier_number, trim(k.first_name || ' ' || k.last_name) AS contact, t.name AS term, s.street, s.postal_code, s.city, s.country,
+            sb.name AS ship_name, ss.name AS ship_site, ss.street AS ship_street, ss.postal_code AS ship_zip, ss.city AS ship_city
+     FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id LEFT JOIN contact k ON k.id = o.contact_id LEFT JOIN payment_term t ON t.id = o.payment_term_id
+     LEFT JOIN LATERAL (SELECT * FROM site s WHERE s.partner_id = b.id ORDER BY s.is_primary DESC, s.created_at LIMIT 1) s ON true
+     LEFT JOIN business_partner sb ON sb.id = o.ship_partner_id LEFT JOIN site ss ON ss.id = o.ship_site_id WHERE o.id = $1`, [orderId])).rows[0];
+  const items = (await c.query("SELECT i.*, i.quantity::text AS q, i.unit_price::text AS price, i.discount_percent::text AS discount, i.net_amount::text AS net, i.expected_on::text AS expected, p.number AS own FROM purchase_order_item i LEFT JOIN product p ON p.id = i.product_id WHERE i.order_id = $1 ORDER BY position", [orderId])).rows;
+  const tenant = await paperTenant(c, p);
+  const taxes = new Map<string, string>();
+  for (const i of items) { const rate = taxRateOn(i.tax_class, o.ordered_on); taxes.set(rate, add(taxes.get(rate) ?? "0", i.net)); }
+  const tax = [...taxes].filter(([rate]) => rate !== "0").map(([rate, net]) => [rate, percentOf(net, rate)] as const);
+  const euro = (v: string) => `${germanNumber(v, 2)} ${o.currency === "EUR" ? "€" : o.currency}`;
+  return { revision: o.revision, content: {
+    title: o.revision > 1 ? "Geänderte Bestellung" : "Bestellung", number: o.revision > 1 ? `${o.number}-${o.revision}` : o.number, draft, createdAt: new Date(), createdBy: draft ? "" : await actorName(c, p), tenant,
+    recipient: [o.supplier, o.name_addition, o.contact, o.street, `${o.postal_code ?? ""} ${o.city ?? ""}`.trim()].filter(Boolean).join("\n"),
+    facts: [["Datum", germanDay(o.ordered_on)], ["Lieferantennr.", o.supplier_number ?? ""], ["Liefertermin", germanDay(o.expected)], ["Zahlung", o.term ?? ""], ["Bearbeitung", o.created_by_name]],
+    intro: o.note, columns: [{ title: "Pos.", width: 0.07 }, { title: "Artikel", width: 0.45 }, { title: "Menge", width: 0.15, align: "right" }, { title: "Einzelpreis", width: 0.17, align: "right" }, { title: "Netto", width: 0.16, align: "right" }],
+    rows: items.map((i) => [String(i.position), [i.name, i.supplier_number && `Ihre Nummer: ${i.supplier_number}`, i.own && `Unsere Nummer: ${i.own}`, i.description, i.expected && `Liefertermin ${germanDay(i.expected)}`].filter(Boolean).join("\n"),
+      `${germanNumber(i.q)} ${i.unit}`, euro(i.price) + (compare(i.discount, "0") > 0 ? `\n− ${germanNumber(i.discount)} %` : ""), euro(i.net)]),
+    totals: [["Netto", euro(o.net)], ...tax.map(([rate, value]): [string, string] => [`Umsatzsteuer ${rate} %`, euro(value)]), ["Gesamt", euro(add(o.net, ...tax.map(([, value]) => value)))]],
+    closing: [
+      o.ship_partner_id ? `Lieferung direkt an unseren Kunden:\n${[o.ship_name, o.ship_site, o.ship_street, `${o.ship_zip ?? ""} ${o.ship_city ?? ""}`.trim()].filter(Boolean).join("\n")}` : `Lieferung an:\n${tenant.name}\n${tenant.address}`,
+      `Bitte geben Sie die Bestellnummer ${o.number} auf Auftragsbestätigung, Lieferschein und Rechnung an.`,
+    ],
+  } };
+}
+
+// ── Wareneingang ──
+interface ReceiptInput {
+  operationId: string; deliveredOn?: string; supplierNote?: string; note?: string;
+  items: { orderItemId: string; quantity: string; condition?: "ok" | "damaged" | "wrong"; inspect?: boolean; locationId?: string | null; serials?: string[]; batch?: BatchInput; reason?: string; warrantyUntil?: string | null }[];
+}
+interface OrderItem { id: string; product_id: string | null; name: string; quantity: string; closed: string; unit: string; price: string; discount: string; sales_item_id: string | null; received: string; returned: string; replaced: string; open: string }
+async function orderItem(c: Client, orderId: string, itemId: string): Promise<OrderItem> {
+  const { rows } = await c.query(
+    `SELECT i.id, i.product_id, i.name, i.quantity::text, i.closed_quantity::text AS closed, i.unit, i.unit_price::text AS price, i.discount_percent::text AS discount, i.sales_item_id, g.received::text, g.returned::text, g.open::text,
+            (g.received - g.returned)::text AS kept, (SELECT coalesce(sum(x.quantity), 0)::text FROM goods_receipt_item x JOIN goods_receipt r ON r.id = x.receipt_id WHERE x.order_item_id = i.id AND r.kind = 'return' AND r.replacement) AS replaced
+     FROM purchase_order_item i JOIN purchase_order_item_progress g ON g.id = i.id WHERE i.order_id = $1 AND i.id = $2`, [orderId, itemId]);
+  if (!rows[0]) throw new AppError(409, "REFERENCE_INVALID");
+  return rows[0];
+}
+/** Reserviert eingegangene Ware sofort für die Auftragsposition, für die sie bestellt wurde. */
+async function reserveForSale(c: Client, p: Principal, product: StockProduct, salesItemId: string, quantity: string, locationId: string, only: { serials: string[]; batch: string | null }) {
+  const s = (await c.query("SELECT partner_id, document_id, least(greatest(open - reserved, 0), $2::numeric)::text AS need FROM sales_item_supply WHERE id = $1", [salesItemId, quantity])).rows[0];
+  if (!s || compare(s.need, "0") <= 0) return;
+  const count = only.serials.length ? only.serials.slice(0, Number.parseInt(s.need, 10)) : [];
+  const picks = only.serials.length ? count.map((serialId) => ({ locationId, batchId: null, serialId, quantity: "1" })) : [{ locationId, batchId: only.batch, serialId: null, quantity: s.need as string }];
+  await reserveStock(c, p, product, s.need, { salesItemId }, s.partner_id, { type: "order", id: s.document_id, itemId: salesItemId }, picks);
+}
+
+export async function receive(c: Client, p: Principal, orderId: string, b: ReceiptInput) {
+  const order = await lockPurchase(c, orderId, undefined, false);
+  inState(order, "ordered");
+  const direct = Boolean(order.ship_partner_id), receivedOn = b.deliveredOn ?? (await today(c));
+  if (compare("1", String(b.items.length)) > 0) throw invalid("items", "REQUIRED");
+  if (receivedOn > (await today(c))) throw invalid("deliveredOn");
+  const settings = (await c.query("SELECT default_location_id, over_delivery_percent::text AS tolerance FROM supply_settings")).rows[0];
+  const number = await nextNumber(c, "goods_receipt");
+  const receipt = (await c.query("INSERT INTO goods_receipt (tenant_id, number, order_id, supplier_note, delivered_on, note) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+    [p.tenantId, number, orderId, b.supplierNote?.trim() ?? "", receivedOn, b.note?.trim() ?? ""])).rows[0].id as string;
+  await linkDocuments(c, p, { type: "purchase_order", id: orderId }, { type: "goods_receipt", id: receipt });
+  const shipped: { salesItemId: string; product: StockProduct; quantity: string; locationId: string; batchId: string | null; serialIds: string[] }[] = [];
+  for (const [index, x] of b.items.entries()) {
+    if (!isQuantity(x.quantity)) throw invalid(`items/${index}/quantity`);
+    const item = await orderItem(c, orderId, x.orderItemId), condition = x.condition ?? "ok", reason = x.reason?.trim() ?? "";
+    const total = subtract(add(item.received, x.quantity), item.replaced);
+    if (exceeds(total, subtract(item.quantity, item.closed), settings.tolerance) && !reason) throw new AppError(422, "OVER_DELIVERY", { issues: [{ field: `items/${index}/reason`, code: "OVER_DELIVERY" }] });
+    if (condition !== "ok" && !reason) throw invalid(`items/${index}/reason`, "REASON_REQUIRED");
+    const product = item.product_id ? await loadProduct(c, item.product_id) : null, stocked = product?.stocked ?? false;
+    const quarantined = stocked && (condition !== "ok" || x.inspect === true);
+    if (direct && quarantined) throw invalid(`items/${index}/condition`);
+    const unitCost = netUnitPrice(item.price, item.discount);
+    const planned = stocked && !quarantined && !direct ? x.locationId ?? (await c.query("SELECT location_id FROM product_planning WHERE product_id = $1", [product!.id])).rows[0]?.location_id ?? settings.default_location_id : null;
+    if (stocked && !quarantined && !direct && !planned) throw invalid(`items/${index}/locationId`, "REQUIRED");
+    const locationId: string | null = !stocked ? null : quarantined ? await locationOfKind(c, "quarantine") : direct ? await locationOfKind(c, "transit") : planned;
+    const serials = product?.tracking === "serial" ? await newSerials(c, p, product.id, x.serials ?? [], x.quantity, x.warrantyUntil) : [];
+    const batch = product?.tracking === "batch" ? await batchId(c, p, product.id, x.batch) : null;
+    const line = (await c.query(
+      `INSERT INTO goods_receipt_item (tenant_id, order_id, receipt_id, position, order_item_id, product_id, quantity, condition, location_id, batch_id, unit_cost, reason, inspection) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+      [p.tenantId, orderId, receipt, index + 1, item.id, item.product_id, x.quantity, condition, locationId, batch, unitCost, reason, quarantined ? "pending" : "none"])).rows[0].id as string;
+    if (!stocked || !product || !locationId) continue;
+    await book(c, p, (serials.length ? serials : [null]).map((serialId): Booking => ({
+      kind: "receipt", productId: product.id, quantity: serialId ? "1" : x.quantity, to: { locationId, state: quarantined ? "blocked" : "available" }, serialId, batchId: batch, unitCost, costBasis: "document",
+      document: { type: "goods_receipt", id: receipt, itemId: line }, reason, key: `goods_receipt:${line}:${serialId ?? ""}`,
+    })));
+    if (direct) shipped.push({ salesItemId: item.sales_item_id!, product, quantity: x.quantity, locationId, batchId: batch, serialIds: serials });
+    else if (item.sales_item_id && !quarantined) await reserveForSale(c, p, product, item.sales_item_id, x.quantity, locationId, { serials, batch });
+  }
+  await refreshOrder(c, orderId);
+  // Direktlieferung: mit dem Eingang gilt die Ware als an den Kunden geliefert
+  const delivery = shipped.length ? await completeDelivery(c, p, {
+    partnerId: order.ship_partner_id!, siteId: order.ship_site_id, salesDocumentId: order.sales_document_id!, receiptId: receipt, deliveredOn: receivedOn, shipping: "direct", items: shipped,
+  }) : undefined;
+  return { id: receipt, number, ...(delivery ? { deliveryId: delivery.id, deliveryNumber: delivery.number } : {}) };
+}
+
+async function reverseReceipt(c: Client, p: Principal, receiptId: string, reason: string) {
+  const r = (await c.query("SELECT order_id, kind FROM goods_receipt WHERE id = $1", [receiptId])).rows[0];
+  if (!r) throw new AppError(404, "NOT_FOUND");
+  await lockPurchase(c, r.order_id, undefined, false);
+  if (r.kind !== "receipt" || (await c.query("SELECT 1 FROM goods_receipt WHERE reverses_id = $1", [receiptId])).rowCount) throw new AppError(409, "MOVEMENT_REVERSED");
+  if ((await c.query("SELECT 1 FROM delivery WHERE receipt_id = $1", [receiptId])).rowCount || (await c.query("SELECT 1 FROM goods_receipt_item WHERE receipt_id = $1 AND inspection IN ('passed', 'failed')", [receiptId])).rowCount) throw new AppError(409, "STATE_INVALID");
+  // Bereits berechnete Mengen müssten auch auf der Rechnung zurückgenommen werden
+  const items = (await c.query("SELECT * FROM goods_receipt_item WHERE receipt_id = $1 ORDER BY position", [receiptId])).rows;
+  for (const i of items) {
+    const item = await orderItem(c, r.order_id, i.order_item_id);
+    for (const own of item.sales_item_id ? await openReservations(c, { salesItemId: item.sales_item_id }, i.product_id) : []) if (own.location_id === i.location_id) await releaseReservation(c, p, own);
+  }
+  const number = await nextNumber(c, "goods_receipt");
+  const id = (await c.query("INSERT INTO goods_receipt (tenant_id, number, kind, order_id, reverses_id, delivered_on, note) VALUES ($1,$2,'reversal',$3,$4,$5,$6) RETURNING id", [p.tenantId, number, r.order_id, receiptId, await today(c), reason.trim()])).rows[0].id as string;
+  for (const i of items) await c.query(
+    `INSERT INTO goods_receipt_item (tenant_id, order_id, receipt_id, position, order_item_id, product_id, quantity, condition, location_id, batch_id, unit_cost, reason) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    [p.tenantId, r.order_id, id, i.position, i.order_item_id, i.product_id, i.quantity, i.condition, i.location_id, i.batch_id, i.unit_cost, reason.trim()]);
+  for (const m of (await c.query("SELECT id FROM stock_movement WHERE document_type = 'goods_receipt' AND document_id = $1 ORDER BY seq", [receiptId])).rows) await reverseMovement(c, p, m.id, { type: "goods_receipt", id }, reason);
+  await refreshOrder(c, r.order_id);
+  return { id, number };
+}
+
+interface ReturnInput { operationId: string; replacement?: boolean; supplierNote?: string; items: { orderItemId: string; quantity: string; locationId: string; state?: "available" | "blocked" | "defective"; serials?: string[]; batch?: BatchInput; reason: string }[] }
+async function returnToSupplier(c: Client, p: Principal, orderId: string, b: ReturnInput) {
+  const order = await lockPurchase(c, orderId, undefined, false);
+  inState(order, "ordered", "completed");
+  const number = await nextNumber(c, "goods_receipt");
+  const id = (await c.query("INSERT INTO goods_receipt (tenant_id, number, kind, order_id, replacement, supplier_note, delivered_on) VALUES ($1,$2,'return',$3,$4,$5,$6) RETURNING id",
+    [p.tenantId, number, orderId, b.replacement ?? false, b.supplierNote?.trim() ?? "", await today(c)])).rows[0].id as string;
+  for (const [index, x] of b.items.entries()) {
+    if (!x.reason.trim()) throw invalid(`items/${index}/reason`, "REASON_REQUIRED");
+    const item = await orderItem(c, orderId, x.orderItemId);
+    if (!isQuantity(x.quantity) || compare(x.quantity, subtract(item.received, item.returned)) > 0) throw invalid(`items/${index}/quantity`, "QUANTITY_EXCEEDED");
+    const product = item.product_id ? await loadProduct(c, item.product_id) : null;
+    if (!product?.stocked) throw new AppError(409, "PRODUCT_NOT_STOCKED");
+    const serials = product.tracking === "serial" ? await findSerials(c, product.id, x.serials ?? [], x.quantity) : [];
+    if (serials.length && (await c.query("SELECT count(DISTINCT m.serial_id)::int AS n FROM stock_movement m JOIN goods_receipt r ON r.id = m.document_id WHERE m.document_type = 'goods_receipt' AND r.order_id = $1 AND m.kind = 'receipt' AND m.serial_id = ANY($2::uuid[])", [orderId, serials])).rows[0].n !== serials.length)
+      throw invalid(`items/${index}/serials`, "SERIAL_UNKNOWN");
+    const batch = product.tracking === "batch" ? await batchId(c, p, product.id, x.batch) : null;
+    const line = (await c.query("INSERT INTO goods_receipt_item (tenant_id, order_id, receipt_id, position, order_item_id, product_id, quantity, location_id, batch_id, unit_cost, reason) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id",
+      [p.tenantId, orderId, id, index + 1, item.id, product.id, x.quantity, x.locationId, batch, netUnitPrice(item.price, item.discount), x.reason.trim()])).rows[0].id as string;
+    await book(c, p, (serials.length ? serials : [null]).map((serialId): Booking => ({
+      kind: "supplier_return", productId: product.id, quantity: serialId ? "1" : x.quantity, from: { locationId: x.locationId, state: x.state ?? "blocked" }, serialId, batchId: batch, unitCost: netUnitPrice(item.price, item.discount),
+      document: { type: "goods_receipt", id, itemId: line }, reason: x.reason, key: `goods_receipt:${line}:${serialId ?? ""}`,
+    })));
+  }
+  await refreshOrder(c, orderId);
+  return { id, number };
+}
+
+/** Prüfergebnis einer Position: angenommen → einlagern, abgelehnt → als defekt in der Quarantäne halten */
+async function inspect(c: Client, p: Principal, itemId: string, b: { passed: boolean; locationId?: string | null; note?: string }) {
+  const orderId = (await c.query("SELECT order_id FROM goods_receipt_item WHERE id = $1", [itemId])).rows[0]?.order_id;
+  if (!orderId) throw new AppError(404, "NOT_FOUND");
+  await lockPurchase(c, orderId, undefined, false);
+  const i = (await c.query("SELECT g.*, g.quantity::text AS quantity, r.number, o.sales_item_id FROM goods_receipt_item g JOIN goods_receipt r ON r.id = g.receipt_id JOIN purchase_order_item o ON o.id = g.order_item_id WHERE g.id = $1", [itemId])).rows[0];
+  if (i.inspection !== "pending" || (await c.query("SELECT 1 FROM goods_receipt WHERE reverses_id = $1", [i.receipt_id])).rowCount) throw new AppError(409, "STATE_INVALID");
+  if (!b.passed && !b.note?.trim()) throw invalid("note", "REASON_REQUIRED");
+  const product = await loadProduct(c, i.product_id);
+  const target = b.passed ? b.locationId ?? (await c.query("SELECT coalesce((SELECT location_id FROM product_planning WHERE product_id = $1), (SELECT default_location_id FROM supply_settings)) AS id", [product.id])).rows[0].id : i.location_id;
+  if (!target) throw invalid("locationId", "REQUIRED");
+  const serials = (await c.query("SELECT serial_id FROM stock_movement WHERE document_type = 'goods_receipt' AND document_item_id = $1 AND kind = 'receipt' AND serial_id IS NOT NULL", [itemId])).rows.map((r) => r.serial_id as string);
+  await book(c, p, (serials.length ? serials : [null]).map((serialId): Booking => ({
+    kind: b.passed ? "transfer" : "state_change", productId: product.id, quantity: serialId ? "1" : i.quantity, from: { locationId: i.location_id, state: "blocked" }, to: { locationId: target, state: b.passed ? "available" : "defective" }, serialId, batchId: i.batch_id,
+    document: { type: "goods_receipt", id: i.receipt_id, itemId }, reason: b.note ?? "", key: `inspection:${itemId}:${serialId ?? ""}`,
+  })));
+  await c.query("UPDATE goods_receipt_item SET inspection = $2, inspection_note = $3, inspected_by_name = $4, inspected_at = now() WHERE id = $1", [itemId, b.passed ? "passed" : "failed", b.note?.trim() ?? "", await actorName(c, p)]);
+  if (b.passed && i.sales_item_id) await reserveForSale(c, p, product, i.sales_item_id, i.quantity, target, { serials, batch: i.batch_id });
+}
+
+/** Schließt einen Entwurf ab und liefert den neuen Status. */
+export async function submitPurchaseOrder(c: Client, orderId: string): Promise<string> {
+  const { rows } = await c.query(
+    `UPDATE purchase_order o SET status = CASE WHEN x.needed THEN 'approval' ELSE 'approved' END, approval_kind = CASE WHEN x.needed THEN NULL ELSE 'none' END
+     FROM (SELECT coalesce(o.net_total >= s.approval_limit, false) AS needed FROM purchase_order o, supply_settings s WHERE o.id = $1) x WHERE o.id = $1 RETURNING o.status`, [orderId]);
+  return rows[0].status;
+}
+/** Hält die Bestellung als bestellt fest und schreibt das PDF fest. */
+export async function placePurchaseOrder(c: Client, p: Principal, orderId: string): Promise<void> {
+  await c.query("UPDATE purchase_order SET status = 'ordered', ordered_at = now(), order_date = (now() AT TIME ZONE 'Europe/Berlin')::date WHERE id = $1", [orderId]);
+  const { content, revision } = await paper(c, p, orderId, false);
+  await storePaper(c, p, "purchase_order", orderId, revision, content);
+}
+
+const itemSchema = {
+  type: "object", additionalProperties: false, required: ["quantity"], properties: {
+    productId: nullableUuid, name: { type: "string", maxLength: 200 }, description: noteSchema, supplierNumber: { type: "string", maxLength: 100 }, quantity: quantitySchema, unit: { type: "string", maxLength: 20 }, unitPrice: priceSchema, discountPercent: percentSchema,
+    taxClass: { type: "string", enum: TAX_CLASSES }, expectedOn: nullableDay, salesItemId: nullableUuid, costCenterId: nullableUuid, requestIds: { type: "array", maxItems: 100, items: uuid } },
+} as const;
+const orderSchema = {
+  type: "object", additionalProperties: false, required: ["supplierId", "items"], properties: {
+    supplierId: uuid, contactId: nullableUuid, expectedOn: nullableDay, paymentTermId: nullableUuid, note: noteSchema, internalNote: noteSchema, shipPartnerId: nullableUuid, shipSiteId: nullableUuid, salesDocumentId: nullableUuid,
+    items: { type: "array", minItems: 1, maxItems: 300, items: itemSchema } },
+} as const;
+const operationBody = (required: string[], properties: object) => ({ type: "object", additionalProperties: false, required: ["operationId", ...required], properties: { operationId: uuid, ...properties } });
+
+export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Database }) {
+  const read = { permission: "purchase.read" }, write = { permission: "purchase.write" }, approve = { permission: "purchase.approve" }, stock = { permission: "stock.write" };
+  const meta = (summary: string, more: object = {}) => ({ tags: ["purchasing"], summary, ...more });
+  const pdf = (reply: import("fastify").FastifyReply, name: string, file: Buffer) =>
+    reply.header("content-type", "application/pdf").header("content-disposition", `inline; filename="${name}.pdf"`).header("x-content-type-options", "nosniff").send(file);
+  /** Statuswechsel mit Versionsprüfung */
+  const change = (path: string, config: { permission: string }, summary: string, body: object | null, run: (c: Client, p: Principal, order: Order, b: Record<string, string>) => Promise<void>) =>
+    app.post(`/api/v1/purchase/orders/:id/${path}`, { config, schema: meta(`${summary}; verlangt If-Match`, { params: idParams, ...(body ? { body } : {}) }) }, async (req) => {
+      const p = requirePrincipal(req);
+      return db.asPrincipal(p, async (c) => {
+        await run(c, p, await lockPurchase(c, idOf(req), req.headers["if-match"]), (req.body ?? {}) as Record<string, string>);
+        return (await c.query("SELECT status, version FROM purchase_order WHERE id = $1", [idOf(req)])).rows[0];
+      });
+    });
+
+  // ── Bedarf ──
+  app.get("/api/v1/purchase/suggestions", { config: read, schema: meta("Bestellvorschläge aus Mindestbestand, abzüglich zulaufender und schon angeforderter Mengen") }, async (req) => {
+    const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query(
+      `SELECT l.id AS "productId", l.number, l.name, l.unit, l.available::text, l.on_order::text AS "onOrder", l.minimum_stock::text AS "minimumStock", l.target_stock::text AS "targetStock", q.requested::text,
+              (l.target_stock - l.available - l.on_order - q.requested)::text AS need, s.supplier_id AS "supplierId", b.name AS "supplierName", s.price::text, s.lead_days AS "leadDays", s.minimum_quantity::text AS minimum, s.pack_size::text AS pack
+       FROM stock_product_list l CROSS JOIN LATERAL (SELECT coalesce(sum(quantity), 0) AS requested FROM purchase_request r WHERE r.product_id = l.id AND r.status = 'open' AND r.sales_item_id IS NULL AND r.service_order_id IS NULL) q
+       LEFT JOIN LATERAL (SELECT * FROM product_supplier s WHERE s.product_id = l.id ORDER BY preferred DESC, price LIMIT 1) s ON true LEFT JOIN business_partner b ON b.id = s.supplier_id
+       WHERE l.active AND l.available + l.on_order + q.requested < l.minimum_stock ORDER BY lower(l.name)`));
+    return { value: rows.map(({ minimum, pack, ...r }) => ({ ...r, quantity: orderQuantity(r.need, minimum ?? "0.001", pack ?? "0.001") })) };
+  });
+  app.post("/api/v1/purchase/requests", {
+    config: stock, schema: meta("Bedarf melden", { body: { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", minItems: 1, maxItems: 200, items: {
+      type: "object", additionalProperties: false, required: ["quantity"], properties: { productId: nullableUuid, name: { type: "string", maxLength: 200 }, quantity: quantitySchema, unit: { type: "string", maxLength: 20 }, neededOn: nullableDay, supplierId: nullableUuid, note: noteSchema,
+        source: { type: "string", enum: ["manual", "minimum_stock", "sales_order", "service_order"] }, salesItemId: nullableUuid, serviceOrderId: nullableUuid } } } } } }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req);
+    const items = (req.body as { items: { productId?: string | null; name?: string; quantity: string; unit?: string; neededOn?: string | null; supplierId?: string | null; note?: string; source?: string; salesItemId?: string | null; serviceOrderId?: string | null }[] }).items;
+    const ids = await db.asPrincipal(p, async (c) => {
+      const out: string[] = [];
+      for (const [index, x] of items.entries()) {
+        const product = x.productId ? await loadProduct(c, x.productId) : null;
+        if (!isQuantity(x.quantity)) throw invalid(`items/${index}/quantity`);
+        if (!product && !x.name?.trim()) throw invalid(`items/${index}/name`, "REQUIRED");
+        const source = x.salesItemId ? "sales_order" : x.serviceOrderId ? "service_order" : x.source === "minimum_stock" ? "minimum_stock" : "manual";
+        const supplier = x.supplierId ?? (product ? (await c.query("SELECT supplier_id FROM product_supplier WHERE product_id = $1 ORDER BY preferred DESC, price LIMIT 1", [product.id])).rows[0]?.supplier_id : null) ?? null;
+        out.push((await c.query("INSERT INTO purchase_request (tenant_id, product_id, name, quantity, unit, needed_on, supplier_id, source, sales_item_id, service_order_id, note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id",
+          [p.tenantId, product?.id ?? null, x.name?.trim() || product!.name, x.quantity, product?.unit ?? (x.unit?.trim() || "Stück"), x.neededOn ?? null, supplier, source, x.salesItemId ?? null, x.serviceOrderId ?? null, x.note?.trim() ?? ""])).rows[0].id);
+      }
+      return out;
+    });
+    return reply.code(201).send({ ids });
+  });
+  app.post("/api/v1/purchase/requests/cancel", {
+    config: stock, schema: meta("Offene Bedarfe verwerfen", { body: { type: "object", additionalProperties: false, required: ["ids"], properties: { ids: { type: "array", minItems: 1, maxItems: 200, items: uuid } } } }),
+  }, async (req) => {
+    const { rowCount } = await db.asPrincipal(requirePrincipal(req), (c) => c.query("UPDATE purchase_request SET status = 'cancelled' WHERE id = ANY($1::uuid[]) AND status = 'open'", [(req.body as { ids: string[] }).ids]));
+    return { cancelled: rowCount };
+  });
+  app.post("/api/v1/purchase/requests/order", {
+    config: write, schema: meta("Offene Bedarfe zu Bestellentwürfen je Lieferant zusammenfassen", { body: operationBody(["ids"], { ids: { type: "array", minItems: 1, maxItems: 200, items: uuid }, supplierId: nullableUuid }) }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), { operationId, ...b } = req.body as { operationId: string; ids: string[]; supplierId?: string | null };
+    return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "purchase.collect", b, async () => {
+      const requests = (await c.query("SELECT id, product_id, name, quantity::text, unit, supplier_id, sales_item_id, needed_on::text FROM purchase_request WHERE id = ANY($1::uuid[]) AND status = 'open' ORDER BY created_at, id FOR UPDATE", [b.ids])).rows;
+      if (requests.length !== new Set(b.ids).size) throw new AppError(409, "STATE_INVALID");
+      const groups = new Map<string, ItemInput[]>();
+      for (const r of requests) {
+        const supplier = b.supplierId ?? r.supplier_id;
+        if (!supplier) throw invalid("supplierId", "REQUIRED");
+        const items = groups.get(supplier) ?? [];
+        groups.set(supplier, items);
+        // Gleiche Artikel ohne Kundenbezug werden eine Position; Bedarfe für Aufträge bleiben getrennt nachvollziehbar
+        const same = r.product_id && !r.sales_item_id ? items.find((i) => i.productId === r.product_id && !i.salesItemId) : undefined;
+        if (same) { same.quantity = add(same.quantity, r.quantity); same.requestIds!.push(r.id); }
+        else items.push({ productId: r.product_id, name: r.name, unit: r.unit, quantity: r.quantity, salesItemId: r.sales_item_id, expectedOn: r.needed_on, requestIds: [r.id] });
+      }
+      const orders = [];
+      for (const [supplierId, items] of groups) {
+        for (const i of items) if (i.productId && !i.salesItemId) {
+          const offer = (await c.query("SELECT minimum_quantity::text AS minimum, pack_size::text AS pack FROM product_supplier WHERE product_id = $1 AND supplier_id = $2", [i.productId, supplierId])).rows[0];
+          if (offer) i.quantity = orderQuantity(i.quantity, offer.minimum, offer.pack);
+        }
+        orders.push(await createPurchaseOrder(c, p, { supplierId, items }));
+      }
+      return { orders };
+    })));
+  });
+
+  // ── Bestellung ──
+  app.post("/api/v1/purchase/orders", { config: write, schema: meta("Bestellung als Entwurf anlegen", { body: orderSchema }) }, async (req, reply) => {
+    const p = requirePrincipal(req);
+    return reply.code(201).send(await db.asPrincipal(p, (c) => createPurchaseOrder(c, p, req.body as OrderInput)));
+  });
+  app.put("/api/v1/purchase/orders/:id", { config: write, schema: meta("Entwurf ändern; verlangt If-Match", { params: idParams, body: orderSchema }) }, async (req) => {
+    const p = requirePrincipal(req), b = req.body as OrderInput;
+    return db.asPrincipal(p, async (c) => {
+      const order = await lockPurchase(c, idOf(req), req.headers["if-match"]);
+      if (order.status !== "draft") throw new AppError(409, "DOCUMENT_FINAL");
+      await checkHead(c, b);
+      await c.query("UPDATE purchase_order SET supplier_id = $2, contact_id = $3, expected_on = $4, payment_term_id = $5, note = $6, internal_note = $7, ship_partner_id = $8, ship_site_id = $9, sales_document_id = $10 WHERE id = $1",
+        [order.id, b.supplierId, b.contactId ?? null, b.expectedOn ?? null, b.paymentTermId ?? null, b.note ?? "", b.internalNote ?? "", b.shipPartnerId ?? null, b.shipSiteId ?? null, b.salesDocumentId ?? null]);
+      await writeItems(c, p, order.id, b);
+      return (await c.query("SELECT version FROM purchase_order WHERE id = $1", [order.id])).rows[0];
+    });
+  });
+  app.get("/api/v1/purchase/orders/:id", { config: read, schema: meta("Bestellung mit Positionen, Fortschritt, Eingängen und Rechnungen", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
+    const q = async (sql: string) => (await c.query(sql, [idOf(req)])).rows;
+    const [o] = await q(
+      `SELECT o.id, o.number, o.revision, o.version, o.status, o.supplier_id AS "supplierId", b.name AS "supplierName", o.contact_id AS "contactId", trim(k.first_name || ' ' || k.last_name) AS "contactName", o.order_date::text AS "orderDate", o.expected_on::text AS "expectedOn",
+              o.payment_term_id AS "paymentTermId", t.name AS "paymentTerm", o.currency, o.note, o.internal_note AS "internalNote", o.net_total::text AS "netTotal", o.ship_partner_id AS "shipPartnerId", sb.name AS "shipPartnerName", o.ship_site_id AS "shipSiteId", ss.name AS "shipSiteName",
+              o.sales_document_id AS "salesDocumentId", sd.number AS "salesNumber", o.created_by_name AS "createdBy", o.created_at AS "createdAt", o.approved_by_name AS "approvedBy", o.approved_at AS "approvedAt", o.approval_kind AS "approvalKind", o.approval_note AS "approvalNote",
+              o.ordered_at AS "orderedAt", o.confirmation_number AS "confirmationNumber", o.confirmed_on::text AS "confirmedOn", o.announced_on::text AS "announcedOn", o.cancel_reason AS "cancelReason", l.overdue, l.received_percent AS "receivedPercent", l.open_items AS "openItems",
+              (SELECT approval_limit::text FROM supply_settings) AS "approvalLimit"
+       FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id JOIN purchase_order_list l ON l.id = o.id LEFT JOIN contact k ON k.id = o.contact_id LEFT JOIN payment_term t ON t.id = o.payment_term_id LEFT JOIN business_partner sb ON sb.id = o.ship_partner_id
+       LEFT JOIN site ss ON ss.id = o.ship_site_id LEFT JOIN sales_document sd ON sd.id = o.sales_document_id WHERE o.id = $1`);
+    if (!o) throw new AppError(404, "NOT_FOUND");
+    return {
+      ...o,
+      items: await q(
+        `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", coalesce(p.tracking, 'none') AS tracking, coalesce(p.stocked, false) AS stocked, i.supplier_number AS "supplierNumber", i.name, i.description, i.quantity::text, i.unit, i.unit_price::text AS "unitPrice",
+                i.discount_percent::text AS "discountPercent", i.net_amount::text AS "netAmount", i.tax_class AS "taxClass", i.expected_on::text AS "expectedOn", i.confirmed_quantity::text AS "confirmedQuantity", i.confirmed_on::text AS "confirmedOn", i.confirmed_price::text AS "confirmedPrice",
+                i.closed_quantity::text AS "closedQuantity", i.close_reason AS "closeReason", i.sales_item_id AS "salesItemId", d.id AS "salesDocumentId", d.number AS "salesNumber", g.received::text, g.returned::text, g.open::text, i.cost_center_id AS "costCenterId",
+                (SELECT coalesce(sum(CASE v.kind WHEN 'invoice' THEN x.quantity ELSE -x.quantity END), 0)::text FROM supplier_invoice_item x JOIN supplier_invoice v ON v.id = x.invoice_id WHERE x.order_item_id = i.id AND v.status NOT IN ('rejected', 'cancelled')) AS invoiced
+         FROM purchase_order_item i JOIN purchase_order_item_progress g ON g.id = i.id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN sales_item s ON s.id = i.sales_item_id LEFT JOIN sales_document d ON d.id = s.document_id WHERE i.order_id = $1 ORDER BY i.position`),
+      receipts: await q(
+        `SELECT r.id, r.number, r.kind, r.supplier_note AS "supplierNote", r.delivered_on::text AS "deliveredOn", r.reversed, r.pending, r.items, r.created_by_name AS "createdBy", r.created_at AS "createdAt" FROM goods_receipt_list r WHERE r.order_id = $1 ORDER BY r.created_at`),
+      invoices: await q(
+        `SELECT DISTINCT v.id, v.number, v.kind, v.supplier_number AS "supplierNumber", v.invoice_date::text AS "invoiceDate", v.gross_total::text AS "grossTotal", v.status FROM supplier_invoice v JOIN supplier_invoice_item x ON x.invoice_id = v.id JOIN purchase_order_item i ON i.id = x.order_item_id WHERE i.order_id = $1 ORDER BY v.number`),
+    };
+  }));
+
+  change("submit", write, "Entwurf abschließen; ab der Freigabegrenze folgt eine Freigabe", null, async (c, _p, order) => {
+    inState(order, "draft");
+    if (!(await c.query("SELECT 1 FROM purchase_order_item WHERE order_id = $1", [order.id])).rowCount) throw invalid("items", "REQUIRED");
+    await submitPurchaseOrder(c, order.id);
+  });
+  // Eigene Freigabe ist im Einpersonenbetrieb nötig; sie wird als solche festgehalten und im Protokoll vermerkt
+  change("approve", approve, "Bestellung freigeben", { type: "object", additionalProperties: false, properties: { note: noteSchema } }, async (c, p, order, b) => {
+    inState(order, "approval");
+    const own = order.created_by === p.userId;
+    await c.query("UPDATE purchase_order SET status = 'approved', approved_by_name = $2, approved_at = now(), approval_kind = $3, approval_note = $4 WHERE id = $1", [order.id, await actorName(c, p), own ? "self" : "other", b.note?.trim() ?? ""]);
+    if (own) await audit(c, p.tenantId, p.userId, "self_approval", "purchase_order", order.id, { number: order.number, net_total: order.net_total });
+  });
+  const reasonBody = { type: "object", additionalProperties: false, required: ["reason"], properties: { reason: { ...noteSchema, minLength: 1 } } };
+  const reasonOf = (b: Record<string, string>) => { if (!b.reason?.trim()) throw invalid("reason", "REASON_REQUIRED"); return b.reason.trim(); };
+  change("reject", approve, "Freigabe ablehnen; die Bestellung wird wieder zum Entwurf", reasonBody, async (c, _p, order, b) => {
+    inState(order, "approval");
+    await c.query("UPDATE purchase_order SET status = 'draft', approval_note = $2 WHERE id = $1", [order.id, reasonOf(b)]);
+  });
+  change("order", write, "Bestellung als bestellt festhalten und das PDF festschreiben. Der Versand an den Lieferanten erfolgt außerhalb der Anwendung.", null, async (c, p, order) => {
+    inState(order, "approved");
+    await placePurchaseOrder(c, p, order.id);
+  });
+  change("revise", write, "Neue Fassung beginnen, solange nichts geliefert ist", null, async (c, _p, order) => {
+    inState(order, "approval", "approved", "ordered");
+    if ((await c.query("SELECT 1 FROM goods_receipt WHERE order_id = $1 LIMIT 1", [order.id])).rowCount) throw new AppError(409, "STATE_INVALID");
+    await c.query("UPDATE purchase_order SET status = 'draft', revision = revision + $2, approval_kind = NULL, approved_by_name = '', approved_at = NULL, ordered_at = NULL WHERE id = $1", [order.id, order.status === "ordered" ? 1 : 0]);
+  });
+  change("cancel", write, "Bestellung stornieren, solange nichts geliefert ist", reasonBody, async (c, _p, order, b) => {
+    inState(order, "draft", "approval", "approved", "ordered");
+    if ((await c.query("SELECT 1 FROM purchase_order_item_progress WHERE order_id = $1 AND received > 0 LIMIT 1", [order.id])).rowCount) throw new AppError(409, "STATE_INVALID");
+    await c.query("UPDATE purchase_order SET status = 'cancelled', cancel_reason = $2 WHERE id = $1", [order.id, reasonOf(b)]);
+    // Der Bedarf besteht weiter
+    await c.query("UPDATE purchase_request SET status = 'open', order_item_id = NULL WHERE order_item_id IN (SELECT id FROM purchase_order_item WHERE order_id = $1)", [order.id]);
+  });
+  app.put("/api/v1/purchase/orders/:id/confirmation", {
+    config: write, schema: meta("Auftragsbestätigung und Liefertermin des Lieferanten festhalten; verlangt If-Match", { params: idParams, body: {
+      type: "object", additionalProperties: false, required: ["confirmationNumber"], properties: { confirmationNumber: { type: "string", maxLength: 100 }, confirmedOn: nullableDay, announcedOn: nullableDay,
+        items: { type: "array", maxItems: 300, items: { type: "object", additionalProperties: false, required: ["id"], properties: { id: uuid, quantity: { anyOf: [quantitySchema, { type: "null" }] }, on: nullableDay, price: { anyOf: [priceSchema, { type: "null" }] } } } } } } }),
+  }, async (req) => {
+    const b = req.body as { confirmationNumber: string; confirmedOn?: string | null; announcedOn?: string | null; items?: { id: string; quantity?: string | null; on?: string | null; price?: string | null }[] };
+    return db.asPrincipal(requirePrincipal(req), async (c) => {
+      const order = await lockPurchase(c, idOf(req), req.headers["if-match"]);
+      inState(order, "ordered");
+      await c.query("UPDATE purchase_order SET confirmation_number = $2, confirmed_on = $3, announced_on = $4 WHERE id = $1", [order.id, b.confirmationNumber.trim(), b.confirmedOn ?? null, b.announcedOn ?? null]);
+      for (const i of b.items ?? []) if (!(await c.query("UPDATE purchase_order_item SET confirmed_quantity = $3, confirmed_on = $4, confirmed_price = $5 WHERE id = $1 AND order_id = $2", [i.id, order.id, i.quantity ?? null, i.on ?? null, i.price ?? null])).rowCount) throw new AppError(409, "REFERENCE_INVALID");
+      return (await c.query("SELECT version FROM purchase_order WHERE id = $1", [order.id])).rows[0];
+    });
+  });
+  change("close-items", write, "Offene Restmengen mit Begründung schließen", { type: "object", additionalProperties: false, required: ["reason"], properties: { reason: { ...noteSchema, minLength: 1 }, itemIds: { type: "array", minItems: 1, items: uuid } } }, async (c, _p, order, b) => {
+    inState(order, "ordered");
+    const done = await c.query(
+      `UPDATE purchase_order_item i SET closed_quantity = i.closed_quantity + g.open, close_reason = $2 FROM purchase_order_item_progress g WHERE g.id = i.id AND i.order_id = $1 AND g.open > 0 AND ($3::uuid[] IS NULL OR i.id = ANY($3))`,
+      [order.id, reasonOf(b), (b as { itemIds?: unknown }).itemIds ?? null]);
+    if (!done.rowCount) throw new AppError(409, "STATE_INVALID");
+    await c.query("UPDATE purchase_order SET updated_at = now() WHERE id = $1", [order.id]);
+    await refreshOrder(c, order.id);
+  });
+  app.get("/api/v1/purchase/orders/:id/pdf", { config: read, schema: meta("Festgeschriebene Bestellung, vorher als Entwurf", { params: idParams }) }, async (req, reply) => {
+    const p = requirePrincipal(req);
+    const file = await db.asPrincipal(p, async (c) => {
+      const o = (await c.query("SELECT status FROM purchase_order WHERE id = $1", [idOf(req)])).rows[0];
+      if (!o) throw new AppError(404, "NOT_FOUND");
+      const stored = ["ordered", "completed", "cancelled"].includes(o.status) ? await storedPaper(c, "purchase_order", idOf(req)) : undefined;
+      if (stored) return stored;
+      const { content } = await paper(c, p, idOf(req), true);
+      return { number: `${content.number}-Entwurf`, file: await renderPaper(content) };
+    });
+    return pdf(reply, file.number, file.file);
+  });
+
+  // ── Wareneingang ──
+  app.get("/api/v1/purchase/receivable/:id", { config: { permission: "stock.read" }, schema: meta("Bestellung für den Wareneingang, ohne Preise", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
+    const o = (await c.query(`SELECT o.id, o.number, o.status, b.name AS "supplierName", o.ship_partner_id IS NOT NULL AS direct, (SELECT default_location_id FROM supply_settings) AS "defaultLocationId" FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id WHERE o.id = $1`, [idOf(req)])).rows[0];
+    if (!o) throw new AppError(404, "NOT_FOUND");
+    return { ...o, items: (await c.query(
+      `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", i.supplier_number AS "supplierNumber", i.name, i.unit, i.quantity::text, g.received::text, g.returned::text, g.open::text, coalesce(p.tracking, 'none') AS tracking, coalesce(p.stocked, false) AS stocked,
+              (SELECT location_id FROM product_planning d WHERE d.product_id = i.product_id) AS "locationId", s.number AS "salesNumber"
+       FROM purchase_order_item i JOIN purchase_order_item_progress g ON g.id = i.id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN sales_item x ON x.id = i.sales_item_id LEFT JOIN sales_document s ON s.id = x.document_id WHERE i.order_id = $1 ORDER BY i.position`, [o.id])).rows };
+  }));
+  app.post("/api/v1/purchase/orders/:id/receipts", {
+    config: stock, schema: meta("Wareneingang mit Teilmengen, Zustand, Serien und Chargen buchen", { params: idParams, body: operationBody(["items"], {
+      deliveredOn: { type: "string", format: "date" }, supplierNote: { type: "string", maxLength: 100 }, note: noteSchema, items: { type: "array", minItems: 1, maxItems: 300, items: { type: "object", additionalProperties: false, required: ["orderItemId", "quantity"], properties: {
+        orderItemId: uuid, quantity: quantitySchema, condition: { type: "string", enum: ["ok", "damaged", "wrong"] }, inspect: { type: "boolean" }, locationId: nullableUuid, serials: serialsSchema, batch: batchSchema, reason: noteSchema, warrantyUntil: nullableDay } } } }) }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), b = req.body as ReceiptInput, { operationId, ...payload } = b;
+    return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "goods.receipt", { order: idOf(req), ...payload }, () => receive(c, p, idOf(req), b))));
+  });
+  app.post("/api/v1/purchase/orders/:id/returns", {
+    config: stock, schema: meta("Ware an den Lieferanten zurücksenden, wahlweise mit Ersatzlieferung", { params: idParams, body: operationBody(["items"], {
+      replacement: { type: "boolean" }, supplierNote: { type: "string", maxLength: 100 }, items: { type: "array", minItems: 1, maxItems: 100, items: { type: "object", additionalProperties: false, required: ["orderItemId", "quantity", "locationId", "reason"], properties: {
+        orderItemId: uuid, quantity: quantitySchema, locationId: uuid, state: { type: "string", enum: ["available", "blocked", "defective"] }, serials: serialsSchema, batch: batchSchema, reason: noteSchema } } } }) }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), b = req.body as ReturnInput, { operationId, ...payload } = b;
+    return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "goods.return", { order: idOf(req), ...payload }, () => returnToSupplier(c, p, idOf(req), b))));
+  });
+  app.get("/api/v1/purchase/receipts/:id", { config: { permission: "stock.read" }, schema: meta("Wareneingang mit Positionen, Serien und Prüfstand", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
+    const r = (await c.query(
+      `SELECT r.id, r.number, r.kind, r.order_id AS "orderId", r.order_number AS "orderNumber", r.supplier_name AS "supplierName", r.supplier_note AS "supplierNote", r.delivered_on::text AS "deliveredOn", r.reversed, r.created_by_name AS "createdBy", r.created_at AS "createdAt", g.note, g.replacement,
+              d.id AS "deliveryId", d.number AS "deliveryNumber", x.id AS "reversesId", x.number AS "reversesNumber"
+       FROM goods_receipt_list r JOIN goods_receipt g ON g.id = r.id LEFT JOIN delivery d ON d.receipt_id = r.id LEFT JOIN goods_receipt x ON x.id = g.reverses_id WHERE r.id = $1`, [idOf(req)])).rows[0];
+    if (!r) throw new AppError(404, "NOT_FOUND");
+    return { ...r, items: (await c.query(
+      `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", o.name, o.unit, i.quantity::text, i.condition, l.code AS location, b.number AS batch, i.reason, i.inspection, i.inspection_note AS "inspectionNote", i.inspected_by_name AS "inspectedBy",
+              ARRAY(SELECT json_build_object('id', s.id, 'number', s.number) FROM stock_movement m JOIN stock_serial s ON s.id = m.serial_id WHERE m.document_type = 'goods_receipt' AND m.document_item_id = i.id AND m.kind IN ('receipt', 'supplier_return') ORDER BY s.number) AS serials
+       FROM goods_receipt_item i JOIN purchase_order_item o ON o.id = i.order_item_id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN stock_location l ON l.id = i.location_id LEFT JOIN stock_batch b ON b.id = i.batch_id WHERE i.receipt_id = $1 ORDER BY i.position`, [r.id])).rows };
+  }));
+  app.post("/api/v1/purchase/receipts/:id/reverse", {
+    config: stock, schema: meta("Falsch gebuchten Wareneingang vollständig zurücknehmen", { params: idParams, body: operationBody(["reason"], { reason: { ...noteSchema, minLength: 1 } }) }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), { operationId, reason } = req.body as { operationId: string; reason: string };
+    if (!reason.trim()) throw invalid("reason", "REASON_REQUIRED");
+    return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "goods.reverse", { receipt: idOf(req), reason }, () => reverseReceipt(c, p, idOf(req), reason))));
+  });
+  app.get("/api/v1/purchase/inspections", { config: { permission: "stock.read" }, schema: meta("Offene Prüfungen in der Quarantäne") }, async (req) => {
+    const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query(
+      `SELECT i.id, r.id AS "receiptId", r.number, r.delivered_on::text AS "deliveredOn", b.name AS "supplierName", o.name, o.unit, i.quantity::text, i.condition, i.reason FROM goods_receipt_item i JOIN goods_receipt r ON r.id = i.receipt_id JOIN purchase_order_item o ON o.id = i.order_item_id
+       JOIN purchase_order h ON h.id = r.order_id JOIN business_partner b ON b.id = h.supplier_id WHERE i.inspection = 'pending' AND NOT EXISTS (SELECT 1 FROM goods_receipt x WHERE x.reverses_id = r.id) ORDER BY i.created_at`));
+    return { value: rows };
+  });
+  app.post("/api/v1/purchase/receipt-items/:id/inspection", {
+    config: stock, schema: meta("Prüfung abschließen: einlagern oder als defekt festhalten", { params: idParams, body: { type: "object", additionalProperties: false, required: ["passed"], properties: { passed: { type: "boolean" }, locationId: nullableUuid, note: noteSchema } } }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req);
+    await db.asPrincipal(p, (c) => inspect(c, p, idOf(req), req.body as { passed: boolean }));
+    return reply.code(204).send();
+  });
+}

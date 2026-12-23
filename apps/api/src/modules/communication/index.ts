@@ -12,8 +12,9 @@ import { sendMail } from "./mail.ts";
 import { onTicketAssigned, onTicketCreated, onTicketFile, onTicketMessage, onTicketStatus, runEscalations } from "./notify.ts";
 import { assertVersion, notificationRoutes, settingsRoutes } from "./settings.ts";
 import { Stores } from "./storage.ts";
+import { scanInvoiceFile } from "../supply/invoices.ts";
 
-const storageOf = (config: Config): StorageConfig => config.storage ?? { directory: resolve("data/attachments"), maxBytes: 25 * 1024 * 1024 };
+export const storageOf = (config: Config): StorageConfig => config.storage ?? { directory: resolve("data/attachments"), maxBytes: 25 * 1024 * 1024 };
 
 /** Hintergrunddienst mit allen Aufgabenarten dieses Moduls. */
 export function createWorker(db: Database, base: Config, model: Model, log: Pick<FastifyBaseLogger, "error" | "warn">): Worker {
@@ -22,7 +23,7 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
   const handlers: Record<string, JobHandler> = {
     "ticket.created": { tx: onTicketCreated }, "ticket.message": { tx: onTicketMessage }, "ticket.status": { tx: onTicketStatus }, "ticket.assigned": { tx: onTicketAssigned }, "ticket.file": { tx: onTicketFile },
     escalation: { tx: runEscalations }, "mail.send": { run: sendMail }, "mail.fetch": { run: (job, context) => fetchMail(job, { ...context, model }) },
-    "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile },
+    "attachment.scan": { run: scanAttachment }, "supplier_file.scan": { run: scanInvoiceFile }, "file.remove": { run: removeFile },
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);
 }

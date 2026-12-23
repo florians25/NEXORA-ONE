@@ -4,6 +4,7 @@ import type { Model, Row } from "../odata/edm.ts";
 import { defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
 import { cmdb } from "./cmdb.ts";
 import { orders } from "./orders.ts";
+import { supplyModel } from "./supply/index.ts";
 import { serviceDesk } from "./tickets.ts";
 
 /** Höchstens ein Haupteintrag je Partner: der neue löst den bisherigen ab. */
@@ -177,4 +178,5 @@ export const model: Model = {
   ...serviceDesk,
   ...cmdb,
   ...orders,
+  ...supplyModel,
 };

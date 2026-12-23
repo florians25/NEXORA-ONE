@@ -66,7 +66,7 @@ export interface SupplierInvoiceInput {
   taxTotal: string;
   grossTotal: string;
   channel: "manual" | "upload" | "email" | "e_invoice";
-  items: { name: string; description?: string; productId?: string | null; costCenterId?: string | null; quantity: string; unit?: string; unitPrice: string; netAmount: string; taxRate: string; serviceFrom?: string | null; serviceTo?: string | null }[];
+  items: { name: string; description?: string; productId?: string | null; costCenterId?: string | null; quantity: string; unit?: string; unitPrice: string; netAmount: string; taxRate: string; serviceFrom?: string | null; serviceTo?: string | null; category?: "goods" | "service" | "freight"; orderItemId?: string | null }[];
 }
 
 /** Erfasst eine Eingangsrechnung im Status "received". Prüfung, Freigabe und Zahlung folgen in eigenen Schritten. */
@@ -81,9 +81,9 @@ export async function createSupplierInvoice(c: Client, p: Principal, i: Supplier
       i.netTotal, i.taxTotal, i.grossTotal, i.channel]);
   for (const [index, x] of i.items.entries())
     await c.query(
-      `INSERT INTO supplier_invoice_item (tenant_id, invoice_id, position, product_id, cost_center_id, name, description, quantity, unit, unit_price, net_amount, tax_rate, service_from, service_to)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+      `INSERT INTO supplier_invoice_item (tenant_id, invoice_id, position, product_id, cost_center_id, name, description, quantity, unit, unit_price, net_amount, tax_rate, service_from, service_to, category, order_item_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
       [p.tenantId, rows[0].id, index + 1, x.productId ?? null, x.costCenterId ?? null, x.name, x.description ?? "", x.quantity, x.unit ?? "Stück", x.unitPrice, x.netAmount, x.taxRate,
-        x.serviceFrom ?? null, x.serviceTo ?? null]);
+        x.serviceFrom ?? null, x.serviceTo ?? null, x.category ?? "service", x.orderItemId ?? null]);
   return { id: rows[0].id, number };
 }
