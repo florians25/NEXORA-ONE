@@ -1,0 +1,108 @@
+import type { Issue } from "@nexora/domain";
+
+export type Lang = "de" | "en";
+
+const MESSAGES: Record<string, [de: string, en: string]> = {
+  AUTH_REQUIRED: ["Bitte melden Sie sich an.", "Please sign in."],
+  AUTH_INVALID: ["E-Mail-Adresse, Passwort oder Code ist falsch.", "Email address, password or code is incorrect."],
+  MFA_REQUIRED: ["Bitte geben Sie den Code Ihrer Authenticator-App ein.", "Please enter the code from your authenticator app."],
+  MFA_CODE_INVALID: ["Der Code ist ungültig oder wurde bereits verwendet.", "The code is invalid or was already used."],
+  MFA_ALREADY_ACTIVE: ["Die Zwei-Faktor-Anmeldung ist bereits aktiv.", "Two-factor sign-in is already active."],
+  TOO_MANY_ATTEMPTS: ["Zu viele Versuche. Bitte warten Sie 15 Minuten.", "Too many attempts. Please wait 15 minutes."],
+  RATE_LIMITED: ["Zu viele Anfragen. Bitte versuchen Sie es gleich erneut.", "Too many requests. Please try again shortly."],
+  CSRF: ["Die Sitzungsprüfung ist fehlgeschlagen. Bitte laden Sie die Seite neu.", "Session check failed. Please reload the page."],
+  FORBIDDEN: ["Ihnen fehlt die Berechtigung für diese Aktion.", "You do not have permission for this action."],
+  NOT_FOUND: ["Der Eintrag wurde nicht gefunden.", "The entry was not found."],
+  LINK_INVALID: ["Der Link ist ungültig oder abgelaufen.", "The link is invalid or has expired."],
+  PASSWORD_WRONG: ["Das aktuelle Passwort ist falsch.", "The current password is incorrect."],
+  PASSWORD_TOO_SHORT: ["Das Passwort muss mindestens 12 Zeichen lang sein.", "The password must have at least 12 characters."],
+  PASSWORD_TOO_LONG: ["Das Passwort darf höchstens 256 Zeichen lang sein.", "The password must have at most 256 characters."],
+  PASSWORD_WEAK: ["Das Passwort ist zu leicht zu erraten.", "The password is too easy to guess."],
+  PRECONDITION_REQUIRED: ["Für die Änderung fehlt der Versionsstand (If-Match).", "The change is missing its version (If-Match)."],
+  CONFLICT_VERSION: ["Der Eintrag wurde inzwischen von jemand anderem geändert. Bitte laden Sie die aktuelle Version.", "The entry has been changed by someone else in the meantime. Please load the current version."],
+  VALIDATION: ["Bitte prüfen Sie Ihre Eingaben.", "Please check your input."],
+  REQUIRED: ["Dieses Feld ist erforderlich.", "This field is required."],
+  INVALID_VALUE: ["Dieser Wert ist nicht zulässig.", "This value is not allowed."],
+  INVALID_EMAIL: ["Bitte geben Sie eine gültige E-Mail-Adresse ein.", "Please enter a valid email address."],
+  INVALID_URL: ["Bitte geben Sie eine Adresse mit https:// oder http:// ein.", "Please enter an address starting with https:// or http://."],
+  INVALID_VAT_ID: ["Die USt-IdNr. ist formal nicht gültig.", "The VAT ID is not formally valid."],
+  INVALID_COUNTRY: ["Bitte geben Sie einen zweistelligen Ländercode ein, z. B. DE.", "Please enter a two-letter country code, e.g. DE."],
+  INVALID_POSTAL_CODE: ["Deutsche Postleitzahlen haben fünf Ziffern.", "German postal codes have five digits."],
+  ROLE_REQUIRED: ["Bitte wählen Sie mindestens eine Rolle: Kunde, Lieferant oder Interessent.", "Please choose at least one role: customer, supplier or prospect."],
+  TOO_LONG: ["Der Text ist zu lang.", "The text is too long."],
+  DUPLICATE: ["Ein Eintrag mit diesen Daten existiert bereits.", "An entry with this data already exists."],
+  IN_USE: ["Der Eintrag wird noch verwendet und kann nicht gelöscht werden.", "The entry is still in use and cannot be deleted."],
+  REFERENCE_INVALID: ["Ein verknüpfter Eintrag existiert nicht oder passt nicht.", "A linked entry does not exist or does not match."],
+  LAST_OWNER: ["Mindestens ein aktiver Inhaber muss erhalten bleiben.", "At least one active owner must remain."],
+  SELF_LOCKOUT: ["Sie können Ihren eigenen Zugang nicht deaktivieren.", "You cannot deactivate your own access."],
+  ROLE_ESCALATION: ["Sie können nur Rechte vergeben oder verwalten, die Sie selbst besitzen.", "You can only grant or manage permissions you hold yourself."],
+  USER_SHARED: ["Dieser Benutzer gehört zu mehreren Mandanten. Bitte verwenden Sie die Betreiber-Konsole.", "This user belongs to several tenants. Please use the operator console."],
+  NUMBER_RANGE_EXHAUSTED: ["Der Nummernkreis ist ausgeschöpft.", "The number range is exhausted."],
+  BAD_REQUEST: ["Die Anfrage ist ungültig.", "The request is invalid."],
+  NOT_IMPLEMENTED: ["Diese Abfrageoption wird nicht unterstützt.", "This query option is not supported."],
+  INTERNAL: ["Es ist ein unerwarteter Fehler aufgetreten.", "An unexpected error occurred."],
+};
+
+export class AppError extends Error {
+  status: number;
+  code: string;
+  issues: Issue[];
+  /** Technischer Zusatz für Entwickler, ohne vertrauliche Daten */
+  hint: string | undefined;
+  constructor(status: number, code: string, options: { issues?: Issue[]; hint?: string } = {}) {
+    super(options.hint ? `${code}: ${options.hint}` : code);
+    this.status = status;
+    this.code = code;
+    this.issues = options.issues ?? [];
+    this.hint = options.hint;
+  }
+}
+
+export const validationError = (issues: Issue[]) => new AppError(422, "VALIDATION", { issues });
+export const assertValid = (issues: Issue[]) => {
+  if (issues.length) throw validationError(issues);
+};
+
+export function message(code: string, lang: Lang): string {
+  return (MESSAGES[code] ?? MESSAGES.INTERNAL!)[lang === "en" ? 1 : 0];
+}
+
+export function pickLang(header: string | undefined): Lang {
+  return /^\s*en\b/i.test(header ?? "") ? "en" : "de";
+}
+
+/** Übersetzt Datenbank-Constraints in fachliche Fehler; Unbekanntes bleibt ein 500. */
+export function toAppError(error: unknown): AppError {
+  if (error instanceof AppError) return error;
+  const e = error as { code?: string; statusCode?: number; validation?: unknown; message?: string };
+  switch (e.code) {
+    case "23505": return new AppError(409, "DUPLICATE");
+    case "23503": return new AppError(409, "REFERENCE_INVALID");
+    case "23514": return new AppError(422, "INVALID_VALUE");
+    case "22021": // NUL-Byte in Text
+    case "22P02":
+    case "22003":
+    case "22007":
+    case "22008": return new AppError(400, "BAD_REQUEST");
+    case "42501": return new AppError(403, "FORBIDDEN");
+  }
+  if (e.statusCode === 429) return new AppError(429, "RATE_LIMITED");
+  if (e.statusCode && e.statusCode < 500) return new AppError(e.statusCode, "BAD_REQUEST", { hint: e.message ?? "" });
+  return new AppError(500, "INTERNAL");
+}
+
+export function errorBody(error: AppError, lang: Lang) {
+  return {
+    error: {
+      code: error.code,
+      message: message(error.code, lang),
+      ...(error.hint ? { innererror: { hint: error.hint } } : {}),
+      ...(error.issues.length
+        ? {
+            // Erstes Feld als target, alle weiteren in details – so ordnet OpenUI5 Meldungen Feldern zu
+            details: error.issues.map((i) => ({ code: i.code, message: message(i.code, lang), target: i.field })),
+          }
+        : {}),
+    },
+  };
+}

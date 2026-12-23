@@ -1,0 +1,16 @@
+<mvc:View controllerName="nexora.web.controller.Audit" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f"
+	core:require="{DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset'}">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>audit}" level="H1"/></f:heading><f:snappedContent><Text text="{i18n>auditHint}"/></f:snappedContent></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox><Text text="{i18n>auditHint}" class="sapUiSmallMarginBottom"/><SearchField search=".onSearch" width="20rem" placeholder="{i18n>search}"/></VBox></f:DynamicPageHeader></f:header>
+		<f:content><Table id="table" autoPopinMode="true" growing="true" growingThreshold="30" noDataText="{i18n>noHistory}" sticky="ColumnHeaders" items="{path: '/AuditEvents', parameters: {$orderby: 'Sequence desc'}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+					<columns><Column importance="High" width="11rem"><Text text="{i18n>time}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>user}"/></Column><Column importance="High" width="14rem"><Text text="{i18n>event}"/></Column><Column importance="Medium"><Text text="{i18n>changes}"/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{path: 'At', type: 'DateTimeOffset', formatOptions: {style: 'medium'}, constraints: {precision: 3, V4: true}}"/>
+						<Text text="{ActorName}"/>
+						<ObjectIdentifier title="{path: 'Action', formatter: '.formatter.auditAction'}" text="{path: 'Entity', formatter: '.formatter.auditEntity'}"/>
+						<Text text="{parts: ['Action', 'Changes'], formatter: '.formatter.auditChanges'}" renderWhitespace="true"/>
+					</ColumnListItem></items>
+				</Table></f:content>
+	</f:DynamicPage>
+</mvc:View>

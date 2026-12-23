@@ -1,0 +1,14 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap"
+	core:require="{DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset'}">
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>history}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<Table id="history" autoPopinMode="true" growing="true" growingThreshold="30" noDataText="{i18n>noHistory}"  items="{path: '/AuditEvents', suspended: true, parameters: {$orderby: 'Sequence desc'}, templateShareable: false}">
+					<columns><Column importance="High" width="11rem"><Text text="{i18n>time}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>user}"/></Column><Column importance="High" width="14rem"><Text text="{i18n>event}"/></Column><Column importance="Medium"><Text text="{i18n>changes}"/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{path: 'At', type: 'DateTimeOffset', formatOptions: {style: 'medium'}, constraints: {precision: 3, V4: true}}"/>
+						<Text text="{ActorName}"/>
+						<ObjectIdentifier title="{path: 'Action', formatter: '.formatter.auditAction'}" text="{path: 'Entity', formatter: '.formatter.auditEntity'}"/>
+						<Text text="{parts: ['Action', 'Changes'], formatter: '.formatter.auditChanges'}" renderWhitespace="true"/>
+					</ColumnListItem></items>
+				</Table>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

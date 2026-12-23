@@ -1,0 +1,17 @@
+/* Marke: dunkle Kopfleiste und Anmeldefläche, unabhängig vom hellen oder dunklen Theme */
+.nxHeader.nxHeader.nxHeader { background: #111827; border-bottom: none; }
+.nxHeader .nxBrand.sapMText { color: #f8fafc; font-weight: 700; letter-spacing: 0.06em; }
+.nxHeader .nxTenant.sapMText { color: #cbd5e1; }
+.nxHeader .sapMBtn .sapMBtnInner, .nxHeader .sapMBtn .sapMBtnInner .sapUiIcon { color: #f8fafc !important; }
+.nxHeader .sapMBtn .sapMBtnInner:hover { background: #1f2937; border-color: #334155; }
+
+.nxAuth { background: #111827; }
+.nxAuthBox { width: min(24rem, calc(100vw - 2rem)); padding: 2rem; border-radius: 1rem; background: var(--sapTile_Background, #fff); box-sizing: border-box; }
+.nxAuthLogo { background: #111827; border-radius: 0.75rem; padding: 0.5rem; box-sizing: border-box; }
+.nxTiles > .sapMFlexItem { margin: 0 1rem 1rem 0; }
+
+/* Lesemodus: Werte als Text statt als graue Felder; Beschriftung und Fokus bleiben erhalten */
+.nxForm .sapMInputBaseReadonlyWrapper, .nxForm .sapMSltReadonly { background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
+.nxForm .sapMInputBaseReadonlyWrapper .sapMInputBaseInner { padding-left: 0; }
+.nxForm .sapMInputBaseReadonlyWrapper .sapMInputBaseInner::placeholder { color: transparent; }
+.nxForm .sapMSltReadonly .sapMSltLabel { padding-left: 0; }

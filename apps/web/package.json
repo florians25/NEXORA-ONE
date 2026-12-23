@@ -1,0 +1,19 @@
+{
+  "name": "@nexora/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "ui5 serve --port 8080",
+    "build": "ui5 build --all --include-task generateVersionInfo --clean-dest --dest dist && node prune.mjs",
+    "build:app": "ui5 build --dest dist",
+    "lint": "ui5lint",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@openui5/types": "1.148.12",
+    "@ui5/cli": "4.1.0",
+    "@ui5/linter": "1.23.10",
+    "ui5-middleware-simpleproxy": "3.9.0",
+    "ui5-tooling-transpile": "3.14.2"
+  }
+}

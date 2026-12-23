@@ -1,0 +1,72 @@
+import type { Button$PressEvent } from "sap/m/Button";
+import type { MenuItem$PressEvent } from "sap/m/MenuItem";
+import type Menu from "sap/m/Menu";
+import type { SearchField$SearchEvent, SearchField$SuggestEvent } from "sap/m/SearchField";
+import type SearchField from "sap/m/SearchField";
+import type NavigationListItem from "sap/tnt/NavigationListItem";
+import type { SideNavigation$ItemSelectEvent } from "sap/tnt/SideNavigation";
+import type SideNavigation from "sap/tnt/SideNavigation";
+import type ToolPage from "sap/tnt/ToolPage";
+import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
+import { request } from "../service/Api";
+import BaseController from "./BaseController";
+
+/**
+ * @namespace nexora.web.controller
+ */
+export default class Main extends BaseController {
+	private searchTimer: ReturnType<typeof setTimeout>;
+	private menu: Promise<Menu> | undefined;
+
+	onInit() {
+		this.setJson("search", { value: [] });
+		const page = this.byId("toolPage") as ToolPage;
+		const narrow = window.matchMedia("(max-width: 700px)");
+		const layout = this.setJson("layout", { narrow: narrow.matches });
+		narrow.addEventListener("change", () => { layout.setProperty("/narrow", narrow.matches); page.setSideExpanded(!narrow.matches); });
+		page.setSideExpanded(!narrow.matches);
+		this.router().attachRouteMatched((event: Router$RouteMatchedEvent) => {
+			const route = event.getParameter("name");
+			(this.byId("sideNav") as SideNavigation).setSelectedKey(route === "partner" ? "partners" : route === "profile" ? "" : route!);
+			if (narrow.matches) page.setSideExpanded(false);
+		});
+	}
+	onToggleMenu() { const page = this.byId("toolPage") as ToolPage; page.setSideExpanded(!page.getSideExpanded()); }
+	onNavigate(event: SideNavigation$ItemSelectEvent) { this.router().navTo((event.getParameter("item") as NavigationListItem).getKey()); }
+
+	onSuggest(event: SearchField$SuggestEvent) {
+		const field = event.getSource();
+		const q = (event.getParameter("suggestValue") ?? "").trim();
+		clearTimeout(this.searchTimer);
+		if (q.length < 2) { this.json("search").setData({ value: [] }); return; }
+		this.searchTimer = setTimeout(async () => {
+			try {
+				this.json("search").setData(await request<object>("GET", `/api/v1/search?q=${encodeURIComponent(q)}`));
+				field.suggest();
+			} catch (e) { this.showError(e); }
+		}, 250);
+	}
+	onSearch(event: SearchField$SearchEvent) {
+		const field = event.getSource() as SearchField;
+		const item = event.getParameter("suggestionItem");
+		const q = event.getParameter("query")?.trim();
+		if (event.getParameter("clearButtonPressed")) return;
+		if (item) this.router().navTo("partner", { id: item.getKey() });
+		else if (q) this.router().navTo("partners", { "?query": { q } });
+		else return;
+		field.setValue("");
+	}
+
+	async onUserMenu(event: Button$PressEvent) {
+		const button = event.getSource();
+		(await (this.menu ??= this.loadFragment({ name: "nexora.web.fragment.UserMenu" }) as Promise<Menu>)).openBy(button);
+	}
+	onProfile() { this.router().navTo("profile"); }
+	async onSwitchTenant(event: MenuItem$PressEvent) {
+		const id = event.getSource().getBindingContext("session")!.getProperty("id") as string;
+		if (id !== this.session().tenant.id && (await this.run(() => request("POST", "/api/v1/auth/switch-tenant", { tenantId: id })))) window.location.assign("/");
+	}
+	async onLogout() {
+		if (await this.run(() => request("POST", "/api/v1/auth/logout"))) window.location.assign("/");
+	}
+}

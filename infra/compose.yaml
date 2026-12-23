@@ -1,0 +1,93 @@
+# Einzelserver-Betrieb: TLS-Proxy → API mit Oberfläche → PostgreSQL. Anleitung: docs/12-betrieb.md
+name: nexora
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?fehlt in infra/.env}
+      OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?fehlt in infra/.env}
+      APP_PASSWORD: ${DB_APP_PASSWORD:?fehlt in infra/.env}
+    volumes:
+      - db:/var/lib/postgresql/data
+      - ./db-roles.sql:/roles/db-roles.sql:ro
+      - ./db-init.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d nexora"]
+      interval: 5s
+      retries: 20
+
+  migrate:
+    image: nexora-one
+    build: { context: .., dockerfile: infra/Dockerfile }
+    command: ["node", "apps/api/src/cli/migrate.ts"]
+    environment:
+      MIGRATION_DATABASE_URL: postgres://nexora_owner:${DB_OWNER_PASSWORD}@db:5432/nexora
+    depends_on: { db: { condition: service_healthy } }
+    networks: [internal]
+
+  # Betreiber-Konsole: docker compose run --rm admin create-tenant --name … --email …
+  admin:
+    image: nexora-one
+    profiles: [tools]
+    entrypoint: ["node", "apps/api/src/cli/admin.ts"]
+    environment:
+      MIGRATION_DATABASE_URL: postgres://nexora_owner:${DB_OWNER_PASSWORD}@db:5432/nexora
+      PUBLIC_URL: https://${DOMAIN}
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    networks: [internal]
+
+  # Sicherung: docker compose run --rm backup · Wiederherstellung: … run --rm backup restore.sh /backups/<datei>
+  backup:
+    image: postgres:17
+    profiles: [tools]
+    working_dir: /scripts
+    entrypoint: ["bash"]
+    command: ["backup.sh"]
+    environment:
+      DATABASE_URL: postgres://postgres:${DB_ADMIN_PASSWORD}@db:5432/nexora
+      BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
+      BACKUP_DIR: /backups
+    secrets: [backup_passphrase]
+    volumes:
+      - ./backup.sh:/scripts/backup.sh:ro
+      - ./restore.sh:/scripts/restore.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on: { db: { condition: service_healthy } }
+    networks: [internal]
+
+  app:
+    image: nexora-one
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      DATABASE_URL: postgres://nexora_app:${DB_APP_PASSWORD}@db:5432/nexora
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?fehlt in infra/.env}
+      PUBLIC_URL: https://${DOMAIN:?fehlt in infra/.env}
+      TRUST_PROXY: uniquelocal
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    networks: [internal, edge]
+
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy:/data
+    depends_on: { app: { condition: service_healthy } }
+    networks: [edge]
+
+secrets:
+  backup_passphrase: { environment: BACKUP_PASSPHRASE }
+networks:
+  internal: { internal: true }
+  edge:
+volumes:
+  db:
+  caddy:

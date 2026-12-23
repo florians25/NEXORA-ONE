@@ -1,0 +1,27 @@
+<mvc:View controllerName="nexora.web.controller.Tenant" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:dependents><core:CommandExecution command="Save" execute=".onSave"/><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>company}" level="H1"/></f:heading>
+				<f:actions>
+					<Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !${ui>/edit} &amp;&amp; !!${session>/can/tenant_write} }"/>
+					<Button id="save" text="{i18n>save}" type="Emphasized" press=".onSave" visible="{ui>/edit}"/>
+					<Button text="{i18n>cancel}" press=".onCancel" visible="{ui>/edit}"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:content>
+			<form:SimpleForm class="nxForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="2" columnsM="2" singleContainerFullSize="false">
+				<core:Title text="{i18n>general}"/>
+				<Label text="{i18n>name}"/><Input value="{tenant>/name}" editable="{ui>/edit}" app:field="name" /><Label text="{i18n>legalName}"/><Input value="{tenant>/legalName}" editable="{ui>/edit}" app:field="legalName" /><Label text="{i18n>email}"/><Input value="{tenant>/email}" editable="{ui>/edit}" app:field="email" type="Email"/><Label text="{i18n>phone}"/><Input value="{tenant>/phone}" editable="{ui>/edit}" app:field="phone" type="Tel"/>
+				<core:Title text="{i18n>address}"/>
+				<Label text="{i18n>street}"/><Input value="{tenant>/street}" editable="{ui>/edit}" app:field="street" /><Label text="{i18n>postalCode}"/><Input value="{tenant>/postalCode}" editable="{ui>/edit}" app:field="postalCode" /><Label text="{i18n>city}"/><Input value="{tenant>/city}" editable="{ui>/edit}" app:field="city" /><Label text="{i18n>country}"/><Input value="{tenant>/country}" editable="{ui>/edit}" app:field="country" maxLength="2"/>
+				<Label text="{i18n>federalState}"/><Select app:field="federalState" editable="{ui>/edit}" selectedKey="{tenant>/federalState}"><core:Item key="" text="–"/><core:Item key="DE-BW" text="{i18n>state.DE-BW}"/><core:Item key="DE-BY" text="{i18n>state.DE-BY}"/><core:Item key="DE-BE" text="{i18n>state.DE-BE}"/><core:Item key="DE-BB" text="{i18n>state.DE-BB}"/><core:Item key="DE-HB" text="{i18n>state.DE-HB}"/><core:Item key="DE-HH" text="{i18n>state.DE-HH}"/><core:Item key="DE-HE" text="{i18n>state.DE-HE}"/><core:Item key="DE-MV" text="{i18n>state.DE-MV}"/><core:Item key="DE-NI" text="{i18n>state.DE-NI}"/><core:Item key="DE-NW" text="{i18n>state.DE-NW}"/><core:Item key="DE-RP" text="{i18n>state.DE-RP}"/><core:Item key="DE-SL" text="{i18n>state.DE-SL}"/><core:Item key="DE-SN" text="{i18n>state.DE-SN}"/><core:Item key="DE-ST" text="{i18n>state.DE-ST}"/><core:Item key="DE-SH" text="{i18n>state.DE-SH}"/><core:Item key="DE-TH" text="{i18n>state.DE-TH}"/></Select>
+				<core:Title text="{i18n>taxAndYear}"/>
+				<Label text="{i18n>vatId}"/><Input value="{tenant>/vatId}" editable="{ui>/edit}" app:field="vatId" /><Label text="{i18n>taxNumber}"/><Input value="{tenant>/taxNumber}" editable="{ui>/edit}" app:field="taxNumber" />
+				<Label text="{i18n>fiscalYearStart}"/><Select selectedKey="{tenant>/fiscalYearStartMonth}" editable="{ui>/edit}"><core:Item key="1" text="{i18n>month.1}"/><core:Item key="2" text="{i18n>month.2}"/><core:Item key="3" text="{i18n>month.3}"/><core:Item key="4" text="{i18n>month.4}"/><core:Item key="5" text="{i18n>month.5}"/><core:Item key="6" text="{i18n>month.6}"/><core:Item key="7" text="{i18n>month.7}"/><core:Item key="8" text="{i18n>month.8}"/><core:Item key="9" text="{i18n>month.9}"/><core:Item key="10" text="{i18n>month.10}"/><core:Item key="11" text="{i18n>month.11}"/><core:Item key="12" text="{i18n>month.12}"/></Select>
+			</form:SimpleForm>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

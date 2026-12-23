@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+  <edmx:Reference Uri="https://oasis-tcs.github.io/odata-vocabularies/vocabularies/Org.OData.Core.V1.xml"><edmx:Include Namespace="Org.OData.Core.V1"/></edmx:Reference>
+  <edmx:DataServices>
+    <Schema Namespace="nexora" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+      <EntityType Name="BusinessPartner">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Number" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="Kind" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="IsCustomer" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="IsSupplier" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="IsProspect" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="CustomerNumber" Type="Edm.String" MaxLength="20"/>
+        <Property Name="SupplierNumber" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="NameAddition" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="FirstName" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="LastName" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="Email" Type="Edm.String" Nullable="false" MaxLength="254"/>
+        <Property Name="Phone" Type="Edm.String" Nullable="false" MaxLength="50"/>
+        <Property Name="Website" Type="Edm.String" Nullable="false" MaxLength="300"/>
+        <Property Name="VatID" Type="Edm.String" MaxLength="20"/>
+        <Property Name="TaxNumber" Type="Edm.String" MaxLength="30"/>
+        <Property Name="BuyerReference" Type="Edm.String" MaxLength="100"/>
+        <Property Name="PaymentTermID" Type="Edm.Guid"/>
+        <Property Name="Status" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="InternalNote" Type="Edm.String" Nullable="false" MaxLength="5000"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Sites" Type="Collection(nexora.Site)"/>
+        <NavigationProperty Name="Contacts" Type="Collection(nexora.Contact)"/>
+        <NavigationProperty Name="PaymentTerm" Type="nexora.PaymentTerm"/>
+      </EntityType>
+      <EntityType Name="Site">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="Street" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="AddressAddition" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="PostalCode" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="City" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="Country" Type="Edm.String" Nullable="false" MaxLength="2"/>
+        <Property Name="FederalState" Type="Edm.String" MaxLength="5"/>
+        <Property Name="Phone" Type="Edm.String" Nullable="false" MaxLength="50"/>
+        <Property Name="AccessNote" Type="Edm.String" Nullable="false" MaxLength="2000"/>
+        <Property Name="IsPrimary" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="IsBilling" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="IsDelivery" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
+      </EntityType>
+      <EntityType Name="Contact">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="SiteID" Type="Edm.Guid"/>
+        <Property Name="Salutation" Type="Edm.String" Nullable="false" MaxLength="50"/>
+        <Property Name="FirstName" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="LastName" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="JobTitle" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="Email" Type="Edm.String" Nullable="false" MaxLength="254"/>
+        <Property Name="Phone" Type="Edm.String" Nullable="false" MaxLength="50"/>
+        <Property Name="Mobile" Type="Edm.String" Nullable="false" MaxLength="50"/>
+        <Property Name="IsPrimary" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
+        <NavigationProperty Name="Site" Type="nexora.Site"/>
+      </EntityType>
+      <EntityType Name="PaymentTerm">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Code" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="NetDays" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="DiscountDays" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="DiscountPercent" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
+      </EntityType>
+      <EntityType Name="AuditEvent">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Sequence" Type="Edm.Int64" Nullable="false"/>
+        <Property Name="At" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="ActorID" Type="Edm.Guid"/>
+        <Property Name="ActorName" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="Action" Type="Edm.String" Nullable="false" MaxLength="50"/>
+        <Property Name="Entity" Type="Edm.String" Nullable="false" MaxLength="50"/>
+        <Property Name="EntityID" Type="Edm.Guid"/>
+        <Property Name="PartnerID" Type="Edm.Guid"/>
+        <Property Name="Changes" Type="Edm.String" Nullable="false"/>
+      </EntityType>
+      <EntityContainer Name="Container">
+        <EntitySet Name="BusinessPartners" EntityType="nexora.BusinessPartner"><NavigationPropertyBinding Path="Sites" Target="Sites"/><NavigationPropertyBinding Path="Contacts" Target="Contacts"/><NavigationPropertyBinding Path="PaymentTerm" Target="PaymentTerms"/></EntitySet>
+        <EntitySet Name="Sites" EntityType="nexora.Site"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/></EntitySet>
+        <EntitySet Name="Contacts" EntityType="nexora.Contact"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/></EntitySet>
+        <EntitySet Name="PaymentTerms" EntityType="nexora.PaymentTerm"></EntitySet>
+        <EntitySet Name="AuditEvents" EntityType="nexora.AuditEvent"></EntitySet>
+      </EntityContainer>
+      <Annotations Target="nexora.BusinessPartner/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BusinessPartner/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BusinessPartner/CustomerNumber"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BusinessPartner/SupplierNumber"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BusinessPartner/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BusinessPartner/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Site/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Site/PartnerID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Site/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Site/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contact/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contact/PartnerID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contact/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contact/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.PaymentTerm/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.AuditEvent/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

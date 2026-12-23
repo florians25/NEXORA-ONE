@@ -1,0 +1,12 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:form="sap.ui.layout.form">
+	<!-- Nur mit dem Recht partner.internal laden: Bindungen auf unsichtbare Felder würden sonst abgelehnt -->
+	<uxap:ObjectPageSection id="internal" titleUppercase="false" title="{i18n>internalData}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<form:SimpleForm class="nxForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2" singleContainerFullSize="false">
+			<core:Title text="{i18n>invoicing}"/>
+			<Label text="{i18n>taxNumber}"/><Input value="{TaxNumber}" editable="{ui>/edit}"/>
+			<Label text="{i18n>paymentTerm}"/><Select editable="{ui>/edit}" selectedKey="{PaymentTermID}" forceSelection="false" items="{path: '/PaymentTerms', filters: [{path: 'Active', operator: 'EQ', value1: true}], templateShareable: false}"><core:Item key="{ID}" text="{Name}"/></Select>
+			<core:Title text="{i18n>internalNote}"/>
+			<Label text="{i18n>internalNote}"/><TextArea value="{InternalNote}" editable="{ui>/edit}" rows="5" width="100%" maxLength="5000"/>
+		</form:SimpleForm>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

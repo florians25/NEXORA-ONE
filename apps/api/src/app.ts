@@ -1,0 +1,85 @@
+import cookie from "@fastify/cookie";
+import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
+import staticFiles from "@fastify/static";
+import swagger from "@fastify/swagger";
+import Fastify from "fastify";
+import type { Config } from "./config.ts";
+import type { Database } from "./db.ts";
+import { AppError, errorBody, pickLang, toAppError } from "./errors.ts";
+import { adminPlugin } from "./modules/admin.ts";
+import { authPlugin } from "./modules/auth.ts";
+import { model } from "./modules/model.ts";
+import { workspacePlugin } from "./modules/workspace.ts";
+import { odataPlugin } from "./odata/plugin.ts";
+
+export async function buildApp(config: Config, db: Database) {
+  const app = Fastify({
+    trustProxy: config.trustProxy,
+    bodyLimit: 1024 * 1024,
+    logger: {
+      level: config.logLevel,
+      // Nur Methode, Pfad ohne Query und Status: keine Tokens, Suchbegriffe oder Cookies im Log
+      serializers: { req: (req) => ({ method: req.method, path: req.url?.split("?")[0], ip: req.ip }) },
+    },
+    ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },
+  });
+
+  app.setErrorHandler((raw, req, reply) => {
+    const error = toAppError(raw);
+    if (error.status >= 500) req.log.error({ err: raw }, "unerwarteter Fehler");
+    return reply.code(error.status).send(errorBody(error, pickLang(req.headers["accept-language"])));
+  });
+
+  await app.register(helmet, {
+    contentSecurityPolicy: {
+      useDefaults: false,
+      directives: {
+        defaultSrc: ["'self'"], objectSrc: ["'none'"], baseUri: ["'none'"], frameAncestors: ["'none'"], formAction: ["'self'"],
+        // OpenUI5 setzt Inline-Styles; Skripte bleiben auf eigene Dateien beschränkt
+        styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", "data:"], fontSrc: ["'self'", "data:"],
+      },
+    },
+    strictTransportSecurity: config.publicUrl.protocol === "https:" ? { maxAge: 31_536_000 } : false,
+    referrerPolicy: { policy: "no-referrer" },
+  });
+  await app.register(rateLimit, { max: 1200, timeWindow: "1 minute" });
+  await app.register(cookie);
+  await app.register(swagger, {
+    openapi: {
+      openapi: "3.1.0",
+      info: { title: "Nexora One REST API", version: "1", description: "Anmeldung, Verwaltung und Arbeitsplatz. Fachdaten liefert der OData-V4-Dienst unter /odata/v4/." },
+      components: { securitySchemes: { session: { type: "apiKey", in: "cookie", name: "__Host-nexora" }, csrf: { type: "apiKey", in: "header", name: "X-CSRF-Token" } } },
+      security: [{ session: [], csrf: [] }],
+    },
+  });
+
+  app.addHook("onSend", async (req, reply) => {
+    if (!reply.hasHeader("cache-control")) reply.header("cache-control", req.url.startsWith("/resources/") ? "no-cache" : "no-store");
+  });
+
+  await app.register(authPlugin, { db, config });
+
+  const probe = { config: { public: true, rateLimit: false as const }, logLevel: "warn" as const, schema: { hide: true } };
+  app.get("/healthz", probe, async () => ({ status: "ok" }));
+  app.get("/readyz", probe, async (_req, reply) => {
+    try {
+      await db.pool.query("SELECT 1 FROM schema_migration LIMIT 1");
+      return { status: "ok" };
+    } catch {
+      return reply.code(503).send({ status: "unavailable" });
+    }
+  });
+
+  await app.register(adminPlugin, { db, config });
+  await app.register(workspacePlugin, { db });
+  await app.register(odataPlugin, { db, model });
+
+  if (config.webDist) {
+    await app.register(staticFiles, { root: config.webDist, serve: false, cacheControl: false });
+    app.get("/*", { config: { public: true, rateLimit: false }, logLevel: "warn", schema: { hide: true } }, (req, reply) =>
+      reply.header("cache-control", "no-cache").sendFile((req.params as { "*": string })["*"] || "index.html"));
+  }
+  app.setNotFoundHandler(() => { throw new AppError(404, "NOT_FOUND"); });
+  return app;
+}

@@ -1,0 +1,34 @@
+<mvc:View controllerName="nexora.web.controller.Home" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>home}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content>
+			<VBox renderType="Bare">
+			<HBox wrap="Wrap" class="nxTiles">
+				<GenericTile header="{i18n>customers}" press=".onTile" app:view="customers" frameType="OneByHalf" class="sapUiTinyMarginEnd">
+					<TileContent><NumericContent value="{home>/counts/customers}" withMargin="false" truncateValueTo="8"/></TileContent>
+				</GenericTile>
+				<GenericTile header="{i18n>prospects}" press=".onTile" app:view="prospects" frameType="OneByHalf" class="sapUiTinyMarginEnd">
+					<TileContent><NumericContent value="{home>/counts/prospects}" withMargin="false" truncateValueTo="8"/></TileContent>
+				</GenericTile>
+				<GenericTile header="{i18n>suppliers}" press=".onTile" app:view="suppliers" frameType="OneByHalf" class="sapUiTinyMarginEnd">
+					<TileContent><NumericContent value="{home>/counts/suppliers}" withMargin="false" truncateValueTo="8"/></TileContent>
+				</GenericTile>
+			</HBox>
+			<MessageStrip visible="{= ${home>/counts/withoutBillingAddress} > 0 }" type="Information" showIcon="true" class="sapUiSmallMarginBottom"
+				text="{i18n>withoutBillingAddress}: {home>/counts/withoutBillingAddress}"/>
+			<FlexBox wrap="Wrap" class="nxTiles">
+				<List items="{path: 'home>/favorites', templateShareable: false}" noDataText="{i18n>noFavorites}" busy="{home>/loading}">
+					<headerToolbar><Toolbar><Title text="{i18n>favorites}" level="H2"/></Toolbar></headerToolbar>
+					<layoutData><FlexItemData growFactor="1" baseSize="20rem"/></layoutData>
+					<StandardListItem title="{home>name}" info="{home>number}" type="Navigation" press=".onOpen"/>
+				</List>
+				<List items="{path: 'home>/recent', templateShareable: false}" noDataText="{i18n>noRecent}" busy="{home>/loading}">
+					<headerToolbar><Toolbar><Title text="{i18n>recent}" level="H2"/></Toolbar></headerToolbar>
+					<layoutData><FlexItemData growFactor="1" baseSize="20rem"/></layoutData>
+					<StandardListItem title="{home>name}" info="{home>number}" type="Navigation" press=".onOpen"/>
+				</List>
+			</FlexBox>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

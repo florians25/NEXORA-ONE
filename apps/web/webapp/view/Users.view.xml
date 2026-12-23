@@ -1,0 +1,22 @@
+<mvc:View controllerName="nexora.web.controller.Users" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>users}" level="H1"/></f:heading>
+				<f:actions><Button id="invite" text="{i18n>inviteUser}" type="Emphasized" press=".onInvite"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:content>
+			<Table id="table" autoPopinMode="true" busy="{users>/loading}" items="{path: 'users>/value', templateShareable: false}">
+				<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>roles}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="Medium"><Text text="{i18n>mfaShort}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onOpen">
+					<ObjectIdentifier title="{users>displayName}" text="{users>email}"/>
+					<Text text="{path: 'users>roles', formatter: '.formatter.roleNames'}"/>
+					<Text text="{users>partnerName}"/>
+					<Text text="{= ${users>mfaEnabled} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
+					<ObjectStatus text="{= !${users>active} ? ${i18n>userInactive} : ${users>pending} ? ${i18n>userPending} : ${i18n>userActive} }" state="{= !${users>active} ? 'None' : ${users>pending} ? 'Warning' : 'Success' }"/>
+				</ColumnListItem></items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

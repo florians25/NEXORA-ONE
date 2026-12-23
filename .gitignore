@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+*.log
+test-results/
+playwright-report/
+.ui5/
+*.dump.gpg
+.DS_Store
+infra/.env
+infra/secrets/
+infra/backups/

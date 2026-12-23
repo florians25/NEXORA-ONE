@@ -1,0 +1,57 @@
+{
+  "_version": "2.0.0",
+  "sap.app": {
+    "id": "nexora.web",
+    "type": "application",
+    "title": "{{appTitle}}",
+    "applicationVersion": { "version": "0.1.0" },
+    "i18n": { "bundleUrl": "i18n/i18n.properties", "supportedLocales": ["", "en"], "fallbackLocale": "" }
+  },
+  "sap.ui": { "technology": "UI5", "deviceTypes": { "desktop": true, "tablet": true, "phone": true } },
+  "sap.ui5": {
+    "rootView": { "viewName": "nexora.web.view.App", "type": "XML", "id": "app" },
+    "dependencies": {
+      "minUI5Version": "1.148.0",
+      "libs": { "sap.ui.core": {}, "sap.m": {}, "sap.f": {}, "sap.tnt": {}, "sap.ui.layout": {}, "sap.uxap": {} }
+    },
+    "handleValidation": true,
+    "contentDensities": { "compact": true, "cozy": true },
+    "resources": { "css": [{ "uri": "css/style.css" }] },
+    "models": {
+      "i18n": {
+        "type": "sap.ui.model.resource.ResourceModel",
+        "settings": { "bundleName": "nexora.web.i18n.i18n", "supportedLocales": ["", "en"], "fallbackLocale": "" }
+      }
+    },
+    "commands": {
+      "Save": { "shortcut": "Ctrl+S" },
+      "Edit": { "shortcut": "Ctrl+E" },
+      "Create": { "shortcut": "Ctrl+Enter" }
+    },
+    "routing": {
+      "config": { "routerClass": "sap.m.routing.Router", "type": "View", "viewType": "XML", "path": "nexora.web.view", "transition": "show", "controlAggregation": "pages" },
+      "routes": [
+        { "name": "home", "pattern": "", "target": "home" },
+        { "name": "partners", "pattern": "partners:?query:", "target": "partners" },
+        { "name": "partner", "pattern": "partners/{id}", "target": "partner" },
+        { "name": "users", "pattern": "users", "target": "users" },
+        { "name": "tenant", "pattern": "company", "target": "tenant" },
+        { "name": "audit", "pattern": "audit", "target": "audit" },
+        { "name": "profile", "pattern": "profile", "target": "profile" }
+      ],
+      "targets": {
+        "main": { "id": "main", "name": "Main", "controlId": "root" },
+        "home": { "id": "home", "name": "Home", "parent": "main", "controlId": "pages" },
+        "partners": { "id": "partners", "name": "Partners", "parent": "main", "controlId": "pages" },
+        "partner": { "id": "partner", "name": "Partner", "parent": "main", "controlId": "pages" },
+        "users": { "id": "users", "name": "Users", "parent": "main", "controlId": "pages" },
+        "tenant": { "id": "tenant", "name": "Tenant", "parent": "main", "controlId": "pages" },
+        "audit": { "id": "audit", "name": "Audit", "parent": "main", "controlId": "pages" },
+        "profile": { "id": "profile", "name": "Profile", "parent": "main", "controlId": "pages" },
+        "login": { "id": "login", "name": "Login", "controlId": "root" },
+        "invite": { "id": "invite", "name": "Invite", "controlId": "root" },
+        "notFound": { "id": "notFound", "name": "NotFound", "parent": "main", "controlId": "pages" }
+      }
+    }
+  }
+}

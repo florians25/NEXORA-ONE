@@ -1,0 +1,24 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="userDialog" title="{= ${edit>/isNew} ? ${i18n>inviteUser} : ${edit>/displayName} }" contentWidth="30rem">
+		<content>
+			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12">
+				<Label text="{i18n>userType}" visible="{edit>/isNew}"/>
+				<SegmentedButton visible="{edit>/isNew}" selectedKey="{= ${edit>/external} ? 'external' : 'internal' }"><items>
+					<SegmentedButtonItem key="internal" text="{i18n>userInternal}" press=".onAudience" app:external="false"/><SegmentedButtonItem key="external" text="{i18n>userExternal}" press=".onAudience" app:external="true"/>
+				</items></SegmentedButton>
+				<Label text="{i18n>name}" required="true"/><Input value="{edit>/displayName}" editable="{edit>/isNew}" app:field="displayName"/>
+				<Label text="{i18n>email}" required="true"/><Input value="{edit>/email}" type="Email" editable="{edit>/isNew}" app:field="email"/>
+				<Label text="{i18n>customer}" required="true" visible="{= ${edit>/isNew} &amp;&amp; ${edit>/external} }"/>
+				<ComboBox visible="{= ${edit>/isNew} &amp;&amp; ${edit>/external} }" selectedKey="{edit>/partnerId}" items="{path: 'edit>/partners', templateShareable: false}"><core:Item key="{edit>ID}" text="{edit>Name}"/></ComboBox>
+				<Label text="{i18n>roles}" required="true"/><MultiComboBox id="roleSelect" selectedKeys="{edit>/roleIds}" items="{path: 'edit>/roles', templateShareable: false}"><core:Item key="{edit>id}" text="{edit>name}"/></MultiComboBox>
+				<Label text="{i18n>access}" visible="{= !${edit>/isNew} }"/><Switch state="{edit>/active}" visible="{= !${edit>/isNew} }" ariaLabelledBy="activeLabel"/>
+			</form:SimpleForm>
+			<core:InvisibleText id="activeLabel" text="{i18n>access}"/>
+		</content>
+		<buttons>
+			<Button id="saveUser" text="{= ${edit>/isNew} ? ${i18n>createInvite} : ${i18n>save} }" type="Emphasized" press=".onSaveUser"/>
+			<Button text="{i18n>newInvite}" press=".onReset" visible="{= !${edit>/isNew} }"/>
+			<Button text="{i18n>cancel}" press=".onCloseDialog"/>
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

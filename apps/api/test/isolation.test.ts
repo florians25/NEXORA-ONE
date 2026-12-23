@@ -1,0 +1,99 @@
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
+
+let sys: TestSystem;
+let nord: TestClient, sued: TestClient, mara: TestClient, technician: TestClient;
+const O = "/odata/v4";
+beforeAll(async () => {
+  sys = await startTestSystem();
+  [nord, sued, mara, technician] = await Promise.all(
+    ["inhaber@nordlicht.example", "inhaber@suedwind.example", "mara@lindental.example", "technik@nordlicht.example"].map((e) => sys.login(e))) as [TestClient, TestClient, TestClient, TestClient];
+});
+afterAll(() => sys?.stop());
+
+describe("Mandantentrennung", () => {
+  test("Listen enthalten nur eigene Daten", async () => {
+    expect((await nord.get(`${O}/BusinessPartners/$count`)).body).toBe("6");
+    const own = (await sued.get(`${O}/BusinessPartners?$expand=Sites,Contacts`)).body.value;
+    expect(own.map((p: { Name: string }) => p.Name)).toEqual(["Autohaus Bergblick GmbH"]);
+  });
+
+  test("direkter Zugriff auf fremde IDs liefert 404 – lesen, ändern, löschen, navigieren", async () => {
+    const p = (await nord.get(`${O}/BusinessPartners?$expand=Sites&$top=1`)).body.value[0];
+    const site = p.Sites[0];
+    const match = { "if-match": "*" };
+    for (const [method, url, body] of [
+      ["GET", `BusinessPartners(${p.ID})`], ["GET", `BusinessPartners(${p.ID})/Sites`], ["GET", `Sites(${site.ID})`], ["GET", `Sites(${site.ID})/Partner`],
+      ["PATCH", `BusinessPartners(${p.ID})`, { Name: "Übernommen" }], ["PATCH", `Sites(${site.ID})`, { Name: "Übernommen" }], ["DELETE", `Sites(${site.ID})`],
+      ["POST", `BusinessPartners(${p.ID})/Sites`, { Name: "Eingeschleust" }],
+    ] as const) expect([method, url, (await sued.call(method, `${O}/${url}`, body, match)).status]).toEqual([method, url, 404]);
+    // Verweis auf fremden Partner im Rumpf scheitert am zusammengesetzten Fremdschlüssel
+    expect((await sued.call("POST", `${O}/Sites`, { PartnerID: p.ID, Name: "Eingeschleust" })).body.error.code).toBe("REFERENCE_INVALID");
+    expect((await sued.call("PUT", `/api/v1/me/objects/${p.ID}`, {})).status).toBe(409);
+    expect((await sued.get("/api/v1/search?q=Lindental")).body.value).toEqual([]);
+    expect((await sued.get(`${O}/AuditEvents?$filter=PartnerID eq ${p.ID}`)).body.value).toEqual([]);
+  });
+
+  test("Benutzer anderer Mandanten sind unsichtbar und nicht änderbar", async () => {
+    const users = (await nord.get("/api/v1/users")).body.value;
+    expect(users.map((u: { email: string }) => u.email)).not.toContain("inhaber@suedwind.example");
+    const roleId = (await sued.get("/api/v1/roles")).body.value[0].id;
+    expect((await sued.call("PATCH", `/api/v1/users/${users[0].id}`, { version: 1, active: false })).status).toBe(404);
+    expect((await sued.call("POST", `/api/v1/users/${users[0].id}/invite`)).status).toBe(404);
+    expect((await nord.call("PATCH", `/api/v1/users/${users[0].id}`, { version: 1, roleIds: [roleId] })).status).toBe(409);
+  });
+});
+
+describe("Kundentrennung innerhalb eines Mandanten", () => {
+  test("externer Benutzer sieht ausschließlich den eigenen Partner ohne interne Felder", async () => {
+    const { value } = (await mara.get(`${O}/BusinessPartners?$expand=Sites,Contacts`)).body;
+    expect(value).toHaveLength(1);
+    expect(value[0].Name).toBe("Bäckerei Lindental GmbH");
+    expect(value[0]).not.toHaveProperty("InternalNote");
+    expect((await mara.get(`${O}/Sites/$count`)).body).toBe("2");
+    const other = (await nord.get(`${O}/BusinessPartners?$filter=startswith(Name,'Kanzlei')&$expand=Contacts`)).body.value[0];
+    expect((await mara.get(`${O}/BusinessPartners(${other.ID})`)).status).toBe(404);
+    expect((await mara.get(`${O}/Contacts(${other.Contacts[0].ID})`)).status).toBe(404);
+    expect((await mara.get("/api/v1/search?q=Voss")).body.value).toEqual([]);
+  });
+
+  test("interne Felder sind auch über Filter, Sortierung und $select nicht erreichbar", async () => {
+    for (const q of ["$filter=contains(InternalNote,'Backstube')", "$orderby=InternalNote", "$select=InternalNote"]) {
+      expect((await mara.get(`${O}/BusinessPartners?${q}`)).status).toBe(400);
+      expect((await technician.get(`${O}/BusinessPartners?${q}`)).status).toBe(400);
+    }
+  });
+
+  test("externer Benutzer darf nichts schreiben und keine Verwaltung aufrufen", async () => {
+    const own = (await mara.get(`${O}/BusinessPartners`)).body.value[0];
+    expect((await mara.call("PATCH", `${O}/BusinessPartners(${own.ID})`, { Name: "X" }, { "if-match": "*" })).status).toBe(403);
+    for (const url of ["/api/v1/users", "/api/v1/roles", "/api/v1/tenant", `${O}/AuditEvents`, `${O}/PaymentTerms`]) expect([url, (await mara.get(url)).status]).toEqual([url, 403]);
+    // Auch ohne Rechteprüfung der Anwendung hält die Datenbank dicht
+    const partner = { tenantId: "", userId: "", membershipId: "", partnerId: own.ID, permissions: new Set<string>() };
+    const tenantId = (await sys.owner.query("SELECT tenant_id FROM business_partner WHERE id = $1", [own.ID])).rows[0].tenant_id;
+    await sys.db.asPrincipal({ ...partner, tenantId }, async (c) => {
+      expect((await c.query("SELECT count(*)::int AS n FROM business_partner")).rows[0].n).toBe(1);
+      expect((await c.query("UPDATE business_partner SET name = 'X'")).rowCount).toBe(0);
+      expect((await c.query("SELECT 1 FROM audit_event")).rowCount).toBe(0);
+      expect((await c.query("SELECT 1 FROM app_user")).rowCount).toBe(0);
+    });
+  });
+});
+
+test("Datenbank: ohne Kontext keine Daten; jede Tabelle hat Row Level Security", async () => {
+  expect((await sys.db.pool.query("SELECT 1 FROM business_partner")).rowCount).toBe(0);
+  expect((await sys.db.pool.query("SELECT 1 FROM app_user")).rowCount).toBe(0);
+  const { rows } = await sys.owner.query("SELECT relname FROM pg_class WHERE relkind = 'r' AND relnamespace = 'public'::regnamespace AND NOT relrowsecurity");
+  expect(rows.map((r) => r.relname)).toEqual(["schema_migration"]);
+});
+
+test("Audit-Log: Änderungen werden erfasst und sind nicht veränderbar", async () => {
+  const p = (await nord.get(`${O}/BusinessPartners?$filter=startswith(Name,'Hofgut')`)).body.value[0];
+  await nord.call("PATCH", `${O}/BusinessPartners(${p.ID})`, { Phone: "+49 7531 1" }, { "if-match": p["@odata.etag"] });
+  const [event] = (await nord.get(`${O}/AuditEvents?$filter=PartnerID eq ${p.ID}&$top=1`)).body.value;
+  expect(event).toMatchObject({ Action: "update", Entity: "business_partner", ActorName: "Kim Petersen" });
+  expect(JSON.parse(event.Changes)).toEqual({ phone: { old: "+49 7531 555010", new: "+49 7531 1" } });
+  await expect(sys.owner.query("UPDATE audit_event SET action = 'x'")).rejects.toThrow(/append-only/);
+  await expect(sys.owner.query("DELETE FROM audit_event")).rejects.toThrow(/append-only/);
+  await expect(sys.db.pool.query("INSERT INTO audit_event (tenant_id, action, entity) SELECT id,'x','x' FROM tenant")).rejects.toThrow(/permission denied/);
+});

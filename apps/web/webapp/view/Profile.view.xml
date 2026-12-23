@@ -1,0 +1,28 @@
+<mvc:View controllerName="nexora.web.controller.Profile" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form"
+	core:require="{DateTimeOffset: 'sap/ui/model/odata/type/DateTimeOffset'}">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>profile}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content>
+			<VBox renderType="Bare">
+			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="2" columnsM="2" singleContainerFullSize="false">
+				<core:Title text="{session>/displayName}"/>
+				<Label text="{i18n>email}"/><Text text="{session>/email}"/>
+				<Label text="{i18n>language}"/><Select id="language" selectedKey="{session>/language}" change=".onLanguageChange"><core:Item key="de" text="Deutsch"/><core:Item key="en" text="English"/></Select>
+				<Label text="{i18n>theme}"/><Select id="theme" selectedKey="{session>/theme}" change=".onThemeChange"><core:Item key="auto" text="{i18n>theme.auto}"/><core:Item key="light" text="{i18n>theme.light}"/><core:Item key="dark" text="{i18n>theme.dark}"/></Select>
+				<core:Title text="{i18n>security}"/>
+				<Label text="{i18n>password}"/><HBox><Button id="changePassword" text="{i18n>changePassword}" press=".onChangePassword"/></HBox>
+				<Label text="{i18n>mfa}"/><VBox><ObjectStatus text="{= ${session>/mfaEnabled} ? ${i18n>mfaOn} : ${i18n>mfaOff} }" state="{= ${session>/mfaEnabled} ? 'Success' : 'Warning' }" class="sapUiTinyMarginBottom"/><Button id="mfaButton" text="{= ${session>/mfaEnabled} ? ${i18n>mfaDisable} : ${i18n>mfaSetup} }" press=".onMfa"/></VBox>
+			</form:SimpleForm>
+			<Table autoPopinMode="true" items="{path: 'sessions>/value', templateShareable: false}">
+				<headerToolbar><Toolbar><Title text="{i18n>sessions}" level="H2"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>device}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>lastSeen}"/></Column><Column importance="High" width="12rem" hAlign="End"><Text text="{i18n>action}"/></Column></columns>
+				<items><ColumnListItem>
+					<Text text="{sessions>userAgent}" maxLines="2"/>
+					<Text text="{path: 'sessions>lastSeenAt', type: 'DateTimeOffset', formatOptions: {style: 'medium'}, constraints: {V4: true, precision: 3}}"/>
+					<HBox justifyContent="End"><Text text="{i18n>currentSession}" visible="{sessions>current}"/><Button text="{i18n>endSession}" press=".onEndSession" visible="{= !${sessions>current} }"/></HBox>
+				</ColumnListItem></items>
+			</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

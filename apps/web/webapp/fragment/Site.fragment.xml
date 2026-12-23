@@ -1,0 +1,23 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="siteDialog" title="{= ${site>/ID} ? ${i18n>site} : ${i18n>addSite} }" contentWidth="42rem">
+		<content>
+			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="2" columnsM="2" singleContainerFullSize="false">
+				<Label text="{i18n>name}" required="true"/><Input value="{site>/Name}" app:field="Name"/>
+				<Label text="{i18n>street}"/><Input value="{site>/Street}" app:field="Street"/>
+				<Label text="{i18n>addressAddition}"/><Input value="{site>/AddressAddition}" app:field="AddressAddition"/>
+				<Label text="{i18n>postalCode}"/><Input value="{site>/PostalCode}" app:field="PostalCode"/>
+				<Label text="{i18n>city}"/><Input value="{site>/City}" app:field="City"/>
+				<Label text="{i18n>country}" required="true"/><Input value="{site>/Country}" app:field="Country" maxLength="2"/>
+				<Label text="{i18n>federalState}"/><Select app:field="FederalState" selectedKey="{site>/FederalState}"><core:Item key="" text="–"/><core:Item key="DE-BW" text="{i18n>state.DE-BW}"/><core:Item key="DE-BY" text="{i18n>state.DE-BY}"/><core:Item key="DE-BE" text="{i18n>state.DE-BE}"/><core:Item key="DE-BB" text="{i18n>state.DE-BB}"/><core:Item key="DE-HB" text="{i18n>state.DE-HB}"/><core:Item key="DE-HH" text="{i18n>state.DE-HH}"/><core:Item key="DE-HE" text="{i18n>state.DE-HE}"/><core:Item key="DE-MV" text="{i18n>state.DE-MV}"/><core:Item key="DE-NI" text="{i18n>state.DE-NI}"/><core:Item key="DE-NW" text="{i18n>state.DE-NW}"/><core:Item key="DE-RP" text="{i18n>state.DE-RP}"/><core:Item key="DE-SL" text="{i18n>state.DE-SL}"/><core:Item key="DE-SN" text="{i18n>state.DE-SN}"/><core:Item key="DE-ST" text="{i18n>state.DE-ST}"/><core:Item key="DE-SH" text="{i18n>state.DE-SH}"/><core:Item key="DE-TH" text="{i18n>state.DE-TH}"/></Select>
+				<Label text="{i18n>phone}"/><Input value="{site>/Phone}" app:field="Phone" type="Tel"/>
+				<Label text="{i18n>accessNote}"/><TextArea value="{site>/AccessNote}" rows="3" width="100%" app:field="AccessNote" placeholder="{i18n>accessNoteHint}"/>
+				<Label text="{i18n>usage}"/><VBox><CheckBox text="{i18n>siteUse.primary}" selected="{site>/IsPrimary}"/><CheckBox text="{i18n>siteUse.billing}" selected="{site>/IsBilling}"/><CheckBox text="{i18n>siteUse.delivery}" selected="{site>/IsDelivery}"/></VBox>
+			</form:SimpleForm>
+		</content>
+		<buttons>
+			<Button id="saveSite" text="{i18n>save}" type="Emphasized" press=".onSaveSite" visible="{= !!${session>/can/partner_write} }"/>
+			<Button text="{i18n>delete}" type="Reject" press=".onDeleteSite" visible="{= !!${site>/ID} &amp;&amp; !!${session>/can/partner_write} }"/>
+			<Button text="{i18n>close}" press=".onCloseDialog"/>
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

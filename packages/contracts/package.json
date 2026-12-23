@@ -1,0 +1,6 @@
+{
+  "name": "@nexora/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Generierte API-Verträge (OData-CSDL, OpenAPI). Quelle: npm run contracts"
+}

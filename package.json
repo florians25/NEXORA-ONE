@@ -1,0 +1,40 @@
+{
+  "name": "nexora-one",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev -w @nexora/api",
+    "dev:web": "npm run start -w @nexora/web",
+    "db:migrate": "npm run migrate -w @nexora/api",
+    "db:seed": "npm run seed -w @nexora/api",
+    "admin": "npm run admin -w @nexora/api --",
+    "contracts": "npm run contracts -w @nexora/api",
+    "build": "npm run build -w @nexora/web",
+    "lint": "eslint .",
+    "lint:ui5": "npm run lint -w @nexora/web",
+    "typecheck": "npm run typecheck -w @nexora/domain -w @nexora/api -w @nexora/web",
+    "test": "vitest run",
+    "test:e2e": "playwright test --trace off"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@types/qrcode": "1.5.6",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,78 @@
+import { pathToFileURL } from "node:url";
+import { hashPassword } from "../crypto.ts";
+import { model } from "../modules/model.ts";
+import { addMembership, createTenant } from "../modules/provisioning.ts";
+import type { Principal } from "../db.ts";
+import { Database } from "../db.ts";
+import { ODataService } from "../odata/service.ts";
+import { asOwner } from "./owner.ts";
+
+export const DEMO_PASSWORD = "Demo-Zugang-2026!";
+
+const site = (street: string, postalCode: string, city: string, state: string | null, country = "DE") =>
+  ({ Name: "Hauptsitz", Street: street, PostalCode: postalCode, City: city, FederalState: state, Country: country, IsPrimary: true, IsBilling: true, IsDelivery: true });
+
+const PARTNERS = [
+  { Name: "Bäckerei Lindental GmbH", IsCustomer: true, Email: "info@lindental.example", Phone: "+49 30 5550101", VatID: "DE136695976",
+    InternalNote: "Backstube ab 3 Uhr besetzt, Wartung nur nachmittags.",
+    Sites: [site("Lindenallee 12", "10115", "Berlin", "DE-BE"), { Name: "Filiale Potsdam", Street: "Am Kanal 3", PostalCode: "14467", City: "Potsdam", FederalState: "DE-BB" }],
+    Contacts: [{ FirstName: "Mara", LastName: "Lindental", JobTitle: "Geschäftsführung", Email: "mara@lindental.example", IsPrimary: true }, { FirstName: "Jonas", LastName: "Kern", JobTitle: "Filialleitung", Phone: "+49 331 5550102" }] },
+  { Name: "Kanzlei Voss & Partner", IsCustomer: true, Email: "office@voss-partner.example", Sites: [site("Marktplatz 5", "80331", "München", "DE-BY")],
+    Contacts: [{ FirstName: "Helena", LastName: "Voss", JobTitle: "Partnerin", Email: "h.voss@voss-partner.example", IsPrimary: true }] },
+  { Kind: "person", FirstName: "Tarek", LastName: "Yilmaz", IsCustomer: true, Email: "tarek@yilmaz.example", Sites: [{ ...site("Rosenweg 8", "50667", "Köln", "DE-NW"), Name: "Privatadresse" }] },
+  { Name: "Hofgut Seeblick KG", IsProspect: true, Phone: "+49 7531 555010", Sites: [site("Uferstraße 1", "78462", "Konstanz", "DE-BW")] },
+  { Name: "Serverwerk Hosting GmbH", IsSupplier: true, Website: "https://serverwerk.example", Sites: [site("Rechenzentrumsweg 2", "60326", "Frankfurt am Main", "DE-HE")] },
+  { Name: "Alpen Distribution GmbH", IsSupplier: true, IsCustomer: true, VatID: "ATU12345678", Sites: [site("Ringstraße 44", "1010", "Wien", null, "AT")] },
+];
+
+/** Zwei getrennte Mandanten mit erfundenen Daten. Bricht ab, sobald bereits ein Mandant existiert. */
+export async function seed(ownerUrl: string | undefined, appUrl: string): Promise<boolean> {
+  const passwordHash = await hashPassword(DEMO_PASSWORD);
+  const principals = await asOwner(ownerUrl, async (c) => {
+    if ((await c.query("SELECT 1 FROM tenant LIMIT 1")).rowCount) return null;
+    const user = async (tenantId: string, email: string, name: string, role: string): Promise<Principal> => {
+      const userId = (await c.query("INSERT INTO app_user (email, display_name, password_hash) VALUES ($1,$2,$3) RETURNING id", [email, name, passwordHash])).rows[0].id;
+      const r = (await c.query("SELECT id, permissions FROM role WHERE tenant_id = $1 AND key = $2", [tenantId, role])).rows[0];
+      return { tenantId, userId, membershipId: await addMembership(c, tenantId, userId, [r.id], null), partnerId: null, permissions: new Set(r.permissions) };
+    };
+    const nord = await createTenant(c, "Nordlicht IT-Service");
+    await c.query("UPDATE tenant SET street='Hafenstraße 7', postal_code='20457', city='Hamburg', federal_state='DE-HH', email='kontakt@nordlicht.example' WHERE id=$1", [nord]);
+    const sued = await createTenant(c, "Südwind Systemhaus");
+    const owner = await user(nord, "inhaber@nordlicht.example", "Kim Petersen", "owner");
+    await user(nord, "technik@nordlicht.example", "Alex Brandt", "technician");
+    await user(nord, "buchhaltung@nordlicht.example", "Robin Sommer", "accounting");
+    return { nord: owner, sued: await user(sued, "inhaber@suedwind.example", "Sascha Huber", "owner") };
+  });
+  if (!principals) return false;
+
+  // Fachdaten laufen durch dieselbe Schreiblogik wie im Betrieb (Validierung, Nummernkreise, Audit)
+  const db = new Database(appUrl);
+  const service = new ODataService(model, db);
+  const create = async (p: Principal, body: object) => {
+    const res = await service.handle({ method: "POST", url: "BusinessPartners", headers: {}, body }, p, "de");
+    if (res.status !== 201) throw new Error(res.body);
+    return JSON.parse(res.body!).ID as string;
+  };
+  const ids: string[] = [];
+  for (const p of PARTNERS) ids.push(await create(principals.nord, p));
+  await create(principals.sued, { Name: "Autohaus Bergblick GmbH", IsCustomer: true, Sites: [site("Talstraße 9", "87435", "Kempten", "DE-BY")] });
+  await db.pool.end();
+
+  // Externe Benutzer zweier Kunden desselben Mandanten
+  await asOwner(ownerUrl, async (c) => {
+    const role = (await c.query("SELECT id FROM role WHERE tenant_id = $1 AND key = 'customer_admin'", [principals.nord.tenantId])).rows[0].id;
+    for (const [i, email, name] of [[0, "mara@lindental.example", "Mara Lindental"], [1, "h.voss@voss-partner.example", "Helena Voss"]] as const) {
+      const { rows } = await c.query("INSERT INTO app_user (email, display_name, password_hash) VALUES ($1,$2,$3) RETURNING id", [email, name, passwordHash]);
+      await addMembership(c, principals.nord.tenantId, rows[0].id, [role], ids[i]!);
+    }
+  });
+  return true;
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
+  if (process.env.NODE_ENV === "production") throw new Error("Demodaten sind in Produktion gesperrt (bekanntes Passwort).");
+  const created = await seed(process.env.MIGRATION_DATABASE_URL, process.env.DATABASE_URL ?? "");
+  console.log(created
+    ? `Demodaten angelegt. Passwort für alle Konten: ${DEMO_PASSWORD}\n  inhaber@nordlicht.example (Inhaber)\n  technik@nordlicht.example (Technik)\n  buchhaltung@nordlicht.example (Buchhaltung)\n  inhaber@suedwind.example (anderer Mandant)`
+    : "Es existiert bereits ein Mandant – nichts geändert.");
+}

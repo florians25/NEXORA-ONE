@@ -1,0 +1,195 @@
+import type Dialog from "sap/m/Dialog";
+import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
+import MessageBox from "sap/m/MessageBox";
+import MessageToast from "sap/m/MessageToast";
+import type Table from "sap/m/Table";
+import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
+import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
+import type ObjectPageSection from "sap/uxap/ObjectPageSection";
+import type Control from "sap/ui/core/Control";
+import Messaging from "sap/ui/core/Messaging";
+import Filter from "sap/ui/model/Filter";
+import FilterOperator from "sap/ui/model/FilterOperator";
+import type Context from "sap/ui/model/odata/v4/Context";
+import type { ODataContextBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataContextBinding";
+import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
+import type ODataModel from "sap/ui/model/odata/v4/ODataModel";
+import type { Contact, Site } from "../model/types";
+import { request } from "../service/Api";
+import BaseController from "./BaseController";
+
+const EDIT_GROUP = "partnerEdit";
+const newSite = (): Site => ({
+	Name: "", Street: "", AddressAddition: "", PostalCode: "", City: "", Country: "DE", FederalState: null, Phone: "", AccessNote: "", IsPrimary: false, IsBilling: false, IsDelivery: false
+});
+const newContact = (): Contact => ({ SiteID: null, Salutation: "", FirstName: "", LastName: "", JobTitle: "", Email: "", Phone: "", Mobile: "", IsPrimary: false });
+
+/**
+ * @namespace nexora.web.controller
+ */
+export default class Partner extends BaseController {
+	private partnerId: string;
+
+	onInit() {
+		this.setJson("ui", { edit: false, favorite: false, found: true, siteCount: 0, contactCount: 0 });
+		this.setJson("site", newSite());
+		this.setJson("contact", { ...newContact(), sites: [] });
+		const sections = this.addPermittedSections();
+		this.router().getRoute("partner")!.attachPatternMatched(async (event: Route$PatternMatchedEvent) => {
+			const { id } = event.getParameter("arguments") as { id: string };
+			await sections;
+			this.bind(id);
+		});
+	}
+	private may(permission: string) { return this.session().permissions.includes(permission); }
+	private async addPermittedSections() {
+		const page = this.byId("page") as ObjectPageLayout;
+		for (const [permission, name] of [["partner.internal", "PartnerInternal"], ["audit.read", "PartnerHistory"]])
+			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
+	}
+	private odata() { return this.getOwnerComponent()!.getModel() as ODataModel; }
+	private context() { return this.getView()!.getBindingContext() as Context; }
+
+	private bind(id: string) {
+		if (this.odata().hasPendingChanges(EDIT_GROUP)) this.odata().resetChanges(EDIT_GROUP);
+		this.partnerId = id;
+		this.json("ui").setData({ edit: false, favorite: false, found: /^[0-9a-f-]{36}$/i.test(id) }, true);
+		if (!this.json("ui").getProperty("/found")) return;
+		this.getView()!.bindElement({
+			path: `/BusinessPartners(${id})`,
+			parameters: { $$updateGroupId: EDIT_GROUP },
+			events: {
+				dataReceived: (event: ODataContextBinding$DataReceivedEvent) => {
+					const error = event.getParameter("error") as (Error & { status?: number }) | undefined;
+					if (error?.status === 404) this.json("ui").setProperty("/found", false);
+					else if (error) this.showError(error);
+				}
+			}
+		});
+		if (this.may("audit.read")) {
+			const history = (this.byId("history") as Table).getBinding("items") as ODataListBinding;
+			history.filter(new Filter("PartnerID", FilterOperator.EQ, id));
+			if (history.isSuspended()) history.resume();
+		}
+		if (!this.session().external)
+			request<{ favorite: boolean }>("PUT", `/api/v1/me/objects/${id}`, {}).then((r) => this.json("ui").setProperty("/favorite", r.favorite), () => undefined);
+	}
+
+	onSiteCount() { this.setCount("sites", "/siteCount"); }
+	onContactCount() { this.setCount("contacts", "/contactCount"); }
+	private setCount(table: string, path: string) { this.json("ui").setProperty(path, ((this.byId(table) as Table).getBinding("items") as ODataListBinding).getCount() ?? 0); }
+
+	onNavBack() { this.router().navTo("partners"); }
+	async onFavorite() {
+		const favorite = !this.json("ui").getProperty("/favorite");
+		if (await this.run(() => request("PUT", `/api/v1/me/objects/${this.partnerId}`, { favorite }))) {
+			this.json("ui").setProperty("/favorite", favorite);
+			MessageToast.show(this.text(favorite ? "favoriteAdded" : "favoriteRemoved"));
+		}
+	}
+
+	// ── Stammdaten: Zwei-Wege-Bindung mit eigener Änderungsgruppe und ETag-Prüfung ──
+	onEdit() {
+		if (!this.json("ui").getProperty("/found") || !this.may("partner.write")) return;
+		this.json("ui").setProperty("/edit", true);
+		const field = (this.byId("name") as Control).getVisible() ? "name" : "email";
+		setTimeout(() => (this.byId(field) as Control).focus());
+	}
+	onCancel() {
+		const discard = () => {
+			this.odata().resetChanges(EDIT_GROUP);
+			Messaging.removeAllMessages();
+			this.json("ui").setProperty("/edit", false);
+		};
+		if (!this.odata().hasPendingChanges(EDIT_GROUP)) { discard(); return; }
+		MessageBox.confirm(this.text("discardChanges"), { onClose: (action: string | null) => { if (action === (MessageBox.Action.OK as string)) discard(); } });
+	}
+	async onSave() {
+		if (!this.json("ui").getProperty("/edit")) return;
+		(document.activeElement as HTMLElement | null)?.blur(); // letzte Eingabe übernehmen
+		if (!this.odata().hasPendingChanges(EDIT_GROUP)) { this.json("ui").setProperty("/edit", false); return; }
+		Messaging.removeAllMessages();
+		await this.run(() => this.odata().submitBatch(EDIT_GROUP) as unknown as Promise<void>);
+		if (!this.odata().hasPendingChanges(EDIT_GROUP)) {
+			this.json("ui").setProperty("/edit", false);
+			MessageToast.show(this.text("saved"));
+			this.refreshHistory();
+			// Vom Server abgeleitete Werte (Name, Nummern) nachladen
+			void this.context().requestSideEffects([{ $PropertyPath: "*" }]);
+			return;
+		}
+		const messages = Messaging.getMessageModel().getData() as { getMessage(): string; getTechnicalDetails(): { httpStatus?: number } | undefined; getTargets(): string[] }[];
+		if (messages.some((m) => m.getTechnicalDetails()?.httpStatus === 412)) {
+			MessageBox.warning(this.text("conflict"), {
+				actions: [this.text("reloadCurrent"), MessageBox.Action.CANCEL],
+				emphasizedAction: this.text("reloadCurrent"),
+				onClose: (action: string | null) => {
+					if (action !== this.text("reloadCurrent")) return;
+					this.odata().resetChanges(EDIT_GROUP);
+					Messaging.removeAllMessages();
+					this.context().refresh();
+				}
+			});
+		} else MessageBox.error([...new Set(messages.map((m) => m.getMessage()))].join("\n") || this.text("networkError"));
+	}
+	private refreshHistory() {
+		if (this.may("audit.read")) ((this.byId("history") as Table).getBinding("items") as ODataListBinding).refresh();
+	}
+
+	// ── Standorte und Ansprechpartner ──
+	private canWrite() { return this.may("partner.write"); }
+	onAddSite() { this.json("site").setData(newSite()); void this.openDialog("Site"); }
+	onAddContact() { void this.openContact(newContact()); }
+	async onOpenSite(event: ListItemBase$PressEvent) {
+		const id = (event.getSource().getBindingContext() as Context).getProperty("ID") as string;
+		await this.run(async () => this.json("site").setData(await request<object>("GET", `/odata/v4/Sites(${id})`)));
+		void this.openDialog("Site");
+	}
+	async onOpenContact(event: ListItemBase$PressEvent) {
+		const id = (event.getSource().getBindingContext() as Context).getProperty("ID") as string;
+		let contact: Contact | undefined;
+		if (await this.run(async () => { contact = await request<Contact>("GET", `/odata/v4/Contacts(${id})`); })) await this.openContact(contact!);
+	}
+	private async openContact(contact: Contact) {
+		await this.run(async () => {
+			const { value } = await request<{ value: object[] }>("GET", `/odata/v4/BusinessPartners(${this.partnerId})/Sites?$select=ID,Name`);
+			this.json("contact").setData({ ...contact, SiteID: contact.SiteID ?? "", sites: [{ ID: "", Name: "–" }, ...value] });
+			await this.openDialog("Contact");
+		});
+	}
+	onSaveSite() { return this.saveChild("Sites", "site", newSite()); }
+	onSaveContact() { return this.saveChild("Contacts", "contact", newContact()); }
+
+	private async saveChild(set: string, name: "site" | "contact", template: object) {
+		if (!this.canWrite()) return;
+		const data = this.json(name).getData() as Record<string, unknown>;
+		// Nur änderbare Felder senden; leere Auswahl bedeutet "nicht gesetzt"
+		const body = Object.fromEntries(Object.keys(template).map((k) => [k, ["SiteID", "FederalState"].includes(k) ? data[k] || null : data[k]]));
+		const dialog = this.byId(`${name}Dialog`) as Dialog;
+		const saved = await this.run(() => data.ID
+			? request("PATCH", `/odata/v4/${set}(${data.ID as string})`, body, { "If-Match": data["@odata.etag"] as string })
+			: request("POST", `/odata/v4/BusinessPartners(${this.partnerId})/${set}`, body), dialog);
+		if (saved) this.childChanged(dialog);
+	}
+	onDeleteSite() { this.deleteChild("Sites", "site"); }
+	onDeleteContact() { this.deleteChild("Contacts", "contact"); }
+	private deleteChild(set: string, name: "site" | "contact") {
+		const data = this.json(name).getData() as Record<string, string>;
+		const dialog = this.byId(`${name}Dialog`) as Dialog;
+		MessageBox.confirm(this.text(name === "site" ? "deleteSiteConfirm" : "deleteContactConfirm"), {
+			actions: [this.text("delete"), MessageBox.Action.CANCEL],
+			emphasizedAction: this.text("delete"),
+			onClose: async (action: string | null) => {
+				if (action === this.text("delete") && (await this.run(() => request("DELETE", `/odata/v4/${set}(${data.ID})`, undefined, { "If-Match": data["@odata.etag"] }), dialog)))
+					this.childChanged(dialog);
+			}
+		});
+	}
+	private childChanged(dialog: Dialog) {
+		dialog.close();
+		MessageToast.show(this.text("saved"));
+		// Beide Listen: Ansprechpartner zeigen Standortnamen, Haupteinträge wechseln mit
+		for (const id of ["sites", "contacts"]) ((this.byId(id) as Table).getBinding("items") as ODataListBinding).refresh();
+		this.refreshHistory();
+	}
+}

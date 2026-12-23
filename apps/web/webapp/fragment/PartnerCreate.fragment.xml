@@ -1,0 +1,28 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="partnerCreate" title="{i18n>createPartner}" contentWidth="46rem">
+		<content>
+			<MessageStrip type="Warning" showIcon="true" visible="{= ${create>/duplicates}.length > 0 }" text="{i18n>duplicateHint}" class="sapUiSmallMargin"/>
+			<List items="{path: 'create>/duplicates', templateShareable: false}" visible="{= ${create>/duplicates}.length > 0 }"><StandardListItem title="{create>name}" info="{create>number}"/></List>
+			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="2" columnsM="2" singleContainerFullSize="false">
+				<core:Title text="{i18n>masterData}"/>
+				<Label text="{i18n>kind}"/><Select selectedKey="{create>/Kind}"><core:Item key="company" text="{i18n>kind.company}"/><core:Item key="person" text="{i18n>kind.person}"/></Select>
+				<Label text="{i18n>companyName}" visible="{= ${create>/Kind} !== 'person' }" required="true"/><Input value="{create>/Name}" visible="{= ${create>/Kind} !== 'person' }" app:field="Name" change=".onCheckDuplicates"/>
+				<Label text="{i18n>firstName}" visible="{= ${create>/Kind} === 'person' }"/><Input value="{create>/FirstName}" visible="{= ${create>/Kind} === 'person' }" app:field="FirstName" />
+				<Label text="{i18n>lastName}" visible="{= ${create>/Kind} === 'person' }" required="true"/><Input value="{create>/LastName}" visible="{= ${create>/Kind} === 'person' }" app:field="LastName" change=".onCheckDuplicates"/>
+				<Label text="{i18n>role}" required="true"/>
+				<HBox wrap="Wrap"><CheckBox text="{i18n>partnerRole.customer}" selected="{create>/IsCustomer}"/><CheckBox text="{i18n>partnerRole.supplier}" selected="{create>/IsSupplier}"/><CheckBox text="{i18n>partnerRole.prospect}" selected="{create>/IsProspect}"/></HBox>
+				<Label text="{i18n>email}"/><Input value="{create>/Email}" app:field="Email" type="Email" change=".onCheckDuplicates"/>
+				<Label text="{i18n>phone}"/><Input value="{create>/Phone}" app:field="Phone" type="Tel"/>
+				<Label text="{i18n>vatId}"/><Input value="{create>/VatID}" app:field="VatID" change=".onCheckDuplicates"/>
+				<core:Title text="{i18n>billingAddress}"/>
+				<Label text="{i18n>street}"/><Input value="{create>/Street}" app:field="Street"/>
+				<Label text="{i18n>postalCode}"/><Input value="{create>/PostalCode}" app:field="PostalCode"/>
+				<Label text="{i18n>city}"/><Input value="{create>/City}" app:field="City"/>
+				<Label text="{i18n>country}"/><Input value="{create>/Country}" app:field="Country" maxLength="2"/>
+				<Label text="{i18n>federalState}"/><Select app:field="FederalState" selectedKey="{create>/FederalState}"><core:Item key="" text="–"/><core:Item key="DE-BW" text="{i18n>state.DE-BW}"/><core:Item key="DE-BY" text="{i18n>state.DE-BY}"/><core:Item key="DE-BE" text="{i18n>state.DE-BE}"/><core:Item key="DE-BB" text="{i18n>state.DE-BB}"/><core:Item key="DE-HB" text="{i18n>state.DE-HB}"/><core:Item key="DE-HH" text="{i18n>state.DE-HH}"/><core:Item key="DE-HE" text="{i18n>state.DE-HE}"/><core:Item key="DE-MV" text="{i18n>state.DE-MV}"/><core:Item key="DE-NI" text="{i18n>state.DE-NI}"/><core:Item key="DE-NW" text="{i18n>state.DE-NW}"/><core:Item key="DE-RP" text="{i18n>state.DE-RP}"/><core:Item key="DE-SL" text="{i18n>state.DE-SL}"/><core:Item key="DE-SN" text="{i18n>state.DE-SN}"/><core:Item key="DE-ST" text="{i18n>state.DE-ST}"/><core:Item key="DE-SH" text="{i18n>state.DE-SH}"/><core:Item key="DE-TH" text="{i18n>state.DE-TH}"/></Select>
+			</form:SimpleForm>
+		</content>
+		<beginButton><Button id="savePartner" text="{i18n>create}" type="Emphasized" press=".onSaveNew"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

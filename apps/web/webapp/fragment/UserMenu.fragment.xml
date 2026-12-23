@@ -1,0 +1,9 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Menu>
+		<MenuItem text="{i18n>profile}" icon="sap-icon://action-settings" press=".onProfile"/>
+		<MenuItem text="{i18n>switchTenant}" icon="sap-icon://journey-change" visible="{= ${session>/tenants}.length > 1 }" items="{path: 'session>/tenants', templateShareable: false}">
+			<items><MenuItem text="{session>name}" press=".onSwitchTenant"/></items>
+		</MenuItem>
+		<MenuItem text="{i18n>signOut}" icon="sap-icon://log" press=".onLogout" startsSection="true"/>
+	</Menu>
+</core:FragmentDefinition>

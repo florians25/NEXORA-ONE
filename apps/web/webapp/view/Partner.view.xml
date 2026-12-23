@@ -1,0 +1,72 @@
+<mvc:View controllerName="nexora.web.controller.Partner" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageLayout id="page" visible="{ui>/found}" upperCaseAnchorBar="false" useIconTabBar="false">
+		<uxap:dependents>
+			<core:CommandExecution command="Save" execute=".onSave"/>
+			<core:CommandExecution command="Edit" execute=".onEdit"/>
+		</uxap:dependents>
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>partners}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{Name}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:actions>
+					<ToggleButton id="favorite" icon="{= ${ui>/favorite} ? 'sap-icon://favorite' : 'sap-icon://unfavorite' }" type="Transparent" pressed="{= ${ui>/favorite} }" tooltip="{i18n>favorite}" press=".onFavorite" visible="{= !${session>/external} }"/>
+					<Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !${ui>/edit} &amp;&amp; !!${session>/can/partner_write} }"/>
+					<Button id="save" text="{i18n>save}" type="Emphasized" press=".onSave" visible="{ui>/edit}"/>
+					<Button id="cancel" text="{i18n>cancel}" press=".onCancel" visible="{ui>/edit}"/>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<FlexBox wrap="Wrap" class="nxTiles">
+				<ObjectAttribute title="{i18n>number}" text="{Number}"/>
+				<ObjectAttribute title="{i18n>customerNumber}" text="{CustomerNumber}" visible="{= !!${path: 'CustomerNumber', targetType: 'any'} }"/>
+				<ObjectAttribute title="{i18n>supplierNumber}" text="{SupplierNumber}" visible="{= !!${path: 'SupplierNumber', targetType: 'any'} }"/>
+				<ObjectStatus title="{i18n>status}" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.statusState'}"/>
+			</FlexBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>masterData}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<form:SimpleForm class="nxForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2" singleContainerFullSize="false">
+					<core:Title text="{i18n>general}"/>
+					<Label text="{i18n>companyName}" visible="{= ${path: 'Kind', targetType: 'any'} !== 'person' }"/><Input id="name" value="{Name}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} !== 'person' }" />
+					<Label text="{i18n>nameAddition}"/><Input value="{NameAddition}" editable="{ui>/edit}" />
+					<Label text="{i18n>firstName}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }"/><Input value="{FirstName}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }" />
+					<Label text="{i18n>lastName}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }"/><Input value="{LastName}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }" />
+					<Label text="{i18n>role}"/>
+					<VBox><CheckBox text="{i18n>partnerRole.customer}" selected="{IsCustomer}" editable="{ui>/edit}"/><CheckBox text="{i18n>partnerRole.supplier}" selected="{IsSupplier}" editable="{ui>/edit}"/><CheckBox text="{i18n>partnerRole.prospect}" selected="{IsProspect}" editable="{ui>/edit}"/></VBox>
+					<Label text="{i18n>status}"/><Select forceSelection="false" selectedKey="{Status}" editable="{ui>/edit}"><core:Item key="active" text="{i18n>status.active}"/><core:Item key="blocked" text="{i18n>status.blocked}"/><core:Item key="archived" text="{i18n>status.archived}"/></Select>
+					<core:Title text="{i18n>communication}"/>
+					<Label text="{i18n>email}"/><Input value="{Email}" editable="{ui>/edit}" id="email" type="Email"/>
+					<Label text="{i18n>phone}"/><Input value="{Phone}" editable="{ui>/edit}" id="phone" type="Tel"/>
+					<Label text="{i18n>website}"/><Input value="{Website}" editable="{ui>/edit}" type="Url" placeholder="https://"/>
+					<core:Title text="{i18n>invoicing}"/>
+					<Label text="{i18n>vatId}"/><Input value="{VatID}" editable="{ui>/edit}" />
+					<Label text="{i18n>buyerReference}"/><Input value="{BuyerReference}" editable="{ui>/edit}" />
+				</form:SimpleForm>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>sites}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<Table id="sites" autoPopinMode="true" noDataText="{i18n>noSites}" updateFinished=".onSiteCount" growing="true" items="{path: 'Sites', parameters: {$count: true, $$ownRequest: true}, templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>sites} ({ui>/siteCount})" level="H3"/><ToolbarSpacer/><Button id="addSite" text="{i18n>addSite}" type="Transparent" press=".onAddSite" visible="{= !!${session>/can/partner_write} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>address}"/></Column><Column importance="Low"><Text text="{i18n>phone}"/></Column><Column importance="Medium"><Text text="{i18n>usage}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpenSite">
+						<ObjectIdentifier title="{Name}"/>
+						<Text text="{parts: ['Street', 'PostalCode', 'City', 'Country'], formatter: '.formatter.address'}"/>
+						<Text text="{Phone}"/>
+						<Text text="{parts: [{path: 'IsPrimary', targetType: 'any'}, {path: 'IsBilling', targetType: 'any'}, {path: 'IsDelivery', targetType: 'any'}], formatter: '.formatter.siteUse'}"/>
+					</ColumnListItem></items>
+				</Table>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>contacts}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<Table id="contacts" autoPopinMode="true" noDataText="{i18n>noContacts}" updateFinished=".onContactCount" growing="true" items="{path: 'Contacts', parameters: {$count: true, $$ownRequest: true}, templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>contacts} ({ui>/contactCount})" level="H3"/><ToolbarSpacer/><Button id="addContact" text="{i18n>addContact}" type="Transparent" press=".onAddContact" visible="{= !!${session>/can/partner_write} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>email}"/></Column><Column importance="Medium"><Text text="{i18n>phone}"/></Column><Column importance="Medium"><Text text="{i18n>mobile}"/></Column><Column importance="Low"><Text text="{i18n>site}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpenContact">
+						<ObjectIdentifier title="{parts: ['FirstName', 'LastName'], formatter: '.formatter.fullName'}" text="{JobTitle}"/>
+						<Text text="{Email}"/><Text text="{Phone}"/><Text text="{Mobile}"/><Text text="{Site/Name}"/>
+					</ColumnListItem></items>
+				</Table>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<IllustratedMessage visible="{= !${ui>/found} }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

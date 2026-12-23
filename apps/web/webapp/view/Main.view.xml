@@ -1,0 +1,46 @@
+<mvc:View controllerName="nexora.web.controller.Main" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:tnt="sap.tnt">
+	<tnt:ToolPage id="toolPage">
+		<tnt:header>
+			<tnt:ToolHeader class="nxHeader">
+				<Button id="toggle" icon="sap-icon://menu2" type="Transparent" press=".onToggleMenu" tooltip="{i18n>toggleMenu}">
+					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+				</Button>
+				<Image src="logo.svg" width="1.75rem" height="1.75rem" decorative="true"/>
+				<Text text="NEXORA ONE" class="nxBrand" visible="{= !${layout>/narrow} }" wrapping="false">
+					<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
+				</Text>
+				<ToolbarSpacer/>
+				<SearchField id="globalSearch" width="{= ${layout>/narrow} ? '12rem' : '24rem' }" placeholder="{i18n>globalSearch}" ariaLabelledBy="searchLabel" enableSuggestions="true"
+					suggest=".onSuggest" search=".onSearch" suggestionItems="{path: 'search>/value', templateShareable: false}">
+					<suggestionItems><SuggestionItem key="{search>partnerId}" text="{search>title}" description="{search>subtitle}"
+						icon="{= ${search>type} === 'partner' ? 'sap-icon://building' : ${search>type} === 'contact' ? 'sap-icon://person-placeholder' : 'sap-icon://map' }"/></suggestionItems>
+					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow" shrinkable="true" minWidth="8rem"/></layoutData>
+				</SearchField>
+				<core:InvisibleText id="searchLabel" text="{i18n>globalSearch}"/>
+				<ToolbarSpacer/>
+				<Text text="{session>/tenant/name}" class="nxTenant" visible="{= !${layout>/narrow} }" wrapping="false">
+					<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
+				</Text>
+				<Button id="user" icon="sap-icon://customer" type="Transparent" press=".onUserMenu" tooltip="{i18n>userMenu}" ariaHasPopup="Menu">
+					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+				</Button>
+			</tnt:ToolHeader>
+		</tnt:header>
+		<tnt:sideContent>
+			<tnt:SideNavigation id="sideNav" itemSelect=".onNavigate" ariaLabel="{i18n>mainNavigation}">
+				<tnt:NavigationList>
+					<tnt:NavigationListItem key="home" text="{i18n>home}" icon="sap-icon://home"/>
+					<tnt:NavigationListItem key="partners" text="{i18n>partners}" icon="sap-icon://building" visible="{= !!${session>/can/partner_read} }"/>
+				</tnt:NavigationList>
+				<tnt:fixedItem>
+					<tnt:NavigationList>
+						<tnt:NavigationListItem key="users" text="{i18n>users}" icon="sap-icon://group" visible="{= !!${session>/can/user_manage} }"/>
+						<tnt:NavigationListItem key="tenant" text="{i18n>company}" icon="sap-icon://factory" visible="{= !!${session>/can/tenant_read} }"/>
+						<tnt:NavigationListItem key="audit" text="{i18n>audit}" icon="sap-icon://history" visible="{= !!${session>/can/audit_read} }"/>
+					</tnt:NavigationList>
+				</tnt:fixedItem>
+			</tnt:SideNavigation>
+		</tnt:sideContent>
+		<tnt:mainContents><NavContainer id="pages"/></tnt:mainContents>
+	</tnt:ToolPage>
+</mvc:View>

@@ -1,0 +1,11 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog title="{i18n>inviteLink}" contentWidth="32rem" class="sapUiContentPadding">
+		<content>
+			<Text text="{i18n>inviteLinkHint}" class="sapUiSmallMarginBottom"/>
+			<TextArea id="inviteUrl" value="{link>/url}" editable="false" width="100%" rows="3" ariaLabelledBy="inviteUrlLabel"/>
+			<core:InvisibleText id="inviteUrlLabel" text="{i18n>inviteLink}"/>
+		</content>
+		<beginButton><Button text="{i18n>copyLink}" type="Emphasized" press=".onCopyLink"/></beginButton>
+		<endButton><Button text="{i18n>close}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>
