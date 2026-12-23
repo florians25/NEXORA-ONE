@@ -12,7 +12,7 @@
 			</f:DynamicPageHeader>
 		</f:header>
 		<f:content>
-			<VBox renderType="Bare" class="nxStack"><Table id="suggestions" autoPopinMode="true" noDataText="{i18n>pur.noSuggestions}" visible="{in>/buyer}" mode="MultiSelect" selectionChange=".onPick" items="{path: 'in>/suggestions', templateShareable: false}">
+			<VBox renderType="Bare" class="nxStack"><Table id="suggestions" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noSuggestions}" visible="{in>/buyer}" mode="MultiSelect" selectionChange=".onPick" items="{path: 'in>/suggestions', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.suggestions}" level="H2"/><ToolbarSpacer/><Button id="takeSuggestions" text="{i18n>pur.request.take}" press=".onTake" enabled="{in>/picked}" visible="{= !!${session>/can/stock_write} }"/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>pur.available}"/></Column><Column importance="Low" width="8rem" hAlign="End"><Text text="{i18n>pur.minimumStock}"/></Column><Column importance="Low" width="7rem" hAlign="End"><Text text="{i18n>pur.onOrder}"/></Column><Column importance="Medium"><Text text="{i18n>pur.supplier}"/></Column><Column importance="Low" width="8rem" hAlign="End"><Text text="{i18n>pur.unitPrice}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>pur.suggested}"/></Column></columns>
 					<items><ColumnListItem>
@@ -24,7 +24,7 @@
 						<Text text="{path: 'in>price', formatter: '.sf.price'}"/>
 						<ObjectNumber number="{path: 'in>quantity', formatter: '.sf.quantity'}" unit="{in>unit}" emphasized="false"/>
 					</ColumnListItem></items>
-				</Table><Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>pur.noRequests}" updateFinished=".updateCount" ariaLabelledBy="tableTitle" mode="MultiSelect" selectionChange=".onSelect"
+				</Table><Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noRequests}" updateFinished=".updateCount" ariaLabelledBy="tableTitle" mode="MultiSelect" selectionChange=".onSelect"
 				items="{path: '/PurchaseRequests', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.requests} ({filter>/count})" level="H2"/><ToolbarSpacer/><Button id="collect" text="{i18n>pur.request.collect}" press=".onCollect" enabled="{in>/selected}" visible="{= !!${session>/can/purchase_write} }"/><Button id="drop" text="{i18n>pur.request.drop}" type="Transparent" press=".onDrop" enabled="{in>/selected}" visible="{= !!${session>/can/stock_write} }"/></OverflowToolbar></headerToolbar>
 				<columns>
@@ -39,14 +39,14 @@
 				</columns>
 				<items>
 					<ColumnListItem>
-						<ObjectIdentifier title="{Name}" text="{= ${ProductNumber} || '' }"/>
+						<ObjectIdentifier title="{Name}" text="{= ${path: 'ProductNumber', targetType: 'any'} || '' }"/>
 						<ObjectNumber number="{path: 'Quantity', targetType: 'any', formatter: '.sf.quantity'}" unit="{Unit}" emphasized="false"/>
 						<Text text="{path: 'NeededOn', targetType: 'any', formatter: '.of.day'}"/>
-						<Text text="{= ${SupplierName} || '–' }"/>
-						<ObjectIdentifier title="{path: 'Source', formatter: '.sf.source'}" text="{= ${Reference} || '' }"/>
+						<Text text="{= ${path: 'SupplierName', targetType: 'any'} || '–' }"/>
+						<ObjectIdentifier title="{path: 'Source', formatter: '.sf.source'}" text="{= ${path: 'Reference', targetType: 'any'} || '' }"/>
 						<Text text="{Note}"/>
 						<Text text="{CreatedByName}"/>
-						<ObjectStatus text="{= ${OrderNumber} || ${i18n>pur.request.open} }" state="{= ${OrderNumber} ? 'Success' : 'Information' }" visible="{= ${Status} !== 'cancelled' }"/>
+						<ObjectStatus text="{= ${path: 'OrderNumber', targetType: 'any'} || ${i18n>pur.request.open} }" state="{= ${path: 'OrderNumber', targetType: 'any'} ? 'Success' : 'Information' }" visible="{= ${path: 'Status', targetType: 'any'} !== 'cancelled' }"/>
 					</ColumnListItem>
 				</items>
 			</Table></VBox>

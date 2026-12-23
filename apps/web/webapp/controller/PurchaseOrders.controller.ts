@@ -9,7 +9,7 @@ import SupplyList from "./SupplyList";
 export default class PurchaseOrders extends SupplyList {
 	onInit() {
 		this.start({
-			list: "purchaseOrders", route: "purchaseOrders",
+			list: "purchase-orders", route: "purchaseOrders",
 			fields: [
 				this.search, { key: "status", label: "status", kind: "multi", path: "Status", options: this.options("pur.po.", ["draft", "approval", "approved", "ordered", "completed", "cancelled"]) },
 				{ key: "supplier", label: "pur.supplier", kind: "select", initial: "all", path: "SupplierID", options: async () => [{ key: "all", text: this.text("status.all") }, ...await this.supply.suppliers()] },

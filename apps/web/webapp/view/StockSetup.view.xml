@@ -11,7 +11,7 @@
 			</f:DynamicPageHeader>
 		</f:header>
 		<f:content>
-			<VBox renderType="Bare" class="nxStack"><Table id="locations" autoPopinMode="true" noDataText="{i18n>pur.noLocations}" growing="true" growingThreshold="30" items="{path: 'setup>/locations', templateShareable: false}">
+			<VBox renderType="Bare" class="nxStack"><Table id="locations" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLocations}" growing="true" growingThreshold="30" items="{path: 'setup>/locations', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.locations}" level="H2"/><ToolbarSpacer/><Button id="addLocation" text="{i18n>pur.location.create}" type="Emphasized" press=".onAddLocation" visible="{= !!${session>/can/stock_write} }"/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>pur.locationKind}"/></Column><Column importance="Medium"><Text text="{i18n>pur.assignedTo}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>status}"/></Column></columns>
 					<items><ColumnListItem type="Navigation" press=".onLocation">

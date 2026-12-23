@@ -12,7 +12,7 @@
 			</f:DynamicPageHeader>
 		</f:header>
 		<f:content>
-			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>pur.noOrders}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noOrders}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
 				items="{path: '/PurchaseOrders', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.nav.orders} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 				<columns>
@@ -29,10 +29,10 @@
 					<ColumnListItem type="Navigation" press=".onOpen">
 						<ObjectIdentifier title="{Number}" text="{SupplierName}"/>
 						<Text text="{path: 'OrderDate', targetType: 'any', formatter: '.of.day'}"/>
-						<ObjectStatus text="{path: 'ExpectedOn', targetType: 'any', formatter: '.of.day'}" state="{= ${Overdue} ? 'Error' : 'None' }"/>
+						<ObjectStatus text="{path: 'ExpectedOn', targetType: 'any', formatter: '.of.day'}" state="{= ${path: 'Overdue', targetType: 'any'} ? 'Error' : 'None' }"/>
 						<ProgressIndicator percentValue="{ReceivedPercent}" displayValue="{ReceivedPercent} %" ariaLabelledBy="tableTitle" width="100%"/>
 						<Text text="{path: 'NetTotal', targetType: 'any', formatter: '.of.money'}"/>
-						<Text text="{= ${Direct} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
+						<Text text="{= ${path: 'Direct', targetType: 'any'} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
 						<Text text="{CreatedByName}"/>
 						<ObjectStatus text="{path: 'Status', formatter: '.sf.orderStatus'}" state="{path: 'Status', formatter: '.sf.orderState'}"/>
 					</ColumnListItem>

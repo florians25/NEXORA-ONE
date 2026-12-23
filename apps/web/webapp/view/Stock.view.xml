@@ -12,7 +12,7 @@
 			</f:DynamicPageHeader>
 		</f:header>
 		<f:content>
-			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>pur.noProducts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle" mode="MultiSelect" selectionChange=".onSelect"
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noProducts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle" mode="MultiSelect" selectionChange=".onSelect"
 				items="{path: '/StockProducts', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.products} ({filter>/count})" level="H2"/><ToolbarSpacer/><Button id="requestSelected" text="{i18n>pur.request.selected}" press=".onRequestSelected" enabled="{sum>/selected}" visible="{= !!${session>/can/stock_write} }"/></OverflowToolbar></headerToolbar>
 				<columns>
@@ -30,7 +30,7 @@
 				<items>
 					<ColumnListItem type="Navigation" press=".onOpen">
 						<ObjectIdentifier title="{Name}" text="{Number}"/>
-						<ObjectNumber number="{path: 'Available', targetType: 'any', formatter: '.sf.quantity'}" unit="{Unit}" state="{= ${Shortage} ? 'Warning' : 'None' }" emphasized="false"/>
+						<ObjectNumber number="{path: 'Available', targetType: 'any', formatter: '.sf.quantity'}" unit="{Unit}" state="{= ${path: 'Shortage', targetType: 'any'} ? 'Warning' : 'None' }" emphasized="false"/>
 						<Text text="{path: 'Reserved', targetType: 'any', formatter: '.sf.quantity'}"/>
 						<Text text="{path: 'OnOrder', targetType: 'any', formatter: '.sf.quantity'}"/>
 						<Text text="{path: 'MinimumStock', targetType: 'any', formatter: '.sf.quantity'}"/>
@@ -38,7 +38,7 @@
 						<Text text="{path: 'Defective', targetType: 'any', formatter: '.sf.quantity'}"/>
 						<Text text="{path: 'Tracking', formatter: '.sf.tracking'}"/>
 						<Text text="{Manufacturer}"/>
-						<ObjectStatus text="{= ${Shortage} ? ${i18n>pur.shortage} : ${i18n>pur.enough} }" state="{= ${Shortage} ? 'Warning' : 'Success' }"/>
+						<ObjectStatus text="{= ${path: 'Shortage', targetType: 'any'} ? ${i18n>pur.shortage} : ${i18n>pur.enough} }" state="{= ${path: 'Shortage', targetType: 'any'} ? 'Warning' : 'Success' }"/>
 					</ColumnListItem>
 				</items>
 			</Table>

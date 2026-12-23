@@ -12,26 +12,26 @@
 			</f:DynamicPageHeader>
 		</f:header>
 		<f:content>
-			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>pur.noInvoices}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noInvoices}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
 				items="{path: '/SupplierInvoices', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.nav.invoices} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 				<columns>
 					<Column importance="High" app:key="number"><Text text="{i18n>number}"/></Column>
 					<Column importance="High" app:key="supplier"><Text text="{i18n>pur.supplier}"/></Column>
-					<Column importance="Medium" width="8rem" app:key="date"><Text text="{i18n>pur.invoiceDate}"/></Column>
-					<Column importance="Medium" width="8rem" app:key="due"><Text text="{i18n>pur.dueOn}"/></Column>
-					<Column importance="High" width="9rem" hAlign="End" app:key="gross"><Text text="{i18n>pur.grossTotal}"/></Column>
-					<Column importance="Low" width="8rem" app:key="file"><Text text="{i18n>pur.original}"/></Column>
-					<Column importance="High" width="10rem" app:key="status"><Text text="{i18n>status}"/></Column>
+					<Column importance="Medium" width="7.5rem" app:key="date"><Text text="{i18n>pur.invoiceDate}"/></Column>
+					<Column importance="Medium" width="6.5rem" app:key="due"><Text text="{i18n>pur.dueOn}"/></Column>
+					<Column importance="High" width="7rem" hAlign="End" app:key="gross"><Text text="{i18n>pur.grossTotal}"/></Column>
+					<Column importance="Low" width="6.5rem" app:key="file"><Text text="{i18n>pur.original}"/></Column>
+					<Column importance="High" width="7rem" app:key="status"><Text text="{i18n>status}"/></Column>
 				</columns>
 				<items>
 					<ColumnListItem type="Navigation" press=".onOpen">
 						<ObjectIdentifier title="{Number}" text="{path: 'Kind', formatter: '.sf.invoiceKind'}"/>
 						<ObjectIdentifier title="{SupplierName}" text="{SupplierNumber}"/>
 						<Text text="{path: 'InvoiceDate', targetType: 'any', formatter: '.of.day'}"/>
-						<ObjectStatus text="{path: 'DueOn', targetType: 'any', formatter: '.of.day'}" state="{= ${Overdue} ? 'Error' : 'None' }"/>
+						<ObjectStatus text="{path: 'DueOn', targetType: 'any', formatter: '.of.day'}" state="{= ${path: 'Overdue', targetType: 'any'} ? 'Error' : 'None' }"/>
 						<Text text="{path: 'GrossTotal', targetType: 'any', formatter: '.of.money'}"/>
-						<ObjectStatus text="{= ${HasFile} ? ${i18n>pur.fileThere} : ${i18n>pur.fileMissing} }" state="{= ${HasFile} ? 'Success' : 'None' }"/>
+						<ObjectStatus text="{= ${path: 'HasFile', targetType: 'any'} ? ${i18n>pur.fileThere} : ${i18n>pur.fileMissing} }" state="{= ${path: 'HasFile', targetType: 'any'} ? 'Success' : 'None' }"/>
 						<ObjectStatus text="{path: 'Status', formatter: '.sf.invoiceStatus'}" state="{path: 'Status', formatter: '.sf.invoiceState'}"/>
 					</ColumnListItem>
 				</items>

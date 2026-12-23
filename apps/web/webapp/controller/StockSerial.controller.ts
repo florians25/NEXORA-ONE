@@ -14,12 +14,13 @@ interface Movement { kind: string; from: string | null; fromState: string | null
 export default class StockSerial extends SupplyBase {
 	onInit() {
 		this.page("stockSerial", "stock/serials", (s: Serial) => ({
+			condition: s.state, // "state" trägt auf der Seite den Ladezustand
 			// Belege und Bewegungen in einer zeitlichen Folge; Vorgänge ohne Bewegung (Rechnung, Gerät, Ticket) stehen dazwischen
 			life: [
+				...s.links.filter((l) => !s.movements.some((m) => m.documentId === l.id)).map((l) => ({ at: l.at, icon: "sap-icon://chain-link", title: this.sf.linkType.call(this, l.type), text: l.label, by: "", number: l.number, type: l.type, id: l.id })),
 				...(s.movements as unknown as Movement[]).map((m) => ({
 					at: m.createdAt, icon: this.sf.kindIcon(m.kind), title: this.sf.kind.call(this, m.kind), text: [this.sf.way.call(this, m.from, m.fromState, m.to, m.toState), m.partnerName, m.reason].filter(Boolean).join(" · "), by: m.createdBy, number: m.documentNumber, type: m.documentType, id: m.documentId
-				})),
-				...s.links.filter((l) => !s.movements.some((m) => m.documentId === l.id)).map((l) => ({ at: l.at, icon: "sap-icon://chain-link", title: this.sf.linkType.call(this, l.type), text: l.label, by: "", number: l.number, type: l.type, id: l.id }))
+				}))
 			].sort((a, b) => a.at.localeCompare(b.at))
 		}));
 	}
@@ -29,8 +30,8 @@ export default class StockSerial extends SupplyBase {
 	onAsset() { this.go("asset", this.doc<Serial>().ciId); }
 	onLabel() { this.open(`${R}/stock/labels?ids=${this.key}`); }
 	onPost() {
-		const s = this.doc<Serial>();
-		void this.after(this.supply.posting({ id: s.productId, name: s.productName, tracking: "serial", unit: "" }, { fromLocationId: s.locationId ?? "", fromState: s.state ?? "available", serials: [s.number] }));
+		const s = this.doc<Serial & { condition: string | null }>();
+		void this.after(this.supply.posting({ id: s.productId, name: s.productName, tracking: "serial", unit: "" }, { fromLocationId: s.locationId ?? "", fromState: s.condition ?? "available", serials: [s.number] }));
 	}
 	onWarranty() {
 		const s = this.doc<Serial>();

@@ -21,16 +21,16 @@
 			<VBox renderType="Bare" class="nxStack purHead"><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onPartner"/><ObjectAttribute title="{i18n>pur.salesOrder}" text="{d>/orderNumber}" visible="{= !!${d>/salesDocumentId} }" active="true" press=".onSalesOrder"/><ObjectAttribute title="{i18n>pur.kindLabel}" text="{path: 'd>/kind', formatter: '.sf.deliveryKind'}"/><ObjectAttribute title="{i18n>pur.deliveredOn}" text="{path: 'd>/deliveredOn', formatter: '.of.day'}" visible="{= !!${d>/deliveredOn} }"/><ObjectAttribute title="{i18n>pur.shippingLabel}" text="{path: 'd>/shipping', formatter: '.sf.shipping'}"/><ObjectAttribute title="{i18n>pur.trackingNumber}" text="{d>/carrier} {d>/trackingNumber}" visible="{= !!(${d>/carrier} || ${d>/trackingNumber}) }"/><ObjectAttribute title="{i18n>pur.packages}" text="{d>/packages}" visible="{= !!${d>/packages} }"/><ObjectAttribute title="{i18n>pur.returnOf}" text="{d>/returnsNumber}" visible="{= !!${d>/returnsId} }" active="true" press=".onOriginal"/><ObjectAttribute title="{i18n>pur.receipt}" text="{d>/receiptNumber}" visible="{= !!${d>/receiptId} }" active="true" press=".onReceipt"/></FlexBox><MessageStrip type="Success" showIcon="true" visible="{= !!${d>/receiver} }" text="{i18n>pur.receivedBy}: {d>/receiver}, {path: 'd>/handedOverAt', formatter: '.formatter.dateTime'}{= ${d>/signed} ? ' (' + ${i18n>pur.signed} + ')' : '' } {d>/handoverNote}"/><MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/reason} }" text="{i18n>pur.reason}: {d>/reason}"/></VBox>
 		</uxap:headerContent>
 		<uxap:sections>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>positions}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
-					<headerToolbar><OverflowToolbar><Title text="{i18n>positions}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>positions}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>positions}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="Low" width="3rem"><Text text="{i18n>pur.pos}"/></Column><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>pur.place}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>pur.serials}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>pur.batch}"/></Column><Column importance="Low" width="8rem" hAlign="End"><Text text="{i18n>pur.returned}"/></Column></columns>
 					<items><ColumnListItem>
 						<Text text="{d>position}"/>
 						<Link text="{d>name}" press=".onLink" app:type="product" app:id="{d>productId}"/>
 						<ObjectNumber number="{path: 'd>quantity', formatter: '.sf.quantity'}" unit="{d>unit}" emphasized="false"/>
 						<Text text="{= ${d>location} || '–' }"/>
-						<VBox items="{path: 'd>serials', templateShareable: false}"><Link text="{d>number}" press=".onLink" app:type="serial" app:id="{d>id}"/></VBox>
+						<VBox class="purLinks" items="{path: 'd>serials', templateShareable: false}"><Link text="{d>number}" press=".onLink" app:type="serial" app:id="{d>id}"/></VBox>
 						<Text text="{= ${d>batch} || '–' }"/>
 						<Text text="{path: 'd>returned', formatter: '.sf.quantity'}"/>
 					</ColumnListItem></items>
@@ -39,9 +39,9 @@
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.dl.address}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<VBox renderType="Bare" class="nxStack"><form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1"><Label text="{i18n>address}"/><Text text="{= ${d>/address} || ${d>/siteName} || '–' }" renderWhitespace="true"/><Label text="{i18n>pur.noteDelivery}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/><Label text="{i18n>pur.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/></form:SimpleForm></VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.returns}" visible="{= ${d>/kind} === 'delivery' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack"><Table id="returns" autoPopinMode="true" noDataText="{i18n>pur.noReturns}" items="{path: 'd>/returns', templateShareable: false}">
-					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.returns}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.returns}" visible="{= ${d>/kind} === 'delivery' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Table id="returns" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noReturns}" items="{path: 'd>/returns', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.returns}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.deliveredOn}"/></Column><Column importance="Medium"><Text text="{i18n>pur.reason}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>pur.settlement}"/></Column></columns>
 					<items><ColumnListItem>
 						<Link text="{d>number}" press=".onLink" app:type="delivery" app:id="{d>id}"/>

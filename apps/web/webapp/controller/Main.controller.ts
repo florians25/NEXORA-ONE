@@ -60,7 +60,10 @@ export default class Main extends BaseController {
 		page.setSideExpanded(!narrow.matches);
 		this.router().attachRouteMatched((event: Router$RouteMatchedEvent) => {
 			const route = event.getParameter("name");
-			(this.byId("sideNav") as SideNavigation).setSelectedKey(PARENT[route!] ?? route!);
+			const nav = this.byId("sideNav") as SideNavigation, key = PARENT[route!] ?? route!;
+			// Gruppe der aktuellen Seite aufklappen, sonst bliebe die Markierung unsichtbar
+			for (const group of nav.getItem().getItems() as NavigationListItem[]) if (group.getItems().some((i) => i.getKey() === key)) group.setExpanded(true);
+			nav.setSelectedKey(key);
 			if (PARENT[route!] === "") (this.byId("sideNav") as SideNavigation).setSelectedItem(null as unknown as string);
 			if (narrow.matches) page.setSideExpanded(false);
 		});

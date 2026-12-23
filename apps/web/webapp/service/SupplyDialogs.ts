@@ -16,7 +16,8 @@ export interface PostingPreset { kind?: string; fromLocationId?: string; fromSta
 export interface RequestLine { productId?: string; name: string; unit?: string; quantity: string; salesItemId?: string; source?: string; neededOn?: string }
 
 export const NONE: Option = { key: "", text: "–" };
-export const etag = (version: number) => ({ "If-Match": `W/"${version}"` });
+/** Der Name "version" ist tabu: Der UI5-Build ersetzt diesen Platzhalter durch die Paketversion. */
+export const etag = (stand: number) => ({ "If-Match": `W/"${stand}"` });
 /** Je Zeile eine Seriennummer: Handscanner schließen jede Eingabe mit der Eingabetaste ab. */
 export const splitSerials = (value: unknown) => String(value ?? "").split(/[\n;,\t]+/).map((s) => s.trim()).filter(Boolean);
 const INCOMING = ["opening", "custody_in"];

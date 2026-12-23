@@ -25,7 +25,7 @@ export default class StockProduct extends SupplyBase {
 		this.page("stockProduct", "stock/products", async (p: Product & { reservations: { salesDocumentId: string | null; serviceOrderId: string | null }[] }) => {
 			await section;
 			const [movements] = await Promise.all([request<List>("GET", `${O}/StockMovements?$filter=ProductID eq ${p.id}&$top=50`), this.goods.show(p)]);
-			return { movements: movements.value, reservations: p.reservations.map((r) => ({ ...r, refId: r.salesDocumentId ?? r.serviceOrderId })), placeName: p.locationId ? (await this.supply.locations()).find((l) => l.key === p.locationId)?.text : "" };
+			return { noStock: toInput(p.available) === "0", movements: movements.value, reservations: p.reservations.map((r) => ({ ...r, refId: r.salesDocumentId ?? r.serviceOrderId })), placeName: p.locationId ? (await this.supply.locations()).find((l) => l.key === p.locationId)?.text : "" };
 		});
 	}
 	onNavBack() { this.router().navTo("stock"); }

@@ -10,7 +10,7 @@ const KINDS = ["receipt", "opening", "delivery", "delivery_return", "issue_servi
 export default class StockMovements extends SupplyList {
 	onInit() {
 		this.start({
-			list: "stockMovements", route: "stockMovements",
+			list: "stock-movements", route: "stockMovements",
 			fields: [this.search, { key: "kind", label: "pur.movement", kind: "multi", path: "Kind", options: this.options("pur.kind.", KINDS) }, { key: "partner", label: "partner", kind: "partner", path: "PartnerID" }, { key: "period", label: "pur.period", kind: "period", path: "CreatedAt" }],
 			sorts: [{ key: "Seq", label: "pur.newestFirst", desc: true }, { key: "ProductName", label: "pur.product" }],
 			groups: [{ key: "product", label: "pur.product", path: "ProductName", text: (r) => r.getProperty("ProductName") as string }]

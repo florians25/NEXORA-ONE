@@ -11,7 +11,7 @@
 			</f:DynamicPageHeader>
 		</f:header>
 		<f:content>
-			<VBox renderType="Bare" class="nxStack"><Table id="expected" autoPopinMode="true" noDataText="{i18n>pur.noExpected}" items="{path: 'in>/expected', templateShareable: false}">
+			<VBox renderType="Bare" class="nxStack"><Table id="expected" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noExpected}" items="{path: 'in>/expected', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.expected}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.order}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.expectedOn}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.receivedShare}"/></Column><Column importance="Low" width="7rem" hAlign="End"><Text text="{i18n>pur.openItems}"/></Column><Column importance="High" width="14rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
 					<items><ColumnListItem>
@@ -21,7 +21,7 @@
 						<Text text="{in>openItems} / {in>items}"/>
 						<Button text="{i18n>pur.receive}" icon="sap-icon://add-product" press=".onReceive" visible="{= !!${session>/can/stock_write} }"/>
 					</ColumnListItem></items>
-				</Table><core:InvisibleText id="expectedHead" text="{i18n>pur.receivedShare}"/><Table id="inspections" autoPopinMode="true" noDataText="{i18n>pur.noInspections}" visible="{= ${in>/inspections/length} > 0 }" items="{path: 'in>/inspections', templateShareable: false}">
+				</Table><core:InvisibleText id="expectedHead" text="{i18n>pur.receivedShare}"/><Table id="inspections" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noInspections}" visible="{= ${in>/inspections/length} > 0 }" items="{path: 'in>/inspections', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.inspections}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.condition}"/></Column><Column importance="Medium"><Text text="{i18n>pur.remark}"/></Column><Column importance="High" width="17rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
 					<items><ColumnListItem>
@@ -31,7 +31,7 @@
 						<Text text="{in>reason}"/>
 						<HBox wrap="Wrap" class="nxActions" justifyContent="End"><Button text="{i18n>pur.inspect.pass}" press=".onInspect" visible="{= !!${session>/can/stock_write} }" app:passed="1"/><Button text="{i18n>pur.inspect.fail}" type="Transparent" press=".onInspect" visible="{= !!${session>/can/stock_write} }" app:passed=""/></HBox>
 					</ColumnListItem></items>
-				</Table><Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>pur.noReceipts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				</Table><Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noReceipts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
 				items="{path: '/GoodsReceipts', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.receipts} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 				<columns>
@@ -51,7 +51,7 @@
 						<Text text="{path: 'DeliveredOn', targetType: 'any', formatter: '.of.day'}"/>
 						<Text text="{Items}"/>
 						<Text text="{CreatedByName}"/>
-						<ObjectStatus text="{= ${Reversed} ? ${i18n>pur.reversed} : ${Pending} > 0 ? ${i18n>pur.inspection.pending} : ${i18n>pur.booked} }" state="{= ${Reversed} ? 'None' : ${Pending} > 0 ? 'Warning' : 'Success' }"/>
+						<ObjectStatus text="{= ${path: 'Reversed', targetType: 'any'} ? ${i18n>pur.reversed} : ${path: 'Pending', targetType: 'any'} > 0 ? ${i18n>pur.inspection.pending} : ${i18n>pur.booked} }" state="{= ${path: 'Reversed', targetType: 'any'} ? 'None' : ${path: 'Pending', targetType: 'any'} > 0 ? 'Warning' : 'Success' }"/>
 					</ColumnListItem>
 				</items>
 			</Table></VBox>

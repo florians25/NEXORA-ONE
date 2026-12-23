@@ -10,7 +10,7 @@ import SupplyList from "./SupplyList";
 export default class StockCounts extends SupplyList {
 	onInit() {
 		this.start({
-			list: "stockCounts", route: "stockCounts", fields: [this.search, { key: "status", label: "status", kind: "multi", path: "Status", options: this.options("pur.count.", ["open", "posted", "cancelled"]) }],
+			list: "stock-counts", route: "stockCounts", fields: [this.search, { key: "status", label: "status", kind: "multi", path: "Status", options: this.options("pur.count.", ["open", "posted", "cancelled"]) }],
 			sorts: [{ key: "CreatedAt", label: "pur.newestFirst", desc: true }, { key: "LocationCode", label: "pur.place" }]
 		}, "stockCount");
 		this.onShown("stockCounts", () => { this.list.refresh(); return Promise.resolve(); });

@@ -11,18 +11,18 @@
 			</f:DynamicPageHeader>
 		</f:header>
 		<f:content>
-			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>pur.noDeliveries}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noDeliveries}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
 				items="{path: '/Deliveries', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.nav.deliveries} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 				<columns>
 					<Column importance="High" app:key="number"><Text text="{i18n>number}"/></Column>
 					<Column importance="High" app:key="partner"><Text text="{i18n>customer}"/></Column>
-					<Column importance="Medium" width="9rem" app:key="order"><Text text="{i18n>pur.salesOrder}"/></Column>
-					<Column importance="Medium" width="8rem" app:key="on"><Text text="{i18n>pur.deliveredOn}"/></Column>
-					<Column importance="Low" width="8rem" app:key="shipping"><Text text="{i18n>pur.shippingLabel}"/></Column>
+					<Column importance="Medium" width="7rem" app:key="order"><Text text="{i18n>pur.salesOrder}"/></Column>
+					<Column importance="Medium" width="7rem" app:key="on"><Text text="{i18n>pur.deliveredOn}"/></Column>
+					<Column importance="Low" width="7.5rem" app:key="shipping"><Text text="{i18n>pur.shippingLabel}"/></Column>
 					<Column importance="Low" app:key="tracking" visible="false"><Text text="{i18n>pur.trackingNumber}"/></Column>
-					<Column importance="Medium" width="8rem" app:key="handover"><Text text="{i18n>pur.handover}"/></Column>
-					<Column importance="High" width="9rem" app:key="status"><Text text="{i18n>status}"/></Column>
+					<Column importance="Medium" width="6rem" app:key="handover"><Text text="{i18n>pur.handover}"/></Column>
+					<Column importance="High" width="7rem" app:key="status"><Text text="{i18n>status}"/></Column>
 				</columns>
 				<items>
 					<ColumnListItem type="Navigation" press=".onOpen">
@@ -32,7 +32,7 @@
 						<Text text="{path: 'DeliveredOn', targetType: 'any', formatter: '.of.day'}"/>
 						<Text text="{path: 'Shipping', formatter: '.sf.shipping'}"/>
 						<Text text="{TrackingNumber}"/>
-						<ObjectStatus text="{= ${HandedOver} ? ${i18n>pur.handedOver} : '–' }" state="{= ${HandedOver} ? 'Success' : 'None' }"/>
+						<ObjectStatus text="{= ${path: 'HandedOver', targetType: 'any'} ? ${i18n>pur.handedOver} : '–' }" state="{= ${path: 'HandedOver', targetType: 'any'} ? 'Success' : 'None' }"/>
 						<ObjectStatus text="{path: 'Status', formatter: '.sf.deliveryStatus'}" state="{path: 'Status', formatter: '.sf.deliveryState'}"/>
 					</ColumnListItem>
 				</items>

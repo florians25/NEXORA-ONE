@@ -9,7 +9,7 @@ export default class StockSerials extends SupplyList {
 	onInit() {
 		this.setJson("ui", { selected: false });
 		this.start({
-			list: "stockSerials", route: "stockSerials",
+			list: "stock-serials", route: "stockSerials",
 			fields: [
 				this.search, { key: "status", label: "status", kind: "multi", path: "Status", options: this.options("pur.serial.", ["in_stock", "delivered", "installed", "consumed", "returned_supplier", "lost", "scrapped", "voided"]) },
 				{ key: "place", label: "pur.place", kind: "select", initial: "all", path: "LocationID", options: async () => [{ key: "all", text: this.text("status.all") }, ...await this.supply.locations()] }, { key: "partner", label: "partner", kind: "partner", path: "PartnerID" }

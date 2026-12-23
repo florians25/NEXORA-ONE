@@ -20,25 +20,23 @@
 		</uxap:headerContent>
 		<uxap:sections>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.match}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack"><List id="deviations" headerText="{i18n>pur.deviationsTitle}" visible="{= ${d>/deviations/length} > 0 }" items="{path: 'd>/deviations', templateShareable: false}"><StandardListItem icon="sap-icon://alert" title="{parts: ['d>code', 'd>position'], formatter: '.sf.deviation'}" wrapping="true"/></List><Table id="items" autoPopinMode="true" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
+				<VBox renderType="Bare" class="nxStack"><List id="deviations" headerLevel="H3" headerText="{i18n>pur.deviationsTitle}" visible="{= ${d>/deviations/length} > 0 }" items="{path: 'd>/deviations', templateShareable: false}"><StandardListItem icon="sap-icon://alert" title="{parts: ['d>code', 'd>position'], formatter: '.sf.deviation'}" wrapping="true"/></List><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.matchTable}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
-					<columns><Column importance="Low" width="3rem"><Text text="{i18n>pur.pos}"/></Column><Column importance="High"><Text text="{i18n>pur.lineName}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>pur.orderItem}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>pur.orderedReceived}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.billed}"/></Column><Column importance="Medium" width="10rem" hAlign="End"><Text text="{i18n>pur.priceCompare}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column><Column importance="Low" width="5rem" hAlign="End"><Text text="{i18n>pur.taxRate}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>pur.costCenter}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>pur.result}"/></Column></columns>
+					<columns><Column importance="High"><Text text="{i18n>pur.lineName}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>pur.orderItem}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>pur.orderedReceived}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>pur.billed}"/></Column><Column importance="Medium" width="8.5rem" hAlign="End"><Text text="{i18n>pur.priceCompare}"/></Column><Column importance="High" width="6.5rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column><Column importance="Low" width="5rem" hAlign="End"><Text text="{i18n>pur.tax}"/></Column><Column importance="High" width="8.5rem"><Text text="{i18n>pur.result}"/></Column></columns>
 					<items><ColumnListItem>
-						<Text text="{d>position}"/>
-						<ObjectIdentifier title="{d>name}" text="{path: 'd>category', formatter: '.sf.category'}"/>
+						<ObjectIdentifier title="{d>position}. {d>name}" text="{path: 'd>category', formatter: '.sf.category'}"/>
 						<Link text="{= ${d>orderNumber} ? ${d>orderNumber} + '/' + ${d>orderPosition} : '–' }" press=".onLink" app:type="purchase_order" app:id="{d>orderId}"/>
 						<Text text="{path: 'd>ordered', formatter: '.sf.quantity'} / {path: 'd>received', formatter: '.sf.quantity'}"/>
 						<ObjectNumber number="{path: 'd>quantity', formatter: '.sf.quantity'}" unit="{d>unit}" emphasized="false"/>
 						<ObjectIdentifier title="{path: 'd>unitPrice', formatter: '.sf.price'}" text="{d>expectedText}"/>
 						<Text text="{path: 'd>netAmount', formatter: '.of.money'}"/>
-						<Text text="{path: 'd>taxRate', formatter: '.sf.quantity'} %"/>
-						<Text text="{= ${d>costCenter} || '–' }"/>
+						<ObjectIdentifier title="{path: 'd>taxRate', formatter: '.sf.quantity'} %" text="{d>costCenter}"/>
 						<ObjectStatus text="{path: 'd>deviations', formatter: '.sf.deviations'}" state="{= ${d>deviations/length} > 0 ? 'Warning' : 'Success' }"/>
 					</ColumnListItem></items>
 				</Table></VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.original}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack"><FlexBox wrap="Wrap" alignItems="Center" class="nxChips nxRow" visible="{= !!${session>/can/purchase_write} }"><u:FileUploader id="upload" buttonOnly="true" sameFilenameAllowed="true" icon="sap-icon://upload" buttonText="{i18n>pur.upload}" change=".onUpload" fileType="pdf,xml,png,jpg,jpeg,tif,tiff,csv,txt"/><Text class="nxMuted" text="{i18n>pur.uploadHint}"/></FlexBox><Table id="files" autoPopinMode="true" noDataText="{i18n>pur.noFiles}" items="{path: 'd>/files', templateShareable: false}">
+				<VBox renderType="Bare" class="nxStack"><FlexBox wrap="Wrap" alignItems="Center" class="nxChips nxRow" visible="{= !!${session>/can/purchase_write} }"><u:FileUploader id="upload" buttonOnly="true" sameFilenameAllowed="true" icon="sap-icon://upload" buttonText="{i18n>pur.upload}" change=".onUpload" fileType="pdf,xml,png,jpg,jpeg,tif,tiff,csv,txt"/><Text class="nxMuted" text="{i18n>pur.uploadHint}"/></FlexBox><Table id="files" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noFiles}" items="{path: 'd>/files', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.files}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.fileName}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>pur.scanLabel}"/></Column><Column importance="Low" width="12rem"><Text text="{i18n>pur.by}"/></Column><Column importance="High" width="11rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
 					<items><ColumnListItem>
@@ -49,9 +47,9 @@
 					</ColumnListItem></items>
 				</Table></VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.corrections}" visible="{= ${d>/kind} === 'invoice' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack"><Table id="corrections" autoPopinMode="true" noDataText="{i18n>pur.noCorrections}" items="{path: 'd>/corrections', templateShareable: false}">
-					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.corrections}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.corrections}" visible="{= ${d>/kind} === 'invoice' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Table id="corrections" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noCorrections}" items="{path: 'd>/corrections', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.corrections}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column></columns>
 					<items><ColumnListItem>
 						<Link text="{d>number}" press=".onLink" app:type="supplier_invoice" app:id="{d>id}"/>

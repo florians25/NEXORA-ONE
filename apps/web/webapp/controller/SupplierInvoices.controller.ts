@@ -10,7 +10,7 @@ export default class SupplierInvoices extends SupplyList {
 	onInit() {
 		const flag = (key: string, label: string, path: string, value: boolean) => ({ key, label, kind: "check" as const, filter: ([v]: string[]) => (v === "1" ? new Filter(path, FilterOperator.EQ, value) : undefined) });
 		this.start({
-			list: "supplierInvoices", route: "supplierInvoices",
+			list: "supplier-invoices", route: "supplierInvoices",
 			fields: [
 				this.search, { key: "status", label: "status", kind: "multi", path: "Status", options: this.options("pur.invoice.", ["received", "review", "approved", "rejected", "cancelled"]) }, { key: "kind", label: "pur.invoiceKind", kind: "select", initial: "all", path: "Kind", options: this.choice("pur.invoiceKind.", ["invoice", "credit_note"]) },
 				{ key: "supplier", label: "pur.supplier", kind: "select", initial: "all", path: "SupplierID", options: async () => [{ key: "all", text: this.text("status.all") }, ...await this.supply.suppliers()] }, flag("overdue", "pur.overdue", "Overdue", true), flag("nofile", "pur.withoutFile", "HasFile", false)

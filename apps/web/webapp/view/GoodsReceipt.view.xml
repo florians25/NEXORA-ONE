@@ -15,19 +15,16 @@
 			<VBox renderType="Bare" class="nxStack purHead"><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>pur.order}" text="{d>/orderNumber}" active="true" press=".onOrder"/><ObjectAttribute title="{i18n>pur.supplier}" text="{d>/supplierName}"/><ObjectAttribute title="{i18n>pur.supplierNote}" text="{= ${d>/supplierNote} || '–' }"/><ObjectAttribute title="{i18n>pur.deliveredOn}" text="{path: 'd>/deliveredOn', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>pur.by}" text="{d>/createdBy}, {path: 'd>/createdAt', formatter: '.formatter.dateTime'}"/><ObjectAttribute title="{i18n>pur.deliveryNote}" text="{d>/deliveryNumber}" visible="{= !!${d>/deliveryId} }" active="true" press=".onDelivery"/><ObjectAttribute title="{i18n>pur.reverses}" text="{d>/reversesNumber}" visible="{= !!${d>/reversesId} }" active="true" press=".onReversed"/><ObjectAttribute title="{i18n>pur.remark}" text="{d>/note}" visible="{= !!${d>/note} }"/></FlexBox><MessageStrip type="Information" showIcon="true" visible="{= !!${d>/replacement} }" text="{i18n>pur.replacementAwaited}"/></VBox>
 		</uxap:headerContent>
 		<uxap:sections>
-			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>positions}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
-					<headerToolbar><OverflowToolbar><Title text="{i18n>positions}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
-					<columns><Column importance="Low" width="3rem"><Text text="{i18n>pur.pos}"/></Column><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.condition}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>pur.place}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>pur.serials}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>pur.batch}"/></Column><Column importance="Low"><Text text="{i18n>pur.remark}"/></Column><Column importance="High" width="14rem"><Text text="{i18n>pur.inspectionLabel}"/></Column></columns>
+			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>positions}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>positions}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>pur.condition}"/></Column><Column importance="Medium" width="6rem"><Text text="{i18n>pur.place}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.serials}"/></Column><Column importance="High" width="14rem"><Text text="{i18n>pur.inspectionLabel}"/></Column></columns>
 					<items><ColumnListItem>
-						<Text text="{d>position}"/>
-						<ObjectIdentifier title="{d>name}" text="{= ${d>productNumber} || '' }"/>
+						<ObjectIdentifier title="{d>position}. {d>name}" text="{= (${d>productNumber} || '') + (${d>batch} ? ' · ' + ${d>batch} : '') + (${d>reason} ? ' · ' + ${d>reason} : '') }"/>
 						<ObjectNumber number="{path: 'd>quantity', formatter: '.sf.quantity'}" unit="{d>unit}" emphasized="false"/>
 						<ObjectStatus text="{path: 'd>condition', formatter: '.sf.condition'}" state="{path: 'd>condition', formatter: '.sf.conditionState'}"/>
 						<Text text="{= ${d>location} || '–' }"/>
-						<VBox items="{path: 'd>serials', templateShareable: false}"><Link text="{d>number}" press=".onLink" app:type="serial" app:id="{d>id}"/></VBox>
-						<Text text="{= ${d>batch} || '–' }"/>
-						<Text text="{d>reason}"/>
+						<VBox class="purLinks" items="{path: 'd>serials', templateShareable: false}"><Link text="{d>number}" press=".onLink" app:type="serial" app:id="{d>id}"/></VBox>
 						<VBox><ObjectStatus text="{path: 'd>inspection', formatter: '.sf.inspection'}" state="{path: 'd>inspection', formatter: '.sf.inspectionState'}"/><Text class="nxMuted" text="{d>inspectionNote} {d>inspectedBy}" visible="{= !!${d>inspectedBy} }"/><HBox wrap="Wrap" class="nxActions" visible="{= ${d>inspection} === 'pending' &amp;&amp; !${d>/reversed} &amp;&amp; !!${session>/can/stock_write} }"><Button text="{i18n>pur.inspect.pass}" type="Transparent" press=".onInspect" app:passed="1"/><Button text="{i18n>pur.inspect.fail}" type="Transparent" press=".onInspect" app:passed=""/></HBox></VBox>
 					</ColumnListItem></items>
 				</Table></VBox>

@@ -12,7 +12,7 @@
 			</f:DynamicPageHeader>
 		</f:header>
 		<f:content>
-			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>pur.noCounts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noCounts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
 				items="{path: '/StockCounts', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.nav.counts} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 				<columns>
@@ -27,8 +27,8 @@
 					<ColumnListItem type="Navigation" press=".onOpen">
 						<ObjectIdentifier title="{Number}" text="{LocationCode} · {LocationName}"/>
 						<Text text="{path: 'CountDay', targetType: 'any', formatter: '.of.day'}"/>
-						<ProgressIndicator percentValue="{= ${Items} > 0 ? 100 * ${Counted} / ${Items} : 0 }" displayValue="{Counted} / {Items}" ariaLabelledBy="tableTitle" width="100%"/>
-						<ObjectNumber number="{path: 'Differences', targetType: 'any', formatter: '.sf.quantity'}" state="{= ${Differences} > 0 ? 'Warning' : 'None' }" emphasized="false"/>
+						<ProgressIndicator percentValue="{= ${path: 'Items', targetType: 'any'} > 0 ? 100 * ${path: 'Counted', targetType: 'any'} / ${path: 'Items', targetType: 'any'} : 0 }" displayValue="{Counted} / {Items}" ariaLabelledBy="tableTitle" width="100%"/>
+						<ObjectNumber number="{path: 'Differences', targetType: 'any', formatter: '.sf.quantity'}" state="{= ${path: 'Differences', targetType: 'any'} > 0 ? 'Warning' : 'None' }" emphasized="false"/>
 						<ObjectStatus text="{path: 'Status', formatter: '.sf.countStatus'}" state="{path: 'Status', formatter: '.sf.countState'}"/>
 						<Text text="{CreatedByName}"/>
 					</ColumnListItem>
