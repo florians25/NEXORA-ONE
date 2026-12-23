@@ -87,3 +87,7 @@ Weitere Bausteine: `service/bulk.ts` (Mehrfachaktion mit Ergebnisdialog), `servi
 - Board: höchstens 20 Karten je Spalte vor dem Nachladen; Gruppierung und Spaltenauswahl gelten nur für Tabellen.
 - Mehrfachaktionen gelten für ausgewählte, geladene Zeilen, nicht für das ganze Filterergebnis.
 - Die Service-Map ist nicht verschiebbar oder zoombar.
+
+## Bekannte Einschränkung der Barrierefreiheit
+
+Auf schmalen Breiten zeigt `sap.m.Table` ausgeblendete Spalten unter der Zeile. OpenUI5 1.148 setzt diese Zelle in eine Zeile mit `role="none"`; axe meldet dafür `aria-required-children` (gemessen bei 390, 900 und 1100 Pixeln). Das Markup stammt aus dem Framework und wird hier nicht überschrieben. Mit einem Screenreader ist es noch nicht geprüft.

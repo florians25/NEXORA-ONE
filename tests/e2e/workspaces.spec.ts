@@ -192,6 +192,8 @@ for (const scheme of ["light", "dark"] as const)
     for (const hash of ["", "tickets?mode=board", "tickets?mode=split", "tickets?group=status", "assets"]) {
       await page.goto(`/#/${hash}`);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+      // Beim Wechsel aus der geteilten Ansicht klappt die Tabelle Spalten kurz ein; dieses Markup kommt aus OpenUI5 (docs/module/oberflaeche.md)
+      if (hash === "tickets?group=status") await expect(page.locator(".sapMListTblSubRow").filter({ visible: true })).toHaveCount(0);
       findings.push(...(await scan(page)).map((f) => `${hash || "home"}: ${f}`));
     }
     await page.getByRole("row", { name: /Kassen-VM/ }).click();

@@ -119,7 +119,6 @@ test("Katalog: Kunde bestellt geführt, Technik erledigt Aufgaben am Ticket, Art
   const tech = await second(browser);
   await login(tech, "technik@nordlicht.example");
   await tech.goto(url);
-  await tech.getByRole("tab", { name: "Bestellung und Wissen" }).click();
   const task = tech.getByRole("checkbox", { name: "1. Hardware bestellen" });
   await task.click();
   await expect(tech.getByText(/Erledigt von Alex Brandt/)).toBeVisible();
