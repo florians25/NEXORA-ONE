@@ -15,6 +15,7 @@ import { model } from "./modules/model.ts";
 import { serviceDeskPlugin } from "./modules/service-desk.ts";
 import { workspacePlugin } from "./modules/workspace.ts";
 import { odataPlugin } from "./odata/plugin.ts";
+import { buildInfo } from "./version.ts";
 
 export async function buildApp(config: Config, db: Database) {
   const app = Fastify({
@@ -73,6 +74,9 @@ export async function buildApp(config: Config, db: Database) {
       return reply.code(503).send({ status: "unavailable" });
     }
   });
+
+  // Bewusst nur angemeldet: die genaue Version hilft sonst Angreifern. Kein Abruf nach außen.
+  app.get("/api/v1/version", { schema: { tags: ["me"], summary: "Version und Commit der laufenden Anwendung" } }, async () => buildInfo);
 
   await app.register(adminPlugin, { db, config });
   await app.register(workspacePlugin, { db });

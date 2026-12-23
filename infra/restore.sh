@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Stellt eine Sicherung in eine LEERE Datenbank wieder her: restore.sh <datei.dump.gpg>
 #   DATABASE_URL  Administrator-Verbindung zur leeren Zieldatenbank; Rollen vorher mit db-roles.sql anlegen
+# Im Betrieb mit Docker übernimmt "./nexora restore <datei>" alle Schritte.
 set -euo pipefail
 : "${DATABASE_URL:?}" "${BACKUP_PASSPHRASE_FILE:?}"
 file="${1:?Sicherungsdatei angeben}"

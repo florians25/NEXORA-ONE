@@ -4,6 +4,7 @@
 		<MenuItem text="{i18n>switchTenant}" icon="sap-icon://journey-change" visible="{= ${session>/tenants}.length > 1 }" items="{path: 'session>/tenants', templateShareable: false}">
 			<items><MenuItem text="{session>name}" press=".onSwitchTenant"/></items>
 		</MenuItem>
+		<MenuItem text="{i18n>ops.about}" icon="sap-icon://hint" press=".onAbout"/>
 		<MenuItem text="{i18n>signOut}" icon="sap-icon://log" press=".onLogout" startsSection="true"/>
 	</Menu>
 </core:FragmentDefinition>

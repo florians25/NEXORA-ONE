@@ -387,6 +387,19 @@
         }
       }
     },
+    "/api/v1/version": {
+      "get": {
+        "summary": "Version und Commit der laufenden Anwendung",
+        "tags": [
+          "me"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/roles": {
       "get": {
         "summary": "Rollen des Mandanten",

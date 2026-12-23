@@ -1,0 +1,736 @@
+#!/usr/bin/env bash
+# Verwaltung einer Nexora-One-Installation mit Docker. Hilfe: ./nexora help · Anleitung: docs/installation.md
+#
+# SC2015: "a && ok || fail" ist hier gewollt, ok() kann nicht fehlschlagen.
+# shellcheck disable=SC2015
+#
+# Exit-Codes: 0 gut · 1 Fehler · 2 falscher Aufruf · 3 Voraussetzung fehlt · 4 läuft bereits
+#             5 Update fehlgeschlagen, alte Version läuft wieder · 6 Update fehlgeschlagen, Eingriff nötig
+set -euo pipefail
+# Quelldateien müssen für die Container lesbar bleiben; Geheimnisse und Sicherungen setzen eigene, engere Rechte
+umask 022
+
+ROOT=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+ENV_FILE="$ROOT/infra/.env"
+DEFAULT_REGISTRY_IMAGE=ghcr.io/florians25/nexora-one
+MIN_FREE_MB=${NEXORA_MIN_FREE_MB:-3000}
+ASSUME_YES=0
+
+# Gleichnamige Variablen aus der Shell würden die Werte in infra/.env überstimmen
+unset DOMAIN PUBLIC_URL DB_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD APP_ENCRYPTION_KEY BACKUP_PASSPHRASE \
+  NEXORA_IMAGE NEXORA_VERSION NEXORA_BUILD_VERSION NEXORA_COMMIT BACKUP_DIR HTTP_PORT HTTPS_PORT APP_PORT APP_BIND TRUST_PROXY \
+  PROXY_REPLICAS LOG_LEVEL DB_VOLUME_SUFFIX PG_MAJOR
+
+say() { printf '%s\n' "$*"; }
+step() { printf '\n== %s\n' "$*"; }
+warn() { printf 'Hinweis: %s\n' "$*" >&2; }
+die() { local code=1; [[ $1 =~ ^[0-9]+$ ]] && { code=$1; shift; }; printf 'FEHLER: %s\n' "$*" >&2; exit "$code"; }
+interactive() { [ -t 0 ] && [ "$ASSUME_YES" = 0 ]; }
+ask() { # <Frage> [Vorgabe] → Antwort auf stdout
+  local answer
+  read -r -p "$1${2:+ [$2]}: " answer >&2 || true
+  printf '%s' "${answer:-${2:-}}"
+}
+confirm() { # <Frage> → 0 nur bei ausdrücklichem "ja"
+  interactive || return 1
+  [ "$(ask "$1 (ja/nein)")" = ja ]
+}
+
+# ── Konfiguration ────────────────────────────────────────────────────────────
+env_get() {
+  [ -f "$ENV_FILE" ] || return 0
+  local value
+  value=$(sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1)
+  value=${value%$'\r'}
+  case $value in \"*\") value=${value:1:-1} ;; \'*\') value=${value:1:-1} ;; esac
+  printf '%s' "$value"
+}
+env_set() {
+  local tmp
+  tmp=$(mktemp "$ENV_FILE.XXXXXX") # mktemp legt mit Rechten 600 an
+  [ ! -f "$ENV_FILE" ] || KEY="$1" awk 'index($0, ENVIRON["KEY"] "=") != 1' "$ENV_FILE" >"$tmp"
+  printf '%s=%s\n' "$1" "$2" >>"$tmp"
+  mv "$tmp" "$ENV_FILE"
+}
+env_default() { [ -n "$(env_get "$1")" ] || env_set "$1" "$2"; }
+random_hex() { od -An -tx1 -N"$1" /dev/urandom | tr -d ' \n'; }
+random_base64() { head -c "$1" /dev/urandom | base64 | tr -d '\n'; }
+
+mode() { local m; m=$(env_get NEXORA_MODE); printf '%s' "${m:-domain}"; }
+project() { local p=${COMPOSE_PROJECT_NAME:-$(env_get COMPOSE_PROJECT_NAME)}; printf '%s' "${p:-nexora}"; }
+image() { local i; i=$(env_get NEXORA_IMAGE); printf '%s' "${i:-nexora-one}"; }
+source_kind() { local s; s=$(env_get NEXORA_SOURCE); printf '%s' "${s:-build}"; }
+backup_dir() {
+  local dir
+  dir=$(env_get BACKUP_DIR)
+  dir=${dir:-./backups}
+  case $dir in /*) printf '%s' "$dir" ;; *) printf '%s' "$ROOT/infra/${dir#./}" ;; esac
+}
+public_url() {
+  local url
+  url=$(env_get PUBLIC_URL)
+  printf '%s' "${url:-https://$(env_get DOMAIN)}"
+}
+volume_name() { printf '%s_db%s' "$(project)" "$(env_get DB_VOLUME_SUFFIX)"; }
+volume_exists() { docker volume inspect "$(volume_name)" >/dev/null 2>&1; }
+
+compose() {
+  local args=(-f "$ROOT/infra/compose.yaml") extra
+  case $(mode) in local | proxy) args+=(-f "$ROOT/infra/compose.port.yaml") ;; esac
+  [ ! -f "$ROOT/infra/compose.override.yaml" ] || args+=(-f "$ROOT/infra/compose.override.yaml")
+  if [ -n "${NEXORA_COMPOSE_EXTRA:-}" ]; then
+    IFS=: read -r -a extra <<<"$NEXORA_COMPOSE_EXTRA"
+    for file in "${extra[@]}"; do args+=(-f "$file"); done
+  fi
+  docker compose "${args[@]}" "$@"
+}
+psql_db() { compose exec -T db psql -v ON_ERROR_STOP=1 -q -At -U postgres "$@" </dev/null; }
+
+# ── Voraussetzungen ──────────────────────────────────────────────────────────
+need_docker() {
+  command -v docker >/dev/null 2>&1 || die 3 "Docker ist nicht installiert. Anleitung: https://docs.docker.com/engine/install/"
+  local version
+  version=$(docker compose version --short 2>/dev/null) || die 3 "Docker Compose (Plugin \"docker compose\") fehlt."
+  version=${version#v}
+  [ "$(printf '2.20.0\n%s\n' "$version" | sort -V | head -n 1)" = 2.20.0 ] || die 3 "Docker Compose $version ist zu alt, nötig ist mindestens 2.20."
+  docker info >/dev/null 2>&1 || die 3 "Docker läuft nicht oder dieser Benutzer darf es nicht verwenden (sudo oder Gruppe \"docker\")."
+}
+need_install() { [ -f "$ENV_FILE" ] || die 3 "Noch nicht installiert (infra/.env fehlt). Zuerst: ./nexora install"; }
+free_mb() {
+  local dir
+  dir=$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)
+  [ -d "$dir" ] || dir=$ROOT
+  df -Pk "$dir" | awk 'NR==2 { print int($4 / 1024) }'
+}
+check_disk() {
+  local free
+  free=$(free_mb)
+  [ "$free" -ge "$MIN_FREE_MB" ] || die 3 "Zu wenig freier Speicherplatz: ${free} MB, nötig sind ${MIN_FREE_MB} MB (aufräumen mit: docker image prune)."
+  say "Freier Speicherplatz: ${free} MB"
+}
+check_memory() {
+  local kb
+  kb=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo 2>/dev/null || echo 0)
+  if [ "$kb" -gt 0 ] && [ "$kb" -lt 1800000 ]; then
+    warn "Nur $((kb / 1024)) MB Arbeitsspeicher. Empfohlen sind mindestens 2 GB (beim Bauen 4 GB oder Swap)."
+  fi
+}
+port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+check_port() { if port_busy "$1"; then die 3 "Port $1 ist bereits belegt. Anderes Programm beenden oder einen anderen Port wählen."; fi; }
+
+lock() {
+  command -v flock >/dev/null 2>&1 || die 3 "Das Programm \"flock\" fehlt (Paket util-linux)."
+  exec 9>"$ROOT/infra/.nexora.lock"
+  flock -n 9 || die 4 "Es läuft bereits eine Installation, ein Update oder eine Wiederherstellung."
+}
+
+# ── Version ──────────────────────────────────────────────────────────────────
+package_version() { sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$ROOT/package.json" | head -n 1; }
+git_here() { command -v git >/dev/null 2>&1 && [ -e "$ROOT/.git" ] && git -C "$ROOT" rev-parse HEAD >/dev/null 2>&1; }
+git_commit() { if git_here; then git -C "$ROOT" rev-parse --short=7 HEAD; fi; }
+git_dirty() { git_here && [ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]; }
+# Name des Abbilds für den vorliegenden Quellstand, z. B. 1.2.0 oder 0.1.0-20767f1
+source_version() {
+  local tag commit
+  if git_here; then
+    tag=$(git -C "$ROOT" describe --tags --exact-match --match 'v[0-9]*' 2>/dev/null || true)
+    commit=$(git_commit)
+    if git_dirty; then printf '%s-%s-geaendert' "$(package_version)" "$commit"
+    elif [ -n "$tag" ]; then printf '%s' "${tag#v}"
+    else printf '%s-%s' "$(package_version)" "$commit"; fi
+  else
+    package_version
+  fi
+}
+
+app_container() { compose ps -aq app 2>/dev/null | head -n 1; }
+running_info() { # Version und Commit aus dem laufenden Abbild
+  local id
+  id=$(app_container)
+  [ -n "$id" ] || return 0
+  docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$id" |
+    awk -F= '/^NEXORA_BUILD_VERSION=/ { v = $2 } /^NEXORA_COMMIT=/ { c = $2 } END { if (v != "") printf "%s%s", v, (c != "" ? " (" c ")" : "") }'
+}
+
+# ── Start, Gesundheit ────────────────────────────────────────────────────────
+wait_healthy() { # <Dienst> [Sekunden]
+  local id state="" deadline=$((SECONDS + ${2:-${NEXORA_HEALTH_TIMEOUT:-180}}))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    id=$(compose ps -aq "$1" 2>/dev/null | head -n 1)
+    if [ -n "$id" ]; then
+      state=$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}} {{.RestartCount}}' "$id")
+      case $state in
+        "running healthy "*) return 0 ;;
+        exited* | dead*) return 1 ;;
+      esac
+      # wiederholte Neustarts: nicht die ganze Wartezeit absitzen
+      [ "${state##* }" -lt 3 ] || return 1
+    fi
+    sleep 2
+  done
+  return 1
+}
+long_running() {
+  local services=(app)
+  [ "$(mode)" != domain ] || services+=(proxy)
+  [ "$(env_get AUTOBACKUP)" != 1 ] || services+=(backup-auto)
+  printf '%s\n' "${services[@]}"
+}
+start_app() { # startet die Anwendung mit dem Abbild $1, ohne zu bauen und ohne Migration
+  local services
+  mapfile -t services < <(long_running)
+  [ "$(mode)" = domain ] || compose rm -sf proxy >/dev/null 2>&1 || true
+  [ "$(env_get AUTOBACKUP)" = 1 ] || compose --profile autobackup rm -sf backup-auto >/dev/null 2>&1 || true
+  NEXORA_VERSION="$1" compose --profile autobackup up -d --no-build --no-deps "${services[@]}" </dev/null || return 1
+  wait_healthy app || return 1
+  [ "$(mode)" != domain ] || wait_healthy proxy 60 || return 1
+}
+start_db() {
+  compose up -d --no-build db </dev/null
+  wait_healthy db 120 || { compose logs --tail 40 db >&2; die "Die Datenbank startet nicht."; }
+}
+
+# ── Sicherung und Rückspielen ────────────────────────────────────────────────
+has_schema() { [ "$(psql_db -d nexora -c "SELECT to_regclass('public.schema_migration') IS NOT NULL")" = t ]; }
+migration_count() { if has_schema; then psql_db -d nexora -c "SELECT count(*) FROM schema_migration"; else echo 0; fi; }
+BACKUP_FILE=""
+run_backup() {
+  local dir output
+  dir=$(backup_dir)
+  mkdir -p "$dir"
+  output=$(compose --profile tools run --rm -T --no-deps backup </dev/null) || return 1
+  BACKUP_FILE="$dir/$(basename "$(printf '%s\n' "$output" | tail -n 1)")"
+  [ -s "$BACKUP_FILE" ] || return 1
+  say "Sicherung: $BACKUP_FILE"
+}
+# Spielt $1 (Dateiname im Sicherungsordner) zurück. Die vorhandene Datenbank bleibt bis zum Erfolg unangetastet.
+restore_data() {
+  local name=$1 dir password files
+  dir=$(backup_dir)
+  password=$(env_get DB_ADMIN_PASSWORD)
+  psql_db -d postgres -c "DROP DATABASE IF EXISTS nexora_restore WITH (FORCE)" -c "CREATE DATABASE nexora_restore OWNER nexora_owner" || return 1
+  if ! compose --profile tools run --rm -T --no-deps -e "DATABASE_URL=postgres://postgres:$password@db:5432/nexora_restore" backup restore.sh "/backups/$name" </dev/null; then
+    psql_db -d postgres -c "DROP DATABASE IF EXISTS nexora_restore WITH (FORCE)"
+    return 1
+  fi
+  files=${name%.dump.gpg}.files.tar.gpg
+  if [ -f "$dir/$files" ]; then
+    compose --profile tools run --rm -T --no-deps backup restore-files.sh "/backups/$files" </dev/null || {
+      psql_db -d postgres -c "DROP DATABASE IF EXISTS nexora_restore WITH (FORCE)"
+      return 1
+    }
+  else
+    warn "Zu dieser Sicherung gibt es keine Anhänge-Datei ($files); Anhänge bleiben unverändert."
+  fi
+  psql_db -d postgres \
+    -c "DROP DATABASE IF EXISTS nexora_vorher WITH (FORCE)" \
+    -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'nexora' AND pid <> pg_backend_pid()" \
+    -c "ALTER DATABASE nexora RENAME TO nexora_vorher" \
+    -c "ALTER DATABASE nexora_restore RENAME TO nexora" \
+    -c "REVOKE ALL ON DATABASE nexora FROM PUBLIC" \
+    -c "GRANT CONNECT ON DATABASE nexora TO nexora_app" >/dev/null || return 1
+  psql_db -d nexora -c "ALTER SCHEMA public OWNER TO nexora_owner" || return 1
+}
+
+# ── Bereitstellen (Installation und Update) ──────────────────────────────────
+ROLLBACK_TAG=rollback
+INSTALLED_TAG=installiert
+obtain_image() { # <Version>
+  if [ "$(source_kind)" = image ]; then
+    step "Fertiges Abbild laden: $(image):$1"
+    NEXORA_VERSION="$1" compose pull migrate </dev/null
+  else
+    step "Abbild bauen: $(image):$1 (beim ersten Mal mehrere Minuten)"
+    NEXORA_VERSION="$1" NEXORA_BUILD_VERSION="$1" NEXORA_COMMIT="$(git_commit)" compose build migrate </dev/null
+  fi
+}
+keep_old_image() { # merkt sich das bisher laufende Abbild als "rollback"; Rückgabe 1 = es gibt keines
+  local id
+  # "installiert" zeigt auf das zuletzt erfolgreich gestartete Abbild, auch wenn ein Abbildname neu gebaut wurde
+  if docker tag "$(image):$INSTALLED_TAG" "$(image):$ROLLBACK_TAG" 2>/dev/null; then return 0; fi
+  # Übernahme einer Installation ohne Skript: das Abbild des vorhandenen Containers
+  id=$(app_container)
+  [ -n "$id" ] && docker tag "$(docker inspect --format '{{.Image}}' "$id")" "$(image):$ROLLBACK_TAG" 2>/dev/null
+}
+
+# deploy <Version> <Rückspielen bei Fehlschlag: 0|1>
+deploy() {
+  local target=$1 restore_on_failure=$2 have_old=0 before=0 after log dir
+  if keep_old_image; then have_old=1; fi
+  obtain_image "$target" || die "Das Abbild konnte nicht bereitgestellt werden. Es wurde nichts verändert."
+
+  step "Datenbank starten"
+  start_db
+  compose --profile autobackup stop app backup-auto >/dev/null 2>&1 || true
+  BACKUP_FILE=""
+  if has_schema; then
+    step "Automatische Sicherung"
+    if ! run_backup; then
+      [ "$have_old" = 0 ] || { env_set NEXORA_VERSION "$ROLLBACK_TAG"; start_app "$ROLLBACK_TAG" || true; }
+      die "Die Sicherung ist fehlgeschlagen. Die Datenbank wurde nicht verändert."
+    fi
+  fi
+  before=$(migration_count)
+
+  dir=$(backup_dir)
+  mkdir -p "$dir"
+  log="$dir/fehler-$(date -u +%Y%m%dT%H%M%SZ).log"
+  # Bei Abbruch (Strg+C) denselben Weg gehen wie bei einem Fehlschlag
+  trap 'trap "" INT TERM; warn "Abgebrochen."; failed=1' INT TERM
+  local failed=0
+  step "Datenbank migrieren"
+  (umask 077; NEXORA_VERSION="$target" compose run --rm -T --no-deps migrate </dev/null 2>&1 | tee "$log") || failed=1
+  if [ "$failed" = 0 ]; then
+    step "Anwendung starten und auf Gesundheit warten"
+    start_app "$target" || failed=1
+  fi
+  trap - INT TERM
+
+  if [ "$failed" = 0 ]; then
+    rm -f "$log"
+    docker tag "$(image):$target" "$(image):$INSTALLED_TAG"
+    env_set NEXORA_VERSION "$target"
+    return 0
+  fi
+
+  compose logs --no-color --tail 60 app >>"$log" 2>&1 || true
+  chmod 600 "$log"
+  printf '\n--- letzte Meldungen ---\n' >&2
+  tail -n 15 "$log" >&2
+  printf 'FEHLER: Version %s ist nicht gestartet. Vollständiges Protokoll: %s\n' "$target" "$log" >&2
+  compose stop app >/dev/null 2>&1 || true
+  [ "$have_old" = 1 ] || exit 1
+
+  env_set NEXORA_VERSION "$ROLLBACK_TAG"
+  docker tag "$(image):$ROLLBACK_TAG" "$(image):$INSTALLED_TAG"
+  after=$(migration_count)
+  if [ "$after" != "$before" ]; then
+    say "Die Datenbank wurde bereits auf den neuen Stand migriert. Die alte Version läuft damit nicht."
+    if [ "$restore_on_failure" = 1 ] || confirm "Sicherung von vor dem Update zurückspielen und alte Version starten?"; then
+      step "Sicherung zurückspielen"
+      restore_data "$(basename "$BACKUP_FILE")" || die 6 "Rückspielen fehlgeschlagen. Die Anwendung bleibt gestoppt. Sicherung: $BACKUP_FILE"
+    else
+      printf 'Die Anwendung bleibt gestoppt. Zurück zum alten Stand (Änderungen nach der Sicherung gehen verloren):\n  ./nexora restore %s\n' "$BACKUP_FILE" >&2
+      exit 6
+    fi
+  fi
+  step "Vorherige Version wieder starten"
+  start_app "$ROLLBACK_TAG" || die 6 "Auch die vorherige Version startet nicht. Siehe: ./nexora logs"
+  die 5 "Update fehlgeschlagen. Die vorherige Version läuft wieder, die Daten sind unverändert."
+}
+
+# ── Befehle ──────────────────────────────────────────────────────────────────
+tenant_count() { psql_db -d nexora -c "SELECT count(*) FROM tenant"; }
+
+cmd_install() {
+  local new_mode="" domain="" app_port="" http_port="" https_port="" tenant="" owner="" email="" skip_tenant=0 autobackup="" version="" registry=""
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --domain) new_mode=domain; domain=${2:?}; shift 2 ;;
+      --behind-proxy) new_mode=proxy; domain=${2:?}; shift 2 ;;
+      --local) new_mode=local; shift ;;
+      --port) app_port=${2:?}; shift 2 ;;
+      --http-port) http_port=${2:?}; shift 2 ;;
+      --https-port) https_port=${2:?}; shift 2 ;;
+      --tenant-name) tenant=${2:?}; shift 2 ;;
+      --owner-name) owner=${2:?}; shift 2 ;;
+      --owner-email) email=${2:?}; shift 2 ;;
+      --no-tenant) skip_tenant=1; shift ;;
+      --autobackup) autobackup=1; shift ;;
+      --no-autobackup) autobackup=0; shift ;;
+      --version) version=${2:?}; shift 2 ;;
+      --image) registry=${2:?}; shift 2 ;;
+      --from-registry) registry=$DEFAULT_REGISTRY_IMAGE; shift ;;
+      --yes | -y) ASSUME_YES=1; shift ;;
+      *) die 2 "Unbekannte Angabe: $1 (siehe ./nexora help)" ;;
+    esac
+  done
+  [ -z "$registry" ] || [ -n "$version" ] || die 2 "Zu --image/--from-registry gehört --version."
+
+  step "Voraussetzungen prüfen"
+  need_docker
+  lock
+  check_disk
+  check_memory
+  # Das Datenbankabbild liest diese Dateien als anderer Benutzer
+  chmod a+r "$ROOT"/infra/db-init.sh "$ROOT"/infra/db-roles.sql "$ROOT"/infra/Caddyfile "$ROOT"/infra/{backup,backup-loop,restore,restore-files}.sh
+
+  if [ ! -f "$ENV_FILE" ]; then
+    ! volume_exists || die "Das Datenbank-Volume $(volume_name) existiert, aber infra/.env fehlt. Bitte die alte infra/.env zurückkopieren; neue Passwörter würden nicht passen."
+    if [ -z "$new_mode" ]; then
+      interactive || die 2 "Ohne Rückfragen bitte --domain NAME, --behind-proxy NAME oder --local angeben."
+      domain=$(ask "Domain, unter der Nexora erreichbar ist (leer = nur lokal auf diesem Rechner)")
+      if [ -z "$domain" ]; then new_mode=local
+      elif confirm "Läuft auf diesem Server schon ein eigener Reverse Proxy (nginx, Traefik …)?"; then new_mode=proxy
+      else new_mode=domain; fi
+    fi
+    domain=${domain#http://}
+    domain=${domain#https://}
+    domain=${domain%/}
+    [ "$new_mode" = local ] || [[ $domain =~ ^[A-Za-z0-9.-]+$ ]] || die 2 "Ungültige Domain: $domain"
+    if [ "$new_mode" = domain ]; then
+      check_port "${http_port:-80}"
+      check_port "${https_port:-443}"
+    else
+      check_port "${app_port:-3000}"
+    fi
+    if [ -z "$autobackup" ]; then
+      autobackup=1
+      if interactive && [ "$(ask "Täglich automatisch sichern? (ja/nein)" ja)" != ja ]; then autobackup=0; fi
+    fi
+
+    step "Konfiguration mit neuen Geheimnissen erzeugen (infra/.env, nur für diesen Benutzer lesbar)"
+    (umask 077; printf '# Erzeugt von ./nexora install. Enthält Geheimnisse: nicht weitergeben, aber außerhalb des Servers sichern.\n' >"$ENV_FILE")
+    [ -z "${COMPOSE_PROJECT_NAME:-}" ] || env_set COMPOSE_PROJECT_NAME "$COMPOSE_PROJECT_NAME"
+    env_set NEXORA_MODE "$new_mode"
+    case $new_mode in
+      domain)
+        env_set DOMAIN "$domain"
+        [ -z "$http_port" ] || env_set HTTP_PORT "$http_port"
+        [ -z "$https_port" ] || env_set HTTPS_PORT "$https_port"
+        [ -z "$https_port" ] || [ "$https_port" = 443 ] || env_set PUBLIC_URL "https://$domain:$https_port"
+        ;;
+      proxy)
+        env_set DOMAIN "$domain"
+        env_set PROXY_REPLICAS 0
+        env_set APP_PORT "${app_port:-3000}"
+        ;;
+      local)
+        env_set DOMAIN localhost
+        env_set PUBLIC_URL "http://localhost:${app_port:-3000}"
+        env_set PROXY_REPLICAS 0
+        env_set APP_PORT "${app_port:-3000}"
+        env_set TRUST_PROXY "" # kein Proxy davor: X-Forwarded-For nicht glauben
+        ;;
+    esac
+  else
+    say "Vorhandene Konfiguration infra/.env wird weiterverwendet; Geheimnisse bleiben unverändert."
+    [ -z "$new_mode" ] || warn "Betriebsart und Domain werden nicht überschrieben (bei Bedarf in infra/.env ändern)."
+    chmod 600 "$ENV_FILE"
+    if volume_exists; then
+      local key
+      for key in DB_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD APP_ENCRYPTION_KEY; do
+        [ -n "$(env_get "$key")" ] || die "In infra/.env fehlt $key, obwohl schon Daten vorhanden sind. Bitte den alten Wert eintragen."
+      done
+    fi
+    env_default NEXORA_MODE domain
+    [ "$(mode)" != domain ] || [ -n "$(env_get DOMAIN)" ] || die "In infra/.env fehlt DOMAIN."
+  fi
+  env_default DB_ADMIN_PASSWORD "$(random_hex 24)"
+  env_default DB_OWNER_PASSWORD "$(random_hex 24)"
+  env_default DB_APP_PASSWORD "$(random_hex 24)"
+  env_default APP_ENCRYPTION_KEY "$(random_base64 32)"
+  env_default BACKUP_PASSPHRASE "$(random_hex 24)"
+  env_default BACKUP_UID "$(id -u)"
+  env_default BACKUP_GID "$(id -g)"
+  [ -z "$autobackup" ] || env_set AUTOBACKUP "$autobackup"
+  env_default AUTOBACKUP 1
+  # Eine zweite Installation auf demselben Server bekommt eigene Abbildnamen
+  [ "$(project)" = nexora ] || env_default NEXORA_IMAGE "$(project)"
+  if [ -n "$registry" ]; then
+    env_set NEXORA_SOURCE image
+    env_set NEXORA_IMAGE "$registry"
+  fi
+  mkdir -p "$(backup_dir)"
+  compose config -q || die "Die Compose-Konfiguration ist ungültig."
+
+  local installed target
+  installed=$(env_get NEXORA_VERSION)
+  if [ -n "$installed" ] && docker image inspect "$(image):$installed" >/dev/null 2>&1; then
+    step "Bereits installiert (Version $installed): Dienste starten. Neue Versionen mit ./nexora update"
+    start_db
+    NEXORA_VERSION="$installed" compose run --rm -T --no-deps migrate </dev/null
+    start_app "$installed" || die "Die Anwendung wird nicht gesund. Siehe: ./nexora logs app"
+  else
+    target=${version:-$(source_version)}
+    deploy "$target" 0
+  fi
+
+  if [ "$skip_tenant" = 0 ] && [ "$(tenant_count)" = 0 ]; then
+    if [ -z "$tenant" ] && interactive; then tenant=$(ask "Name Ihrer Firma (leer = später anlegen)"); fi
+    if [ -n "$tenant" ]; then
+      if [ -z "$email" ] && interactive; then email=$(ask "E-Mail-Adresse der Inhaberin oder des Inhabers"); fi
+      if [ -z "$owner" ] && interactive; then owner=$(ask "Vor- und Nachname"); fi
+      [ -n "$email" ] || die 2 "Zu --tenant-name gehört --owner-email."
+      step "Ersten Mandanten anlegen"
+      compose --profile tools run --rm -T --no-deps admin create-tenant --name "$tenant" --email "$email" --user "${owner:-$email}" </dev/null ||
+        die "Der Mandant wurde nicht angelegt. Nachholen mit: ./nexora admin create-tenant --name \"Firma\" --email … --user …"
+    else
+      say "Noch kein Mandant. Anlegen mit: ./nexora admin create-tenant --name \"Firma\" --email inhaber@example.org --user \"Vorname Nachname\""
+    fi
+  fi
+
+  step "Fertig"
+  say "Nexora One läuft: $(public_url)"
+  [ "$(mode)" != proxy ] || say "Ihren Reverse Proxy auf http://127.0.0.1:$(env_get APP_PORT) zeigen lassen (docs/installation.md)."
+  say "Wichtig: infra/.env (Schlüssel und Passphrase) an einem sicheren Ort außerhalb dieses Servers aufbewahren."
+}
+
+# Quellstand aktualisieren. Ruft das Skript neu auf, wenn es sich dabei selbst geändert hat.
+fetch_source() { # <gewünschte Version oder leer>
+  local want=$1 ref branch before
+  if ! git_here && [ -e "$ROOT/.git" ]; then
+    die "git kann das Projektverzeichnis nicht lesen (anderer Besitzer, z. B. durch sudo?). Als derselbe Benutzer wie bei der Installation ausführen."
+  fi
+  git_here || { [ "$(source_kind)" = image ] || say "Kein Git-Verzeichnis: es wird der vorliegende Stand gebaut."; return 0; }
+  [ -n "$(git -C "$ROOT" remote)" ] || { say "Keine Git-Quelle eingerichtet: es wird der vorliegende Stand verwendet."; return 0; }
+  ! git_dirty || die "Im Projektverzeichnis wurden Dateien geändert (git status). Bitte verwerfen oder mit --no-fetch den geänderten Stand bauen."
+  step "Neuen Quellstand holen"
+  before=$(cksum <"$ROOT/nexora")
+  git -C "$ROOT" fetch --quiet --tags || die "git fetch ist fehlgeschlagen (Netzwerk oder Zugriffsrechte?). Es wurde nichts verändert."
+  if [ -n "$want" ]; then
+    ref=$want
+    git -C "$ROOT" rev-parse -q --verify "refs/tags/v${want#v}" >/dev/null && ref=v${want#v}
+    git -C "$ROOT" checkout --quiet "$ref" || die "Version $want wurde nicht gefunden."
+  elif branch=$(git -C "$ROOT" symbolic-ref -q --short HEAD); then
+    git -C "$ROOT" pull --quiet --ff-only || die "Zweig $branch lässt sich nicht einfach fortschreiben (eigene Commits?)."
+  else
+    ref=$(git -C "$ROOT" tag --list 'v[0-9]*' --sort=-v:refname | head -n 1)
+    [ -n "$ref" ] || die "Keine Versionsmarke gefunden. Bitte eine Version angeben: ./nexora update <version>"
+    git -C "$ROOT" checkout --quiet "$ref"
+  fi
+  if [ "$(cksum <"$ROOT/nexora")" != "$before" ]; then
+    say "Das Verwaltungsskript wurde aktualisiert und startet neu."
+    UPDATE_ARGS+=(--no-fetch)
+    exec "$ROOT/nexora" update "${UPDATE_ARGS[@]}"
+  fi
+}
+
+cmd_update() {
+  local want="" fetch=1 restore_on_failure=0 target installed
+  UPDATE_ARGS=("$@")
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --no-fetch) fetch=0; shift ;;
+      --restore-on-failure) restore_on_failure=1; shift ;;
+      --yes | -y) ASSUME_YES=1; shift ;;
+      -*) die 2 "Unbekannte Angabe: $1" ;;
+      *) want=$1; shift ;;
+    esac
+  done
+  need_docker
+  need_install
+  lock
+  volume_exists || die "Keine Datenbank vorhanden. Zuerst: ./nexora install"
+  [ -n "$(env_get NEXORA_MODE)" ] || die 3 "Installation aus einem älteren Stand: bitte einmal ./nexora install ausführen (Daten und Geheimnisse bleiben)."
+  [ "$fetch" = 0 ] || fetch_source "$want"
+  installed=$(running_info)
+  if [ "$(source_kind)" = image ]; then target=${want:-latest}; target=${target#v}
+  else
+    target=$(source_version)
+    [ -z "$want" ] || [ "$fetch" = 1 ] || [ "${want#v}" = "$target" ] || warn "Mit --no-fetch wird der vorliegende Stand gebaut ($target), nicht $want."
+  fi
+  step "Update"
+  say "Installiert:  ${installed:-unbekannt}"
+  say "Zielversion:  $target"
+  check_disk
+  compose config -q || die "Die Compose-Konfiguration ist ungültig."
+  deploy "$target" "$restore_on_failure"
+  step "Fertig"
+  say "Version $(running_info) läuft: $(public_url)"
+}
+
+cmd_backup() {
+  need_docker
+  need_install
+  start_db
+  run_backup || die "Die Sicherung ist fehlgeschlagen."
+  say "Bitte zusätzlich auf einen anderen Rechner kopieren (Dateien *.dump.gpg und *.files.tar.gpg)."
+}
+
+cmd_restore() {
+  local file="" name dir version wanted=""
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --version) wanted=${2:?}; wanted=${wanted#v}; shift 2 ;;
+      --yes | -y) ASSUME_YES=1; shift ;;
+      -*) die 2 "Unbekannte Angabe: $1" ;;
+      *) file=$1; shift ;;
+    esac
+  done
+  [ -n "$file" ] || die 2 "Aufruf: ./nexora restore <datei.dump.gpg> [--version X] [--yes]"
+  need_docker
+  need_install
+  lock
+  version=$(env_get NEXORA_VERSION)
+  [ -n "$version" ] || die 3 "Zuerst: ./nexora install"
+  dir=$(backup_dir)
+  mkdir -p "$dir"
+  [ -f "$file" ] || file="$dir/$file"
+  [ -f "$file" ] || die "Datei nicht gefunden: $file"
+  name=$(basename "$file")
+  case $name in *.dump.gpg) ;; *) die 2 "Erwartet wird eine Datei *.dump.gpg" ;; esac
+  if [ "$(readlink -f "$file")" != "$(readlink -f "$dir/$name")" ]; then
+    local part
+    for part in "$file" "$file.sha256" "${file%.dump.gpg}.files.tar.gpg" "${file%.dump.gpg}.files.tar.gpg.sha256"; do
+      [ ! -f "$part" ] || cp "$part" "$dir/"
+    done
+  fi
+  if [ "$ASSUME_YES" = 0 ]; then
+    confirm "ALLE heutigen Daten durch den Stand von $name ersetzen?" || die 2 "Abgebrochen. Ohne Rückfrage nur mit --yes."
+  fi
+
+  if [ -n "$wanted" ]; then # zurück auf eine frühere Version: deren Abbild muss vorliegen oder baubar sein
+    if ! docker image inspect "$(image):$wanted" >/dev/null 2>&1; then
+      [ "$(source_kind)" = image ] || [ "$wanted" = "$(source_version)" ] ||
+        die "Für Version $wanted gibt es kein Abbild. Zuerst den passenden Stand holen: git checkout v$wanted"
+      obtain_image "$wanted" || die "Das Abbild für $wanted konnte nicht bereitgestellt werden. Es wurde nichts verändert."
+    fi
+    version=$wanted
+  fi
+
+  start_db
+  compose --profile autobackup stop app backup-auto >/dev/null 2>&1 || true
+  if has_schema && [ "$(tenant_count)" != 0 ]; then
+    step "Heutigen Stand vorher sichern"
+    run_backup || die "Der heutige Stand ließ sich nicht sichern; es wurde nichts verändert."
+  fi
+  step "Sicherung zurückspielen"
+  restore_data "$name" || { start_app "$version" || true; die "Rückspielen fehlgeschlagen (Passphrase richtig?). Die bisherigen Daten sind unverändert."; }
+  step "Schema anpassen und starten"
+  NEXORA_VERSION="$version" compose run --rm -T --no-deps migrate </dev/null ||
+    die 6 "Die Sicherung passt nicht zu Version $version (neuer als diese?). Erst auf die passende Version aktualisieren."
+  start_app "$version" || die 6 "Die Anwendung startet nicht. Siehe: ./nexora logs app"
+  docker tag "$(image):$version" "$(image):$INSTALLED_TAG"
+  env_set NEXORA_VERSION "$version"
+  say "Wiederhergestellt. Der Stand davor liegt noch als Datenbank \"nexora_vorher\" bereit."
+}
+
+cmd_status() {
+  need_docker
+  need_install
+  say "Adresse:      $(public_url) (Betriebsart $(mode))"
+  say "Version:      $(running_info)"
+  local last
+  last=$(find "$(backup_dir)" -maxdepth 1 -name 'nexora-*.dump.gpg' 2>/dev/null | sort | tail -n 1)
+  say "Letzte Sicherung: ${last:-keine}"
+  compose --profile autobackup ps
+  local id
+  id=$(app_container)
+  [ -n "$id" ] && [ "$(docker inspect --format '{{.State.Health.Status}}' "$id")" = healthy ] || die "Die Anwendung ist nicht gesund."
+}
+
+cmd_start() {
+  need_docker
+  need_install
+  lock
+  local version
+  version=$(env_get NEXORA_VERSION)
+  [ -n "$version" ] || die 3 "Zuerst: ./nexora install"
+  start_db
+  NEXORA_VERSION="$version" compose run --rm -T --no-deps migrate </dev/null || die "Migration fehlgeschlagen."
+  start_app "$version" || die "Die Anwendung wird nicht gesund. Siehe: ./nexora logs app"
+  say "Nexora One läuft: $(public_url)"
+}
+
+cmd_doctor() {
+  local bad=0
+  ok() { say "  ok      $*"; }
+  fail() { say "  FEHLER  $*"; bad=1; }
+  need_docker
+  ok "Docker $(docker version --format '{{.Server.Version}}'), Compose $(docker compose version --short)"
+  command -v flock >/dev/null 2>&1 && ok "flock vorhanden" || fail "flock fehlt (Paket util-linux)"
+  local free
+  free=$(free_mb)
+  [ "$free" -ge "$MIN_FREE_MB" ] && ok "$free MB frei" || fail "nur $free MB frei"
+  check_memory
+  if [ ! -f "$ENV_FILE" ]; then
+    fail "infra/.env fehlt (./nexora install)"
+  else
+    [ "$(stat -c %a "$ENV_FILE")" = 600 ] && ok "infra/.env nur für den Besitzer lesbar" || fail "Rechte von infra/.env: chmod 600 infra/.env"
+    local key
+    for key in DB_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD APP_ENCRYPTION_KEY BACKUP_PASSPHRASE; do
+      [ -n "$(env_get "$key")" ] || fail "$key fehlt in infra/.env"
+    done
+    [ "$(env_get APP_ENCRYPTION_KEY | base64 -d 2>/dev/null | wc -c)" = 32 ] && ok "Verschlüsselungsschlüssel hat 32 Byte" || fail "APP_ENCRYPTION_KEY ist ungültig"
+    compose config -q 2>/dev/null && ok "Compose-Konfiguration gültig" || fail "Compose-Konfiguration ungültig"
+    local service id health
+    while read -r service; do
+      id=$(compose --profile autobackup ps -aq "$service" | head -n 1)
+      health=$([ -n "$id" ] && docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" || echo fehlt)
+      case $health in "running healthy" | "running starting") ok "Dienst $service: $health" ;; *) fail "Dienst $service: $health" ;; esac
+    done < <(echo db; long_running)
+    local dir
+    dir=$(backup_dir)
+    [ -n "$(find "$dir" -maxdepth 1 -name 'nexora-*.dump.gpg' -mmin -1560 2>/dev/null)" ] && ok "Sicherung jünger als 26 Stunden" || fail "keine aktuelle Sicherung in $dir"
+    if [ "$(mode)" != local ]; then
+      getent hosts "$(env_get DOMAIN)" >/dev/null 2>&1 && ok "Domain $(env_get DOMAIN) ist auflösbar" || fail "Domain $(env_get DOMAIN) ist nicht auflösbar (DNS)"
+    fi
+  fi
+  [ "$bad" = 0 ] || exit 1
+}
+
+cmd_version() {
+  say "Quellstand:  $(source_version)"
+  if [ -f "$ENV_FILE" ] && command -v docker >/dev/null 2>&1; then
+    say "Installiert: $(running_info)"
+    say "Abbild:      $(image):$(env_get NEXORA_VERSION)"
+  fi
+}
+
+cmd_uninstall() {
+  local delete=0 word=""
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --delete-data) delete=1; shift ;;
+      --confirm) word=${2:?}; shift 2 ;;
+      --yes | -y) ASSUME_YES=1; shift ;;
+      *) die 2 "Unbekannte Angabe: $1" ;;
+    esac
+  done
+  need_docker
+  need_install
+  lock
+  if [ "$delete" = 1 ]; then
+    if [ -z "$word" ] && interactive; then word=$(ask "Datenbank, Anhänge und Zertifikate unwiderruflich löschen? Zum Bestätigen LOESCHEN eingeben"); fi
+    [ "$word" = LOESCHEN ] || die 2 "Nicht gelöscht. Zum Löschen: ./nexora uninstall --delete-data --confirm LOESCHEN"
+    compose --profile tools --profile autobackup down --volumes --remove-orphans
+    say "Dienste und Daten wurden gelöscht. infra/.env und die Sicherungen in $(backup_dir) sind noch da."
+  else
+    compose --profile tools --profile autobackup down --remove-orphans
+    say "Dienste entfernt. Daten, infra/.env und Sicherungen bleiben erhalten (erneut starten: ./nexora start)."
+  fi
+}
+
+usage() {
+  cat <<'EOF'
+Aufruf: ./nexora <Befehl>
+
+  install     Erstinstallation (fragt nach Domain; ohne Rückfragen z. B.:
+              --local | --domain NAME | --behind-proxy NAME, --tenant-name, --owner-name, --owner-email, --yes)
+  update      Neue Version holen, sichern, migrieren, starten  [version] [--restore-on-failure] [--no-fetch]
+  backup      Sofort sichern (verschlüsselt)
+  restore     Sicherung zurückspielen  <datei.dump.gpg> [--version X] [--yes]
+  status      Läuft alles?
+  logs        Meldungen anzeigen  [dienst] [-f]
+  start/stop  Dienste starten oder anhalten
+  doctor      Selbsttest mit Hinweisen
+  version     Installierte Version und Quellstand
+  admin       Betreiber-Konsole, z. B. admin reset-access --email person@example.org
+  uninstall   Dienste entfernen (Daten bleiben; löschen nur mit --delete-data)
+EOF
+}
+
+main() {
+  local command=${1:-help}
+  [ $# -eq 0 ] || shift
+  case $command in
+    install) cmd_install "$@" ;;
+    update) cmd_update "$@" ;;
+    backup) cmd_backup ;;
+    restore) cmd_restore "$@" ;;
+    status) cmd_status ;;
+    logs) need_docker; need_install; compose --profile autobackup logs --tail 200 "$@" ;;
+    start) cmd_start ;;
+    stop) need_docker; need_install; lock; compose --profile autobackup stop ;;
+    doctor) cmd_doctor ;;
+    version) cmd_version ;;
+    admin) need_docker; need_install; NEXORA_VERSION=$(env_get NEXORA_VERSION) compose --profile tools run --rm --no-deps admin "$@" ;;
+    uninstall) cmd_uninstall "$@" ;;
+    help | -h | --help) usage ;;
+    *) usage >&2; exit 2 ;;
+  esac
+}
+
+# In einer Zeile: bash liest vor der Ausführung alles, auch wenn ein Update diese Datei ersetzt
+main "$@"; exit
