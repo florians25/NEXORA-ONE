@@ -1,0 +1,16 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="stepDialog" title="{i18n>comm.step}" contentWidth="30rem">
+		<content><form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12">
+			<Label text="{i18n>slaTarget}"/><Select selectedKey="{step>/target}"><core:Item key="response" text="{i18n>slaTarget.response}"/><core:Item key="resolution" text="{i18n>slaTarget.resolution}"/></Select>
+			<Label text="{i18n>comm.when}"/><Select id="stepWhen" selectedKey="{step>/when}"><core:Item key="before" text="{i18n>comm.before}"/><core:Item key="at" text="{i18n>comm.at}"/><core:Item key="after" text="{i18n>comm.after}"/></Select>
+			<Label text="{i18n>comm.minutes}" visible="{= ${step>/when} !== 'at' }"/><StepInput value="{step>/minutes}" min="1" max="10080" step="15" visible="{= ${step>/when} !== 'at' }"/>
+			<Label text="{i18n>col.recipients}" required="true"/><MultiComboBox id="stepRecipients" selectedKeys="{step>/recipients}" app:field="recipients"><core:Item key="assignee" text="{i18n>comm.recipient.assignee}"/><core:Item key="team" text="{i18n>comm.recipient.team}"/><core:Item key="owner" text="{i18n>comm.recipient.owner}"/></MultiComboBox>
+			<Label text="{i18n>status}"/><CheckBox text="{i18n>userActive}" selected="{step>/active}"/>
+		</form:SimpleForm></content>
+		<buttons>
+			<Button id="saveStep" text="{i18n>save}" type="Emphasized" press=".onSaveStep"/>
+			<Button text="{i18n>delete}" type="Reject" visible="{= !!${step>/id} }" press=".onDeleteStep"/>
+			<Button text="{i18n>cancel}" press=".onCloseDialog"/>
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

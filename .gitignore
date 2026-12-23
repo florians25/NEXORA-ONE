@@ -11,3 +11,4 @@ infra/.env
 infra/secrets/
 infra/backups/
 .claude/worktrees/
+/data/

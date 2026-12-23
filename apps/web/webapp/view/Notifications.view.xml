@@ -1,0 +1,43 @@
+<mvc:View controllerName="nexora.web.controller.Notifications" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>comm.notifications}" level="H1"/></f:heading>
+			<f:actions><Button id="readAll" text="{i18n>comm.readAll}" press=".onReadAll" enabled="{= ${notices>/unread} > 0 }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+				<VBox><Label text="{i18n>comm.show}" labelFor="unread"/><Select id="unread" selectedKey="{n>/filter/unread}" change=".onFilter"><core:Item key="" text="{i18n>view.all}"/><core:Item key="true" text="{i18n>comm.onlyUnread}"/></Select></VBox>
+				<VBox><Label text="{i18n>event}" labelFor="event"/><Select id="event" selectedKey="{n>/filter/event}" change=".onFilter" items="{path: 'n>/events', templateShareable: false}"><core:Item key="{n>key}" text="{n>text}"/></Select></VBox>
+				<Button text="{i18n>resetFilter}" type="Transparent" press=".onReset"/>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<Table id="list" items="{path: 'n>/value', templateShareable: false}" growing="true" growingThreshold="30" autoPopinMode="true" busy="{n>/loading}" noDataText="{i18n>comm.noNotifications}" ariaLabelledBy="listTitle">
+					<headerToolbar><Toolbar><Title id="listTitle" text="{i18n>comm.latest} ({= ${n>/value}.length })" level="H2"/></Toolbar></headerToolbar>
+					<columns>
+						<Column importance="High"><Text text="{i18n>event}"/></Column>
+						<Column importance="Low" width="12rem"><Text text="{i18n>time}"/></Column>
+						<Column importance="High" width="4rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
+					</columns>
+					<items><ColumnListItem type="Navigation" press=".onOpen" highlight="{= ${n>readAt} ? 'None' : 'Information' }">
+						<HBox alignItems="Center"><core:Icon src="{path: 'n>event', formatter: '.comm.noticeIcon'}" decorative="true" size="1.25rem" class="sapUiSmallMarginEnd"/>
+							<VBox><ObjectIdentifier title="{path: 'n>data', formatter: '.comm.noticeTitle'}" text="{parts: ['n>event', 'n>data'], formatter: '.comm.noticeText'}"/></VBox></HBox>
+						<Text text="{path: 'n>createdAt', formatter: '.formatter.dateTime'}"/>
+						<HBox justifyContent="End"><Button type="Transparent" icon="{= ${n>readAt} ? 'sap-icon://email' : 'sap-icon://email-read' }" tooltip="{= ${n>readAt} ? ${i18n>comm.markUnread} : ${i18n>comm.markRead} }" press=".onToggle"/></HBox>
+					</ColumnListItem></items>
+				</Table>
+				<Table id="preferences" items="{path: 'n>/preferences', templateShareable: false}" ariaLabelledBy="preferencesTitle">
+					<headerToolbar><Toolbar><Title id="preferencesTitle" text="{i18n>comm.preferences}" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column><Text text="{i18n>event}"/></Column><Column width="7rem" hAlign="Center"><Text text="{i18n>comm.inApp}"/></Column><Column width="7rem" hAlign="Center"><Text text="{i18n>email}"/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{path: 'n>event', formatter: '.comm.event'}"/>
+						<HBox justifyContent="Center"><core:InvisibleText id="appLabel" text="{parts: ['n>event', 'i18n>comm.inApp'], formatter: '.preferenceLabel'}"/><CheckBox selected="{n>app}" select=".onPreference" ariaLabelledBy="appLabel"/></HBox>
+						<HBox justifyContent="Center"><core:InvisibleText id="emailLabel" text="{parts: ['n>event', 'i18n>email'], formatter: '.preferenceLabel'}"/><CheckBox selected="{n>email}" select=".onPreference" visible="{n>mailable}" ariaLabelledBy="emailLabel"/></HBox>
+					</ColumnListItem></items>
+				</Table>
+				<Text text="{i18n>comm.preferencesHint}" class="nxMuted"/>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -1,0 +1,16 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+	<Dialog id="mailDialog" title="{mail>/subject}" contentWidth="42rem" draggable="true" resizable="true">
+		<content>
+			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="3" labelSpanS="12">
+				<Label text="{i18n>col.recipient}"/><Text text="{mail>/recipient}"/>
+				<Label text="{i18n>col.sent_to}" visible="{= !!${mail>/sentTo} &amp;&amp; ${mail>/sentTo} !== ${mail>/recipient} }"/><Text text="{mail>/sentTo}" visible="{= !!${mail>/sentTo} &amp;&amp; ${mail>/sentTo} !== ${mail>/recipient} }"/>
+				<Label text="{i18n>status}"/><ObjectStatus text="{parts: ['mail>/status', 'mail>/detail'], formatter: '.comm.mailStatus'}" state="{path: 'mail>/status', formatter: '.comm.mailState'}"/>
+				<Label text="{i18n>col.last_error}" visible="{= !!${mail>/lastError} }"/><Text text="{mail>/lastError}" visible="{= !!${mail>/lastError} }"/>
+				<Label text="{i18n>time}"/><Text text="{path: 'mail>/createdAt', formatter: '.formatter.dateTime'}"/>
+			</form:SimpleForm>
+			<VBox renderType="Bare" class="nxMailPreview sapUiSmallMargin"><Text text="{= ${mail>/body} || ${i18n>comm.bodyWithheld} }" renderWhitespace="true"/></VBox>
+		</content>
+		<beginButton><Button text="{i18n>comm.openTicket}" press=".onOpenMailTicket" visible="{= !!${mail>/ticketId} }"/></beginButton>
+		<endButton><Button text="{i18n>close}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

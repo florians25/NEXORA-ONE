@@ -1,0 +1,34 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:l="sap.ui.layout" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<VBox renderType="Bare" class="nxStack sapUiSmallMarginTop">
+		<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+			<VBox><Label text="{i18n>col.template}" labelFor="templateKey"/><Select id="templateKey" selectedKey="{tpl>/key}" change=".onTemplate" items="{path: 'tpl>/keys', templateShareable: false}"><core:Item key="{tpl>key}" text="{tpl>text}"/></Select></VBox>
+			<VBox><Label text="{i18n>col.language}" labelFor="templateLanguage"/><Select id="templateLanguage" selectedKey="{tpl>/language}" change=".onTemplate"><core:Item key="de" text="Deutsch"/><core:Item key="en" text="English"/></Select></VBox>
+			<ObjectStatus text="{= ${tpl>/custom} ? ${i18n>comm.customText} : ${i18n>comm.standardText} }" state="{= ${tpl>/custom} ? 'Information' : 'None' }"/>
+		</FlexBox>
+		<l:Grid defaultSpan="XL6 L6 M6 S12" hSpacing="1" vSpacing="1" containerQuery="true">
+			<VBox id="templateForm" renderType="Bare" class="nxStack">
+				<Title text="{i18n>comm.editText}" level="H2"/>
+				<Label text="{i18n>col.subject}" labelFor="templateSubject" required="true"/>
+				<Input id="templateSubject" value="{tpl>/subject}" maxLength="200" valueLiveUpdate="true" liveChange=".onTemplateChange" app:field="subject"/>
+				<Label text="{i18n>message}" labelFor="templateBody" required="true"/>
+				<TextArea id="templateBody" value="{tpl>/body}" width="100%" rows="16" maxLength="10000" valueLiveUpdate="true" liveChange=".onTemplateChange" app:field="body"/>
+				<Label text="{i18n>comm.placeholders}"/>
+				<FlexBox wrap="Wrap" items="{path: 'tpl>/placeholders', templateShareable: false}" class="nxFormActions"><Button text="{tpl>text}" tooltip="{tpl>hint}" press=".onPlaceholder"/></FlexBox>
+				<FlexBox wrap="Wrap" class="nxFormActions">
+					<Button id="saveTemplate" text="{i18n>save}" type="Emphasized" enabled="{tpl>/dirty}" press=".onSaveTemplate"/>
+					<Button text="{i18n>comm.revert}" enabled="{tpl>/dirty}" press=".onTemplate"/>
+					<Button id="resetTemplate" text="{i18n>comm.resetTemplate}" type="Transparent" visible="{tpl>/custom}" press=".onResetTemplate"/>
+				</FlexBox>
+			</VBox>
+			<VBox renderType="Bare" class="nxStack">
+				<Title text="{i18n>comm.preview}" level="H2"/>
+				<Text text="{i18n>comm.previewHint}" class="nxMuted"/>
+				<MessageStrip type="Error" showIcon="true" text="{tpl>/problem}" visible="{= !!${tpl>/problem} }"/>
+				<VBox renderType="Bare" class="nxMailPreview nxStack">
+					<Title id="previewSubject" text="{tpl>/preview/subject}" level="H3" wrapping="true"/>
+					<Text id="previewBody" text="{tpl>/preview/body}" renderWhitespace="true"/>
+				</VBox>
+			</VBox>
+		</l:Grid>
+	</VBox>
+</core:FragmentDefinition>

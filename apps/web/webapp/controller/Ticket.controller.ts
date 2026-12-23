@@ -5,6 +5,7 @@ import MessageToast from "sap/m/MessageToast";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type { Ticket as TicketData } from "../model/types";
 import { ApiError, request } from "../service/Api";
+import TicketAttachments from "./TicketAttachments";
 import TicketFormController from "./TicketFormController";
 
 const FINAL = ["closed", "rejected", "cancelled"];
@@ -15,12 +16,14 @@ const DIRECT = ["in_progress", "approval", "closed"];
  * @namespace nexora.web.controller
  */
 export default class Ticket extends TicketFormController {
+	files = new TicketAttachments(this);
 	private ticketId = "";
 
 	onInit() {
 		this.setJson("t", { state: "loading" });
 		this.setJson("reply", { Body: "", Visibility: "public" });
 		this.setJson("change", {});
+		this.files.init();
 		this.router().getRoute("ticket")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const { id } = event.getParameter("arguments") as { id: string };
 			if (id !== this.ticketId) {
@@ -51,6 +54,7 @@ export default class Ticket extends TicketFormController {
 				can: Object.fromEntries(transitions.value.map((s) => [s, true])),
 				labels: Object.fromEntries(transitions.value.map((s) => [s, this.actionLabel(ticket.Status, s)]))
 			});
+			void this.files.load(id, { canUpload: !final && this.may("ticket.create"), canDelete: this.may("ticket.write"), internal });
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("t").setData({ state: "missing" });
 			else this.showError(e);
@@ -110,7 +114,10 @@ export default class Ticket extends TicketFormController {
 	async onSend() {
 		const reply = this.json("reply").getData() as { Body: string; Visibility: string };
 		if (!reply.Body.trim()) return;
-		if (await this.act(() => request("POST", `/odata/v4/Tickets(${this.ticketId})/Messages`, reply))) {
+		if (await this.act(async () => {
+			const { ID } = await request<{ ID: string }>("POST", `/odata/v4/Tickets(${this.ticketId})/Messages`, reply);
+			this.files.sendPending(ID, reply.Visibility);
+		})) {
 			this.json("reply").setProperty("/Body", "");
 			await this.load();
 		}

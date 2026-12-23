@@ -114,8 +114,8 @@ test("Jede Tabelle mit Mandantenbezug ist geschützt: RLS, Trennung, zusammenges
      WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY 1`)).rows as { name: string; rls: boolean; audit: boolean }[];
   expect(tables.length).toBeGreaterThan(15);
   expect(tables.filter((t) => !t.rls).map((t) => t.name)).toEqual([]);
-  // Bewusst ohne Audit: das Protokoll selbst, technische Zähler, Anmeldetoken und persönliche Ansichten
-  const unaudited = ["audit_event", "auth_token", "number_range", "session", "user_object"];
+  // Bewusst ohne Audit: das Protokoll selbst, technische Zähler (auch der Lesestand des Postfachs), Anmeldetoken, persönliche Ansichten und Hinweise
+  const unaudited = ["audit_event", "auth_token", "mail_cursor", "notification", "number_range", "session", "user_object"];
   expect(tables.filter((t) => !t.audit && !unaudited.includes(t.name)).map((t) => t.name)).toEqual([]);
 
   const tenant = (await sys.owner.query("SELECT tenant_id, user_id FROM membership m JOIN app_user u ON u.id = m.user_id WHERE u.email = 'inhaber@suedwind.example'")).rows[0];

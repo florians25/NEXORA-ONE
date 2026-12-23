@@ -1,0 +1,296 @@
+import { createHash } from "node:crypto";
+import { Readable } from "node:stream";
+import { ImapFlow } from "imapflow";
+import PostalMime, { type Email } from "postal-mime";
+import { FINAL_STATUSES, htmlToText, isEmail, singleLine, stripQuote, type TicketStatus } from "@nexora/domain";
+import type { Config, StorageConfig } from "../../config.ts";
+import { elevated, type Client, type Database, type Principal } from "../../db.ts";
+import { AppError } from "../../errors.ts";
+import type { Model } from "../../odata/edm.ts";
+import { ODataService } from "../../odata/service.ts";
+import { insertAttachment, storeFile, type StoredFile } from "./attachments.ts";
+import { PermanentError, systemPrincipal, type Job, type JobContext } from "./jobs.ts";
+import { connection, isBound, loadSettings, readToken, type MailSettings } from "./mail.ts";
+import { notifyReview } from "./notify.ts";
+import type { Stores } from "./storage.ts";
+
+const MAX_MESSAGE = 25 * 1024 * 1024;
+const MAX_FILES = 20;
+const MAX_BODY = 10_000;
+const MAX_PER_HOUR = 20;
+const PER_RUN = 50;
+
+export interface InboundContext { db: Database; config: Config; stores: Stores; storage: StorageConfig; model: Model }
+export interface Incoming { messageRef: string; from: string; fromName: string; subject: string; body: string; full: string; size: number; receivedAt: Date; email: Email | null; files: { name: string; content: Buffer }[] }
+interface Decision { status: "accepted" | "review" | "ignored"; reason: string; partnerId?: string; taskId?: string; suggestedTaskId?: string }
+
+const bytes = (content: ArrayBuffer | Uint8Array | string) => (typeof content === "string" ? Buffer.from(content) : content instanceof Uint8Array ? Buffer.from(content) : Buffer.from(content));
+
+export async function parseMail(raw: Buffer): Promise<Incoming> {
+  const email = await PostalMime.parse(raw, { maxNestingDepth: 30, maxHeadersSize: 512 * 1024 });
+  const from = email.from && "address" in email.from ? (email.from.address ?? "").trim().toLowerCase() : "";
+  // HTML wird nie übernommen, nur sein Text
+  const full = (email.text?.trim() ? email.text.slice(0, 200_000) : htmlToText((email.html ?? "").slice(0, 500_000))).replaceAll("\0", "").trim();
+  const own = stripQuote(full);
+  const date = new Date(email.date ?? "");
+  return {
+    messageRef: email.messageId?.trim().slice(0, 500) || `<sha256.${createHash("sha256").update(raw).digest("hex")}>`,
+    from: from.slice(0, 254), fromName: singleLine(email.from?.name ?? "", 200), subject: singleLine(email.subject ?? ""), full,
+    body: own.length > MAX_BODY ? `${own.slice(0, MAX_BODY - 60)}\n\n[Gekürzt, vollständiger Text im Anhang]` : own,
+    size: raw.length, receivedAt: Number.isNaN(date.getTime()) || date.getTime() > Date.now() ? new Date() : date, email,
+    // Kleine eingebettete Bilder sind fast immer Signaturen
+    files: email.attachments.map((a) => ({ name: a.filename ?? "", content: bytes(a.content), related: a.related })).filter((a) => a.name && a.content.length && !(a.related && a.content.length < 10_240)).slice(0, MAX_FILES),
+  };
+}
+
+const header = (mail: Incoming, name: string) => mail.email?.headers.find((h) => h.key === name)?.value.trim() ?? "";
+
+/** Automatische Antworten, Verteiler und eigene Nachrichten: niemals beantworten oder übernehmen. */
+export function loopReason(mail: Incoming, s: MailSettings): string | null {
+  const auto = header(mail, "auto-submitted");
+  if (auto && !/^no\b/i.test(auto)) return "auto_submitted";
+  if (/^(bulk|junk|list|auto_reply)$/i.test(header(mail, "precedence")) || header(mail, "list-id")) return "bulk";
+  if (header(mail, "x-autoreply") || header(mail, "x-autorespond") || /^<>$/.test(header(mail, "return-path")) || /^multipart\/report/i.test(header(mail, "content-type"))) return "auto_submitted";
+  if (/^(mailer-daemon|postmaster)@/i.test(mail.from)) return "auto_sender";
+  const own = [s.from_address, s.inbound_address].map((a) => a.toLowerCase()).filter(Boolean);
+  if (own.includes(mail.from.replace(/\+[^@]*@/, "@"))) return "own_address";
+  return null;
+}
+
+/** Nur der oberste Eintrag des eigenen Mailservers zählt; tiefer stehende kann der Absender selbst geschrieben haben. */
+export function isAuthenticated(mail: Incoming, authserv: string): boolean {
+  const value = header(mail, "authentication-results");
+  return value.split(";")[0]!.trim().split(/\s+/)[0]!.toLowerCase() === authserv.toLowerCase() && /(^|[;\s])dmarc=pass\b/i.test(value);
+}
+
+/** Zuordnung über Token und Absender. Der Betreff ist höchstens ein Vorschlag für die Prüfung. */
+async function decide(c: Client, s: MailSettings, config: Config, mail: Incoming): Promise<Decision> {
+  const loop = loopReason(mail, s);
+  if (loop) return { status: "ignored", reason: loop };
+  if (!isEmail(mail.from)) return { status: "review", reason: "unknown_sender" };
+  const addressed = ["to", "cc", "delivered-to", "x-original-to", "envelope-to", "in-reply-to", "references"].map((h) => mail.email!.headers.filter((x) => x.key === h).map((x) => x.value).join(" ")).join(" ");
+  const token = readToken(addressed.slice(0, 50_000), s.tenant_id, config);
+  const partners = (await c.query(
+    `SELECT DISTINCT b.id, b.status FROM business_partner b WHERE lower(b.email) = $1
+       OR EXISTS (SELECT 1 FROM contact k WHERE k.partner_id = b.id AND lower(k.email) = $1)
+       OR EXISTS (SELECT 1 FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id = b.id AND m.active AND u.email = $1)`, [mail.from])).rows;
+  const internal = (await c.query("SELECT 1 FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id IS NULL AND u.email = $1", [mail.from])).rowCount;
+  const task = token && token !== "invalid" ? (await c.query("SELECT id, partner_id, status FROM task WHERE id = $1", [token])).rows[0] : null;
+  const number = /\b[A-Z]{2,5}-\d{6}\b/.exec(mail.subject)?.[0];
+  const mentioned = task ?? (number ? (await c.query("SELECT id, partner_id, status FROM task WHERE number = $1", [number])).rows[0] : null);
+  const partner = partners.length === 1 ? partners[0].id as string : null;
+  const review = (reason: string): Decision => ({ status: "review", reason, ...(partner ? { partnerId: partner } : {}), ...(mentioned ? { suggestedTaskId: mentioned.id } : {}) });
+
+  if (internal) return review("staff_sender");
+  if (!partners.length) return review("unknown_sender");
+  if (token === "invalid") return review("invalid_token");
+  if (task && !partners.some((p) => p.id === task.partner_id)) return review("sender_mismatch");
+  if (s.trusted_authserv && !isAuthenticated(mail, s.trusted_authserv)) return review("not_authenticated");
+  if ((await c.query("SELECT count(*)::int AS n FROM mail_inbound WHERE from_address = $1 AND created_at > now() - interval '1 hour'", [mail.from])).rows[0].n >= MAX_PER_HOUR) return review("rate");
+  if (task) return FINAL_STATUSES.includes(task.status as TicketStatus) ? review("ticket_closed") : { status: "accepted", reason: "", partnerId: task.partner_id, taskId: task.id };
+  if (mentioned) return review("subject_only");
+  if (!partner) return review("ambiguous_sender");
+  if (partners[0].status !== "active" || !s.auto_create) return review("manual");
+  return { status: "accepted", reason: "", partnerId: partner };
+}
+
+/** Schreibt als Kunde ohne Konto: dieselbe Logik und dieselben Grenzen wie im Portal, der Absender steht als Verfasser. */
+async function writeTicket(c: Client, p: Principal, ctx: InboundContext, mail: Incoming, partnerId: string, taskId: string | undefined, files: StoredFile[], skipped: string[]) {
+  const service = new ODataService(ctx.model, ctx.db);
+  await c.query("SELECT set_config('app.mail_sender', $1, true)", [mail.fromName || mail.from]);
+  const text = [mail.body || "(ohne Text)", ...(skipped.length ? [`[Nicht übernommene Anhänge: ${skipped.join(", ")}]`] : [])].join("\n\n").slice(0, MAX_BODY);
+  const post = async (url: string, body: object) => {
+    const res = await service.handle({ method: "POST", url, headers: {}, body }, p, "de", c);
+    const data = JSON.parse(res.body!) as { ID: string; error?: { code: string } };
+    if (res.status !== 201) throw new AppError(res.status, data.error?.code ?? "BAD_REQUEST");
+    return data.ID;
+  };
+  let messageId: string | null = null;
+  if (taskId) messageId = await post(`Tickets(${taskId})/Messages`, { Body: text });
+  else {
+    taskId = await post("Tickets", { Type: "incident", Title: mail.subject || "(ohne Betreff)", Description: text });
+    await elevated(c, p, () => c.query(
+      "UPDATE task SET contact_id = (SELECT id FROM contact WHERE partner_id = $2 AND lower(email) = $3 ORDER BY is_primary DESC, id LIMIT 1) WHERE id = $1", [taskId, partnerId, mail.from]));
+  }
+  for (const file of files) await insertAttachment(c, p, ctx.storage, file, { partnerId, taskId, messageId, visibility: "public" });
+  return { taskId, messageId };
+}
+
+const customer = (tenantId: string, partnerId: string): Principal =>
+  ({ tenantId, userId: "", membershipId: "", partnerId, permissions: new Set(["ticket.read", "ticket.create"]) });
+
+async function storeFiles(ctx: InboundContext, tenantId: string, mail: Incoming) {
+  const files: StoredFile[] = [], skipped: string[] = [];
+  const all = mail.body.length < mail.full.length && /\[Gekürzt/.test(mail.body) ? [...mail.files, { name: "nachricht.txt", content: Buffer.from(mail.full) }] : mail.files;
+  for (const file of all)
+    try { files.push(await storeFile(ctx.stores, ctx.storage, tenantId, file.name, Readable.from([file.content]), file.content.length)); }
+    catch (e) {
+      if (!(e instanceof AppError) || e.code === "STORAGE_UNAVAILABLE") { await dropFiles(ctx, files); throw e; }
+      skipped.push(singleLine(file.name, 100)); // Typ oder Größe nicht erlaubt
+    }
+  return { files, skipped };
+}
+const dropFiles = (ctx: InboundContext, files: StoredFile[]) => Promise.allSettled(files.map((f) => ctx.stores.at(f.storage).remove(f.key)));
+
+async function record(c: Client, tenantId: string, mail: Incoming, d: Decision, more: { messageId?: string | null; raw?: { storage: string; key: string } | null } = {}) {
+  const { rows } = await c.query(
+    `INSERT INTO mail_inbound (tenant_id, message_ref, from_address, from_name, subject, body, size_bytes, attachment_count, received_at, status, reason, partner_id, task_id, message_id, suggested_task_id, raw_storage, raw_key)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT (tenant_id, message_ref) DO NOTHING RETURNING id`,
+    [tenantId, mail.messageRef, mail.from, mail.fromName, mail.subject, d.status === "ignored" ? "" : mail.body, mail.size, mail.files.length, mail.receivedAt, d.status, d.reason,
+      d.partnerId ?? null, d.taskId ?? null, more.messageId ?? null, d.suggestedTaskId ?? null, more.raw?.storage ?? null, more.raw?.key ?? null]);
+  if (rows[0] && d.status === "review") await notifyReview(c, tenantId, rows[0].id, mail.fromName || mail.from, mail.subject);
+  return Boolean(rows[0]);
+}
+
+/** Verarbeitet eine Nachricht genau einmal; `after` läuft in derselben Transaktion (Lesestand). */
+export async function receive(ctx: InboundContext, tenantId: string, mail: Incoming, raw: Buffer | null, after: (c: Client) => Promise<void> = async () => {}, forced?: Decision): Promise<string> {
+  const system = systemPrincipal(tenantId);
+  const { known, decision } = await ctx.db.asPrincipal(system, async (c) => {
+    if ((await c.query("SELECT 1 FROM mail_inbound WHERE message_ref = $1", [mail.messageRef])).rowCount) { await after(c); return { known: true, decision: null }; }
+    return { known: false, decision: forced ?? await decide(c, await loadSettings(c), ctx.config, mail) };
+  });
+  if (known || !decision) return "duplicate";
+
+  if (decision.status === "accepted") {
+    const { files, skipped } = await storeFiles(ctx, tenantId, mail);
+    const p = customer(tenantId, decision.partnerId!);
+    try {
+      await ctx.db.asPrincipal(p, async (c) => {
+        const written = await writeTicket(c, p, ctx, mail, decision.partnerId!, decision.taskId, files, skipped);
+        await elevated(c, p, async () => {
+          // Ein zweiter Prozess war schneller: alles verwerfen
+          if (!(await record(c, tenantId, mail, { ...decision, taskId: written.taskId }, { messageId: written.messageId }))) throw new AppError(409, "DUPLICATE");
+          await after(c);
+        });
+      });
+      return "accepted";
+    } catch (e) {
+      await dropFiles(ctx, files);
+      if (e instanceof AppError && e.code === "DUPLICATE") return "duplicate";
+      throw e;
+    }
+  }
+  let kept: { storage: string; key: string } | null = null;
+  if (decision.status === "review" && raw) {
+    kept = { storage: ctx.stores.current, key: ctx.stores.newKey(tenantId) };
+    await ctx.stores.at(kept.storage).put(kept.key, Readable.from([raw]), raw.length);
+  }
+  const saved = await ctx.db.asPrincipal(system, async (c) => { const first = await record(c, tenantId, mail, decision, { raw: kept }); await after(c); return first; });
+  if (!saved && kept) await ctx.stores.at(kept.storage).remove(kept.key);
+  return decision.status;
+}
+
+function personName(mail: Incoming): [string, string] {
+  const parts = mail.fromName.split(/\s+/).filter(Boolean);
+  return [parts.slice(0, -1).join(" ").slice(0, 100), (parts.at(-1) ?? mail.from).slice(0, 100)];
+}
+
+/** Übernimmt eine geprüfte Nachricht aus der Ablage auf Entscheidung eines Mitarbeiters. */
+export async function approve(ctx: InboundContext, p: Principal, id: string, version: number | null, target: { partnerId: string; taskId?: string | undefined; createContact?: boolean | undefined }) {
+  const load = async (c: Client, lock = "") => {
+    const row = (await c.query(`SELECT * FROM mail_inbound WHERE id = $1 ${lock}`, [id])).rows[0];
+    if (!row || row.status !== "review") throw new AppError(404, "NOT_FOUND");
+    if (version !== null && row.version !== version) throw new AppError(412, "CONFLICT_VERSION");
+    return row;
+  };
+  const row = await ctx.db.asPrincipal(p, async (c) => {
+    if (target.taskId) {
+      const task = (await c.query("SELECT partner_id, status FROM task WHERE id = $1", [target.taskId])).rows[0];
+      if (!task || task.partner_id !== target.partnerId) throw new AppError(409, "REFERENCE_INVALID");
+      if (FINAL_STATUSES.includes(task.status)) throw new AppError(409, "TICKET_CLOSED");
+    } else if (!(await c.query("SELECT 1 FROM business_partner WHERE id = $1 AND is_customer", [target.partnerId])).rowCount) throw new AppError(409, "REFERENCE_INVALID");
+    return load(c);
+  });
+  const chunks: Buffer[] = [];
+  if (row.raw_key) for await (const chunk of await ctx.stores.at(row.raw_storage).get(row.raw_key)) chunks.push(chunk as Buffer);
+  const mail: Incoming = chunks.length ? await parseMail(Buffer.concat(chunks))
+    : { messageRef: row.message_ref, from: row.from_address, fromName: row.from_name, subject: row.subject, body: row.body, full: row.body, size: 0, receivedAt: row.received_at, email: null, files: [] };
+  const { files, skipped } = await storeFiles(ctx, p.tenantId, mail);
+  const acting = customer(p.tenantId, target.partnerId);
+  try {
+    const written = await ctx.db.asPrincipal(acting, async (c) => {
+      await elevated(c, acting, () => load(c, "FOR UPDATE"));
+      if (target.createContact)
+        await elevated(c, acting, () => c.query(
+          `INSERT INTO contact (tenant_id, partner_id, first_name, last_name, email) SELECT $1,$2,$3,$4,$5
+           WHERE NOT EXISTS (SELECT 1 FROM contact WHERE partner_id = $2 AND lower(email) = $5)`,
+          [p.tenantId, target.partnerId, ...personName(mail), mail.from]));
+      const result = await writeTicket(c, acting, ctx, mail, target.partnerId, target.taskId, files, skipped);
+      await elevated(c, acting, async () => {
+        await c.query("SELECT set_config('app.user_id', $1, true)", [p.userId]); // Entscheidung im Protokoll dem Mitarbeiter zuordnen
+        await c.query(
+          "UPDATE mail_inbound SET status = 'accepted', partner_id = $2, task_id = $3, message_id = $4, raw_storage = NULL, raw_key = NULL, handled_by = $5, handled_at = now() WHERE id = $1",
+          [id, target.partnerId, result.taskId, result.messageId, p.userId]);
+      });
+      return result;
+    });
+    if (row.raw_key) await ctx.stores.at(row.raw_storage).remove(row.raw_key).catch(() => {});
+    return written;
+  } catch (e) { await dropFiles(ctx, files); throw e; }
+}
+
+export async function imapClient(s: MailSettings, config: Config) {
+  const { security, auth, ...options } = await connection("imap", s, config);
+  const client = new ImapFlow({
+    ...options, ...(auth ? { auth } : {}), doSTARTTLS: security === "starttls" ? true : security === "none" ? false : undefined,
+    logger: false, disableAutoIdle: true, connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 60_000,
+  } as ConstructorParameters<typeof ImapFlow>[0]);
+  client.on("error", () => {}); // der laufende Befehl meldet den Fehler
+  return client;
+}
+
+/** Ruft neue Nachrichten ab. Beim ersten Mal wird nur der Stand gemerkt: Altbestand erzeugt keine Tickets. */
+export async function fetchMail(job: Job, base: JobContext & { model: Model }) {
+  const { db, config, stores } = base;
+  const system = systemPrincipal(job.tenant_id);
+  const { settings, cursor } = await db.asPrincipal(system, async (c) => ({ settings: await loadSettings(c), cursor: (await c.query("SELECT * FROM mail_cursor")).rows[0] }));
+  if (!settings.inbound_enabled) return;
+  if (!isBound(settings, config)) throw new PermanentError("Der Posteingang gehört zu einer anderen Installation");
+  const ctx: InboundContext = { db, config, stores, storage: config.storage!, model: base.model };
+  const mailbox = `${settings.imap_user}@${settings.imap_host}/${settings.imap_folder}`;
+  const client = await imapClient(settings, config);
+  try {
+    await client.connect();
+    const lock = await client.getMailboxLock(settings.imap_folder);
+    try {
+      const box = client.mailbox;
+      if (!box) throw new Error("Ordner nicht verfügbar");
+      const validity = String(box.uidValidity);
+      const advance = (uid: number) => (c: Client) => c.query(
+        `INSERT INTO mail_cursor (tenant_id, mailbox, uid_validity, last_uid) VALUES ($1,$2,$3,$4)
+         ON CONFLICT (tenant_id) DO UPDATE SET mailbox = excluded.mailbox, uid_validity = excluded.uid_validity, last_uid = excluded.last_uid, fetched_at = now()`,
+        [job.tenant_id, mailbox, validity, uid]).then(() => {});
+      if (!cursor || cursor.mailbox !== mailbox) { await db.asPrincipal(system, advance(box.uidNext - 1)); return; }
+      // Hat der Server die Nummerierung gewechselt, nach Datum suchen; bereits Bekanntes erkennt die Message-ID
+      const same = cursor.uid_validity === validity;
+      const last = same ? Number(cursor.last_uid) : 0;
+      const found = (await client.search(same ? { uid: `${last + 1}:*` } : { since: new Date(cursor.fetched_at.getTime() - 86_400_000) }, { uid: true })) || [];
+      const uids = found.filter((uid) => uid > last).sort((a, b) => a - b).slice(0, same ? PER_RUN : 500);
+      for (const uid of uids) {
+        const info = await client.fetchOne(String(uid), { uid: true, size: true, envelope: true }, { uid: true });
+        if (!info) continue; // inzwischen gelöscht
+        const size = info.size ?? 0;
+        const envelope = info.envelope;
+        const bare: Incoming = {
+          messageRef: envelope?.messageId || `<uid.${validity}.${uid}@${settings.imap_host}>`, from: (envelope?.from?.[0]?.address ?? "").toLowerCase().slice(0, 254), fromName: singleLine(envelope?.from?.[0]?.name ?? ""),
+          subject: singleLine(envelope?.subject ?? ""), body: "", full: "", size, receivedAt: new Date(), email: null, files: [],
+        };
+        if (size > MAX_MESSAGE) { await receive(ctx, job.tenant_id, bare, null, advance(uid), { status: "review", reason: "too_large" }); continue; }
+        const source = (await client.fetchOne(String(uid), { source: true }, { uid: true }) || undefined)?.source;
+        if (!source) continue;
+        let mail: Incoming;
+        // Eine unlesbare Nachricht darf das Postfach nicht blockieren
+        try { mail = await parseMail(source); }
+        catch { await receive(ctx, job.tenant_id, bare, null, advance(uid), { status: "review", reason: "unreadable" }); continue; }
+        try { await receive(ctx, job.tenant_id, mail, source, advance(uid)); }
+        catch (e) {
+          if (!(e instanceof AppError) || e.status >= 500) throw e;
+          await receive(ctx, job.tenant_id, mail, source, advance(uid), { status: "review", reason: "rejected" });
+        }
+        await client.messageFlagsAdd(String(uid), ["\\Seen"], { uid: true }).catch(() => {}); // nur zur Übersicht im Postfach
+      }
+    } finally { lock.release(); }
+  } finally {
+    await client.logout().catch(() => client.close());
+  }
+}

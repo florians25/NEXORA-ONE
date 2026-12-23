@@ -1,0 +1,15 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:u="sap.ui.unified">
+	<FlexBox id="fileComposer" wrap="Wrap" alignItems="Center" class="nxDropZone nxChips" visible="{files>/canUpload}">
+		<items>
+			<u:FileUploader id="pendingPicker" buttonOnly="true" multiple="true" sameFilenameAllowed="true" icon="sap-icon://attachment" buttonText="{i18n>comm.attach}" change=".files.onPickPending"/>
+			<List id="pendingFiles" items="{path: 'files>/pending', templateShareable: false}" visible="{= ${files>/pending}.length > 0 }" showSeparators="None" ariaLabelledBy="pendingLabel">
+				<CustomListItem><HBox alignItems="Center">
+					<ObjectStatus icon="sap-icon://document" text="{files>name}" class="sapUiTinyMarginBegin"/>
+					<ObjectStatus text="{files>error}" state="Error" visible="{= !!${files>error} }" class="sapUiSmallMarginBegin"/>
+					<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>comm.remove}" press=".files.onRemovePending"/>
+				</HBox></CustomListItem>
+			</List>
+			<core:InvisibleText id="pendingLabel" text="{i18n>comm.pending}"/>
+		</items>
+	</FlexBox>
+</core:FragmentDefinition>

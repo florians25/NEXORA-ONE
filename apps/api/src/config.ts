@@ -13,6 +13,21 @@ export interface Config {
   trustProxy: string | false;
   webDist: string | undefined;
   logLevel: string;
+  /** Hintergrundaufgaben in diesem Prozess ausführen */
+  worker?: boolean;
+  /** Mailserver in privaten Netzen und unverschlüsselte Verbindungen zulassen */
+  mailPrivateHosts?: boolean;
+  storage?: StorageConfig;
+}
+
+export interface S3Config { endpoint: URL; region: string; bucket: string; accessKey: string; secretKey: string }
+export interface StorageConfig {
+  directory: string;
+  maxBytes: number;
+  /** gesetzt = neue Dateien gehen in den S3-kompatiblen Speicher */
+  s3?: S3Config | undefined;
+  /** clamd über TCP; ohne Eintrag gelten Dateien als ungeprüft */
+  clamd?: { host: string; port: number } | undefined;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -35,5 +50,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustProxy: env.TRUST_PROXY || false,
     webDist: env.WEB_DIST ? resolve(REPO_ROOT, env.WEB_DIST) : undefined,
     logLevel: env.LOG_LEVEL ?? "info",
+    worker: env.WORKER !== "off",
+    mailPrivateHosts: env.MAIL_PRIVATE_HOSTS === "true",
+    storage: {
+      directory: resolve(REPO_ROOT, env.ATTACHMENT_DIR || "data/attachments"),
+      maxBytes: Number(env.ATTACHMENT_MAX_MB || 25) * 1024 * 1024,
+      s3: env.S3_ENDPOINT
+        ? { endpoint: new URL(env.S3_ENDPOINT), region: env.S3_REGION || "us-east-1", bucket: required("S3_BUCKET"), accessKey: required("S3_ACCESS_KEY"), secretKey: required("S3_SECRET_KEY") }
+        : undefined,
+      clamd: env.CLAMD_HOST ? { host: env.CLAMD_HOST, port: Number(env.CLAMD_PORT || 3310) } : undefined,
+    },
   };
 }

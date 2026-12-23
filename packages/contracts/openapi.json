@@ -1235,6 +1235,1099 @@
           }
         }
       }
+    },
+    "/api/v1/tickets/{id}/attachments": {
+      "get": {
+        "summary": "Anhänge eines Tickets; Kunden sehen nur öffentliche",
+        "tags": [
+          "attachments"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Datei hochladen (application/octet-stream, Größe über Content-Length)",
+        "tags": [
+          "attachments"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "public",
+                "internal"
+              ]
+            },
+            "in": "query",
+            "name": "visibility",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "messageId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/attachments/{id}/content": {
+      "get": {
+        "summary": "Datei herunterladen; Sichtbarkeit wird bei jedem Abruf geprüft",
+        "tags": [
+          "attachments"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/attachments/{id}": {
+      "delete": {
+        "summary": "Datei entfernen; der Nachweis bleibt im Protokoll",
+        "tags": [
+          "attachments"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/settings": {
+      "get": {
+        "summary": "E-Mail-Einstellungen, ohne Kennwörter",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "E-Mail-Einstellungen sichern; verlangt If-Match",
+        "tags": [
+          "communication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "mode",
+                  "redirectTo",
+                  "allowedDomains",
+                  "language",
+                  "fromName",
+                  "fromAddress",
+                  "smtpHost",
+                  "smtpPort",
+                  "smtpSecurity",
+                  "smtpUser",
+                  "inboundEnabled",
+                  "inboundAddress",
+                  "plusAddressing",
+                  "autoCreate",
+                  "trustedAuthserv",
+                  "imapHost",
+                  "imapPort",
+                  "imapSecurity",
+                  "imapUser",
+                  "imapFolder",
+                  "pollMinutes"
+                ],
+                "properties": {
+                  "mode": {
+                    "type": "string",
+                    "enum": [
+                      "off",
+                      "record",
+                      "redirect",
+                      "live"
+                    ]
+                  },
+                  "redirectTo": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "allowedDomains": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 253
+                    }
+                  },
+                  "language": {
+                    "type": "string",
+                    "enum": [
+                      "de",
+                      "en"
+                    ]
+                  },
+                  "fromName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "fromAddress": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "smtpHost": {
+                    "type": "string",
+                    "maxLength": 253
+                  },
+                  "smtpPort": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "smtpSecurity": {
+                    "type": "string",
+                    "enum": [
+                      "tls",
+                      "starttls",
+                      "none"
+                    ]
+                  },
+                  "smtpUser": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "smtpPassword": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Fehlt = unverändert, leer = entfernen. Wird nie ausgeliefert."
+                  },
+                  "inboundEnabled": {
+                    "type": "boolean"
+                  },
+                  "inboundAddress": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "plusAddressing": {
+                    "type": "boolean"
+                  },
+                  "autoCreate": {
+                    "type": "boolean"
+                  },
+                  "trustedAuthserv": {
+                    "type": "string",
+                    "maxLength": 253
+                  },
+                  "imapHost": {
+                    "type": "string",
+                    "maxLength": 253
+                  },
+                  "imapPort": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 65535
+                  },
+                  "imapSecurity": {
+                    "type": "string",
+                    "enum": [
+                      "tls",
+                      "starttls",
+                      "none"
+                    ]
+                  },
+                  "imapUser": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "imapPassword": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "imapFolder": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "pollMinutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/test-smtp": {
+      "post": {
+        "summary": "Gesicherte SMTP-Verbindung prüfen, optional mit Testnachricht an die eigene Adresse",
+        "tags": [
+          "communication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "send": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/test-imap": {
+      "post": {
+        "summary": "Gesicherte IMAP-Verbindung prüfen",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/outbound": {
+      "get": {
+        "summary": "Ausgehende E-Mails, neueste zuerst",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "sent",
+                "recorded",
+                "suppressed",
+                "failed"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/templates": {
+      "get": {
+        "summary": "E-Mail-Vorlagen: eigene Texte oder mitgelieferter Standard",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/templates/{key}/{language}": {
+      "put": {
+        "summary": "Vorlage anpassen; verlangt If-Match (W/\"0\" für den Standard)",
+        "tags": [
+          "communication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "subject",
+                  "body"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "body": {
+                    "type": "string",
+                    "maxLength": 10000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer_created",
+                "customer_reply",
+                "customer_status",
+                "customer_resolved",
+                "staff_created",
+                "staff_reply",
+                "staff_status",
+                "staff_assigned",
+                "staff_escalation",
+                "account_link"
+              ]
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "de",
+                "en"
+              ]
+            },
+            "in": "path",
+            "name": "language",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Auf den mitgelieferten Text zurücksetzen; verlangt If-Match",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer_created",
+                "customer_reply",
+                "customer_status",
+                "customer_resolved",
+                "staff_created",
+                "staff_reply",
+                "staff_status",
+                "staff_assigned",
+                "staff_escalation",
+                "account_link"
+              ]
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "de",
+                "en"
+              ]
+            },
+            "in": "path",
+            "name": "language",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/templates/{key}/{language}/preview": {
+      "post": {
+        "summary": "Vorschau mit Beispieldaten; speichert nichts",
+        "tags": [
+          "communication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "subject",
+                  "body"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "body": {
+                    "type": "string",
+                    "maxLength": 10000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer_created",
+                "customer_reply",
+                "customer_status",
+                "customer_resolved",
+                "staff_created",
+                "staff_reply",
+                "staff_status",
+                "staff_assigned",
+                "staff_escalation",
+                "account_link"
+              ]
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "de",
+                "en"
+              ]
+            },
+            "in": "path",
+            "name": "language",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/escalations": {
+      "get": {
+        "summary": "Eskalationsstufen",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Eskalationsstufe anlegen",
+        "tags": [
+          "communication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "target",
+                  "offsetMinutes",
+                  "recipients",
+                  "active"
+                ],
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "enum": [
+                      "response",
+                      "resolution"
+                    ]
+                  },
+                  "offsetMinutes": {
+                    "type": "integer",
+                    "minimum": -10080,
+                    "maximum": 10080,
+                    "description": "Minuten zur Frist; negativ = davor"
+                  },
+                  "recipients": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "assignee",
+                        "team",
+                        "owner"
+                      ]
+                    }
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/escalations/{id}": {
+      "put": {
+        "summary": "Eskalationsstufe ändern; verlangt If-Match",
+        "tags": [
+          "communication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "target",
+                  "offsetMinutes",
+                  "recipients",
+                  "active"
+                ],
+                "properties": {
+                  "target": {
+                    "type": "string",
+                    "enum": [
+                      "response",
+                      "resolution"
+                    ]
+                  },
+                  "offsetMinutes": {
+                    "type": "integer",
+                    "minimum": -10080,
+                    "maximum": 10080,
+                    "description": "Minuten zur Frist; negativ = davor"
+                  },
+                  "recipients": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "assignee",
+                        "team",
+                        "owner"
+                      ]
+                    }
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Eskalationsstufe löschen; verlangt If-Match",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/unread": {
+      "get": {
+        "summary": "Anzahl ungelesener Benachrichtigungen; verlängert die Sitzung nicht",
+        "tags": [
+          "notifications"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "summary": "Eigene Benachrichtigungen, neueste zuerst",
+        "tags": [
+          "notifications"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "in": "query",
+            "name": "unread",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ticket_created",
+                "ticket_reply",
+                "ticket_status",
+                "ticket_assigned",
+                "sla_escalation",
+                "ticket_note",
+                "ticket_file",
+                "mail_review"
+              ]
+            },
+            "in": "query",
+            "name": "event",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,2}$"
+            },
+            "in": "query",
+            "name": "limit",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/notifications/read": {
+      "post": {
+        "summary": "Als gelesen oder ungelesen markieren; ohne ids alle",
+        "tags": [
+          "notifications"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "read": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/notification-preferences": {
+      "get": {
+        "summary": "Eigene Einstellungen je Ereignis",
+        "tags": [
+          "notifications"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/notification-preferences/{event}": {
+      "put": {
+        "summary": "Einstellung für ein Ereignis sichern",
+        "tags": [
+          "notifications"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "app",
+                  "email"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "app": {
+                    "type": "boolean"
+                  },
+                  "email": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ticket_created",
+                "ticket_reply",
+                "ticket_status",
+                "ticket_assigned",
+                "sla_escalation",
+                "ticket_note",
+                "ticket_file",
+                "mail_review"
+              ]
+            },
+            "in": "path",
+            "name": "event",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs": {
+      "get": {
+        "summary": "Hintergrundaufgaben, neueste zuerst; mit Anzahl je Status",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "queued",
+                "running",
+                "done",
+                "failed",
+                "discarded"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}/retry": {
+      "post": {
+        "summary": "Fehlgeschlagene Aufgabe erneut versuchen",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/{id}/discard": {
+      "post": {
+        "summary": "Fehlgeschlagene Aufgabe verwerfen",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/inbound": {
+      "get": {
+        "summary": "Eingegangene E-Mails, neueste zuerst",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "accepted",
+                "review",
+                "ignored",
+                "discarded"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/inbound/{id}/accept": {
+      "post": {
+        "summary": "Nachricht als neues Ticket oder als Kundenantwort übernehmen; verlangt If-Match",
+        "tags": [
+          "communication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "partnerId"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "ticketId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "createContact": {
+                    "type": "boolean",
+                    "description": "Absender als Ansprechpartner anlegen"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/inbound/{id}/discard": {
+      "post": {
+        "summary": "Nachricht verwerfen; verlangt If-Match",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
     }
   },
   "security": [

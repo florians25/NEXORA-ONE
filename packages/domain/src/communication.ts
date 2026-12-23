@@ -1,0 +1,191 @@
+import type { Issue } from "./validation.ts";
+
+// ── Ereignisse und Vorgaben ──
+
+export interface NotificationEvent { key: string; /** Kunden erhalten dieses Ereignis ebenfalls */ external: boolean; app: boolean; email: boolean; /** E-Mail überhaupt möglich */ mailable: boolean }
+/** Einzige Quelle für Ereignisse und Vorgaben; Benutzer können je Ereignis abweichen. */
+export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
+  { key: "ticket_created", external: true, app: true, email: true, mailable: true },
+  { key: "ticket_reply", external: true, app: true, email: true, mailable: true },
+  { key: "ticket_status", external: true, app: true, email: true, mailable: true },
+  { key: "ticket_assigned", external: false, app: true, email: true, mailable: true },
+  { key: "sla_escalation", external: false, app: true, email: true, mailable: true },
+  { key: "ticket_note", external: false, app: true, email: false, mailable: false },
+  { key: "ticket_file", external: true, app: true, email: false, mailable: false },
+  { key: "mail_review", external: false, app: true, email: false, mailable: false },
+];
+
+export const ESCALATION_RECIPIENTS = ["assignee", "team", "owner"] as const;
+
+// ── Vorlagen ──
+
+export type MailLanguage = "de" | "en";
+export interface TemplateText { subject: string; body: string }
+export interface MailTemplate { key: string; audience: "customer" | "staff"; placeholders: readonly string[]; de: TemplateText; en: TemplateText }
+
+const COMMON = ["recipient.name", "company.name", "ticket.number", "ticket.title", "ticket.status", "ticket.priority", "ticket.url"] as const;
+
+export const MAIL_TEMPLATES: readonly MailTemplate[] = [
+  {
+    key: "customer_created", audience: "customer", placeholders: [...COMMON, "ticket.description"],
+    de: { subject: "{{ticket.number}} eingegangen: {{ticket.title}}", body: "Guten Tag {{recipient.name}},\n\nwir haben Ihre Meldung erhalten und unter {{ticket.number}} aufgenommen.\n\n{{ticket.title}}\n{{ticket.description}}\n\nStand und Antworten: {{ticket.url}}\n\n{{company.name}}" },
+    en: { subject: "{{ticket.number}} received: {{ticket.title}}", body: "Hello {{recipient.name}},\n\nwe have received your report and filed it as {{ticket.number}}.\n\n{{ticket.title}}\n{{ticket.description}}\n\nStatus and replies: {{ticket.url}}\n\n{{company.name}}" },
+  },
+  {
+    key: "customer_reply", audience: "customer", placeholders: [...COMMON, "message.author", "message.text"],
+    de: { subject: "Antwort zu {{ticket.number}}: {{ticket.title}}", body: "Guten Tag {{recipient.name}},\n\n{{message.author}} schreibt zu {{ticket.number}} (Status: {{ticket.status}}):\n\n{{message.text}}\n\nZum Ticket: {{ticket.url}}\n\n{{company.name}}" },
+    en: { subject: "Reply to {{ticket.number}}: {{ticket.title}}", body: "Hello {{recipient.name}},\n\n{{message.author}} wrote regarding {{ticket.number}} (status: {{ticket.status}}):\n\n{{message.text}}\n\nOpen ticket: {{ticket.url}}\n\n{{company.name}}" },
+  },
+  {
+    key: "customer_status", audience: "customer", placeholders: COMMON,
+    de: { subject: "{{ticket.number}}: {{ticket.status}}", body: "Guten Tag {{recipient.name}},\n\nder Status Ihres Tickets {{ticket.number}} „{{ticket.title}}“ ist jetzt: {{ticket.status}}.\n\nZum Ticket: {{ticket.url}}\n\n{{company.name}}" },
+    en: { subject: "{{ticket.number}}: {{ticket.status}}", body: "Hello {{recipient.name}},\n\nyour ticket {{ticket.number}} “{{ticket.title}}” is now: {{ticket.status}}.\n\nOpen ticket: {{ticket.url}}\n\n{{company.name}}" },
+  },
+  {
+    key: "customer_resolved", audience: "customer", placeholders: [...COMMON, "ticket.resolution"],
+    de: { subject: "Gelöst: {{ticket.number}} {{ticket.title}}", body: "Guten Tag {{recipient.name}},\n\nIhr Ticket {{ticket.number}} „{{ticket.title}}“ ist gelöst:\n\n{{ticket.resolution}}\n\nBitte bestätigen Sie die Lösung oder melden Sie sich, wenn das Problem weiter besteht: {{ticket.url}}\n\n{{company.name}}" },
+    en: { subject: "Resolved: {{ticket.number}} {{ticket.title}}", body: "Hello {{recipient.name}},\n\nyour ticket {{ticket.number}} “{{ticket.title}}” has been resolved:\n\n{{ticket.resolution}}\n\nPlease confirm the solution or let us know if the problem persists: {{ticket.url}}\n\n{{company.name}}" },
+  },
+  {
+    key: "staff_created", audience: "staff", placeholders: [...COMMON, "ticket.description", "customer.name"],
+    de: { subject: "Neu: {{ticket.number}} {{ticket.title}} ({{customer.name}})", body: "Neues Ticket von {{customer.name}}, Priorität {{ticket.priority}}:\n\n{{ticket.title}}\n{{ticket.description}}\n\n{{ticket.url}}" },
+    en: { subject: "New: {{ticket.number}} {{ticket.title}} ({{customer.name}})", body: "New ticket from {{customer.name}}, priority {{ticket.priority}}:\n\n{{ticket.title}}\n{{ticket.description}}\n\n{{ticket.url}}" },
+  },
+  {
+    key: "staff_reply", audience: "staff", placeholders: [...COMMON, "message.author", "message.text", "customer.name"],
+    de: { subject: "Kundenantwort: {{ticket.number}} {{ticket.title}}", body: "{{message.author}} ({{customer.name}}) schreibt zu {{ticket.number}}:\n\n{{message.text}}\n\n{{ticket.url}}" },
+    en: { subject: "Customer reply: {{ticket.number}} {{ticket.title}}", body: "{{message.author}} ({{customer.name}}) wrote regarding {{ticket.number}}:\n\n{{message.text}}\n\n{{ticket.url}}" },
+  },
+  {
+    key: "staff_status", audience: "staff", placeholders: [...COMMON, "actor.name", "customer.name"],
+    de: { subject: "{{ticket.number}}: {{ticket.status}}", body: "{{actor.name}} hat {{ticket.number}} „{{ticket.title}}“ ({{customer.name}}) geändert auf: {{ticket.status}}.\n\n{{ticket.url}}" },
+    en: { subject: "{{ticket.number}}: {{ticket.status}}", body: "{{actor.name}} changed {{ticket.number}} “{{ticket.title}}” ({{customer.name}}) to: {{ticket.status}}.\n\n{{ticket.url}}" },
+  },
+  {
+    key: "staff_assigned", audience: "staff", placeholders: [...COMMON, "actor.name", "customer.name"],
+    de: { subject: "Ihnen zugewiesen: {{ticket.number}} {{ticket.title}}", body: "{{actor.name}} hat Ihnen {{ticket.number}} „{{ticket.title}}“ zugewiesen.\n\nKunde: {{customer.name}}\nPriorität: {{ticket.priority}}\n\n{{ticket.url}}" },
+    en: { subject: "Assigned to you: {{ticket.number}} {{ticket.title}}", body: "{{actor.name}} assigned {{ticket.number}} “{{ticket.title}}” to you.\n\nCustomer: {{customer.name}}\nPriority: {{ticket.priority}}\n\n{{ticket.url}}" },
+  },
+  {
+    key: "staff_escalation", audience: "staff", placeholders: [...COMMON, "customer.name", "sla.target", "sla.due", "sla.state"],
+    de: { subject: "{{sla.target}} {{sla.state}}: {{ticket.number}} {{ticket.title}}", body: "{{sla.target}} für {{ticket.number}} „{{ticket.title}}“ ({{customer.name}}) ist {{sla.state}}.\n\nFrist: {{sla.due}}\nPriorität: {{ticket.priority}}\nStatus: {{ticket.status}}\n\n{{ticket.url}}" },
+    en: { subject: "{{sla.target}} {{sla.state}}: {{ticket.number}} {{ticket.title}}", body: "{{sla.target}} for {{ticket.number}} “{{ticket.title}}” ({{customer.name}}) is {{sla.state}}.\n\nDue: {{sla.due}}\nPriority: {{ticket.priority}}\nStatus: {{ticket.status}}\n\n{{ticket.url}}" },
+  },
+  {
+    key: "account_link", audience: "staff", placeholders: ["recipient.name", "company.name", "account.url"],
+    de: { subject: "Ihr Zugang zu {{company.name}}", body: "Guten Tag {{recipient.name}},\n\nüber diesen Link legen Sie Ihr Passwort fest. Er ist 72 Stunden und nur einmal gültig:\n\n{{account.url}}\n\nWenn Sie diese Nachricht nicht erwartet haben, können Sie sie ignorieren.\n\n{{company.name}}" },
+    en: { subject: "Your access to {{company.name}}", body: "Hello {{recipient.name}},\n\nuse this link to set your password. It is valid once and for 72 hours:\n\n{{account.url}}\n\nIf you did not expect this message, you can ignore it.\n\n{{company.name}}" },
+  },
+];
+
+const PLACEHOLDER = /\{\{\s*([^{}]*?)\s*\}\}/g;
+
+/** Ersetzt nur bekannte Platzhalter in einem Durchlauf: eingesetzte Werte werden nie selbst ausgewertet. */
+export function renderTemplate(text: string, values: Readonly<Record<string, string>>): string {
+  return text.replace(PLACEHOLDER, (_all, name: string) => (Object.hasOwn(values, name) ? values[name]! : ""));
+}
+/** Betreffzeilen sind einzeilig; so gelangen keine zusätzlichen Kopfzeilen in die Nachricht. */
+// eslint-disable-next-line no-control-regex
+export const singleLine = (text: string, max = 200) => text.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim().slice(0, max);
+
+export function validateTemplate(key: string, t: TemplateText): Issue[] {
+  const template = MAIL_TEMPLATES.find((m) => m.key === key);
+  if (!template) return [{ field: "key", code: "INVALID_VALUE" }];
+  const issues: Issue[] = [];
+  for (const field of ["subject", "body"] as const) {
+    if (!t[field].trim()) issues.push({ field, code: "REQUIRED" });
+    else if ([...t[field].matchAll(PLACEHOLDER)].some((m) => !template.placeholders.includes(m[1]!)) || /\{\{|\}\}/.test(t[field].replace(PLACEHOLDER, "")))
+      issues.push({ field, code: "PLACEHOLDER_UNKNOWN" });
+  }
+  // Ohne den Link wäre die Nachricht wertlos
+  if (key === "account_link" && !issues.length && !/\{\{\s*account\.url\s*\}\}/.test(t.body)) issues.push({ field: "body", code: "PLACEHOLDER_MISSING" });
+  return issues;
+}
+
+// ── Eingehende Nachrichten ──
+
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", auml: "ä", ouml: "ö", uuml: "ü", Auml: "Ä", Ouml: "Ö", Uuml: "Ü", szlig: "ß", euro: "€" };
+/** Reiner Text aus HTML. Das Ergebnis wird überall als Text behandelt, nie als Markup. */
+export function htmlToText(html: string): string {
+  return html.replace(/<!--[^]*?(?:-->|$)/g, "").replace(/<(style|script|head|title)\b[^]*?(?:<\/\1\s*>|$)/gi, "")
+    .replace(/\s+/g, " ")
+    .replace(/<br\b[^<>]*>/gi, "\n").replace(/<\/(p|div|tr|h[1-6]|li|blockquote|table)\s*>/gi, "\n").replace(/<li\b[^<>]*>/gi, "- ")
+    .replace(/<[^<>]*>/g, "")
+    .replace(/&(#x[\da-f]{1,6}|#\d{1,7}|\w{2,8});/gi, (all, e: string) => {
+      if (e[0] !== "#") return ENTITIES[e] ?? all;
+      const point = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+      return point > 31 && point < 0x110000 && (point < 0xd800 || point > 0xdfff) ? String.fromCodePoint(point) : "";
+    })
+    .replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+export const REPLY_MARKER = "--- Bitte oberhalb dieser Zeile antworten / Please reply above this line ---";
+const QUOTE_START = [
+  /^[> \t]*-{2,}\s*Bitte oberhalb dieser Zeile antworten/m,
+  /^-{3,}\s*(Ursprüngliche Nachricht|Original Message|Originalnachricht)\s*-{3,}/im,
+  /^(Am|On)\s[^\n]{5,200}(\n[^\n]{0,120})?\s(schrieb|wrote)[^\n]{0,120}:\s*$/m,
+  /^_{20,}\s*\n\s*(Von|From):/m,
+  /^(Von|From): [^\n]+\n(Gesendet|Sent|Datum|Date): [^\n]+/m,
+];
+/** Schneidet den zitierten Verlauf ab; bleibt nichts übrig, gilt der ganze Text. */
+export function stripQuote(text: string): string {
+  const clean = text.replace(/\r\n?/g, "\n");
+  const cut = Math.min(clean.length, ...QUOTE_START.map((r) => clean.search(r)).filter((i) => i >= 0));
+  const own = clean.slice(0, cut).replace(/(\n[ \t]*>[^\n]*)+\s*$/, "").trim();
+  return own || clean.trim();
+}
+
+// ── Dateien ──
+
+const OFFICE = "application/vnd.openxmlformats-officedocument";
+const ODF = "application/vnd.oasis.opendocument";
+type Content = "pdf" | "png" | "jpeg" | "gif" | "webp" | "zip" | "ole" | "heic" | "mp4" | "gzip" | "sevenzip" | "text";
+/** Erlaubte Endungen mit dem Inhalt, den die Datei wirklich haben muss. */
+const FILE_TYPES: Record<string, [content: Content, mime: string]> = {
+  pdf: ["pdf", "application/pdf"], png: ["png", "image/png"], jpg: ["jpeg", "image/jpeg"], jpeg: ["jpeg", "image/jpeg"], gif: ["gif", "image/gif"], webp: ["webp", "image/webp"],
+  heic: ["heic", "image/heic"], mp4: ["mp4", "video/mp4"], mov: ["mp4", "video/quicktime"],
+  docx: ["zip", `${OFFICE}.wordprocessingml.document`], xlsx: ["zip", `${OFFICE}.spreadsheetml.sheet`], pptx: ["zip", `${OFFICE}.presentationml.presentation`],
+  odt: ["zip", `${ODF}.text`], ods: ["zip", `${ODF}.spreadsheet`], odp: ["zip", `${ODF}.presentation`],
+  doc: ["ole", "application/msword"], xls: ["ole", "application/vnd.ms-excel"], ppt: ["ole", "application/vnd.ms-powerpoint"], msg: ["ole", "application/vnd.ms-outlook"],
+  zip: ["zip", "application/zip"], gz: ["gzip", "application/gzip"], "7z": ["sevenzip", "application/x-7z-compressed"],
+  txt: ["text", "text/plain"], log: ["text", "text/plain"], md: ["text", "text/plain"], csv: ["text", "text/csv"], json: ["text", "application/json"], xml: ["text", "application/xml"],
+  yml: ["text", "text/plain"], yaml: ["text", "text/plain"], ini: ["text", "text/plain"], conf: ["text", "text/plain"], eml: ["text", "message/rfc822"], ics: ["text", "text/calendar"], vcf: ["text", "text/vcard"],
+};
+export const FILE_EXTENSIONS = Object.keys(FILE_TYPES);
+/** Bytes, die für die Erkennung genügen */
+export const SNIFF_BYTES = 4096;
+
+function contentOf(head: Uint8Array): Content | null {
+  const starts = (bytes: number[], at = 0) => bytes.every((b, i) => head[at + i] === b);
+  const ascii = (at: number, length: number) => String.fromCharCode(...head.subarray(at, at + length));
+  if (ascii(0, 5) === "%PDF-") return "pdf";
+  if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "png";
+  if (starts([0xff, 0xd8, 0xff])) return "jpeg";
+  if (/^GIF8[79]a$/.test(ascii(0, 6))) return "gif";
+  if (ascii(0, 4) === "RIFF" && ascii(8, 4) === "WEBP") return "webp";
+  if (starts([0x50, 0x4b, 3, 4]) || starts([0x50, 0x4b, 5, 6])) return "zip";
+  if (starts([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])) return "ole";
+  if (starts([0x1f, 0x8b])) return "gzip";
+  if (starts([0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c])) return "sevenzip";
+  if (ascii(4, 4) === "ftyp") return /^(heic|heix|mif1|msf1)$/.test(ascii(8, 4)) ? "heic" : "mp4";
+  if (ascii(0, 2) === "MZ" || ascii(0, 2) === "#!" || starts([0x7f, 0x45, 0x4c, 0x46])) return null;
+  // UTF-16 mit Kennung ist Text; sonst verrät ein NUL-Byte eine Binärdatei
+  if (starts([0xff, 0xfe]) || starts([0xfe, 0xff])) return "text";
+  return head.includes(0) ? null : "text";
+}
+
+/** MIME-Typ nach Endung, sofern der Inhalt dazu passt; sonst null. Angaben des Browsers zählen nicht. */
+export function detectFileType(fileName: string, head: Uint8Array): string | null {
+  const known = FILE_TYPES[/\.([a-z0-9]+)$/i.exec(fileName)?.[1]?.toLowerCase() ?? ""];
+  return known && contentOf(head) === known[0] ? known[1] : null;
+}
+
+/** Entfernt Pfade, Steuer- und Richtungszeichen; die Endung bleibt erhalten. */
+export function safeFileName(raw: string): string {
+  const name = raw.normalize("NFC").split(/[/\\]/).at(-1)!
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, "").replace(/[<>:"|?*]/g, "_")
+    .replace(/\s+/g, " ").replace(/^[.\s]+/, "").replace(/[.\s]+$/, "");
+  const [, base = "", extension = ""] = /^(.*?)(\.[a-z0-9]{1,8})?$/i.exec(name) ?? [];
+  return `${[...(base || "datei")].slice(0, 150).join("")}${extension}`;
+}

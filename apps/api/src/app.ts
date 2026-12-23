@@ -10,6 +10,7 @@ import { AppError, errorBody, pickLang, toAppError } from "./errors.ts";
 import { adminPlugin } from "./modules/admin.ts";
 import { authPlugin } from "./modules/auth.ts";
 import { cmdbPlugin } from "./modules/cmdb.ts";
+import { communicationPlugin } from "./modules/communication/index.ts";
 import { importPlugin } from "./modules/import.ts";
 import { model } from "./modules/model.ts";
 import { serviceDeskPlugin } from "./modules/service-desk.ts";
@@ -80,6 +81,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(cmdbPlugin, { db });
   await app.register(odataPlugin, { db, model });
   await app.register(importPlugin, { db, model });
+  await app.register(communicationPlugin, { db, config, model });
 
   if (config.webDist) {
     await app.register(staticFiles, { root: config.webDist, serve: false, cacheControl: false });

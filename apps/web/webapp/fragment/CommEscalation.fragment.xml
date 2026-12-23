@@ -1,0 +1,15 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxStack sapUiSmallMarginTop">
+		<MessageStrip type="Information" showIcon="true" text="{i18n>comm.escalationHint}"/>
+		<Table id="steps" items="{path: 'c>/steps', templateShareable: false}" autoPopinMode="true" noDataText="{i18n>comm.noSteps}" ariaLabelledBy="stepsTitle">
+			<headerToolbar><Toolbar><Title id="stepsTitle" text="{i18n>comm.steps}" level="H2"/><ToolbarSpacer/><Button id="addStep" text="{i18n>comm.addStep}" type="Transparent" press=".onAddStep"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>comm.when}"/></Column><Column importance="High"><Text text="{i18n>col.recipients}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>status}"/></Column><Column importance="Low" width="8rem" hAlign="End"><Text text="{i18n>comm.triggered}"/></Column></columns>
+			<items><ColumnListItem type="Navigation" press=".onOpenStep">
+				<ObjectIdentifier title="{path: 'c>offsetMinutes', formatter: '.comm.offset'}" text="{path: 'c>target', formatter: '.formatter.slaTarget'}"/>
+				<Text text="{path: 'c>recipients', formatter: '.comm.recipients'}"/>
+				<ObjectStatus text="{= ${c>active} ? ${i18n>userActive} : ${i18n>userInactive} }" state="{= ${c>active} ? 'Success' : 'None' }"/>
+				<Text text="{c>triggered}"/>
+			</ColumnListItem></items>
+		</Table>
+	</VBox>
+</core:FragmentDefinition>

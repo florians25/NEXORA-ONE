@@ -1,0 +1,20 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxStack sapUiSmallMarginTop">
+		<MessageStrip type="Warning" showIcon="true" text="{i18n>comm.jobsFailed}" visible="{= ${c>/jobCounts/failed} > 0 }"/>
+		<Table id="jobs" items="{path: 'c>/jobs', templateShareable: false}" growing="true" growingThreshold="25" autoPopinMode="true" noDataText="{i18n>comm.noJobs}" ariaLabelledBy="jobsTitle">
+			<headerToolbar><OverflowToolbar><Title id="jobsTitle" text="{i18n>comm.tab.jobs} ({= ${c>/jobs}.length })" level="H2"/><ToolbarSpacer/>
+				<SearchField id="jobsSearch" width="14rem" value="{c>/q}" search=".onSearch" placeholder="{i18n>search}"/>
+				<Select id="jobStatus" selectedKey="{c>/status}" change=".onStatus" items="{path: 'c>/jobFilter', templateShareable: false}" ariaLabelledBy="jobStatusLabel"><core:Item key="{c>key}" text="{c>text}"/></Select>
+				<Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>comm.refresh}" press=".onRefresh"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>comm.job}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column><Column importance="Medium"><Text text="{i18n>col.last_error}"/></Column><Column importance="Low" width="11rem"><Text text="{i18n>comm.jobTime}"/></Column><Column importance="High" width="7rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle">
+				<ObjectIdentifier title="{path: 'c>kind', formatter: '.comm.jobKind'}" text="{c>ticketNumber}"/>
+				<VBox><ObjectStatus text="{path: 'c>status', formatter: '.comm.jobStatus'}" state="{path: 'c>status', formatter: '.comm.jobState'}"/><Text text="{i18n>col.attempts}: {c>attempts}/{c>maxAttempts}" class="nxMuted" visible="{= ${c>attempts} > 0 }"/></VBox>
+				<Text text="{= ${c>lastError} || '–' }"/>
+				<Text text="{path: 'c>shownAt', formatter: '.formatter.dateTime'}"/>
+				<HBox justifyContent="End"><Button icon="sap-icon://redo" type="Transparent" tooltip="{i18n>comm.retry}" press=".onRetryJob" visible="{= ${c>status} === 'failed' }"/><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>comm.discard}" press=".onDiscardJob" visible="{= ${c>status} === 'failed' }"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+		<core:InvisibleText id="jobStatusLabel" text="{i18n>status}"/>
+	</VBox>
+</core:FragmentDefinition>

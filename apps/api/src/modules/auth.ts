@@ -18,6 +18,8 @@ declare module "fastify" {
     /** ohne Anmeldung erreichbar */
     public?: boolean;
     permission?: string;
+    /** automatische Abfrage der Oberfläche: zählt nicht als Aktivität, die Sitzung läuft trotzdem ab */
+    background?: boolean;
   }
 }
 
@@ -83,7 +85,7 @@ export const authPlugin = fp(async (app: FastifyInstance, { db, config }: { db: 
         [sha256(token), IDLE_HOURS]);
       const s = rows[0];
       if (!s) return;
-      if (s.stale) await c.query("UPDATE app_session SET last_seen_at = now() WHERE id = $1", [s.id]);
+      if (s.stale && !req.routeOptions.config.background) await c.query("UPDATE app_session SET last_seen_at = now() WHERE id = $1", [s.id]);
       req.sessionId = s.id;
       req.principal = {
         tenantId: s.tenant_id, userId: s.user_id, membershipId: s.membership_id, partnerId: s.partner_id, permissions: new Set(s.permissions),
