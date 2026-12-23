@@ -12,14 +12,14 @@ export async function repairAnalyticsRoutes(app: FastifyInstance, { db }: { db: 
   const read = { permission: "repair.read" };
   const meta = (summary: string, more: object = {}) => ({ tags: ["repair"], summary, ...more });
 
-  app.get("/api/v1/repairs/board", { config: read, schema: meta("Werkstatttafel: offene Reparaturen je Status, dringende zuerst", { querystring: { type: "object", additionalProperties: false, properties: { mine: { type: "boolean" } } } }) }, async (req) => {
+  app.get("/api/v1/repairs/board", { config: read, schema: meta("Werkstatttafel: offene Reparaturen je Status, dringende zuerst", { querystring: { type: "object", additionalProperties: false, properties: { mine: { type: "string", enum: ["true", "false"] } } } }) }, async (req) => {
     const p = requirePrincipal(req);
     if (p.partnerId) throw new AppError(403, "FORBIDDEN");
     return db.asPrincipal(p, async (c) => {
       const rows = (await c.query(
         `SELECT l.id, l.number, l.device_name AS device, l.partner_name AS "partnerName", l.status, l.priority, l.promised_on::text AS "promisedOn", l.assignee_name AS "assigneeName", l.overdue, l.parts_missing AS "partsMissing", l.billing, o.storage_place AS "storagePlace",
                 (SELECT max(e.created_at) FROM repair_event e WHERE e.order_id = l.id AND e.kind = 'status') AS since
-         FROM repair_list l JOIN repair_order o ON o.id = l.id WHERE l.status NOT IN ('handed_over', 'closed', 'cancelled') AND ($1::uuid IS NULL OR l.assignee_id = $1) ORDER BY l.overdue DESC, l.priority, l.promised_on NULLS LAST, l.created_at LIMIT 500`, [(req.query as { mine?: boolean }).mine ? p.userId : null])).rows;
+         FROM repair_list l JOIN repair_order o ON o.id = l.id WHERE l.status NOT IN ('handed_over', 'closed', 'cancelled') AND ($1::uuid IS NULL OR l.assignee_id = $1) ORDER BY l.overdue DESC, l.priority, l.promised_on NULLS LAST, l.created_at LIMIT 500`, [(req.query as { mine?: string }).mine === "true" ? p.userId : null])).rows;
       const columns = [...REPAIR_FLOW.filter((s) => !["handed_over", "closed"].includes(s))];
       columns.splice(columns.indexOf("in_repair") + 1, 0, "external");
       return { value: columns.map((status) => ({ status, items: rows.filter((r) => r.status === status) })), overdue: rows.filter((r) => r.overdue).length };

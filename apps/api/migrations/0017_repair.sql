@@ -723,7 +723,7 @@ CREATE VIEW repair_part_state WITH (security_invoker = true) AS
 CREATE VIEW repair_list WITH (security_invoker = true) AS
   SELECT o.id, o.tenant_id, o.number, o.partner_id, b.name AS partner_name, o.ci_id, o.device_name, o.manufacturer, o.model, o.serial_number, o.symptom, o.status, o.outcome, o.billing, o.priority, o.assignee_id,
          u.display_name AS assignee_name, o.fault_code_id, f.code AS fault_code, o.received_at, o.desired_on, o.promised_on, o.finished_at, o.created_at, o.updated_at,
-         o.status NOT IN ('ready', 'handed_over', 'closed', 'cancelled') AND o.promised_on < (now() AT TIME ZONE 'Europe/Berlin')::date AS overdue,
+         o.status NOT IN ('ready', 'handed_over', 'closed', 'cancelled') AND coalesce(o.promised_on < (now() AT TIME ZONE 'Europe/Berlin')::date, false) AS overdue,
          o.status NOT IN ('ready', 'handed_over', 'closed', 'cancelled') AND EXISTS (SELECT 1 FROM repair_part_state p WHERE p.order_id = o.id AND p.issued + p.reserved < p.quantity) AS parts_missing
   FROM repair_order o JOIN business_partner b ON b.id = o.partner_id LEFT JOIN app_user u ON u.id = o.assignee_id LEFT JOIN repair_fault_code f ON f.id = o.fault_code_id;
 CREATE VIEW spare_part_list WITH (security_invoker = true) AS
@@ -734,7 +734,7 @@ CREATE VIEW spare_part_list WITH (security_invoker = true) AS
   FROM spare_part s JOIN product p ON p.id = s.product_id;
 CREATE VIEW maintenance_list WITH (security_invoker = true) AS
   SELECT o.id, o.tenant_id, o.version, o.number, o.plan_id, o.partner_id, b.name AS partner_name, o.title, o.status, o.priority, o.plan_day, o.due_on, p.ci_id, i.name AS ci_name, p.escalation_days,
-         o.status NOT IN ('completed', 'closed', 'cancelled') AND o.due_on < (now() AT TIME ZONE 'Europe/Berlin')::date AS overdue,
+         o.status NOT IN ('completed', 'closed', 'cancelled') AND coalesce(o.due_on < (now() AT TIME ZONE 'Europe/Berlin')::date, false) AS overdue,
          EXISTS (SELECT 1 FROM maintenance_protocol m WHERE m.service_order_id = o.id) AS has_protocol, EXISTS (SELECT 1 FROM maintenance_event e WHERE e.service_order_id = o.id AND e.kind = 'escalated') AS escalated
   FROM service_order o JOIN maintenance_plan p ON p.id = o.plan_id JOIN business_partner b ON b.id = o.partner_id LEFT JOIN configuration_item i ON i.id = p.ci_id;
 

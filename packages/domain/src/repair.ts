@@ -170,14 +170,14 @@ const HARMLESS = /^(?:un)?(?:bekannt|bekanntes?)$|^(?:nicht|kein(?:e|es|er)?|kei
 const SECRET = new RegExp(`(?<![\\p{L}\\p{N}])${SECRET_WORD}(?![\\p{L}])\\s*(?<sep>[:=]|\\b(?:ist|lautet|is|war)\\b|)\\s*["'„»(]*(?<value>[^\\s"'“«)]+)`, "giu");
 
 /**
- * Erkennt Texte, die offenbar ein Kennwort oder eine PIN enthalten. Nach einem Trennzeichen genügt irgendein Wert;
- * ohne Trennzeichen nur etwas, das nach Zeichenfolge aussieht (Ziffern oder Sonderzeichen). Das ist eine Hilfe, keine vollständige Erkennung.
+ * Erkennt Texte, die offenbar ein Kennwort oder eine PIN enthalten. Nach einem Trennzeichen oder „lautet“ genügt irgendein Wert;
+ * sonst nur etwas, das nach Zeichenfolge aussieht (Ziffern oder Sonderzeichen). Das ist eine Hilfe, keine vollständige Erkennung.
  */
 export function containsSecret(text: string): boolean {
   for (const m of text.matchAll(SECRET)) {
     const { sep, value } = m.groups as { sep: string; value: string };
     if (HARMLESS.test(value)) continue;
-    if ((/^[:=]$/.test(sep) && value.length >= 3) || /\d{3,}|\d.*[^\p{L}\d.,]|[^\p{L}\d.,].*\d|\p{L}\d|\d\p{L}/u.test(value)) return true;
+    if ((/^(?:[:=]|lautet)$/i.test(sep) && value.length >= 3) || /\d{3,}|\d.*[^\p{L}\d.,]|[^\p{L}\d.,].*\d|\p{L}\d|\d\p{L}/u.test(value)) return true;
   }
   return false;
 }

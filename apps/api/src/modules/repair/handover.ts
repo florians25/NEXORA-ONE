@@ -59,9 +59,9 @@ export async function repairHandoverRoutes(app: FastifyInstance, { db, stores, s
 
   app.post("/api/v1/repairs/:id/files", {
     bodyLimit: Number.MAX_SAFE_INTEGER, config: { ...write, rateLimit: { max: 120, timeWindow: "1 minute" } },
-    schema: meta("Foto oder Datei hinterlegen (application/octet-stream, Größe über Content-Length); wird bei eingerichtetem Scanner auf Schadsoftware geprüft", { params: idParams, querystring: { type: "object", additionalProperties: false, required: ["fileName"], properties: { fileName: { type: "string", minLength: 1, maxLength: 500 }, phase: { type: "string", enum: ["intake", "work", "handover"] }, customerVisible: { type: "boolean" } } } }),
+    schema: meta("Foto oder Datei hinterlegen (application/octet-stream, Größe über Content-Length); wird bei eingerichtetem Scanner auf Schadsoftware geprüft", { params: idParams, querystring: { type: "object", additionalProperties: false, required: ["fileName"], properties: { fileName: { type: "string", minLength: 1, maxLength: 500 }, phase: { type: "string", enum: ["intake", "work", "handover"] }, customerVisible: { type: "string", enum: ["true", "false"] } } } }),
   }, async (req, reply) => {
-    const p = requirePrincipal(req), size = Number(req.headers["content-length"]), q = req.query as { fileName: string; phase?: string; customerVisible?: boolean };
+    const p = requirePrincipal(req), size = Number(req.headers["content-length"]), q = req.query as { fileName: string; phase?: string; customerVisible?: string };
     if (req.headers["content-type"] !== "application/octet-stream" || !Number.isSafeInteger(size)) throw new AppError(415, "BAD_REQUEST", { hint: "application/octet-stream" });
     await db.asPrincipal(p, async (c) => {
       const o = (await c.query("SELECT status FROM repair_order WHERE id = $1", [idOf(req)])).rows[0];
@@ -73,7 +73,7 @@ export async function repairHandoverRoutes(app: FastifyInstance, { db, stores, s
       return await reply.code(201).send(await db.asPrincipal(p, async (c) => {
         const { rows } = await c.query(
           `INSERT INTO repair_file (tenant_id, order_id, phase, customer_visible, file_name, mime_type, size_bytes, sha256, storage, storage_key, scan_status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT (tenant_id, order_id, sha256) DO NOTHING RETURNING id`,
-          [p.tenantId, idOf(req), q.phase ?? "work", q.customerVisible ?? false, file.fileName, file.mimeType, file.size, file.sha256, file.storage, file.key, storage.clamd ? "pending" : "unscanned"]);
+          [p.tenantId, idOf(req), q.phase ?? "work", q.customerVisible === "true", file.fileName, file.mimeType, file.size, file.sha256, file.storage, file.key, storage.clamd ? "pending" : "unscanned"]);
         if (!rows[0]) throw new AppError(409, "DUPLICATE");
         if (storage.clamd) await enqueue(c, p.tenantId, "repair_file.scan", `repair_file.scan:${rows[0].id}`, null, { id: rows[0].id });
         return { id: rows[0].id };
