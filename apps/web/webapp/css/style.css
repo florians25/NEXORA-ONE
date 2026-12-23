@@ -255,3 +255,6 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .purFind { max-width: 32rem; }
 @media (max-width: 599px) { .purWide { grid-column: 1 / -1; } }
 .purLinks .sapMLnk { display: inline-block; min-height: 1.5rem; line-height: 1.5rem; }
+
+/* Sicherheit und Anmeldung */
+.nxStrong { font-weight: bold; }
