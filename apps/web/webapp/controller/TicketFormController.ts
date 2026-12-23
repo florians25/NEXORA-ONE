@@ -16,6 +16,7 @@ const NONE = { ID: "", Name: "–" };
  */
 export default abstract class TicketFormController extends BaseController {
 	private suggestTimer: ReturnType<typeof setTimeout>;
+	private articleTimer: ReturnType<typeof setTimeout>;
 	protected abstract ticketSaved(id: string): void;
 	protected may(permission: string) { return this.session().permissions.includes(permission); }
 
@@ -25,7 +26,7 @@ export default abstract class TicketFormController extends BaseController {
 			ID: ticket?.ID, etag: ticket?.["@odata.etag"], Type: ticket?.Type ?? "incident", PartnerID: ticket?.PartnerID ?? partnerId ?? "", partnerName: ticket?.Partner?.Name ?? "",
 			Title: ticket?.Title ?? "", Description: ticket?.Description ?? "", Impact: String(ticket?.Impact ?? 3), Urgency: String(ticket?.Urgency ?? 3),
 			SiteID: ticket?.SiteID ?? "", ContactID: ticket?.ContactID ?? "", CategoryID: ticket?.CategoryID ?? "", AssigneeID: ticket?.AssigneeID ?? "",
-			internal, write: this.may("ticket.write"), partners: [] as object[], sites: [NONE], contacts: [NONE], categories: [NONE], agents: [NONE]
+			internal, write: this.may("ticket.write"), partners: [] as object[], sites: [NONE], contacts: [NONE], categories: [NONE], agents: [NONE], suggestions: [] as object[]
 		};
 		const model = this.setJson("form", data);
 		await this.run(async () => {
@@ -56,6 +57,20 @@ export default abstract class TicketFormController extends BaseController {
 		if (model.getProperty("/PartnerID") !== partner) return; // inzwischen anderer Kunde gewählt
 		model.setProperty("/sites", [NONE, ...sites.value]);
 		model.setProperty("/contacts", [NONE, ...contacts.value.map((k) => ({ ID: k.ID, Name: [k.FirstName, k.LastName].filter(Boolean).join(" ") }))]);
+	}
+
+	/** Passende Wissensartikel zum Betreff anbieten, noch bevor das Ticket entsteht. */
+	onTitleInput(event: InputBase$ChangeEvent) {
+		const model = this.json("form");
+		const q = ((event.getSource() as unknown as { getValue(): string }).getValue() ?? "").trim();
+		clearTimeout(this.articleTimer);
+		if (model.getProperty("/ID") || !this.may("knowledge.read")) return;
+		if (q.length < 4) { model.setProperty("/suggestions", []); return; }
+		this.articleTimer = setTimeout(async () => {
+			try {
+				model.setProperty("/suggestions", (await request<List>("GET", `/api/v1/knowledge/suggest?q=${encodeURIComponent(q.slice(0, 200))}`)).value);
+			} catch (e) { this.showError(e); }
+		}, 350);
 	}
 
 	onSuggestPartner(event: Input$SuggestEvent) {

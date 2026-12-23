@@ -1,0 +1,17 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="kbCategory" title="{i18n>kb.categories}" contentWidth="32rem" class="sapUiContentPadding">
+		<content>
+			<List items="{path: 'cat>/list', templateShareable: false}">
+				<StandardListItem title="{cat>name}" info="{= ${cat>active} ? '' : ${i18n>kb.inactive} }" type="Active" press=".onPickCategory"/>
+			</List>
+			<VBox class="sapUiSmallMarginTop nxStack" renderType="Bare">
+				<Title text="{= ${cat>/id} ? ${i18n>kb.editCategory} : ${i18n>kb.newCategory} }" level="H3"/>
+				<VBox><Label text="{i18n>cat.name}" labelFor="kbCatName" required="true"/><Input id="kbCatName" value="{cat>/name}" app:field="name" maxLength="100"/></VBox>
+				<VBox><Label text="{i18n>description}" labelFor="kbCatDesc"/><Input id="kbCatDesc" value="{cat>/description}" maxLength="500"/></VBox>
+				<CheckBox text="{i18n>kb.active}" selected="{cat>/active}"/>
+				<HBox class="nxButtons"><Button id="saveKbCategory" text="{i18n>save}" type="Emphasized" press=".onSaveCategory"/><Button text="{i18n>kb.newCategory}" press=".onNewCategory" visible="{= !!${cat>/id} }"/></HBox>
+			</VBox>
+		</content>
+		<endButton><Button text="{i18n>cat.close}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

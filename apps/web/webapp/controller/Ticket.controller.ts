@@ -5,6 +5,7 @@ import MessageToast from "sap/m/MessageToast";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type { Ticket as TicketData } from "../model/types";
 import { ApiError, request } from "../service/Api";
+import TicketExtras from "./TicketExtras";
 import TicketFormController from "./TicketFormController";
 
 const FINAL = ["closed", "rejected", "cancelled"];
@@ -16,6 +17,7 @@ const DIRECT = ["in_progress", "approval", "closed"];
  */
 export default class Ticket extends TicketFormController {
 	private ticketId = "";
+	private extras = new TicketExtras(this, () => this.load());
 
 	onInit() {
 		this.setJson("t", { state: "loading" });
@@ -51,6 +53,7 @@ export default class Ticket extends TicketFormController {
 				can: Object.fromEntries(transitions.value.map((s) => [s, true])),
 				labels: Object.fromEntries(transitions.value.map((s) => [s, this.actionLabel(ticket.Status, s)]))
 			});
+			void this.extras.load(id);
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("t").setData({ state: "missing" });
 			else this.showError(e);

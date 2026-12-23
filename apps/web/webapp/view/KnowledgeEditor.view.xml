@@ -1,0 +1,94 @@
+<mvc:View controllerName="nexora.web.controller.KnowledgeEditor" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:l="sap.ui.layout" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" busy="{m>/loading}">
+		<f:dependents><core:CommandExecution command="Save" execute=".onSave"/></f:dependents>
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:breadcrumbs><Breadcrumbs><Link text="{i18n>kb.title}" press=".onBack"/><Link text="{i18n>kb.editorial}" press=".onList"/></Breadcrumbs></f:breadcrumbs>
+				<f:heading><Title text="{= ${m>/id} ? ${m>/number} + ' ' + ${m>/title} : ${i18n>kb.new} }" level="H1" wrapping="true"/></f:heading>
+				<f:actions>
+					<Button id="saveArticle" text="{i18n>save}" type="Emphasized" press=".onSave" visible="{= ${m>/status} !== 'archived' }"/>
+					<Button id="submitArticle" text="{i18n>kb.action.submit}" press=".onAction" app:action="submit" visible="{= ${m>/actions}.indexOf('submit') >= 0 }"/>
+					<Button id="publishArticle" text="{i18n>kb.action.publish}" press=".onAction" app:action="publish" visible="{= ${m>/actions}.indexOf('publish') >= 0 }"/>
+					<Button id="rejectArticle" text="{i18n>kb.action.reject}" press=".onAction" app:action="reject" visible="{= ${m>/actions}.indexOf('reject') >= 0 }"/>
+					<Button id="archiveArticle" text="{i18n>kb.action.archive}" type="Transparent" press=".onAction" app:action="archive" visible="{= ${m>/actions}.indexOf('archive') >= 0 }"/>
+					<Button id="reactivateArticle" text="{i18n>kb.action.reactivate}" press=".onAction" app:action="reactivate" visible="{= ${m>/actions}.indexOf('reactivate') >= 0 }"/>
+					<Button id="viewArticle" text="{i18n>kb.view}" type="Transparent" press=".onView" visible="{= !!${m>/publishedNo} }"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<HBox wrap="Wrap" class="nxTiles">
+					<ObjectStatus title="{i18n>status}" text="{path: 'm>/status', formatter: '.kb.status'}" state="{path: 'm>/status', formatter: '.kb.statusState'}"/>
+					<ObjectAttribute title="{i18n>kb.version}" text="{path: 'm>/latestNo', formatter: '.kb.version'}"/>
+					<ObjectAttribute title="{i18n>kb.publishedVersion}" text="{path: 'm>/publishedNo', formatter: '.kb.version'}"/>
+					<ObjectAttribute title="{i18n>kb.reviewDue}" text="{path: 'm>/reviewDue', formatter: '.formatter.day'}"/>
+				</HBox>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<MessageStrip type="Warning" showIcon="true" visible="{= !!${m>/reviewNote} }" text="{i18n>kb.rejected}: {m>/reviewNote}"/>
+				<MessageStrip type="Information" showIcon="true" visible="{= !!${m>/publishedNo} &amp;&amp; ${m>/publishedNo} !== ${m>/latestNo} }" text="{i18n>kb.liveDiffers}"/>
+				<IconTabBar id="tabs" expandable="false" selectedKey="{m>/tab}">
+					<items>
+						<IconTabFilter key="content" text="{i18n>kb.tabContent}">
+							<VBox renderType="Bare" class="nxStack">
+								<VBox renderType="Bare"><Label text="{i18n>ticketTitle}" labelFor="title" required="true"/><Input id="title" value="{m>/title}" app:field="title" maxLength="200"/></VBox>
+								<VBox renderType="Bare"><Label text="{i18n>kb.summary}" labelFor="summary"/><Input id="summary" value="{m>/summary}" maxLength="500"/></VBox>
+								<l:Grid defaultSpan="XL6 L6 M12 S12" hSpacing="1" vSpacing="1">
+									<VBox renderType="Bare">
+										<Label text="{i18n>kb.body}" labelFor="content"/>
+										<TextArea id="content" value="{m>/body}" rows="22" width="100%" maxLength="50000" valueLiveUpdate="true" liveChange=".onType" placeholder="{i18n>kb.bodyHint}"/>
+										<Text text="{i18n>kb.markdownHint}" class="nxHelp"/>
+									</VBox>
+									<Panel headerText="{i18n>kb.preview}" accessibleRole="Region"><FormattedText id="preview" htmlText="{m>/html}" width="100%" class="nxArticle"/></Panel>
+								</l:Grid>
+								<VBox renderType="Bare"><Label text="{i18n>kb.changeNote}" labelFor="note"/><Input id="note" value="{m>/note}" maxLength="500"/></VBox>
+							</VBox>
+						</IconTabFilter>
+						<IconTabFilter key="settings" text="{i18n>kb.tabSettings}">
+							<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="4" labelSpanS="12" columnsL="1" columnsM="1">
+								<Label text="{i18n>category}"/><Select id="editCategory" selectedKey="{m>/categoryId}" items="{path: 'm>/options', templateShareable: false}"><core:Item key="{m>id}" text="{m>name}"/></Select>
+								<Label text="{i18n>kb.visibilityLabel}"/><Select id="editVisibility" selectedKey="{m>/visibility}"><core:Item key="internal" text="{i18n>kb.visibility.internal}"/><core:Item key="customers" text="{i18n>kb.visibility.customers}"/><core:Item key="selected" text="{i18n>kb.visibility.selected}"/></Select>
+								<Label text="{i18n>kb.audience}" visible="{= ${m>/visibility} === 'selected' }"/>
+								<MultiComboBox id="audience" visible="{= ${m>/visibility} === 'selected' }" selectedKeys="{m>/partnerIds}" items="{path: 'm>/customers', templateShareable: false}"><core:Item key="{m>ID}" text="{m>Name}"/></MultiComboBox>
+								<Label text="{i18n>kb.tags}"/><Input id="tags" value="{m>/tagText}" placeholder="{i18n>kb.tagsHint}"/>
+								<Label text="{i18n>kb.reviewDue}"/><DatePicker id="reviewDue" value="{m>/reviewDue}" valueFormat="yyyy-MM-dd" displayFormat="medium"/>
+							</form:SimpleForm>
+						</IconTabFilter>
+						<IconTabFilter key="versions" text="{i18n>kb.tabVersions}" visible="{= !!${m>/id} }" count="{m>/latestNo}">
+							<VBox renderType="Bare" class="nxStack">
+								<HBox wrap="Wrap" alignItems="End" class="nxTiles">
+									<VBox><Label text="{i18n>kb.compareFrom}" labelFor="from"/><Select id="from" selectedKey="{m>/from}" items="{path: 'm>/versions', templateShareable: false}"><core:Item key="{m>no}" text="{m>no} · {m>title}"/></Select></VBox>
+									<VBox><Label text="{i18n>kb.compareTo}" labelFor="to"/><Select id="to" selectedKey="{m>/to}" items="{path: 'm>/versions', templateShareable: false}"><core:Item key="{m>no}" text="{m>no} · {m>title}"/></Select></VBox>
+									<Button id="compare" text="{i18n>kb.compare}" press=".onCompare"/>
+								</HBox>
+								<List id="diff" visible="{= ${m>/diff}.length > 0 }" items="{path: 'm>/diff', templateShareable: false}" showSeparators="None"><headerToolbar><Toolbar><Title text="{i18n>kb.diff}" level="H3"/></Toolbar></headerToolbar>
+									<items><CustomListItem><Text text="{m>line}" renderWhitespace="true" class="nxDiff"><customData><core:CustomData key="diff" value="{m>kind}" writeToDom="true"/></customData></Text></CustomListItem></items>
+								</List>
+								<Table items="{path: 'm>/versions', templateShareable: false}" autoPopinMode="true">
+									<columns><Column width="6rem" importance="High"><Text text="{i18n>kb.version}"/></Column><Column importance="High"><Text text="{i18n>kb.changeNote}"/></Column><Column importance="Medium"><Text text="{i18n>kb.author}"/></Column><Column importance="Medium"><Text text="{i18n>kb.changedAt}"/></Column><Column width="11rem" importance="High"><Text text="{i18n>kb.actions}"/></Column></columns>
+									<items><ColumnListItem>
+										<Text text="{m>no}"/><ObjectIdentifier title="{m>title}" text="{m>note}"/><Text text="{m>authorName}"/><Text text="{path: 'm>createdAt', formatter: '.formatter.dateTime'}"/>
+										<Button text="{i18n>kb.restore}" press=".onRestore" enabled="{= ${m>no} !== ${m>/latestNo} &amp;&amp; ${m>/status} !== 'archived' }"/>
+									</ColumnListItem></items>
+								</Table>
+							</VBox>
+						</IconTabFilter>
+						<IconTabFilter key="feedback" text="{i18n>kb.tabFeedback}" visible="{= !!${m>/id} }">
+							<VBox renderType="Bare" class="nxStack">
+								<List noDataText="{i18n>kb.noFeedback}" items="{path: 'm>/feedback', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.feedback}" level="H3"/></Toolbar></headerToolbar>
+									<items><StandardListItem title="{= ${m>helpful} ? ${i18n>kb.yes} : ${i18n>kb.no} }" description="{m>comment}" info="{path: 'm>at', formatter: '.formatter.dateTime'}" wrapping="true"/></items>
+								</List>
+								<List noDataText="{i18n>noTickets}" items="{path: 'm>/tickets', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.tickets}" level="H3"/></Toolbar></headerToolbar>
+									<items><StandardListItem title="{m>title}" description="{m>number}" type="Navigation" press=".onTicket"/></items>
+								</List>
+							</VBox>
+						</IconTabFilter>
+					</items>
+				</IconTabBar>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

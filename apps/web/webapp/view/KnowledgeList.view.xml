@@ -1,0 +1,60 @@
+<mvc:View controllerName="nexora.web.controller.KnowledgeList" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:breadcrumbs><Breadcrumbs><Link text="{i18n>kb.title}" press=".onBack"/></Breadcrumbs></f:breadcrumbs>
+				<f:heading><Title text="{i18n>kb.editorial}" level="H1"/></f:heading>
+				<f:actions>
+					<Button id="categories" text="{i18n>kb.categories}" press=".onCategories" visible="{= !!${session>/can/knowledge_publish} }"/>
+					<Button id="newInList" text="{i18n>kb.new}" type="Emphasized" press=".onNew"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+					<VBox><Label text="{i18n>search}" labelFor="q"/><SearchField id="q" value="{m>/q}" search=".onFilter" width="18rem"/></VBox>
+					<VBox><Label text="{i18n>status}" labelFor="status"/><Select id="status" selectedKey="{m>/status}" change=".onFilter">
+						<core:Item key="" text="{i18n>view.all}"/><core:Item key="draft" text="{i18n>kb.status.draft}"/><core:Item key="review" text="{i18n>kb.status.review}"/><core:Item key="published" text="{i18n>kb.status.published}"/><core:Item key="archived" text="{i18n>kb.status.archived}"/>
+					</Select></VBox>
+					<VBox><Label text="{i18n>category}" labelFor="cat"/><Select id="cat" selectedKey="{m>/category}" change=".onFilter" items="{path: 'm>/options', templateShareable: false}"><core:Item key="{m>id}" text="{m>name}"/></Select></VBox>
+					<CheckBox id="due" text="{i18n>kb.onlyDue}" selected="{m>/due}" select=".onFilter"/>
+					<Button text="{i18n>resetFilter}" type="Transparent" press=".onReset"/>
+				</FlexBox>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<Table id="table" mode="MultiSelect" busy="{m>/loading}" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>kb.empty}" selectionChange=".onSelection" items="{path: 'm>/value', templateShareable: false}">
+				<headerToolbar>
+					<OverflowToolbar>
+						<Title text="{i18n>kb.articlesTitle} ({= ${m>/value}.length })" level="H2"/>
+						<ToolbarSpacer/>
+						<Button id="bulkSubmit" text="{i18n>kb.action.submit}" enabled="{= ${m>/selected} > 0 }" press=".onBulk" app:action="submit" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"/>
+						<Button id="bulkPublish" text="{i18n>kb.action.publish}" enabled="{= ${m>/selected} > 0 }" visible="{= !!${session>/can/knowledge_publish} }" press=".onBulk" app:action="publish" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"/>
+						<Button id="bulkArchive" text="{i18n>kb.action.archive}" enabled="{= ${m>/selected} > 0 }" visible="{= !!${session>/can/knowledge_publish} }" press=".onBulk" app:action="archive" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"/>
+					</OverflowToolbar>
+				</headerToolbar>
+				<columns>
+					<Column width="22rem" importance="High"><Text text="{i18n>ticketTitle}"/></Column>
+					<Column importance="High"><Text text="{i18n>status}"/></Column>
+					<Column importance="Medium"><Text text="{i18n>category}"/></Column>
+					<Column importance="Low"><Text text="{i18n>kb.visibilityLabel}"/></Column>
+					<Column importance="Low"><Text text="{i18n>kb.publishedVersion}"/></Column>
+					<Column importance="Medium"><Text text="{i18n>kb.reviewDue}"/></Column>
+					<Column importance="Low"><Text text="{i18n>kb.votes}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<ObjectIdentifier title="{m>title}" text="{m>number}"/>
+						<ObjectStatus text="{path: 'm>status', formatter: '.kb.status'}" state="{path: 'm>status', formatter: '.kb.statusState'}"/>
+						<Text text="{m>category}"/>
+						<Text text="{path: 'm>visibility', formatter: '.kb.visibility'}"/>
+						<Text text="{path: 'm>publishedNo', formatter: '.kb.version'}"/>
+						<ObjectStatus text="{path: 'm>reviewDue', formatter: '.formatter.day'}" state="{= ${m>due} ? 'Warning' : 'None' }"/>
+						<Text text="{m>yes} / {m>no}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

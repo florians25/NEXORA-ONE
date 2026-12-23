@@ -77,6 +77,7 @@
 					<Text text="{t>/Incident/Cause}" visible="{= !!${t>/Incident/Cause} }" renderWhitespace="true"/>
 				</VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="extras" visible="false" titleUppercase="false" title="{i18n>cat.ticketSection}"><uxap:subSections><uxap:ObjectPageSubSection id="extrasBlock"/></uxap:subSections></uxap:ObjectPageSection>
 		</uxap:sections>
 	</uxap:ObjectPageLayout>
 	<IllustratedMessage visible="{= ${t>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>

@@ -1,0 +1,14 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="catCategory" title="{= ${cat>/id} ? ${i18n>kb.editCategory} : ${i18n>kb.newCategory} }" contentWidth="28rem" class="sapUiContentPadding">
+		<content>
+			<VBox renderType="Bare" class="nxStack">
+				<VBox><Label text="{i18n>cat.name}" labelFor="ccName" required="true"/><Input id="ccName" value="{cat>/name}" app:field="name" maxLength="100"/></VBox>
+				<VBox><Label text="{i18n>description}" labelFor="ccDesc"/><Input id="ccDesc" value="{cat>/description}" maxLength="500"/></VBox>
+				<VBox><Label text="{i18n>cat.icon}" labelFor="ccIcon"/><Select id="ccIcon" selectedKey="{cat>/icon}" items="{path: 'cat>/icons', templateShareable: false}"><core:ListItem key="{cat>key}" text="{cat>text}" icon="{cat>key}"/></Select></VBox>
+				<VBox><Label text="{i18n>cat.position}" labelFor="ccPos"/><StepInput id="ccPos" value="{cat>/position}" min="0" max="999"/></VBox>
+			</VBox>
+		</content>
+		<beginButton><Button id="saveCatCategory" text="{i18n>save}" type="Emphasized" press=".onSaveCategory"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

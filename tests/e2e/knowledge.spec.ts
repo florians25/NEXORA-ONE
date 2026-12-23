@@ -1,0 +1,167 @@
+import AxeBuilder from "@axe-core/playwright";
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { expectClean, field, heading, login, problems, unique, watch } from "./helpers.ts";
+
+watch();
+/** Zweiter Benutzer mit derselben Fehlerüberwachung wie die erste Seite. */
+const second = async (browser: Browser) => {
+  const page = await (await browser.newContext({ locale: "de-DE" })).newPage();
+  const list: string[] = [];
+  problems.set(page, list);
+  page.on("pageerror", (e) => list.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error" && !/unload is not allowed|Failed to load resource/.test(m.text())) list.push(m.text()); });
+  page.on("response", (r) => { if (r.status() >= 400 && r.status() !== 401) list.push(`${r.status()} ${r.url()}`); });
+  return page;
+};
+const shown = (page: Page, text: string | RegExp) => page.getByText(text).filter({ visible: true }).first();
+const axe = async (page: Page) => {
+  await expect(page.locator("#sap-ui-blocklayer-popup")).toBeHidden();
+  await expect(page.locator(".sapMPopover .sapMSelectList").filter({ visible: true })).toHaveCount(0); // schließende Auswahllisten abwarten
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 4).join(", ")}`)).toEqual([]);
+};
+
+test.slow();
+
+test("Wissen: Artikel schreiben, sicher anzeigen, freigeben; Kunde findet, liest und bewertet", async ({ page, browser }) => {
+  const title = unique("Scanner einrichten");
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/knowledge/edit/new");
+  await field(page, "Betreff").fill(title);
+  await page.getByRole("textbox", { name: "Text (Markdown)" }).fill("## Schritte\n\n- Gerät einschalten\n\n<img src=x onerror=alert(1)> [böse](javascript:alert(1))");
+  await expect(page.getByRole("heading", { name: "Schritte" })).toBeVisible();
+  await expect(page.getByText("<img src=x onerror=alert(1)>").last()).toBeVisible();
+  await expect(page.locator(".nxArticle img, .nxArticle a")).toHaveCount(0);
+  await page.getByRole("tab", { name: "Einstellungen" }).click();
+  await page.locator('.sapMSlt[id$="editVisibility"]').click();
+  await page.getByRole("option", { name: "Alle Kunden" }).click();
+  await page.getByRole("button", { name: "Sichern" }).click();
+  await page.getByRole("button", { name: "Zur Prüfung geben" }).click();
+  await page.getByRole("button", { name: "Veröffentlichen" }).click();
+  await expect(shown(page, "Veröffentlicht")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zurückweisen" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Inhalt" }).click();
+  await axe(page);
+  await page.getByRole("textbox", { name: "Text (Markdown)" }).fill("## Schritte\n\n- Gerät einschalten\n- Treiber laden");
+  await page.getByRole("button", { name: "Sichern" }).click();
+  await page.getByRole("tab", { name: /Versionen/ }).click();
+  await page.getByRole("button", { name: "Vergleichen" }).click();
+  await expect(page.getByText("+ - Treiber laden")).toBeVisible();
+  await axe(page);
+  await page.goto("/#/knowledge/editorial?status=draft");
+  await expect(shown(page, title)).toBeVisible();
+  await axe(page);
+
+  const customer = await second(browser);
+  await login(customer, "mara@lindental.example");
+  await customer.goto("/#/knowledge");
+  await expect(customer.getByRole("heading", { name: "Zuletzt veröffentlicht" })).toBeVisible();
+  await expect(customer.getByText("Ausfall des Warenwirtschaftsservers")).toHaveCount(0);
+  await axe(customer);
+  await customer.getByRole("searchbox").last().fill(title);
+  await customer.getByRole("searchbox").last().press("Enter");
+  await customer.getByRole("link", { name: title }).click();
+  await expect(heading(customer, title)).toBeVisible();
+  await expect(customer.getByText("Treiber laden")).toHaveCount(0);
+  await customer.getByRole("button", { name: "Hilfreich", exact: true }).click();
+  await expect(customer.getByText("Danke für die Rückmeldung.")).toBeVisible();
+  await axe(customer);
+
+  // Vorschläge im Melde-Dialog
+  await customer.goto("/#/tickets");
+  await customer.getByRole("button", { name: "Ticket anlegen" }).click();
+  const form = customer.getByRole("dialog");
+  await expect(form.getByRole("textbox", { name: "Betreff" })).toBeVisible();
+  await expect(async () => {
+    await form.getByRole("textbox", { name: "Betreff" }).fill("");
+    await form.getByRole("textbox", { name: "Betreff" }).pressSequentially("Mein Drucker geht nicht");
+    await expect(form.getByRole("link", { name: "Drucker neu verbinden" })).toBeVisible({ timeout: 3000 });
+  }).toPass();
+  expectClean(page);
+  expectClean(customer);
+});
+
+test("Katalog: Kunde bestellt geführt, Technik erledigt Aufgaben am Ticket, Artikel aus Ticket", async ({ page, browser }) => {
+  await login(page, "mara@lindental.example");
+  await page.goto("/#/catalog");
+  await expect(page.getByText("149,00")).toBeVisible();
+  await axe(page);
+  await page.getByRole("button", { name: "Bestellen" }).first().waitFor();
+  await shown(page, "Neuer Arbeitsplatz").click();
+  await expect(heading(page, "Neuer Arbeitsplatz")).toBeVisible();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await page.getByRole("button", { name: "Weiter zur Prüfung" }).click();
+  await page.getByRole("button", { name: "Verbindlich anfragen" }).click();
+  await expect(page.getByRole("alertdialog").or(page.getByText("Dieses Feld ist erforderlich."))).not.toHaveCount(0);
+  problems.get(page)!.length = 0; // die 422 ist hier erwartet
+  await field(page, "Für wen ist der Arbeitsplatz\\?").fill("Lea Kern");
+  await field(page, "Arbeitsbeginn").fill("04.01.2027");
+  await field(page, "Arbeitsbeginn").press("Tab");
+  await expect(page.getByRole("checkbox", { name: "Ja" })).toHaveCount(0);
+  await page.locator(".sapMSlt", { has: page.getByRole("combobox", { name: "Geräteart" }) }).click();
+  await page.getByRole("option", { name: "Notebook" }).click();
+  await expect(page.getByRole("checkbox", { name: /Ja|Dockingstation/ })).toBeVisible();
+  await axe(page);
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await page.getByRole("button", { name: "Weiter zur Prüfung" }).click();
+  await expect(page.getByText("Lea Kern").last()).toBeVisible();
+  await page.getByRole("button", { name: "Verbindlich anfragen" }).click();
+  await expect(heading(page, "Neuer Arbeitsplatz")).toBeVisible();
+  await expect(page.getByText("Angaben aus der Bestellung")).toBeAttached();
+  await expect(page.getByText("Hardware bestellen")).toHaveCount(0);
+  const url = page.url();
+  await page.getByRole("button", { name: "Genehmigen", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Genehmigen", exact: true })).toHaveCount(0);
+  await page.goto("/#/catalog/orders");
+  await expect(shown(page, "Neuer Arbeitsplatz")).toBeVisible();
+  await axe(page);
+
+  const tech = await second(browser);
+  await login(tech, "technik@nordlicht.example");
+  await tech.goto(url);
+  await tech.getByRole("tab", { name: "Bestellung und Wissen" }).click();
+  const task = tech.getByRole("checkbox", { name: "1. Hardware bestellen" });
+  await task.click();
+  await expect(tech.getByText(/Erledigt von Alex Brandt/)).toBeVisible();
+  await axe(tech);
+  await tech.getByRole("button", { name: "Artikel aus Ticket erstellen" }).click();
+  await tech.getByRole("alertdialog").getByRole("button", { name: "Artikel aus Ticket erstellen" }).click();
+  await expect(field(tech, "Betreff")).toHaveValue("Neuer Arbeitsplatz");
+  expectClean(page);
+  expectClean(tech);
+});
+
+test("Katalog pflegen: Leistung mit Formular und Aufgaben anlegen und bestellen", async ({ page }) => {
+  const name = unique("Headset");
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/catalog/manage");
+  await expect(page.getByText("Firewall-Regel ändern")).toBeVisible();
+  await axe(page);
+  await page.getByRole("button", { name: "Neue Leistung" }).click();
+  await field(page, "Name").fill(name);
+  await page.getByRole("checkbox", { name: "Im Katalog bestellbar" }).click();
+  await axe(page);
+  await page.getByRole("tab", { name: /Bestellformular/ }).click();
+  await page.getByRole("button", { name: "Feld hinzufügen" }).click();
+  await page.getByRole("textbox", { name: "Beschriftung" }).fill("Farbe");
+  await page.getByRole("textbox", { name: "Beschriftung" }).press("Tab");
+  await expect(page.getByRole("textbox", { name: "Farbe" })).toBeVisible();
+  await axe(page);
+  await page.getByRole("tab", { name: /Aufgaben/ }).click();
+  await page.getByRole("button", { name: "Aufgabe hinzufügen" }).click();
+  await page.getByRole("textbox", { name: "Aufgabe", exact: true }).fill("Ausgeben");
+  await axe(page);
+  await page.getByRole("button", { name: "Sichern" }).click();
+  await expect(heading(page, name)).toBeVisible();
+  await page.goto("/#/catalog");
+  await shown(page, name).click();
+  await expect(heading(page, name)).toBeVisible();
+  await page.locator(".sapMSlt", { has: page.getByRole("combobox", { name: "Kunde" }) }).click();
+  await page.getByRole("option", { name: /Bäckerei/ }).click();
+  await field(page, "Farbe").fill("Schwarz");
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await page.getByRole("button", { name: "Weiter zur Prüfung" }).click();
+  await page.getByRole("button", { name: "Verbindlich anfragen" }).click();
+  await expect(page.getByText("Angaben aus der Bestellung")).toBeAttached();
+  expectClean(page);
+});

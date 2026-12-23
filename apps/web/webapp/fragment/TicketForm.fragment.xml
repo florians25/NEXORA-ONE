@@ -9,7 +9,11 @@
 					suggest=".onSuggestPartner" change=".onPartnerChange" suggestionItems="{path: 'form>/partners', templateShareable: false}" placeholder="{i18n>searchCustomer}">
 					<suggestionItems><core:ListItem key="{form>ID}" text="{form>Name}" additionalText="{form>Number}"/></suggestionItems>
 				</Input>
-				<Label text="{i18n>ticketTitle}" required="true"/><Input value="{form>/Title}" app:field="Title" maxLength="200"/>
+				<Label text="{i18n>ticketTitle}" required="true"/><Input value="{form>/Title}" app:field="Title" maxLength="200" liveChange=".onTitleInput"/>
+				<Label text="{i18n>kb.suggestions}" visible="{= ${form>/suggestions}.length > 0 }"/>
+				<VBox visible="{= ${form>/suggestions}.length > 0 }" items="{path: 'form>/suggestions', templateShareable: false}">
+					<Link text="{form>title}" href="#/knowledge/article/{form>id}" target="_blank" tooltip="{form>summary}" wrapping="true"/>
+				</VBox>
 				<Label text="{i18n>description}" required="true"/><TextArea value="{form>/Description}" app:field="Description" rows="6" width="100%" maxLength="10000" placeholder="{i18n>descriptionHint}"/>
 				<Label text="{i18n>impact}"/><Select selectedKey="{form>/Impact}" app:field="Impact"><core:Item key="1" text="{i18n>impact.1}"/><core:Item key="2" text="{i18n>impact.2}"/><core:Item key="3" text="{i18n>impact.3}"/></Select>
 				<Label text="{i18n>urgency}"/><Select selectedKey="{form>/Urgency}" app:field="Urgency"><core:Item key="1" text="{i18n>urgency.1}"/><core:Item key="2" text="{i18n>urgency.2}"/><core:Item key="3" text="{i18n>urgency.3}"/></Select>
