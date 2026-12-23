@@ -34,6 +34,9 @@
     "routing": {
       "config": { "routerClass": "sap.m.routing.Router", "type": "View", "viewType": "XML", "path": "nexora.web.view", "transition": "show", "controlAggregation": "pages" },
       "routes": [
+        { "name": "security", "pattern": "security/:tab::?query:", "target": "security" },
+        { "name": "authorize", "pattern": "authorize/{id}", "target": "authorize" },
+        { "name": "securityRole", "pattern": "security/roles/{id}:?query:", "target": "securityRole" },
         { "name": "home", "pattern": "", "target": "home" },
         { "name": "partners", "pattern": "partners:?query:", "target": "partners" },
         { "name": "partner", "pattern": "partners/{id}", "target": "partner" },
@@ -192,6 +195,10 @@
         "communication": { "id": "communication", "name": "Communication", "parent": "main", "controlId": "pages" },
         "login": { "id": "login", "name": "Login", "controlId": "root" },
         "invite": { "id": "invite", "name": "Invite", "controlId": "root" },
+        "enroll": { "id": "enroll", "name": "Enroll", "controlId": "root" },
+        "security": { "id": "security", "name": "Security", "parent": "main", "controlId": "pages" },
+        "authorize": { "id": "authorize", "name": "Authorize", "parent": "main", "controlId": "pages" },
+        "securityRole": { "id": "securityRole", "name": "SecurityRole", "parent": "main", "controlId": "pages" },
         "products": { "id": "products", "name": "Products", "parent": "main", "controlId": "pages" },
         "product": { "id": "product", "name": "Product", "parent": "main", "controlId": "pages" },
         "leads": { "id": "leads", "name": "Leads", "parent": "main", "controlId": "pages" },

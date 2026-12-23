@@ -28,7 +28,7 @@ export default {
 	ciStatus(this: Owner, status: string | null) { return lookup(this, "por.ciStatus.", status); },
 	ciIcon: (type: string | null) => `sap-icon://${CI_ICONS[type ?? ""] ?? "product"}`,
 	role(this: Owner, key: string | null) { return lookup(this, "role.", key); },
-	roles(this: Owner, keys: string[] | null) { return (keys ?? []).map((k) => lookup(this, "role.", k)).join(", "); },
+	roles(this: Owner, keys: string[] | null, names?: Record<string, string> | null) { return (keys ?? []).map((k) => names?.[k] ?? lookup(this, "role.", k)).join(", "); },
 	event(this: Owner, key: string | null) { return lookup(this, "comm.event.", key); },
 	waitingIcon: (kind: string | null) => `sap-icon://${WAITING[kind ?? ""]?.icon ?? "bell"}`,
 	waiting(this: Owner, kind: string | null) { return lookup(this, "por.waiting.", kind); },
@@ -47,6 +47,7 @@ export default {
 	duration(this: Owner, days: number | null) { return days ? bundle(this).getText(days === 1 ? "por.oneDay" : "por.days", [days])! : ""; },
 	notice(this: Owner, event: string | null, data: Record<string, string> | null, createdAt: string | null) {
 		if (!event || !data) return "";
+		if (event === "security") return [bundle(this).getText(`comm.notice.security.${data.kind}`, [data.detail ?? ""])!, createdAt && relative(createdAt)].filter(Boolean).join(" · ");
 		const key = event === "ticket_created" ? "comm.notice.ticket_created_own" : `comm.notice.${event}`;
 		return [bundle(this).getText(key, [data.actor ?? "", data.status ? lookup(this, "por.status.", data.status) : data.file ?? ""])!, createdAt && relative(createdAt)].filter(Boolean).join(" · ");
 	},

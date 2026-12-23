@@ -38,7 +38,7 @@ export default {
 		return [customer && "customer", supplier && "supplier", prospect && "prospect"].filter(Boolean).map((r) => lookup(this, "partnerRole.", r as string)).join(", ");
 	},
 	roleName(this: Controller, key: string) { return lookup(this, "role.", key); },
-	roleNames(this: Controller, roles: { key: string }[] | null) { return (roles ?? []).map((r) => lookup(this, "role.", r.key)).join(", "); },
+	roleNames(this: Controller, roles: { key: string; name?: string }[] | null) { return (roles ?? []).map((r) => r.name || lookup(this, "role.", r.key)).join(", "); },
 	address,
 	siteUse(this: Controller, primary: boolean, billing: boolean, delivery: boolean) {
 		return [primary && "primary", billing && "billing", delivery && "delivery"].filter(Boolean).map((r) => lookup(this, "siteUse.", r as string)).join(", ");

@@ -162,6 +162,11 @@
           "name": "Login",
           "controlId": "root"
         },
+        "enroll": {
+          "id": "enroll",
+          "name": "Enroll",
+          "controlId": "root"
+        },
         "invite": {
           "id": "invite",
           "name": "Invite",

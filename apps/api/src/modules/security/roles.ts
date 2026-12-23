@@ -19,10 +19,16 @@ function assertAudience(external: boolean, wanted: readonly string[]) {
   if (external && wanted.some((x) => !(EXTERNAL_PERMISSIONS as readonly string[]).includes(x))) throw validationError([{ field: "permissions", code: "ROLE_EXTERNAL_LIMIT" }]);
 }
 
-async function load(c: Client, id: string, lock = false): Promise<Role> {
-  const { rows } = await c.query(`SELECT id, key, name, description, external, system, permissions, version FROM role WHERE id = $1${lock ? " FOR UPDATE" : ""}`, [id]);
+async function load(c: Client, id: string): Promise<Role> {
+  const { rows } = await c.query("SELECT id, key, name, description, external, system, permissions, version FROM role WHERE id = $1", [id]);
   if (!rows[0]) throw new AppError(404, "NOT_FOUND");
   return rows[0];
+}
+/** Zum Ändern gesperrt; Standardrollen gibt die Datenbank dafür gar nicht erst heraus. */
+async function loadCustom(c: Client, id: string): Promise<Role> {
+  if ((await load(c, id)).system) throw new AppError(409, "ROLE_SYSTEM");
+  await c.query("SELECT 1 FROM role WHERE id = $1 FOR UPDATE", [id]);
+  return load(c, id);
 }
 
 /** Wer durch die Änderung etwas gewinnt oder verliert: maßgeblich ist die Summe aller Rollen einer Person. */
@@ -83,8 +89,7 @@ export async function roleRoutes(app: FastifyInstance, { db }: Pick<SecurityCont
     const b = req.body as { name?: string; description?: string; permissions?: string[] };
     if (b.name !== undefined && !b.name.trim()) throw validationError([{ field: "name", code: "REQUIRED" }]);
     return db.asPrincipal(p, async (c) => {
-      const role = await load(c, idOf(req), true);
-      if (role.system) throw new AppError(409, "ROLE_SYSTEM");
+      const role = await loadCustom(c, idOf(req));
       assertVersion(ifMatch(req), role.version);
       assertWithin(p, role.permissions);
       if (b.permissions) { assertWithin(p, b.permissions); assertAudience(role.external, b.permissions); }
@@ -98,8 +103,7 @@ export async function roleRoutes(app: FastifyInstance, { db }: Pick<SecurityCont
   app.delete("/api/v1/roles/:id", { config: manage, schema: { tags, summary: "Unbenutzte eigene Rolle löschen; verlangt If-Match", params: idParams } }, async (req) => {
     const p = requirePrincipal(req);
     await db.asPrincipal(p, async (c) => {
-      const role = await load(c, idOf(req), true);
-      if (role.system) throw new AppError(409, "ROLE_SYSTEM");
+      const role = await loadCustom(c, idOf(req));
       assertVersion(ifMatch(req), role.version);
       assertWithin(p, role.permissions);
       if ((await c.query("SELECT 1 FROM membership_role WHERE role_id = $1 LIMIT 1", [role.id])).rowCount) throw new AppError(409, "IN_USE");

@@ -3,7 +3,7 @@ import { request } from "nexora/ui/service/Api";
 import PortalController from "./PortalController";
 
 const N = "/api/v1/notifications";
-interface Notice { id: string; ticketId: string | null; readAt: string | null }
+interface Notice { id: string; event: string; ticketId: string | null; readAt: string | null }
 
 /**
  * @namespace nexora.portal.controller
@@ -25,10 +25,11 @@ export default class Notifications extends PortalController {
 		await this.reload();
 	}
 	async onOpen(event: ListItemBase$PressEvent) {
-		const { id, ticketId, readAt } = event.getSource().getBindingContext("m")!.getObject() as Notice;
+		const { id, event: kind, ticketId, readAt } = event.getSource().getBindingContext("m")!.getObject() as Notice;
 		if (!readAt && !(await this.run(() => request("POST", `${N}/read`, { ids: [id] })))) return;
 		this.refreshBell();
 		if (ticketId) this.router().navTo("ticket", { id: ticketId });
+		else if (kind === "security") this.router().navTo("profile");
 		else await this.reload();
 	}
 }

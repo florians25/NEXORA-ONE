@@ -99,11 +99,11 @@ export async function securityAdminRoutes(app: FastifyInstance, { db }: Pick<Sec
     const { p, auth } = requireAuth(req);
     return db.asAuth(async (c) => {
       const sessions = (await c.query(
-        `SELECT s.id, u.display_name AS "displayName", u.email, bp.name AS "partnerName", s.user_agent, s.method, s.mfa, s.created_at AS "createdAt", s.last_seen_at AS "lastSeenAt", s.id = $2 AS current
+        `SELECT s.id, m.id AS "memberId", u.display_name AS "displayName", u.email, bp.name AS "partnerName", s.user_agent, s.method, s.mfa, s.created_at AS "createdAt", s.last_seen_at AS "lastSeenAt", s.id = $2 AS current
          FROM app_session s JOIN membership m ON m.id = s.membership_id JOIN app_user u ON u.id = s.user_id LEFT JOIN business_partner bp ON bp.id = m.partner_id AND bp.tenant_id = m.tenant_id
          WHERE m.tenant_id = $1 AND s.grant_id IS NULL AND s.${ACTIVE_SESSION.replace("last_seen_at", "s.last_seen_at")} ORDER BY s.last_seen_at DESC LIMIT 500`, [p.tenantId, auth.sessionId])).rows;
       const devices = (await c.query(
-        `SELECT g.id, u.display_name AS "displayName", u.email, g.client_id, g.device_name AS name, g.mfa, g.created_at AS "createdAt", g.last_used_at AS "lastSeenAt"
+        `SELECT g.id, m.id AS "memberId", u.display_name AS "displayName", u.email, g.client_id, g.device_name AS name, g.mfa, g.created_at AS "createdAt", g.last_used_at AS "lastSeenAt"
          FROM app_grant g JOIN membership m ON m.id = g.membership_id JOIN app_user u ON u.id = g.user_id WHERE m.tenant_id = $1 AND g.expires_at > now() ORDER BY g.last_used_at DESC LIMIT 500`, [p.tenantId])).rows;
       return { value: [
         ...sessions.map(({ user_agent: agent, ...s }) => ({ ...s, kind: "browser", device: deviceLabel(agent) })),

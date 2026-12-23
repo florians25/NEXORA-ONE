@@ -1,0 +1,13 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog id="effectDialog" title="{i18n>sec.effectTitle}" contentWidth="52rem">
+		<content>
+			<Table autoPopinMode="true" noDataText="{i18n>sec.effectNone}" ariaLabelledBy="effectLabel" items="{path: 'r>/effects', templateShareable: false}">
+				<columns><Column importance="High" width="14rem"><Text text="{i18n>user}"/></Column><Column importance="High"><Text text="{i18n>sec.gains}"/></Column><Column importance="High"><Text text="{i18n>sec.losses}"/></Column></columns>
+				<items><ColumnListItem><ObjectIdentifier title="{r>displayName}" text="{r>email}"/><ObjectStatus text="{path: 'r>gains', formatter: '.sf.permissions'}" state="{= ${r>gains}.length ? 'Success' : 'None' }"/><ObjectStatus text="{path: 'r>losses', formatter: '.sf.permissions'}" state="{= ${r>losses}.length ? 'Error' : 'None' }"/></ColumnListItem></items>
+			</Table>
+			<core:InvisibleText id="effectLabel" text="{i18n>sec.effectTitle}"/>
+		</content>
+		<beginButton><Button id="applyRole" text="{i18n>sec.roleApply}" type="Emphasized" press=".onApply" visible="{r>/editable}"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

@@ -1,10 +1,6 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<Dialog id="mfaDialog" title="{i18n>mfa}" contentWidth="28rem" class="sapUiContentPadding">
+	<Dialog id="mfaDialog" title="{= ${mfa>/step} === 'done' ? ${i18n>recoveryCodes} : ${i18n>sec.totp} }" contentWidth="28rem" class="sapUiContentPadding" afterClose=".onMfaClosed">
 		<content>
-			<VBox visible="{= ${mfa>/step} === 'password' || ${mfa>/step} === 'disable' }">
-				<Text text="{= ${mfa>/step} === 'disable' ? ${i18n>mfaDisableHint} : ${i18n>mfaPasswordHint} }" class="sapUiSmallMarginBottom"/>
-				<Label text="{i18n>password}" labelFor="mfaPassword" required="true"/><Input id="mfaPassword" type="Password" value="{mfa>/password}" submit=".onMfaNext"/>
-			</VBox>
 			<VBox visible="{= ${mfa>/step} === 'code' }">
 				<Text text="{i18n>mfaScanHint}"/>
 				<Image src="{mfa>/qrCode}" alt="{i18n>mfaQrAlt}" decorative="false" width="220px" height="220px"/>
@@ -12,12 +8,13 @@
 				<Label text="{i18n>mfaCode}" labelFor="mfaCode" required="true"/><Input id="mfaCode" value="{mfa>/code}" maxLength="10" submit=".onMfaNext" app:field="code"/>
 			</VBox>
 			<VBox visible="{= ${mfa>/step} === 'done' }">
-				<MessageStrip type="Success" text="{i18n>mfaDone}" class="sapUiSmallMarginBottom"/>
+				<MessageStrip type="Success" text="{mfa>/message}" class="sapUiSmallMarginBottom"/>
 				<TextArea value="{mfa>/codes}" editable="false" rows="10" width="100%" ariaLabelledBy="recoveryLabel"/>
 				<core:InvisibleText id="recoveryLabel" text="{i18n>recoveryCodes}"/>
+				<Button text="{i18n>sec.copyCodes}" icon="sap-icon://copy" press=".onCopyCodes" class="sapUiTinyMarginTop"/>
 			</VBox>
 		</content>
-		<beginButton><Button id="mfaNext" text="{= ${mfa>/step} === 'done' ? ${i18n>close} : ${mfa>/step} === 'disable' ? ${i18n>mfaDisable} : ${i18n>next} }" type="Emphasized" press=".onMfaNext"/></beginButton>
+		<beginButton><Button id="mfaNext" text="{= ${mfa>/step} === 'done' ? ${i18n>sec.codesKept} : ${i18n>sec.activate} }" type="Emphasized" press=".onMfaNext"/></beginButton>
 		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog" visible="{= ${mfa>/step} !== 'done' }"/></endButton>
 	</Dialog>
 </core:FragmentDefinition>
