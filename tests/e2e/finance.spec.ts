@@ -318,7 +318,7 @@ test("Buchführung einschalten, buchen und stornieren", async ({ page }) => {
   await fill(dialog(page, "Stornobuchung"), "Begründung", "Automatischer Test");
   await press(dialog(page, "Stornobuchung"), "Stornobuchung");
   await expect(dialog(page, "Stornobuchung")).toBeHidden();
-  await page.getByRole("option", { name: "Monate" }).click();
+  await page.goto("/#/finance/ledger?tab=periods"); // der Kopf ist nach dem Blättern eingeklappt
   await expect(page.getByRole("button", { name: "Abschließen" }).first()).toBeVisible();
   await accessible(page);
   expectClean(page);
