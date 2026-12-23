@@ -120,7 +120,19 @@ services:
       TRUST_PROXY: ${TRUST_PROXY-uniquelocal}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       # Ablage für Datei-Anhänge (eigenes Volume, Teil der Sicherung)
-      FILES_DIR: /data/files
+      ATTACHMENT_DIR: /data/files
+      ATTACHMENT_MAX_MB: ${ATTACHMENT_MAX_MB:-25}
+      # E-Mail, Eskalation und Postfachabruf; "off" schaltet die Hintergrundaufgaben ab
+      WORKER: ${WORKER:-on}
+      MAIL_PRIVATE_HOSTS: ${MAIL_PRIVATE_HOSTS:-false}
+      # Optional: S3-kompatibler Speicher statt des Volumes (dann nicht Teil der Sicherung) und Virenprüfung über clamd
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      CLAMD_HOST: ${CLAMD_HOST:-}
+      CLAMD_PORT: ${CLAMD_PORT:-3310}
     volumes:
       - files:/data/files
     healthcheck:

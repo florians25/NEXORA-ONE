@@ -1,0 +1,205 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Browser, type Page } from "@playwright/test";
+import { expectClean, field, heading, login, problems, unique, watch } from "./helpers.ts";
+
+watch();
+const second = async (browser: Browser) => (await browser.newContext({ locale: "de-DE" })).newPage();
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC", "base64");
+
+async function report(page: Page, title: string) {
+  await page.getByRole("button", { name: "Ticket anlegen" }).click();
+  const form = page.getByRole("dialog");
+  await expect(form.getByRole("option", { name: "Etwas funktioniert nicht" })).toBeFocused();
+  await form.getByRole("textbox", { name: "Betreff" }).fill(title);
+  await form.getByRole("textbox", { name: "Beschreibung" }).fill("Siehe Bild.");
+  await form.getByRole("button", { name: "Anlegen", exact: true }).click();
+  await expect(heading(page, title)).toBeVisible();
+}
+async function choose(page: Page, label: string, option: { name: string | RegExp; exact?: boolean }) {
+  await page.getByRole("combobox", { name: label }).focus();
+  await page.keyboard.press("F4");
+  await page.getByRole("option", option).click();
+}
+const bellOf = (page: Page) => page.locator("button[id$=main--bell]");
+const files = (page: Page) => page.getByRole("grid", { name: /^Dateien/ });
+
+test("Dateien und Glocke: Kunde hängt an, Technik wird benachrichtigt, Internes bleibt intern", async ({ page, browser }) => {
+  test.setTimeout(60_000); // wartet auf den Hintergrunddienst
+  const title = unique("Fehlermeldung am Drucker");
+  await login(page, "mara@lindental.example");
+  await report(page, title);
+
+  // Abgelehnte Datei nennt den Grund und lässt sich entfernen
+  await page.locator("[id$=filePicker] input[type=file], input[type=file][id*=filePicker]").setInputFiles({ name: "programm.exe", mimeType: "image/png", buffer: Buffer.from("MZ") });
+  await expect(page.getByText("Dieser Dateityp ist nicht erlaubt")).toBeVisible();
+  expect(problems.get(page)!.splice(0)).toEqual([expect.stringMatching(/^415 /)]);
+  await page.getByRole("button", { name: "Entfernen" }).click();
+
+  await page.locator("input[type=file][id*=pendingPicker]").setInputFiles({ name: "Foto Büro.png", mimeType: "image/png", buffer: PNG });
+  await expect(page.getByRole("list", { name: "Dateien zur Nachricht" }).getByText("Foto Büro.png")).toBeVisible();
+  await page.getByRole("textbox", { name: "Nachricht" }).fill("Hier das Foto.");
+  await page.getByRole("button", { name: "Senden" }).click();
+  await expect(files(page).getByRole("link", { name: "Foto Büro.png" })).toBeVisible();
+  await expect(files(page).getByText("Ungeprüft")).toHaveCount(1); // genau einmal übertragen
+  const url = page.url();
+
+  const tech = await second(browser);
+  await login(tech, "technik@nordlicht.example");
+  const bell = bellOf(tech);
+  await expect(async () => {
+    await tech.reload();
+    await expect(bell).toHaveAccessibleName(/\d+ ungelesen/);
+    await bell.click();
+    await expect(tech.getByRole("dialog").getByText(new RegExp(title)).first()).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 25_000 });
+  await tech.getByRole("dialog").getByText(new RegExp(title)).first().click();
+  await expect(heading(tech, title)).toBeVisible();
+  expect(tech.url()).toBe(url);
+
+  await files(tech).getByRole("link", { name: "Foto Büro.png" }).click();
+  await expect(tech.getByRole("dialog").getByRole("img", { name: "Foto Büro.png" })).toBeVisible();
+  await tech.keyboard.press("Escape");
+
+  // Ablegen mit der Maus; ohne Häkchen bleibt die Datei intern
+  const transfer = await tech.evaluateHandle(() => { const d = new DataTransfer(); d.items.add(new File(["Zählerstand 7"], "messung.txt", { type: "text/plain" })); return d; });
+  await tech.locator(".nxDropZone[id$=ticket--fileZone]").dispatchEvent("drop", { dataTransfer: transfer });
+  await expect(files(tech).getByRole("row", { name: /messung\.txt/ })).toContainText("Intern");
+  const [download] = await Promise.all([tech.waitForEvent("download"), files(tech).getByRole("link", { name: "messung.txt" }).click()]);
+  expect(download.suggestedFilename()).toBe("messung.txt");
+
+  await page.reload();
+  await expect(files(page).getByRole("link", { name: "Foto Büro.png" })).toBeVisible();
+  await expect(page.getByText("messung.txt")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Datei löschen" })).toHaveCount(0);
+
+  await files(tech).getByRole("row", { name: /messung\.txt/ }).getByRole("button", { name: "Datei löschen" }).click();
+  await tech.getByRole("alertdialog").getByRole("button", { name: "Löschen" }).click();
+  await expect(tech.getByText("messung.txt")).toHaveCount(0);
+  expectClean(page);
+});
+
+test("Benachrichtigungen: Einstellung bleibt erhalten, Filter steht in der Adresse", async ({ page }) => {
+  await login(page, "h.voss@voss-partner.example");
+  await page.goto("/#/notifications");
+  await expect(heading(page, "Benachrichtigungen")).toBeVisible();
+  await expect(page.getByText("Interne Notiz")).toHaveCount(0);
+  const box = page.getByRole("checkbox", { name: "Neue Datei: In der Anwendung" });
+  const before = await box.isChecked();
+  await Promise.all([page.waitForResponse((r) => r.url().includes("notification-preferences/ticket_file")), box.click()]);
+  await page.reload();
+  await expect(box).toBeChecked({ checked: !before });
+  await choose(page, "Anzeigen", { name: "Nur ungelesene" });
+  await expect(page).toHaveURL(/unread=true/);
+  expectClean(page);
+});
+
+test("Einstellungen: Versandart, Vorlage mit Vorschau, Eskalation, Aufgaben", async ({ page }) => {
+  // Alles nacheinander: die Einstellungen gelten für den ganzen Mandanten
+  test.setTimeout(60_000);
+  await login(page, "inhaber@suedwind.example");
+  await page.getByRole("treeitem", { name: "Kommunikation" }).click();
+  await expect(page).toHaveURL(/communication\/outgoing/);
+  const save = page.getByRole("button", { name: "Sichern" });
+  await expect(page.getByRole("combobox", { name: "Versandart" })).toBeVisible();
+  await field(page, "Absenderadresse").fill("keine-adresse");
+  await page.keyboard.press("Tab");
+  await save.click();
+  await expect(field(page, "Absenderadresse")).toHaveAttribute("aria-invalid", "true");
+  problems.get(page)!.length = 0; // die 422 ist hier erwartet
+  await choose(page, "Versandart", { name: "Nur aufzeichnen" });
+  await field(page, "Absenderadresse").fill("service@suedwind.example");
+  await page.locator("[id*=outgoingForm] input[type=password]").fill("nur-hier-sichtbar");
+  await page.keyboard.press("Tab");
+  await save.click();
+  await expect(page.getByText("E-Mails erscheinen unten in der Liste")).toBeVisible();
+  await expect(page.getByPlaceholder("Hinterlegt, zum Ändern neu eingeben")).toHaveValue("");
+  await expect(save).toBeDisabled();
+
+  await page.getByRole("tab", { name: "Vorlagen" }).click();
+  await expect(page.getByText("INC-100001 eingegangen: Drucker reagiert nicht")).toBeVisible();
+  const subject = page.getByRole("textbox", { name: "Betreff" });
+  await subject.fill("Danke für {{ticket.nummer}}");
+  await expect(page.getByText("unbekannten Platzhalter")).toBeVisible();
+  problems.get(page)!.length = 0;
+  await subject.fill("Danke für {{ticket.number}}");
+  await expect(page.getByRole("heading", { name: "Danke für INC-100001" })).toBeVisible();
+  await page.getByRole("button", { name: "Sichern" }).click();
+  await expect(page.getByText("Eigener Text")).toBeVisible();
+  await page.getByRole("button", { name: "Mitgelieferten Text wiederherstellen" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
+  await expect(page.getByText("Mitgelieferter Text")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Eskalation" }).click();
+  await page.getByRole("button", { name: "Stufe hinzufügen" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("spinbutton").fill("45");
+  await page.keyboard.press("Tab");
+  await dialog.getByRole("button", { name: "Sichern" }).click();
+  await page.getByRole("row", { name: /45 min vor der Frist/ }).click();
+  await dialog.getByRole("button", { name: "Löschen" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
+  await expect(page.getByRole("row", { name: /45 min vor der Frist/ })).toHaveCount(0);
+
+  await page.getByRole("tab", { name: "Aufgaben" }).click();
+  await expect(page.getByRole("row", { name: /Neues Ticket melden/ }).first()).toBeVisible();
+  await choose(page, "Status", { name: /^Fehlgeschlagen/ });
+  await expect(page).toHaveURL(/jobs\/?\?status=failed/);
+
+  await page.getByRole("tab", { name: "Postausgang" }).click();
+  await choose(page, "Versandart", { name: "Aus", exact: true });
+  await page.getByRole("button", { name: "Sichern" }).click();
+  await expect(page.getByText("Es werden keine E-Mails erzeugt.")).toBeVisible();
+  expectClean(page);
+});
+
+test("Technik sieht nur die Prüfablage", async ({ page }) => {
+  await login(page, "technik@nordlicht.example");
+  await page.goto("/#/communication/outgoing");
+  await expect(page).toHaveURL(/communication\/review/);
+  await expect(page.getByRole("tab")).toHaveCount(1);
+  await expect(page.getByText("Nichts zu prüfen")).toBeVisible();
+  expectClean(page);
+});
+
+const TABS = ["outgoing", "incoming", "review", "templates", "escalation", "jobs"];
+for (const scheme of ["light", "dark"] as const)
+  test(`Barrierefreiheit (axe, WCAG 2.2 AA), Kommunikation, Darstellung ${scheme}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.emulateMedia({ colorScheme: scheme });
+    const findings: string[] = [];
+    const scan = async (where: string) => {
+      await page.waitForLoadState("networkidle");
+      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+      findings.push(...violations.map((v) => `${where}: ${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`));
+    };
+    await login(page, "inhaber@suedwind.example");
+    for (const tab of TABS) {
+      await page.goto(`/#/communication/${tab}`);
+      await expect(page.locator(`[id$=tabs-content] table, [id$=tabs-content] textarea`).first()).toBeVisible();
+      await scan(tab);
+    }
+    await page.goto("/#/communication/escalation");
+    await page.getByRole("button", { name: "Stufe hinzufügen" }).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await scan("Stufe");
+    await page.keyboard.press("Escape");
+    await page.goto("/#/notifications");
+    await expect(heading(page, "Benachrichtigungen")).toBeVisible();
+    await scan("Benachrichtigungen");
+    await bellOf(page).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await scan("Glocke");
+    expect(findings).toEqual([]);
+  });
+
+test("Smartphone: Kommunikation, Benachrichtigungen und Dateien ohne waagerechtes Scrollen", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page, "inhaber@suedwind.example");
+  for (const [hash, title] of [["communication/outgoing", "Kommunikation"], ["communication/templates", "Kommunikation"], ["communication/jobs", "Kommunikation"], ["notifications", "Benachrichtigungen"]] as const) {
+    await page.goto(`/#/${hash}`);
+    await expect(heading(page, title)).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
+  expectClean(page);
+});

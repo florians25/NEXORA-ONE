@@ -1,0 +1,46 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:u="sap.ui.unified">
+	<VBox id="fileZone" renderType="Bare" class="nxStack nxDropZone">
+		<FlexBox wrap="Wrap" alignItems="Center" class="nxDropHint" visible="{files>/canUpload}">
+			<u:FileUploader id="filePicker" buttonOnly="true" multiple="true" sameFilenameAllowed="true" icon="sap-icon://attachment" iconOnly="false" buttonText="{i18n>comm.chooseFiles}" change=".files.onPick"/>
+			<Text text="{i18n>comm.dropHint}" class="sapUiSmallMarginBeginEnd"/>
+			<CheckBox id="shareFiles" text="{i18n>comm.shareFiles}" selected="{files>/share}" visible="{files>/internal}"/>
+		</FlexBox>
+		<List id="uploads" items="{path: 'files>/uploads', templateShareable: false}" visible="{= ${files>/uploads}.length > 0 }" headerText="{i18n>comm.uploads}">
+			<CustomListItem><HBox alignItems="Center" class="sapUiSmallMargin">
+				<VBox class="nxGrow"><Text text="{files>name}" wrapping="false"/>
+					<ProgressIndicator percentValue="{files>percent}" displayValue="{files>percent} %" visible="{= !${files>error} }" tooltip="{files>name}" ariaLabelledBy="uploadLabel"/>
+					<ObjectStatus text="{files>error}" state="Error" visible="{= !!${files>error} }"/></VBox>
+				<Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>comm.retry}" press=".files.onRetry" visible="{= !!${files>error} }"/>
+				<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>comm.remove}" press=".files.onRemoveUpload" visible="{= !!${files>error} }"/>
+			</HBox></CustomListItem>
+		</List>
+		<core:InvisibleText id="uploadLabel" text="{i18n>comm.uploads}"/>
+		<Table id="fileTable" items="{path: 'files>/value', templateShareable: false}" autoPopinMode="true" busy="{files>/loading}" noDataText="{i18n>comm.noFiles}" ariaLabelledBy="fileTableTitle">
+			<headerToolbar><Toolbar><Title id="fileTableTitle" text="{i18n>comm.files} ({= ${files>/value}.length })" level="H3"/></Toolbar></headerToolbar>
+			<columns>
+				<Column importance="High"><Text text="{i18n>comm.file}"/></Column>
+				<Column importance="Medium" width="11rem"><Text text="{i18n>comm.uploadedBy}"/></Column>
+				<Column importance="Low" width="7rem" visible="{files>/internal}"><Text text="{i18n>col.visibility}"/></Column>
+				<Column importance="Low" width="9rem"><Text text="{i18n>comm.scan}"/></Column>
+				<Column importance="High" width="6rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
+			</columns>
+			<items><ColumnListItem vAlign="Middle">
+				<HBox alignItems="Center">
+					<Image src="{parts: ['files>id', 'files>mimeType', 'files>scanStatus', 'files>size'], formatter: '.files.formatter.thumbnail'}" visible="{= !!${parts: ['files>id', 'files>mimeType', 'files>scanStatus', 'files>size'], formatter: '.files.formatter.thumbnail'} }"
+						decorative="true" lazyLoading="true" width="2.5rem" height="2.5rem" densityAware="false" class="nxThumb"/>
+					<core:Icon src="{path: 'files>mimeType', formatter: '.files.formatter.fileIcon'}" visible="{= !${parts: ['files>id', 'files>mimeType', 'files>scanStatus', 'files>size'], formatter: '.files.formatter.thumbnail'} }" decorative="true" size="1.5rem" width="2.5rem"/>
+					<VBox class="sapUiTinyMarginBegin">
+						<Link text="{files>fileName}" wrapping="true" href="/api/v1/attachments/{files>id}/content" target="_blank" press=".files.onPreview" visible="{path: 'files>scanStatus', formatter: '.files.formatter.downloadable'}"/>
+						<Text text="{files>fileName}" visible="{= !${path: 'files>scanStatus', formatter: '.files.formatter.downloadable'} }"/>
+						<Text text="{path: 'files>size', formatter: '.files.formatter.size'}" class="nxMuted"/>
+					</VBox>
+				</HBox>
+				<VBox><Text text="{files>uploadedByName}"/><Text text="{path: 'files>createdAt', formatter: '.formatter.dateTime'}" class="nxMuted"/></VBox>
+				<ObjectStatus text="{= ${files>visibility} === 'internal' ? ${i18n>comm.internal} : ${i18n>comm.public} }" state="{= ${files>visibility} === 'internal' ? 'Warning' : 'None' }"/>
+				<ObjectStatus text="{path: 'files>scanStatus', formatter: '.files.formatter.scanText'}" state="{path: 'files>scanStatus', formatter: '.files.formatter.scanState'}"/>
+				<HBox justifyContent="End"><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>comm.deleteFile}" press=".files.onDelete" visible="{files>/canDelete}"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+		<Text text="{i18n>comm.scanHint}" visible="{= ${files>/value}.length > 0 &amp;&amp; !${files>/scanning} }" class="nxMuted"/>
+	</VBox>
+</core:FragmentDefinition>

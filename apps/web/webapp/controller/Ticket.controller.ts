@@ -20,6 +20,7 @@ import type { Ticket as TicketData } from "../model/types";
 import { ApiError, request } from "../service/Api";
 import { type Draft, readDraft, writeDraft } from "../service/drafts";
 import TicketActions from "./TicketActions";
+import TicketAttachments from "./TicketAttachments";
 import TicketExtras from "./TicketExtras";
 
 const O = "/odata/v4";
@@ -36,6 +37,7 @@ type Loaded = TicketData & { state: string; events: Entry[]; all: Entry[]; show:
  * @namespace nexora.web.controller
  */
 export default class Ticket extends TicketActions {
+	files = new TicketAttachments(this);
 	private ticketId = "";
 	private extras = new TicketExtras(this, () => this.ticketChanged());
 	private help: Promise<Popover> | undefined;
@@ -46,6 +48,7 @@ export default class Ticket extends TicketActions {
 		this.setJson("reply", EMPTY());
 		this.setJson("change", {});
 		this.setJson("picker", { value: [] });
+		this.files.init();
 		for (const route of ["ticket", "ticketSplit"])
 			this.router().getRoute(route)!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 				const { id } = event.getParameter("arguments") as { id: string };
@@ -90,6 +93,7 @@ export default class Ticket extends TicketActions {
 			});
 			this.onShow();
 			void this.extras.load(id);
+			void this.files.load(id, { canUpload: !final && this.may("ticket.create"), canDelete: this.may("ticket.write"), internal });
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("t").setData({ state: "missing" });
 			else this.showError(e);
@@ -184,7 +188,10 @@ export default class Ticket extends TicketActions {
 		const id = this.ticketId;
 		const reply = { ...(this.json("reply").getData() as Draft) };
 		if (!reply.Body.trim() || !this.json("t").getProperty("/canReply")) return;
-		if (!(await this.act(id, () => request("POST", `${O}/Tickets(${id})/Messages`, reply)))) return;
+		if (!(await this.act(id, async () => {
+			const { ID } = await request<{ ID: string }>("POST", `${O}/Tickets(${id})/Messages`, reply);
+			if (id === this.ticketId) this.files.sendPending(ID, reply.Visibility);
+		}))) return;
 		writeDraft(this.session().id, id, EMPTY());
 		if (id === this.ticketId) this.json("reply").setProperty("/Body", "");
 		await this.ticketChanged();

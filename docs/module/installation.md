@@ -15,7 +15,7 @@ Keine neuen Tabellen oder Migrationen. `GET /api/v1/version` nur angemeldet (all
   Zwischendatenbank; der vorherige Stand bleibt als `nexora_vorher`.
 - Der mitgelieferte Proxy wird über `PROXY_REPLICAS=0` abgeschaltet, nicht über ein Profil, damit bestehende
   Aufrufe von `docker compose up` ihn weiterhin starten.
-- Anhänge: Volume `files` unter `/data/files` (`FILES_DIR`), Teil der Sicherung.
+- Anhänge: Volume `files` unter `/data/files` (in der Anwendung `ATTACHMENT_DIR`), Teil der Sicherung.
 
 ## Was fehlt
 - Kein veröffentlichtes Abbild; Release-Workflow ist nicht ausgeführt. arm64 nicht gebaut.

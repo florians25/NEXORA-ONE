@@ -76,6 +76,7 @@ location / {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
+    client_max_body_size 30m;   # etwas mehr als ATTACHMENT_MAX_MB
 }
 ```
 
@@ -144,6 +145,19 @@ Restore mindestens vierteljährlich auf einem Testrechner üben (wie beim Umzug)
 
 `git pull`, dann einmal `./nexora install`. `infra/.env`, Passwörter und Daten bleiben; vorher wird gesichert.
 Tägliche Sicherung dabei abschalten: `./nexora install --no-autobackup`.
+
+## E-Mail und Anhänge
+
+- **E-Mail** richtet der Inhaber in der Anwendung unter „Kommunikation“ ein (SMTP und IMAP mit Benutzer und Kennwort).
+  Vorher wird nichts versendet. Die Firewall des Servers muss ausgehend Port 465 oder 587 und 993 erlauben.
+  Nach einem Wechsel der Domain die Einstellungen dort neu sichern: bis dahin ruhen Versand und Abruf. So
+  verschickt auch eine Testkopie der Datenbank unter anderer Adresse nichts.
+- **Anhänge** liegen im Volume `files` und sind Teil der Sicherung. Größte Datei: `ATTACHMENT_MAX_MB` (Standard 25).
+- **S3-Speicher** (optional): `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`. Diese Dateien
+  sichert `./nexora backup` **nicht**; das übernimmt dann der Speicheranbieter.
+- **Virenprüfung** (optional): `CLAMD_HOST` und `CLAMD_PORT` eines eigenen clamd. Ohne sie gelten Dateien als ungeprüft.
+
+Alle Werte kommen in `infra/.env`, danach `./nexora start`.
 
 ## Fertige Abbilder
 

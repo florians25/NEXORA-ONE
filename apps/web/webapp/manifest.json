@@ -55,7 +55,9 @@
         { "name": "users", "pattern": "users", "target": "users" },
         { "name": "tenant", "pattern": "company", "target": "tenant" },
         { "name": "audit", "pattern": "audit", "target": "audit" },
-        { "name": "profile", "pattern": "profile", "target": "profile" }
+        { "name": "profile", "pattern": "profile", "target": "profile" },
+        { "name": "notifications", "pattern": "notifications:?query:", "target": "notifications" },
+        { "name": "communication", "pattern": "communication/:tab::?query:", "target": "communication" }
       ],
       "targets": {
         "main": { "id": "main", "name": "Main", "controlId": "root" },
@@ -81,6 +83,8 @@
         "tenant": { "id": "tenant", "name": "Tenant", "parent": "main", "controlId": "pages" },
         "audit": { "id": "audit", "name": "Audit", "parent": "main", "controlId": "pages" },
         "profile": { "id": "profile", "name": "Profile", "parent": "main", "controlId": "pages" },
+        "notifications": { "id": "notifications", "name": "Notifications", "parent": "main", "controlId": "pages" },
+        "communication": { "id": "communication", "name": "Communication", "parent": "main", "controlId": "pages" },
         "login": { "id": "login", "name": "Login", "controlId": "root" },
         "invite": { "id": "invite", "name": "Invite", "controlId": "root" },
         "notFound": { "id": "notFound", "name": "NotFound", "parent": "main", "controlId": "pages" }

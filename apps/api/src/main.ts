@@ -3,6 +3,8 @@ import { loadConfig } from "./config.ts";
 import { Database } from "./db.ts";
 import { assertSchemaMatches } from "./schema.ts";
 import { buildInfo } from "./version.ts";
+import { createWorker } from "./modules/communication/index.ts";
+import { model } from "./modules/model.ts";
 
 const config = loadConfig();
 const db = new Database(config.databaseUrl);
@@ -12,11 +14,14 @@ await assertSchemaMatches(db.pool).catch((error: Error) => {
   process.exit(1);
 });
 const app = await buildApp(config, db);
+const worker = createWorker(db, config, model, app.log);
 for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.once(signal, async () => {
     await app.close();
+    await worker.stop(); // laufende Aufgaben beenden, bevor die Datenbank schließt
     await db.pool.end();
     process.exit(0);
   });
 app.log.info(buildInfo, "Nexora One startet");
 await app.listen({ host: config.host, port: config.port });
+if (config.worker !== false) worker.start();

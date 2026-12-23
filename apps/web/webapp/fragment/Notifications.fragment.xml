@@ -1,0 +1,14 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<ResponsivePopover id="noticePopover" placement="Bottom" contentWidth="26rem" title="{i18n>comm.notifications}">
+		<content>
+			<NotificationList id="noticeList" items="{path: 'notices>/value', templateShareable: false}" busy="{notices>/loading}" busyIndicatorDelay="300" noDataText="{i18n>comm.noNotifications}" ariaLabelledBy="noticeListLabel">
+				<NotificationListItem press=".notifications.onPress" showCloseButton="false" unread="{= !${notices>readAt} }" truncate="true"
+					title="{path: 'notices>data', formatter: '.notifications.formatter.noticeTitle'}" description="{parts: ['notices>event', 'notices>data', 'notices>createdAt'], formatter: '.notifications.formatter.noticeLine'}"
+				 priority="{= ${notices>event} === 'sla_escalation' ? 'High' : 'None' }"/>
+			</NotificationList>
+			<core:InvisibleText id="noticeListLabel" text="{i18n>comm.notifications}"/>
+		</content>
+		<beginButton><Button id="noticeReadAll" text="{i18n>comm.readAll}" enabled="{= ${notices>/unread} > 0 }" press=".notifications.onReadAll"/></beginButton>
+		<endButton><Button id="noticeAll" text="{i18n>comm.showAll}" press=".notifications.onShowAll"/></endButton>
+	</ResponsivePopover>
+</core:FragmentDefinition>

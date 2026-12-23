@@ -11,6 +11,7 @@ import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import { request } from "../service/Api";
 import { clearDrafts } from "../service/drafts";
 import BaseController from "./BaseController";
+import NotificationCenter from "./NotificationCenter";
 
 /** Eintrag der Seitennavigation, zu dem eine Detailseite gehört. */
 const PARENT: Record<string, string> = {
@@ -25,6 +26,7 @@ const PARENT: Record<string, string> = {
 	orders: "catalog",
 	catalogManage: "catalog",
 	catalogEdit: "catalog",
+	notifications: "",
 	profile: ""
 };
 
@@ -32,11 +34,13 @@ const PARENT: Record<string, string> = {
  * @namespace nexora.web.controller
  */
 export default class Main extends BaseController {
+	notifications = new NotificationCenter(this);
 	private searchTimer: ReturnType<typeof setTimeout>;
 	private menu: Promise<Menu> | undefined;
 
 	onInit() {
 		this.setJson("search", { value: [] });
+		this.notifications.start();
 		const page = this.byId("toolPage") as ToolPage;
 		const narrow = window.matchMedia("(max-width: 700px)");
 		const layout = this.setJson("layout", { narrow: narrow.matches });
@@ -45,6 +49,7 @@ export default class Main extends BaseController {
 		this.router().attachRouteMatched((event: Router$RouteMatchedEvent) => {
 			const route = event.getParameter("name");
 			(this.byId("sideNav") as SideNavigation).setSelectedKey(PARENT[route!] ?? route!);
+			if (PARENT[route!] === "") (this.byId("sideNav") as SideNavigation).setSelectedItem(null as unknown as string);
 			if (narrow.matches) page.setSideExpanded(false);
 		});
 	}

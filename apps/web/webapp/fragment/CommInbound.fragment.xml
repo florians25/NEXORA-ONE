@@ -1,0 +1,22 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+	<Dialog id="inboundDialog" title="{in>/subject}" contentWidth="42rem" draggable="true" resizable="true">
+		<content>
+			<MessageStrip type="Warning" showIcon="true" text="{path: 'in>/reason', formatter: '.comm.reason'}" class="sapUiSmallMargin"/>
+			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="3" labelSpanS="12">
+				<Label text="{i18n>comm.sender}"/><Text text="{parts: ['in>/fromName', 'in>/from'], formatter: '.comm.person'}"/>
+				<Label text="{i18n>col.received_at}"/><Text text="{path: 'in>/receivedAt', formatter: '.formatter.dateTime'}"/>
+				<Label text="{i18n>comm.files}" visible="{= ${in>/attachmentCount} > 0 }"/><Text text="{in>/attachmentCount}" visible="{= ${in>/attachmentCount} > 0 }"/>
+				<Label text="{i18n>message}"/><Text text="{= ${in>/body} || '–' }" renderWhitespace="true"/>
+				<core:Title text="{i18n>comm.assign}"/>
+				<Label text="{i18n>customer}" required="true"/><ComboBox id="inboundPartner" selectedKey="{in>/partnerId}" change=".onInboundPartner" items="{path: 'in>/partners', templateShareable: false}" placeholder="{i18n>comm.choosePartner}"><core:Item key="{in>ID}" text="{in>Name}"/></ComboBox>
+				<Label text="{i18n>comm.target}"/><Select id="inboundTicket" selectedKey="{in>/target}" items="{path: 'in>/tickets', templateShareable: false}" enabled="{= !!${in>/partnerId} }"><core:Item key="{in>key}" text="{in>text}"/></Select>
+				<Label text="{i18n>contact}" visible="{in>/mayContact}"/><CheckBox text="{i18n>comm.createContact}" selected="{in>/createContact}" visible="{in>/mayContact}" wrapping="true"/>
+			</form:SimpleForm>
+		</content>
+		<buttons>
+			<Button id="acceptInbound" text="{i18n>comm.accept}" type="Emphasized" enabled="{= !!${in>/partnerId} }" press=".onAcceptInbound"/>
+			<Button id="discardInbound" text="{i18n>comm.discard}" type="Reject" press=".onDiscardInbound"/>
+			<Button text="{i18n>close}" press=".onCloseDialog"/>
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

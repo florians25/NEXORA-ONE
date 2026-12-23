@@ -4,6 +4,7 @@ import type { Config } from "../config.ts";
 import { audit, type Client, type Database, type Principal } from "../db.ts";
 import { AppError, assertValid } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
+import { queueAccountLink } from "./communication/mail.ts";
 import { addMembership, issueInvite } from "./provisioning.ts";
 
 const uuid = { type: "string", format: "uuid" } as const;
@@ -76,7 +77,8 @@ export async function adminPlugin(app: FastifyInstance, { db, config }: { db: Da
       await assertRoles(c, p, b.roleIds);
       const { rows } = await c.query("INSERT INTO app_user (email, display_name) VALUES ($1,$2) RETURNING id", [email, b.displayName.trim()]);
       const id = await addMembership(c, p.tenantId, rows[0].id, b.roleIds, b.partnerId ?? null);
-      return { id, inviteUrl: inviteUrl(await issueInvite(c, rows[0].id, p.tenantId)) };
+      const url = inviteUrl(await issueInvite(c, rows[0].id, p.tenantId));
+      return { id, inviteUrl: url, emailed: await queueAccountLink(c, config, p.tenantId, rows[0].id, url) };
     }, p);
     return reply.code(201).send(result);
   });
@@ -120,7 +122,8 @@ export async function adminPlugin(app: FastifyInstance, { db, config }: { db: Da
       const others = await c.query("SELECT 1 FROM membership WHERE user_id = $1 AND tenant_id <> $2", [member.user_id, p.tenantId]);
       if (others.rowCount) throw new AppError(409, "USER_SHARED");
       await audit(c, p.tenantId, p.userId, "invite_issued", "app_user", member.user_id);
-      return { inviteUrl: inviteUrl(await issueInvite(c, member.user_id, p.tenantId)) };
+      const url = inviteUrl(await issueInvite(c, member.user_id, p.tenantId));
+      return { inviteUrl: url, emailed: await queueAccountLink(c, config, p.tenantId, member.user_id, url) };
     }, p);
   });
 

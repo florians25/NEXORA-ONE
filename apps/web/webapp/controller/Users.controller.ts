@@ -51,17 +51,17 @@ export default class Users extends BaseController {
 		const e = this.json("edit").getData() as User & { isNew: boolean; external: boolean; roleIds: string[] };
 		const dialog = this.byId("userDialog") as Dialog;
 		if (!e.roleIds.length || (e.isNew && e.external && !e.partnerId)) { MessageBox.error(this.text(e.roleIds.length ? "customerRequired" : "roleRequired")); return; }
-		let url: string | undefined;
+		let link: { inviteUrl: string; emailed: boolean } | undefined;
 		const ok = await this.run(async () => {
 			if (e.isNew) {
-				url = (await request<{ inviteUrl: string }>("POST", "/api/v1/users", {
+				link = await request<{ inviteUrl: string; emailed: boolean }>("POST", "/api/v1/users", {
 					email: e.email, displayName: e.displayName, roleIds: e.roleIds, ...(e.external ? { partnerId: e.partnerId } : {})
-				})).inviteUrl;
+				});
 			} else await request("PATCH", `/api/v1/users/${e.id}`, { version: e.version, active: e.active, roleIds: e.roleIds });
 		}, dialog);
 		if (!ok) return;
 		dialog.close();
-		if (url) this.showLink(url); else MessageToast.show(this.text("saved"));
+		if (link) this.showLink(link); else MessageToast.show(this.text("saved"));
 		void this.load();
 	}
 	onReset() {
@@ -69,15 +69,15 @@ export default class Users extends BaseController {
 		MessageBox.confirm(this.text("resetConfirm", [e.displayName]), {
 			onClose: async (action: string | null) => {
 				if (action !== (MessageBox.Action.OK as string)) return;
-				let url = "";
-				if (await this.run(async () => { url = (await request<{ inviteUrl: string }>("POST", `/api/v1/users/${e.id}/invite`)).inviteUrl; })) {
+				let link: { inviteUrl: string; emailed: boolean };
+				if (await this.run(async () => { link = await request("POST", `/api/v1/users/${e.id}/invite`); })) {
 					(this.byId("userDialog") as Dialog).close();
-					this.showLink(url);
+					this.showLink(link!);
 				}
 			}
 		});
 	}
-	private showLink(url: string) { this.json("link").setData({ url }); void this.openDialog("InviteLink"); }
+	private showLink(link: { inviteUrl: string; emailed: boolean }) { this.json("link").setData({ url: link.inviteUrl, emailed: link.emailed }); void this.openDialog("InviteLink"); }
 	async onCopyLink() {
 		try {
 			await navigator.clipboard.writeText(this.json("link").getProperty("/url") as string);

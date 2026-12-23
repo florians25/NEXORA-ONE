@@ -21,6 +21,10 @@
 				<Text text="{session>/tenant/name}" class="nxTenant" visible="{= !${layout>/narrow} }" wrapping="false">
 					<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
 				</Text>
+				<Button id="bell" icon="sap-icon://bell" type="Transparent" press=".notifications.onOpen" tooltip="{path: 'notices>/unread', formatter: '.notifications.formatter.bellLabel'}" ariaHasPopup="Dialog">
+					<customData><BadgeCustomData key="badge" value="{= '' + ${notices>/unread} }" visible="{= ${notices>/unread} > 0 }"/></customData>
+					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+				</Button>
 				<Button id="user" icon="sap-icon://customer" type="Transparent" press=".onUserMenu" tooltip="{i18n>userMenu}" ariaHasPopup="Menu">
 					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
 				</Button>
@@ -41,6 +45,7 @@
 						<tnt:NavigationListItem key="users" text="{i18n>users}" icon="sap-icon://group" visible="{= !!${session>/can/user_manage} }"/>
 						<tnt:NavigationListItem key="tenant" text="{i18n>company}" icon="sap-icon://factory" visible="{= !!${session>/can/tenant_read} }"/>
 						<tnt:NavigationListItem key="service" text="{i18n>serviceSettings}" icon="sap-icon://action-settings" visible="{= !!${session>/can/tenant_write} }"/>
+						<tnt:NavigationListItem key="communication" text="{i18n>comm.title}" icon="sap-icon://email" visible="{= !!${session>/can/tenant_write} || !!${session>/can/ticket_write} }"/>
 						<tnt:NavigationListItem key="audit" text="{i18n>audit}" icon="sap-icon://history" visible="{= !!${session>/can/audit_read} }"/>
 					</tnt:NavigationList>
 				</tnt:fixedItem>

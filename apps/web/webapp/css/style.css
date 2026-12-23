@@ -3,6 +3,8 @@
 .nxHeader .nxBrand.sapMText { color: #f8fafc; font-weight: 700; letter-spacing: 0.06em; }
 .nxHeader .nxTenant.sapMText { color: #cbd5e1; }
 .nxHeader .sapMBtn .sapMBtnInner, .nxHeader .sapMBtn .sapMBtnInner .sapUiIcon { color: #f8fafc !important; }
+.nxHeader.nxHeader .sapMBtn:focus > .sapMBtnInner { background: #1f2937 !important; outline: 2px solid #f8fafc; outline-offset: -1px; }
+.nxHeader.nxHeader .sapMBtn .sapMBtnInner.sapMBtnActive { background: #1f2937 !important; border-color: #334155; }
 .nxHeader .sapMBtn .sapMBtnInner:hover { background: #1f2937; border-color: #334155; }
 
 .nxAuth { background: #111827; }
@@ -153,3 +155,11 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .nxDiff[data-diff="added"] { background: var(--sapSuccessBackground, #ebf5ea); }
 .nxDiff[data-diff="removed"] { background: var(--sapErrorBackground, #ffebeb); }
 .nxSearch { max-width: 85vw; }
+/* Kommunikation: Ablagefläche für Dateien, Vorlagen */
+.nxDropZone { border: 1px dashed transparent; border-radius: 0.75rem; }
+.nxDropHint { border: 1px dashed var(--sapField_BorderColor, #89919a); border-radius: 0.75rem; padding: 0.5rem 0.75rem; }
+.nxDropActive, .nxDropActive .nxDropHint { border-color: var(--sapField_Focus_BorderColor, #0032a5); background: var(--sapField_Hover_Background, transparent); }
+.nxGrow { flex: 1 1 auto; min-width: 0; }
+.nxThumb.sapMImg { object-fit: cover; border-radius: 0.25rem; flex: none; }
+.nxMailPreview { border: 1px solid var(--sapGroup_ContentBorderColor, #d9d9d9); border-radius: 0.75rem; padding: 1rem; box-sizing: border-box; overflow-wrap: anywhere; }
+.nxFormActions > .sapMFlexItem { margin: 0 0.5rem 0.5rem 0; }

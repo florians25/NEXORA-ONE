@@ -1,0 +1,42 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<VBox renderType="Bare" class="nxStack sapUiSmallMarginTop">
+		<MessageStrip type="Information" showIcon="true" text="{i18n>comm.inboundHint}"/>
+		<MessageStrip type="Error" showIcon="true" text="{i18n>comm.fetchFailed}: {s>/fetch/lastError}" visible="{= !!${s>/inboundEnabled} &amp;&amp; !!${s>/fetch/lastError} }"/>
+		<Text text="{i18n>comm.lastFetch}: {path: 's>/fetch/finishedAt', formatter: '.formatter.dateTime'}" visible="{= !!${s>/inboundEnabled} &amp;&amp; ${s>/fetch/status} === 'done' &amp;&amp; !${s>/fetch/lastError} }"/>
+		<form:SimpleForm id="incomingForm" editable="true" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2">
+			<core:Title text="{i18n>comm.receiving}"/>
+			<Label text="{i18n>col.inbound_enabled}"/><CheckBox text="{i18n>comm.inboundEnabled}" selected="{s>/inboundEnabled}"/>
+			<Label text="{i18n>col.inbound_address}" required="{s>/inboundEnabled}"/><Input type="Email" value="{s>/inboundAddress}" maxLength="254" app:field="inboundAddress" placeholder="support@example.com"/>
+			<Label text="{i18n>col.plus_addressing}"/><CheckBox text="{i18n>comm.plusHint}" selected="{s>/plusAddressing}" wrapping="true"/>
+			<Label text="{i18n>col.auto_create}"/><CheckBox text="{i18n>comm.autoCreateHint}" selected="{s>/autoCreate}" wrapping="true"/>
+			<Label id="authLabel" text="{i18n>col.trusted_authserv}"/><VBox><Input ariaLabelledBy="authLabel" value="{s>/trustedAuthserv}" maxLength="253" app:field="trustedAuthserv" placeholder="mx.example.com" ariaDescribedBy="authHint"/><Text id="authHint" text="{i18n>comm.authHint}" class="nxMuted"/></VBox>
+			<core:Title text="{i18n>comm.imap}"/>
+			<Label text="{i18n>comm.server}" required="{s>/inboundEnabled}"/><Input value="{s>/imapHost}" maxLength="253" app:field="imapHost" placeholder="imap.example.com"/>
+			<Label text="{i18n>comm.security}"/><Select selectedKey="{s>/imapSecurity}" change=".onImapSecurity"><core:Item key="tls" text="TLS"/><core:Item key="starttls" text="STARTTLS"/><core:Item key="none" text="{i18n>comm.security.none}"/></Select>
+			<Label text="{i18n>comm.port}"/><Input type="Number" value="{s>/imapPort}" width="8rem" app:field="imapPort"/>
+			<Label text="{i18n>comm.loginName}" required="{s>/inboundEnabled}"/><Input value="{s>/imapUser}" maxLength="254" app:field="imapUser"/>
+			<Label id="imapPasswordLabel" text="{i18n>password}"/><VBox><Input ariaLabelledBy="imapPasswordLabel" type="Password" value="{s>/imapPassword}" maxLength="500" app:field="imapPassword" autocomplete="false" editable="{= !${s>/imapClear} }" placeholder="{= ${s>/imapPasswordSet} ? ${i18n>comm.passwordSet} : '' }"/><CheckBox text="{i18n>comm.passwordClear}" selected="{s>/imapClear}" visible="{= !!${s>/imapPasswordSet} }"/></VBox>
+			<Label text="{i18n>col.imap_folder}" required="{s>/inboundEnabled}"/><Input value="{s>/imapFolder}" maxLength="200" app:field="imapFolder"/>
+			<Label text="{i18n>col.poll_minutes}"/><StepInput value="{s>/pollMinutes}" min="1" max="60" width="8rem"/>
+		</form:SimpleForm>
+		<FlexBox wrap="Wrap" class="nxFormActions">
+			<Button id="saveIncoming" text="{i18n>save}" type="Emphasized" enabled="{c>/dirty}" press=".onSaveSettings"/>
+			<Button id="revertIncoming" text="{i18n>comm.revert}" enabled="{c>/dirty}" press=".onRevert"/>
+			<Button id="testImap" text="{i18n>comm.test}" enabled="{= !${c>/dirty} &amp;&amp; !!${s>/imapHost} }" press=".onTestImap"/>
+		</FlexBox>
+		<Table id="inbound" items="{path: 'c>/inbound', templateShareable: false}" growing="true" growingThreshold="25" autoPopinMode="true" noDataText="{i18n>comm.noInbound}" ariaLabelledBy="inboundTitle">
+			<headerToolbar><OverflowToolbar><Title id="inboundTitle" text="{i18n>comm.inbound} ({= ${c>/inbound}.length })" level="H2"/><ToolbarSpacer/>
+				<SearchField id="inboundSearch" width="14rem" value="{c>/q}" search=".onSearch" placeholder="{i18n>search}"/>
+				<Select id="inboundStatus" selectedKey="{c>/status}" change=".onStatus" ariaLabelledBy="inboundStatusLabel"><core:Item key="" text="{i18n>comm.allStatus}"/><core:Item key="accepted" text="{i18n>comm.inboundStatus.accepted}"/><core:Item key="review" text="{i18n>comm.inboundStatus.review}"/><core:Item key="ignored" text="{i18n>comm.inboundStatus.ignored}"/><core:Item key="discarded" text="{i18n>comm.inboundStatus.discarded}"/></Select>
+				<Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>comm.refresh}" press=".onRefresh"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>comm.sender}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>customer}"/></Column><Column importance="High" width="14rem"><Text text="{i18n>status}"/></Column><Column importance="Low" width="11rem"><Text text="{i18n>col.received_at}"/></Column></columns>
+			<items><ColumnListItem type="{= ${c>status} === 'review' || ${c>ticketId} ? 'Navigation' : 'Inactive' }" press=".onOpenInbound">
+				<ObjectIdentifier title="{c>subject}" text="{parts: ['c>fromName', 'c>from'], formatter: '.comm.person'}"/>
+				<Text text="{c>partnerName}"/>
+				<VBox><ObjectStatus text="{path: 'c>status', formatter: '.comm.inboundStatus'}" state="{path: 'c>status', formatter: '.comm.inboundState'}"/><Text text="{= ${c>ticketNumber} || ${path: 'c>reason', formatter: '.comm.reason'} }" class="nxMuted"/></VBox>
+				<Text text="{path: 'c>receivedAt', formatter: '.formatter.dateTime'}"/>
+			</ColumnListItem></items>
+		</Table>
+		<core:InvisibleText id="inboundStatusLabel" text="{i18n>status}"/>
+	</VBox>
+</core:FragmentDefinition>

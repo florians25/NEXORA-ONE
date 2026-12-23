@@ -6,3 +6,4 @@ export * from "./cmdb.ts";
 export * from "./csv.ts";
 export * from "./markdown.ts";
 export * from "./catalog.ts";
+export * from "./communication.ts";

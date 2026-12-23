@@ -13,3 +13,4 @@ infra/backups/
 .claude/worktrees/
 infra/.nexora.lock
 infra/compose.override.yaml
+/data/
