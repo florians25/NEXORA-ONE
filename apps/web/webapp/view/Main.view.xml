@@ -48,6 +48,18 @@
 					<tnt:NavigationListItem key="myday" text="{i18n>myday}" icon="sap-icon://person-placeholder" visible="{= !!${session>/can/time_track} }"/>
 					<tnt:NavigationListItem key="dispatch" text="{i18n>dispatch}" icon="sap-icon://appointment-2" visible="{= !!${session>/can/order_internal} }"/>
 					<tnt:NavigationListItem key="times" text="{i18n>times}" icon="sap-icon://time-entry-request" visible="{= !!${session>/can/time_track} || !!${session>/can/time_read} }"/>
+					<tnt:NavigationListItem text="{i18n>fin.title}" icon="sap-icon://money-bills" selectable="false" expanded="false" visible="{= !!${session>/can/finance_read} || !!${session>/can/invoice_internal} || !!${session>/can/purchase_read} }">
+						<tnt:NavigationListItem key="finOverview" text="{i18n>fin.overview}" visible="{= !!${session>/can/finance_read} }"/>
+						<tnt:NavigationListItem key="finInvoices" text="{i18n>fin.invoices}" visible="{= !!${session>/can/invoice_internal} }"/>
+						<tnt:NavigationListItem key="finBillables" text="{i18n>fin.billables}" visible="{= !!${session>/can/invoice_internal} }"/>
+						<tnt:NavigationListItem key="finOpenItems" text="{i18n>fin.openItems}" visible="{= !!${session>/can/finance_read} }"/>
+						<tnt:NavigationListItem key="finBank" text="{i18n>fin.bank}" visible="{= !!${session>/can/finance_read} }"/>
+						<tnt:NavigationListItem key="finPaymentRuns" text="{i18n>fin.paymentRuns}" visible="{= !!${session>/can/finance_read} }"/>
+						<tnt:NavigationListItem key="finDunning" text="{i18n>fin.dunning}" visible="{= !!${session>/can/finance_read} }"/>
+						<tnt:NavigationListItem key="finInbound" text="{i18n>fin.inboundTitle}" visible="{= !!${session>/can/purchase_read} }"/>
+						<tnt:NavigationListItem key="finLedger" text="{i18n>fin.ledger}" visible="{= !!${session>/can/finance_read} }"/>
+						<tnt:NavigationListItem key="finSettings" text="{i18n>fin.settings}" visible="{= !!${session>/can/finance_read} }"/>
+					</tnt:NavigationListItem>
 				</tnt:NavigationList>
 				<tnt:fixedItem>
 					<tnt:NavigationList>

@@ -1,0 +1,82 @@
+<mvc:View controllerName="nexora.web.controller.FinSettings" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>fin.settings}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content>
+			<IconTabBar id="tabs" selectedKey="{s>/tab}" select=".onTab" expandable="false" busy="{s>/loading}" busyIndicatorDelay="400"><items>
+				<IconTabFilter key="release" text="{i18n>fin.tab.release}">
+					<VBox renderType="Bare" class="nxStack">
+						<MessageStrip type="Warning" showIcon="true" visible="{= !${s>/release} }" text="{i18n>fin.locked}"/>
+						<VBox renderType="Bare" class="nxCard nxStack" visible="{= !!${s>/release} }"><Title text="{i18n>fin.releaseActive}" level="H2"/><ObjectStatus icon="sap-icon://accept" state="Success" text="{s>/release/advisorName}, {path: 's>/release/approvedOn', formatter: '.ff.day'}"/><Text text="{s>/release/scope}" renderWhitespace="true"/><Text class="nxMuted" text="{path: 's>/release/scheme', formatter: '.ff.scheme'}, {path: 's>/release/accounting', formatter: '.ff.accounting'} · {path: 's>/release/treatments', formatter: '.ff.treatments'}"/><Button text="{i18n>fin.revokeRelease}" press=".onRevoke" visible="{= !!${s>/owner} }"/></VBox>
+						<Button id="enterRelease" text="{i18n>fin.enterRelease}" type="Emphasized" press=".onRelease" visible="{= !${s>/release} &amp;&amp; !!${s>/owner} }"/>
+						<Text text="{i18n>fin.ownerOnly}" class="nxMuted" visible="{= !${s>/owner} }"/>
+						<Table id="periodsTable" autoPopinMode="true" noDataText="{i18n>fin.noTaxPeriods}" ariaLabelledBy="periodsTitle" items="{path: 's>/periods', templateShareable: false}">
+							<headerToolbar><OverflowToolbar><Title id="periodsTitle" text="{i18n>fin.taxPeriods}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fin.addTaxPeriod}" press=".onAddPeriod" visible="{= !!${session>/can/finance_write} }"/></OverflowToolbar></headerToolbar>
+							<columns><Column importance="High"><Text text="{i18n>fin.validFrom}"/></Column><Column importance="High"><Text text="{i18n>fin.taxScheme}"/></Column><Column importance="Medium"><Text text="{i18n>fin.accountingMode}"/></Column><Column importance="Low"><Text text="{i18n>fin.note}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="4rem"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+							<items><ColumnListItem><Text text="{path: 's>validFrom', formatter: '.ff.day'}"/><Text text="{path: 's>scheme', formatter: '.ff.scheme'}"/><Text text="{path: 's>accounting', formatter: '.ff.accounting'}"/><Text text="{s>note}"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>delete}: {path: 's>validFrom', formatter: '.ff.day'}" press=".onRemovePeriod" visible="{= !!${s>removable} &amp;&amp; !!${session>/can/finance_write} }"/></ColumnListItem></items>
+						</Table>
+						<Table autoPopinMode="true" noDataText="{i18n>fin.noReleases}" ariaLabelledBy="releasesTitle" items="{path: 's>/releases', templateShareable: false}">
+							<headerToolbar><Toolbar><Title id="releasesTitle" text="{i18n>fin.releaseHistory}" level="H2"/></Toolbar></headerToolbar>
+							<columns><Column importance="High"><Text text="{i18n>fin.advisor}"/></Column><Column importance="High"><Text text="{i18n>fin.scope}"/></Column><Column importance="Medium"><Text text="{i18n>fin.enteredBy}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column></columns>
+							<items><ColumnListItem><ObjectIdentifier title="{s>advisorName}" text="{path: 's>approvedOn', formatter: '.ff.day'}"/><Text text="{s>scope}"/><Text text="{s>enteredBy}, {path: 's>createdAt', formatter: '.ff.dateTime'}"/><VBox><ObjectStatus text="{= ${s>revokedAt} ? ${i18n>fin.revoked} : ${i18n>fin.active} }" state="{= ${s>revokedAt} ? 'None' : 'Success' }"/><Text class="nxMuted" text="{s>revokeReason}" visible="{= !!${s>revokeReason} }"/></VBox></ColumnListItem></items>
+						</Table>
+					</VBox>
+				</IconTabFilter>
+				<IconTabFilter key="invoice" text="{i18n>fin.tab.invoice}">
+					<VBox renderType="Bare" class="nxStack">
+						<Button text="{i18n>edit}" type="Emphasized" press=".onEditInvoice" visible="{= !!${session>/can/finance_write} }"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
+							<core:Title text="{i18n>fin.issuer}"/><Label text="{i18n>fin.legalName}"/><Text text="{s>/company/legalName}"/><Label text="{i18n>address}"/><Text text="{parts: ['s>/company/street', 's>/company/postalCode', 's>/company/city', 's>/company/country'], formatter: '.formatter.address'}"/><Label text="{i18n>fin.taxNumber}"/><Text text="{= ${s>/company/taxNumber} || '–' }"/><Label text="{i18n>fin.vatId}"/><Text text="{= ${s>/company/vatId} || '–' }"/><Label text="{i18n>fin.contact}"/><Text text="{s>/settings/contactName}, {s>/settings/contactPhone}, {s>/settings/contactEmail}"/>
+							<core:Title text="{i18n>fin.defaults}"/><Label text="{i18n>fin.format}"/><Text text="{s>/formatText}"/><Label text="{i18n>fin.intro}"/><Text text="{= ${s>/settings/invoiceIntro} || '–' }"/><Label text="{i18n>fin.closing}"/><Text text="{= ${s>/settings/invoiceClosing} || '–' }"/><Label text="{i18n>fin.legalFooter}"/><Text text="{= ${s>/settings/legalFooter} || '–' }"/><Label text="{i18n>fin.defaultNotice}"/><Text text="{= ${s>/settings/defaultNotice} ? ${i18n>bool.true} : ${i18n>bool.false} }"/><Label text="{i18n>fin.creditorId}"/><Text text="{= ${s>/settings/creditorId} || '–' }"/><Label text="{i18n>fin.priorTurnover}"/><Text text="{path: 's>/settings/priorTurnover', formatter: '.ff.money'}"/>
+						</form:SimpleForm>
+						<Table autoPopinMode="true" noDataText="{i18n>fin.noBankAccount}" ariaLabelledBy="bankTitle" items="{path: 's>/bankAccounts', templateShareable: false}">
+							<headerToolbar><OverflowToolbar><Title id="bankTitle" text="{i18n>fin.bankAccounts}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fin.addAccount}" press=".onAddBank" visible="{= !!${session>/can/finance_write} }"/></OverflowToolbar></headerToolbar>
+							<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>fin.iban}"/></Column><Column importance="Medium"><Text text="{i18n>status}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="4rem"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+							<items><ColumnListItem><ObjectIdentifier title="{s>name}" text="{s>bankName}"/><ObjectIdentifier title="{path: 's>iban', formatter: '.ff.iban'}" text="{s>holder}"/><ObjectStatus text="{= !${s>active} ? ${i18n>fin.inactive} : ${s>isDefault} ? ${i18n>fin.standard} : ${i18n>fin.active} }" state="{= ${s>active} ? 'Success' : 'None' }"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {s>name}" press=".onEditBank" visible="{= !!${session>/can/finance_write} }"/></ColumnListItem></items>
+						</Table>
+						<Text class="nxMuted" text="{s>/toolsText}"/>
+					</VBox>
+				</IconTabFilter>
+				<IconTabFilter key="dunning" text="{i18n>fin.dunning}">
+					<VBox renderType="Bare" class="nxStack">
+						<Table autoPopinMode="true" ariaLabelledBy="levelsTitle" items="{path: 's>/dunningLevels', templateShareable: false}">
+							<headerToolbar><Toolbar><Title id="levelsTitle" text="{i18n>fin.dunningLevels}" level="H2"/></Toolbar></headerToolbar>
+							<columns><Column importance="High" width="5rem"><Text text="{i18n>fin.level}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>fin.daysAfterDue}"/></Column><Column importance="Medium"><Text text="{i18n>fin.paymentDays}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="4rem"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+							<items><ColumnListItem><Text text="{s>level}"/><Text text="{s>name}"/><Text text="{s>daysAfterDue}"/><Text text="{s>paymentDays}"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {s>name}" press=".onEditLevel" visible="{= !!${session>/can/finance_write} }"/></ColumnListItem></items>
+						</Table>
+						<CheckBox text="{i18n>fin.claimInterest}" selected="{path: 's>/settings/dunningInterest', mode: 'OneWay'}" select=".onClaimInterest" enabled="{= !!${session>/can/finance_write} }" wrapping="true"/>
+						<Text text="{s>/interestText}"/><Text class="nxMuted" text="{i18n>fin.noFee}"/>
+						<Table autoPopinMode="true" ariaLabelledBy="ratesTitle" items="{path: 's>/baseRates', templateShareable: false}">
+							<headerToolbar><OverflowToolbar><Title id="ratesTitle" text="{i18n>fin.baseRates}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fin.addBaseRate}" press=".onAddRate" visible="{= !!${session>/can/finance_write} }"/></OverflowToolbar></headerToolbar>
+							<columns><Column importance="High" width="9rem"><Text text="{i18n>fin.validFrom}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>fin.interestRate}"/></Column><Column importance="Medium"><Text text="{i18n>fin.source}"/></Column></columns>
+							<items><ColumnListItem><Text text="{path: 's>validFrom', formatter: '.ff.day'}"/><Text text="{path: 's>rate', formatter: '.ff.percent'}"/><Text text="{s>source}"/></ColumnListItem></items>
+						</Table>
+					</VBox>
+				</IconTabFilter>
+				<IconTabFilter key="ledger" text="{i18n>fin.ledger}">
+					<VBox renderType="Bare" class="nxStack">
+						<MessageStrip type="Information" showIcon="true" visible="{= !${s>/settings/ledgerChart} }" text="{i18n>fin.ledgerOffHint}"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="4" labelSpanS="12" columnsL="1" columnsM="1"><core:Title text="{i18n>fin.ledger}"/><Label text="{i18n>fin.chart}"/><Text text="{= ${s>/settings/ledgerChart} || '–' }"/><Label text="{i18n>fin.ledgerFrom}"/><Text text="{path: 's>/settings/ledgerFrom', formatter: '.ff.day'}"/><Label text="{i18n>fin.datevNumbers}"/><Text text="{= ${s>/settings/consultantNumber} || '–' } / {= ${s>/settings/clientNumber} || '–' }"/></form:SimpleForm>
+						<Button text="{i18n>fin.editDatev}" press=".onEditDatev" visible="{= !!${session>/can/finance_write} }"/>
+						<Table visible="{= !!${s>/settings/ledgerChart} }" autoPopinMode="true" ariaLabelledBy="chartTitle" items="{path: 's>/accounts', templateShareable: false}">
+							<headerToolbar><OverflowToolbar><Title id="chartTitle" text="{i18n>fin.accounts}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fin.addLedgerAccount}" press=".onAddLedgerAccount" visible="{= !!${session>/can/finance_write} }"/></OverflowToolbar></headerToolbar>
+							<columns><Column importance="High" width="6rem"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>fin.accountType}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="4rem"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+							<items><ColumnListItem><Text text="{s>number}"/><Text text="{s>name}"/><Text text="{s>typeText}"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {s>name}" press=".onEditLedgerAccount" visible="{= !!${session>/can/finance_write} }"/></ColumnListItem></items>
+						</Table>
+					</VBox>
+				</IconTabFilter>
+				<IconTabFilter key="rules" text="{i18n>fin.tab.rules}">
+					<VBox renderType="Bare" class="nxStack">
+						<HBox wrap="Wrap" class="nxActions"><Button text="{i18n>fin.checkSeals}" press=".onCheckSeals"/></HBox>
+						<MessageStrip showIcon="true" visible="{= !!${s>/sealText} }" type="{= ${s>/sealOk} ? 'Success' : 'Error' }" text="{s>/sealText}"/>
+						<Text text="{i18n>fin.rulesHint}"/>
+						<Table autoPopinMode="true" ariaLabelledBy="rulesTitle" items="{path: 's>/rules/list', templateShareable: false}">
+							<headerToolbar><Toolbar><Title id="rulesTitle" text="{i18n>fin.rules} {s>/rules/version}" level="H2"/></Toolbar></headerToolbar>
+							<columns><Column importance="High"><Text text="{i18n>fin.topic}"/></Column><Column importance="High"><Text text="{i18n>fin.source}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>fin.validFrom}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>fin.checkedOn}"/></Column></columns>
+							<items><ColumnListItem><ObjectIdentifier title="{s>topic}" text="{s>id}"/><VBox><Link text="{s>source}" href="{s>url}" target="_blank" wrapping="true"/><Text class="nxMuted" text="{i18n>fin.secondary}" visible="{= !!${s>secondary} }"/></VBox><Text text="{path: 's>validFrom', formatter: '.ff.day'}"/><Text text="{path: 's>checkedOn', formatter: '.ff.day'}"/></ColumnListItem></items>
+						</Table>
+					</VBox>
+				</IconTabFilter>
+			</items></IconTabBar>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

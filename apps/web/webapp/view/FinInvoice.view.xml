@@ -1,0 +1,138 @@
+<mvc:View controllerName="nexora.web.controller.FinInvoice" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageLayout id="page" visible="{= ${v>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>fin.invoices}" press=".onList"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{v>/heading}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:actions>
+					<Button id="issue" text="{i18n>fin.issue}" type="Emphasized" press=".onIssue" visible="{= !!${v>/mayIssue} }" enabled="{= !!${v>/released} &amp;&amp; ${v>/issues/length} === 0 }"/>
+					<Button id="send" text="{i18n>fin.send}" icon="sap-icon://email" type="Emphasized" press=".onSend" visible="{= ${v>/status} === 'issued' &amp;&amp; !!${session>/can/invoice_issue} }"/>
+					<Button id="pay" text="{i18n>fin.recordPayment}" press=".onPay" visible="{= !!${v>/mayPay} }"/>
+					<Button id="pdf" text="{i18n>fin.pdf}" icon="sap-icon://pdf-attachment" press=".onPdf"/>
+					<Button id="xml" text="{i18n>fin.xml}" press=".onXml" visible="{= !!${v>/hasXml} }"/>
+					<Button id="testDocument" text="{i18n>fin.testDocument}" press=".onTestDocument" visible="{= !!${v>/draft} }"/>
+					<Button id="correct" text="{i18n>fin.correct}" press=".onCorrect" visible="{= !!${v>/mayCorrect} }"/>
+					<Button id="cancelInvoice" text="{i18n>fin.cancelInvoice}" type="Transparent" press=".onCancelInvoice" visible="{= !!${v>/mayCorrect} }"/>
+					<Button id="discard" text="{i18n>fin.discard}" type="Transparent" press=".onDiscard" visible="{= !!${v>/draft} }"/>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<FlexBox wrap="Wrap" class="nxTiles">
+				<VBox>
+					<ObjectStatus title="{i18n>status}" text="{path: 'v>/status', formatter: '.ff.status'}" state="{path: 'v>/status', formatter: '.ff.statusState'}"/>
+					<ObjectAttribute title="{i18n>fin.kind}" text="{path: 'v>/kind', formatter: '.ff.kind'}"/>
+					<ObjectAttribute title="{i18n>fin.subject}" text="{v>/title}" visible="{= !!${v>/title} }"/>
+				</VBox>
+				<VBox>
+					<ObjectAttribute title="{i18n>customer}" text="{v>/partnerName}" active="{= !!${session>/can/partner_read} }" press=".onPartner"/>
+					<Link class="sapUiTinyMarginTop" text="{i18n>fin.finances}" press=".onOpenFinPartner" app:id="{v>/partnerId}" visible="{= !!${session>/can/finance_read} }"/>
+				</VBox>
+				<VBox>
+					<ObjectAttribute title="{i18n>fin.date}" text="{= ${v>/date} ? ${path: 'v>/date', formatter: '.ff.day'} : ${i18n>fin.dateOnIssue} }"/>
+					<ObjectStatus title="{i18n>fin.due}" text="{path: 'v>/dueOn', formatter: '.ff.day'}"/>
+				</VBox>
+				<VBox><ObjectNumber number="{path: 'v>/totals/gross', formatter: '.ff.money'}" unit="{i18n>fin.gross}"/>
+					<ObjectNumber visible="{= !!${v>/openItem} }" number="{path: 'v>/openItem/open', formatter: '.ff.money'}" unit="{i18n>fin.openAmount}" state="{= ${v>/openItem/open} === '0.00' ? 'Success' : ${v>/late} ? 'Error' : 'None' }"/></VBox>
+			</FlexBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>fin.items}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<MessageStrip type="Warning" showIcon="true" visible="{= !!${v>/draft} &amp;&amp; !${v>/released} }" text="{i18n>fin.lockedInvoice}"/>
+					<MessageStrip type="Warning" showIcon="true" visible="{= ${v>/status} === 'test' }" text="{i18n>fin.testHint}"/>
+					<MessageStrip type="Information" showIcon="true" visible="{= !!${v>/correctionReason} }" text="{i18n>fin.reason}: {v>/correctionReason}"/>
+					<core:Fragment fragmentName="nexora.web.fragment.FinIssues" type="XML"/>
+					<Table id="items" autoPopinMode="true" noDataText="{i18n>fin.noItems}" ariaLabelledBy="itemsTitle" items="{path: 'v>/items', templateShareable: false}">
+						<headerToolbar><OverflowToolbar><Title id="itemsTitle" text="{i18n>fin.items} ({v>/items/length})" level="H3"/><ToolbarSpacer/>
+							<Button id="addBillables" text="{i18n>fin.fromBillables}" press=".onAddBillables" visible="{= !!${v>/draft} &amp;&amp; !${v>/correctsId} }"/>
+							<Button id="addItem" text="{i18n>fin.addItem}" press=".onAddItem" visible="{= !!${v>/draft} &amp;&amp; !${v>/correctsId} }"/></OverflowToolbar></headerToolbar>
+						<columns>
+							<Column importance="High"><Text text="{i18n>fin.service}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>fin.quantity}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>fin.unitPrice}"/></Column>
+							<Column importance="High" width="12rem"><Text text="{i18n>fin.taxTreatment}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column importance="High" width="{= ${v>/draft} ? '11rem' : '5rem' }" hAlign="End"><core:InvisibleText text="{i18n>fin.actions}"/></Column>
+						</columns>
+						<items><ColumnListItem>
+							<VBox><Text text="{v>name}" class="nxFinStrong"/><Text text="{v>description}" class="nxMuted" visible="{= !!${v>description} }" renderWhitespace="true"/><Text class="nxMuted" text="{parts: ['v>serviceFrom', 'v>serviceTo'], formatter: '.ff.period'}" visible="{= ${v>kind} !== 'deduction' }"/></VBox>
+							<Text text="{path: 'v>quantity', formatter: '.ff.quantity'} {v>unit}" wrapping="false"/>
+							<VBox alignItems="End"><Text text="{path: 'v>unitPrice', formatter: '.ff.price'}" wrapping="false"/><Text class="nxMuted" visible="{= ${v>discountPercent} !== '0.00' }" text="− {path: 'v>discountPercent', formatter: '.ff.percent'}"/></VBox>
+							<VBox><ObjectStatus text="{= ${v>treatment} ? ${path: 'v>treatment', formatter: '.ff.treatment'} : ${i18n>fin.taxOpenShort} }" state="{= ${v>treatment} ? 'None' : 'Error' }"/><Text class="nxMuted" visible="{= !!${v>treatment} }" text="{path: 'v>rate', formatter: '.ff.percent'}{= ${v>taxManual} ? ' · ' + ${i18n>fin.taxManual} : '' }"/><Text class="nxMuted" visible="{= !${v>treatment} }" text="{path: 'v>taxReason', formatter: '.ff.review'}"/></VBox>
+							<Text text="{path: 'v>netAmount', formatter: '.ff.money'}" wrapping="false"/>
+							<HBox justifyContent="End" wrap="Wrap">
+								<Button icon="sap-icon://sys-help-2" type="Transparent" tooltip="{i18n>fin.taxDetails}: {v>name}" press=".onTax"/>
+								<Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {v>name}" press=".onEditItem" visible="{= !!${v>/draft} &amp;&amp; ${v>kind} !== 'deduction' }"/>
+								<Button icon="sap-icon://slim-arrow-up" type="Transparent" tooltip="{i18n>fin.moveUp}: {v>name}" press=".onMoveUp" visible="{= !!${v>/draft} &amp;&amp; ${v>position} > 1 &amp;&amp; ${v>kind} !== 'deduction' }"/>
+								<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>fin.removeItem}: {v>name}" press=".onRemoveItem" visible="{= !!${v>/draft} }"/>
+							</HBox>
+						</ColumnListItem></items>
+					</Table>
+					<core:Fragment fragmentName="nexora.web.fragment.FinTotals" type="XML"/>
+					<VBox renderType="Bare" items="{path: 'v>/noteRows', templateShareable: false}"><Text text="{v>text}"/></VBox>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>fin.advances}" visible="{= ${v>/kind} === 'final' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<Table id="advances" autoPopinMode="true" noDataText="{i18n>fin.noAdvances}" ariaLabelledBy="advancesTitle" items="{path: 'v>/advances', templateShareable: false}">
+						<headerToolbar><OverflowToolbar><Title id="advancesTitle" text="{i18n>fin.advancesDeducted}" level="H3"/><ToolbarSpacer/><Button text="{i18n>fin.deduct}" press=".onDeduct" visible="{= !!${v>/draft} }"/></OverflowToolbar></headerToolbar>
+						<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="Medium"><Text text="{i18n>fin.date}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>fin.vat}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>fin.gross}"/></Column></columns>
+						<items><ColumnListItem><Text text="{v>number}"/><Text text="{path: 'v>date', formatter: '.ff.day'}"/><Text text="{path: 'v>net', formatter: '.ff.money'}"/><Text text="{path: 'v>tax', formatter: '.ff.money'}"/><Text text="{path: 'v>gross', formatter: '.ff.money'}"/></ColumnListItem></items>
+					</Table>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>fin.details}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<HBox wrap="Wrap" class="nxActions" visible="{= !!${v>/draft} }"><Button id="editHead" text="{i18n>fin.editHead}" press=".onEditHead"/><Button id="editTerms" text="{i18n>fin.editTerms}" press=".onEditTerms"/><Button id="editTexts" text="{i18n>fin.editTexts}" press=".onEditTexts"/></HBox>
+					<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
+						<core:Title text="{i18n>fin.addressee}"/>
+						<Label text="{i18n>name}"/><Text text="{v>/buyer/name}"/>
+						<Label text="{i18n>address}"/><Text text="{parts: ['v>/buyer/street', 'v>/buyer/postalCode', 'v>/buyer/city', 'v>/buyer/country'], formatter: '.formatter.address'}"/>
+						<Label text="{i18n>fin.vatId}"/><Text text="{= ${v>/buyer/vatId} || '–' }"/>
+						<Label text="{i18n>fin.orderReference}"/><Text text="{= ${v>/orderReference} || '–' }"/>
+						<Label text="{i18n>fin.buyerReference}"/><Text text="{= ${v>/buyerReference} || '–' }"/>
+						<Label text="{i18n>fin.format}"/><Text text="{v>/formatText}"/>
+						<core:Title text="{i18n>fin.terms}"/>
+						<Label text="{i18n>fin.paymentMethod}"/><Text text="{v>/methodText}"/>
+						<Label text="{i18n>fin.netDays}"/><Text text="{v>/netDays}"/>
+						<Label text="{i18n>fin.cashDiscount}"/><Text text="{v>/discountText}"/>
+						<Label text="{i18n>fin.discountPercent}"/><Text text="{path: 'v>/discountPercent', formatter: '.ff.percent'}"/>
+						<Label text="{i18n>fin.intro}" visible="{= !!${v>/intro} }"/><Text text="{v>/intro}" renderWhitespace="true" visible="{= !!${v>/intro} }"/>
+						<Label text="{i18n>fin.closing}" visible="{= !!${v>/closing} }"/><Text text="{v>/closing}" renderWhitespace="true" visible="{= !!${v>/closing} }"/>
+						<Label text="{i18n>fin.internalNote}" visible="{= !!${v>/internalNote} }"/><Text text="{v>/internalNote}" renderWhitespace="true" visible="{= !!${v>/internalNote} }"/>
+					</form:SimpleForm>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>fin.flow}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxCockpit">
+					<VBox renderType="Bare" class="nxCard"><Title id="flowTitle" text="{i18n>fin.related}" level="H3"/>
+						<List ariaLabelledBy="flowTitle" noDataText="{i18n>fin.noRelated}" items="{path: 'v>/chain', templateShareable: false}"><StandardListItem title="{v>title}" description="{v>text}" info="{v>info}" type="{= ${v>open} ? 'Navigation' : 'Inactive' }" press=".onChain" wrapping="true"/></List></VBox>
+					<VBox renderType="Bare" class="nxCard"><Title id="paymentsTitle" text="{i18n>fin.payments}" level="H3"/>
+						<List ariaLabelledBy="paymentsTitle" noDataText="{i18n>fin.noPayments}" items="{path: 'v>/paymentRows', templateShareable: false}"><StandardListItem title="{v>title}" description="{v>text}" info="{v>info}" wrapping="true"/></List></VBox>
+					<VBox renderType="Bare" class="nxCard"><Title id="mailsTitle" text="{i18n>fin.mails}" level="H3"/>
+						<List ariaLabelledBy="mailsTitle" noDataText="{i18n>fin.noMails}" items="{path: 'v>/mailRows', templateShareable: false}"><StandardListItem title="{v>title}" description="{v>text}" wrapping="true"/></List></VBox>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>fin.proof}" visible="{= ${v>/status} !== 'draft' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<MessageStrip type="Information" showIcon="true" visible="{= ${v>/checks/length} === 0 &amp;&amp; !!${v>/hasXml} }" text="{i18n>fin.notChecked}"/>
+					<List id="checks" ariaLabelledBy="checksTitle" visible="{= ${v>/checks/length} > 0 }" items="{path: 'v>/checks', templateShareable: false}">
+						<headerToolbar><Toolbar><Title id="checksTitle" text="{i18n>fin.checks}" level="H3"/></Toolbar></headerToolbar>
+						<CustomListItem><VBox class="sapUiSmallMargin nxTight">
+							<ObjectStatus text="{v>tool} {v>toolVersion}: {path: 'v>result', formatter: '.ff.check'}" state="{path: 'v>result', formatter: '.ff.checkState'}"/>
+							<Text class="nxMuted" text="{v>rulesVersion} · {path: 'v>createdAt', formatter: '.ff.dateTime'}"/><Text class="nxHash" text="{v>fileSha256}"/>
+							<VBox renderType="Bare" items="{path: 'v>messages', templateShareable: false}"><Text text="{v>code}: {v>text}"/></VBox>
+						</VBox></CustomListItem>
+					</List>
+					<form:SimpleForm visible="{= !!${v>/seal} }" layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="3" labelSpanS="12" columnsL="1" columnsM="1">
+						<core:Title text="{i18n>fin.seal}"/>
+						<Label text="{i18n>fin.issuedBy}"/><Text text="{v>/issuedBy}, {path: 'v>/issuedAt', formatter: '.ff.dateTime'}"/>
+						<Label text="{i18n>fin.chainNo}"/><Text text="{v>/seal/chainNo}"/>
+						<Label text="{i18n>fin.hash}"/><Text class="nxHash" text="{v>/seal/hash}"/>
+						<Label text="{i18n>fin.previousHash}"/><Text class="nxHash" text="{= ${v>/seal/previousHash} || '–' }"/>
+						<Label text="{i18n>fin.pdfHash}"/><Text class="nxHash" text="{v>/seal/pdfSha256}"/>
+						<Label text="{i18n>fin.xmlHash}" visible="{= !!${v>/seal/xmlSha256} }"/><Text class="nxHash" text="{v>/seal/xmlSha256}" visible="{= !!${v>/seal/xmlSha256} }"/>
+					</form:SimpleForm>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<IllustratedMessage visible="{= ${v>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

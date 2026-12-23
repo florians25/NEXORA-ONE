@@ -29,6 +29,8 @@ const PARENT: Record<string, string> = {
 	catalogEdit: "catalog",
 	notifications: "",
 	order: "orders",
+	finInvoice: "finInvoices",
+	finPartner: "finOpenItems",
 	profile: ""
 };
 

@@ -1,0 +1,41 @@
+<mvc:View controllerName="nexora.web.controller.FinPartner" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" visible="{= !!${p>/id} }">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{p>/name}" level="H1" wrapping="true"/></f:heading>
+				<f:snappedContent><Text text="{i18n>fin.finances}"/></f:snappedContent><f:expandedContent><Text text="{i18n>fin.finances}"/></f:expandedContent>
+				<f:actions><Button text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/finance_write} }"/><Button text="{i18n>fin.openPartner}" press=".onPartner" visible="{= !!${session>/can/partner_read} }"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
+					<core:Title text="{i18n>fin.taxData}"/>
+					<Label text="{i18n>fin.recipientType}"/><Text text="{p>/businessText}"/>
+					<Label text="{i18n>fin.vatId}"/><Text text="{= ${p>/vatId} || '–' }"/>
+					<Label text="{i18n>fin.vatCheck}"/><ObjectStatus text="{p>/vatText}" state="{p>/vatState}"/>
+					<Label text="{i18n>fin.vatNote}"/><Text text="{= ${p>/vatNote} || '–' }"/>
+					<Label text="{i18n>fin.evidence}"/><Text text="{= ${p>/evidence} || '–' }" renderWhitespace="true"/>
+					<core:Title text="{i18n>fin.invoicing}"/>
+					<Label text="{i18n>fin.format}"/><Text text="{p>/formatText}"/>
+					<Label text="{i18n>fin.invoiceEmail}"/><Text text="{= ${p>/invoiceEmail} || ${p>/email} || '–' }"/>
+					<Label text="{i18n>fin.buyerReference}"/><Text text="{= ${p>/buyerReference} || '–' }"/>
+					<Label text="{i18n>fin.dunning}"/><ObjectStatus text="{= ${p>/dunningBlocked} ? ${i18n>fin.dunningBlocked} + ': ' + ${p>/dunningNote} : ${i18n>fin.dunningAllowed} }" state="{= ${p>/dunningBlocked} ? 'Warning' : 'None' }"/>
+				</form:SimpleForm>
+				<Text class="nxMuted" text="{i18n>fin.vatHint}"/>
+				<Table id="accounts" autoPopinMode="true" noDataText="{i18n>fin.noPartnerAccounts}" ariaLabelledBy="accountsTitle" items="{path: 'p>/accounts', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="accountsTitle" text="{i18n>fin.partnerAccounts}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fin.addAccount}" press=".onAddAccount" visible="{= !!${session>/can/finance_write} }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>fin.holder}"/></Column><Column importance="High"><Text text="{i18n>fin.iban}"/></Column><Column importance="Medium"><Text text="{i18n>fin.verifiedNote}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>fin.active}"/></Column></columns>
+					<items><ColumnListItem><Text text="{p>holder}"/><Text text="{path: 'p>iban', formatter: '.ff.iban'}"/><Text text="{p>verifiedNote}"/><Switch state="{path: 'p>active', mode: 'OneWay'}" change=".onAccountActive" enabled="{= !!${session>/can/finance_write} }" customTextOn=" " customTextOff=" " ariaLabelledBy="activeLabel"/></ColumnListItem></items>
+				</Table>
+				<core:InvisibleText id="activeLabel" text="{i18n>fin.active}"/>
+				<Table id="mandates" autoPopinMode="true" noDataText="{i18n>fin.noMandates}" ariaLabelledBy="mandatesTitle" items="{path: 'p>/mandates', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="mandatesTitle" text="{i18n>fin.mandates}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fin.addMandate}" press=".onAddMandate" visible="{= !!${session>/can/finance_write} }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>fin.mandate}"/></Column><Column importance="Medium"><Text text="{i18n>fin.signedOn}"/></Column><Column importance="High"><Text text="{i18n>fin.iban}"/></Column><Column importance="Medium"><Text text="{i18n>fin.lastUsed}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem><ObjectIdentifier title="{p>reference}" text="{p>scheme}"/><Text text="{path: 'p>signedOn', formatter: '.ff.day'}"/><ObjectIdentifier title="{path: 'p>iban', formatter: '.ff.iban'}" text="{p>holder}"/><Text text="{path: 'p>lastUsedOn', formatter: '.ff.day'}"/>
+						<VBox><ObjectStatus text="{= ${p>status} === 'active' ? ${i18n>fin.mandateActive} : ${i18n>fin.mandateRevoked} }" state="{= ${p>status} === 'active' ? 'Success' : 'None' }"/><Link text="{i18n>fin.revoke}" press=".onRevokeMandate" visible="{= ${p>status} === 'active' &amp;&amp; !!${session>/can/finance_write} }"/></VBox></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

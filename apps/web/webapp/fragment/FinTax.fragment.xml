@@ -1,0 +1,20 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+	<Dialog id="taxDialog" title="{i18n>fin.taxDetails}" contentWidth="40rem">
+		<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsL="1" columnsM="1">
+			<Label text="{i18n>fin.service}"/><Text text="{t>/name}"/>
+			<Label text="{i18n>fin.taxTreatment}"/><ObjectStatus text="{= ${t>/treatment} ? ${path: 't>/treatment', formatter: '.ff.treatment'} : ${i18n>fin.taxOpenShort} }" state="{= ${t>/treatment} ? 'Success' : 'Error' }"/>
+			<Label text="{i18n>fin.whyOpen}" visible="{= !${t>/treatment} }"/><Text text="{path: 't>/taxReason', formatter: '.ff.review'}" visible="{= !${t>/treatment} }"/>
+			<Label text="{i18n>fin.taxRate}" visible="{= !!${t>/treatment} }"/><Text text="{path: 't>/rate', formatter: '.ff.percent'} ({i18n>fin.category} {t>/category})" visible="{= !!${t>/treatment} }"/>
+			<Label text="{i18n>fin.taxRule}" visible="{= !!${t>/taxRule} }"/><Text text="{= ${t>/taxManual} ? ${i18n>fin.taxManual} : ${t>/taxSource} + ' (' + ${t>/taxRule} + ')' }" visible="{= !!${t>/taxRule} }"/>
+			<Label text="{i18n>fin.rulesVersion}" visible="{= !!${t>/taxRulesVersion} }"/><Text text="{t>/taxRulesVersion}" visible="{= !!${t>/taxRulesVersion} }"/>
+			<Label text="{i18n>fin.taxNote}" visible="{= !!${t>/taxNote} }"/><Text text="{t>/taxNote}" visible="{= !!${t>/taxNote} }"/>
+			<Label text="{i18n>fin.decision}" visible="{= !!${t>/taxManual} }"/><Text text="{t>/taxReason} ({t>/taxDecidedBy}, {path: 't>/taxDecidedAt', formatter: '.ff.dateTime'})" visible="{= !!${t>/taxManual} }"/>
+			<Label text="{i18n>fin.supply}"/><Text text="{t>/supplyText}"/>
+		</form:SimpleForm>
+		<buttons>
+			<Button text="{i18n>fin.decide}" type="Emphasized" press=".onDecideTax" visible="{= !!${t>/mayDecide} }"/>
+			<Button text="{i18n>fin.withdrawDecision}" press=".onWithdrawTax" visible="{= !!${t>/mayDecide} &amp;&amp; !!${t>/taxManual} }"/>
+			<Button text="{i18n>close}" press=".onCloseDialog"/>
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

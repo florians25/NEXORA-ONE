@@ -1,0 +1,52 @@
+<mvc:View controllerName="nexora.web.controller.FinBillables" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" showFooter="{= ${b>/count} > 0 }">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>fin.billables}" level="H1"/></f:heading>
+				<f:snappedContent><Text text="{i18n>fin.billablesHint}"/></f:snappedContent>
+				<f:expandedContent><Text text="{i18n>fin.billablesHint}"/></f:expandedContent>
+				<f:actions><Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>hm.refresh}" press=".onRefresh"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+				<VBox><Label text="{i18n>search}" labelFor="search"/><SearchField id="search" width="18rem" value="{b>/q}" liveChange=".onSearch"/></VBox>
+				<VBox><Label text="{i18n>status}" labelFor="state"/><Select id="state" selectedKey="{b>/state}" change=".onSearch"><core:Item key="open" text="{i18n>fin.billable.open}"/><core:Item key="blocked" text="{i18n>fin.billable.blocked}"/><core:Item key="drafted" text="{i18n>fin.billable.drafted}"/><core:Item key="" text="{i18n>view.all}"/></Select></VBox>
+				<ObjectAttribute title="{i18n>fin.billable.sum}" text="{path: 'b>/openNet', formatter: '.ff.money'}"/>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{b>/loading}" busyIndicatorDelay="400">
+				<MessageStrip type="Information" showIcon="true" visible="{= !${b>/loading} &amp;&amp; ${b>/shown} === 0 }" text="{i18n>fin.noBillables}"/>
+				<VBox id="groups" renderType="Bare" class="nxStack" items="{path: 'b>/groups', templateShareable: false}">
+					<VBox renderType="Bare" class="nxCard" visible="{= ${b>items/length} > 0 }">
+						<Table mode="{= !!${session>/can/invoice_write} ? 'MultiSelect' : 'None' }" autoPopinMode="true" selectionChange=".onSelect" includeItemInSelection="true" ariaLabelledBy="billableTable" items="{path: 'b>items', templateShareable: false}">
+							<headerToolbar><OverflowToolbar style="Clear"><Title text="{b>title}" level="H2"/><ToolbarSpacer/><Text text="{i18n>fin.openNet} {path: 'b>openNet', formatter: '.ff.money'}"/><Button text="{i18n>fin.finances}" type="Transparent" press=".onOpenFinPartner" app:id="{b>partnerId}" visible="{= !!${session>/can/finance_read} }"/></OverflowToolbar></headerToolbar>
+							<columns><Column importance="High"><Text text="{i18n>fin.service}"/></Column><Column importance="Medium" width="13rem"><Text text="{i18n>fin.servicePeriod}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>fin.quantity}"/></Column><Column importance="Low" width="8rem" hAlign="End"><Text text="{i18n>fin.unitPrice}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column></columns>
+							<items><ColumnListItem selected="{b>selected}" type="Inactive">
+								<ObjectIdentifier title="{b>name}" text="{b>description}"/>
+								<Text text="{parts: ['b>serviceFrom', 'b>serviceTo'], formatter: '.ff.period'}"/>
+								<Text text="{path: 'b>quantity', formatter: '.ff.quantity'} {b>unit}" wrapping="false"/>
+								<Text text="{path: 'b>unitPrice', formatter: '.ff.price'}" wrapping="false"/>
+								<Text text="{path: 'b>netAmount', formatter: '.ff.money'}" wrapping="false"/>
+								<VBox>
+									<Text text="{b>stateText}"/>
+									<Text class="nxMuted" text="{b>blockReason}" visible="{= !!${b>blockReason} }"/>
+									<Link text="{i18n>fin.openDraft}" visible="{= !!${b>invoiceId} }" press=".onOpenInvoice" app:id="{b>invoiceId}"/>
+									<Link text="{= ${b>status} === 'blocked' ? ${i18n>fin.unblock} : ${i18n>fin.block} }" visible="{= ${b>status} !== 'drafted' &amp;&amp; !!${session>/can/invoice_write} }" press=".onBlock"/>
+								</VBox>
+							</ColumnListItem></items>
+						</Table>
+					</VBox>
+				</VBox>
+				<core:InvisibleText id="billableTable" text="{i18n>fin.billables}"/>
+			</VBox>
+		</f:content>
+		<f:footer><OverflowToolbar>
+			<Title text="{= ${b>/count} } {i18n>fin.selected} · {path: 'b>/selectedNet', formatter: '.ff.money'}" level="H2" titleStyle="H5"/><ToolbarSpacer/>
+			<Text text="{i18n>fin.onePartner}" visible="{= ${b>/partners} > 1 }"/>
+			<Button text="{i18n>fin.preview}" press=".onPreview" enabled="{= ${b>/partners} === 1 }"/>
+			<Button text="{i18n>fin.createFromBillables}" type="Emphasized" press=".onCreate" enabled="{= ${b>/partners} === 1 }"/>
+		</OverflowToolbar></f:footer>
+	</f:DynamicPage>
+</mvc:View>
