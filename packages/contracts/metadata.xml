@@ -33,6 +33,7 @@
         <NavigationProperty Name="Contacts" Type="Collection(nexora.Contact)"/>
         <NavigationProperty Name="Tickets" Type="Collection(nexora.Ticket)"/>
         <NavigationProperty Name="ServiceOrders" Type="Collection(nexora.ServiceOrder)"/>
+        <NavigationProperty Name="Projects" Type="Collection(nexora.Project)"/>
         <NavigationProperty Name="SalesDocuments" Type="Collection(nexora.SalesDocument)"/>
         <NavigationProperty Name="Opportunities" Type="Collection(nexora.Opportunity)"/>
         <NavigationProperty Name="Activities" Type="Collection(nexora.Activity)"/>
@@ -938,6 +939,163 @@
         <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
         <NavigationProperty Name="Contract" Type="nexora.Contract"/>
       </EntityType>
+      <EntityType Name="Project">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Number" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="Title" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="Description" Type="Edm.String" Nullable="false" MaxLength="10000"/>
+        <Property Name="InternalNote" Type="Edm.String" Nullable="false" MaxLength="5000"/>
+        <Property Name="Template" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="PartnerID" Type="Edm.Guid"/>
+        <Property Name="SiteID" Type="Edm.Guid"/>
+        <Property Name="ContactID" Type="Edm.Guid"/>
+        <Property Name="LeadID" Type="Edm.Guid"/>
+        <Property Name="Status" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="StatusNote" Type="Edm.String" Nullable="false" MaxLength="2000"/>
+        <Property Name="BillingType" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="StartDate" Type="Edm.Date" Nullable="false"/>
+        <Property Name="DueDate" Type="Edm.Date"/>
+        <Property Name="PlannedEnd" Type="Edm.Date"/>
+        <Property Name="Health" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="HealthReason" Type="Edm.String" Nullable="false" MaxLength="2000"/>
+        <Property Name="HealthAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="Progress" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="SourceDocumentID" Type="Edm.Guid"/>
+        <Property Name="CostCenterID" Type="Edm.Guid"/>
+        <Property Name="WarnPercent" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="AcceptanceRequired" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="PortalVisible" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="PortalNote" Type="Edm.String" Nullable="false" MaxLength="5000"/>
+        <Property Name="CompletedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="CreatedByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
+        <NavigationProperty Name="Site" Type="nexora.Site"/>
+        <NavigationProperty Name="Contact" Type="nexora.Contact"/>
+        <NavigationProperty Name="Lead" Type="nexora.Agent"/>
+        <NavigationProperty Name="CostCenter" Type="nexora.CostCenter"/>
+        <NavigationProperty Name="Items" Type="Collection(nexora.ProjectItem)"/>
+        <NavigationProperty Name="Members" Type="Collection(nexora.ProjectMember)"/>
+        <NavigationProperty Name="Risks" Type="Collection(nexora.ProjectRisk)"/>
+        <NavigationProperty Name="Issues" Type="Collection(nexora.ProjectIssue)"/>
+        <NavigationProperty Name="Changes" Type="Collection(nexora.ProjectChange)"/>
+      </EntityType>
+      <EntityType Name="ProjectItem">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ProjectID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ParentID" Type="Edm.Guid"/>
+        <Property Name="Kind" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="Position" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="Description" Type="Edm.String" Nullable="false" MaxLength="10000"/>
+        <Property Name="Status" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="StatusNote" Type="Edm.String" Nullable="false" MaxLength="2000"/>
+        <Property Name="Progress" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Priority" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="AssigneeID" Type="Edm.Guid"/>
+        <Property Name="EffortMinutes" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="DurationDays" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="NotBefore" Type="Edm.Date"/>
+        <Property Name="StartDate" Type="Edm.Date"/>
+        <Property Name="EndDate" Type="Edm.Date"/>
+        <Property Name="SlackDays" Type="Edm.Int32"/>
+        <Property Name="Critical" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="AcceptanceRequired" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="PortalVisible" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="DoneAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Project" Type="nexora.Project"/>
+        <NavigationProperty Name="Assignee" Type="nexora.Agent"/>
+        <NavigationProperty Name="Parent" Type="nexora.ProjectItem"/>
+      </EntityType>
+      <EntityType Name="ProjectMember">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ProjectID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="UserID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Role" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Project" Type="nexora.Project"/>
+        <NavigationProperty Name="User" Type="nexora.Agent"/>
+      </EntityType>
+      <EntityType Name="ProjectRisk">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ProjectID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Kind" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="Title" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="Description" Type="Edm.String" Nullable="false" MaxLength="5000"/>
+        <Property Name="Probability" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Impact" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Score" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Measure" Type="Edm.String" Nullable="false" MaxLength="5000"/>
+        <Property Name="OwnerID" Type="Edm.Guid"/>
+        <Property Name="DueOn" Type="Edm.Date"/>
+        <Property Name="Status" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Project" Type="nexora.Project"/>
+        <NavigationProperty Name="Owner" Type="nexora.Agent"/>
+      </EntityType>
+      <EntityType Name="ProjectIssue">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ProjectID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Title" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="Description" Type="Edm.String" Nullable="false" MaxLength="5000"/>
+        <Property Name="OwnerID" Type="Edm.Guid"/>
+        <Property Name="DueOn" Type="Edm.Date"/>
+        <Property Name="Status" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="Result" Type="Edm.String" Nullable="false" MaxLength="5000"/>
+        <Property Name="CreatedByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Project" Type="nexora.Project"/>
+        <NavigationProperty Name="Owner" Type="nexora.Agent"/>
+      </EntityType>
+      <EntityType Name="ProjectChange">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ProjectID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Number" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Title" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="Reason" Type="Edm.String" Nullable="false" MaxLength="5000"/>
+        <Property Name="CostEffect" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="RevenueEffect" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="DaysEffect" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Status" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="DecisionNote" Type="Edm.String" Nullable="false" MaxLength="2000"/>
+        <Property Name="DecidedByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="DecidedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="CreatedByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Project" Type="nexora.Project"/>
+      </EntityType>
+      <EntityType Name="CostCenter">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Code" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+      </EntityType>
+      <EntityType Name="InternalRate">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="UserID" Type="Edm.Guid"/>
+        <Property Name="Rate" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="4"/>
+        <Property Name="ValidFrom" Type="Edm.Date" Nullable="false"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="User" Type="nexora.Agent"/>
+      </EntityType>
       <EntityType Name="Invoice">
         <Key><PropertyRef Name="ID"/></Key>
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
@@ -1218,7 +1376,7 @@
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
       </EntityType>
       <EntityContainer Name="Container">
-        <EntitySet Name="BusinessPartners" EntityType="nexora.BusinessPartner"><NavigationPropertyBinding Path="Sites" Target="Sites"/><NavigationPropertyBinding Path="Contacts" Target="Contacts"/><NavigationPropertyBinding Path="Tickets" Target="Tickets"/><NavigationPropertyBinding Path="ServiceOrders" Target="ServiceOrders"/><NavigationPropertyBinding Path="SalesDocuments" Target="SalesDocuments"/><NavigationPropertyBinding Path="Opportunities" Target="Opportunities"/><NavigationPropertyBinding Path="Activities" Target="Activities"/><NavigationPropertyBinding Path="Segments" Target="PartnerSegments"/><NavigationPropertyBinding Path="Contracts" Target="Contracts"/><NavigationPropertyBinding Path="ConfigurationItems" Target="ConfigurationItems"/><NavigationPropertyBinding Path="PaymentTerm" Target="PaymentTerms"/></EntitySet>
+        <EntitySet Name="BusinessPartners" EntityType="nexora.BusinessPartner"><NavigationPropertyBinding Path="Sites" Target="Sites"/><NavigationPropertyBinding Path="Contacts" Target="Contacts"/><NavigationPropertyBinding Path="Tickets" Target="Tickets"/><NavigationPropertyBinding Path="ServiceOrders" Target="ServiceOrders"/><NavigationPropertyBinding Path="Projects" Target="Projects"/><NavigationPropertyBinding Path="SalesDocuments" Target="SalesDocuments"/><NavigationPropertyBinding Path="Opportunities" Target="Opportunities"/><NavigationPropertyBinding Path="Activities" Target="Activities"/><NavigationPropertyBinding Path="Segments" Target="PartnerSegments"/><NavigationPropertyBinding Path="Contracts" Target="Contracts"/><NavigationPropertyBinding Path="ConfigurationItems" Target="ConfigurationItems"/><NavigationPropertyBinding Path="PaymentTerm" Target="PaymentTerms"/></EntitySet>
         <EntitySet Name="Sites" EntityType="nexora.Site"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/></EntitySet>
         <EntitySet Name="Contacts" EntityType="nexora.Contact"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/></EntitySet>
         <EntitySet Name="PaymentTerms" EntityType="nexora.PaymentTerm"></EntitySet>
@@ -1274,6 +1432,14 @@
         <EntitySet Name="SurchargeRules" EntityType="nexora.SurchargeRule"></EntitySet>
         <EntitySet Name="PositionPrices" EntityType="nexora.PositionPrice"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Contract" Target="Contracts"/></EntitySet>
         <EntitySet Name="BillingRuns" EntityType="nexora.BillingRun"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Contract" Target="Contracts"/></EntitySet>
+        <EntitySet Name="Projects" EntityType="nexora.Project"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/><NavigationPropertyBinding Path="Contact" Target="Contacts"/><NavigationPropertyBinding Path="Lead" Target="Agents"/><NavigationPropertyBinding Path="CostCenter" Target="CostCenters"/><NavigationPropertyBinding Path="Items" Target="ProjectItems"/><NavigationPropertyBinding Path="Members" Target="ProjectMembers"/><NavigationPropertyBinding Path="Risks" Target="ProjectRisks"/><NavigationPropertyBinding Path="Issues" Target="ProjectIssues"/><NavigationPropertyBinding Path="Changes" Target="ProjectChanges"/></EntitySet>
+        <EntitySet Name="ProjectItems" EntityType="nexora.ProjectItem"><NavigationPropertyBinding Path="Project" Target="Projects"/><NavigationPropertyBinding Path="Assignee" Target="Agents"/><NavigationPropertyBinding Path="Parent" Target="ProjectItems"/></EntitySet>
+        <EntitySet Name="ProjectMembers" EntityType="nexora.ProjectMember"><NavigationPropertyBinding Path="Project" Target="Projects"/><NavigationPropertyBinding Path="User" Target="Agents"/></EntitySet>
+        <EntitySet Name="ProjectRisks" EntityType="nexora.ProjectRisk"><NavigationPropertyBinding Path="Project" Target="Projects"/><NavigationPropertyBinding Path="Owner" Target="Agents"/></EntitySet>
+        <EntitySet Name="ProjectIssues" EntityType="nexora.ProjectIssue"><NavigationPropertyBinding Path="Project" Target="Projects"/><NavigationPropertyBinding Path="Owner" Target="Agents"/></EntitySet>
+        <EntitySet Name="ProjectChanges" EntityType="nexora.ProjectChange"><NavigationPropertyBinding Path="Project" Target="Projects"/></EntitySet>
+        <EntitySet Name="CostCenters" EntityType="nexora.CostCenter"></EntitySet>
+        <EntitySet Name="InternalRates" EntityType="nexora.InternalRate"><NavigationPropertyBinding Path="User" Target="Agents"/></EntitySet>
         <EntitySet Name="Invoices" EntityType="nexora.Invoice"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="OpenItem" Target="OpenItems"/></EntitySet>
         <EntitySet Name="OpenItems" EntityType="nexora.OpenItem"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Invoice" Target="Invoices"/></EntitySet>
         <EntitySet Name="StockLocations" EntityType="nexora.StockLocation"><NavigationPropertyBinding Path="Parent" Target="StockLocations"/></EntitySet>
@@ -1628,6 +1794,56 @@
       <Annotations Target="nexora.BillingRun/CreatedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.BillingRun/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.BillingRun/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/Template"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/PartnerID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/Status"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/StatusNote"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/PlannedEnd"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/HealthAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/Progress"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/SourceDocumentID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/CompletedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/CreatedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectItem/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectItem/DoneAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectItem/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectItem/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectMember/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectMember/ProjectID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectMember/UserID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectMember/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectMember/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectRisk/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectRisk/ProjectID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectRisk/Score"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectRisk/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectRisk/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectIssue/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectIssue/ProjectID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectIssue/CreatedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectIssue/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectIssue/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectChange/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectChange/ProjectID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectChange/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectChange/Status"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectChange/DecisionNote"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectChange/DecidedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectChange/DecidedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectChange/CreatedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectChange/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProjectChange/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.CostCenter/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.CostCenter/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.CostCenter/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.InternalRate/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.InternalRate/UserID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.InternalRate/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.InternalRate/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Invoice/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Invoice/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Invoice/Kind"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

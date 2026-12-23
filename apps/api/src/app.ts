@@ -23,6 +23,7 @@ import { model } from "./modules/model.ts";
 import { ordersPlugin } from "./modules/orders.ts";
 import { portalPlugin } from "./modules/portal.ts";
 import { reportsPlugin } from "./modules/reports.ts";
+import { projectsPlugin } from "./modules/projects/index.ts";
 import { salesPlugin } from "./modules/sales/index.ts";
 import { schedulingPlugin } from "./modules/scheduling.ts";
 import { serviceDeskPlugin } from "./modules/service-desk.ts";
@@ -111,6 +112,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(supplyPlugin, { db, config });
   await app.register(documentFlowPlugin, { db });
   await app.register(salesPlugin, { db, config, model });
+  await app.register(projectsPlugin, { db });
   await app.register(odataPlugin, { db, model });
   await app.register(importPlugin, { db, model });
   await app.register(communicationPlugin, { db, config, model });

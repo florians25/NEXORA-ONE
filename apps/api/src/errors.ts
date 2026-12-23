@@ -224,6 +224,16 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   NOTICE_PERIOD: ["Das Enddatum liegt vor dem nächstmöglichen Vertragsende.", "The end date is before the earliest possible end of the contract."],
   NOT_A_CUSTOMER: ["Der Geschäftspartner ist kein Kunde.", "The business partner is not a customer."],
   ACCOUNT_UNIT: ["Bitte wählen Sie ein Geldkonto.", "Please choose a money account."],
+  PROJECT_CYCLE: ["Diese Abhängigkeit würde einen Kreis bilden. Bitte wählen Sie andere Vorgänge.", "This dependency would create a cycle. Please choose other items."],
+  PROJECT_STRUCTURE: ["Das passt nicht in den Strukturplan: Phasen enthalten Arbeitspakete, Aufgaben und Meilensteine; nur Aufgaben und Meilensteine haben Abhängigkeiten.", "This does not fit the work breakdown: phases contain packages, tasks and milestones; only tasks and milestones have dependencies."],
+  PROJECT_TIME: ["Auf dieses Projekt oder diesen Vorgang lässt sich keine Zeit buchen.", "Time cannot be booked on this project or item."],
+  PROJECT_CLOSED: ["Das Projekt ist abgeschlossen oder der Eintrag bereits entschieden.", "The project is closed or the entry has already been decided."],
+  PROJECT_OPEN_WORK: ["Es sind noch Aufgaben, Meilensteine oder laufende Zeiten offen.", "Tasks, milestones or running timers are still open."],
+  PROJECT_NOT_ACCEPTED: ["Die Abnahme durch den Kunden fehlt noch.", "The customer's acceptance is still missing."],
+  PROJECT_MILESTONE_OPEN: ["Der Meilenstein ist noch nicht erreicht.", "The milestone has not been reached yet."],
+  PROJECT_ORDER_MISSING: ["Zum Angebot gibt es noch keinen offenen Kundenauftrag. Bitte legen Sie zuerst den Auftrag an.", "There is no open sales order for this quote yet. Please create the order first."],
+  PROJECT_TIME_ITEM: ["Bitte wählen Sie die Auftragsposition in Stunden, gegen die der Aufwand zählt.", "Please choose the hourly order item the effort counts against."],
+  PROJECT_BILLED: ["Dafür ist bereits eine Rate übergeben. Bitte nehmen Sie zuerst die Übergabe zurück.", "An instalment has already been handed over for this. Please withdraw it first."],
   ALREADY_INVOICED: ["Die Leistung steht bereits auf einer Rechnung. Bitte korrigieren Sie zuerst die Rechnung.", "The service is already on an invoice. Please correct the invoice first."],
   REVERSE_AT_SOURCE: ["Diese Buchung nimmt ihr Ursprung zurück: Zeitfreigabe, Reservierung oder Abrechnungszeile.", "This entry is reversed at its source: time approval, reservation or billing line."],
   PRICE_MISSING: ["Es ist noch kein Preis hinterlegt. Bitte Preis pflegen und neu berechnen.", "No price is maintained yet. Please add a price and recalculate."],
@@ -283,6 +293,10 @@ export function toAppError(error: unknown): AppError {
     case "NX003": return new AppError(409, "TIME_OVERLAP");
     case "NX004": return new AppError(409, "TIME_IMMUTABLE");
     // Trigger aus 0010_sales.sql
+    case "NX181": return new AppError(409, "PROJECT_CYCLE");
+    case "NX182": return new AppError(409, "PROJECT_STRUCTURE");
+    case "NX183": return new AppError(409, "PROJECT_TIME");
+    case "NX184": return new AppError(409, "PROJECT_CLOSED");
     case "NX101": return new AppError(409, "SALES_LOCKED");
     case "NX102": return new AppError(409, "SALES_QUANTITY");
     case "NX103": return new AppError(409, "TRANSITION_INVALID");
