@@ -7,10 +7,12 @@ flowchart LR
   P --> A[API · Fastify<br/>OData V4 + REST<br/>liefert auch die Oberfläche]
   A -->|Rolle nexora_app<br/>Row Level Security| D[(PostgreSQL 17)]
   M[Migration und<br/>Betreiber-Konsole] -->|Rolle nexora_owner| D
-  A -.->|Phase 2| O[(S3-Objektspeicher)]
+  A -->|Anhänge| O[(Volume oder<br/>S3-Speicher)]
+  A -->|Hintergrundaufträge| E[Mailserver<br/>IMAP und SMTP]
+  A -.->|optional| C[ClamAV]
 ```
 
-Gestrichelt = geplant. Begründungen stehen in den [ADRs](adr/).
+Gestrichelt = geplant oder optional. Begründungen stehen in den [ADRs](adr/).
 
 ## Weg einer Anfrage
 
@@ -28,7 +30,7 @@ Gestrichelt = geplant. Begründungen stehen in den [ADRs](adr/).
 | Nexora Service | ITSM und Tickets | 2 |
 | Nexora Assets | CMDB und Lizenzen | 2 |
 | Nexora Connect | Kundenportal | 2 |
-| Nexora Field | iOS-Techniker-App | 3 |
+| Nexora Field | Aufträge, Disposition und Zeiten (umgesetzt), iOS-App (offen) | 3 |
 | Nexora Maintenance | Reparatur und Wartung | 3–5 |
 | Nexora ERP | Vertrieb, Einkauf, Lager | 4 |
 | Nexora Billing | Verträge, Abos, Guthaben | 4 |
@@ -39,5 +41,5 @@ Gestrichelt = geplant. Begründungen stehen in den [ADRs](adr/).
 
 - **Belege** erhalten einen gemeinsamen Belegkopf mit eindeutiger ID und eine Tabelle `document_flow` (Vorgänger, Nachfolger, Position, Menge). Offene Mengen werden daraus berechnet, nicht gespeichert.
 - **Journale** für Lager, Guthaben und Finanzen sind append-only; Salden sind Summen. Korrekturen sind Gegenbuchungen. Idempotenzschlüssel sind eindeutige Datenbank-Constraints.
-- **Tickets** teilen eine Task-Basis (Nummer, Status, Zuständigkeit), fachliche Daten liegen in eigenen Tabellen.
-- **Statuswechsel** laufen über benannte OData-Actions, nicht über freies Ändern des Statusfelds.
+- **Statuswechsel** laufen über REST-Befehle mit `If-Match`, nicht über freies Ändern des Statusfelds ([ADR 0007](adr/0007-befehle-und-hintergrund.md)).
+- **Hintergrundarbeit** (Mail, Eskalation, Virenscan) liegt als Zeile in `job` und entsteht in derselben Transaktion wie die Fachdaten.

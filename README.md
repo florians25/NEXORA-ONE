@@ -2,16 +2,32 @@
 
 Enterprise Service & Business Management für kleine IT-Dienstleister: ITSM, PSA, CRM, ERP, Field Service und Kundenportal in einer Anwendung.
 
-**Stand: Phase 1 (Fundament).** Was läuft und was fehlt, steht in [STATUS.md](STATUS.md). Der Name ist ein Arbeitstitel.
+**Stand: Phase 2 (ITSM) mit Teilen der Phase 3.** Was läuft und was fehlt, steht in [STATUS.md](STATUS.md). Der Name ist ein Arbeitstitel.
 
 ## Was heute benutzbar ist
 
 - Anmeldung mit Zwei-Faktor-Option, Einladung per Einmal-Link, Sitzungsverwaltung, zehn Rollen
 - Geschäftspartner (Kunden, Lieferanten, Interessenten) mit Standorten, Ansprechpartnern, Nummernkreisen, Dublettenhinweis und Änderungshistorie
-- Startseite, globale Suche, Favoriten, Hell-/Dunkeldarstellung, Deutsch und Englisch
+- Tickets mit Fristen nach Geschäftszeit, Board, Kundenantworten, internen Notizen, Dateien und Genehmigung
+- E-Mail zu Ticket und zurück, Benachrichtigungen, Eskalation; ab Werk ist der Versand gesperrt
+- Geräte (CMDB) mit Beziehungen und Auswirkungsanalyse, Wissensdatenbank, Servicekatalog mit geführten Formularen
+- Serviceaufträge mit Einsatzplanung, Timer, Zeitfreigabe und Leistungsnachweis als PDF
+- Startseite je Rolle, gespeicherte Ansichten, globale Suche, Favoriten, Hell-/Dunkeldarstellung, Deutsch und Englisch
 - strikte Trennung von Mandanten und von Kunden innerhalb eines Mandanten, durchgesetzt in PostgreSQL
 
-## Lokal starten
+## Mit Docker installieren
+
+```bash
+git clone https://github.com/florians25/NEXORA-ONE.git nexora && cd nexora
+```
+
+```bash
+./nexora install
+```
+
+Updates samt Sicherung und Migration holt `./nexora update`. Alles Weitere steht in der [Installationsanleitung](docs/installation.md).
+
+## Lokal entwickeln
 
 Voraussetzungen: Node.js ab 22.18 (empfohlen 24 LTS) und PostgreSQL 16 oder 17.
 
@@ -44,7 +60,7 @@ Danach <http://localhost:3000> öffnen. Demozugänge (erfundene Daten, Passwort 
 | Konto | Rolle |
 |---|---|
 | inhaber@nordlicht.example | Inhaber |
-| technik@nordlicht.example | Technik, nur lesend und ohne interne Angaben |
+| technik@nordlicht.example | Technik: Tickets, Geräte, Aufträge und Zeiten; Partner nur lesend, ohne interne Partnerangaben |
 | buchhaltung@nordlicht.example | Buchhaltung |
 | mara@lindental.example | Kundenbenutzerin, sieht nur das eigene Unternehmen |
 | inhaber@suedwind.example | Inhaber eines anderen Mandanten |
@@ -74,4 +90,4 @@ Der erste `npm run build` übersetzt auch OpenUI5 und dauert über eine Minute; 
 | `infra` | Docker Compose, TLS-Proxy, Datenbankrollen, Backup und Restore |
 | `docs` | Anforderungen, Architektur, Compliance, Betrieb |
 
-`apps/portal` und `apps/ios` entstehen mit den Phasen 2 und 3. Produktivbetrieb: [docs/12-betrieb.md](docs/12-betrieb.md).
+`apps/portal` und `apps/ios` gibt es noch nicht; Kunden nutzen dieselbe Oberfläche mit eigenen Rollen. Betrieb: [docs/12-betrieb.md](docs/12-betrieb.md).

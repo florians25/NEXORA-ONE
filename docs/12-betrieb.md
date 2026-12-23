@@ -1,66 +1,27 @@
 # Betrieb
 
-## Installation auf einem Server
+Installation, Update, Rückkehr zu einem früheren Stand, Sicherung und Umzug beschreibt die [Installationsanleitung](installation.md). Alle Aufgaben laufen über `./nexora`:
 
-Voraussetzungen: Linux mit Docker Compose, eine Domain, die auf den Server zeigt, offene Ports 80 und 443. Für personenbezogene Daten einen Anbieter in der EU mit AV-Vertrag wählen.
+| Aufgabe | Befehl |
+|---|---|
+| Update mit Sicherung und Migration | `./nexora update` |
+| Sofort sichern | `./nexora backup` |
+| Zustand und Selbsttest | `./nexora status`, `./nexora doctor` |
+| Zugang verloren (setzt auch den zweiten Faktor zurück) | `./nexora admin reset-access --email inhaber@example.org` |
 
-```bash
-cp infra/.env.example infra/.env
-```
+## Sicherungskonzept
 
-Werte eintragen, dann:
-
-```bash
-docker compose -f infra/compose.yaml up -d --build
-```
-
-Ersten Mandanten anlegen; der Befehl gibt einen Einmal-Link aus:
-
-```bash
-docker compose -f infra/compose.yaml run --rm admin create-tenant --name "Meine Firma" --user "Vorname Nachname" --email inhaber@example.org
-```
-
-Zugang verloren (setzt auch den zweiten Faktor zurück):
-
-```bash
-docker compose -f infra/compose.yaml run --rm admin reset-access --email inhaber@example.org
-```
-
-## Update
-
-Vorher sichern. Migrationen laufen automatisch vor dem Start der Anwendung.
-
-```bash
-git pull && docker compose -f infra/compose.yaml up -d --build
-```
-
-## Backup und Wiederherstellung
-
-Sichern (Ziel ist `infra/backups`, änderbar mit `BACKUP_DIR` in `infra/.env`):
-
-```bash
-docker compose -f infra/compose.yaml run --rm backup
-```
-
-Wiederherstellen, nur in eine leere Datenbank möglich:
-
-```bash
-docker compose -f infra/compose.yaml run --rm backup restore.sh /backups/DATEINAME.dump.gpg
-```
-
-Die Sicherung ist mit AES-256 verschlüsselt und hat eine Prüfsumme; Dateien älter als 30 Tage werden gelöscht. Ohne Docker laufen `infra/backup.sh` und `infra/restore.sh` direkt, mit `pg_dump` mindestens in der Serverversion und `gpg`.
-
-- **Zeitplan:** täglich per Cron oder systemd-Timer, danach Kopie an einen zweiten Ort. Beides ist noch einzurichten.
-- **Getrennt aufbewahren:** Passphrase und `APP_ENCRYPTION_KEY`. Ohne den Schlüssel sind Zwei-Faktor-Einrichtungen verloren, ohne Passphrase das Backup.
+- Der Dienst `backup` sichert täglich Datenbank und Anhänge, verschlüsselt mit AES-256 und mit Prüfsumme.
+- **Zweiter Ort:** Die Kopie auf ein anderes System ist selbst einzurichten.
+- **Getrennt aufbewahren:** `infra/.env` mit Passphrase und `APP_ENCRYPTION_KEY`. Ohne den Schlüssel sind Zwei-Faktor-Einrichtungen und das Postfach-Kennwort verloren, ohne Passphrase die Sicherung.
 - **Vorschlag:** höchstens 24 Stunden Datenverlust (RPO), Wiederherstellung in 4 Stunden (RTO). Restore vierteljährlich üben.
 
 ## Notfall: Server verloren
 
-1. Neuen Server mit demselben Stand des Repositorys und derselben `infra/.env` vorbereiten.
-2. Nur die Datenbank starten: `docker compose -f infra/compose.yaml up -d db`.
-3. Neueste Sicherung nach `infra/backups` kopieren und wie oben wiederherstellen.
-4. Alles mit `up -d --build` starten, `/readyz` prüfen, anmelden, Stichprobe im Änderungsprotokoll kontrollieren.
-5. DNS umstellen. Bei möglichem Datenabfluss die Meldefrist nach Art. 33 DSGVO (72 Stunden) beachten.
+1. Neuen Server nach dem Abschnitt „Umzug auf einen neuen Server“ der Anleitung vorbereiten, mit derselben `infra/.env`.
+2. Neueste Sicherung mit `./nexora restore` zurückspielen.
+3. `./nexora doctor` ausführen, anmelden, Stichprobe im Änderungsprotokoll und bei Anhängen.
+4. DNS umstellen. Bei möglichem Datenabfluss die Meldefrist nach Art. 33 DSGVO (72 Stunden) beachten.
 
 ## Überwachung
 

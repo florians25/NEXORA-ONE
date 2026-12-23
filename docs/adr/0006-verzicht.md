@@ -1,6 +1,6 @@
 # ADR 0006: Noch kein Redis, Worker und Objektspeicher
 
-Status: angenommen, 2026-12-23
+Status: umgesetzt in Phase 2; Einzelheiten in [ADR 0007](0007-befehle-und-hintergrund.md)
 
 **Entscheidung.** Phase 1 benötigt ausschließlich PostgreSQL. Hintergrundaufträge (SLA, Abrechnung) starten in Phase 2 als Tabelle mit `FOR UPDATE SKIP LOCKED`; Dokumente in S3-kompatiblem Speicher kommen mit den Ticket-Anhängen.
 

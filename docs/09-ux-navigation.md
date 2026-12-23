@@ -9,8 +9,10 @@
 | Startseite | `#/` | 1 |
 | Geschäftspartner, Kundenakte | `#/partners`, `#/partners/{id}` | 1 |
 | Benutzer, Firmendaten, Änderungsprotokoll | `#/users`, `#/company`, `#/audit` | 1 |
-| Tickets, Wissen, Geräte | | 2 |
-| Einsatzplanung, Aufträge | | 3 |
+| Tickets als Liste, Board oder geteilte Ansicht | `#/tickets`, `#/tickets/{id}` | 2 |
+| Geräte, Wissen, Katalog | `#/assets`, `#/knowledge`, `#/catalog` | 2 |
+| Kommunikation, Service-Einstellungen | `#/communication`, `#/service` | 2 |
+| Aufträge, Mein Tag, Disposition, Zeiten | `#/orders`, `#/my-day`, `#/dispatch`, `#/times` | 3 |
 | Verkauf, Einkauf, Lager, Verträge, Finanzen | | 4 |
 | Auswertungen, Projekte | | 5 |
 

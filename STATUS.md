@@ -1,50 +1,49 @@
 # Projektstatus
 
-Stand: 23.12.2026 · Phase 1 (Fundament) umgesetzt, Phase 2 (ITSM) in Arbeit · noch kein Produktiveinsatz
+Stand: 23.12.2026 · Phase 1 fertig, Phase 2 (ITSM) bis auf die unten genannten Punkte umgesetzt, Teile der Phase 3 vorgezogen · noch kein Produktiveinsatz
 
 ## Fertig und geprüft
 
-- Datenbank mit Mandanten- und Kundentrennung (Row Level Security), unveränderbares Änderungsprotokoll über Trigger
-- Anmeldung, TOTP mit Wiederherstellungscodes, Einladungen, Sitzungen, zehn Rollen
-- Geschäftspartner mit Standorten, Ansprechpartnern, Nummernkreisen, Dublettenhinweis, Historie
-- OpenUI5-Oberfläche: Startseite, Suche, Favoriten, Benutzer, Firmendaten, Protokoll, Profil; Deutsch/Englisch, Hell/Dunkel, Smartphone
-- Container-Betrieb mit TLS-Proxy, Betreiber-Konsole, verschlüsseltes Backup und Restore
-
-Aus Phase 2 bisher:
-
-- Tickets (Störung und Anfrage): melden, zuweisen, Statuswechsel, Kundenantworten, interne Notizen, Lösung bestätigen, Genehmigung
-- Fristen nach Geschäftszeit mit Feiertagen je Bundesland und Pausen; Servicevereinbarungen und Kategorien einstellbar
-- Geräte (CMDB) mit Beziehungen und Auswirkungsanalyse
-- CSV-Import mit Probelauf, Dublettenprüfung und Herkunftsnachweis sowie CSV-Export für Geschäftspartner
+- **Fundament:** Mandanten- und Kundentrennung in der Datenbank, unveränderbares Änderungsprotokoll, Anmeldung mit TOTP, zehn Rollen, Geschäftspartner, CSV-Import und -Export
+- **Tickets:** Störungen und Anfragen, Statuswechsel, Fristen nach Geschäftszeit mit Feiertagen, Genehmigung, interne Notizen, Dateien
+- **Arbeitsplätze:** Startseite je Rolle mit Kennzahlen, Ticket-Board und geteilte Ansicht, gespeicherte Ansichten, Mehrfachaktionen, Kundenakte
+- **Kommunikation:** E-Mail zu Ticket und zurück, Vorlagen, Benachrichtigungen, Eskalation; Versand ist ab Werk gesperrt → [Modul](docs/module/kommunikation.md)
+- **Geräte (CMDB)** mit Beziehungen und Auswirkungsanalyse
+- **Wissen und Servicekatalog** mit Freigabe, Versionen, geführten Formularen und Erfüllungsaufgaben → [Modul](docs/module/wissen-und-katalog.md)
+- **Serviceaufträge:** Disposition mit Konfliktprüfung, Mein Tag, Timer, Zeitfreigabe, Leistungsnachweis als PDF, Wartungspläne → [Modul](docs/module/serviceauftraege.md)
+- **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
 
 ## Testnachweis (23.12.2026, Entwicklungsumgebung)
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 111 von 111 bestanden |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 17 von 17 bestanden, nicht in einem einzigen Lauf: unter Last fielen zwei Tests aus, nach Korrektur der Tests mehrfach grün |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 205 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 45 von 45 in einem Durchlauf |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
-| `npm audit --omit=dev` | ohne Befund; moderate Befunde nur in Build-Werkzeugen |
-| Stand Phase 1: Docker-Image bauen, Compose-Stack mit PostgreSQL 17 starten | erfolgreich; Build in der Sandbox über ein Basis-Image mit deren Proxy-Zertifikat |
-| Mandant anlegen, Einmal-Link, Anmeldung im Browser über HTTPS | erfolgreich mit lokalem Zertifikat |
-| Notfallübung: Backup, Restore in neuen Stack, Anmeldung | erfolgreich; nicht leeres Ziel wird abgelehnt |
+| `npm audit --omit=dev` | ohne Befund |
+| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | 47 Prüfungen bestanden: Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, Umzug |
 
-Der axe-Befund `label-content-name-mismatch` ist auf den Kacheln der Startseite ausgenommen (Begründung im Test).
+Der Installationstest lief in der Sandbox über ein Basis-Image mit deren Proxy-Zertifikat.
+
+Ausnahmen der axe-Prüfung sind im Test begründet: Kacheln der Startseite, Zeitleiste des Einsatzkalenders. Umgebrochene Tabellenspalten auf schmalen Breiten meldet axe als Abweichung von OpenUI5, siehe [Oberfläche](docs/module/oberflaeche.md).
+
+Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“ leer gespeichert war. Das Feld übernimmt Eingaben jetzt sofort; danach trat der Fehler nicht mehr auf. Die Ursache ist nicht abschließend belegt.
 
 ## Noch nicht geprüft
 
-- GitHub-Actions-Workflow (läuft erst bei Pull Request oder auf `main`)
-- echtes TLS-Zertifikat mit öffentlicher Domain, Betrieb auf einem realen Server
+- echtes Postfach (Microsoft 365, Google, Provider); getestet nur gegen lokale Testserver
+- öffentliches TLS-Zertifikat, realer Server, arm64, GitHub-Actions-Workflows, fertige Abbilder aus der Registry
+- S3-Speicher und ClamAV im Dauerbetrieb
 - Zwei-Faktor-Einrichtung, Passwortwechsel und Firmendaten **im Browser** (serverseitig getestet)
 - Safari, Firefox, Screenreader, Lastverhalten
 
-## Offen in Phase 1
+## Offen
 
-Benannte Ansichten, wählbare Spalten, eigene Rollen in der Oberfläche, Passkeys, Microsoft Entra ID. Eingeplant in Phase 2, siehe [Backlog](docs/10-backlog.md).
+- **Phase 2:** eigene Portal-App (Kunden nutzen dieselbe Oberfläche mit eingeschränkten Rechten), Pflicht zum zweiten Faktor, Passkeys, Microsoft Entra ID, OAuth 2 für Postfächer, eigene Rollen, Warteschlangen, Schlagworte, Unter-Tickets, einstellbare Prioritätsmatrix, automatisches Schließen, Lizenzen
+- **Phase 3:** iOS-App, Offline-Betrieb, Terminbenachrichtigung, Fotos, Stundensätze, Prüfung des Arbeitszeitrechts
+- **Phasen 4 bis 6:** ERP, Verträge, Rechnungen, Finanzen, Projekte, Problem und Change, KI: nicht begonnen
 
-In Arbeit: Rollen-Arbeitsplätze, E-Mail mit Benachrichtigungen und Anhängen, Wissensdatenbank und Servicekatalog, Serviceaufträge mit Disposition und Zeiten, Installation und Updates per Docker.
-
-Nicht begonnen: eigene Portal-App (Kunden nutzen bisher dieselbe Oberfläche mit eingeschränkten Rechten), iOS-App, ERP, Verträge, Rechnungen, Finanzen, Projekte, KI (Phasen 2 bis 6).
+Reihenfolge: [Backlog](docs/10-backlog.md).
 
 ## Blockiert
 
@@ -57,6 +56,6 @@ Nicht begonnen: eigene Portal-App (Kunden nutzen bisher dieselbe Oberfläche mit
 
 ## Nächste Schritte
 
-1. Module in Arbeit zusammenführen und gemeinsam prüfen
-2. Fachdokumente 01 bis 12 auf den Stand der Phase 2 bringen
-3. Eigene Portal-App
+1. Eigene Portal-App
+2. Pflicht zum zweiten Faktor, Passkeys, Entra ID
+3. Ticket-Ausbau und Terminbenachrichtigungen

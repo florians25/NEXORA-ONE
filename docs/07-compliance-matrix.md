@@ -23,6 +23,9 @@ Recherche am 23.12.2026 per Websuche. Die Originalseiten von BMF, KoSIT und gese
 | Datenminimierung, Zugriff | Art. 5, 25, 32 DSGVO | Rollen, Kundentrennung, Verschlüsselung | 1 | ✅ `isolation.test.ts`, `auth.test.ts`; organisatorische Maßnahmen offen |
 | Auskunft, Löschung | Art. 15, 17 DSGVO | Export, Anonymisierung mit Aufbewahrungsvorrang | 2/6 | offen, siehe unten |
 | Auftragsverarbeitung | Art. 28 DSGVO | AV-Vertrag, TOM, Unterauftragnehmer | 6 | offen |
+| Feiertage für Fristen und Planung | Feiertagsgesetze der Länder | gesetzliche Feiertage je Bundesland; Orts- und Einmalfeiertage von Hand | 2 | berechnet ✅ `tickets.test.ts`; Regeln stammen aus Sekundärquellen, **am Landesrecht prüfen** |
+| Arbeitszeit | ArbZG | Aufzeichnung ist möglich; Höchstarbeitszeit, Ruhezeit und Pausen werden nicht geprüft | 3 | offen, Hinweis in der Oberfläche |
+| Bestätigter Leistungsnachweis | – | Name, Zeitpunkt und SHA-256 der Belegversion; keine qualifizierte elektronische Signatur | 3 | ✅ `orders.test.ts`; Beweiswert rechtlich klären |
 | Verzug, Mahnung | §§ 286, 288 BGB | getrennte Regeln für Unternehmer und Verbraucher | 4 | offen |
 | Verbraucherabos | § 312k BGB u. a. | Kündigungsschaltfläche, Laufzeit, Widerruf | 4 | offen; Partnerart `person`/`company` vorhanden |
 | Barrierefreiheit | WCAG 2.2 AA (Ziel) | automatische und manuelle Prüfung | 1–6 | automatisiert ✅ `app.spec.ts`; manuelle Prüfung mit Screenreader offen |
@@ -37,4 +40,5 @@ Recherche am 23.12.2026 per Websuche. Die Originalseiten von BMF, KoSIT und gese
 - [Ebner Stolz: Nachlauffrist und Vorsteuerabzug](https://www.ebnerstolz.de/de/unser-angebot/leistungen/steuerberatung/umsatzsteuer/e-rechnung-nachlauffrist-2027-vorsteuerabzug-117134.html)
 - [KoSIT: Validator-Konfiguration XRechnung](https://github.com/itplr-kosit/validator-configuration-xrechnung)
 - [§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)
+- [DGB: Feiertage](https://www.dgb.de/service/ratgeber/feiertage/), [ADAC: Feiertage 2027](https://www.adac.de/news/reise-feiertage-brueckentage-2027/)
 - [Haufe: Aufbewahrungsfristen](https://www.haufe.de/id/beitrag/aufbewahrungsfristen-HI844776.html)
