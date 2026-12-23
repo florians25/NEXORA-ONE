@@ -14,6 +14,8 @@ import { assertVersion, idOf, idParams, uuid } from "./rest.ts";
 const ADMIN_ROLE = "customer_admin";
 const MAX_USERS = 200;
 const PER_KIND = 20;
+/** Ist die Arbeit erledigt, braucht ein übrig gebliebener Termin keine Antwort mehr */
+const ACTIVE = "o.status NOT IN ('completed', 'closed', 'cancelled')";
 const OPEN = "t.status NOT IN ('resolved', 'closed', 'rejected', 'cancelled')";
 
 /** Rollen für interne Benutzer sind über das Portal nicht erreichbar, auch nicht mit passenden Rechten. */
@@ -34,7 +36,7 @@ export const WAITING: { kind: string; permission: string; sql: string }[] = [
   { kind: "approval", permission: "ticket.approve", sql: `SELECT t.id, t.number, t.title, t.updated_at AS at FROM task t WHERE t.status = 'approval' ORDER BY t.updated_at DESC` },
   { kind: "confirm", permission: "ticket.create", sql: `SELECT t.id, t.number, t.title, t.resolved_at AS at FROM task t WHERE t.status = 'resolved' ORDER BY t.resolved_at DESC` },
   { kind: "appointment", permission: "order.confirm", sql: `SELECT o.id, o.number, o.title, a.updated_at AS at, a.starts_at AS "startsAt" FROM appointment a JOIN service_order o ON o.id = a.order_id
-      WHERE a.status = 'planned' AND a.customer_state = 'open' AND a.ends_at > now() ORDER BY a.starts_at` },
+      WHERE a.status = 'planned' AND a.customer_state = 'open' AND a.ends_at > now() AND ${ACTIVE} ORDER BY a.starts_at` },
   { kind: "report", permission: "order.confirm", sql: `SELECT o.id, r.number, o.title, r.created_at AS at FROM service_report r JOIN service_order o ON o.id = r.order_id
       WHERE r.report_version = (SELECT max(x.report_version) FROM service_report x WHERE x.order_id = r.order_id)
         AND NOT EXISTS (SELECT 1 FROM service_report_confirmation k WHERE k.report_id = r.id) ORDER BY r.created_at DESC` },
@@ -63,7 +65,7 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
       const appointments = may("order.read") ? {
         appointments: await rows(`SELECT o.id, o.number, o.title, a.starts_at AS "startsAt", a.ends_at AS "endsAt", a.customer_state AS "customerState", s.name AS site
           FROM appointment a JOIN service_order o ON o.id = a.order_id LEFT JOIN site s ON s.id = o.site_id
-          WHERE a.status = 'planned' AND a.ends_at > now() ORDER BY a.starts_at LIMIT 5`),
+          WHERE a.status = 'planned' AND a.ends_at > now() AND ${ACTIVE} ORDER BY a.starts_at LIMIT 5`),
       } : {};
       const devices = may("ci.read") ? { devices: (await rows("SELECT count(*)::int AS n FROM configuration_item WHERE status <> 'retired'"))[0].n as number } : {};
       return { waiting, ...tickets, ...appointments, ...devices };

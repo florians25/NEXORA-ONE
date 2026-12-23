@@ -47,16 +47,6 @@ test("Startseite: Kennzahl führt zur gefilterten Liste, Bereiche lassen sich au
   expectClean(page);
 });
 
-test("Kunde: Startseite zeigt nur eigene Vorgänge ohne interne Angaben", async ({ page }) => {
-  await login(page, "mara@lindental.example");
-  await expect(page.getByRole("heading", { name: "Offene Tickets", level: 2 })).toBeVisible();
-  for (const text of ["Auslastung im Team", "Überfällig", "Dringendste Fristen", "Kanzlei Voss"]) await expect(page.getByText(text)).toHaveCount(0);
-  await page.goto("/#/tickets?mode=board");
-  await expect(page.getByRole("heading", { name: /^Neu \(/ })).toBeVisible();
-  await expect(page.getByText("Zuständig")).toHaveCount(0);
-  expectClean(page);
-});
-
 test("Board: Status über Menü und durch Ziehen ändern, Pflichtangaben werden abgefragt", async ({ page }) => {
   await login(page, "technik@nordlicht.example");
   const label = await tickets(page, 1);

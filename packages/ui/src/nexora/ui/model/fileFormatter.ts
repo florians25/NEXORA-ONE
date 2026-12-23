@@ -2,7 +2,7 @@ import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import { ValueState } from "sap/ui/core/library";
 import type UIComponent from "sap/ui/core/UIComponent";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
-import { size } from "./format";
+import { dateTime, size } from "./format";
 
 interface Owner { getOwnerComponent(): UIComponent | undefined }
 const bundle = (o: Owner) => (o.getOwnerComponent()!.getModel("i18n") as ResourceModel).getResourceBundle() as ResourceBundle;
@@ -13,6 +13,7 @@ const isImage = (mimeType: string | null, scanStatus: string | null) => IMAGES.i
 
 /** Ausgabe für Dateianhänge. */
 export default {
+	dateTime,
 	size,
 	isImage,
 	downloadable,

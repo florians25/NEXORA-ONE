@@ -84,7 +84,8 @@ export default class TicketAttachments {
 	}
 	private list(path: string) { return this.model().getProperty(path) as Upload[]; }
 	private addPending(files: File[]) { this.model().setProperty("/pending", [...this.list("/pending"), ...files.map((f) => this.entry(f, "public"))]); }
-	private addNow(files: File[]) {
+	/** Lädt sofort hoch, auch für Dateien, die vor dem Anlegen des Tickets gewählt wurden. */
+	addNow(files: File[]) {
 		const visibility = this.model().getProperty("/internal") && !this.model().getProperty("/share") ? "internal" : "public";
 		this.enqueue(files.map((f) => this.entry(f, visibility)));
 	}

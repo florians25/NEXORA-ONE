@@ -187,25 +187,6 @@ test("Dispositionstafel plant per Ziehen und zeigt Auslastung", async ({ page })
   expectClean(page);
 });
 
-test("Kunde bestätigt nur eigene Termine und sieht nichts Internes", async ({ page }) => {
-  await login(page, "mara@lindental.example");
-  await expect(page.getByRole("button", { name: /Zeiterfassung/ })).toHaveCount(0);
-  await expect(page.getByText("Disposition")).toHaveCount(0);
-  await page.goto("/#/orders");
-  await expect(page.getByRole("gridcell", { name: /Bondrucker/ })).toBeVisible();
-  await expect(page.getByRole("gridcell", { name: /WLAN/ })).toHaveCount(0);
-  await expect(page.getByText("Verantwortlich")).toHaveCount(0);
-  await accessible(page);
-  await page.getByRole("gridcell", { name: /Bondrucker/ }).click();
-  await expect(heading(page, "Bondrucker in der Filiale prüfen")).toBeVisible();
-  for (const hidden of ["Positionen", "Aufgaben und Checkliste", "Interne Notiz", "Priorität"]) await expect(page.getByText(hidden, { exact: true })).toHaveCount(0);
-  const confirm = page.getByRole("button", { name: "Termin bestätigen" });
-  if (await confirm.isVisible()) await confirm.click();
-  await expect(page.getByText("Vom Kunden bestätigt")).toBeVisible();
-  await accessible(page);
-  expectClean(page);
-});
-
 test.describe("Smartphone", () => {
 test.use({ userAgent: devices["Pixel 7"].userAgent, isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
 test("Mein Tag ist auf dem Smartphone bedienbar", async ({ page }) => {

@@ -74,25 +74,3 @@ test("Geräte: anlegen, bearbeiten, Beziehung, Auswirkung, Filter in der URL", a
   expect(problems.get(page)).toEqual([]);
 });
 
-test("Externer Kunde sieht nur eigene Geräte, ohne interne Angaben und ohne abgelehnte Anfragen", async ({ page }) => {
-  await login(page, "h.voss@voss-partner.example");
-  await page.goto("/#/assets");
-  await expect(page.getByRole("heading", { name: "Geräte (0)" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Gerät anlegen" })).toBeHidden();
-  expect(problems.get(page)).toEqual([]);
-
-  await page.context().clearCookies();
-  await login(page, "mara@lindental.example");
-  await page.goto("/#/assets");
-  await expect(page.getByRole("gridcell", { name: /^Warenwirtschaftsserver/ })).toBeVisible();
-  await accessible(page);
-  await page.getByRole("gridcell", { name: /^Warenwirtschaftsserver/ }).click();
-  await expect(heading(page, "Warenwirtschaftsserver")).toBeVisible();
-  await expect(page.getByRole("gridcell", { name: /^Kassen-VM/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Bearbeiten" })).toBeHidden();
-  await expect(page.getByRole("button", { name: "Beziehung hinzufügen" })).toBeHidden();
-  await expect(page.getByText("Tresor-Verweis")).toHaveCount(0);
-  await expect(page.getByText("Backstube")).toHaveCount(0);
-  await accessible(page);
-  expect(problems.get(page)).toEqual([]);
-});

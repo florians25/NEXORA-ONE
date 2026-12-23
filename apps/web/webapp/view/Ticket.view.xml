@@ -51,7 +51,7 @@
 						<SegmentedButton id="visibility" ariaLabelledBy="visibilityLabel" visible="{= !!${t>/internal} }" selectedKey="{reply>/Visibility}" selectionChange=".onDraft"><items><SegmentedButtonItem key="public" text="{i18n>replyPublic}"/><SegmentedButtonItem key="internal" text="{i18n>replyInternal}"/></items></SegmentedButton>
 						<Label text="{= ${reply>/Visibility} === 'internal' ? ${i18n>replyInternal} : ${i18n>message} }" labelFor="reply"/>
 						<TextArea id="reply" value="{reply>/Body}" valueLiveUpdate="true" liveChange=".onDraft" rows="4" growing="true" growingMaxLines="16" width="100%" maxLength="10000" placeholder="{= ${reply>/Visibility} === 'internal' ? ${i18n>replyInternalHint} : ${i18n>replyPublicHint} }"/>
-						<core:Fragment fragmentName="nexora.web.fragment.AttachmentComposer" type="XML"/>
+						<core:Fragment fragmentName="nexora.ui.fragment.AttachmentComposer" type="XML"/>
 						<HBox renderType="Bare" alignItems="Center" wrap="Wrap" class="nxRow">
 							<Button id="send" text="{= ${reply>/Visibility} === 'internal' ? ${i18n>saveNote} : ${i18n>send} }" type="Emphasized" enabled="{= ${reply>/Body}.trim().length > 0 }" press=".onSend"/>
 							<Button id="discard" text="{i18n>tk.discardDraft}" type="Transparent" visible="{= ${reply>/Body}.trim().length > 0 }" press=".onDiscardDraft"/>

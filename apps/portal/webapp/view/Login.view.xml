@@ -1,0 +1,22 @@
+<mvc:View controllerName="nexora.portal.controller.Login" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc">
+	<Page showHeader="false" backgroundDesign="Transparent" class="porAuth">
+		<FlexBox height="100%" alignItems="Center" justifyContent="Center" renderType="Bare">
+			<VBox class="porAuthBox" renderType="Bare">
+				<HBox alignItems="Center" class="sapUiSmallMarginBottom">
+					<Image src="logo.svg" width="3rem" height="3rem" decorative="true" class="porAuthLogo sapUiSmallMarginEnd"/>
+					<Title text="{i18n>por.appTitle}" level="H1" titleStyle="H3"/>
+				</HBox>
+				<MessageStrip text="{i18n>serviceUnavailable}" type="Error" visible="{login>/unavailable}" class="sapUiSmallMarginBottom"/>
+				<MessageStrip id="message" text="{login>/message}" type="Error" visible="{= !!${login>/message} }" class="sapUiSmallMarginBottom"/>
+				<Label text="{i18n>email}" labelFor="email" required="true"/>
+				<Input id="email" value="{form>/email}" type="Email" autocomplete="true" submit=".onLogin" enabled="{= !${form>/needsCode} }"/>
+				<Label text="{i18n>password}" labelFor="password" required="true" class="sapUiSmallMarginTop"/>
+				<Input id="password" value="{form>/password}" type="Password" submit=".onLogin" enabled="{= !${form>/needsCode} }"/>
+				<Label text="{i18n>mfaCodeOrRecovery}" labelFor="code" required="true" visible="{form>/needsCode}" class="sapUiSmallMarginTop"/>
+				<Input id="code" value="{form>/code}" visible="{form>/needsCode}" submit=".onLogin" maxLength="20"/>
+				<Button id="login" text="{i18n>signIn}" type="Emphasized" width="100%" press=".onLogin" busy="{form>/busy}" class="sapUiMediumMarginTop"/>
+				<Text text="{i18n>por.forgotHint}" class="sapUiSmallMarginTop"/>
+			</VBox>
+		</FlexBox>
+	</Page>
+</mvc:View>

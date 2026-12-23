@@ -1,0 +1,13 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<BusyIndicator visible="{= ${m>/state} === 'loading' }" text="{i18n>por.loading}" class="sapUiLargeMarginTop"/>
+	<VBox visible="{= ${m>/state} === 'missing' }" renderType="Bare" class="porCard porStack">
+		<Title text="{i18n>por.missing}" level="H1" titleStyle="H3" wrapping="true"/>
+		<Text text="{i18n>por.missingText}"/>
+		<Link text="{i18n>por.toHome}" href="#/"/>
+	</VBox>
+	<VBox visible="{= ${m>/state} === 'failed' }" renderType="Bare" class="porCard porStack">
+		<Title text="{i18n>por.failed}" level="H1" titleStyle="H3" wrapping="true"/>
+		<Text text="{m>/message}"/>
+		<Button text="{i18n>por.retry}" press=".onRetry"/>
+	</VBox>
+</core:FragmentDefinition>

@@ -5,7 +5,7 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import type { Session } from "./model/types";
 import { applyTheme } from "nexora/ui/service/theme";
-import { takeInvite } from "nexora/ui/service/entry";
+import { portalAddress, takeInvite } from "nexora/ui/service/entry";
 import { ApiError, request } from "./service/Api";
 
 /**
@@ -40,6 +40,8 @@ export default class Component extends UIComponent {
 			void this.getTargets()!.display("login");
 			return;
 		}
+		// Bequemlichkeit, keine Grenze: was Externe sehen dürfen, entscheidet der Server
+		if (session.external) { window.location.replace(portalAddress(window.location.hash)); return; }
 		Localization.setLanguage(session.language);
 		document.documentElement.lang = session.language;
 		applyTheme(session.theme);

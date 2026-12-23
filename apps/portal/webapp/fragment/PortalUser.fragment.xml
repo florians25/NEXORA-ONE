@@ -1,0 +1,12 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="userDialog" title="{user>/title}" contentWidth="28rem" class="sapUiContentPadding">
+		<content><VBox renderType="Bare" class="porStack">
+			<VBox renderType="Bare" class="porField" visible="{= !${user>/id} }"><Label text="{i18n>por.name}" labelFor="userName" required="true"/><Input id="userName" value="{user>/displayName}" maxLength="200" app:field="displayName"/></VBox>
+			<VBox renderType="Bare" class="porField" visible="{= !${user>/id} }"><Label text="{i18n>email}" labelFor="userEmail" required="true"/><Input id="userEmail" type="Email" value="{user>/email}" maxLength="254" app:field="email"/></VBox>
+			<Title id="userRolesTitle" text="{i18n>por.roles}" level="H2" titleStyle="H5"/>
+			<VBox id="userRoles" renderType="Bare" items="{path: 'user>/roles', templateShareable: false}"><VBox renderType="Bare" class="porRowText"><CheckBox text="{user>name}" selected="{user>selected}"/><Text text="{user>text}" class="porMuted porIndent"/></VBox></VBox>
+		</VBox></content>
+		<beginButton><Button id="saveUser" text="{= ${user>/id} ? ${i18n>save} : ${i18n>por.inviteUser} }" type="Emphasized" press=".onSaveUser"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>
