@@ -182,3 +182,23 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 /* Schmaler Kalender auf breitem Bildschirm: Namen stehen über der Zeile, die Zeitleiste beginnt dann ebenfalls links */
 .nxPlan .sapMPlanCal:is(.sapMSize0, .sapMSize1) .sapMPlanCalHead { display: none; }
 .nxPlan .sapMPlanCal:is(.sapMSize0, .sapMSize1) .sapUiCalTimesRow { width: 100%; }
+/* ── Verträge und Abrechnung ── */
+.conPeriods { color: var(--sapTextColor); font-size: var(--sapFontSmallSize); min-width: 0; }
+.conScroll { overflow-x: auto; position: relative; }
+.conScroll:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 1px; }
+.conPeriods table { border-collapse: separate; border-spacing: 2px; width: 100%; }
+.conPeriods th { font-weight: normal; color: var(--sapContent_LabelColor); white-space: nowrap; padding: 0.25rem 0.375rem; text-align: center; }
+.conPeriods tbody th, .conPeriods thead th:first-child { position: sticky; inset-inline-start: 0; background: var(--sapGroup_ContentBackground); text-align: start; color: var(--sapTextColor); max-width: 14rem; white-space: normal; z-index: 1; }
+.conPeriods thead th.conNow { color: var(--sapTextColor); font-weight: 700; border-bottom: 2px solid var(--sapSelectedColor); }
+.conPeriods td { padding: 0; min-width: 2.25rem; position: relative; }
+.conCell { display: block; text-align: center; font-style: normal; font-weight: 700; line-height: 1.5rem; height: 1.5rem; border-radius: 4px; box-sizing: border-box; border: 1px solid transparent; }
+.conCell-billed { background: var(--sapSuccessBackground); border-color: var(--sapSuccessBorderColor); color: var(--sapPositiveTextColor); }
+.conCell-due { background: var(--sapWarningBackground); border-color: var(--sapWarningBorderColor); color: var(--sapCriticalTextColor); }
+.conCell-open { background: var(--sapNeutralBackground); border-color: var(--sapNeutralBorderColor); color: var(--sapTextColor); }
+.nxLegend i.conCell { width: 1.25rem; height: 1.25rem; line-height: 1.125rem; }
+.conHint > .sapMText { max-width: 60rem; }
+.conSplit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.conSplitRow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 0.25rem 0.75rem; align-items: end; padding: 0.75rem; border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.5rem; }
+.conSplitRow .conWide { grid-column: span 2; }
+@media (max-width: 40rem) { .conSplitRow .conWide { grid-column: auto; } }
+.conBars .nxBarEnd { width: 6.5rem; }

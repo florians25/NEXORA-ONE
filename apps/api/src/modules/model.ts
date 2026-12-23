@@ -52,6 +52,7 @@ export const model: Model = {
       Contacts: { target: "Contacts", collection: true, local: "ID", remote: "PartnerID" },
       Tickets: { target: "Tickets", collection: true, local: "ID", remote: "PartnerID" },
       ServiceOrders: { target: "ServiceOrders", collection: true, local: "ID", remote: "PartnerID" },
+      Contracts: { target: "Contracts", collection: true, local: "ID", remote: "PartnerID" },
       ConfigurationItems: { target: "ConfigurationItems", collection: true, local: "ID", remote: "PartnerID" },
       PaymentTerm: { target: "PaymentTerms", collection: false, local: "PaymentTermID", remote: "ID" },
     },

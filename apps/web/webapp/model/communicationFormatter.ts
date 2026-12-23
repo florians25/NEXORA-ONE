@@ -4,6 +4,7 @@ import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import DateFormat from "sap/ui/core/format/DateFormat";
 import FileSizeFormat from "sap/ui/core/format/FileSizeFormat";
 import { ValueState } from "sap/ui/core/library";
+import { alertText } from "./contractFormatter";
 import formatter from "./formatter";
 
 export interface Notice { id: string; event: string; ticketId: string | null; data: Record<string, string>; readAt: string | null; createdAt: string }
@@ -14,7 +15,7 @@ const lookup = (c: Controller, prefix: string, key: string | null | undefined) =
 const relative = (value: string) => DateFormat.getDateTimeInstance({ relative: true, relativeScale: "auto", relativeStyle: "short" } as object).format(new Date(value));
 
 const NOTICE_ICONS: Record<string, string> = {
-	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email"
+	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", contract_alert: "document-text"
 };
 const IMAGES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 const isImage = (mimeType: string | null, scanStatus: string | null) => IMAGES.includes(mimeType ?? "") && (scanStatus === "clean" || scanStatus === "unscanned");
@@ -22,6 +23,7 @@ const isImage = (mimeType: string | null, scanStatus: string | null) => IMAGES.i
 function noticeText(this: Controller, event: string | null, data: Notice["data"] | null): string {
 	if (!event || !data) return "";
 	if (event === "sla_escalation") return bundle(this).getText(data.overdue ? "comm.notice.overdue" : "comm.notice.due", [lookup(this, "slaTarget.", data.target), formatter.dateTime(data.due)])!;
+	if (event === "contract_alert") return `${lookup(this, "con.alert.", data.alert)}: ${alertText(this, data.alert, data)}`;
 	if (event === "ticket_created") return bundle(this).getText(data.partner ? "comm.notice.ticket_created" : "comm.notice.ticket_created_own", [data.actor, data.partner])!;
 	return bundle(this).getText(`comm.notice.${event}`, [data.actor, data.status ? lookup(this, "ticketStatus.", data.status) : data.file])!;
 }

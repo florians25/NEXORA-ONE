@@ -33,6 +33,7 @@
         <NavigationProperty Name="Contacts" Type="Collection(nexora.Contact)"/>
         <NavigationProperty Name="Tickets" Type="Collection(nexora.Ticket)"/>
         <NavigationProperty Name="ServiceOrders" Type="Collection(nexora.ServiceOrder)"/>
+        <NavigationProperty Name="Contracts" Type="Collection(nexora.Contract)"/>
         <NavigationProperty Name="ConfigurationItems" Type="Collection(nexora.ConfigurationItem)"/>
         <NavigationProperty Name="PaymentTerm" Type="nexora.PaymentTerm"/>
       </EntityType>
@@ -655,7 +656,7 @@
         <NavigationProperty Name="Contract" Type="nexora.Contract"/>
       </EntityType>
       <EntityContainer Name="Container">
-        <EntitySet Name="BusinessPartners" EntityType="nexora.BusinessPartner"><NavigationPropertyBinding Path="Sites" Target="Sites"/><NavigationPropertyBinding Path="Contacts" Target="Contacts"/><NavigationPropertyBinding Path="Tickets" Target="Tickets"/><NavigationPropertyBinding Path="ServiceOrders" Target="ServiceOrders"/><NavigationPropertyBinding Path="ConfigurationItems" Target="ConfigurationItems"/><NavigationPropertyBinding Path="PaymentTerm" Target="PaymentTerms"/></EntitySet>
+        <EntitySet Name="BusinessPartners" EntityType="nexora.BusinessPartner"><NavigationPropertyBinding Path="Sites" Target="Sites"/><NavigationPropertyBinding Path="Contacts" Target="Contacts"/><NavigationPropertyBinding Path="Tickets" Target="Tickets"/><NavigationPropertyBinding Path="ServiceOrders" Target="ServiceOrders"/><NavigationPropertyBinding Path="Contracts" Target="Contracts"/><NavigationPropertyBinding Path="ConfigurationItems" Target="ConfigurationItems"/><NavigationPropertyBinding Path="PaymentTerm" Target="PaymentTerms"/></EntitySet>
         <EntitySet Name="Sites" EntityType="nexora.Site"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/></EntitySet>
         <EntitySet Name="Contacts" EntityType="nexora.Contact"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/></EntitySet>
         <EntitySet Name="PaymentTerms" EntityType="nexora.PaymentTerm"></EntitySet>

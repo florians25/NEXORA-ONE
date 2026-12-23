@@ -1,0 +1,25 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageSection id="conCosts" titleUppercase="false" title="{i18n>con.costs}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks><VBox renderType="Bare" class="nxStack">
+		<HBox renderType="Bare" class="nxKpis">
+			<nx:Kpi label="{i18n>con.revenue}" value="{path: 'c>/costs/total/revenue', formatter: '.cf.money'}" hint="{i18n>con.last12}"/><nx:Kpi label="{i18n>con.cost}" value="{path: 'c>/costs/total/cost', formatter: '.cf.money'}"/>
+			<nx:Kpi label="{i18n>con.margin}" value="{path: 'c>/costs/total/margin', formatter: '.cf.money'}" state="{= ('' + ${c>/costs/total/margin}).startsWith('-') ? 'Error' : 'Success' }" hint="{path: 'c>/costs/total/marginPercent', formatter: '.cf.percent'}"/>
+		</HBox>
+		<Table id="costMonths" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.costs.none}" growing="true" growingThreshold="13" items="{path: 'c>/costs/months', templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>con.costMonths}" level="H3"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>con.month}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>con.revenue}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>con.cost}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>con.margin}"/></Column><Column importance="Low" hAlign="End"><Text text="{i18n>con.marginPercent}"/></Column></columns>
+			<items><ColumnListItem><Text text="{path: 'c>month', formatter: '.cf.month'}"/><Text textAlign="End" text="{path: 'c>revenue', formatter: '.cf.money'}"/><Text textAlign="End" text="{path: 'c>cost', formatter: '.cf.money'}"/><ObjectNumber number="{path: 'c>margin', formatter: '.cf.money'}" state="{path: 'c>margin', formatter: '.cf.amountState'}"/><Text textAlign="End" text="{path: 'c>marginPercent', formatter: '.cf.percent'}"/></ColumnListItem></items>
+		</Table>
+		<Table id="plannedCosts" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.planned.none}" growing="true" growingThreshold="12" items="{path: 'c>/costs/planned', templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>con.plannedActual}" level="H3"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>con.item}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>con.period}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>con.plan}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>con.actual}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>con.difference}"/></Column></columns>
+			<items><ColumnListItem><Text text="{c>name}"/><Text text="{parts: ['c>from', 'c>to'], formatter: '.cf.range'}"/><Text textAlign="End" text="{path: 'c>planned', formatter: '.cf.money'}"/><ObjectStatus text="{= ${c>received} ? ${c>actualText} : ${i18n>con.noInvoice} }" state="{= ${c>received} ? 'None' : 'Warning' }"/><Text textAlign="End" text="{= ${c>received} ? ${c>differenceText} : '–' }"/></ColumnListItem></items>
+		</Table>
+		<Table id="allocations" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.costs.none}" growing="true" growingThreshold="10" items="{path: 'c>/costs/allocations', templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>con.allocated}" level="H3"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>con.supplierInvoice}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>con.period}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>con.basis}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column></columns>
+			<items><ColumnListItem type="{= !!${session>/can/purchase_read} ? 'Navigation' : 'Inactive' }" press=".onOpenAllocation">
+				<ObjectIdentifier title="{c>name}" text="{c>invoiceNumber} · {c>supplierName}"/><Text text="{parts: ['c>from', 'c>to'], formatter: '.cf.range'}"/><Text text="{path: 'c>method', formatter: '.cf.method'}: {c>basis}"/><ObjectStatus text="{path: 'c>status', formatter: '.cf.allocationStatus'}" state="{path: 'c>status', formatter: '.cf.allocationState'}"/><Text textAlign="End" text="{path: 'c>amount', formatter: '.cf.money'}"/>
+			</ColumnListItem></items>
+		</Table>
+	</VBox></uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

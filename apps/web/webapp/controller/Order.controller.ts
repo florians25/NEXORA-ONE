@@ -12,6 +12,7 @@ import SignaturePad from "../control/SignaturePad";
 import type { Appointment, Order as OrderData, OrderItem, Position, Report, TimeEntry } from "../model/orderTypes";
 import { ApiError, request } from "../service/Api";
 import OrderBase, { O, R, type List } from "./OrderBase";
+import CoverageCard from "./CoverageCard";
 import { openRecord, toInstant, toLocal } from "./RecordDialog";
 
 const SETTLED = ["completed", "closed", "cancelled"];
@@ -22,6 +23,7 @@ const decimal = (v: unknown) => String(v ?? "").trim().replace(",", ".");
  */
 export default class Order extends OrderBase {
 	private orderId = "";
+	private coverage = new CoverageCard(this, "coverageHost");
 
 	onInit() {
 		this.setJson("o", { state: "loading" });
@@ -40,7 +42,7 @@ export default class Order extends OrderBase {
 	private async addPermittedSections() {
 		const page = this.byId("page") as ObjectPageLayout;
 		// Reihenfolge der Seite: Übersicht, Termine, dann nach Recht
-		for (const [permission, name] of [["order.internal", "OrderChecklist"], ["order.internal", "OrderTimes"], ["order.internal", "OrderPositions"], ["order.read", "OrderReports"], ["audit.read", "OrderHistory"]])
+		for (const [permission, name] of [["order.internal", "OrderChecklist"], ["order.internal", "OrderTimes"], ["order.internal", "OrderPositions"], ["contract.read", "OrderCoverage"], ["order.read", "OrderReports"], ["audit.read", "OrderHistory"]])
 			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
 	}
 
@@ -77,6 +79,7 @@ export default class Order extends OrderBase {
 				Reports: (order.Reports ?? []).map((r) => ({ ...r, outdated: r.ID !== latest, mayConfirm: r.ID === latest && !r.Confirmation && this.may(this.session().external ? "order.confirm" : "order.write") }))
 			});
 			if (editable) void this.loadPickers(order);
+			void this.coverage.load("orderId", id);
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("o").setData({ state: "missing" });
 			else this.showError(e);

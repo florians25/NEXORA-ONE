@@ -1,0 +1,19 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageSection id="conItems" titleUppercase="false" title="{i18n>con.items}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks><VBox renderType="Bare" class="nxStack">
+		<Table id="items" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.item.none}" items="{path: 'c>/items', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>con.items}" level="H3"/><ToolbarSpacer/><Button id="addItem" text="{= ${c>/status} === 'draft' ? ${i18n>con.item.add} : ${i18n>con.item.addon} }" press=".onAddItem" visible="{= !!${c>/mayWrite} }"/></OverflowToolbar></headerToolbar>
+			<columns>
+				<Column importance="High" autoPopinWidth="13"><Text text="{i18n>con.item}"/></Column><Column importance="High" width="7.5rem" hAlign="End"><Text text="{i18n>con.quantity}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>con.unitPrice}"/></Column>
+				<Column importance="Medium" width="13rem"><Text text="{i18n>con.billingRule}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>con.validity}"/></Column><Column importance="High" width="3.5rem" hAlign="End" visible="{= !!${c>/mayWrite} }"><core:InvisibleText text="{i18n>con.actions}"/></Column>
+			</columns>
+			<items><ColumnListItem vAlign="Middle">
+				<ObjectIdentifier title="{c>name}" text="{c>description}"/>
+				<VBox renderType="Bare" alignItems="End"><Text text="{path: 'c>quantity', formatter: '.cf.quantity'} {c>unit}" textAlign="End"/><Text class="nxMuted" textAlign="End" text="{parts: ['c>minQuantity', 'c>discountPercent'], formatter: '.cf.quantityNote'}" visible="{= ${c>minQuantity} > 0 || ${c>discountPercent} > 0 }"/></VBox>
+				<Text textAlign="End" text="{parts: ['c>unitPrice', 'c>priceModel', 'c>markupPercent'], formatter: '.cf.price'}"/>
+				<VBox renderType="Bare"><Text text="{parts: ['c>intervalMonths', 'c>timing', 'c>proration'], formatter: '.cf.billing'}"/><Text class="nxMuted" text="{i18n>con.fromAccount}: {c>accountName}" visible="{= !!${c>accountName} }"/></VBox>
+				<VBox renderType="Bare"><Text text="{parts: ['c>validFrom', 'c>validTo'], formatter: '.cf.range'}"/><Text class="nxMuted" text="{i18n>con.addon}" visible="{c>addon}"/><Link text="{= ${c>versions/length} + ' ' + ${i18n>con.versions} }" press=".onVersions" visible="{= ${c>versions/length} > 1 }"/></VBox>
+				<Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>con.actions}" ariaHasPopup="Menu" press=".onItemMenu"/>
+			</ColumnListItem></items>
+		</Table>
+	</VBox></uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

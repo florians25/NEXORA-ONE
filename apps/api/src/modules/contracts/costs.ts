@@ -139,6 +139,18 @@ export function costRoutes(app: FastifyInstance, db: Database) {
     }));
   });
 
+  app.get("/api/v1/cost-allocations/targets", { config: read, schema: { tags: ["contracts"], summary: "Mögliche Ziele einer Aufteilung: Verträge mit Positionen, Aufträge, Geräte und Kostenstellen" } }, async (req) => {
+    const p = internalPrincipal(req);
+    return db.asPrincipal(p, async (c) => ({
+      contracts: (await c.query(
+        `SELECT k.id, k.number, k.title, k.partner_id AS "partnerId", b.name AS partner, coalesce(json_agg(json_build_object('id', i.id, 'name', i.name, 'costPlus', i.price_model = 'cost_plus') ORDER BY i.position) FILTER (WHERE i.id IS NOT NULL), '[]') AS items
+         FROM contract k JOIN business_partner b ON b.id = k.partner_id LEFT JOIN contract_item i ON i.contract_id = k.id WHERE k.status NOT IN ('draft', 'cancelled') GROUP BY k.id, b.name ORDER BY lower(b.name), k.number LIMIT 1000`)).rows,
+      orders: (await c.query(`SELECT o.id, o.number, o.title, o.partner_id AS "partnerId", b.name AS partner FROM service_order o JOIN business_partner b ON b.id = o.partner_id WHERE o.status <> 'cancelled' ORDER BY o.created_at DESC LIMIT 300`)).rows,
+      devices: (await c.query(`SELECT d.id, d.number, d.name AS title, d.partner_id AS "partnerId", b.name AS partner FROM configuration_item d JOIN business_partner b ON b.id = d.partner_id WHERE d.status <> 'retired' ORDER BY lower(b.name), lower(d.name) LIMIT 1000`)).rows,
+      costCenters: (await c.query("SELECT id, name FROM cost_center ORDER BY lower(name)")).rows,
+    }));
+  });
+
   app.get("/api/v1/cost-allocations/items/:id", { config: read, schema: { tags: ["contracts"], summary: "Position mit allen Aufteilungen und einem Vorschlag aus wiederkehrenden Rechnungen", params: idParams } }, async (req) => {
     const p = internalPrincipal(req);
     return db.asPrincipal(p, async (c) => {
@@ -163,7 +175,7 @@ export function costRoutes(app: FastifyInstance, db: Database) {
       body: {
         type: "object", additionalProperties: false, required: ["itemId", "method", "basis", "lines"],
         properties: {
-          itemId: uuid, method: { type: "string", enum: SPLIT_METHODS }, amount: { ...amountSchema, description: "Teilbetrag; ohne Angabe der offene Rest" }, basis: { type: "string", maxLength: 1000, description: "Nachweis der Verteilungsregel" }, templateId: target,
+          itemId: uuid, monthly: { type: "boolean", description: "Leistungszeitraum jeder Zeile in Monate teilen, z. B. bei Jahreslizenzen; nur nach Laufzeit" }, method: { type: "string", enum: SPLIT_METHODS }, amount: { ...amountSchema, description: "Teilbetrag; ohne Angabe der offene Rest" }, basis: { type: "string", maxLength: 1000, description: "Nachweis der Verteilungsregel" }, templateId: target,
           lines: {
             type: "array", minItems: 1, maxItems: 200, items: {
               type: "object", additionalProperties: false, properties: {
@@ -177,7 +189,13 @@ export function costRoutes(app: FastifyInstance, db: Database) {
     },
   }, async (req, reply) => {
     const p = internalPrincipal(req);
-    return reply.code(201).send({ id: await db.asPrincipal(p, (c) => draftAllocation(c, p, req.body as SplitInput)) });
+    const { monthly, ...input } = req.body as SplitInput & { monthly?: boolean };
+    if (monthly && input.method !== "duration") throw validationError([{ field: "monthly", code: "INVALID_VALUE" }]);
+    const id = await db.asPrincipal(p, async (c) => {
+      const item = await loadItem(c, input.itemId);
+      return draftAllocation(c, p, monthly ? { ...input, lines: input.lines.flatMap((l) => monthlyLines(l, l.serviceFrom ?? item.serviceFrom, l.serviceTo ?? item.serviceTo)) } : input);
+    });
+    return reply.code(201).send({ id });
   });
 
   app.post("/api/v1/cost-allocations/:id/approve", {

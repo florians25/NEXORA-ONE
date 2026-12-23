@@ -1,0 +1,50 @@
+<mvc:View controllerName="nexora.web.controller.BillingRun" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
+	<f:DynamicPage id="page" visible="{= ${run>/state} === 'ready' }">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>con.runs}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{i18n>con.run} {run>/number}" level="H1"/></f:heading>
+			<f:snappedContent><ObjectStatus text="{path: 'run>/status', formatter: '.cf.runStatus'}" state="{path: 'run>/status', formatter: '.cf.runState'}"/></f:snappedContent>
+			<f:actions>
+				<Button id="approve" text="{i18n>con.run.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/billing_run} &amp;&amp; ${run>/status} === 'preview' &amp;&amp; ${run>/lineCount} > 0 }"/>
+				<Button id="retry" text="{i18n>con.run.retry}" type="Emphasized" press=".onRetry" visible="{= !!${session>/can/billing_run} &amp;&amp; ${run>/status} === 'failed' }"/>
+				<Button id="cancel" text="{i18n>con.run.cancel}" press=".onCancel" visible="{= !!${session>/can/billing_run} &amp;&amp; ${run>/status} === 'preview' }"/>
+				<Button id="refresh" icon="sap-icon://refresh" tooltip="{i18n>con.refresh}" press=".onRefresh"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<HBox renderType="Bare" class="nxKpis">
+				<nx:Kpi label="{i18n>status}" value="{path: 'run>/status', formatter: '.cf.runStatus'}" hint="{i18n>con.run.asOf}: {path: 'run>/asOf', formatter: '.cf.day'}" state="{= ${run>/status} === 'failed' ? 'Error' : ${run>/status} === 'done' ? 'Success' : 'None' }"/>
+				<nx:Kpi label="{i18n>con.run.invoice}" value="{path: 'run>/invoiceTotal', formatter: '.cf.money'}" hint="{i18n>con.run.invoiceHint}"/>
+				<nx:Kpi label="{i18n>con.run.account}" value="{path: 'run>/accountTotal', formatter: '.cf.money'}" hint="{i18n>con.run.accountHint}"/>
+				<nx:Kpi label="{i18n>con.run.progress}" value="{run>/settledCount} / {run>/lineCount}" hint="{run>/skippedText}"/>
+			</HBox>
+			<MessageStrip type="Information" showIcon="true" text="{i18n>con.run.previewText}" visible="{= ${run>/status} === 'preview' &amp;&amp; ${run>/lineCount} > 0 }"/>
+			<MessageStrip type="Information" showIcon="true" text="{i18n>con.run.workingText}" visible="{= ${run>/status} === 'approved' || ${run>/status} === 'running' }"/>
+			<MessageStrip type="Error" showIcon="true" text="{run>/message}" visible="{= !!${run>/message} }"/>
+			<Text class="nxMuted" text="{run>/protocol}" renderWhitespace="true"/>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<Table id="lines" growing="true" growingThreshold="50" sticky="ColumnHeaders" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.run.empty}" items="{path: 'run>/shown', templateShareable: false}">
+				<headerToolbar><OverflowToolbar>
+					<Title text="{i18n>con.lines} ({run>/shown/length})" level="H2"/><ToolbarSpacer/>
+					<SearchField id="search" width="14rem" value="{run>/q}" liveChange=".onFilter" ariaLabelledBy="searchLabel"/><core:InvisibleText id="searchLabel" text="{i18n>search}"/>
+					<core:InvisibleText id="kindLabel" text="{i18n>con.settlement}"/>
+					<SegmentedButton selectedKey="{run>/view}" selectionChange=".onFilter" ariaLabelledBy="kindLabel"><items><SegmentedButtonItem key="all" text="{i18n>view.all}"/><SegmentedButtonItem key="invoice" text="{i18n>con.settlement.invoice}"/><SegmentedButtonItem key="account" text="{i18n>con.settlement.account}"/><SegmentedButtonItem key="correction" text="{i18n>con.line.correction}"/></items></SegmentedButton>
+				</OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High"><Text text="{i18n>customer}"/></Column><Column importance="High"><Text text="{i18n>con.item}"/></Column><Column importance="Medium" width="11.5rem"><Text text="{i18n>con.period}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>status}"/></Column>
+					<Column importance="High" width="8.5rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column><Column importance="Low" width="3.5rem" visible="{= !!${session>/can/billing_run} }"><core:InvisibleText text="{i18n>con.actions}"/></Column>
+				</columns>
+				<items><ColumnListItem vAlign="Middle">
+					<VBox renderType="Bare"><Text text="{run>partnerName}"/><Link text="{run>contractNumber}" press=".onOpenContract"/></VBox>
+					<ObjectIdentifier title="{run>name}" text="{run>description}"/>
+					<VBox renderType="Bare"><Text text="{parts: ['run>from', 'run>to'], formatter: '.cf.range'}"/><Text class="nxMuted" text="{path: 'run>kind', formatter: '.cf.lineKind'} · {path: 'run>settlement', formatter: '.cf.settlement'}"/></VBox>
+					<VBox renderType="Bare"><ObjectStatus text="{parts: ['run>status', 'run>withdrawnAt'], formatter: '.cf.lineStatus'}" state="{parts: ['run>status', 'run>withdrawnAt'], formatter: '.cf.lineState'}"/><Text class="nxMuted" text="{= ${run>withdrawnReason} || ${run>note} }" visible="{= !!${run>withdrawnReason} || !!${run>note} }"/></VBox>
+					<VBox renderType="Bare" alignItems="End"><ObjectNumber number="{parts: ['run>amount', 'run>unit'], formatter: '.cf.amount'}" state="{path: 'run>amount', formatter: '.cf.amountState'}"/><Text class="nxMuted" textAlign="End" text="{i18n>con.excess}: {path: 'run>excessAmount', formatter: '.cf.money'}" visible="{= ${run>excessAmount} > 0 }"/></VBox>
+					<Button icon="sap-icon://undo" type="Transparent" tooltip="{i18n>con.line.withdraw}" press=".onWithdraw" visible="{run>mayWithdraw}"/>
+				</ColumnListItem></items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+	<IllustratedMessage visible="{= ${run>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

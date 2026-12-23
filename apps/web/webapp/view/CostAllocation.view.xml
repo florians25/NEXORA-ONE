@@ -1,0 +1,63 @@
+<mvc:View controllerName="nexora.web.controller.CostAllocation" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" visible="{= ${x>/state} === 'ready' }">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>con.costNav}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="title" text="{x>/name}" level="H1"/></f:heading>
+			<f:actions><Button id="split" text="{i18n>con.cost.split}" type="Emphasized" press=".onSplit" visible="{= !!${session>/can/purchase_write} &amp;&amp; !!${x>/isOpen} &amp;&amp; !${s>/active} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<FlexBox wrap="Wrap" class="nxFacts">
+				<ObjectAttribute title="{i18n>con.supplier}" text="{x>/supplierName}" active="{= !!${session>/can/partner_read} }" press=".onOpenSupplier"/><ObjectAttribute title="{i18n>con.supplierInvoice}" text="{x>/invoiceNumber} · {x>/supplierNumber}"/>
+				<ObjectAttribute title="{i18n>con.invoiceDate}" text="{path: 'x>/invoiceDate', formatter: '.cf.day'}"/><ObjectAttribute title="{i18n>con.servicePeriod}" text="{parts: ['x>/serviceFrom', 'x>/serviceTo'], formatter: '.cf.range'}"/>
+				<ObjectStatus title="{i18n>con.kind}" text="{i18n>con.creditNote}" state="Information" visible="{= ${x>/kind} === 'credit_note' }"/>
+			</FlexBox>
+			<HBox renderType="Bare" class="nxKpis">
+				<nx:Kpi label="{i18n>con.cost}" value="{path: 'x>/cost', formatter: '.cf.money'}"/><nx:Kpi label="{i18n>con.cost.assigned}" value="{path: 'x>/allocated', formatter: '.cf.money'}"/><nx:Kpi label="{i18n>con.cost.rest}" value="{path: 'x>/open', formatter: '.cf.money'}" state="{= ${x>/isOpen} ? 'Warning' : 'Success' }"/>
+			</HBox>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack">
+			<VBox id="suggestion" renderType="Bare" class="nxCard nxStack" visible="{= !!${x>/suggestion/template} &amp;&amp; !!${x>/isOpen} &amp;&amp; !${s>/active} }">
+				<Title text="{i18n>con.cost.suggestion}" level="H2"/><Text text="{x>/suggestionText}"/>
+				<List items="{path: 'x>/suggestion/lines', templateShareable: false}"><StandardListItem title="{= ${x>partnerName} || ${x>costCenterName} }" description="{= ${x>contractNumber} || '' } {= ${x>contractItemName} || '' }" info="{= ${x>/suggestion/template/method} === 'manual' ? '' : ${x>weight} }"/></List>
+				<Button text="{i18n>con.cost.useSuggestion}" press=".onUseSuggestion" visible="{= !!${session>/can/purchase_write} }"/>
+			</VBox>
+			<VBox id="editor" renderType="Bare" class="nxCard nxStack" visible="{= !!${s>/active} }">
+				<Title text="{i18n>con.cost.split}" level="H2"/>
+				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+					<VBox><Label text="{i18n>con.cost.method}" labelFor="method"/><Select id="method" selectedKey="{s>/method}" change=".onMethod"><core:Item key="count" text="{i18n>con.method.count}"/><core:Item key="quota" text="{i18n>con.method.quota}"/><core:Item key="quantity" text="{i18n>con.method.quantity}"/><core:Item key="duration" text="{i18n>con.method.duration}"/><core:Item key="manual" text="{i18n>con.method.manual}"/></Select></VBox>
+					<VBox><Label text="{i18n>con.cost.amount}" labelFor="amount" required="true"/><Input id="amount" value="{s>/amount}" width="9rem" textAlign="End" change=".onRecalculate" app:field="amount"/></VBox>
+					<VBox width="22rem"><Label text="{i18n>con.basis}" labelFor="basis" required="true"/><Input id="basis" value="{s>/basis}" maxLength="1000" placeholder="{i18n>con.cost.basisHint}" app:field="basis"/></VBox>
+					<CheckBox text="{i18n>con.cost.monthly}" selected="{s>/monthly}" visible="{= ${s>/method} === 'duration' }"/>
+				</FlexBox>
+				<VBox id="rows" renderType="Bare" class="conSplit" items="{path: 's>/lines', templateShareable: false}">
+					<VBox renderType="Bare" class="conSplitRow">
+						<VBox><Label text="{i18n>con.cost.target}" labelFor="targetKind"/><Select id="targetKind" width="100%" selectedKey="{s>kind}" change=".onTargetKind"><core:Item key="contract" text="{i18n>con.target.contract}"/><core:Item key="order" text="{i18n>con.target.order}"/><core:Item key="device" text="{i18n>con.target.device}"/><core:Item key="costCenter" text="{i18n>con.target.costCenter}"/></Select></VBox>
+						<VBox class="conWide"><Label text="{i18n>con.cost.for}" labelFor="target" required="true"/><ComboBox id="target" width="100%" selectedKey="{s>target}" selectionChange=".onTarget" items="{path: 's>targets', templateShareable: false, length: 1000}"><core:Item key="{s>key}" text="{s>text}"/></ComboBox></VBox>
+						<VBox visible="{= ${s>kind} === 'contract' }"><Label text="{i18n>con.item}" labelFor="item"/><Select id="item" width="100%" forceSelection="false" selectedKey="{s>contractItemId}" change=".onItem" items="{path: 's>items', templateShareable: false}"><core:Item key="{s>key}" text="{s>text}"/></Select></VBox>
+						<VBox visible="{= ${s>/method} !== 'duration' &amp;&amp; ${s>/method} !== 'manual' }"><Label text="{i18n>con.cost.weight}" labelFor="weight"/><Input id="weight" value="{s>weight}" textAlign="End" change=".onRecalculate"/></VBox>
+						<VBox visible="{= ${s>/method} === 'manual' }"><Label text="{i18n>con.amount}" labelFor="lineAmount" required="true"/><Input id="lineAmount" value="{s>amount}" textAlign="End" change=".onRecalculate"/></VBox>
+						<VBox><Label text="{i18n>con.from}" labelFor="from"/><DatePicker id="from" value="{s>serviceFrom}" valueFormat="yyyy-MM-dd" displayFormat="medium"/></VBox><VBox><Label text="{i18n>con.to}" labelFor="to"/><DatePicker id="to" value="{s>serviceTo}" valueFormat="yyyy-MM-dd" displayFormat="medium"/></VBox>
+						<CheckBox text="{i18n>con.cost.recharge}" selected="{s>rechargeable}" visible="{s>costPlus}" wrapping="true"/>
+						<Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>con.cost.removeLine}" press=".onRemoveLine" visible="{= ${s>/lines/length} > 1 }"/>
+					</VBox>
+				</VBox>
+				<MessageStrip type="Warning" showIcon="true" text="{s>/difference}" visible="{= !!${s>/difference} }"/>
+				<HBox renderType="Bare" wrap="Wrap" class="nxActions"><Button text="{i18n>con.cost.addLine}" icon="sap-icon://add" press=".onAddLine"/><Button id="saveSplit" text="{i18n>con.cost.saveDraft}" type="Emphasized" press=".onSaveSplit"/><Button text="{i18n>cancel}" press=".onCancelSplit"/></HBox>
+			</VBox>
+			<Title text="{i18n>con.cost.allocations}" level="H2"/>
+			<Text class="nxMuted" text="{i18n>con.cost.noAllocations}" visible="{= !${x>/allocations/length} }"/>
+			<VBox renderType="Bare" class="nxStack" items="{path: 'x>/allocations', templateShareable: false}">
+				<VBox renderType="Bare" class="nxCard nxStack">
+					<HBox renderType="Bare" wrap="Wrap" class="nxCardHead"><Title text="{path: 'x>method', formatter: '.cf.method'}: {path: 'x>total', formatter: '.cf.money'}" level="H3"/><ObjectStatus text="{path: 'x>status', formatter: '.cf.allocationStatus'}" state="{path: 'x>status', formatter: '.cf.allocationState'}"/></HBox>
+					<Text text="{i18n>con.basis}: {x>basis}"/><Text class="nxMuted" text="{x>trace}"/>
+					<Table contextualWidth="Auto" autoPopinMode="true" growing="true" growingThreshold="15" items="{path: 'x>lines', templateShareable: false}">
+						<columns><Column importance="High"><Text text="{i18n>con.cost.for}"/></Column><Column importance="Medium"><Text text="{i18n>con.item}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>con.servicePeriod}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column></columns>
+						<items><ColumnListItem type="{= ${x>contractId} || ${x>orderId} ? 'Navigation' : 'Inactive' }" press=".onOpenLine"><ObjectIdentifier title="{= ${x>partnerName} || ${x>costCenterName} }" text="{= ${x>contractNumber} || ${x>orderNumber} || ${x>deviceName} || '' }"/><VBox renderType="Bare"><Text text="{= ${x>contractItemName} || '–' }"/><Text class="nxMuted" text="{i18n>con.cost.recharged}" visible="{x>rechargeable}"/></VBox><Text text="{parts: ['x>serviceFrom', 'x>serviceTo'], formatter: '.cf.range'}"/><Text textAlign="End" text="{path: 'x>amount', formatter: '.cf.money'}"/></ColumnListItem></items>
+					</Table>
+					<HBox renderType="Bare" wrap="Wrap" class="nxActions"><Button text="{i18n>con.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/purchase_approve} &amp;&amp; ${x>status} === 'draft' }"/><Button text="{i18n>con.do.discard}" press=".onDiscard" visible="{= !!${session>/can/purchase_write} &amp;&amp; ${x>status} === 'draft' }"/><Button text="{i18n>con.cost.reverse}" press=".onReverse" visible="{= !!${session>/can/purchase_approve} &amp;&amp; ${x>status} === 'approved' }"/></HBox>
+				</VBox>
+			</VBox>
+		</VBox></f:content>
+	</f:DynamicPage>
+	<IllustratedMessage visible="{= ${x>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

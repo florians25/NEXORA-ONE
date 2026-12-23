@@ -48,6 +48,9 @@
 					<tnt:NavigationListItem key="myday" text="{i18n>myday}" icon="sap-icon://person-placeholder" visible="{= !!${session>/can/time_track} }"/>
 					<tnt:NavigationListItem key="dispatch" text="{i18n>dispatch}" icon="sap-icon://appointment-2" visible="{= !!${session>/can/order_internal} }"/>
 					<tnt:NavigationListItem key="times" text="{i18n>times}" icon="sap-icon://time-entry-request" visible="{= !!${session>/can/time_track} || !!${session>/can/time_read} }"/>
+					<tnt:NavigationListItem key="contracts" text="{i18n>con.nav}" icon="sap-icon://document-text" visible="{= !!${session>/can/contract_read} &amp;&amp; !${session>/external} }"/>
+					<tnt:NavigationListItem key="billingRuns" text="{i18n>con.runs}" icon="sap-icon://accounting-document-verification" visible="{= !!${session>/can/contract_read} &amp;&amp; !${session>/external} }"/>
+					<tnt:NavigationListItem key="costAllocations" text="{i18n>con.costNav}" icon="sap-icon://split" visible="{= !!${session>/can/purchase_read} }"/>
 				</tnt:NavigationList>
 				<tnt:fixedItem>
 					<tnt:NavigationList>

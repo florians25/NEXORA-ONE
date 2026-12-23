@@ -3,7 +3,6 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { sumOf } from "@nexora/domain";
 import type { Principal } from "../src/db.ts";
 import { creditAccount, lockAccount, postEntry } from "../src/modules/contracts/accounts.ts";
-import { monthlyLines } from "../src/modules/contracts/costs.ts";
 import { createSupplierInvoice } from "../src/modules/erp.ts";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
@@ -557,8 +556,8 @@ describe("Auswertung, Warnungen und Rechte", () => {
     expect(ok(await nord.get(`${R}/cost-allocations/items/${first.items[0]}`), 200).open).toBe("40.00");
     await expect(sys.owner.query("UPDATE cost_allocation SET total = 1 WHERE id = $1", [id])).rejects.toThrow(/final/);
     const yearly = await invoice([{ name: "Jahreslizenz", net: "365.00", from: "2025-01-01", to: "2025-12-31" }]);
-    const lines = monthlyLines({ partnerId: partner, contractId: k }, "2025-01-01", "2025-12-31");
-    await allocate(yearly.items[0]!, lines, { method: "duration" });
+    await allocate(yearly.items[0]!, [{ partnerId: partner, contractId: k }], { method: "duration", monthly: true });
+    expect(ok(await nord.get(`${R}/cost-allocations/targets`), 200).contracts.find((x: any) => x.id === k)).toMatchObject({ partnerId: partner, items: [] });
     const amounts = ok(await nord.get(`${R}/cost-allocations/items/${yearly.items[0]}`), 200).allocations[0].lines.map((l: any) => l.amount);
     expect([amounts.length, amounts[0], amounts[1]]).toEqual([12, "31.00", "28.00"]);
   });

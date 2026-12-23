@@ -1,0 +1,15 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxStack conCoverage">
+		<HBox renderType="Bare" class="nxCardHead" wrap="Wrap"><Title text="{i18n>con.coverageTitle}" level="H2"/><ObjectStatus text="{path: 'cov>/overall', formatter: '.cf.coverage'}" state="{path: 'cov>/overall', formatter: '.cf.coverageState'}"/></HBox>
+		<List items="{path: 'cov>/activities', templateShareable: false}" noDataText="{i18n>con.coverage.none}" showSeparators="Inner">
+			<CustomListItem type="{= ${cov>contractId} ? 'Active' : 'Inactive' }" press=".onOpen"><VBox renderType="Bare" class="nxCardBody">
+				<HBox renderType="Bare" justifyContent="SpaceBetween" wrap="Wrap" class="nxRow"><Text text="{cov>name}"/><ObjectStatus text="{path: 'cov>state', formatter: '.cf.coverage'}" state="{path: 'cov>state', formatter: '.cf.coverageState'}"/></HBox>
+				<Text class="nxMuted" text="{cov>note}" visible="{= !!${cov>note} }"/>
+			</VBox></CustomListItem>
+		</List>
+		<Text text="{cov>/reservedText}" visible="{= !!${cov>/reservedText} }"/>
+		<List visible="{= ${cov>/settled/length} > 0 }" headerText="{i18n>con.settled}" items="{path: 'cov>/settled', templateShareable: false}" showSeparators="Inner">
+			<StandardListItem title="{path: 'cov>day', formatter: '.cf.day'} · {path: 'cov>state', formatter: '.cf.coverage'}" description="{cov>note}" wrapping="true"/>
+		</List>
+	</VBox>
+</core:FragmentDefinition>

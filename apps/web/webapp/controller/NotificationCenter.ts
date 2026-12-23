@@ -19,6 +19,8 @@ export async function openNotice(host: BaseController, notice: Notice) {
 		} catch (e) { host.showError(e); return; }
 	}
 	if (notice.ticketId) host.router().navTo("ticket", { id: notice.ticketId });
+	else if (notice.data.contractId) host.router().navTo("contract", { id: notice.data.contractId });
+	else if (notice.data.alert === "billing_due") host.router().navTo("billingRuns");
 	else if (notice.event === "mail_review") host.router().navTo("communication", { tab: "review" });
 }
 

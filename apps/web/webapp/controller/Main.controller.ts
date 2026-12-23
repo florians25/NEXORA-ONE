@@ -29,6 +29,11 @@ const PARENT: Record<string, string> = {
 	catalogEdit: "catalog",
 	notifications: "",
 	order: "orders",
+	contract: "contracts",
+	contractAnalytics: "contracts",
+	contractPrices: "contracts",
+	billingRun: "billingRuns",
+	costAllocation: "costAllocations",
 	profile: ""
 };
 

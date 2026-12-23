@@ -4234,6 +4234,19 @@
         }
       }
     },
+    "/api/v1/cost-allocations/targets": {
+      "get": {
+        "summary": "Mögliche Ziele einer Aufteilung: Verträge mit Positionen, Aufträge, Geräte und Kostenstellen",
+        "tags": [
+          "contracts"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/cost-allocations/items/{id}": {
       "get": {
         "summary": "Position mit allen Aufteilungen und einem Vorschlag aus wiederkehrenden Rechnungen",
@@ -4281,6 +4294,10 @@
                   "itemId": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "monthly": {
+                    "type": "boolean",
+                    "description": "Leistungszeitraum jeder Zeile in Monate teilen, z. B. bei Jahreslizenzen; nur nach Laufzeit"
                   },
                   "method": {
                     "type": "string",
