@@ -18,10 +18,7 @@ beforeAll(async () => {
   office = (await partner("Kanzlei")).id; supplier = (await partner("Alpen Distribution")).id;
   const at = async (kind: string) => (await one("SELECT id FROM stock_location WHERE tenant_id = $1 AND kind = $2 ORDER BY code LIMIT 1", [tenant, kind])).id;
   main = await at("warehouse"); quarantine = await at("quarantine");
-  const alex = (await one("SELECT id FROM app_user WHERE email = 'technik@nordlicht.example'")).id;
-  const made = await nord.call("POST", `${O}/StockLocations`, { Code: "T-FZG", Name: "Testfahrzeug", Kind: "vehicle", UserID: alex });
-  expect(made.status).toBe(201);
-  van = made.body.ID;
+  van = await at("vehicle");
 });
 afterAll(() => sys?.stop());
 // Nach jedem Test: der Saldo entspricht dem Journal, über alle Mandanten

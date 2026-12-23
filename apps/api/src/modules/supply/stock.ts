@@ -135,7 +135,7 @@ const SERIAL_LINKS = `
     UNION ALL SELECT 'configuration_item', i.id, i.number, i.name, a.created_at FROM serial_asset a JOIN configuration_item i ON i.id = a.ci_id WHERE a.serial_id = $1) x ORDER BY x.type, x.id, x.at`;
 
 /** Legt aus einem ausgelieferten oder eingebauten Exemplar ein Gerät an oder verknüpft ein vorhandenes. */
-export async function createAsset(c: Client, p: Principal, serialId: string, b: { ciId?: string; name?: string; type?: string; siteId?: string | null }) {
+async function createAsset(c: Client, p: Principal, serialId: string, b: { ciId?: string; name?: string; type?: string; siteId?: string | null }) {
   const s = (await c.query(
     `SELECT s.*, s.warranty_until::text AS warranty, p.name AS product_name, p.manufacturer, p.manufacturer_number FROM stock_serial s JOIN product p ON p.id = s.product_id WHERE s.id = $1 FOR UPDATE OF s`, [serialId])).rows[0];
   if (!s) throw new AppError(404, "NOT_FOUND");
@@ -316,7 +316,7 @@ export async function stockPlugin(app: FastifyInstance, { db, publicUrl }: { db:
   });
 
   // ── Etiketten und Suche per Nummer oder Scanner ──
-  const target = (kind: "serial" | "asset", key: string) => `${publicUrl.origin}/#/${kind === "serial" ? "seriennummern" : "geraete"}/${key}`;
+  const target = (kind: "serial" | "asset", key: string) => `${publicUrl.origin}/#/${kind === "serial" ? "stock/serials" : "assets"}/${key}`;
   app.get("/api/v1/stock/labels", {
     config: read, schema: meta("QR-Etiketten als PDF für bis zu 100 Exemplare", { querystring: { type: "object", additionalProperties: false, required: ["ids"], properties: { ids: { type: "string", pattern: "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$" } } } }),
   }, async (req, reply) => {
@@ -335,7 +335,7 @@ export async function stockPlugin(app: FastifyInstance, { db, publicUrl }: { db:
   }, async (req) => {
     const p = requirePrincipal(req), raw = (req.query as { code: string }).code.trim();
     // Eigene QR-Codes enthalten die Adresse der Seite; gesucht wird dann nach der Kennung
-    const own = /#\/(?:seriennummern|geraete)\/([0-9a-f-]{36})$/.exec(raw)?.[1] ?? null, key = serialKey(raw);
+    const own = /#\/(?:stock\/serials|assets)\/([0-9a-f-]{36})$/.exec(raw)?.[1] ?? null, key = serialKey(raw);
     const { rows } = await db.asPrincipal(p, (c) => c.query(
       `SELECT 'serial' AS type, id, number, product_name AS name, status AS detail FROM stock_serial_list WHERE id = $1::uuid OR upper(regexp_replace(number, '\\s', '', 'g')) = $2
        UNION ALL SELECT 'product', id, number, name, unit FROM stock_product_list WHERE upper(number) = $2 OR gtin = $2 OR (manufacturer_number <> '' AND upper(manufacturer_number) = $2)

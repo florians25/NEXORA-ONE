@@ -6,7 +6,7 @@ import { nextNumber } from "../modules/fields.ts";
 import { completeDelivery, withdraw } from "../modules/supply/deliveries.ts";
 import { loadProduct, reserveStock } from "../modules/supply/core.ts";
 import { createPurchaseOrder, placePurchaseOrder, receive, submitPurchaseOrder } from "../modules/supply/purchasing.ts";
-import { createAsset, postStock } from "../modules/supply/stock.ts";
+import { postStock } from "../modules/supply/stock.ts";
 
 /** Erfundene Artikel, Bestände und Belege für Einkauf und Lager. */
 export async function seedSupply(db: Database, p: Principal, technicianId: string, partnerIds: string[], create: (p: Principal, body: object, url: string) => Promise<string>) {
@@ -46,7 +46,7 @@ export async function seedSupply(db: Database, p: Principal, technicianId: strin
         [p.tenantId, partnerId, doc, product, quantity, price, lineAmount(quantity, price)])).rows[0].id as string;
       return { doc, item };
     };
-    // Fünf Notebooks: zwei geliefert und als Gerät geführt, eines reserviert, zwei im Rückstand
+    // Fünf Notebooks: zwei geliefert, eines reserviert, zwei im Rückstand
     const notebooks = await sale(bakery, "Notebooks für die Verwaltung", notebook, "5", "1190");
     const order = await createPurchaseOrder(c, p, { supplierId: distributor, expectedOn: addDays(today, 3), note: "Bitte Teillieferungen ankündigen.", items: [{ productId: notebook, quantity: "5", salesItemId: notebooks.item }] });
     await submitPurchaseOrder(c, order.id);
@@ -57,7 +57,6 @@ export async function seedSupply(db: Database, p: Principal, technicianId: strin
     const serial = async (number: string) => (await c.query("SELECT id FROM stock_serial WHERE number = $1", [number])).rows[0].id as string;
     const sent = [await serial("NVPL-40021"), await serial("NVPL-40022")];
     await completeDelivery(c, p, { partnerId: bakery, siteId: null, salesDocumentId: notebooks.doc, deliveredOn: today, shipping: "own", items: [{ salesItemId: notebooks.item, product: await loadProduct(c, notebook), quantity: "2", locationId: warehouse, batchId: null, serialIds: sent }] });
-    await createAsset(c, p, sent[0]!, { name: "Notebook Verwaltung 1", type: "workstation" });
 
     // Auftrag, für den noch bestellt werden muss, und einer, der lieferbereit ist
     await sale(office, "Access Points für das Obergeschoss", accessPoint, "3", "189");
