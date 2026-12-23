@@ -5358,6 +5358,19 @@
         }
       }
     },
+    "/api/v1/purchase/cost-centers": {
+      "get": {
+        "summary": "Aktive Kostenstellen zur Auswahl",
+        "tags": [
+          "purchasing"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/purchase/orders": {
       "post": {
         "summary": "Bestellung als Entwurf anlegen",
@@ -6113,6 +6126,19 @@
             "name": "id",
             "required": true
           }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/purchase/receivable": {
+      "get": {
+        "summary": "Bestellungen mit ausstehender Ware für den Wareneingang, ohne Preise",
+        "tags": [
+          "purchasing"
         ],
         "responses": {
           "200": {

@@ -24,6 +24,9 @@ async function choose(page: Page, scope: ReturnType<typeof dialog>, label: strin
     await expect(wanted).toBeVisible({ timeout: 1_000 });
   }).toPass();
   await wanted.click();
+  // Erst nach dem Schließen gibt UI5 den Fokus an die Auswahl zurück
+  await expect(page.locator(".sapMSltPicker, .sapMPopover").filter({ visible: true })).toHaveCount(0);
+  await expect(scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).first()).toBeFocused();
 }
 
 test("Bestellen, Ware annehmen, Serienakte ansehen", async ({ page }) => {
@@ -151,7 +154,7 @@ test("Verdeckte Inventur mit Differenz", async ({ page }) => {
   await choose(page, form, "Lagerort", /Quarantäne/);
   await form.getByRole("button", { name: "Anlegen" }).click();
   await expect(page).toHaveURL(/stock\/counts\/[0-9a-f-]{36}/);
-  await expect(page.getByText("verdeckt").first()).toBeVisible();
+  await expect(page.getByText("verdeckt", { exact: true }).first()).toBeVisible();
   await accessible(page);
   const row = page.getByRole("row", { name: /SSD/ }).first();
   await row.getByRole("textbox").first().fill("1");
@@ -159,7 +162,7 @@ test("Verdeckte Inventur mit Differenz", async ({ page }) => {
   await row.getByRole("textbox").last().fill("Ein Stück fehlt");
   await row.getByRole("textbox").last().press("Tab");
   await page.getByRole("button", { name: "Sichern" }).click();
-  await expect(page.getByText("verdeckt")).toHaveCount(0);
+  await expect(page.getByText("verdeckt", { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Differenzen buchen" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Differenzen buchen" }).click();
   await expect(page.getByText("gebucht").first()).toBeVisible();
