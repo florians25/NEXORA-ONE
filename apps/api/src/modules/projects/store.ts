@@ -27,20 +27,20 @@ export const PROJECT = "j.*, j.start_date::text AS start_date, j.due_date::text 
 export const ITEM = "i.*, i.not_before::text AS not_before, i.start_date::text AS start_date, i.end_date::text AS end_date";
 export const CLOSED: readonly string[] = ["completed", "cancelled"];
 
-/** Sperrt das Projekt; Änderungen an Plan und Status laufen nacheinander. ifMatch null: kein Versionsvergleich nötig. */
-export async function lockProject(c: Client, id: string, ifMatch: string | undefined | null = null): Promise<ProjectRow> {
+/** Sperrt das Projekt; Änderungen an Plan und Status laufen nacheinander. Mit drittem Argument wird die Version geprüft, auch wenn der Kopf fehlt (428). */
+export async function lockProject(c: Client, id: string, ...ifMatch: [string | undefined] | []): Promise<ProjectRow> {
   const row = (await c.query(`SELECT ${PROJECT} FROM project j WHERE j.id = $1 FOR UPDATE`, [id])).rows[0];
   if (!row) throw new AppError(404, "NOT_FOUND");
-  if (ifMatch !== null) assertVersion(ifMatch, row.version);
+  if (ifMatch.length) assertVersion(ifMatch[0], row.version);
   return row;
 }
-export async function lockItem(c: Client, id: string, ifMatch: string | undefined | null = null): Promise<{ project: ProjectRow; item: ItemRow }> {
+export async function lockItem(c: Client, id: string, ...ifMatch: [string | undefined] | []): Promise<{ project: ProjectRow; item: ItemRow }> {
   const known = (await c.query("SELECT project_id FROM project_item WHERE id = $1", [id])).rows[0];
   if (!known) throw new AppError(404, "NOT_FOUND");
   const project = await lockProject(c, known.project_id);
   const item = (await c.query(`SELECT ${ITEM} FROM project_item i WHERE i.id = $1`, [id])).rows[0];
   if (!item) throw new AppError(404, "NOT_FOUND");
-  if (ifMatch !== null) assertVersion(ifMatch, item.version);
+  if (ifMatch.length) assertVersion(ifMatch[0], item.version);
   return { project, item };
 }
 export const loadItems = async (c: Client, projectId: string): Promise<ItemRow[]> => (await c.query(`SELECT ${ITEM} FROM project_item i WHERE i.project_id = $1 ORDER BY i.position, i.created_at, i.id`, [projectId])).rows;
