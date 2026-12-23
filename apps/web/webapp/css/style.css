@@ -208,3 +208,5 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .salPath > .sapMText { flex: 1 0 auto; padding: 0.375rem 1rem; text-align: center; border-radius: 0.5rem; background: var(--sapGroup_ContentBackground); border: 1px solid var(--sapGroup_ContentBorderColor); }
 .salPath > .sapMText[data-state="done"] { background: var(--sapSuccessBackground); border-color: var(--sapSuccessBorderColor); }
 .salPath > .sapMText[data-state="current"] { background: var(--sapInformationBackground); border-color: var(--sapInformationBorderColor); font-weight: 700; }
+.salNumber { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; }
+.salNumber > .sapMText { flex: none; overflow: visible; }

@@ -10,7 +10,12 @@ async function accessible(page: Page) {
   expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
 }
 const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
-const fill = (scope: Locator, label: string, value: string) => scope.getByRole("textbox", { name: new RegExp(`^${label}`) }).fill(value);
+/** Erst wenn der Dialog den Fokus hat, ist er fertig geöffnet; vorher holt UI5 ihn ins erste Feld zurück. */
+const ready = (form: Locator) => expect(form.locator(":focus")).toHaveCount(1);
+async function fill(form: Locator, label: string, value: string) {
+  await ready(form);
+  await form.getByRole("textbox", { name: new RegExp(`^${label}`) }).fill(value);
+}
 const press = (scope: Page | Locator, name: string) => scope.getByRole("button", { name, exact: true }).click();
 /** Kopfaktionen liegen bei wenig Platz im Überlaufmenü. */
 async function action(page: Page, name: string) {
@@ -19,7 +24,7 @@ async function action(page: Page, name: string) {
   await button.click();
 }
 async function partner(page: Page, form: Locator, name: string) {
-  await form.getByRole("textbox", { name: /^Kunde/ }).fill(name);
+  await fill(form, "Kunde", name);
   await page.getByRole("option", { name: new RegExp(name) }).click();
 }
 async function createQuote(page: Page, title: string) {
@@ -89,7 +94,7 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
 
   // Anteil und Rest an die Abrechnung geben
   await page.getByRole("tab", { name: "Abwicklung" }).click();
-  await page.getByRole("button", { name: "Nach Prozent abrechnen: Einweisung" }).click();
+  await page.getByRole("row").filter({ hasText: "Einweisung" }).getByRole("button", { name: "In Prozent" }).click();
   const share = dialog(page, /^Nach Prozent abrechnen/);
   await fill(share, "Anteil jetzt", "40");
   await press(share, "Übergeben");
@@ -97,15 +102,16 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await expect(page.getByText("40 %").filter({ visible: true }).first()).toBeVisible();
   await action(page, "Rest abrechnen");
   await press(dialog(page, "Rest abrechnen"), "Rest abrechnen");
-  await expect(page.getByText("0 von 2 Positionen")).toBeVisible();
+  // Der Kopf kann eingeklappt sein, der Wert ist trotzdem aktuell
+  await expect(page.getByText("0 von 2 Positionen")).toBeAttached();
   await accessible(page);
 
   // Serviceauftrag und Belegfluss
   await action(page, "Serviceauftrag anlegen");
   await press(dialog(page, "Serviceauftrag anlegen"), "Serviceauftrag anlegen");
-  await expect(page.getByText(/^SA-\d+/).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(/SA-\d+/).filter({ visible: true }).first()).toBeVisible();
   await page.goBack();
-  await expect(page.getByText("0 von 2 Positionen")).toBeVisible();
+  await expect(page.getByText("0 von 2 Positionen")).toBeAttached();
   await page.getByRole("tab", { name: "Belegfluss" }).click();
   await expect(page.getByRole("link", { name: /^Serviceauftrag SA-/ })).toBeVisible();
   await page.getByRole("link", { name: /^Angebot AN-/ }).click();

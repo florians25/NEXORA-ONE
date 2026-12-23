@@ -5,6 +5,7 @@ import Input from "sap/m/Input";
 import Table from "sap/m/Table";
 import Text from "sap/m/Text";
 import VBox from "sap/m/VBox";
+import InvisibleText from "sap/ui/core/InvisibleText";
 import { parseDecimal, showDecimal } from "../model/salesFormatter";
 import { ApiError } from "../service/Api";
 import type BaseController from "./BaseController";
@@ -17,6 +18,8 @@ interface Options { title: string; saveText: string; rows: PickRow[]; fields: Fi
 export function openPick(owner: BaseController, options: Options): Promise<boolean> {
 	const { quantities = true, preselect = true } = options;
 	const text = (key: string) => owner.text(key);
+	// Kopien der Zeile übernehmen den Verweis auf ihre eigene Beschriftung
+	const label = new InvisibleText({ text: `${text("sal.quantity")}: {r>name}` });
 	const table = new Table({
 		ariaLabelledBy: [], autoPopinMode: false, noDataText: text("sal.nothingOpen"),
 		columns: [
@@ -28,7 +31,7 @@ export function openPick(owner: BaseController, options: Options): Promise<boole
 				// Felder stecken in einer VBox, sonst benennt die Tabelle sie nur nach der Spalte
 				cells: [
 					new VBox({ renderType: "Bare", items: [new CheckBox({ selected: "{r>picked}", text: "{r>name}", wrapping: true }), new Text({ text: "{r>note}", visible: "{= !!${r>note} }" }).addStyleClass("nxMuted sapUiSmallMarginBegin")] }),
-					...(quantities ? [new Text({ text: "{r>openText}" }), new VBox({ renderType: "Bare", items: [new Input({ value: "{r>quantity}", textAlign: "End", enabled: "{r>picked}", valueState: "{r>state}", valueStateText: text("sal.quantityHint"), tooltip: `${text("sal.quantity")}: {r>name}` })] })] : [])
+					...(quantities ? [new Text({ text: "{r>openText}" }), new VBox({ renderType: "Bare", items: [label, new Input({ value: "{r>quantity}", textAlign: "End", enabled: "{r>picked}", valueState: "{r>state}", valueStateText: text("sal.quantityHint"), ariaLabelledBy: [label] })] })] : [])
 				]
 			})
 		}

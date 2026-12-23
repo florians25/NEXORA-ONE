@@ -5,7 +5,7 @@
 			<uxap:ObjectPageDynamicHeaderTitle>
 				<uxap:breadcrumbs><Breadcrumbs><Link text="{= ${o>/isQuote} ? ${i18n>sal.quotes} : ${i18n>sal.orders} }" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 				<uxap:heading><Title id="title" text="{o>/title}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:content><HBox renderType="Bare" class="nxActions"><Text wrapping="false" text="{parts: ['o>/number', 'o>/revision'], formatter: '.sf.number'}"/><ObjectStatus id="status" text="{path: 'o>/status', formatter: '.sf.status'}" state="{path: 'o>/status', formatter: '.sf.statusState'}" inverted="true"/></HBox></uxap:content>
+				<uxap:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{parts: ['o>/number', 'o>/revision'], formatter: '.sf.number'}"/><ObjectStatus id="status" text="{path: 'o>/status', formatter: '.sf.status'}" state="{path: 'o>/status', formatter: '.sf.statusState'}" inverted="true"/></HBox></uxap:content>
 				<uxap:actions>
 					<Button id="send" text="{i18n>sal.send}" type="Emphasized" press=".onSend" visible="{= !!${o>/may/send} }"/>
 					<Button id="createOrder" text="{i18n>sal.createOrder}" type="Emphasized" press=".onCreateOrder" visible="{= !!${o>/may/order} }"/>
