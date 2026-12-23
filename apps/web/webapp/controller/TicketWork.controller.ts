@@ -45,6 +45,7 @@ export default class TicketWork extends OrderBase {
 		} catch (e) { this.showError(e); }
 	}
 	onAddOrder() { this.router().navTo("orders", { "?query": { newForTicket: this.ticketId } }); }
+	onAddRepair() { this.router().navTo("repairs", { "?query": { newForTicket: this.ticketId } }); }
 	onOpenOrder(event: ListItemBase$PressEvent) { this.router().navTo("order", { id: event.getSource().getBindingContext("work")!.getProperty("ID") as string }); }
 	onTrackTicket() { void this.track({ taskId: this.ticketId, kind: "work" }); }
 	onAddTicketTime() { void this.addTime({ taskId: this.ticketId, label: this.text("ticket.work") }).then((saved) => { if (saved) void this.load(this.ticketId); }); }

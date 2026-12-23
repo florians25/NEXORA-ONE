@@ -1,0 +1,7 @@
+<VBox xmlns="sap.m" renderType="Bare">
+	<Table autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="25" noDataText="{i18n>rep.nothingFinished}" items="{path: 'a>/rows', templateShareable: false}">
+		<headerToolbar><Toolbar><Title text="{i18n>rep.singleRepairs}" level="H2"/></Toolbar></headerToolbar>
+		<columns><Column importance="High"><Text text="{i18n>rep.repair}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.finishedOn}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>rep.leadTime}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>rep.outcomeLabel}"/></Column></columns>
+		<items><ColumnListItem type="Navigation" press=".onOpenRepair"><ObjectIdentifier title="{a>number}" text="{a>device}"/><Text text="{a>partnerName}"/><Text text="{path: 'a>day', formatter: '.of.day'}"/><Text text="{path: 'a>days', formatter: '.rf.days'}"/><VBox renderType="Bare"><Text text="{path: 'a>outcome', formatter: '.rf.outcome'}"/><Text class="nxMuted" text="{path: 'a>billing', formatter: '.rf.billing'}"/></VBox></ColumnListItem></items>
+	</Table>
+</VBox>

@@ -1,0 +1,16 @@
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" titleUppercase="false" title="{i18n>rep.checks}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<VBox renderType="Bare" class="nxStack">
+		<Table id="checks" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noChecks}" items="{path: 'd>/checks', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.checks}" level="H2"/><ToolbarSpacer/><Button id="addChecks" text="{i18n>rep.addChecks}" type="Transparent" press=".onAddChecks" visible="{= !!${d>/editable} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>rep.checkTitle}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>rep.phaseLabel}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.limits}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>rep.measured}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.resultLabel}"/></Column><Column importance="High" width="10rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem>
+				<ObjectIdentifier title="{d>title}" text="{d>note}"/>
+				<Text text="{path: 'd>phase', formatter: '.rf.phase'}"/>
+				<Text text="{parts: ['d>minValue', 'd>maxValue', 'd>unit'], formatter: '.rf.limits'}"/>
+				<Text text="{parts: ['d>measured', 'd>unit'], formatter: '.rf.measured'}"/>
+				<VBox renderType="Bare"><ObjectStatus text="{path: 'd>result', formatter: '.rf.check'}" state="{path: 'd>result', formatter: '.rf.checkState'}"/><Text class="nxMuted" text="{d>doneBy}" visible="{= !!${d>doneBy} }"/></VBox>
+				<HBox renderType="Bare" wrap="Wrap" justifyContent="End" class="repActions"><Button text="{i18n>rep.pass}" icon="sap-icon://accept" press=".onPassCheck" tooltip="{i18n>rep.pass}: {d>title}" visible="{= !!${d>/editable} &amp;&amp; ${d>result} === 'open' }"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {d>title}" press=".onEditCheck" visible="{= !!${d>/editable} }"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+	</VBox>
+</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

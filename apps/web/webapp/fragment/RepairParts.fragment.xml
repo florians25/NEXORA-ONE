@@ -1,0 +1,31 @@
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" titleUppercase="false" title="{i18n>rep.parts}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<VBox renderType="Bare" class="nxStack">
+		<Table id="parts" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noParts}" items="{path: 'd>/parts', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.partsUsed}" level="H3"/><ToolbarSpacer/><Button id="addPart" text="{i18n>rep.addPart}" type="Transparent" press=".onAddPart" visible="{= !!${d>/partsEditable} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>rep.planned}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>rep.reserved}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>rep.issued}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>rep.requested}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>rep.missing}"/></Column><Column importance="Low" width="7rem" hAlign="End"><Text text="{i18n>pur.unitPrice}"/></Column><Column importance="High" width="11rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem>
+				<ObjectIdentifier title="{d>name}" text="{d>productNumber}"/>
+				<Text text="{path: 'd>quantity', formatter: '.sf.quantity'} {d>unit}"/>
+				<Text text="{path: 'd>reserved', formatter: '.sf.quantity'}"/>
+				<Text text="{path: 'd>issued', formatter: '.sf.quantity'}"/>
+				<Text text="{path: 'd>requested', formatter: '.sf.quantity'}"/>
+				<ObjectNumber number="{path: 'd>missing', formatter: '.sf.quantity'}" state="{= ${d>missing} === '0.000' || ${d>missing} === '0' ? 'None' : 'Warning' }" emphasized="false"/>
+				<Text text="{path: 'd>unitPrice', formatter: '.sf.price'}"/>
+				<HBox renderType="Bare" wrap="Wrap" justifyContent="End" class="repActions"><Button text="{i18n>rep.issue}" tooltip="{i18n>rep.issue}: {d>name}" press=".onIssuePart" visible="{= !!${d>/partsEditable} &amp;&amp; ${d>issued} !== ${d>quantity} }"/><Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>rep.cover}: {d>name}" press=".onCoverPart" visible="{= !!${d>/partsEditable} &amp;&amp; ${d>missing} !== '0.000' &amp;&amp; ${d>missing} !== '0' }"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {d>name}" press=".onEditPart" visible="{= !!${d>/partsEditable} }"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+		<Table id="movements" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noMovements}" items="{path: 'd>/movements', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.movements}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High" width="9rem"><Text text="{i18n>rep.when}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>pur.kindLabel}"/></Column><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>rep.location}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>pur.by}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem>
+				<Text text="{path: 'd>createdAt', formatter: '.formatter.dateTime'}"/>
+				<Text text="{path: 'd>kind', formatter: '.sf.kind'}"/>
+				<ObjectIdentifier title="{d>productName}" text="{d>serial} {d>batch}"/>
+				<Text text="{path: 'd>quantity', formatter: '.sf.quantity'} {d>unit}"/>
+				<Text text="{d>location}"/>
+				<Text text="{d>createdBy}"/>
+				<HBox renderType="Bare" wrap="Wrap" justifyContent="End" class="repActions"><Button text="{i18n>rep.returnPart}" type="Transparent" tooltip="{i18n>rep.returnPart}: {d>productName}" press=".onReturnPart" visible="{= !!${d>/partsEditable} &amp;&amp; ${d>kind} !== 'issue_return' &amp;&amp; ${d>returned} !== ${d>quantity} }"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+	</VBox>
+</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

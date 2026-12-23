@@ -1,0 +1,10 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog title="{s>/name} ({s>/number})" contentWidth="36rem">
+		<content><VBox renderType="Bare" class="nxStack sapUiSmallMargin">
+			<Text text="{s>/note}" visible="{= !!${s>/note} }"/>
+			<List headerText="{i18n>rep.models}" noDataText="–" items="{path: 's>/models', templateShareable: false}"><StandardListItem title="{s>manufacturer} {s>model}" info="{path: 's>quantity', formatter: '.sf.quantity'}"/></List>
+			<List headerText="{i18n>rep.alternatives}" noDataText="–" items="{path: 's>/alternatives', templateShareable: false}"><StandardListItem title="{s>name} ({s>number})" description="{s>note}" info="{i18n>rep.available}: {path: 's>available', formatter: '.sf.quantity'}"/></List>
+		</VBox></content>
+		<endButton><Button text="{i18n>close}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

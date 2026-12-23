@@ -12,7 +12,7 @@ export default abstract class SupplyList extends SupplyBase {
 	/** Route der Einzelseite */
 	protected detail = "";
 
-	protected start(config: Pick<ListConfig, "list" | "route" | "fields" | "sorts" | "groups">, detail = "") {
+	protected start(config: Pick<ListConfig, "list" | "route" | "fields" | "sorts" | "groups" | "extra" | "tableActive" | "onState">, detail = "") {
 		this.detail = detail;
 		this.list = new ListSupport(this, { ...config, bar: "bar", table: "table", toolbar: "toolbar" });
 	}

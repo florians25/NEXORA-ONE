@@ -1,0 +1,17 @@
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" titleUppercase="false" title="{i18n>rep.estimates}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<VBox renderType="Bare" class="nxStack">
+		<Table id="estimates" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noEstimates}" items="{path: 'd>/estimates', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.estimates}" level="H2"/><ToolbarSpacer/><Button id="addEstimate" text="{i18n>rep.estimateCreate}" type="Transparent" press=".onEstimate" visible="{= !!${d>/partsEditable} &amp;&amp; ${d>/status} !== 'received' &amp;&amp; ${d>/status} !== 'quality' }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High" width="6rem"><Text text="{i18n>rep.revision}"/></Column><Column importance="Medium"><Text text="{i18n>positions}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>rep.net}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>rep.gross}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>rep.validUntil}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" width="11rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem>
+				<Text text="{d>revision}"/>
+				<VBox renderType="Bare" items="{path: 'd>items', templateShareable: false}"><Text text="{path: 'd>quantity', formatter: '.sf.quantity'} {d>unit} {d>name}"/></VBox>
+				<Text text="{path: 'd>net', formatter: '.of.money'}"/>
+				<ObjectNumber number="{path: 'd>gross', formatter: '.of.money'}"/>
+				<Text text="{path: 'd>validUntil', formatter: '.of.day'}"/>
+				<VBox renderType="Bare"><ObjectStatus text="{path: 'd>status', formatter: '.rf.estimateStatus'}" state="{path: 'd>status', formatter: '.rf.estimateState'}"/><Text class="nxMuted" visible="{= !!${d>decidedBy} }" text="{d>decidedBy} ({path: 'd>channel', formatter: '.rf.channel'}), {path: 'd>decidedAt', formatter: '.formatter.dateTime'}"/><Text visible="{= !!${d>decisionNote} }" text="{d>decisionNote}"/></VBox>
+				<HBox renderType="Bare" wrap="Wrap" justifyContent="End" class="repActions"><Button icon="sap-icon://pdf-attachment" type="Transparent" tooltip="{i18n>rep.estimatePdf} {d>revision}" press=".onEstimatePdf"/><Button text="{i18n>rep.decisionRecord}" type="Transparent" press=".onEstimateDecision" visible="{= !!${d>/write} &amp;&amp; ${d>status} === 'sent' }"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+	</VBox>
+</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

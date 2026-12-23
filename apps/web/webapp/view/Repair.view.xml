@@ -1,0 +1,37 @@
+<mvc:View controllerName="nexora.web.controller.Repair" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
+	<uxap:ObjectPageLayout id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>rep.repairs}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{d>/number} · {d>/deviceName}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:content><ObjectStatus id="status" text="{path: 'd>/status', formatter: '.rf.status'}" state="{path: 'd>/status', formatter: '.rf.statusState'}"/></uxap:content>
+				<uxap:actions>
+					<Button id="next" text="{d>/nextText}" type="Emphasized" press=".onNext" visible="{= !!${d>/next} }"/>
+					<Button id="more" text="{i18n>rep.moreSteps}" ariaHasPopup="Menu" press=".onMore" visible="{= !!${d>/moreSteps} }"/>
+					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/editable} }"/>
+					<Button id="intakePdf" text="{i18n>rep.intakePdf}" icon="sap-icon://pdf-attachment" press=".onIntakePdf"/>
+					<Button id="reportPdf" text="{i18n>rep.reportPdf}" icon="sap-icon://pdf-attachment" press=".onReportPdf" visible="{= ${d>/status} !== 'registered' &amp;&amp; ${d>/status} !== 'received' }"/>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<VBox renderType="Bare" class="nxStack purHead">
+				<VBox renderType="Bare" class="repProgress"><Label id="progressLabel" text="{i18n>rep.progress}"/><ProgressIndicator percentValue="{d>/progress}" displayValue="{path: 'd>/status', formatter: '.rf.status'}" state="{path: 'd>/status', formatter: '.rf.statusState'}" ariaLabelledBy="progressLabel" width="100%"/></VBox>
+				<VBox renderType="Bare" class="nxKpis">
+					<nx:Kpi label="{i18n>rep.toBill}" value="{path: 'd>/net', formatter: '.of.money'}" hint="{path: 'd>/billing', formatter: '.rf.billing'}"/>
+					<nx:Kpi label="{i18n>rep.approvedLimit}" value="{path: 'd>/approval/limit', formatter: '.of.money'}" hint="{= ${d>/approval/overBudget} ? ${i18n>rep.overBudget} : ${d>/approval/authorised} ? ${i18n>rep.authorised} : ${i18n>rep.notAuthorised} }" state="{= ${d>/approval/overBudget} ? 'Error' : ${d>/approval/authorised} ? 'Success' : 'Warning' }"/>
+					<nx:Kpi label="{i18n>rep.promisedOn}" value="{path: 'd>/promisedOn', formatter: '.of.day'}" hint="{= ${d>/overdue} ? ${i18n>pur.overdue} : '' }" state="{= ${d>/overdue} ? 'Error' : 'None' }"/>
+				</VBox>
+				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
+					<ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onOpenPartner"/><ObjectAttribute title="{i18n>rep.device}" text="{d>/ciName}" active="true" press=".onOpenDevice" visible="{= !!${d>/ciId} }"/>
+					<ObjectAttribute title="{i18n>serialNumber}" text="{= ${d>/serialNumber} || ${d>/serialMissingReason} || '–' }"/><ObjectAttribute title="{i18n>order.ticket}" text="{d>/taskNumber}" active="true" press=".onOpenTicket" visible="{= !!${d>/taskNumber} }"/>
+					<ObjectAttribute title="{i18n>rep.assignee}" text="{= ${d>/assigneeName} || '–' }"/><ObjectAttribute title="{i18n>rep.storagePlace}" text="{d>/storagePlace}" visible="{= !!${d>/storagePlace} }"/><ObjectAttribute title="{i18n>rep.contract}" text="{d>/contractNumber}" visible="{= !!${d>/contractNumber} }"/>
+					<ObjectStatus title="{i18n>rep.outcomeLabel}" text="{path: 'd>/outcome', formatter: '.rf.outcome'}" state="{path: 'd>/outcome', formatter: '.rf.outcomeState'}" visible="{= !!${d>/outcome} }"/>
+				</FlexBox>
+				<MessageStrip id="missing" type="Information" showIcon="true" text="{d>/missing}" visible="{= !!${d>/missing} &amp;&amp; !!${d>/write} }"/>
+			</VBox>
+		</uxap:headerContent>
+	</uxap:ObjectPageLayout>
+	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

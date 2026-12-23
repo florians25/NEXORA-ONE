@@ -1,0 +1,29 @@
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" titleUppercase="false" title="{i18n>rep.returnSection}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<VBox renderType="Bare" class="nxStack">
+		<Table id="oldParts" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noOldParts}" items="{path: 'd>/oldParts', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.oldParts}" level="H3"/><ToolbarSpacer/><Button id="addOldPart" text="{i18n>rep.addOldPart}" type="Transparent" press=".onAddOldPart" visible="{= !!${d>/partsEditable} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>rep.condition}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.dispositionLabel}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.returnDueOn}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>rep.settled}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem>
+				<VBox renderType="Bare"><ObjectIdentifier title="{d>name}" text="{d>serialNumber}"/><ObjectStatus text="{i18n>rep.hasData}" state="Warning" visible="{= !!${d>hasData} }"/></VBox>
+				<Text text="{d>condition}"/>
+				<Text text="{path: 'd>disposition', formatter: '.rf.disposition'}"/>
+				<VBox renderType="Bare"><Text text="{path: 'd>returnDueOn', formatter: '.of.day'}"/><Text class="nxMuted" visible="{= !!${d>depositAmount} }" text="{i18n>rep.deposit}: {path: 'd>depositAmount', formatter: '.of.money'}"/></VBox>
+				<ObjectStatus text="{= ${d>settledAt} ? ${d>settledBy} : ${i18n>rep.openLabel} }" state="{= ${d>settledAt} ? 'Success' : 'Warning' }"/>
+				<Button text="{i18n>rep.settle}" type="Transparent" press=".onSettleOldPart" visible="{= !!${d>/write} &amp;&amp; !${d>settledAt} }" tooltip="{i18n>rep.settle}: {d>name}"/>
+			</ColumnListItem></items>
+		</Table>
+		<Table id="erasures" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noErasures}" items="{path: 'd>/erasures', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.erasures}" level="H3"/><ToolbarSpacer/><Button id="addErasure" text="{i18n>rep.addErasure}" type="Transparent" press=".onAddErasure" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'registered' &amp;&amp; ${d>/status} !== 'closed' &amp;&amp; ${d>/status} !== 'cancelled' }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>rep.subject}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>rep.actionLabel}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" width="14rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem>
+				<ObjectIdentifier title="{d>subject}" text="{d>method}"/>
+				<Text text="{path: 'd>action', formatter: '.rf.action'}"/>
+				<VBox renderType="Bare"><ObjectStatus text="{path: 'd>status', formatter: '.rf.erasureStatus'}" state="{path: 'd>status', formatter: '.rf.erasureState'}"/><Text class="nxMuted" visible="{= !!${d>decidedBy} }" text="{d>decidedBy} ({path: 'd>channel', formatter: '.rf.channel'}), {path: 'd>decidedAt', formatter: '.formatter.dateTime'}"/><Text class="nxMuted" visible="{= !!${d>executedBy} }" text="{i18n>rep.executedBy}: {d>executedBy}, {path: 'd>executedAt', formatter: '.formatter.dateTime'}"/></VBox>
+				<HBox renderType="Bare" wrap="Wrap" justifyContent="End" class="repActions"><Button text="{i18n>rep.decisionRecord}" type="Transparent" press=".onDecideErasure" visible="{= !!${d>/write} &amp;&amp; ${d>status} === 'requested' }" tooltip="{i18n>rep.decisionRecord}: {d>subject}"/><Button text="{i18n>rep.withdraw}" type="Transparent" press=".onWithdrawErasure" visible="{= !!${d>/write} &amp;&amp; ${d>status} === 'requested' }" tooltip="{i18n>rep.withdraw}: {d>subject}"/><Button text="{i18n>rep.execute}" type="Transparent" press=".onExecuteErasure" visible="{= !!${d>/write} &amp;&amp; ${d>status} === 'approved' }" tooltip="{i18n>rep.execute}: {d>subject}"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+		<VBox renderType="Bare" class="nxStack" visible="{= !!${d>/handover} }"><Title text="{i18n>rep.handover}" level="H3"/>
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>rep.wayLabel}" text="{path: 'd>/handover/way', formatter: '.rf.way'}"/><ObjectAttribute title="{i18n>pur.receivedBy}" text="{d>/handover/name}"/><ObjectAttribute title="{i18n>pur.handedOverAt}" text="{path: 'd>/handover/handedOverAt', formatter: '.formatter.dateTime'}"/><ObjectAttribute title="{i18n>pur.signature}" text="{= ${d>/handover/signed} ? ${i18n>rep.signed} : ${i18n>rep.unsigned} }"/><ObjectAttribute title="{i18n>pur.trackingNumber}" text="{d>/handover/trackingNumber}" visible="{= !!${d>/handover/trackingNumber} }"/><ObjectAttribute title="{i18n>pur.remark}" text="{d>/handover/note}" visible="{= !!${d>/handover/note} }"/></FlexBox>
+		</VBox>
+	</VBox>
+</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

@@ -82,6 +82,11 @@
 						<tnt:NavigationListItem key="purchaseDemand" text="{i18n>pur.nav.demand}"/>
 						<tnt:NavigationListItem key="supplierInvoices" text="{i18n>pur.nav.invoices}"/>
 					</tnt:NavigationListItem>
+					<tnt:NavigationListItem key="repairs" text="{i18n>rep.workshop}" icon="sap-icon://technical-object" visible="{= !!${session>/can/repair_read} &amp;&amp; !${session>/external} }" expanded="false">
+						<tnt:NavigationListItem key="maintenance" text="{i18n>rep.maintenance}" visible="{= !!${session>/can/order_internal} }"/>
+						<tnt:NavigationListItem key="spareParts" text="{i18n>rep.spareParts}"/>
+						<tnt:NavigationListItem key="repairAnalytics" text="{i18n>rep.analytics}"/>
+					</tnt:NavigationListItem>
 					<tnt:NavigationListItem key="myDeliveries" text="{i18n>pur.nav.mine}" icon="sap-icon://shipping-status" visible="{= !!${session>/external} &amp;&amp; !!${session>/can/order_read} }"/>
 				</tnt:NavigationList>
 				<tnt:fixedItem>

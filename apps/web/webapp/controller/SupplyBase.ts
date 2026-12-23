@@ -11,7 +11,7 @@ import OrderBase, { R } from "./OrderBase";
 export const PAGES: Record<string, { route: string; permission: string }> = {
 	purchase_order: { route: "purchaseOrder", permission: "purchase.read" }, goods_receipt: { route: "goodsReceipt", permission: "stock.read" }, delivery: { route: "delivery", permission: "stock.read" }, delivery_return: { route: "delivery", permission: "stock.read" },
 	service_order: { route: "order", permission: "order.read" }, stock_count: { route: "stockCount", permission: "stock.read" }, supplier_invoice: { route: "supplierInvoice", permission: "purchase.read" }, order: { route: "fulfilment", permission: "stock.read" },
-	sales_document: { route: "fulfilment", permission: "stock.read" }, product: { route: "stockProduct", permission: "stock.read" }, serial: { route: "stockSerial", permission: "stock.read" }, asset: { route: "asset", permission: "ci.read" }, configuration_item: { route: "asset", permission: "ci.read" }, partner: { route: "partner", permission: "partner.read" }
+	sales_document: { route: "fulfilment", permission: "stock.read" }, product: { route: "stockProduct", permission: "stock.read" }, serial: { route: "stockSerial", permission: "stock.read" }, asset: { route: "asset", permission: "ci.read" }, configuration_item: { route: "asset", permission: "ci.read" }, partner: { route: "partner", permission: "partner.read" }, repair: { route: "repair", permission: "repair.read" }
 };
 
 /**

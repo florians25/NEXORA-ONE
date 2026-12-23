@@ -79,7 +79,7 @@ async function detail(c: Client, p: Principal, o: RepairRow) {
      LEFT JOIN contract v ON v.id = o.contract_id LEFT JOIN app_user u ON u.id = o.assignee_id LEFT JOIN repair_fault_code f ON f.id = o.fault_code_id LEFT JOIN service_order w ON w.id = o.service_order_id WHERE o.id = $1`);
   const costs = may("sales.internal") ? await ownCosts(c, o.id) : undefined;
   // Was je Ziel noch fehlt, damit die Oberfläche es vor dem Klick zeigen kann
-  const transitions = repairTransitions(o.status, p.permissions).map((to) => ({ to, issues: checkRepairChange(f, { status: to, ...(to === "ready" && o.status !== "quality" ? { outcome: "no_fault" as const } : {}), note: "-" }).map((i) => i.code) }));
+  const transitions = repairTransitions(o.status, p.permissions).map((to) => ({ to, issues: checkRepairChange(f, { status: to, ...(to === "ready" && o.status !== "quality" ? { outcome: "no_fault" as const } : {}), note: "-" }).map((i) => (i.code === "REQUIRED" ? i.field : i.code)) }));
   return {
     id: o.id, version: o.version, number: o.number, status: o.status, outcome: o.outcome, partnerId: o.partner_id, serviceOrderId: o.service_order_id, ...Object.fromEntries((Object.entries(FIELDS) as [Field, readonly [keyof RepairRow, object]][]).map(([k, [column]]) => [k, o[column]])),
     ...names, receivedAt: o.received_at, finishedAt: o.finished_at, closedAt: o.closed_at, releasedBy: o.released_by_name, releasedAt: o.released_at, createdBy: o.created_by_name, createdAt: o.created_at, progress: repairProgress(o.status), transitions,

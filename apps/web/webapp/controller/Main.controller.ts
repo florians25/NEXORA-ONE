@@ -50,6 +50,7 @@ const PARENT: Record<string, string> = {
 	delivery: "deliveries",
 	purchaseOrder: "purchaseOrders",
 	supplierInvoice: "supplierInvoices",
+	repair: "repairs",
 	profile: ""
 };
 

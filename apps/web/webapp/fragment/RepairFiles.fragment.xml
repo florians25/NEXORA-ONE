@@ -1,0 +1,16 @@
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" xmlns:u="sap.ui.unified" titleUppercase="false" title="{i18n>rep.files}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<VBox renderType="Bare" class="nxStack">
+		<FlexBox wrap="Wrap" alignItems="Center" class="nxChips nxRow" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'closed' &amp;&amp; ${d>/status} !== 'cancelled' }"><u:FileUploader id="upload" buttonOnly="true" sameFilenameAllowed="true" icon="sap-icon://camera" buttonText="{i18n>rep.addPhoto}" change=".onUpload" fileType="png,jpg,jpeg,webp,heic,pdf,txt"/><Text class="nxMuted" text="{i18n>rep.photoHint}"/></FlexBox>
+		<Table id="files" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noFiles}" items="{path: 'd>/files', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.files}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.phaseLabel}"/></Column><Column importance="Low"><Text text="{i18n>pur.by}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>rep.customerVisible}"/></Column><Column importance="High" width="10rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem>
+				<Link text="{d>fileName}" press=".onOpenFile" wrapping="true"/>
+				<Text text="{path: 'd>phase', formatter: '.rf.filePhase'}"/>
+				<Text text="{d>createdBy}, {path: 'd>createdAt', formatter: '.formatter.dateTime'}"/>
+				<Text text="{= ${d>customerVisible} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
+				<Button text="{= ${d>customerVisible} ? ${i18n>rep.unshare} : ${i18n>rep.share} }" type="Transparent" tooltip="{i18n>rep.customerVisible}: {d>fileName}" press=".onShareFile" visible="{= !!${d>/write} }"/>
+			</ColumnListItem></items>
+		</Table>
+	</VBox>
+</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

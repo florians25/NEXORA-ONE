@@ -11,6 +11,7 @@ import Label from "sap/m/Label";
 import SignaturePad from "../control/SignaturePad";
 import type { Appointment, Order as OrderData, OrderItem, Position, Report, TimeEntry } from "../model/orderTypes";
 import { ApiError, request } from "../service/Api";
+import MaintenanceDialogs from "../service/MaintenanceDialogs";
 import OrderMaterial from "../service/OrderMaterial";
 import OrderBase, { O, R, type List } from "./OrderBase";
 import CoverageCard from "./CoverageCard";
@@ -231,6 +232,12 @@ export default class Order extends OrderBase {
 			},
 			...(p ? { remove: { text: this.text("delete"), action: () => request("DELETE", `${O}/ServiceOrderPositions(${p.ID})`, undefined, match) } } : {})
 		}));
+	}
+
+	async onProtocol() {
+		const { saved, repairId } = await new MaintenanceDialogs(this).protocol(this.orderId);
+		if (repairId) this.router().navTo("repair", { id: repairId });
+		else if (saved) this.toast();
 	}
 
 	// ── Leistungsnachweis ──

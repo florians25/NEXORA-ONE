@@ -1,0 +1,40 @@
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" titleUppercase="false" title="{i18n>rep.work}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<VBox renderType="Bare" class="nxStack">
+		<Table id="labor" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noLabor}" items="{path: 'd>/labor', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.laborTitle}" level="H3"/><ToolbarSpacer/><Button id="addLabor" text="{i18n>rep.addLabor}" type="Transparent" press=".onAddLabor" visible="{= !!${d>/partsEditable} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High" width="8rem"><Text text="{i18n>rep.workOn}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>time.person}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.kind}"/></Column><Column importance="High"><Text text="{i18n>description}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>rep.duration}"/></Column><Column importance="Low" width="7rem" hAlign="End"><Text text="{i18n>rep.rate}"/></Column><Column importance="High" width="4rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem>
+				<Text text="{path: 'd>workOn', formatter: '.of.day'}"/>
+				<Text text="{d>userName}"/>
+				<Text text="{path: 'd>kind', formatter: '.rf.laborKind'}"/>
+				<ObjectIdentifier title="{d>description}" text="{= ${d>timeEntryId} ? ${i18n>rep.billedByTime} : '' }"/>
+				<Text text="{path: 'd>minutes', formatter: '.of.minutes'}"/>
+				<Text text="{= ${d>timeEntryId} ? '–' : ${path: 'd>hourlyRate', formatter: '.of.money'} }"/>
+				<Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>delete}: {d>description}" press=".onRemoveEntry" app:path="repair-labor" visible="{= !!${d>/editable} }"/>
+			</ColumnListItem></items>
+		</Table>
+		<Table id="charges" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noCharges}" items="{path: 'd>/charges', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.charges}" level="H3"/><ToolbarSpacer/><Button id="addCharge" text="{i18n>rep.addCharge}" type="Transparent" press=".onAddCharge" visible="{= !!${d>/partsEditable} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High" width="9rem"><Text text="{i18n>rep.kind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.when}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>rep.chargeAmount}"/></Column><Column importance="High" width="4rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem>
+				<Text text="{path: 'd>kind', formatter: '.rf.chargeKind'}"/>
+				<ObjectIdentifier title="{d>name}" text="{d>supplierName}"/>
+				<Text text="{path: 'd>chargeOn', formatter: '.of.day'}"/>
+				<Text text="{path: 'd>amount', formatter: '.of.money'}"/>
+				<Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>delete}: {d>name}" press=".onRemoveEntry" app:path="repair-charges" visible="{= !!${d>/editable} }"/>
+			</ColumnListItem></items>
+		</Table>
+		<Table id="billing" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.nothingToBill}" items="{path: 'd>/costLines', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.billingPreview}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>pur.unitPrice}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>rep.net}"/></Column></columns>
+			<items><ColumnListItem>
+				<Text text="{d>name}"/>
+				<Text text="{path: 'd>quantity', formatter: '.sf.quantity'} {d>unit}"/>
+				<Text text="{path: 'd>unitPrice', formatter: '.sf.price'}"/>
+				<Text text="{path: 'd>net', formatter: '.of.money'}"/>
+			</ColumnListItem></items>
+		</Table>
+		<Text class="nxMuted" text="{= ${d>/billables/length} > 0 ? ${i18n>rep.handedToBilling} : ${i18n>rep.billingLater} }"/>
+		<VBox id="costs" renderType="Bare"/>
+	</VBox>
+</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

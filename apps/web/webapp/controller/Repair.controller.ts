@@ -1,0 +1,124 @@
+import type { Button$PressEvent } from "sap/m/Button";
+import Menu from "sap/m/Menu";
+import MenuItem from "sap/m/MenuItem";
+import type Control from "sap/ui/core/Control";
+import type VBox from "sap/m/VBox";
+import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
+import type ObjectPageSection from "sap/uxap/ObjectPageSection";
+import type { Repair as Doc, Transition } from "../model/repairTypes";
+import { toDecimal } from "../model/supplyFormatter";
+import { request } from "../service/Api";
+import RepairDialogs from "../service/RepairDialogs";
+import { etag, NONE } from "../service/SupplyDialogs";
+import { R } from "./OrderBase";
+import { openRecord, type Field, type Option } from "./RecordDialog";
+import RepairService from "./RepairService";
+
+const SECTIONS = ["RepairIntake", "RepairChecks", "RepairEstimates", "RepairParts", "RepairWork", "RepairOutside", "RepairReturn", "RepairFiles", "RepairHistory"];
+/** Diese Schritte verlangen eine Begründung. */
+const NEEDS_NOTE = ["cancelled"], SETTLED = ["ready", "handed_over", "closed", "cancelled"];
+
+/**
+ * Reparatur: Annahme, Diagnose, Freigabe, Teile, Arbeit, Übergabe.
+ * @namespace nexora.web.controller
+ */
+export default class Repair extends RepairService {
+	private readonly forms = new RepairDialogs(this);
+
+	onInit() {
+		const sections = this.addSections();
+		this.page("repair", "repairs", async (o: Doc) => {
+			await sections;
+			const next = o.transitions.find((t) => t.to === this.following(o));
+			const settled = SETTLED.includes(o.status), write = this.may("repair.write");
+			return {
+				settled, write, editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextText: next ? this.text(`rep.do.${next.to}`) : "", moreSteps: write && o.transitions.length > 1,
+				missing: next?.issues.length ? this.text("rep.missingFor", [this.rf.status.call(this, next.to), next.issues.map((i) => this.text(`rep.issue.${i}`)).join(" · ")]) : "",
+				mayExchange: write && !!o.ciId && !o.exchange && ["diagnosis", "parts", "in_repair", "external"].includes(o.status), overdue: !settled && !!o.promisedOn && o.promisedOn < new Date().toLocaleDateString("sv", { timeZone: "Europe/Berlin" })
+			};
+		}, "repair");
+	}
+	/** Üblicher nächster Schritt; alle anderen stehen im Menü */
+	private following(o: Doc) {
+		const short = o.parts.some((x) => Number(x.missing) > 0);
+		if (["diagnosis", "waiting_approval"].includes(o.status)) return o.approval.authorised && !o.approval.overBudget ? (short ? "parts" : "in_repair") : o.status === "diagnosis" ? "waiting_approval" : "in_repair";
+		return ({ registered: "received", received: "diagnosis", parts: "in_repair", in_repair: "quality", external: "in_repair", quality: "ready", ready: "handed_over", handed_over: "closed" } as Record<string, string | undefined>)[o.status];
+	}
+	private async addSections() {
+		const page = this.byId("page") as ObjectPageLayout;
+		for (const [i, name] of SECTIONS.entries()) page.insertSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection, i);
+		// Kosten und Ergebnis nur mit Recht laden und binden
+		if (this.may("sales.internal")) (this.byId("costs") as VBox).addItem(await this.loadFragment({ name: "nexora.web.fragment.RepairCosts", addToDependents: false }) as Control);
+	}
+	onNavBack() { this.router().navTo("repairs"); }
+	onEdit() { void this.after(this.forms.edit(this.repair())); }
+	onIntakePdf() { this.open(`${R}/repairs/${this.key}/intake.pdf`); }
+	onReportPdf() { this.open(`${R}/repairs/${this.key}/report.pdf`); }
+	onOpenRepair(event: Button$PressEvent) { this.router().navTo("repair", { id: event.getSource().data("id") as string }); }
+	onOpenTicket() { const id = this.repair().taskId; if (id) this.router().navTo("ticket", { id }); }
+	onOpenPartner() { this.go("partner", this.repair().partnerId); }
+	onOpenDevice() { this.go("asset", this.repair().ciId); }
+
+	// ── Status ──
+	onNext() { void this.step(this.json("d").getProperty("/next") as string); }
+	onMore(event: Button$PressEvent) {
+		const button = event.getSource(), next = this.json("d").getProperty("/next") as string;
+		const menu = new Menu({ items: this.repair().transitions.filter((t: Transition) => t.to !== next).map((t) => new MenuItem({ text: this.text(`rep.do.${t.to}`), press: () => void this.step(t.to) })), closed: () => setTimeout(() => menu.destroy()) });
+		button.addDependent(menu);
+		menu.openBy(button);
+	}
+	private async step(to: string) {
+		const o = this.repair(), back = to === "in_repair" && ["ready", "quality"].includes(o.status);
+		if (to === "handed_over") { this.handover(); return; }
+		if (to === "waiting_approval" && !o.estimates.some((e) => e.status === "sent")) { await this.onEstimate(); return; }
+		const move = (body: object = {}) => this.post(`repairs/${o.id}/status`, { status: to, ...body }, o.version);
+		if (to === "ready" && o.status !== "quality") {
+			await this.after(openRecord(this, {
+				title: this.text("rep.do.ready"), data: { hint: this.text("rep.outcomeHint"), outcome: "no_fault", note: "" }, fields: [{ name: "hint", label: "rep.note", type: "strip" }, { name: "outcome", label: "rep.outcomeLabel", type: "select", options: this.options("rep.outcome.", ["no_fault", "not_repairable", "declined"]) }, { name: "note", label: "pur.reason", type: "area", required: true }],
+				save: (v) => move({ outcome: v.outcome, note: v.note })
+			}));
+		} else if (back || NEEDS_NOTE.includes(to)) await this.after(this.supply.reason(this.text(`rep.do.${to}`), (note) => move({ note }), back && o.status === "ready" ? { warning: this.text("rep.reopenHint") } : {}));
+		else await this.change(() => move());
+	}
+
+	// ── Befund ──
+	async onFindings() {
+		const o = this.repair();
+		let faults: Option[] = [NONE];
+		if (!(await this.run(async () => { faults = await this.forms.faults(); }))) return;
+		await this.after(openRecord(this, {
+			title: this.text("rep.findings"), data: { faultCodeId: o.faultCodeId ?? "", diagnosis: o.diagnosis, workSummary: o.workSummary },
+			fields: [{ name: "faultCodeId", label: "rep.faultCode", type: "select", options: faults }, { name: "diagnosis", label: "rep.diagnosis", type: "area", maxLength: 10000 }, { name: "workSummary", label: "rep.workSummary", type: "area", maxLength: 10000, hint: "rep.workHint" }],
+			save: (v) => request("PATCH", `${R}/repairs/${o.id}`, { faultCodeId: v.faultCodeId || null, diagnosis: v.diagnosis, workSummary: v.workSummary }, etag(o.version))
+		}));
+	}
+
+	// ── Arbeit und Kosten ──
+	async onAddLabor() {
+		const o = this.repair();
+		let entries: Option[] = [];
+		if (!(await this.run(async () => {
+			const { value } = await request<{ value: { id: string; day: string; userName: string; minutes: number; reference: string | null }[] }>("GET", `${R}/repairs/${o.id}/time-entries`);
+			entries = value.map((t) => ({ key: t.id, text: [this.of.day(t.day), t.userName, this.of.minutes(t.minutes), t.reference].filter(Boolean).join(" · ") }));
+		}))) return;
+		const own = "!${r>/timeEntryId}";
+		await this.after(openRecord(this, {
+			title: this.text("rep.addLabor"), data: { timeEntryId: "", minutes: "15", kind: o.status === "diagnosis" ? "diagnosis" : o.status === "quality" ? "quality" : "repair", workOn: "", description: "" },
+			fields: [...(entries.length ? [{ name: "timeEntryId", label: "rep.timeEntry", type: "select", options: [{ key: "", text: this.text("rep.newTime") }, ...entries] } satisfies Field] : []), { name: "minutes", label: "rep.minutes", type: "number", required: true, visible: own }, { name: "kind", label: "rep.kind", type: "select", options: this.options("rep.labor.", ["diagnosis", "repair", "quality"]) }, { name: "workOn", label: "rep.workOn", type: "date", visible: own }, { name: "description", label: "description", type: "area" }],
+			save: (v) => this.post(`repairs/${o.id}/labor`, { kind: v.kind, description: v.description, ...(v.timeEntryId ? { timeEntryId: v.timeEntryId } : { minutes: Number.parseInt(v.minutes as string, 10) || 0, ...(v.workOn ? { workOn: v.workOn } : {}) }) })
+		}));
+	}
+	async onAddCharge() {
+		let suppliers: Option[] = [];
+		if (!(await this.run(async () => { suppliers = await this.supply.suppliers(); }))) return;
+		await this.after(openRecord(this, {
+			title: this.text("rep.addCharge"), data: { kind: "shipping", name: this.text("rep.charge.shipping"), amount: "", costAmount: "", supplierId: "" }, changed: (name, model) => { if (name === "kind") model.setProperty("/name", this.text(`rep.charge.${model.getProperty("/kind") as string}`)); },
+			fields: [{ name: "kind", label: "rep.kind", type: "select", options: this.options("rep.charge.", ["shipping", "external", "other"]) }, { name: "name", label: "name", required: true }, { name: "amount", label: "rep.chargeAmount", type: "number", required: true }, { name: "costAmount", label: "rep.costAmount", type: "number" }, { name: "supplierId", label: "pur.supplier", type: "select", options: [NONE, ...suppliers], visible: "${r>/kind} === 'external'" }],
+			save: (v) => this.post(`repairs/${this.key}/charges`, { kind: v.kind, name: v.name, amount: toDecimal(v.amount), costAmount: v.costAmount ? toDecimal(v.costAmount) : null, supplierId: v.supplierId || null })
+		}));
+	}
+	onRemoveEntry(event: Button$PressEvent) {
+		const source = event.getSource(), x = this.row<{ id: string; version: number }>(source);
+		void this.change(() => request("DELETE", `${R}/${source.data("path") as string}/${x.id}`, undefined, etag(x.version)));
+	}
+}
