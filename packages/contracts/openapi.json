@@ -14107,6 +14107,4088 @@
         }
       }
     },
+    "/api/v1/repairs/board": {
+      "get": {
+        "summary": "Werkstatttafel: offene Reparaturen je Status, dringende zuerst",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query",
+            "name": "mine",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/analytics": {
+      "get": {
+        "summary": "Auswertung: Durchlaufzeit, Erstbehebung, wiederkehrende Fehler, Garantiequote, Teile sowie Erlös, Kosten und Ergebnis mit Einzelnachweis",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs": {
+      "post": {
+        "summary": "Reparatur anlegen: aus Ticket, Gerät oder am Tresen. `receive` nimmt das Gerät sofort an und erzeugt den Annahmebeleg. Kennwörter im Freitext werden abgelehnt (SECRET_IN_TEXT)",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "partnerId",
+                  "deviceName"
+                ],
+                "properties": {
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "receive": {
+                    "type": "boolean"
+                  },
+                  "siteId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "contactId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "taskId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "ciId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "contractId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "deviceName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "manufacturer": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "model": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "serialNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "serialMissingReason": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "ownerName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "symptom": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "accessories": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "condition": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "backupDuty": {
+                    "enum": [
+                      "customer",
+                      "provider",
+                      "not_needed",
+                      null
+                    ]
+                  },
+                  "accessDuty": {
+                    "enum": [
+                      "not_needed",
+                      "customer_present",
+                      "on_request",
+                      "vault",
+                      null
+                    ]
+                  },
+                  "vaultReference": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "internalNote": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "priority": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
+                  },
+                  "assigneeId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "storagePlace": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "desiredOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "promisedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "faultCodeId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "diagnosis": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "workSummary": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "billing": {
+                    "type": "string",
+                    "enum": [
+                      "effort",
+                      "flat",
+                      "warranty",
+                      "contract",
+                      "goodwill"
+                    ]
+                  },
+                  "billingReason": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "flatPrice": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "diagnosisFee": {
+                    "type": "string",
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
+                    "description": "Betrag als Zeichenkette"
+                  },
+                  "feeCredited": {
+                    "type": "boolean"
+                  },
+                  "budgetLimit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}": {
+      "get": {
+        "summary": "Reparatur mit Prüfungen, Teilen, Voranschlägen, RMA, Verlauf und offenen Punkten",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Angaben ändern; verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "siteId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "contactId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "taskId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "ciId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "contractId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "deviceName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "manufacturer": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "model": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "serialNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "serialMissingReason": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "ownerName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "symptom": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "accessories": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "condition": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "backupDuty": {
+                    "enum": [
+                      "customer",
+                      "provider",
+                      "not_needed",
+                      null
+                    ]
+                  },
+                  "accessDuty": {
+                    "enum": [
+                      "not_needed",
+                      "customer_present",
+                      "on_request",
+                      "vault",
+                      null
+                    ]
+                  },
+                  "vaultReference": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "internalNote": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "priority": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 4
+                  },
+                  "assigneeId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "storagePlace": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "desiredOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "promisedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "faultCodeId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "diagnosis": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "workSummary": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "billing": {
+                    "type": "string",
+                    "enum": [
+                      "effort",
+                      "flat",
+                      "warranty",
+                      "contract",
+                      "goodwill"
+                    ]
+                  },
+                  "billingReason": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "flatPrice": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "diagnosisFee": {
+                    "type": "string",
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
+                    "description": "Betrag als Zeichenkette"
+                  },
+                  "feeCredited": {
+                    "type": "boolean"
+                  },
+                  "budgetLimit": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
+                  }
+                },
+                "minProperties": 1
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/status": {
+      "post": {
+        "summary": "Status ändern; der Server prüft Pflichtangaben, Freigaben und offene Punkte. Verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "registered",
+                      "received",
+                      "diagnosis",
+                      "waiting_approval",
+                      "parts",
+                      "in_repair",
+                      "external",
+                      "quality",
+                      "ready",
+                      "handed_over",
+                      "closed",
+                      "cancelled"
+                    ]
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "repaired",
+                      "no_fault",
+                      "not_repairable",
+                      "declined"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/intake.pdf": {
+      "get": {
+        "summary": "Annahmebeleg, vor der Annahme als Entwurf",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/report.pdf": {
+      "get": {
+        "summary": "Reparaturbericht, bis zur Übergabe als Entwurf",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/checks": {
+      "post": {
+        "summary": "Prüfschritte ergänzen, einzeln oder aus einer Checklistenvorlage",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "templateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "phase": {
+                    "type": "string",
+                    "enum": [
+                      "diagnosis",
+                      "quality"
+                    ]
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "title"
+                      ],
+                      "properties": {
+                        "phase": {
+                          "type": "string",
+                          "enum": [
+                            "diagnosis",
+                            "quality"
+                          ]
+                        },
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 300
+                        },
+                        "required": {
+                          "type": "boolean"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "minValue": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 20
+                        },
+                        "maxValue": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 20
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-checks/{id}": {
+      "patch": {
+        "summary": "Ergebnis und Messwert erfassen; ein Messwert mit Grenzen entscheidet selbst über bestanden oder nicht. Verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "passed",
+                      "failed",
+                      "not_applicable"
+                    ]
+                  },
+                  "measured": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 20
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Eintrag vor dem Abschluss entfernen; verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/labor": {
+      "post": {
+        "summary": "Arbeitszeit erfassen. Mit timeEntryId wird eine freigegebene Buchung der Zeiterfassung zugeordnet; sie ist dort abgerechnet und wird hier nicht erneut berechnet",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "diagnosis",
+                      "repair",
+                      "quality"
+                    ]
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "workOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1440
+                  },
+                  "userId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "timeEntryId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "hourlyRate": {
+                    "type": "string",
+                    "maxLength": 20
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/charges": {
+      "post": {
+        "summary": "Versand, Fremdleistung oder sonstige Kosten ergänzen",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "name",
+                  "amount"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "shipping",
+                      "external",
+                      "other"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
+                    "description": "Betrag als Zeichenkette"
+                  },
+                  "costAmount": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "supplierId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "chargeOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-labor/{id}": {
+      "delete": {
+        "summary": "Eintrag vor dem Abschluss entfernen; verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-charges/{id}": {
+      "delete": {
+        "summary": "Eintrag vor dem Abschluss entfernen; verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/time-entries": {
+      "get": {
+        "summary": "Freigegebene Zeiten des Kunden, die noch keiner Reparatur zugeordnet sind",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/parts": {
+      "post": {
+        "summary": "Teil planen: vorhandener Bestand wird reserviert, der Rest als Bedarf an den Einkauf gemeldet",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "productId",
+                  "quantity"
+                ],
+                "properties": {
+                  "productId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                    "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                  },
+                  "unitPrice": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,4})?$",
+                    "description": "Preis als Zeichenkette, bis zu vier Nachkommastellen"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-parts/{id}": {
+      "patch": {
+        "summary": "Menge oder Preis ändern; verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                    "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                  },
+                  "unitPrice": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,4})?$",
+                    "description": "Preis als Zeichenkette, bis zu vier Nachkommastellen"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Teil aus der Planung nehmen, solange nichts entnommen ist; verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-parts/{id}/cover": {
+      "post": {
+        "summary": "Fehlende Menge erneut reservieren oder anfordern, z. B. nach dem Wareneingang",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-parts/{id}/sources": {
+      "get": {
+        "summary": "Woher das Teil entnommen werden kann: zuerst die eigenen Reservierungen, dann freier Bestand",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-parts/{id}/issue": {
+      "post": {
+        "summary": "Teil entnehmen; die operationId macht Wiederholungen unschädlich. Ohne Freigabe des Kunden: 409 REPAIR_NOT_AUTHORISED oder REPAIR_BUDGET",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "quantity",
+                  "locationId"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                    "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                  },
+                  "locationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "serials": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 100
+                    }
+                  },
+                  "batch": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "number"
+                    ],
+                    "properties": {
+                      "number": {
+                        "type": "string",
+                        "maxLength": 100
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/parts/return": {
+      "post": {
+        "summary": "Entnommenes Teil zurücklegen",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "movementId",
+                  "quantity",
+                  "locationId"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "movementId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                    "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                  },
+                  "locationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "available",
+                      "blocked",
+                      "defective"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/old-parts": {
+      "post": {
+        "summary": "Ausgebautes Altteil dokumentieren",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "disposition"
+                ],
+                "properties": {
+                  "partId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "serialNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "condition": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "hasData": {
+                    "type": "boolean"
+                  },
+                  "disposition": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "supplier",
+                      "dispose",
+                      "keep"
+                    ]
+                  },
+                  "returnDueOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "depositAmount": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$",
+                    "description": "Betrag als Zeichenkette"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-old-parts/{id}/settle": {
+      "post": {
+        "summary": "Verbleib eines Altteils abschließen; ein Datenträger verlangt vorher die durchgeführte Löschung. Verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "disposition": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "supplier",
+                      "dispose",
+                      "keep"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/exchange": {
+      "post": {
+        "summary": "Gerät tauschen: altes Gerät ausmustern, neues anlegen, Tauschbeziehung, Verträge und Wartungspläne übernehmen",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "newSerial",
+                  "reason",
+                  "consentBy"
+                ],
+                "properties": {
+                  "newSerial": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "manufacturer": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "model": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "consentBy": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "dataMigrated": {
+                    "type": "boolean"
+                  },
+                  "moveContracts": {
+                    "type": "boolean"
+                  },
+                  "warrantyUntil": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/loans": {
+      "post": {
+        "summary": "Eigenes Gerät als Leihgerät ausgeben; der Bestand liegt bis zur Rückgabe gesperrt im Transit",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "serial",
+                  "dueOn"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "serial": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "dueOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "conditionOut": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "accessories": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-loans/{id}/return": {
+      "post": {
+        "summary": "Leihgerät zurücknehmen",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "locationId"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "locationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "available",
+                      "blocked",
+                      "defective"
+                    ]
+                  },
+                  "conditionIn": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/estimate-draft": {
+      "get": {
+        "summary": "Vorschlag für den Voranschlag aus erfasster Zeit, geplanten Teilen und Kosten",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/estimates": {
+      "post": {
+        "summary": "Kostenvoranschlag als unveränderliche Fassung ausstellen; der Auftrag wartet danach auf die Freigabe. Eine offene Fassung wird ersetzt. Verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "validUntil": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "items": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "name",
+                        "quantity",
+                        "unitPrice"
+                      ],
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "labor",
+                            "part",
+                            "flat",
+                            "charge"
+                          ]
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "unitPrice": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,4})?$",
+                          "description": "Preis als Zeichenkette, bis zu vier Nachkommastellen"
+                        },
+                        "taxClass": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "reduced",
+                            "exempt"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-estimates/{id}/pdf": {
+      "get": {
+        "summary": "Voranschlag als PDF, genau die ausgestellte Fassung",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-estimates/{id}/decision": {
+      "post": {
+        "summary": "Entscheidung des Kunden festhalten, die am Tresen, telefonisch oder schriftlich fiel",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision",
+                  "name",
+                  "sha256",
+                  "channel"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "accept",
+                      "reject"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "onsite",
+                      "phone",
+                      "written"
+                    ]
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/rmas": {
+      "post": {
+        "summary": "Herstellerabwicklung (RMA, Garantie, Vorabaustausch) eröffnen",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "supplierId",
+                  "itemName",
+                  "reason"
+                ],
+                "properties": {
+                  "supplierId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "rmaNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "itemName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "serialNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "advance": {
+                    "type": "boolean"
+                  },
+                  "returnDueOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "carrier": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "trackingNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "shippedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "expectedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "receivedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "reaction": {
+                    "enum": [
+                      "repaired",
+                      "replaced",
+                      "credited",
+                      "rejected",
+                      "quoted",
+                      null
+                    ]
+                  },
+                  "replacementSerial": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "creditInvoiceId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "costBearer": {
+                    "enum": [
+                      "supplier",
+                      "own",
+                      "customer",
+                      null
+                    ]
+                  },
+                  "costAmount": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "costNote": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-rmas/{id}": {
+      "patch": {
+        "summary": "RMA fortschreiben: Nummer, Versand, Reaktion, Ersatz, Gutschrift, Kostenentscheidung. Verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "requested",
+                      "approved",
+                      "shipped",
+                      "at_supplier",
+                      "returning",
+                      "received",
+                      "closed",
+                      "rejected",
+                      "cancelled"
+                    ]
+                  },
+                  "rmaNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "itemName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "serialNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "advance": {
+                    "type": "boolean"
+                  },
+                  "returnDueOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "carrier": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "trackingNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "shippedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "expectedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "receivedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "reaction": {
+                    "enum": [
+                      "repaired",
+                      "replaced",
+                      "credited",
+                      "rejected",
+                      "quoted",
+                      null
+                    ]
+                  },
+                  "replacementSerial": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "creditInvoiceId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "costBearer": {
+                    "enum": [
+                      "supplier",
+                      "own",
+                      "customer",
+                      null
+                    ]
+                  },
+                  "costAmount": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "costNote": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                },
+                "minProperties": 1
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/erasures": {
+      "post": {
+        "summary": "Löschung oder Entsorgung beim Kunden anfragen; ohne Freigabe ist keine Durchführung möglich",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action",
+                  "subject"
+                ],
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "erase",
+                      "dispose",
+                      "erase_dispose"
+                    ]
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "method": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "oldPartId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-erasures/{id}/decision": {
+      "post": {
+        "summary": "Schriftliche oder vor Ort erteilte Entscheidung des Kunden protokollieren; verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision",
+                  "name",
+                  "channel"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "accept",
+                      "reject"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "onsite",
+                      "written"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-erasures/{id}/execute": {
+      "post": {
+        "summary": "Durchgeführte Löschung oder Entsorgung mit Verfahren protokollieren; nur nach Freigabe (409 ERASURE_NOT_APPROVED). Verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "method"
+                ],
+                "properties": {
+                  "method": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-erasures/{id}/withdraw": {
+      "post": {
+        "summary": "Anfrage zurückziehen; verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/handover": {
+      "post": {
+        "summary": "Rückgabe mit Name und Unterschrift (PNG, Base64) festhalten; erzeugt den Reparaturbericht. Verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "way",
+                  "name",
+                  "handedOverAt"
+                ],
+                "properties": {
+                  "way": {
+                    "type": "string",
+                    "enum": [
+                      "pickup",
+                      "delivery",
+                      "shipping",
+                      "disposed"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "handedOverAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "accessories": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "trackingNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "signature": {
+                    "type": "string",
+                    "maxLength": 400000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/files": {
+      "post": {
+        "summary": "Foto oder Datei hinterlegen (application/octet-stream, Größe über Content-Length); wird bei eingerichtetem Scanner auf Schadsoftware geprüft",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "intake",
+                "work",
+                "handover"
+              ]
+            },
+            "in": "query",
+            "name": "phase",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query",
+            "name": "customerVisible",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-files/{id}": {
+      "patch": {
+        "summary": "Sichtbarkeit für den Kunden ändern",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "customerVisible"
+                ],
+                "properties": {
+                  "customerVisible": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-files/{id}/content": {
+      "get": {
+        "summary": "Datei herunterladen",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/repairs": {
+      "get": {
+        "summary": "Eigene Reparaturen, neueste zuerst",
+        "tags": [
+          "portal"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "device": {
+                            "type": "string"
+                          },
+                          "serialNumber": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "outcome": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "progress": {
+                            "type": "integer"
+                          },
+                          "receivedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "promisedOn": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "finishedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "updatedAt": {
+                            "type": "string"
+                          },
+                          "waiting": {
+                            "type": "boolean",
+                            "description": "ein Voranschlag oder eine Löschung wartet auf Ihre Entscheidung"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/repairs/{id}": {
+      "get": {
+        "summary": "Eigene Reparatur mit Verlauf, aktuellem Voranschlag und offenen Freigaben",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "device": {
+                      "type": "string"
+                    },
+                    "serialNumber": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "outcome": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "progress": {
+                      "type": "integer"
+                    },
+                    "receivedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "promisedOn": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "finishedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "waiting": {
+                      "type": "boolean",
+                      "description": "ein Voranschlag oder eine Löschung wartet auf Ihre Entscheidung"
+                    },
+                    "symptom": {
+                      "type": "string"
+                    },
+                    "accessories": {
+                      "type": "string"
+                    },
+                    "condition": {
+                      "type": "string"
+                    },
+                    "diagnosis": {
+                      "type": "string"
+                    },
+                    "workSummary": {
+                      "type": "string"
+                    },
+                    "backupDuty": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "hasIntake": {
+                      "type": "boolean"
+                    },
+                    "hasReport": {
+                      "type": "boolean"
+                    },
+                    "estimate": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "revision": {
+                          "type": "integer"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "note": {
+                          "type": "string"
+                        },
+                        "validUntil": {
+                          "type": "string"
+                        },
+                        "net": {
+                          "type": "string",
+                          "description": "Dezimalzahl als Zeichenkette"
+                        },
+                        "tax": {
+                          "type": "string",
+                          "description": "Dezimalzahl als Zeichenkette"
+                        },
+                        "gross": {
+                          "type": "string",
+                          "description": "Dezimalzahl als Zeichenkette"
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "sha256": {
+                          "type": "string",
+                          "description": "Prüfsumme des PDF; für die Entscheidung unverändert zurücksenden"
+                        },
+                        "decidable": {
+                          "type": "boolean"
+                        },
+                        "decidedBy": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "decidedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "decisionNote": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "quantity": {
+                                "type": "string",
+                                "description": "Dezimalzahl als Zeichenkette"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "unitPrice": {
+                                "type": "string",
+                                "description": "Dezimalzahl als Zeichenkette"
+                              },
+                              "net": {
+                                "type": "string",
+                                "description": "Dezimalzahl als Zeichenkette"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "steps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "erasures": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "subject": {
+                            "type": "string"
+                          },
+                          "method": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "decidable": {
+                            "type": "boolean"
+                          },
+                          "decidedBy": {
+                            "type": "string"
+                          },
+                          "decidedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "executedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "fileName": {
+                            "type": "string"
+                          },
+                          "phase": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "loan": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "product": {
+                          "type": "string"
+                        },
+                        "serial": {
+                          "type": "string"
+                        },
+                        "dueOn": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/repairs/{id}/intake.pdf": {
+      "get": {
+        "summary": "Annahmebeleg",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/repairs/{id}/report.pdf": {
+      "get": {
+        "summary": "Reparaturbericht",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/repair-estimates/{id}/pdf": {
+      "get": {
+        "summary": "Kostenvoranschlag, genau das ausgestellte Dokument",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/repair-files/{id}/content": {
+      "get": {
+        "summary": "Freigegebenes Foto oder Dokument",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/repairs/{id}/estimate-decision": {
+      "post": {
+        "summary": "Voranschlag annehmen oder ablehnen",
+        "tags": [
+          "portal"
+        ],
+        "description": "estimateId und sha256 binden die Entscheidung an genau das angesehene PDF und ersetzen If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 ESTIMATE_FINAL, ESTIMATE_EXPIRED, ESTIMATE_OUTDATED.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision",
+                  "name",
+                  "estimateId",
+                  "sha256"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "accept",
+                      "reject"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "estimateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/repair-erasures/{id}/decision": {
+      "post": {
+        "summary": "Datenlöschung oder Entsorgung freigeben oder ablehnen",
+        "tags": [
+          "portal"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision",
+                  "name"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "accept",
+                      "reject"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/spare-parts/compatible": {
+      "get": {
+        "summary": "Passende Ersatzteile zu Hersteller und Modell, mit Alternativen und verfügbarem Bestand",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "manufacturer",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "model",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/spare-parts/{id}": {
+      "get": {
+        "summary": "Ersatzteil mit passenden Modellen, Alternativen und letzten Einbauten",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Ersatzteil ändern, Modelle und Alternativen vollständig ersetzen; der Artikel bleibt. Verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "productId",
+                  "models"
+                ],
+                "properties": {
+                  "productId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "category": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "depositAmount": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,10}(\\.\\d{1,4})?$"
+                  },
+                  "returnRequired": {
+                    "type": "boolean"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "models": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "manufacturer",
+                        "model"
+                      ],
+                      "properties": {
+                        "manufacturer": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "model": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "maxLength": 20
+                        }
+                      }
+                    }
+                  },
+                  "alternatives": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 300
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/spare-parts": {
+      "post": {
+        "summary": "Artikel als Ersatzteil mit passenden Modellen führen",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "productId",
+                  "models"
+                ],
+                "properties": {
+                  "productId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "category": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "depositAmount": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,10}(\\.\\d{1,4})?$"
+                  },
+                  "returnRequired": {
+                    "type": "boolean"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "models": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "manufacturer",
+                        "model"
+                      ],
+                      "properties": {
+                        "manufacturer": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "model": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "maxLength": 20
+                        }
+                      }
+                    }
+                  },
+                  "alternatives": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 300
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-settings": {
+      "get": {
+        "summary": "Einstellungen der Werkstatt; der Kostensatz nur mit internen Verkaufswerten",
+        "tags": [
+          "repair"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Einstellungen der Werkstatt ändern; verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "diagnosisFee": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "laborRate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,10}(\\.\\d{1,4})?$"
+                  },
+                  "laborCostRate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,10}(\\.\\d{1,4})?$"
+                  },
+                  "estimateValidDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 180
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance/calendar": {
+      "get": {
+        "summary": "Wartungskalender: erzeugte Aufträge und die daraus folgenden, noch geplanten Fälligkeiten",
+        "tags": [
+          "maintenance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance-plans/{id}/postpone": {
+      "post": {
+        "summary": "Nächste Fälligkeit verschieben, nur mit Begründung; der Rhythmus danach bleibt. Verlangt If-Match",
+        "tags": [
+          "maintenance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "dueOn",
+                  "reason"
+                ],
+                "properties": {
+                  "dueOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance-plans/{id}/skip": {
+      "post": {
+        "summary": "Nächste Fälligkeit auslassen, nur mit Begründung; verlangt If-Match",
+        "tags": [
+          "maintenance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance-plans/{id}/details": {
+      "get": {
+        "summary": "Bedarf, Verlauf und Aufträge eines Wartungsplans",
+        "tags": [
+          "maintenance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance-plans/{id}/parts": {
+      "put": {
+        "summary": "Teilebedarf eines Wartungsplans festlegen; ersetzt die bisherige Liste",
+        "tags": [
+          "maintenance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "productId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "maxLength": 20
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance-orders/{id}/postpone": {
+      "post": {
+        "summary": "Erzeugte Wartung verschieben, nur mit Begründung; verlangt If-Match",
+        "tags": [
+          "maintenance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "dueOn",
+                  "reason"
+                ],
+                "properties": {
+                  "dueOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance-orders/{id}/skip": {
+      "post": {
+        "summary": "Erzeugte, noch nicht begonnene Wartung auslassen, nur mit Begründung; Reservierungen und Bedarf entfallen. Verlangt If-Match",
+        "tags": [
+          "maintenance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance-orders/{id}/protocol": {
+      "get": {
+        "summary": "Festgeschriebenes Wartungsprotokoll eines Auftrags oder die Angaben für ein neues",
+        "tags": [
+          "maintenance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Wartungsprotokoll festschreiben, mit Messwerten, Zählerstand und auf Wunsch einem Reparaturauftrag für die Mängel",
+        "tags": [
+          "maintenance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "result",
+                  "summary"
+                ],
+                "properties": {
+                  "result": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "defects",
+                      "failed"
+                    ]
+                  },
+                  "summary": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 5000
+                  },
+                  "meter": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "followUp": {
+                    "type": "boolean"
+                  },
+                  "symptom": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "measurements": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "title",
+                        "value"
+                      ],
+                      "properties": {
+                        "title": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "value": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "min": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 20
+                        },
+                        "max": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 20
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance-orders/{id}/protocol.pdf": {
+      "get": {
+        "summary": "Wartungsprotokoll als PDF",
+        "tags": [
+          "maintenance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/configuration-items/{id}/meter-readings": {
+      "post": {
+        "summary": "Zählerstand erfassen; er läuft nur vorwärts, außer bei einem Zählertausch mit Begründung",
+        "tags": [
+          "maintenance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "unit",
+                  "value"
+                ],
+                "properties": {
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "value": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "reset": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/configuration-items/{id}/service-history": {
+      "get": {
+        "summary": "Reparatur- und Wartungsverlauf eines Geräts mit Zählerständen und passenden Ersatzteilen",
+        "tags": [
+          "maintenance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/document-flow/{type}/{id}": {
       "get": {
         "summary": "Vorgänger und Nachfolger eines Belegs; das Leserecht gilt je Belegtyp",
@@ -16740,6 +20822,8 @@
                 "mail_review",
                 "sales_decision",
                 "sales_followup",
+                "repair_decision",
+                "maintenance_overdue",
                 "contract_alert"
               ]
             },
@@ -16858,6 +20942,8 @@
                 "mail_review",
                 "sales_decision",
                 "sales_followup",
+                "repair_decision",
+                "maintenance_overdue",
                 "contract_alert"
               ]
             },

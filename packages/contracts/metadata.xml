@@ -403,10 +403,20 @@
         <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="CiID" Type="Edm.Guid"/>
+        <Property Name="ContractID" Type="Edm.Guid"/>
+        <Property Name="Trigger" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="MeterUnit" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="MeterInterval" Type="Edm.Decimal" Precision="15" Scale="3"/>
+        <Property Name="NextMeter" Type="Edm.Decimal" Precision="15" Scale="3"/>
+        <Property Name="Priority" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Automatic" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="EscalationDays" Type="Edm.Int32" Nullable="false"/>
         <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
         <NavigationProperty Name="Site" Type="nexora.Site"/>
         <NavigationProperty Name="ChecklistTemplate" Type="nexora.ChecklistTemplate"/>
         <NavigationProperty Name="Orders" Type="Collection(nexora.ServiceOrder)"/>
+        <NavigationProperty Name="Device" Type="nexora.ConfigurationItem"/>
       </EntityType>
       <EntityType Name="Qualification">
         <Key><PropertyRef Name="ID"/></Key>
@@ -1137,6 +1147,7 @@
         <Property Name="Source" Type="Edm.String" MaxLength="20"/>
         <Property Name="SalesDocumentID" Type="Edm.Guid"/>
         <Property Name="ServiceOrderID" Type="Edm.Guid"/>
+        <Property Name="RepairOrderID" Type="Edm.Guid"/>
         <Property Name="Reference" Type="Edm.String" MaxLength="20"/>
         <Property Name="Note" Type="Edm.String" MaxLength="2000"/>
         <Property Name="Status" Type="Edm.String" MaxLength="20"/>
@@ -1217,6 +1228,79 @@
         <Property Name="Overdue" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
       </EntityType>
+      <EntityType Name="Repair">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Number" Type="Edm.String" MaxLength="20"/>
+        <Property Name="PartnerID" Type="Edm.Guid"/>
+        <Property Name="PartnerName" Type="Edm.String" MaxLength="200"/>
+        <Property Name="CiID" Type="Edm.Guid"/>
+        <Property Name="DeviceName" Type="Edm.String" MaxLength="200"/>
+        <Property Name="Manufacturer" Type="Edm.String" MaxLength="100"/>
+        <Property Name="Model" Type="Edm.String" MaxLength="100"/>
+        <Property Name="SerialNumber" Type="Edm.String" MaxLength="100"/>
+        <Property Name="Symptom" Type="Edm.String" MaxLength="5000"/>
+        <Property Name="Status" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Outcome" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Billing" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Priority" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="AssigneeID" Type="Edm.Guid"/>
+        <Property Name="AssigneeName" Type="Edm.String" MaxLength="200"/>
+        <Property Name="FaultCodeID" Type="Edm.Guid"/>
+        <Property Name="FaultCode" Type="Edm.String" MaxLength="20"/>
+        <Property Name="ReceivedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="DesiredOn" Type="Edm.Date"/>
+        <Property Name="PromisedOn" Type="Edm.Date"/>
+        <Property Name="FinishedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="Overdue" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="PartsMissing" Type="Edm.Boolean" Nullable="false"/>
+      </EntityType>
+      <EntityType Name="SparePart">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ProductID" Type="Edm.Guid"/>
+        <Property Name="Number" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Name" Type="Edm.String" MaxLength="200"/>
+        <Property Name="Manufacturer" Type="Edm.String" MaxLength="200"/>
+        <Property Name="ManufacturerNumber" Type="Edm.String" MaxLength="200"/>
+        <Property Name="Unit" Type="Edm.String" MaxLength="20"/>
+        <Property Name="SalesPrice" Type="Edm.Decimal" Precision="15" Scale="4"/>
+        <Property Name="Category" Type="Edm.String" MaxLength="100"/>
+        <Property Name="Models" Type="Edm.String" MaxLength="5000"/>
+        <Property Name="Alternatives" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Available" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="3"/>
+        <Property Name="ReturnRequired" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
+      </EntityType>
+      <EntityType Name="MaintenanceOrder">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Number" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Version" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="PlanID" Type="Edm.Guid"/>
+        <Property Name="PartnerID" Type="Edm.Guid"/>
+        <Property Name="PartnerName" Type="Edm.String" MaxLength="200"/>
+        <Property Name="Title" Type="Edm.String" MaxLength="200"/>
+        <Property Name="Status" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Priority" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="PlanDay" Type="Edm.Date"/>
+        <Property Name="DueOn" Type="Edm.Date"/>
+        <Property Name="CiID" Type="Edm.Guid"/>
+        <Property Name="CiName" Type="Edm.String" MaxLength="200"/>
+        <Property Name="Overdue" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="HasProtocol" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Escalated" Type="Edm.Boolean" Nullable="false"/>
+      </EntityType>
+      <EntityType Name="RepairFaultCode">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Code" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+      </EntityType>
       <EntityContainer Name="Container">
         <EntitySet Name="BusinessPartners" EntityType="nexora.BusinessPartner"><NavigationPropertyBinding Path="Sites" Target="Sites"/><NavigationPropertyBinding Path="Contacts" Target="Contacts"/><NavigationPropertyBinding Path="Tickets" Target="Tickets"/><NavigationPropertyBinding Path="ServiceOrders" Target="ServiceOrders"/><NavigationPropertyBinding Path="SalesDocuments" Target="SalesDocuments"/><NavigationPropertyBinding Path="Opportunities" Target="Opportunities"/><NavigationPropertyBinding Path="Activities" Target="Activities"/><NavigationPropertyBinding Path="Segments" Target="PartnerSegments"/><NavigationPropertyBinding Path="Contracts" Target="Contracts"/><NavigationPropertyBinding Path="ConfigurationItems" Target="ConfigurationItems"/><NavigationPropertyBinding Path="PaymentTerm" Target="PaymentTerms"/></EntitySet>
         <EntitySet Name="Sites" EntityType="nexora.Site"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/></EntitySet>
@@ -1242,7 +1326,7 @@
         <EntitySet Name="AppointmentTechnicians" EntityType="nexora.AppointmentTechnician"><NavigationPropertyBinding Path="Appointment" Target="Appointments"/></EntitySet>
         <EntitySet Name="ServiceReports" EntityType="nexora.ServiceReport"><NavigationPropertyBinding Path="Order" Target="ServiceOrders"/><NavigationPropertyBinding Path="Confirmation" Target="ServiceReportConfirmations"/></EntitySet>
         <EntitySet Name="ServiceReportConfirmations" EntityType="nexora.ServiceReportConfirmation"></EntitySet>
-        <EntitySet Name="MaintenancePlans" EntityType="nexora.MaintenancePlan"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/><NavigationPropertyBinding Path="ChecklistTemplate" Target="ChecklistTemplates"/><NavigationPropertyBinding Path="Orders" Target="ServiceOrders"/></EntitySet>
+        <EntitySet Name="MaintenancePlans" EntityType="nexora.MaintenancePlan"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/><NavigationPropertyBinding Path="ChecklistTemplate" Target="ChecklistTemplates"/><NavigationPropertyBinding Path="Orders" Target="ServiceOrders"/><NavigationPropertyBinding Path="Device" Target="ConfigurationItems"/></EntitySet>
         <EntitySet Name="Qualifications" EntityType="nexora.Qualification"></EntitySet>
         <EntitySet Name="ActivityTypes" EntityType="nexora.ActivityType"></EntitySet>
         <EntitySet Name="ChecklistTemplates" EntityType="nexora.ChecklistTemplate"></EntitySet>
@@ -1288,6 +1372,10 @@
         <EntitySet Name="Fulfilments" EntityType="nexora.Fulfilment"></EntitySet>
         <EntitySet Name="Deliveries" EntityType="nexora.Delivery"></EntitySet>
         <EntitySet Name="SupplierInvoices" EntityType="nexora.SupplierInvoice"></EntitySet>
+        <EntitySet Name="Repairs" EntityType="nexora.Repair"></EntitySet>
+        <EntitySet Name="SpareParts" EntityType="nexora.SparePart"></EntitySet>
+        <EntitySet Name="MaintenanceOrders" EntityType="nexora.MaintenanceOrder"></EntitySet>
+        <EntitySet Name="RepairFaultCodes" EntityType="nexora.RepairFaultCode"></EntitySet>
       </EntityContainer>
       <Annotations Target="nexora.BusinessPartner/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.BusinessPartner/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -1446,6 +1534,7 @@
       <Annotations Target="nexora.MaintenancePlan/NextDue"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.MaintenancePlan/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.MaintenancePlan/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.MaintenancePlan/NextMeter"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Qualification/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Qualification/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Qualification/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -1681,6 +1770,12 @@
       <Annotations Target="nexora.Fulfilment/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Delivery/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.SupplierInvoice/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Repair/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.SparePart/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.MaintenanceOrder/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.RepairFaultCode/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.RepairFaultCode/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.RepairFaultCode/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
     </Schema>
   </edmx:DataServices>
 </edmx:Edmx>

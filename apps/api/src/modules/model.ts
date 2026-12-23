@@ -6,6 +6,7 @@ import { cmdb } from "./cmdb.ts";
 import { contracts } from "./contracts/entities.ts";
 import { finance } from "./finance/entities.ts";
 import { orders } from "./orders.ts";
+import { repairModel } from "./repair/index.ts";
 import { salesModel } from "./sales/model.ts";
 import { supplyModel } from "./supply/index.ts";
 import { serviceDesk } from "./tickets.ts";
@@ -190,4 +191,5 @@ export const model: Model = {
   ...contracts,
   ...finance,
   ...supplyModel,
+  ...repairModel,
 };

@@ -21,3 +21,4 @@ export * from "./banking.ts";
 export * from "./dunning.ts";
 export * from "./ledger.ts";
 export * from "./supply.ts";
+export * from "./repair.ts";

@@ -22,6 +22,7 @@ import { knowledgePlugin } from "./modules/knowledge.ts";
 import { model } from "./modules/model.ts";
 import { ordersPlugin } from "./modules/orders.ts";
 import { portalPlugin } from "./modules/portal.ts";
+import { repairPlugin } from "./modules/repair/index.ts";
 import { reportsPlugin } from "./modules/reports.ts";
 import { salesPlugin } from "./modules/sales/index.ts";
 import { schedulingPlugin } from "./modules/scheduling.ts";
@@ -109,6 +110,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(reportsPlugin, { db });
   await app.register(financePlugin, { db, config, stores: new Stores(storageOf(config)) });
   await app.register(supplyPlugin, { db, config });
+  await app.register(repairPlugin, { db, config });
   await app.register(documentFlowPlugin, { db });
   await app.register(salesPlugin, { db, config, model });
   await app.register(odataPlugin, { db, model });

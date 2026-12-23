@@ -31,6 +31,7 @@ registerDocumentType({ ...sales, type: "quote", number: "t.number || CASE WHEN t
 registerDocumentType({ ...sales, type: "order", number: "t.number", where: "t.kind = 'order'", route: "sales-orders/{id}" });
 registerDocumentType({ type: "service_order", table: "service_order", permission: "order.read", number: "t.number", title: "t.title", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "orders/{id}" });
 registerDocumentType({ type: "ticket", table: "task", permission: "ticket.read", number: "t.number", title: "t.title", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "tickets/{id}" });
+registerDocumentType({ type: "repair", table: "repair_order", permission: "repair.read", number: "t.number", title: "t.device_name", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "workshop/repairs/{id}" });
 const erp = { title: "''", status: "t.status" };
 registerDocumentType({ ...erp, type: "delivery", table: "delivery", permission: "stock.read", number: "t.number", date: "t.delivered_on", route: "stock/deliveries/{id}" });
 registerDocumentType({ ...erp, type: "goods_receipt", table: "goods_receipt", permission: "stock.read", number: "t.number", status: "''", date: "t.delivered_on", route: "stock/receiving/{id}" });
