@@ -131,6 +131,16 @@
           "target": "company"
         },
         {
+          "name": "projects",
+          "pattern": "projects",
+          "target": "projects"
+        },
+        {
+          "name": "project",
+          "pattern": "projects/{id}",
+          "target": "project"
+        },
+        {
           "name": "visits",
           "pattern": "visits",
           "target": "visits"
@@ -235,6 +245,18 @@
         "company": {
           "id": "company",
           "name": "Company",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "projects": {
+          "id": "projects",
+          "name": "Projects",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "project": {
+          "id": "project",
+          "name": "Project",
           "parent": "main",
           "controlId": "pages"
         },

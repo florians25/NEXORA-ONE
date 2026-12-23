@@ -45,6 +45,7 @@
 					<tnt:NavigationListItem key="knowledge" text="{i18n>kb.nav}" icon="sap-icon://education" visible="{= !!${session>/can/knowledge_read} }"/>
 					<tnt:NavigationListItem key="catalog" text="{i18n>cat.nav}" icon="sap-icon://cart" visible="{= !!${session>/can/catalog_read} }"/>
 					<tnt:NavigationListItem key="orders" text="{i18n>orders}" icon="sap-icon://wrench" visible="{= !!${session>/can/order_read} }"/>
+					<tnt:NavigationListItem key="projects" text="{i18n>prj.nav}" icon="sap-icon://gantt-bars" visible="{= !!${session>/can/project_read} &amp;&amp; !${session>/external} }"/>
 					<tnt:NavigationListItem key="myday" text="{i18n>myday}" icon="sap-icon://person-placeholder" visible="{= !!${session>/can/time_track} }"/>
 					<tnt:NavigationListItem key="dispatch" text="{i18n>dispatch}" icon="sap-icon://appointment-2" visible="{= !!${session>/can/order_internal} }"/>
 					<tnt:NavigationListItem key="times" text="{i18n>times}" icon="sap-icon://time-entry-request" visible="{= !!${session>/can/time_track} || !!${session>/can/time_read} }"/>

@@ -1,0 +1,35 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
+	<uxap:ObjectPageSection id="planSection" titleUppercase="false" title="{i18n>prj.plan}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<OverflowToolbar id="planBar" design="Transparent">
+				<Title text="{i18n>prj.plan}" level="H3"/>
+				<SegmentedButton id="planView" ariaLabelledBy="planViewLabel" selectedKey="{l>/view}" selectionChange=".onPlanView"><items><SegmentedButtonItem key="gantt" width="6rem" text="{i18n>prj.viewMode.gantt}"/><SegmentedButtonItem key="table" width="6rem" text="{i18n>prj.viewMode.table}"/><SegmentedButtonItem key="board" width="6rem" text="{i18n>prj.viewMode.board}"/></items></SegmentedButton>
+				<ToolbarSpacer/>
+				<Label text="{i18n>prj.zoom}" labelFor="zoom" visible="{= ${l>/view} === 'gantt' }"/>
+				<Select id="zoom" selectedKey="{l>/zoom}" visible="{= ${l>/view} === 'gantt' }"><core:Item key="day" text="{i18n>prj.zoom.day}"/><core:Item key="week" text="{i18n>prj.zoom.week}"/><core:Item key="month" text="{i18n>prj.zoom.month}"/></Select>
+				<Button id="addItem" text="{i18n>prj.item.add}" type="Emphasized" icon="sap-icon://add" press=".onAddItem" ariaHasPopup="Menu" visible="{= !!${p>/mayWrite} }"/>
+			</OverflowToolbar>
+			<core:InvisibleText id="planViewLabel" text="{i18n>prj.viewMode}"/>
+			<IllustratedMessage visible="{= ${l>/rows/length} === 0 }" illustrationType="sapIllus-NoTasks" illustrationSize="Small" title="{i18n>prj.plan.none}" description="{i18n>prj.plan.noneText}"/>
+			<VBox renderType="Bare" class="nxStack" visible="{= ${l>/view} === 'gantt' &amp;&amp; ${l>/rows/length} > 0 }">
+				<nx:Gantt id="gantt" rows="{l>/gantt}" edges="{l>/edges}" texts="{l>/texts}" freeDays="{l>/freeDays}" from="{l>/from}" to="{l>/to}" today="{l>/today}" due="{l>/due}" zoom="{l>/zoom}" caption="{i18n>prj.plan}" open=".onGanttOpen" move=".onGanttMove" resize=".onGanttResize"/>
+				<Text class="nxMuted" text="{i18n>prj.gantt.legend}"/>
+				<Text class="nxMuted" text="{i18n>prj.gantt.keys}"/>
+			</VBox>
+			<Table id="planTable" visible="{= ${l>/view} === 'table' &amp;&amp; ${l>/rows/length} > 0 }" autoPopinMode="true" contextualWidth="Auto" sticky="ColumnHeaders" growing="true" growingThreshold="200" items="{path: 'l>/rows', templateShareable: false}">
+				<columns>
+					<Column importance="High" autoPopinWidth="14"><Text text="{i18n>prj.item.name}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>prj.start}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>prj.end}"/></Column>
+					<Column importance="Medium" width="5.5rem" hAlign="End"><Text text="{i18n>prj.progress}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>prj.assignee}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>prj.effort}"/></Column>
+					<Column importance="Medium" width="6rem"><Text text="{i18n>prj.slack}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>prj.dep.before}"/></Column>
+				</columns>
+				<items><ColumnListItem type="Navigation" press=".onPlanRow">
+					<HBox renderType="Bare" class="salIconCell"><Text text="{path: 'l>depth', formatter: '.pf.indent'}" visible="{= ${l>depth} > 0 }"/><core:Icon src="{path: 'l>kind', formatter: '.pf.kindIcon'}" alt="{path: 'l>kind', formatter: '.pf.kind'}" decorative="false"/><ObjectIdentifier title="{l>name}" text="{l>number}"/></HBox>
+					<ObjectStatus text="{path: 'l>status', formatter: '.pf.itemStatus'}" state="{path: 'l>status', formatter: '.pf.itemState'}"/><Text text="{path: 'l>start', formatter: '.pf.day'}"/><ObjectStatus text="{path: 'l>end', formatter: '.pf.day'}" state="{= ${l>late} ? 'Error' : 'None' }"/>
+					<Text text="{path: 'l>progress', formatter: '.pf.percent'}"/><Text text="{= ${l>assignee} || '–' }"/><Text text="{parts: ['l>actualMinutes', 'l>effortMinutes'], formatter: '.pf.hoursOf'}" visible="{= ${l>kind} === 'task' }"/>
+					<ObjectStatus text="{parts: ['l>slack', 'l>critical', 'l>status'], formatter: '.pf.slack'}" state="{= ${l>critical} ? 'Error' : 'None' }"/><Text text="{l>before}"/>
+				</ColumnListItem></items>
+			</Table>
+			<HBox id="planBoard" renderType="Bare" class="nxBoard" visible="{= ${l>/view} === 'board' &amp;&amp; ${l>/rows/length} > 0 }"/>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

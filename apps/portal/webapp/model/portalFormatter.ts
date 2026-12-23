@@ -33,6 +33,8 @@ export default {
 	waitingIcon: (kind: string | null) => `sap-icon://${WAITING[kind ?? ""]?.icon ?? "bell"}`,
 	waiting(this: Owner, kind: string | null) { return lookup(this, "por.waiting.", kind); },
 	visitStatus(this: Owner, status: string | null) { return lookup(this, "por.visitStatus.", status); },
+	projectStatus(this: Owner, status: string | null) { return lookup(this, "por.prj.status.", status); },
+	projectState: (status: string | null) => (status === "completed" ? ValueState.Success : status === "on_hold" ? ValueState.Warning : ValueState.Information),
 	/** Stand eines Termins aus Sicht des Kunden */
 	appointment(this: Owner, status: string | null, customerState: string | null, endsAt: string | null) {
 		return lookup(this, "por.appointment.", status !== "planned" ? status : customerState === "open" && endsAt && Date.parse(endsAt) < Date.now() ? "past" : customerState);

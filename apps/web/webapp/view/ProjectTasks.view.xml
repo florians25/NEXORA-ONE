@@ -1,0 +1,32 @@
+<mvc:View controllerName="nexora.web.controller.ProjectTasks" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>prj.nav}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title text="{i18n>prj.tasks}" level="H1"/></f:heading>
+			<f:actions><Button id="workload" text="{i18n>prj.load}" icon="sap-icon://group" press=".onWorkload"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<HBox renderType="Bare" class="nxKpis">
+				<nx:Kpi label="{i18n>prj.tasks.open}" value="{t>/open}"/><nx:Kpi label="{i18n>prj.overdue}" value="{t>/late}" state="{= ${t>/late} > 0 ? 'Error' : 'Success' }"/>
+				<nx:Kpi label="{i18n>prj.tasks.week}" value="{t>/week}"/><nx:Kpi label="{i18n>prj.remaining}" value="{path: 't>/rest', formatter: '.pf.hours'}"/>
+			</HBox>
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+				<VBox><core:InvisibleText id="viewLabel" text="{i18n>prj.viewMode}"/><SegmentedButton id="mode" ariaLabelledBy="viewLabel" selectedKey="{t>/view}" selectionChange=".onFilter"><items><SegmentedButtonItem key="board" width="6rem" text="{i18n>prj.viewMode.board}"/><SegmentedButtonItem key="list" width="6rem" text="{i18n>prj.viewMode.table}"/></items></SegmentedButton></VBox>
+				<VBox><Label text="{i18n>prj.assignee}" labelFor="person"/><Select id="person" selectedKey="{t>/user}" change=".onFilter" items="{path: 't>/people', templateShareable: false}"><core:Item key="{t>key}" text="{t>text}"/></Select></VBox>
+			</FlexBox>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack">
+			<HBox id="board" renderType="Bare" class="nxBoard" visible="{= ${t>/view} === 'board' }"/>
+			<Table id="table" autoPopinMode="true" contextualWidth="Auto" sticky="ColumnHeaders" noDataText="{i18n>prj.tasks.none}" visible="{= ${t>/view} === 'list' }" items="{path: 't>/value', templateShareable: false}">
+				<headerToolbar><Toolbar><Title text="{i18n>prj.tasks} ({t>/value/length})" level="H2"/></Toolbar></headerToolbar>
+				<columns><Column importance="High" autoPopinWidth="12"><Text text="{i18n>prj.kind.task}"/></Column><Column importance="High" autoPopinWidth="10"><Text text="{i18n>prj.project}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>status}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>prj.end}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>prj.effort}"/></Column><Column importance="High" width="6rem"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onOpenRow" vAlign="Middle">
+					<ObjectIdentifier title="{t>name}" text="{t>parent}"/><ObjectIdentifier title="{t>projectNumber}" titleActive="false" text="{t>projectTitle}"/>
+					<ObjectStatus text="{path: 't>status', formatter: '.pf.itemStatus'}" state="{path: 't>status', formatter: '.pf.itemState'}"/><ObjectStatus text="{path: 't>end', formatter: '.pf.day'}" state="{= ${t>late} ? 'Error' : 'None' }"/>
+					<Text text="{parts: ['t>actualMinutes', 't>effortMinutes'], formatter: '.pf.hoursOf'}"/>
+					<HBox renderType="Bare"><Button icon="sap-icon://media-play" type="Transparent" tooltip="{i18n>timer.start}: {t>name}" press=".onTrack" visible="{= !!${session>/can/time_track} &amp;&amp; ${t>status} !== 'done' }"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>prj.report}: {t>name}" press=".onReport" visible="{t>mayReport}"/></HBox>
+				</ColumnListItem></items>
+			</Table>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

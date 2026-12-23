@@ -15,7 +15,7 @@ import { renderProjectReport } from "./pdf.ts";
 import { planRoutes } from "./plan.ts";
 import { portalProjectRoutes } from "./portal.ts";
 import { workload } from "./resources.ts";
-import { changeStatus, CLOSED, createProject, lockProject, recordAcceptance, setTimeItem, todayOf, type AcceptanceInput, type ProjectInput, type ProjectRow } from "./store.ts";
+import { changeStatus, CLOSED, createProject, lockProject, recordAcceptance, setTimeItem, todayOf, type AcceptanceInput, type ProjectInput, type ProjectRow, workdays } from "./store.ts";
 
 const tags = ["projects"];
 const optionalId = { ...uuid, type: ["string", "null"] } as const, optionalDay = { ...day, type: ["string", "null"] } as const;
@@ -53,8 +53,12 @@ async function overview(c: Client, p: Principal, id: string) {
 async function planOf(c: Client, p: Principal, id: string) {
   const project = (await c.query("SELECT id, start_date::text AS start, due_date::text AS due, planned_end::text AS \"plannedEnd\", status, template FROM project WHERE id = $1", [id])).rows[0];
   if (!project) throw new AppError(404, "NOT_FOUND");
+  const today = await todayOf(c, p), isWorkday = await workdays(c, p);
+  const days = (await c.query("SELECT least($2::date, min(start_date))::text AS first, greatest($2::date, max(end_date))::text AS last FROM project_item WHERE project_id = $1", [id, project.start])).rows[0] as { first: string; last: string };
+  const freeDays: string[] = [];
+  for (let d = addDays(days.first, -14), n = 0; d <= addDays(days.last, 60) && n < 1500; d = addDays(d, 1), n++) if (!isWorkday(d)) freeDays.push(d);
   return {
-    ...project, today: await todayOf(c, p),
+    ...project, today, freeDays,
     items: (await c.query(
       `SELECT i.id, ${etag("i")}, i.parent_id AS "parentId", i.kind, i.position, i.name, i.description, i.status, i.status_note AS "statusNote", i.progress, i.priority, i.assignee_id AS "assigneeId", u.display_name AS assignee, i.effort_minutes AS "effortMinutes",
               i.duration_days AS "durationDays", i.not_before::text AS "notBefore", i.start_date::text AS start, i.end_date::text AS "end", i.slack_days AS slack, i.critical, i.acceptance_required AS "acceptanceRequired", i.portal_visible AS "portalVisible",

@@ -1,0 +1,62 @@
+<mvc:View controllerName="nexora.web.controller.Project" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
+	<uxap:ObjectPageLayout id="page" visible="{= ${p>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
+		<uxap:headerTitle><uxap:ObjectPageDynamicHeaderTitle>
+			<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>prj.nav}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+			<uxap:heading><Title id="title" text="{p>/head/Title}" level="H1" wrapping="true"/></uxap:heading>
+			<uxap:actions>
+				<Button id="start" text="{i18n>prj.do.active}" type="Emphasized" press=".onStart" visible="{= !!${p>/mayWrite} &amp;&amp; ${p>/status} === 'draft' &amp;&amp; !${p>/template} }"/>
+				<Button id="useTemplate" text="{i18n>prj.template.use}" type="Emphasized" press=".onCopy" visible="{= !!${session>/can/project_write} &amp;&amp; !!${p>/template} }"/>
+				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${p>/mayWrite} }"/>
+				<Button id="health" text="{i18n>prj.do.health}" press=".onHealth" visible="{= !!${p>/mayWrite} &amp;&amp; ${p>/status} === 'active' }"/>
+				<Button id="track" text="{i18n>timer.start}" icon="sap-icon://media-play" press=".onTrackProject" visible="{= !!${session>/can/time_track} &amp;&amp; ${p>/status} === 'active' }"/>
+				<Button id="more" text="{i18n>prj.do.more}" icon="sap-icon://slim-arrow-down" iconFirst="false" press=".onMore" ariaHasPopup="Menu" visible="{= !!${session>/can/project_write} }"/>
+			</uxap:actions>
+		</uxap:ObjectPageDynamicHeaderTitle></uxap:headerTitle>
+		<uxap:headerContent><VBox renderType="Bare" class="nxStack">
+			<FlexBox wrap="Wrap" class="nxFacts">
+				<ObjectAttribute title="{i18n>number}" text="{p>/head/Number}"/>
+				<ObjectStatus title="{i18n>status}" text="{= ${p>/template} ? ${i18n>prj.template} : ${path: 'p>/status', formatter: '.pf.status'} }" state="{path: 'p>/status', formatter: '.pf.statusState'}"/>
+				<ObjectStatus title="{i18n>prj.health}" text="{path: 'p>/head/Health', formatter: '.pf.health'}" state="{path: 'p>/head/Health', formatter: '.pf.healthState'}" icon="{path: 'p>/head/Health', formatter: '.pf.healthIcon'}" visible="{= !${p>/template} }"/>
+				<ObjectAttribute title="{i18n>customer}" text="{= ${p>/head/Partner/Name} || ${i18n>prj.internal} }" active="{= !!${session>/can/partner_read} &amp;&amp; !!${p>/partnerId} }" press=".onOpenPartner"/>
+				<ObjectAttribute title="{i18n>prj.lead}" text="{= ${p>/head/Lead/DisplayName} || '–' }"/>
+				<ObjectAttribute title="{i18n>prj.billing}" text="{path: 'p>/billingType', formatter: '.pf.billing'}"/>
+				<ObjectAttribute title="{p>/sourceLabel}" text="{p>/sourceNumber}" active="true" press=".onOpenSource" visible="{= !!${p>/sourceNumber} }"/>
+			</FlexBox>
+			<HBox renderType="Bare" class="nxKpis">
+				<nx:Kpi label="{i18n>prj.progress}" value="{path: 'p>/head/Progress', formatter: '.pf.percent'}" hint="{p>/counts/openTasks} {i18n>prj.tasks.open}"/>
+				<nx:Kpi label="{i18n>prj.plannedEnd}" value="{path: 'p>/head/PlannedEnd', formatter: '.pf.day'}" hint="{parts: ['p>/head/PlannedEnd', 'p>/head/DueDate'], formatter: '.pf.end'}" state="{= ${p>/delayDays} > 0 ? 'Error' : 'None' }"/>
+				<nx:Kpi label="{i18n>prj.effort}" value="{path: 'p>/counts/actualMinutes', formatter: '.pf.hours'}" hint="{i18n>prj.planned} {path: 'p>/counts/plannedMinutes', formatter: '.pf.hours'}" state="{= ${p>/counts/actualMinutes} > ${p>/counts/plannedMinutes} &amp;&amp; ${p>/counts/plannedMinutes} > 0 ? 'Warning' : 'None' }"/>
+				<nx:Kpi label="{i18n>prj.milestones}" value="{p>/counts/milestonesDone} / {p>/counts/milestones}" hint="{p>/counts/overdue} {i18n>prj.tasksOverdue}" state="{= ${p>/counts/overdue} > 0 ? 'Warning' : 'None' }"/>
+				<nx:Kpi label="{i18n>prj.risks.open}" value="{p>/counts/openRisks}" hint="{p>/counts/openIssues} {i18n>prj.issues}, {p>/counts/openChanges} {i18n>prj.changes}" state="{= ${p>/counts/topRisk} >= 15 ? 'Error' : ${p>/counts/topRisk} >= 6 ? 'Warning' : 'None' }"/>
+			</HBox>
+		</VBox></uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>prj.overview}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks><VBox renderType="Bare" class="nxStack">
+				<MessageStrip type="Information" showIcon="true" text="{i18n>prj.template.hint}" visible="{= !!${p>/template} }"/>
+				<MessageStrip type="Information" showIcon="true" text="{i18n>prj.quoteHint}" visible="{= ${p>/sourceKind} === 'quote' &amp;&amp; ${p>/status} === 'draft' }"/>
+				<MessageStrip type="Warning" showIcon="true" text="{p>/delayText}" visible="{= !!${p>/delayText} }"/>
+				<MessageStrip type="{= ${p>/head/Health} === 'red' ? 'Error' : 'Warning' }" showIcon="true" text="{p>/head/HealthReason}" visible="{= ${p>/head/Health} !== 'green' &amp;&amp; !!${p>/head/HealthReason} }"/>
+				<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
+					<core:Title text="{i18n>prj.scope}"/>
+					<Label text="{i18n>prj.description}"/><Text text="{= ${p>/head/Description} || '–' }" renderWhitespace="true"/>
+					<Label text="{i18n>prj.internalNote}"/><Text text="{= ${p>/head/InternalNote} || '–' }" renderWhitespace="true"/>
+					<Label text="{i18n>prj.statusNote}" visible="{= !!${p>/head/StatusNote} }"/><Text text="{p>/head/StatusNote}" visible="{= !!${p>/head/StatusNote} }"/>
+					<core:Title text="{i18n>prj.frame}"/>
+					<Label text="{i18n>prj.start}"/><Text text="{path: 'p>/head/StartDate', formatter: '.pf.day'}"/>
+					<Label text="{i18n>prj.due}"/><Text text="{path: 'p>/head/DueDate', formatter: '.pf.day'}"/>
+					<Label text="{i18n>prj.timeItem}" visible="{= !!${p>/timeItemName} }"/><Text text="{p>/timeItemName}" visible="{= !!${p>/timeItemName} }"/>
+					<Label text="{i18n>prj.costCenter}" visible="{= !!${p>/costCenter} }"/><Text text="{p>/costCenter}" visible="{= !!${p>/costCenter} }"/>
+					<Label text="{i18n>prj.acceptance}" visible="{= !!${p>/partnerId} }"/><Text text="{= ${p>/head/AcceptanceRequired} ? ${i18n>prj.acceptance.needed} : ${i18n>prj.acceptance.optional} }" visible="{= !!${p>/partnerId} }"/>
+					<Label text="{i18n>prj.portal}" visible="{= !!${p>/partnerId} }"/><Text text="{= ${p>/head/PortalVisible} ? ${i18n>prj.portal.on} : ${i18n>prj.portal.off} }" visible="{= !!${p>/partnerId} }"/>
+				</form:SimpleForm>
+				<Table id="team" autoPopinMode="true" noDataText="{i18n>prj.team.none}" items="{path: 'm>/members', templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>prj.team}" level="H3"/><ToolbarSpacer/><Button id="teamLoad" text="{i18n>prj.load}" type="Transparent" press=".onWorkload"/><Button id="addMember" text="{i18n>prj.team.add}" type="Transparent" press=".onAddMember" visible="{= !!${p>/mayWrite} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>time.person}"/></Column><Column importance="High"><Text text="{i18n>prj.team.role}"/></Column><Column importance="High" width="4rem"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle"><Text text="{m>User/DisplayName}"/><Text text="{= ${m>Role} || '–' }"/><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>delete}: {m>User/DisplayName}" press=".onRemoveMember" visible="{= !!${p>/mayWrite} }"/></ColumnListItem></items>
+				</Table>
+			</VBox></uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<IllustratedMessage visible="{= ${p>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

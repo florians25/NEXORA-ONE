@@ -18,6 +18,7 @@ export const AREAS: Area[] = [
 	{ key: "catalog", icon: "cart", hash: "#/catalog", permission: "catalog.read", routes: ["catalog", "service"] },
 	{ key: "knowledge", icon: "sys-help", hash: "#/knowledge", permission: "knowledge.read", routes: ["knowledge", "article"] },
 	{ key: "visits", icon: "appointment-2", hash: "#/visits", permission: "order.read", routes: ["visits", "visit"] },
+	{ key: "projects", icon: "gantt-bars", hash: "#/projects", permission: "project.read", routes: ["projects", "project"] },
 	{ key: "devices", icon: "it-host", hash: "#/devices", permission: "ci.read", routes: ["devices", "device"] },
 	{ key: "company", icon: "building", hash: "#/company", permission: "partner.read", routes: ["company"] },
 	{ key: "users", icon: "group", hash: "#/users", role: "customer_admin", routes: ["users"] }

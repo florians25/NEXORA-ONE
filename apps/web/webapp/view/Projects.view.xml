@@ -1,0 +1,48 @@
+<mvc:View controllerName="nexora.web.controller.Projects" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:dependents><core:CommandExecution command="Create" execute=".onCreate" enabled="{= !!${session>/can/project_write} }"/></f:dependents>
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>prj.nav}" level="H1"/></f:heading>
+			<f:actions>
+				<Button id="create" text="{i18n>prj.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/project_write} }"/>
+				<Button id="myTasks" text="{i18n>prj.tasks}" icon="sap-icon://task" press=".onTasks"/>
+				<Button id="workload" text="{i18n>prj.load}" icon="sap-icon://group" press=".onWorkload"/>
+				<Button id="createTemplate" text="{i18n>prj.template.create}" press=".onCreateTemplate" visible="{= !!${session>/can/project_write} }"/>
+				<Button id="settings" text="{i18n>prj.settings}" icon="sap-icon://action-settings" press=".onSettings" visible="{= !!${session>/can/project_internal} || !!${session>/can/tenant_write} }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<HBox renderType="Bare" class="nxKpis" visible="{= !!${sum>/ready} }">
+				<nx:Kpi label="{i18n>prj.kpi.active}" value="{sum>/active}" hint="{sum>/draft} {i18n>prj.kpi.draft}" press=".onShowActive"/>
+				<nx:Kpi label="{i18n>prj.kpi.red}" value="{sum>/red}" state="{= ${sum>/red} > 0 ? 'Error' : 'Success' }" hint="{sum>/yellow} {i18n>prj.kpi.yellow}" press=".onShowRed"/>
+				<nx:Kpi label="{i18n>prj.kpi.late}" value="{sum>/late}" state="{= ${sum>/late} > 0 ? 'Warning' : 'Success' }" hint="{i18n>prj.kpi.lateHint}" press=".onShowLate"/>
+				<nx:Kpi label="{i18n>prj.kpi.milestones}" value="{sum>/milestones}" hint="{i18n>prj.kpi.milestonesHint}"/>
+			</HBox>
+			<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare">
+			<OverflowToolbar id="toolbar" design="Transparent">
+				<Title id="tableTitle" text="{i18n>prj.nav} ({filter>/count})" level="H2"/>
+				<Text text="{= ${filter>/selected} + ' ' + ${i18n>ls.selected} }" visible="{= ${filter>/selected} > 0 }"/>
+				<Button id="assign" text="{i18n>prj.assignLead}" press=".onAssign" visible="{= ${filter>/selected} > 0 }"/><ToolbarSpacer/>
+			</OverflowToolbar>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>prj.none}" updateFinished=".updateCount" selectionChange=".onSelection" ariaLabelledBy="tableTitle"
+				items="{path: '/Projects', suspended: true, parameters: {$count: true, $expand: 'Partner($select=Name),Lead($select=DisplayName)', $select: 'BillingType'}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<columns>
+					<Column importance="High" autoPopinWidth="14" app:key="title"><Text text="{i18n>prj.title}"/></Column><Column importance="High" autoPopinWidth="10" app:key="partner"><Text text="{i18n>customer}"/></Column>
+					<Column importance="High" width="7.5rem" app:key="status"><Text text="{i18n>status}"/></Column><Column importance="High" width="6.5rem" app:key="health"><Text text="{i18n>prj.health}"/></Column>
+					<Column importance="Medium" width="8rem" app:key="progress"><Text text="{i18n>prj.progress}"/></Column><Column importance="Medium" width="9rem" app:key="end"><Text text="{i18n>prj.plannedEnd}"/></Column><Column importance="Medium" width="9rem" app:key="lead"><Text text="{i18n>prj.lead}"/></Column>
+					<Column importance="Low" width="9rem" app:key="billing" visible="false"><Text text="{i18n>prj.billing}"/></Column><Column importance="Low" width="7rem" app:key="start" visible="false"><Text text="{i18n>prj.start}"/></Column>
+				</columns>
+				<items><ColumnListItem type="Navigation" press=".onOpen">
+					<ObjectIdentifier title="{Title}" text="{Number}"/><Text text="{= ${Partner/Name} || ${i18n>prj.internal} }"/>
+					<ObjectStatus text="{path: 'Status', formatter: '.pf.status'}" state="{path: 'Status', formatter: '.pf.statusState'}"/>
+					<ObjectStatus text="{path: 'Health', formatter: '.pf.health'}" state="{path: 'Health', formatter: '.pf.healthState'}" icon="{path: 'Health', formatter: '.pf.healthIcon'}"/>
+					<ProgressIndicator class="prjProgress" percentValue="{path: 'Progress', targetType: 'any'}" displayValue="{path: 'Progress', targetType: 'any', formatter: '.pf.percent'}" ariaLabelledBy="tableTitle"/>
+					<VBox renderType="Bare"><Text text="{path: 'PlannedEnd', targetType: 'any', formatter: '.pf.day'}"/><ObjectStatus text="{parts: [{path: 'PlannedEnd', targetType: 'any'}, {path: 'DueDate', targetType: 'any'}], formatter: '.pf.end'}" state="{parts: [{path: 'PlannedEnd', targetType: 'any'}, {path: 'DueDate', targetType: 'any'}], formatter: '.pf.endState'}"/></VBox>
+					<Text text="{= ${Lead/DisplayName} || '–' }"/><Text text="{path: 'BillingType', formatter: '.pf.billing'}"/><Text text="{path: 'StartDate', targetType: 'any', formatter: '.pf.day'}"/>
+				</ColumnListItem></items>
+			</Table>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

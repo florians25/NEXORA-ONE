@@ -5,6 +5,7 @@ import type JSONModel from "sap/ui/model/json/JSONModel";
 import orderFormatter from "../model/orderFormatter";
 import type { Order, TimeEntry, TimeSegment } from "../model/orderTypes";
 import { ApiError, request } from "../service/Api";
+import { bookingTargets, targetOf, type BookingTarget } from "../service/bookingTargets";
 import Timer, { newId, type TimerTarget } from "../service/Timer";
 import BaseController from "./BaseController";
 import { openRecord, toInstant, toLocal, type Option, type Values } from "./RecordDialog";
@@ -191,25 +192,34 @@ export default abstract class OrderBase extends BaseController {
 
 	// ── Zeiten ──
 	/** Zeit nachtragen */
-	protected async addTime(preset: { orderId?: string; taskId?: string; label: string }): Promise<boolean> {
-		let activities: Option[] = [], activityTypeId = "";
-		const customer = !!(preset.orderId || preset.taskId);
+	protected async addTime(preset: { orderId?: string; taskId?: string; projectId?: string; projectItemId?: string; customer?: boolean; label: string }): Promise<boolean> {
+		let activities: Option[] = [], activityTypeId = "", targets: BookingTarget[] = [];
+		const customer = preset.customer ?? !!(preset.orderId || preset.taskId), fixed = !!(preset.orderId || preset.taskId || preset.projectId);
 		if (!(await this.run(async () => {
+			if (!fixed) targets = await bookingTargets((key) => this.text(key));
 			activities = (await this.timer().activities()).map((a) => ({ key: a.ID, text: a.Name }));
 			activityTypeId = await this.timer().defaultActivity(customer);
 		}))) return false;
 		const id = newId();
 		const now = Math.floor(Date.now() / 900_000) * 900_000;
 		const saved = await openRecord(this, {
-			title: `${this.text("time.add")}: ${preset.label}`, data: { kind: "work", startedAt: toLocal(now - 3_600_000), endedAt: toLocal(now), activityTypeId, description: "", internalNote: "", billable: customer, customer },
+			title: `${this.text("time.add")}: ${preset.label}`, data: { kind: "work", startedAt: toLocal(now - 3_600_000), endedAt: toLocal(now), activityTypeId, description: "", internalNote: "", billable: customer, customer, target: "" },
 			fields: [
+				...(fixed ? [] : [{ name: "target", label: "time.target", type: "select" as const, options: [{ key: "", text: this.text("time.internal") }, ...targets] }]),
 				{ name: "kind", label: "time.kind", type: "select", options: this.options("time.kind.", ["work", "travel", "break"]) },
 				{ name: "startedAt", label: "time.start", type: "datetime", required: true }, { name: "endedAt", label: "time.end", type: "datetime", required: true },
 				{ name: "activityTypeId", label: "time.activity", type: "select", options: activities }, { name: "description", label: "time.description", type: "area" },
 				{ name: "internalNote", label: "time.internalNote", type: "area" }, { name: "billable", label: "time.billable", type: "check", visible: "!!${r>/customer}" }
 			],
+			changed: (name, model) => {
+				if (name !== "target") return;
+				const known = !!targets.find((t) => t.key === model.getProperty("/target"))?.customer;
+				model.setProperty("/customer", known);
+				model.setProperty("/billable", known);
+			},
 			save: (v) => request("POST", `${R}/time-entries`, {
-				id, ...(preset.orderId ? { orderId: preset.orderId } : preset.taskId ? { taskId: preset.taskId } : {}), activityTypeId: v.activityTypeId, description: v.description, internalNote: v.internalNote, ...(customer ? { billable: v.billable } : {}),
+				id, ...(preset.orderId ? { orderId: preset.orderId } : preset.taskId ? { taskId: preset.taskId } : preset.projectId ? { projectId: preset.projectId, ...(preset.projectItemId ? { projectItemId: preset.projectItemId } : {}) } : targetOf(v.target as string)),
+				activityTypeId: v.activityTypeId, description: v.description, internalNote: v.internalNote, ...(v.customer ? { billable: v.billable } : {}),
 				segments: [{ kind: v.kind, startedAt: toInstant(v.startedAt) ?? "", endedAt: toInstant(v.endedAt) ?? "" }]
 			})
 		});
@@ -217,16 +227,27 @@ export default abstract class OrderBase extends BaseController {
 		return saved;
 	}
 	protected async editTime(entry: TimeEntry): Promise<boolean> {
-		let activities: Option[] = [];
-		if (!(await this.run(async () => { activities = (await this.timer().activities()).map((a) => ({ key: a.ID, text: a.Name })); }))) return false;
-		const customer = !!(entry.orderId || entry.taskId);
+		let activities: Option[] = [], targets: BookingTarget[] = [];
+		const movable = !entry.orderId && !entry.taskId && this.may("time.track"), target = entry.projectId ? `project:${entry.projectId}${entry.projectItemId ? `:${entry.projectItemId}` : ""}` : entry.costCenterId ? `center:${entry.costCenterId}` : "";
+		if (!(await this.run(async () => {
+			activities = (await this.timer().activities()).map((a) => ({ key: a.ID, text: a.Name }));
+			if (movable) targets = await bookingTargets((key) => this.text(key));
+		}))) return false;
+		// Ein inzwischen beendetes Projekt bleibt als bisheriges Ziel sichtbar
+		if (target && !targets.some((t) => t.key === target)) targets.push({ key: target, text: this.of.target.call(this as never, null, null, null, null, entry.projectNumber, entry.projectTitle, entry.projectItemName, entry.costCenterName), customer: !!entry.partner });
+		const customer = !!(entry.orderId || entry.taskId || entry.partner);
 		const saved = await openRecord(this, {
-			title: this.text("time.edit"), data: { ...entry, customer },
+			title: this.text("time.edit"), data: { ...entry, customer, target },
 			fields: [
+				...(movable ? [{ name: "target", label: "time.target", type: "select" as const, options: [{ key: "", text: this.text("time.internal") }, ...targets] }] : []),
 				{ name: "activityTypeId", label: "time.activity", type: "select", options: activities }, { name: "description", label: "time.description", type: "area" },
 				{ name: "internalNote", label: "time.internalNote", type: "area" }, { name: "billable", label: "time.billable", type: "check", visible: "!!${r>/customer}" }
 			],
-			save: (v) => request("PATCH", `${R}/time-entries/${entry.id}`, { activityTypeId: v.activityTypeId, description: v.description, internalNote: v.internalNote, ...(customer ? { billable: v.billable } : {}) }, { "If-Match": `W/"${entry.version}"` })
+			changed: (name, model) => { if (name === "target") model.setProperty("/customer", !!targets.find((t) => t.key === model.getProperty("/target"))?.customer); },
+			save: (v) => request("PATCH", `${R}/time-entries/${entry.id}`, {
+				activityTypeId: v.activityTypeId, description: v.description, internalNote: v.internalNote, ...(v.customer ? { billable: v.billable } : {}),
+				...(v.target === target ? {} : { projectId: null, projectItemId: null, costCenterId: null, ...targetOf(v.target as string) })
+			}, { "If-Match": `W/"${entry.version}"` })
 		});
 		if (saved) this.toast();
 		return saved;
