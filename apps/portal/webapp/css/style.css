@@ -131,6 +131,8 @@
 
 /* ── Hilfe ── */
 .porArticle { line-height: 1.6; }
+.porArticle h3 { font-size: 1.125rem; margin-block: 1.25rem 0.5rem; }
+.porArticle h4 { font-size: 1rem; }
 .porArticle pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .porArticle blockquote { margin-inline: 0; padding-inline-start: 1rem; border-inline-start: 0.25rem solid var(--sapList_BorderColor); }
 .porFaq { display: flex; flex-direction: column; gap: 0.75rem; }

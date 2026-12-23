@@ -1,5 +1,5 @@
 import { expect, test, type Browser } from "@playwright/test";
-import { expectClean, heading, internal, login, portalLogin, problems, unique, watch } from "./helpers.ts";
+import { expectClean, heading, internal, login, portalLogin, unique, watch } from "./helpers.ts";
 
 watch();
 const second = async (browser: Browser) => (await browser.newContext({ locale: "de-DE" })).newPage();

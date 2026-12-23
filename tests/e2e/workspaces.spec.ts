@@ -41,9 +41,14 @@ test("Startseite: Kennzahl führt zur gefilterten Liste, Bereiche lassen sich au
   await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
   await expect(cards.filter({ hasText: "Auslastung im Team" })).toBeVisible();
   const tile = page.getByRole("button", { name: /^Nicht zugewiesen/ }).first();
-  const count = /\d+/.exec((await tile.textContent())!)![0];
-  await tile.click();
-  await expect(page.getByRole("heading", { name: `Tickets (${count})` })).toBeVisible();
+  // Gleichzeitig laufende Tests legen Tickets an: Kennzahl und Liste müssen beim selben Stand übereinstimmen
+  await expect(async () => {
+    await page.goto("/#/");
+    await page.reload();
+    const count = /\d+/.exec((await tile.textContent())!)![0];
+    await tile.click();
+    await expect(page.getByRole("heading", { name: `Tickets (${count})` })).toBeVisible({ timeout: 3000 });
+  }).toPass();
   expectClean(page);
 });
 

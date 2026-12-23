@@ -51,14 +51,14 @@ test("Umleitung: Externe landen im Portal, Interne in der Hauptanwendung, die Sa
 
 test("Startseite zeigt, was wartet, und nichts Internes oder Fremdes", async ({ page, baseURL }) => {
   const title = unique("Rückfrage Scanner");
-  await arranged(baseURL, async (d) => {
+  const foreign = await arranged(baseURL, async (d) => {
     await d.note(await d.ticket(title, "answer"), "GEHEIM-Notiz");
-    await d.ticket(unique("Fremdvorgang"), "confirm", "Kanzlei");
+    return d.ticket(unique("Fremdvorgang"), "confirm", "Kanzlei");
   });
   await portalLogin(page, "mara@lindental.example");
   const waiting = page.getByRole("list", { name: "Das wartet auf Sie" });
   await expect(waiting.getByRole("listitem").filter({ hasText: title })).toContainText("Wir brauchen Ihre Antwort");
-  for (const text of ["Auslastung im Team", "Überfällig", "Dringendste Fristen", "Zuständig", "Kanzlei Voss", "Fremdvorgang"]) await expect(page.getByText(text)).toHaveCount(0);
+  for (const text of ["Auslastung im Team", "Überfällig", "Dringendste Fristen", "Zuständig", "Zeiterfassung", "Disposition", "Kanzlei Voss", "Fremdvorgang"]) await expect(page.getByText(text)).toHaveCount(0);
   await accessible(page);
   await waiting.getByRole("listitem").filter({ hasText: title }).click();
   await expect(heading(page, title)).toBeVisible();
@@ -72,6 +72,9 @@ test("Startseite zeigt, was wartet, und nichts Internes oder Fremdes", async ({ 
   await expect(page.getByRole("textbox", { name: "Ihre Nachricht" })).toHaveValue("");
   await accessible(page);
   expectClean(page);
+  await page.goto(`/portal/#/tickets/${foreign}`);
+  await expect(heading(page, "Hier gibt es nichts zu sehen")).toBeVisible();
+  await expect(page.getByText("Fremdvorgang")).toHaveCount(0);
 });
 
 test("Melden mit Gerät, Standort und Foto; das Team sieht alles am Ticket", async ({ page, browser }) => {
