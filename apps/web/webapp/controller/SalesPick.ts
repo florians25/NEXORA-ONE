@@ -2,9 +2,9 @@ import CheckBox from "sap/m/CheckBox";
 import Column from "sap/m/Column";
 import ColumnListItem from "sap/m/ColumnListItem";
 import Input from "sap/m/Input";
-import ObjectIdentifier from "sap/m/ObjectIdentifier";
 import Table from "sap/m/Table";
 import Text from "sap/m/Text";
+import VBox from "sap/m/VBox";
 import { parseDecimal, showDecimal } from "../model/salesFormatter";
 import { ApiError } from "../service/Api";
 import type BaseController from "./BaseController";
@@ -20,14 +20,15 @@ export function openPick(owner: BaseController, options: Options): Promise<boole
 	const table = new Table({
 		ariaLabelledBy: [], autoPopinMode: false, noDataText: text("sal.nothingOpen"),
 		columns: [
-			new Column({ width: "3.5rem", header: new Text({ text: text("sal.pick") }) }), new Column({ header: new Text({ text: text("sal.item") }) }),
+			new Column({ header: new Text({ text: text("sal.item") }) }),
 			...(quantities ? [new Column({ width: "8rem", hAlign: "End", header: new Text({ text: text("sal.openQuantity") }) }), new Column({ width: "8rem", header: new Text({ text: text("sal.quantity") }) })] : [])
 		],
 		items: {
 			path: "r>/rows", templateShareable: false, template: new ColumnListItem({
+				// Felder stecken in einer VBox, sonst benennt die Tabelle sie nur nach der Spalte
 				cells: [
-					new CheckBox({ selected: "{r>picked}", tooltip: "{r>name}" }), new ObjectIdentifier({ title: "{r>name}", text: "{r>note}" }),
-					...(quantities ? [new Text({ text: "{r>openText}" }), new Input({ value: "{r>quantity}", textAlign: "End", enabled: "{r>picked}", valueState: "{r>state}", valueStateText: text("sal.quantityHint"), tooltip: `${text("sal.quantity")}: {r>name}` })] : [])
+					new VBox({ renderType: "Bare", items: [new CheckBox({ selected: "{r>picked}", text: "{r>name}", wrapping: true }), new Text({ text: "{r>note}", visible: "{= !!${r>note} }" }).addStyleClass("nxMuted sapUiSmallMarginBegin")] }),
+					...(quantities ? [new Text({ text: "{r>openText}" }), new VBox({ renderType: "Bare", items: [new Input({ value: "{r>quantity}", textAlign: "End", enabled: "{r>picked}", valueState: "{r>state}", valueStateText: text("sal.quantityHint"), tooltip: `${text("sal.quantity")}: {r>name}` })] })] : [])
 				]
 			})
 		}

@@ -4,7 +4,7 @@
 		<uxap:headerTitle><uxap:ObjectPageDynamicHeaderTitle>
 			<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.leads}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 			<uxap:heading><Title id="title" text="{o>/name}" level="H1" wrapping="true"/></uxap:heading>
-			<uxap:content><HBox renderType="Bare" class="nxActions"><Text text="{o>/Number}"/><ObjectStatus id="status" inverted="true" text="{path: 'o>/Status', formatter: '.sf.leadStatus'}" state="{path: 'o>/Status', formatter: '.sf.statusState'}"/></HBox></uxap:content>
+			<uxap:content><HBox renderType="Bare" class="nxActions"><Text wrapping="false" text="{o>/Number}"/><ObjectStatus id="status" inverted="true" text="{path: 'o>/Status', formatter: '.sf.leadStatus'}" state="{path: 'o>/Status', formatter: '.sf.statusState'}"/></HBox></uxap:content>
 			<uxap:actions>
 				<Button id="convert" text="{i18n>sal.convert}" type="Emphasized" press=".onConvert" visible="{= !!${o>/editable} }"/>
 				<Button text="{i18n>sal.lead.toContacted}" press=".onStatus" app:to="contacted" visible="{= !!${o>/editable} &amp;&amp; ${o>/Status} === 'new' }"/>

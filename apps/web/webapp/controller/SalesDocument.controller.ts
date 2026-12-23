@@ -72,6 +72,20 @@ export default class SalesDocument extends SalesObject {
 		void this.run(() => loadDocumentFlow(this, d.kind, d.id, Object.fromEntries(d.all.map((i) => [i.id, i.name]))));
 	}
 
+	// ── Positionen: Handler löst UI5 schon beim Aufbau der View auf, der Editor entsteht erst danach ──
+	onLineSuggest(event: Parameters<SalesLines["onSuggest"]>[0]) { void this.lines.onSuggest(event); }
+	onLineProduct(event: Parameters<SalesLines["onProduct"]>[0]) { void this.lines.onProduct(event); }
+	onLineAddFree() { void this.lines.onAddFree(); }
+	onLineAddText() { void this.lines.onAddText(); }
+	onLineReprice() { void this.lines.onReprice(); }
+	onLineDrop(event: Parameters<SalesLines["onDrop"]>[0]) { void this.lines.onDrop(event); }
+	onLineChange() { void this.lines.onChange(); }
+	onLinePrice(event: Parameters<SalesLines["onPrice"]>[0]) { void this.lines.onPrice(event); }
+	onLineDetail(event: Parameters<SalesLines["onDetail"]>[0]) { void this.lines.onDetail(event); }
+	onLineMenu(event: Parameters<SalesLines["onMenu"]>[0]) { void this.lines.onMenu(event); }
+	onLineSave() { void this.lines.onSave(); }
+	onLineDiscard() { void this.lines.onDiscard(); }
+
 	// ── Befehle ──
 	private command<T = { id?: string; mailed?: boolean }>(action: string, body: object = {}) {
 		const d = this.doc();

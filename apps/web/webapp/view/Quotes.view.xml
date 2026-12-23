@@ -14,7 +14,7 @@
 				items="{path: '/SalesDocuments', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>sal.quotes} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 				<columns>
-					<Column importance="High" app:key="title" width="18rem"><Text text="{i18n>sal.subject}"/></Column>
+					<Column importance="High" app:key="title"><Text text="{i18n>sal.subject}"/></Column>
 					<Column importance="High" app:key="partner"><Text text="{i18n>customer}"/></Column>
 					<Column importance="High" app:key="status" width="9rem"><Text text="{i18n>status}"/></Column>
 					<Column importance="Medium" app:key="valid" width="8rem"><Text text="{i18n>sal.validUntil}"/></Column>

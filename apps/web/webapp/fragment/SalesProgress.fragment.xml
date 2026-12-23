@@ -6,7 +6,7 @@
 					<Button id="transfer" text="{i18n>sal.transferQuantity}" press=".onTransfer" visible="{= !!${o>/may/transfer} }"/></OverflowToolbar></headerToolbar>
 				<columns>
 					<Column importance="High"><Text text="{i18n>sal.item}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.ordered}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>sal.scheduled}"/></Column>
-					<Column importance="High" width="12rem"><Text text="{i18n>sal.billed}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.billedAmount}"/></Column><Column importance="High" width="8rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
+					<Column importance="High" width="12rem"><Text text="{i18n>sal.billed}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.billedAmount}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="8rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
 				</columns>
 				<items><ColumnListItem vAlign="Middle">
 					<ObjectIdentifier title="{o>name}" text="{path: 'o>netAmount', formatter: '.sf.money'}"/>
@@ -23,7 +23,7 @@
 				<headerToolbar><Toolbar><Title id="transfersTitle" text="{i18n>sal.transfers}" level="H3"/></Toolbar></headerToolbar>
 				<columns>
 					<Column importance="High"><Text text="{i18n>sal.item}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>sal.quantity}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column>
-					<Column importance="Medium" width="14rem"><Text text="{i18n>sal.servicePeriod}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="9rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
+					<Column importance="Medium" width="14rem"><Text text="{i18n>sal.servicePeriod}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="9rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
 				</columns>
 				<items><ColumnListItem vAlign="Middle">
 					<ObjectIdentifier title="{o>name}" text="{parts: ['o>createdBy', {path: 'o>createdAt', formatter: '.formatter.dateTime'}], formatter: '.sf.facts'}"/>

@@ -26,7 +26,7 @@ const TAXES = ["standard", "reduced", "exempt"];
 
 /**
  * Positionseditor eines Belegs. Alle Beträge rechnet der Server; ungesicherte Zeilen bleiben beim Wechsel zu anderen Seiten erhalten.
- * In der View als `.lines.…` angesprochen.
+ * Die View erreicht ihn über `onLine…` am Controller.
  */
 export default class SalesLines {
 	readonly model = new JSONModel({ rows: [], products: [], totals: {}, editable: false, dirty: false, restored: false, term: "" });

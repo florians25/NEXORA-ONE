@@ -53,7 +53,7 @@ export default class SalesActivities extends SalesList {
 		]), (e) => this.showError(e));
 	}
 	onKpi(event: Event) { this.list.set((event.getSource() as Control).getBindingContext("kpi")!.getProperty("change") as Record<string, string>); }
-	subject(partner: string | null, company: string | null, first: string | null, last: string | null) { return partner ?? (company || [first, last].filter(Boolean).join(" ")); }
+	subject(partner: string | null, company: string | null, first: string | null, last: string | null) { return partner || (company || [first, last].filter(Boolean).join(" ")); }
 	/** Öffnet den Bezug: Beleg, Chance, Lead oder Kunde. */
 	async onOpen(event: ListItemBase$PressEvent) {
 		const a = event.getSource().getBindingContext()!.getObject() as unknown as Row;

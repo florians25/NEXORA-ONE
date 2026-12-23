@@ -195,14 +195,16 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .salLine { display: flex; flex-direction: column; gap: 0.125rem; min-width: 0; }
 .salLines .sapMListTblCell { vertical-align: top; padding-top: 0.5rem; padding-bottom: 0.5rem; }
 .salRowActions { display: flex; flex-wrap: nowrap; }
-.salEditBar.sapMTB { border-radius: 0.5rem; border: 1px solid var(--sapGroup_ContentBorderColor); }
+.salEditBar { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; }
+.salEditBar > .sapMInputBase { flex: 0 1 22rem; }
+.salEditBar > .salEnd { margin-inline-start: auto; }
 .salSummary { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: flex-end; align-items: stretch; }
 .salTotals { flex: 0 1 24rem; display: flex; flex-direction: column; gap: 0.375rem; }
 .salTotal { display: flex; justify-content: space-between; gap: 1rem; }
 .salTotal > :last-child { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .salGrand { border-top: 1px solid var(--sapGroup_ContentBorderColor); padding-top: 0.375rem; }
 .salGrand .sapMText { font-weight: 700; font-size: 1.125rem; }
-.salPath { display: flex; gap: 0.25rem; overflow-x: auto; }
+.salPath { display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .salPath > .sapMText { flex: 1 0 auto; padding: 0.375rem 1rem; text-align: center; border-radius: 0.5rem; background: var(--sapGroup_ContentBackground); border: 1px solid var(--sapGroup_ContentBorderColor); }
 .salPath > .sapMText[data-state="done"] { background: var(--sapSuccessBackground); border-color: var(--sapSuccessBorderColor); }
 .salPath > .sapMText[data-state="current"] { background: var(--sapInformationBackground); border-color: var(--sapInformationBorderColor); font-weight: 700; }

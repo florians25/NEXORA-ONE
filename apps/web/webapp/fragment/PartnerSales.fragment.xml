@@ -17,7 +17,8 @@
 				<columns><Column importance="High"><Text text="{i18n>sal.subject}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>sal.documentDate}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column></columns>
 				<items><ColumnListItem type="Navigation" press=".sales.onOpenDocument"><ObjectIdentifier title="{ps>Title}" text="{parts: ['ps>Number', 'ps>Revision'], formatter: '.sales.sf.number'}"/><ObjectStatus text="{path: 'ps>Status', formatter: '.sales.sf.status'}" state="{path: 'ps>Status', formatter: '.sales.sf.statusState'}"/><Text text="{path: 'ps>DocumentDate', formatter: '.of.day'}"/><Text text="{path: 'ps>NetTotal', formatter: '.sales.sf.money'}"/></ColumnListItem></items>
 			</Table>
-			<List id="partnerTimeline" headerText="{i18n>sal.timeline}" noDataText="{i18n>sal.noTimeline}" growing="true" growingThreshold="10" items="{path: 'ps>/timeline', templateShareable: false}">
+			<List id="partnerTimeline" noDataText="{i18n>sal.noTimeline}" growing="true" growingThreshold="10" items="{path: 'ps>/timeline', templateShareable: false}">
+				<headerToolbar><Toolbar><Title text="{i18n>sal.timeline}" level="H3"/></Toolbar></headerToolbar>
 				<CustomListItem type="{parts: ['ps>ticketId', 'ps>documentId', 'ps>opportunityId'], formatter: '.sales.entryType'}" press=".sales.onOpenEntry"><HBox renderType="Bare" class="salEntry"><core:Icon src="{ps>icon}" decorative="true" size="1.25rem"/>
 					<VBox renderType="Bare" class="nxGrow"><Text text="{ps>title}" class="salStrong"/><Text text="{ps>text}" maxLines="3" visible="{= !!${ps>text} }"/><Text class="nxMuted" text="{parts: ['ps>source', 'ps>kind', 'ps>person', 'ps>at'], formatter: '.sales.entryText'}"/></VBox></HBox></CustomListItem>
 			</List>

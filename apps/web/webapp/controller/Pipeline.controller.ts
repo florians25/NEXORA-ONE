@@ -67,7 +67,8 @@ export default class Pipeline extends SalesList {
 		model.setProperty("/loading", true);
 		try {
 			const since = berlinStart(berlinDay(-CLOSED_DAYS));
-			const filter = [`(ClosedAt eq null or ClosedAt ge ${since})`, ...(state.partner ? [`PartnerID eq ${state.partner}`] : []), ...(state.owner ? [`(${state.owner.split(",").map((o) => `OwnerID eq ${o}`).join(" or ")})`] : [])].join(" and ");
+			const shown: Record<string, string> = { open: "ClosedAt eq null", overdueChance: `ClosedAt eq null and ExpectedOn lt ${berlinDay()}`, closed: `ClosedAt ge ${since}` };
+			const filter = [shown[state.state] ?? `(ClosedAt eq null or ClosedAt ge ${since})`, ...(state.partner ? [`PartnerID eq ${state.partner}`] : []), ...(state.owner ? [`(${state.owner.split(",").map((o) => `OwnerID eq ${o}`).join(" or ")})`] : [])].join(" and ");
 			const query = new URLSearchParams({ $filter: filter, $expand: "Partner($select=Name),Owner($select=DisplayName)", $orderby: "ExpectedOn,CreatedAt desc", $top: String(LIMIT), ...(state.q.trim() ? { $search: state.q.trim() } : {}) });
 			const [stages, rows] = await Promise.all([this.stages(), this.rows(`Opportunities?${query.toString().replace(/\+/g, "%20")}`)]);
 			if (turn !== this.turn) return;
