@@ -15,3 +15,6 @@
 .nxForm .sapMInputBaseReadonlyWrapper .sapMInputBaseInner { padding-left: 0; }
 .nxForm .sapMInputBaseReadonlyWrapper .sapMInputBaseInner::placeholder { color: transparent; }
 .nxForm .sapMSltReadonly .sapMSltLabel { padding-left: 0; }
+
+.nxStack > * + * { margin-top: 1rem; }
+.nxStack > .sapMBtn, .nxStack > .sapMSegB { align-self: flex-start; }

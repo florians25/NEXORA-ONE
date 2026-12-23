@@ -1,0 +1,12 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="ticketCategory" title="{i18n>category}">
+		<content>
+			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12">
+				<Label text="{i18n>name}" required="true"/><Input value="{category>/Name}" app:field="Name" maxLength="100"/>
+				<Label text="{i18n>status}"/><CheckBox text="{i18n>categoryActive}" selected="{category>/Active}"/>
+			</form:SimpleForm>
+		</content>
+		<beginButton><Button id="saveCategory" text="{i18n>save}" type="Emphasized" press=".onSaveCategory"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

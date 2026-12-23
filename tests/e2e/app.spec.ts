@@ -1,29 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { expectClean, field, heading, login, problems, unique, watch } from "./helpers.ts";
 
-const PASSWORD = "Demo-Zugang-2026!";
-const unique = (label: string) => `${label} ${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
-
-/** Jeder Test schlägt fehl, wenn UI5 Fehler protokolliert oder der Server unerwartet ablehnt. */
-const problems = new WeakMap<Page, string[]>();
-test.beforeEach(({ page }) => {
-  const list: string[] = [];
-  problems.set(page, list);
-  page.on("pageerror", (e) => list.push(e.message));
-  page.on("console", (m) => { if (m.type() === "error" && !/unload is not allowed|Failed to load resource/.test(m.text())) list.push(m.text()); });
-  page.on("response", (r) => { if (r.status() >= 400 && r.status() !== 401) list.push(`${r.status()} ${r.url()}`); });
-});
-const expectClean = (page: Page) => expect(problems.get(page)).toEqual([]);
-
-async function login(page: Page, user: string) {
-  await page.goto("/");
-  await page.getByRole("textbox", { name: "E-Mail" }).fill(user);
-  await page.getByRole("textbox", { name: "Passwort" }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Anmelden" }).click();
-  await expect(page.getByRole("heading", { name: "Startseite" })).toBeVisible();
-}
-const heading = (page: Page, name: string) => page.getByRole("heading", { name, level: 1 });
-const field = (page: Page, label: string) => page.getByRole("textbox", { name: new RegExp(`^${label}:?$`) });
+watch();
 
 async function createPartner(page: Page, name: string) {
   await page.goto("/#/partners");
@@ -155,34 +134,41 @@ test("Benutzer einladen und über den Einmal-Link anmelden", async ({ page, brow
   expectClean(page);
 });
 
+// In zwei Hälften je Darstellung, damit sie parallel laufen
+const AREAS = {
+  Stammdaten: [["partners", "Geschäftspartner"], ["partners", "Autohaus Bergblick GmbH", "row"], ["users", "Benutzer"], ["company", "Firmendaten"], ["audit", "Änderungsprotokoll"], ["profile", "Mein Profil"]],
+  Service: [["", "Startseite"], ["tickets", "Tickets"], ["tickets", "WLAN in der Werkstatt fällt aus", "row"], ["tickets", "Tickets", "Ticket anlegen"], ["service", "Service-Einstellungen"]],
+} as const;
 for (const scheme of ["light", "dark"] as const)
-  test(`Barrierefreiheit (axe, WCAG 2.2 AA), Darstellung ${scheme}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme });
-    const findings: string[] = [];
-    const scan = async (where: string) => {
-      const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-      // Fehlalarm: axe fügt Kacheltitel und Wert ohne Leerzeichen zusammen ("Kunden1"); das Label enthält beide.
-      const real = violations.filter((v) => !(v.id === "label-content-name-mismatch" && v.nodes.every((n) => String(n.target).includes("tile"))));
-      findings.push(...real.map((v) => `${where}: ${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`));
-    };
-    await page.goto("/");
-    await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
-    await scan("Anmeldung");
-    await login(page, "inhaber@suedwind.example");
-    await scan("Startseite");
-    for (const [hash, title] of [["partners", "Geschäftspartner"], ["users", "Benutzer"], ["company", "Firmendaten"], ["audit", "Änderungsprotokoll"], ["profile", "Mein Profil"]]) {
-      await page.goto(`/#/${hash}`);
-      await expect(heading(page, title!)).toBeVisible();
-      await page.waitForLoadState("networkidle");
-      await scan(title!);
-    }
-    await page.goto("/#/partners");
-    await page.getByRole("row", { name: /Autohaus Bergblick GmbH/ }).click();
-    await expect(heading(page, "Autohaus Bergblick GmbH")).toBeVisible();
-    await page.waitForLoadState("networkidle");
-    await scan("Partner");
-    expect(findings).toEqual([]);
-  });
+  for (const [area, pages] of Object.entries(AREAS))
+    test(`Barrierefreiheit (axe, WCAG 2.2 AA), ${area}, Darstellung ${scheme}`, async ({ page }) => {
+      test.setTimeout(60_000); // jede Prüfung liest die ganze Seite
+      await page.emulateMedia({ colorScheme: scheme });
+      const findings: string[] = [];
+      const scan = async (where: string) => {
+        const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+        // Fehlalarm: axe fügt Kacheltitel und Wert ohne Leerzeichen zusammen ("Kunden1"); das Label enthält beide.
+        const real = violations.filter((v) => !(v.id === "label-content-name-mismatch" && v.nodes.every((n) => String(n.target).includes("tile"))));
+        findings.push(...real.map((v) => `${where}: ${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`));
+      };
+      await page.goto("/");
+      await expect(page.getByRole("button", { name: "Anmelden" })).toBeVisible();
+      if (area === "Stammdaten") await scan("Anmeldung");
+      await login(page, "inhaber@suedwind.example");
+      for (const [hash, title, open] of pages) {
+        await page.goto(`/#/${hash}`);
+        if (open === "row") await page.getByRole("row", { name: new RegExp(title) }).click();
+        await expect(heading(page, title)).toBeVisible();
+        if (open && open !== "row") {
+          await page.getByRole("button", { name: open }).click();
+          await expect(page.getByRole("dialog")).toBeVisible();
+        }
+        await page.waitForLoadState("networkidle");
+        await scan(open === "Ticket anlegen" ? open : title);
+        if (open === "Ticket anlegen") await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
+      }
+      expect(findings).toEqual([]);
+    });
 
 test("Smartphone: Navigation und Liste ohne waagerechtes Scrollen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

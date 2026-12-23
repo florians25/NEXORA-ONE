@@ -1,0 +1,25 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="ticketForm" title="{= ${form>/ID} ? ${i18n>editTicket} : ${i18n>createTicket} }" contentWidth="46rem">
+		<content>
+			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="1" columnsM="1">
+				<Label text="{i18n>ticketType}" visible="{= !${form>/ID} }"/>
+				<SegmentedButton selectedKey="{form>/Type}" visible="{= !${form>/ID} }"><items><SegmentedButtonItem key="incident" text="{i18n>ticketTypeLong.incident}"/><SegmentedButtonItem key="request" text="{i18n>ticketTypeLong.request}"/></items></SegmentedButton>
+				<Label text="{i18n>customer}" required="true" visible="{= !${form>/ID} &amp;&amp; !${session>/external} }"/>
+				<Input visible="{= !${form>/ID} &amp;&amp; !${session>/external} }" app:field="PartnerID" value="{form>/partnerName}" selectedKey="{form>/PartnerID}" showSuggestion="true" startSuggestion="0" filterSuggests="false"
+					suggest=".onSuggestPartner" change=".onPartnerChange" suggestionItems="{path: 'form>/partners', templateShareable: false}" placeholder="{i18n>searchCustomer}">
+					<suggestionItems><core:ListItem key="{form>ID}" text="{form>Name}" additionalText="{form>Number}"/></suggestionItems>
+				</Input>
+				<Label text="{i18n>ticketTitle}" required="true"/><Input value="{form>/Title}" app:field="Title" maxLength="200"/>
+				<Label text="{i18n>description}" required="true"/><TextArea value="{form>/Description}" app:field="Description" rows="6" width="100%" maxLength="10000" placeholder="{i18n>descriptionHint}"/>
+				<Label text="{i18n>impact}"/><Select selectedKey="{form>/Impact}" app:field="Impact"><core:Item key="1" text="{i18n>impact.1}"/><core:Item key="2" text="{i18n>impact.2}"/><core:Item key="3" text="{i18n>impact.3}"/></Select>
+				<Label text="{i18n>urgency}"/><Select selectedKey="{form>/Urgency}" app:field="Urgency"><core:Item key="1" text="{i18n>urgency.1}"/><core:Item key="2" text="{i18n>urgency.2}"/><core:Item key="3" text="{i18n>urgency.3}"/></Select>
+				<Label text="{i18n>site}"/><Select selectedKey="{form>/SiteID}" app:field="SiteID" items="{path: 'form>/sites', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
+				<Label text="{i18n>contact}" visible="{form>/internal}"/><Select visible="{form>/internal}" selectedKey="{form>/ContactID}" items="{path: 'form>/contacts', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
+				<Label text="{i18n>category}" visible="{form>/internal}"/><Select visible="{form>/internal}" selectedKey="{form>/CategoryID}" items="{path: 'form>/categories', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
+				<Label text="{i18n>assignee}" visible="{form>/write}"/><Select visible="{form>/write}" selectedKey="{form>/AssigneeID}" items="{path: 'form>/agents', templateShareable: false}"><core:Item key="{form>ID}" text="{form>Name}"/></Select>
+			</form:SimpleForm>
+		</content>
+		<beginButton><Button id="saveTicket" text="{= ${form>/ID} ? ${i18n>save} : ${i18n>create} }" type="Emphasized" press=".onSaveTicket"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

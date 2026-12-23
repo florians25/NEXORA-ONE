@@ -1,0 +1,14 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection id="partnerTickets" titleUppercase="false" title="{i18n>tickets}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<Table id="ticketTable" autoPopinMode="true" noDataText="{i18n>noTickets}" growing="true" growingThreshold="10" items="{path: 'Tickets', parameters: {$$ownRequest: true, $orderby: 'CreatedAt desc'}, templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>tickets}" level="H3"/><ToolbarSpacer/><Button text="{i18n>createTicket}" type="Transparent" press=".onAddTicket" visible="{= !!${session>/can/ticket_create} }"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>ticketTitle}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="Medium"><Text text="{i18n>priority}"/></Column><Column importance="Low"><Text text="{i18n>reportedAt}"/></Column></columns>
+			<items><ColumnListItem type="Navigation" press=".onOpenTicket">
+				<ObjectIdentifier title="{Title}" text="{Number}"/>
+				<ObjectStatus text="{parts: ['Status', 'WaitReason'], formatter: '.formatter.ticketStatus'}" state="{path: 'Status', formatter: '.formatter.ticketStatusState'}"/>
+				<ObjectStatus text="{path: 'Priority', targetType: 'any', formatter: '.formatter.priority'}" state="{path: 'Priority', targetType: 'any', formatter: '.formatter.priorityState'}"/>
+				<Text text="{path: 'CreatedAt', targetType: 'any', formatter: '.formatter.dateTime'}"/>
+			</ColumnListItem></items>
+		</Table>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

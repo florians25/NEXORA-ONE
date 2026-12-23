@@ -27,7 +27,7 @@ export default class Main extends BaseController {
 		page.setSideExpanded(!narrow.matches);
 		this.router().attachRouteMatched((event: Router$RouteMatchedEvent) => {
 			const route = event.getParameter("name");
-			(this.byId("sideNav") as SideNavigation).setSelectedKey(route === "partner" ? "partners" : route === "profile" ? "" : route!);
+			(this.byId("sideNav") as SideNavigation).setSelectedKey(route === "partner" ? "partners" : route === "ticket" ? "tickets" : route === "profile" ? "" : route!);
 			if (narrow.matches) page.setSideExpanded(false);
 		});
 	}
@@ -51,7 +51,10 @@ export default class Main extends BaseController {
 		const item = event.getParameter("suggestionItem");
 		const q = event.getParameter("query")?.trim();
 		if (event.getParameter("clearButtonPressed")) return;
-		if (item) this.router().navTo("partner", { id: item.getKey() });
+		if (item) {
+			const [route, id] = item.getKey().split("/");
+			this.router().navTo(route, { id });
+		}
 		else if (q) this.router().navTo("partners", { "?query": { q } });
 		else return;
 		field.setValue("");

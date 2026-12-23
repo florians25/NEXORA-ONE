@@ -1,0 +1,18 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="ticketStatus" title="{change>/title}" contentWidth="36rem">
+		<content>
+			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="1" columnsM="1">
+				<Label text="{i18n>waitReason}" required="true" visible="{= ${change>/status} === 'waiting' }"/>
+				<Select visible="{= ${change>/status} === 'waiting' }" selectedKey="{change>/waitReason}" app:field="waitReason"><core:Item key="customer" text="{i18n>waitReason.customer}"/><core:Item key="supplier" text="{i18n>waitReason.supplier}"/><core:Item key="appointment" text="{i18n>waitReason.appointment}"/></Select>
+				<Label text="{i18n>resolution}" required="true" visible="{= ${change>/status} === 'resolved' }"/>
+				<TextArea visible="{= ${change>/status} === 'resolved' }" value="{change>/resolution}" app:field="resolution" rows="5" width="100%" maxLength="10000" placeholder="{i18n>resolutionHint}"/>
+				<Label text="{i18n>cause}" visible="{= ${change>/status} === 'resolved' &amp;&amp; ${change>/incident} }"/>
+				<TextArea visible="{= ${change>/status} === 'resolved' &amp;&amp; ${change>/incident} }" value="{change>/cause}" rows="3" width="100%" maxLength="10000" placeholder="{i18n>causeHint}"/>
+				<Label text="{i18n>statusNote}" required="{change>/noteRequired}" visible="{= ${change>/status} !== 'resolved' }"/>
+				<TextArea visible="{= ${change>/status} !== 'resolved' }" value="{change>/note}" app:field="note" rows="4" width="100%" maxLength="10000" placeholder="{i18n>statusNoteHint}"/>
+			</form:SimpleForm>
+		</content>
+		<beginButton><Button id="saveStatus" text="{change>/title}" type="Emphasized" press=".onSaveStatus"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

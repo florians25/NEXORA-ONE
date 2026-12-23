@@ -1,0 +1,34 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="slaPolicy" title="{i18n>slaPolicy}" contentWidth="52rem">
+		<content>
+			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="5" labelSpanM="5" labelSpanS="12" columnsL="2" columnsM="2">
+				<core:Title text="{i18n>general}"/>
+				<Label text="{i18n>name}" required="true"/><Input value="{policy>/name}" app:field="name" maxLength="100"/>
+				<Label text="{i18n>defaultPolicy}"/><CheckBox text="{i18n>defaultPolicyHint}" selected="{policy>/isDefault}" editable="{= !${policy>/wasDefault} }" wrapping="true"/>
+				<Label text="{i18n>holidays}"/><CheckBox text="{i18n>holidaysHint}" selected="{policy>/observeHolidays}" wrapping="true"/>
+				<Label text="{i18n>closedDays}"/><Input value="{policy>/closed}" app:field="closedDays" placeholder="24.12.2027, 31.12.2027"/>
+				<Label text="{i18n>pauseReasons}"/><MultiComboBox selectedKeys="{policy>/pauseReasons}"><core:Item key="customer" text="{i18n>waitReason.customer}"/><core:Item key="supplier" text="{i18n>waitReason.supplier}"/><core:Item key="appointment" text="{i18n>waitReason.appointment}"/></MultiComboBox>
+				<core:Title text="{i18n>responseTargetsMinutes}"/>
+				<Label text="{i18n>priority.1}"/><Input type="Number" value="{policy>/responseMinutes/0}"/>
+				<Label text="{i18n>priority.2}"/><Input type="Number" value="{policy>/responseMinutes/1}"/>
+				<Label text="{i18n>priority.3}"/><Input type="Number" value="{policy>/responseMinutes/2}"/>
+				<Label text="{i18n>priority.4}"/><Input type="Number" value="{policy>/responseMinutes/3}"/>
+				<core:Title text="{i18n>businessHours}"/>
+				<Label text="{i18n>weekday.1}"/><Input value="{policy>/days/1}" placeholder="{i18n>closed}" app:field="hours"/>
+				<Label text="{i18n>weekday.2}"/><Input value="{policy>/days/2}" placeholder="{i18n>closed}"/>
+				<Label text="{i18n>weekday.3}"/><Input value="{policy>/days/3}" placeholder="{i18n>closed}"/>
+				<Label text="{i18n>weekday.4}"/><Input value="{policy>/days/4}" placeholder="{i18n>closed}"/>
+				<Label text="{i18n>weekday.5}"/><Input value="{policy>/days/5}" placeholder="{i18n>closed}"/>
+				<Label text="{i18n>weekday.6}"/><Input value="{policy>/days/6}" placeholder="{i18n>closed}"/>
+				<Label text="{i18n>weekday.7}"/><Input value="{policy>/days/7}" placeholder="{i18n>closed}"/>
+				<core:Title text="{i18n>resolutionTargetsMinutes}"/>
+				<Label text="{i18n>priority.1}"/><Input type="Number" value="{policy>/resolutionMinutes/0}"/>
+				<Label text="{i18n>priority.2}"/><Input type="Number" value="{policy>/resolutionMinutes/1}"/>
+				<Label text="{i18n>priority.3}"/><Input type="Number" value="{policy>/resolutionMinutes/2}"/>
+				<Label text="{i18n>priority.4}"/><Input type="Number" value="{policy>/resolutionMinutes/3}"/>
+			</form:SimpleForm>
+		</content>
+		<beginButton><Button id="savePolicy" text="{i18n>save}" type="Emphasized" press=".onSavePolicy"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

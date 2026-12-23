@@ -34,6 +34,8 @@ export default class Partner extends BaseController {
 		this.setJson("ui", { edit: false, favorite: false, found: true, siteCount: 0, contactCount: 0 });
 		this.setJson("site", newSite());
 		this.setJson("contact", { ...newContact(), sites: [] });
+		this.setJson("sla", { value: [] });
+		if (this.may("partner.internal")) request<object>("GET", "/api/v1/sla-policies").then((r) => this.json("sla").setData(r), (e) => this.showError(e));
 		const sections = this.addPermittedSections();
 		this.router().getRoute("partner")!.attachPatternMatched(async (event: Route$PatternMatchedEvent) => {
 			const { id } = event.getParameter("arguments") as { id: string };
@@ -44,7 +46,7 @@ export default class Partner extends BaseController {
 	private may(permission: string) { return this.session().permissions.includes(permission); }
 	private async addPermittedSections() {
 		const page = this.byId("page") as ObjectPageLayout;
-		for (const [permission, name] of [["partner.internal", "PartnerInternal"], ["audit.read", "PartnerHistory"]])
+		for (const [permission, name] of [["ticket.read", "PartnerTickets"], ["partner.internal", "PartnerInternal"], ["audit.read", "PartnerHistory"]])
 			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
 	}
 	private odata() { return this.getOwnerComponent()!.getModel() as ODataModel; }
@@ -78,6 +80,9 @@ export default class Partner extends BaseController {
 	onSiteCount() { this.setCount("sites", "/siteCount"); }
 	onContactCount() { this.setCount("contacts", "/contactCount"); }
 	private setCount(table: string, path: string) { this.json("ui").setProperty(path, ((this.byId(table) as Table).getBinding("items") as ODataListBinding).getCount() ?? 0); }
+
+	onAddTicket() { this.router().navTo("tickets", { "?query": { newFor: this.partnerId } }); }
+	onOpenTicket(event: ListItemBase$PressEvent) { this.router().navTo("ticket", { id: (event.getSource().getBindingContext() as Context).getProperty("ID") as string }); }
 
 	onNavBack() { this.router().navTo("partners"); }
 	async onFavorite() {

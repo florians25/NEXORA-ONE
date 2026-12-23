@@ -1,0 +1,27 @@
+<mvc:View controllerName="nexora.web.controller.Service" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>serviceSettings}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<Table id="policies" items="{path: 's>/policies', templateShareable: false}" autoPopinMode="true" busy="{s>/loading}">
+					<headerToolbar><Toolbar><Title text="{i18n>slaPolicies}" level="H2"/><ToolbarSpacer/><Button id="addPolicy" text="{i18n>addPolicy}" type="Transparent" press=".onAddPolicy"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>responseTargets}"/></Column><Column importance="Medium"><Text text="{i18n>resolutionTargets}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpenPolicy">
+						<ObjectIdentifier title="{s>name}" text="{= ${s>isDefault} ? ${i18n>defaultPolicy} : '' }"/>
+						<Text text="{path: 's>responseMinutes', formatter: '.formatter.durations'}"/>
+						<Text text="{path: 's>resolutionMinutes', formatter: '.formatter.durations'}"/>
+					</ColumnListItem></items>
+				</Table>
+				<Text text="{i18n>slaPolicyHint}"/>
+				<Table id="categories" items="{path: 's>/categories', templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>ticketCategories}" level="H2"/><ToolbarSpacer/><Button id="addCategory" text="{i18n>addCategory}" type="Transparent" press=".onAddCategory"/></Toolbar></headerToolbar>
+					<columns><Column><Text text="{i18n>name}"/></Column><Column width="9rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpenCategory">
+						<ObjectIdentifier title="{s>Name}"/>
+						<ObjectStatus text="{= ${s>Active} ? ${i18n>userActive} : ${i18n>userInactive} }" state="{= ${s>Active} ? 'Success' : 'None' }"/>
+					</ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -10,3 +10,4 @@ playwright-report/
 infra/.env
 infra/secrets/
 infra/backups/
+.claude/worktrees/

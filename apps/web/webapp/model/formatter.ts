@@ -1,12 +1,19 @@
 import type Controller from "sap/ui/core/mvc/Controller";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
+import DateFormat from "sap/ui/core/format/DateFormat";
 import { ValueState } from "sap/ui/core/library";
 
 const bundle = (c: Controller) => (c.getOwnerComponent()!.getModel("i18n") as ResourceModel).getResourceBundle() as ResourceBundle;
 
 /** Übersetzt Schlüssel; unbekannte technische Werte bleiben sichtbar statt verloren zu gehen. */
 const lookup = (c: Controller, prefix: string, key: string) => (bundle(c).hasText(prefix + key) ? bundle(c).getText(prefix + key)! : key);
+
+const parse = (value: string | null) => (value ? new Date(value) : null);
+const dateTime = (value: string | null) => (value ? DateFormat.getDateTimeInstance({ style: "medium/short" }).format(new Date(value)) : "–");
+const relative = (value: string) => DateFormat.getDateTimeInstance({ relative: true, relativeScale: "auto", relativeStyle: "short" } as object).format(new Date(value));
+/** Minuten als "4 h" oder "1 h 30 min": Geschäftszeit, deshalb bewusst nicht in Tagen. */
+const duration = (minutes: number | null) => (minutes ? [Math.floor(minutes / 60) && `${Math.floor(minutes / 60)} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(" ") : "–");
 
 function show(value: unknown, c: Controller): string {
 	if (value === null || value === undefined || value === "") return "–";
@@ -28,6 +35,42 @@ export default {
 	siteUse(this: Controller, primary: boolean, billing: boolean, delivery: boolean) {
 		return [primary && "primary", billing && "billing", delivery && "delivery"].filter(Boolean).map((r) => lookup(this, "siteUse.", r as string)).join(", ");
 	},
+	dateTime,
+	duration,
+	durations: (list: number[] | null) => (list ?? []).map((m, i) => `P${i + 1}: ${duration(m)}`).join(" · "),
+	priority(this: Controller, p: number | null) { return p ? lookup(this, "priority.", String(p)) : ""; },
+	priorityState: (p: number | null) => (p === 1 ? ValueState.Error : p === 2 ? ValueState.Warning : ValueState.None),
+	impact(this: Controller, v: number | null) { return v ? lookup(this, "impact.", String(v)) : ""; },
+	urgency(this: Controller, v: number | null) { return v ? lookup(this, "urgency.", String(v)) : ""; },
+	ticketType(this: Controller, type: string | null) { return type ? lookup(this, "ticketType.", type) : ""; },
+	ticketStatus(this: Controller, status: string | null, reason: string | null) {
+		return status === "waiting" && reason ? lookup(this, "waiting.", reason) : status ? lookup(this, "ticketStatus.", status) : "";
+	},
+	ticketStatusState: (s: string | null) => (s === "new" ? ValueState.Information : s === "resolved" ? ValueState.Success : s === "waiting" || s === "approval" ? ValueState.Warning : ValueState.None),
+	due(this: Controller, dueAt: string | null, status: string | null) {
+		if (!dueAt) return status === "waiting" || status === "approval" ? bundle(this).getText("slaPaused")! : "–";
+		return parse(dueAt)! < new Date() ? bundle(this).getText("overdueSince", [relative(dueAt)])! : relative(dueAt);
+	},
+	dueState(dueAt: string | null) {
+		const rest = dueAt ? parse(dueAt)!.getTime() - Date.now() : Infinity;
+		return rest < 0 ? ValueState.Error : rest < 3_600_000 ? ValueState.Warning : ValueState.None;
+	},
+	slaTarget(this: Controller, target: string | null) { return target ? lookup(this, "slaTarget.", target) : ""; },
+	clockText(this: Controller, due: string | null, paused: string | null, stopped: string | null) {
+		if (!due) return "";
+		const late = (stopped ?? paused ?? new Date().toISOString()) > due;
+		return bundle(this).getText(`clock.${stopped ? "stopped" : paused ? "paused" : "running"}${late ? "Late" : ""}`)!;
+	},
+	clockState(due: string | null, paused: string | null, stopped: string | null) {
+		return due && (stopped ?? paused ?? new Date().toISOString()) > due ? ValueState.Error : stopped ? ValueState.Success : ValueState.None;
+	},
+	messageKind(this: Controller, visibility: string | null, fromCustomer: boolean) {
+		return bundle(this).getText(visibility === "internal" ? "messageInternal" : fromCustomer ? "messageCustomer" : "messageStaff")!;
+	},
+	approval(this: Controller, state: string | null, by: string | null, at: string | null) {
+		return state ? [lookup(this, "approval.", state), by, at && dateTime(at)].filter(Boolean).join(", ") : "";
+	},
+	contactLine: (first: string | null, last: string | null, phone: string | null) => [[first, last].filter(Boolean).join(" "), phone].filter(Boolean).join(", ") || "–",
 	fullName: (first: string, last: string) => [first, last].filter(Boolean).join(" "),
 	auditAction(this: Controller, action: string | null) { return action ? lookup(this, "action.", action) : ""; },
 	auditEntity(this: Controller, entity: string | null) { return entity ? lookup(this, "entity.", entity) : ""; },

@@ -2,8 +2,32 @@
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>home}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
 		<f:content>
-			<VBox renderType="Bare">
-			<HBox wrap="Wrap" class="nxTiles">
+			<VBox renderType="Bare" class="nxStack">
+			<HBox wrap="Wrap" class="nxTiles" visible="{= !!${session>/can/ticket_read} }">
+				<GenericTile header="{i18n>ticketTile.mine}" press=".onTicketTile" app:view="mine" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/can/ticket_internal} }">
+					<TileContent><NumericContent value="{home>/tickets/mine}" withMargin="false" truncateValueTo="8"/></TileContent>
+				</GenericTile>
+				<GenericTile header="{i18n>ticketTile.unassigned}" press=".onTicketTile" app:view="unassigned" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/can/ticket_internal} }">
+					<TileContent><NumericContent value="{home>/tickets/unassigned}" withMargin="false" truncateValueTo="8"/></TileContent>
+				</GenericTile>
+				<GenericTile header="{i18n>ticketTile.overdue}" press=".onTicketTile" app:view="overdue" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/can/ticket_internal} }">
+					<TileContent><NumericContent value="{home>/tickets/overdue}" withMargin="false" truncateValueTo="8" valueColor="{= ${home>/tickets/overdue} > 0 ? 'Error' : 'Neutral' }"/></TileContent>
+				</GenericTile>
+				<GenericTile header="{i18n>ticketTile.unanswered}" press=".onTicketTile" app:view="unanswered" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/can/ticket_internal} }">
+					<TileContent><NumericContent value="{home>/tickets/unanswered}" withMargin="false" truncateValueTo="8"/></TileContent>
+				</GenericTile>
+				<GenericTile header="{i18n>ticketTile.open}" press=".onTicketTile" app:view="open" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/external} }">
+					<TileContent><NumericContent value="{home>/tickets/open}" withMargin="false" truncateValueTo="8"/></TileContent>
+				</GenericTile>
+				<GenericTile header="{i18n>ticketTile.resolved}" press=".onTicketTile" app:view="resolved" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/external} }">
+					<TileContent><NumericContent value="{home>/tickets/resolved}" withMargin="false" truncateValueTo="8"/></TileContent>
+				</GenericTile>
+				<GenericTile header="{i18n>ticketTile.approval}" press=".onTicketTile" app:view="approval" frameType="OneByHalf" class="sapUiTinyMarginEnd" visible="{= !!${session>/external} &amp;&amp; !!${session>/can/ticket_approve} }">
+					<TileContent><NumericContent value="{home>/tickets/approval}" withMargin="false" truncateValueTo="8"/></TileContent>
+				</GenericTile>
+			</HBox>
+			<Button id="report" text="{i18n>createTicket}" type="Emphasized" press=".onReport" visible="{= !!${session>/external} &amp;&amp; !!${session>/can/ticket_create} }" class="sapUiSmallMarginBottom"/>
+			<HBox wrap="Wrap" class="nxTiles" visible="{= !${session>/external} }">
 				<GenericTile header="{i18n>customers}" press=".onTile" app:view="customers" frameType="OneByHalf" class="sapUiTinyMarginEnd">
 					<TileContent><NumericContent value="{home>/counts/customers}" withMargin="false" truncateValueTo="8"/></TileContent>
 				</GenericTile>
@@ -14,9 +38,9 @@
 					<TileContent><NumericContent value="{home>/counts/suppliers}" withMargin="false" truncateValueTo="8"/></TileContent>
 				</GenericTile>
 			</HBox>
-			<MessageStrip visible="{= ${home>/counts/withoutBillingAddress} > 0 }" type="Information" showIcon="true" class="sapUiSmallMarginBottom"
+			<MessageStrip visible="{= ${home>/counts/withoutBillingAddress} > 0 &amp;&amp; !${session>/external} }" type="Information" showIcon="true" class="sapUiSmallMarginBottom"
 				text="{i18n>withoutBillingAddress}: {home>/counts/withoutBillingAddress}"/>
-			<FlexBox wrap="Wrap" class="nxTiles">
+			<FlexBox wrap="Wrap" class="nxTiles" visible="{= !${session>/external} }">
 				<List items="{path: 'home>/favorites', templateShareable: false}" noDataText="{i18n>noFavorites}" busy="{home>/loading}">
 					<headerToolbar><Toolbar><Title text="{i18n>favorites}" level="H2"/></Toolbar></headerToolbar>
 					<layoutData><FlexItemData growFactor="1" baseSize="20rem"/></layoutData>

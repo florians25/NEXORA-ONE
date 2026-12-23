@@ -5,6 +5,8 @@
 			<core:Title text="{i18n>invoicing}"/>
 			<Label text="{i18n>taxNumber}"/><Input value="{TaxNumber}" editable="{ui>/edit}"/>
 			<Label text="{i18n>paymentTerm}"/><Select editable="{ui>/edit}" selectedKey="{PaymentTermID}" forceSelection="false" items="{path: '/PaymentTerms', filters: [{path: 'Active', operator: 'EQ', value1: true}], templateShareable: false}"><core:Item key="{ID}" text="{Name}"/></Select>
+			<core:Title text="{i18n>service}"/>
+			<Label text="{i18n>slaPolicy}"/><Select editable="{ui>/edit}" selectedKey="{SlaPolicyID}" forceSelection="false" items="{path: 'sla>/value', templateShareable: false}"><core:Item key="{sla>id}" text="{sla>name}"/></Select>
 			<core:Title text="{i18n>internalNote}"/>
 			<Label text="{i18n>internalNote}"/><TextArea value="{InternalNote}" editable="{ui>/edit}" rows="5" width="100%" maxLength="5000"/>
 		</form:SimpleForm>
