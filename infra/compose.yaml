@@ -1,9 +1,62 @@
-# Einzelserver-Betrieb: TLS-Proxy → API mit Oberfläche → PostgreSQL. Anleitung: docs/12-betrieb.md
+# Einzelserver-Betrieb: TLS-Proxy → API mit Oberfläche → PostgreSQL.
+# Bedient wird alles mit ./nexora im Projektverzeichnis, Anleitung: docs/installation.md
 name: nexora
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+# Für alle Dienste: keine zusätzlichen Rechte, keine Linux-Capabilities, begrenzte Logs.
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  logging: *logging
+
+# Sicherungsdienste: Debian-Abbild, weil nur dort pg_dump, gpg und bash zusammen vorhanden sind.
+x-backup: &backup
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  # Sicherungen lesen Anhänge und gehören danach dem Benutzer, der installiert hat.
+  cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+  logging: *logging
+  image: postgres:${PG_MAJOR:-17}
+  # kein read_only: Compose kann die Passphrase (secrets) sonst nicht in den Container legen
+  tmpfs: [/tmp, /var/lib/postgresql/data]
+  working_dir: /scripts
+  secrets: [backup_passphrase]
+  volumes:
+    - ./backup.sh:/scripts/backup.sh:ro
+    - ./backup-loop.sh:/scripts/backup-loop.sh:ro
+    - ./restore.sh:/scripts/restore.sh:ro
+    - ./restore-files.sh:/scripts/restore-files.sh:ro
+    - ${BACKUP_DIR:-./backups}:/backups
+    - files:/data/files
+  depends_on: { db: { condition: service_healthy } }
+  networks: [internal]
+
+x-backup-env: &backup-env
+  DATABASE_URL: postgres://postgres:${DB_ADMIN_PASSWORD}@db:5432/nexora
+  BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
+  BACKUP_DIR: /backups
+  FILES_DIR: /data/files
+  KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+  BACKUP_UID: ${BACKUP_UID:-}
+  BACKUP_GID: ${BACKUP_GID:-}
+  HOME: /tmp
+
 services:
   db:
-    image: postgres:17-alpine
+    <<: *hardening
+    image: postgres:${PG_MAJOR:-17}-alpine
     restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql]
+    # Nur für den Start: Datenverzeichnis übernehmen und zum Benutzer "postgres" wechseln
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    shm_size: 256m
+    stop_grace_period: 60s
+    mem_limit: ${DB_MEMORY:-1g}
+    pids_limit: 300
     environment:
       POSTGRES_PASSWORD: ${DB_ADMIN_PASSWORD:?fehlt in infra/.env}
       OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?fehlt in infra/.env}
@@ -16,72 +69,120 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d nexora"]
       interval: 5s
-      retries: 20
+      timeout: 5s
+      retries: 30
 
+  # Einmaliger Schritt vor jedem Start der Anwendung (mit Datenbank-Sperre gegen Doppellauf)
   migrate:
-    image: nexora-one
-    build: { context: .., dockerfile: infra/Dockerfile }
+    <<: *hardening
+    image: ${NEXORA_IMAGE:-nexora-one}:${NEXORA_VERSION:-local}
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+      args:
+        NEXORA_BUILD_VERSION: ${NEXORA_BUILD_VERSION:-}
+        NEXORA_COMMIT: ${NEXORA_COMMIT:-}
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: ${APP_MEMORY:-1g}
     command: ["node", "apps/api/src/cli/migrate.ts"]
     environment:
       MIGRATION_DATABASE_URL: postgres://nexora_owner:${DB_OWNER_PASSWORD}@db:5432/nexora
     depends_on: { db: { condition: service_healthy } }
     networks: [internal]
 
-  # Betreiber-Konsole: docker compose run --rm admin create-tenant --name … --email …
+  # Betreiber-Konsole: ./nexora admin create-tenant --name … --email …
   admin:
-    image: nexora-one
+    <<: *hardening
+    image: ${NEXORA_IMAGE:-nexora-one}:${NEXORA_VERSION:-local}
     profiles: [tools]
+    read_only: true
+    tmpfs: [/tmp]
     entrypoint: ["node", "apps/api/src/cli/admin.ts"]
     environment:
       MIGRATION_DATABASE_URL: postgres://nexora_owner:${DB_OWNER_PASSWORD}@db:5432/nexora
-      PUBLIC_URL: https://${DOMAIN}
+      PUBLIC_URL: ${PUBLIC_URL:-https://${DOMAIN:-localhost}}
     depends_on: { migrate: { condition: service_completed_successfully } }
-    networks: [internal]
-
-  # Sicherung: docker compose run --rm backup · Wiederherstellung: … run --rm backup restore.sh /backups/<datei>
-  backup:
-    image: postgres:17
-    profiles: [tools]
-    working_dir: /scripts
-    entrypoint: ["bash"]
-    command: ["backup.sh"]
-    environment:
-      DATABASE_URL: postgres://postgres:${DB_ADMIN_PASSWORD}@db:5432/nexora
-      BACKUP_PASSPHRASE_FILE: /run/secrets/backup_passphrase
-      BACKUP_DIR: /backups
-    secrets: [backup_passphrase]
-    volumes:
-      - ./backup.sh:/scripts/backup.sh:ro
-      - ./restore.sh:/scripts/restore.sh:ro
-      - ${BACKUP_DIR:-./backups}:/backups
-    depends_on: { db: { condition: service_healthy } }
     networks: [internal]
 
   app:
-    image: nexora-one
+    <<: *hardening
+    image: ${NEXORA_IMAGE:-nexora-one}:${NEXORA_VERSION:-local}
     restart: unless-stopped
     read_only: true
-    cap_drop: [ALL]
-    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+    mem_limit: ${APP_MEMORY:-1g}
+    pids_limit: 200
     environment:
       DATABASE_URL: postgres://nexora_app:${DB_APP_PASSWORD}@db:5432/nexora
       APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?fehlt in infra/.env}
-      PUBLIC_URL: https://${DOMAIN:?fehlt in infra/.env}
-      TRUST_PROXY: uniquelocal
+      PUBLIC_URL: ${PUBLIC_URL:-https://${DOMAIN:-localhost}}
+      TRUST_PROXY: ${TRUST_PROXY-uniquelocal}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # Ablage für Datei-Anhänge (eigenes Volume, Teil der Sicherung)
+      FILES_DIR: /data/files
+    volumes:
+      - files:/data/files
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/readyz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
     depends_on: { migrate: { condition: service_completed_successfully } }
     networks: [internal, edge]
 
+  # TLS mit automatischem Zertifikat. Hinter einem eigenen Reverse Proxy abgeschaltet (PROXY_REPLICAS=0).
   proxy:
+    <<: *hardening
     image: caddy:2-alpine
     restart: unless-stopped
-    ports: ["80:80", "443:443", "443:443/udp"]
+    read_only: true
+    tmpfs: [/tmp, /config]
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 256m
+    pids_limit: 100
+    deploy: { replicas: "${PROXY_REPLICAS:-1}" }
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
     environment:
-      DOMAIN: ${DOMAIN}
+      DOMAIN: ${DOMAIN:-localhost}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      retries: 3
     depends_on: { app: { condition: service_healthy } }
     networks: [edge]
+
+  # Sicherung von Hand: ./nexora backup · Wiederherstellung: ./nexora restore <datei>
+  backup:
+    <<: *backup
+    profiles: [tools]
+    entrypoint: ["bash"]
+    command: ["backup.sh"]
+    environment: *backup-env
+
+  # Optionale tägliche Sicherung (AUTOBACKUP=1 in infra/.env)
+  backup-auto:
+    <<: *backup
+    profiles: [autobackup]
+    restart: unless-stopped
+    init: true
+    entrypoint: ["bash"]
+    command: ["backup-loop.sh"]
+    environment:
+      <<: *backup-env
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+    healthcheck:
+      # ungesund, wenn seit 26 Stunden keine Sicherung entstanden ist
+      test: ["CMD-SHELL", "test -n \"$$(find /backups -name 'nexora-*.dump.gpg' -mmin -1560)\""]
+      interval: 10m
+      start_period: 5m
 
 secrets:
   backup_passphrase: { environment: BACKUP_PASSPHRASE }
@@ -90,4 +191,7 @@ networks:
   edge:
 volumes:
   db:
+    # Für einen PostgreSQL-Hauptversionswechsel: DB_VOLUME_SUFFIX setzt ein neues, leeres Volume ein
+    name: ${COMPOSE_PROJECT_NAME:-nexora}_db${DB_VOLUME_SUFFIX:-}
+  files:
   caddy:

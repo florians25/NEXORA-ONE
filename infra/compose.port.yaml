@@ -1,0 +1,6 @@
+# Für "nur lokal" und "hinter eigenem Reverse Proxy": die Anwendung direkt auf einem Port bereitstellen.
+# ./nexora bindet diese Datei selbst ein (NEXORA_MODE=local oder proxy).
+services:
+  app:
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"

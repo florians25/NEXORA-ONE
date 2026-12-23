@@ -64,3 +64,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: test-results, path: test-results }
+  # Installation, Update, Rückkehr und Sicherung mit echten Containern
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck nexora infra/*.sh infra/test/*.sh
+      - run: infra/test/e2e-install.sh

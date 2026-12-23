@@ -1,0 +1,192 @@
+# Installation und Updates mit Docker
+
+Alles läuft über ein Programm im Projektverzeichnis: `./nexora`. `./nexora help` zeigt alle Befehle.
+
+## Voraussetzungen
+
+- Linux-Server mit [Docker Engine](https://docs.docker.com/engine/install/) und Compose ab 2.20, dazu `git`
+- mindestens 2 GB Arbeitsspeicher (zum Bauen besser 4 GB) und 5 GB freier Speicherplatz
+- der Benutzer darf Docker verwenden (Gruppe `docker` oder `sudo`; immer denselben Weg nehmen)
+- für den Betrieb im Internet: eine Domain, die auf den Server zeigt, offene Ports 80 und 443
+- für personenbezogene Daten: Anbieter in der EU mit AV-Vertrag
+
+## Schnellstart
+
+```bash
+git clone https://github.com/florians25/nexora-one.git
+cd nexora-one
+./nexora install
+```
+
+Die Installation fragt nach Domain, Firmenname und Inhaber, erzeugt alle Passwörter selbst, baut die Anwendung
+(beim ersten Mal mehrere Minuten) und zeigt am Ende einen **Einmal-Link**: öffnen, Passwort setzen, anmelden.
+
+**Danach sofort:** die Datei `infra/.env` an einen sicheren Ort außerhalb des Servers kopieren (Passwortmanager).
+Ohne den darin stehenden Schlüssel und die Passphrase sind Sicherungen nicht lesbar und Zwei-Faktor-Einrichtungen verloren.
+
+Ohne Rückfragen, zum Beispiel:
+
+```bash
+./nexora install --domain nexora.meinefirma.de --tenant-name "Meine Firma" --owner-name "Vorname Nachname" --owner-email chef@meinefirma.de --yes
+```
+
+**Nur ausprobieren** (ohne Domain): `./nexora install --local`, dann <http://localhost:3000>. Von einem anderen
+Rechner aus per SSH-Tunnel: `ssh -L 3000:localhost:3000 benutzer@server`.
+
+Ein zweiter Aufruf von `install` ändert keine Passwörter und löscht nichts.
+
+## TLS-Zertifikat
+
+Mit `--domain` holt der mitgelieferte Proxy (Caddy) das Zertifikat selbst und erneuert es.
+
+**Eigenes Zertifikat:** Datei `infra/Caddyfile.eigen` anlegen:
+
+```
+{$DOMAIN} {
+	tls /certs/fullchain.pem /certs/privkey.pem
+	encode zstd gzip
+	reverse_proxy app:3000
+}
+```
+
+und `infra/compose.override.yaml`:
+
+```yaml
+services:
+  proxy:
+    volumes:
+      - ./Caddyfile.eigen:/etc/caddy/Caddyfile:ro
+      - /etc/nexora-certs:/certs:ro
+```
+
+Die Zertifikatsdateien müssen `root` gehören (der Proxy hat keine Sonderrechte). Danach `./nexora start`.
+
+## Hinter einem vorhandenen Reverse Proxy
+
+```bash
+./nexora install --behind-proxy nexora.meinefirma.de --port 3000
+```
+
+Die Anwendung hört dann nur auf `127.0.0.1:3000`; der mitgelieferte Proxy bleibt aus. Beispiel für nginx
+(TLS richtet Ihr Proxy ein, die Adresse muss `https` sein):
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+Läuft Ihr Proxy auf einem anderen Rechner, in `infra/.env` `APP_BIND` auf die interne Adresse setzen und den Port
+mit der Firewall nur für den Proxy öffnen. Die Anwendung vertraut Proxy-Angaben nur aus privaten Netzen.
+
+## Update
+
+```bash
+./nexora update
+```
+
+Das passiert der Reihe nach: neuen Stand holen, Abbild bauen (die Anwendung läuft so lange weiter), anhalten,
+**sichern**, Datenbank anpassen, starten, Gesundheit prüfen. Eine bestimmte Version: `./nexora update 1.2.0`.
+
+**Wenn etwas schiefgeht**, meldet das Skript, was passiert ist, und legt ein Protokoll in `infra/backups` ab.
+
+| Ende | Bedeutung |
+|---|---|
+| Exit 5 | Die vorherige Version läuft wieder, die Daten sind unverändert. Nichts zu tun. |
+| Exit 6 | Die Datenbank war schon umgestellt. Die Anwendung steht. Der angezeigte Befehl `./nexora restore …` stellt den Stand von vor dem Update her. |
+
+Wer ohne Aufsicht aktualisiert, kann mit `./nexora update --restore-on-failure` das Rückspielen vorab erlauben.
+Eine ältere Anwendung startet nie auf einer neueren Datenbank.
+
+## Zurück zu einem früheren Stand
+
+Hat eine neue Version die Datenbank umgestellt, geht der Weg zurück nur mit der Sicherung von davor.
+**Alles, was seitdem eingegeben wurde, geht dabei verloren.** Jedes Update legt diese Sicherung selbst an.
+
+```bash
+git checkout v1.1.0
+./nexora restore infra/backups/<sicherung-von-vor-dem-update>.dump.gpg --version 1.1.0
+```
+
+Zum normalen Ablauf zurück später mit `git checkout main` und `./nexora update`.
+
+## Sicherung
+
+```bash
+./nexora backup
+./nexora restore infra/backups/nexora-20270101T023000Z.dump.gpg
+```
+
+Je Sicherung entstehen zwei mit AES-256 verschlüsselte Dateien (Datenbank `*.dump.gpg`, Anhänge
+`*.files.tar.gpg`) mit Prüfsummen. Bei der Installation ist die **tägliche Sicherung** eingeschaltet
+(`AUTOBACKUP=1`, `BACKUP_TIME=02:30` in UTC, Aufbewahrung `BACKUP_KEEP_DAYS=30`).
+
+**Sicherungen auf dem Server allein genügen nicht.** Regelmäßig woanders ablegen, zum Beispiel per Cron:
+
+```bash
+30 4 * * * rsync -a /opt/nexora-one/infra/backups/ sicherung@anderer-server:nexora/
+```
+
+Restore mindestens vierteljährlich auf einem Testrechner üben (wie beim Umzug).
+
+## Umzug auf einen neuen Server
+
+1. Auf dem alten Server: `./nexora backup`, dann `./nexora stop`.
+2. Auf dem neuen Server das Projekt in **derselben Version** holen, `infra/.env` und die beiden Sicherungsdateien kopieren.
+3. In der kopierten `infra/.env` die Zeile `NEXORA_VERSION=…` löschen.
+4. `./nexora install --no-tenant`, dann `./nexora restore /pfad/zur/datei.dump.gpg`.
+5. Anmelden, Stichprobe prüfen, DNS umstellen.
+
+## Vorhandene Installation übernehmen (bisher `docker compose` von Hand)
+
+`git pull`, dann einmal `./nexora install`. `infra/.env`, Passwörter und Daten bleiben; vorher wird gesichert.
+Tägliche Sicherung dabei abschalten: `./nexora install --no-autobackup`.
+
+## Fertige Abbilder
+
+Der Standardweg baut auf dem Server. Sobald Versionen veröffentlicht sind (noch ist keine veröffentlicht),
+kann stattdessen ein fertiges Abbild geladen werden:
+
+```bash
+./nexora install --from-registry --version 1.0.0
+./nexora update 1.1.0
+```
+
+## PostgreSQL-Hauptversion wechseln
+
+Nur wenn eine Nexora-Version das verlangt; geprüft ist PostgreSQL 17. Das alte Datenvolume bleibt als Rückweg erhalten.
+
+1. `./nexora backup` und `./nexora stop`
+2. In `infra/.env` `PG_MAJOR=<neu>` und `DB_VOLUME_SUFFIX=_pg<neu>` setzen
+3. `./nexora restore <soeben erstellte Sicherung>`
+
+PostgreSQL 18 erwartet die Daten an einem anderen Ort im Container. Das braucht zusätzlich eine angepasste
+`compose.yaml` und darf nicht allein über `PG_MAJOR` versucht werden.
+
+## Fehlerhilfe
+
+Zuerst `./nexora doctor`, dann `./nexora status` und `./nexora logs app`.
+
+| Meldung oder Problem | Abhilfe |
+|---|---|
+| Docker läuft nicht / keine Berechtigung | `sudo systemctl start docker`; Benutzer in die Gruppe `docker` aufnehmen und neu anmelden |
+| Port 80 oder 443 belegt | anderes Programm beenden oder `--behind-proxy` verwenden |
+| Zertifikat wird nicht ausgestellt | DNS zeigt auf den Server? Ports 80/443 von außen offen? `./nexora logs proxy` |
+| Bauen bricht ab (Speicher) | Swap einrichten oder mehr RAM; `docker image prune` schafft Platz |
+| „Datenbank ist neuer als diese Anwendung“ | `./nexora update` oder passende Sicherung zurückspielen |
+| Zugang verloren | `./nexora admin reset-access --email chef@meinefirma.de` |
+| „Volume existiert, aber infra/.env fehlt“ | die gesicherte `infra/.env` zurückkopieren |
+
+## Entfernen
+
+`./nexora uninstall` entfernt die Dienste, Daten bleiben. Endgültig löschen nur mit
+`./nexora uninstall --delete-data --confirm LOESCHEN` (Sicherungen und `infra/.env` bleiben liegen).
+
+## Überwachung
+
+`/healthz` (Prozess läuft) und `/readyz` (Datenbank erreichbar und migriert) von außen überwachen. Die installierte
+Version steht in `./nexora version` und angemeldet unter Benutzermenü → „Über Nexora One“. Die Anwendung fragt
+nicht selbst nach Updates und meldet nichts an den Hersteller.

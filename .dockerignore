@@ -1,9 +1,13 @@
 **/node_modules
 **/dist
 .git
+.claude
 .env*
-infra/.env
+infra/.env*
 infra/secrets
-test-results
-docs
 infra/backups
+infra/test
+test-results
+playwright-report
+docs
+**/*.dump.gpg

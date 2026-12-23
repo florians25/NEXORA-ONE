@@ -73,6 +73,12 @@ export default class Main extends BaseController {
 		(await (this.menu ??= this.loadFragment({ name: "nexora.web.fragment.UserMenu" }) as Promise<Menu>)).openBy(button);
 	}
 	onProfile() { this.router().navTo("profile"); }
+	async onAbout() {
+		await this.run(async () => {
+			this.setJson("about", await request<object>("GET", "/api/v1/version"));
+			await this.openDialog("About");
+		});
+	}
 	async onSwitchTenant(event: MenuItem$PressEvent) {
 		const id = event.getSource().getBindingContext("session")!.getProperty("id") as string;
 		if (id !== this.session().tenant.id && (await this.run(() => request("POST", "/api/v1/auth/switch-tenant", { tenantId: id })))) window.location.assign("/");
