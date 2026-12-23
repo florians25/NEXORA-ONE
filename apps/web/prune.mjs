@@ -1,9 +1,9 @@
-// Entfernt Entwicklungsdateien und ungenutzte Themes aus dem Auslieferungspaket.
+// Entfernt Entwicklungsdateien und ungenutzte Themes aus einem Auslieferungspaket (Vorgabe: ./dist).
 import { readdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const KEEP_THEMES = new Set(["base", "sap_horizon", "sap_horizon_dark", "sap_horizon_hcb", "sap_horizon_hcw"]);
-const root = join(import.meta.dirname, "dist");
+const root = resolve(process.argv[2] ?? "dist");
 await rm(join(root, "test-resources"), { recursive: true, force: true });
 async function walk(dir) {
   await Promise.all((await readdir(dir, { withFileTypes: true })).map(async (entry) => {
@@ -12,7 +12,7 @@ async function walk(dir) {
       if (dir.endsWith("/themes") && !KEEP_THEMES.has(entry.name)) return rm(path, { recursive: true });
       return walk(path);
     }
-    if (/-dbg(\.\w+)*\.js$|\.map$|\.less$|\.source\.less$/.test(entry.name)) await rm(path);
+    if (/-dbg(\.\w+)*\.js$|\.map$|\.less$|\.source\.less$|\.ts$/.test(entry.name)) await rm(path);
   }));
 }
 await walk(root);

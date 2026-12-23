@@ -46,6 +46,7 @@ jobs:
       MIGRATION_DATABASE_URL: postgres://nexora_owner:owner@127.0.0.1:5432/nexora
       PUBLIC_URL: http://localhost:3000
       WEB_DIST: apps/web/dist
+      PORTAL_DIST: apps/portal/dist
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

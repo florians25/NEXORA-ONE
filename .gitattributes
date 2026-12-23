@@ -1,5 +1,6 @@
 # Texte mehrerer Module zusammenführen; i18n.test.ts prüft auf doppelte Schlüssel
 apps/web/webapp/i18n/*.properties merge=union
+apps/portal/webapp/i18n/*.properties merge=union
 # Skripte laufen unter Linux
 nexora text eol=lf
 *.sh text eol=lf

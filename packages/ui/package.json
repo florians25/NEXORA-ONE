@@ -1,0 +1,10 @@
+{
+  "name": "@nexora/ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Gemeinsame OpenUI5-Bibliothek für apps/web und apps/portal",
+  "scripts": {
+    "lint": "ui5lint",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

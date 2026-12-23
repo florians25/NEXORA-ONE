@@ -1,5 +1,8 @@
 import { resolve } from "node:path";
 
+/** Adresse im Portal für Kunden. Beide Oberflächen laufen unter derselben Herkunft und teilen die Sitzung. */
+export const portalUrl = (config: Pick<Config, "publicUrl">, route: string) => new URL(`/portal/#/${route}`, config.publicUrl).href;
+
 /** Relative Pfade in .env beziehen sich auf das Repository, nicht auf das Arbeitsverzeichnis. */
 const REPO_ROOT = resolve(import.meta.dirname, "../../..");
 
@@ -12,6 +15,8 @@ export interface Config {
   /** Adressen des Reverse-Proxys, z. B. "uniquelocal" oder CIDR; false = X-Forwarded-For ignorieren */
   trustProxy: string | false;
   webDist: string | undefined;
+  /** Kundenportal unter /portal/; braucht webDist, weil OpenUI5 nur dort liegt */
+  portalDist?: string | undefined;
   logLevel: string;
   /** Hintergrundaufgaben in diesem Prozess ausführen */
   worker?: boolean;
@@ -49,6 +54,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     port: Number(env.PORT ?? 3000),
     trustProxy: env.TRUST_PROXY || false,
     webDist: env.WEB_DIST ? resolve(REPO_ROOT, env.WEB_DIST) : undefined,
+    portalDist: env.PORTAL_DIST ? resolve(REPO_ROOT, env.PORTAL_DIST) : undefined,
     logLevel: env.LOG_LEVEL ?? "info",
     worker: env.WORKER !== "off",
     mailPrivateHosts: env.MAIL_PRIVATE_HOSTS === "true",

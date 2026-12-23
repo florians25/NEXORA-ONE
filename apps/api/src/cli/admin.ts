@@ -14,7 +14,7 @@ const { positionals, values } = parseArgs({
   allowPositionals: true, options: { name: { type: "string" }, email: { type: "string" }, user: { type: "string" } },
 });
 const publicUrl = process.env.PUBLIC_URL ?? "http://localhost:3000";
-const link = (token: string) => console.log(`Einmal-Link (72 Stunden gültig):\n${new URL(`/#/invite/${token}`, publicUrl).href}`);
+const link = (token: string, external = false) => console.log(`Einmal-Link (72 Stunden gültig):\n${new URL(`${external ? "/portal" : ""}/#/invite/${token}`, publicUrl).href}`);
 const email = values.email?.trim().toLowerCase() ?? "";
 
 if (positionals[0] === "create-tenant" && values.name && isEmail(email)) {
@@ -30,13 +30,13 @@ if (positionals[0] === "create-tenant" && values.name && isEmail(email)) {
   });
 } else if (positionals[0] === "reset-access" && email) {
   await asOwner(process.env.MIGRATION_DATABASE_URL, async (c) => {
-    const { rows } = await c.query("SELECT u.id, m.tenant_id FROM app_user u JOIN membership m ON m.user_id = u.id WHERE u.email = $1", [email]);
+    const { rows } = await c.query("SELECT u.id, m.tenant_id, m.partner_id FROM app_user u JOIN membership m ON m.user_id = u.id WHERE u.email = $1", [email]);
     if (!rows[0]) throw new Error("Benutzer nicht gefunden");
     await c.query("UPDATE app_user SET totp_enabled = false, totp_secret = NULL WHERE id = $1", [rows[0].id]);
     await c.query("DELETE FROM recovery_code WHERE user_id = $1", [rows[0].id]);
     await c.query("DELETE FROM app_session WHERE user_id = $1", [rows[0].id]);
     for (const r of rows) await audit(c, r.tenant_id, null, "access_reset", "app_user", r.id);
-    link(await issueInvite(c, rows[0].id, rows[0].tenant_id));
+    link(await issueInvite(c, rows[0].id, rows[0].tenant_id), rows.every((r) => r.partner_id !== null));
   });
 } else {
   console.error(USAGE);

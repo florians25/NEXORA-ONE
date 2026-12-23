@@ -1,0 +1,16 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["@openui5/types"],
+    "skipLibCheck": true,
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "paths": { "nexora/ui/*": ["./src/nexora/ui/*"] }
+  },
+  "include": ["src"]
+}

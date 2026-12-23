@@ -17,6 +17,7 @@ import { importPlugin } from "./modules/import.ts";
 import { knowledgePlugin } from "./modules/knowledge.ts";
 import { model } from "./modules/model.ts";
 import { ordersPlugin } from "./modules/orders.ts";
+import { portalPlugin } from "./modules/portal.ts";
 import { reportsPlugin } from "./modules/reports.ts";
 import { schedulingPlugin } from "./modules/scheduling.ts";
 import { serviceDeskPlugin } from "./modules/service-desk.ts";
@@ -102,11 +103,19 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(odataPlugin, { db, model });
   await app.register(importPlugin, { db, model });
   await app.register(communicationPlugin, { db, config, model });
+  await app.register(portalPlugin, { db, config });
 
   if (config.webDist) {
     await app.register(staticFiles, { root: config.webDist, serve: false, cacheControl: false });
-    app.get("/*", { config: { public: true, rateLimit: false }, logLevel: "warn", schema: { hide: true } }, (req, reply) =>
-      reply.header("cache-control", "no-cache").sendFile((req.params as { "*": string })["*"] || "index.html"));
+    const page = { config: { public: true, rateLimit: false as const }, logLevel: "warn" as const, schema: { hide: true } };
+    const file = (req: { params: unknown }) => (req.params as { "*": string })["*"] || "index.html";
+    app.get("/*", page, (req, reply) => reply.header("cache-control", "no-cache").sendFile(file(req)));
+    const { portalDist } = config;
+    if (portalDist) {
+      // Nur die Dateien des Portals; OpenUI5 und nexora.ui kommen für beide Oberflächen aus /resources
+      app.get("/portal", page, (_req, reply) => reply.redirect("/portal/", 308));
+      app.get("/portal/*", page, (req, reply) => reply.header("cache-control", "no-cache").sendFile(file(req), portalDist));
+    }
   }
   app.setNotFoundHandler(() => { throw new AppError(404, "NOT_FOUND"); });
   return app;
