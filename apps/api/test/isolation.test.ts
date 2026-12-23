@@ -97,3 +97,11 @@ test("Audit-Log: Änderungen werden erfasst und sind nicht veränderbar", async 
   await expect(sys.owner.query("DELETE FROM audit_event")).rejects.toThrow(/append-only/);
   await expect(sys.db.pool.query("INSERT INTO audit_event (tenant_id, action, entity) SELECT id,'x','x' FROM tenant")).rejects.toThrow(/permission denied/);
 });
+
+test("CMDB: Geräte, Beziehungen und Vorgangsbezüge sind für andere Mandanten unsichtbar", async () => {
+  for (const set of ["ConfigurationItems", "CiRelations", "TicketItems"]) {
+    expect([set, (await sued.get(`${O}/${set}`)).body.value]).toEqual([set, []]);
+    const [own] = (await nord.get(`${O}/${set}?$top=1`)).body.value;
+    expect([set, (await sued.get(`${O}/${set}(${own.ID})`)).status]).toEqual([set, 404]);
+  }
+});

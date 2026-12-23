@@ -1,0 +1,46 @@
+<mvc:View controllerName="nexora.web.controller.Assets" displayBlock="true" height="100%" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:dependents><core:CommandExecution command="Create" execute=".onCreate" enabled="{= !!${session>/can/ci_write} }"/></f:dependents>
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>assets}" level="H1"/></f:heading>
+				<f:actions><Button id="create" text="{i18n>createAsset}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/ci_write} }"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+					<VBox><Label text="{i18n>search}" labelFor="search"/><SearchField id="search" value="{filter>/q}" search=".onSearch" width="18rem"/></VBox>
+					<VBox><Label text="{i18n>assetType}" labelFor="type"/><Select id="type" selectedKey="{filter>/type}" change=".onFilterChange"><core:Item key="all" text="{i18n>status.all}"/><core:Item key="workstation" text="{i18n>ciType.workstation}"/><core:Item key="server" text="{i18n>ciType.server}"/><core:Item key="vm" text="{i18n>ciType.vm}"/><core:Item key="network" text="{i18n>ciType.network}"/><core:Item key="printer" text="{i18n>ciType.printer}"/><core:Item key="mobile" text="{i18n>ciType.mobile}"/><core:Item key="cloud_service" text="{i18n>ciType.cloud_service}"/><core:Item key="domain" text="{i18n>ciType.domain}"/><core:Item key="certificate" text="{i18n>ciType.certificate}"/><core:Item key="software" text="{i18n>ciType.software}"/><core:Item key="service" text="{i18n>ciType.service}"/><core:Item key="other" text="{i18n>ciType.other}"/></Select></VBox>
+					<VBox><Label text="{i18n>status}" labelFor="status"/><Select id="status" selectedKey="{filter>/status}" change=".onFilterChange"><core:Item key="all" text="{i18n>status.all}"/><core:Item key="planned" text="{i18n>status.planned}"/><core:Item key="active" text="{i18n>status.active}"/><core:Item key="in_repair" text="{i18n>status.in_repair}"/><core:Item key="retired" text="{i18n>status.retired}"/></Select></VBox>
+					<CheckBox id="expiring" text="{i18n>expiringSoon}" selected="{filter>/expiring}" select=".onFilterChange"/>
+					<Button text="{i18n>resetFilter}" type="Transparent" press=".onResetFilter"/>
+				</FlexBox>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>noAssets}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/ConfigurationItems', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="tableTitle" text="{i18n>assets} ({filter>/count})" level="H2"/></Toolbar></headerToolbar>
+				<columns>
+					<Column importance="High"><Text text="{i18n>name}"/></Column>
+					<Column importance="Medium"><Text text="{i18n>assetType}"/></Column>
+					<Column importance="Medium"><Text text="{i18n>partner}"/></Column>
+					<Column importance="Low"><Text text="{i18n>expiresOn}"/></Column>
+					<Column importance="Low"><Text text="{i18n>warrantyUntil}"/></Column>
+					<Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<ObjectIdentifier title="{Name}" text="{Number}"/>
+						<Text text="{path: 'Type', formatter: '.formatter.ciType'}"/>
+						<Text text="{Partner/Name}"/>
+						<Text text="{path: 'ExpiresOn', targetType: 'any', formatter: '.formatter.day'}"/>
+						<Text text="{path: 'WarrantyUntil', targetType: 'any', formatter: '.formatter.day'}"/>
+						<ObjectStatus text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.ciState'}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -1108,6 +1108,72 @@
           }
         }
       }
+    },
+    "/api/v1/configuration-items/{id}/impact": {
+      "get": {
+        "summary": "Direkt und indirekt abhängige Geräte",
+        "tags": [
+          "cmdb"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/configuration-items/duplicates": {
+      "get": {
+        "summary": "Hinweis auf Geräte mit gleicher Seriennummer (keine Sperre)",
+        "tags": [
+          "cmdb"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "serialNumber",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "manufacturer",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "excludeId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
     }
   },
   "security": [

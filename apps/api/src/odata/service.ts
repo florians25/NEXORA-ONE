@@ -1,6 +1,6 @@
 import type { Client, Database, Principal } from "../db.ts";
 import { AppError, assertValid, errorBody, toAppError, type Lang } from "../errors.ts";
-import type { Issue } from "@nexora/domain";
+import { isIsoDate, type Issue } from "@nexora/domain";
 import { toCsdl, type EntitySet, type Model, type Property, type Row } from "./edm.ts";
 import { filterToSql } from "./filter.ts";
 
@@ -24,6 +24,9 @@ export interface ODataResponse {
 const bad = (hint: string) => new AppError(400, "BAD_REQUEST", { hint });
 const JSON_TYPE = "application/json;odata.metadata=minimal;IEEE754Compatible=true;charset=utf-8";
 const PLAIN_JSON_TYPE = "application/json;odata.metadata=minimal;charset=utf-8";
+
+/** Dezimal- und Datumswerte als Zeichenkette lesen: keine Fließkommazahlen, keine Zeitzonenverschiebung. */
+const asText = (prop: Property) => (prop.type === "Edm.Decimal" || prop.type === "Edm.Date" ? "::text" : "");
 
 /** Textspalten immer als text, damit char(2) und jsonb sich wie Edm.String verhalten. */
 const sqlColumn = (prop: Property) => `t."${prop.column}"${prop.type === "Edm.String" ? "::text" : ""}`;
@@ -326,7 +329,7 @@ export class ODataService {
     const helpers = [...q.expand.keys()].map((n) => set.navigations[n]!.local).filter((n) => !wanted.has(n));
     const columns = [...wanted, ...helpers].map((n) => {
       const prop = set.properties[n]!;
-      return `${sqlColumn(prop)}${prop.type === "Edm.Decimal" ? "::text" : ""} AS "${n}"`;
+      return `${sqlColumn(prop)}${asText(prop)} AS "${n}"`;
     });
     if (set.versioned) columns.push(`t.version AS "@version"`);
     const params = new Params();
@@ -361,7 +364,7 @@ export class ODataService {
   /** Vollständiger Datensatz für Schreibvorgänge und Navigation, ohne Feldrechte – nie direkt ausliefern. */
   private async fetchOne(c: Client, set: EntitySet, scope: Row, lock = false): Promise<Row> {
     const params = new Params();
-    const columns = Object.entries(set.properties).map(([n, prop]) => `${sqlColumn(prop)} AS "${n}"`);
+    const columns = Object.entries(set.properties).map(([n, prop]) => `${sqlColumn(prop)}${asText(prop)} AS "${n}"`);
     if (set.versioned) columns.push("t.version");
     const { rows } = await c.query<Row>(
       `SELECT ${columns.join(", ")} FROM "${set.table}" t WHERE ${this.where(set, scope, null, null, params)}${lock ? " FOR UPDATE" : ""}`, params.values);
@@ -392,6 +395,7 @@ export class ODataService {
         "Edm.Int64": /^-?\d{1,18}$/.test(String(value)),
         "Edm.Decimal": /^-?\d{1,13}(\.\d{1,6})?$/.test(String(value)),
         "Edm.DateTimeOffset": typeof value === "string" && !Number.isNaN(Date.parse(value)),
+        "Edm.Date": isIsoDate(value),
       }[prop.type];
       if (!ok || (typeof value === "string" && value.includes("\0"))) issues.push({ field: name, code: "INVALID_VALUE" });
       else if (prop.type === "Edm.String" && prop.maxLength && (value as string).length > prop.maxLength) issues.push({ field: name, code: "TOO_LONG" });

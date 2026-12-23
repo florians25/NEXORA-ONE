@@ -57,9 +57,20 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
   for (const p of PARTNERS) ids.push(await create(principals.nord, p));
   const other = await create(principals.sued, { Name: "Autohaus Bergblick GmbH", IsCustomer: true, Sites: [site("Talstraße 9", "87435", "Kempten", "DE-BY")] });
   const ticket = (body: object) => create(principals.nord, body, "Tickets");
-  await ticket({ Type: "incident", PartnerID: ids[0], Title: "Kasse in der Filiale druckt keine Bons", Description: "Seit heute Morgen bleibt der Bondrucker stumm.", Impact: 2, Urgency: 1 });
+  const cashRegister = await ticket({ Type: "incident", PartnerID: ids[0], Title: "Kasse in der Filiale druckt keine Bons", Description: "Seit heute Morgen bleibt der Bondrucker stumm.", Impact: 2, Urgency: 1 });
   await ticket({ Type: "request", PartnerID: ids[0], Title: "Notebook für neue Mitarbeiterin", Description: "Arbeitsbeginn zum Monatsersten, bitte mit Office einrichten." });
   await ticket({ Type: "incident", PartnerID: ids[1], Title: "Zugriff auf Aktenordner langsam", Description: "Das Öffnen großer Akten dauert mehrere Minuten.", Impact: 2, Urgency: 2 });
+  const ci = (body: object) => create(principals.nord, { PartnerID: ids[0], ...body }, "ConfigurationItems");
+  const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  const server = await ci({ Name: "Warenwirtschaftsserver", Type: "server", Manufacturer: "Dell", Model: "PowerEdge T150", SerialNumber: "DL-7Q2K9", Criticality: 1, WarrantyUntil: inDays(400), Notes: "Steht im Büro hinter der Backstube.", SecretReference: "Tresor: Lindental / Server / Administrator" });
+  const vm = await ci({ Name: "Kassen-VM", Type: "vm", Criticality: 1 });
+  const till = await ci({ Name: "Kasse Filiale Potsdam", Type: "workstation", InventoryNumber: "BL-0007" });
+  await ci({ Name: "Router Hauptsitz", Type: "network", Manufacturer: "AVM", Model: "FRITZ!Box 7590", Criticality: 1 });
+  await ci({ Name: "lindental.example", Type: "domain", ExpiresOn: inDays(30) });
+  const relate = (SourceID: string, TargetID: string, Kind: string) => create(principals.nord, { SourceID, TargetID, Kind }, "CiRelations");
+  await relate(vm, server, "runs_on");
+  await relate(till, vm, "depends_on");
+  await create(principals.nord, { TicketID: cashRegister, CiID: till }, "TicketItems");
   await create(principals.sued, { Type: "incident", PartnerID: other, Title: "WLAN in der Werkstatt fällt aus", Description: "Mehrmals täglich keine Verbindung." }, "Tickets");
   await db.pool.end();
 

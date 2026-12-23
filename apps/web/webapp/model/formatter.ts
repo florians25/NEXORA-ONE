@@ -1,6 +1,7 @@
 import type Controller from "sap/ui/core/mvc/Controller";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
+import DateFormat from "sap/ui/core/format/DateFormat";
 import { ValueState } from "sap/ui/core/library";
 
 const bundle = (c: Controller) => (c.getOwnerComponent()!.getModel("i18n") as ResourceModel).getResourceBundle() as ResourceBundle;
@@ -28,6 +29,13 @@ export default {
 	siteUse(this: Controller, primary: boolean, billing: boolean, delivery: boolean) {
 		return [primary && "primary", billing && "billing", delivery && "delivery"].filter(Boolean).map((r) => lookup(this, "siteUse.", r as string)).join(", ");
 	},
+	ciType(this: Controller, type: string | null) { return type ? lookup(this, "ciType.", type) : ""; },
+	ciKind(this: Controller, kind: string | null) { return kind ? lookup(this, "kind.", kind) : ""; },
+	ciKindReverse(this: Controller, kind: string | null) { return kind ? lookup(this, "kindReverse.", kind) : ""; },
+	ciState(status: string | null) { return status === "active" ? ValueState.Success : status === "in_repair" ? ValueState.Warning : ValueState.None; },
+	criticality(this: Controller, value: number | null) { return value ? lookup(this, "criticality.", String(value)) : ""; },
+	/** Kalendertag YYYY-MM-DD in der Sprache der Oberfläche */
+	day(value: string | null) { return value ? DateFormat.getDateInstance({ style: "medium", UTC: true }).format(new Date(`${value}T00:00:00Z`)) : "–"; },
 	fullName: (first: string, last: string) => [first, last].filter(Boolean).join(" "),
 	auditAction(this: Controller, action: string | null) { return action ? lookup(this, "action.", action) : ""; },
 	auditEntity(this: Controller, entity: string | null) { return entity ? lookup(this, "entity.", entity) : ""; },
@@ -36,7 +44,8 @@ export default {
 			.filter(([k, v]) => !k.endsWith("_id") && (action === "update" || ![null, undefined, "", false].includes((v.new ?? v.old) as never)));
 		return entries.map(([k, v]) => {
 			const label = lookup(this, "col.", k);
-			const value = (raw: unknown) => ((k === "status" || k === "kind") && raw ? lookup(this, `${k}.`, raw as string) : show(raw, this));
+			const value = (raw: unknown) => ((k === "status" || k === "kind") && raw ? lookup(this, `${k}.`, raw as string)
+				: k === "type" && raw ? lookup(this, "ciType.", raw as string) : show(raw, this));
 			return action === "update" ? `${label}: ${value(v.old)} → ${value(v.new)}` : `${label}: ${value(v.new ?? v.old)}`;
 		}).join("\n");
 	}

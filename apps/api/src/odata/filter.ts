@@ -1,3 +1,4 @@
+import { isIsoDate } from "@nexora/domain";
 import { AppError } from "../errors.ts";
 import type { EdmType } from "./edm.ts";
 
@@ -36,7 +37,7 @@ export interface SqlContext {
 
 const CASTS: Record<EdmType, string> = {
   "Edm.Guid": "uuid", "Edm.String": "text", "Edm.Int32": "integer", "Edm.Int64": "bigint",
-  "Edm.Decimal": "numeric", "Edm.Boolean": "boolean", "Edm.DateTimeOffset": "timestamptz",
+  "Edm.Decimal": "numeric", "Edm.Boolean": "boolean", "Edm.DateTimeOffset": "timestamptz", "Edm.Date": "date",
 };
 const COMPARE: Record<string, string> = { eq: "=", ne: "<>", lt: "<", le: "<=", gt: ">", ge: ">=" };
 type Operand = { sql: string; type: EdmType | "null" | "literal"; raw?: string; kind?: Token["kind"] };
@@ -131,7 +132,7 @@ export function filterToSql(input: string, ctx: SqlContext): string {
       return o.sql;
     }
     const ok = {
-      "Edm.String": o.kind === "string", "Edm.Guid": o.kind === "guid", "Edm.DateTimeOffset": o.kind === "date", "Edm.Boolean": false,
+      "Edm.String": o.kind === "string", "Edm.Guid": o.kind === "guid", "Edm.DateTimeOffset": o.kind === "date", "Edm.Boolean": false, "Edm.Date": o.kind === "date" && isIsoDate(o.raw),
       "Edm.Int32": o.kind === "number", "Edm.Int64": o.kind === "number", "Edm.Decimal": o.kind === "number",
     }[type];
     if (!ok) throw bad("Wert passt nicht zum Datentyp der Eigenschaft");

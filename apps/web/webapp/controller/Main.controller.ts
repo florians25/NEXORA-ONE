@@ -27,7 +27,7 @@ export default class Main extends BaseController {
 		page.setSideExpanded(!narrow.matches);
 		this.router().attachRouteMatched((event: Router$RouteMatchedEvent) => {
 			const route = event.getParameter("name");
-			(this.byId("sideNav") as SideNavigation).setSelectedKey(route === "partner" ? "partners" : route === "profile" ? "" : route!);
+			(this.byId("sideNav") as SideNavigation).setSelectedKey(route === "partner" ? "partners" : route === "asset" ? "assets" : route === "profile" ? "" : route!);
 			if (narrow.matches) page.setSideExpanded(false);
 		});
 	}

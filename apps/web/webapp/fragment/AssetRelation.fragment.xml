@@ -1,0 +1,12 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="relationDialog" title="{i18n>addRelation}" contentWidth="30rem">
+		<content>
+			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12">
+				<Label text="{i18n>relationKind}"/><Select selectedKey="{relation>/Kind}" app:field="Kind"><core:Item key="depends_on" text="{i18n>kind.depends_on}"/><core:Item key="runs_on" text="{i18n>kind.runs_on}"/><core:Item key="connected_to" text="{i18n>kind.connected_to}"/></Select>
+				<Label text="{i18n>relationTarget}" required="true"/><ComboBox selectedKey="{relation>/TargetID}" app:field="TargetID" items="{path: 'relation>/targets', templateShareable: false}"><core:Item key="{relation>ID}" text="{relation>Name} ({relation>Number})"/></ComboBox>
+			</form:SimpleForm>
+		</content>
+		<beginButton><Button id="saveRelation" text="{i18n>save}" type="Emphasized" press=".onSaveRelation"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

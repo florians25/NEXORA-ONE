@@ -1,0 +1,69 @@
+<mvc:View controllerName="nexora.web.controller.Asset" displayBlock="true" height="100%" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageLayout id="page" visible="{ui>/found}" upperCaseAnchorBar="false" useIconTabBar="false">
+		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>assets}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{Name}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/ci_write} }"/></uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<FlexBox wrap="Wrap" class="nxTiles">
+				<ObjectAttribute title="{i18n>number}" text="{Number}"/>
+				<ObjectAttribute title="{i18n>partner}" text="{Partner/Name}"/>
+				<ObjectStatus title="{i18n>status}" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.ciState'}"/>
+			</FlexBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>masterData}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<form:SimpleForm class="nxForm" editable="false" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2" singleContainerFullSize="false">
+					<core:Title text="{i18n>general}"/>
+					<Label text="{i18n>assetType}"/><Text text="{path: 'Type', formatter: '.formatter.ciType'}"/>
+					<Label text="{i18n>criticality}"/><Text text="{path: 'Criticality', targetType: 'any', formatter: '.formatter.criticality'}"/>
+					<Label text="{i18n>site}"/><Text text="{Site/Name}"/>
+					<Label text="{i18n>contact}"/><Text text="{Contact/FirstName} {Contact/LastName}"/>
+					<core:Title text="{i18n>hardware}"/>
+					<Label text="{i18n>manufacturer}"/><Text text="{Manufacturer}"/>
+					<Label text="{i18n>assetModel}"/><Text text="{Model}"/>
+					<Label text="{i18n>serialNumber}"/><Text text="{SerialNumber}"/>
+					<Label text="{i18n>inventoryNumber}"/><Text text="{InventoryNumber}"/>
+					<core:Title text="{i18n>validity}"/>
+					<Label text="{i18n>warrantyUntil}"/><Text text="{path: 'WarrantyUntil', targetType: 'any', formatter: '.formatter.day'}"/>
+					<Label text="{i18n>expiresOn}"/><Text text="{path: 'ExpiresOn', targetType: 'any', formatter: '.formatter.day'}"/>
+				</form:SimpleForm>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>relations}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<Table id="relations" autoPopinMode="true" growing="true" noDataText="{i18n>noRelations}" items="{path: 'Relations', parameters: {$$ownRequest: true}, templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>relationsOut}" level="H3"/><ToolbarSpacer/><Button id="addRelation" text="{i18n>addRelation}" type="Transparent" press=".onAddRelation" visible="{= !!${session>/can/ci_write} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>relationKind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column hAlign="End" width="4rem"><Text text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpenRelated">
+						<Text text="{path: 'Kind', formatter: '.formatter.ciKind'}"/>
+						<ObjectIdentifier title="{Target/Name}" text="{Target/Number}"/>
+						<Text text="{path: 'Target/Type', formatter: '.formatter.ciType'}"/>
+						<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>removeRelation}" press=".onRemoveRelation" visible="{= !!${session>/can/ci_write} }"/>
+						<customData><core:CustomData key="ref" value="{Target/ID}"/></customData>
+					</ColumnListItem></items>
+				</Table>
+				<Table id="dependents" autoPopinMode="true" growing="true" noDataText="{i18n>noRelations}" items="{path: 'Dependents', parameters: {$$ownRequest: true}, templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>relationsIn}" level="H3"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>relationKind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column hAlign="End" width="4rem"><Text text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpenRelated">
+						<Text text="{path: 'Kind', formatter: '.formatter.ciKindReverse'}"/>
+						<ObjectIdentifier title="{Source/Name}" text="{Source/Number}"/>
+						<Text text="{path: 'Source/Type', formatter: '.formatter.ciType'}"/>
+						<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>removeRelation}" press=".onRemoveRelation" visible="{= !!${session>/can/ci_write} }"/>
+						<customData><core:CustomData key="ref" value="{Source/ID}"/></customData>
+					</ColumnListItem></items>
+				</Table>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>impact}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<Text text="{i18n>impactHint}" class="sapUiSmallMarginBottom"/>
+				<List id="impact" noDataText="{i18n>noImpact}" items="{path: 'impact>/value', templateShareable: false}">
+					<StandardListItem type="Navigation" press=".onOpenImpact" title="{impact>name}" description="{impact>number}" info="{i18n>impactLevel} {impact>depth}"/>
+				</List>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<IllustratedMessage visible="{= !${ui>/found} }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

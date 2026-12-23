@@ -1,7 +1,7 @@
 import type { Issue } from "@nexora/domain";
 import type { Client, Principal } from "../db.ts";
 
-export type EdmType = "Edm.Guid" | "Edm.String" | "Edm.Int32" | "Edm.Int64" | "Edm.Decimal" | "Edm.Boolean" | "Edm.DateTimeOffset";
+export type EdmType = "Edm.Guid" | "Edm.String" | "Edm.Int32" | "Edm.Int64" | "Edm.Decimal" | "Edm.Boolean" | "Edm.DateTimeOffset" | "Edm.Date";
 
 export interface Property {
   /** SQL-Spalte */
