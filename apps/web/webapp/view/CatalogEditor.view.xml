@@ -1,0 +1,95 @@
+<mvc:View controllerName="nexora.web.controller.CatalogEditor" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:l="sap.ui.layout" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" busy="{m>/loading}">
+		<f:dependents><core:CommandExecution command="Save" execute=".onSave"/></f:dependents>
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:breadcrumbs><Breadcrumbs><Link text="{i18n>cat.title}" press=".onCatalog"/><Link text="{i18n>cat.manage}" press=".onBack"/></Breadcrumbs></f:breadcrumbs>
+				<f:heading><Title text="{= ${m>/id} ? ${m>/name} : ${i18n>cat.newService} }" level="H1" wrapping="true"/></f:heading>
+				<f:actions><Button id="saveService" text="{i18n>save}" type="Emphasized" press=".onSave"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:content>
+			<IconTabBar id="tabs" expandable="false" selectedKey="{m>/tab}" select=".onTab">
+				<items>
+					<IconTabFilter key="general" text="{i18n>general}">
+						<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsL="2" columnsXL="2" columnsM="1">
+							<core:Title text="{i18n>cat.service}"/>
+							<Label text="{i18n>cat.name}" required="true"/><Input id="name" value="{m>/name}" app:field="name" maxLength="150"/>
+							<Label text="{i18n>cat.summary}"/><Input id="summary" value="{m>/summary}" maxLength="300"/>
+							<Label text="{i18n>description}"/><TextArea id="description" value="{m>/description}" rows="5" width="100%" maxLength="10000"/>
+							<Label text="{i18n>category}"/><Select id="category" selectedKey="{m>/categoryId}" items="{path: 'm>/categories', templateShareable: false}"><core:Item key="{m>id}" text="{m>name}"/></Select>
+							<Label text="{i18n>cat.icon}"/><Select id="icon" selectedKey="{m>/icon}" items="{path: 'm>/icons', templateShareable: false}"><core:ListItem key="{m>key}" text="{m>text}" icon="{m>key}"/></Select>
+							<core:Title text="{i18n>cat.conditions}"/>
+							<Label text="{i18n>kb.active}"/><CheckBox id="active" text="{i18n>cat.activeHint}" selected="{m>/active}" wrapping="true"/>
+							<Label text="{i18n>kb.visibilityLabel}"/><Select id="visibility" selectedKey="{m>/visibility}"><core:Item key="internal" text="{i18n>kb.visibility.internal}"/><core:Item key="customers" text="{i18n>kb.visibility.customers}"/><core:Item key="selected" text="{i18n>kb.visibility.selected}"/></Select>
+							<Label text="{i18n>kb.audience}" visible="{= ${m>/visibility} === 'selected' }"/>
+							<MultiComboBox id="audience" visible="{= ${m>/visibility} === 'selected' }" selectedKeys="{m>/partnerIds}" items="{path: 'm>/customers', templateShareable: false}"><core:Item key="{m>ID}" text="{m>Name}"/></MultiComboBox>
+							<Label text="{i18n>cat.durationDays}"/><Input id="duration" value="{m>/durationDays}" app:field="durationDays" type="Number"/>
+							<Label text="{i18n>cat.priceAmount}"/><Input id="price" value="{m>/price}" app:field="price" placeholder="149.00"/>
+							<Label text="{i18n>cat.priceNote}"/><Input id="priceNote" value="{m>/priceNote}" maxLength="200"/>
+							<Label text="{i18n>cat.priceVisibility}"/><CheckBox id="pricePublic" text="{i18n>cat.pricePublic}" selected="{m>/pricePublic}" wrapping="true"/>
+							<Label text="{i18n>approval}"/><CheckBox id="approvalInternal" text="{i18n>cat.approvalInternal}" selected="{m>/approvalInternal}"/>
+							<CheckBox id="approvalCustomer" text="{i18n>cat.approvalCustomer}" selected="{m>/approvalCustomer}"/>
+						</form:SimpleForm>
+					</IconTabFilter>
+					<IconTabFilter key="form" text="{i18n>cat.orderForm}" count="{= ${m>/form}.length }">
+						<l:Grid defaultSpan="XL8 L7 M12 S12" hSpacing="1" vSpacing="1">
+							<VBox renderType="Bare" class="nxStack">
+								<List id="formFields" noDataText="{i18n>cat.noFields}" items="{path: 'm>/form', templateShareable: false}">
+									<CustomListItem>
+										<VBox class="sapUiSmallMargin" renderType="Bare">
+											<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+												<VBox><Label text="{i18n>cat.fieldLabel}" required="true"/><Input value="{m>label}" maxLength="150" change=".onFormChange" ariaLabelledBy="lblField"/></VBox>
+												<VBox><Label text="{i18n>cat.fieldType}"/><Select selectedKey="{m>type}" change=".onFormChange" ariaLabelledBy="lblType" items="{path: 'm>/types', templateShareable: false}"><core:Item key="{m>key}" text="{m>text}"/></Select></VBox>
+												<CheckBox text="{i18n>cat.required}" selected="{m>required}" select=".onFormChange"/>
+												<HBox>
+													<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="{i18n>cat.up}" press=".onMove" app:list="form" app:step="-1"/>
+													<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="{i18n>cat.down}" press=".onMove" app:list="form" app:step="1"/>
+													<Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>cat.remove}" press=".onRemove" app:list="form"/>
+												</HBox>
+											</FlexBox>
+											<VBox><Label text="{i18n>cat.help}"/><Input value="{m>help}" maxLength="300" change=".onFormChange" ariaLabelledBy="lblHelp"/></VBox>
+											<VBox visible="{= ${m>type} === 'select' }"><Label text="{i18n>cat.options}"/><TextArea value="{m>optionText}" rows="3" width="100%" change=".onFormChange" ariaLabelledBy="lblOptions"/></VBox>
+											<FlexBox wrap="Wrap" class="nxTiles">
+												<VBox><Label text="{i18n>cat.showIf}"/><Select selectedKey="{m>ifField}" change=".onFormChange" ariaLabelledBy="lblIf" items="{path: 'm>sources', templateShareable: false}"><core:Item key="{m>key}" text="{m>text}"/></Select></VBox>
+												<VBox visible="{= !!${m>ifField} }"><Label text="{i18n>cat.equals}"/><Select selectedKey="{m>ifValue}" change=".onFormChange" ariaLabelledBy="lblEquals" items="{path: 'm>values', templateShareable: false}"><core:Item key="{m>key}" text="{m>text}"/></Select></VBox>
+											</FlexBox>
+										</VBox>
+									</CustomListItem>
+								</List>
+								<Button id="addField" text="{i18n>cat.addField}" icon="sap-icon://add" press=".onAddField"/>
+								<core:InvisibleText id="lblField" text="{i18n>cat.fieldLabel}"/><core:InvisibleText id="lblType" text="{i18n>cat.fieldType}"/><core:InvisibleText id="lblHelp" text="{i18n>cat.help}"/>
+								<core:InvisibleText id="lblOptions" text="{i18n>cat.options}"/><core:InvisibleText id="lblIf" text="{i18n>cat.showIf}"/><core:InvisibleText id="lblEquals" text="{i18n>cat.equals}"/>
+							</VBox>
+							<Panel headerText="{i18n>kb.preview}" accessibleRole="Region">
+								<layoutData><l:GridData span="XL4 L5 M12 S12"/></layoutData>
+								<VBox id="previewForm" renderType="Bare" class="nxStack"/>
+							</Panel>
+						</l:Grid>
+					</IconTabFilter>
+					<IconTabFilter key="tasks" text="{i18n>cat.tasks}" count="{= ${m>/fulfillment}.length }">
+						<VBox renderType="Bare" class="nxStack">
+							<Text text="{i18n>cat.tasksHint}"/>
+							<List id="steps" noDataText="{i18n>cat.noTasks}" items="{path: 'm>/fulfillment', templateShareable: false}">
+								<CustomListItem>
+									<FlexBox wrap="Wrap" alignItems="End" class="nxTiles sapUiSmallMargin">
+										<VBox><Label text="{i18n>cat.taskTitle}" required="true"/><Input value="{m>title}" maxLength="200" width="18rem" ariaLabelledBy="lblTask"/></VBox>
+										<VBox><Label text="{i18n>description}"/><Input value="{m>description}" maxLength="1000" width="18rem" ariaLabelledBy="lblTaskDesc"/></VBox>
+										<VBox><Label text="{i18n>assignee}"/><Select selectedKey="{m>assigneeId}" ariaLabelledBy="lblAssignee" items="{path: 'm>/agents', templateShareable: false}"><core:Item key="{m>id}" text="{m>name}"/></Select></VBox>
+										<HBox>
+											<Button icon="sap-icon://navigation-up-arrow" type="Transparent" tooltip="{i18n>cat.up}" press=".onMove" app:list="fulfillment" app:step="-1"/>
+											<Button icon="sap-icon://navigation-down-arrow" type="Transparent" tooltip="{i18n>cat.down}" press=".onMove" app:list="fulfillment" app:step="1"/>
+											<Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>cat.remove}" press=".onRemove" app:list="fulfillment"/>
+										</HBox>
+									</FlexBox>
+								</CustomListItem>
+							</List>
+							<Button id="addTask" text="{i18n>cat.addTask}" icon="sap-icon://add" press=".onAddTask"/>
+							<core:InvisibleText id="lblTask" text="{i18n>cat.taskTitle}"/><core:InvisibleText id="lblTaskDesc" text="{i18n>description}"/><core:InvisibleText id="lblAssignee" text="{i18n>assignee}"/>
+						</VBox>
+					</IconTabFilter>
+				</items>
+			</IconTabBar>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

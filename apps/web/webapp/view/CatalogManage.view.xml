@@ -1,0 +1,39 @@
+<mvc:View controllerName="nexora.web.controller.CatalogManage" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:breadcrumbs><Breadcrumbs><Link text="{i18n>cat.title}" press=".onBack"/></Breadcrumbs></f:breadcrumbs>
+				<f:heading><Title text="{i18n>cat.manage}" level="H1"/></f:heading>
+				<f:actions><Button id="newCategory" text="{i18n>kb.newCategory}" press=".onNewCategory"/><Button id="newService" text="{i18n>cat.newService}" type="Emphasized" press=".onNew"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<Table id="services" busy="{m>/loading}" autoPopinMode="true" noDataText="{i18n>cat.empty}" items="{path: 'm>/services', templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>cat.services} ({= ${m>/services}.length })" level="H2"/></Toolbar></headerToolbar>
+					<columns>
+						<Column width="18rem" importance="High"><Text text="{i18n>cat.service}"/></Column>
+						<Column importance="High"><Text text="{i18n>status}"/></Column>
+						<Column importance="Medium"><Text text="{i18n>kb.visibilityLabel}"/></Column>
+						<Column importance="Low"><Text text="{i18n>cat.price}"/></Column>
+						<Column importance="Low"><Text text="{i18n>cat.fields}"/></Column>
+						<Column importance="Low"><Text text="{i18n>cat.tasks}"/></Column>
+						<Column importance="Medium"><Text text="{i18n>cat.orderCount}"/></Column>
+					</columns>
+					<items>
+						<ColumnListItem type="Navigation" press=".onOpen">
+							<ObjectIdentifier title="{m>name}" text="{m>category}"/>
+							<ObjectStatus text="{= ${m>active} ? ${i18n>kb.active} : ${i18n>kb.inactive} }" state="{= ${m>active} ? 'Success' : 'None' }"/>
+							<Text text="{path: 'm>visibility', formatter: '.kb.visibility'}"/>
+							<Text text="{parts: ['m>price'], formatter: '.kb.price'}"/>
+							<Text text="{m>fields}"/><Text text="{m>steps}"/><Text text="{m>orders}"/>
+						</ColumnListItem>
+					</items>
+				</Table>
+				<List items="{path: 'm>/categories', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.categories}" level="H3"/></Toolbar></headerToolbar>
+					<items><StandardListItem title="{m>name}" description="{m>description}" icon="{m>icon}" type="Active" press=".onCategory"/></items>
+				</List>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

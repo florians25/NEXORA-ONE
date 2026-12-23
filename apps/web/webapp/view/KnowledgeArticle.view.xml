@@ -1,0 +1,56 @@
+<mvc:View controllerName="nexora.web.controller.KnowledgeArticle" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:l="sap.ui.layout">
+	<VBox renderType="Bare" height="100%">
+		<IllustratedMessage visible="{= ${m>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+		<f:DynamicPage id="page" visible="{= ${m>/state} === 'ready' }">
+			<f:title>
+				<f:DynamicPageTitle>
+					<f:breadcrumbs><Breadcrumbs><Link text="{i18n>kb.title}" press=".onBack"/><Link text="{m>/category}" press=".onCategory" visible="{= !!${m>/category} }"/></Breadcrumbs></f:breadcrumbs>
+					<f:heading><Title text="{m>/title}" level="H1" wrapping="true"/></f:heading>
+					<f:actions><Button id="editArticle" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/knowledge_write} }"/></f:actions>
+				</f:DynamicPageTitle>
+			</f:title>
+			<f:header>
+				<f:DynamicPageHeader pinnable="false">
+					<HBox wrap="Wrap" class="nxTiles">
+						<ObjectAttribute title="{i18n>number}" text="{m>/number}"/>
+						<ObjectAttribute title="{i18n>kb.version}" text="{path: 'm>/versionNo', formatter: '.kb.version'}"/>
+						<ObjectAttribute title="{i18n>kb.publishedAt}" text="{path: 'm>/publishedAt', formatter: '.formatter.dateTime'}"/>
+						<ObjectAttribute title="{i18n>kb.visibilityLabel}" text="{path: 'm>/visibility', formatter: '.kb.visibility'}" visible="{= !${session>/external} }"/>
+						<ObjectAttribute title="{i18n>kb.tags}" text="{path: 'm>/tags', targetType: 'any', formatter: '.kb.tags'}" visible="{= ${m>/tags}.length > 0 }"/>
+					</HBox>
+				</f:DynamicPageHeader>
+			</f:header>
+			<f:content>
+				<l:Grid defaultSpan="XL9 L9 M12 S12" hSpacing="1" vSpacing="1">
+					<VBox renderType="Bare" class="nxStack">
+						<Text text="{m>/summary}" visible="{= !!${m>/summary} }" class="nxLead"/>
+						<FormattedText id="body" htmlText="{m>/html}" width="100%" class="nxArticle"/>
+						<Panel headerText="{i18n>kb.feedback}" accessibleRole="Region">
+							<VBox renderType="Bare" class="nxStack">
+								<VBox renderType="Bare"><Label text="{i18n>kb.comment}" labelFor="comment"/><Input id="comment" value="{m>/feedback/comment}" maxLength="1000"/></VBox>
+								<HBox class="nxButtons">
+									<Button id="helpfulYes" text="{i18n>kb.yes}" icon="sap-icon://thumb-up" type="{= ${m>/feedback/helpful} === true ? 'Emphasized' : 'Default' }" press=".onVote"/>
+									<Button id="helpfulNo" text="{i18n>kb.no}" icon="sap-icon://thumb-down" type="{= ${m>/feedback/helpful} === false ? 'Emphasized' : 'Default' }" press=".onVote"/>
+								</HBox>
+								<Text text="{i18n>kb.thanks}" visible="{= !!${m>/feedback} }"/>
+								<Text visible="{= !!${m>/votes} }" text="{i18n>kb.votes}: {m>/votes/yes} / {m>/votes/no}"/>
+							</VBox>
+						</Panel>
+					</VBox>
+					<VBox renderType="Bare" class="nxStack">
+						<layoutData><l:GridData span="XL3 L3 M12 S12"/></layoutData>
+						<List visible="{= ${m>/headings}.length > 0 }" items="{path: 'm>/headings', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.toc}" level="H3"/></Toolbar></headerToolbar>
+							<items><StandardListItem title="{m>text}" type="Active" press=".onHeading" wrapping="true"/></items>
+						</List>
+						<List visible="{= ${m>/related}.length > 0 }" items="{path: 'm>/related', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.related}" level="H3"/></Toolbar></headerToolbar>
+							<items><StandardListItem title="{m>title}" type="Navigation" press=".onOpen" wrapping="true"/></items>
+						</List>
+						<List visible="{= ${m>/tickets}.length > 0 }" items="{path: 'm>/tickets', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.tickets}" level="H3"/></Toolbar></headerToolbar>
+							<items><StandardListItem title="{m>title}" description="{m>number}" type="Navigation" press=".onTicket" wrapping="true"/></items>
+						</List>
+					</VBox>
+				</l:Grid>
+			</f:content>
+		</f:DynamicPage>
+	</VBox>
+</mvc:View>

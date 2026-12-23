@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { hashPassword } from "../crypto.ts";
+import { seedKnowledge } from "./seed-knowledge.ts";
 import { model } from "../modules/model.ts";
 import { addMembership, createTenant } from "../modules/provisioning.ts";
 import type { Principal } from "../db.ts";
@@ -72,6 +73,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
   await relate(till, vm, "depends_on");
   await create(principals.nord, { TicketID: cashRegister, CiID: till }, "TicketItems");
   await create(principals.sued, { Type: "incident", PartnerID: other, Title: "WLAN in der Werkstatt fällt aus", Description: "Mehrmals täglich keine Verbindung." }, "Tickets");
+  await db.asPrincipal(principals.nord, (c) => seedKnowledge(c, principals.nord, ids[0]!));
   await db.pool.end();
 
   // Externe Benutzer zweier Kunden desselben Mandanten

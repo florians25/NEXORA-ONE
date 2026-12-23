@@ -18,6 +18,13 @@ const PARENT: Record<string, string> = {
 	ticket: "tickets",
 	ticketSplit: "tickets",
 	asset: "assets",
+	article: "knowledge",
+	editorial: "knowledge",
+	articleEdit: "knowledge",
+	catalogService: "catalog",
+	orders: "catalog",
+	catalogManage: "catalog",
+	catalogEdit: "catalog",
 	profile: ""
 };
 

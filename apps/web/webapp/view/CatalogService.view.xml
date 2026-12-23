@@ -1,0 +1,61 @@
+<mvc:View controllerName="nexora.web.controller.CatalogService" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<VBox renderType="Bare" height="100%">
+		<IllustratedMessage visible="{= ${m>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+		<f:DynamicPage id="page" visible="{= ${m>/state} === 'ready' }">
+			<f:title>
+				<f:DynamicPageTitle>
+					<f:breadcrumbs><Breadcrumbs><Link text="{i18n>cat.title}" press=".onBack"/></Breadcrumbs></f:breadcrumbs>
+					<f:heading><Title text="{m>/name}" level="H1" wrapping="true"/></f:heading>
+				</f:DynamicPageTitle>
+			</f:title>
+			<f:header>
+				<f:DynamicPageHeader pinnable="false">
+					<HBox wrap="Wrap" class="nxTiles">
+						<core:Icon src="{m>/icon}" size="2.5rem" decorative="true"/>
+						<ObjectAttribute title="{i18n>category}" text="{m>/category}"/>
+						<ObjectAttribute title="{i18n>cat.duration}" text="{path: 'm>/durationDays', targetType: 'any', formatter: '.kb.days'}"/>
+						<ObjectAttribute title="{i18n>cat.price}" text="{parts: ['m>/price', 'm>/priceNote'], formatter: '.kb.price'}" visible="{= !!${m>/price} || !!${m>/priceNote} }"/>
+						<ObjectAttribute title="{i18n>approval}" text="{parts: ['m>/approvalCustomer', 'm>/approvalInternal'], formatter: '.kb.approvals'}"/>
+					</HBox>
+				</f:DynamicPageHeader>
+			</f:header>
+			<f:content>
+				<VBox renderType="Bare" class="nxStack">
+					<Text text="{m>/description}" renderWhitespace="true" visible="{= !!${m>/description} }"/>
+					<Text text="{m>/summary}" visible="{= !${m>/description} }"/>
+					<MessageStrip type="Information" showIcon="true" visible="{= !!${m>/price} }" text="{i18n>cat.priceHint}"/>
+					<Wizard id="wizard" showNextButton="false" enableBranching="false" visible="{= !!${session>/can/catalog_order} }" renderMode="Page">
+						<WizardStep id="stepDetails" title="{i18n>cat.stepDetails}">
+							<VBox id="orderForm" renderType="Bare" class="nxStack nxNarrow">
+								<VBox renderType="Bare" visible="{= !${session>/external} }">
+									<Label text="{i18n>customer}" labelFor="partner" required="true"/>
+									<Select id="partner" selectedKey="{m>/partnerId}" change=".onPartner" forceSelection="false" width="100%" items="{path: 'm>/partners', templateShareable: false}">
+										<customData><core:CustomData key="field" value="partnerId"/></customData>
+										<core:Item key="{m>id}" text="{m>name}"/>
+									</Select>
+								</VBox>
+								<VBox id="fields" renderType="Bare" class="nxStack"/>
+								<Button id="toNote" text="{i18n>cat.toNote}" type="Emphasized" press=".onNote"/>
+							</VBox>
+						</WizardStep>
+						<WizardStep id="stepNote" title="{i18n>cat.note}">
+							<VBox renderType="Bare" class="nxStack nxNarrow">
+								<VBox renderType="Bare"><Label text="{i18n>cat.noteOptional}" labelFor="orderNote"/><TextArea id="orderNote" value="{m>/note}" rows="3" width="100%" maxLength="2000"/></VBox>
+								<HBox class="nxButtons"><Button id="toReview" text="{i18n>cat.toReview}" type="Emphasized" press=".onReview"/><Button text="{i18n>cat.back}" press=".onEditAgain"/></HBox>
+							</VBox>
+						</WizardStep>
+						<WizardStep id="stepReview" title="{i18n>cat.stepReview}">
+							<VBox renderType="Bare" class="nxStack nxNarrow">
+								<List id="review" items="{path: 'm>/review', templateShareable: false}" noDataText="{i18n>cat.noAnswers}">
+									<CustomListItem><VBox class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom"><Label text="{m>label}" wrapping="true"/><Text text="{m>value}" renderWhitespace="true"/></VBox></CustomListItem>
+								</List>
+								<Text text="{i18n>cat.submitHint}"/>
+								<HBox class="nxButtons"><Button id="submitOrder" text="{i18n>cat.submit}" type="Emphasized" press=".onSubmit"/><Button text="{i18n>cat.back}" press=".onEditAgain"/></HBox>
+							</VBox>
+						</WizardStep>
+					</Wizard>
+				</VBox>
+			</f:content>
+		</f:DynamicPage>
+	</VBox>
+</mvc:View>

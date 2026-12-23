@@ -138,3 +138,18 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .nxStack.nxCard { gap: 0.5rem; }
 .nxBoardColumn .sapMTB { padding: 0 0.25rem; }
 .nxBars + .nxMuted { margin-top: 0.5rem; }
+/* Wissensdatenbank und Servicekatalog */
+.nxArticle { max-width: 52rem; line-height: 1.6; }
+.nxArticle pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.nxArticle blockquote { margin-inline: 0; padding-inline-start: 1rem; border-inline-start: 0.25rem solid var(--sapList_BorderColor, #ccc); }
+.nxLead.sapMText { font-size: 1.125rem; }
+.nxHelp.sapMText { color: var(--sapContent_LabelColor, #556b82); font-size: 0.8125rem; }
+.nxNarrow { max-width: 40rem; }
+.nxButtons > * { margin-inline-end: 0.5rem; }
+.nxService > * + * { margin-top: 0.5rem; }
+.nxService > .sapMBtn { align-self: flex-start; }
+.nxTaskRow { padding: 0.5rem 1rem; gap: 0.5rem; }
+.nxDiff.sapMText { font-family: monospace; padding: 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.nxDiff[data-diff="added"] { background: var(--sapSuccessBackground, #ebf5ea); }
+.nxDiff[data-diff="removed"] { background: var(--sapErrorBackground, #ffebeb); }
+.nxSearch { max-width: 85vw; }

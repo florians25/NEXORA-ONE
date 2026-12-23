@@ -1,0 +1,39 @@
+<mvc:View controllerName="nexora.web.controller.Catalog" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:card="sap.f.cards" xmlns:grid="sap.ui.layout.cssgrid">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>cat.title}" level="H1"/></f:heading>
+				<f:actions>
+					<Button id="orders" text="{= ${session>/external} ? ${i18n>cat.myOrders} : ${i18n>cat.orders} }" press=".onOrders"/>
+					<Button id="manage" text="{i18n>cat.manage}" press=".onManage" visible="{= !!${session>/can/catalog_manage} }"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<VBox><Label text="{i18n>cat.search}" labelFor="search"/><SearchField id="search" value="{m>/q}" liveChange=".onSearch" search=".onSearch" width="28rem" class="nxSearch"/></VBox>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{m>/loading}">
+				<IconTabHeader id="categoryTabs" selectedKey="{m>/category}" select=".onCategory" items="{path: 'm>/tabs', templateShareable: false}">
+					<items><IconTabFilter key="{m>id}" text="{m>name}" count="{m>count}"/></items>
+				</IconTabHeader>
+				<IllustratedMessage visible="{= !${m>/loading} &amp;&amp; ${m>/services}.length === 0 }" illustrationType="sapIllus-NoData" title="{i18n>cat.empty}" description="{i18n>cat.emptyHint}"/>
+				<grid:CSSGrid id="cards" gridTemplateColumns="repeat(auto-fill, minmax(min(19rem, 100%), 1fr))" gridGap="1rem" items="{path: 'm>/services', templateShareable: false}">
+					<f:Card>
+						<f:header><card:Header title="{m>name}" subtitle="{m>category}" iconSrc="{m>icon}" press=".onOpen"/></f:header>
+						<f:content>
+							<VBox class="sapUiSmallMargin nxService" renderType="Bare">
+								<Text text="{m>summary}" maxLines="3"/>
+								<ObjectAttribute title="{i18n>cat.duration}" text="{path: 'm>durationDays', targetType: 'any', formatter: '.kb.days'}"/>
+								<ObjectAttribute title="{i18n>cat.price}" text="{parts: ['m>price', 'm>priceNote'], formatter: '.kb.price'}" visible="{= !!${m>price} || !!${m>priceNote} }"/>
+								<Button text="{= ${session>/can/catalog_order} ? ${i18n>cat.order} : ${i18n>cat.details} }" press=".onOpen"/>
+							</VBox>
+						</f:content>
+					</f:Card>
+				</grid:CSSGrid>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

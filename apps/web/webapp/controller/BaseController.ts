@@ -31,6 +31,9 @@ export default class BaseController extends Controller {
 		return model;
 	}
 
+	/** Setzt einzelne Werte; Listen werden ersetzt (setData mit Zusammenführen mischt sie elementweise). */
+	patch(model: JSONModel, values: object) { model.setData({ ...(model.getData() as object), ...values }); }
+
 	/** Meldet Fehler verständlich; bei abgelaufener Sitzung geht es zur Anmeldung. */
 	showError(error: unknown) {
 		const e = error as { status?: number; message?: string; canceled?: boolean; name?: string };

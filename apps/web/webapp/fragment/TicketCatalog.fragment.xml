@@ -1,0 +1,54 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<VBox id="extrasContent" renderType="Bare" class="nxStack">
+		<VBox visible="{= !!${x>/order} }" renderType="Bare" class="nxStack">
+			<Title text="{x>/order/serviceName}" level="H3" wrapping="true"/>
+			<MessageStrip type="Warning" showIcon="true" visible="{= ${x>/order/internalApproval} === 'pending' }" text="{i18n>cat.internalPendingHint}"/>
+			<HBox wrap="Wrap" class="nxTiles">
+				<ObjectAttribute title="{i18n>cat.internalApprovalLabel}" text="{parts: ['x>/order/internalApproval'], formatter: '.kb.internalApproval'}" visible="{= ${x>/order/internalApproval} !== 'none' }"/>
+				<ObjectAttribute title="{i18n>cat.price}" text="{parts: ['x>/order/price'], formatter: '.kb.price'}" visible="{= !!${x>/order/price} }"/>
+				<ObjectAttribute title="{i18n>cat.duration}" text="{path: 'x>/order/durationDays', targetType: 'any', formatter: '.kb.days'}"/>
+			</HBox>
+			<HBox visible="{= ${x>/can/approve} &amp;&amp; ${x>/order/internalApproval} === 'pending' &amp;&amp; ${x>/order/status} === 'new' }" class="nxButtons">
+				<Button id="approveInternal" text="{i18n>cat.approve}" type="Accept" press=".onDecide" app:approve="true"/>
+				<Button id="rejectInternal" text="{i18n>cat.reject}" type="Reject" press=".onDecide" app:approve="false"/>
+			</HBox>
+			<List items="{path: 'x>/order/answers', templateShareable: false}" noDataText="{i18n>cat.noAnswers}"><headerToolbar><Toolbar><Title text="{i18n>cat.answers}" level="H3"/></Toolbar></headerToolbar>
+				<items><CustomListItem><VBox class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom"><Label text="{x>label}" wrapping="true"/><Text text="{x>display}" renderWhitespace="true"/></VBox></CustomListItem></items>
+			</List>
+		</VBox>
+		<List id="tasks" visible="{= ${x>/tasks}.length > 0 }" items="{path: 'x>/tasks', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>cat.tasks}" level="H3"/></Toolbar></headerToolbar>
+			<items><CustomListItem>
+				<FlexBox wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxTaskRow">
+					<VBox>
+						<CheckBox text="{x>position}. {x>title}" selected="{= !!${x>doneAt} }" wrapping="true" enabled="{x>/can/work}" select=".onToggleTask"/>
+						<Text text="{x>description}" visible="{= !!${x>description} }" class="nxHelp"/>
+						<Text text="{i18n>cat.doneBy} {x>doneByName}, {path: 'x>doneAt', formatter: '.formatter.dateTime'}" visible="{= !!${x>doneAt} }" class="nxHelp"/>
+					</VBox>
+					<Select selectedKey="{x>assigneeId}" enabled="{x>/can/work}" change=".onAssignTask" ariaLabelledBy="assigneeLabel" items="{path: 'x>/agents', templateShareable: false}">
+						<core:Item key="{x>id}" text="{x>name}"/>
+					</Select>
+				</FlexBox>
+			</CustomListItem></items>
+		</List>
+		<core:InvisibleText id="assigneeLabel" text="{i18n>assignee}"/>
+		<VBox renderType="Bare" class="nxStack">
+			<List id="ticketArticles" noDataText="{i18n>kb.noLinked}" items="{path: 'x>/articles', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.linked}" level="H3"/></Toolbar></headerToolbar>
+				<items><CustomListItem type="Active" press=".onOpenArticle">
+					<HBox justifyContent="SpaceBetween" alignItems="Center" class="sapUiSmallMarginBeginEnd sapUiTinyMarginTopBottom">
+						<ObjectIdentifier title="{x>title}" text="{x>number}"/>
+						<HBox alignItems="Center">
+							<ObjectStatus text="{i18n>kb.unpublished}" state="Warning" visible="{= !${x>published} }"/>
+							<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>kb.unlink}" press=".onUnlink" visible="{x>/can/link}"/>
+						</HBox>
+					</HBox>
+				</CustomListItem></items>
+			</List>
+			<Label text="{i18n>kb.linkArticle}" labelFor="findArticle" visible="{x>/can/link}"/>
+			<Input id="findArticle" visible="{x>/can/link}" showSuggestion="true" startSuggestion="0" filterSuggests="false" placeholder="{i18n>kb.searchArticles}" suggest=".onFindArticle"
+				suggestionItemSelected=".onPickArticle" suggestionItems="{path: 'x>/found', templateShareable: false}" width="100%">
+				<suggestionItems><core:ListItem key="{x>id}" text="{x>title}" additionalText="{x>number}"/></suggestionItems>
+			</Input>
+			<Button id="fromTicket" text="{i18n>kb.fromTicket}" icon="sap-icon://education" press=".onCreateArticle" visible="{x>/can/create}"/>
+		</VBox>
+	</VBox>
+</core:FragmentDefinition>

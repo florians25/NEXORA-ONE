@@ -9,9 +9,11 @@ import type { Database } from "./db.ts";
 import { AppError, errorBody, pickLang, toAppError } from "./errors.ts";
 import { adminPlugin } from "./modules/admin.ts";
 import { authPlugin } from "./modules/auth.ts";
+import { catalogPlugin } from "./modules/catalog.ts";
 import { cmdbPlugin } from "./modules/cmdb.ts";
 import { cockpitPlugin } from "./modules/cockpit.ts";
 import { importPlugin } from "./modules/import.ts";
+import { knowledgePlugin } from "./modules/knowledge.ts";
 import { model } from "./modules/model.ts";
 import { serviceDeskPlugin } from "./modules/service-desk.ts";
 import { viewsPlugin } from "./modules/views.ts";
@@ -86,6 +88,8 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(viewsPlugin, { db });
   await app.register(serviceDeskPlugin, { db });
   await app.register(cmdbPlugin, { db });
+  await app.register(knowledgePlugin, { db });
+  await app.register(catalogPlugin, { db });
   await app.register(odataPlugin, { db, model });
   await app.register(importPlugin, { db, model });
 

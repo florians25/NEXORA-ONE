@@ -1,0 +1,45 @@
+<mvc:View controllerName="nexora.web.controller.CatalogOrders" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:breadcrumbs><Breadcrumbs><Link text="{i18n>cat.title}" press=".onBack"/></Breadcrumbs></f:breadcrumbs>
+				<f:heading><Title text="{= ${session>/external} ? ${i18n>cat.myOrders} : ${i18n>cat.orders} }" level="H1"/></f:heading>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+					<VBox><Label text="{i18n>search}" labelFor="q"/><SearchField id="q" value="{m>/q}" search=".onFilter" width="18rem"/></VBox>
+					<VBox><Label text="{i18n>ticketView}" labelFor="view"/><Select id="view" selectedKey="{m>/view}" change=".onFilter">
+						<core:Item key="open" text="{i18n>ticketView.open}"/><core:Item key="approval" text="{i18n>cat.awaiting}"/><core:Item key="all" text="{i18n>view.all}"/>
+					</Select></VBox>
+				</FlexBox>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<Table id="table" busy="{m>/loading}" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>cat.noOrders}" items="{path: 'm>/rows', templateShareable: false}">
+				<headerToolbar><Toolbar><Title text="{i18n>cat.orderList} ({= ${m>/rows}.length })" level="H2"/></Toolbar></headerToolbar>
+				<columns>
+					<Column width="18rem" importance="High"><Text text="{i18n>cat.service}"/></Column>
+					<Column importance="Medium"><Text text="{i18n>customer}"/></Column>
+					<Column importance="High"><Text text="{i18n>status}"/></Column>
+					<Column importance="Medium"><Text text="{i18n>cat.internalApprovalLabel}"/></Column>
+					<Column importance="Low"><Text text="{i18n>cat.progress}"/></Column>
+					<Column importance="Low"><Text text="{i18n>cat.orderedBy}"/></Column>
+					<Column importance="Low"><Text text="{i18n>reportedAt}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<ObjectIdentifier title="{m>serviceName}" text="{m>number}"/>
+						<Text text="{m>partner}"/>
+						<ObjectStatus text="{parts: ['m>status'], formatter: '.formatter.ticketStatus'}" state="{path: 'm>status', formatter: '.formatter.ticketStatusState'}"/>
+						<ObjectStatus text="{path: 'm>internalApproval', formatter: '.kb.internalApproval'}" state="{path: 'm>internalApproval', formatter: '.kb.approvalState'}"/>
+						<ProgressIndicator percentValue="{parts: ['m>done', 'm>steps'], formatter: '.kb.progress'}" displayValue="{parts: ['m>done', 'm>steps'], formatter: '.kb.progressText'}" visible="{= !${session>/external} }" width="8rem"/>
+						<Text text="{m>orderedBy}"/>
+						<Text text="{path: 'm>createdAt', formatter: '.formatter.dateTime'}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

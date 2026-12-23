@@ -1,0 +1,57 @@
+<mvc:View controllerName="nexora.web.controller.Knowledge" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:card="sap.f.cards" xmlns:grid="sap.ui.layout.cssgrid">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>kb.title}" level="H1"/></f:heading>
+				<f:actions>
+					<Button id="editorial" text="{i18n>kb.editorial}" press=".onEditorial" visible="{= !!${session>/can/knowledge_write} }"/>
+					<Button id="newArticle" text="{i18n>kb.new}" type="Emphasized" press=".onNew" visible="{= !!${session>/can/knowledge_write} }"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+					<VBox><Label text="{i18n>kb.searchArticles}" labelFor="search"/><SearchField id="search" value="{m>/q}" search=".onSearch" width="32rem" class="nxSearch"/></VBox>
+					<VBox><Label text="{i18n>category}" labelFor="category"/><Select id="category" selectedKey="{m>/category}" change=".onCategory" items="{path: 'm>/options', templateShareable: false}"><core:Item key="{m>id}" text="{m>name}"/></Select></VBox>
+				</FlexBox>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{m>/loading}">
+				<VBox visible="{m>/searching}" renderType="Bare" class="nxStack">
+					<HBox alignItems="Center" class="nxButtons"><Title text="{m>/resultTitle}" level="H2"/><Button text="{i18n>kb.clear}" type="Transparent" press=".onClear"/></HBox>
+					<IllustratedMessage visible="{= !${m>/loading} &amp;&amp; ${m>/results}.length === 0 }" illustrationType="sapIllus-NoSearchResults" title="{i18n>kb.noResults}" description="{i18n>kb.noResultsHint}"/>
+					<List id="results" showNoData="false" items="{path: 'm>/results', templateShareable: false}">
+						<CustomListItem type="Active" press=".onOpen">
+							<VBox class="sapUiSmallMargin" renderType="Bare">
+								<Link text="{m>title}" press=".onOpen" wrapping="true" emphasized="true"/>
+								<FormattedText htmlText="{m>headline}"/>
+								<Text text="{= ${m>number} + (${m>category} ? ' · ' + ${m>category} : '') }" class="nxHelp"/>
+							</VBox>
+						</CustomListItem>
+					</List>
+				</VBox>
+				<VBox visible="{= !${m>/searching} }" renderType="Bare" class="nxStack">
+					<HBox wrap="Wrap" class="nxTiles" visible="{= !!${m>/editorial} }">
+						<GenericTile header="{i18n>kb.status.draft}" frameType="OneByHalf" press=".onTile" app:status="draft" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"><TileContent><NumericContent value="{m>/editorial/draft}" withMargin="false"/></TileContent></GenericTile>
+						<GenericTile header="{i18n>kb.status.review}" frameType="OneByHalf" press=".onTile" app:status="review" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"><TileContent><NumericContent value="{m>/editorial/review}" withMargin="false"/></TileContent></GenericTile>
+						<GenericTile header="{i18n>kb.due}" frameType="OneByHalf" press=".onTile" app:status="due" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"><TileContent><NumericContent value="{m>/editorial/due}" withMargin="false" valueColor="{= ${m>/editorial/due} > 0 ? 'Critical' : 'Neutral' }"/></TileContent></GenericTile>
+					</HBox>
+					<Title text="{i18n>kb.categories}" level="H2"/>
+					<grid:CSSGrid gridTemplateColumns="repeat(auto-fill, minmax(min(16rem, 100%), 1fr))" gridGap="1rem" items="{path: 'm>/categories', templateShareable: false}">
+						<f:Card><f:header><card:Header title="{m>name}" subtitle="{m>countText}" iconSrc="sap-icon://education" press=".onOpenCategory"/></f:header></f:Card>
+					</grid:CSSGrid>
+					<grid:CSSGrid gridTemplateColumns="repeat(auto-fit, minmax(min(22rem, 100%), 1fr))" gridGap="1rem">
+						<List noDataText="{i18n>kb.empty}" items="{path: 'm>/recent', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.recent}" level="H3"/></Toolbar></headerToolbar>
+							<items><StandardListItem title="{m>title}" description="{m>summary}" type="Navigation" press=".onOpen" wrapping="true"/></items>
+						</List>
+						<List noDataText="{i18n>kb.empty}" visible="{= !${session>/external} }" items="{path: 'm>/helpful', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.helpfulList}" level="H3"/></Toolbar></headerToolbar>
+							<items><StandardListItem title="{m>title}" description="{m>summary}" type="Navigation" press=".onOpen" wrapping="true"/></items>
+						</List>
+					</grid:CSSGrid>
+				</VBox>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

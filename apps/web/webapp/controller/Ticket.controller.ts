@@ -20,6 +20,7 @@ import type { Ticket as TicketData } from "../model/types";
 import { ApiError, request } from "../service/Api";
 import { type Draft, readDraft, writeDraft } from "../service/drafts";
 import TicketActions from "./TicketActions";
+import TicketExtras from "./TicketExtras";
 
 const O = "/odata/v4";
 const FINAL = ["closed", "rejected", "cancelled"];
@@ -36,6 +37,7 @@ type Loaded = TicketData & { state: string; events: Entry[]; all: Entry[]; show:
  */
 export default class Ticket extends TicketActions {
 	private ticketId = "";
+	private extras = new TicketExtras(this, () => this.ticketChanged());
 	private help: Promise<Popover> | undefined;
 	private picker: Promise<SelectDialog> | undefined;
 
@@ -87,6 +89,7 @@ export default class Ticket extends TicketActions {
 				devices: devices.value, others: others.value, all, events: [], show
 			});
 			this.onShow();
+			void this.extras.load(id);
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("t").setData({ state: "missing" });
 			else this.showError(e);
