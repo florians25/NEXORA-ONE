@@ -32,6 +32,8 @@ async function createAsset(page: Page, name: string) {
   await page.goto("/#/assets");
   await page.getByRole("button", { name: "Gerät anlegen" }).click();
   const dialog = page.getByRole("dialog");
+  // Nach dem Öffnen setzt der Dialog den Fokus auf das erste Feld; vorher Getipptes landet sonst dort
+  await expect(dialog.getByRole("combobox", { name: "Kunde" })).toBeFocused();
   await dialog.getByRole("combobox", { name: "Kunde" }).fill("Bäckerei Lindental GmbH");
   await page.keyboard.press("Enter");
   await dialog.getByRole("textbox", { name: "Name" }).fill(name);

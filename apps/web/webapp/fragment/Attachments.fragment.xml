@@ -18,7 +18,7 @@
 		<Table id="fileTable" items="{path: 'files>/value', templateShareable: false}" autoPopinMode="true" busy="{files>/loading}" noDataText="{i18n>comm.noFiles}" ariaLabelledBy="fileTableTitle">
 			<headerToolbar><Toolbar><Title id="fileTableTitle" text="{i18n>comm.files} ({= ${files>/value}.length })" level="H3"/></Toolbar></headerToolbar>
 			<columns>
-				<Column importance="High"><Text text="{i18n>comm.file}"/></Column>
+				<Column importance="High" autoPopinWidth="18"><Text text="{i18n>comm.file}"/></Column>
 				<Column importance="Medium" width="11rem"><Text text="{i18n>comm.uploadedBy}"/></Column>
 				<Column importance="Low" width="7rem" visible="{files>/internal}"><Text text="{i18n>col.visibility}"/></Column>
 				<Column importance="Low" width="9rem"><Text text="{i18n>comm.scan}"/></Column>
