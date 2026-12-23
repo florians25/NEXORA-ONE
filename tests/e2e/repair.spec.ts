@@ -1,0 +1,196 @@
+import AxeBuilder from "@axe-core/playwright";
+import { devices, expect, type Page, test } from "@playwright/test";
+import { expectClean, heading, login, portalLogin, problems, unique, watch } from "./helpers.ts";
+
+watch();
+
+async function accessible(page: Page) {
+  await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
+}
+const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+async function choose(page: Page, scope: ReturnType<typeof dialog>, label: string, option: string | RegExp) {
+  const wanted = page.getByRole("option", { name: option });
+  await expect(async () => {
+    if (!(await wanted.isVisible())) await scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).first().click({ force: true });
+    await expect(wanted).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await wanted.click();
+  await expect(page.locator(".sapMSltPicker, .sapMPopover").filter({ visible: true })).toHaveCount(0);
+}
+const first = async (page: Page, set: string, filter = "") => {
+  const { value } = await (await page.request.get(`/odata/v4/${set}?$top=1${filter ? `&$filter=${encodeURIComponent(filter)}` : ""}`)).json() as { value: { ID: string; Name: string }[] };
+  return value[0]!;
+};
+const status = (page: Page, text: string) => expect(page.locator("[id$='--status']").filter({ visible: true }).first()).toContainText(text);
+
+test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergabe", async ({ page, browser, baseURL }) => {
+  test.setTimeout(180_000);
+  const device = unique("Kassendrucker");
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/workshop/repairs");
+  await page.getByRole("button", { name: "Reparatur anlegen" }).click();
+  const intake = dialog(page, "Reparatur anlegen");
+  await expect(intake.getByText(/keine Kennwörter/)).toBeVisible();
+  await intake.getByRole("textbox", { name: /^Kunde/ }).fill("Bäckerei");
+  await page.getByRole("option", { name: /Lindental/ }).first().click();
+  await intake.getByRole("textbox", { name: /^Gerätebezeichnung/ }).fill(device);
+  await intake.getByRole("textbox", { name: /^Seriennummer/ }).fill(unique("KD").replace(" ", "-"));
+  await intake.getByRole("textbox", { name: /^Fehlerbeschreibung/ }).fill("Druckt nicht. PIN: 4711");
+  await intake.getByRole("textbox", { name: /^Zustand/ }).fill("Leichte Kratzer");
+  await intake.getByRole("textbox", { name: /^Zubehör/ }).fill("Netzteil");
+  await choose(page, intake, "Verantwortung für die Datensicherung", "Gerät ohne Daten");
+  await choose(page, intake, "Zugang zum Gerät", "Nicht erforderlich");
+  // Zugangsdaten im Freitext lehnt der Server ab
+  await intake.getByRole("button", { name: "Anlegen" }).click();
+  await expect.poll(() => problems.get(page)!.some((x) => x.startsWith("422"))).toBe(true);
+  problems.set(page, []);
+  await page.getByRole("alertdialog").getByRole("button").first().click({ timeout: 2_000 }).catch(() => undefined);
+  await intake.getByRole("textbox", { name: /^Fehlerbeschreibung/ }).fill("Druckt nicht");
+  await intake.getByRole("button", { name: "Anlegen" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: new RegExp(device) })).toBeVisible();
+  await status(page, "Angenommen");
+  await page.getByRole("button", { name: "Diagnose beginnen" }).click();
+  await status(page, "In Diagnose");
+
+  await page.getByRole("button", { name: "Befund", exact: true }).click();
+  const findings = dialog(page, "Befund");
+  await findings.getByRole("textbox", { name: /^Diagnose/ }).fill("Druckkopf verschlissen");
+  await findings.getByRole("textbox", { name: /^Ausgeführte Arbeiten/ }).fill("Druckkopf gereinigt und justiert");
+  await findings.getByRole("button", { name: "Speichern" }).click();
+  await expect(findings).toBeHidden();
+
+  // Der nächste Schritt öffnet den Voranschlag
+  await page.getByRole("button", { name: "Voranschlag senden" }).click();
+  const estimate = dialog(page, /^Voranschlag erstellen/);
+  if (!(await estimate.getByRole("textbox", { name: /^Name/ }).count())) await estimate.getByRole("button", { name: "Position hinzufügen" }).click();
+  await estimate.getByRole("textbox", { name: /^Name/ }).first().fill("Druckkopf instand setzen");
+  await estimate.getByRole("textbox", { name: "Einzelpreis" }).first().fill("80");
+  await estimate.getByRole("button", { name: "Voranschlag bereitstellen" }).click();
+  await expect(estimate).toBeHidden();
+  await status(page, "Wartet auf Freigabe");
+  await expect(page.getByText(/fehlt noch: Freigabe des Kunden/)).toBeVisible();
+  const id = /repairs\/([0-9a-f-]{36})/.exec(page.url())![1]!;
+
+  const context = await browser.newContext({ baseURL, locale: "de-DE", timezoneId: "Europe/Berlin" }), customer = await context.newPage();
+  await portalLogin(customer, "mara@lindental.example");
+  await customer.goto(`/portal/#/repairs/${id}`);
+  await expect(customer.getByRole("heading", { level: 1, name: device })).toBeVisible();
+  await accessible(customer);
+  await customer.getByRole("button", { name: "Freigeben" }).click();
+  const decide = dialog(customer, /^Freigeben/);
+  await expect(decide.getByText(/zum Gesamtbetrag von/)).toBeVisible();
+  await decide.getByRole("button", { name: "Freigeben" }).click();
+  await expect(customer.getByText(/^Angenommen von/)).toBeVisible();
+  await context.close();
+
+  await page.reload();
+  await expect(page.getByText("Freigabe liegt vor")).toBeVisible();
+  await page.getByRole("button", { name: "Reparatur beginnen" }).click();
+  await status(page, "In Reparatur");
+  await page.getByRole("button", { name: "Zur Endprüfung" }).click();
+  await status(page, "Endprüfung");
+  await page.getByRole("button", { name: "Prüfungen hinzufügen" }).click();
+  const checks = dialog(page, "Prüfungen hinzufügen");
+  await checks.getByRole("textbox", { name: /^Prüfpunkt/ }).fill("Testdruck");
+  await checks.getByRole("button", { name: "Speichern" }).click();
+  await page.getByRole("button", { name: "Bestanden: Testdruck" }).click();
+  await expect(page.getByRole("button", { name: "Bestanden: Testdruck" })).toBeHidden();
+  await page.getByRole("button", { name: "Fertig melden" }).click();
+  await status(page, "Abholbereit");
+  await page.getByRole("button", { name: "Gerät übergeben" }).click();
+  const handover = dialog(page, /^Übergabe/);
+  await handover.getByRole("textbox", { name: /^Empfangen von/ }).fill("Mara Linden");
+  await handover.getByRole("textbox", { name: /^Bemerkung/ }).fill("Kundin in Eile");
+  await handover.getByRole("button", { name: "Übergabe" }).click();
+  await expect(handover).toBeHidden();
+  await status(page, "Übergeben");
+  await page.getByRole("button", { name: "Abschließen" }).click();
+  await status(page, "Abgeschlossen");
+  const report = await page.request.get(`/api/v1/repairs/${id}/report.pdf`);
+  expect(report.headers()["content-type"]).toContain("application/pdf");
+  expectClean(page);
+});
+
+test("Tafel, Liste und Rücksprung; Reparatur vom Gerät aus", async ({ page }) => {
+  test.setTimeout(90_000);
+  await login(page, "technik@nordlicht.example");
+  await page.goto("/#/workshop/repairs");
+  await page.getByText("Kassenterminal K3").first().click();
+  await expect(page.getByRole("heading", { level: 1, name: /Kassenterminal K3/ })).toBeVisible();
+  await expect(page.getByText("Eigene Kosten", { exact: true })).toHaveCount(0);
+  await page.goto("/#/workshop/repairs?mode=table");
+  await page.getByRole("searchbox").fill("Kassenterminal");
+  await page.getByRole("searchbox").press("Enter");
+  await expect(page.getByRole("heading", { name: "Reparaturen (1)" })).toBeVisible();
+  await expect(page).toHaveURL(/Kassenterminal/);
+  const { ID } = await first(page, "ConfigurationItems", "SerialNumber ne ''");
+  await page.goto(`/#/assets/${ID}`);
+  await page.getByRole("button", { name: "Zählerstand erfassen" }).click();
+  const meter = dialog(page, /^Zählerstand erfassen/);
+  await meter.getByRole("textbox", { name: /^Einheit/ }).fill("Seiten");
+  await meter.getByRole("textbox", { name: /^Zählerstand/ }).fill("1200");
+  await meter.getByRole("checkbox", { name: /zurückgesetzt/ }).check({ force: true });
+  await meter.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("1.200 Seiten").first()).toBeVisible();
+  await page.getByRole("button", { name: "Reparatur anlegen" }).click();
+  await expect(dialog(page, "Reparatur anlegen").getByRole("textbox", { name: /^Gerätebezeichnung/ })).not.toHaveValue("");
+  expectClean(page);
+});
+
+test("Wartungsplan anlegen, verschieben und Verlauf ansehen", async ({ page }) => {
+  test.setTimeout(90_000);
+  const title = unique("USV prüfen");
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/workshop/maintenance");
+  await expect(heading(page, "Wartung")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "In diesem Monat fällig" })).toBeVisible();
+  await page.getByRole("button", { name: "Wartungsplan anlegen" }).click();
+  const plan = dialog(page, "Wartungsplan anlegen");
+  await plan.getByRole("textbox", { name: /^Kunde/ }).fill("Bäckerei");
+  await page.getByRole("option", { name: /Lindental/ }).first().click();
+  await plan.getByRole("textbox", { name: /^Titel/ }).fill(title);
+  await plan.getByRole("textbox", { name: /^Erste Fälligkeit/ }).fill("01.06.2027");
+  await plan.getByRole("button", { name: "Speichern" }).click();
+  await expect(plan).toBeHidden();
+  await page.getByRole("option", { name: "Wartungspläne" }).click();
+  await page.getByRole("button", { name: `Verschieben: ${title}` }).click();
+  const move = dialog(page, /^Verschieben/);
+  await move.getByRole("textbox", { name: /^Neuer Termin/ }).fill("15.06.2027");
+  await move.getByRole("textbox", { name: /^Begründung/ }).fill("Betriebsferien");
+  await move.getByRole("button", { name: "Verschieben" }).click();
+  await expect(page.getByRole("row", { name: new RegExp(title) }).getByText("15.06.2027")).toBeVisible();
+  await page.getByRole("button", { name: `Verlauf des Plans: ${title}` }).click();
+  await expect(dialog(page, /^Verlauf des Plans/).getByText("Betriebsferien")).toBeVisible();
+  expectClean(page);
+});
+
+for (const scheme of ["light", "dark"] as const)
+  test(`Werkstatt: Barrierefreiheit (axe, WCAG 2.2 AA), Darstellung ${scheme}`, async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.emulateMedia({ colorScheme: scheme });
+    await login(page, "inhaber@nordlicht.example");
+    const { value } = await (await page.request.get("/odata/v4/Repairs?$filter=DeviceName eq 'Kassenterminal K3'")).json() as { value: { ID: string }[] };
+    for (const path of ["repairs", "repairs?mode=table", `repairs/${value[0]!.ID}`, "maintenance", "maintenance?mode=orders", "maintenance?mode=plans", "spare-parts", "analytics"]) {
+      await page.goto(`/#/workshop/${path}`);
+      await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toBeVisible();
+      await accessible(page);
+    }
+    expectClean(page);
+  });
+
+test.describe("Smartphone", () => {
+  test.use({ viewport: devices["iPhone 13"].viewport, hasTouch: true, isMobile: true });
+  test("Werkstatt passt in die Breite", async ({ page }) => {
+    test.setTimeout(90_000);
+    await login(page, "technik@nordlicht.example");
+    const { value } = await (await page.request.get("/odata/v4/Repairs?$filter=DeviceName eq 'Kassenterminal K3'")).json() as { value: { ID: string }[] };
+    for (const path of ["repairs", "repairs?mode=table", `repairs/${value[0]!.ID}`, "maintenance", "spare-parts", "analytics"]) {
+      await page.goto(`/#/workshop/${path}`);
+      await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    }
+    expectClean(page);
+  });
+});
