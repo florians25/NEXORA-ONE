@@ -3,6 +3,7 @@ import { addDays, billableMinutes, localDay, splitByDay, startOfDay, TIME_KINDS,
 import type { Client, Database, Principal } from "../db.ts";
 import { AppError, assertValid, validationError } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
+import { reverseSettlement, settleTimeEntry } from "./contracts/settle.ts";
 import { lockOrder } from "./orders.ts";
 import { assertVersion, day, idOf, idParams, instant, uuid } from "./rest.ts";
 import { loadTenant } from "./scheduling.ts";
@@ -317,6 +318,9 @@ export async function timePlugin(app: FastifyInstance, { db }: { db: Database })
         `UPDATE time_entry SET status = $2, billable_minutes = $3, billing_rule = $4, decision_note = $5, decided_at = now(), decided_by_name = (SELECT display_name FROM app_user WHERE id = $6) WHERE id = $1`,
         [e.id, { release: "released", reject: "rejected", withdraw: "recorded" }[decision], decision === "release" ? minutes : null,
           decision === "release" ? JSON.stringify({ roundingMinutes: s.rounding_minutes, roundingMode: s.rounding_mode, minimumMinutes: s.minimum_minutes }) : "", note.trim(), p.userId]);
+      // Vertragsdeckung und Fakturavorrat in derselben Transaktion
+      if (decision === "release") await settleTimeEntry(c, p, e.id);
+      if (decision === "withdraw") await reverseSettlement(c, p, "time_entry", e.id, note.trim());
     });
     return reply.code(204).send();
   });
