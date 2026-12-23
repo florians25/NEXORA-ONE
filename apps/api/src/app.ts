@@ -12,7 +12,11 @@ import { authPlugin } from "./modules/auth.ts";
 import { cmdbPlugin } from "./modules/cmdb.ts";
 import { importPlugin } from "./modules/import.ts";
 import { model } from "./modules/model.ts";
+import { ordersPlugin } from "./modules/orders.ts";
+import { reportsPlugin } from "./modules/reports.ts";
+import { schedulingPlugin } from "./modules/scheduling.ts";
 import { serviceDeskPlugin } from "./modules/service-desk.ts";
+import { timePlugin } from "./modules/time.ts";
 import { workspacePlugin } from "./modules/workspace.ts";
 import { odataPlugin } from "./odata/plugin.ts";
 
@@ -78,6 +82,10 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(workspacePlugin, { db });
   await app.register(serviceDeskPlugin, { db });
   await app.register(cmdbPlugin, { db });
+  await app.register(ordersPlugin, { db });
+  await app.register(schedulingPlugin, { db });
+  await app.register(timePlugin, { db });
+  await app.register(reportsPlugin, { db });
   await app.register(odataPlugin, { db, model });
   await app.register(importPlugin, { db, model });
 

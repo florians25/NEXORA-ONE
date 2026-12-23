@@ -1,0 +1,8 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection titleUppercase="false" title="{i18n>history}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<Table autoPopinMode="true" noDataText="{i18n>order.noHistory}" growing="true" growingThreshold="10" items="{path: 'o>/history', templateShareable: false}">
+			<columns><Column importance="High" width="11rem"><Text text="{i18n>time}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>user}"/></Column><Column importance="High"><Text text="{i18n>changes}"/></Column></columns>
+			<items><ColumnListItem><Text text="{path: 'o>At', formatter: '.formatter.dateTime'}"/><Text text="{o>ActorName}"/><Text text="{parts: ['o>Action', 'o>Changes'], formatter: '.formatter.auditChanges'}" renderWhitespace="true"/></ColumnListItem></items>
+		</Table>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

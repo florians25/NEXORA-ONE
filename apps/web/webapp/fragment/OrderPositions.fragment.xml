@@ -1,0 +1,18 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection titleUppercase="false" title="{i18n>positions}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<Table id="positions" autoPopinMode="true" noDataText="{i18n>pos.none}" items="{path: 'o>/Positions', templateShareable: false}">
+				<headerToolbar><Toolbar><Title text="{i18n>positions}" level="H3"/><ToolbarSpacer/><Button id="addPosition" text="{i18n>pos.add}" press=".onAddPosition" visible="{= !!${o>/editable} }"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>pos.description}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pos.quantity}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>pos.day}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>pos.cost}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>pos.billable}"/></Column></columns>
+				<items><ColumnListItem type="{= ${o>/editable} ? 'Active' : 'Inactive' }" press=".onOpenPosition">
+					<ObjectIdentifier title="{o>Description}" text="{path: 'o>Kind', formatter: '.of.positionKind'}"/>
+					<ObjectNumber number="{path: 'o>Quantity', formatter: '.of.quantity'}" unit="{o>Unit}" emphasized="false"/>
+					<Text text="{path: 'o>IncurredOn', formatter: '.of.day'}"/>
+					<Text text="{path: 'o>Cost', formatter: '.of.money'}"/>
+					<Text text="{= ${o>Billable} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
+				</ColumnListItem></items>
+			</Table>
+			<Text text="{i18n>pos.hint}"/>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

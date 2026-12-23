@@ -1,0 +1,14 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection id="partnerOrders" titleUppercase="false" title="{i18n>orders}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<Table id="orderTable" autoPopinMode="true" noDataText="{i18n>order.none}" growing="true" growingThreshold="10" items="{path: 'ServiceOrders', parameters: {$$ownRequest: true, $orderby: 'CreatedAt desc'}, templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>orders}" level="H3"/><ToolbarSpacer/><Button text="{i18n>order.create}" type="Transparent" press=".onAddOrder" visible="{= !!${session>/can/order_write} }"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>order.title}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="Medium"><Text text="{i18n>order.type}"/></Column><Column importance="Low"><Text text="{i18n>order.dueOn}"/></Column></columns>
+			<items><ColumnListItem type="Navigation" press=".onOpenOrder">
+				<ObjectIdentifier title="{Title}" text="{Number}"/>
+				<ObjectStatus text="{path: 'Status', formatter: '.of.status'}" state="{path: 'Status', formatter: '.of.statusState'}"/>
+				<Text text="{path: 'Type', formatter: '.of.type'}"/>
+				<ObjectStatus text="{path: 'DueOn', targetType: 'any', formatter: '.of.day'}" state="{parts: [{path: 'DueOn', targetType: 'any'}, 'Status'], formatter: '.of.dueState'}"/>
+			</ColumnListItem></items>
+		</Table>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

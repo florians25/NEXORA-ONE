@@ -1,0 +1,68 @@
+<mvc:View controllerName="nexora.web.controller.Dispatch" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:dnd="sap.ui.core.dnd" xmlns:f="sap.f" xmlns:unified="sap.ui.unified">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>dispatch}" level="H1"/></f:heading>
+				<f:actions>
+					<Button id="runPlans" text="{i18n>plan.run} ({p>/plansDue})" press=".onRunPlans" visible="{= !!${p>/write} &amp;&amp; ${p>/plansDue} > 0 }"/>
+					<Button text="{i18n>fieldservice}" icon="sap-icon://action-settings" type="Transparent" press=".onSettings" visible="{= !!${p>/write} }"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<MessageStrip type="Information" showIcon="true" text="{i18n>dispatch.holiday}: {p>/holidays}" visible="{= !!${p>/holidays} }"/>
+				<FlexBox renderType="Bare" class="nxBoard">
+					<VBox renderType="Bare" class="nxBacklog nxStack">
+						<List id="waiting" noDataText="{i18n>dispatch.nothingOpen}" growing="true" growingThreshold="15" items="{path: 'p>/unscheduled', templateShareable: false}">
+							<headerToolbar><Toolbar><Title text="{i18n>dispatch.unscheduled} ({p>/unscheduled/length})" level="H2"/></Toolbar></headerToolbar>
+							<infoToolbar><Toolbar design="Transparent" height="auto"><SearchField value="{p>/q}" search=".onSearch" placeholder="{i18n>search}" ariaLabelledBy="searchLabel" width="10rem"/><core:InvisibleText id="searchLabel" text="{i18n>search}"/><core:InvisibleText id="typeLabel" text="{i18n>order.type}"/>
+								<Select selectedKey="{p>/type}" change=".onFilterChange" width="7.5rem" ariaLabelledBy="typeLabel" items="{path: 'p>/types', templateShareable: false}"><core:Item key="{p>key}" text="{p>text}"/></Select></Toolbar></infoToolbar>
+							<dragDropConfig><dnd:DragInfo enabled="{p>/write}" groupName="orders" sourceAggregation="items" dragStart=".onDragWaiting"/></dragDropConfig>
+							<CustomListItem type="Active" press=".onOpenOrder">
+								<VBox renderType="Bare" class="sapUiSmallMargin nxTight">
+									<Title text="{p>title}" level="H3" titleStyle="H6" wrapping="true"/>
+									<Text text="{p>number} · {p>partner}{= ${p>city} ? ', ' + ${p>city} : '' }"/>
+									<HBox wrap="Wrap" class="nxActions">
+										<ObjectStatus text="{path: 'p>priority', formatter: '.formatter.priority'}" state="{path: 'p>priority', formatter: '.formatter.priorityState'}"/>
+										<Text text="{path: 'p>plannedMinutes', formatter: '.of.minutes'}"/>
+										<ObjectStatus visible="{= !!${p>dueOn} }" text="{i18n>dispatch.until} {path: 'p>dueOn', formatter: '.of.day'}" state="{parts: ['p>dueOn', 'p>status'], formatter: '.of.dueState'}"/>
+									</HBox>
+									<Text text="{= ${p>qualifications}.join(', ') }" visible="{= ${p>qualifications/length} > 0 }"/>
+									<Button text="{i18n>appt.plan}" press=".onPlanWaiting" visible="{p>/write}"/>
+								</VBox>
+							</CustomListItem>
+						</List>
+					</VBox>
+					<VBox renderType="Bare" class="nxPlan nxStack">
+						<PlanningCalendar id="calendar" startDate="{p>/start}" viewKey="{path: 'p>/view', mode: 'OneWay'}" rows="{path: 'p>/rows', templateShareable: false}" showRowHeaders="true" showEmptyIntervalHeaders="false" showIntervalHeaders="true" showWeekNumbers="true" firstDayOfWeek="1"
+							appointmentsVisualization="Filled" noDataText="{i18n>dispatch.noPeople}" startDateChange=".onStartDate" viewChange=".onViewChange" appointmentSelect=".onSelectVisit">
+							<toolbarContent><Title text="{i18n>dispatch.board}" level="H2"/></toolbarContent>
+							<views>
+								<PlanningCalendarView key="day" intervalType="Hour" description="{i18n>dispatch.day}" intervalsS="6" intervalsM="11" intervalsL="13"/>
+								<PlanningCalendarView key="week" intervalType="Day" description="{i18n>dispatch.week}" intervalsS="3" intervalsM="7" intervalsL="7" showSubIntervals="false"/>
+							</views>
+							<rows>
+								<PlanningCalendarRow title="{p>name}" text="{path: 'p>plannedMinutes', formatter: '.of.minutes'} / {path: 'p>capacityMinutes', formatter: '.of.minutes'}" nonWorkingDays="{p>freeDays}" nonWorkingHours="{p>freeHours}"
+									enableAppointmentsDragAndDrop="{p>/write}" enableAppointmentsResize="{p>/write}" appointmentDragEnter=".onDragBetween" appointmentDrop=".onMoveVisit" appointmentResize=".onResizeVisit"
+									appointments="{path: 'p>appointments', templateShareable: false}" intervalHeaders="{path: 'p>away', templateShareable: false}">
+									<appointments><unified:CalendarAppointment startDate="{p>start}" endDate="{p>end}" title="{p>partner}" text="{p>info}" tooltip="{p>tip}" type="{p>color}" tentative="{p>tentative}"/></appointments>
+									<intervalHeaders><unified:CalendarAppointment startDate="{p>start}" endDate="{p>end}" title="{i18n>dispatch.absent}" type="Type09"/></intervalHeaders>
+								</PlanningCalendarRow>
+							</rows>
+						</PlanningCalendar>
+						<Text text="{i18n>dispatch.hint}" visible="{p>/write}"/>
+						<Table id="load" autoPopinMode="true" noDataText="{i18n>dispatch.noPeople}" items="{path: 'p>/rows', templateShareable: false}">
+							<headerToolbar><Toolbar><Title text="{i18n>dispatch.load}" level="H2"/></Toolbar></headerToolbar>
+							<columns><Column importance="High"><Text text="{i18n>time.person}"/></Column><Column importance="High" width="16rem"><Text id="loadLabel" text="{i18n>dispatch.load}"/></Column><Column importance="Medium"><Text text="{i18n>order.qualifications}"/></Column></columns>
+							<items><ColumnListItem vAlign="Middle"><Text text="{p>name}"/>
+								<ProgressIndicator ariaLabelledBy="loadLabel" percentValue="{p>load}" state="{= ${p>over} ? 'Error' : ${p>load} > 85 ? 'Warning' : 'Success' }" displayValue="{path: 'p>plannedMinutes', formatter: '.of.minutes'} / {path: 'p>capacityMinutes', formatter: '.of.minutes'}"/>
+								<Text text="{= ${p>skills} || '–' }"/></ColumnListItem></items>
+						</Table>
+						<Text text="{i18n>dispatch.loadHint}"/>
+					</VBox>
+				</FlexBox>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

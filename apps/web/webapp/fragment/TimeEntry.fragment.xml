@@ -1,0 +1,41 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog id="timeEntry" title="{i18n>time.entry}" contentWidth="46rem" class="sapUiContentPadding" afterClose=".onEntryClosed">
+		<content>
+			<VBox renderType="Bare" class="nxStack">
+				<VBox renderType="Bare" class="nxKpis">
+					<ObjectAttribute title="{i18n>time.person}" text="{e>/userName}"/>
+					<ObjectAttribute title="{i18n>time.day}" text="{path: 'e>/day', formatter: '.of.day'}"/>
+					<ObjectAttribute title="{i18n>time.kind.work}" text="{path: 'e>/workSeconds', formatter: '.of.clock'}"/>
+					<ObjectAttribute title="{i18n>time.kind.travel}" text="{path: 'e>/travelSeconds', formatter: '.of.clock'}"/>
+					<ObjectAttribute title="{i18n>time.kind.break}" text="{path: 'e>/breakSeconds', formatter: '.of.clock'}"/>
+					<ObjectStatus title="{i18n>status}" text="{path: 'e>/status', formatter: '.of.entryStatus'}" state="{path: 'e>/status', formatter: '.of.entryState'}"/>
+				</VBox>
+				<Link press=".onOpenTarget" wrapping="true" enabled="{= !!${e>/partner} }" text="{parts: ['e>/orderNumber', 'e>/orderTitle', 'e>/ticketNumber', 'e>/ticketTitle'], formatter: '.of.target'}"/>
+				<Text text="{e>/activity}{= ${e>/description} ? ': ' + ${e>/description} : '' }"/>
+				<ObjectAttribute title="{i18n>time.internalNote}" text="{e>/internalNote}" visible="{= !!${e>/internalNote} }"/>
+				<ObjectAttribute title="{i18n>time.billable}" text="{= ${e>/billable} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
+				<ObjectAttribute title="{i18n>time.released}" text="{path: 'e>/billableMinutes', formatter: '.of.minutes'}, {e>/decidedByName}" visible="{= ${e>/status} === 'released' }"/>
+				<ObjectAttribute title="{i18n>time.decisionNote}" text="{e>/decisionNote}" visible="{= !!${e>/decisionNote} }"/>
+				<MessageStrip type="Warning" showIcon="true" text="{i18n>time.implausible}" visible="{= !!${e>/implausible} }"/>
+				<Table id="segments" autoPopinMode="true" items="{path: 'e>/segments', templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>time.segments}" level="H3"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>time.span}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>time.kind}"/></Column><Column importance="Medium"><Text text="{i18n>time.reason}"/></Column><Column importance="High" width="8rem"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle">
+						<ObjectIdentifier text="{parts: ['e>startedAt', 'e>endedAt'], formatter: '.of.span'}"/>
+						<ObjectStatus text="{= ${e>valid} ? ${path: 'e>kind', formatter: '.of.timeKind'} : ${i18n>time.replaced} }" state="{= ${e>valid} ? 'None' : 'Warning' }"/>
+						<Text text="{e>reason}{= ${e>reason} ? ' (' + ${e>createdByName} + ')' : '' }"/>
+						<Button text="{i18n>time.correct}" type="Transparent" press=".onCorrect" visible="{= !!${e>change} }"/>
+					</ColumnListItem></items>
+				</Table>
+				<Text text="{i18n>time.segmentsHint}"/>
+			</VBox>
+		</content>
+		<buttons>
+			<Button text="{i18n>time.release}" type="Emphasized" press=".onRelease" visible="{= !!${e>/release} }"/>
+			<Button text="{i18n>time.reject}" press=".onReject" visible="{= !!${e>/release} }"/>
+			<Button text="{i18n>time.withdraw}" press=".onWithdraw" visible="{= !!${e>/withdraw} }"/>
+			<Button text="{i18n>edit}" press=".onEditEntry" visible="{= !!${e>/change} }"/>
+			<Button text="{i18n>time.close}" press=".onCloseDialog"/>
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

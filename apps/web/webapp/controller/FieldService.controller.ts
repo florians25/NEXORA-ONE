@@ -1,0 +1,125 @@
+import type { Button$PressEvent } from "sap/m/Button";
+import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
+import MessageToast from "sap/m/MessageToast";
+import { request } from "../service/Api";
+import OrderBase, { O, R, type List } from "./OrderBase";
+import { openRecord, type Field, type Option, type Values } from "./RecordDialog";
+
+type Row = Values & { ID: string; "@odata.etag": string };
+interface Kind { set: string; title: string; expand?: string; permission: string; fields: Field[]; fresh: Values; removable?: boolean; toForm?: (row: Values) => Values; toBody?: (form: Values) => Values }
+
+const DAYS = ["1", "2", "3", "4", "5", "6", "7"];
+const int = (v: unknown) => Number.parseInt(String(v), 10) || 0;
+const PLAN_NUMBERS = ["PlannedMinutes", "IntervalCount", "LeadDays"];
+
+/** Stammdaten für Aufträge, Planung und Zeiten.
+ * @namespace nexora.web.controller
+ */
+export default class FieldService extends OrderBase {
+	private lists: Record<string, Option[]> = {};
+
+	onInit() {
+		this.setJson("f", { loading: true });
+		this.router().getRoute("fieldservice")!.attachPatternMatched(() => void this.load());
+	}
+	private async load() {
+		await this.run(async () => {
+			const sets = ["MaintenancePlans?$expand=Partner($select=Name),ChecklistTemplate($select=Name)", "ChecklistTemplates", "Qualifications", "UserQualifications?$expand=User,Qualification", "WorkSchedules?$expand=User", "Absences?$expand=User", "ActivityTypes", "TimeSettings"];
+			const [plans, templates, qualifications, skills, schedules, absences, activities, settings] = (await Promise.all(sets.map((s) => request<List<Row>>("GET", `${O}/${s}`)))).map((r) => r.value);
+			const people = await this.pickList("Agents", "DisplayName");
+			const pick = (rows: Row[]) => rows.filter((r) => r.Active).map((r) => ({ key: r.ID, text: r.Name as string }));
+			this.lists = { people, qualifications: pick(qualifications), templates: [{ key: "", text: "–" }, ...pick(templates)] };
+			this.json("f").setData({
+				plans, qualifications, skills, absences, activities, settings: settings[0], schedule: this.may("schedule.write"), catalog: this.may("tenant.write"),
+				templates: templates.map((t) => ({ ...t, count: (t.Items as string).split("\n").filter((l) => l.trim()).length })),
+				schedules: schedules.map((s) => ({ ...s, hours: this.hoursText(JSON.parse(s.Hours as string) as Record<string, string[][]>) }))
+			});
+		});
+		this.json("f").setProperty("/loading", false);
+	}
+	private hoursText(hours: Record<string, string[][]>) {
+		return DAYS.filter((d) => hours[d]?.length).map((d) => `${this.text(`weekday.${d}`).slice(0, 2)} ${hours[d].map((w) => w.join("–")).join(", ")}`).join(" · ");
+	}
+
+	private kind(name: string): Kind {
+		const active: Field = { name: "Active", label: "fs.active", type: "check" };
+		const user: Field = { name: "UserID", label: "time.person", type: "select", required: true, options: this.lists.people, visible: "!!${r>/isNew}" };
+		const kinds: Record<string, () => Kind> = {
+			plans: () => ({
+				set: "MaintenancePlans", title: "fs.plan", permission: "schedule.write",
+				fresh: { PartnerID: "", Title: "", Description: "", ChecklistTemplateID: "", IntervalUnit: "month", IntervalCount: "3", FirstDue: "", LeadDays: "14", PlannedMinutes: "60", Active: true },
+				fields: [
+					{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/isNew}" }, { name: "Title", label: "order.title", required: true }, { name: "Description", label: "order.description", type: "area" },
+					{ name: "ChecklistTemplateID", label: "order.template", type: "select", options: this.lists.templates }, { name: "IntervalCount", label: "fs.intervalCount", type: "number", required: true },
+					{ name: "IntervalUnit", label: "fs.intervalUnit", type: "select", options: this.options("fs.unit.", ["week", "month", "year"]) }, { name: "FirstDue", label: "fs.firstDue", type: "date", required: true },
+					{ name: "LeadDays", label: "fs.leadDays", type: "number", required: true }, { name: "PlannedMinutes", label: "order.plannedMinutes", type: "number", required: true }, active
+				],
+				toForm: (r) => ({ ...r, ChecklistTemplateID: r.ChecklistTemplateID ?? "" }),
+				toBody: (v) => ({ ...v, ...Object.fromEntries(PLAN_NUMBERS.map((k) => [k, int(v[k])])), ChecklistTemplateID: v.ChecklistTemplateID || null, FirstDue: v.FirstDue || null })
+			}),
+			templates: () => ({ set: "ChecklistTemplates", title: "fs.template", permission: "schedule.write", fresh: { Name: "", Items: "", Active: true }, fields: [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Items", label: "fs.items", type: "area", required: true, maxLength: 20000, hint: "fs.itemsHint" }, active] }),
+			qualifications: () => ({ set: "Qualifications", title: "fs.qualification", permission: "schedule.write", fresh: { Name: "", Active: true }, fields: [{ name: "Name", label: "name", required: true, maxLength: 100 }, active] }),
+			skills: () => ({
+				set: "UserQualifications", title: "fs.skill", permission: "schedule.write", removable: true, fresh: { UserID: "", QualificationID: "", ValidUntil: "" },
+				fields: [user, { name: "QualificationID", label: "fs.qualification", type: "select", required: true, options: this.lists.qualifications, visible: "!!${r>/isNew}" }, { name: "ValidUntil", label: "fs.validUntil", type: "date" }],
+				toForm: (r) => ({ ...r, ValidUntil: r.ValidUntil ?? "" }), toBody: (v) => ({ ...v, ValidUntil: v.ValidUntil || null })
+			}),
+			schedules: () => ({
+				set: "WorkSchedules", title: "fs.schedule", permission: "schedule.write", removable: true,
+				fresh: { UserID: "", ...Object.fromEntries(DAYS.map((d) => [`d${d}`, Number(d) < 6 ? "08:00-12:00, 13:00-17:00" : ""])), Hours: "" },
+				fields: [user, { name: "Hours", label: "fs.hours", type: "strip", visible: "false" }, ...DAYS.map((d): Field => ({ name: `d${d}`, label: `weekday.${d}`, hint: "fs.hoursHint" }))],
+				toForm: (r) => { const hours = JSON.parse(r.Hours as string) as Record<string, string[][]>; return { ...r, ...Object.fromEntries(DAYS.map((d) => [`d${d}`, (hours[d] ?? []).map((w) => w.join("-")).join(", ")])) }; },
+				toBody: (v) => ({
+					UserID: v.UserID,
+					Hours: JSON.stringify(Object.fromEntries(DAYS.filter((d) => (v[`d${d}`] as string).trim()).map((d) => [d, (v[`d${d}`] as string).split(",").map((w) => w.trim().split(/\s*[-–]\s*/).map((x) => x.padStart(5, "0")))])))
+				})
+			}),
+			absences: () => ({
+				set: "Absences", title: "fs.absence", permission: "schedule.write", removable: true, fresh: { UserID: "", Kind: "vacation", FirstDay: "", LastDay: "" },
+				fields: [user, { name: "Kind", label: "fs.kind", type: "select", options: this.options("fs.absence.", ["vacation", "training", "unavailable"]) }, { name: "FirstDay", label: "fs.firstDay", type: "date", required: true }, { name: "LastDay", label: "fs.lastDay", type: "date" }],
+				toBody: (v) => ({ ...v, FirstDay: v.FirstDay || null, LastDay: v.LastDay || v.FirstDay || null })
+			}),
+			activities: () => ({ set: "ActivityTypes", title: "time.activity", permission: "tenant.write", fresh: { Name: "", Billable: true, Active: true }, fields: [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Billable", label: "time.billable", type: "check" }, active] }),
+			settings: () => ({
+				set: "TimeSettings", title: "fs.rounding", permission: "tenant.write", fresh: {},
+				fields: [
+					{ name: "RoundingMinutes", label: "fs.roundingMinutes", type: "number", required: true }, { name: "RoundingMode", label: "fs.roundingMode", type: "select", options: this.options("fs.mode.", ["up", "nearest"]) },
+					{ name: "MinimumMinutes", label: "fs.minimumMinutes", type: "number", required: true }, { name: "ForgottenAfterMinutes", label: "fs.forgottenAfter", type: "number", required: true }
+				],
+				toBody: (v) => ({ RoundingMinutes: int(v.RoundingMinutes), RoundingMode: v.RoundingMode, MinimumMinutes: int(v.MinimumMinutes), ForgottenAfterMinutes: int(v.ForgottenAfterMinutes) })
+			})
+		};
+		return kinds[name]();
+	}
+	onAdd(event: Button$PressEvent) { void this.edit(event.getSource().data("kind") as string); }
+	onOpen(event: ListItemBase$PressEvent) { void this.edit(event.getSource().data("kind") as string, event.getSource().getBindingContext("f")!.getObject() as Row); }
+	onEditSettings() { void this.edit("settings", this.json("f").getProperty("/settings") as Row); }
+
+	private async edit(name: string, row?: Row) {
+		const kind = this.kind(name);
+		if (!this.may(kind.permission)) return;
+		const match = { "If-Match": row?.["@odata.etag"] ?? "" };
+		const saved = await openRecord(this, {
+			title: this.text(kind.title), data: { ...(row ? kind.toForm?.(row) ?? row : kind.fresh), isNew: !row }, fields: kind.fields,
+			save: async (v) => {
+				// Nur änderbare Felder senden; die Zuordnung zu Person und Kunde steht nach dem Anlegen fest
+				const names = Object.keys(kind.fresh).length ? Object.keys(kind.fresh) : kind.fields.map((f) => f.name);
+				const form = Object.fromEntries(names.map((k) => [k, v[k]]));
+				const body = kind.toBody?.(form) ?? form;
+				if (!row) { await request("POST", `${O}/${kind.set}`, Object.fromEntries(Object.entries(body).filter(([, x]) => x !== ""))); return; }
+				for (const k of ["PartnerID", "UserID", "QualificationID"]) delete body[k];
+				await request("PATCH", `${O}/${kind.set}(${row.ID})`, body, match);
+			},
+			// Die Vorgabe für alle Personen bleibt bestehen
+			...(row && kind.removable && (name !== "schedules" || row.UserID) ? { remove: { text: this.text("delete"), action: () => request("DELETE", `${O}/${kind.set}(${row.ID})`, undefined, match) } } : {})
+		});
+		if (saved) { this.toast(); await this.load(); }
+	}
+	onRunPlans() {
+		void this.run(async () => {
+			const { created } = await request<{ created: unknown[] }>("POST", `${R}/maintenance-plans/run`);
+			await this.load();
+			MessageToast.show(this.text("plan.created", [String(created.length)]));
+		});
+	}
+}

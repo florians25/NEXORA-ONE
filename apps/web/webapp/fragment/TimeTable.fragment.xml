@@ -1,0 +1,22 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxStack">
+		<VBox renderType="Bare" class="nxKpis">
+			<ObjectAttribute title="{i18n>time.kind.work}" text="{path: 'times>/totals/workSeconds', formatter: '.of.clock'}"/>
+			<ObjectAttribute title="{i18n>time.kind.travel}" text="{path: 'times>/totals/travelSeconds', formatter: '.of.clock'}"/>
+			<ObjectAttribute title="{i18n>time.kind.break}" text="{path: 'times>/totals/breakSeconds', formatter: '.of.clock'}"/>
+			<ObjectAttribute title="{i18n>time.released}" text="{path: 'times>/totals/billableMinutes', formatter: '.of.minutes'}"/>
+		</VBox>
+		<Text text="{i18n>time.ownOnly}" visible="{= !${session>/can/time_read} }"/>
+		<Table autoPopinMode="true" noDataText="{i18n>time.none}" items="{path: 'times>/value', templateShareable: false}">
+			<columns><Column importance="High" width="9rem"><Text text="{i18n>time.day}"/></Column><Column importance="High"><Text text="{i18n>time.activity}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>time.person}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>time.kind.work}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>time.kind.travel}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>status}"/></Column></columns>
+			<items><ColumnListItem type="Navigation" press=".onOpenTime">
+				<Text text="{path: 'times>day', formatter: '.of.day'}"/>
+				<ObjectIdentifier title="{times>activity}" text="{times>description}"/>
+				<Text text="{times>userName}"/>
+				<Text text="{path: 'times>workSeconds', formatter: '.of.clock'}"/>
+				<Text text="{path: 'times>travelSeconds', formatter: '.of.clock'}"/>
+				<ObjectStatus text="{path: 'times>status', formatter: '.of.entryStatus'}" state="{path: 'times>status', formatter: '.of.entryState'}"/>
+			</ColumnListItem></items>
+		</Table>
+	</VBox>
+</core:FragmentDefinition>

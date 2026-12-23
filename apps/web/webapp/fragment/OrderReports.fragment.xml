@@ -1,0 +1,22 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection titleUppercase="false" title="{i18n>reports}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<OverflowToolbar visible="{= !!${session>/can/order_write} }"><Title text="{i18n>reports}" level="H3"/><ToolbarSpacer/>
+				<Button id="preview" text="{i18n>report.preview}" press=".onPreview"/><Button id="newReport" text="{i18n>report.newVersion}" press=".onCreateReport" visible="{= !!${o>/mayReport} &amp;&amp; !!${o>/Reports/0} }"/></OverflowToolbar>
+			<Text text="{i18n>report.none}" visible="{= !${o>/Reports/0} }"/>
+			<VBox renderType="Bare" class="nxCards" items="{path: 'o>/Reports', templateShareable: false}">
+				<VBox renderType="Bare" class="nxCard nxStack">
+					<Title text="{o>Number}" level="H3"/>
+					<ObjectStatus text="{= ${o>Confirmation} ? ${i18n>report.confirmed} : ${o>outdated} ? ${i18n>report.outdated} : ${i18n>report.open} }" state="{= ${o>Confirmation} ? 'Success' : ${o>outdated} ? 'None' : 'Warning' }"/>
+					<ObjectAttribute title="{i18n>report.version}" text="{o>ReportVersion}"/>
+					<ObjectAttribute title="{i18n>report.issued}" text="{path: 'o>CreatedAt', formatter: '.formatter.dateTime'}, {o>CreatedByName}"/>
+					<ObjectAttribute title="{i18n>report.confirmedBy}" text="{o>Confirmation/Name}, {path: 'o>Confirmation/CreatedAt', formatter: '.formatter.dateTime'}" visible="{= !!${o>Confirmation} }"/>
+					<ObjectAttribute title="{i18n>order.note}" text="{o>Confirmation/Note}" visible="{= !!${o>Confirmation/Note} }"/>
+					<VBox><Label text="SHA-256"/><Text text="{o>Sha256}" class="nxHash" wrappingType="Hyphenated"/></VBox>
+					<HBox wrap="Wrap" class="nxActions"><Button text="{i18n>report.show}" icon="sap-icon://pdf-attachment" press=".onOpenReport"/><Button text="{i18n>report.confirm}" type="Emphasized" press=".onConfirmReport" visible="{= !!${o>mayConfirm} }"/></HBox>
+				</VBox>
+			</VBox>
+			<Text text="{i18n>report.legal}"/>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

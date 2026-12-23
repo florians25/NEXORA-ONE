@@ -1,0 +1,65 @@
+<mvc:View controllerName="nexora.web.controller.MyDay" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>myday}" level="H1"/></f:heading>
+				<f:snappedContent><Text text="{path: 'd>/day', formatter: '.of.weekday'}"/></f:snappedContent>
+				<f:expandedContent><Text text="{path: 'd>/day', formatter: '.of.weekday'}"/></f:expandedContent>
+				<f:actions>
+					<Button icon="sap-icon://navigation-left-arrow" tooltip="{i18n>day.previous}" press=".onShift" app:by="-1"><layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData></Button>
+					<Button text="{i18n>day.today}" press=".onToday" enabled="{= !${d>/today} }"><layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData></Button>
+					<Button icon="sap-icon://navigation-right-arrow" tooltip="{i18n>day.next}" press=".onShift" app:by="1"><layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData></Button>
+					<Button id="addTime" text="{i18n>time.add}" press=".onAddTime" visible="{= !!${session>/can/time_track} }"/>
+					<Button text="{i18n>day.calendar}" icon="sap-icon://calendar" type="Transparent" press=".onCalendar"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<VBox renderType="Bare" class="nxKpis">
+					<ObjectAttribute title="{i18n>appointments}" text="{d>/appointments/length}"/>
+					<ObjectAttribute title="{i18n>time.kind.work}" text="{path: 'd>/sum/work', formatter: '.of.clock'}"/>
+					<ObjectAttribute title="{i18n>time.kind.travel}" text="{path: 'd>/sum/travel', formatter: '.of.clock'}"/>
+					<ObjectAttribute title="{i18n>time.kind.break}" text="{path: 'd>/sum/break', formatter: '.of.clock'}"/>
+				</VBox>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}">
+				<Title text="{i18n>day.visits}" level="H2"/>
+				<Text text="{i18n>day.noVisits}" visible="{= !${d>/appointments/0} }"/>
+				<VBox id="visits" renderType="Bare" class="nxCards" items="{path: 'd>/appointments', templateShareable: false}">
+					<VBox renderType="Bare" class="nxCard nxStack">
+						<HBox justifyContent="SpaceBetween" alignItems="Center">
+							<Title text="{parts: ['d>startsAt', 'd>endsAt'], formatter: '.of.timeSpan'}" level="H3" titleStyle="H4"/>
+							<ObjectStatus text="{= ${d>now} ? ${i18n>day.now} : ${path: 'd>orderStatus', formatter: '.of.status'} }" state="{= ${d>now} ? 'Success' : 'None' }"/>
+						</HBox>
+						<Link text="{d>title}" emphasized="true" wrapping="true" press=".onOpen"/>
+						<Text text="{d>number} · {d>partner}"/>
+						<ObjectAttribute title="{i18n>site}" text="{= [${d>site}, ${d>address}].filter(Boolean).join(', ') }" visible="{= !!${d>site} }"/>
+						<ObjectAttribute title="{i18n>accessNote}" text="{d>accessNote}" visible="{= !!${d>accessNote} }"/>
+						<ObjectAttribute title="{i18n>contact}" text="{d>contact}" visible="{= !!${d>contact} }"/>
+						<ObjectAttribute title="{i18n>appt.note}" text="{d>note}" visible="{= !!${d>note} }"/>
+						<ObjectAttribute title="{i18n>order.checklist}" text="{d>itemsDone} / {d>items}" visible="{= ${d>items} > 0 }"/>
+						<Link text="{i18n>phone}: {d>phone}" href="tel:{d>phone}" visible="{= !!${d>phone} }"/>
+						<HBox wrap="Wrap" class="nxActions">
+							<Button text="{i18n>timer.startTravel}" icon="sap-icon://car-rental" press=".onStart" app:kind="travel" visible="{= !!${d>mayTrack} &amp;&amp; ${d>type} !== 'remote' }"/>
+							<Button text="{i18n>timer.startWork}" icon="sap-icon://media-play" type="Emphasized" press=".onStart" app:kind="work" visible="{= !!${d>mayTrack} }"/>
+							<Button text="{i18n>order.open}" press=".onOpen"/>
+						</HBox>
+					</VBox>
+				</VBox>
+				<List id="entries" headerLevel="H2" headerText="{i18n>day.entries}" noDataText="{i18n>time.none}" items="{path: 'd>/entries', templateShareable: false}">
+					<StandardListItem type="Navigation" press=".onTimes" title="{parts: ['d>orderNumber', 'd>orderTitle', 'd>ticketNumber', 'd>ticketTitle'], formatter: '.of.target'}" description="{d>activity} {d>description}" wrapping="true"
+						info="{path: 'd>workSeconds', formatter: '.of.clock'}" infoState="{path: 'd>status', formatter: '.of.entryState'}"/>
+				</List>
+				<List id="openOrders" headerLevel="H2" headerText="{i18n>day.open}" noDataText="{i18n>order.none}" items="{path: 'd>/open', templateShareable: false}">
+					<StandardListItem type="Navigation" press=".onOpen" title="{d>title}" description="{d>number} · {d>partner}" info="{path: 'd>status', formatter: '.of.status'}" infoState="{path: 'd>status', formatter: '.of.statusState'}" wrapping="true"/>
+				</List>
+				<List id="upcoming" headerLevel="H2" headerText="{i18n>day.upcoming}" noDataText="{i18n>appt.none}" items="{path: 'd>/upcoming', templateShareable: false}">
+					<StandardListItem type="Navigation" press=".onOpen" title="{d>title}" description="{parts: ['d>startsAt', 'd>endsAt'], formatter: '.of.span'} · {d>partner}" wrapping="true"/>
+				</List>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

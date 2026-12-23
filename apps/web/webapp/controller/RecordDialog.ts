@@ -1,0 +1,126 @@
+import Button from "sap/m/Button";
+import CheckBox from "sap/m/CheckBox";
+import DatePicker from "sap/m/DatePicker";
+import DateTimePicker from "sap/m/DateTimePicker";
+import Dialog from "sap/m/Dialog";
+import Input from "sap/m/Input";
+import type { Input$SuggestEvent } from "sap/m/Input";
+import Label from "sap/m/Label";
+import MessageStrip from "sap/m/MessageStrip";
+import MultiComboBox from "sap/m/MultiComboBox";
+import Select from "sap/m/Select";
+import TextArea from "sap/m/TextArea";
+import type Control from "sap/ui/core/Control";
+import CustomData from "sap/ui/core/CustomData";
+import Item from "sap/ui/core/Item";
+import ListItem from "sap/ui/core/ListItem";
+import SimpleForm from "sap/ui/layout/form/SimpleForm";
+import JSONModel from "sap/ui/model/json/JSONModel";
+import { request } from "../service/Api";
+import type BaseController from "./BaseController";
+
+export interface Option { key: string; text: string }
+export interface Field {
+	name: string;
+	/** i18n-Schlüssel */
+	label: string;
+	type?: "text" | "area" | "number" | "check" | "select" | "multi" | "date" | "datetime" | "partner" | "strip";
+	required?: boolean;
+	options?: Option[];
+	/** Ausdruck über das Modell r, z. B. "${r>/ID} === ''" */
+	visible?: string;
+	maxLength?: number;
+	hint?: string;
+}
+export interface Values { [name: string]: unknown }
+export interface RecordOptions {
+	title: string;
+	fields: Field[];
+	data: Values;
+	saveText?: string;
+	/** Wirft bei Misserfolg; Feldfehler erscheinen am Feld */
+	save: (data: Values, model: JSONModel) => Promise<unknown>;
+	/** reagiert auf Eingaben, z. B. für abhängige Listen */
+	changed?: (name: string, model: JSONModel) => void | Promise<void>;
+	remove?: { text: string; action: () => Promise<unknown> };
+	extra?: Control[];
+}
+
+/** Ortszeit für Datumsfelder "yyyy-MM-ddTHH:mm" */
+export function toLocal(value: string | number | Date): string {
+	const d = new Date(value);
+	const two = (n: number) => String(n).padStart(2, "0");
+	return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+export const toInstant = (local: unknown): string | undefined => { const d = new Date(String(local)); return local && !Number.isNaN(d.getTime()) ? d.toISOString() : undefined; };
+
+/** Einheitlicher Dialog für kleine Datensätze. Löst mit true auf, wenn gespeichert oder entfernt wurde. */
+export function openRecord(owner: BaseController, options: RecordOptions): Promise<boolean> {
+	const model = new JSONModel({ ...options.data, partners: [] });
+	const text = (key: string) => owner.text(key);
+	let timer: ReturnType<typeof setTimeout>;
+	// Ohne Wartesperre: sie würde beim Weitertippen den Fokus zurückholen
+	const changed = (name: string) => () => void (async () => options.changed?.(name, model))().catch((e: unknown) => owner.showError(e));
+
+	const control = (f: Field): Control => {
+		const path = `r>/${f.name}`;
+		const common = {
+			customData: [new CustomData({ key: "field", value: f.name })],
+			...(f.visible ? { visible: `{= ${f.visible} }` as const } : {})
+		};
+		const change = changed(f.name);
+		const items = { path: `r>/options/${f.name}`, templateShareable: false, length: 1000, template: new Item({ key: "{r>key}", text: "{r>text}" }) };
+		switch (f.type) {
+			case "area": return new TextArea({ ...common, value: `{${path}}`, rows: 4, width: "100%", maxLength: f.maxLength ?? 2000, placeholder: f.hint && text(f.hint), change });
+			case "check": return new CheckBox({ ...common, selected: `{${path}}`, text: f.hint && text(f.hint), select: change });
+			case "select": return new Select({ ...common, selectedKey: `{${path}}`, forceSelection: false, width: "100%", items, change });
+			case "multi": return new MultiComboBox({ ...common, selectedKeys: `{${path}}`, width: "100%", items, selectionFinish: change });
+			case "date": return new DatePicker({ ...common, value: `{${path}}`, valueFormat: "yyyy-MM-dd", displayFormat: "medium", change });
+			case "datetime": return new DateTimePicker({ ...common, value: `{${path}}`, valueFormat: "yyyy-MM-dd'T'HH:mm", displayFormat: "EEE, dd.MM.yyyy HH:mm", change });
+			case "strip": return new MessageStrip({ ...common, text: `{${path}}`, type: "Warning", showIcon: true });
+			case "partner": return new Input({
+				...common, value: "{r>/partnerName}", selectedKey: `{${path}}`, showSuggestion: true, startSuggestion: 0, filterSuggests: false, placeholder: text("searchCustomer"), change,
+				suggest: (event: Input$SuggestEvent) => {
+					const term = (event.getParameter("suggestValue") ?? "").trim();
+					clearTimeout(timer);
+					timer = setTimeout(async () => {
+						try {
+							const query = new URLSearchParams({ $select: "ID,Name,Number", $top: "20", $filter: "Status ne 'archived'", ...(term ? { $search: term } : {}) }).toString();
+							model.setProperty("/partners", (await request<{ value: object[] }>("GET", `/odata/v4/BusinessPartners?${query}`)).value);
+						} catch (e) { owner.showError(e); }
+					}, 250);
+				},
+				suggestionItems: { path: "r>/partners", templateShareable: false, template: new ListItem({ key: "{r>ID}", text: "{r>Name}", additionalText: "{r>Number}" }) }
+			});
+			default: return new Input({ ...common, value: `{${path}}`, maxLength: f.maxLength ?? 200, ...(f.type === "number" ? { textAlign: "End" as const } : {}), placeholder: f.hint && text(f.hint), change });
+		}
+	};
+	model.setProperty("/options", Object.fromEntries(options.fields.filter((f) => f.options).map((f) => [f.name, f.options])));
+	const content = options.fields.flatMap((f) => {
+		const field = control(f);
+		return [new Label({ text: text(f.label), required: f.required ?? false, labelFor: field, ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) }), field];
+	});
+
+	return new Promise((resolve) => {
+		let saved = false;
+		const act = async (action: () => Promise<unknown>) => {
+			(document.activeElement as HTMLElement | null)?.blur(); // letzte Eingabe übernehmen
+			if (!(await owner.run(action, dialog))) return;
+			saved = true;
+			dialog.close();
+		};
+		const dialog: Dialog = new Dialog({
+			title: options.title, contentWidth: "40rem",
+			content: [new SimpleForm({ editable: true, layout: "ResponsiveGridLayout", labelSpanXL: 12, labelSpanL: 12, labelSpanM: 12, labelSpanS: 12, columnsL: 1, columnsM: 1, content }), ...(options.extra ?? [])],
+			buttons: [
+				new Button({ text: options.saveText ?? text("save"), type: "Emphasized", press: () => void act(() => options.save(model.getData() as Values, model)) }),
+				...(options.remove ? [new Button({ text: options.remove.text, press: () => void act(options.remove!.action) })] : []),
+				new Button({ text: text("cancel"), press: () => dialog.close() })
+			],
+			afterClose: () => { clearTimeout(timer); dialog.destroy(); resolve(saved); }
+		});
+		dialog.setModel(model, "r");
+		owner.getView()!.addDependent(dialog);
+		dialog.open();
+	});
+}

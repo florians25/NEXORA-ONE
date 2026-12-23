@@ -1,4 +1,5 @@
 import Localization from "sap/base/i18n/Localization";
+import Device from "sap/ui/Device";
 import UIComponent from "sap/ui/core/UIComponent";
 import Theming from "sap/ui/core/Theming";
 import JSONModel from "sap/ui/model/json/JSONModel";
@@ -16,6 +17,8 @@ export default class Component extends UIComponent {
 
 	init(): void {
 		super.init();
+		// Größere Bedienflächen für die Arbeit mit dem Finger
+		if (Device.system.phone) document.body.classList.replace("sapUiSizeCompact", "sapUiSizeCozy");
 		void this.start();
 	}
 

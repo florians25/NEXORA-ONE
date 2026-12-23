@@ -21,6 +21,11 @@
 				<Text text="{session>/tenant/name}" class="nxTenant" visible="{= !${layout>/narrow} }" wrapping="false">
 					<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
 				</Text>
+				<Button id="timer" press=".onTimer" type="Transparent" visible="{= !!${session>/can/time_track} }" ariaHasPopup="Dialog" text="{timer>/text}" class="nxTimerButton" tooltip="{i18n>timer.title}" ariaLabelledBy="timerLabel"
+					icon="{= !${timer>/active} ? 'sap-icon://media-play' : ${timer>/active/paused} ? 'sap-icon://media-pause' : 'sap-icon://history' }">
+					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+				</Button>
+				<core:InvisibleText id="timerLabel" text="{i18n>timer.title}"/>
 				<Button id="user" icon="sap-icon://customer" type="Transparent" press=".onUserMenu" tooltip="{i18n>userMenu}" ariaHasPopup="Menu">
 					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
 				</Button>
@@ -33,12 +38,17 @@
 					<tnt:NavigationListItem key="tickets" text="{i18n>tickets}" icon="sap-icon://customer-and-contacts" visible="{= !!${session>/can/ticket_read} }"/>
 					<tnt:NavigationListItem key="partners" text="{i18n>partners}" icon="sap-icon://building" visible="{= !!${session>/can/partner_read} }"/>
 					<tnt:NavigationListItem key="assets" text="{i18n>assets}" icon="sap-icon://it-host" visible="{= !!${session>/can/ci_read} }"/>
+					<tnt:NavigationListItem key="orders" text="{i18n>orders}" icon="sap-icon://wrench" visible="{= !!${session>/can/order_read} }"/>
+					<tnt:NavigationListItem key="myday" text="{i18n>myday}" icon="sap-icon://person-placeholder" visible="{= !!${session>/can/time_track} }"/>
+					<tnt:NavigationListItem key="dispatch" text="{i18n>dispatch}" icon="sap-icon://appointment-2" visible="{= !!${session>/can/order_internal} }"/>
+					<tnt:NavigationListItem key="times" text="{i18n>times}" icon="sap-icon://time-entry-request" visible="{= !!${session>/can/time_track} || !!${session>/can/time_read} }"/>
 				</tnt:NavigationList>
 				<tnt:fixedItem>
 					<tnt:NavigationList>
 						<tnt:NavigationListItem key="users" text="{i18n>users}" icon="sap-icon://group" visible="{= !!${session>/can/user_manage} }"/>
 						<tnt:NavigationListItem key="tenant" text="{i18n>company}" icon="sap-icon://factory" visible="{= !!${session>/can/tenant_read} }"/>
 						<tnt:NavigationListItem key="service" text="{i18n>serviceSettings}" icon="sap-icon://action-settings" visible="{= !!${session>/can/tenant_write} }"/>
+						<tnt:NavigationListItem key="fieldservice" text="{i18n>fieldservice}" icon="sap-icon://settings" visible="{= !!${session>/can/schedule_write} || !!${session>/can/tenant_write} }"/>
 						<tnt:NavigationListItem key="audit" text="{i18n>audit}" icon="sap-icon://history" visible="{= !!${session>/can/audit_read} }"/>
 					</tnt:NavigationList>
 				</tnt:fixedItem>

@@ -1,0 +1,57 @@
+<mvc:View controllerName="nexora.web.controller.Orders" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:dependents><core:CommandExecution command="Create" execute=".onCreate"/></f:dependents>
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>orders}" level="H1"/></f:heading>
+				<f:actions>
+					<Button id="create" text="{i18n>order.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/order_write} }"/>
+					<Button text="{i18n>dispatch}" icon="sap-icon://appointment" press=".onDispatch" visible="{= !!${session>/can/order_internal} }"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<VBox renderType="Bare" class="nxStack">
+					<HBox wrap="Wrap" class="nxActions" visible="{= !!${session>/can/order_internal} }">
+						<GenericTile header="{i18n>order.tile.open}" press=".onTile" app:view="open" frameType="OneByHalf"><TileContent><NumericContent value="{filter>/summary/open}" withMargin="false" truncateValueTo="8"/></TileContent></GenericTile>
+						<GenericTile header="{i18n>order.tile.unscheduled}" press=".onTile" app:view="new" frameType="OneByHalf"><TileContent><NumericContent value="{filter>/summary/unscheduled}" withMargin="false" truncateValueTo="8"/></TileContent></GenericTile>
+						<GenericTile header="{i18n>order.tile.inProgress}" press=".onTile" app:view="in_progress" frameType="OneByHalf"><TileContent><NumericContent value="{filter>/summary/inProgress}" withMargin="false" truncateValueTo="8"/></TileContent></GenericTile>
+						<GenericTile header="{i18n>order.tile.overdue}" press=".onTile" app:view="overdue" frameType="OneByHalf"><TileContent><NumericContent value="{filter>/summary/overdue}" withMargin="false" truncateValueTo="8" valueColor="{= ${filter>/summary/overdue} > 0 ? 'Error' : 'Neutral' }"/></TileContent></GenericTile>
+						<GenericTile header="{i18n>order.tile.completed}" tooltip="{i18n>order.tile.completedHint}" press=".onTile" app:view="completed" frameType="OneByHalf"><TileContent><NumericContent value="{filter>/summary/completed}" withMargin="false" truncateValueTo="8"/></TileContent></GenericTile>
+					</HBox>
+					<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+						<VBox><Label text="{i18n>search}" labelFor="search"/><SearchField id="search" value="{filter>/q}" search=".onSearch" width="18rem"/></VBox>
+						<VBox><Label text="{i18n>status}" labelFor="view"/><Select id="view" selectedKey="{filter>/view}" change=".onFilterChange" items="{path: 'filter>/views', templateShareable: false}"><core:Item key="{filter>key}" text="{filter>text}"/></Select></VBox>
+						<VBox><Label text="{i18n>order.type}" labelFor="type"/><Select id="type" selectedKey="{filter>/type}" change=".onFilterChange" items="{path: 'filter>/types', templateShareable: false}"><core:Item key="{filter>key}" text="{filter>text}"/></Select></VBox>
+						<VBox><Label text="{i18n>sortBy}" labelFor="sort"/><Select id="sort" selectedKey="{filter>/sort}" change=".onFilterChange" items="{path: 'filter>/sorts', templateShareable: false}"><core:Item key="{filter>key}" text="{filter>text}"/></Select></VBox>
+						<Button text="{i18n>resetFilter}" type="Transparent" press=".onResetFilter"/>
+					</FlexBox>
+					<MessageStrip type="Warning" showIcon="true" visible="{= ${filter>/summary/proposals} > 0 &amp;&amp; !${session>/external} }" text="{i18n>order.proposals}: {filter>/summary/proposals}"/>
+				</VBox>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>order.none}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/ServiceOrders', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="tableTitle" text="{i18n>orders} ({filter>/count})" level="H2"/></Toolbar></headerToolbar>
+				<columns>
+					<Column importance="High" autoPopinWidth="18"><Text text="{i18n>order.title}"/></Column>
+					<Column importance="High" autoPopinWidth="12"><Text text="{i18n>customer}"/></Column>
+					<Column importance="Medium" width="9rem"><Text text="{i18n>order.type}"/></Column>
+					<Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column>
+					<Column importance="Medium" width="8rem"><Text text="{i18n>order.dueOn}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<ObjectIdentifier title="{Title}" text="{Number}"/>
+						<ObjectIdentifier text="{Partner/Name}"/>
+						<Text text="{path: 'Type', formatter: '.of.type'}"/>
+						<ObjectStatus text="{path: 'Status', formatter: '.of.status'}" state="{path: 'Status', formatter: '.of.statusState'}"/>
+						<ObjectStatus text="{path: 'DueOn', targetType: 'any', formatter: '.of.day'}" state="{parts: [{path: 'DueOn', targetType: 'any'}, 'Status'], formatter: '.of.dueState'}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

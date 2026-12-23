@@ -14,6 +14,7 @@ import type Context from "sap/ui/model/odata/v4/Context";
 import type { ODataContextBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataContextBinding";
 import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
 import type ODataModel from "sap/ui/model/odata/v4/ODataModel";
+import orderFormatter from "../model/orderFormatter";
 import type { Contact, Site } from "../model/types";
 import { request } from "../service/Api";
 import BaseController from "./BaseController";
@@ -28,6 +29,7 @@ const newContact = (): Contact => ({ SiteID: null, Salutation: "", FirstName: ""
  * @namespace nexora.web.controller
  */
 export default class Partner extends BaseController {
+	of = orderFormatter;
 	private partnerId: string;
 
 	onInit() {
@@ -46,7 +48,7 @@ export default class Partner extends BaseController {
 	private may(permission: string) { return this.session().permissions.includes(permission); }
 	private async addPermittedSections() {
 		const page = this.byId("page") as ObjectPageLayout;
-		for (const [permission, name] of [["ticket.read", "PartnerTickets"], ["partner.internal", "PartnerInternal"], ["audit.read", "PartnerHistory"]])
+		for (const [permission, name] of [["ticket.read", "PartnerTickets"], ["order.read", "PartnerOrders"], ["partner.internal", "PartnerInternal"], ["audit.read", "PartnerHistory"]])
 			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
 	}
 	private odata() { return this.getOwnerComponent()!.getModel() as ODataModel; }
@@ -82,6 +84,8 @@ export default class Partner extends BaseController {
 	private setCount(table: string, path: string) { this.json("ui").setProperty(path, ((this.byId(table) as Table).getBinding("items") as ODataListBinding).getCount() ?? 0); }
 
 	onAddTicket() { this.router().navTo("tickets", { "?query": { newFor: this.partnerId } }); }
+	onAddOrder() { this.router().navTo("orders", { "?query": { newFor: this.partnerId } }); }
+	onOpenOrder(event: ListItemBase$PressEvent) { this.router().navTo("order", { id: (event.getSource().getBindingContext() as Context).getProperty("ID") as string }); }
 	onOpenTicket(event: ListItemBase$PressEvent) { this.router().navTo("ticket", { id: (event.getSource().getBindingContext() as Context).getProperty("ID") as string }); }
 
 	onNavBack() { this.router().navTo("partners"); }

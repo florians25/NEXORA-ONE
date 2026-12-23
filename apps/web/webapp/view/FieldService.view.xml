@@ -1,0 +1,55 @@
+<mvc:View controllerName="nexora.web.controller.FieldService" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>fieldservice}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{f>/loading}">
+				<Table id="plans" items="{path: 'f>/plans', templateShareable: false}" autoPopinMode="true" noDataText="{i18n>fs.none}">
+					<headerToolbar><Toolbar><Title text="{i18n>fs.plans}" level="H2"/><ToolbarSpacer/><Button id="runPlans" text="{i18n>plan.run}" type="Transparent" press=".onRunPlans" visible="{= !!${f>/schedule} }"/><Button text="{i18n>fs.add}" type="Transparent" press=".onAdd" app:kind="plans" tooltip="{i18n>fs.plans}: {i18n>fs.add}" visible="{= !!${f>/schedule} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>order.title}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>fs.rhythm}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>fs.nextDue}"/></Column><Column importance="Medium"><Text text="{i18n>order.template}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="{= ${f>/schedule} ? 'Navigation' : 'Inactive' }" press=".onOpen" app:kind="plans"><ObjectIdentifier title="{f>Title}" text="{f>Partner/Name}"/><Text text="{parts: ['f>IntervalCount', 'f>IntervalUnit'], formatter: '.of.interval'}"/><Text text="{path: 'f>NextDue', formatter: '.of.day'}"/><Text text="{= ${f>ChecklistTemplate/Name} || '–' }"/><ObjectStatus text="{= ${f>Active} ? ${i18n>userActive} : ${i18n>userInactive} }" state="{= ${f>Active} ? 'Success' : 'None' }"/></ColumnListItem></items>
+				</Table>
+				<Text text="{i18n>fs.plansHint}"/>
+				<Table id="templates" items="{path: 'f>/templates', templateShareable: false}" autoPopinMode="true" noDataText="{i18n>fs.none}">
+					<headerToolbar><Toolbar><Title text="{i18n>fs.templates}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fs.add}" type="Transparent" press=".onAdd" app:kind="templates" tooltip="{i18n>fs.templates}: {i18n>fs.add}" visible="{= !!${f>/schedule} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>fs.itemCount}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="{= ${f>/schedule} ? 'Navigation' : 'Inactive' }" press=".onOpen" app:kind="templates"><ObjectIdentifier title="{f>Name}"/><Text text="{f>count}"/><ObjectStatus text="{= ${f>Active} ? ${i18n>userActive} : ${i18n>userInactive} }" state="{= ${f>Active} ? 'Success' : 'None' }"/></ColumnListItem></items>
+				</Table>
+				<Table id="schedules" items="{path: 'f>/schedules', templateShareable: false}" autoPopinMode="true" noDataText="{i18n>fs.none}">
+					<headerToolbar><Toolbar><Title text="{i18n>fs.schedules}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fs.add}" type="Transparent" press=".onAdd" app:kind="schedules" tooltip="{i18n>fs.schedules}: {i18n>fs.add}" visible="{= !!${f>/schedule} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="High" width="14rem"><Text text="{i18n>time.person}"/></Column><Column importance="Medium"><Text text="{i18n>fs.hours}"/></Column></columns>
+					<items><ColumnListItem type="{= ${f>/schedule} ? 'Navigation' : 'Inactive' }" press=".onOpen" app:kind="schedules"><ObjectIdentifier title="{= ${f>User/DisplayName} || ${i18n>fs.everyone} }"/><Text text="{f>hours}"/></ColumnListItem></items>
+				</Table>
+				<Text text="{i18n>fs.schedulesHint}"/>
+				<Table id="absences" items="{path: 'f>/absences', templateShareable: false}" autoPopinMode="true" noDataText="{i18n>fs.none}">
+					<headerToolbar><Toolbar><Title text="{i18n>fs.absences}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fs.add}" type="Transparent" press=".onAdd" app:kind="absences" tooltip="{i18n>fs.absences}: {i18n>fs.add}" visible="{= !!${f>/schedule} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>time.person}"/></Column><Column importance="Medium"><Text text="{i18n>fs.kind}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>fs.firstDay}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>fs.lastDay}"/></Column></columns>
+					<items><ColumnListItem type="{= ${f>/schedule} ? 'Navigation' : 'Inactive' }" press=".onOpen" app:kind="absences"><ObjectIdentifier title="{f>User/DisplayName}"/><Text text="{path: 'f>Kind', formatter: '.of.absence'}"/><Text text="{path: 'f>FirstDay', formatter: '.of.day'}"/><Text text="{path: 'f>LastDay', formatter: '.of.day'}"/></ColumnListItem></items>
+				</Table>
+				<Text text="{i18n>fs.absencesHint}"/>
+				<Table id="qualifications" items="{path: 'f>/qualifications', templateShareable: false}" autoPopinMode="true" noDataText="{i18n>fs.none}">
+					<headerToolbar><Toolbar><Title text="{i18n>fs.qualifications}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fs.add}" type="Transparent" press=".onAdd" app:kind="qualifications" tooltip="{i18n>fs.qualifications}: {i18n>fs.add}" visible="{= !!${f>/schedule} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="{= ${f>/schedule} ? 'Navigation' : 'Inactive' }" press=".onOpen" app:kind="qualifications"><ObjectIdentifier title="{f>Name}"/><ObjectStatus text="{= ${f>Active} ? ${i18n>userActive} : ${i18n>userInactive} }" state="{= ${f>Active} ? 'Success' : 'None' }"/></ColumnListItem></items>
+				</Table>
+				<Table id="skills" items="{path: 'f>/skills', templateShareable: false}" autoPopinMode="true" noDataText="{i18n>fs.none}">
+					<headerToolbar><Toolbar><Title text="{i18n>fs.skills}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fs.add}" type="Transparent" press=".onAdd" app:kind="skills" tooltip="{i18n>fs.skills}: {i18n>fs.add}" visible="{= !!${f>/schedule} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>time.person}"/></Column><Column importance="High"><Text text="{i18n>fs.qualification}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>fs.validUntil}"/></Column></columns>
+					<items><ColumnListItem type="{= ${f>/schedule} ? 'Navigation' : 'Inactive' }" press=".onOpen" app:kind="skills"><ObjectIdentifier title="{f>User/DisplayName}"/><Text text="{f>Qualification/Name}"/><Text text="{path: 'f>ValidUntil', formatter: '.of.day'}"/></ColumnListItem></items>
+				</Table>
+				<Table id="activities" items="{path: 'f>/activities', templateShareable: false}" autoPopinMode="true" noDataText="{i18n>fs.none}">
+					<headerToolbar><Toolbar><Title text="{i18n>fs.activities}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fs.add}" type="Transparent" press=".onAdd" app:kind="activities" tooltip="{i18n>fs.activities}: {i18n>fs.add}" visible="{= !!${f>/catalog} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>time.billable}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="{= ${f>/catalog} ? 'Navigation' : 'Inactive' }" press=".onOpen" app:kind="activities"><ObjectIdentifier title="{f>Name}"/><Text text="{= ${f>Billable} ? ${i18n>bool.true} : ${i18n>bool.false} }"/><ObjectStatus text="{= ${f>Active} ? ${i18n>userActive} : ${i18n>userInactive} }" state="{= ${f>Active} ? 'Success' : 'None' }"/></ColumnListItem></items>
+				</Table>
+				<Toolbar><Title text="{i18n>fs.rounding}" level="H2"/><ToolbarSpacer/><Button id="editRounding" text="{i18n>edit}" type="Transparent" press=".onEditSettings" visible="{= !!${f>/catalog} }"/></Toolbar>
+				<VBox renderType="Bare" class="nxKpis">
+					<ObjectAttribute title="{i18n>fs.roundingMinutes}" text="{f>/settings/RoundingMinutes}"/>
+					<ObjectAttribute title="{i18n>fs.roundingMode}" text="{path: 'f>/settings/RoundingMode', formatter: '.of.roundingMode'}"/>
+					<ObjectAttribute title="{i18n>fs.minimumMinutes}" text="{f>/settings/MinimumMinutes}"/>
+					<ObjectAttribute title="{i18n>fs.forgottenAfter}" text="{f>/settings/ForgottenAfterMinutes}"/>
+				</VBox>
+				<Text text="{i18n>fs.roundingHint}"/>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

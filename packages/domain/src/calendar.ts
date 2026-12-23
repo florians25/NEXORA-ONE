@@ -64,7 +64,7 @@ export function publicHolidays(year: number, state: string | null): Set<string> 
 
 const formats = new Map<string, Intl.DateTimeFormat>();
 /** Ortszeit eines Zeitpunkts, als wäre sie UTC. */
-function localMs(at: number, timeZone: string): number {
+export function localMs(at: number, timeZone: string): number {
   let format = formats.get(timeZone);
   if (!format)
     formats.set(timeZone, format = new Intl.DateTimeFormat("en-US", {
@@ -74,7 +74,7 @@ function localMs(at: number, timeZone: string): number {
   return Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!) + (((at % 1000) + 1000) % 1000);
 }
 /** Zeitpunkt zu einer Ortszeit. In der Umstellungslücke im Frühjahr gilt die Zeit nach dem Sprung. */
-function toInstant(local: number, timeZone: string): number {
+export function toInstant(local: number, timeZone: string): number {
   const offset = (at: number) => localMs(at, timeZone) - at;
   const first = local - offset(local);
   const second = local - offset(first);
@@ -84,7 +84,7 @@ function toInstant(local: number, timeZone: string): number {
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
 /** Geöffnete Zeitspannen ab dem Tag von `from`, aufsteigend. */
-function* openSpans(from: number, cal: BusinessCalendar): Generator<[number, number]> {
+export function* openSpans(from: number, cal: BusinessCalendar): Generator<[number, number]> {
   const closed = new Set(cal.closedDays);
   const firstDay = Math.floor(localMs(from, cal.timeZone) / DAY) * DAY;
   for (let i = 0; i < 3700; i++) {

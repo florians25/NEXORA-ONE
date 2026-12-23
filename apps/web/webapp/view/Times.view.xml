@@ -1,0 +1,73 @@
+<mvc:View controllerName="nexora.web.controller.Times" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>times}" level="H1"/></f:heading>
+				<f:actions>
+					<Button icon="sap-icon://navigation-left-arrow" tooltip="{i18n>time.previousWeek}" press=".onShift" app:by="-1"><layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData></Button>
+					<Button text="{i18n>time.thisWeek}" press=".onThisWeek"><layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData></Button>
+					<Button icon="sap-icon://navigation-right-arrow" tooltip="{i18n>time.nextWeek}" press=".onShift" app:by="1"><layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData></Button>
+					<Button id="addTime" text="{i18n>time.add}" type="Emphasized" press=".onAddTime" visible="{= !!${session>/can/time_track} }"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+					<Title class="sapUiTinyMarginBottom" text="{path: 'w>/from', formatter: '.of.day'} – {path: 'w>/to', formatter: '.of.day'}" level="H2"/>
+					<VBox visible="{= !!${session>/can/time_read} }"><core:InvisibleText id="tabLabel" text="{i18n>time.view}"/>
+						<SegmentedButton id="tab" ariaLabelledBy="tabLabel" selectedKey="{w>/tab}" selectionChange=".onFilterChange"><items><SegmentedButtonItem key="week" width="6rem" text="{i18n>time.week}"/><SegmentedButtonItem key="approval" width="6rem" text="{i18n>time.approval}"/></items></SegmentedButton></VBox>
+					<VBox visible="{= !!${session>/can/time_read} &amp;&amp; ${w>/tab} === 'week' }"><Label text="{i18n>time.person}" labelFor="user"/><Select id="user" selectedKey="{w>/user}" change=".onFilterChange" items="{path: 'w>/people', templateShareable: false}"><core:Item key="{w>id}" text="{w>name}"/></Select></VBox>
+				</FlexBox>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<VBox renderType="Bare" class="nxStack" visible="{= ${w>/tab} === 'week' }">
+					<VBox id="days" renderType="Bare" class="nxWeek" items="{path: 'w>/days', templateShareable: false}">
+						<VBox renderType="Bare" class="nxCard">
+							<Title text="{path: 'w>day', formatter: '.of.shortDay'}" level="H3" titleStyle="H6"/>
+							<ObjectStatus text="{= ${w>today} ? ${i18n>day.today} : '' }" visible="{w>today}" state="Information"/>
+							<ObjectNumber number="{path: 'w>work', formatter: '.of.clock'}"/>
+							<Text text="{i18n>time.kind.travel} {path: 'w>travel', formatter: '.of.clock'}"/>
+							<Text text="{i18n>time.kind.break} {path: 'w>break', formatter: '.of.clock'}"/>
+						</VBox>
+					</VBox>
+					<Text text="{i18n>time.weekHint}"/>
+					<Table id="entries" autoPopinMode="true" sticky="ColumnHeaders" noDataText="{i18n>time.none}" items="{path: 'w>/entries', templateShareable: false}">
+						<headerToolbar><OverflowToolbar><Title text="{i18n>time.entries} ({w>/entries/length})" level="H3"/><ToolbarSpacer/><Text text="{i18n>time.kind.work} {path: 'w>/totals/workSeconds', formatter: '.of.clock'} · {i18n>time.kind.travel} {path: 'w>/totals/travelSeconds', formatter: '.of.clock'}"/></OverflowToolbar></headerToolbar>
+						<columns><Column importance="High" width="8rem"><Text text="{i18n>time.day}"/></Column><Column importance="High"><Text text="{i18n>time.target}"/></Column><Column importance="Medium"><Text text="{i18n>time.activity}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>time.kind.work}"/></Column><Column importance="Low" width="6rem" hAlign="End"><Text text="{i18n>time.kind.travel}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>status}"/></Column></columns>
+						<items><ColumnListItem type="Navigation" press=".onOpenEntry">
+							<Text text="{path: 'w>day', formatter: '.of.day'}"/>
+							<ObjectIdentifier title="{parts: ['w>orderNumber', 'w>orderTitle', 'w>ticketNumber', 'w>ticketTitle'], formatter: '.of.target'}" text="{w>partner}"/>
+							<ObjectIdentifier text="{w>activity}{= ${w>description} ? ': ' + ${w>description} : '' }"/>
+							<Text text="{path: 'w>workSeconds', formatter: '.of.clock'}"/><Text text="{path: 'w>travelSeconds', formatter: '.of.clock'}"/>
+							<VBox><ObjectStatus text="{path: 'w>status', formatter: '.of.entryStatus'}" state="{path: 'w>status', formatter: '.of.entryState'}"/><ObjectStatus state="Warning" text="{parts: ['w>corrected', 'w>late', 'w>implausible', 'w>source'], formatter: '.of.flags'}"/></VBox>
+						</ColumnListItem></items>
+					</Table>
+				</VBox>
+				<VBox renderType="Bare" class="nxStack" visible="{= ${w>/tab} === 'approval' }">
+					<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+						<VBox><Label text="{i18n>status}" labelFor="status"/><Select id="status" selectedKey="{w>/status}" change=".onFilterChange" items="{path: 'w>/statuses', templateShareable: false}"><core:Item key="{w>key}" text="{w>text}"/></Select></VBox>
+						<VBox><Label text="{i18n>time.periodLabel}" labelFor="period"/><Select id="period" selectedKey="{w>/period}" change=".onFilterChange" items="{path: 'w>/periods', templateShareable: false}"><core:Item key="{w>key}" text="{w>text}"/></Select></VBox>
+						<VBox><Label text="{i18n>time.person}" labelFor="person"/><ComboBox id="person" selectedKey="{w>/person}" placeholder="{i18n>view.all}" change=".onFilterChange" items="{path: 'w>/people', templateShareable: false}"><core:Item key="{w>id}" text="{w>name}"/></ComboBox></VBox>
+					</FlexBox>
+					<Table id="approvals" mode="{= !!${session>/can/time_approve} &amp;&amp; ${w>/status} === 'recorded' ? 'MultiSelect' : 'None' }" selectionChange=".onSelect" autoPopinMode="true" sticky="HeaderToolbar,ColumnHeaders" noDataText="{i18n>time.nothingToApprove}" items="{path: 'w>/approvals', templateShareable: false}">
+						<headerToolbar><OverflowToolbar><Title text="{i18n>time.entries} ({w>/approvalTotals/count})" level="H3"/><ToolbarSpacer/>
+							<Text text="{i18n>time.kind.work} {path: 'w>/approvalTotals/workSeconds', formatter: '.of.clock'} · {i18n>time.kind.travel} {path: 'w>/approvalTotals/travelSeconds', formatter: '.of.clock'}"/>
+							<Button id="releaseSelected" text="{i18n>time.releaseSelected} ({w>/selected})" type="Emphasized" enabled="{= ${w>/selected} > 0 }" visible="{= !!${session>/can/time_approve} &amp;&amp; ${w>/status} === 'recorded' }" press=".onReleaseSelected"/></OverflowToolbar></headerToolbar>
+						<columns><Column importance="High" width="10rem"><Text text="{i18n>time.person}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>time.day}"/></Column><Column importance="High"><Text text="{i18n>time.target}"/></Column><Column importance="Medium"><Text text="{i18n>time.activity}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>time.kind.work}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>time.kind.travel}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>time.notes}"/></Column></columns>
+						<items><ColumnListItem type="Navigation" press=".onOpenEntry">
+							<Text text="{w>userName}"/><Text text="{path: 'w>day', formatter: '.of.day'}"/>
+							<ObjectIdentifier title="{parts: ['w>orderNumber', 'w>orderTitle', 'w>ticketNumber', 'w>ticketTitle'], formatter: '.of.target'}" text="{w>partner}"/>
+							<ObjectIdentifier text="{w>activity}{= ${w>description} ? ': ' + ${w>description} : '' }"/>
+							<Text text="{path: 'w>workSeconds', formatter: '.of.clock'}"/><Text text="{path: 'w>travelSeconds', formatter: '.of.clock'}"/>
+							<ObjectStatus state="Warning" text="{parts: ['w>corrected', 'w>late', 'w>implausible', 'w>source'], formatter: '.of.flags'}"/>
+						</ColumnListItem></items>
+					</Table>
+				</VBox>
+				<MessageStrip text="{i18n>time.legal}" type="Information" showIcon="true"/>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

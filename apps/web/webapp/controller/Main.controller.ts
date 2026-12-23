@@ -10,12 +10,14 @@ import type ToolPage from "sap/tnt/ToolPage";
 import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import { request } from "../service/Api";
 import BaseController from "./BaseController";
+import TimerPanel from "./TimerPanel";
 
 /** Eintrag der Seitennavigation, zu dem eine Detailseite gehört. */
 const PARENT: Record<string, string> = {
 	partner: "partners",
 	ticket: "tickets",
 	asset: "assets",
+	order: "orders",
 	profile: ""
 };
 
@@ -24,10 +26,12 @@ const PARENT: Record<string, string> = {
  */
 export default class Main extends BaseController {
 	private searchTimer: ReturnType<typeof setTimeout>;
+	private timerPanel: TimerPanel | undefined;
 	private menu: Promise<Menu> | undefined;
 
 	onInit() {
 		this.setJson("search", { value: [] });
+		if (this.session().permissions.includes("time.track")) this.timerPanel = new TimerPanel(this);
 		const page = this.byId("toolPage") as ToolPage;
 		const narrow = window.matchMedia("(max-width: 700px)");
 		const layout = this.setJson("layout", { narrow: narrow.matches });
@@ -68,6 +72,7 @@ export default class Main extends BaseController {
 		field.setValue("");
 	}
 
+	onTimer(event: Button$PressEvent) { void this.timerPanel?.open(event.getSource()); }
 	async onUserMenu(event: Button$PressEvent) {
 		const button = event.getSource();
 		(await (this.menu ??= this.loadFragment({ name: "nexora.web.fragment.UserMenu" }) as Promise<Menu>)).openBy(button);

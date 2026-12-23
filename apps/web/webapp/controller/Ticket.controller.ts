@@ -3,9 +3,12 @@ import type Dialog from "sap/m/Dialog";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
+import type UIComponent from "sap/ui/core/UIComponent";
+import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type { Ticket as TicketData } from "../model/types";
 import { ApiError, request } from "../service/Api";
 import TicketFormController from "./TicketFormController";
+import TicketWork from "./TicketWork.controller";
 
 const FINAL = ["closed", "rejected", "cancelled"];
 /** Diese Wechsel brauchen keine weiteren Angaben. */
@@ -16,11 +19,13 @@ const DIRECT = ["in_progress", "approval", "closed"];
  */
 export default class Ticket extends TicketFormController {
 	private ticketId = "";
+	private work: Promise<(ticketId: string) => void>;
 
 	onInit() {
 		this.setJson("t", { state: "loading" });
 		this.setJson("reply", { Body: "", Visibility: "public" });
 		this.setJson("change", {});
+		this.work = TicketWork.addTo(this.getOwnerComponent() as UIComponent, this.byId("page") as ObjectPageLayout, this.session().permissions, (key) => this.text(key));
 		this.router().getRoute("ticket")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const { id } = event.getParameter("arguments") as { id: string };
 			if (id !== this.ticketId) {
@@ -45,6 +50,7 @@ export default class Ticket extends TicketFormController {
 				request<{ etag: string; value: string[] }>("GET", `/api/v1/tickets/${id}/transitions`)
 			]);
 			if (id !== this.ticketId) return;
+			void this.work.then((load) => load(id));
 			const final = FINAL.includes(ticket.Status);
 			this.json("t").setData({
 				...ticket, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable: !final && this.may("ticket.write"),

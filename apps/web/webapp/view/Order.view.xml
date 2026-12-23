@@ -1,0 +1,112 @@
+<mvc:View controllerName="nexora.web.controller.Order" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageLayout id="page" visible="{= ${o>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>orders}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{o>/Title}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:actions>
+					<Button id="track" text="{i18n>timer.startWork}" icon="sap-icon://media-play" type="Emphasized" press=".onTrack" app:kind="work" visible="{= !!${o>/mayTrack} }"/>
+					<Button id="travel" text="{i18n>timer.startTravel}" icon="sap-icon://car-rental" press=".onTrack" app:kind="travel" visible="{= !!${o>/mayTrack} &amp;&amp; ${o>/Type} !== 'remote' }"/>
+					<Button id="plan" text="{i18n>appt.plan}" icon="sap-icon://appointment" press=".onPlan" visible="{= !!${o>/mayPlan} }"/>
+					<Button id="toCompleted" text="{i18n>order.do.completed}" press=".onStatus" app:to="completed" visible="{= !!${o>/can/completed} }"/>
+					<Button id="toProgress" text="{= ${o>/reopen} ? ${i18n>order.do.reopen} : ${i18n>order.do.in_progress} }" press=".onStatus" app:to="in_progress" visible="{= !!${o>/can/in_progress} }"/>
+					<Button id="createReport" text="{i18n>report.create}" type="Emphasized" press=".onCreateReport" visible="{= !!${o>/mayReport} &amp;&amp; !${o>/Reports/0} }"/>
+					<Button id="toClosed" text="{i18n>order.do.closed}" press=".onStatus" app:to="closed" visible="{= !!${o>/can/closed} }"/>
+					<Button id="toHold" text="{i18n>order.do.on_hold}" press=".onStatus" app:to="on_hold" visible="{= !!${o>/can/on_hold} }"/>
+					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${o>/editable} }"/>
+					<Button id="toCancelled" text="{i18n>order.do.cancelled}" type="Transparent" press=".onStatus" app:to="cancelled" visible="{= !!${o>/can/cancelled} }"/>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<FlexBox wrap="Wrap" class="nxTiles">
+				<VBox>
+					<ObjectAttribute title="{i18n>number}" text="{o>/Number}"/>
+					<ObjectStatus title="{i18n>status}" text="{path: 'o>/Status', formatter: '.of.status'}" state="{path: 'o>/Status', formatter: '.of.statusState'}"/>
+					<ObjectAttribute title="{i18n>order.type}" text="{path: 'o>/Type', formatter: '.of.type'}"/>
+				</VBox>
+				<VBox>
+					<ObjectAttribute title="{i18n>customer}" text="{o>/Partner/Name}" active="{= !!${session>/can/partner_read} }" press=".onOpenPartner"/>
+					<ObjectAttribute title="{i18n>order.ticket}" text="{o>/Ticket/Number}" visible="{= !!${o>/Ticket} }" active="true" press=".onOpenTicket"/>
+					<ObjectStatus title="{i18n>order.dueOn}" text="{path: 'o>/DueOn', formatter: '.of.day'}" state="{parts: ['o>/DueOn', 'o>/Status'], formatter: '.of.dueState'}"/>
+				</VBox>
+				<VBox visible="{= !!${o>/internal} }">
+					<ObjectStatus title="{i18n>priority}" text="{path: 'o>/Priority', formatter: '.formatter.priority'}" state="{path: 'o>/Priority', formatter: '.formatter.priorityState'}"/>
+					<ObjectAttribute title="{i18n>order.lead}" text="{= ${o>/Lead/DisplayName} || '–' }"/>
+					<ObjectAttribute title="{i18n>appt.next}" text="{parts: ['o>/next/StartsAt', 'o>/next/EndsAt'], formatter: '.of.span'}"/>
+				</VBox>
+				<VBox visible="{= !!${o>/internal} }" width="14rem">
+					<Label id="effortLabel" text="{i18n>order.effort}"/>
+					<ProgressIndicator ariaLabelledBy="effortLabel" percentValue="{= Math.min(100, 100 * ${o>/workedSeconds} / 60 / (${o>/PlannedMinutes} || 1)) }" state="{= ${o>/workedSeconds} / 60 > ${o>/PlannedMinutes} ? 'Warning' : 'Information' }"
+						displayValue="{parts: ['o>/workedSeconds'], formatter: '.of.clock'} / {parts: ['o>/PlannedMinutes'], formatter: '.of.minutes'}"/>
+				</VBox>
+				<VBox visible="{= ${o>/itemsTotal} > 0 }" width="14rem">
+					<Label id="itemsLabel" text="{i18n>order.checklist}"/>
+					<ProgressIndicator ariaLabelledBy="itemsLabel" percentValue="{= 100 * ${o>/itemsDone} / (${o>/itemsTotal} || 1) }" state="{= ${o>/itemsDone} === ${o>/itemsTotal} ? 'Success' : 'Information' }" displayValue="{o>/itemsDone} / {o>/itemsTotal}"/>
+				</VBox>
+			</FlexBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>order.overview}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<MessageStrip type="Success" showIcon="true" visible="{= !!${o>/WorkSummary} &amp;&amp; !!${o>/settled} }" text="{i18n>order.workSummary}: {o>/WorkSummary}"/>
+					<MessageStrip type="Warning" showIcon="true" visible="{= !!${o>/StatusNote} }" text="{path: 'o>/Status', formatter: '.of.status'}: {o>/StatusNote}"/>
+					<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
+						<core:Title text="{i18n>order.scope}"/>
+						<Label text="{i18n>order.description}"/><Text text="{= ${o>/Description} || '–' }" renderWhitespace="true"/>
+						<Label text="{i18n>order.internalNote}" visible="{= !!${o>/InternalNote} }"/><Text text="{o>/InternalNote}" renderWhitespace="true" visible="{= !!${o>/InternalNote} }"/>
+						<Label text="{i18n>order.qualifications}" visible="{= ${o>/Qualifications/length} > 0 }"/>
+						<List visible="{= ${o>/Qualifications/length} > 0 }" showSeparators="None" items="{path: 'o>/Qualifications', templateShareable: false}"><StandardListItem title="{o>Qualification/Name}"/></List>
+						<core:Title text="{i18n>order.place}"/>
+						<Label text="{i18n>site}"/><Text text="{= ${o>/Site/Name} || '–' }"/>
+						<Label text="{i18n>address}" visible="{= !!${o>/Site} }"/><Text visible="{= !!${o>/Site} }" text="{parts: ['o>/Site/Street', 'o>/Site/PostalCode', 'o>/Site/City', 'o>/Site/Country'], formatter: '.formatter.address'}"/>
+						<Label text="{i18n>accessNote}" visible="{= !!${o>/Site/AccessNote} }"/><Text text="{o>/Site/AccessNote}" visible="{= !!${o>/Site/AccessNote} }"/>
+						<Label text="{i18n>contact}"/><Text text="{parts: ['o>/Contact/FirstName', 'o>/Contact/LastName'], formatter: '.formatter.contactLine'}"/>
+						<Label text="{i18n>phone}" visible="{= !!(${o>/Contact/Mobile} || ${o>/Contact/Phone} || ${o>/Partner/Phone}) }"/>
+						<Link text="{= ${o>/Contact/Mobile} || ${o>/Contact/Phone} || ${o>/Partner/Phone} }" href="tel:{= ${o>/Contact/Mobile} || ${o>/Contact/Phone} || ${o>/Partner/Phone} }" visible="{= !!(${o>/Contact/Mobile} || ${o>/Contact/Phone} || ${o>/Partner/Phone}) }"/>
+					</form:SimpleForm>
+					<VBox renderType="Bare" class="nxStack" visible="{= !!${o>/Assets} }">
+						<List id="assets" noDataText="{i18n>order.noAssets}" items="{path: 'o>/Assets', templateShareable: false}">
+							<headerToolbar><OverflowToolbar><Title text="{i18n>assets}" level="H3"/><ToolbarSpacer/>
+								<Select id="asset" forceSelection="false" selectedKey="{add>/asset}" ariaLabelledBy="assetLabel" visible="{= !!${o>/editable} }" items="{path: 'add>/assets', templateShareable: false}"><core:Item key="{add>key}" text="{add>text}"/></Select>
+								<Button text="{i18n>order.addAsset}" press=".onAddAsset" enabled="{= !!${add>/asset} }" visible="{= !!${o>/editable} }"/></OverflowToolbar></headerToolbar>
+							<CustomListItem type="Active" press=".onOpenAsset"><HBox alignItems="Center" justifyContent="SpaceBetween" class="sapUiSmallMargin"><ObjectIdentifier title="{o>Ci/Name}" text="{o>Ci/Number}"/>
+								<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>order.removeAsset}" press=".onRemoveAsset" visible="{= !!${o>/editable} }"/></HBox></CustomListItem>
+						</List>
+						<core:InvisibleText id="assetLabel" text="{i18n>order.addAsset}"/>
+					</VBox>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="appointmentSection" titleUppercase="false" title="{i18n>appointments}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<Text text="{i18n>appt.none}" visible="{= !${o>/Appointments/0} }"/>
+					<VBox renderType="Bare" class="nxCards" items="{path: 'o>/Appointments', templateShareable: false}">
+						<VBox renderType="Bare" class="nxCard nxStack">
+							<Title text="{parts: ['o>StartsAt', 'o>EndsAt'], formatter: '.of.span'}" level="H3" wrapping="true"/>
+							<HBox wrap="Wrap" class="nxActions">
+								<ObjectStatus text="{path: 'o>Status', formatter: '.of.apptStatus'}" state="{= ${o>Status} === 'cancelled' ? 'Error' : 'Information' }"/>
+								<ObjectStatus visible="{= ${o>Status} === 'planned' }" text="{path: 'o>CustomerState', formatter: '.of.customerState'}" state="{path: 'o>CustomerState', formatter: '.of.customerStateState'}"/>
+							</HBox>
+							<ObjectAttribute title="{i18n>appt.technicians}" text="{o>people}"/>
+							<Text text="{o>Note}" visible="{= !!${o>Note} }" renderWhitespace="true"/>
+							<ObjectAttribute title="{i18n>appt.cancelReason}" text="{o>CancelReason}" visible="{= !!${o>CancelReason} }"/>
+							<ObjectAttribute title="{i18n>appt.overrideReason}" text="{o>OverrideReason}" visible="{= !!${o>OverrideReason} }"/>
+							<ObjectAttribute title="{i18n>appt.proposal}" text="{parts: ['o>ProposedStartsAt', 'o>ProposedEndsAt'], formatter: '.of.span'}" visible="{= !!${o>ProposedStartsAt} }"/>
+							<ObjectAttribute title="{o>CustomerName}" text="{= ${o>CustomerNote} || '–' }" visible="{= !!${o>CustomerName} }"/>
+							<HBox wrap="Wrap" class="nxActions">
+								<Button text="{i18n>appt.confirm}" type="Emphasized" press=".onConfirmAppointment" visible="{= !!${o>mayAnswer} }"/>
+								<Button text="{i18n>appt.acceptProposal}" type="Emphasized" press=".onAcceptProposal" visible="{= !!${o>mayPlan} &amp;&amp; ${o>CustomerState} === 'proposed' }"/>
+								<Button text="{i18n>appt.propose}" press=".onPropose" visible="{= !!${o>mayAnswer} }"/>
+								<Button text="{i18n>appt.move}" press=".onMove" visible="{= !!${o>mayPlan} }"/>
+								<Button text="{i18n>appt.cancel}" press=".onCancelAppointment" visible="{= !!${o>mayPlan} }"/>
+								<Button text="{i18n>appt.calendar}" type="Transparent" icon="sap-icon://calendar" press=".onCalendar"/>
+							</HBox>
+						</VBox>
+					</VBox>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<IllustratedMessage visible="{= ${o>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>
