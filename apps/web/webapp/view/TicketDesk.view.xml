@@ -1,0 +1,4 @@
+<mvc:View controllerName="nexora.web.controller.TicketDesk" displayBlock="true" height="100%" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f">
+	<!-- Liste und Vorgang: je nach Route eine Spalte oder zwei. Die Seiten setzt der Router ein. -->
+	<f:FlexibleColumnLayout id="columns" backgroundDesign="Translucent" stateChange=".onStateChange"/>
+</mvc:View>

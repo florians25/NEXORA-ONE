@@ -6,6 +6,7 @@ import type Table from "sap/m/Table";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type ObjectPageSection from "sap/uxap/ObjectPageSection";
+import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import Messaging from "sap/ui/core/Messaging";
 import Filter from "sap/ui/model/Filter";
@@ -35,6 +36,7 @@ export default class Partner extends BaseController {
 		this.setJson("site", newSite());
 		this.setJson("contact", { ...newContact(), sites: [] });
 		this.setJson("sla", { value: [] });
+		this.setJson("summary", { tiles: [] });
 		if (this.may("partner.internal")) request<object>("GET", "/api/v1/sla-policies").then((r) => this.json("sla").setData(r), (e) => this.showError(e));
 		const sections = this.addPermittedSections();
 		this.router().getRoute("partner")!.attachPatternMatched(async (event: Route$PatternMatchedEvent) => {
@@ -46,7 +48,7 @@ export default class Partner extends BaseController {
 	private may(permission: string) { return this.session().permissions.includes(permission); }
 	private async addPermittedSections() {
 		const page = this.byId("page") as ObjectPageLayout;
-		for (const [permission, name] of [["ticket.read", "PartnerTickets"], ["partner.internal", "PartnerInternal"], ["audit.read", "PartnerHistory"]])
+		for (const [permission, name] of [["ticket.read", "PartnerTickets"], ["ci.read", "PartnerAssets"], ["partner.internal", "PartnerInternal"], ["audit.read", "PartnerHistory"]])
 			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
 	}
 	private odata() { return this.getOwnerComponent()!.getModel() as ODataModel; }
@@ -68,6 +70,7 @@ export default class Partner extends BaseController {
 				}
 			}
 		});
+		void this.loadSummary(id);
 		if (this.may("audit.read")) {
 			const history = (this.byId("history") as Table).getBinding("items") as ODataListBinding;
 			history.filter(new Filter("PartnerID", FilterOperator.EQ, id));
@@ -76,6 +79,30 @@ export default class Partner extends BaseController {
 		if (!this.session().external)
 			request<{ favorite: boolean }>("PUT", `/api/v1/me/objects/${id}`, {}).then((r) => this.json("ui").setProperty("/favorite", r.favorite), () => undefined);
 	}
+
+	/** Kennzahlen im Kopf; nur Werte, die der Server für diese Rechte liefert, werden zu Kacheln. */
+	private async loadSummary(id: string) {
+		this.json("summary").setData({ tiles: [] });
+		try {
+			const data = await request<Record<string, number | null> & { lastActivity?: string | null }>("GET", `/api/v1/partners/${id}/summary`);
+			if (id !== this.partnerId) return;
+			const partner = this.session().external ? {} : { partner: id };
+			const tile = (key: string, route: string, query: Record<string, string>, state = "None") =>
+				(data[key] === undefined ? [] : [{ label: this.text(`hm.kpi.${key}`), value: String(data[key]), state: data[key] ? state : "None", route, query: { ...query, ...partner, v: "std" } }]);
+			this.json("summary").setData({
+				tiles: [
+					...tile("open", "tickets", {}), ...tile("overdue", "tickets", { view: "overdue" }, "Error"), ...tile("unanswered", "tickets", { view: "unanswered" }, "Warning"),
+					...tile("devices", "assets", {}), ...tile("expiring", "assets", { expiring: "1" }, "Warning")
+				],
+				activity: data.lastActivity === undefined ? "" : this.text("pt.lastActivity", [this.formatter.dateTime(data.lastActivity)])
+			});
+		} catch (e) { if ((e as { status?: number }).status !== 404) this.showError(e); }
+	}
+	onSummary(event: Event) {
+		const { route, query } = (event.getSource() as Control).getBindingContext("summary")!.getObject() as { route: string; query: Record<string, string> };
+		this.router().navTo(route, { "?query": query });
+	}
+	onOpenAsset(event: ListItemBase$PressEvent) { this.router().navTo("asset", { id: (event.getSource().getBindingContext() as Context).getProperty("ID") as string }); }
 
 	onSiteCount() { this.setCount("sites", "/siteCount"); }
 	onContactCount() { this.setCount("contacts", "/contactCount"); }

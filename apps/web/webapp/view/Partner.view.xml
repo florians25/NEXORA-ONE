@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.Partner" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap">
+<mvc:View controllerName="nexora.web.controller.Partner" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
 	<uxap:ObjectPageLayout id="page" visible="{ui>/found}" upperCaseAnchorBar="false" useIconTabBar="false">
 		<uxap:dependents>
 			<core:CommandExecution command="Save" execute=".onSave"/>
@@ -22,7 +22,9 @@
 				<ObjectAttribute title="{i18n>customerNumber}" text="{CustomerNumber}" visible="{= !!${path: 'CustomerNumber', targetType: 'any'} }"/>
 				<ObjectAttribute title="{i18n>supplierNumber}" text="{SupplierNumber}" visible="{= !!${path: 'SupplierNumber', targetType: 'any'} }"/>
 				<ObjectStatus title="{i18n>status}" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.statusState'}"/>
+				<Text text="{summary>/activity}" visible="{= !!${summary>/activity} }"/>
 			</FlexBox>
+			<FlexBox id="summary" renderType="Bare" class="nxKpis" visible="{= ${summary>/tiles}.length > 0 }" items="{path: 'summary>/tiles', templateShareable: false}"><nx:Kpi label="{summary>label}" value="{summary>value}" state="{summary>state}" press=".onSummary"/></FlexBox>
 		</uxap:headerContent>
 		<uxap:sections>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>masterData}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>

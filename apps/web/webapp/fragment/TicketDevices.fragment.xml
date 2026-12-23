@@ -1,0 +1,5 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<SelectDialog id="devicePicker" title="{i18n>tk.addDevice}" noDataText="{i18n>noAssets}" multiSelect="true" growing="false" search=".onSearchDevice" confirm=".onDevicesChosen" items="{path: 'picker>/value', templateShareable: false}">
+		<StandardListItem title="{picker>Name}" description="{picker>Number}" info="{path: 'picker>Type', formatter: '.formatter.ciType'}"/>
+	</SelectDialog>
+</core:FragmentDefinition>

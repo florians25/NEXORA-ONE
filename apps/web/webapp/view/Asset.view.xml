@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.Asset" displayBlock="true" height="100%" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap">
+<mvc:View controllerName="nexora.web.controller.Asset" displayBlock="true" height="100%" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
 	<uxap:ObjectPageLayout id="page" visible="{ui>/found}" upperCaseAnchorBar="false" useIconTabBar="false">
 		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
 		<uxap:headerTitle>
@@ -56,6 +56,16 @@
 						<customData><core:CustomData key="ref" value="{Source/ID}"/></customData>
 					</ColumnListItem></items>
 				</Table>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>ci.map}" visible="{= ${map>/count} > 0 }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<core:InvisibleText id="mapLabel" text="{i18n>ci.mapShow}"/>
+					<SegmentedButton id="mapMode" ariaLabelledBy="mapLabel" selectedKey="{map>/show}"><items><SegmentedButtonItem key="map" text="{i18n>ci.mapGraph}"/><SegmentedButtonItem key="list" text="{i18n>ci.mapList}"/></items></SegmentedButton>
+					<Text class="nxMuted" text="{i18n>ci.mapHint}"/>
+					<nx:ServiceMap id="map" visible="{= ${map>/show} === 'map' }" nodes="{map>/nodes}" edges="{map>/edges}" label="{i18n>ci.map}" nodePress=".onOpenNode"/>
+					<List id="mapList" visible="{= ${map>/show} === 'list' }" items="{path: 'map>/rows', templateShareable: false}" ariaLabelledBy="mapLabel"><StandardListItem title="{map>text}" wrapping="true"/></List>
+					<MessageStrip visible="{= !!${map>/truncated} }" type="Information" showIcon="true" text="{i18n>ci.mapTruncated}"/>
+				</VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>ciImpact}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<Text text="{i18n>impactHint}" class="sapUiSmallMarginBottom"/>

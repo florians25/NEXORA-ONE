@@ -1,0 +1,89 @@
+# Arbeitsplätze und Oberfläche
+
+## Umfang
+
+- **Startseite** je nach Rechten: Service Desk, Technik, Büro oder Kundenportal. Kennzahlen mit Sprung in die passend gefilterte Liste, Diagramme (Eingang und Lösung je Tag, offene Tickets nach Alter und Priorität, eingehaltene Fristen, Auslastung), dringendste Fristen, „Wartet auf mich“, ablaufende Garantien und Laufzeiten, Aktivitäten. Bereiche lassen sich ausblenden und umsortieren.
+- **Tickets** als Tabelle, Board nach Status oder Liste mit Ticket daneben. Mehrfachaktionen für Zuständigkeit, Kategorie und Priorität mit Ergebnis je Ticket.
+- **Ticketseite** mit laufenden Fristen, gemeinsamem Verlauf aus Nachrichten und Wechseln, Kunde, Ansprechpartner, verknüpften Geräten und weiteren offenen Tickets, „Mir zuweisen“, Tastenkürzeln und lokalem Entwurf.
+- **Kundenakte** mit Kennzahlen im Kopf und Geräteliste, **Gerät** mit Service-Map und gleichwertiger Liste.
+- **Listenbaustein** für Filterleiste, gespeicherte Ansichten, Spalten, Sortierung und Gruppierung; genutzt von Tickets, Geschäftspartnern und Geräten.
+
+## Datenmodell (Migration 0008)
+
+| Tabelle | Inhalt |
+|---|---|
+| `saved_view` | gespeicherte Ansicht je Benutzer und Liste: Name, geteilt ja/nein, Zustand als Textpaare, Version für `If-Match` |
+| `user_preference` | persönliche Einstellung: `home` (Reihenfolge, ausgeblendete Bereiche), `view:<liste>` (Standardansicht) |
+
+Beide haben `tenant_id`, zusammengesetzte Fremdschlüssel, Row Level Security und Audit-Trigger. Der Inhalt (`state`, `value`) steht nicht im Protokoll. Alle übrigen Zahlen werden bei jedem Aufruf aus den Fachtabellen berechnet; es gibt keine Zwischenspeicherung.
+
+## Schnittstellen
+
+| Aufruf | Recht | Inhalt |
+|---|---|---|
+| `GET /api/v1/cockpit` | `partner.read` | Startseite; Ticketzahlen mit `ticket.read`, interne Auswertungen mit `ticket.internal`, Geräte mit `ci.read` |
+| `GET /api/v1/partners/:id/summary` | `partner.read` | Kennzahlen der Kundenakte |
+| `GET /api/v1/tickets/:id/timeline` | `ticket.read` | Wechsel von Status und Priorität; Zuständigkeit nur intern |
+| `GET /api/v1/configuration-items/:id/map` | `ci.read` | Nachbarn bis zwei Schritte, höchstens 40 |
+| `/api/v1/views`, `/api/v1/me/preferences/:key` | angemeldet | Ansichten und Einstellungen |
+
+OData `$orderby` versteht zusätzlich einwertige Verknüpfungen wie `Partner/Name`; Rechte auf Ziel und Feld werden geprüft.
+
+## Rechte
+
+- Externe sehen nur eigene Vorgänge und Geräte (Row Level Security). Frist, Zuständigkeit und Auslastung werden für sie weder abgefragt noch gebunden.
+- Geteilte Ansichten sieht das eigene Team, nie ein Kunde. Ändern kann nur, wer sie angelegt hat; löschen zusätzlich, wer `tenant.write` hat.
+
+## Den Listenbaustein verwenden
+
+In der View: eine leere `FlexBox` für die Filterleiste, eine Tabelle mit ausgesetzter Bindung und eine Toolbar. Wählbare Spalten tragen `app:key`; ohne `app:key` bleibt eine Spalte immer sichtbar, mit `visible="false"` ist sie nur wählbar.
+
+```xml
+<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+<Table id="table" updateFinished=".updateCount" growing="true" items="{path: '/Orders', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+  <headerToolbar><OverflowToolbar id="toolbar"><Title text="{i18n>orders} ({filter>/count})"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+  <columns><Column app:key="name"><Text text="{i18n>name}"/></Column></columns>
+```
+
+Im Controller (Route mit `:?query:`):
+
+```ts
+onInit() {
+	this.list = new ListSupport(this, {
+		list: "orders", route: "orders", bar: "bar", table: "table", toolbar: "toolbar",
+		fields: [
+			{ key: "q", label: "search", kind: "search" },
+			{ key: "status", label: "status", kind: "multi", path: "Status", options: [{ key: "open", text: this.text("status.open") }] },
+			{ key: "partner", label: "customer", kind: "partner", path: "PartnerID" },
+			{ key: "period", label: "tk.period", kind: "period", path: "CreatedAt" }
+		],
+		sorts: [{ key: "CreatedAt", label: "sort.CreatedAt", desc: true }],
+		groups: [{ key: "status", label: "status", path: "Status", text: (row) => row.getProperty("Status") as string }]
+	});
+}
+updateCount() { this.list.updateCount(); }
+```
+
+- `list` muss zum Muster der Schnittstelle passen (Kleinbuchstaben) und ist der Schlüssel der gespeicherten Ansichten.
+- Der Baustein legt das Modell `filter` an und hört selbst auf die Route. `list.refresh()` lädt neu, `list.set({...})` ändert den Zustand.
+- Filter mit interner Wirkung nur aufnehmen, wenn das Recht besteht. Zustandswerte sind immer Text.
+- Sprünge von außen setzen `v: "std"`, damit die persönliche Standardansicht nicht dazwischenkommt.
+
+Weitere Bausteine: `service/bulk.ts` (Mehrfachaktion mit Ergebnisdialog), `service/personalize.ts` (Anordnen-Dialog), `control/Kpi`, `BarList`, `DayBars`, `Countdown`, `ServiceMap`, die CSS-Klassen `nxCard`, `nxKpis`, `nxMuted`.
+
+## Entscheidungen
+
+- **Zustand in der Adresse.** Ansicht, Filter, Spalten und Darstellung sind verlinkbar; gespeicherte Ansichten enthalten dieselben Parameter.
+- **Diagramme als eigene Controls.** OpenUI5 enthält keine Diagrammbibliothek. Balken sind echte Tabellen, das Tagesdiagramm hat eine aufklappbare Tabelle; keine Aussage hängt allein an der Farbe.
+- **Board nutzt den vorhandenen Statusbefehl.** Erlaubte Wechsel kommen vom Server, Pflichtangaben werden abgefragt, `If-Match` verhindert Überschreiben. „Verschieben“ ist die gleichwertige Alternative zum Ziehen.
+- **Countdown rechnet keine Geschäftszeit.** Er zählt die Uhrzeit bis zum Zeitpunkt, den der Server berechnet hat. Der Balken zeigt deshalb verstrichene Uhrzeit, nicht verbrauchte Geschäftszeit.
+- **Mehrfachaktionen laufen je Ticket einzeln** mit dessen Version. Teilerfolge sind möglich und werden benannt.
+- **Entwürfe bleiben im Browser**, getrennt nach Benutzer und Ticket, samt Sichtbarkeit. Beim Abmelden werden sie gelöscht; läuft die Sitzung nur ab, bleiben sie liegen.
+
+## Was fehlt
+
+- Die Startseite aktualisiert sich beim Öffnen und auf Knopfdruck, nicht von selbst.
+- Fristerfüllung und Zeitraum der Auswertungen sind fest (14, 30 und 60 Tage).
+- Board: höchstens 20 Karten je Spalte vor dem Nachladen; Gruppierung und Spaltenauswahl gelten nur für Tabellen.
+- Mehrfachaktionen gelten für ausgewählte, geladene Zeilen, nicht für das ganze Filterergebnis.
+- Die Service-Map ist nicht verschiebbar oder zoombar.

@@ -26,7 +26,10 @@
     "commands": {
       "Save": { "shortcut": "Ctrl+S" },
       "Edit": { "shortcut": "Ctrl+E" },
-      "Create": { "shortcut": "Ctrl+Enter" }
+      "Create": { "shortcut": "Ctrl+Enter" },
+      "Send": { "shortcut": "Ctrl+Enter" },
+      "Reply": { "shortcut": "Shift+Alt+R" },
+      "AssignMe": { "shortcut": "Shift+Alt+M" }
     },
     "routing": {
       "config": { "routerClass": "sap.m.routing.Router", "type": "View", "viewType": "XML", "path": "nexora.web.view", "transition": "show", "controlAggregation": "pages" },
@@ -36,6 +39,7 @@
         { "name": "partner", "pattern": "partners/{id}", "target": "partner" },
         { "name": "tickets", "pattern": "tickets:?query:", "target": "tickets" },
         { "name": "ticket", "pattern": "tickets/{id}", "target": "ticket" },
+        { "name": "ticketSplit", "pattern": "tickets/{id}/split:?query:", "target": ["tickets", "ticket"] },
         { "name": "service", "pattern": "service", "target": "service" },
         { "name": "assets", "pattern": "assets:?query:", "target": "assets" },
         { "name": "asset", "pattern": "assets/{id}", "target": "asset" },
@@ -49,8 +53,9 @@
         "home": { "id": "home", "name": "Home", "parent": "main", "controlId": "pages" },
         "partners": { "id": "partners", "name": "Partners", "parent": "main", "controlId": "pages" },
         "partner": { "id": "partner", "name": "Partner", "parent": "main", "controlId": "pages" },
-        "tickets": { "id": "tickets", "name": "Tickets", "parent": "main", "controlId": "pages" },
-        "ticket": { "id": "ticket", "name": "Ticket", "parent": "main", "controlId": "pages" },
+        "ticketDesk": { "id": "ticketDesk", "name": "TicketDesk", "parent": "main", "controlId": "pages" },
+        "tickets": { "id": "tickets", "name": "Tickets", "parent": "ticketDesk", "controlId": "columns", "controlAggregation": "beginColumnPages" },
+        "ticket": { "id": "ticket", "name": "Ticket", "parent": "ticketDesk", "controlId": "columns", "controlAggregation": "midColumnPages" },
         "service": { "id": "service", "name": "Service", "parent": "main", "controlId": "pages" },
         "assets": { "id": "assets", "name": "Assets", "parent": "main", "controlId": "pages" },
         "asset": { "id": "asset", "name": "Asset", "parent": "main", "controlId": "pages" },

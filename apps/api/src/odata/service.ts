@@ -305,12 +305,25 @@ export class ODataService {
     return conditions.join(" AND ");
   }
 
+  /** Sortierausdruck: eigene Eigenschaft oder, über eine einwertige Navigation, eine des Ziels ("Partner/Name"). */
+  private orderColumn(set: EntitySet, path: string, p: Principal): { prop: Property; column: string } {
+    const [first, second] = path.split("/") as [string, string?];
+    if (!second) { const prop = this.property(set, first, p); return { prop, column: sqlColumn(prop) }; }
+    const nav = Object.hasOwn(set.navigations, first) ? set.navigations[first]! : undefined;
+    if (!nav || nav.collection) throw bad(`Unbekannte Navigation ${first}`);
+    const target = this.model[nav.target]!;
+    this.property(set, nav.local, p); // verborgene Verweise verraten sich auch nicht über die Reihenfolge
+    this.assertPermission(p, target.permissions.read);
+    const prop = this.property(target, second, p);
+    // Unterabfrage statt JOIN: Row Level Security des Ziels gilt, die Zeilenzahl bleibt
+    return { prop, column: `(SELECT ${sqlColumn(prop).replace("t.", "o.")} FROM "${target.table}" o WHERE o."${target.properties[nav.remote]!.column}" = t."${set.properties[nav.local]!.column}")` };
+  }
+
   private orderBy(set: EntitySet, q: Query, p: Principal): string {
     const items = split(q.orderby ?? set.defaultOrder, ",").map((item) => {
-      const match = /^(\w+)(?:\s+(asc|desc))?$/.exec(item);
+      const match = /^(\w+(?:\/\w+)?)(?:\s+(asc|desc))?$/.exec(item);
       if (!match) throw bad("Ungültige Sortierung");
-      const prop = this.property(set, match[1]!, p);
-      const column = sqlColumn(prop);
+      const { prop, column } = this.orderColumn(set, match[1]!, p);
       return `${prop.type === "Edm.String" ? `lower(${column}) COLLATE "de-x-icu"` : column} ${match[2] ?? "asc"} NULLS ${match[2] === "desc" ? "LAST" : "FIRST"}`;
     });
     return [...items, "t.id"].join(", "); // eindeutiger Abschluss für stabiles Paging

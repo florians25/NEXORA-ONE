@@ -1,31 +1,164 @@
+import type { Button$PressEvent } from "sap/m/Button";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
-import type { GenericTile$PressEvent } from "sap/m/GenericTile";
+import type VBox from "sap/m/VBox";
+import type Control from "sap/ui/core/Control";
+import type Event from "sap/ui/base/Event";
+import type { BarRow } from "../control/BarList";
 import { request } from "../service/Api";
+import { arrange } from "../service/personalize";
 import BaseController from "./BaseController";
+
+type Query = Record<string, string>;
+interface Kpi { label: string; value: string; hint: string; state: string; route: string; query: Query }
+interface Cockpit {
+	workspace: "customer" | "technician" | "desk" | "office"; layout: { order?: string[]; hidden?: string[] } | null; generatedAt: string; flowDays: number; slaDays: number; expiryDays: number;
+	counts?: Record<string, number>; devices?: number; waiting?: object[]; latest?: object[]; due?: object[]; expiring?: object[]; activity?: object[];
+	flow?: { day: string; created: number; resolved: number }[]; backlog?: { age: number; priority: number; count: number }[];
+	sla?: { target: string; met: number; missed: number }[]; workload?: { id: string | null; name: string | null; overdue: number; waiting: number; open: number }[];
+}
+
+/** Zeilen in den langen Listen; „Alle anzeigen“ führt zum Rest */
+const SHORT = 6;
+
+/** Bereiche und ihre Reihenfolge je Arbeitsplatz; persönliche Anpassungen liegen beim Benutzer. */
+const LAYOUT: Record<Cockpit["workspace"], string[]> = {
+	desk: ["due", "waiting", "flow", "backlog", "sla", "workload", "activity", "expiring", "partners", "favorites", "recent"],
+	technician: ["waiting", "due", "backlog", "flow", "sla", "workload", "expiring", "activity", "favorites", "recent", "partners"],
+	office: ["partners", "favorites", "recent", "due", "flow", "backlog", "sla", "workload", "expiring", "activity"],
+	customer: ["waiting", "latest", "expiring", "activity"]
+};
 
 /**
  * @namespace nexora.web.controller
  */
 export default class Home extends BaseController {
+	private layoutOf: { order: string[]; hidden: string[] } = { order: [], hidden: [] };
+	private available: string[] = [];
+
 	onInit() {
-		this.setJson("home", { counts: {}, tickets: {}, favorites: [], recent: [], loading: true });
+		this.setJson("home", { loading: true, kpis: [], partners: [], favorites: [], recent: [] });
 		this.router().getRoute("home")!.attachPatternMatched(() => void this.load());
 	}
+	onRefresh() { void this.load(); }
+
 	private async load() {
+		const model = this.json("home");
+		model.setProperty("/loading", true);
 		try {
-			const [home, tickets] = await Promise.all([
-				request<object>("GET", "/api/v1/home"),
-				this.session().permissions.includes("ticket.read") ? request<object>("GET", "/api/v1/tickets/summary") : {}
+			const [home, data] = await Promise.all([
+				request<{ counts: Record<string, number>; favorites: object[]; recent: object[] }>("GET", "/api/v1/home"),
+				request<Cockpit>("GET", "/api/v1/cockpit")
 			]);
-			this.json("home").setData({ ...home, tickets });
-		}
-		catch (e) { this.showError(e); }
-		finally { this.json("home").setProperty("/loading", false); }
+			const staff = !this.session().external;
+			model.setData({
+				...data, due: data.due?.slice(0, SHORT), activity: data.activity?.slice(0, SHORT), favorites: home.favorites, recent: home.recent, failed: false, kpis: this.kpis(data), partners: staff ? this.partnerKpis(home.counts) : [],
+				withoutBilling: staff ? home.counts.withoutBillingAddress : 0, stand: this.text("hm.stand", [this.formatter.dateTime(data.generatedAt)]), subtitle: this.text(`hm.workspace.${data.workspace}`),
+				flowTitle: this.text("hm.flowTitle", [String(data.flowDays)]), slaTitle: this.text("hm.slaTitle", [String(data.slaDays)]), expiringTitle: this.text("hm.expiringTitle", [String(data.expiryDays)]), ...this.charts(data)
+			});
+			const present: Record<string, unknown> = { ...data, favorites: staff, recent: staff, partners: staff };
+			this.available = LAYOUT[data.workspace].filter((key) => present[key]);
+			this.showLayout(data.layout);
+		} catch (e) {
+			model.setProperty("/failed", true);
+			this.showError(e);
+		} finally { model.setProperty("/loading", false); }
 	}
-	onTile(event: GenericTile$PressEvent) { this.router().navTo("partners", { "?query": { view: event.getSource().data("view") as string } }); }
-	onTicketTile(event: GenericTile$PressEvent) { this.router().navTo("tickets", { "?query": { view: event.getSource().data("view") as string } }); }
+
+	// ── Kennzahlen ──
+	private kpis({ counts, devices, workspace }: Cockpit): Kpi[] {
+		const me = this.session().id;
+		const tile = (key: string, view: string, query: Query = {}, state = "None"): Kpi[] => {
+			const value = counts?.[key];
+			// Der Auslieferungswert "open" steht nicht in der URL; "std" verhindert, dass die eigene Standardansicht greift
+			return value === undefined ? [] : [{ label: this.text(`hm.kpi.${key}`), value: String(value), hint: this.text(`hm.hint.${key}`), state: value ? state : "None", route: "tickets", query: { ...(view === "open" ? {} : { view }), ...query, v: "std" } }];
+		};
+		const mine = { assignee: me };
+		const tiles = workspace === "customer"
+			? [...(this.may("ticket.create") ? tile("waitingCustomer", "waiting", {}, "Warning") : []), ...tile("resolved", "resolved", {}, "Success"), ...(this.may("ticket.approve") ? tile("approval", "approval", {}, "Warning") : []), ...tile("open", "open")]
+			: workspace === "technician"
+				? [...tile("mineOverdue", "overdue", mine, "Error"), ...tile("mineDueToday", "dueToday", mine, "Warning"), ...tile("mineUnanswered", "unanswered", mine, "Warning"), ...tile("mine", "mine"), ...tile("unassigned", "unassigned"), ...tile("overdue", "overdue", {}, "Error")]
+				: [...tile("overdue", "overdue", {}, "Error"), ...tile("dueToday", "dueToday", {}, "Warning"), ...tile("unassigned", "unassigned", {}, "Warning"), ...tile("unanswered", "unanswered", {}, "Warning"), ...tile("open", "open"), ...tile("mine", "mine")];
+		return devices === undefined || workspace !== "customer" ? tiles : [...tiles, { label: this.text("assets"), value: String(devices), hint: this.text("hm.hint.devices"), state: "None", route: "assets", query: { v: "std" } }];
+	}
+	private partnerKpis(counts: Record<string, number>): Kpi[] {
+		return ["customers", "prospects", "suppliers"].map((view) => ({ label: this.text(view), value: String(counts[view]), hint: "", state: "None", route: "partners", query: { view, v: "std" } }));
+	}
+	private may(permission: string) { return this.session().permissions.includes(permission); }
+
+	// ── Diagramme ──
+	private charts({ flow, backlog, sla, workload }: Cockpit) {
+		const segments = (rows: [string, string, number][]) => rows.map(([css, key, value]) => ({ css, label: this.text(key), value }));
+		return {
+			...(flow ? {
+				days: flow.map((f) => f.day.split("-").slice(1).reverse().join(".").concat(".")),
+				series: [{ css: "nxFill1", label: this.text("hm.created"), values: flow.map((f) => f.created) }, { css: "nxFill2", label: this.text("hm.resolved"), values: flow.map((f) => f.resolved) }],
+				flowSummary: this.text("hm.flowSummary", [String(flow.reduce((n, f) => n + f.created, 0)), String(flow.reduce((n, f) => n + f.resolved, 0))])
+			} : {}),
+			...(backlog ? {
+				backlogRows: backlog.length ? [0, 1, 2, 3, 4].map((age): BarRow => ({
+					label: this.text(`hm.age.${age}`), segments: [1, 2, 3, 4].map((p) => ({ css: `nxFillP${p}`, label: this.text(`priority.${p}`), value: backlog.find((b) => b.age === age && b.priority === p)?.count ?? 0 }))
+				})) : []
+			} : {}),
+			...(sla ? {
+				slaRows: ["response", "resolution"].flatMap((target): BarRow[] => {
+					const row = sla.find((s) => s.target === target);
+					return row ? [{ label: this.text(`slaTarget.${target}`), end: `${Math.round((100 * row.met) / (row.met + row.missed))} %`, segments: segments([["nxFillGood", "hm.met", row.met], ["nxFillBad", "hm.missed", row.missed]]) }] : [];
+				})
+			} : {}),
+			...(workload ? {
+				workloadRows: workload.map((w): BarRow => ({
+					key: w.id ?? "", label: w.name ?? this.text("unassigned"), segments: segments([["nxFillBad", "hm.overdue", w.overdue], ["nxFillWait", "hm.waiting", w.waiting], ["nxFill1", "hm.other", Math.max(0, w.open - w.overdue - w.waiting)]])
+				}))
+			} : {})
+		};
+	}
+
+	// ── Anordnung ──
+	private showLayout(layout: Cockpit["layout"]) {
+		const known = (layout?.order ?? []).filter((k) => this.available.includes(k));
+		this.layoutOf = { order: [...known, ...this.available.filter((k) => !known.includes(k))], hidden: (layout?.hidden ?? []).filter((k) => this.available.includes(k)) };
+		const box = this.byId("cards") as VBox;
+		const all = Object.values(LAYOUT).flat();
+		for (const key of new Set(all)) (this.byId(`card-${key}`) as Control).setVisible(this.available.includes(key) && !this.layoutOf.hidden.includes(key));
+		this.layoutOf.order.forEach((key, i) => {
+			const card = this.byId(`card-${key}`) as Control;
+			if (box.indexOfItem(card) === i) return;
+			box.removeItem(card);
+			box.insertItem(card, i);
+		});
+	}
+	onArrange(event: Button$PressEvent) {
+		const items = this.layoutOf.order.map((name) => ({ name, label: this.text(`hm.section.${name}`), visible: !this.layoutOf.hidden.includes(name) }));
+		arrange(this, event.getSource(), this.text("hm.arrange"), items, (result) => void this.saveLayout({ order: result.map((r) => r.name), hidden: result.filter((r) => !r.visible).map((r) => r.name) }), () => void this.saveLayout(null));
+	}
+	private async saveLayout(layout: Cockpit["layout"]) {
+		if (await this.run(() => request("PUT", "/api/v1/me/preferences/home", { value: layout }))) this.showLayout(layout);
+	}
+
+	// ── Sprünge ──
+	onKpi(event: Event) {
+		const { route, query } = (event.getSource() as Control).getBindingContext("home")!.getObject() as Kpi;
+		this.router().navTo(route, { "?query": query });
+	}
+	onWorkload(event: Event<{ key: string }>) { this.router().navTo("tickets", { "?query": { assignee: event.getParameter("key") || "none", v: "std" } }); }
+	onAll(event: Button$PressEvent) {
+		const [route, view, sort] = (event.getSource().data("to") as string).split(" ");
+		this.router().navTo(route, { "?query": { ...(view === "expiring" ? { expiring: "1" } : view && view !== "open" ? { view } : {}), ...(sort ? { sort } : {}), v: "std" } });
+	}
+	private id(event: ListItemBase$PressEvent) { return event.getSource().getBindingContext("home")!.getProperty("id") as string; }
 	onReport() { this.router().navTo("tickets", { "?query": { newFor: "me" } }); }
-	onOpen(event: ListItemBase$PressEvent) {
-		this.router().navTo("partner", { id: event.getSource().getBindingContext("home")!.getProperty("id") as string });
-	}
+	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("partner", { id: this.id(event) }); }
+	onOpenTicket(event: ListItemBase$PressEvent) { this.router().navTo("ticket", { id: this.id(event) }); }
+	onOpenAsset(event: ListItemBase$PressEvent) { this.router().navTo("asset", { id: this.id(event) }); }
+
+	// ── Texte ──
+	reason(reason: string | null) { return reason ? this.text(`hm.reason.${reason}`) : ""; }
+	reasonState(reason: string | null) { return reason === "overdue" ? "Error" : reason === "new" || reason === "confirm" ? "Information" : "Warning"; }
+	facts(...parts: (string | null)[]) { return parts.filter(Boolean).join(" · "); }
+	waitingFacts(number: string | null, partner: string | null) { return this.facts(number, this.session().external ? null : partner); }
+	activityText(kind: string | null, actor: string | null, at: string | null, number: string | null) { return kind ? this.facts(this.text(`hm.activity.${kind}`), actor, number, this.formatter.dateTime(at)) : ""; }
+	activityIcon(kind: string | null) { return `sap-icon://${({ created: "add-document", resolved: "accept", note: "notes" } as Record<string, string>)[kind ?? ""] ?? "discussion"}`; }
+	expiryText(kind: string | null, day: string | null, partner: string | null) { return kind ? this.facts(this.text(`hm.expiry.${kind}`), this.formatter.day(day), this.session().external ? null : partner) : ""; }
+	expiryLeft(days: number | null) { return days === null ? "" : days < 0 ? this.text("hm.expired") : days === 0 ? this.text("hm.today") : this.text("hm.inDays", [String(days)]); }
+	expiryState(days: number | null) { return days === null ? "None" : days < 0 ? "Error" : days <= 14 ? "Warning" : "None"; }
 }
