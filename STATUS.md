@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 23.12.2026 · Phase 1 (Fundament) umgesetzt · noch kein Produktiveinsatz
+Stand: 23.12.2026 · Phase 1 (Fundament) umgesetzt, Phase 2 (ITSM) in Arbeit · noch kein Produktiveinsatz
 
 ## Fertig und geprüft
 
@@ -10,15 +10,22 @@ Stand: 23.12.2026 · Phase 1 (Fundament) umgesetzt · noch kein Produktiveinsatz
 - OpenUI5-Oberfläche: Startseite, Suche, Favoriten, Benutzer, Firmendaten, Protokoll, Profil; Deutsch/Englisch, Hell/Dunkel, Smartphone
 - Container-Betrieb mit TLS-Proxy, Betreiber-Konsole, verschlüsseltes Backup und Restore
 
+Aus Phase 2 bisher:
+
+- Tickets (Störung und Anfrage): melden, zuweisen, Statuswechsel, Kundenantworten, interne Notizen, Lösung bestätigen, Genehmigung
+- Fristen nach Geschäftszeit mit Feiertagen je Bundesland und Pausen; Servicevereinbarungen und Kategorien einstellbar
+- Geräte (CMDB) mit Beziehungen und Auswirkungsanalyse
+- CSV-Import mit Probelauf, Dublettenprüfung und Herkunftsnachweis sowie CSV-Export für Geschäftspartner
+
 ## Testnachweis (23.12.2026, Entwicklungsumgebung)
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 63 von 63 bestanden |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 9 von 9 bestanden |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 111 von 111 bestanden |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 17 von 17 bestanden, nicht in einem einzigen Lauf: unter Last fielen zwei Tests aus, nach Korrektur der Tests mehrfach grün |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
 | `npm audit --omit=dev` | ohne Befund; moderate Befunde nur in Build-Werkzeugen |
-| Docker-Image bauen, Compose-Stack mit PostgreSQL 17 starten | erfolgreich; Build in der Sandbox über ein Basis-Image mit deren Proxy-Zertifikat |
+| Stand Phase 1: Docker-Image bauen, Compose-Stack mit PostgreSQL 17 starten | erfolgreich; Build in der Sandbox über ein Basis-Image mit deren Proxy-Zertifikat |
 | Mandant anlegen, Einmal-Link, Anmeldung im Browser über HTTPS | erfolgreich mit lokalem Zertifikat |
 | Notfallübung: Backup, Restore in neuen Stack, Anmeldung | erfolgreich; nicht leeres Ziel wird abgelehnt |
 
@@ -33,9 +40,11 @@ Der axe-Befund `label-content-name-mismatch` ist auf den Kacheln der Startseite 
 
 ## Offen in Phase 1
 
-Benannte Ansichten, wählbare Spalten, CSV-Import und -Export, eigene Rollen in der Oberfläche, Passkeys, Microsoft Entra ID. Eingeplant in Phase 2, siehe [Backlog](docs/10-backlog.md).
+Benannte Ansichten, wählbare Spalten, eigene Rollen in der Oberfläche, Passkeys, Microsoft Entra ID. Eingeplant in Phase 2, siehe [Backlog](docs/10-backlog.md).
 
-Nicht begonnen: Tickets, Portal, CMDB, Field Service und iOS-App, ERP, Verträge, Rechnungen, Finanzen, Projekte, KI (Phasen 2 bis 6).
+In Arbeit: Rollen-Arbeitsplätze, E-Mail mit Benachrichtigungen und Anhängen, Wissensdatenbank und Servicekatalog, Serviceaufträge mit Disposition und Zeiten, Installation und Updates per Docker.
+
+Nicht begonnen: eigene Portal-App (Kunden nutzen bisher dieselbe Oberfläche mit eingeschränkten Rechten), iOS-App, ERP, Verträge, Rechnungen, Finanzen, Projekte, KI (Phasen 2 bis 6).
 
 ## Blockiert
 
@@ -48,6 +57,6 @@ Nicht begonnen: Tickets, Portal, CMDB, Field Service und iOS-App, ERP, Verträge
 
 ## Nächste Schritte
 
-1. Ticket-Kern mit Incident und Service Request, danach SLA-Uhr
-2. Dateianhänge, Kundenportal, E-Mail-to-Ticket
-3. CMDB und CSV-Import
+1. Module in Arbeit zusammenführen und gemeinsam prüfen
+2. Fachdokumente 01 bis 12 auf den Stand der Phase 2 bringen
+3. Eigene Portal-App

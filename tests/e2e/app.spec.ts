@@ -116,8 +116,12 @@ test("Benutzer einladen und über den Einmal-Link anmelden", async ({ page, brow
   const email = `${unique("neu").replace(" ", "")}@nordlicht.example`;
   await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Noor Weber");
   await dialog.getByRole("textbox", { name: "E-Mail" }).fill(email);
-  await dialog.getByRole("combobox", { name: "Rollen" }).fill("Vertrieb");
-  await page.keyboard.press("Enter");
+  // Unter Last kommt die Eingabe an, bevor die Auswahlliste bereit ist; erst die Marke zeigt die übernommene Rolle
+  await expect(async () => {
+    await dialog.getByRole("combobox", { name: "Rollen" }).fill("Vertrieb");
+    await page.keyboard.press("Enter");
+    await expect(dialog.locator(".sapMToken", { hasText: "Vertrieb" })).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await dialog.getByRole("button", { name: "Einladung erstellen" }).click();
   const url = await page.getByRole("textbox", { name: "Einmal-Link" }).inputValue();
   const guest = await (await browser.newContext({ locale: "de-DE" })).newPage();

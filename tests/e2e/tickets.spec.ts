@@ -81,8 +81,8 @@ test("Service Desk: Ticket für Kunden anlegen, filtern, warten, veralteten Stan
   await page.getByRole("alertdialog").getByRole("button", { name: "Schließen" }).click();
   await page.getByRole("button", { name: "Warten", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Warten", exact: true }).click();
-  await expect(page.getByText("Wartet auf Kunden").first()).toBeVisible();
-  await expect(page.getByText("Angehalten").first()).toBeVisible();
+  await expect(page.getByText("Wartet auf Kunden").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText("Angehalten").filter({ visible: true }).first()).toBeVisible();
 
   await page.goto("/#/tickets?view=waiting");
   await expect(page.getByRole("row", { name: new RegExp(title) })).toBeVisible();
