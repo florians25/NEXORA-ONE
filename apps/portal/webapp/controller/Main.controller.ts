@@ -5,6 +5,8 @@ import type PortalFrame from "../control/PortalFrame";
 import { AREAS } from "../model/areas";
 import PortalController from "./PortalController";
 
+const ACTING = ["keydown", "input", "pointerdown"] as const;
+
 /**
  * @namespace nexora.portal.controller
  */
@@ -32,10 +34,13 @@ export default class Main extends PortalController {
 		});
 		this.getOwnerComponent()!.getEventBus().subscribe("portal", "bell", () => void this.count());
 		this.getOwnerComponent()!.getEventBus().subscribe("portal", "ready", () => this.onNavigated());
+		for (const type of ACTING) document.addEventListener(type, this.onActing, true);
 		// Verlängert die Sitzung nicht; ruht, solange die Seite im Hintergrund liegt
 		this.timer = setInterval(() => { if (!document.hidden) void this.count(); }, 60_000);
 	}
-	onExit() { clearInterval(this.timer); clearTimeout(this.focusTimer); }
+	/** Wer auf der neuen Seite schon tippt oder klickt, behält seinen Fokus; sonst ginge der Rest der Eingabe verloren. */
+	private onActing = () => { this.focusDue = false; };
+	onExit() { for (const type of ACTING) document.removeEventListener(type, this.onActing, true); clearInterval(this.timer); clearTimeout(this.focusTimer); }
 
 	private labels(unread: number) {
 		const t = (key: string, args?: string[]) => this.text(`por.${key}`, args);

@@ -159,7 +159,7 @@ test("Deckung steht am Auftrag; Kunden sehen die internen Seiten nicht", async (
 
   await page.context().clearCookies();
   await portalLogin(page, "mara@lindental.example");
-  await expect(page.getByText("Tickets", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Anliegen", exact: true }).first()).toBeVisible();
   for (const entry of ["Abrechnungsläufe", "Fremdkosten"]) await expect(page.getByText(entry, { exact: true })).toBeHidden();
   // Auch der direkte Aufruf der internen Anwendung führt ins Portal
   await page.goto("/#/contracts");

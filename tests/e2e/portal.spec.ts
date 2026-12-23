@@ -376,3 +376,16 @@ for (const mode of ["dunkel", "Smartphone"] as const) test.describe(mode, () => 
     expectClean(page);
   });
 });
+
+test("Wer beim Seitenwechsel sofort tippt, verliert keine Eingabe", async ({ page }) => {
+  await portalLogin(page, "mara@lindental.example");
+  await page.goto("/portal/#/tickets/new");
+  const title = page.getByRole("textbox", { name: "Kurz in einem Satz" });
+  // Tippt über den Zeitpunkt hinaus, zu dem der Fokus nach dem Laden auf die Überschrift geht
+  await title.pressSequentially("Mein Drucker geht nicht", { delay: 30 });
+  await expect(title).toHaveValue("Mein Drucker geht nicht");
+  await expect(title).toBeFocused();
+  // Ohne Eingabe bekommt weiterhin die Überschrift den Fokus
+  await page.goto("/portal/#/devices");
+  await expect(page.locator("h1").filter({ visible: true })).toBeFocused();
+});
