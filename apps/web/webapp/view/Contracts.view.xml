@@ -1,0 +1,62 @@
+<mvc:View controllerName="nexora.web.controller.Contracts" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:dependents><core:CommandExecution command="Create" execute=".onCreate" enabled="{= !!${session>/can/contract_write} }"/></f:dependents>
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>con.nav}" level="H1"/></f:heading>
+				<f:actions>
+					<Button id="create" text="{i18n>con.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/contract_write} }"/>
+					<Button id="run" text="{i18n>con.run.create}" press=".onRun" visible="{= !!${session>/can/billing_run} }"/>
+					<Button id="analytics" text="{i18n>con.analytics}" icon="sap-icon://business-objects-experience" press=".onAnalytics"/>
+					<Button id="prices" text="{i18n>con.prices}" icon="sap-icon://price-list" press=".onPrices"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<HBox renderType="Bare" class="nxKpis" visible="{sum>/ready}">
+				<nx:Kpi label="{i18n>con.mrr}" value="{path: 'sum>/mrr', formatter: '.cf.money'}" hint="{i18n>con.arr}: {path: 'sum>/arr', formatter: '.cf.money'}" press=".onAnalytics"/>
+				<nx:Kpi label="{i18n>con.active}" value="{sum>/active}" hint="{i18n>con.contractValue}: {path: 'sum>/contractValue', formatter: '.cf.money'}"/>
+				<nx:Kpi label="{i18n>con.churn}" value="{path: 'sum>/churn/percent', formatter: '.cf.percent'}" hint="{sum>/churn/lost} / {sum>/churn/base}"/>
+				<nx:Kpi label="{i18n>con.alerts}" value="{sum>/alerts/length}" state="{= ${sum>/alerts/length} > 0 ? 'Warning' : 'Success' }" hint="{i18n>con.alertsHint}" press=".onAnalytics"/>
+			</HBox>
+			<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare">
+				<OverflowToolbar id="toolbar" design="Transparent">
+					<Title id="tableTitle" text="{i18n>con.nav} ({filter>/count})" level="H2"/>
+					<Text text="{= ${filter>/selected} + ' ' + ${i18n>ls.selected} }" visible="{= ${filter>/selected} > 0 }"/>
+					<Button id="assign" text="{i18n>con.assign}" press=".onAssign" visible="{= ${filter>/selected} > 0 }"/>
+					<ToolbarSpacer/>
+				</OverflowToolbar>
+				<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.none}" updateFinished=".updateCount" selectionChange=".onSelection" ariaLabelledBy="tableTitle"
+					items="{path: '/Contracts', suspended: true, parameters: {$count: true, $expand: 'Partner($select=Name)'}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+					<columns>
+						<Column importance="High" autoPopinWidth="14" app:key="title"><Text text="{i18n>con.title}"/></Column>
+						<Column importance="High" autoPopinWidth="10" app:key="partner"><Text text="{i18n>customer}"/></Column>
+						<Column importance="High" width="6.5rem" app:key="status"><Text text="{i18n>status}"/></Column>
+						<Column importance="Medium" width="7rem" hAlign="End" app:key="monthly"><Text text="{i18n>con.monthly}"/></Column>
+						<Column importance="Medium" width="7rem" app:key="termEnd"><Text text="{i18n>con.termEnd}"/></Column>
+						<Column importance="Medium" width="7.5rem" app:key="noticeBy"><Text text="{i18n>con.noticeBy}"/></Column>
+						<Column importance="Low" width="9rem" app:key="kind" visible="false"><Text text="{i18n>con.kind}"/></Column>
+						<Column importance="Low" width="8rem" app:key="start" visible="false"><Text text="{i18n>con.start}"/></Column>
+						<Column importance="Low" width="9rem" app:key="reference" visible="false"><Text text="{i18n>con.reference}"/></Column>
+					</columns>
+					<items>
+						<ColumnListItem type="Navigation" press=".onOpen">
+							<ObjectIdentifier title="{Title}" text="{Number}"/>
+							<Text text="{Partner/Name}"/>
+							<ObjectStatus text="{path: 'Status', formatter: '.cf.status'}" state="{path: 'Status', formatter: '.cf.statusState'}"/>
+							<Text text="{path: 'MonthlyValue', targetType: 'any', formatter: '.cf.money'}"/>
+							<Text text="{path: 'TermEnd', targetType: 'any', formatter: '.cf.day'}"/>
+							<ObjectStatus text="{path: 'NoticeBy', targetType: 'any', formatter: '.cf.day'}" state="{path: 'NoticeBy', targetType: 'any', formatter: '.cf.noticeState'}"/>
+							<Text text="{path: 'Kind', formatter: '.cf.kind'}"/>
+							<Text text="{path: 'StartDate', targetType: 'any', formatter: '.cf.day'}"/>
+							<Text text="{CustomerReference}"/>
+						</ColumnListItem>
+					</items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

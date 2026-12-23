@@ -1,0 +1,7 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxStack nxTight" visible="{= ${v>/issues/length} > 0 }">
+		<MessageStrip type="Warning" showIcon="true" text="{i18n>fin.issues}"/>
+		<List showSeparators="None" ariaLabelledBy="issuesLabel" items="{path: 'v>/issues', templateShareable: false}"><StandardListItem title="{v>message}" icon="sap-icon://alert" wrapping="true"/></List>
+		<core:InvisibleText id="issuesLabel" text="{i18n>fin.issues}"/>
+	</VBox>
+</core:FragmentDefinition>

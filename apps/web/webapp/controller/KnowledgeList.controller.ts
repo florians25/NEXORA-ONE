@@ -71,9 +71,9 @@ export default class KnowledgeList extends BaseController {
 	onNewCategory() { this.patch(this.json("cat"), { id: "", version: 0, name: "", description: "", active: true }); }
 	onPickCategory(event: Event) { this.patch(this.json("cat"), { ...(event.getSource() as Control).getBindingContext("cat")!.getObject() }); }
 	async onSaveCategory() {
-		const { id, version, name, description, active } = this.json("cat").getData() as Category;
+		const { id, version: rowVersion, name, description, active } = this.json("cat").getData() as Category;
 		const body = { name, description, active };
-		const done = await this.run(() => (id ? request("PUT", `${K}/categories/${id}`, body, { "If-Match": `W/"${version}"` }) : request("POST", `${K}/categories`, body)), this.byId("kbCategory") as Dialog);
+		const done = await this.run(() => (id ? request("PUT", `${K}/categories/${id}`, body, { "If-Match": `W/"${rowVersion}"` }) : request("POST", `${K}/categories`, body)), this.byId("kbCategory") as Dialog);
 		if (done) { MessageToast.show(this.text("saved")); this.onNewCategory(); await this.load(); }
 	}
 }

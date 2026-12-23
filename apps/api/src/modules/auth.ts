@@ -202,9 +202,11 @@ export const authPlugin = fp(async (app: FastifyInstance, { db, config }: { db: 
     return db.asAuth(async (c) => {
       const u = (await c.query("SELECT id, email, display_name, language, theme, totp_enabled FROM app_user WHERE id = $1", [p.userId])).rows[0];
       const tenants = (await c.query("SELECT t.id, t.name FROM membership m JOIN tenant t ON t.id = m.tenant_id WHERE m.user_id = $1 AND m.active ORDER BY t.name", [p.userId])).rows;
+      const roles = (await c.query("SELECT r.key FROM membership_role mr JOIN role r ON r.id = mr.role_id WHERE mr.membership_id = $1 ORDER BY r.key", [p.membershipId])).rows.map((r) => r.key as string);
+      const partner = p.partnerId ? (await c.query("SELECT id, name FROM business_partner WHERE id = $1 AND tenant_id = $2", [p.partnerId, p.tenantId])).rows[0] : undefined;
       return {
         id: u.id, email: u.email, displayName: u.display_name, language: u.language, theme: u.theme, mfaEnabled: u.totp_enabled,
-        tenant: tenants.find((t) => t.id === p.tenantId), tenants, external: p.partnerId !== null, permissions: [...p.permissions].sort(),
+        tenant: tenants.find((t) => t.id === p.tenantId), tenants, external: p.partnerId !== null, ...(partner ? { partner } : {}), roles, permissions: [...p.permissions].sort(),
       };
     }, p);
   });

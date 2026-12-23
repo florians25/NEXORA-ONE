@@ -1,0 +1,36 @@
+import type { FastifyInstance } from "fastify";
+import type { Issue } from "@nexora/domain";
+import { message, pickLang } from "../../errors.ts";
+import type { Config } from "../../config.ts";
+import type { Database } from "../../db.ts";
+import { onSupplierInvoice, ledgerRoutes } from "./ledger.ts";
+import { dunningRoutes } from "./dunning.ts";
+import { inboundRoutes } from "./inbound.ts";
+import { invoiceRoutes } from "./invoices.ts";
+import { overviewRoutes } from "./overview.ts";
+import { paymentRoutes } from "./payments.ts";
+import { settingsRoutes } from "./settings.ts";
+import { runCheck } from "./validator.ts";
+import type { JobHandler } from "../communication/jobs.ts";
+import type { Stores } from "../communication/storage.ts";
+
+/** Hintergrundaufgaben des Finanzmoduls */
+export const financeHandlers: Record<string, JobHandler> = { "finance.supplier_invoice": { tx: onSupplierInvoice }, "finance.check": { run: runCheck } };
+
+/** Rechnungen und Finanzen */
+export async function financePlugin(app: FastifyInstance, { db, config, stores }: { db: Database; config: Config; stores: Stores }) {
+  // Nur Kontoauszüge und E-Rechnungen; die Größe begrenzt jede Route selbst
+  app.addContentTypeParser("application/octet-stream", { parseAs: "buffer" }, (_req, body, done) => done(null, body));
+  // Prüfhinweise tragen ihren Text in der Sprache der Anfrage
+  app.addHook("preSerialization", async (req, _reply, payload) => {
+    const body = payload as { issues?: Issue[] } | null;
+    return Array.isArray(body?.issues) ? { ...body, issues: body.issues.map((i) => ({ ...i, message: message(i.code, pickLang(req.headers["accept-language"])) })) } : payload;
+  });
+  settingsRoutes(app, { db, config });
+  invoiceRoutes(app, { db, config });
+  paymentRoutes(app, { db });
+  dunningRoutes(app, { db, config });
+  ledgerRoutes(app, { db });
+  inboundRoutes(app, { db, config, stores });
+  overviewRoutes(app, { db });
+}

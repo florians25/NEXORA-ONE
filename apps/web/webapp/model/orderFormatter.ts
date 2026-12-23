@@ -4,6 +4,7 @@ import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import DateFormat from "sap/ui/core/format/DateFormat";
 import NumberFormat from "sap/ui/core/format/NumberFormat";
 import { ValueState } from "sap/ui/core/library";
+import { day, span, time } from "nexora/ui/model/format";
 
 interface Owner { getOwnerComponent(): UIComponent | undefined }
 const t = (o: Owner, key: string, args?: string[]) => ((o.getOwnerComponent()!.getModel("i18n") as ResourceModel).getResourceBundle() as ResourceBundle).getText(key, args)!;
@@ -14,17 +15,13 @@ const clock = (seconds: number | null | undefined) => {
 	const m = Math.floor((seconds ?? 0) / 60);
 	return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} h`;
 };
-const time = (value: string | Date) => DateFormat.getTimeInstance({ style: "short" }).format(new Date(value));
-const dayTime = (value: string | null) => (value ? DateFormat.getDateTimeInstance({ pattern: "EEE, dd.MM.yyyy HH:mm" }).format(new Date(value)) : "–");
-const sameDay = (a: string, b: string) => new Date(a).toDateString() === new Date(b).toDateString();
-const span = (from: string | null, to: string | null) => (from && to ? `${dayTime(from)} – ${sameDay(from, to) ? time(to) : dayTime(to)}` : "–");
 
 /** Ausgabe für Aufträge, Termine und Zeiten; als `of` am Controller. */
 export default {
 	clock, span,
 	minutes: (m: number | null) => clock((m ?? 0) * 60),
 	timeSpan: (from: string | null, to: string | null) => (from ? `${time(from)} – ${to ? time(to) : "…"}` : ""),
-	day: (value: string | null) => (value ? DateFormat.getDateInstance({ style: "medium", UTC: true }).format(new Date(`${value}T00:00:00Z`)) : "–"),
+	day,
 	weekday: (value: string | null) => (value ? DateFormat.getDateInstance({ pattern: "EEEE, d. MMMM", UTC: true }).format(new Date(`${value}T00:00:00Z`)) : ""),
 	shortDay: (value: string | null) => (value ? DateFormat.getDateInstance({ pattern: "EEE, dd.MM.", UTC: true }).format(new Date(`${value}T00:00:00Z`)) : ""),
 	absence: code("fs.absence."),

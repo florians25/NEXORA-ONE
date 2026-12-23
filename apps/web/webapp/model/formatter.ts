@@ -1,8 +1,8 @@
 import type Controller from "sap/ui/core/mvc/Controller";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
-import DateFormat from "sap/ui/core/format/DateFormat";
 import { ValueState } from "sap/ui/core/library";
+import { address, dateTime, day, relative } from "nexora/ui/model/format";
 
 const bundle = (c: Controller) => (c.getOwnerComponent()!.getModel("i18n") as ResourceModel).getResourceBundle() as ResourceBundle;
 
@@ -10,8 +10,6 @@ const bundle = (c: Controller) => (c.getOwnerComponent()!.getModel("i18n") as Re
 const lookup = (c: Controller, prefix: string, key: string) => (bundle(c).hasText(prefix + key) ? bundle(c).getText(prefix + key)! : key);
 
 const parse = (value: string | null) => (value ? new Date(value) : null);
-const dateTime = (value: string | null) => (value ? DateFormat.getDateTimeInstance({ style: "medium/short" }).format(new Date(value)) : "–");
-const relative = (value: string) => DateFormat.getDateTimeInstance({ relative: true, relativeScale: "auto", relativeStyle: "short" } as object).format(new Date(value));
 /** Minuten als "4 h" oder "1 h 30 min": Geschäftszeit, deshalb bewusst nicht in Tagen. */
 const duration = (minutes: number | null) => (minutes ? [Math.floor(minutes / 60) && `${Math.floor(minutes / 60)} h`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(" ") : "–");
 
@@ -23,8 +21,11 @@ function show(value: unknown, c: Controller): string {
 
 /** Spalten mit technischen Codes und die Textpräfixe, unter denen ihre Bedeutung steht. */
 const CODES: Record<string, string[]> = {
-	status: ["status.", "ticketStatus.", "order.status.", "appt.status.", "time.status."], kind: ["kind.", "pos.kind.", "time.kind.", "fs.absence."], type: ["ticketType.", "ciType.", "order.type."], wait_reason: ["waitReason."], approval: ["approval."],
-	customer_state: ["appt.customer."], state: ["item.state."], interval_unit: ["fs.unit."], rounding_mode: ["fs.mode."], channel: ["report.channel."],
+	rollover_rule: ["con.rollover."], overdraft_rule: ["con.overdraft."], mode: ["con.coverage.", "con.priceMode."], method: ["con.method."], proration: ["con.proration."], timing: ["con.timing."],
+	settlement: ["con.settlement."], terminated_by: ["con.by."], status: ["status.", "ticketStatus.", "order.status.", "appt.status.", "time.status.", "con.status.", "con.run.", "con.booking.", "con.allocation.", "pur.po.", "pur.delivery.", "pur.invoice.", "pur.count.", "pur.request.", "pur.serial."], kind: ["kind.", "pos.kind.", "time.kind.", "fs.absence.", "con.kind.", "pur.kind.", "pur.deliveryKind.", "pur.receiptKind.", "pur.invoiceKind.", "pur.location."], type: ["con.entry.", "ticketType.", "ciType.", "order.type."], wait_reason: ["waitReason."],
+	approval: ["approval."], customer_state: ["appt.customer."], state: ["item.state.", "pur.state."], interval_unit: ["fs.unit."], rounding_mode: ["fs.mode."], channel: ["report.channel."],
+	from_state: ["pur.state."], to_state: ["pur.state."], shipping: ["pur.shipping."], condition: ["pur.condition."], inspection: ["pur.inspection."], category: ["pur.category."],
+	approval_kind: ["pur.approval."],
 	target: ["slaTarget."], priority: ["priority."], impact: ["impact."], urgency: ["urgency."], criticality: ["criticality."]
 };
 const code = (c: Controller, column: string, raw: unknown) =>
@@ -38,9 +39,7 @@ export default {
 	},
 	roleName(this: Controller, key: string) { return lookup(this, "role.", key); },
 	roleNames(this: Controller, roles: { key: string }[] | null) { return (roles ?? []).map((r) => lookup(this, "role.", r.key)).join(", "); },
-	address(street: string, postalCode: string, city: string, country: string) {
-		return [street, [postalCode, city].filter(Boolean).join(" "), country === "DE" ? "" : country].filter(Boolean).join(", ");
-	},
+	address,
 	siteUse(this: Controller, primary: boolean, billing: boolean, delivery: boolean) {
 		return [primary && "primary", billing && "billing", delivery && "delivery"].filter(Boolean).map((r) => lookup(this, "siteUse.", r as string)).join(", ");
 	},
@@ -85,8 +84,7 @@ export default {
 	ciKindReverse(this: Controller, kind: string | null) { return kind ? lookup(this, "kindReverse.", kind) : ""; },
 	ciState(status: string | null) { return status === "active" ? ValueState.Success : status === "in_repair" ? ValueState.Warning : ValueState.None; },
 	criticality(this: Controller, value: number | null) { return value ? lookup(this, "criticality.", String(value)) : ""; },
-	/** Kalendertag YYYY-MM-DD in der Sprache der Oberfläche */
-	day(value: string | null) { return value ? DateFormat.getDateInstance({ style: "medium", UTC: true }).format(new Date(`${value}T00:00:00Z`)) : "–"; },
+	day,
 	fullName: (first: string, last: string) => [first, last].filter(Boolean).join(" "),
 	auditAction(this: Controller, action: string | null) { return action ? lookup(this, "action.", action) : ""; },
 	auditEntity(this: Controller, entity: string | null) { return entity ? lookup(this, "entity.", entity) : ""; },

@@ -36,6 +36,9 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   LAST_OWNER: ["Mindestens ein aktiver Inhaber muss erhalten bleiben.", "At least one active owner must remain."],
   SELF_LOCKOUT: ["Sie können Ihren eigenen Zugang nicht deaktivieren.", "You cannot deactivate your own access."],
   ROLE_ESCALATION: ["Sie können nur Rechte vergeben oder verwalten, die Sie selbst besitzen.", "You can only grant or manage permissions you hold yourself."],
+  LAST_CUSTOMER_ADMIN: ["Mindestens ein angemeldeter Kunden-Admin muss erhalten bleiben.", "At least one registered customer admin must remain."],
+  EMAIL_UNAVAILABLE: ["Mit dieser E-Mail-Adresse lässt sich hier kein Zugang anlegen. Bitte wenden Sie sich an Ihren IT-Dienstleister.", "No access can be created here with this email address. Please contact your IT provider."],
+  USER_LIMIT: ["Die höchste Zahl an Portalzugängen ist erreicht. Bitte wenden Sie sich an Ihren IT-Dienstleister.", "The maximum number of portal accounts has been reached. Please contact your IT provider."],
   USER_SHARED: ["Dieser Benutzer gehört zu mehreren Mandanten. Bitte verwenden Sie die Betreiber-Konsole.", "This user belongs to several tenants. Please use the operator console."],
   NUMBER_RANGE_EXHAUSTED: ["Der Nummernkreis ist ausgeschöpft.", "The number range is exhausted."],
   TICKET_CLOSED: ["Dieses Ticket ist abgeschlossen. Bitte legen Sie ein neues an.", "This ticket is closed. Please create a new one."],
@@ -100,7 +103,136 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   PRICE_OR_DISCOUNT: ["Bitte entweder einen Preis oder einen Rabatt angeben.", "Please enter either a price or a discount."],
   RECIPIENT_MISSING: ["Weder beim Ansprechpartner noch beim Kunden ist eine E-Mail-Adresse hinterlegt.", "Neither the contact nor the customer has an email address."],
   PARTNER_BLOCKED: ["Dieser Geschäftspartner ist gesperrt oder archiviert.", "This business partner is blocked or archived."],
+  // Rechnungen und Finanzen
+  INVOICE_ISSUED: ["Festgeschriebene Belege lassen sich nicht ändern. Erstellen Sie eine Korrektur oder ein Storno.", "Issued documents cannot be changed. Create a correction or a cancellation."],
+  INVOICE_NOT_ISSUED: ["Das geht nur bei festgeschriebenen Rechnungen.", "This is only possible for issued invoices."],
+  INVOICE_NOT_FINAL: ["Abschläge lassen sich nur in einer Schlussrechnung abziehen.", "Advance invoices can only be deducted in a final invoice."],
+  INVOICE_CANCELLED: ["Die Rechnung ist bereits storniert.", "The invoice has already been cancelled."],
+  INVOICE_FOLLOW_UP: ["Korrekturen und Stornos lassen sich nicht erneut berichtigen. Stellen Sie eine neue Rechnung aus.", "Corrections and cancellations cannot be corrected again. Issue a new invoice."],
+  INVOICE_CORRECTION_OPEN: ["Zu dieser Rechnung gibt es noch einen Korrekturentwurf. Bitte zuerst festschreiben oder verwerfen.", "There is still a draft correction for this invoice. Please issue or discard it first."],
+  INVOICE_OVERCORRECTED: ["Die Korrektur übersteigt den verbleibenden Rechnungsbetrag.", "The correction exceeds the remaining invoice amount."],
+  INVOICE_ADVANCE_USED: ["Die Abschlagsrechnung ist bereits in einer Schlussrechnung abgezogen.", "The advance invoice is already deducted in a final invoice."],
+  INVOICE_DATE_ORDER: ["Das Rechnungsdatum darf nicht in der Zukunft und nicht vor der zuletzt festgeschriebenen Rechnung liegen.", "The invoice date must not be in the future or before the most recently issued invoice."],
+  INVOICE_SELLER_ADDRESS: ["Ihre vollständige Firmenanschrift fehlt in den Einstellungen.", "Your complete company address is missing in the settings."],
+  INVOICE_SELLER_TAX_ID: ["In den Einstellungen fehlen Steuernummer oder USt-IdNr.", "Tax number or VAT ID is missing in the settings."],
+  INVOICE_SELLER_VAT_ID: ["Für diese Behandlung muss Ihre USt-IdNr. auf der Rechnung stehen.", "This tax treatment requires your VAT ID on the invoice."],
+  INVOICE_SELLER_CONTACT: ["XRechnung verlangt Name, Telefon und E-Mail eines Ansprechpartners. Bitte in den Finanzeinstellungen ergänzen.", "XRechnung requires name, phone and email of a contact. Please complete the finance settings."],
+  INVOICE_BUYER_ADDRESS: ["Beim Kunden fehlt eine vollständige Rechnungsanschrift.", "The customer has no complete billing address."],
+  INVOICE_BUYER_VAT_ID: ["Für diese Behandlung fehlt die USt-IdNr. des Kunden.", "This tax treatment requires the customer's VAT ID."],
+  INVOICE_BUYER_REFERENCE: ["XRechnung verlangt eine Käuferreferenz, bei Behörden die Leitweg-ID.", "XRechnung requires a buyer reference, for public bodies the Leitweg-ID."],
+  INVOICE_ROUTING_ID: ["Die Leitweg-ID ist nicht gültig (Aufbau oder Prüfziffer).", "The Leitweg-ID is not valid (format or check digits)."],
+  INVOICE_BUYER_EMAIL: ["Beim Kunden fehlt eine E-Mail-Adresse für die E-Rechnung.", "The customer has no email address for the e-invoice."],
+  INVOICE_LINES: ["Die Rechnung hat keine Positionen.", "The invoice has no items."],
+  INVOICE_LINE_TEXT: ["Bezeichnung, Menge und Einheit müssen angegeben sein.", "Description, quantity and unit are required."],
+  INVOICE_SERVICE_DATE: ["Das Leistungsdatum fehlt oder ist nicht möglich.", "The service date is missing or not possible."],
+  INVOICE_TAX_OPEN: ["Die steuerliche Behandlung ist offen und braucht eine dokumentierte Entscheidung.", "The tax treatment is open and needs a documented decision."],
+  INVOICE_PRECEDING: ["Der Bezug zur ursprünglichen Rechnung fehlt.", "The reference to the original invoice is missing."],
+  INVOICE_ADVANCE_AMOUNT: ["Die Abzüge übersteigen den Rechnungsbetrag. Bitte zuerst die Abschlagsrechnung berichtigen.", "The deductions exceed the invoice total. Please correct the advance invoice first."],
+  INVOICE_DUE: ["Die Fälligkeit liegt vor dem Rechnungsdatum.", "The due date is before the invoice date."],
+  INVOICE_MIXED_OUTSIDE_SCOPE: ["Nicht steuerbare und steuerbare Leistungen brauchen bei E-Rechnungen getrennte Belege.", "E-invoices require separate documents for supplies outside the scope of VAT."],
+  INVOICE_IBAN: ["Es ist kein eigenes Bankkonto hinterlegt.", "No own bank account is configured."],
+  INVOICE_MANDATE: ["Für die Lastschrift fehlen ein aktives Mandat oder die Gläubiger-ID.", "Direct debit requires an active mandate and your creditor identifier."],
+  BILLABLE_TAKEN: ["Mindestens eine Leistung ist gesperrt oder bereits in einer Rechnung enthalten.", "At least one service is blocked or already part of an invoice."],
+  FINANCE_LOCKED: ["Festschreiben ist gesperrt, bis ein Inhaber die Freigabe der Steuerberatung einträgt. Entwürfe und Testbelege sind möglich.", "Issuing is locked until an owner records the tax adviser's approval. Drafts and test documents are possible."],
+  FINANCE_SCOPE: ["Datum, Steuermodus oder steuerliche Behandlung sind von der eingetragenen Freigabe nicht gedeckt.", "Date, tax mode or tax treatment are not covered by the recorded approval."],
+  OWNER_REQUIRED: ["Das darf nur ein Inhaber.", "Only an owner may do this."],
+  RELEASE_MODE: ["Die Freigabe passt nicht zum heute geltenden Steuermodus.", "The approval does not match the tax mode valid today."],
+  RELEASE_ACTIVE: ["Es gibt bereits eine gültige Freigabe. Bitte zuerst widerrufen.", "There is already a valid approval. Please revoke it first."],
+  TAX_PERIOD_USED: ["Ab diesem Tag gibt es bereits festgeschriebene Rechnungen.", "Invoices have already been issued from this day on."],
+  ALLOCATION_INVALID: ["Die Zuordnung übersteigt den offenen Betrag oder die Zahlung.", "The allocation exceeds the open amount or the payment."],
+  WRITE_OFF_REASON: ["Eine Ausbuchung braucht eine Begründung.", "A write-off needs a reason."],
+  DISCOUNT_REASON: ["Das Skonto ist abgelaufen oder höher als vereinbart. Bitte begründen.", "The discount has expired or exceeds the agreed rate. Please give a reason."],
+  BANK_FORMAT: ["Die Datei ist kein lesbarer Kontoauszug (CAMT.053 oder CSV).", "The file is not a readable bank statement (CAMT.053 or CSV)."],
+  BANK_AMOUNT: ["Ein Betrag in der Datei ist nicht eindeutig lesbar.", "An amount in the file cannot be read unambiguously."],
+  BANK_DATE: ["Ein Datum in der Datei ist nicht lesbar.", "A date in the file cannot be read."],
+  BANK_BALANCE: ["Anfangssaldo, Umsätze und Endsaldo des Auszugs passen nicht zusammen.", "Opening balance, entries and closing balance of the statement do not match."],
+  BANK_COLUMNS: ["Die Spalten Buchungstag und Betrag wurden nicht gefunden.", "The columns for booking date and amount were not found."],
+  BANK_CURRENCY: ["Es werden nur Umsätze in Euro unterstützt.", "Only entries in euro are supported."],
+  BANK_ACCOUNT_MISMATCH: ["Der Auszug gehört zu einem anderen Konto.", "The statement belongs to a different account."],
+  BANK_TRANSACTION_DONE: ["Der Umsatz ist bereits bearbeitet.", "The bank entry has already been processed."],
+  BANK_AMOUNT_MISMATCH: ["Der Umsatz entspricht nicht der Rückgabe zuzüglich Bankentgelt.", "The bank entry does not equal the returned amount plus bank fee."],
+  INVALID_IBAN: ["Die IBAN ist nicht gültig.", "The IBAN is not valid."],
+  INVALID_BIC: ["Der BIC ist nicht gültig.", "The BIC is not valid."],
+  INVALID_CREDITOR_ID: ["Die Gläubiger-ID ist nicht gültig.", "The creditor identifier is not valid."],
+  CREDITOR_ID_MISSING: ["Für Lastschriften fehlt Ihre Gläubiger-ID in den Einstellungen.", "Your creditor identifier is missing in the settings."],
+  MANDATE_MISSING: ["Für mindestens einen Kunden fehlt ein aktives Mandat dieser Art.", "At least one customer has no active mandate of this type."],
+  PARTNER_ACCOUNT_MISSING: ["Für mindestens einen Lieferanten fehlt eine Bankverbindung.", "At least one supplier has no bank account."],
+  ITEM_NOT_PAYABLE: ["Mindestens ein Posten ist gesperrt, ausgeglichen oder passt nicht zu diesem Zahllauf.", "At least one item is blocked, settled or does not fit this payment run."],
+  PAYMENT_RUN_OUTDATED: ["Posten haben sich seit der Vorbereitung geändert. Bitte den Zahllauf aufheben und neu anlegen.", "Items have changed since preparation. Please cancel the payment run and create a new one."],
+  DOCUMENT_IN_USE: ["Der Beleg ist bereits bezahlt, verrechnet oder in einem Zahllauf.", "The document is already paid, cleared or part of a payment run."],
+  DUNNING_NOTHING_DUE: ["Es gibt keine Posten zu mahnen.", "There are no items to remind."],
+  DUNNING_OUTDATED: ["Posten haben sich seit dem Vorschlag geändert. Bitte verwerfen und neu berechnen.", "Items have changed since the proposal. Please discard it and calculate again."],
+  DUNNING_ORDER: ["Jede Mahnstufe muss später beginnen als die vorige.", "Each reminder level must start later than the previous one."],
+  BASE_RATE_DAY: ["Der Basiszinssatz ändert sich nur zum 1. Januar und 1. Juli.", "The base rate only changes on 1 January and 1 July."],
+  JOURNAL_UNBALANCED: ["Soll und Haben gehen nicht auf.", "Debits and credits do not balance."],
+  JOURNAL_SOURCE: ["Diese Buchung folgt einem Beleg oder einer Zahlung. Bitte dort korrigieren.", "This entry follows a document or payment. Please correct it there."],
+  PERIOD_CLOSED: ["Der Buchungsmonat ist abgeschlossen.", "The posting period is closed."],
+  LEDGER_OFF: ["Die Buchführung ist nicht eingeschaltet oder beginnt später.", "Bookkeeping is not enabled or starts later."],
+  LEDGER_ACCOUNT_MISSING: ["Für diese Buchung fehlt ein Konto.", "An account is missing for this entry."],
+  DATEV_NUMBERS: ["Bitte zuerst Berater- und Mandantennummer in den Einstellungen eintragen.", "Please enter consultant and client number in the settings first."],
+  EXPORT_TOO_LARGE: ["Der Zeitraum enthält zu viele Belege. Bitte verkleinern.", "The period contains too many documents. Please choose a shorter one."],
+  MAIL_OFF: ["Der E-Mail-Versand ist ausgeschaltet. Bitte unter Kommunikation einrichten.", "Email delivery is switched off. Please set it up under Communication."],
+  XML_INVALID: ["Das XML ist fehlerhaft.", "The XML is malformed."],
+  XML_DOCTYPE: ["XML mit Dokumenttyp-Angaben wird aus Sicherheitsgründen nicht gelesen.", "XML with a document type declaration is rejected for security reasons."],
+  XML_LIMIT: ["Das XML ist zu groß oder zu tief verschachtelt.", "The XML is too large or nested too deeply."],
+  EINVOICE_FORMAT: ["Das ist keine E-Rechnung im Format CII oder UBL.", "This is not an e-invoice in CII or UBL format."],
+  EINVOICE_NONE: ["Es wurde keine E-Rechnung gefunden.", "No e-invoice was found."],
+  EINVOICE_DUPLICATE: ["Diese Rechnung des Lieferanten ist bereits erfasst.", "This supplier invoice has already been recorded."],
+  EINVOICE_AMOUNT: ["Ein Betrag ist nicht lesbar.", "An amount cannot be read."],
+  EINVOICE_NUMBER: ["Die Rechnungsnummer fehlt.", "The invoice number is missing."],
+  EINVOICE_DATE: ["Das Rechnungsdatum fehlt.", "The invoice date is missing."],
+  EINVOICE_SELLER: ["Der Name des Ausstellers fehlt.", "The seller name is missing."],
+  EINVOICE_BUYER: ["Die Rechnung ist an eine andere USt-IdNr. gerichtet.", "The invoice is addressed to a different VAT ID."],
+  EINVOICE_CURRENCY: ["Es werden nur Rechnungen in Euro unterstützt.", "Only invoices in euro are supported."],
+  EINVOICE_LINES: ["Die Rechnung enthält keine Positionen.", "The invoice has no items."],
+  EINVOICE_SUM: ["Netto, Steuer und Brutto passen rechnerisch nicht zusammen.", "Net, tax and gross amounts do not add up."],
+  EINVOICE_TAX: ["Die Steuer passt nicht zu Satz und Betrag.", "The tax does not match rate and base."],
+  // Einkauf und Lager
+  STOCK_INSUFFICIENT: ["Am gewählten Ort ist nicht genügend verfügbarer Bestand vorhanden.", "There is not enough available stock at the selected location."],
+  SERIAL_ELSEWHERE: ["Ein Exemplar befindet sich nicht am gewählten Ort oder in einem anderen Zustand.", "A serial number is not at the selected location or is in a different state."],
+  SERIAL_IN_STOCK: ["Dieses Exemplar ist bereits im Bestand.", "This serial number is already in stock."],
+  SERIAL_DUPLICATE: ["Diese Seriennummer gibt es für den Artikel bereits.", "This serial number already exists for the product."],
+  SERIAL_UNKNOWN: ["Diese Seriennummer ist für den Artikel nicht bekannt.", "This serial number is not known for the product."],
+  SERIAL_COUNT: ["Die Zahl der Seriennummern muss der Menge entsprechen.", "The number of serial numbers must match the quantity."],
+  SERIAL_REQUIRED: ["Für diesen Artikel ist eine Seriennummer oder Charge nötig.", "This product requires a serial or batch number."],
+  DOCUMENT_FINAL: ["Der Beleg ist abgeschlossen und kann nicht mehr geändert werden. Bitte einen Folgebeleg anlegen.", "The document is final and can no longer be changed. Please create a follow-up document."],
+  PRODUCT_HAS_STOCK: ["Der Artikel hat bereits Lagerbewegungen. Einheit, Lagerführung und Serienpflicht stehen damit fest.", "The product already has stock movements. Unit, stock keeping and serial tracking are therefore fixed."],
+  PRODUCT_NOT_STOCKED: ["Dieser Artikel wird nicht im Lager geführt.", "This product is not kept in stock."],
+  MOVEMENT_REVERSED: ["Diese Bewegung wurde bereits zurückgebucht.", "This movement has already been reversed."],
+  LOCATION_MISSING: ["Es fehlt ein aktiver Lagerort dieser Art. Bitte zuerst anlegen.", "An active location of this kind is missing. Please create one first."],
+  QUANTITY_EXCEEDED: ["Die Menge übersteigt die offene Menge.", "The quantity exceeds the open quantity."],
+  OVER_DELIVERY: ["Die Menge übersteigt die Bestellung über die Toleranz hinaus. Bitte begründen.", "The quantity exceeds the order beyond the tolerance. Please give a reason."],
+  REASON_REQUIRED: ["Bitte geben Sie eine Begründung an.", "Please give a reason."],
+  COUNT_INCOMPLETE: ["Es fehlen noch Zählergebnisse.", "Some counting results are still missing."],
+  COUNT_RESERVED: ["Reservierter Bestand weicht ab. Bitte zuerst die Reservierung am Auftrag freigeben und dann neu zählen.", "Reserved stock differs. Please release the reservation on the order first and then recount."],
+  COUNT_OUTDATED: ["Der Bestand hat sich seit Beginn der Zählung geändert. Die Zählliste wurde aktualisiert, bitte die markierten Zeilen neu zählen.", "Stock has changed since counting began. The list was updated, please recount the marked rows."],
+  DEVIATION_REASON: ["Die Rechnung weicht von Bestellung oder Wareneingang ab. Bitte die Freigabe begründen.", "The invoice differs from the order or goods receipt. Please give a reason for the approval."],
+  FILE_DUPLICATE: ["Diese Datei ist an der Rechnung bereits hinterlegt.", "This file is already attached to the invoice."],
+  BUSY: ["Der Bestand wird gerade von einer anderen Buchung geändert. Bitte erneut versuchen.", "Stock is being changed by another posting right now. Please try again."],
   INTERNAL: ["Es ist ein unerwarteter Fehler aufgetreten.", "An unexpected error occurred."],
+  // Verträge und Abrechnung
+  ACCOUNT_OVERDRAWN: ["Das freie Guthaben reicht für diese Buchung nicht aus.", "The free balance is not sufficient for this entry."],
+  ALLOCATION_MISMATCH: ["Die Aufteilung passt nicht zum offenen Betrag der freigegebenen Eingangsrechnung.", "The split does not match the open amount of the approved supplier invoice."],
+  ALLOCATION_DEVIATES: ["Der Betrag weicht deutlich von der Vorlage ab. Bitte begründen Sie die Freigabe.", "The amount differs considerably from the template. Please give a reason for the approval."],
+  NOT_RECHARGEABLE: ["Weiterberechnen ist nur für laufende Positionen nach Ist-Kosten möglich.", "Recharging is only possible for running cost-plus items."],
+  CONTRACT_FINAL: ["Der Eintrag ist abgeschlossen und kann nicht mehr geändert werden.", "The entry is final and can no longer be changed."],
+  CONTRACT_CLOSED: ["Der Vertrag ist beendet oder verworfen.", "The contract has ended or was discarded."],
+  CONTRACT_ACTIVE: ["Nach der Aktivierung ist diese Angabe fest. Bitte ändern Sie Positionen zum Stichtag.", "This detail is fixed after activation. Please change items as of an effective date."],
+  CONTRACT_EMPTY: ["Bitte erfassen Sie zuerst eine Position oder ein Vertragskonto.", "Please add an item or a contract account first."],
+  CONTRACT_CORRECTED: ["Für diese Periode gibt es eine Nachberechnung. Bitte nehmen Sie zuerst diese zurück.", "There is a correction for this period. Please withdraw it first."],
+  PAUSE_OVERLAP: ["In diesem Zeitraum ist der Vertrag bereits pausiert.", "The contract is already paused in this period."],
+  NOTICE_PERIOD: ["Das Enddatum liegt vor dem nächstmöglichen Vertragsende.", "The end date is before the earliest possible end of the contract."],
+  NOT_A_CUSTOMER: ["Der Geschäftspartner ist kein Kunde.", "The business partner is not a customer."],
+  ACCOUNT_UNIT: ["Bitte wählen Sie ein Geldkonto.", "Please choose a money account."],
+  ALREADY_INVOICED: ["Die Leistung steht bereits auf einer Rechnung. Bitte korrigieren Sie zuerst die Rechnung.", "The service is already on an invoice. Please correct the invoice first."],
+  REVERSE_AT_SOURCE: ["Diese Buchung nimmt ihr Ursprung zurück: Zeitfreigabe, Reservierung oder Abrechnungszeile.", "This entry is reversed at its source: time approval, reservation or billing line."],
+  PRICE_MISSING: ["Es ist noch kein Preis hinterlegt. Bitte Preis pflegen und neu berechnen.", "No price is maintained yet. Please add a price and recalculate."],
+  OVERAGE_PRICE_MISSING: ["Am Konto fehlt der Stundenpreis für Mehrverbrauch.", "The account has no hourly price for overuse."],
+  CONSUMER_REVIEW: ["Verbrauchervertrag: Bitte prüfen und bestätigen Sie die Hinweise.", "Consumer contract: please review and confirm the notes."],
+  CONSUMER_BUTTON: ["§ 312k BGB: Bei online abschließbaren Verträgen ist eine Kündigungsschaltfläche nötig.", "Section 312k BGB: contracts that can be concluded online require a cancellation button."],
+  CONSUMER_TERM: ["Die Erstlaufzeit übersteigt zwei Jahre (§ 309 Nr. 9 BGB).", "The initial term exceeds two years (section 309 no. 9 BGB)."],
+  CONSUMER_RENEWAL: ["Eine feste Verlängerung wird nicht angewandt; der Vertrag läuft unbefristet mit höchstens einem Monat Frist weiter (§ 309 Nr. 9 BGB).", "A fixed renewal is not applied; the contract continues indefinitely with at most one month's notice (section 309 no. 9 BGB)."],
+  CONSUMER_NOTICE: ["Die Kündigungsfrist übersteigt einen Monat; angewandt wird ein Monat (§ 309 Nr. 9 BGB).", "The notice period exceeds one month; one month is applied (section 309 no. 9 BGB)."],
 };
 
 export class AppError extends Error {
@@ -134,7 +266,7 @@ export function pickLang(header: string | undefined): Lang {
 /** Übersetzt Datenbank-Constraints in fachliche Fehler; Unbekanntes bleibt ein 500. */
 export function toAppError(error: unknown): AppError {
   if (error instanceof AppError) return error;
-  const e = error as { code?: string; statusCode?: number; validation?: unknown; message?: string };
+  const e = error as { code?: string; statusCode?: number; validation?: unknown; message?: string; line?: number };
   switch (e.code) {
     case "NX001": return new AppError(409, "APPROVAL_PENDING");
     case "23505": return new AppError(409, "DUPLICATE");
@@ -156,8 +288,31 @@ export function toAppError(error: unknown): AppError {
     case "NX103": return new AppError(409, "TRANSITION_INVALID");
     case "NX104": return new AppError(409, "SALES_STOCKED");
     case "NX105": return new AppError(409, "BUNDLE_INVALID");
+    // Trigger aus 0013_contracts.sql
+    case "NX131": return new AppError(409, "ACCOUNT_OVERDRAWN");
+    case "NX132": return new AppError(409, "ALLOCATION_MISMATCH");
+    case "NX133": return new AppError(409, "CONTRACT_FINAL");
+    case "NX134": return new AppError(409, "PAUSE_OVERLAP");
+    // Trigger aus 0012_finance.sql
+    case "NX120": return new AppError(409, "INVOICE_ISSUED");
+    case "NX121": return new AppError(409, "FINANCE_SCOPE");
+    case "NX122": return new AppError(403, "OWNER_REQUIRED");
+    case "NX123": return new AppError(409, "ALLOCATION_INVALID");
+    case "NX124": return new AppError(409, "JOURNAL_UNBALANCED");
+    case "NX125": return new AppError(409, "PERIOD_CLOSED");
+    case "NX126": return new AppError(409, "DOCUMENT_IN_USE");
+    // Trigger aus 0011_supply.sql
+    case "NX111": return new AppError(409, "STOCK_INSUFFICIENT");
+    case "NX112": return new AppError(409, "SERIAL_ELSEWHERE");
+    case "NX113": return new AppError(409, "SERIAL_IN_STOCK");
+    case "NX114": return new AppError(409, "DOCUMENT_FINAL");
+    case "NX115": return new AppError(422, "SERIAL_REQUIRED");
+    case "NX116": return new AppError(409, "PRODUCT_HAS_STOCK");
+    case "40P01": return new AppError(409, "BUSY");
     case "42501": return new AppError(403, "FORBIDDEN");
   }
+  // Leser aus der Domäne (Kontoauszug, XML, CSV) melden fachliche Codes, teils mit Zeile
+  if (e.code && /^(BANK|XML|EINVOICE|CSV)_/.test(e.code) && MESSAGES[e.code]) return new AppError(422, e.code, e.line ? { hint: `Zeile ${e.line}` } : {});
   if (e.statusCode === 429) return new AppError(429, "RATE_LIMITED");
   if (e.statusCode && e.statusCode < 500) return new AppError(e.statusCode, "BAD_REQUEST", { hint: e.message ?? "" });
   return new AppError(500, "INTERNAL");

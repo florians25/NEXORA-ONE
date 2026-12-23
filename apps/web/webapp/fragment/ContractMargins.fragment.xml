@@ -1,0 +1,20 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxStack">
+		<Table id="marginMonths" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.costs.none}" items="{path: 'a>/margin/months', templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>con.costMonths}" level="H2"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>con.month}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>con.revenue}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>con.cost}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>con.margin}"/></Column><Column importance="Low" hAlign="End"><Text text="{i18n>con.marginPercent}"/></Column></columns>
+			<items><ColumnListItem><Text text="{path: 'a>month', formatter: '.cf.month'}"/><Text textAlign="End" text="{path: 'a>revenue', formatter: '.cf.money'}"/><Text textAlign="End" text="{path: 'a>cost', formatter: '.cf.money'}"/><ObjectNumber number="{path: 'a>margin', formatter: '.cf.money'}" state="{path: 'a>margin', formatter: '.cf.amountState'}"/><Text textAlign="End" text="{path: 'a>marginPercent', formatter: '.cf.percent'}"/></ColumnListItem></items>
+		</Table>
+		<Table id="marginContracts" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.costs.none}" growing="true" growingThreshold="15" items="{path: 'a>/margin/contracts', templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>con.marginContracts}" level="H2"/></Toolbar></headerToolbar>
+			<columns><Column importance="High" autoPopinWidth="14"><Text text="{i18n>con.title}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>con.revenue}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>con.cost}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>con.margin}"/></Column></columns>
+			<items><ColumnListItem type="Navigation" press=".onOpenMargin"><ObjectIdentifier title="{a>title}" text="{a>number}"/><Text text="{a>partner}"/><Text textAlign="End" text="{path: 'a>revenue', formatter: '.cf.money'}"/><Text textAlign="End" text="{path: 'a>cost', formatter: '.cf.money'}"/><ObjectNumber number="{path: 'a>margin', formatter: '.cf.money'}" unit="({path: 'a>marginPercent', formatter: '.cf.percent'})" state="{path: 'a>margin', formatter: '.cf.amountState'}"/></ColumnListItem></items>
+		</Table>
+		<Table id="unreconciled" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.unreconciled.none}" growing="true" growingThreshold="10" items="{path: 'a>/unreconciled', templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>con.unreconciled}" level="H2"/></Toolbar></headerToolbar>
+			<infoToolbar><OverflowToolbar><Text text="{i18n>con.unreconciledHint}" wrapping="true"/></OverflowToolbar></infoToolbar>
+			<columns><Column importance="High" width="8rem"><Text text="{i18n>con.day}"/></Column><Column importance="High"><Text text="{i18n>con.document}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column></columns>
+			<items><ColumnListItem type="Navigation" press=".onOpenContract"><Text text="{path: 'a>bookedOn', formatter: '.cf.day'}"/><Text text="{a>document}"/><ObjectIdentifier title="{a>partner}" text="{a>number}"/><Text textAlign="End" text="{path: 'a>amount', formatter: '.cf.money'}"/></ColumnListItem></items>
+		</Table>
+	</VBox>
+</core:FragmentDefinition>

@@ -12,7 +12,7 @@
 				</columns>
 				<items><ColumnListItem type="{= ${flow>route} &amp;&amp; ${flow>depth} !== 0 ? 'Navigation' : 'Inactive' }" press=".onFlowRow">
 					<ObjectIdentifier title="{flow>typeText} {flow>number}" text="{= ${flow>readable} ? ${flow>title} : ${i18n>flow.hidden} }"/>
-					<Text text="{flow>direction}"/><Text text="{path: 'flow>date', formatter: '.of.day'}"/><Text text="{flow>statusText}"/><Text text="{flow>quantities}" renderWhitespace="true"/><Text text="{path: 'flow>amount', formatter: '.of.money'}"/>
+					<Text text="{flow>direction}"/><Text text="{path: 'flow>date', formatter: '.flowFormat.day'}"/><Text text="{flow>statusText}"/><Text text="{flow>quantities}" renderWhitespace="true"/><Text text="{path: 'flow>amount', formatter: '.flowFormat.money'}"/>
 				</ColumnListItem></items>
 			</Table>
 		</VBox>

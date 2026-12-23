@@ -20,7 +20,7 @@ export interface DocumentType {
   /** zusätzliche Bedingung, wenn sich Typen eine Tabelle teilen */
   where?: string;
   /** Ziel in der Oberfläche; {id} wird ersetzt */
-  route: string;
+  route: string | null;
 }
 const types = new Map<string, DocumentType>();
 /** Module melden ihre Belegtypen beim Laden an. */
@@ -31,6 +31,14 @@ registerDocumentType({ ...sales, type: "quote", number: "t.number || CASE WHEN t
 registerDocumentType({ ...sales, type: "order", number: "t.number", where: "t.kind = 'order'", route: "sales-orders/{id}" });
 registerDocumentType({ type: "service_order", table: "service_order", permission: "order.read", number: "t.number", title: "t.title", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "orders/{id}" });
 registerDocumentType({ type: "ticket", table: "task", permission: "ticket.read", number: "t.number", title: "t.title", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "tickets/{id}" });
+const erp = { title: "''", status: "t.status" };
+registerDocumentType({ ...erp, type: "delivery", table: "delivery", permission: "stock.read", number: "t.number", date: "t.delivered_on", route: "stock/deliveries/{id}" });
+registerDocumentType({ ...erp, type: "goods_receipt", table: "goods_receipt", permission: "stock.read", number: "t.number", status: "''", date: "t.delivered_on", route: "stock/receiving/{id}" });
+registerDocumentType({ ...erp, type: "purchase_order", table: "purchase_order", permission: "purchase.read", number: "t.number", date: "t.order_date", amount: { column: "t.net_total", permission: "purchase.read" }, route: "purchase/orders/{id}" });
+registerDocumentType({ ...erp, type: "supplier_invoice", table: "supplier_invoice", permission: "purchase.read", number: "t.number", title: "t.supplier_number", date: "t.invoice_date", amount: { column: "t.net_total", permission: "purchase.read" }, route: "purchase/invoices/{id}" });
+registerDocumentType({ ...erp, type: "einvoice_inbound", table: "einvoice_inbound", permission: "purchase.read", number: "t.number", title: "t.seller_name", date: "t.invoice_date", route: null });
+registerDocumentType({ ...erp, type: "invoice", table: "invoice", permission: "invoice.internal", number: "coalesce(t.number, '')", title: "t.title", date: "t.invoice_date", amount: { column: "t.net_total", permission: "invoice.internal" }, route: "finance/invoices/{id}" });
+registerDocumentType({ ...erp, type: "contract", table: "contract", permission: "contract.read", number: "t.number", title: "t.title", date: "t.start_date", route: "contracts/{id}" });
 
 export interface FlowNode { key: string; type: string; id: string | null; depth: number; number: string; title: string; status: string; date: string | null; amount: string | null; route: string | null; /** false: vorhanden, aber ohne Leserecht oder Modul */ readable: boolean }
 export interface FlowEdge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }
@@ -71,7 +79,7 @@ export async function documentFlow(c: Client, p: Principal, type: string, id: st
     const d = details.get(k);
     return {
       key: keys.get(k)!, type: x.type, id: d ? x.id : null, depth: x.depth, number: d?.number ?? "", title: d?.title ?? "", status: d?.status ?? "", date: d?.date ?? null, amount: d?.amount ?? null,
-      route: d ? types.get(x.type)!.route.replace("{id}", x.id) : null, readable: Boolean(d),
+      route: d ? types.get(x.type)!.route?.replace("{id}", x.id) ?? null : null, readable: Boolean(d),
     };
   }).sort((a, b) => a.depth - b.depth || (a.date ?? "").localeCompare(b.date ?? "") || a.number.localeCompare(b.number));
   const { rows } = await c.query(

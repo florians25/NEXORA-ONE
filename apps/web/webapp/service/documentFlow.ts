@@ -1,6 +1,8 @@
 import type BaseController from "../controller/BaseController";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
+import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
+import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import HashChanger from "sap/ui/core/routing/HashChanger";
 import type { MapEdge, MapNode } from "../control/ServiceMap";
 import orderFormatter from "../model/orderFormatter";
@@ -10,7 +12,7 @@ interface Node { key: string; type: string; id: string | null; depth: number; nu
 interface Edge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }
 
 /** Textpräfix der Statuswerte je Belegtyp. Die Bezeichnung des Typs steht unter `flow.<typ>`. Weitere Module melden sich hier an. */
-const STATUS: Record<string, string> = { quote: "sal.status.", order: "sal.status.", service_order: "order.status.", ticket: "ticketStatus." };
+const STATUS: Record<string, string> = { quote: "sal.status.", order: "sal.status.", service_order: "order.status.", ticket: "ticketStatus.", delivery: "pur.delivery.", purchase_order: "pur.po.", supplier_invoice: "pur.invoice.", invoice: "fin.status.", contract: "con.status.", einvoice_inbound: "fin.inbound." };
 export function registerFlowType(type: string, statusPrefix: string) { STATUS[type] = statusPrefix; }
 
 /**
@@ -35,6 +37,11 @@ export async function loadDocumentFlow(owner: BaseController, type: string, id: 
 	});
 	const edges: MapEdge[] = flow.edges.map((e) => ({ source: e.from, target: e.to, directed: true, label: e.items.length ? owner.text("flow.items", [String(e.items.length)]) : "" }));
 	owner.setJson("flow", { rows, nodes, edges, truncated: flow.truncated, empty: flow.nodes.length < 2 });
+}
+/** Hängt den Abschnitt „Belegfluss“ an eine Objektseite; geladen wird er danach mit `loadDocumentFlow`. */
+export async function addFlowSection(owner: BaseController) {
+	owner.setJson("flow", { rows: [], nodes: [], edges: [], empty: true });
+	(owner.byId("page") as ObjectPageLayout).addSection(await owner.loadFragment({ name: "nexora.web.fragment.DocumentFlow", addToDependents: false }) as ObjectPageSection);
 }
 export function openFlowNode(owner: BaseController, key: string) {
 	const route = (owner.json("flow").getProperty("/rows") as Node[]).find((n) => n.key === key)?.route;

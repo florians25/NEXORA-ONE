@@ -1,0 +1,11 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="proposalDialog" title="{i18n>por.do.propose}" contentWidth="26rem" class="sapUiContentPadding">
+		<content><VBox renderType="Bare" class="porStack">
+			<Text text="{i18n>por.proposalLead}"/>
+			<VBox renderType="Bare" class="porField"><Label text="{i18n>por.proposalStart}" labelFor="proposalStart" required="true"/><DateTimePicker id="proposalStart" value="{proposal>/start}" valueFormat="yyyy-MM-dd'T'HH:mm" displayFormat="medium/short" width="100%" app:field="startsAt"/></VBox>
+			<VBox renderType="Bare" class="porField"><Label text="{i18n>por.note}" labelFor="proposalNote"/><TextArea id="proposalNote" value="{proposal>/note}" rows="3" width="100%" maxLength="2000"/></VBox>
+		</VBox></content>
+		<beginButton><Button id="sendProposal" text="{i18n>por.sendProposal}" type="Emphasized" press=".onSendProposal"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

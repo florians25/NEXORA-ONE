@@ -98,16 +98,6 @@ test("Technik: liest Partner, sieht weder interne Angaben noch Verwaltung", asyn
   expectClean(page);
 });
 
-test("Kundenbenutzer sieht nur das eigene Unternehmen", async ({ page }) => {
-  await login(page, "mara@lindental.example");
-  await page.goto("/#/partners");
-  await expect(page.getByText("Geschäftspartner (1)")).toBeVisible();
-  await expect(page.getByText("Kanzlei Voss")).toHaveCount(0);
-  await page.getByRole("row", { name: /Bäckerei Lindental GmbH/ }).click();
-  await expect(heading(page, "Bäckerei Lindental GmbH")).toBeVisible();
-  expectClean(page);
-});
-
 test("Benutzer einladen und über den Einmal-Link anmelden", async ({ page, browser }) => {
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/users");

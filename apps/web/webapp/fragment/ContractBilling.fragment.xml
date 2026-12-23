@@ -1,0 +1,25 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageSection id="conBilling" titleUppercase="false" title="{i18n>con.billing}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks><VBox renderType="Bare" class="nxStack">
+		<Title text="{i18n>con.calendar}" level="H3"/>
+		<nx:ContractPeriods id="periods" months="{c>/calendar/months}" current="{c>/calendar/current}" rows="{c>/calendar/rows}" legend="{c>/calendar/legend}" caption="{i18n>con.calendar}" rowHeader="{i18n>con.item}" visible="{= ${c>/calendar/rows/length} > 0 }"/>
+		<Text class="nxMuted" text="{i18n>con.calendar.none}" visible="{= !${c>/calendar/rows/length} }"/>
+		<Table id="open" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.open.none}" growing="true" growingThreshold="10" items="{path: 'c>/preview', templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>con.open}" level="H3"/></Toolbar></headerToolbar>
+			<columns><Column importance="High" width="12rem"><Text text="{i18n>con.period}"/></Column><Column importance="High"><Text text="{i18n>con.item}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>con.settlement}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column></columns>
+			<items><ColumnListItem>
+				<Text text="{parts: ['c>from', 'c>to'], formatter: '.cf.range'}"/><ObjectIdentifier title="{c>name}" text="{c>description}"/><Text text="{path: 'c>settlement', formatter: '.cf.settlement'}"/>
+				<ObjectNumber number="{parts: ['c>amount', 'c>unit'], formatter: '.cf.amount'}" state="{path: 'c>amount', formatter: '.cf.amountState'}"/>
+			</ColumnListItem></items>
+		</Table>
+		<Table id="lines" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.lines.none}" growing="true" growingThreshold="12" items="{path: 'c>/lines', templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>con.lines}" level="H3"/></Toolbar></headerToolbar>
+			<columns><Column importance="High" width="12rem"><Text text="{i18n>con.period}"/></Column><Column importance="High"><Text text="{i18n>con.item}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>con.run}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column><Column popinDisplay="WithoutHeader" importance="Low" width="3.5rem" visible="{= !!${c>/mayBill} }"><core:InvisibleText text="{i18n>con.actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle">
+				<Text text="{parts: ['c>from', 'c>to'], formatter: '.cf.range'}"/><ObjectIdentifier title="{c>name}" text="{c>description}"/><Link text="{c>runNumber}" press=".onOpenRun"/>
+				<ObjectStatus text="{= ${c>withdrawnAt} ? ${i18n>con.lineStatus.withdrawn} : ${c>billableText} }" state="{= ${c>withdrawnAt} ? 'Warning' : 'None' }"/>
+				<ObjectNumber number="{parts: ['c>amount', 'c>unit'], formatter: '.cf.amount'}" state="{path: 'c>amount', formatter: '.cf.amountState'}"/>
+				<Button icon="sap-icon://undo" type="Transparent" tooltip="{i18n>con.line.withdraw}" press=".onWithdrawLine" visible="{c>mayWithdraw}"/>
+			</ColumnListItem></items>
+		</Table>
+	</VBox></uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

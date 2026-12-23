@@ -7,6 +7,7 @@ import { lockOrder } from "./orders.ts";
 import { renderReport, type ReportContent } from "./report-pdf.ts";
 import { assertVersion, idOf, idParams } from "./rest.ts";
 import { loadTenant } from "./scheduling.ts";
+import { orderMaterial } from "./supply/deliveries.ts";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -32,8 +33,11 @@ async function collect(c: Client, p: Principal, orderId: string): Promise<Omit<R
       `SELECT e.day::text AS day, u.display_name AS person, y.name AS activity, e.description, e.work_seconds AS work, e.travel_seconds AS travel
        FROM time_entry e JOIN app_user u ON u.id = e.user_id JOIN activity_type y ON y.id = e.activity_type_id
        WHERE e.order_id = $1 AND e.status <> 'rejected' AND e.work_seconds + e.travel_seconds > 0 ORDER BY e.day, lower(u.display_name), e.created_at`),
-    positions: await list(
-      `SELECT kind, description, quantity::text AS quantity, unit, incurred_on::text AS day FROM service_order_position WHERE order_id = $1 AND billable ORDER BY incurred_on, created_at`),
+    positions: [
+      ...await list<ReportContent["positions"][number]>(
+        `SELECT kind, description, quantity::text AS quantity, unit, incurred_on::text AS day FROM service_order_position WHERE order_id = $1 AND billable ORDER BY incurred_on, created_at`),
+      ...(await orderMaterial(c, orderId)).map((m) => ({ kind: "material", ...m })), // Entnahmen aus dem Lager
+    ],
   };
 }
 

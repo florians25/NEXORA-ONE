@@ -1,0 +1,35 @@
+# OpenUI5 und nexora.ui liefert die interne Anwendung unter /resources aus (apps/web, Build mit --all).
+# Dieses Paket enthält nur das Portal; Version und Bibliotheken müssen dort enthalten sein (geprüft in packages/domain/test/i18n.test.ts).
+specVersion: "4.0"
+metadata:
+  name: nexora.portal
+type: application
+framework:
+  name: OpenUI5
+  version: "1.148.12"
+  libraries:
+    - name: sap.ui.core
+    - name: sap.m
+    - name: sap.ui.layout
+    - name: sap.ui.unified
+    - name: themelib_sap_fiori_3
+builder:
+  customTasks:
+    - name: ui5-tooling-transpile-task
+      afterTask: replaceVersion
+server:
+  customMiddleware:
+    - name: ui5-tooling-transpile-middleware
+      afterMiddleware: compression
+      configuration:
+        transpileDependencies: true
+    - name: ui5-middleware-simpleproxy
+      afterMiddleware: compression
+      mountPath: /api
+      configuration:
+        baseUri: "http://127.0.0.1:3000/api"
+    - name: ui5-middleware-simpleproxy
+      afterMiddleware: compression
+      mountPath: /odata
+      configuration:
+        baseUri: "http://127.0.0.1:3000/odata"

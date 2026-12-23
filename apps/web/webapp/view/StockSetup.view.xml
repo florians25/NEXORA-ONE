@@ -1,0 +1,26 @@
+<mvc:View controllerName="nexora.web.controller.StockSetup" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>pur.nav.setup}" level="H1"/></f:heading>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<Text text="{i18n>pur.setupHint}"/>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack"><Table id="locations" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLocations}" growing="true" growingThreshold="30" items="{path: 'setup>/locations', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.locations}" level="H2"/><ToolbarSpacer/><Button id="addLocation" text="{i18n>pur.location.create}" type="Emphasized" press=".onAddLocation" visible="{= !!${session>/can/stock_write} }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>pur.locationKind}"/></Column><Column importance="Medium"><Text text="{i18n>pur.assignedTo}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onLocation">
+						<ObjectIdentifier title="{setup>Name}" text="{setup>Code}"/>
+						<Text text="{path: 'setup>Kind', formatter: '.sf.locationKind'}"/>
+						<Text text="{= ${setup>person} || ${setup>parent} || '–' }"/>
+						<ObjectStatus text="{= ${setup>Active} ? ${i18n>status.active} : ${i18n>pur.inactive} }" state="{= ${setup>Active} ? 'Success' : 'None' }"/>
+					</ColumnListItem></items>
+				</Table><VBox renderType="Bare" class="nxCard"><HBox class="nxCardHead"><Title text="{i18n>pur.rules}" level="H2"/><Button id="editRules" text="{i18n>edit}" press=".onEditRules" visible="{= !!${session>/can/purchase_approve} }"/></HBox><form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1"><Label text="{i18n>pur.approvalLimit}"/><Text text="{= ${setup>/rules/approvalLimit} === null ? ${i18n>pur.noLimit} : ${path: 'setup>/rules/approvalLimit', formatter: '.of.money'} }" renderWhitespace="true"/><Label text="{i18n>pur.overDelivery}"/><Text text="{path: 'setup>/rules/overDeliveryPercent', formatter: '.sf.quantity'} %" renderWhitespace="true"/><Label text="{i18n>pur.priceTolerance}"/><Text text="{path: 'setup>/rules/priceTolerancePercent', formatter: '.sf.quantity'} % / {path: 'setup>/rules/priceToleranceAmount', formatter: '.of.money'}" renderWhitespace="true"/><Label text="{i18n>pur.defaultLocation}"/><Text text="{= ${setup>/defaultName} || '–' }" renderWhitespace="true"/></form:SimpleForm><Text class="nxMuted" text="{i18n>pur.rulesHint}"/></VBox><VBox renderType="Bare" class="nxCard nxStack"><Title text="{i18n>pur.reconcile}" level="H2"/><MessageStrip showIcon="true" type="{= ${setup>/deviations} > 0 ? 'Error' : 'Success' }" text="{= ${setup>/deviations} > 0 ? ${i18n>pur.reconcileBad} : ${i18n>pur.reconcileGood} }"/><Button id="reconcile" text="{i18n>pur.reconcileNow}" press=".onReconcile"/></VBox></VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

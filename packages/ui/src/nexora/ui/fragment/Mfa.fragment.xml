@@ -7,7 +7,7 @@
 			</VBox>
 			<VBox visible="{= ${mfa>/step} === 'code' }">
 				<Text text="{i18n>mfaScanHint}"/>
-				<Image src="{mfa>/qrCode}" alt="{i18n>mfaQrAlt}" width="220px" height="220px"/>
+				<Image src="{mfa>/qrCode}" alt="{i18n>mfaQrAlt}" decorative="false" width="220px" height="220px"/>
 				<Label text="{i18n>mfaSecret}" labelFor="mfaSecret"/><Input id="mfaSecret" value="{mfa>/secret}" editable="false"/>
 				<Label text="{i18n>mfaCode}" labelFor="mfaCode" required="true"/><Input id="mfaCode" value="{mfa>/code}" maxLength="10" submit=".onMfaNext" app:field="code"/>
 			</VBox>

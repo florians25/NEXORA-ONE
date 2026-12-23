@@ -11,18 +11,23 @@ import { adminPlugin } from "./modules/admin.ts";
 import { authPlugin } from "./modules/auth.ts";
 import { catalogPlugin } from "./modules/catalog.ts";
 import { cmdbPlugin } from "./modules/cmdb.ts";
+import { contractsPlugin } from "./modules/contracts/index.ts";
 import { cockpitPlugin } from "./modules/cockpit.ts";
-import { communicationPlugin } from "./modules/communication/index.ts";
+import { communicationPlugin, storageOf } from "./modules/communication/index.ts";
+import { Stores } from "./modules/communication/storage.ts";
+import { financePlugin } from "./modules/finance/index.ts";
 import { documentFlowPlugin } from "./modules/document-flow.ts";
 import { importPlugin } from "./modules/import.ts";
 import { knowledgePlugin } from "./modules/knowledge.ts";
 import { model } from "./modules/model.ts";
 import { ordersPlugin } from "./modules/orders.ts";
+import { portalPlugin } from "./modules/portal.ts";
 import { reportsPlugin } from "./modules/reports.ts";
 import { salesPlugin } from "./modules/sales/index.ts";
 import { schedulingPlugin } from "./modules/scheduling.ts";
 import { serviceDeskPlugin } from "./modules/service-desk.ts";
 import { viewsPlugin } from "./modules/views.ts";
+import { supplyPlugin } from "./modules/supply/index.ts";
 import { timePlugin } from "./modules/time.ts";
 import { workspacePlugin } from "./modules/workspace.ts";
 import { odataPlugin } from "./odata/plugin.ts";
@@ -100,17 +105,28 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(ordersPlugin, { db });
   await app.register(schedulingPlugin, { db });
   await app.register(timePlugin, { db });
+  await app.register(contractsPlugin, { db });
   await app.register(reportsPlugin, { db });
+  await app.register(financePlugin, { db, config, stores: new Stores(storageOf(config)) });
+  await app.register(supplyPlugin, { db, config });
   await app.register(documentFlowPlugin, { db });
   await app.register(salesPlugin, { db, config, model });
   await app.register(odataPlugin, { db, model });
   await app.register(importPlugin, { db, model });
   await app.register(communicationPlugin, { db, config, model });
+  await app.register(portalPlugin, { db, config });
 
   if (config.webDist) {
     await app.register(staticFiles, { root: config.webDist, serve: false, cacheControl: false });
-    app.get("/*", { config: { public: true, rateLimit: false }, logLevel: "warn", schema: { hide: true } }, (req, reply) =>
-      reply.header("cache-control", "no-cache").sendFile((req.params as { "*": string })["*"] || "index.html"));
+    const page = { config: { public: true, rateLimit: false as const }, logLevel: "warn" as const, schema: { hide: true } };
+    const file = (req: { params: unknown }) => (req.params as { "*": string })["*"] || "index.html";
+    app.get("/*", page, (req, reply) => reply.header("cache-control", "no-cache").sendFile(file(req)));
+    const { portalDist } = config;
+    if (portalDist) {
+      // Nur die Dateien des Portals; OpenUI5 und nexora.ui kommen für beide Oberflächen aus /resources
+      app.get("/portal", page, (_req, reply) => reply.redirect("/portal/", 308));
+      app.get("/portal/*", page, (req, reply) => reply.header("cache-control", "no-cache").sendFile(file(req), portalDist));
+    }
   }
   app.setNotFoundHandler(() => { throw new AppError(404, "NOT_FOUND"); });
   return app;

@@ -23,7 +23,10 @@
 
 /* ── Arbeitsplätze: Karten, Kennzahlen, Diagramme ── */
 :root { --nx-1: #257de0; --nx-2: #00b894; --nx-p1: #0e3d7e; --nx-p2: #1b64be; --nx-p3: #338ced; --nx-p4: #84b9f3; --nx-good: #0aac23; --nx-bad: #c93535; --nx-wait: #fbb315; --nx-ink: #0b1220; --nx-ink-p1: #fff; --nx-ink-p2: #fff; --nx-ink-p4: #0b1220; --nx-ink-bad: #fff; }
-.sapUiTheme-sap_horizon_dark { --nx-1: #338ced; --nx-2: #00a888; --nx-p1: #cce3fd; --nx-p2: #84b9f3; --nx-p3: #338ced; --nx-p4: #1757ac; --nx-bad: #ef6262; --nx-ink-p1: #0b1220; --nx-ink-p2: #0b1220; --nx-ink-p4: #fff; --nx-ink-bad: #0b1220; }
+html.sapUiTheme-sap_fiori_3_dark { --sapLinkColor: #5eb1f5; }
+/* Quartz unterschreitet unter dem Zeiger den Mindestkontrast grauer Texte (4,44:1) */
+html.sapUiTheme-sap_fiori_3 .sapMLIBHoverable:not(.sapMLIBSelected):hover { background: #f5f5f5; }
+.sapUiTheme-sap_fiori_3_dark { --nx-1: #338ced; --nx-2: #00a888; --nx-p1: #cce3fd; --nx-p2: #84b9f3; --nx-p3: #338ced; --nx-p4: #1757ac; --nx-bad: #ef6262; --nx-ink-p1: #0b1220; --nx-ink-p2: #0b1220; --nx-ink-p4: #fff; --nx-ink-bad: #0b1220; }
 .nxFill1 { background: var(--nx-1); fill: var(--nx-1); color: var(--nx-ink); }
 .nxFill2 { background: var(--nx-2); fill: var(--nx-2); color: var(--nx-ink); }
 .nxFillP1 { background: var(--nx-p1); color: var(--nx-ink-p1); }
@@ -210,3 +213,45 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .salPath > .sapMText[data-state="current"] { background: var(--sapInformationBackground); border-color: var(--sapInformationBorderColor); font-weight: 700; }
 .salNumber { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; }
 .salNumber > .sapMText { flex: none; overflow: visible; }
+/* ── Verträge und Abrechnung ── */
+.conPeriods { color: var(--sapTextColor); font-size: var(--sapFontSmallSize); min-width: 0; }
+.conScroll { overflow-x: auto; position: relative; }
+.conScroll:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 1px; }
+.conPeriods table { border-collapse: separate; border-spacing: 2px; width: 100%; }
+.conPeriods th { font-weight: normal; color: var(--sapContent_LabelColor); white-space: nowrap; padding: 0.25rem 0.375rem; text-align: center; }
+.conPeriods tbody th, .conPeriods thead th:first-child { position: sticky; inset-inline-start: 0; background: var(--sapGroup_ContentBackground); text-align: start; color: var(--sapTextColor); max-width: 14rem; white-space: normal; z-index: 1; }
+.conPeriods thead th.conNow { color: var(--sapTextColor); font-weight: 700; border-bottom: 2px solid var(--sapSelectedColor); }
+.conPeriods td { padding: 0; min-width: 2.25rem; position: relative; }
+.conCell { display: block; text-align: center; font-style: normal; font-weight: 700; line-height: 1.5rem; height: 1.5rem; border-radius: 4px; box-sizing: border-box; border: 1px solid transparent; }
+.conCell-billed { background: var(--sapSuccessBackground); border-color: var(--sapSuccessBorderColor); color: var(--sapPositiveTextColor); }
+.conCell-due { background: var(--sapWarningBackground); border-color: var(--sapWarningBorderColor); color: var(--sapCriticalTextColor); }
+.conCell-open { background: var(--sapNeutralBackground); border-color: var(--sapNeutralBorderColor); color: var(--sapTextColor); }
+.nxLegend i.conCell { width: 1.25rem; height: 1.25rem; line-height: 1.125rem; }
+.conHint > .sapMText { max-width: 60rem; }
+.conSplit { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.conSplitRow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 0.25rem 0.75rem; align-items: end; padding: 0.75rem; border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.5rem; }
+.conSplitRow .conWide { grid-column: span 2; }
+@media (max-width: 40rem) { .conSplitRow .conWide { grid-column: auto; } }
+.conBars .nxBarEnd { width: 6.5rem; }
+/* Rechnungen und Finanzen */
+.nxFinTotals { max-width: 24rem; width: 100%; margin-left: auto; }
+.nxFinTotals > * + * { margin-top: 0.375rem; }
+.nxFinGross { border-top: 1px solid var(--sapGroup_TitleBorderColor, #a8b2bd); padding-top: 0.5rem; }
+.nxFinStrong.sapMText, .nxFinStrong.sapMLnk { font-weight: 700; }
+.nxFinMatch { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1rem 2rem; align-items: start; }
+.nxFinSuggestion { gap: 0.5rem 1rem; padding: 0.5rem 0.75rem; border: 1px solid var(--sapGroup_TitleBorderColor, #a8b2bd); border-radius: 0.5rem; }
+.nxFinNotice { border-top: 1px solid var(--sapGroup_TitleBorderColor, #a8b2bd); padding-top: 1rem; }
+.nxFinNotice > * + * { margin-top: 0.75rem; }
+@media (max-width: 800px) { .nxFinMatch { grid-template-columns: minmax(0, 1fr); } }
+/* Einkauf und Lager: Positionskarten in Dialogen, Suche, Kopfbereich */
+.purLines { display: flex; flex-direction: column; gap: 0.75rem; }
+.purLine { border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.75rem; padding: 0.5rem 1rem 0.75rem; }
+.purGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: 0.25rem 1rem; align-items: start; }
+.purCell { min-width: 0; }
+.purCell .sapMInputBase, .purCell .sapMSlt { width: 100%; }
+.purCell > .sapMText { padding-top: 0.5rem; }
+.purWide { grid-column: span 2; }
+.purEditor { padding-bottom: 1rem; }
+.purFind { max-width: 32rem; }
+@media (max-width: 599px) { .purWide { grid-column: 1 / -1; } }
+.purLinks .sapMLnk { display: inline-block; min-height: 1.5rem; line-height: 1.5rem; }

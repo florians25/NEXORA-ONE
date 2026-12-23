@@ -1,12 +1,8 @@
 import type { Button$PressEvent } from "sap/m/Button";
-import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
-import type Control from "sap/ui/core/Control";
-import type Event from "sap/ui/base/Event";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import { ApiError } from "../service/Api";
-import { openFlowNode } from "../service/documentFlow";
 import SalesBase, { isId, type Row } from "./SalesBase";
 
 /**
@@ -61,6 +57,4 @@ export default abstract class SalesObject extends SalesBase {
 	onAddActivity(event: Button$PressEvent) { void this.after(this.editActivity({ ...this.activityOf(), Kind: event.getSource().data("kind") as string })); }
 	onEditActivity(event: Button$PressEvent) { void this.after(this.editActivity({}, this.rowOf<Row>(event))); }
 	onCompleteActivity(event: Button$PressEvent) { void this.after(this.completeActivity(this.rowOf<Row>(event))); }
-	onFlowNode(event: Event<{ id: string }>) { openFlowNode(this, event.getParameter("id")!); }
-	onFlowRow(event: ListItemBase$PressEvent) { openFlowNode(this, (event.getSource() as Control).getBindingContext("flow")!.getProperty("key") as string); }
 }

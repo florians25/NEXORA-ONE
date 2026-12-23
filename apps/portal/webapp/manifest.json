@@ -1,0 +1,280 @@
+{
+  "_version": "2.0.0",
+  "sap.app": {
+    "id": "nexora.portal",
+    "type": "application",
+    "title": "{{por.appTitle}}",
+    "i18n": {
+      "bundleUrl": "i18n/i18n.properties",
+      "supportedLocales": [
+        "",
+        "en"
+      ],
+      "fallbackLocale": ""
+    },
+    "applicationVersion": {
+      "version": "0.1.0"
+    }
+  },
+  "sap.ui": {
+    "technology": "UI5",
+    "deviceTypes": {
+      "desktop": true,
+      "tablet": true,
+      "phone": true
+    }
+  },
+  "sap.ui5": {
+    "rootView": {
+      "viewName": "nexora.portal.view.App",
+      "type": "XML",
+      "id": "app"
+    },
+    "dependencies": {
+      "minUI5Version": "1.148.0",
+      "libs": {
+        "sap.ui.core": {},
+        "sap.m": {},
+        "sap.ui.layout": {},
+        "sap.ui.unified": {},
+        "nexora.ui": {}
+      }
+    },
+    "handleValidation": true,
+    "contentDensities": {
+      "compact": true,
+      "cozy": true
+    },
+    "resources": {
+      "css": [
+        {
+          "uri": "css/style.css"
+        }
+      ]
+    },
+    "models": {
+      "i18n": {
+        "type": "sap.ui.model.resource.ResourceModel",
+        "settings": {
+          "bundleName": "nexora.portal.i18n.i18n",
+          "supportedLocales": [
+            "",
+            "en"
+          ],
+          "fallbackLocale": ""
+        }
+      }
+    },
+    "routing": {
+      "config": {
+        "routerClass": "sap.m.routing.Router",
+        "type": "View",
+        "viewType": "XML",
+        "path": "nexora.portal.view",
+        "transition": "show",
+        "controlAggregation": "pages"
+      },
+      "routes": [
+        {
+          "name": "home",
+          "pattern": "",
+          "target": "home"
+        },
+        {
+          "name": "tickets",
+          "pattern": "tickets:?query:",
+          "target": "tickets"
+        },
+        {
+          "name": "ticketNew",
+          "pattern": "tickets/new:?query:",
+          "target": "ticketNew"
+        },
+        {
+          "name": "ticket",
+          "pattern": "tickets/{id}",
+          "target": "ticket"
+        },
+        {
+          "name": "catalog",
+          "pattern": "catalog",
+          "target": "catalog"
+        },
+        {
+          "name": "service",
+          "pattern": "catalog/{id}",
+          "target": "service"
+        },
+        {
+          "name": "knowledge",
+          "pattern": "knowledge:?query:",
+          "target": "knowledge"
+        },
+        {
+          "name": "article",
+          "pattern": "knowledge/{id}",
+          "target": "article"
+        },
+        {
+          "name": "devices",
+          "pattern": "devices",
+          "target": "devices"
+        },
+        {
+          "name": "device",
+          "pattern": "devices/{id}",
+          "target": "device"
+        },
+        {
+          "name": "company",
+          "pattern": "company",
+          "target": "company"
+        },
+        {
+          "name": "visits",
+          "pattern": "visits",
+          "target": "visits"
+        },
+        {
+          "name": "visit",
+          "pattern": "visits/{id}",
+          "target": "visit"
+        },
+        {
+          "name": "profile",
+          "pattern": "account",
+          "target": "profile"
+        },
+        {
+          "name": "users",
+          "pattern": "users",
+          "target": "users"
+        },
+        {
+          "name": "notifications",
+          "pattern": "notifications:?query:",
+          "target": "notifications"
+        }
+      ],
+      "targets": {
+        "login": {
+          "id": "login",
+          "name": "Login",
+          "controlId": "root"
+        },
+        "invite": {
+          "id": "invite",
+          "name": "Invite",
+          "controlId": "root"
+        },
+        "main": {
+          "id": "main",
+          "name": "Main",
+          "controlId": "root"
+        },
+        "home": {
+          "id": "home",
+          "name": "Home",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "tickets": {
+          "id": "tickets",
+          "name": "Tickets",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "ticketNew": {
+          "id": "ticketNew",
+          "name": "TicketNew",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "ticket": {
+          "id": "ticket",
+          "name": "Ticket",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "catalog": {
+          "id": "catalog",
+          "name": "Catalog",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "service": {
+          "id": "service",
+          "name": "Service",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "knowledge": {
+          "id": "knowledge",
+          "name": "Knowledge",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "article": {
+          "id": "article",
+          "name": "Article",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "devices": {
+          "id": "devices",
+          "name": "Devices",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "device": {
+          "id": "device",
+          "name": "Device",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "company": {
+          "id": "company",
+          "name": "Company",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "visits": {
+          "id": "visits",
+          "name": "Visits",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "visit": {
+          "id": "visit",
+          "name": "Visit",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "profile": {
+          "id": "profile",
+          "name": "Account",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "users": {
+          "id": "users",
+          "name": "Users",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "notifications": {
+          "id": "notifications",
+          "name": "Notifications",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "notFound": {
+          "id": "notFound",
+          "name": "NotFound",
+          "parent": "main",
+          "controlId": "pages"
+        }
+      }
+    }
+  }
+}

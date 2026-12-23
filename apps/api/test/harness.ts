@@ -15,7 +15,7 @@ import { Database } from "../src/db.ts";
 const ADMIN_URL = process.env.TEST_ADMIN_DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/postgres";
 
 /** Eigene Datenbank je Testdatei; dieselben Rollen wie im Betrieb. */
-export async function startTestSystem(options: { clamd?: { host: string; port: number } } = {}) {
+export async function startTestSystem(options: { clamd?: { host: string; port: number }; webDist?: string; portalDist?: string } = {}) {
   const name = `nexora_test_${randomBytes(6).toString("hex")}`;
   const admin = new pg.Client({ connectionString: ADMIN_URL });
   await admin.connect();
@@ -39,7 +39,7 @@ export async function startTestSystem(options: { clamd?: { host: string; port: n
   const files = await mkdtemp(join(tmpdir(), "nexora-test-"));
   const config: Config = {
     databaseUrl: appUrl, encryptionKey: randomBytes(32), publicUrl: new URL("http://localhost:3000"),
-    host: "127.0.0.1", port: 0, trustProxy: "loopback", webDist: undefined, logLevel: "silent",
+    host: "127.0.0.1", port: 0, trustProxy: "loopback", webDist: options.webDist, portalDist: options.portalDist, logLevel: "silent",
     mailPrivateHosts: true, storage: { directory: files, maxBytes: 1024 * 1024, clamd: options.clamd },
   };
   const app = await buildApp(config, db);

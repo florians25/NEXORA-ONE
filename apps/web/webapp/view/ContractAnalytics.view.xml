@@ -1,0 +1,29 @@
+<mvc:View controllerName="nexora.web.controller.ContractAnalytics" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
+	<f:DynamicPage id="page" busy="{= !${a>/ready} }">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>con.nav}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title text="{i18n>con.analytics}" level="H1"/></f:heading>
+		</f:DynamicPageTitle></f:title>
+		<f:content><VBox renderType="Bare" class="nxStack" visible="{= !!${a>/ready} }">
+			<HBox renderType="Bare" class="nxKpis">
+				<nx:Kpi label="{i18n>con.mrr}" value="{path: 'a>/mrr', formatter: '.cf.money'}" hint="{a>/active} {i18n>con.activeContracts}"/><nx:Kpi label="{i18n>con.arr}" value="{path: 'a>/arr', formatter: '.cf.money'}"/>
+				<nx:Kpi label="{i18n>con.contractValue}" value="{path: 'a>/contractValue', formatter: '.cf.money'}" hint="{i18n>con.contractValueHint}"/><nx:Kpi label="{i18n>con.churn}" value="{path: 'a>/churn/percent', formatter: '.cf.percent'}" hint="{i18n>con.churnHint}"/>
+				<nx:Kpi label="{i18n>con.margin} ({i18n>con.last12})" visible="{= !!${a>/margin} }" value="{path: 'a>/margin/total/marginPercent', formatter: '.cf.percent'}" hint="{path: 'a>/margin/total/margin', formatter: '.cf.money'}"/>
+			</HBox>
+			<HBox renderType="Bare" class="nxCockpit">
+				<VBox renderType="Bare" class="nxCard"><Title text="{i18n>con.alerts}" level="H2"/>
+					<List id="alerts" noDataText="{i18n>con.alerts.none}" growing="true" growingThreshold="8" items="{path: 'a>/alerts', templateShareable: false}">
+						<CustomListItem type="Active" press=".onOpenAlert"><VBox renderType="Bare" class="nxCardBody"><ObjectStatus text="{path: 'a>kind', formatter: '.cf.alertTitle'}" state="{path: 'a>severity', formatter: '.cf.alertState'}" icon="{= ${a>severity} === 'high' ? 'sap-icon://error' : 'sap-icon://alert' }"/><Text text="{parts: ['a>kind', 'a>data'], formatter: '.cf.alertText'}"/><Text class="nxMuted" text="{a>number} · {a>partner} · {a>title}"/></VBox></CustomListItem>
+					</List>
+				</VBox>
+				<VBox renderType="Bare" class="nxCard"><Title text="{i18n>con.byKind}" level="H2"/><nx:BarList rows="{a>/kinds}" caption="{i18n>con.byKind}" rowHeader="{i18n>con.kind}" endHeader="{i18n>con.monthly}" visible="{= ${a>/kinds/length} > 0 }" class="conBars"/><Text text="{i18n>con.none}" visible="{= !${a>/kinds/length} }"/></VBox>
+			</HBox>
+			<Table id="accounts" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.account.none}" growing="true" growingThreshold="10" items="{path: 'a>/accounts', templateShareable: false}">
+				<headerToolbar><Toolbar><Title text="{i18n>con.accounts}" level="H2"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>con.account}"/></Column><Column importance="High"><Text text="{i18n>customer}"/></Column><Column importance="Medium" hAlign="End" width="8rem"><Text text="{i18n>con.reserved}"/></Column><Column importance="High" hAlign="End" width="8rem"><Text text="{i18n>con.free}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onOpenContract"><ObjectIdentifier title="{a>name}" text="{a>number}"/><Text text="{a>partner}"/><Text textAlign="End" text="{parts: ['a>reserved', 'a>unit'], formatter: '.cf.amount'}"/><ObjectNumber number="{parts: ['a>free', 'a>unit'], formatter: '.cf.amount'}" state="{path: 'a>free', formatter: '.cf.amountState'}"/></ColumnListItem></items>
+			</Table>
+			<VBox id="internal" renderType="Bare" class="nxStack"/>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

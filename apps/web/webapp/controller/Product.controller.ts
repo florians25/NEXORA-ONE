@@ -5,6 +5,7 @@ import { showDecimal } from "../model/salesFormatter";
 import { request } from "../service/Api";
 import { berlinDay } from "../service/dates";
 import { R } from "./OrderBase";
+import ProductSupply from "../service/ProductSupply";
 import { editPrice, editProduct } from "./ProductForm";
 import { openRecord, type Option } from "./RecordDialog";
 import type { Row } from "./SalesBase";
@@ -14,9 +15,11 @@ import SalesObject from "./SalesObject";
  * @namespace nexora.web.controller
  */
 export default class Product extends SalesObject {
+	goods = new ProductSupply(this, () => this.load());
 	onInit() {
+		this.goods.prepare();
 		this.setJson("calc", { partner: "", partnerName: "", quantity: "1", day: "", result: null });
-		this.start(["product"], [["sales.internal", "ProductPrices"], ["sales.read", "ProductUsage"], ["audit.read", "OrderHistory"]]);
+		this.start(["product"], [["sales.internal", "ProductPrices"], ["stock.read", "ProductSupply"], ["sales.read", "ProductUsage"], ["audit.read", "OrderHistory"]]);
 	}
 	protected async fetch(id: string) {
 		const internal = this.may("sales.internal");
@@ -27,7 +30,10 @@ export default class Product extends SalesObject {
 		]);
 		return { ...product, prices, usage, history, bundle: product.Kind === "bundle", goods: product.Kind === "goods", editable: this.may("product.write"), internal, costs: "PurchasePrice" in product };
 	}
-	protected shown() { this.patchModel("calc", { result: null, day: berlinDay() }); if (this.may("sales.internal")) void this.onCalculate(); }
+	protected shown() { this.patchModel("calc", { result: null, day: berlinDay() }); if (this.may("sales.internal")) void this.onCalculate(); void this.showStock(); }
+	private async showStock() {
+		if (this.data().Stocked && this.may("stock.read")) await this.run(() => this.goods.show(this.id)); else this.goods.prepare();
+	}
 
 	onNavBack() { this.router().navTo("products"); }
 	onEdit() { if (this.json("o").getProperty("/editable")) void this.after(editProduct(this, this.data())); }

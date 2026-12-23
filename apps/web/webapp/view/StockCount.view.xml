@@ -1,0 +1,38 @@
+<mvc:View controllerName="nexora.web.controller.StockCount" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
+	<uxap:ObjectPageLayout id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.counts}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.countStatus'}" state="{path: 'd>/status', formatter: '.sf.countState'}"/></uxap:content>
+				<uxap:actions>
+					<Button id="save" text="{i18n>save}" type="Emphasized" press=".onSave" enabled="{ui>/dirty}" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/stock_write} }"/>
+					<Button id="postCount" text="{i18n>pur.count.post}" press=".onPost" enabled="{= !${ui>/dirty} }" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/stock_write} }"/>
+					<Button id="found" text="{i18n>pur.count.found}" press=".onFound" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/stock_write} }"/>
+					<Button id="cancelCount" text="{i18n>pur.count.cancel}" type="Transparent" press=".onCancel" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/stock_write} }"/>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<VBox renderType="Bare" class="nxStack purHead"><VBox renderType="Bare" class="nxKpis"><nx:Kpi label="{i18n>pur.counted}" value="{d>/done} / {d>/total}" state="{= ${d>/done} === ${d>/total} ? 'Success' : 'None' }"/><nx:Kpi label="{i18n>pur.differences}" value="{= '' + ${d>/differences} }" state="{= ${d>/differences} > 0 ? 'Warning' : 'None' }"/></VBox><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>pur.place}" text="{d>/code} · {d>/locationName}"/><ObjectAttribute title="{i18n>pur.countDay}" text="{path: 'd>/countDay', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>pur.countKind}" text="{= ${d>/blind} ? ${i18n>pur.countBlind} : ${i18n>pur.countSeen} }"/><ObjectAttribute title="{i18n>pur.by}" text="{d>/createdBy}, {path: 'd>/createdAt', formatter: '.formatter.dateTime'}"/><ObjectAttribute title="{i18n>pur.postedBy}" text="{d>/postedBy}, {path: 'd>/postedAt', formatter: '.formatter.dateTime'}" visible="{= !!${d>/postedAt} }"/><ObjectAttribute title="{i18n>pur.note}" text="{d>/note}" visible="{= !!${d>/note} }"/></FlexBox></VBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.count.items}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><MessageStrip type="Information" showIcon="true" visible="{= !!${d>/open} }" text="{= ${d>/blind} ? ${i18n>pur.blindHint} : ${i18n>pur.countHint} }"/><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noCountItems}" items="{path: 'd>/items', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.count.items}" level="H2"/><ToolbarSpacer/><Button id="fillExpected" text="{i18n>pur.count.asExpected}" type="Transparent" press=".onAsExpected" visible="{= !!${d>/open} &amp;&amp; !${d>/blind} &amp;&amp; !!${session>/can/stock_write} }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.stateLabel}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>pur.expectedQuantity}"/></Column><Column importance="High" width="11rem"><Text text="{i18n>pur.countedQuantity}"/></Column><Column importance="Medium"><Text text="{i18n>pur.reason}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>pur.countedBy}"/></Column></columns>
+					<items><ColumnListItem>
+						<ObjectIdentifier title="{d>productName}" text="{= ${d>productNumber} + (${d>serial} ? ' · SN ' + ${d>serial} : '') + (${d>batch} ? ' · ' + ${d>batch} : '') }"/>
+						<ObjectIdentifier title="{path: 'd>state', formatter: '.sf.state'}" text="{= ${d>ownerName} || '' }"/>
+						<Text text="{= ${d>expected} === null ? ${i18n>pur.hidden} : ${path: 'd>expected', formatter: '.sf.quantity'} }"/>
+						<Input value="{d>input}" textAlign="End" editable="{= !!${d>/open} &amp;&amp; !!${session>/can/stock_write} }" change=".onCounted" ariaLabelledBy="countedLabel" description="{d>unit}" fieldWidth="60%"/>
+						<Input value="{d>reasonInput}" editable="{= !!${d>/open} &amp;&amp; !!${session>/can/stock_write} }" change=".onCounted" ariaLabelledBy="reasonLabel" valueState="{= ${d>needsReason} ? 'Warning' : 'None' }" valueStateText="{i18n>pur.reasonNeeded}"/>
+						<Text text="{= ${d>countedBy} || '–' }"/>
+					</ColumnListItem></items>
+				</Table><core:InvisibleText id="countedLabel" text="{i18n>pur.countedQuantity}"/><core:InvisibleText id="reasonLabel" text="{i18n>pur.reason}"/></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

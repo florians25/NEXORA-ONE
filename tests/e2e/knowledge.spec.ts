@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { expectClean, field, heading, login, problems, unique, watch } from "./helpers.ts";
+import { expectClean, field, heading, internal, login, portalLogin, problems, unique, watch } from "./helpers.ts";
 
 watch();
 /** Zweiter Benutzer mit derselben Fehlerüberwachung wie die erste Seite. */
@@ -53,24 +53,28 @@ test("Wissen: Artikel schreiben, sicher anzeigen, freigeben; Kunde findet, liest
   await axe(page);
 
   const customer = await second(browser);
-  await login(customer, "mara@lindental.example");
-  await customer.goto("/#/knowledge");
-  await expect(customer.getByRole("heading", { name: "Zuletzt veröffentlicht" })).toBeVisible();
+  await portalLogin(customer, "mara@lindental.example");
+  await customer.goto("/portal/#/knowledge");
+  await expect(heading(customer, "Hilfe und Antworten")).toBeVisible();
   await expect(customer.getByText("Ausfall des Warenwirtschaftsservers")).toHaveCount(0);
   await axe(customer);
-  await customer.getByRole("searchbox").last().fill(title);
-  await customer.getByRole("searchbox").last().press("Enter");
-  await customer.getByRole("link", { name: title }).click();
+  await customer.getByRole("searchbox").fill(title);
+  await customer.getByRole("searchbox").press("Enter");
+  await customer.getByRole("button", { name: title }).click();
+  await customer.getByRole("link", { name: "Als eigene Seite öffnen" }).click();
   await expect(heading(customer, title)).toBeVisible();
-  await expect(customer.getByText("Treiber laden")).toHaveCount(0);
-  await customer.getByRole("button", { name: "Hilfreich", exact: true }).click();
-  await expect(customer.getByText("Danke für die Rückmeldung.")).toBeVisible();
+  await expect(customer.getByText("Treiber laden")).toHaveCount(0); // unveröffentlichte Fassung
+  await customer.getByRole("button", { name: "Ja", exact: true }).filter({ visible: true }).click();
+  await expect(customer.getByRole("heading", { name: "Danke für Ihre Rückmeldung." })).toBeVisible();
   await axe(customer);
 
-  // Vorschläge im Melde-Dialog
-  await customer.goto("/#/tickets");
-  await customer.getByRole("button", { name: "Ticket anlegen" }).click();
-  const form = customer.getByRole("dialog");
+  // Vorschläge beim Melden: im Portal und im Dialog des Teams
+  await customer.goto("/portal/#/tickets/new");
+  await customer.getByRole("textbox", { name: "Kurz in einem Satz" }).pressSequentially("Mein Drucker geht nicht");
+  await expect(customer.getByRole("link", { name: "Drucker neu verbinden" })).toBeVisible();
+  await page.goto("/#/tickets");
+  await page.getByRole("button", { name: "Ticket anlegen" }).click();
+  const form = page.getByRole("dialog");
   await expect(form.getByRole("textbox", { name: "Betreff" })).toBeVisible();
   await expect(async () => {
     await form.getByRole("textbox", { name: "Betreff" }).fill("");
@@ -82,18 +86,14 @@ test("Wissen: Artikel schreiben, sicher anzeigen, freigeben; Kunde findet, liest
 });
 
 test("Katalog: Kunde bestellt geführt, Technik erledigt Aufgaben am Ticket, Artikel aus Ticket", async ({ page, browser }) => {
-  await login(page, "mara@lindental.example");
-  await page.goto("/#/catalog");
+  await portalLogin(page, "mara@lindental.example");
+  await page.goto("/portal/#/catalog");
   await expect(page.getByText("149,00")).toBeVisible();
   await axe(page);
-  await page.getByRole("button", { name: "Bestellen" }).first().waitFor();
-  await shown(page, "Neuer Arbeitsplatz").click();
+  await page.getByRole("link", { name: /Neuer Arbeitsplatz/ }).click();
   await expect(heading(page, "Neuer Arbeitsplatz")).toBeVisible();
-  await page.getByRole("button", { name: "Weiter", exact: true }).click();
-  await page.getByRole("button", { name: "Weiter zur Prüfung" }).click();
-  await page.getByRole("button", { name: "Verbindlich anfragen" }).click();
-  await expect(page.getByRole("alertdialog").or(page.getByText("Dieses Feld ist erforderlich."))).not.toHaveCount(0);
-  problems.get(page)!.length = 0; // die 422 ist hier erwartet
+  await page.getByRole("button", { name: "Bestellung prüfen" }).click();
+  await expect(field(page, "Für wen ist der Arbeitsplatz\\?")).toHaveAttribute("aria-invalid", "true");
   await field(page, "Für wen ist der Arbeitsplatz\\?").fill("Lea Kern");
   await field(page, "Arbeitsbeginn").fill("04.01.2027");
   await field(page, "Arbeitsbeginn").press("Tab");
@@ -102,18 +102,16 @@ test("Katalog: Kunde bestellt geführt, Technik erledigt Aufgaben am Ticket, Art
   await page.getByRole("option", { name: "Notebook" }).click();
   await expect(page.getByRole("checkbox", { name: /Ja|Dockingstation/ })).toBeVisible();
   await axe(page);
-  await page.getByRole("button", { name: "Weiter", exact: true }).click();
-  await page.getByRole("button", { name: "Weiter zur Prüfung" }).click();
+  await page.getByRole("button", { name: "Bestellung prüfen" }).click();
   await expect(page.getByText("Lea Kern").last()).toBeVisible();
-  await page.getByRole("button", { name: "Verbindlich anfragen" }).click();
-  await expect(heading(page, "Neuer Arbeitsplatz")).toBeVisible();
-  await expect(page.getByText("Angaben aus der Bestellung")).toBeAttached();
+  await page.getByRole("button", { name: "Verbindlich absenden" }).click();
+  await expect(page.getByText("Bestellte Leistung")).toBeVisible();
   await expect(page.getByText("Hardware bestellen")).toHaveCount(0);
-  const url = page.url();
+  const url = internal(page);
   await page.getByRole("button", { name: "Genehmigen", exact: true }).click();
   await expect(page.getByRole("button", { name: "Genehmigen", exact: true })).toHaveCount(0);
-  await page.goto("/#/catalog/orders");
-  await expect(shown(page, "Neuer Arbeitsplatz")).toBeVisible();
+  await page.goto("/portal/#/catalog");
+  await expect(page.getByRole("list", { name: "Bestellungen Ihres Unternehmens" }).getByText("Neuer Arbeitsplatz").first()).toBeVisible();
   await axe(page);
 
   const tech = await second(browser);

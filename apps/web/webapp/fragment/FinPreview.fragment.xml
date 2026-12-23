@@ -1,0 +1,19 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog title="{i18n>fin.preview}" contentWidth="52rem">
+		<VBox renderType="Bare" class="nxStack sapUiSmallMargin">
+			<Text text="{i18n>fin.previewHint}" class="nxMuted"/>
+			<Title text="{v>/partnerName}" level="H2"/>
+			<Table id="previewItems" autoPopinMode="true" ariaLabelledBy="previewLabel" items="{path: 'v>/items', templateShareable: false}">
+				<columns><Column importance="High"><Text text="{i18n>fin.service}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>fin.quantity}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>fin.taxTreatment}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column></columns>
+				<items><ColumnListItem>
+					<Text text="{v>name}"/><Text text="{path: 'v>quantity', formatter: '.ff.quantity'} {v>unit}" wrapping="false"/>
+					<ObjectStatus text="{= ${v>treatment} ? ${path: 'v>treatment', formatter: '.ff.treatment'} : ${i18n>fin.taxOpenShort} }" state="{= ${v>treatment} ? 'None' : 'Error' }"/><Text text="{path: 'v>netAmount', formatter: '.ff.money'}" wrapping="false"/>
+				</ColumnListItem></items>
+			</Table>
+			<core:InvisibleText id="previewLabel" text="{i18n>fin.items}"/>
+			<core:Fragment fragmentName="nexora.web.fragment.FinTotals" type="XML"/>
+			<core:Fragment fragmentName="nexora.web.fragment.FinIssues" type="XML"/>
+		</VBox>
+		<beginButton><Button text="{i18n>close}" press=".onCloseDialog"/></beginButton>
+	</Dialog>
+</core:FragmentDefinition>

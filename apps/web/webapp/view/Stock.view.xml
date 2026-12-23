@@ -1,0 +1,47 @@
+<mvc:View controllerName="nexora.web.controller.Stock" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>pur.nav.stock}" level="H1"/></f:heading>
+				<f:actions><Button id="demand" text="{i18n>pur.request.create}" press=".onDemand" visible="{= !!${session>/can/stock_write} }"/><Button id="newOrder" text="{i18n>pur.po.create}" type="Emphasized" press=".onNewOrder" visible="{= !!${session>/can/purchase_write} }"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<VBox renderType="Bare" class="nxStack"><VBox renderType="Bare" class="nxKpis"><nx:Kpi id="kShort" label="{i18n>pur.kpi.shortages}" value="{= '' + ${sum>/shortages} }" hint="{i18n>pur.kpi.shortagesHint}" state="{= ${sum>/shortages} > 0 ? 'Warning' : 'Success' }" press=".onShortages"/><nx:Kpi id="kInspect" label="{i18n>pur.kpi.inspections}" value="{= '' + ${sum>/inspections} }" hint="{i18n>pur.kpi.inspectionsHint}" state="{= ${sum>/inspections} > 0 ? 'Warning' : 'None' }" press=".onReceiving"/><nx:Kpi id="kOverdue" label="{i18n>pur.kpi.overdue}" value="{= '' + ${sum>/overdueOrders} }" hint="{i18n>pur.kpi.overdueHint}" state="{= ${sum>/overdueOrders} > 0 ? 'Error' : 'None' }" press=".onReceiving"/><nx:Kpi id="kReady" label="{i18n>pur.kpi.ready}" value="{= '' + ${sum>/readyOrders} }" hint="{i18n>pur.kpi.readyHint}" state="{= ${sum>/readyOrders} > 0 ? 'Success' : 'None' }" press=".onReady"/><nx:Kpi id="kOpen" label="{i18n>pur.kpi.openDeliveries}" value="{= '' + ${sum>/openDeliveries} }" hint="{i18n>pur.kpi.openDeliveriesHint}" press=".onOpenDeliveries"/></VBox><VBox renderType="Bare" class="purFind"><Label text="{i18n>pur.find}" labelFor="find"/><SearchField id="find" width="100%" placeholder="{i18n>pur.findHint}" search=".onFind"/><List id="found" visible="{= ${sum>/found/length} > 0 }" headerText="{i18n>pur.found}" items="{path: 'sum>/found', templateShareable: false}"><StandardListItem type="Navigation" press=".onFound" icon="{path: 'sum>type', formatter: '.sf.foundIcon'}" title="{sum>number}" description="{sum>name}" info="{path: 'sum>type', formatter: '.sf.findType'}"/></List></VBox><MessageStrip type="Error" showIcon="true" visible="{= ${sum>/deviations} > 0 }" text="{i18n>pur.reconcileBad}"/><FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/></VBox>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noProducts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle" mode="MultiSelect" selectionChange=".onSelect"
+				items="{path: '/StockProducts', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.products} ({filter>/count})" level="H2"/><ToolbarSpacer/><Button id="requestSelected" text="{i18n>pur.request.selected}" press=".onRequestSelected" enabled="{sum>/selected}" visible="{= !!${session>/can/stock_write} }"/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" app:key="name"><Text text="{i18n>pur.product}"/></Column>
+					<Column importance="High" width="9rem" hAlign="End" app:key="available"><Text text="{i18n>pur.available}"/></Column>
+					<Column importance="Medium" width="7rem" hAlign="End" app:key="reserved"><Text text="{i18n>pur.reserved}"/></Column>
+					<Column importance="Medium" width="7rem" hAlign="End" app:key="onOrder"><Text text="{i18n>pur.onOrder}"/></Column>
+					<Column importance="Low" width="8rem" hAlign="End" app:key="minimum"><Text text="{i18n>pur.minimumStock}"/></Column>
+					<Column importance="Low" width="6rem" hAlign="End" app:key="blocked"><Text text="{i18n>pur.blocked}"/></Column>
+					<Column importance="Low" width="6rem" hAlign="End" app:key="defective" visible="false"><Text text="{i18n>pur.defective}"/></Column>
+					<Column importance="Low" width="9rem" app:key="tracking" visible="false"><Text text="{i18n>pur.trackingLabel}"/></Column>
+					<Column importance="Low" app:key="manufacturer" visible="false"><Text text="{i18n>manufacturer}"/></Column>
+					<Column importance="Medium" width="9rem" app:key="state"><Text text="{i18n>status}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<ObjectIdentifier title="{Name}" text="{Number}"/>
+						<ObjectNumber number="{path: 'Available', targetType: 'any', formatter: '.sf.quantity'}" unit="{Unit}" state="{= ${path: 'Shortage', targetType: 'any'} ? 'Warning' : 'None' }" emphasized="false"/>
+						<Text text="{path: 'Reserved', targetType: 'any', formatter: '.sf.quantity'}"/>
+						<Text text="{path: 'OnOrder', targetType: 'any', formatter: '.sf.quantity'}"/>
+						<Text text="{path: 'MinimumStock', targetType: 'any', formatter: '.sf.quantity'}"/>
+						<Text text="{path: 'Blocked', targetType: 'any', formatter: '.sf.quantity'}"/>
+						<Text text="{path: 'Defective', targetType: 'any', formatter: '.sf.quantity'}"/>
+						<Text text="{path: 'Tracking', formatter: '.sf.tracking'}"/>
+						<Text text="{Manufacturer}"/>
+						<ObjectStatus text="{= ${path: 'Shortage', targetType: 'any'} ? ${i18n>pur.shortage} : ${i18n>pur.enough} }" state="{= ${path: 'Shortage', targetType: 'any'} ? 'Warning' : 'Success' }"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

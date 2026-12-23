@@ -9,5 +9,5 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: "list",
-  use: { ...devices["Desktop Chrome"], baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000", locale: "de-DE", trace: "retain-on-failure" },
+  use: { ...devices["Desktop Chrome"], baseURL: process.env.E2E_BASE_URL ?? "http://localhost:3000", locale: "de-DE", contextOptions: { reducedMotion: "reduce" }, trace: "retain-on-failure" },
 });

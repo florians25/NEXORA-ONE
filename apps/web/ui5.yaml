@@ -13,7 +13,7 @@ framework:
     - name: sap.ui.layout
     - name: sap.uxap
     - name: sap.ui.unified
-    - name: themelib_sap_horizon
+    - name: themelib_sap_fiori_3
 builder:
   customTasks:
     - name: ui5-tooling-transpile-task
@@ -22,6 +22,8 @@ server:
   customMiddleware:
     - name: ui5-tooling-transpile-middleware
       afterMiddleware: compression
+      configuration:
+        transpileDependencies: true
     - name: ui5-middleware-simpleproxy
       afterMiddleware: compression
       mountPath: /api
@@ -32,3 +34,9 @@ server:
       mountPath: /odata
       configuration:
         baseUri: "http://127.0.0.1:3000/odata"
+    # Kundenportal und dessen Weiterleitung; liefert die API aus apps/portal/dist
+    - name: ui5-middleware-simpleproxy
+      afterMiddleware: compression
+      mountPath: /portal
+      configuration:
+        baseUri: "http://127.0.0.1:3000/portal"

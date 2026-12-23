@@ -37,10 +37,10 @@ export default class CatalogManage extends BaseController {
 	onNewCategory() { this.edit({}); }
 	onCategory(event: Event) { this.edit((event.getSource() as Control).getBindingContext("m")!.getObject() as Category); }
 	async onSaveCategory() {
-		const { id, version, name, description, icon, position } = this.json("cat").getData() as Category;
+		const { id, version: rowVersion, name, description, icon, position } = this.json("cat").getData() as Category;
 		const dialog = this.byId("catCategory") as Dialog;
 		const body = { name, description, icon, position };
-		const done = await this.run(() => (id ? request("PUT", `${C}/categories/${id}`, body, { "If-Match": `W/"${version}"` }) : request("POST", `${C}/categories`, body)), dialog);
+		const done = await this.run(() => (id ? request("PUT", `${C}/categories/${id}`, body, { "If-Match": `W/"${rowVersion}"` }) : request("POST", `${C}/categories`, body)), dialog);
 		if (done) { dialog.close(); MessageToast.show(this.text("saved")); await this.load(); }
 	}
 }
