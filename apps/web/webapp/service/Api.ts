@@ -17,6 +17,8 @@ export class ApiError extends Error {
 let csrf: string | undefined;
 
 async function send(method: string, url: string, body?: object, headers: Record<string, string> = {}): Promise<Response> {
+	// Dateien gehen unverändert hinaus, alles andere als JSON
+	const raw = body instanceof Blob;
 	const isRead = method === "GET";
 	if (!isRead && !csrf) {
 		const res = await fetch("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } });
@@ -27,11 +29,11 @@ async function send(method: string, url: string, body?: object, headers: Record<
 		headers: {
 			Accept: "application/json",
 			"Accept-Language": Localization.getLanguage(),
-			...(body ? { "Content-Type": "application/json" } : {}),
+			...(body && !raw ? { "Content-Type": "application/json" } : {}),
 			...(!isRead && csrf ? { "X-CSRF-Token": csrf } : {}),
 			...headers
 		},
-		body: body ? JSON.stringify(body) : undefined
+		body: raw ? body : body ? JSON.stringify(body) : undefined
 	});
 }
 

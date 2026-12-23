@@ -12,6 +12,7 @@ framework:
     - name: sap.tnt
     - name: sap.ui.layout
     - name: sap.uxap
+    - name: sap.ui.unified
     - name: themelib_sap_horizon
 builder:
   customTasks:

@@ -1174,6 +1174,67 @@
           }
         }
       }
+    },
+    "/api/v1/imports/partners": {
+      "post": {
+        "summary": "Geschäftspartner aus CSV (text/csv) importieren; standardmäßig nur Probelauf",
+        "tags": [
+          "import"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "dryRun",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "includeDuplicates",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/exports/partners": {
+      "get": {
+        "summary": "Geschäftspartner mit Hauptstandort als CSV (ohne archivierte und interne Angaben)",
+        "tags": [
+          "import"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
     }
   },
   "security": [

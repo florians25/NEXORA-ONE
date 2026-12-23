@@ -105,3 +105,35 @@ test("CMDB: Geräte, Beziehungen und Vorgangsbezüge sind für andere Mandanten 
     expect([set, (await sued.get(`${O}/${set}(${own.ID})`)).status]).toEqual([set, 404]);
   }
 });
+
+test("Jede Tabelle mit Mandantenbezug ist geschützt: RLS, Trennung, zusammengesetzte Fremdschlüssel, Audit", async () => {
+  const tables = (await sys.owner.query(
+    `SELECT c.relname AS name, c.relrowsecurity AS rls,
+            EXISTS (SELECT 1 FROM pg_trigger t JOIN pg_proc f ON f.oid = t.tgfoid WHERE t.tgrelid = c.oid AND f.proname LIKE 'audit%') AS audit
+     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id'
+     WHERE n.nspname = 'public' AND c.relkind = 'r' ORDER BY 1`)).rows as { name: string; rls: boolean; audit: boolean }[];
+  expect(tables.length).toBeGreaterThan(15);
+  expect(tables.filter((t) => !t.rls).map((t) => t.name)).toEqual([]);
+  // Bewusst ohne Audit: das Protokoll selbst, technische Zähler, Anmeldetoken und persönliche Ansichten
+  const unaudited = ["audit_event", "auth_token", "number_range", "session", "user_object"];
+  expect(tables.filter((t) => !t.audit && !unaudited.includes(t.name)).map((t) => t.name)).toEqual([]);
+
+  const tenant = (await sys.owner.query("SELECT tenant_id, user_id FROM membership m JOIN app_user u ON u.id = m.user_id WHERE u.email = 'inhaber@suedwind.example'")).rows[0];
+  const principal = { tenantId: tenant.tenant_id, userId: tenant.user_id, partnerId: null } as never;
+  const leaks: string[] = [];
+  await sys.db.asPrincipal(principal, async (c) => {
+    for (const { name } of tables) {
+      if (!(await c.query("SELECT has_table_privilege($1, 'SELECT') AS ok", [name])).rows[0].ok) continue;
+      if ((await c.query(`SELECT 1 FROM "${name}" WHERE tenant_id <> $1 LIMIT 1`, [tenant.tenant_id])).rowCount) leaks.push(name);
+    }
+  });
+  expect(leaks).toEqual([]);
+
+  // Verweise zwischen Mandantentabellen müssen den Mandanten enthalten
+  const { rows: loose } = await sys.owner.query(
+    `SELECT con.conrelid::regclass || '.' || con.conname AS fk FROM pg_constraint con
+     JOIN pg_attribute s ON s.attrelid = con.conrelid AND s.attname = 'tenant_id'
+     JOIN pg_attribute r ON r.attrelid = con.confrelid AND r.attname = 'tenant_id'
+     WHERE con.contype = 'f' AND NOT s.attnum = ANY(con.conkey)`);
+  expect(loose).toEqual([]);
+});

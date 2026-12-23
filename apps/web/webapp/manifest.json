@@ -12,7 +12,7 @@
     "rootView": { "viewName": "nexora.web.view.App", "type": "XML", "id": "app" },
     "dependencies": {
       "minUI5Version": "1.148.0",
-      "libs": { "sap.ui.core": {}, "sap.m": {}, "sap.f": {}, "sap.tnt": {}, "sap.ui.layout": {}, "sap.uxap": {} }
+      "libs": { "sap.ui.core": {}, "sap.m": {}, "sap.f": {}, "sap.tnt": {}, "sap.ui.layout": {}, "sap.uxap": {}, "sap.ui.unified": {} }
     },
     "handleValidation": true,
     "contentDensities": { "compact": true, "cozy": true },

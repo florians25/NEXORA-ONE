@@ -1,0 +1,35 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:u="sap.ui.unified">
+	<Dialog id="partnerImport" title="{i18n>import.title}" contentWidth="56rem" draggable="true">
+		<content>
+			<VBox class="sapUiSmallMargin">
+				<Text text="{i18n>import.hint}" class="sapUiSmallMarginBottom"/>
+				<u:FileUploader id="importFile" fileType="csv,txt" sameFilenameAllowed="true" placeholder="{i18n>import.browse}" width="100%" change=".onImportFile"/>
+				<Title text="{import>/summary}" level="H3" wrapping="true" visible="{= !!${import>/summary} }" class="sapUiSmallMarginTop"/>
+				<MessageStrip type="Warning" showIcon="true" text="{import>/unknown}" visible="{= !!${import>/unknown} }" class="sapUiSmallMarginTop"/>
+				<FlexBox wrap="Wrap" visible="{= !!${import>/report} }">
+					<CheckBox text="{i18n>import.onlyProblems}" selected="{import>/onlyProblems}" select=".onImportOptions"/>
+					<CheckBox text="{i18n>import.includeDuplicates}" selected="{import>/includeDuplicates}" select=".onImportOptions" visible="{= ${import>/report/duplicates} > 0 }"/>
+				</FlexBox>
+				<Table id="importRows" items="{path: 'import>/rows', templateShareable: false}" visible="{= !!${import>/report} }" growing="true" growingThreshold="50" noDataText="{i18n>import.noRows}">
+					<columns>
+						<Column width="4.5rem"><Text text="{i18n>import.line}"/></Column>
+						<Column><Text text="{i18n>name}"/></Column>
+						<Column width="8rem"><Text text="{i18n>import.result}"/></Column>
+						<Column minScreenWidth="Tablet" demandPopin="true"><Text text="{i18n>import.notes}"/></Column>
+					</columns>
+					<items>
+						<ColumnListItem>
+							<Text text="{import>line}"/>
+							<Text text="{import>name}"/>
+							<ObjectStatus text="{= ${import>status} === 'ok' ? ${i18n>import.status.ok} : ${import>status} === 'error' ? ${i18n>import.status.error} : ${i18n>import.status.duplicate} }"
+								state="{= ${import>status} === 'ok' ? 'Success' : ${import>status} === 'error' ? 'Error' : 'Warning' }"/>
+							<Text text="{import>detail}" renderWhitespace="true"/>
+						</ColumnListItem>
+					</items>
+				</Table>
+			</VBox>
+		</content>
+		<beginButton><Button core:require="{formatMessage: 'sap/base/strings/formatMessage'}" id="runImport" type="Emphasized" text="{parts: ['i18n>import.run', 'import>/count'], formatter: 'formatMessage'}" enabled="{= ${import>/count} > 0 }" press=".onImportRun"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>
