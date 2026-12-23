@@ -1,6 +1,6 @@
 # UX- und Navigationskonzept
 
-**Marke.** Dunkle Kopfleiste (`#111827`) mit hellblauem N, darunter das Horizon-Theme von OpenUI5 in Hell oder Dunkel. Technik- und Produktbegriffe bleiben im Hintergrund, Beschriftungen nennen die Aufgabe.
+**Marke.** Dunkle Kopfleiste (`#111827`) mit hellblauem N, darunter das Quartz-Theme von OpenUI5 (`sap_fiori_3`) in Hell oder Dunkel. Technik- und Produktbegriffe bleiben im Hintergrund, Beschriftungen nennen die Aufgabe.
 
 **Aufbau.** Kopfleiste mit globaler Suche und Benutzermenü, links die Module, unten links die Verwaltung. Auf schmalen Bildschirmen klappt die Navigation über den Inhalt.
 

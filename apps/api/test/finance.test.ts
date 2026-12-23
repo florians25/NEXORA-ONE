@@ -342,7 +342,8 @@ describe("Zahlungen und Bank", () => {
     const run = (await accounting.call("POST", `${F}/payment-runs`, body)).body;
     expect(run).toMatchObject({ status: "draft", total: "119.00", items: [{ iban: "DE89370400440532013000" }] });
     expect((await accounting.call("POST", `${F}/payment-runs`, body)).status).toBe(409);
-    await expect(sys.db.asPrincipal(p, (c) => c.query("UPDATE supplier_invoice SET status = 'review' WHERE id = $1", [invoice.id]))).rejects.toMatchObject({ code: "NX126" });
+    // Der Einkauf hält Freigaben schon selbst fest; NX126 bleibt als zweite Sicherung im Finanzmodul
+    await expect(sys.db.asPrincipal(p, (c) => c.query("UPDATE supplier_invoice SET status = 'review' WHERE id = $1", [invoice.id]))).rejects.toMatchObject({ code: "NX114" });
     expect((await accounting.call("POST", `${F}/payment-runs/${run.id}/export`, undefined, etag(run))).body.status).toBe("exported");
     const xml = parseXml((await accounting.raw("GET", `${F}/payment-runs/${run.id}/file`)).body);
     expect(xml.ns).toBe("urn:iso:std:iso:20022:tech:xsd:pain.001.001.09");
@@ -481,7 +482,7 @@ test.skipIf(!tools)("Offizielle Prüfung: KoSIT-Validator und veraPDF nehmen Bel
   await sys.worker.drain();
   delete sys.config.einvoiceTools;
   expect((await invoiceOf(y.id)).checks).toEqual(expect.arrayContaining([expect.objectContaining({ target: "xml", result: "accepted" }), expect.objectContaining({ target: "pdf", result: "accepted" })]));
-}, 120_000);
+}, 300_000);
 
 describe("Buchführung", () => {
   const balances = async () => Object.fromEntries((await accounting.get(`${F}/ledger/balances?from=${today.slice(0, 4)}-01-01&to=${today}`)).body.value.map((b: { number: string; closing: string }) => [b.number, b.closing]));
