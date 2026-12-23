@@ -8,7 +8,8 @@
 			</VBox></CustomListItem>
 		</List>
 		<Text text="{cov>/reservedText}" visible="{= !!${cov>/reservedText} }"/>
-		<List visible="{= ${cov>/settled/length} > 0 }" headerText="{i18n>con.settled}" items="{path: 'cov>/settled', templateShareable: false}" showSeparators="Inner">
+		<Title text="{i18n>con.settled}" level="H3" visible="{= ${cov>/settled/length} > 0 }"/>
+		<List visible="{= ${cov>/settled/length} > 0 }" items="{path: 'cov>/settled', templateShareable: false}" showSeparators="Inner">
 			<StandardListItem title="{path: 'cov>day', formatter: '.cf.day'} · {path: 'cov>state', formatter: '.cf.coverage'}" description="{cov>note}" wrapping="true"/>
 		</List>
 	</VBox>
