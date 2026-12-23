@@ -4,6 +4,7 @@ import type { Model, Row } from "../odata/edm.ts";
 import { defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
 import { cmdb } from "./cmdb.ts";
 import { contracts } from "./contracts/entities.ts";
+import { finance } from "./finance/entities.ts";
 import { orders } from "./orders.ts";
 import { serviceDesk } from "./tickets.ts";
 
@@ -180,4 +181,5 @@ export const model: Model = {
   ...cmdb,
   ...orders,
   ...contracts,
+  ...finance,
 };

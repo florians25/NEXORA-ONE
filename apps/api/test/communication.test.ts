@@ -4,6 +4,7 @@ import type { AddressInfo, Server } from "node:net";
 import net from "node:net";
 import { SMTPServer } from "smtp-server";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { MAIL_TEMPLATES } from "@nexora/domain";
 import { ticketToken } from "../src/modules/communication/mail.ts";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
@@ -383,7 +384,7 @@ describe("E-Mail-Ausgang", () => {
     expect(subjectOf(to("mara@lindental.example").at(-1)!.raw)).toBe(`Angekommen ${t.Number}`);
     expect((await sued.get(`${C}/templates`)).body.value.some((x: { custom: boolean }) => x.custom)).toBe(false);
     expect((await nord.call("DELETE", url, undefined, { "if-match": 'W/"1"' })).status).toBe(204);
-    expect((await nord.get(`${C}/templates`)).body.value).toHaveLength(20);
+    expect((await nord.get(`${C}/templates`)).body.value).toHaveLength(MAIL_TEMPLATES.length * 2);
   });
 });
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Nur zum Beschaffen von veraPDF (Greenfield) samt Abhängigkeiten; siehe fetch-validators.sh -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>nexora</groupId>
+  <artifactId>verapdf-bundle</artifactId>
+  <version>1</version>
+  <dependencies>
+    <dependency>
+      <groupId>org.verapdf.apps</groupId>
+      <artifactId>greenfield-apps</artifactId>
+      <version>1.28.2</version>
+    </dependency>
+  </dependencies>
+</project>

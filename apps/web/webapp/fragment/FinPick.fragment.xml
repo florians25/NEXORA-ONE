@@ -1,0 +1,5 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<SelectDialog id="pick" title="{p>/title}" noDataText="{p>/empty}" multiSelect="true" rememberSelections="false" contentWidth="40rem" search=".onPickSearch" liveChange=".onPickSearch" confirm=".onPicked" items="{path: 'p>/rows', templateShareable: false}">
+		<StandardListItem title="{p>title}" description="{p>text}" info="{p>info}" wrapping="true"/>
+	</SelectDialog>
+</core:FragmentDefinition>

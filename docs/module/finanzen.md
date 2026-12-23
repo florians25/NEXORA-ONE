@@ -1,0 +1,103 @@
+# Modul Rechnungen und Finanzen
+
+Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Echte Rechnungen bleiben je Mandant gesperrt, bis ein Inhaber die Freigabe der Steuerberatung einträgt. Die Software prüft diese Freigabe nicht.
+
+## Umfang
+
+- **Freigabe-Tor**: Name, Datum, Umfang, Steuermodus und freigegebene Steuerfälle. Vorher gibt es nur Entwürfe und Testbelege mit Aufdruck „ENTWURF/TEST – keine Rechnung“ in eigenem Nummernkreis.
+- **Ausgangsrechnungen** frei oder aus dem Fakturavorrat: Rechnung, Abschlags-, Teil- und Schlussrechnung, Korrektur, Storno. Festschreiben vergibt Nummer, PDF/A-3, XML, offenen Posten, Buchung und Siegel in einer Transaktion.
+- **E-Rechnung** erzeugen (XRechnung, ZUGFeRD) und empfangen (Upload, Anhang einer eingegangenen E-Mail), mit Dublettenprüfung und Übergabe an die Eingangsrechnungen.
+- **Offene Posten und Zahlungen**: Teilzahlung, Skonto, Ausbuchung, Guthaben, Verrechnung, Rücklastschrift, Einlesen von CAMT.053 und CSV mit Vorschlägen, SEPA-Dateien pain.001 und pain.008.
+- **Mahnwesen**: Vorschlagslauf, Mahnsperre, Verzugszinsen, Schreiben als PDF, Versand über das Kommunikationsmodul.
+- **Buchführung**, wahlweise: SKR03 oder SKR04, Journal, Monatsabschluss, Summen- und Saldenliste, Buchungsstapel im EXTF-Format, Prüfexport.
+- **Oberfläche**: Finanzübersicht, Rechnungsliste und Objektseite mit Belegfluss, Fakturavorrat, offene Posten, Zahlungsabgleich, Zahlläufe, Mahnwesen, E-Rechnungseingang, Buchführung, Finanzangaben je Partner, Einstellungen.
+- **Kundenportal**: nur die Endpunkte `/api/v1/portal/invoices` und `/api/v1/portal/open-items` mit fester Spaltenliste.
+
+## Datenmodell (Migration `0012_finance.sql`)
+
+| Bereich | Tabellen |
+|---|---|
+| Einstellungen | `finance_settings`, `tax_period`, `finance_release`, `bank_account`, `base_rate`, `dunning_level` |
+| Partner | `partner_finance`, `partner_bank_account`, `sepa_mandate` |
+| Rechnung | `invoice`, `invoice_item`, `invoice_tax`, `invoice_deduction`, `invoice_seal`, `finance_file` |
+| E-Rechnung | `einvoice_inbound`, `einvoice_check`, `mail_file` |
+| Zahlung | `open_item`, `payment`, `payment_allocation`, `bank_statement`, `bank_transaction`, `payment_run`, `payment_run_item` |
+| Mahnung | `dunning_run`, `dunning_notice`, `dunning_notice_item` |
+| Buchführung | `ledger_account`, `posting_period`, `journal_entry`, `journal_line` |
+
+Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschlüssel und Audit-Trigger. Festgeschriebene Rechnungen, Siegel, Zahlungen, Zuordnungen und Buchungen schützt die Datenbank vor Änderung und Löschung.
+
+## Rechte
+
+| Recht | Bedeutung |
+|---|---|
+| `invoice.read` | Rechnungen lesen; Kunden nur eigene festgeschriebene |
+| `invoice.internal` | Fakturavorrat, Entwürfe, interne Notizen |
+| `invoice.write` | Entwürfe und Testbelege |
+| `invoice.issue` | festschreiben und stornieren |
+| `finance.read` | offene Posten, Bank, Mahnungen, Buchführung, Einstellungen |
+| `finance.write` | Zahlungen, Zahlläufe, Mahnläufe, Buchungen, Einstellungen |
+| `purchase.read`, `purchase.write` | E-Rechnungseingang lesen und bearbeiten |
+| `tenant.write` | Freigabe eintragen und widerrufen (Inhaber) |
+
+## Regeln mit Quelle
+
+Steuerregeln: Stand `2026-12.1`, geprüft am 23.12.2026. Gesetzestexte wurden **nur über Suchtreffer** geprüft und gelten daher als Sekundärquelle. Tests: `packages/domain/test/finance.test.ts`, `apps/api/test/finance.test.ts`.
+
+| Regel | Quelle | Gültig ab |
+|---|---|---|
+| Regelsatz 19 %, ermäßigt 7 % | § 12 UStG | 01.01.2021 |
+| Kleinunternehmer mit Hinweis auf der Rechnung | § 19 UStG, § 34a UStDV | 01.01.2025 |
+| Grenzen 25.000 € und 100.000 €, nur als Hinweis | § 19 UStG | 01.01.2025 |
+| Tablets, Mobilfunkgeräte u. a. ab 5.000 € an Unternehmer | § 13b Abs. 2 Nr. 10 UStG | 01.10.2014 |
+| Leistung an EU-Unternehmer | § 3a Abs. 2, § 14a Abs. 1 UStG | 01.01.2010 |
+| Leistung an Nichtunternehmer | § 3a Abs. 1 UStG | 01.01.2010 |
+| Innergemeinschaftliche Lieferung | § 4 Nr. 1 b, § 6a UStG | 01.01.2020 |
+| Leistung an Unternehmer im Drittland | § 3a Abs. 2 UStG | 01.01.2010 |
+| Ausfuhr | § 4 Nr. 1 a, § 6 UStG | 01.01.2010 |
+| Pflichtangaben | § 14 Abs. 4, § 14a UStG | 01.01.2025 |
+| Hinweis auf Versteuerung nach vereinnahmten Entgelten | § 14 Abs. 4 Nr. 6a UStG ([Sekundärquelle](https://www.steuerschroeder.de/umsatzsteuer-rechnung.html)) | 01.01.2028 |
+| Schlussrechnung mit Abzug der Teilentgelte | § 14 Abs. 5 UStG | 01.01.2004 |
+| Verzugszins 5 bzw. 9 Prozentpunkte über Basiszins | [§ 288 BGB](https://www.gesetze-im-internet.de/bgb/__288.html) | 29.07.2014 |
+| Basiszinssatz 1,52 % | [Bundesbank](https://www.bundesbank.de/de/presse/pressenotizen/bekanntgabe-des-basiszinssatzes-zum-1-juli-2026-anpassung-auf-1-52--941386) | 01.07.2026 |
+| Basiszinssatz 1,27 % | [Bundesbank](https://www.bundesbank.de/de/bundesbank/organisation/agb-und-regelungen/basiszinssatz-607820) | 01.07.2025 |
+| Basiszinssatz 2,27 % | [Sekundärquelle](https://www.mehrwertsteuerrechner.de/zinsen/basiszinssatz/) | 01.01.2025 |
+
+Der Basiszinssatz ab 01.01.2027 ist nicht hinterlegt. Fehlt ein Satz, fordert die Mahnung keine Zinsen und meldet das.
+
+## Prüfwerkzeuge für E-Rechnungen
+
+`infra/einvoice/fetch-validators.sh` beschafft die Werkzeuge in festen Versionen, `EINVOICE_TOOLS_DIR` schaltet sie ein. Ohne sie entstehen E-Rechnungen, aber die Oberfläche weist aus, dass keine externe Prüfung lief.
+
+| Werkzeug | Version | Ausgeführt am 23.12.2026 |
+|---|---|---|
+| KoSIT Validator | 1.6.3, XRechnung 3.0.2, Bundle 2026-08-31, Regeln 2.6.0, CEN 1.3.16 | 13 von 13 eigenen Belegfällen angenommen; verfälschte Bruttosumme abgelehnt (BR-CO-15) |
+| veraPDF | 1.28.2, Profil PDF/A-3b | 13 von 13 bestanden |
+
+Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht das veröffentlichte ZIP, und enthält nur die Szenarien für die Syntax CII.
+
+## Entscheidungen
+
+- **Steuerermittlung** ist eine reine Funktion mit Regelstand. Unklares blockiert das Festschreiben und verlangt eine Entscheidung mit Begründung; sie bleibt mit Name und Zeit am Beleg.
+- **Ein Format**: UN/CEFACT CII im Profil EN 16931 für XRechnung und ZUGFeRD. Abschlags- und Teilrechnung tragen Typ 326, Korrektur und Storno 384 mit negativen Mengen.
+- **Siegelkette**: Jedes Siegel umfasst das vorige, Nummer, Inhalt, PDF und XML. Die Prüfung in den Einstellungen findet Lücken und Änderungen. Das ist keine Zertifizierung.
+- **Rechnungsdatum** liegt nie in der Zukunft und nie vor dem letzten Beleg.
+- **Doppelte Abrechnung** verhindert die Datenbank. Nach einem Storno entsteht eine neue offene Vorratszeile, die alte bleibt berechnet.
+- **Teilübernahme** heißt: einzelne Zeilen des Vorrats wählen, nicht Teilmengen.
+- **Zahlungen** sind aus Sicht des Kontos vorzeichenbehaftet und unveränderlich. Eine Zuordnung wird durch Gegenbuchung aufgehoben.
+- **Vorschläge** beim Zahlungsabgleich bucht nur ein Mensch.
+- **SEPA-Dateien** werden nicht übertragen. Der Posten bleibt offen, bis der Kontoumsatz zugeordnet ist.
+- **Mahnungen**: keine automatische Gebühr, keine Pauschale. Zinsen nur, wenn eingeschaltet.
+- **Buchführung**: Belege in einem geschlossenen Monat landen im ersten offenen Monat. Bei Istversteuerung bleibt die Steuer bis zur Zahlung auf einem Zwischenkonto.
+- **USt-IdNr.**: Das Ergebnis der Prüfung trägt ein Mensch ein; die Software fragt bei keiner Behörde an.
+- **Demodaten**: Die erfundene Freigabe wird am Ende widerrufen, auch der Demomandant ist gesperrt.
+
+## Offen
+
+- Fachliche Freigabe durch eine Steuerberatung, auch für Kontenzuordnung und Texte.
+- Import der EXTF-Datei in DATEV und der SEPA-Dateien bei einer Bank sind ungetestet. Es besteht keine Verbindung zu Bank, DATEV oder ELSTER.
+- UBL-Rechnungen werden beim Empfang gelesen, aber nicht mit KoSIT geprüft.
+- Oberfläche der Rechnungen im Kundenportal.
+- Umsatzsteuer-Voranmeldung, Jahresabschluss, Anlagen, OSS-Verfahren, Fremdwährungen, Zahlungsdienstleister.
+- Vorsteuer nur mit 19 % und 7 %; Eingangsrechnungen landen ohne Kontierung auf einem Sammelkonto.
+- Teilmengen einer Vorratszeile.

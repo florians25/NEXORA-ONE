@@ -34,6 +34,8 @@ const PARENT: Record<string, string> = {
 	contractPrices: "contracts",
 	billingRun: "billingRuns",
 	costAllocation: "costAllocations",
+	finInvoice: "finInvoices",
+	finPartner: "finOpenItems",
 	profile: ""
 };
 

@@ -1,0 +1,57 @@
+<mvc:View controllerName="nexora.web.controller.FinBank" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>fin.bank}" level="H1"/></f:heading>
+			<f:actions><Button id="import" text="{i18n>fin.importStatement}" icon="sap-icon://upload" type="Emphasized" press=".onImport" visible="{= !!${session>/can/finance_write} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<VBox renderType="Bare" class="nxStack"><core:InvisibleText id="tabLabel" text="{i18n>fin.view}"/>
+				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+					<SegmentedButton id="tab" ariaLabelledBy="tabLabel" selectedKey="{b>/tab}" selectionChange=".onTab"><items><SegmentedButtonItem key="open" width="5.5rem" text="{i18n>fin.bankOpen}"/><SegmentedButtonItem key="done" width="5.5rem" text="{i18n>fin.bankDone}"/><SegmentedButtonItem key="payments" width="5.5rem" text="{i18n>fin.payments}"/><SegmentedButtonItem key="statements" width="5.5rem" text="{i18n>fin.statements}"/></items></SegmentedButton>
+				</FlexBox>
+				<Text class="nxMuted" text="{i18n>fin.importHint}"/>
+			</VBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{b>/loading}" busyIndicatorDelay="400">
+				<MessageStrip type="Success" showIcon="true" visible="{= ${b>/tab} === 'open' &amp;&amp; !${b>/loading} &amp;&amp; ${b>/open/length} === 0 }" text="{i18n>fin.nothingToAssign}"/>
+				<VBox id="open" renderType="Bare" class="nxStack" visible="{= ${b>/tab} === 'open' }" items="{path: 'b>/open', templateShareable: false}">
+					<VBox renderType="Bare" class="nxCard nxFinMatch">
+						<VBox class="nxTight">
+							<ObjectNumber number="{path: 'b>amount', formatter: '.ff.money'}" state="{path: 'b>amount', formatter: '.ff.amountState'}"/>
+							<Title text="{= ${b>counterparty} || ${i18n>fin.unknownParty} }" level="H2" titleStyle="H5" wrapping="true"/>
+							<Text text="{b>purpose}"/><Text class="nxMuted" text="{path: 'b>bookedOn', formatter: '.ff.day'} · {b>bankAccount}"/>
+						</VBox>
+						<VBox class="nxTight">
+							<Text text="{i18n>fin.noSuggestion}" class="nxMuted" visible="{= ${b>suggestions/length} === 0 }"/>
+							<VBox renderType="Bare" class="nxTight" items="{path: 'b>suggestions', templateShareable: false}">
+								<HBox class="nxFinSuggestion" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween">
+									<VBox class="nxGrow"><Text class="nxFinStrong" text="{b>number} · {b>partnerName}"/><Text class="nxMuted" text="{i18n>fin.openAmount} {path: 'b>open', formatter: '.ff.money'} · {path: 'b>reasons', formatter: '.ff.reasons'}"/></VBox>
+									<Button text="{i18n>fin.accept}" ariaLabelledBy="acceptLabel" type="{= ${b>best} ? 'Emphasized' : 'Default' }" press=".onAccept" visible="{= !!${session>/can/finance_write} }"/>
+								</HBox>
+							</VBox>
+							<HBox wrap="Wrap" class="nxActions" visible="{= !!${session>/can/finance_write} }"><Button text="{i18n>fin.assignManual}" press=".onAssign"/><Button text="{i18n>fin.returned}" press=".onReturned" visible="{= ${b>amount}.startsWith('-') }"/><Button text="{i18n>fin.ignore}" type="Transparent" press=".onIgnore"/></HBox>
+						</VBox>
+					</VBox>
+				</VBox>
+				<core:InvisibleText id="acceptLabel" text="{i18n>fin.accept}"/>
+				<Table id="done" visible="{= ${b>/tab} === 'done' }" autoPopinMode="true" growing="true" growingThreshold="50" noDataText="{i18n>fin.noTransactions}" ariaLabelledBy="doneTitle" items="{path: 'b>/done', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="doneTitle" text="{i18n>fin.bankDone} ({b>/done/length})" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High" width="8rem"><Text text="{i18n>fin.bookedOn}"/></Column><Column importance="High"><Text text="{i18n>fin.counterparty}"/></Column><Column importance="Medium"><Text text="{i18n>fin.assignedTo}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.amount}"/></Column></columns>
+					<items><ColumnListItem><Text text="{path: 'b>bookedOn', formatter: '.ff.day'}"/><ObjectIdentifier title="{b>counterparty}" text="{b>purpose}"/><VBox><Text text="{= ${b>status} === 'ignored' ? ${i18n>fin.ignored} + ': ' + ${b>statusNote} : ${b>documents} || ${i18n>fin.unassigned} }"/><Link text="{i18n>fin.reopen}" press=".onReopen" visible="{= ${b>status} === 'ignored' &amp;&amp; !!${session>/can/finance_write} }"/></VBox><ObjectNumber number="{path: 'b>amount', formatter: '.ff.money'}" state="{path: 'b>amount', formatter: '.ff.amountState'}"/></ColumnListItem></items>
+				</Table>
+				<Table id="payments" visible="{= ${b>/tab} === 'payments' }" autoPopinMode="true" growing="true" growingThreshold="50" noDataText="{i18n>fin.noPayments}" ariaLabelledBy="paymentsTitle" items="{path: 'b>/payments', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="paymentsTitle" text="{i18n>fin.payments} ({b>/payments/length})" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High" width="8rem"><Text text="{i18n>fin.paidOn}"/></Column><Column importance="High"><Text text="{i18n>fin.partner}"/></Column><Column importance="Medium"><Text text="{i18n>fin.assignedTo}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.amount}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="5rem"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+					<items><ColumnListItem><Text text="{path: 'b>paidOn', formatter: '.ff.day'}"/><ObjectIdentifier title="{= ${b>partnerName} || '–' }" text="{path: 'b>kind', formatter: '.ff.paymentKind'} {b>reference}"/><VBox><Text text="{b>documents}"/><ObjectStatus state="Warning" text="{i18n>fin.unassigned}: {path: 'b>unallocated', formatter: '.ff.money'}" visible="{= ${b>unallocated} !== '0.00' }"/><ObjectStatus state="Error" text="{i18n>fin.wasReturned}" visible="{= !!${b>returnedBy} }"/></VBox><ObjectNumber number="{path: 'b>amount', formatter: '.ff.money'}" state="{path: 'b>amount', formatter: '.ff.amountState'}"/>
+						<MenuButton icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>fin.actions}: {b>reference}" visible="{= !!${b>changeable} }"><menu><Menu><items><MenuItem text="{i18n>fin.assignRest}" press=".onAllocate" visible="{= ${b>unallocated} !== '0.00' }"/><MenuItem text="{i18n>fin.releasePayment}" press=".onRelease" visible="{= ${b>allocated} !== '0.00' }"/><MenuItem text="{i18n>fin.chargeback}" press=".onChargeback" visible="{= ${b>kind} === 'payment' }"/></items></Menu></menu></MenuButton></ColumnListItem></items>
+				</Table>
+				<Table id="statements" visible="{= ${b>/tab} === 'statements' }" autoPopinMode="true" noDataText="{i18n>fin.noStatements}" ariaLabelledBy="statementsTitle" items="{path: 'b>/statements', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="statementsTitle" text="{i18n>fin.statements}" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>fin.file}"/></Column><Column importance="Medium"><Text text="{i18n>fin.imported}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>fin.newEntries}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>fin.closingBalance}"/></Column></columns>
+					<items><ColumnListItem><ObjectIdentifier title="{b>fileName}" text="{b>bankAccount}"/><ObjectIdentifier title="{path: 'b>createdAt', formatter: '.ff.dateTime'}" text="{b>importedBy}"/><Text text="{b>created} / {b>entries}"/><Text text="{path: 'b>closing', formatter: '.ff.money'}"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

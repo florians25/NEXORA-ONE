@@ -1,0 +1,40 @@
+<mvc:View controllerName="nexora.web.controller.FinOpenItems" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" showFooter="{= ${o>/count} > 0 }">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>fin.openItems}" level="H1"/></f:heading>
+				<f:actions><Button text="{i18n>fin.paymentRuns}" press=".onFinanceNav" app:to="finPaymentRuns"/><Button text="{i18n>fin.dunning}" press=".onFinanceNav" app:to="finDunning"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+				<VBox><core:InvisibleText id="sideLabel" text="{i18n>fin.side}"/><SegmentedButton id="side" ariaLabelledBy="sideLabel" selectedKey="{o>/side}" selectionChange=".onFilterChange"><items><SegmentedButtonItem key="receivable" width="9rem" text="{i18n>fin.receivables}"/><SegmentedButtonItem key="payable" width="9rem" text="{i18n>fin.payables}"/></items></SegmentedButton></VBox>
+				<VBox><Label text="{i18n>search}" labelFor="search"/><SearchField id="search" width="16rem" value="{o>/q}" liveChange=".onSearch"/></VBox>
+				<VBox><Label text="{i18n>fin.due}" labelFor="due"/><Select id="due" selectedKey="{o>/due}" change=".onFilterChange"><core:Item key="" text="{i18n>view.all}"/><core:Item key="overdue" text="{i18n>fin.kpi.overdue}"/><core:Item key="week" text="{i18n>fin.dueWeek}"/></Select></VBox>
+				<ObjectNumber number="{path: 'o>/total', formatter: '.ff.money'}" unit="{i18n>fin.openAmount}"/>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content>
+			<Table id="table" mode="{= !!${session>/can/finance_write} ? 'MultiSelect' : 'None' }" selectionChange=".onSelect" busy="{o>/loading}" busyIndicatorDelay="400" autoPopinMode="true" sticky="ColumnHeaders" growing="true" growingThreshold="100" noDataText="{i18n>fin.noOpenItems}" ariaLabelledBy="tableTitle" items="{path: 'o>/rows', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="tableTitle" text="{i18n>fin.openItems} ({o>/rows/length})" level="H2"/></OverflowToolbar></headerToolbar>
+				<columns><Column importance="High" width="10rem"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>partner}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>fin.due}"/></Column><Column importance="Low" width="8rem" hAlign="End"><Text text="{i18n>fin.amount}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.openAmount}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>fin.marks}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="5rem"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+				<items><ColumnListItem>
+					<VBox><Link text="{o>number}" press=".onOpenInvoice" app:id="{o>invoiceId}" enabled="{= !!${o>invoiceId} }"/><Text class="nxMuted" text="{= ${o>supplierNumber} || ${o>kindText} }"/></VBox>
+					<Link text="{o>partnerName}" press=".onOpenFinPartner" app:id="{o>partnerId}" wrapping="true"/>
+					<VBox><Text text="{path: 'o>dueOn', formatter: '.ff.day'}"/><ObjectStatus state="Error" visible="{= ${o>daysOverdue} > 0 }" text="{path: 'o>daysOverdue', formatter: '.ff.overdue'}"/><Text class="nxMuted" visible="{= !!${o>discountOn} }" text="{path: 'o>discountPercent', formatter: '.ff.percent'} {i18n>fin.until} {path: 'o>discountOn', formatter: '.ff.day'}"/></VBox>
+					<Text text="{path: 'o>amount', formatter: '.ff.money'}" wrapping="false"/>
+					<ObjectNumber number="{path: 'o>open', formatter: '.ff.money'}"/>
+					<VBox><ObjectStatus state="Warning" text="{path: 'o>dunningLevel', formatter: '.ff.level'}" visible="{= ${o>dunningLevel} > 0 }"/><ObjectStatus state="Warning" text="{i18n>fin.dunningBlocked}" visible="{= !!${o>dunningBlocked} }"/><ObjectStatus state="Warning" text="{i18n>fin.paymentBlocked}" visible="{= !!${o>paymentBlocked} }"/><ObjectStatus state="Information" text="{i18n>fin.inPaymentRun}" visible="{= !!${o>inPaymentRun} }"/></VBox>
+					<MenuButton icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>fin.actions}: {o>number}"><menu><Menu><items>
+						<MenuItem text="{= ${o>credit} ? ${i18n>fin.recordRefund} : ${i18n>fin.recordPayment} }" press=".onPay" visible="{= !!${session>/can/finance_write} }"/>
+						<MenuItem text="{i18n>fin.clear}" press=".onClear" visible="{= !!${session>/can/finance_write} &amp;&amp; !${o>credit} }"/>
+						<MenuItem text="{= ${o>dunningBlocked} ? ${i18n>fin.dunningUnblock} : ${i18n>fin.dunningBlock} }" press=".onDunningBlock" visible="{= !!${session>/can/finance_write} &amp;&amp; ${o>side} === 'receivable' }"/>
+						<MenuItem text="{= ${o>paymentBlocked} ? ${i18n>fin.paymentUnblock} : ${i18n>fin.paymentBlock} }" press=".onPaymentBlock" visible="{= !!${session>/can/finance_write} }"/>
+						<MenuItem text="{i18n>fin.interest}" press=".onInterest" visible="{= ${o>side} === 'receivable' &amp;&amp; ${o>daysOverdue} > 0 }"/>
+					</items></Menu></menu></MenuButton>
+				</ColumnListItem></items>
+			</Table>
+		</f:content>
+		<f:footer><OverflowToolbar><Title text="{= ${o>/count} } {i18n>fin.selected} · {path: 'o>/selectedTotal', formatter: '.ff.money'}" level="H2" titleStyle="H5"/><ToolbarSpacer/><Button text="{= ${o>/side} === 'payable' ? ${i18n>fin.createTransfer} : ${i18n>fin.createDebit} }" type="Emphasized" press=".onCreateRun"/></OverflowToolbar></f:footer>
+	</f:DynamicPage>
+</mvc:View>

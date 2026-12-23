@@ -23,6 +23,8 @@ export interface Config {
   /** Mailserver in privaten Netzen und unverschlüsselte Verbindungen zulassen */
   mailPrivateHosts?: boolean;
   storage?: StorageConfig;
+  /** Prüfwerkzeuge für E-Rechnungen (infra/einvoice/fetch-validators.sh); ohne Eintrag bleibt jeder Beleg "nicht offiziell geprüft" */
+  einvoiceTools?: { directory: string; java: string } | undefined;
 }
 
 export interface S3Config { endpoint: URL; region: string; bucket: string; accessKey: string; secretKey: string }
@@ -58,6 +60,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     logLevel: env.LOG_LEVEL ?? "info",
     worker: env.WORKER !== "off",
     mailPrivateHosts: env.MAIL_PRIVATE_HOSTS === "true",
+    einvoiceTools: env.EINVOICE_TOOLS_DIR ? { directory: resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR), java: env.EINVOICE_JAVA || "java" } : undefined,
     storage: {
       directory: resolve(REPO_ROOT, env.ATTACHMENT_DIR || "data/attachments"),
       maxBytes: Number(env.ATTACHMENT_MAX_MB || 25) * 1024 * 1024,
