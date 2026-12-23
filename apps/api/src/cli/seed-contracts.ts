@@ -44,7 +44,7 @@ export async function seedContracts(db: Database, p: Principal, partnerIds: stri
   const budget = await create(p, { ContractID: managed, Name: "Jahresbudget Server", Unit: "money", PlannedAmount: 1200, LowBalance: 300, ValidTo: addDays(addMonths(year, 12), -1) }, "ContractAccounts");
   const hours = await create(p, { ContractID: managed, Name: "Vor-Ort-Stunden", Unit: "time", GrantAmount: 240, RolloverRule: "limit", RolloverLimit: 120, RolloverClause: "§ 4 Abs. 2 Leistungsschein", LowBalance: 60 }, "ContractAccounts");
   const [serverItem, seats] = await items(managed, [
-    { name: "Managed Server", description: "Überwachung, Aktualisierung und Betrieb des Warenwirtschaftsservers", proration: "daily", unit: "Monat", unitCode: "MON", quantity: "1", unitPrice: "100", settlement: "account", accountId: budget, plannedCost: "80", supplierId: supplier },
+    { name: "Managed Server", description: "Überwachung, Aktualisierung und Betrieb des Warenwirtschaftsservers", proration: "daily", unit: "Monat", unitCode: "MON", quantity: "1", unitPrice: "100", settlement: "account", accountId: budget },
     { name: "Betreuter Arbeitsplatz", proration: "daily", unit: "Platz", quantity: "8", minQuantity: "5", unitPrice: "39" },
   ]) as [string, string];
   await create(p, { ContractID: managed, ActivityTypeID: byName("fern"), Mode: "included" }, "ContractCoverages");
@@ -53,7 +53,7 @@ export async function seedContracts(db: Database, p: Principal, partnerIds: stri
 
   const hosting = await create(p, { PartnerID: office, Kind: "hosting", Title: "Hosting und Datensicherung Kanzlei Voss", StartDate: addMonths(addDays(today, 30), -21), BillingFrom: addMonths(first, -5), MinTermMonths: 24, RenewalMonths: 12, NoticeCount: 3, OwnerID: p.userId }, "Contracts");
   const [vps, licenses] = await items(hosting, [
-    { name: "Virtueller Server", proration: "daily", unit: "Server", quantity: "2", unitPrice: "59", plannedCost: "78", supplierId: supplier },
+    { name: "Virtueller Server", proration: "daily", unit: "Server", quantity: "2", unitPrice: "59", plannedCost: "104", supplierId: supplier },
     { name: "Cloud-Speicher nach Verbrauch", proration: "daily", priceModel: "cost_plus", markupPercent: "20" },
     { name: "Datensicherung", proration: "thirtieth", unit: "Monat", unitCode: "MON", intervalMonths: 3, timing: "advance", unitPrice: "147" },
   ]) as [string, string, string];
@@ -87,8 +87,8 @@ export async function seedContracts(db: Database, p: Principal, partnerIds: stri
           { name: "Serverbetrieb", quantity: "3", unitPrice: "52", netAmount: "156.00", taxRate: "19", serviceFrom: from, serviceTo: to }, { name: "Cloud-Speicher", quantity: "1", unitPrice: "40", netAmount: "40.00", taxRate: "19", serviceFrom: from, serviceTo: to },
         ],
       });
-      if (back === 1) break;
       await c.query("UPDATE supplier_invoice SET status = 'approved' WHERE id = $1", [invoice.id]);
+      if (back === 1) break;
       const [servers, storage] = (await c.query("SELECT id FROM supplier_invoice_item WHERE invoice_id = $1 ORDER BY position", [invoice.id])).rows.map((r) => r.id) as [string, string];
       const split = async (itemId: string, method: "count" | "manual", basis: string, lines: SplitLine[], templateId: string | null = null) => {
         const id = await draftAllocation(c, p, { itemId, method, basis, lines, templateId });

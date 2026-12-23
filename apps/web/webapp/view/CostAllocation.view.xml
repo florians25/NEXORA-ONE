@@ -16,6 +16,7 @@
 			</HBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxStack">
+			<MessageStrip type="Information" showIcon="true" class="conHint" text="{i18n>con.cost.waiting}" visible="{= ${x>/invoiceStatus} !== 'approved' }"/>
 			<VBox id="suggestion" renderType="Bare" class="nxCard nxStack" visible="{= !!${x>/suggestion/template} &amp;&amp; !!${x>/isOpen} &amp;&amp; !${s>/active} }">
 				<Title text="{i18n>con.cost.suggestion}" level="H2"/><Text text="{x>/suggestionText}"/>
 				<List items="{path: 'x>/suggestion/lines', templateShareable: false}"><StandardListItem title="{= ${x>partnerName} || ${x>costCenterName} }" description="{= ${x>contractNumber} || '' } {= ${x>contractItemName} || '' }" info="{= ${x>/suggestion/template/method} === 'manual' ? '' : ${x>weight} }"/></List>
@@ -54,7 +55,7 @@
 						<columns><Column importance="High"><Text text="{i18n>con.cost.for}"/></Column><Column importance="Medium"><Text text="{i18n>con.item}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>con.servicePeriod}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column></columns>
 						<items><ColumnListItem type="{= ${x>contractId} || ${x>orderId} ? 'Navigation' : 'Inactive' }" press=".onOpenLine"><ObjectIdentifier title="{= ${x>partnerName} || ${x>costCenterName} }" text="{= ${x>contractNumber} || ${x>orderNumber} || ${x>deviceName} || '' }"/><VBox renderType="Bare"><Text text="{= ${x>contractItemName} || '–' }"/><Text class="nxMuted" text="{i18n>con.cost.recharged}" visible="{x>rechargeable}"/></VBox><Text text="{parts: ['x>serviceFrom', 'x>serviceTo'], formatter: '.cf.range'}"/><Text textAlign="End" text="{path: 'x>amount', formatter: '.cf.money'}"/></ColumnListItem></items>
 					</Table>
-					<HBox renderType="Bare" wrap="Wrap" class="nxActions"><Button text="{i18n>con.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/purchase_approve} &amp;&amp; ${x>status} === 'draft' }"/><Button text="{i18n>con.do.discard}" press=".onDiscard" visible="{= !!${session>/can/purchase_write} &amp;&amp; ${x>status} === 'draft' }"/><Button text="{i18n>con.cost.reverse}" press=".onReverse" visible="{= !!${session>/can/purchase_approve} &amp;&amp; ${x>status} === 'approved' }"/></HBox>
+					<HBox renderType="Bare" wrap="Wrap" class="nxActions"><Button text="{i18n>con.approve}" type="Emphasized" press=".onApprove" enabled="{= ${x>/invoiceStatus} === 'approved' }" visible="{= !!${session>/can/purchase_approve} &amp;&amp; ${x>status} === 'draft' }"/><Button text="{i18n>con.do.discard}" press=".onDiscard" visible="{= !!${session>/can/purchase_write} &amp;&amp; ${x>status} === 'draft' }"/><Button text="{i18n>con.cost.reverse}" press=".onReverse" visible="{= !!${session>/can/purchase_approve} &amp;&amp; ${x>status} === 'approved' }"/></HBox>
 				</VBox>
 			</VBox>
 		</VBox></f:content>

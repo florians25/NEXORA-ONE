@@ -13,7 +13,7 @@ import type { PeriodCell } from "../control/ContractPeriods";
 import type { Booking, ContractAccount, ContractHead, ContractItem, ContractLine, ContractOverview, Coverage, Entry, Schedule } from "../model/contractTypes";
 import { ApiError, request } from "../service/Api";
 import { berlinDay } from "../service/dates";
-import ContractBase, { decimal, etag, fromMinutes, input, NONE, O, R, toMinutes, type List } from "./ContractBase";
+import ContractBase, { decimal, etag, fromMinutes, input, NONE, O, R, toMinutes, read, type List } from "./ContractBase";
 import { openRecord, type Field } from "./RecordDialog";
 
 const REVERSIBLE = ["opening", "payment", "refund", "correction", "expiry", "settlement"];
@@ -50,7 +50,7 @@ export default class Contract extends ContractBase {
 		const expand = ["Partner($select=Name)", "Coverages($expand=ActivityType($select=Name),Account($select=Name))", ...(this.may("ticket.internal") ? ["Owner($select=DisplayName)"] : []), ...(this.may("ci.read") ? ["Assets($expand=Ci($select=Name,Number,Type))"] : [])].join(",");
 		try {
 			const [head, k, open, sla] = await Promise.all([
-				request<ContractHead>("GET", `${O}/Contracts(${id})?$expand=${expand}`), request<ContractOverview>("GET", `${R}/contracts/${id}/overview`), request<List<{ settlement: string; kind: string }>>("GET", `${R}/contracts/${id}/preview`),
+				read<ContractHead>(`${O}/Contracts(${id})?$expand=${expand}`), request<ContractOverview>("GET", `${R}/contracts/${id}/overview`), request<List<{ settlement: string; kind: string }>>("GET", `${R}/contracts/${id}/preview`),
 				this.may("partner.internal") ? request<List<{ id: string; name: string }>>("GET", `${R}/sla-policies`) : { value: [] }
 			]);
 			if (id !== this.contractId) return;
@@ -104,7 +104,7 @@ export default class Contract extends ContractBase {
 		const accounts = this.data().accounts;
 		const chosen = accounts.find((a) => a.id === this.json("j").getProperty("/account")) ?? accounts[0];
 		if (!chosen) return;
-		const { value } = await request<List<Entry & { Reserved: string }>>("GET", `${O}/ContractEntries?$filter=AccountID eq ${chosen.id}&$top=500`);
+		const { value } = await read<List<Entry & { Reserved: string }>>(`${O}/ContractEntries?$filter=AccountID eq ${chosen.id}&$top=500`);
 		this.json("j").setSizeLimit(500);
 		this.json("j").setData({
 			account: chosen.id, unit: chosen.unit,
@@ -272,7 +272,7 @@ export default class Contract extends ContractBase {
 	private async reserve(a: ContractAccount) {
 		let orders = [NONE];
 		const loaded = await this.run(async () => {
-			const { value } = await request<List>("GET", `${O}/ServiceOrders?$select=ID,Number,Title&$filter=${encodeURIComponent(`PartnerID eq ${this.data().head.PartnerID} and Status ne 'closed' and Status ne 'cancelled'`)}`);
+			const { value } = await read<List>(`${O}/ServiceOrders?$select=ID,Number,Title&$filter=${encodeURIComponent(`PartnerID eq ${this.data().head.PartnerID} and Status ne 'closed' and Status ne 'cancelled'`)}`);
 			orders = value.map((o) => ({ key: o.ID as string, text: `${o.Number as string} ${o.Title as string}` }));
 		});
 		if (!loaded) return;
@@ -286,7 +286,7 @@ export default class Contract extends ContractBase {
 	private async transfer(a: ContractAccount) {
 		let targets = [NONE];
 		const loaded = await this.run(async () => {
-			const { value } = await request<List>("GET", `${O}/ContractAccounts?$expand=Contract($select=Number)&$filter=${encodeURIComponent(`PartnerID eq ${this.data().head.PartnerID} and Unit eq '${a.unit}' and Active eq true and ID ne ${a.id}`)}`);
+			const { value } = await read<List>(`${O}/ContractAccounts?$expand=Contract($select=Number)&$filter=${encodeURIComponent(`PartnerID eq ${this.data().head.PartnerID} and Unit eq '${a.unit}' and Active eq true and ID ne ${a.id}`)}`);
 			targets = value.map((x) => ({ key: x.ID as string, text: `${(x.Contract as { Number: string }).Number} · ${x.Name as string}` }));
 		});
 		if (!loaded) return;

@@ -33,7 +33,7 @@
 				</OverflowToolbar></headerToolbar>
 				<columns>
 					<Column importance="High"><Text text="{i18n>customer}"/></Column><Column importance="High"><Text text="{i18n>con.item}"/></Column><Column importance="Medium" width="11.5rem"><Text text="{i18n>con.period}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>status}"/></Column>
-					<Column importance="High" width="8.5rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column><Column importance="Low" width="3.5rem" visible="{= !!${session>/can/billing_run} }"><core:InvisibleText text="{i18n>con.actions}"/></Column>
+					<Column importance="High" width="8.5rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column><Column popinDisplay="WithoutHeader" importance="Low" width="3.5rem" visible="{= !!${session>/can/billing_run} }"><core:InvisibleText text="{i18n>con.actions}"/></Column>
 				</columns>
 				<items><ColumnListItem vAlign="Middle">
 					<VBox renderType="Bare"><Text text="{run>partnerName}"/><Link text="{run>contractNumber}" press=".onOpenContract"/></VBox>

@@ -1,7 +1,7 @@
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import { request } from "../service/Api";
 import { berlinDay } from "../service/dates";
-import ContractBase, { decimal, etag, input, NONE, O, type List } from "./ContractBase";
+import ContractBase, { decimal, etag, input, NONE, O, read, type List } from "./ContractBase";
 import { openRecord, type Field, type Option, type Values } from "./RecordDialog";
 
 interface Row { ID: string; "@odata.etag": string; Name?: string; Price?: string; Percent?: string; UnitPrice?: string | null; MarkupPercent?: string; Mode?: string; Kind?: string; PartnerID?: string | null; ContractID?: string | null; ActivityTypeID?: string | null; QualificationID?: string | null; FromTime?: string | null; ToTime?: string | null; ValidFrom: string; ValidTo: string | null; Partner?: { Name: string } | null; Contract?: { Number: string } | null }
@@ -22,7 +22,7 @@ export default class ContractPrices extends ContractBase {
 		try {
 			const partner = this.may("partner.read") ? "Partner($select=Name)," : "";
 			const [rates, surcharges, positions] = await Promise.all([
-				request<List<Row>>("GET", `${O}/HourlyRates?$top=500&$expand=${partner}ActivityType($select=Name),Contract($select=Number),Qualification($select=Name)`), request<List<Row>>("GET", `${O}/SurchargeRules?$top=500`), request<List<Row>>("GET", `${O}/PositionPrices?$top=500&$expand=${partner}Contract($select=Number)`)
+				read<List<Row>>(`${O}/HourlyRates?$top=500&$expand=${partner}ActivityType($select=Name),Contract($select=Number),Qualification($select=Name)`), read<List<Row>>(`${O}/SurchargeRules?$top=500`), read<List<Row>>(`${O}/PositionPrices?$top=500&$expand=${partner}Contract($select=Number)`)
 			]);
 			this.rates = rates.value;
 			this.patchModel("p", {
@@ -53,7 +53,7 @@ export default class ContractPrices extends ContractBase {
 		if (saved) { this.toast(); await this.load(); }
 	}
 	private async contracts(): Promise<Option[]> {
-		const { value } = await request<List>("GET", `${O}/Contracts?$select=ID,Number,Title&$top=500&$filter=${encodeURIComponent("Status ne 'ended' and Status ne 'cancelled'")}`);
+		const { value } = await read<List>(`${O}/Contracts?$select=ID,Number,Title&$top=500&$filter=${encodeURIComponent("Status ne 'ended' and Status ne 'cancelled'")}`);
 		return [NONE, ...value.map((k) => ({ key: k.ID as string, text: `${k.Number as string} ${k.Title as string}` }))];
 	}
 	onAddRate() { void this.rate(); }

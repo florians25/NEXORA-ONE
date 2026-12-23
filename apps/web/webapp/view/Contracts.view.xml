@@ -34,10 +34,10 @@
 					<columns>
 						<Column importance="High" autoPopinWidth="14" app:key="title"><Text text="{i18n>con.title}"/></Column>
 						<Column importance="High" autoPopinWidth="10" app:key="partner"><Text text="{i18n>customer}"/></Column>
-						<Column importance="High" width="7.5rem" app:key="status"><Text text="{i18n>status}"/></Column>
-						<Column importance="Medium" width="8rem" hAlign="End" app:key="monthly"><Text text="{i18n>con.monthly}"/></Column>
-						<Column importance="Medium" width="8rem" app:key="termEnd"><Text text="{i18n>con.termEnd}"/></Column>
-						<Column importance="Medium" width="8.5rem" app:key="noticeBy"><Text text="{i18n>con.noticeBy}"/></Column>
+						<Column importance="High" width="6.5rem" app:key="status"><Text text="{i18n>status}"/></Column>
+						<Column importance="Medium" width="7rem" hAlign="End" app:key="monthly"><Text text="{i18n>con.monthly}"/></Column>
+						<Column importance="Medium" width="7rem" app:key="termEnd"><Text text="{i18n>con.termEnd}"/></Column>
+						<Column importance="Medium" width="7.5rem" app:key="noticeBy"><Text text="{i18n>con.noticeBy}"/></Column>
 						<Column importance="Low" width="9rem" app:key="kind" visible="false"><Text text="{i18n>con.kind}"/></Column>
 						<Column importance="Low" width="8rem" app:key="start" visible="false"><Text text="{i18n>con.start}"/></Column>
 						<Column importance="Low" width="9rem" app:key="reference" visible="false"><Text text="{i18n>con.reference}"/></Column>

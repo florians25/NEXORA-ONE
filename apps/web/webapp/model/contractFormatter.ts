@@ -28,7 +28,7 @@ const month = (value: Text) => (value ? DateFormat.getDateInstance({ pattern: "L
 
 export interface AlertData { [name: string]: string | null | undefined }
 /** Text einer Warnung aus Auswertung oder Benachrichtigung */
-export function alertText(o: Owner, kind: Text, data: AlertData | null): string {
+export function describeAlert(o: Owner, kind: Text, data: AlertData | null): string {
 	if (!kind || !data) return "";
 	return t(o, `con.alert.${kind}.text`, [data.day ? day(data.day) : data.account ?? data.item ?? data.count ?? "", data.free ? amount(data.free, data.unit) : data.from ? range(data.from, data.to) : data.amount ? money(data.amount) : "", data.actual ? money(data.actual) : "", data.planned ? money(data.planned) : ""]);
 }
@@ -85,7 +85,7 @@ export default {
 	allocationState: states({ draft: ValueState.Information, approved: ValueState.Success, reversed: ValueState.None }),
 	invoiceStatus: code("con.invoice."),
 	alertTitle(this: Owner, kind: Text) { return kind ? t(this, `con.alert.${kind}`) : ""; },
-	alertText(this: Owner, kind: Text, data: AlertData | null) { return alertText(this, kind, data); },
+	alertText(this: Owner, kind: Text, data: AlertData | null) { return describeAlert(this, kind, data); },
 	alertState: (severity: Text) => (severity === "high" ? ValueState.Error : ValueState.Warning),
 	surcharge: code("con.surcharge."),
 	priceKind: code("con.priceKind."),

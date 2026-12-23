@@ -10,10 +10,12 @@ import { openRecord, type Option, type Values } from "./RecordDialog";
 export { O, R, type List };
 export const NONE: Option = { key: "", text: "–" };
 export const KINDS = ["managed_services", "support", "maintenance", "hosting", "cloud_license", "backup", "device_rental", "retainer", "hour_quota", "sla"];
-/** Eingaben mit Komma oder Punkt; Beträge bleiben Zeichenketten. "1.234,50" und "1234.50" sind beide erlaubt. */
+/** Liest über OData. Ohne die Kennung kämen Beträge als Gleitkommazahl an. */
+export const read = <T>(url: string) => request<T>("GET", url, undefined, { Accept: "application/json;IEEE754Compatible=true" });
+/** Eingaben mit Komma oder Punkt; Beträge bleiben Zeichenketten. "1.234,50", "1.234" (Tausender) und "1234.50" sind erlaubt. */
 export const decimal = (value: unknown) => {
 	const text = String(value ?? "").trim().replace(/[\s€]/g, "");
-	return text.includes(",") ? text.replace(/\./g, "").replace(",", ".") : text;
+	return text.includes(",") || /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(text) ? text.replace(/\./g, "").replace(",", ".") : text;
 };
 /** Für Eingabefelder: ohne überflüssige Nullen, mit Komma */
 export const input = (value: string | null | undefined) => (value === null || value === undefined ? "" : value.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "").replace(".", ","));
@@ -61,7 +63,7 @@ export default abstract class ContractBase extends OrderBase {
 		if (!(await this.run(async () => {
 			const [people, sla, name] = await Promise.all([
 				this.may("ticket.internal") ? this.pickList("Agents", "DisplayName") : [], this.may("partner.internal") ? request<List>("GET", `${R}/sla-policies`) : { value: [] },
-				partner ? request<{ Name: string }>("GET", `${O}/BusinessPartners(${partner})?$select=Name`) : { Name: "" }
+				partner ? read<{ Name: string }>(`${O}/BusinessPartners(${partner})?$select=Name`) : { Name: "" }
 			]);
 			owners = [NONE, ...people];
 			policies = [NONE, ...sla.value.map((p) => ({ key: p.id as string, text: p.name as string }))];
