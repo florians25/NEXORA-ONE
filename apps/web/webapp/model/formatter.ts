@@ -21,6 +21,14 @@ function show(value: unknown, c: Controller): string {
 	return Array.isArray(value) ? value.join(", ") : String(value);
 }
 
+/** Spalten mit technischen Codes und die Textpräfixe, unter denen ihre Bedeutung steht. */
+const CODES: Record<string, string[]> = {
+	status: ["status.", "ticketStatus."], kind: ["kind."], type: ["ticketType.", "ciType."], wait_reason: ["waitReason."], approval: ["approval."],
+	target: ["slaTarget."], priority: ["priority."], impact: ["impact."], urgency: ["urgency."], criticality: ["criticality."]
+};
+const code = (c: Controller, column: string, raw: unknown) =>
+	CODES[column]?.map((prefix) => `${prefix}${String(raw)}`).filter((key) => bundle(c).hasText(key)).map((key) => bundle(c).getText(key)!)[0];
+
 export default {
 	status(this: Controller, status: string | null) { return status ? lookup(this, "status.", status) : ""; },
 	statusState(status: string | null) { return status === "active" ? ValueState.Success : status === "blocked" ? ValueState.Error : ValueState.None; },
@@ -71,6 +79,13 @@ export default {
 		return state ? [lookup(this, "approval.", state), by, at && dateTime(at)].filter(Boolean).join(", ") : "";
 	},
 	contactLine: (first: string | null, last: string | null, phone: string | null) => [[first, last].filter(Boolean).join(" "), phone].filter(Boolean).join(", ") || "–",
+	ciType(this: Controller, type: string | null) { return type ? lookup(this, "ciType.", type) : ""; },
+	ciKind(this: Controller, kind: string | null) { return kind ? lookup(this, "kind.", kind) : ""; },
+	ciKindReverse(this: Controller, kind: string | null) { return kind ? lookup(this, "kindReverse.", kind) : ""; },
+	ciState(status: string | null) { return status === "active" ? ValueState.Success : status === "in_repair" ? ValueState.Warning : ValueState.None; },
+	criticality(this: Controller, value: number | null) { return value ? lookup(this, "criticality.", String(value)) : ""; },
+	/** Kalendertag YYYY-MM-DD in der Sprache der Oberfläche */
+	day(value: string | null) { return value ? DateFormat.getDateInstance({ style: "medium", UTC: true }).format(new Date(`${value}T00:00:00Z`)) : "–"; },
 	fullName: (first: string, last: string) => [first, last].filter(Boolean).join(" "),
 	auditAction(this: Controller, action: string | null) { return action ? lookup(this, "action.", action) : ""; },
 	auditEntity(this: Controller, entity: string | null) { return entity ? lookup(this, "entity.", entity) : ""; },
@@ -79,7 +94,7 @@ export default {
 			.filter(([k, v]) => !k.endsWith("_id") && (action === "update" || ![null, undefined, "", false].includes((v.new ?? v.old) as never)));
 		return entries.map(([k, v]) => {
 			const label = lookup(this, "col.", k);
-			const value = (raw: unknown) => ((k === "status" || k === "kind") && raw ? lookup(this, `${k}.`, raw as string) : show(raw, this));
+			const value = (raw: unknown) => code(this, k, raw) ?? show(raw, this);
 			return action === "update" ? `${label}: ${value(v.old)} → ${value(v.new)}` : `${label}: ${value(v.new ?? v.old)}`;
 		}).join("\n");
 	}

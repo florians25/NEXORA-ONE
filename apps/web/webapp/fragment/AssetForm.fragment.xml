@@ -1,0 +1,28 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<!-- Anlegen und Bearbeiten; Daten liegen im JSON-Modell "ci", gesendet wird über request() mit If-Match -->
+	<Dialog id="assetDialog" title="{= ${ci>/ID} ? ${i18n>editAsset} : ${i18n>createAsset} }" contentWidth="46rem">
+		<content>
+			<MessageStrip type="Warning" showIcon="true" visible="{= !!${ci>/duplicate} }" text="{i18n>serialDuplicate} {ci>/duplicate}" class="sapUiSmallMargin"/>
+			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="2" columnsM="2" singleContainerFullSize="false">
+				<Label text="{i18n>partner}" required="true" visible="{= !${ci>/ID} }"/>
+				<ComboBox visible="{= !${ci>/ID} }" selectedKey="{ci>/PartnerID}" app:field="PartnerID" selectionChange=".onPartnerChange" items="{path: '/BusinessPartners', parameters: {$orderby: 'Name'}, templateShareable: false}"><core:Item key="{ID}" text="{Name}"/></ComboBox>
+				<Label text="{i18n>name}" required="true"/><Input value="{ci>/Name}" app:field="Name" maxLength="200"/>
+				<Label text="{i18n>assetType}"/><Select selectedKey="{ci>/Type}" app:field="Type"><core:Item key="workstation" text="{i18n>ciType.workstation}"/><core:Item key="server" text="{i18n>ciType.server}"/><core:Item key="vm" text="{i18n>ciType.vm}"/><core:Item key="network" text="{i18n>ciType.network}"/><core:Item key="printer" text="{i18n>ciType.printer}"/><core:Item key="mobile" text="{i18n>ciType.mobile}"/><core:Item key="cloud_service" text="{i18n>ciType.cloud_service}"/><core:Item key="domain" text="{i18n>ciType.domain}"/><core:Item key="certificate" text="{i18n>ciType.certificate}"/><core:Item key="software" text="{i18n>ciType.software}"/><core:Item key="service" text="{i18n>ciType.service}"/><core:Item key="other" text="{i18n>ciType.other}"/></Select>
+				<Label text="{i18n>status}"/><Select selectedKey="{ci>/Status}" app:field="Status"><core:Item key="planned" text="{i18n>status.planned}"/><core:Item key="active" text="{i18n>status.active}"/><core:Item key="in_repair" text="{i18n>status.in_repair}"/><core:Item key="retired" text="{i18n>status.retired}"/></Select>
+				<Label text="{i18n>criticality}"/><Select selectedKey="{ci>/Criticality}" app:field="Criticality"><core:Item key="1" text="{i18n>criticality.1}"/><core:Item key="2" text="{i18n>criticality.2}"/><core:Item key="3" text="{i18n>criticality.3}"/></Select>
+				<Label text="{i18n>site}"/><Select forceSelection="false" selectedKey="{ci>/SiteID}" app:field="SiteID" items="{path: 'ci>/sites', templateShareable: false}"><core:Item key="{ci>ID}" text="{ci>Name}"/></Select>
+				<Label text="{i18n>contact}"/><Select forceSelection="false" selectedKey="{ci>/ContactID}" app:field="ContactID" items="{path: 'ci>/contacts', templateShareable: false}"><core:Item key="{ci>ID}" text="{ci>Name}"/></Select>
+				<Label text="{i18n>manufacturer}"/><Input value="{ci>/Manufacturer}" app:field="Manufacturer"/>
+				<Label text="{i18n>assetModel}"/><Input value="{ci>/Model}" app:field="Model"/>
+				<Label text="{i18n>serialNumber}"/><Input value="{ci>/SerialNumber}" app:field="SerialNumber" change=".onCheckSerial"/>
+				<Label text="{i18n>inventoryNumber}"/><Input value="{ci>/InventoryNumber}" app:field="InventoryNumber"/>
+				<Label text="{i18n>warrantyUntil}"/><DatePicker value="{ci>/WarrantyUntil}" valueFormat="yyyy-MM-dd" displayFormat="medium" app:field="WarrantyUntil"/>
+				<Label text="{i18n>expiresOn}"/><DatePicker value="{ci>/ExpiresOn}" valueFormat="yyyy-MM-dd" displayFormat="medium" app:field="ExpiresOn"/>
+				<Label text="{i18n>assetNotes}" visible="{= !!${session>/can/ci_internal} }"/><TextArea value="{ci>/Notes}" rows="3" width="100%" app:field="Notes" visible="{= !!${session>/can/ci_internal} }"/>
+				<Label text="{i18n>secretReference}" visible="{= !!${session>/can/ci_internal} }"/><Input value="{ci>/SecretReference}" app:field="SecretReference" placeholder="{i18n>secretReferenceHint}" visible="{= !!${session>/can/ci_internal} }"/>
+			</form:SimpleForm>
+		</content>
+		<beginButton><Button id="saveAsset" text="{i18n>save}" type="Emphasized" press=".onSaveAsset"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

@@ -32,6 +32,7 @@
 					<tnt:NavigationListItem key="home" text="{i18n>home}" icon="sap-icon://home"/>
 					<tnt:NavigationListItem key="tickets" text="{i18n>tickets}" icon="sap-icon://customer-and-contacts" visible="{= !!${session>/can/ticket_read} }"/>
 					<tnt:NavigationListItem key="partners" text="{i18n>partners}" icon="sap-icon://building" visible="{= !!${session>/can/partner_read} }"/>
+					<tnt:NavigationListItem key="assets" text="{i18n>assets}" icon="sap-icon://it-host" visible="{= !!${session>/can/ci_read} }"/>
 				</tnt:NavigationList>
 				<tnt:fixedItem>
 					<tnt:NavigationList>

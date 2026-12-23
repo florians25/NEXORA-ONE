@@ -9,6 +9,7 @@ import type { Database } from "./db.ts";
 import { AppError, errorBody, pickLang, toAppError } from "./errors.ts";
 import { adminPlugin } from "./modules/admin.ts";
 import { authPlugin } from "./modules/auth.ts";
+import { cmdbPlugin } from "./modules/cmdb.ts";
 import { model } from "./modules/model.ts";
 import { serviceDeskPlugin } from "./modules/service-desk.ts";
 import { workspacePlugin } from "./modules/workspace.ts";
@@ -75,6 +76,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(adminPlugin, { db, config });
   await app.register(workspacePlugin, { db });
   await app.register(serviceDeskPlugin, { db });
+  await app.register(cmdbPlugin, { db });
   await app.register(odataPlugin, { db, model });
 
   if (config.webDist) {

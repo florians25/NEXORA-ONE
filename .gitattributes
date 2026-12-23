@@ -1,0 +1,2 @@
+# Texte mehrerer Module zusammenführen; i18n.test.ts prüft auf doppelte Schlüssel
+apps/web/webapp/i18n/*.properties merge=union

@@ -49,6 +49,7 @@ export const serviceDesk: Model = {
       Contact: { target: "Contacts", collection: false, local: "ContactID", remote: "ID" },
       Category: { target: "TicketCategories", collection: false, local: "CategoryID", remote: "ID" },
       Assignee: { target: "Agents", collection: false, local: "AssigneeID", remote: "ID" },
+      Items: { target: "TicketItems", collection: true, local: "ID", remote: "TicketID" },
       Messages: { target: "TicketMessages", collection: true, local: "ID", remote: "TicketID" },
       SlaClocks: { target: "SlaClocks", collection: true, local: "ID", remote: "TicketID" },
       Incident: { target: "Incidents", collection: false, local: "ID", remote: "ID" },

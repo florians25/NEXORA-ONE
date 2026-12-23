@@ -1,0 +1,9 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:form="sap.ui.layout.form">
+	<!-- Nur mit dem Recht ci.internal laden: Bindungen auf unsichtbare Felder würden sonst abgelehnt -->
+	<uxap:ObjectPageSection id="internal" titleUppercase="false" title="{i18n>internalData}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<form:SimpleForm class="nxForm" editable="false" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2" singleContainerFullSize="false">
+			<Label text="{i18n>assetNotes}"/><Text text="{Notes}" renderWhitespace="true"/>
+			<Label text="{i18n>secretReference}"/><Text text="{SecretReference}"/>
+		</form:SimpleForm>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

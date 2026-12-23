@@ -11,6 +11,14 @@ import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import { request } from "../service/Api";
 import BaseController from "./BaseController";
 
+/** Eintrag der Seitennavigation, zu dem eine Detailseite gehört. */
+const PARENT: Record<string, string> = {
+	partner: "partners",
+	ticket: "tickets",
+	asset: "assets",
+	profile: ""
+};
+
 /**
  * @namespace nexora.web.controller
  */
@@ -27,7 +35,7 @@ export default class Main extends BaseController {
 		page.setSideExpanded(!narrow.matches);
 		this.router().attachRouteMatched((event: Router$RouteMatchedEvent) => {
 			const route = event.getParameter("name");
-			(this.byId("sideNav") as SideNavigation).setSelectedKey(route === "partner" ? "partners" : route === "ticket" ? "tickets" : route === "profile" ? "" : route!);
+			(this.byId("sideNav") as SideNavigation).setSelectedKey(PARENT[route!] ?? route!);
 			if (narrow.matches) page.setSideExpanded(false);
 		});
 	}
