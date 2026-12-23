@@ -148,8 +148,10 @@ export async function sendMail(job: Job, { db, config }: JobContext) {
   const system = systemPrincipal(job.tenant_id);
   const loaded = await db.asPrincipal(system, async (c) => ({
     settings: await loadSettings(c), mail: (await c.query("SELECT * FROM mail_outbound WHERE id = $1", [job.ref_id])).rows[0],
+    // Anhänge aus dem Finanzmodul: unveränderliche Belege
+    files: (await c.query("SELECT f.name, f.mime, f.content FROM mail_file m JOIN finance_file f ON f.id = m.file_id WHERE m.mail_id = $1 ORDER BY f.mime", [job.ref_id])).rows as { name: string; mime: string; content: Buffer }[],
   }));
-  const { settings, mail } = loaded;
+  const { settings, mail, files } = loaded;
   if (!mail || mail.status !== "queued") return;
   const set = (status: string, detail: string, sentTo = "") => db.asPrincipal(system, (c) => c.query(
     `UPDATE mail_outbound SET status = $2, detail = $3, sent_to = $4, sent_at = CASE WHEN $2 = 'sent' THEN now() END, sealed_body = CASE WHEN $2 = 'failed' THEN sealed_body END WHERE id = $1`,
@@ -172,7 +174,7 @@ export async function sendMail(job: Job, { db, config }: JobContext) {
         messageId: mail.message_ref, references: mail.thread_refs, ...(mail.thread_refs.length ? { inReplyTo: mail.thread_refs.at(-1) } : {}),
         // Andere Systeme sollen darauf nicht automatisch antworten
         headers: { "Auto-Submitted": "auto-generated", "X-Auto-Response-Suppress": "All" },
-        text, html: toHtml(text),
+        text, html: toHtml(text), ...(files.length ? { attachments: files.map((f) => ({ filename: f.name, contentType: f.mime, content: f.content })) } : {}),
       });
     } finally { transport.close(); }
   } catch (error) {

@@ -12,7 +12,9 @@ import { authPlugin } from "./modules/auth.ts";
 import { catalogPlugin } from "./modules/catalog.ts";
 import { cmdbPlugin } from "./modules/cmdb.ts";
 import { cockpitPlugin } from "./modules/cockpit.ts";
-import { communicationPlugin } from "./modules/communication/index.ts";
+import { communicationPlugin, storageOf } from "./modules/communication/index.ts";
+import { Stores } from "./modules/communication/storage.ts";
+import { financePlugin } from "./modules/finance/index.ts";
 import { importPlugin } from "./modules/import.ts";
 import { knowledgePlugin } from "./modules/knowledge.ts";
 import { model } from "./modules/model.ts";
@@ -99,6 +101,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(schedulingPlugin, { db });
   await app.register(timePlugin, { db });
   await app.register(reportsPlugin, { db });
+  await app.register(financePlugin, { db, config, stores: new Stores(storageOf(config)) });
   await app.register(odataPlugin, { db, model });
   await app.register(importPlugin, { db, model });
   await app.register(communicationPlugin, { db, config, model });

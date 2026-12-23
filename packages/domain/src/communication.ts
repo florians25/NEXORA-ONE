@@ -23,6 +23,7 @@ export type MailLanguage = "de" | "en";
 export interface TemplateText { subject: string; body: string }
 export interface MailTemplate { key: string; audience: "customer" | "staff"; placeholders: readonly string[]; de: TemplateText; en: TemplateText }
 
+const DOCUMENT = ["recipient.name", "company.name", "document.type", "document.number", "document.date", "document.total", "document.due"] as const;
 const COMMON = ["recipient.name", "company.name", "ticket.number", "ticket.title", "ticket.status", "ticket.priority", "ticket.url"] as const;
 
 export const MAIL_TEMPLATES: readonly MailTemplate[] = [
@@ -75,6 +76,16 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "account_link", audience: "staff", placeholders: ["recipient.name", "company.name", "account.url"],
     de: { subject: "Ihr Zugang zu {{company.name}}", body: "Guten Tag {{recipient.name}},\n\nüber diesen Link legen Sie Ihr Passwort fest. Er ist 72 Stunden und nur einmal gültig:\n\n{{account.url}}\n\nWenn Sie diese Nachricht nicht erwartet haben, können Sie sie ignorieren.\n\n{{company.name}}" },
     en: { subject: "Your access to {{company.name}}", body: "Hello {{recipient.name}},\n\nuse this link to set your password. It is valid once and for 72 hours:\n\n{{account.url}}\n\nIf you did not expect this message, you can ignore it.\n\n{{company.name}}" },
+  },
+  {
+    key: "invoice_sent", audience: "customer", placeholders: DOCUMENT,
+    de: { subject: "{{document.type}} {{document.number}} von {{company.name}}", body: "Guten Tag {{recipient.name}},\n\nanbei erhalten Sie die {{document.type}} {{document.number}} vom {{document.date}}.\n\nBetrag: {{document.total}}\nFällig am: {{document.due}}\n\n{{company.name}}" },
+    en: { subject: "Invoice {{document.number}} from {{company.name}}", body: "Hello {{recipient.name}},\n\nplease find attached document {{document.number}} dated {{document.date}} ({{document.type}}).\n\nAmount: {{document.total}}\nDue on: {{document.due}}\n\n{{company.name}}" },
+  },
+  {
+    key: "dunning_notice", audience: "customer", placeholders: DOCUMENT.filter((n) => n !== "document.date"),
+    de: { subject: "{{document.type}} von {{company.name}}", body: "Guten Tag {{recipient.name}},\n\nzu Ihren offenen Rechnungen erhalten Sie anbei unser Schreiben „{{document.type}}“.\n\nOffen: {{document.total}}\nBitte zahlen Sie bis: {{document.due}}\n\n{{company.name}}" },
+    en: { subject: "Payment reminder from {{company.name}}", body: "Hello {{recipient.name}},\n\nplease find attached our letter regarding your open invoices ({{document.type}}).\n\nOpen: {{document.total}}\nPlease pay by: {{document.due}}\n\n{{company.name}}" },
   },
 ];
 

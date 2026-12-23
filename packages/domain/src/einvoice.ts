@@ -90,7 +90,8 @@ export function writeCii(i: EInvoice): string {
   const skonto = i.profile === "xrechnung" && i.discount ? `#SKONTO#TAGE=${i.discount.days}#PROZENT=${round(i.discount.percent)}#\n` : "";
   const terms = [i.termsText.replaceAll("#", ""), skonto].filter(Boolean).join("\n");
   const debit = i.payment.method === "direct_debit";
-  const needsPayment = compare(t.gross, "0") > 0;
+  // Zahlungsangaben sind in XRechnung Pflicht (BR-DE-1), auch wenn nichts zu zahlen ist; 1 = Zahlungsart nicht festgelegt
+  const owed = compare(t.gross, "0") > 0;
   const body: XmlContent = [
     el("rsm:ExchangedDocumentContext", [
       el("ram:BusinessProcessSpecifiedDocumentContextParameter", [el("ram:ID", "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0")]),
@@ -104,7 +105,8 @@ export function writeCii(i: EInvoice): string {
       ...lines,
       el("ram:ApplicableHeaderTradeAgreement", [
         el("ram:BuyerReference", i.buyerReference),
-        party("ram:SellerTradeParty", i.seller, outside),
+        // Ohne USt-IdNr. braucht der Empfänger eine andere Kennung des Verkäufers (BR-CO-26)
+        party("ram:SellerTradeParty", outside || !i.seller.vatId ? { ...i.seller, id: i.seller.id || i.seller.taxNumber || i.seller.vatId || "" } : i.seller, outside),
         party("ram:BuyerTradeParty", i.buyer, outside),
         el("ram:BuyerOrderReferencedDocument", [el("ram:IssuerAssignedID", i.orderReference)]),
       ]),
@@ -114,13 +116,13 @@ export function writeCii(i: EInvoice): string {
         el("ram:ActualDeliverySupplyChainEvent", [date("ram:OccurrenceDateTime", days.at(-1))]),
       ].join("")}</ram:ApplicableHeaderTradeDelivery>`,
       el("ram:ApplicableHeaderTradeSettlement", [
-        el("ram:CreditorReferenceID", debit ? i.payment.creditorId : null),
+        el("ram:CreditorReferenceID", debit && owed ? i.payment.creditorId : null),
         el("ram:PaymentReference", i.number),
         el("ram:InvoiceCurrencyCode", i.currency),
-        needsPayment || debit ? el("ram:SpecifiedTradeSettlementPaymentMeans", debit
+        el("ram:SpecifiedTradeSettlementPaymentMeans", !owed ? [el("ram:TypeCode", "1")] : debit
           ? [el("ram:TypeCode", "59"), el("ram:PayerPartyDebtorFinancialAccount", [el("ram:IBANID", i.payment.debtorIban)])]
           : [el("ram:TypeCode", "58"), el("ram:PayeePartyCreditorFinancialAccount", [el("ram:IBANID", i.payment.iban), el("ram:AccountName", i.payment.holder)]),
-            el("ram:PayeeSpecifiedCreditorFinancialInstitution", [el("ram:BICID", i.payment.bic)])]) : "",
+            el("ram:PayeeSpecifiedCreditorFinancialInstitution", [el("ram:BICID", i.payment.bic)])]),
         ...t.groups.map((g) => el("ram:ApplicableTradeTax", [
           el("ram:CalculatedAmount", g.tax), el("ram:TypeCode", "VAT"), el("ram:ExemptionReason", g.category === "S" ? null : i.exemptionReasons[g.category]),
           el("ram:BasisAmount", g.base), el("ram:CategoryCode", g.category), el("ram:ExemptionReasonCode", VATEX[g.category]), rateOf(g.category, g.rate)])),
@@ -128,7 +130,7 @@ export function writeCii(i: EInvoice): string {
         ...t.groups.filter((g) => !isZero(g.discount)).map((g) => el("ram:SpecifiedTradeAllowanceCharge", [
           el("ram:ChargeIndicator", [el("udt:Indicator", "false")]), el("ram:ActualAmount", g.discount), el("ram:ReasonCode", "95"), el("ram:Reason", `Rabatt ${round(i.discountPercent)} %`),
           el("ram:CategoryTradeTax", [el("ram:TypeCode", "VAT"), el("ram:CategoryCode", g.category), rateOf(g.category, g.rate)])])),
-        el("ram:SpecifiedTradePaymentTerms", [el("ram:Description", terms || null), date("ram:DueDateDateTime", i.dueOn), el("ram:DirectDebitMandateID", debit ? i.payment.mandateReference : null)]),
+        el("ram:SpecifiedTradePaymentTerms", [el("ram:Description", terms || null), date("ram:DueDateDateTime", i.dueOn), el("ram:DirectDebitMandateID", debit && owed ? i.payment.mandateReference : null)]),
         el("ram:SpecifiedTradeSettlementHeaderMonetarySummation", [
           el("ram:LineTotalAmount", t.lineTotal), el("ram:AllowanceTotalAmount", isZero(t.discount) ? null : t.discount), el("ram:TaxBasisTotalAmount", t.net),
           el("ram:TaxTotalAmount", t.tax, { currencyID: i.currency }), el("ram:GrandTotalAmount", t.gross), el("ram:DuePayableAmount", t.gross)]),

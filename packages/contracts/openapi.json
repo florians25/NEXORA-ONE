@@ -4340,6 +4340,3827 @@
         }
       }
     },
+    "/api/v1/finance/settings": {
+      "get": {
+        "summary": "Finanzeinstellungen mit Steuerzeiträumen, Freigaben, Regeln und Quellen",
+        "tags": [
+          "finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Finanzeinstellungen ändern; verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "contactName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "contactPhone": {
+                    "type": "string",
+                    "maxLength": 50
+                  },
+                  "contactEmail": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "legalFooter": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "invoiceIntro": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "invoiceClosing": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "defaultFormat": {
+                    "type": "string",
+                    "enum": [
+                      "pdf",
+                      "zugferd",
+                      "xrechnung"
+                    ]
+                  },
+                  "defaultNotice": {
+                    "type": "boolean"
+                  },
+                  "creditorId": {
+                    "type": "string",
+                    "maxLength": 35
+                  },
+                  "dunningInterest": {
+                    "type": "boolean"
+                  },
+                  "priorTurnover": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "consultantNumber": {
+                    "type": "string",
+                    "pattern": "^\\d{0,7}$"
+                  },
+                  "clientNumber": {
+                    "type": "string",
+                    "pattern": "^\\d{0,5}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/tax-periods": {
+      "post": {
+        "summary": "Steuermodus ab einem Tag festlegen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "validFrom",
+                  "scheme",
+                  "accounting"
+                ],
+                "properties": {
+                  "validFrom": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "scheme": {
+                    "type": "string",
+                    "enum": [
+                      "regular",
+                      "small_business"
+                    ]
+                  },
+                  "accounting": {
+                    "type": "string",
+                    "enum": [
+                      "accrual",
+                      "cash"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/tax-periods/{id}": {
+      "delete": {
+        "summary": "Ungenutzten Steuerzeitraum entfernen",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/release": {
+      "post": {
+        "summary": "Dokumentierte Freigabe der Steuerberatung eintragen (nur Inhaber); erst danach lassen sich Rechnungen festschreiben",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "advisorName",
+                  "approvedOn",
+                  "scope",
+                  "scheme",
+                  "accounting",
+                  "treatments",
+                  "confirmed"
+                ],
+                "properties": {
+                  "advisorName": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  "approvedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 4000
+                  },
+                  "scheme": {
+                    "type": "string",
+                    "enum": [
+                      "regular",
+                      "small_business"
+                    ]
+                  },
+                  "accounting": {
+                    "type": "string",
+                    "enum": [
+                      "accrual",
+                      "cash"
+                    ]
+                  },
+                  "treatments": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "standard",
+                        "reduced",
+                        "small_business",
+                        "reverse_charge_domestic",
+                        "eu_service",
+                        "eu_supply",
+                        "third_country_service",
+                        "export",
+                        "exempt",
+                        "not_taxable"
+                      ]
+                    }
+                  },
+                  "confirmed": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/release/revoke": {
+      "post": {
+        "summary": "Freigabe widerrufen (nur Inhaber); weitere Rechnungen sind danach gesperrt",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/bank-accounts": {
+      "post": {
+        "summary": "Eigenes Bankkonto anlegen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "holder",
+                  "iban"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "holder": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "iban": {
+                    "type": "string",
+                    "maxLength": 50
+                  },
+                  "bic": {
+                    "type": "string",
+                    "maxLength": 15
+                  },
+                  "bankName": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "isDefault": {
+                    "type": "boolean"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/bank-accounts/{id}": {
+      "patch": {
+        "summary": "Bankkonto ändern; IBAN und Inhaber sind fest. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "bankName": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "bic": {
+                    "type": "string",
+                    "maxLength": 15
+                  },
+                  "isDefault": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/base-rates": {
+      "post": {
+        "summary": "Basiszinssatz mit Quelle ergänzen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "validFrom",
+                  "rate",
+                  "source"
+                ],
+                "properties": {
+                  "validFrom": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "rate": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "source": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/dunning-levels/{id}": {
+      "patch": {
+        "summary": "Mahnstufe ändern; verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "daysAfterDue": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365
+                  },
+                  "paymentDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 4000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/accounts": {
+      "post": {
+        "summary": "Eigenes Sachkonto anlegen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "number",
+                  "name",
+                  "type"
+                ],
+                "properties": {
+                  "number": {
+                    "type": "string",
+                    "pattern": "^\\d{4}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "asset",
+                      "liability",
+                      "revenue",
+                      "expense"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/accounts/{id}": {
+      "patch": {
+        "summary": "Kontonummer oder Bezeichnung anpassen; die Nummer nur, solange nichts gebucht ist. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "number": {
+                    "type": "string",
+                    "pattern": "^\\d{4}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/partners/{id}": {
+      "get": {
+        "summary": "Finanzangaben, Bankverbindungen und Mandate eines Geschäftspartners",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Finanzangaben ändern; verlangt If-Match (W/\"0\" bei erster Anlage)",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "business": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  },
+                  "vatStatus": {
+                    "type": "string",
+                    "enum": [
+                      "unchecked",
+                      "confirmed",
+                      "invalid"
+                    ]
+                  },
+                  "vatCheckedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "vatNote": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "evidence": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "invoiceFormat": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "pdf",
+                      "zugferd",
+                      "xrechnung",
+                      null
+                    ]
+                  },
+                  "invoiceEmail": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "dunningBlocked": {
+                    "type": "boolean"
+                  },
+                  "dunningNote": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/partners/{id}/accounts": {
+      "post": {
+        "summary": "Bankverbindung des Partners hinterlegen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "holder",
+                  "iban",
+                  "verifiedNote"
+                ],
+                "properties": {
+                  "holder": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "iban": {
+                    "type": "string",
+                    "maxLength": 50
+                  },
+                  "bic": {
+                    "type": "string",
+                    "maxLength": 15
+                  },
+                  "verifiedNote": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500,
+                    "description": "Woher die Angabe stammt und wie sie geprüft wurde"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/partner-accounts/{id}": {
+      "patch": {
+        "summary": "Bankverbindung ein- oder ausschalten; verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "active"
+                ],
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/partners/{id}/mandates": {
+      "post": {
+        "summary": "Unterschriebenes SEPA-Mandat erfassen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reference",
+                  "scheme",
+                  "signedOn",
+                  "holder",
+                  "iban"
+                ],
+                "properties": {
+                  "reference": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9+?/\\-:().,']{1,35}$"
+                  },
+                  "scheme": {
+                    "type": "string",
+                    "enum": [
+                      "CORE",
+                      "B2B"
+                    ]
+                  },
+                  "signedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "holder": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 140
+                  },
+                  "iban": {
+                    "type": "string",
+                    "maxLength": 50
+                  },
+                  "bic": {
+                    "type": "string",
+                    "maxLength": 15
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/mandates/{id}/revoke": {
+      "post": {
+        "summary": "Mandat widerrufen; verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/billables": {
+      "get": {
+        "summary": "Offener Fakturavorrat, nach Kunde und Bezug gebündelt",
+        "tags": [
+          "invoices"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/billables/{id}/block": {
+      "post": {
+        "summary": "Leistung sperren (mit Begründung) oder freigeben; verlangt If-Match",
+        "tags": [
+          "invoices"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "leer = freigeben"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices": {
+      "post": {
+        "summary": "Entwurf anlegen, frei oder aus dem Fakturavorrat",
+        "tags": [
+          "invoices"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "partnerId"
+                ],
+                "properties": {
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "invoice",
+                      "advance",
+                      "partial",
+                      "final"
+                    ]
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "billableItemIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 500
+                  },
+                  "reference": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "type",
+                      "id",
+                      "label"
+                    ],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "pattern": "^[a-z_]{0,40}$"
+                      },
+                      "id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "label": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/preview": {
+      "post": {
+        "summary": "Vorschau einer Sammelrechnung: rechnet vollständig und speichert nichts",
+        "tags": [
+          "invoices"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "partnerId"
+                ],
+                "properties": {
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "invoice",
+                      "advance",
+                      "partial",
+                      "final"
+                    ]
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "billableItemIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 500
+                  },
+                  "reference": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "type",
+                      "id",
+                      "label"
+                    ],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "pattern": "^[a-z_]{0,40}$"
+                      },
+                      "id": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "label": {
+                        "type": "string",
+                        "maxLength": 200
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}": {
+      "get": {
+        "summary": "Rechnung mit Positionen, Steuerentscheidungen, Prüfungen, Zahlungen und Belegfluss",
+        "tags": [
+          "invoices"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Kopf des Entwurfs ändern; verlangt If-Match",
+        "tags": [
+          "invoices"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "date": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "orderReference": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "buyerReference": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "pdf",
+                      "zugferd",
+                      "xrechnung"
+                    ]
+                  },
+                  "shipToCountry": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^[A-Z]{2}$"
+                  },
+                  "netDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 365
+                  },
+                  "discountDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 365
+                  },
+                  "termsDiscountPercent": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "discountPercent": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "paymentMethod": {
+                    "type": "string",
+                    "enum": [
+                      "transfer",
+                      "direct_debit"
+                    ]
+                  },
+                  "bankAccountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "mandateId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "intro": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "closing": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "internalNote": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "correctionReason": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "invoice",
+                      "advance",
+                      "partial",
+                      "final"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Entwurf verwerfen; übernommene Leistungen gehen zurück in den Vorrat. Verlangt If-Match",
+        "tags": [
+          "invoices"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/billables": {
+      "post": {
+        "summary": "Weitere Leistungen aus dem Vorrat übernehmen; verlangt If-Match",
+        "tags": [
+          "invoices"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ids"
+                ],
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/items": {
+      "post": {
+        "summary": "Freie Position ergänzen; verlangt If-Match",
+        "tags": [
+          "invoices"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "quantity",
+                  "unit",
+                  "unitPrice"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,10}(\\.\\d{1,3})?$"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "unitCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9]{2,3}$"
+                  },
+                  "unitPrice": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,10}(\\.\\d{1,4})?$"
+                  },
+                  "discountPercent": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "serviceFrom": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "serviceTo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "taxClass": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "reduced",
+                      "exempt"
+                    ]
+                  },
+                  "supply": {
+                    "type": "string",
+                    "enum": [
+                      "service",
+                      "electronic",
+                      "onsite",
+                      "goods",
+                      "goods_13b"
+                    ]
+                  },
+                  "productId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "costCenterId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/items/{itemId}": {
+      "patch": {
+        "summary": "Position ändern oder verschieben; verlangt If-Match der Rechnung",
+        "tags": [
+          "invoices"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,10}(\\.\\d{1,3})?$"
+                  },
+                  "unit": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "unitCode": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9]{2,3}$"
+                  },
+                  "unitPrice": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,10}(\\.\\d{1,4})?$"
+                  },
+                  "discountPercent": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "serviceFrom": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "serviceTo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "taxClass": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "reduced",
+                      "exempt"
+                    ]
+                  },
+                  "supply": {
+                    "type": "string",
+                    "enum": [
+                      "service",
+                      "electronic",
+                      "onsite",
+                      "goods",
+                      "goods_13b"
+                    ]
+                  },
+                  "productId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "costCenterId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9999
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "itemId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Position entfernen; eine Leistung aus dem Vorrat wird wieder offen. Verlangt If-Match der Rechnung",
+        "tags": [
+          "invoices"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "itemId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/items/{itemId}/tax-decision": {
+      "put": {
+        "summary": "Steuerliche Behandlung fachlich entscheiden und begründen; verlangt If-Match der Rechnung",
+        "tags": [
+          "invoices"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "treatment",
+                  "reason"
+                ],
+                "properties": {
+                  "treatment": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "reduced",
+                      "small_business",
+                      "reverse_charge_domestic",
+                      "eu_service",
+                      "eu_supply",
+                      "third_country_service",
+                      "export",
+                      "exempt",
+                      "not_taxable"
+                    ]
+                  },
+                  "rate": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$",
+                    "description": "nur bei Regel- oder ermäßigtem Satz"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Pflichttext auf der Rechnung; ohne Angabe der hinterlegte Text"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "itemId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Fachliche Entscheidung zurücknehmen; es gilt wieder die Regel. Verlangt If-Match der Rechnung",
+        "tags": [
+          "invoices"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "itemId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/advances": {
+      "get": {
+        "summary": "Festgeschriebene Abschlagsrechnungen des Kunden, die noch in keiner Schlussrechnung abgezogen sind",
+        "tags": [
+          "invoices"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/deductions": {
+      "post": {
+        "summary": "Abschlagsrechnungen in der Schlussrechnung abziehen; verlangt If-Match",
+        "tags": [
+          "invoices"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "advanceIds"
+                ],
+                "properties": {
+                  "advanceIds": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/pdf": {
+      "get": {
+        "summary": "PDF; Entwürfe tragen den Vermerk „keine Rechnung“",
+        "tags": [
+          "invoices"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/xml": {
+      "get": {
+        "summary": "E-Rechnung als XML",
+        "tags": [
+          "invoices"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/test-document": {
+      "post": {
+        "summary": "Testbeleg im eigenen Nummernkreis erzeugen: keine Rechnung, kein offener Posten, keine Buchung. Verlangt If-Match",
+        "tags": [
+          "invoices"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/issue": {
+      "post": {
+        "summary": "Festschreiben: endgültige Nummer, unveränderlich. Nur nach dokumentierter Freigabe der Steuerberatung. Verlangt If-Match",
+        "tags": [
+          "invoices"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/cancel": {
+      "post": {
+        "summary": "Stornieren durch einen festgeschriebenen Folgebeleg; Leistungen werden als neue Zeilen wieder abrechenbar. Verlangt If-Match",
+        "tags": [
+          "invoices"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/correction": {
+      "post": {
+        "summary": "Rechnungskorrektur als Entwurf anlegen; alle Positionen sind zunächst mit umgekehrter Menge übernommen",
+        "tags": [
+          "invoices"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/seals": {
+      "get": {
+        "summary": "Siegelkette prüfen: Nummernfolge, Verkettung, Dateien und Inhalt aller festgeschriebenen Belege",
+        "tags": [
+          "invoices"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{id}/send": {
+      "post": {
+        "summary": "Festgeschriebene Rechnung per E-Mail bereitstellen. Ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten",
+        "tags": [
+          "invoices"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "recipient": {
+                    "type": "string",
+                    "maxLength": 254
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/open-items": {
+      "get": {
+        "summary": "Offene Posten mit Zahlungsangaben, älteste Fälligkeit zuerst",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "receivable",
+                "payable"
+              ]
+            },
+            "in": "query",
+            "name": "side",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query",
+            "name": "settled",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/open-items/{id}": {
+      "patch": {
+        "summary": "Mahn- oder Zahlungssperre setzen; verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "dunningBlocked": {
+                    "type": "boolean"
+                  },
+                  "dunningNote": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "paymentBlocked": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/payments": {
+      "get": {
+        "summary": "Zahlungen und Zuordnungen, neueste zuerst",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Zahlung ohne Kontoauszug erfassen und zuordnen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "paidOn",
+                  "amount",
+                  "allocations"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "payment",
+                      "refund"
+                    ]
+                  },
+                  "partnerId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "bankAccountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "paidOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$",
+                    "description": "Sicht des eigenen Kontos: Eingang positiv, Ausgang negativ"
+                  },
+                  "reference": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "allocations": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "openItemId",
+                        "amount"
+                      ],
+                      "properties": {
+                        "openItemId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "discount": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "writeOff": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      }
+                    }
+                  },
+                  "onAccount": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/payments/{id}/allocations": {
+      "post": {
+        "summary": "Noch nicht zugeordneten Rest einer Zahlung zuordnen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "allocations": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "openItemId",
+                        "amount"
+                      ],
+                      "properties": {
+                        "openItemId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "discount": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "writeOff": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      }
+                    }
+                  },
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "onAccount": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/payments/{id}/release": {
+      "post": {
+        "summary": "Zuordnungen einer Zahlung aufheben; die Posten werden wieder offen, die Zahlung bleibt bestehen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/payments/{id}/chargeback": {
+      "post": {
+        "summary": "Rücklastschrift oder Rückgabe: Posten werden wieder offen; das Bankentgelt wird getrennt geführt",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "returnedOn",
+                  "reason"
+                ],
+                "properties": {
+                  "returnedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "fee": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  },
+                  "bankTransactionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/clearings": {
+      "post": {
+        "summary": "Forderung mit Guthaben oder Gutschrift desselben Partners verrechnen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "debitItemId",
+                  "creditItemId"
+                ],
+                "properties": {
+                  "debitItemId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "creditItemId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/bank-accounts/{id}/statements": {
+      "post": {
+        "summary": "Kontoauszug einlesen: CAMT.053 oder CSV (application/octet-stream, höchstens 10 MB); Wiederholungen erzeugen keine zweite Zeile",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/bank-transactions": {
+      "get": {
+        "summary": "Kontoumsätze mit Zuordnungsvorschlägen",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "assigned",
+                "ignored"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "bankAccountId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/bank-transactions/{id}/assign": {
+      "post": {
+        "summary": "Umsatz als Zahlung übernehmen und Posten zuordnen; verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "allocations"
+                ],
+                "properties": {
+                  "partnerId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "allocations": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "openItemId",
+                        "amount"
+                      ],
+                      "properties": {
+                        "openItemId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "discount": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "writeOff": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "note": {
+                          "type": "string",
+                          "maxLength": 500
+                        }
+                      }
+                    }
+                  },
+                  "onAccount": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/bank-transactions/{id}/ignore": {
+      "post": {
+        "summary": "Umsatz ohne Bezug zu offenen Posten kennzeichnen (z. B. Gehalt, Steuer) oder mit leerer Begründung zurückholen; verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/statements": {
+      "get": {
+        "summary": "Eingelesene Kontoauszüge",
+        "tags": [
+          "finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/payment-runs": {
+      "get": {
+        "summary": "Zahlläufe, neueste zuerst",
+        "tags": [
+          "finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Zahllauf aus offenen Posten vorbereiten",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "bankAccountId",
+                  "executionOn",
+                  "items"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "transfer",
+                      "direct_debit"
+                    ]
+                  },
+                  "scheme": {
+                    "type": "string",
+                    "enum": [
+                      "CORE",
+                      "B2B"
+                    ]
+                  },
+                  "bankAccountId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "executionOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "openItemId"
+                      ],
+                      "properties": {
+                        "openItemId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "discount": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/payment-runs/{id}": {
+      "get": {
+        "summary": "Zahllauf mit Positionen",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/payment-runs/{id}/export": {
+      "post": {
+        "summary": "SEPA-Datei erzeugen (pain.001 oder pain.008). Die Datei wird nicht übertragen; eingereicht wird sie bei der Bank. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/payment-runs/{id}/file": {
+      "get": {
+        "summary": "Erzeugte SEPA-Datei",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/payment-runs/{id}/cancel": {
+      "post": {
+        "summary": "Zahllauf aufheben; bei bereits erzeugter Datei nur, wenn sie nicht eingereicht wurde. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/dunning-runs": {
+      "get": {
+        "summary": "Mahnläufe, neueste zuerst",
+        "tags": [
+          "finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Mahnvorschlag berechnen; versendet und ändert nichts an den Posten",
+        "tags": [
+          "finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/dunning-runs/{id}": {
+      "get": {
+        "summary": "Mahnlauf mit Schreiben, Posten und Zinsrechnung",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/dunning-notices/{id}": {
+      "patch": {
+        "summary": "Schreiben im Vorschlag auswählen oder ausnehmen; verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "selected"
+                ],
+                "properties": {
+                  "selected": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/dunning-notices/{id}/pdf": {
+      "get": {
+        "summary": "Mahnschreiben als PDF; vor der Freigabe als Entwurf gekennzeichnet",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/dunning-runs/{id}/release": {
+      "post": {
+        "summary": "Mahnlauf freigeben: Schreiben festlegen, Stufen setzen und auf Wunsch per E-Mail bereitstellen. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "send"
+                ],
+                "properties": {
+                  "send": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/dunning-runs/{id}/discard": {
+      "post": {
+        "summary": "Mahnvorschlag verwerfen; verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/open-items/{id}/interest": {
+      "get": {
+        "summary": "Verzugszinsen eines Postens bis heute, mit Zeiträumen, Sätzen und Rechtsgrundlage",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/activate": {
+      "post": {
+        "summary": "Doppelte Buchführung einschalten; Kontenplan und Beginn sind danach fest. Verlangt If-Match der Finanzeinstellungen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "chart",
+                  "from"
+                ],
+                "properties": {
+                  "chart": {
+                    "type": "string",
+                    "enum": [
+                      "SKR03",
+                      "SKR04"
+                    ]
+                  },
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/balances": {
+      "get": {
+        "summary": "Summen- und Saldenliste",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/journal": {
+      "get": {
+        "summary": "Journal eines Zeitraums, höchstens 2000 Zeilen",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Manuelle Buchung; Soll und Haben müssen aufgehen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "postedOn",
+                  "text",
+                  "lines"
+                ],
+                "properties": {
+                  "postedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "document": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "lines": {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "accountId",
+                        "debit",
+                        "credit"
+                      ],
+                      "properties": {
+                        "accountId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "debit": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "partnerId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "costCenterId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/journal/{id}/reverse": {
+      "post": {
+        "summary": "Buchung durch eine Gegenbuchung aufheben",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "postedOn",
+                  "reason"
+                ],
+                "properties": {
+                  "postedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 120
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/periods": {
+      "get": {
+        "summary": "Buchungsmonate mit Stand",
+        "tags": [
+          "finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/periods/{id}": {
+      "put": {
+        "summary": "Buchungsmonat abschließen oder wieder öffnen; verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "closed"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/exports/datev": {
+      "get": {
+        "summary": "Buchungsstapel als EXTF-Datei nach öffentlich beschriebenem Aufbau; der Import in DATEV ist nicht geprüft",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/exports/audit": {
+      "get": {
+        "summary": "Prüfexport als ZIP: Belege, Positionen, Zahlungen, Journal, Salden und Prüfsummen",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/einvoices": {
+      "get": {
+        "summary": "Empfangene E-Rechnungen, neueste zuerst",
+        "tags": [
+          "einvoice"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "accepted",
+                "rejected"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "E-Rechnung hochladen: XML (CII oder UBL) oder PDF mit eingebettetem XML; dieselbe Datei nur einmal",
+        "tags": [
+          "einvoice"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/einvoices/{id}": {
+      "get": {
+        "summary": "E-Rechnung in lesbarer Form mit Prüfhinweisen",
+        "tags": [
+          "einvoice"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/einvoices/{id}/original": {
+      "get": {
+        "summary": "Unverändertes Original",
+        "tags": [
+          "einvoice"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/einvoices/from-mail/{id}": {
+      "post": {
+        "summary": "E-Rechnungen aus einer Nachricht der Prüfablage übernehmen",
+        "tags": [
+          "einvoice"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/einvoices/{id}/accept": {
+      "post": {
+        "summary": "Als Eingangsrechnung übernehmen; Prüfung und Freigabe folgen im Einkauf. Verlangt If-Match",
+        "tags": [
+          "einvoice"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "supplierId"
+                ],
+                "properties": {
+                  "supplierId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/einvoices/{id}/reject": {
+      "post": {
+        "summary": "E-Rechnung mit Begründung ablehnen; das Original bleibt abgelegt. Verlangt If-Match",
+        "tags": [
+          "einvoice"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "minLength": 3
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/overview": {
+      "get": {
+        "summary": "Finanzübersicht: Fälligkeiten, Liquiditätsvorschau und Umsatz aus gebuchten Belegen",
+        "tags": [
+          "finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/invoices": {
+      "get": {
+        "summary": "Eigene Rechnungen, neueste zuerst",
+        "tags": [
+          "portal"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/invoices/{id}": {
+      "get": {
+        "summary": "Eigene Rechnung mit Positionen und Zahlungen",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/invoices/{id}/pdf": {
+      "get": {
+        "summary": "Eigene Rechnung als PDF",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/invoices/{id}/xml": {
+      "get": {
+        "summary": "Eigene E-Rechnung als XML",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/open-items": {
+      "get": {
+        "summary": "Eigene offene Posten; ohne Mahnvermerke und interne Hinweise",
+        "tags": [
+          "portal"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/imports/partners": {
       "post": {
         "summary": "Geschäftspartner aus CSV (text/csv) importieren; standardmäßig nur Probelauf",
@@ -4829,7 +8650,9 @@
                 "staff_status",
                 "staff_assigned",
                 "staff_escalation",
-                "account_link"
+                "account_link",
+                "invoice_sent",
+                "dunning_notice"
               ]
             },
             "in": "path",
@@ -4874,7 +8697,9 @@
                 "staff_status",
                 "staff_assigned",
                 "staff_escalation",
-                "account_link"
+                "account_link",
+                "invoice_sent",
+                "dunning_notice"
               ]
             },
             "in": "path",
@@ -4946,7 +8771,9 @@
                 "staff_status",
                 "staff_assigned",
                 "staff_escalation",
-                "account_link"
+                "account_link",
+                "invoice_sent",
+                "dunning_notice"
               ]
             },
             "in": "path",
