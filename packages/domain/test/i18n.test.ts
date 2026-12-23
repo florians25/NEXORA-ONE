@@ -41,3 +41,10 @@ test("OpenUI5: gleiche Version überall, alle Bibliotheken des Portals in apps/w
     expect(libs.filter((l) => !web.libs.includes(l)), file).toEqual([]);
   }
 });
+
+// Der UI5-Build ersetzt diese Platzhalter im gesamten Quelltext, auch in TypeScript-Vorlagen: aus `W/"${version}"` würde die Paketversion
+test("Quelltexte: keine Platzhalter, die der UI5-Build ersetzt", () => {
+  const files = globSync("{apps/{web,portal}/webapp,packages/ui/src}/**/*.{ts,xml}", { cwd: root }).filter((f) => !f.endsWith("nexora/ui/library.ts"));
+  expect(files.length).toBeGreaterThan(100);
+  expect(files.filter((f) => /\$\{(version|copyright|buildtime|project\.version)\}/.test(text(f)))).toEqual([]);
+});
