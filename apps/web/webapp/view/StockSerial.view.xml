@@ -1,0 +1,28 @@
+<mvc:View controllerName="nexora.web.controller.StockSerial" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageLayout id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.serials}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:content><Text text="{d>/productName}"/></uxap:content>
+				<uxap:actions>
+					<Button id="makeAsset" text="{i18n>pur.asset.create}" type="Emphasized" press=".onMakeAsset" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${d>/partnerId} &amp;&amp; !${d>/ciId} &amp;&amp; (${d>/status} === 'delivered' || ${d>/status} === 'installed') }"/>
+					<Button id="linkAsset" text="{i18n>pur.asset.link}" press=".onLinkAsset" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${d>/partnerId} &amp;&amp; !${d>/ciId} &amp;&amp; (${d>/status} === 'delivered' || ${d>/status} === 'installed') }"/>
+					<Button id="move" text="{i18n>pur.posting}" press=".onPost" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/status} === 'in_stock' &amp;&amp; ${d>/state} !== 'reserved' }"/>
+					<Button id="warranty" text="{i18n>pur.warranty.edit}" press=".onWarranty" visible="{= !!${session>/can/stock_write} }"/>
+					<Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel"/>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<VBox renderType="Bare" class="nxStack purHead"><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectStatus title="{i18n>status}" text="{path: 'd>/status', formatter: '.sf.serialStatus'}" state="{path: 'd>/status', formatter: '.sf.serialState'}"/><ObjectAttribute title="{i18n>pur.stateLabel}" text="{path: 'd>/state', formatter: '.sf.state'}" visible="{= !!${d>/state} }"/><ObjectAttribute title="{i18n>pur.place}" text="{d>/locationCode} · {d>/locationName}" visible="{= !!${d>/locationId} }"/><ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" visible="{= !!${d>/partnerId} }" active="true" press=".onPartner"/><ObjectAttribute title="{i18n>pur.product}" text="{d>/productName}" active="true" press=".onProduct"/><ObjectAttribute title="{i18n>pur.asset}" text="{d>/ciNumber}" visible="{= !!${d>/ciId} }" active="true" press=".onAsset"/><ObjectAttribute title="{i18n>pur.owner}" text="{d>/ownerName}" visible="{= !!${d>/ownerName} }"/><ObjectAttribute title="{i18n>manufacturer}" text="{d>/manufacturer}" visible="{= !!${d>/manufacturer} }"/><ObjectAttribute title="{i18n>warrantyUntil}" text="{path: 'd>/warrantyUntil', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>pur.unitCost}" text="{path: 'd>/unitCost', formatter: '.sf.price'}" visible="{= !!${session>/can/purchase_read} }"/></FlexBox></VBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.life}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>pur.lifeHint}"/><List id="life" noDataText="{i18n>pur.noMovements}" ariaLabelledBy="title" items="{path: 'd>/life', templateShareable: false}"><CustomListItem class="nxTimeline"><HBox class="nxRow sapUiSmallMargin" wrap="Wrap" alignItems="Start"><core:Icon src="{d>icon}" decorative="true"/><VBox class="nxGrow"><Title text="{d>title}" level="H3" titleStyle="H6" wrapping="true"/><Text text="{d>text}" visible="{= !!${d>text} }"/><Text class="nxMuted" text="{path: 'd>at', formatter: '.formatter.dateTime'} {d>by}"/></VBox><Link text="{d>number}" press=".onLink" visible="{= !!${d>number} }" app:type="{d>type}" app:id="{d>id}"/></HBox></CustomListItem></List></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

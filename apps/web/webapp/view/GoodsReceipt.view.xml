@@ -1,0 +1,39 @@
+<mvc:View controllerName="nexora.web.controller.GoodsReceipt" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageLayout id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.receiving}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:content><ObjectStatus text="{= ${d>/reversed} ? ${i18n>pur.reversed} : ${path: 'd>/kind', formatter: '.sf.receiptKind'} }" state="{= ${d>/reversed} ? 'None' : 'Success' }"/></uxap:content>
+				<uxap:actions>
+					<Button id="labels" text="{i18n>pur.labels}" icon="sap-icon://print" press=".onLabels" visible="{= !!${d>/serialIds/0} }"/>
+					<Button id="reverse" text="{i18n>pur.receipt.reverse}" press=".onReverse" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/kind} === 'receipt' &amp;&amp; !${d>/reversed} &amp;&amp; !${d>/deliveryId} }"/>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<VBox renderType="Bare" class="nxStack purHead"><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>pur.order}" text="{d>/orderNumber}" active="true" press=".onOrder"/><ObjectAttribute title="{i18n>pur.supplier}" text="{d>/supplierName}"/><ObjectAttribute title="{i18n>pur.supplierNote}" text="{= ${d>/supplierNote} || '–' }"/><ObjectAttribute title="{i18n>pur.deliveredOn}" text="{path: 'd>/deliveredOn', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>pur.by}" text="{d>/createdBy}, {path: 'd>/createdAt', formatter: '.formatter.dateTime'}"/><ObjectAttribute title="{i18n>pur.deliveryNote}" text="{d>/deliveryNumber}" visible="{= !!${d>/deliveryId} }" active="true" press=".onDelivery"/><ObjectAttribute title="{i18n>pur.reverses}" text="{d>/reversesNumber}" visible="{= !!${d>/reversesId} }" active="true" press=".onReversed"/><ObjectAttribute title="{i18n>pur.remark}" text="{d>/note}" visible="{= !!${d>/note} }"/></FlexBox><MessageStrip type="Information" showIcon="true" visible="{= !!${d>/replacement} }" text="{i18n>pur.replacementAwaited}"/></VBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>positions}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>positions}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="Low" width="3rem"><Text text="{i18n>pur.pos}"/></Column><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.condition}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>pur.place}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>pur.serials}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>pur.batch}"/></Column><Column importance="Low"><Text text="{i18n>pur.remark}"/></Column><Column importance="High" width="14rem"><Text text="{i18n>pur.inspectionLabel}"/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{d>position}"/>
+						<ObjectIdentifier title="{d>name}" text="{= ${d>productNumber} || '' }"/>
+						<ObjectNumber number="{path: 'd>quantity', formatter: '.sf.quantity'}" unit="{d>unit}" emphasized="false"/>
+						<ObjectStatus text="{path: 'd>condition', formatter: '.sf.condition'}" state="{path: 'd>condition', formatter: '.sf.conditionState'}"/>
+						<Text text="{= ${d>location} || '–' }"/>
+						<VBox items="{path: 'd>serials', templateShareable: false}"><Link text="{d>number}" press=".onLink" app:type="serial" app:id="{d>id}"/></VBox>
+						<Text text="{= ${d>batch} || '–' }"/>
+						<Text text="{d>reason}"/>
+						<VBox><ObjectStatus text="{path: 'd>inspection', formatter: '.sf.inspection'}" state="{path: 'd>inspection', formatter: '.sf.inspectionState'}"/><Text class="nxMuted" text="{d>inspectionNote} {d>inspectedBy}" visible="{= !!${d>inspectedBy} }"/><HBox wrap="Wrap" class="nxActions" visible="{= ${d>inspection} === 'pending' &amp;&amp; !${d>/reversed} &amp;&amp; !!${session>/can/stock_write} }"><Button text="{i18n>pur.inspect.pass}" type="Transparent" press=".onInspect" app:passed="1"/><Button text="{i18n>pur.inspect.fail}" type="Transparent" press=".onInspect" app:passed=""/></HBox></VBox>
+					</ColumnListItem></items>
+				</Table></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

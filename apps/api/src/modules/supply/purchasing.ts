@@ -382,6 +382,11 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
     })));
   });
 
+  app.get("/api/v1/purchase/cost-centers", { config: read, schema: meta("Aktive Kostenstellen zur Auswahl") }, async (req) => {
+    const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query("SELECT id, code, name FROM cost_center WHERE active ORDER BY code"));
+    return { value: rows };
+  });
+
   // ── Bestellung ──
   app.post("/api/v1/purchase/orders", { config: write, schema: meta("Bestellung als Entwurf anlegen", { body: orderSchema }) }, async (req, reply) => {
     const p = requirePrincipal(req);
@@ -496,6 +501,11 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
   });
 
   // ── Wareneingang ──
+  app.get("/api/v1/purchase/receivable", { config: { permission: "stock.read" }, schema: meta("Bestellungen mit ausstehender Ware für den Wareneingang, ohne Preise") }, async (req) => {
+    const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query(
+      `SELECT id, number, supplier_name AS "supplierName", coalesce(announced_on, confirmed_on, expected_on)::text AS "expectedOn", items, open_items AS "openItems", received_percent AS "receivedPercent", overdue, direct FROM purchase_order_list WHERE status = 'ordered' ORDER BY coalesce(announced_on, confirmed_on, expected_on) NULLS LAST, number LIMIT 200`));
+    return { value: rows };
+  });
   app.get("/api/v1/purchase/receivable/:id", { config: { permission: "stock.read" }, schema: meta("Bestellung für den Wareneingang, ohne Preise", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
     const o = (await c.query(`SELECT o.id, o.number, o.status, b.name AS "supplierName", o.ship_partner_id IS NOT NULL AS direct, (SELECT default_location_id FROM supply_settings) AS "defaultLocationId" FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id WHERE o.id = $1`, [idOf(req)])).rows[0];
     if (!o) throw new AppError(404, "NOT_FOUND");

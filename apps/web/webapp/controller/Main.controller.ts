@@ -29,6 +29,14 @@ const PARENT: Record<string, string> = {
 	catalogEdit: "catalog",
 	notifications: "",
 	order: "orders",
+	stockProduct: "stock",
+	stockSerial: "stockSerials",
+	stockCount: "stockCounts",
+	goodsReceipt: "receiving",
+	fulfilment: "fulfilments",
+	delivery: "deliveries",
+	purchaseOrder: "purchaseOrders",
+	supplierInvoice: "supplierInvoices",
 	profile: ""
 };
 

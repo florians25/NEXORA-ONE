@@ -1,0 +1,66 @@
+<mvc:View controllerName="nexora.web.controller.SupplierInvoice" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:u="sap.ui.unified" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageLayout id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.invoices}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.invoiceStatus'}" state="{path: 'd>/status', formatter: '.sf.invoiceState'}"/></uxap:content>
+				<uxap:actions>
+					<Button id="approve" text="{i18n>pur.invoice.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/purchase_approve} &amp;&amp; !!${d>/open} }"/>
+					<Button id="review" text="{i18n>pur.invoice.toReview}" press=".onReview" visible="{= !!${session>/can/purchase_write} &amp;&amp; ${d>/status} === 'received' }"/>
+					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/purchase_write} &amp;&amp; !!${d>/open} }"/>
+					<Button id="reject" text="{i18n>pur.invoice.reject}" press=".onReject" visible="{= !!${session>/can/purchase_approve} &amp;&amp; !!${d>/open} }"/>
+					<Button id="credit" text="{i18n>pur.invoice.credit}" press=".onCredit" visible="{= !!${session>/can/purchase_write} &amp;&amp; ${d>/kind} === 'invoice' &amp;&amp; ${d>/status} !== 'cancelled' }"/>
+					<Button id="cancelInvoice" text="{i18n>pur.invoice.cancel}" type="Transparent" press=".onCancel" visible="{= !!${session>/can/purchase_write} &amp;&amp; !!${d>/open} }"/>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<VBox renderType="Bare" class="nxStack purHead"><VBox renderType="Bare" class="nxKpis"><nx:Kpi label="{i18n>pur.grossTotal}" value="{path: 'd>/grossTotal', formatter: '.of.money'}" hint="{path: 'd>/netTotal', formatter: '.of.money'} + {path: 'd>/taxTotal', formatter: '.of.money'}"/><nx:Kpi label="{i18n>pur.dueOn}" value="{parts: ['d>/dueOn'], formatter: '.of.day'}"/><nx:Kpi label="{i18n>pur.deviationCount}" value="{= '' + ${d>/deviations/length} }" hint="{= ${d>/deviations/length} > 0 ? ${i18n>pur.deviationsThere} : ${i18n>pur.matchOk} }" state="{= ${d>/deviations/length} > 0 ? 'Warning' : 'Success' }"/></VBox><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>pur.supplier}" text="{d>/supplierName}" active="true" press=".onSupplier"/><ObjectAttribute title="{i18n>pur.supplierInvoiceNumber}" text="{d>/supplierNumber}"/><ObjectAttribute title="{i18n>pur.invoiceKind}" text="{path: 'd>/kind', formatter: '.sf.invoiceKind'}"/><ObjectAttribute title="{i18n>pur.invoiceDate}" text="{path: 'd>/invoiceDate', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>pur.receivedOn}" text="{path: 'd>/receivedOn', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>pur.corrects}" text="{d>/correctsNumber}" visible="{= !!${d>/correctsId} }" active="true" press=".onCorrected"/><ObjectAttribute title="{i18n>pur.decidedBy}" text="{d>/approvedBy}, {path: 'd>/approvedAt', formatter: '.formatter.dateTime'}{= ${d>/approvalKind} ? ' (' + ${path: 'd>/approvalKind', formatter: '.sf.approval'} + ')' : '' }" visible="{= !!${d>/approvedAt} }"/><ObjectAttribute title="{i18n>pur.by}" text="{d>/createdBy}"/></FlexBox><MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/statusNote} }" text="{d>/statusNote}"/><MessageStrip type="Success" showIcon="true" visible="{= ${d>/status} === 'approved' }" text="{i18n>pur.invoice.handedOver}"/></VBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.match}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><List id="deviations" headerText="{i18n>pur.deviationsTitle}" visible="{= ${d>/deviations/length} > 0 }" items="{path: 'd>/deviations', templateShareable: false}"><StandardListItem icon="sap-icon://alert" title="{parts: ['d>code', 'd>position'], formatter: '.sf.deviation'}" wrapping="true"/></List><Table id="items" autoPopinMode="true" noDataText="{i18n>pur.noLines}" items="{path: 'd>/items', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.matchTable}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="Low" width="3rem"><Text text="{i18n>pur.pos}"/></Column><Column importance="High"><Text text="{i18n>pur.lineName}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>pur.orderItem}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>pur.orderedReceived}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.billed}"/></Column><Column importance="Medium" width="10rem" hAlign="End"><Text text="{i18n>pur.priceCompare}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column><Column importance="Low" width="5rem" hAlign="End"><Text text="{i18n>pur.taxRate}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>pur.costCenter}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>pur.result}"/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{d>position}"/>
+						<ObjectIdentifier title="{d>name}" text="{path: 'd>category', formatter: '.sf.category'}"/>
+						<Link text="{= ${d>orderNumber} ? ${d>orderNumber} + '/' + ${d>orderPosition} : '–' }" press=".onLink" app:type="purchase_order" app:id="{d>orderId}"/>
+						<Text text="{path: 'd>ordered', formatter: '.sf.quantity'} / {path: 'd>received', formatter: '.sf.quantity'}"/>
+						<ObjectNumber number="{path: 'd>quantity', formatter: '.sf.quantity'}" unit="{d>unit}" emphasized="false"/>
+						<ObjectIdentifier title="{path: 'd>unitPrice', formatter: '.sf.price'}" text="{d>expectedText}"/>
+						<Text text="{path: 'd>netAmount', formatter: '.of.money'}"/>
+						<Text text="{path: 'd>taxRate', formatter: '.sf.quantity'} %"/>
+						<Text text="{= ${d>costCenter} || '–' }"/>
+						<ObjectStatus text="{path: 'd>deviations', formatter: '.sf.deviations'}" state="{= ${d>deviations/length} > 0 ? 'Warning' : 'Success' }"/>
+					</ColumnListItem></items>
+				</Table></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.original}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><FlexBox wrap="Wrap" alignItems="Center" class="nxChips nxRow" visible="{= !!${session>/can/purchase_write} }"><u:FileUploader id="upload" buttonOnly="true" sameFilenameAllowed="true" icon="sap-icon://upload" buttonText="{i18n>pur.upload}" change=".onUpload" fileType="pdf,xml,png,jpg,jpeg,tif,tiff,csv,txt"/><Text class="nxMuted" text="{i18n>pur.uploadHint}"/></FlexBox><Table id="files" autoPopinMode="true" noDataText="{i18n>pur.noFiles}" items="{path: 'd>/files', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.files}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>pur.fileName}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>pur.scanLabel}"/></Column><Column importance="Low" width="12rem"><Text text="{i18n>pur.by}"/></Column><Column importance="High" width="11rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem>
+						<ObjectIdentifier title="{d>fileName}" text="{path: 'd>size', formatter: '.sf.size'}"/>
+						<ObjectStatus text="{path: 'd>scanStatus', formatter: '.sf.scan'}" state="{= ${d>scanStatus} === 'infected' ? 'Error' : ${d>scanStatus} === 'clean' ? 'Success' : 'None' }"/>
+						<ObjectIdentifier title="{d>createdBy}" text="{path: 'd>createdAt', formatter: '.formatter.dateTime'}"/>
+						<Button text="{i18n>pur.download}" icon="sap-icon://download" press=".onDownload" enabled="{= ${d>scanStatus} !== 'infected' &amp;&amp; ${d>scanStatus} !== 'pending' }"/>
+					</ColumnListItem></items>
+				</Table></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.corrections}" visible="{= ${d>/kind} === 'invoice' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Table id="corrections" autoPopinMode="true" noDataText="{i18n>pur.noCorrections}" items="{path: 'd>/corrections', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.corrections}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem>
+						<Link text="{d>number}" press=".onLink" app:type="supplier_invoice" app:id="{d>id}"/>
+						<ObjectStatus text="{path: 'd>status', formatter: '.sf.invoiceStatus'}" state="{path: 'd>status', formatter: '.sf.invoiceState'}"/>
+					</ColumnListItem></items>
+				</Table></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

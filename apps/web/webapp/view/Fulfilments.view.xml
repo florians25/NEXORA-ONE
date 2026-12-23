@@ -1,0 +1,38 @@
+<mvc:View controllerName="nexora.web.controller.Fulfilments" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>pur.nav.fulfilment}" level="H1"/></f:heading>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>pur.noFulfilment}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/Fulfilments', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.nav.fulfilment} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" app:key="number"><Text text="{i18n>pur.salesOrder}"/></Column>
+					<Column importance="High" app:key="partner"><Text text="{i18n>customer}"/></Column>
+					<Column importance="Medium" width="8rem" app:key="delivery"><Text text="{i18n>pur.wishedOn}"/></Column>
+					<Column importance="Medium" width="9rem" app:key="percent"><Text text="{i18n>pur.deliveredShare}"/></Column>
+					<Column importance="Low" width="7rem" hAlign="End" app:key="open"><Text text="{i18n>pur.openItems}"/></Column>
+					<Column importance="High" width="11rem" app:key="state"><Text text="{i18n>status}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<ObjectIdentifier title="{Title}" text="{Number}"/>
+						<Text text="{PartnerName}"/>
+						<Text text="{path: 'DeliveryDate', targetType: 'any', formatter: '.of.day'}"/>
+						<ProgressIndicator percentValue="{DeliveredPercent}" displayValue="{DeliveredPercent} %" ariaLabelledBy="tableTitle" width="100%"/>
+						<Text text="{OpenItems} / {Items}"/>
+						<ObjectStatus text="{= ${OpenItems} === 0 ? ${i18n>pur.ff.done} : ${Ready} ? ${i18n>pur.ff.ready} : ${Uncovered} ? ${i18n>pur.ff.uncovered} : ${i18n>pur.ff.waiting} }" state="{= ${OpenItems} === 0 ? 'None' : ${Ready} ? 'Success' : ${Uncovered} ? 'Error' : 'Information' }"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

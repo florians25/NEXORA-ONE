@@ -182,3 +182,14 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 /* Schmaler Kalender auf breitem Bildschirm: Namen stehen über der Zeile, die Zeitleiste beginnt dann ebenfalls links */
 .nxPlan .sapMPlanCal:is(.sapMSize0, .sapMSize1) .sapMPlanCalHead { display: none; }
 .nxPlan .sapMPlanCal:is(.sapMSize0, .sapMSize1) .sapUiCalTimesRow { width: 100%; }
+/* Einkauf und Lager: Positionskarten in Dialogen, Suche, Kopfbereich */
+.purLines { display: flex; flex-direction: column; gap: 0.75rem; }
+.purLine { border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.75rem; padding: 0.5rem 1rem 0.75rem; }
+.purGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(9.5rem, 100%), 1fr)); gap: 0.25rem 1rem; align-items: start; }
+.purCell { min-width: 0; }
+.purCell .sapMInputBase, .purCell .sapMSlt { width: 100%; }
+.purCell > .sapMText { padding-top: 0.5rem; }
+.purWide { grid-column: span 2; }
+.purEditor { padding-bottom: 1rem; }
+.purFind { max-width: 32rem; }
+@media (max-width: 599px) { .purWide { grid-column: 1 / -1; } }

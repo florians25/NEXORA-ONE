@@ -1,0 +1,27 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.stockSuppliers}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Table id="balances" autoPopinMode="true" noDataText="{i18n>pur.noBalance}" items="{path: 'goods>/balances', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.balances}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>pur.place}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>pur.stateLabel}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.batch}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>pur.expiresOn}"/></Column><Column importance="Low"><Text text="{i18n>pur.owner}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem>
+						<ObjectIdentifier title="{goods>name}" text="{goods>code}"/>
+						<ObjectStatus text="{path: 'goods>state', formatter: '.goods.sf.state'}" state="{path: 'goods>state', formatter: '.goods.sf.stateState'}"/>
+						<ObjectNumber number="{path: 'goods>quantity', formatter: '.goods.sf.quantity'}" unit="{goods>/unit}" emphasized="false"/>
+						<Text text="{= ${goods>batch} || '–' }"/>
+						<Text text="{path: 'goods>expiresOn', formatter: '.goods.of.day'}"/>
+						<Text text="{= ${goods>ownerName} || ${i18n>pur.ownStock} }"/>
+						<Button text="{i18n>pur.kind.transfer}" type="Transparent" press=".goods.onTransfer" visible="{= !!${session>/can/stock_write} &amp;&amp; ${goods>state} !== 'reserved' &amp;&amp; !${goods>ownerId} }"/>
+					</ColumnListItem></items>
+				</Table><Table id="suppliers" visible="{= !!${session>/can/purchase_read} }" autoPopinMode="true" noDataText="{i18n>pur.noSuppliers}" items="{path: 'goods>/suppliers', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.suppliers}" level="H3"/><ToolbarSpacer/><Button id="addSupplier" text="{i18n>pur.supplier.add}" press=".goods.onAddSupplier" visible="{= !!${session>/can/purchase_write} }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>pur.supplier}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.unitPrice}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>pur.minimumPack}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>pur.leadDays}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.preferred}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".goods.onSupplier">
+						<ObjectIdentifier title="{goods>Supplier/Name}" text="{goods>SupplierNumber}"/>
+						<Text text="{path: 'goods>Price', formatter: '.goods.sf.price'}"/>
+						<Text text="{path: 'goods>MinimumQuantity', formatter: '.goods.sf.quantity'} / {path: 'goods>PackSize', formatter: '.goods.sf.quantity'}"/>
+						<Text text="{goods>LeadDays}"/>
+						<ObjectStatus text="{= ${goods>Preferred} ? ${i18n>pur.preferred} : '' }" state="Success"/>
+					</ColumnListItem></items>
+				</Table></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

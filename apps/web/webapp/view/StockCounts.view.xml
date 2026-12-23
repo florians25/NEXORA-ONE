@@ -1,0 +1,39 @@
+<mvc:View controllerName="nexora.web.controller.StockCounts" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>pur.nav.counts}" level="H1"/></f:heading>
+				<f:actions><Button id="create" text="{i18n>pur.count.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/stock_write} }"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>pur.noCounts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/StockCounts', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.nav.counts} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" app:key="number"><Text text="{i18n>number}"/></Column>
+					<Column importance="Medium" width="8rem" app:key="day"><Text text="{i18n>pur.countDay}"/></Column>
+					<Column importance="Medium" width="11rem" app:key="progress"><Text text="{i18n>pur.counted}"/></Column>
+					<Column importance="Medium" width="8rem" hAlign="End" app:key="differences"><Text text="{i18n>pur.differences}"/></Column>
+					<Column importance="High" width="9rem" app:key="status"><Text text="{i18n>status}"/></Column>
+					<Column importance="Low" app:key="by"><Text text="{i18n>pur.by}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<ObjectIdentifier title="{Number}" text="{LocationCode} · {LocationName}"/>
+						<Text text="{path: 'CountDay', targetType: 'any', formatter: '.of.day'}"/>
+						<ProgressIndicator percentValue="{= ${Items} > 0 ? 100 * ${Counted} / ${Items} : 0 }" displayValue="{Counted} / {Items}" ariaLabelledBy="tableTitle" width="100%"/>
+						<ObjectNumber number="{path: 'Differences', targetType: 'any', formatter: '.sf.quantity'}" state="{= ${Differences} > 0 ? 'Warning' : 'None' }" emphasized="false"/>
+						<ObjectStatus text="{path: 'Status', formatter: '.sf.countStatus'}" state="{path: 'Status', formatter: '.sf.countState'}"/>
+						<Text text="{CreatedByName}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

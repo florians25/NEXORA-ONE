@@ -1,0 +1,78 @@
+<mvc:View controllerName="nexora.web.controller.PurchaseOrder" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageLayout id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.orders}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.orderStatus'}" state="{path: 'd>/status', formatter: '.sf.orderState'}"/></uxap:content>
+				<uxap:actions>
+					<Button id="submit" text="{i18n>pur.po.submit}" type="Emphasized" press=".onSubmit" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'draft') }"/>
+					<Button id="approve" text="{i18n>pur.po.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/purchase_approve} &amp;&amp; (${d>/status} === 'approval') }"/>
+					<Button id="reject" text="{i18n>pur.po.reject}" press=".onReject" visible="{= !!${session>/can/purchase_approve} &amp;&amp; (${d>/status} === 'approval') }"/>
+					<Button id="place" text="{i18n>pur.po.order}" type="Emphasized" press=".onPlace" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'approved') }"/>
+					<Button id="receive" text="{i18n>pur.receive}" type="Emphasized" press=".onReceive" visible="{= !!${session>/can/stock_write} &amp;&amp; (${d>/status} === 'ordered') }"/>
+					<Button id="confirmation" text="{i18n>pur.po.confirm}" press=".onConfirmation" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"/>
+					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'draft') }"/>
+					<Button id="pdf" text="{i18n>pur.pdf}" icon="sap-icon://pdf-attachment" press=".onPdf"/>
+					<Button id="invoice" text="{i18n>pur.invoice.create}" press=".onInvoice" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered' || ${d>/status} === 'completed') }"/>
+					<Button id="back" text="{i18n>pur.supplierReturn}" press=".onReturn" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/mayReturn} }"/>
+					<Button id="close" text="{i18n>pur.po.closeRest}" press=".onClose" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"/>
+					<Button id="revise" text="{i18n>pur.po.revise}" press=".onRevise" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'approval' || ${d>/status} === 'approved' || ${d>/status} === 'ordered') &amp;&amp; !${d>/receipts/0} }"/>
+					<Button id="cancelOrder" text="{i18n>pur.po.cancel}" type="Transparent" press=".onCancel" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'draft' || ${d>/status} === 'approval' || ${d>/status} === 'approved' || ${d>/status} === 'ordered') &amp;&amp; !${d>/receipts/0} }"/>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<VBox renderType="Bare" class="nxStack purHead"><VBox renderType="Bare" class="nxKpis"><nx:Kpi label="{i18n>pur.netTotal}" value="{path: 'd>/netTotal', formatter: '.of.money'}" hint="{= ${d>/approvalLimit} === null ? '' : ${i18n>pur.limitFrom} + ' ' + ${path: 'd>/approvalLimit', formatter: '.of.money'} }"/><nx:Kpi label="{i18n>pur.receivedShare}" value="{d>/receivedPercent} %" hint="{d>/openItems} {i18n>pur.openItems}" state="{= ${d>/receivedPercent} === 100 ? 'Success' : 'None' }"/><nx:Kpi label="{i18n>pur.expectedOn}" value="{parts: ['d>/nextOn'], formatter: '.of.day'}" hint="{= ${d>/overdue} ? ${i18n>pur.overdue} : ${d>/announcedOn} ? ${i18n>pur.announced} : ${d>/confirmedOn} ? ${i18n>pur.confirmed} : '' }" state="{= ${d>/overdue} ? 'Error' : 'None' }"/></VBox><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>pur.supplier}" text="{d>/supplierName}" active="true" press=".onSupplier"/><ObjectAttribute title="{i18n>pur.orderDate}" text="{path: 'd>/orderDate', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>contact}" text="{d>/contactName}" visible="{= !!${d>/contactName} }"/><ObjectAttribute title="{i18n>paymentTerm}" text="{d>/paymentTerm}" visible="{= !!${d>/paymentTerm} }"/><ObjectAttribute title="{i18n>pur.confirmationNumber}" text="{d>/confirmationNumber}" visible="{= !!${d>/confirmationNumber} }"/><ObjectAttribute title="{i18n>pur.revision}" text="{d>/revision}" visible="{= ${d>/revision} > 1 }"/><ObjectAttribute title="{i18n>pur.approvedBy}" text="{d>/approvedBy} ({path: 'd>/approvalKind', formatter: '.sf.approval'})" visible="{= !!${d>/approvedBy} }"/><ObjectAttribute title="{i18n>pur.by}" text="{d>/createdBy}"/></FlexBox><MessageStrip type="Information" showIcon="true" visible="{= !!${d>/shipPartnerId} }" text="{i18n>pur.directTo}: {d>/shipPartnerName} {d>/shipSiteName} ({d>/salesNumber})"/><MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/cancelReason} }" text="{d>/cancelReason}"/><MessageStrip type="Information" showIcon="true" visible="{= !!${d>/approvalNote} }" text="{i18n>pur.approvalNote}: {d>/approvalNote}"/><MessageStrip type="Information" showIcon="true" visible="{= ${d>/status} === 'approved' }" text="{i18n>pur.po.sendHint}"/></VBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>positions}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" noDataText="{i18n>pur.noLines}" mode="{= ${d>/status} === 'ordered' ? 'MultiSelect' : 'None' }" items="{path: 'd>/items', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>positions}" level="H3"/><ToolbarSpacer/><Button id="closeItems" text="{i18n>pur.po.closeSelected}" type="Transparent" press=".onCloseSelected" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="Low" width="3rem"><Text text="{i18n>pur.pos}"/></Column><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>pur.received}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>pur.openQuantity}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>pur.invoiced}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>pur.unitPrice}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>pur.dates}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>pur.salesOrder}"/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{d>position}"/>
+						<ObjectIdentifier title="{d>name}" text="{= (${d>productNumber} || '') + (${d>supplierNumber} ? ' · ' + ${d>supplierNumber} : '') }"/>
+						<ObjectNumber number="{path: 'd>quantity', formatter: '.sf.quantity'}" unit="{d>unit}" emphasized="false"/>
+						<ObjectNumber number="{path: 'd>received', formatter: '.sf.quantity'}" state="{= ${d>done} ? 'Success' : 'None' }" emphasized="false"/>
+						<Text text="{path: 'd>open', formatter: '.sf.quantity'}"/>
+						<Text text="{path: 'd>invoiced', formatter: '.sf.quantity'}"/>
+						<ObjectIdentifier title="{path: 'd>unitPrice', formatter: '.sf.price'}" text="{d>offer}"/>
+						<Text text="{path: 'd>netAmount', formatter: '.of.money'}"/>
+						<ObjectIdentifier title="{d>dates}" text="{d>closed}"/>
+						<Link text="{d>salesNumber}" press=".onLink" app:type="order" app:id="{d>salesDocumentId}"/>
+					</ColumnListItem></items>
+				</Table></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.receiptsInvoices}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Table id="receipts" autoPopinMode="true" noDataText="{i18n>pur.noReceipts}" items="{path: 'd>/receipts', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.receipts}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.kindLabel}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.deliveredOn}"/></Column><Column importance="Medium"><Text text="{i18n>pur.supplierNote}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="Low"><Text text="{i18n>pur.by}"/></Column></columns>
+					<items><ColumnListItem>
+						<Link text="{d>number}" press=".onLink" app:type="goods_receipt" app:id="{d>id}"/>
+						<Text text="{path: 'd>kind', formatter: '.sf.receiptKind'}"/>
+						<Text text="{path: 'd>deliveredOn', formatter: '.of.day'}"/>
+						<Text text="{= ${d>supplierNote} || '–' }"/>
+						<ObjectStatus text="{= ${d>reversed} ? ${i18n>pur.reversed} : ${d>pending} > 0 ? ${i18n>pur.inspection.pending} : ${i18n>pur.booked} }" state="{= ${d>reversed} ? 'None' : ${d>pending} > 0 ? 'Warning' : 'Success' }"/>
+						<Text text="{d>createdBy}"/>
+					</ColumnListItem></items>
+				</Table><Table id="invoices" autoPopinMode="true" noDataText="{i18n>pur.noInvoices}" items="{path: 'd>/invoices', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.nav.invoices}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="Medium"><Text text="{i18n>pur.supplierInvoiceNumber}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.invoiceDate}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>pur.grossTotal}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem>
+						<Link text="{d>number}" press=".onLink" app:type="supplier_invoice" app:id="{d>id}"/>
+						<Text text="{d>supplierNumber}"/>
+						<Text text="{path: 'd>invoiceDate', formatter: '.of.day'}"/>
+						<Text text="{path: 'd>grossTotal', formatter: '.of.money'}"/>
+						<ObjectStatus text="{path: 'd>status', formatter: '.sf.invoiceStatus'}" state="{path: 'd>status', formatter: '.sf.invoiceState'}"/>
+					</ColumnListItem></items>
+				</Table></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.notes}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1"><Label text="{i18n>pur.noteSupplier}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/><Label text="{i18n>pur.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/></form:SimpleForm></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

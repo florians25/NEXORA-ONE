@@ -1,0 +1,132 @@
+import Button from "sap/m/Button";
+import CheckBox from "sap/m/CheckBox";
+import DatePicker from "sap/m/DatePicker";
+import HBox from "sap/m/HBox";
+import Input from "sap/m/Input";
+import type { Input$SuggestEvent } from "sap/m/Input";
+import Label from "sap/m/Label";
+import Select from "sap/m/Select";
+import Text from "sap/m/Text";
+import TextArea from "sap/m/TextArea";
+import Title from "sap/m/Title";
+import VBox from "sap/m/VBox";
+import type Control from "sap/ui/core/Control";
+import CustomData from "sap/ui/core/CustomData";
+import Item from "sap/ui/core/Item";
+import ListItem from "sap/ui/core/ListItem";
+import type Context from "sap/ui/model/Context";
+import type JSONModel from "sap/ui/model/json/JSONModel";
+import type BaseController from "../controller/BaseController";
+import type { Option, Values } from "../controller/RecordDialog";
+import { request } from "./Api";
+
+export interface LineField {
+	/** Name wie im Rumpf der Schnittstelle: Feldfehler "items/0/quantity" erscheinen am Feld */
+	name: string;
+	/** i18n-Schlüssel */
+	label: string;
+	/** info: nur Anzeige · product: Artikelsuche, Schlüssel in `<name>Id` */
+	type?: "text" | "number" | "area" | "date" | "select" | "check" | "info" | "product";
+	required?: boolean;
+	/** Ausdruck über die Zeile, z. B. "${r>tracking} === 'serial'" */
+	visible?: string;
+	/** feste Auswahl; ohne Angabe liest das Feld `<name>Options` der Zeile */
+	options?: Option[];
+	wide?: boolean;
+	hint?: string;
+	maxLength?: number;
+}
+export interface LinesOptions {
+	/** Eigenschaft im Dialogmodell mit der Liste */
+	path: string;
+	title: string;
+	/** Ausdruck für die Überschrift der Zeile */
+	heading: string;
+	fields: LineField[];
+	add?: { text: string; line: () => Values };
+	removable?: boolean;
+	changed?: (name: string, line: Values, model: JSONModel, path: string) => void | Promise<void>;
+}
+export interface Product { ID: string; Number: string; Name: string; Unit: string; Tracking: string; Available: number }
+
+/**
+ * Bearbeitung von Positionen in einem Dialog. Jede Position ist eine Karte mit beschrifteten Feldern:
+ * das bricht auf dem Telefon um, ohne dass Spalten verrutschen.
+ */
+export default function linesEditor(owner: BaseController, options: LinesOptions): Control {
+	const text = (key: string) => owner.text(key);
+	const root = `r>/${options.path}`;
+	let timer: ReturnType<typeof setTimeout>;
+
+	const cell = (f: LineField, index: number): VBox => {
+		const path = `r>${f.name}`, field = { customData: [new CustomData({ key: "field", value: `${options.path}/${index}/${f.name}` })] };
+		const change = (event: { getSource(): unknown }) => void (async () => {
+			const context = (event.getSource() as Control).getBindingContext("r") as Context;
+			await options.changed?.(f.name, context.getObject() as Values, context.getModel() as JSONModel, context.getPath());
+		})().catch((e: unknown) => owner.showError(e));
+		const control = ((): Control => {
+			switch (f.type) {
+				case "info": return new Text({ text: `{${path}}` });
+				case "area": return new TextArea({ ...field, value: `{${path}}`, rows: 2, growing: true, growingMaxLines: 8, width: "100%", maxLength: f.maxLength ?? 2000, placeholder: f.hint && text(f.hint), change });
+				case "check": return new CheckBox({ ...field, selected: `{${path}}`, text: text(f.label), select: change });
+				case "date": return new DatePicker({ ...field, value: `{${path}}`, valueFormat: "yyyy-MM-dd", displayFormat: "medium", change });
+				case "select": return new Select({ ...field, selectedKey: `{${path}}`, forceSelection: false, width: "100%", change,
+					items: { path: f.options ? `r>/options/${options.path}.${f.name}` : `r>${f.name}Options`, templateShareable: false, length: 1000, template: new Item({ key: "{r>key}", text: "{r>text}" }) } });
+				case "product": return new Input({
+					...field, value: `{${path}}`, selectedKey: `{r>${f.name}Id}`, showSuggestion: true, startSuggestion: 1, filterSuggests: false, maxLength: 200, placeholder: f.hint && text(f.hint), change,
+					suggest: (event: Input$SuggestEvent) => {
+						const input = event.getSource(), term = (event.getParameter("suggestValue") ?? "").trim();
+						clearTimeout(timer);
+						timer = setTimeout(async () => {
+							try {
+								const query = new URLSearchParams({ $select: "ID,Number,Name,Unit,Tracking,Available", $top: "20", $filter: "Active eq true", ...(term ? { $search: term } : {}) }).toString();
+								(input.getModel("r") as JSONModel).setProperty("/products", (await request<{ value: Product[] }>("GET", `/odata/v4/StockProducts?${query}`)).value);
+							} catch (e) { owner.showError(e); }
+						}, 250);
+					},
+					suggestionItems: { path: "r>/products", templateShareable: false, template: new ListItem({ key: "{r>ID}", text: "{r>Name}", additionalText: "{r>Number}" }) }
+				});
+				default: return new Input({ ...field, value: `{${path}}`, maxLength: f.maxLength ?? 200, ...(f.type === "number" ? { textAlign: "End" as const } : {}), placeholder: f.hint && text(f.hint), change });
+			}
+		})();
+		const label = new Label({ text: f.type === "check" ? "" : text(f.label), required: f.required ?? false, ...(f.type === "check" || f.type === "info" ? {} : { labelFor: control }) });
+		const box = new VBox({ renderType: "Bare", items: [label, control], ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) });
+		box.addStyleClass("purCell");
+		if (f.wide) box.addStyleClass("purWide");
+		return box;
+	};
+
+	const list = new VBox({
+		renderType: "Bare",
+		items: {
+			path: root, templateShareable: false,
+			factory: (_id: string, context: Context) => {
+				const index = Number(context.getPath().split("/").pop());
+				const head = new HBox({ renderType: "Bare", alignItems: "Center", justifyContent: "SpaceBetween", items: [
+					new Title({ text: options.heading, level: "H4", titleStyle: "H6", wrapping: true }),
+					...(options.removable ? [new Button({ icon: "sap-icon://delete", type: "Transparent", tooltip: text("pur.removeLine"), press: (event) => {
+						const at = (event.getSource() as Control).getBindingContext("r") as Context, model = at.getModel() as JSONModel;
+						model.setProperty(`/${options.path}`, (model.getProperty(`/${options.path}`) as object[]).filter((x) => x !== at.getObject()));
+					} })] : [])
+				] });
+				const grid = new VBox({ renderType: "Bare", items: options.fields.map((f) => cell(f, index)) });
+				grid.addStyleClass("purGrid");
+				const card = new VBox({ renderType: "Bare", items: [head, grid] });
+				card.addStyleClass("purLine");
+				return card;
+			}
+		}
+	});
+	list.addStyleClass("purLines");
+	const box = new VBox({ renderType: "Bare", items: [
+		new Title({ text: text(options.title), level: "H3", titleStyle: "H5" }), list,
+		...(options.add ? [new Button({ text: options.add.text, icon: "sap-icon://add", press: (event) => {
+			const model = (event.getSource() as Control).getModel("r") as JSONModel;
+			model.setProperty(`/${options.path}`, [...(model.getProperty(`/${options.path}`) as object[]), options.add!.line()]);
+		} })] : [])
+	] });
+	box.addStyleClass("purEditor nxStack sapUiSmallMarginBeginEnd");
+	return box;
+}
+/** Feste Auswahllisten der Positionen für das Dialogmodell */
+export const lineOptions = (path: string, fields: LineField[]) => Object.fromEntries(fields.filter((f) => f.options).map((f) => [`${path}.${f.name}`, f.options]));

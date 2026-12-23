@@ -1,0 +1,60 @@
+<mvc:View controllerName="nexora.web.controller.Receiving" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>pur.nav.receiving}" level="H1"/></f:heading>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack"><Table id="expected" autoPopinMode="true" noDataText="{i18n>pur.noExpected}" items="{path: 'in>/expected', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.expected}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>pur.order}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.expectedOn}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.receivedShare}"/></Column><Column importance="Low" width="7rem" hAlign="End"><Text text="{i18n>pur.openItems}"/></Column><Column importance="High" width="14rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem>
+						<ObjectIdentifier title="{in>number}" text="{in>supplierName}"/>
+						<ObjectStatus text="{path: 'in>expectedOn', formatter: '.of.day'}" state="{= ${in>overdue} ? 'Error' : 'None' }"/>
+						<ProgressIndicator percentValue="{in>receivedPercent}" displayValue="{in>receivedPercent} %" width="100%" ariaLabelledBy="expectedHead"/>
+						<Text text="{in>openItems} / {in>items}"/>
+						<Button text="{i18n>pur.receive}" icon="sap-icon://add-product" press=".onReceive" visible="{= !!${session>/can/stock_write} }"/>
+					</ColumnListItem></items>
+				</Table><core:InvisibleText id="expectedHead" text="{i18n>pur.receivedShare}"/><Table id="inspections" autoPopinMode="true" noDataText="{i18n>pur.noInspections}" visible="{= ${in>/inspections/length} > 0 }" items="{path: 'in>/inspections', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.inspections}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.condition}"/></Column><Column importance="Medium"><Text text="{i18n>pur.remark}"/></Column><Column importance="High" width="17rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem>
+						<ObjectIdentifier title="{in>name}" text="{in>number} · {in>supplierName}"/>
+						<ObjectNumber number="{path: 'in>quantity', formatter: '.sf.quantity'}" unit="{in>unit}" emphasized="false"/>
+						<ObjectStatus text="{path: 'in>condition', formatter: '.sf.condition'}" state="{path: 'in>condition', formatter: '.sf.conditionState'}"/>
+						<Text text="{in>reason}"/>
+						<HBox wrap="Wrap" class="nxActions" justifyContent="End"><Button text="{i18n>pur.inspect.pass}" press=".onInspect" visible="{= !!${session>/can/stock_write} }" app:passed="1"/><Button text="{i18n>pur.inspect.fail}" type="Transparent" press=".onInspect" visible="{= !!${session>/can/stock_write} }" app:passed=""/></HBox>
+					</ColumnListItem></items>
+				</Table><Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>pur.noReceipts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/GoodsReceipts', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.receipts} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" app:key="number"><Text text="{i18n>number}"/></Column>
+					<Column importance="High" app:key="order"><Text text="{i18n>pur.order}"/></Column>
+					<Column importance="Medium" app:key="note"><Text text="{i18n>pur.supplierNote}"/></Column>
+					<Column importance="Medium" width="8rem" app:key="on"><Text text="{i18n>pur.deliveredOn}"/></Column>
+					<Column importance="Low" width="6rem" hAlign="End" app:key="items"><Text text="{i18n>positions}"/></Column>
+					<Column importance="Low" app:key="by" visible="false"><Text text="{i18n>pur.by}"/></Column>
+					<Column importance="High" width="9rem" app:key="status"><Text text="{i18n>status}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<ObjectIdentifier title="{Number}" text="{path: 'Kind', formatter: '.sf.receiptKind'}"/>
+						<ObjectIdentifier title="{OrderNumber}" text="{SupplierName}"/>
+						<Text text="{SupplierNote}"/>
+						<Text text="{path: 'DeliveredOn', targetType: 'any', formatter: '.of.day'}"/>
+						<Text text="{Items}"/>
+						<Text text="{CreatedByName}"/>
+						<ObjectStatus text="{= ${Reversed} ? ${i18n>pur.reversed} : ${Pending} > 0 ? ${i18n>pur.inspection.pending} : ${i18n>pur.booked} }" state="{= ${Reversed} ? 'None' : ${Pending} > 0 ? 'Warning' : 'Success' }"/>
+					</ColumnListItem>
+				</items>
+			</Table></VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

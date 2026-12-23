@@ -1,0 +1,32 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.material}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<OverflowToolbar><Title text="{i18n>pur.material}" level="H3"/><ToolbarSpacer/>
+				<Button id="withdraw" text="{i18n>pur.material.withdraw}" type="Emphasized" press=".material.onWithdraw" visible="{mat>/mayBook}"/><Button id="reserveMaterial" text="{i18n>pur.material.reserve}" press=".material.onReserve" visible="{mat>/mayBook}"/><Button id="requestMaterial" text="{i18n>pur.request.create}" press=".material.onRequest" visible="{mat>/mayBook}"/></OverflowToolbar>
+			<Table id="materialMoves" autoPopinMode="true" noDataText="{i18n>pur.material.none}" class="purTight" items="{path: 'mat>/movements', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.material.booked}" level="H4"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>pur.movement}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Low" width="7rem"><Text text="{i18n>pur.place}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.billingLabel}"/></Column><Column importance="Low" width="10rem"><Text text="{i18n>pur.by}"/></Column><Column importance="High" width="15rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem>
+						<ObjectIdentifier title="{mat>productName}" text="{= ${mat>productNumber} + (${mat>serial} ? ' · SN ' + ${mat>serial} : '') + (${mat>batch} ? ' · ' + ${mat>batch} : '') }"/>
+						<Text text="{path: 'mat>kind', formatter: '.material.sf.kind'}"/>
+						<ObjectNumber number="{path: 'mat>quantity', formatter: '.material.sf.quantity'}" unit="{mat>unit}" emphasized="false"/>
+						<Text text="{mat>location}"/>
+						<ObjectStatus text="{path: 'mat>billing', formatter: '.material.sf.billing'}"/>
+						<ObjectIdentifier title="{mat>createdBy}" text="{path: 'mat>createdAt', formatter: '.formatter.dateTime'}"/>
+						<HBox wrap="Wrap" class="nxActions" justifyContent="End"><Button text="{i18n>pur.material.return}" type="Transparent" press=".material.onReturn" visible="{= !!${mat>/mayBook} &amp;&amp; !!${mat>returnable} }"/><Button text="{i18n>pur.asset.create}" type="Transparent" press=".material.onAsset" visible="{= !!${mat>mayAsset} }"/></HBox>
+					</ColumnListItem></items>
+				</Table>
+			<Table id="materialReserved" autoPopinMode="true" noDataText="{i18n>pur.noReservations}" visible="{= ${mat>/reservations/length} > 0 }" items="{path: 'mat>/reservations', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.reservations}" level="H4"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>pur.place}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="High" width="15rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem>
+						<ObjectIdentifier title="{mat>productName}" text="{= ${mat>serial} || ${mat>productNumber} }"/>
+						<Text text="{mat>location}"/>
+						<ObjectNumber number="{path: 'mat>quantity', formatter: '.material.sf.quantity'}" unit="{mat>unit}" emphasized="false"/>
+						<HBox wrap="Wrap" class="nxActions" justifyContent="End"><Button text="{i18n>pur.material.take}" type="Transparent" press=".material.onTake" visible="{mat>/mayBook}"/><Button text="{i18n>pur.release}" type="Transparent" press=".material.onRelease" visible="{mat>/mayBook}"/></HBox>
+					</ColumnListItem></items>
+				</Table>
+			<Text class="nxMuted" text="{i18n>pur.material.hint}"/>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>
