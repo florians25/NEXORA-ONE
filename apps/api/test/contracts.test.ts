@@ -514,7 +514,7 @@ describe("Auswertung, Warnungen und Rechte", () => {
     const full = ok(await nord.get(`${R}/contracts/analytics`), 200);
     expect(full.margin.contracts.find((m: any) => m.title.startsWith("Managed Services Bäckerei"))).toMatchObject({ cost: "156.00" });
     expect(Number(full.mrr) > 0 && full.arr === (Number(full.mrr) * 12).toFixed(2)).toBe(true);
-    expect(full.margin.planned.some((x: any) => x.planned === "80.00" && x.actual === "52.00" && x.difference === "-28.00")).toBe(true);
+    expect(full.margin.planned.some((x: any) => x.planned === "98.00" && x.actual === "104.00" && x.difference === "6.00")).toBe(true);
     const plain = ok(await tech.get(`${R}/contracts/analytics`), 200);
     expect([plain.margin, plain.unreconciled]).toEqual([null, []]);
     const k = full.margin.contracts[0].id;
@@ -555,9 +555,11 @@ describe("Auswertung, Warnungen und Rechte", () => {
     ok(await post(`cost-allocations/${id}/reverse`, { reason: "Falscher Kunde" }), 204);
     expect(ok(await nord.get(`${R}/cost-allocations/items/${first.items[0]}`), 200).open).toBe("40.00");
     await expect(sys.owner.query("UPDATE cost_allocation SET total = 1 WHERE id = $1", [id])).rejects.toThrow(/final/);
+    const i = await item(k);
+    await activate(k);
     const yearly = await invoice([{ name: "Jahreslizenz", net: "365.00", from: "2025-01-01", to: "2025-12-31" }]);
     await allocate(yearly.items[0]!, [{ partnerId: partner, contractId: k }], { method: "duration", monthly: true });
-    expect(ok(await nord.get(`${R}/cost-allocations/targets`), 200).contracts.find((x: any) => x.id === k)).toMatchObject({ partnerId: partner, items: [] });
+    expect(ok(await nord.get(`${R}/cost-allocations/targets`), 200).contracts.find((x: any) => x.id === k)).toMatchObject({ partnerId: partner, items: [{ id: i, costPlus: false }] });
     const amounts = ok(await nord.get(`${R}/cost-allocations/items/${yearly.items[0]}`), 200).allocations[0].lines.map((l: any) => l.amount);
     expect([amounts.length, amounts[0], amounts[1]]).toEqual([12, "31.00", "28.00"]);
   });

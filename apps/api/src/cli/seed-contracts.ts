@@ -53,7 +53,7 @@ export async function seedContracts(db: Database, p: Principal, partnerIds: stri
 
   const hosting = await create(p, { PartnerID: office, Kind: "hosting", Title: "Hosting und Datensicherung Kanzlei Voss", StartDate: addMonths(addDays(today, 30), -21), BillingFrom: addMonths(first, -5), MinTermMonths: 24, RenewalMonths: 12, NoticeCount: 3, OwnerID: p.userId }, "Contracts");
   const [vps, licenses] = await items(hosting, [
-    { name: "Virtueller Server", proration: "daily", unit: "Server", quantity: "2", unitPrice: "59", plannedCost: "104", supplierId: supplier },
+    { name: "Virtueller Server", proration: "daily", unit: "Server", quantity: "2", unitPrice: "59", plannedCost: "98", supplierId: supplier },
     { name: "Cloud-Speicher nach Verbrauch", proration: "daily", priceModel: "cost_plus", markupPercent: "20" },
     { name: "Datensicherung", proration: "thirtieth", unit: "Monat", unitCode: "MON", intervalMonths: 3, timing: "advance", unitPrice: "147" },
   ]) as [string, string, string];
