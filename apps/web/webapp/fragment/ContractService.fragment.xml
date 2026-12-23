@@ -1,0 +1,23 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageSection id="conService" titleUppercase="false" title="{i18n>con.services}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks><VBox renderType="Bare" class="nxStack">
+		<Table id="coverages" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.coverage.none}" items="{path: 'c>/head/Coverages', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>con.coverageRules}" level="H3"/><ToolbarSpacer/><Button id="addCoverage" text="{i18n>con.coverage.add}" press=".onAddCoverage" visible="{= !!${c>/mayWrite} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>con.activity}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>con.coverage}"/></Column><Column importance="Medium"><Text text="{i18n>con.account}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>con.surcharges}"/></Column></columns>
+			<items><ColumnListItem type="{= ${c>/mayWrite} ? 'Navigation' : 'Inactive' }" press=".onEditCoverage">
+				<Text text="{= ${c>ActivityType/Name} || ${i18n>con.allActivities} }"/><ObjectStatus text="{path: 'c>Mode', formatter: '.cf.coverage'}" state="{path: 'c>Mode', formatter: '.cf.coverageState'}"/><Text text="{= ${c>Account/Name} || '–' }"/><Text text="{= ${c>ChargeSurcharges} ? ${i18n>con.surcharges.extra} : ${i18n>con.surcharges.included} }"/>
+			</ColumnListItem></items>
+		</Table>
+		<Table id="settled" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.settled.none}" growing="true" growingThreshold="10" items="{path: 'c>/settled', templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>con.settled}" level="H3"/></Toolbar></headerToolbar>
+			<columns><Column importance="High" width="8rem"><Text text="{i18n>con.day}"/></Column><Column importance="High"><Text text="{i18n>con.document}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>con.coverage}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>con.consumed}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>con.billed}"/></Column></columns>
+			<items><ColumnListItem>
+				<Text text="{path: 'c>day', formatter: '.cf.day'}"/><Link text="{= ${c>number} || '–' }" press=".onOpenService"/><ObjectStatus text="{path: 'c>state', formatter: '.cf.coverage'}{= ${c>blocked} ? ' · ' + ${c>blockReason} : '' }" state="{= ${c>blocked} ? 'Error' : 'None' }"/>
+				<Text textAlign="End" text="{parts: ['c>consumed', 'c>unit'], formatter: '.cf.amount'}"/><Text textAlign="End" text="{path: 'c>billedAmount', formatter: '.cf.money'}"/>
+			</ColumnListItem></items>
+		</Table>
+		<List id="devices" visible="{= !!${c>/head/Assets} }" noDataText="{i18n>con.devices.none}" items="{path: 'c>/head/Assets', templateShareable: false}" mode="{= ${c>/mayWrite} ? 'Delete' : 'None' }" delete=".onRemoveDevice">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>assets}" level="H3"/><ToolbarSpacer/><Button id="addDevice" text="{i18n>con.device.add}" press=".onAddDevice" visible="{= !!${c>/mayWrite} }"/></OverflowToolbar></headerToolbar>
+			<StandardListItem title="{c>Ci/Name}" description="{c>Ci/Number}" info="{path: 'c>Ci/Type', formatter: '.formatter.ciType'}" type="Navigation" press=".onOpenDevice"/>
+		</List>
+	</VBox></uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

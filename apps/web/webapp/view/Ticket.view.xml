@@ -95,6 +95,7 @@
 						</form:SimpleForm>
 						<Text class="nxMuted" text="{i18n>slaHint}" visible="{= !!${t>/internal} }"/>
 					</VBox>
+					<VBox id="coverageHost" renderType="Bare" class="nxCard" visible="false"/>
 					<VBox id="extras" renderType="Bare" class="nxCard" visible="false"><Title text="{i18n>cat.ticketSection}" level="H2"/></VBox>
 					<VBox renderType="Bare" class="nxCard" visible="{= !!${session>/can/ci_read} }">
 						<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center"><Title text="{i18n>assets}" level="H2"/><Button id="addDevice" icon="sap-icon://add" type="Transparent" tooltip="{i18n>tk.addDevice}" press=".onAddDevice" visible="{= !!${t>/editable} &amp;&amp; !!${session>/can/ci_write} }"/></HBox>

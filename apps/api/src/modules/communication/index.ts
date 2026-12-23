@@ -5,6 +5,8 @@ import type { Database } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { requirePrincipal } from "../auth.ts";
+import { watchContracts } from "../contracts/analytics.ts";
+import { billingJob } from "../contracts/billing.ts";
 import { attachmentRoutes, removeFile, scanAttachment } from "./attachments.ts";
 import { approve, fetchMail, type InboundContext } from "./inbound.ts";
 import { jobRoutes, Worker, type JobHandler } from "./jobs.ts";
@@ -23,6 +25,7 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
     "ticket.created": { tx: onTicketCreated }, "ticket.message": { tx: onTicketMessage }, "ticket.status": { tx: onTicketStatus }, "ticket.assigned": { tx: onTicketAssigned }, "ticket.file": { tx: onTicketFile },
     escalation: { tx: runEscalations }, "mail.send": { run: sendMail }, "mail.fetch": { run: (job, context) => fetchMail(job, { ...context, model }) },
     "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile },
+    "contract.billing": billingJob, "contract.watch": { tx: watchContracts },
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);
 }

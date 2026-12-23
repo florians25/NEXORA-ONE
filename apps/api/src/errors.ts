@@ -92,6 +92,29 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   OPERATION_REUSED: ["Dieser Vorgang wurde bereits mit anderem Inhalt übertragen.", "This operation was already submitted with different content."],
   REPORT_OUTDATED: ["Es gibt eine neuere Version des Leistungsnachweises. Bitte diese ansehen und bestätigen.", "There is a newer version of the service report. Please review and confirm that one."],
   INTERNAL: ["Es ist ein unerwarteter Fehler aufgetreten.", "An unexpected error occurred."],
+  // Verträge und Abrechnung
+  ACCOUNT_OVERDRAWN: ["Das freie Guthaben reicht für diese Buchung nicht aus.", "The free balance is not sufficient for this entry."],
+  ALLOCATION_MISMATCH: ["Die Aufteilung passt nicht zum offenen Betrag der freigegebenen Eingangsrechnung.", "The split does not match the open amount of the approved supplier invoice."],
+  ALLOCATION_DEVIATES: ["Der Betrag weicht deutlich von der Vorlage ab. Bitte begründen Sie die Freigabe.", "The amount differs considerably from the template. Please give a reason for the approval."],
+  NOT_RECHARGEABLE: ["Weiterberechnen ist nur für laufende Positionen nach Ist-Kosten möglich.", "Recharging is only possible for running cost-plus items."],
+  CONTRACT_FINAL: ["Der Eintrag ist abgeschlossen und kann nicht mehr geändert werden.", "The entry is final and can no longer be changed."],
+  CONTRACT_CLOSED: ["Der Vertrag ist beendet oder verworfen.", "The contract has ended or was discarded."],
+  CONTRACT_ACTIVE: ["Nach der Aktivierung ist diese Angabe fest. Bitte ändern Sie Positionen zum Stichtag.", "This detail is fixed after activation. Please change items as of an effective date."],
+  CONTRACT_EMPTY: ["Bitte erfassen Sie zuerst eine Position oder ein Vertragskonto.", "Please add an item or a contract account first."],
+  CONTRACT_CORRECTED: ["Für diese Periode gibt es eine Nachberechnung. Bitte nehmen Sie zuerst diese zurück.", "There is a correction for this period. Please withdraw it first."],
+  PAUSE_OVERLAP: ["In diesem Zeitraum ist der Vertrag bereits pausiert.", "The contract is already paused in this period."],
+  NOTICE_PERIOD: ["Das Enddatum liegt vor dem nächstmöglichen Vertragsende.", "The end date is before the earliest possible end of the contract."],
+  NOT_A_CUSTOMER: ["Der Geschäftspartner ist kein Kunde.", "The business partner is not a customer."],
+  ACCOUNT_UNIT: ["Bitte wählen Sie ein Geldkonto.", "Please choose a money account."],
+  ALREADY_INVOICED: ["Die Leistung steht bereits auf einer Rechnung. Bitte korrigieren Sie zuerst die Rechnung.", "The service is already on an invoice. Please correct the invoice first."],
+  REVERSE_AT_SOURCE: ["Diese Buchung nimmt ihr Ursprung zurück: Zeitfreigabe, Reservierung oder Abrechnungszeile.", "This entry is reversed at its source: time approval, reservation or billing line."],
+  PRICE_MISSING: ["Es ist noch kein Preis hinterlegt. Bitte Preis pflegen und neu berechnen.", "No price is maintained yet. Please add a price and recalculate."],
+  OVERAGE_PRICE_MISSING: ["Am Konto fehlt der Stundenpreis für Mehrverbrauch.", "The account has no hourly price for overuse."],
+  CONSUMER_REVIEW: ["Verbrauchervertrag: Bitte prüfen und bestätigen Sie die Hinweise.", "Consumer contract: please review and confirm the notes."],
+  CONSUMER_BUTTON: ["§ 312k BGB: Bei online abschließbaren Verträgen ist eine Kündigungsschaltfläche nötig.", "Section 312k BGB: contracts that can be concluded online require a cancellation button."],
+  CONSUMER_TERM: ["Die Erstlaufzeit übersteigt zwei Jahre (§ 309 Nr. 9 BGB).", "The initial term exceeds two years (section 309 no. 9 BGB)."],
+  CONSUMER_RENEWAL: ["Eine feste Verlängerung wird nicht angewandt; der Vertrag läuft unbefristet mit höchstens einem Monat Frist weiter (§ 309 Nr. 9 BGB).", "A fixed renewal is not applied; the contract continues indefinitely with at most one month's notice (section 309 no. 9 BGB)."],
+  CONSUMER_NOTICE: ["Die Kündigungsfrist übersteigt einen Monat; angewandt wird ein Monat (§ 309 Nr. 9 BGB).", "The notice period exceeds one month; one month is applied (section 309 no. 9 BGB)."],
 };
 
 export class AppError extends Error {
@@ -141,6 +164,11 @@ export function toAppError(error: unknown): AppError {
     case "NX002": return new AppError(409, "APPOINTMENT_CONFLICT");
     case "NX003": return new AppError(409, "TIME_OVERLAP");
     case "NX004": return new AppError(409, "TIME_IMMUTABLE");
+    // Trigger aus 0013_contracts.sql
+    case "NX131": return new AppError(409, "ACCOUNT_OVERDRAWN");
+    case "NX132": return new AppError(409, "ALLOCATION_MISMATCH");
+    case "NX133": return new AppError(409, "CONTRACT_FINAL");
+    case "NX134": return new AppError(409, "PAUSE_OVERLAP");
     case "42501": return new AppError(403, "FORBIDDEN");
   }
   if (e.statusCode === 429) return new AppError(429, "RATE_LIMITED");

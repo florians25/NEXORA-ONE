@@ -33,6 +33,7 @@
         <NavigationProperty Name="Contacts" Type="Collection(nexora.Contact)"/>
         <NavigationProperty Name="Tickets" Type="Collection(nexora.Ticket)"/>
         <NavigationProperty Name="ServiceOrders" Type="Collection(nexora.ServiceOrder)"/>
+        <NavigationProperty Name="Contracts" Type="Collection(nexora.Contract)"/>
         <NavigationProperty Name="ConfigurationItems" Type="Collection(nexora.ConfigurationItem)"/>
         <NavigationProperty Name="PaymentTerm" Type="nexora.PaymentTerm"/>
       </EntityType>
@@ -469,8 +470,193 @@
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
       </EntityType>
+      <EntityType Name="Contract">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Number" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Kind" Type="Edm.String" Nullable="false" MaxLength="30"/>
+        <Property Name="Title" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="Description" Type="Edm.String" Nullable="false" MaxLength="10000"/>
+        <Property Name="InternalNote" Type="Edm.String" Nullable="false" MaxLength="5000"/>
+        <Property Name="CustomerReference" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="Status" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="StartDate" Type="Edm.Date" Nullable="false"/>
+        <Property Name="EndDate" Type="Edm.Date"/>
+        <Property Name="BillingFrom" Type="Edm.Date" Nullable="false"/>
+        <Property Name="MinTermMonths" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="RenewalMonths" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="NoticeCount" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="NoticeUnit" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="NoticeTo" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="TerminatedOn" Type="Edm.Date"/>
+        <Property Name="EffectiveEnd" Type="Edm.Date"/>
+        <Property Name="Consumer" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="SlaPolicyID" Type="Edm.Guid"/>
+        <Property Name="OwnerID" Type="Edm.Guid"/>
+        <Property Name="DevicesOnly" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Currency" Type="Edm.String" Nullable="false" MaxLength="3"/>
+        <Property Name="MonthlyValue" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="TermEnd" Type="Edm.Date"/>
+        <Property Name="NoticeBy" Type="Edm.Date"/>
+        <Property Name="CreatedByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
+        <NavigationProperty Name="Owner" Type="nexora.Agent"/>
+        <NavigationProperty Name="Assets" Type="Collection(nexora.ContractAsset)"/>
+        <NavigationProperty Name="Coverages" Type="Collection(nexora.ContractCoverage)"/>
+        <NavigationProperty Name="Accounts" Type="Collection(nexora.ContractAccount)"/>
+      </EntityType>
+      <EntityType Name="ContractAsset">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ContractID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="CiID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Contract" Type="nexora.Contract"/>
+        <NavigationProperty Name="Ci" Type="nexora.ConfigurationItem"/>
+      </EntityType>
+      <EntityType Name="ContractCoverage">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ContractID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ActivityTypeID" Type="Edm.Guid"/>
+        <Property Name="Mode" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="AccountID" Type="Edm.Guid"/>
+        <Property Name="ChargeSurcharges" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Contract" Type="nexora.Contract"/>
+        <NavigationProperty Name="ActivityType" Type="nexora.ActivityType"/>
+        <NavigationProperty Name="Account" Type="nexora.ContractAccount"/>
+      </EntityType>
+      <EntityType Name="ContractAccount">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ContractID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="Unit" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="ValidFrom" Type="Edm.Date" Nullable="false"/>
+        <Property Name="ValidTo" Type="Edm.Date"/>
+        <Property Name="PlannedAmount" Type="Edm.Decimal" Precision="15" Scale="2"/>
+        <Property Name="GrantAmount" Type="Edm.Decimal" Precision="15" Scale="2"/>
+        <Property Name="GrantIntervalMonths" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="OverdraftRule" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="OverdraftLimit" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="OveragePrice" Type="Edm.Decimal" Precision="15" Scale="4"/>
+        <Property Name="RolloverRule" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="RolloverLimit" Type="Edm.Decimal" Precision="15" Scale="2"/>
+        <Property Name="RolloverClause" Type="Edm.String" Nullable="false" MaxLength="500"/>
+        <Property Name="LowBalance" Type="Edm.Decimal" Precision="15" Scale="2"/>
+        <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Contract" Type="nexora.Contract"/>
+        <NavigationProperty Name="Entries" Type="Collection(nexora.ContractEntry)"/>
+      </EntityType>
+      <EntityType Name="ContractEntry">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="AccountID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="ContractID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Sequence" Type="Edm.Int64" Nullable="false"/>
+        <Property Name="Type" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="Amount" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="Reserved" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="BalanceAfter" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="ReservedAfter" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="BookedOn" Type="Edm.Date" Nullable="false"/>
+        <Property Name="ServiceFrom" Type="Edm.Date"/>
+        <Property Name="ServiceTo" Type="Edm.Date"/>
+        <Property Name="DocumentType" Type="Edm.String" Nullable="false" MaxLength="40"/>
+        <Property Name="DocumentID" Type="Edm.Guid"/>
+        <Property Name="DocumentLabel" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="Rule" Type="Edm.String" Nullable="false" MaxLength="40"/>
+        <Property Name="Note" Type="Edm.String" Nullable="false" MaxLength="2000"/>
+        <Property Name="OriginID" Type="Edm.Guid"/>
+        <Property Name="ApprovedByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="CreatedByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Account" Type="nexora.ContractAccount"/>
+        <NavigationProperty Name="Contract" Type="nexora.Contract"/>
+      </EntityType>
+      <EntityType Name="HourlyRate">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="Price" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="4"/>
+        <Property Name="ActivityTypeID" Type="Edm.Guid"/>
+        <Property Name="PartnerID" Type="Edm.Guid"/>
+        <Property Name="ContractID" Type="Edm.Guid"/>
+        <Property Name="QualificationID" Type="Edm.Guid"/>
+        <Property Name="ProductID" Type="Edm.Guid"/>
+        <Property Name="ValidFrom" Type="Edm.Date" Nullable="false"/>
+        <Property Name="ValidTo" Type="Edm.Date"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="ActivityType" Type="nexora.ActivityType"/>
+        <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
+        <NavigationProperty Name="Contract" Type="nexora.Contract"/>
+        <NavigationProperty Name="Qualification" Type="nexora.Qualification"/>
+      </EntityType>
+      <EntityType Name="SurchargeRule">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="Kind" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="Percent" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="FromTime" Type="Edm.String" MaxLength="5"/>
+        <Property Name="ToTime" Type="Edm.String" MaxLength="5"/>
+        <Property Name="ValidFrom" Type="Edm.Date" Nullable="false"/>
+        <Property Name="ValidTo" Type="Edm.Date"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+      </EntityType>
+      <EntityType Name="PositionPrice">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Kind" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="PartnerID" Type="Edm.Guid"/>
+        <Property Name="ContractID" Type="Edm.Guid"/>
+        <Property Name="Mode" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="UnitPrice" Type="Edm.Decimal" Precision="15" Scale="4"/>
+        <Property Name="MarkupPercent" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="ValidFrom" Type="Edm.Date" Nullable="false"/>
+        <Property Name="ValidTo" Type="Edm.Date"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
+        <NavigationProperty Name="Contract" Type="nexora.Contract"/>
+      </EntityType>
+      <EntityType Name="BillingRun">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Number" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="AsOf" Type="Edm.Date" Nullable="false"/>
+        <Property Name="PartnerID" Type="Edm.Guid"/>
+        <Property Name="ContractID" Type="Edm.Guid"/>
+        <Property Name="Status" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="LineCount" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="InvoiceTotal" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="AccountTotal" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="ApprovedByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="ApprovedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="StartedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="FinishedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="Message" Type="Edm.String" Nullable="false" MaxLength="1000"/>
+        <Property Name="CreatedByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
+        <NavigationProperty Name="Contract" Type="nexora.Contract"/>
+      </EntityType>
       <EntityContainer Name="Container">
-        <EntitySet Name="BusinessPartners" EntityType="nexora.BusinessPartner"><NavigationPropertyBinding Path="Sites" Target="Sites"/><NavigationPropertyBinding Path="Contacts" Target="Contacts"/><NavigationPropertyBinding Path="Tickets" Target="Tickets"/><NavigationPropertyBinding Path="ServiceOrders" Target="ServiceOrders"/><NavigationPropertyBinding Path="ConfigurationItems" Target="ConfigurationItems"/><NavigationPropertyBinding Path="PaymentTerm" Target="PaymentTerms"/></EntitySet>
+        <EntitySet Name="BusinessPartners" EntityType="nexora.BusinessPartner"><NavigationPropertyBinding Path="Sites" Target="Sites"/><NavigationPropertyBinding Path="Contacts" Target="Contacts"/><NavigationPropertyBinding Path="Tickets" Target="Tickets"/><NavigationPropertyBinding Path="ServiceOrders" Target="ServiceOrders"/><NavigationPropertyBinding Path="Contracts" Target="Contracts"/><NavigationPropertyBinding Path="ConfigurationItems" Target="ConfigurationItems"/><NavigationPropertyBinding Path="PaymentTerm" Target="PaymentTerms"/></EntitySet>
         <EntitySet Name="Sites" EntityType="nexora.Site"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/></EntitySet>
         <EntitySet Name="Contacts" EntityType="nexora.Contact"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/></EntitySet>
         <EntitySet Name="PaymentTerms" EntityType="nexora.PaymentTerm"></EntitySet>
@@ -502,6 +688,15 @@
         <EntitySet Name="WorkSchedules" EntityType="nexora.WorkSchedule"><NavigationPropertyBinding Path="User" Target="Agents"/></EntitySet>
         <EntitySet Name="Absences" EntityType="nexora.Absence"><NavigationPropertyBinding Path="User" Target="Agents"/></EntitySet>
         <EntitySet Name="TimeSettings" EntityType="nexora.TimeSetting"></EntitySet>
+        <EntitySet Name="Contracts" EntityType="nexora.Contract"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Owner" Target="Agents"/><NavigationPropertyBinding Path="Assets" Target="ContractAssets"/><NavigationPropertyBinding Path="Coverages" Target="ContractCoverages"/><NavigationPropertyBinding Path="Accounts" Target="ContractAccounts"/></EntitySet>
+        <EntitySet Name="ContractAssets" EntityType="nexora.ContractAsset"><NavigationPropertyBinding Path="Contract" Target="Contracts"/><NavigationPropertyBinding Path="Ci" Target="ConfigurationItems"/></EntitySet>
+        <EntitySet Name="ContractCoverages" EntityType="nexora.ContractCoverage"><NavigationPropertyBinding Path="Contract" Target="Contracts"/><NavigationPropertyBinding Path="ActivityType" Target="ActivityTypes"/><NavigationPropertyBinding Path="Account" Target="ContractAccounts"/></EntitySet>
+        <EntitySet Name="ContractAccounts" EntityType="nexora.ContractAccount"><NavigationPropertyBinding Path="Contract" Target="Contracts"/><NavigationPropertyBinding Path="Entries" Target="ContractEntries"/></EntitySet>
+        <EntitySet Name="ContractEntries" EntityType="nexora.ContractEntry"><NavigationPropertyBinding Path="Account" Target="ContractAccounts"/><NavigationPropertyBinding Path="Contract" Target="Contracts"/></EntitySet>
+        <EntitySet Name="HourlyRates" EntityType="nexora.HourlyRate"><NavigationPropertyBinding Path="ActivityType" Target="ActivityTypes"/><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Contract" Target="Contracts"/><NavigationPropertyBinding Path="Qualification" Target="Qualifications"/></EntitySet>
+        <EntitySet Name="SurchargeRules" EntityType="nexora.SurchargeRule"></EntitySet>
+        <EntitySet Name="PositionPrices" EntityType="nexora.PositionPrice"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Contract" Target="Contracts"/></EntitySet>
+        <EntitySet Name="BillingRuns" EntityType="nexora.BillingRun"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Contract" Target="Contracts"/></EntitySet>
       </EntityContainer>
       <Annotations Target="nexora.BusinessPartner/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.BusinessPartner/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -684,6 +879,83 @@
       <Annotations Target="nexora.TimeSetting/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.TimeSetting/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.TimeSetting/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/PartnerID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/Status"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/TerminatedOn"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/EffectiveEnd"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/Currency"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/MonthlyValue"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/TermEnd"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/NoticeBy"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/CreatedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractAsset/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractAsset/ContractID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractAsset/PartnerID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractAsset/CiID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractAsset/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractCoverage/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractCoverage/ContractID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractCoverage/PartnerID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractCoverage/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractCoverage/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractAccount/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractAccount/ContractID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractAccount/PartnerID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractAccount/Unit"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractAccount/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractAccount/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/AccountID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/ContractID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/PartnerID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/Sequence"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/Type"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/Amount"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/Reserved"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/BalanceAfter"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/ReservedAfter"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/BookedOn"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/ServiceFrom"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/ServiceTo"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/DocumentType"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/DocumentID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/DocumentLabel"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/Rule"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/Note"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/OriginID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/ApprovedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/CreatedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ContractEntry/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.HourlyRate/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.HourlyRate/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.HourlyRate/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.SurchargeRule/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.SurchargeRule/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.SurchargeRule/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.PositionPrice/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.PositionPrice/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.PositionPrice/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/AsOf"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/PartnerID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/ContractID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/Status"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/LineCount"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/InvoiceTotal"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/AccountTotal"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/ApprovedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/ApprovedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/StartedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/FinishedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/Message"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/CreatedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BillingRun/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
     </Schema>
   </edmx:DataServices>
 </edmx:Edmx>

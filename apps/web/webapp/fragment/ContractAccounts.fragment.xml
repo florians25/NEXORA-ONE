@@ -1,0 +1,43 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageSection id="conAccounts" titleUppercase="false" title="{i18n>con.accounts}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks><VBox renderType="Bare" class="nxStack">
+		<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>con.accounts}" level="H3"/><Button id="addAccount" text="{i18n>con.account.add}" press=".onAddAccount" visible="{= !!${c>/mayWrite} }"/></HBox>
+		<Text class="nxMuted" text="{i18n>con.account.none}" visible="{= !${c>/accounts/length} }"/>
+		<FlexBox renderType="Bare" class="nxCards" visible="{= ${c>/accounts/length} > 0 }" items="{path: 'c>/accounts', templateShareable: false}">
+			<VBox renderType="Bare" class="nxCard nxStack">
+				<HBox renderType="Bare" class="nxCardHead"><Title text="{c>name}" level="H4" wrapping="true"/><Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>con.actions}" ariaHasPopup="Menu" press=".onAccountMenu" visible="{= !!${c>/mayWrite} || !!${c>/mayBill} }"/></HBox>
+				<HBox renderType="Bare" class="nxKpis">
+					<nx:Kpi label="{i18n>con.free}" value="{parts: ['c>free', 'c>unit'], formatter: '.cf.amount'}" state="{= ${c>low} ? 'Warning' : 'None' }" hint="{= ${c>low} ? ${i18n>con.lowBalance} : '' }"/>
+					<nx:Kpi label="{i18n>con.consumed}" value="{parts: ['c>consumed', 'c>unit'], formatter: '.cf.amount'}"/>
+				</HBox>
+				<Text text="{i18n>con.reserved}: {parts: ['c>reserved', 'c>unit'], formatter: '.cf.amount'}" visible="{= ${c>reserved} > 0 }"/>
+				<Text text="{i18n>con.planned}: {parts: ['c>plannedAmount', 'c>unit'], formatter: '.cf.amount'} · {i18n>con.outstanding}: {parts: ['c>outstanding', 'c>unit'], formatter: '.cf.amount'}" visible="{= !!${c>plannedAmount} }"/>
+				<Text text="{i18n>con.grant}: {parts: ['c>grantAmount', 'c>unit'], formatter: '.cf.amount'} · {path: 'c>grantIntervalMonths', formatter: '.cf.interval'}" visible="{= !!${c>grantAmount} }"/>
+				<Text class="nxMuted" text="{path: 'c>overdraftRule', formatter: '.cf.overdraft'} · {path: 'c>rolloverRule', formatter: '.cf.rollover'}{= ${c>rolloverClause} ? ' (' + ${c>rolloverClause} + ')' : '' }"/>
+				<Text class="nxMuted" text="{parts: ['c>validFrom', 'c>validTo'], formatter: '.cf.range'}"/>
+			</VBox>
+		</FlexBox>
+		<Table id="bookings" contextualWidth="Auto" autoPopinMode="true" visible="{= ${c>/bookings/length} > 0 }" growing="true" growingThreshold="10" items="{path: 'c>/bookings', templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>con.bookings}" level="H3"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>con.document}"/></Column><Column importance="Medium"><Text text="{i18n>con.account}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="13rem" hAlign="End" visible="{= !!${c>/mayBill} }"><core:InvisibleText text="{i18n>con.actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle">
+				<ObjectIdentifier title="{c>documentLabel}" text="{path: 'c>type', formatter: '.cf.entryType'} · {path: 'c>bookedOn', formatter: '.cf.day'} · {c>createdByName}"/>
+				<Text text="{c>accountName}"/>
+				<ObjectNumber number="{parts: ['c>amount', 'c>unit'], formatter: '.cf.signed'}" state="{path: 'c>amount', formatter: '.cf.amountState'}" emphasized="false"/>
+				<ObjectStatus text="{path: 'c>status', formatter: '.cf.bookingStatus'}" state="{path: 'c>status', formatter: '.cf.bookingState'}"/>
+				<HBox renderType="Bare" class="nxActions" justifyContent="End"><Button text="{i18n>con.approve}" press=".onApproveBooking" visible="{= ${c>status} === 'pending' }"/><Button text="{i18n>con.reject}" type="Transparent" press=".onRejectBooking" visible="{= ${c>status} === 'pending' }"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+		<Table id="journal" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.journal.none}" visible="{= ${c>/accounts/length} > 0 }" growing="true" growingThreshold="15" items="{path: 'j>/value', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>con.journal}" level="H3"/><ToolbarSpacer/><Label text="{i18n>con.account}" labelFor="journalAccount"/><Select id="journalAccount" selectedKey="{j>/account}" change=".onJournal" items="{path: 'c>/accounts', templateShareable: false}"><core:Item key="{c>id}" text="{c>name}"/></Select></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High" width="8rem"><Text text="{i18n>con.day}"/></Column><Column importance="High" autoPopinWidth="14"><Text text="{i18n>con.movement}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>con.document}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>con.balance}"/></Column><Column popinDisplay="WithoutHeader" importance="Low" width="3.5rem" visible="{= !!${c>/mayBill} }"><core:InvisibleText text="{i18n>con.actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle">
+				<Text text="{path: 'j>BookedOn', formatter: '.cf.day'}"/>
+				<VBox renderType="Bare"><Text text="{path: 'j>Type', formatter: '.cf.entryType'} · {path: 'j>Rule', formatter: '.cf.rule'}"/><Text class="nxMuted" text="{parts: ['j>none', 'j>Note', 'j>ServiceFrom', 'j>ServiceTo'], formatter: '.cf.entryNote'}" visible="{= !!${j>Note} || !!${j>ServiceFrom} }"/><Text class="nxMuted" text="{= ${j>ApprovedByName} ? ${i18n>con.approvedBy} + ' ' + ${j>ApprovedByName} : ${j>CreatedByName} }"/></VBox>
+				<VBox renderType="Bare"><Link text="{j>DocumentLabel}" press=".onOpenDocument" visible="{= ${j>DocumentType} === 'service_order' || ${j>DocumentType} === 'ticket' }" wrapping="true"/><Text text="{j>DocumentLabel}" visible="{= ${j>DocumentType} !== 'service_order' &amp;&amp; ${j>DocumentType} !== 'ticket' }"/></VBox>
+				<ObjectNumber number="{parts: ['j>shown', 'j>/unit'], formatter: '.cf.signed'}" state="{path: 'j>shown', formatter: '.cf.amountState'}" emphasized="false"/>
+				<Text textAlign="End" text="{parts: ['j>BalanceAfter', 'j>/unit'], formatter: '.cf.amount'}"/>
+				<Button icon="sap-icon://undo" type="Transparent" tooltip="{i18n>con.reverse}" press=".onReverseEntry" visible="{j>reversible}"/>
+			</ColumnListItem></items>
+		</Table>
+	</VBox></uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

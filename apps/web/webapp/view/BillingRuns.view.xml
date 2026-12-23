@@ -1,0 +1,38 @@
+<mvc:View controllerName="nexora.web.controller.BillingRuns" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>con.runs}" level="H1"/></f:heading>
+			<f:actions><Button id="create" text="{i18n>con.run.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/billing_run} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<Text class="nxMuted" text="{i18n>con.runs.hint}"/>
+				<VBox renderType="Bare">
+					<OverflowToolbar id="toolbar" design="Transparent"><Title id="tableTitle" text="{i18n>con.runs} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar>
+					<Table id="table" growing="true" growingThreshold="30" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.runs.none}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+						items="{path: '/BillingRuns', suspended: true, parameters: {$count: true, $expand: 'Partner($select=Name),Contract($select=Number)'}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+						<columns>
+							<Column importance="High" width="8rem"><Text text="{i18n>number}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>con.run.asOf}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column>
+							<Column importance="Medium"><Text text="{i18n>con.run.scope}"/></Column><Column importance="Low" width="5rem" hAlign="End"><Text text="{i18n>con.run.count}"/></Column><Column importance="Medium" width="8.5rem" hAlign="End"><Text text="{i18n>con.run.invoice}"/></Column><Column importance="Medium" width="8.5rem" hAlign="End"><Text text="{i18n>con.run.account}"/></Column>
+						</columns>
+						<items><ColumnListItem type="Navigation" press=".onOpen">
+							<Text text="{Number}"/><Text text="{path: 'AsOf', targetType: 'any', formatter: '.cf.day'}"/><ObjectStatus text="{path: 'Status', formatter: '.cf.runStatus'}" state="{path: 'Status', formatter: '.cf.runState'}"/>
+							<Text text="{parts: ['Contract/Number', 'Partner/Name'], formatter: '.cf.scope'}"/><Text textAlign="End" text="{LineCount}"/><Text textAlign="End" text="{path: 'InvoiceTotal', targetType: 'any', formatter: '.cf.money'}"/><Text textAlign="End" text="{path: 'AccountTotal', targetType: 'any', formatter: '.cf.money'}"/>
+						</ColumnListItem></items>
+					</Table>
+				</VBox>
+				<Table id="open" visible="{= !!${session>/can/billing_run} }" mode="MultiSelect" selectionChange=".onSelection" growing="true" growingThreshold="20" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.clear.none}" items="{path: 'open>/value', templateShareable: false}">
+					<headerToolbar><OverflowToolbar>
+						<Title text="{i18n>con.clear}" level="H2"/><ToolbarSpacer/>
+						<Button text="{i18n>con.clear.reprice}" press=".onResolve" app:action="reprice" enabled="{= ${open>/selected} > 0 }"/><Button text="{i18n>con.clear.bill}" press=".onResolve" app:action="bill" enabled="{= ${open>/selected} > 0 }"/><Button text="{i18n>con.clear.waive}" press=".onResolve" app:action="waive" enabled="{= ${open>/selected} > 0 }"/>
+					</OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="8rem"><Text text="{i18n>con.day}"/></Column><Column importance="High"><Text text="{i18n>customer}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>con.document}"/></Column><Column importance="High"><Text text="{i18n>con.clear.reason}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{path: 'open>day', formatter: '.cf.day'}"/><Text text="{open>partner}"/><Link text="{= ${open>number} || '–' }" press=".onOpenService"/><Text text="{open>reason}"/><Text textAlign="End" text="{path: 'open>amount', formatter: '.cf.money'}"/>
+					</ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -21,7 +21,8 @@ function show(value: unknown, c: Controller): string {
 
 /** Spalten mit technischen Codes und die Textpräfixe, unter denen ihre Bedeutung steht. */
 const CODES: Record<string, string[]> = {
-	status: ["status.", "ticketStatus.", "order.status.", "appt.status.", "time.status."], kind: ["kind.", "pos.kind.", "time.kind.", "fs.absence."], type: ["ticketType.", "ciType.", "order.type."], wait_reason: ["waitReason."], approval: ["approval."],
+	rollover_rule: ["con.rollover."], overdraft_rule: ["con.overdraft."], mode: ["con.coverage.", "con.priceMode."], method: ["con.method."], proration: ["con.proration."], timing: ["con.timing."], settlement: ["con.settlement."], terminated_by: ["con.by."],
+	status: ["status.", "ticketStatus.", "order.status.", "appt.status.", "time.status.", "con.status.", "con.run.", "con.booking.", "con.allocation."], kind: ["kind.", "pos.kind.", "time.kind.", "fs.absence.", "con.kind."], type: ["con.entry.", "ticketType.", "ciType.", "order.type."], wait_reason: ["waitReason."], approval: ["approval."],
 	customer_state: ["appt.customer."], state: ["item.state."], interval_unit: ["fs.unit."], rounding_mode: ["fs.mode."], channel: ["report.channel."],
 	target: ["slaTarget."], priority: ["priority."], impact: ["impact."], urgency: ["urgency."], criticality: ["criticality."]
 };

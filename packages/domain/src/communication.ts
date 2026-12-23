@@ -13,6 +13,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "ticket_note", external: false, app: true, email: false, mailable: false },
   { key: "ticket_file", external: true, app: true, email: false, mailable: false },
   { key: "mail_review", external: false, app: true, email: false, mailable: false },
+  { key: "contract_alert", external: false, app: true, email: false, mailable: false },
 ];
 
 export const ESCALATION_RECIPIENTS = ["assignee", "team", "owner"] as const;
