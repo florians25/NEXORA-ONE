@@ -255,3 +255,9 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .purFind { max-width: 32rem; }
 @media (max-width: 599px) { .purWide { grid-column: 1 / -1; } }
 .purLinks .sapMLnk { display: inline-block; min-height: 1.5rem; line-height: 1.5rem; }
+/* Werkstatt und Wartung: Fortschritt, Tafel, große Ziele am Tablet */
+.repProgress { max-width: 40rem; width: 100%; }
+.repActions { gap: 0.25rem; }
+.repBoard > .nxBoardColumn { min-width: 15rem; }
+.repCard .nxCardBody { gap: 0.25rem; }
+@media (max-width: 800px) { .repCalendar.sapMSPC { display: none; } }

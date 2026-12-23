@@ -18,6 +18,7 @@ export const AREAS: Area[] = [
 	{ key: "catalog", icon: "cart", hash: "#/catalog", permission: "catalog.read", routes: ["catalog", "service"] },
 	{ key: "knowledge", icon: "sys-help", hash: "#/knowledge", permission: "knowledge.read", routes: ["knowledge", "article"] },
 	{ key: "visits", icon: "appointment-2", hash: "#/visits", permission: "order.read", routes: ["visits", "visit"] },
+	{ key: "repairs", icon: "wrench", hash: "#/repairs", permission: "repair.read", routes: ["repairs", "repair"] },
 	{ key: "devices", icon: "it-host", hash: "#/devices", permission: "ci.read", routes: ["devices", "device"] },
 	{ key: "company", icon: "building", hash: "#/company", permission: "partner.read", routes: ["company"] },
 	{ key: "users", icon: "group", hash: "#/users", role: "customer_admin", routes: ["users"] }
@@ -29,5 +30,6 @@ export const WAITING: Record<string, { icon: string; route: string }> = {
 	approval: { icon: "approvals", route: "ticket" },
 	confirm: { icon: "accept", route: "ticket" },
 	appointment: { icon: "appointment-2", route: "visit" },
-	report: { icon: "signature", route: "visit" }
+	report: { icon: "signature", route: "visit" },
+	repair: { icon: "wrench", route: "repair" }
 };

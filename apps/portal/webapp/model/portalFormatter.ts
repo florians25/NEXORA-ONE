@@ -39,6 +39,14 @@ export default {
 	},
 	appointmentState: (status: string | null, customerState: string | null) =>
 		(status !== "planned" ? ValueState.None : customerState === "confirmed" ? ValueState.Success : customerState === "proposed" ? ValueState.Information : ValueState.Warning),
+	repairStatus(this: Owner, status: string | null) { return lookup(this, "por.repairStatus.", status); },
+	repairState: (status: string | null) => (status === "waiting_approval" ? ValueState.Warning : status === "ready" || status === "handed_over" || status === "closed" ? ValueState.Success : status === "cancelled" ? ValueState.None : ValueState.Information),
+	repairOutcome(this: Owner, outcome: string | null) { return lookup(this, "por.repairOutcome.", outcome); },
+	repairBackup(this: Owner, duty: string | null) { return lookup(this, "por.repairBackup.", duty); },
+	erasure(this: Owner, action: string | null) { return lookup(this, "por.erasure.", action); },
+	erasureStatus(this: Owner, status: string | null) { return lookup(this, "por.erasureStatus.", status); },
+	money: (amount: string | null) => (amount ? `${NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 }).format(amount as unknown as number)} €` : ""),
+	quantity: (amount: string | null) => (amount ? NumberFormat.getFloatInstance({ maxFractionDigits: 3 }).format(amount as unknown as number) : ""),
 	/** Preis und Hinweis; der Betrag kommt als Zeichenkette und wird nur dargestellt */
 	price(this: Owner, price: string | null, note: string | null) {
 		const amount = price ? NumberFormat.getCurrencyInstance({ currencyCode: false } as object).format(price as unknown as number, "EUR") : "";

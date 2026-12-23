@@ -131,6 +131,16 @@
           "target": "company"
         },
         {
+          "name": "repairs",
+          "pattern": "repairs",
+          "target": "repairs"
+        },
+        {
+          "name": "repair",
+          "pattern": "repairs/{id}",
+          "target": "repair"
+        },
+        {
           "name": "visits",
           "pattern": "visits",
           "target": "visits"
@@ -235,6 +245,18 @@
         "company": {
           "id": "company",
           "name": "Company",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "repairs": {
+          "id": "repairs",
+          "name": "Repairs",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "repair": {
+          "id": "repair",
+          "name": "Repair",
           "parent": "main",
           "controlId": "pages"
         },

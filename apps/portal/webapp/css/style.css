@@ -158,3 +158,6 @@ html.sapUiTheme-sap_fiori_3 .sapMLIBHoverable:not(.sapMLIBSelected):hover { back
 .porFaq .sapMPanelHdr { white-space: normal; height: auto; }
 /* Das Theme erreicht beim Überfahren der gewählten Schaltfläche nur 4,48:1 */
 html.sap-desktop .sapMSegB .sapMSegBBtn.sapMSegBBtnFocusable.sapMSegBBtnSel:hover .sapMSegBBtnInner { background: var(--sapButton_Selected_Background); }
+
+/* Reparaturen */
+.porRepairLine { gap: 1rem; padding: .5rem 0; width: 100%; }

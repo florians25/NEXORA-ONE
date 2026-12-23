@@ -1,0 +1,24 @@
+<mvc:View controllerName="nexora.portal.controller.Repairs" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core">
+	<Page showHeader="false" backgroundDesign="Transparent">
+		<VBox renderType="Bare" class="porPage">
+			<core:Fragment fragmentName="nexora.portal.fragment.States" type="XML"/>
+			<VBox renderType="Bare" class="porStack" visible="{= ${m>/state} === 'ready' }">
+				<Title text="{i18n>por.title.repairs}" level="H1" titleStyle="H2"/>
+				<VBox renderType="Bare" class="porCard"><Title id="openTitle" text="{i18n>por.repairsOpen}" level="H2" titleStyle="H4"/>
+					<List id="open" items="{path: 'm>/open', templateShareable: false}" ariaLabelledBy="openTitle" noDataText="{i18n>por.noRepairs}" showSeparators="Inner"><CustomListItem type="Navigation" press=".onOpen"><VBox renderType="Bare" class="porRowText">
+						<Text text="{m>device}" class="porStrong"/>
+						<HBox renderType="Bare" wrap="Wrap" class="porMeta"><ObjectStatus text="{path: 'm>status', formatter: '.fmt.repairStatus'}" state="{path: 'm>status', formatter: '.fmt.repairState'}" inverted="true"/><Text text="{m>number}" class="porMuted"/><Text text="{i18n>por.repair.promised} {path: 'm>promisedOn', formatter: '.fmt.day'}" class="porMuted" visible="{= !!${m>promisedOn} &amp;&amp; !${m>finishedAt} }"/></HBox>
+						<ObjectStatus text="{i18n>por.repair.waiting}" icon="sap-icon://alert" state="Warning" visible="{= !!${m>waiting} }"/>
+					</VBox></CustomListItem></List>
+				</VBox>
+				<VBox renderType="Bare" class="porCard" visible="{= ${m>/done}.length > 0 }"><Title id="doneTitle" text="{i18n>por.repairsDone}" level="H2" titleStyle="H4"/>
+					<List id="done" items="{path: 'm>/done', templateShareable: false}" ariaLabelledBy="doneTitle" noDataText="{i18n>por.noRepairs}" showSeparators="Inner"><CustomListItem type="Navigation" press=".onOpen"><VBox renderType="Bare" class="porRowText">
+						<Text text="{m>device}" class="porStrong"/>
+						<HBox renderType="Bare" wrap="Wrap" class="porMeta"><ObjectStatus text="{path: 'm>status', formatter: '.fmt.repairStatus'}" state="{path: 'm>status', formatter: '.fmt.repairState'}" inverted="true"/><Text text="{m>number}" class="porMuted"/><Text text="{i18n>por.repair.promised} {path: 'm>promisedOn', formatter: '.fmt.day'}" class="porMuted" visible="{= !!${m>promisedOn} &amp;&amp; !${m>finishedAt} }"/></HBox>
+						<ObjectStatus text="{i18n>por.repair.waiting}" icon="sap-icon://alert" state="Warning" visible="{= !!${m>waiting} }"/>
+					</VBox></CustomListItem></List>
+				</VBox>
+			</VBox>
+		</VBox>
+	</Page>
+</mvc:View>
