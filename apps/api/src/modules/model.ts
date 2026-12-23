@@ -1,26 +1,8 @@
 import { normalizeVatId, validateContact, validatePartner, validateSite } from "@nexora/domain";
 import type { Client } from "../db.ts";
-import { AppError } from "../errors.ts";
-import type { EdmType, Model, Property, Row } from "../odata/edm.ts";
-
-const prop = (column: string, type: EdmType, more: Partial<Property> = {}): Property => ({ column, type, ...more });
-const text = (column: string, maxLength: number, more: Partial<Property> = {}) => prop(column, "Edm.String", { maxLength, ...more });
-const flag = (column: string) => prop(column, "Edm.Boolean");
-const id = { ID: prop("id", "Edm.Guid", { computed: true }) };
-const stamps = {
-  CreatedAt: prop("created_at", "Edm.DateTimeOffset", { computed: true }),
-  UpdatedAt: prop("updated_at", "Edm.DateTimeOffset", { computed: true }),
-};
-
-/** Vergibt transaktional die nächste Nummer; die Zeilensperre verhindert Dubletten. */
-export async function nextNumber(c: Client, object: string): Promise<string> {
-  const { rows } = await c.query(
-    "UPDATE number_range SET next_value = next_value + 1 WHERE object = $1 AND next_value <= max_value RETURNING prefix || (next_value - 1) AS number", [object]);
-  if (!rows[0]) throw new AppError(409, "NUMBER_RANGE_EXHAUSTED");
-  return rows[0].number;
-}
-
-const defaults = (next: Row, values: Row) => { for (const [k, v] of Object.entries(values)) next[k] ??= v; };
+import type { Model, Row } from "../odata/edm.ts";
+import { defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
+import { serviceDesk } from "./tickets.ts";
 
 /** Höchstens ein Haupteintrag je Partner: der neue löst den bisherigen ab. */
 async function replacePrimary(c: Client, table: "site" | "contact", next: Row, before: Row | null) {
@@ -58,12 +40,14 @@ export const model: Model = {
       BuyerReference: text("buyer_reference", 100, { nullable: true }),
       PaymentTermID: prop("payment_term_id", "Edm.Guid", { nullable: true, permission: "partner.internal" }),
       Status: text("status", 10),
+      SlaPolicyID: prop("sla_policy_id", "Edm.Guid", { nullable: true, permission: "partner.internal" }),
       InternalNote: text("internal_note", 5000, { permission: "partner.internal" }),
       ...stamps,
     },
     navigations: {
       Sites: { target: "Sites", collection: true, local: "ID", remote: "PartnerID" },
       Contacts: { target: "Contacts", collection: true, local: "ID", remote: "PartnerID" },
+      Tickets: { target: "Tickets", collection: true, local: "ID", remote: "PartnerID" },
       PaymentTerm: { target: "PaymentTerms", collection: false, local: "PaymentTermID", remote: "ID" },
     },
     async prepare(c, _p, next, before) {
@@ -186,4 +170,5 @@ export const model: Model = {
     },
     navigations: {},
   },
+  ...serviceDesk,
 };

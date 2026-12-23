@@ -40,6 +40,8 @@ export interface EntitySet {
   defaultOrder: string;
   /** Vervollständigt und prüft Daten vor dem Schreiben. `before` ist null beim Anlegen. */
   prepare?: (c: Client, p: Principal, next: Row, before: Row | null) => Promise<Issue[]> | Issue[];
+  /** Folgeschritte in derselben Transaktion, nachdem der Eintrag `id` geschrieben wurde. */
+  after?: (c: Client, p: Principal, id: string, next: Row, before: Row | null) => Promise<void>;
 }
 
 export type Row = Record<string, unknown>;

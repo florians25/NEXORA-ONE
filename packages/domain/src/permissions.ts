@@ -7,6 +7,11 @@ export const PERMISSIONS = [
   "tenant.write",
   "user.manage",
   "audit.read",
+  "ticket.read",
+  "ticket.create", // melden und antworten
+  "ticket.write", // bearbeiten, zuweisen, Status ändern
+  "ticket.approve", // Service Requests genehmigen oder ablehnen
+  "ticket.internal", // Fristen, Zuständigkeit und interne Notizen sehen
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -19,16 +24,20 @@ export interface RoleTemplate {
 const partnerRead = ["partner.read", "partner.internal", "tenant.read"] as const;
 const partnerWrite = [...partnerRead, "partner.write"] as const;
 
+const ticketRead = ["ticket.read", "ticket.internal"] as const;
+const ticketReport = [...ticketRead, "ticket.create"] as const;
+const ticketWork = [...ticketReport, "ticket.write"] as const;
+
 /** Standardrollen, die jeder neue Mandant erhält. */
 export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
   { key: "owner", external: false, permissions: PERMISSIONS },
-  { key: "service_desk", external: false, permissions: partnerWrite },
-  { key: "technician", external: false, permissions: ["partner.read", "tenant.read"] },
-  { key: "dispatcher", external: false, permissions: partnerRead },
-  { key: "sales", external: false, permissions: partnerWrite },
-  { key: "purchasing", external: false, permissions: partnerWrite },
-  { key: "accounting", external: false, permissions: partnerWrite },
-  { key: "auditor", external: false, permissions: [...partnerRead, "audit.read"] },
-  { key: "customer_admin", external: true, permissions: ["partner.read"] },
-  { key: "customer_contact", external: true, permissions: ["partner.read"] },
+  { key: "service_desk", external: false, permissions: [...partnerWrite, ...ticketWork] },
+  { key: "technician", external: false, permissions: ["partner.read", "tenant.read", ...ticketWork] },
+  { key: "dispatcher", external: false, permissions: [...partnerRead, ...ticketWork] },
+  { key: "sales", external: false, permissions: [...partnerWrite, ...ticketReport] },
+  { key: "purchasing", external: false, permissions: [...partnerWrite, ...ticketRead] },
+  { key: "accounting", external: false, permissions: [...partnerWrite, ...ticketRead] },
+  { key: "auditor", external: false, permissions: [...partnerRead, ...ticketRead, "audit.read"] },
+  { key: "customer_admin", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ticket.approve"] },
+  { key: "customer_contact", external: true, permissions: ["partner.read", "ticket.read", "ticket.create"] },
 ];

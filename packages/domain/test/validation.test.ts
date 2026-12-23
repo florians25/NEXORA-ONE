@@ -39,5 +39,6 @@ test("E-Mail-Prüfung", () => {
 });
 
 test("externe Rollen enthalten nie interne Rechte", () => {
-  for (const role of ROLE_TEMPLATES.filter((r) => r.external)) expect(role.permissions).toEqual(["partner.read"]);
+  const allowed = ["partner.read", "ticket.read", "ticket.create", "ticket.approve"];
+  for (const role of ROLE_TEMPLATES.filter((r) => r.external)) expect(role.permissions.filter((p) => !allowed.includes(p))).toEqual([]);
 });

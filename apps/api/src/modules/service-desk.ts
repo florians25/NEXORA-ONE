@@ -1,0 +1,167 @@
+import type { FastifyInstance } from "fastify";
+import { addBusinessTime, allowedTransitions, isValidWeeklyHours, TICKET_STATUSES, validateStatusChange, WAIT_REASONS, type Issue, type StatusChange } from "@nexora/domain";
+import { elevated, type Client, type Database, type Principal } from "../db.ts";
+import { AppError, assertValid } from "../errors.ts";
+import { requirePrincipal } from "./auth.ts";
+import { syncClocks } from "./sla.ts";
+
+const uuid = { type: "string", format: "uuid" } as const;
+const idParams = { type: "object", required: ["id"], properties: { id: uuid } } as const;
+const actor = (p: Principal) => ({ external: p.partnerId !== null, permissions: p.permissions });
+
+function assertVersion(ifMatch: string | undefined, version: number) {
+  if (!ifMatch) throw new AppError(428, "PRECONDITION_REQUIRED");
+  if (ifMatch !== "*" && ifMatch !== `W/"${version}"`) throw new AppError(412, "CONFLICT_VERSION");
+}
+
+const minutes = { type: "array", minItems: 4, maxItems: 4, items: { type: "integer", minimum: 1, maximum: 100_000 } } as const;
+const policyBody = {
+  type: "object", additionalProperties: false,
+  required: ["name", "isDefault", "hours", "observeHolidays", "closedDays", "responseMinutes", "resolutionMinutes", "pauseReasons"],
+  properties: {
+    name: { type: "string", maxLength: 100 }, isDefault: { type: "boolean" },
+    hours: { type: "object", description: "Wochentag 1 (Montag) bis 7 → Liste von [\"HH:MM\", \"HH:MM\"]" },
+    observeHolidays: { type: "boolean" }, closedDays: { type: "array", maxItems: 100, uniqueItems: true, items: { type: "string", format: "date" } },
+    responseMinutes: minutes, resolutionMinutes: minutes,
+    pauseReasons: { type: "array", uniqueItems: true, items: { type: "string", enum: WAIT_REASONS } },
+  },
+} as const;
+interface PolicyBody {
+  name: string; isDefault: boolean; hours: unknown; observeHolidays: boolean; closedDays: string[];
+  responseMinutes: number[]; resolutionMinutes: number[]; pauseReasons: string[];
+}
+const POLICY = `SELECT id, name, is_default AS "isDefault", hours, observe_holidays AS "observeHolidays", closed_days::text[] AS "closedDays",
+  response_minutes AS "responseMinutes", resolution_minutes AS "resolutionMinutes", pause_reasons AS "pauseReasons", version FROM sla_policy`;
+
+/** Zeiten sind gültig und so bemessen, dass jedes Ziel erreichbar bleibt. */
+function hoursFeasible(b: PolicyBody): boolean {
+  if (!isValidWeeklyHours(b.hours)) return false;
+  try {
+    addBusinessTime(Date.now(), Math.max(...b.responseMinutes, ...b.resolutionMinutes) * 2 * 60_000,
+      { hours: b.hours, timeZone: "UTC", state: null, observeHolidays: b.observeHolidays, closedDays: b.closedDays });
+    return true;
+  } catch { return false; }
+}
+
+/** Service Desk: Statuswechsel als Kommando, Kennzahlen und SLA-Regeln. */
+export async function serviceDeskPlugin(app: FastifyInstance, { db }: { db: Database }) {
+  const read = { permission: "ticket.read" };
+
+  app.get("/api/v1/tickets/:id/transitions", {
+    config: read, schema: { tags: ["tickets"], summary: "Für den Aufrufer erlaubte Statuswechsel", params: idParams },
+  }, async (req) => {
+    const p = requirePrincipal(req);
+    const { rows } = await db.asPrincipal(p, (c) => c.query("SELECT type, status, version FROM task WHERE id = $1", [(req.params as { id: string }).id]));
+    if (!rows[0]) throw new AppError(404, "NOT_FOUND");
+    return { etag: `W/"${rows[0].version}"`, value: allowedTransitions(rows[0].type, rows[0].status, actor(p)) };
+  });
+
+  app.post("/api/v1/tickets/:id/status", {
+    config: read, // die Berechtigung hängt am Statuswechsel und wird in allowedTransitions geprüft
+    schema: {
+      tags: ["tickets"], summary: "Status wechseln; verlangt If-Match", params: idParams,
+      body: {
+        type: "object", required: ["status"], additionalProperties: false,
+        properties: {
+          status: { type: "string", enum: TICKET_STATUSES }, waitReason: { type: "string", enum: WAIT_REASONS },
+          note: { type: "string", maxLength: 10_000, description: "Begründung; wird als öffentliche Nachricht festgehalten" },
+          resolution: { type: "string", maxLength: 10_000, description: "für den Kunden sichtbar" },
+          cause: { type: "string", maxLength: 10_000, description: "interne Ursache, nur Incident" },
+        },
+      },
+    },
+  }, async (req, reply) => {
+    const p = requirePrincipal(req);
+    const { id } = req.params as { id: string };
+    const change = req.body as StatusChange & { cause?: string };
+    await db.asPrincipal(p, async (c) => {
+      if (!(await c.query("SELECT 1 FROM task WHERE id = $1", [id])).rowCount) throw new AppError(404, "NOT_FOUND");
+      await elevated(c, p, async () => {
+        const task = (await c.query("SELECT * FROM task WHERE id = $1 FOR UPDATE", [id])).rows[0];
+        assertVersion(req.headers["if-match"], task.version);
+        if (!allowedTransitions(task.type, task.status, actor(p)).includes(change.status)) throw new AppError(409, "TRANSITION_INVALID");
+        if (p.partnerId && change.cause !== undefined) throw new AppError(403, "FORBIDDEN");
+        assertValid(validateStatusChange(task.status, change));
+        await c.query(
+          `UPDATE task SET status = $2, wait_reason = $3, unanswered = $6 AND $2 = 'in_progress',
+                  assignee_id = coalesce(assignee_id, $4),
+                  resolution = CASE WHEN $2 = 'resolved' THEN $5 ELSE resolution END,
+                  resolved_at = CASE WHEN $2 = 'resolved' THEN now() WHEN $2 = 'closed' THEN resolved_at END,
+                  closed_at = CASE WHEN $2 IN ('closed', 'rejected', 'cancelled') THEN now() END
+           WHERE id = $1`,
+          // Wer beginnt, ist zuständig, solange niemand anderes eingetragen ist
+          [id, change.status, change.status === "waiting" ? change.waitReason : null, !p.partnerId && change.status === "in_progress" ? p.userId : null,
+            change.resolution?.trim() ?? "", p.partnerId !== null || (task.unanswered && change.status === "in_progress")]);
+        if (task.type === "request" && change.status === "approval")
+          await c.query("UPDATE service_request SET approval = 'pending', approval_by = NULL, approval_by_name = '', approval_at = NULL WHERE id = $1", [id]);
+        if (task.status === "approval" && change.status !== "cancelled")
+          await c.query(
+            `UPDATE service_request SET approval = $2, approval_by = $3, approval_at = now(), approval_by_name = (SELECT display_name FROM app_user WHERE id = $3) WHERE id = $1`,
+            [id, change.status === "rejected" ? "rejected" : "approved", p.userId]);
+        if (task.type === "incident" && change.cause !== undefined) await c.query("UPDATE incident SET cause = $2 WHERE id = $1", [id, change.cause.trim()]);
+        const answered = !p.partnerId && !!change.note?.trim();
+        if (change.note?.trim())
+          await c.query("INSERT INTO task_message (tenant_id, partner_id, task_id, body) VALUES ($1,$2,$3,$4)", [p.tenantId, task.partner_id, id, change.note.trim()]);
+        if (answered) await c.query("UPDATE task SET unanswered = false WHERE id = $1 AND unanswered", [id]);
+        await syncClocks(c, id, answered);
+      });
+    });
+    return reply.code(204).send();
+  });
+
+  app.get("/api/v1/tickets/summary", { config: read, schema: { tags: ["tickets"], summary: "Kennzahlen für die Startseite" } }, async (req) => {
+    const p = requirePrincipal(req);
+    return db.asPrincipal(p, async (c) => {
+      const open = "status NOT IN ('resolved', 'closed', 'rejected', 'cancelled')";
+      const { rows } = await c.query(
+        `SELECT count(*) FILTER (WHERE ${open})::int AS open, count(*) FILTER (WHERE status = 'resolved')::int AS resolved,
+                count(*) FILTER (WHERE status = 'approval')::int AS approval,
+                count(*) FILTER (WHERE wait_reason = 'customer')::int AS "waitingCustomer",
+                count(*) FILTER (WHERE ${open} AND assignee_id = current_actor())::int AS mine, count(*) FILTER (WHERE ${open} AND assignee_id IS NULL)::int AS unassigned,
+                count(*) FILTER (WHERE due_at < now())::int AS overdue, count(*) FILTER (WHERE unanswered AND ${open})::int AS unanswered FROM task`);
+      const { open: total, resolved, approval, waitingCustomer, ...staff } = rows[0];
+      return { open: total, resolved, approval, waitingCustomer, ...(p.permissions.has("ticket.internal") ? staff : {}) };
+    });
+  });
+
+  // ── SLA-Regeln ──
+  const manage = { permission: "tenant.write" };
+  app.get("/api/v1/sla-policies", { config: { permission: "partner.internal" }, schema: { tags: ["sla"], summary: "SLA-Regeln mit Geschäftszeiten und Zielen" } }, async (req) => ({
+    value: (await db.asPrincipal(requirePrincipal(req), (c) => c.query(`${POLICY} ORDER BY is_default DESC, lower(name)`))).rows,
+  }));
+
+  async function save(c: Client, p: Principal, body: PolicyBody, id: string | null) {
+    const issues: Issue[] = [];
+    if (!body.name.trim()) issues.push({ field: "name", code: "REQUIRED" });
+    if (!hoursFeasible(body)) issues.push({ field: "hours", code: "INVALID_HOURS" });
+    assertValid(issues);
+    if (body.isDefault) await c.query("UPDATE sla_policy SET is_default = false WHERE is_default AND id IS DISTINCT FROM $1", [id]);
+    const values = [body.name.trim(), body.isDefault, JSON.stringify(body.hours), body.observeHolidays, body.closedDays, body.responseMinutes, body.resolutionMinutes, body.pauseReasons];
+    const { rows } = id
+      ? await c.query(
+          `UPDATE sla_policy SET name=$1, is_default=$2, hours=$3, observe_holidays=$4, closed_days=$5, response_minutes=$6, resolution_minutes=$7, pause_reasons=$8
+           WHERE id = $9 RETURNING id`, [...values, id])
+      : await c.query(
+          `INSERT INTO sla_policy (name, is_default, hours, observe_holidays, closed_days, response_minutes, resolution_minutes, pause_reasons, tenant_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [...values, p.tenantId]);
+    return (await c.query(`${POLICY} WHERE id = $1`, [rows[0].id])).rows[0];
+  }
+  app.post("/api/v1/sla-policies", { config: manage, schema: { tags: ["sla"], summary: "SLA-Regel anlegen", body: policyBody } }, async (req, reply) => {
+    const p = requirePrincipal(req);
+    return reply.code(201).send(await db.asPrincipal(p, (c) => save(c, p, req.body as PolicyBody, null)));
+  });
+  app.put("/api/v1/sla-policies/:id", {
+    config: manage, schema: { tags: ["sla"], summary: "SLA-Regel ändern; verlangt If-Match. Laufende Fristen folgen beim nächsten Ereignis am Ticket.", params: idParams, body: policyBody },
+  }, async (req) => {
+    const p = requirePrincipal(req);
+    const { id } = req.params as { id: string };
+    const body = req.body as PolicyBody;
+    return db.asPrincipal(p, async (c) => {
+      const current = (await c.query("SELECT is_default, version FROM sla_policy WHERE id = $1 FOR UPDATE", [id])).rows[0];
+      if (!current) throw new AppError(404, "NOT_FOUND");
+      assertVersion(req.headers["if-match"], current.version);
+      if (current.is_default && !body.isDefault) throw new AppError(422, "DEFAULT_REQUIRED");
+      return save(c, p, body, id);
+    });
+  });
+}

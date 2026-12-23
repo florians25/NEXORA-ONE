@@ -417,6 +417,7 @@ export class ODataService {
        VALUES ($1, ${names.map((_, i) => `$${i + 2}`).join(", ")}) RETURNING id`,
       [p.tenantId, ...names.map((n) => next[n])]);
     const id: string = rows[0].id;
+    await set.after?.(c, p, id, next, null);
     // Deep Insert: abhängige Einträge in derselben Transaktion
     for (const [name, nav] of Object.entries(set.navigations)) {
       if (body[name] === undefined) continue;
@@ -439,6 +440,7 @@ export class ODataService {
     if (names.length)
       await c.query(`UPDATE "${set.table}" SET ${names.map((n, i) => `"${set.properties[n]!.column}" = $${i + 2}`).join(", ")} WHERE id = $1`,
         [before.ID, ...names.map((n) => next[n])]);
+    await set.after?.(c, p, before.ID as string, next, before);
     return before.ID as string;
   }
 }

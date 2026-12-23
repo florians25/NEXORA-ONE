@@ -60,6 +60,19 @@ export class Database {
   }
 }
 
+/**
+ * Führt Folgeschritte eines externen Benutzers mit internem Zugriff in derselben Transaktion aus (z. B. SLA-Uhr, Nummernvergabe).
+ * Nur nach vollständiger Rechte- und Sichtbarkeitsprüfung verwenden und nie Ergebnisse ungefiltert ausliefern.
+ * Bei einem Fehler wird die Transaktion verworfen und der Kontext mit ihr.
+ */
+export async function elevated<T>(c: Client, p: Principal, fn: () => Promise<T>): Promise<T> {
+  if (!p.partnerId) return fn();
+  await c.query("SELECT set_config('app.partner_id', '', true)");
+  const result = await fn();
+  await c.query("SELECT set_config('app.partner_id', $1, true)", [p.partnerId]);
+  return result;
+}
+
 export async function audit(c: Client, tenantId: string, actorId: string | null, action: string, entity: string, entityId: string | null, changes: object = {}) {
   await c.query("SELECT write_audit($1,$2,$3,$4,$5,NULL,$6)", [tenantId, actorId, action, entity, entityId, JSON.stringify(changes)]);
 }

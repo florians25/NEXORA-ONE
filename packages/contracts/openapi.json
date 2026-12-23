@@ -791,6 +791,323 @@
           }
         }
       }
+    },
+    "/api/v1/tickets/{id}/transitions": {
+      "get": {
+        "summary": "Für den Aufrufer erlaubte Statuswechsel",
+        "tags": [
+          "tickets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/status": {
+      "post": {
+        "summary": "Status wechseln; verlangt If-Match",
+        "tags": [
+          "tickets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "new",
+                      "approval",
+                      "in_progress",
+                      "waiting",
+                      "resolved",
+                      "closed",
+                      "rejected",
+                      "cancelled"
+                    ]
+                  },
+                  "waitReason": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "supplier",
+                      "appointment"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "description": "Begründung; wird als öffentliche Nachricht festgehalten"
+                  },
+                  "resolution": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "description": "für den Kunden sichtbar"
+                  },
+                  "cause": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "description": "interne Ursache, nur Incident"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/summary": {
+      "get": {
+        "summary": "Kennzahlen für die Startseite",
+        "tags": [
+          "tickets"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sla-policies": {
+      "get": {
+        "summary": "SLA-Regeln mit Geschäftszeiten und Zielen",
+        "tags": [
+          "sla"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "SLA-Regel anlegen",
+        "tags": [
+          "sla"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "isDefault",
+                  "hours",
+                  "observeHolidays",
+                  "closedDays",
+                  "responseMinutes",
+                  "resolutionMinutes",
+                  "pauseReasons"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "isDefault": {
+                    "type": "boolean"
+                  },
+                  "hours": {
+                    "type": "object",
+                    "description": "Wochentag 1 (Montag) bis 7 → Liste von [\"HH:MM\", \"HH:MM\"]"
+                  },
+                  "observeHolidays": {
+                    "type": "boolean"
+                  },
+                  "closedDays": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "responseMinutes": {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    }
+                  },
+                  "resolutionMinutes": {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    }
+                  },
+                  "pauseReasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "customer",
+                        "supplier",
+                        "appointment"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sla-policies/{id}": {
+      "put": {
+        "summary": "SLA-Regel ändern; verlangt If-Match. Laufende Fristen folgen beim nächsten Ereignis am Ticket.",
+        "tags": [
+          "sla"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "isDefault",
+                  "hours",
+                  "observeHolidays",
+                  "closedDays",
+                  "responseMinutes",
+                  "resolutionMinutes",
+                  "pauseReasons"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "isDefault": {
+                    "type": "boolean"
+                  },
+                  "hours": {
+                    "type": "object",
+                    "description": "Wochentag 1 (Montag) bis 7 → Liste von [\"HH:MM\", \"HH:MM\"]"
+                  },
+                  "observeHolidays": {
+                    "type": "boolean"
+                  },
+                  "closedDays": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "date"
+                    }
+                  },
+                  "responseMinutes": {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    }
+                  },
+                  "resolutionMinutes": {
+                    "type": "array",
+                    "minItems": 4,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 100000
+                    }
+                  },
+                  "pauseReasons": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "customer",
+                        "supplier",
+                        "appointment"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
     }
   },
   "security": [

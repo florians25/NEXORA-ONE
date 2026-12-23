@@ -48,14 +48,19 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
   // Fachdaten laufen durch dieselbe Schreiblogik wie im Betrieb (Validierung, Nummernkreise, Audit)
   const db = new Database(appUrl);
   const service = new ODataService(model, db);
-  const create = async (p: Principal, body: object) => {
-    const res = await service.handle({ method: "POST", url: "BusinessPartners", headers: {}, body }, p, "de");
+  const create = async (p: Principal, body: object, url = "BusinessPartners") => {
+    const res = await service.handle({ method: "POST", url, headers: {}, body }, p, "de");
     if (res.status !== 201) throw new Error(res.body);
     return JSON.parse(res.body!).ID as string;
   };
   const ids: string[] = [];
   for (const p of PARTNERS) ids.push(await create(principals.nord, p));
-  await create(principals.sued, { Name: "Autohaus Bergblick GmbH", IsCustomer: true, Sites: [site("Talstraße 9", "87435", "Kempten", "DE-BY")] });
+  const other = await create(principals.sued, { Name: "Autohaus Bergblick GmbH", IsCustomer: true, Sites: [site("Talstraße 9", "87435", "Kempten", "DE-BY")] });
+  const ticket = (body: object) => create(principals.nord, body, "Tickets");
+  await ticket({ Type: "incident", PartnerID: ids[0], Title: "Kasse in der Filiale druckt keine Bons", Description: "Seit heute Morgen bleibt der Bondrucker stumm.", Impact: 2, Urgency: 1 });
+  await ticket({ Type: "request", PartnerID: ids[0], Title: "Notebook für neue Mitarbeiterin", Description: "Arbeitsbeginn zum Monatsersten, bitte mit Office einrichten." });
+  await ticket({ Type: "incident", PartnerID: ids[1], Title: "Zugriff auf Aktenordner langsam", Description: "Das Öffnen großer Akten dauert mehrere Minuten.", Impact: 2, Urgency: 2 });
+  await create(principals.sued, { Type: "incident", PartnerID: other, Title: "WLAN in der Werkstatt fällt aus", Description: "Mehrmals täglich keine Verbindung." }, "Tickets");
   await db.pool.end();
 
   // Externe Benutzer zweier Kunden desselben Mandanten
