@@ -88,6 +88,18 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   INVALID_TIME: ["Dieser Zeitpunkt ist nicht möglich.", "This time is not possible."],
   OPERATION_REUSED: ["Dieser Vorgang wurde bereits mit anderem Inhalt übertragen.", "This operation was already submitted with different content."],
   REPORT_OUTDATED: ["Es gibt eine neuere Version des Leistungsnachweises. Bitte diese ansehen und bestätigen.", "There is a newer version of the service report. Please review and confirm that one."],
+  SALES_LOCKED: ["Der Beleg ist festgeschrieben. Änderungen am Inhalt sind nur in einer neuen Fassung oder nach dem Wiederöffnen möglich.", "The document is locked. Its content can only change in a new revision or after reopening."],
+  SALES_QUANTITY: ["Es ist weniger offen, als Sie übernehmen möchten. Bitte laden Sie den aktuellen Stand.", "Less is open than you are trying to take over. Please load the current state."],
+  SALES_STOCKED: ["Lagerartikel werden mit der Lieferung abgerechnet, nicht aus dem Auftrag.", "Stocked goods are billed on delivery, not from the order."],
+  SALES_EMPTY: ["Der Beleg enthält keine Positionen.", "The document has no items."],
+  SALES_OPEN_ITEMS: ["Es ist noch nicht alles geliefert oder abgerechnet. Zum Abschließen ist eine Begründung nötig.", "Not everything has been delivered or billed yet. A reason is required to complete the order."],
+  QUOTE_EXPIRED: ["Das Angebot ist abgelaufen. Bitte fordern Sie eine neue Fassung an.", "The quote has expired. Please request a new revision."],
+  QUOTE_OUTDATED: ["Das angesehene Dokument ist nicht die gültige Fassung. Bitte laden Sie das Angebot neu.", "The document you viewed is not the valid revision. Please reload the quote."],
+  BUNDLE_INVALID: ["Ein Bundle enthält nur einfache Artikel, und nur Bundles haben Bestandteile.", "A bundle contains simple products only, and only bundles have components."],
+  BUNDLE_RESOLVE: ["Dieses Bundle enthält Lagerartikel und muss in seine Bestandteile aufgelöst werden.", "This bundle contains stocked goods and must be resolved into its components."],
+  PRICE_OR_DISCOUNT: ["Bitte entweder einen Preis oder einen Rabatt angeben.", "Please enter either a price or a discount."],
+  RECIPIENT_MISSING: ["Weder beim Ansprechpartner noch beim Kunden ist eine E-Mail-Adresse hinterlegt.", "Neither the contact nor the customer has an email address."],
+  PARTNER_BLOCKED: ["Dieser Geschäftspartner ist gesperrt oder archiviert.", "This business partner is blocked or archived."],
   INTERNAL: ["Es ist ein unerwarteter Fehler aufgetreten.", "An unexpected error occurred."],
 };
 
@@ -138,6 +150,12 @@ export function toAppError(error: unknown): AppError {
     case "NX002": return new AppError(409, "APPOINTMENT_CONFLICT");
     case "NX003": return new AppError(409, "TIME_OVERLAP");
     case "NX004": return new AppError(409, "TIME_IMMUTABLE");
+    // Trigger aus 0010_sales.sql
+    case "NX101": return new AppError(409, "SALES_LOCKED");
+    case "NX102": return new AppError(409, "SALES_QUANTITY");
+    case "NX103": return new AppError(409, "TRANSITION_INVALID");
+    case "NX104": return new AppError(409, "SALES_STOCKED");
+    case "NX105": return new AppError(409, "BUNDLE_INVALID");
     case "42501": return new AppError(403, "FORBIDDEN");
   }
   if (e.statusCode === 429) return new AppError(429, "RATE_LIMITED");

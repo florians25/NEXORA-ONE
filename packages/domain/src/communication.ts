@@ -13,6 +13,8 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "ticket_note", external: false, app: true, email: false, mailable: false },
   { key: "ticket_file", external: true, app: true, email: false, mailable: false },
   { key: "mail_review", external: false, app: true, email: false, mailable: false },
+  { key: "sales_decision", external: false, app: true, email: false, mailable: false },
+  { key: "sales_followup", external: false, app: true, email: false, mailable: false },
 ];
 
 export const ESCALATION_RECIPIENTS = ["assignee", "team", "owner"] as const;
@@ -24,6 +26,8 @@ export interface TemplateText { subject: string; body: string }
 export interface MailTemplate { key: string; audience: "customer" | "staff"; placeholders: readonly string[]; de: TemplateText; en: TemplateText }
 
 const COMMON = ["recipient.name", "company.name", "ticket.number", "ticket.title", "ticket.status", "ticket.priority", "ticket.url"] as const;
+
+const DOCUMENT = ["recipient.name", "company.name", "customer.name", "document.number", "document.title", "document.total", "portal.url"] as const;
 
 export const MAIL_TEMPLATES: readonly MailTemplate[] = [
   {
@@ -70,6 +74,21 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "staff_escalation", audience: "staff", placeholders: [...COMMON, "customer.name", "sla.target", "sla.due", "sla.state"],
     de: { subject: "{{sla.target}} {{sla.state}}: {{ticket.number}} {{ticket.title}}", body: "{{sla.target}} für {{ticket.number}} „{{ticket.title}}“ ({{customer.name}}) ist {{sla.state}}.\n\nFrist: {{sla.due}}\nPriorität: {{ticket.priority}}\nStatus: {{ticket.status}}\n\n{{ticket.url}}" },
     en: { subject: "{{sla.target}} {{sla.state}}: {{ticket.number}} {{ticket.title}}", body: "{{sla.target}} for {{ticket.number}} “{{ticket.title}}” ({{customer.name}}) is {{sla.state}}.\n\nDue: {{sla.due}}\nPriority: {{ticket.priority}}\nStatus: {{ticket.status}}\n\n{{ticket.url}}" },
+  },
+  {
+    key: "customer_quote", audience: "customer", placeholders: [...DOCUMENT, "document.valid"],
+    de: { subject: "Angebot {{document.number}}: {{document.title}}", body: "Guten Tag {{recipient.name}},\n\nanbei erhalten Sie unser Angebot {{document.number}} „{{document.title}}“ über {{document.total}}, gültig bis {{document.valid}}.\n\nIn Ihrem Kundenportal können Sie es ansehen und annehmen: {{portal.url}}\n\n{{company.name}}" },
+    en: { subject: "Quote {{document.number}}: {{document.title}}", body: "Hello {{recipient.name}},\n\nplease find attached our quote {{document.number}} “{{document.title}}” for {{document.total}}, valid until {{document.valid}}.\n\nYou can view and accept it in your customer portal: {{portal.url}}\n\n{{company.name}}" },
+  },
+  {
+    key: "customer_quote_reminder", audience: "customer", placeholders: [...DOCUMENT, "document.valid"],
+    de: { subject: "Erinnerung: Angebot {{document.number}}", body: "Guten Tag {{recipient.name}},\n\nzu unserem Angebot {{document.number}} „{{document.title}}“ haben wir noch keine Antwort erhalten. Es gilt bis {{document.valid}}.\n\nBei Fragen melden Sie sich gerne. Ansehen und annehmen: {{portal.url}}\n\n{{company.name}}" },
+    en: { subject: "Reminder: quote {{document.number}}", body: "Hello {{recipient.name}},\n\nwe have not yet received a reply to our quote {{document.number}} “{{document.title}}”. It is valid until {{document.valid}}.\n\nPlease contact us with any questions. View and accept: {{portal.url}}\n\n{{company.name}}" },
+  },
+  {
+    key: "customer_order", audience: "customer", placeholders: DOCUMENT,
+    de: { subject: "Auftragsbestätigung {{document.number}}: {{document.title}}", body: "Guten Tag {{recipient.name}},\n\nvielen Dank für Ihren Auftrag. Anbei erhalten Sie unsere Auftragsbestätigung {{document.number}} „{{document.title}}“ über {{document.total}}.\n\n{{company.name}}" },
+    en: { subject: "Order confirmation {{document.number}}: {{document.title}}", body: "Hello {{recipient.name}},\n\nthank you for your order. Please find attached our order confirmation {{document.number}} “{{document.title}}” for {{document.total}}.\n\n{{company.name}}" },
   },
   {
     key: "account_link", audience: "staff", placeholders: ["recipient.name", "company.name", "account.url"],

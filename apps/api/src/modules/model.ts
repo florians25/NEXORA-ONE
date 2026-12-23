@@ -4,6 +4,7 @@ import type { Model, Row } from "../odata/edm.ts";
 import { defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
 import { cmdb } from "./cmdb.ts";
 import { orders } from "./orders.ts";
+import { salesModel } from "./sales/model.ts";
 import { serviceDesk } from "./tickets.ts";
 
 /** Höchstens ein Haupteintrag je Partner: der neue löst den bisherigen ab. */
@@ -51,6 +52,10 @@ export const model: Model = {
       Contacts: { target: "Contacts", collection: true, local: "ID", remote: "PartnerID" },
       Tickets: { target: "Tickets", collection: true, local: "ID", remote: "PartnerID" },
       ServiceOrders: { target: "ServiceOrders", collection: true, local: "ID", remote: "PartnerID" },
+      SalesDocuments: { target: "SalesDocuments", collection: true, local: "ID", remote: "PartnerID" },
+      Opportunities: { target: "Opportunities", collection: true, local: "ID", remote: "PartnerID" },
+      Activities: { target: "Activities", collection: true, local: "ID", remote: "PartnerID" },
+      Segments: { target: "PartnerSegments", collection: true, local: "ID", remote: "PartnerID" },
       ConfigurationItems: { target: "ConfigurationItems", collection: true, local: "ID", remote: "PartnerID" },
       PaymentTerm: { target: "PaymentTerms", collection: false, local: "PaymentTermID", remote: "ID" },
     },
@@ -177,4 +182,5 @@ export const model: Model = {
   ...serviceDesk,
   ...cmdb,
   ...orders,
+  ...salesModel,
 };

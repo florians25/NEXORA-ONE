@@ -83,9 +83,13 @@ export class Worker {
     await Promise.all(rows.map((job) => this.execute(job)));
     return rows.length;
   }
+  private async plan() {
+    await this.context.db.pool.query("SELECT schedule_jobs()");
+    await this.context.db.pool.query("SELECT schedule_sales_jobs()");
+  }
   /** Plant fällige Daueraufgaben und arbeitet, bis nichts mehr ansteht. */
   async drain() {
-    await this.context.db.pool.query("SELECT schedule_jobs()");
+    await this.plan();
     while (await this.tick());
   }
 
@@ -96,7 +100,7 @@ export class Worker {
     const loop = async () => {
       let busy = 0;
       try {
-        if (Date.now() - planned > 30_000) { planned = Date.now(); await this.context.db.pool.query("SELECT schedule_jobs()"); }
+        if (Date.now() - planned > 30_000) { planned = Date.now(); await this.plan(); }
         busy = await this.tick();
       } catch (error) { this.log.error({ reason: describe(error) }, "Aufgabenverteilung gestört"); }
       if (!this.stopped) this.timer = setTimeout(() => { this.active = loop(); }, busy === BATCH ? 0 : intervalMs);

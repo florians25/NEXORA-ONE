@@ -99,6 +99,8 @@ export interface Recipient { address: string; name: string; language: MailLangua
 export interface OutboundMail {
   template: string; eventKey: string; recipient: Recipient; values: Record<string, string>;
   task?: { id: string; partnerId: string } | undefined; messageId?: string | undefined;
+  /** festgeschriebenes PDF eines Verkaufsbelegs als Anlage */
+  sales?: { partnerId: string; fileId: string };
   /** Text enthält ein Geheimnis: verschlüsselt ablegen, nur an echte Empfänger, danach löschen */
   secret?: boolean;
 }
@@ -129,12 +131,12 @@ export async function queueMail(c: Client, settings: MailSettings, config: Confi
   const replyTo = token && inbox && settings.plus_addressing && local.length + token.length + 1 <= 64 ? `${local}+${token}@${inboxDomain}` : inbox;
   const lastInbound = mail.task && (await c.query("SELECT message_ref FROM mail_inbound WHERE task_id = $1 AND from_address = $2 ORDER BY created_at DESC LIMIT 1", [mail.task.id, recipient])).rows[0]?.message_ref;
   const { rows } = await c.query(
-    `INSERT INTO mail_outbound (tenant_id, partner_id, task_id, message_id, template, audience, event_key, recipient, recipient_name, subject, body, sealed_body, message_ref, reply_to, thread_refs, status, detail)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT (tenant_id, event_key, recipient) DO NOTHING RETURNING id`,
-    [settings.tenant_id, mail.task?.partnerId ?? null, mail.task?.id ?? null, mail.messageId ?? null, mail.template, template.audience, mail.eventKey, recipient, singleLine(mail.recipient.name),
+    `INSERT INTO mail_outbound (tenant_id, partner_id, task_id, message_id, template, audience, event_key, recipient, recipient_name, subject, body, sealed_body, message_ref, reply_to, thread_refs, status, detail, sales_file_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) ON CONFLICT (tenant_id, event_key, recipient) DO NOTHING RETURNING id`,
+    [settings.tenant_id, mail.task?.partnerId ?? mail.sales?.partnerId ?? null, mail.task?.id ?? null, mail.messageId ?? null, mail.template, template.audience, mail.eventKey, recipient, singleLine(mail.recipient.name),
       subject, mail.secret ? "(Einmal-Link, nicht gespeichert)" : body, mail.secret ? seal(body, settings.tenant_id, "body", config) : null,
       `<${randomBytes(12).toString("hex")}${token ? `.${token}` : ""}@${domain}>`, replyTo,
-      [...(token ? [`<${token}@${domain}>`] : []), ...(lastInbound ? [lastInbound] : [])], status, blocked ? "domain" : ""]);
+      [...(token ? [`<${token}@${domain}>`] : []), ...(lastInbound ? [lastInbound] : [])], status, blocked ? "domain" : "", mail.sales?.fileId ?? null]);
   if (rows[0] && status === "queued") await enqueue(c, settings.tenant_id, "mail.send", `mail.send:${rows[0].id}`, rows[0].id);
   return Boolean(rows[0]) && status === "queued";
 }
@@ -148,8 +150,9 @@ export async function sendMail(job: Job, { db, config }: JobContext) {
   const system = systemPrincipal(job.tenant_id);
   const loaded = await db.asPrincipal(system, async (c) => ({
     settings: await loadSettings(c), mail: (await c.query("SELECT * FROM mail_outbound WHERE id = $1", [job.ref_id])).rows[0],
+    file: (await c.query("SELECT f.number, f.file FROM sales_file f JOIN mail_outbound m ON m.sales_file_id = f.id WHERE m.id = $1", [job.ref_id])).rows[0],
   }));
-  const { settings, mail } = loaded;
+  const { settings, mail, file } = loaded;
   if (!mail || mail.status !== "queued") return;
   const set = (status: string, detail: string, sentTo = "") => db.asPrincipal(system, (c) => c.query(
     `UPDATE mail_outbound SET status = $2, detail = $3, sent_to = $4, sent_at = CASE WHEN $2 = 'sent' THEN now() END, sealed_body = CASE WHEN $2 = 'failed' THEN sealed_body END WHERE id = $1`,
@@ -172,7 +175,7 @@ export async function sendMail(job: Job, { db, config }: JobContext) {
         messageId: mail.message_ref, references: mail.thread_refs, ...(mail.thread_refs.length ? { inReplyTo: mail.thread_refs.at(-1) } : {}),
         // Andere Systeme sollen darauf nicht automatisch antworten
         headers: { "Auto-Submitted": "auto-generated", "X-Auto-Response-Suppress": "All" },
-        text, html: toHtml(text),
+        text, html: toHtml(text), ...(file ? { attachments: [{ filename: `${file.number}.pdf`, content: file.file as Buffer, contentType: "application/pdf" }] } : {}),
       });
     } finally { transport.close(); }
   } catch (error) {

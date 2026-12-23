@@ -4340,6 +4340,1780 @@
         }
       }
     },
+    "/api/v1/document-flow/{type}/{id}": {
+      "get": {
+        "summary": "Vorgänger und Nachfolger eines Belegs; das Leserecht gilt je Belegtyp",
+        "tags": [
+          "document-flow"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z_]{3,40}$"
+            },
+            "in": "path",
+            "name": "type",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "nodes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "depth": {
+                            "type": "integer",
+                            "description": "0 = dieser Beleg, negativ = Vorgänger"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "date": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "amount": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "route": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "readable": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    },
+                    "edges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "string"
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "fromItemId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "toItemId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "quantity": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sales/price": {
+      "get": {
+        "summary": "Preis eines Artikels für Kunde, Menge und Tag, mit allen geprüften Quellen",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "productId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,10}(\\.\\d{1,6})?$"
+            },
+            "in": "query",
+            "name": "quantity",
+            "required": false,
+            "description": "Dezimalzahl als Zeichenkette"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "day",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/products/{id}/lines": {
+      "get": {
+        "summary": "Fertige Belegzeilen für einen Artikel; Bundles auf Wunsch aufgelöst",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,10}(\\.\\d{1,6})?$"
+            },
+            "in": "query",
+            "name": "quantity",
+            "required": false,
+            "description": "Dezimalzahl als Zeichenkette"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "day",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "resolve",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/calculate": {
+      "post": {
+        "summary": "Beträge und Summen für noch nicht gesicherte Positionen; speichert nichts",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "item",
+                            "text"
+                          ]
+                        },
+                        "productId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 5000
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,6})?$",
+                          "description": "Dezimalzahl als Zeichenkette"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "unitCode": {
+                          "type": "string",
+                          "maxLength": 3
+                        },
+                        "unitPrice": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,6})?$",
+                          "description": "Dezimalzahl als Zeichenkette"
+                        },
+                        "discountPercent": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,6})?$",
+                          "description": "Dezimalzahl als Zeichenkette"
+                        },
+                        "taxClass": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "reduced",
+                            "exempt"
+                          ]
+                        },
+                        "unitCost": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^\\d{1,10}(\\.\\d{1,6})?$"
+                        },
+                        "optional": {
+                          "type": "boolean"
+                        },
+                        "priceSource": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "bundleName": {
+                          "type": "string",
+                          "maxLength": 200
+                        }
+                      }
+                    }
+                  },
+                  "discountPercent": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,6})?$",
+                    "description": "Dezimalzahl als Zeichenkette"
+                  },
+                  "day": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}": {
+      "get": {
+        "summary": "Angebot oder Kundenauftrag mit Positionen, Summen, Fortschritt, Fassungen, Dokumenten und Übergaben",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Nie versendeten Angebotsentwurf löschen; verlangt If-Match",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/items": {
+      "put": {
+        "summary": "Alle Positionen in der übergebenen Reihenfolge sichern; verlangt If-Match",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "kind",
+                        "name"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "item",
+                            "text"
+                          ]
+                        },
+                        "productId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "description": {
+                          "type": "string",
+                          "maxLength": 5000
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,6})?$",
+                          "description": "Dezimalzahl als Zeichenkette"
+                        },
+                        "unit": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "unitCode": {
+                          "type": "string",
+                          "maxLength": 3
+                        },
+                        "unitPrice": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,6})?$",
+                          "description": "Dezimalzahl als Zeichenkette"
+                        },
+                        "discountPercent": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,6})?$",
+                          "description": "Dezimalzahl als Zeichenkette"
+                        },
+                        "taxClass": {
+                          "type": "string",
+                          "enum": [
+                            "standard",
+                            "reduced",
+                            "exempt"
+                          ]
+                        },
+                        "unitCost": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^\\d{1,10}(\\.\\d{1,6})?$"
+                        },
+                        "optional": {
+                          "type": "boolean"
+                        },
+                        "priceSource": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "bundleName": {
+                          "type": "string",
+                          "maxLength": 200
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/preview": {
+      "get": {
+        "summary": "PDF im aktuellen Stand als Entwurf, ohne ihn zu speichern",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/files/{id}/pdf": {
+      "get": {
+        "summary": "Festgeschriebenes Dokument",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/send": {
+      "post": {
+        "summary": "Angebot festschreiben und als versendet führen; löst frühere Fassungen ab. Verlangt If-Match.",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "mail": {
+                    "type": "boolean",
+                    "description": "zusätzlich per E-Mail an den Ansprechpartner; sonst nur festschreiben"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/remind": {
+      "post": {
+        "summary": "Beim Kunden per E-Mail nachfassen; höchstens einmal je Tag. Verlangt If-Match.",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/revisions": {
+      "post": {
+        "summary": "Neue Fassung als Entwurf; die bisherige gilt bis zum Versand der neuen. Verlangt If-Match.",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/copy": {
+      "post": {
+        "summary": "Neues Angebot mit denselben Positionen; verlangt If-Match",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/decision": {
+      "post": {
+        "summary": "Mündlich oder schriftlich erklärte Annahme oder Ablehnung erfassen; verlangt If-Match",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision",
+                  "name",
+                  "channel"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "accept",
+                      "reject"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "phone",
+                      "email",
+                      "letter",
+                      "on_site"
+                    ]
+                  },
+                  "selectedItemIds": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/order": {
+      "post": {
+        "summary": "Kundenauftrag aus dem angenommenen Angebot, ganz oder in Teilmengen; verlangt If-Match",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,6})?$",
+                          "description": "Dezimalzahl als Zeichenkette"
+                        }
+                      }
+                    }
+                  },
+                  "customerReference": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "deliveryDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/confirmation": {
+      "post": {
+        "summary": "Auftragsbestätigung festschreiben; jeder Aufruf erzeugt eine neue. Verlangt If-Match.",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "mail": {
+                    "type": "boolean",
+                    "description": "zusätzlich per E-Mail an den Ansprechpartner; sonst nur festschreiben"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/status": {
+      "post": {
+        "summary": "Auftrag abschließen, stornieren oder wieder öffnen; verlangt If-Match",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "completed",
+                      "cancelled"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/service-orders": {
+      "post": {
+        "summary": "Serviceauftrag aus Leistungspositionen; verlangt If-Match und zusätzlich sales.read",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items",
+                  "title"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,6})?$",
+                          "description": "Dezimalzahl als Zeichenkette"
+                        }
+                      }
+                    }
+                  },
+                  "title": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "remote",
+                      "onsite",
+                      "installation",
+                      "maintenance",
+                      "project"
+                    ]
+                  },
+                  "dueOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/transfers": {
+      "post": {
+        "summary": "Leistungen nach Menge oder Prozent an den Fakturavorrat übergeben; verlangt If-Match und sales.write oder billing.run",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "serviceFrom",
+                  "serviceTo"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,6})?$",
+                          "description": "Dezimalzahl als Zeichenkette"
+                        },
+                        "percent": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,6})?$",
+                          "description": "Dezimalzahl als Zeichenkette"
+                        }
+                      }
+                    }
+                  },
+                  "rest": {
+                    "type": "boolean",
+                    "description": "Schlussübergabe: alles noch Offene"
+                  },
+                  "serviceFrom": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "serviceTo": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/transfers/{id}/withdraw": {
+      "post": {
+        "summary": "Übergabe zurücknehmen, solange sie auf keiner Rechnung steht; If-Match trägt die Version des Auftrags",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/overview": {
+      "get": {
+        "summary": "Kennzahlen: Pipeline, Wiedervorlagen, Angebote ohne Antwort, offene Aufträge; Beträge nur mit sales.internal",
+        "tags": [
+          "sales"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/leads/{id}/convert": {
+      "post": {
+        "summary": "Lead in Geschäftspartner und Verkaufschance übernehmen; verlangt If-Match",
+        "tags": [
+          "sales"
+        ],
+        "description": "Mit partnerId wird ein vorhandener Partner verwendet, sonst entsteht ein Interessent. Mögliche Dubletten liefert GET /api/v1/partners/duplicates.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "createContact": {
+                    "type": "boolean",
+                    "description": "Ansprechpartner beim vorhandenen Partner ergänzen, sofern die E-Mail-Adresse dort noch fehlt"
+                  },
+                  "opportunity": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "title"
+                    ],
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "expectedValue": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "expectedOn": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "date"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/partners/{id}/communication": {
+      "get": {
+        "summary": "Verlauf eines Geschäftspartners: Aktivitäten, Schriftverkehr und Angebote, neueste zuerst; Quellen je nach Leserecht",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/stages/{id}/move": {
+      "post": {
+        "summary": "Offene Chancen einer Phase in eine andere verschieben",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "targetId"
+                ],
+                "properties": {
+                  "targetId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/quotes": {
+      "get": {
+        "summary": "Eigene versendete Angebote, neueste zuerst; abgelöste Fassungen eingeschlossen",
+        "tags": [
+          "portal"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "number": {
+                            "type": "string",
+                            "description": "mit Fassung, z. B. AN-100001-F2"
+                          },
+                          "revision": {
+                            "type": "integer"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "sent",
+                              "accepted",
+                              "rejected",
+                              "expired",
+                              "superseded"
+                            ]
+                          },
+                          "documentDate": {
+                            "type": "string"
+                          },
+                          "validUntil": {
+                            "type": "string"
+                          },
+                          "sentAt": {
+                            "type": "string"
+                          },
+                          "decidedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "net": {
+                            "type": "string",
+                            "description": "Dezimalzahl als Zeichenkette"
+                          },
+                          "tax": {
+                            "type": "string",
+                            "description": "Dezimalzahl als Zeichenkette"
+                          },
+                          "gross": {
+                            "type": "string",
+                            "description": "Dezimalzahl als Zeichenkette"
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "decidable": {
+                            "type": "boolean",
+                            "description": "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/quotes/{id}": {
+      "get": {
+        "summary": "Eigenes Angebot mit Positionen, Summen und Prüfsumme des PDF",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string",
+                      "description": "mit Fassung, z. B. AN-100001-F2"
+                    },
+                    "revision": {
+                      "type": "integer"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "sent",
+                        "accepted",
+                        "rejected",
+                        "expired",
+                        "superseded"
+                      ]
+                    },
+                    "documentDate": {
+                      "type": "string"
+                    },
+                    "validUntil": {
+                      "type": "string"
+                    },
+                    "sentAt": {
+                      "type": "string"
+                    },
+                    "decidedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "net": {
+                      "type": "string",
+                      "description": "Dezimalzahl als Zeichenkette"
+                    },
+                    "tax": {
+                      "type": "string",
+                      "description": "Dezimalzahl als Zeichenkette"
+                    },
+                    "gross": {
+                      "type": "string",
+                      "description": "Dezimalzahl als Zeichenkette"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "decidable": {
+                      "type": "boolean",
+                      "description": "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)"
+                    },
+                    "intro": {
+                      "type": "string"
+                    },
+                    "closing": {
+                      "type": "string"
+                    },
+                    "customerReference": {
+                      "type": "string"
+                    },
+                    "deliveryDate": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "contact": {
+                      "type": "string"
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "description": "Prüfsumme des PDF; für die Entscheidung unverändert zurücksenden"
+                    },
+                    "subtotal": {
+                      "type": "string",
+                      "description": "Dezimalzahl als Zeichenkette"
+                    },
+                    "discountPercent": {
+                      "type": "string",
+                      "description": "Dezimalzahl als Zeichenkette"
+                    },
+                    "discount": {
+                      "type": "string",
+                      "description": "Dezimalzahl als Zeichenkette"
+                    },
+                    "optionalNet": {
+                      "type": "string",
+                      "description": "Summe nicht gewählter optionaler Positionen"
+                    },
+                    "taxes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rate": {
+                            "type": "string"
+                          },
+                          "net": {
+                            "type": "string",
+                            "description": "Dezimalzahl als Zeichenkette"
+                          },
+                          "tax": {
+                            "type": "string",
+                            "description": "Dezimalzahl als Zeichenkette"
+                          }
+                        }
+                      }
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "item",
+                              "text"
+                            ]
+                          },
+                          "bundle": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "string",
+                            "description": "Dezimalzahl als Zeichenkette"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "unitPrice": {
+                            "type": "string",
+                            "description": "Dezimalzahl als Zeichenkette"
+                          },
+                          "discountPercent": {
+                            "type": "string",
+                            "description": "Dezimalzahl als Zeichenkette"
+                          },
+                          "net": {
+                            "type": "string",
+                            "description": "Dezimalzahl als Zeichenkette"
+                          },
+                          "optional": {
+                            "type": "boolean"
+                          },
+                          "selected": {
+                            "type": "boolean",
+                            "description": "bei der Annahme gewählt"
+                          }
+                        }
+                      }
+                    },
+                    "decision": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "decision": {
+                          "type": "string",
+                          "enum": [
+                            "accept",
+                            "reject"
+                          ]
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "note": {
+                          "type": "string"
+                        },
+                        "at": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/quotes/{id}/pdf": {
+      "get": {
+        "summary": "PDF des eigenen Angebots, genau das versendete Dokument",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/quotes/{id}/decision": {
+      "post": {
+        "summary": "Angebot annehmen oder ablehnen",
+        "tags": [
+          "portal"
+        ],
+        "description": "Hält Name, Zeitpunkt, gewählte optionale Positionen und die Fassung fest. sha256 bindet die Entscheidung an genau das angesehene PDF und ersetzt If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 QUOTE_EXPIRED, QUOTE_OUTDATED, TRANSITION_INVALID.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "decision",
+                  "name",
+                  "sha256"
+                ],
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "accept",
+                      "reject"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "selectedItemIds": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "accepted",
+                        "rejected"
+                      ]
+                    },
+                    "decidedAt": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/imports/products": {
+      "post": {
+        "summary": "Artikel aus CSV (text/csv) anlegen oder über die Artikelnummer aktualisieren; standardmäßig nur Probelauf",
+        "tags": [
+          "import"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "dryRun",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/exports/products": {
+      "get": {
+        "summary": "Artikel als CSV; Einkaufspreise nur mit sales.internal oder purchase.read",
+        "tags": [
+          "import"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/imports/partners": {
       "post": {
         "summary": "Geschäftspartner aus CSV (text/csv) importieren; standardmäßig nur Probelauf",
@@ -4829,6 +6603,9 @@
                 "staff_status",
                 "staff_assigned",
                 "staff_escalation",
+                "customer_quote",
+                "customer_quote_reminder",
+                "customer_order",
                 "account_link"
               ]
             },
@@ -4874,6 +6651,9 @@
                 "staff_status",
                 "staff_assigned",
                 "staff_escalation",
+                "customer_quote",
+                "customer_quote_reminder",
+                "customer_order",
                 "account_link"
               ]
             },
@@ -4946,6 +6726,9 @@
                 "staff_status",
                 "staff_assigned",
                 "staff_escalation",
+                "customer_quote",
+                "customer_quote_reminder",
+                "customer_order",
                 "account_link"
               ]
             },
@@ -5181,7 +6964,9 @@
                 "sla_escalation",
                 "ticket_note",
                 "ticket_file",
-                "mail_review"
+                "mail_review",
+                "sales_decision",
+                "sales_followup"
               ]
             },
             "in": "query",
@@ -5296,7 +7081,9 @@
                 "sla_escalation",
                 "ticket_note",
                 "ticket_file",
-                "mail_review"
+                "mail_review",
+                "sales_decision",
+                "sales_followup"
               ]
             },
             "in": "path",

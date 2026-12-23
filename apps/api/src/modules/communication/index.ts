@@ -12,6 +12,7 @@ import { sendMail } from "./mail.ts";
 import { onTicketAssigned, onTicketCreated, onTicketFile, onTicketMessage, onTicketStatus, runEscalations } from "./notify.ts";
 import { assertVersion, notificationRoutes, settingsRoutes } from "./settings.ts";
 import { Stores } from "./storage.ts";
+import { onQuoteDecision, onSalesDue } from "../sales/reminders.ts";
 
 const storageOf = (config: Config): StorageConfig => config.storage ?? { directory: resolve("data/attachments"), maxBytes: 25 * 1024 * 1024 };
 
@@ -22,7 +23,7 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
   const handlers: Record<string, JobHandler> = {
     "ticket.created": { tx: onTicketCreated }, "ticket.message": { tx: onTicketMessage }, "ticket.status": { tx: onTicketStatus }, "ticket.assigned": { tx: onTicketAssigned }, "ticket.file": { tx: onTicketFile },
     escalation: { tx: runEscalations }, "mail.send": { run: sendMail }, "mail.fetch": { run: (job, context) => fetchMail(job, { ...context, model }) },
-    "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile },
+    "sales.due": { tx: onSalesDue }, "sales.decision": { tx: onQuoteDecision }, "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile },
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);
 }

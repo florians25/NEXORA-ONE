@@ -1,0 +1,136 @@
+import type { FastifyInstance } from "fastify";
+import { countsInTotal, salesTotals } from "@nexora/domain";
+import { elevated, type Client, type Database, type Principal } from "../../db.ts";
+import { AppError } from "../../errors.ts";
+import { requirePrincipal } from "../auth.ts";
+import { enqueue } from "../communication/jobs.ts";
+import { idOf, idParams, uuid } from "../rest.ts";
+import { decideQuote, documentNumber, loadItems, lockDocument, toLine, type DocumentRow } from "./documents.ts";
+import { today } from "./pricing.ts";
+
+// Kundensicht auf Angebote. Die Tabellen sind für Kunden gesperrt; hier verlässt nur diese feste Spaltenliste den Dienst.
+const VISIBLE = ["sent", "accepted", "rejected", "expired", "superseded"];
+const str = { type: "string" } as const, nullableText = { type: ["string", "null"] } as const, amount = { type: "string", description: "Dezimalzahl als Zeichenkette" } as const;
+const summary = {
+  id: str, number: { type: "string", description: "mit Fassung, z. B. AN-100001-F2" }, revision: { type: "integer" }, title: str, status: { type: "string", enum: VISIBLE }, documentDate: str, validUntil: str, sentAt: str, decidedAt: nullableText,
+  net: amount, tax: amount, gross: amount, currency: str, decidable: { type: "boolean", description: "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)" },
+} as const;
+const listSchema = { type: "object", properties: { value: { type: "array", items: { type: "object", properties: summary } } } } as const;
+const detailSchema = {
+  type: "object", properties: {
+    ...summary, intro: str, closing: str, customerReference: str, deliveryDate: nullableText, contact: str,
+    sha256: { type: "string", description: "Prüfsumme des PDF; für die Entscheidung unverändert zurücksenden" },
+    subtotal: amount, discountPercent: amount, discount: amount, optionalNet: { ...amount, description: "Summe nicht gewählter optionaler Positionen" },
+    taxes: { type: "array", items: { type: "object", properties: { rate: str, net: amount, tax: amount } } },
+    items: {
+      type: "array", items: {
+        type: "object", properties: {
+          id: str, kind: { type: "string", enum: ["item", "text"] }, bundle: str, name: str, description: str, quantity: amount, unit: str, unitPrice: amount, discountPercent: amount, net: amount,
+          optional: { type: "boolean" }, selected: { type: "boolean", description: "bei der Annahme gewählt" },
+        },
+      },
+    },
+    decision: { type: ["object", "null"], properties: { decision: { type: "string", enum: ["accept", "reject"] }, name: str, note: str, at: str } },
+  },
+} as const;
+
+/** Nur Angebote des eigenen Unternehmens, nur versendete. Die Bedingung steht hier und nicht in RLS, weil die Zeile interne Spalten trägt. */
+const OWN = `d.kind = 'quote' AND d.partner_id = $1 AND d.status = ANY('{${VISIBLE.join(",")}}') AND d.sent_at IS NOT NULL`;
+
+function requireCustomer(p: Principal): string {
+  if (!p.partnerId) throw new AppError(403, "FORBIDDEN");
+  return p.partnerId;
+}
+async function ownQuote(c: Client, partnerId: string, id: string): Promise<DocumentRow> {
+  const d = (await c.query(
+    `SELECT d.*, d.document_date::text AS document_date, d.valid_until::text AS valid_until, d.delivery_date::text AS delivery_date, d.follow_up_on::text AS follow_up_on FROM sales_document d WHERE ${OWN} AND d.id = $2`, [partnerId, id])).rows[0];
+  if (!d) throw new AppError(404, "NOT_FOUND");
+  return d;
+}
+async function head(c: Client, p: Principal, d: DocumentRow) {
+  const items = await loadItems(c, d.id);
+  const totals = salesTotals(items.map(toLine), d.discount_percent, d.delivery_date ?? d.document_date);
+  const lapsed = d.status === "sent" && d.valid_until! < today();
+  return {
+    items, totals, open: {
+      id: d.id, number: documentNumber(d), revision: d.revision, title: d.title, status: lapsed ? "expired" : d.status, documentDate: d.document_date, validUntil: d.valid_until, sentAt: d.sent_at, decidedAt: d.decided_at,
+      net: totals.net, tax: totals.tax, gross: totals.gross, currency: d.currency, decidable: d.status === "sent" && !lapsed && p.permissions.has("sales.accept"),
+    },
+  };
+}
+
+export function portalQuoteRoutes(app: FastifyInstance, { db }: { db: Database }) {
+  app.get("/api/v1/portal/quotes", {
+    config: { permission: "sales.read" }, schema: { tags: ["portal"], summary: "Eigene versendete Angebote, neueste zuerst; abgelöste Fassungen eingeschlossen", response: { 200: listSchema } },
+  }, async (req) => {
+    const p = requirePrincipal(req), partnerId = requireCustomer(p);
+    return db.asPrincipal(p, (c) => elevated(c, p, async () => {
+      const { rows } = await c.query(
+        `SELECT d.*, d.document_date::text AS document_date, d.valid_until::text AS valid_until, d.delivery_date::text AS delivery_date FROM sales_document d WHERE ${OWN} ORDER BY d.sent_at DESC, d.id LIMIT 200`, [partnerId]);
+      const value = [];
+      for (const d of rows) value.push((await head(c, p, d)).open);
+      return { value };
+    }));
+  });
+
+  app.get("/api/v1/portal/quotes/:id", {
+    config: { permission: "sales.read" }, schema: { tags: ["portal"], summary: "Eigenes Angebot mit Positionen, Summen und Prüfsumme des PDF", params: idParams, response: { 200: detailSchema } },
+  }, async (req) => {
+    const p = requirePrincipal(req), partnerId = requireCustomer(p);
+    return db.asPrincipal(p, (c) => elevated(c, p, async () => {
+      const d = await ownQuote(c, partnerId, idOf(req));
+      const { items, totals, open } = await head(c, p, d);
+      const file = (await c.query("SELECT sha256 FROM sales_file WHERE document_id = $1 AND kind = 'quote' ORDER BY sequence DESC LIMIT 1", [d.id])).rows[0];
+      const contact = d.contact_id ? (await c.query("SELECT trim(first_name || ' ' || last_name) AS name FROM contact WHERE id = $1", [d.contact_id])).rows[0].name : "";
+      return {
+        ...open, intro: d.intro, closing: d.closing, customerReference: d.customer_reference, deliveryDate: d.delivery_date, contact, sha256: file.sha256,
+        subtotal: totals.subtotal, discountPercent: d.discount_percent, discount: totals.discount, optionalNet: totals.optional, taxes: totals.taxes.map(({ rate, net, tax }) => ({ rate, net, tax })),
+        items: items.map((i) => ({
+          id: i.id, kind: i.kind, bundle: i.bundle_name, name: i.name, description: i.description, quantity: i.quantity, unit: i.unit, unitPrice: i.unit_price, discountPercent: i.discount_percent, net: i.net_amount, optional: i.optional,
+          selected: i.optional && countsInTotal(toLine(i)),
+        })),
+        decision: (await c.query(`SELECT decision, name, note, created_at AS at FROM quote_decision WHERE document_id = $1`, [d.id])).rows[0] ?? null,
+      };
+    }));
+  });
+
+  app.get("/api/v1/portal/quotes/:id/pdf", {
+    config: { permission: "sales.read" }, schema: { tags: ["portal"], summary: "PDF des eigenen Angebots, genau das versendete Dokument", params: idParams },
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), partnerId = requireCustomer(p);
+    const file = await db.asPrincipal(p, (c) => elevated(c, p, async () => {
+      const d = await ownQuote(c, partnerId, idOf(req));
+      return (await c.query("SELECT number, file FROM sales_file WHERE document_id = $1 AND partner_id = $2 AND kind = 'quote' ORDER BY sequence DESC LIMIT 1", [d.id, partnerId])).rows[0];
+    }));
+    return reply.header("content-type", "application/pdf").header("content-disposition", `inline; filename="${file.number}.pdf"`).header("x-content-type-options", "nosniff").send(file.file);
+  });
+
+  app.post("/api/v1/portal/quotes/:id/decision", {
+    config: { permission: "sales.accept" },
+    schema: {
+      tags: ["portal"], summary: "Angebot annehmen oder ablehnen",
+      description: "Hält Name, Zeitpunkt, gewählte optionale Positionen und die Fassung fest. sha256 bindet die Entscheidung an genau das angesehene PDF und ersetzt If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 QUOTE_EXPIRED, QUOTE_OUTDATED, TRANSITION_INVALID.",
+      params: idParams,
+      body: {
+        type: "object", additionalProperties: false, required: ["decision", "name", "sha256"],
+        properties: {
+          decision: { type: "string", enum: ["accept", "reject"] }, name: { type: "string", maxLength: 200 }, note: { type: "string", maxLength: 2000 }, selectedItemIds: { type: "array", maxItems: 200, uniqueItems: true, items: uuid },
+          sha256: { type: "string", pattern: "^[0-9a-f]{64}$" },
+        },
+      },
+      response: { 200: { type: "object", properties: { status: { type: "string", enum: ["accepted", "rejected"] }, decidedAt: str } } },
+    },
+  }, async (req) => {
+    const p = requirePrincipal(req), partnerId = requireCustomer(p);
+    const body = req.body as { decision: "accept" | "reject"; name: string; note?: string; selectedItemIds?: string[]; sha256: string };
+    return db.asPrincipal(p, (c) => elevated(c, p, async () => {
+      await ownQuote(c, partnerId, idOf(req));
+      const d = await lockDocument(c, idOf(req), "quote");
+      await decideQuote(c, p, d, { ...body, channel: "portal" });
+      // Hinweise schreibt nur der Hintergrunddienst
+      await enqueue(c, p.tenantId, "sales.decision", `sales.decision:${d.id}`, d.id);
+      const { rows } = await c.query("SELECT status, decided_at FROM sales_document WHERE id = $1", [d.id]);
+      return { status: rows[0].status, decidedAt: rows[0].decided_at.toISOString() };
+    }));
+  });
+}

@@ -383,7 +383,7 @@ describe("E-Mail-Ausgang", () => {
     expect(subjectOf(to("mara@lindental.example").at(-1)!.raw)).toBe(`Angekommen ${t.Number}`);
     expect((await sued.get(`${C}/templates`)).body.value.some((x: { custom: boolean }) => x.custom)).toBe(false);
     expect((await nord.call("DELETE", url, undefined, { "if-match": 'W/"1"' })).status).toBe(204);
-    expect((await nord.get(`${C}/templates`)).body.value).toHaveLength(20);
+    expect((await nord.get(`${C}/templates`)).body.value).toHaveLength(23);
   });
 });
 

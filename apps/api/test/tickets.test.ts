@@ -94,7 +94,7 @@ describe("Ablauf", () => {
     expect((await patch({ SiteID: foreignSite })).body.error.code).toBe("REFERENCE_INVALID");
     expect((await patch({ Status: "closed" })).status).toBe(400);
     const agents = (await nord.get(`${O}/Agents`)).body.value.map((a: { DisplayName: string }) => a.DisplayName);
-    expect(agents).toEqual(["Alex Brandt", "Kim Petersen", "Robin Sommer"]);
+    expect(agents).toEqual(["Alex Brandt", "Jule Hansen", "Kim Petersen", "Robin Sommer"]);
   });
 });
 

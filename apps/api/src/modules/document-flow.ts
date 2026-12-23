@@ -1,0 +1,120 @@
+import type { FastifyInstance } from "fastify";
+import type { Client, Database, Principal } from "../db.ts";
+import { AppError } from "../errors.ts";
+import { requirePrincipal } from "./auth.ts";
+import { uuid } from "./rest.ts";
+
+/** Beschreibt, wie ein Belegtyp im Belegfluss erscheint. Bezeichnungen übersetzt die Oberfläche unter `flow.<type>`. */
+export interface DocumentType {
+  type: string;
+  table: string;
+  /** Recht zum Lesen; ohne dieses erscheint nur die Art, nie Nummer oder Titel */
+  permission: string;
+  /** Spalten bzw. feste SQL-Ausdrücke über den Alias t, nie aus Benutzereingaben */
+  number: string;
+  title: string;
+  status: string;
+  date: string;
+  /** Betrag mit eigenem Leserecht, z. B. Einkaufswerte */
+  amount?: { column: string; permission: string };
+  /** zusätzliche Bedingung, wenn sich Typen eine Tabelle teilen */
+  where?: string;
+  /** Ziel in der Oberfläche; {id} wird ersetzt */
+  route: string;
+}
+const types = new Map<string, DocumentType>();
+/** Module melden ihre Belegtypen beim Laden an. */
+export function registerDocumentType(type: DocumentType) { types.set(type.type, type); }
+
+const sales = { table: "sales_document", permission: "sales.read", title: "t.title", status: "t.status", date: "t.document_date", amount: { column: "t.net_total", permission: "sales.read" } };
+registerDocumentType({ ...sales, type: "quote", number: "t.number || CASE WHEN t.revision > 1 THEN '-F' || t.revision ELSE '' END", where: "t.kind = 'quote'", route: "quotes/{id}" });
+registerDocumentType({ ...sales, type: "order", number: "t.number", where: "t.kind = 'order'", route: "sales-orders/{id}" });
+registerDocumentType({ type: "service_order", table: "service_order", permission: "order.read", number: "t.number", title: "t.title", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "orders/{id}" });
+registerDocumentType({ type: "ticket", table: "task", permission: "ticket.read", number: "t.number", title: "t.title", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "tickets/{id}" });
+
+export interface FlowNode { key: string; type: string; id: string | null; depth: number; number: string; title: string; status: string; date: string | null; amount: string | null; route: string | null; /** false: vorhanden, aber ohne Leserecht oder Modul */ readable: boolean }
+export interface FlowEdge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }
+const MAX_NODES = 200, MAX_DEPTH = 8;
+
+/** Vorgänger (negative Tiefe) und Nachfolger (positive) eines Belegs aus document_flow. */
+export async function documentFlow(c: Client, p: Principal, type: string, id: string): Promise<{ nodes: FlowNode[]; edges: FlowEdge[]; truncated: boolean }> {
+  const found = new Map<string, { type: string; id: string; depth: number }>([[`${type}:${id}`, { type, id, depth: 0 }]]);
+  let truncated = false;
+  // Je Richtung getrennt: Geschwisterbelege eines gemeinsamen Vorgängers gehören nicht zum Fluss dieses Belegs
+  for (const [here, there, step] of [["from", "to", 1], ["to", "from", -1]] as const) {
+    let front = [{ type, id }];
+    for (let depth = 1; front.length; depth++) {
+      const { rows } = await c.query(
+        `SELECT DISTINCT f.${there}_type AS type, f.${there}_id AS id FROM document_flow f JOIN unnest($1::text[], $2::uuid[]) AS x(type, id) ON f.${here}_type = x.type AND f.${here}_id = x.id ORDER BY 1, 2`,
+        [front.map((x) => x.type), front.map((x) => x.id)]);
+      front = [];
+      for (const row of rows as { type: string; id: string }[]) {
+        if (found.has(`${row.type}:${row.id}`)) continue;
+        if (found.size >= MAX_NODES || depth > MAX_DEPTH) { truncated = true; continue; }
+        found.set(`${row.type}:${row.id}`, { ...row, depth: depth * step });
+        front.push(row);
+      }
+    }
+  }
+  const details = new Map<string, Record<string, string | null>>();
+  for (const [name, group] of Map.groupBy(found.values(), (x) => x.type)) {
+    const t = types.get(name);
+    if (!t || !p.permissions.has(t.permission)) continue;
+    const amount = t.amount && p.permissions.has(t.amount.permission) ? `${t.amount.column}::text` : "NULL";
+    const { rows } = await c.query(
+      `SELECT t.id, ${t.number} AS number, ${t.title} AS title, ${t.status} AS status, (${t.date})::text AS date, ${amount} AS amount FROM ${t.table} t WHERE t.id = ANY($1) AND ${t.where ?? "true"}`, [group.map((x) => x.id)]);
+    for (const row of rows) details.set(`${name}:${row.id}`, row);
+  }
+  // Ohne Leserecht bleibt auch die Kennung verborgen; ein laufender Schlüssel genügt für die Kanten
+  const keys = new Map([...found.keys()].map((k, i) => [k, details.has(k) ? k : `hidden:${i}`]));
+  const nodes = [...found].map(([k, x]): FlowNode => {
+    const d = details.get(k);
+    return {
+      key: keys.get(k)!, type: x.type, id: d ? x.id : null, depth: x.depth, number: d?.number ?? "", title: d?.title ?? "", status: d?.status ?? "", date: d?.date ?? null, amount: d?.amount ?? null,
+      route: d ? types.get(x.type)!.route.replace("{id}", x.id) : null, readable: Boolean(d),
+    };
+  }).sort((a, b) => a.depth - b.depth || (a.date ?? "").localeCompare(b.date ?? "") || a.number.localeCompare(b.number));
+  const { rows } = await c.query(
+    `SELECT from_type, from_id, from_item_id, to_type, to_id, to_item_id, quantity::text FROM document_flow
+     WHERE from_type || ':' || from_id = ANY($1) AND to_type || ':' || to_id = ANY($1) AND from_id = ANY($2) ORDER BY created_at, id`, [[...found.keys()], [...found.values()].map((x) => x.id)]);
+  const edges = new Map<string, FlowEdge>();
+  for (const r of rows) {
+    const [from, to] = [keys.get(`${r.from_type}:${r.from_id}`)!, keys.get(`${r.to_type}:${r.to_id}`)!];
+    const edge = edges.get(`${from}>${to}`) ?? { from, to, items: [] };
+    // Positionen nur, wenn beide Belege lesbar sind
+    if (!from.startsWith("hidden") && !to.startsWith("hidden")) edge.items.push({ fromItemId: r.from_item_id, toItemId: r.to_item_id, quantity: r.quantity });
+    edges.set(`${from}>${to}`, edge);
+  }
+  return { nodes, edges: [...edges.values()], truncated };
+}
+
+const nullableText = { type: ["string", "null"] } as const, str = { type: "string" } as const;
+export async function documentFlowPlugin(app: FastifyInstance, { db }: { db: Database }) {
+  app.get("/api/v1/document-flow/:type/:id", {
+    schema: {
+      tags: ["document-flow"], summary: "Vorgänger und Nachfolger eines Belegs; das Leserecht gilt je Belegtyp",
+      params: { type: "object", required: ["type", "id"], properties: { type: { type: "string", pattern: "^[a-z_]{3,40}$" }, id: uuid } },
+      response: {
+        200: {
+          type: "object", properties: {
+            nodes: { type: "array", items: { type: "object", properties: { key: str, type: str, id: nullableText, depth: { type: "integer", description: "0 = dieser Beleg, negativ = Vorgänger" }, number: str, title: str, status: str, date: nullableText, amount: nullableText, route: nullableText, readable: { type: "boolean" } } } },
+            edges: { type: "array", items: { type: "object", properties: { from: str, to: str, items: { type: "array", items: { type: "object", properties: { fromItemId: nullableText, toItemId: nullableText, quantity: nullableText } } } } } },
+            truncated: { type: "boolean" },
+          },
+        },
+      },
+    },
+  }, async (req) => {
+    const p = requirePrincipal(req);
+    const { type, id } = req.params as { type: string; id: string };
+    const known = types.get(type);
+    if (!known) throw new AppError(404, "NOT_FOUND");
+    // Der Belegfluss verrät interne Zusammenhänge; Kunden sehen ihre Belege im Portal
+    if (p.partnerId || !p.permissions.has(known.permission)) throw new AppError(403, "FORBIDDEN");
+    return db.asPrincipal(p, async (c) => {
+      const flow = await documentFlow(c, p, type, id);
+      if (!flow.nodes.find((n) => n.depth === 0)?.readable) throw new AppError(404, "NOT_FOUND");
+      return flow;
+    });
+  });
+}
