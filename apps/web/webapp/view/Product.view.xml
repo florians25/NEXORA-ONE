@@ -1,0 +1,49 @@
+<mvc:View controllerName="nexora.web.controller.Product" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
+	<uxap:ObjectPageLayout id="page" visible="{= ${o>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
+		<uxap:headerTitle><uxap:ObjectPageDynamicHeaderTitle>
+			<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.products}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+			<uxap:heading><Title id="title" text="{o>/Name}" level="H1" wrapping="true"/></uxap:heading>
+			<uxap:content><HBox renderType="Bare" class="nxActions"><Text text="{o>/Number}"/><ObjectStatus text="{= ${o>/Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }" state="{= ${o>/Active} ? 'Success' : 'None' }"/></HBox></uxap:content>
+			<uxap:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${o>/editable} }"/></uxap:actions>
+		</uxap:ObjectPageDynamicHeaderTitle></uxap:headerTitle>
+		<uxap:headerContent><VBox renderType="Bare" class="nxStack salHeader">
+			<FlexBox renderType="Bare" class="nxKpis salKpis">
+				<nx:Kpi label="{i18n>sal.salesPrice}" value="{path: 'o>/SalesPrice', formatter: '.sf.price'}" hint="{i18n>sal.per} {o>/Unit}"/>
+				<nx:Kpi visible="{= !!${o>/costs} }" label="{i18n>sal.purchasePrice}" value="{path: 'o>/PurchasePrice', formatter: '.sf.price'}" hint="{i18n>sal.internalOnly}"/>
+				<nx:Kpi visible="{= !!${o>/bundle} }" label="{i18n>sal.components}" value="{= '' + (${o>/Components/length} || 0) }"/>
+				<nx:Kpi visible="{= !!${o>/internal} }" label="{i18n>sal.specialPrices}" value="{= '' + (${o>/prices/length} || 0) }"/>
+			</FlexBox>
+		</VBox></uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>sal.overview}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
+					<core:Title text="{i18n>sal.masterData}"/>
+					<Label text="{i18n>description}"/><Text text="{= ${o>/Description} || '–' }" renderWhitespace="true"/>
+					<Label text="{i18n>sal.productKind}"/><Text text="{path: 'o>/Kind', formatter: '.sf.kind'}"/>
+					<Label text="{i18n>sal.group}"/><Text text="{= ${o>/Group/Name} || '–' }"/>
+					<Label text="{i18n>sal.unit}"/><Text text="{o>/Unit}"/>
+					<Label text="{i18n>sal.taxClass}"/><Text text="{path: 'o>/TaxClass', formatter: '.sf.tax'}"/>
+					<core:Title text="{i18n>sal.logistics}"/>
+					<Label text="{i18n>sal.stocked}"/><Text text="{= ${o>/Stocked} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
+					<Label text="{i18n>sal.trackingLabel}" visible="{= !!${o>/Stocked} }"/><Text text="{path: 'o>/Tracking', formatter: '.sf.tracking'}" visible="{= !!${o>/Stocked} }"/>
+					<Label text="{i18n>sal.manufacturer}"/><Text text="{= ${o>/Manufacturer} || '–' }"/>
+					<Label text="{i18n>sal.manufacturerNumber}"/><Text text="{= ${o>/ManufacturerNumber} || '–' }"/>
+					<Label text="{i18n>sal.gtin}" visible="{= !!${o>/goods} }"/><Text text="{= ${o>/Gtin} || '–' }" visible="{= !!${o>/goods} }"/>
+					<Label text="{i18n>sal.internalNote}" visible="{= !!${o>/InternalNote} }"/><Text text="{o>/InternalNote}" renderWhitespace="true" visible="{= !!${o>/InternalNote} }"/>
+				</form:SimpleForm>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>sal.componentList}" visible="{= !!${o>/bundle} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<Table id="components" noDataText="{i18n>sal.noComponents}" autoPopinMode="true" ariaLabelledBy="componentsTitle" items="{path: 'o>/Components', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="componentsTitle" text="{i18n>sal.componentList}" level="H3"/><ToolbarSpacer/><Button id="addComponent" text="{i18n>sal.addComponent}" press=".onAddComponent" visible="{= !!${o>/editable} }"/></OverflowToolbar></headerToolbar>
+					<infoToolbar><OverflowToolbar design="Info"><Text text="{i18n>sal.componentHint}"/></OverflowToolbar></infoToolbar>
+					<columns><Column importance="High"><Text text="{i18n>sal.product}"/></Column><Column importance="High" width="10rem" hAlign="End"><Text text="{i18n>sal.quantity}"/></Column><Column importance="Medium" width="10rem" hAlign="End"><Text text="{i18n>sal.salesPrice}"/></Column><Column importance="Low" width="7rem"><Text text="{i18n>sal.stocked}"/></Column><Column importance="High" width="4rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpenComponent" vAlign="Middle"><ObjectIdentifier title="{o>Product/Name}" text="{o>Product/Number}"/><Text text="{parts: ['o>Quantity', 'o>Product/Unit'], formatter: '.sf.amount'}"/><Text text="{path: 'o>Product/SalesPrice', formatter: '.sf.price'}"/><Text text="{= ${o>Product/Stocked} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
+						<Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {o>Product/Name}" press=".onEditComponent" visible="{= !!${o>/editable} }"/></ColumnListItem></items>
+				</Table>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<IllustratedMessage visible="{= ${o>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+	<IllustratedMessage visible="{= ${o>/state} === 'failed' }" illustrationType="sapIllus-UnableToLoad" title="{i18n>sal.failed}" description="{i18n>sal.failedText}"><additionalContent><Button text="{i18n>sal.retry}" press=".onReload"/></additionalContent></IllustratedMessage>
+</mvc:View>

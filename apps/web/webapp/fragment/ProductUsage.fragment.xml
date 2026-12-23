@@ -1,0 +1,13 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection titleUppercase="false" title="{i18n>sal.usage}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<List id="bundles" headerText="{i18n>sal.inBundles}" visible="{= ${o>/Bundles/length} > 0 }" items="{path: 'o>/Bundles', templateShareable: false}"><StandardListItem title="{o>Bundle/Name}" description="{o>Bundle/Number}" info="{path: 'o>Quantity', formatter: '.sf.quantity'} ×" type="Navigation" press=".onOpenBundle"/></List>
+			<Table id="usage" noDataText="{i18n>sal.noUsage}" growing="true" growingThreshold="10" autoPopinMode="true" ariaLabelledBy="usageTitle" items="{path: 'o>/usage', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="usageTitle" text="{i18n>sal.lastDocuments}" level="H3"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>sal.document}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>sal.quantity}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>sal.unitPrice}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onOpenUsage"><ObjectIdentifier title="{o>Document/Title}" text="{parts: ['o>Document/Number', 'o>Document/Revision'], formatter: '.sf.number'}"/><Text text="{o>Document/Partner/Name}"/><ObjectStatus text="{path: 'o>Document/Status', formatter: '.sf.status'}" state="{path: 'o>Document/Status', formatter: '.sf.statusState'}"/>
+					<Text text="{parts: ['o>Quantity', 'o>Unit'], formatter: '.sf.amount'}"/><Text text="{path: 'o>UnitPrice', formatter: '.sf.price'}"/></ColumnListItem></items>
+			</Table>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

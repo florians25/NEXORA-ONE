@@ -19,6 +19,7 @@ import orderFormatter from "../model/orderFormatter";
 import type { Contact, Site } from "../model/types";
 import { request } from "../service/Api";
 import BaseController from "./BaseController";
+import PartnerSales from "./PartnerSales";
 
 const EDIT_GROUP = "partnerEdit";
 const newSite = (): Site => ({
@@ -32,6 +33,7 @@ const newContact = (): Contact => ({ SiteID: null, Salutation: "", FirstName: ""
 export default class Partner extends BaseController {
 	of = orderFormatter;
 	private partnerId: string;
+	sales: PartnerSales | undefined;
 
 	onInit() {
 		this.setJson("ui", { edit: false, favorite: false, found: true, siteCount: 0, contactCount: 0 });
@@ -40,6 +42,7 @@ export default class Partner extends BaseController {
 		this.setJson("sla", { value: [] });
 		this.setJson("summary", { tiles: [] });
 		if (this.may("partner.internal")) request<object>("GET", "/api/v1/sla-policies").then((r) => this.json("sla").setData(r), (e) => this.showError(e));
+		if (this.may("sales.read") && !this.session().external) this.sales = new PartnerSales(this);
 		const sections = this.addPermittedSections();
 		this.router().getRoute("partner")!.attachPatternMatched(async (event: Route$PatternMatchedEvent) => {
 			const { id } = event.getParameter("arguments") as { id: string };
@@ -52,6 +55,7 @@ export default class Partner extends BaseController {
 		const page = this.byId("page") as ObjectPageLayout;
 		for (const [permission, name] of [["ticket.read", "PartnerTickets"], ["order.read", "PartnerOrders"], ["ci.read", "PartnerAssets"], ["partner.internal", "PartnerInternal"], ["audit.read", "PartnerHistory"]])
 			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
+		if (this.sales) page.insertSection(await this.loadFragment({ name: "nexora.web.fragment.PartnerSales", addToDependents: false }) as ObjectPageSection, page.getSections().length - (this.may("audit.read") ? 1 : 0));
 	}
 	private odata() { return this.getOwnerComponent()!.getModel() as ODataModel; }
 	private context() { return this.getView()!.getBindingContext() as Context; }
@@ -73,6 +77,7 @@ export default class Partner extends BaseController {
 			}
 		});
 		void this.loadSummary(id);
+		void this.sales?.load(id);
 		if (this.may("audit.read")) {
 			const history = (this.byId("history") as Table).getBinding("items") as ODataListBinding;
 			history.filter(new Filter("PartnerID", FilterOperator.EQ, id));

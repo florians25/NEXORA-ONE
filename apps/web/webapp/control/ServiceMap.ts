@@ -3,7 +3,7 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import Control from "sap/ui/core/Control";
 
 /** `detail` ist die fertige Unterzeile, `name` der volle Name; Texte kommen übersetzt vom Aufrufer. */
-export interface MapNode { id: string; name: string; detail: string; depth: number; css: string }
+export interface MapNode { id: string; name: string; detail: string; depth: number; css: string; /** nur Anzeige, kein Ziel */ inert?: boolean }
 export interface MapEdge { source: string; target: string; label: string; directed: boolean }
 
 const W = 190, H = 48, GAP_X = 110, GAP_Y = 22, PAD = 16;
@@ -67,8 +67,10 @@ export default class ServiceMap extends Control {
 			for (const n of nodes) {
 				const p = place.get(n.id)!;
 				const self = n.depth === 0;
-				rm.openStart("g").class("nxMapNode").class(n.css).attr("transform", `translate(${p.x} ${p.y})`).attr("aria-label", `${n.name}, ${n.detail}`);
-				if (self) rm.class("nxMapSelf").attr("role", "img"); else rm.attr("role", "link").attr("tabindex", 0).attr("data-node", n.id);
+				rm.openStart("g").class("nxMapNode").attr("transform", `translate(${p.x} ${p.y})`).attr("aria-label", `${n.name}, ${n.detail}`);
+				if (n.css) rm.class(n.css);
+				if (self) rm.class("nxMapSelf");
+				if (self || n.inert) rm.attr("role", "img"); else rm.attr("role", "link").attr("tabindex", 0).attr("data-node", n.id);
 				rm.openEnd().openStart("title").openEnd().text(`${n.name}\n${n.detail}`).close("title");
 				rm.openStart("rect").attr("width", W).attr("height", H).attr("rx", 8).openEnd().close("rect");
 				rm.openStart("text").class("nxMapName").attr("x", 12).attr("y", 20).openEnd().text(short(n.name, 23)).close("text");

@@ -63,7 +63,20 @@
         { "name": "audit", "pattern": "audit", "target": "audit" },
         { "name": "profile", "pattern": "profile", "target": "profile" },
         { "name": "notifications", "pattern": "notifications:?query:", "target": "notifications" },
-        { "name": "communication", "pattern": "communication/:tab::?query:", "target": "communication" }
+        { "name": "communication", "pattern": "communication/:tab::?query:", "target": "communication" },
+        { "name": "products", "pattern": "products:?query:", "target": "products" },
+        { "name": "product", "pattern": "products/{id}", "target": "product" },
+        { "name": "leads", "pattern": "leads:?query:", "target": "leads" },
+        { "name": "lead", "pattern": "leads/{id}", "target": "lead" },
+        { "name": "pipeline", "pattern": "pipeline:?query:", "target": "pipeline" },
+        { "name": "opportunity", "pattern": "opportunities/{id}", "target": "opportunity" },
+        { "name": "salesActivities", "pattern": "sales-activities:?query:", "target": "salesActivities" },
+        { "name": "quotes", "pattern": "quotes:?query:", "target": "quotes" },
+        { "name": "quote", "pattern": "quotes/{id}", "target": "salesDocument" },
+        { "name": "salesOrders", "pattern": "sales-orders:?query:", "target": "salesOrders" },
+        { "name": "salesOrder", "pattern": "sales-orders/{id}", "target": "salesDocument" },
+        { "name": "priceList", "pattern": "price-lists/{id}", "target": "priceList" },
+        { "name": "salesSettings", "pattern": "sales-settings/:tab:", "target": "salesSettings" }
       ],
       "targets": {
         "main": { "id": "main", "name": "Main", "controlId": "root" },
@@ -99,6 +112,18 @@
         "communication": { "id": "communication", "name": "Communication", "parent": "main", "controlId": "pages" },
         "login": { "id": "login", "name": "Login", "controlId": "root" },
         "invite": { "id": "invite", "name": "Invite", "controlId": "root" },
+        "products": { "id": "products", "name": "Products", "parent": "main", "controlId": "pages" },
+        "product": { "id": "product", "name": "Product", "parent": "main", "controlId": "pages" },
+        "leads": { "id": "leads", "name": "Leads", "parent": "main", "controlId": "pages" },
+        "lead": { "id": "lead", "name": "Lead", "parent": "main", "controlId": "pages" },
+        "pipeline": { "id": "pipeline", "name": "Pipeline", "parent": "main", "controlId": "pages" },
+        "opportunity": { "id": "opportunity", "name": "Opportunity", "parent": "main", "controlId": "pages" },
+        "salesActivities": { "id": "salesActivities", "name": "SalesActivities", "parent": "main", "controlId": "pages" },
+        "quotes": { "id": "quotes", "name": "Quotes", "parent": "main", "controlId": "pages" },
+        "salesDocument": { "id": "salesDocument", "name": "SalesDocument", "parent": "main", "controlId": "pages" },
+        "salesOrders": { "id": "salesOrders", "name": "SalesOrders", "parent": "main", "controlId": "pages" },
+        "priceList": { "id": "priceList", "name": "PriceList", "parent": "main", "controlId": "pages" },
+        "salesSettings": { "id": "salesSettings", "name": "SalesSettings", "parent": "main", "controlId": "pages" },
         "notFound": { "id": "notFound", "name": "NotFound", "parent": "main", "controlId": "pages" }
       }
     }

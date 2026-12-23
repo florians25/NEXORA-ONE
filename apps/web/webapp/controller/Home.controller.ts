@@ -6,7 +6,9 @@ import type Event from "sap/ui/base/Event";
 import type { BarRow } from "../control/BarList";
 import { request } from "../service/Api";
 import { arrange } from "../service/personalize";
+import salesFormatter from "../model/salesFormatter";
 import BaseController from "./BaseController";
+import { SALES_CARDS, salesCards } from "./HomeSales";
 
 type Query = Record<string, string>;
 interface Kpi { label: string; value: string; hint: string; state: string; route: string; query: Query }
@@ -22,9 +24,9 @@ const SHORT = 6;
 
 /** Bereiche und ihre Reihenfolge je Arbeitsplatz; persönliche Anpassungen liegen beim Benutzer. */
 const LAYOUT: Record<Cockpit["workspace"], string[]> = {
-	desk: ["due", "waiting", "flow", "backlog", "sla", "workload", "activity", "expiring", "partners", "favorites", "recent"],
-	technician: ["waiting", "due", "backlog", "flow", "sla", "workload", "expiring", "activity", "favorites", "recent", "partners"],
-	office: ["partners", "favorites", "recent", "due", "flow", "backlog", "sla", "workload", "expiring", "activity"],
+	desk: ["due", "waiting", "flow", "backlog", "sla", "workload", "activity", "expiring", ...SALES_CARDS, "partners", "favorites", "recent"],
+	technician: ["waiting", "due", "backlog", "flow", "sla", "workload", "expiring", "activity", "favorites", "recent", "partners", ...SALES_CARDS],
+	office: [...SALES_CARDS, "partners", "favorites", "recent", "due", "flow", "backlog", "sla", "workload", "expiring", "activity"],
 	customer: ["waiting", "latest", "expiring", "activity"]
 };
 
@@ -32,6 +34,7 @@ const LAYOUT: Record<Cockpit["workspace"], string[]> = {
  * @namespace nexora.web.controller
  */
 export default class Home extends BaseController {
+	sf = salesFormatter;
 	private layoutOf: { order: string[]; hidden: string[] } = { order: [], hidden: [] };
 	private available: string[] = [];
 
@@ -44,18 +47,19 @@ export default class Home extends BaseController {
 	private async load() {
 		const model = this.json("home");
 		model.setProperty("/loading", true);
+		const staff = !this.session().external;
 		try {
-			const [home, data] = await Promise.all([
+			const [home, data, sales] = await Promise.all([
 				request<{ counts: Record<string, number>; favorites: object[]; recent: object[] }>("GET", "/api/v1/home"),
-				request<Cockpit>("GET", "/api/v1/cockpit")
+				request<Cockpit>("GET", "/api/v1/cockpit"), staff && this.may("sales.read") ? request<Parameters<typeof salesCards>[1]>("GET", "/api/v1/sales/overview") : null
 			]);
-			const staff = !this.session().external;
+			const cards = salesCards(this, sales);
 			model.setData({
 				...data, due: data.due?.slice(0, SHORT), activity: data.activity?.slice(0, SHORT), favorites: home.favorites, recent: home.recent, failed: false, kpis: this.kpis(data), partners: staff ? this.partnerKpis(home.counts) : [],
 				withoutBilling: staff ? home.counts.withoutBillingAddress : 0, stand: this.text("hm.stand", [this.formatter.dateTime(data.generatedAt)]), subtitle: this.text(`hm.workspace.${data.workspace}`),
-				flowTitle: this.text("hm.flowTitle", [String(data.flowDays)]), slaTitle: this.text("hm.slaTitle", [String(data.slaDays)]), expiringTitle: this.text("hm.expiringTitle", [String(data.expiryDays)]), ...this.charts(data)
+				flowTitle: this.text("hm.flowTitle", [String(data.flowDays)]), slaTitle: this.text("hm.slaTitle", [String(data.slaDays)]), expiringTitle: this.text("hm.expiringTitle", [String(data.expiryDays)]), ...this.charts(data), ...cards
 			});
-			const present: Record<string, unknown> = { ...data, favorites: staff, recent: staff, partners: staff };
+			const present: Record<string, unknown> = { ...data, ...cards, favorites: staff, recent: staff, partners: staff };
 			this.available = LAYOUT[data.workspace].filter((key) => present[key]);
 			this.showLayout(data.layout);
 		} catch (e) {
@@ -147,6 +151,13 @@ export default class Home extends BaseController {
 	}
 	private id(event: ListItemBase$PressEvent) { return event.getSource().getBindingContext("home")!.getProperty("id") as string; }
 	onReport() { this.router().navTo("tickets", { "?query": { newFor: "me" } }); }
+	onOpenQuote(event: ListItemBase$PressEvent) { this.router().navTo("quote", { id: this.id(event) }); }
+	/** Wiedervorlage öffnen, sonst den Bezug, an dem sie hängt */
+	onOpenFollowUp(event: ListItemBase$PressEvent) {
+		const a = event.getSource().getBindingContext("home")!.getObject() as Record<"opportunityId" | "leadId" | "partnerId", string | null>;
+		if (a.opportunityId) this.router().navTo("opportunity", { id: a.opportunityId }); else if (a.leadId) this.router().navTo("lead", { id: a.leadId }); else if (a.partnerId) this.router().navTo("partner", { id: a.partnerId });
+	}
+	onStage() { this.router().navTo("pipeline"); }
 	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("partner", { id: this.id(event) }); }
 	onOpenTicket(event: ListItemBase$PressEvent) { this.router().navTo("ticket", { id: this.id(event) }); }
 	onOpenAsset(event: ListItemBase$PressEvent) { this.router().navTo("asset", { id: this.id(event) }); }

@@ -1,0 +1,43 @@
+<mvc:View controllerName="nexora.web.controller.Products" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:dependents><core:CommandExecution command="Create" execute=".onCreate"/></f:dependents>
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>sal.products}" level="H1"/></f:heading>
+			<f:actions><Button id="create" text="{i18n>sal.product.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/product_write} }"/><Button text="{i18n>import.action}" icon="sap-icon://upload" press=".onImport" visible="{= !!${session>/can/product_write} }"/><Button text="{i18n>sal.export}" icon="sap-icon://download" press=".onExport"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			
+			<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>sal.noProducts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/Products', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>sal.products} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" app:key="name"><Text text="{i18n>sal.product}"/></Column>
+					<Column importance="Medium" app:key="kind" width="8rem"><Text text="{i18n>sal.productKind}"/></Column>
+					<Column importance="Medium" app:key="group" width="10rem"><Text text="{i18n>sal.group}"/></Column>
+					<Column importance="Medium" app:key="unit" width="6rem"><Text text="{i18n>sal.unit}"/></Column>
+					<Column importance="High" app:key="price" width="8.5rem" hAlign="End"><Text text="{i18n>sal.salesPrice}"/></Column>
+					<Column importance="Medium" app:key="state" width="7rem"><Text text="{i18n>status}"/></Column>
+					<Column importance="Low" app:key="manufacturer" visible="false"><Text text="{i18n>sal.manufacturer}"/></Column>
+					<Column importance="Low" app:key="mpn" visible="false"><Text text="{i18n>sal.manufacturerNumber}"/></Column>
+					<Column importance="Low" app:key="gtin" visible="false"><Text text="{i18n>sal.gtin}"/></Column>
+					<Column importance="Low" app:key="stocked" width="7rem" visible="false"><Text text="{i18n>sal.stocked}"/></Column>
+				</columns>
+				<items><ColumnListItem type="Navigation" press=".onOpen">
+					<ObjectIdentifier title="{Name}" text="{Number}"/>
+					<Text text="{path: 'Kind', formatter: '.sf.kind'}"/>
+					<Text text="{Group/Name}"/>
+					<Text text="{Unit}"/>
+					<Text text="{path: 'SalesPrice', targetType: 'any', formatter: '.sf.price'}"/>
+					<ObjectStatus text="{= ${path: 'Active', targetType: 'any'} ? ${i18n>sal.active} : ${i18n>sal.inactive} }" state="{= ${path: 'Active', targetType: 'any'} ? 'Success' : 'None' }"/>
+					<Text text="{Manufacturer}"/>
+					<Text text="{ManufacturerNumber}"/>
+					<Text text="{Gtin}"/>
+					<Text text="{= ${path: 'Stocked', targetType: 'any'} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
+				</ColumnListItem></items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -1,0 +1,35 @@
+<mvc:View controllerName="nexora.web.controller.SalesActivities" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:dependents><core:CommandExecution command="Create" execute=".onCreate"/></f:dependents>
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>sal.followUps}" level="H1"/></f:heading>
+			<f:actions><Button id="create" text="{i18n>sal.activity.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/sales_write} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<FlexBox renderType="Bare" class="nxKpis salKpis" items="{path: 'kpi>/tiles', templateShareable: false}"><nx:Kpi label="{kpi>label}" value="{kpi>value}" hint="{kpi>hint}" state="{kpi>state}" press=".onKpi"/></FlexBox>
+			<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>sal.noFollowUps}" updateFinished=".updateCount" ariaLabelledBy="tableTitle" mode="{= !!${session>/can/sales_write} ? 'MultiSelect' : 'None' }" selectionChange=".onSelection"
+				items="{path: '/Activities', suspended: true, parameters: {$count: true, $expand: {Lead: {$select: 'ID,Company,FirstName,LastName'}}, $select: 'ID,PartnerID,LeadID,OpportunityID,DocumentID,ContactID,OwnerID,Body,Result,DoneAt,Kind'}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>sal.followUps} ({filter>/count})" level="H2"/><ToolbarSpacer/><Button id="bulkDone" text="{i18n>sal.completeSelected}" press=".onBulkComplete" enabled="{= ${ui>/selected} > 0 }" visible="{= !!${session>/can/sales_write} }"/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" app:key="subject"><Text text="{i18n>sal.subject}"/></Column>
+					<Column importance="High" app:key="partner"><Text text="{i18n>sal.reference2}"/></Column>
+					<Column importance="High" app:key="due" width="12rem"><Text text="{i18n>sal.dueAt}"/></Column>
+					<Column importance="Medium" app:key="owner" width="9rem"><Text text="{i18n>sal.owner}"/></Column>
+					<Column importance="Medium" app:key="state" width="8rem"><Text text="{i18n>status}"/></Column>
+					<Column importance="High" width="9rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
+				</columns>
+				<items><ColumnListItem type="Navigation" press=".onOpen">
+					<HBox renderType="Bare" class="salIconCell"><core:Icon src="{path: 'Kind', formatter: '.sf.activityIcon'}" decorative="true"/><ObjectIdentifier title="{Subject}" text="{path: 'Kind', formatter: '.sf.activity'}"/></HBox>
+					<Text text="{parts: ['Partner/Name', 'Lead/Company', 'Lead/FirstName', 'Lead/LastName'], formatter: '.subject'}"/>
+					<ObjectStatus text="{path: 'DueAt', targetType: 'any', formatter: '.formatter.dateTime'}" state="{parts: [{path: 'DueAt', targetType: 'any'}, {path: 'DoneAt', targetType: 'any'}], formatter: '.sf.dueState'}"/>
+					<Text text="{Owner/DisplayName}"/>
+					<ObjectStatus text="{= ${path: 'DoneAt', targetType: 'any'} ? ${i18n>sal.done} : ${i18n>sal.pending} }" state="{= ${path: 'DoneAt', targetType: 'any'} ? 'Success' : 'None' }"/>
+					<HBox renderType="Bare" justifyContent="End"><Button text="{i18n>sal.complete}" type="Transparent" press=".onComplete" visible="{= !!${session>/can/sales_write} &amp;&amp; !${path: 'DoneAt', targetType: 'any'} }"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {Subject}" press=".onEdit" visible="{= !!${session>/can/sales_write} }"/></HBox>
+				</ColumnListItem></items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -20,6 +20,22 @@
 					<nx:Kpi label="{home>label}" value="{home>value}" hint="{home>hint}" state="{home>state}" press=".onKpi"/>
 				</FlexBox>
 				<VBox id="cards" renderType="Bare" class="nxCockpit">
+					<VBox id="card-salesFigures" visible="false" renderType="Bare" class="nxCard salWide">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>hm.section.salesFigures}" level="H2"/></HBox>
+						<FlexBox renderType="Bare" class="nxKpis salKpis" items="{path: 'home>/salesFigures', templateShareable: false}"><nx:Kpi label="{home>label}" value="{home>value}" state="{home>state}" press=".onKpi"/></FlexBox>
+					</VBox>
+					<VBox id="card-salesDue" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>hm.section.salesDue}" level="H2"/><Button text="{i18n>hm.all}" type="Transparent" press=".onAll" app:to="salesActivities open"/></HBox>
+						<List items="{path: 'home>/salesDue', templateShareable: false}" noDataText="{i18n>sal.noFollowUps}" showSeparators="Inner"><StandardListItem icon="{path: 'home>kind', formatter: '.sf.activityIcon'}" title="{home>subject}" description="{parts: ['home>partner', 'home>owner'], formatter: '.facts'}" info="{path: 'home>dueAt', formatter: '.formatter.dateTime'}" infoState="{= ${home>overdue} ? 'Error' : 'None' }" type="Navigation" press=".onOpenFollowUp"/></List>
+					</VBox>
+					<VBox id="card-salesWaiting" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>hm.section.salesWaiting}" level="H2"/><Button text="{i18n>hm.all}" type="Transparent" press=".onAll" app:to="quotes open"/></HBox>
+						<List items="{path: 'home>/salesWaiting', templateShareable: false}" noDataText="{i18n>sal.noWaiting}" showSeparators="Inner"><StandardListItem title="{home>title}" description="{parts: ['home>number', 'home>partner', {path: 'home>net', formatter: '.sf.whole'}], formatter: '.facts'}" info="{i18n>sal.until} {path: 'home>validUntil', formatter: '.formatter.day'}" infoState="{= ${home>expiring} ? 'Warning' : 'None' }" type="Navigation" press=".onOpenQuote"/></List>
+					</VBox>
+					<VBox id="card-salesPipeline" visible="false" renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>hm.section.salesPipeline}" level="H2"/></HBox>
+						<nx:BarList rows="{home>/salesPipeline}" caption="{i18n>hm.section.salesPipeline}" rowHeader="{i18n>sal.stage}" endHeader="{i18n>hm.total}" rowPress=".onStage"/>
+					</VBox>
 					<VBox id="card-due" visible="false" renderType="Bare" class="nxCard">
 						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>hm.section.due}" level="H2"/><Button text="{i18n>hm.all}" type="Transparent" press=".onAll" app:to="tickets open DueAt"/></HBox>
 						<List items="{path: 'home>/due', templateShareable: false}" noDataText="{i18n>hm.noDue}" showSeparators="Inner"><StandardListItem title="{home>title}" description="{parts: ['home>number', 'home>partner', 'home>assignee'], formatter: '.facts'}" info="{parts: ['home>dueAt', 'home>status'], formatter: '.formatter.due'}" infoState="{path: 'home>dueAt', formatter: '.formatter.dueState'}" type="Navigation" press=".onOpenTicket"/></List>

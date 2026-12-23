@@ -1,0 +1,20 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
+	<uxap:ObjectPageSection id="flowSection" titleUppercase="false" title="{i18n>flow.title}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<Text class="nxMuted" text="{i18n>flow.none}" visible="{= !!${flow>/empty} }"/>
+			<nx:ServiceMap nodes="{flow>/nodes}" edges="{flow>/edges}" label="{i18n>flow.title}" nodePress=".onFlowNode" visible="{= !${flow>/empty} }"/>
+			<MessageStrip type="Information" showIcon="true" text="{i18n>flow.truncated}" visible="{= !!${flow>/truncated} }"/>
+			<Table id="flowTable" autoPopinMode="true" visible="{= !${flow>/empty} }" ariaLabelledBy="flowTableTitle" items="{path: 'flow>/rows', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="flowTableTitle" text="{i18n>flow.table}" level="H3"/></Toolbar></headerToolbar>
+				<columns>
+					<Column importance="High"><Text text="{i18n>flow.document}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>flow.direction}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>flow.date}"/></Column>
+					<Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="Medium"><Text text="{i18n>flow.quantities}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column>
+				</columns>
+				<items><ColumnListItem type="{= ${flow>route} &amp;&amp; ${flow>depth} !== 0 ? 'Navigation' : 'Inactive' }" press=".onFlowRow">
+					<ObjectIdentifier title="{flow>typeText} {flow>number}" text="{= ${flow>readable} ? ${flow>title} : ${i18n>flow.hidden} }"/>
+					<Text text="{flow>direction}"/><Text text="{path: 'flow>date', formatter: '.of.day'}"/><Text text="{flow>statusText}"/><Text text="{flow>quantities}" renderWhitespace="true"/><Text text="{path: 'flow>amount', formatter: '.of.money'}"/>
+				</ColumnListItem></items>
+			</Table>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

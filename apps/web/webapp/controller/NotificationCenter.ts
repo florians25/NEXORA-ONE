@@ -3,6 +3,7 @@ import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type ResponsivePopover from "sap/m/ResponsivePopover";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
+import HashChanger from "sap/ui/core/routing/HashChanger";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import formatter, { type Notice } from "../model/communicationFormatter";
 import { request } from "../service/Api";
@@ -19,6 +20,7 @@ export async function openNotice(host: BaseController, notice: Notice) {
 		} catch (e) { host.showError(e); return; }
 	}
 	if (notice.ticketId) host.router().navTo("ticket", { id: notice.ticketId });
+	else if (notice.data.route) HashChanger.getInstance().setHash(notice.data.route); // Ziel aus dem Fachmodul, z. B. ein Angebot
 	else if (notice.event === "mail_review") host.router().navTo("communication", { tab: "review" });
 }
 

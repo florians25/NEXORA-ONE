@@ -1,0 +1,30 @@
+<mvc:View controllerName="nexora.web.controller.SalesSettings" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>sal.settings}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content>
+			<IconTabBar id="tabs" selectedKey="{s>/tab}" select=".onTab" expandable="false" busy="{s>/loading}" busyIndicatorDelay="400" backgroundDesign="Transparent"><items>
+				<IconTabFilter key="prices" text="{i18n>sal.priceLists}" visible="{= !!${s>/internal} }"><Table id="lists" noDataText="{i18n>sal.noPriceLists}" autoPopinMode="true" ariaLabelledBy="listsTitle" items="{path: 's>/lists', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="listsTitle" text="{i18n>sal.priceLists}" level="H2"/><ToolbarSpacer/><Button id="addList" text="{i18n>sal.priceList.create}" press=".onAddList" visible="{= !!${s>/writable} }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="14rem"><Text text="{i18n>sal.validity}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>sal.entries}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>sal.customers}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpenList"><ObjectIdentifier title="{s>Name}" text="{= ${s>IsDefault} ? ${i18n>sal.defaultList} : ${s>Note} }"/><Text text="{parts: ['s>ValidFrom', 's>ValidTo'], formatter: '.sf.range'}"/><Text text="{s>Prices/length}"/><Text text="{s>Customers/length}"/><ObjectStatus text="{= ${s>Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }" state="{= ${s>Active} ? 'Success' : 'None' }"/></ColumnListItem></items>
+				</Table></IconTabFilter>
+				<IconTabFilter key="stages" text="{i18n>sal.stages}"><Table id="stages" autoPopinMode="true" ariaLabelledBy="stagesTitle" items="{path: 's>/stages', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="stagesTitle" text="{i18n>sal.stages}" level="H2"/><ToolbarSpacer/><Button id="addStage" text="{i18n>sal.stage.create}" press=".onAddStage" visible="{= !!${s>/writable} }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>sal.position}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="11rem" hAlign="End"><Text text="{i18n>sal.probability}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="7rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle"><Text text="{s>Position}"/><ObjectStatus text="{s>Name}" state="{= ${s>Kind} === 'won' ? 'Success' : ${s>Kind} === 'lost' ? 'Error' : 'None' }"/><Text text="{s>Probability} %"/><Text text="{= ${s>Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }"/>
+						<HBox renderType="Bare" justifyContent="End"><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {s>Name}" press=".onEditStage" visible="{= !!${s>/writable} }"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>delete}: {s>Name}" press=".onRemoveStage" visible="{= !!${s>/writable} &amp;&amp; ${s>Kind} === 'open' }"/></HBox></ColumnListItem></items>
+				</Table></IconTabFilter>
+				<IconTabFilter key="segments" text="{i18n>sal.segments}"><Table id="segments" noDataText="{i18n>sal.noSegments}" autoPopinMode="true" ariaLabelledBy="segmentsTitle" items="{path: 's>/segments', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="segmentsTitle" text="{i18n>sal.segments}" level="H2"/><ToolbarSpacer/><Button id="addSegment" text="{i18n>sal.segment.create}" press=".onAddSegment" visible="{= !!${s>/writable} }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.customers}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="{= ${s>/writable} ? 'Active' : 'Inactive' }" press=".onEditSegment"><ObjectIdentifier title="{s>Name}" text="{s>Description}"/><Text text="{s>Members/length}"/><Text text="{= ${s>Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }"/></ColumnListItem></items>
+				</Table></IconTabFilter>
+				<IconTabFilter key="groups" text="{i18n>sal.groups}"><Table id="groups" noDataText="{i18n>sal.noGroups}" autoPopinMode="true" ariaLabelledBy="groupsTitle" items="{path: 's>/groups', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="groupsTitle" text="{i18n>sal.groups}" level="H2"/><ToolbarSpacer/><Button id="addGroup" text="{i18n>sal.group.create}" press=".onAddGroup" visible="{= !!${s>/products} }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.products}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="{= ${s>/products} ? 'Active' : 'Inactive' }" press=".onEditGroup"><Text text="{s>Name}"/><Text text="{s>Products/length}"/><Text text="{= ${s>Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }"/></ColumnListItem></items>
+				</Table></IconTabFilter>
+			</items></IconTabBar>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

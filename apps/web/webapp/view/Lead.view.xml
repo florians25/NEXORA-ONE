@@ -1,0 +1,37 @@
+<mvc:View controllerName="nexora.web.controller.Lead" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageLayout id="page" visible="{= ${o>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
+		<uxap:headerTitle><uxap:ObjectPageDynamicHeaderTitle>
+			<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.leads}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+			<uxap:heading><Title id="title" text="{o>/name}" level="H1" wrapping="true"/></uxap:heading>
+			<uxap:content><HBox renderType="Bare" class="nxActions"><Text text="{o>/Number}"/><ObjectStatus id="status" inverted="true" text="{path: 'o>/Status', formatter: '.sf.leadStatus'}" state="{path: 'o>/Status', formatter: '.sf.statusState'}"/></HBox></uxap:content>
+			<uxap:actions>
+				<Button id="convert" text="{i18n>sal.convert}" type="Emphasized" press=".onConvert" visible="{= !!${o>/editable} }"/>
+				<Button text="{i18n>sal.lead.toContacted}" press=".onStatus" app:to="contacted" visible="{= !!${o>/editable} &amp;&amp; ${o>/Status} === 'new' }"/>
+				<Button text="{i18n>sal.lead.toQualified}" press=".onStatus" app:to="qualified" visible="{= !!${o>/editable} &amp;&amp; ${o>/Status} !== 'qualified' }"/>
+				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${o>/editable} }"/>
+				<Button text="{i18n>sal.markLost}" type="Transparent" press=".onStatus" app:to="lost" visible="{= !!${o>/editable} }"/>
+				<Button text="{i18n>sal.lead.reopen}" press=".onStatus" app:to="contacted" visible="{= !!${o>/reopen} }"/>
+			</uxap:actions>
+		</uxap:ObjectPageDynamicHeaderTitle></uxap:headerTitle>
+		<uxap:headerContent><VBox renderType="Bare" class="nxStack salHeader">
+			<FlexBox wrap="Wrap" class="nxFacts">
+				<ObjectAttribute title="{i18n>sal.owner}" text="{= ${o>/Owner/DisplayName} || '–' }"/><ObjectAttribute title="{i18n>sal.leadSource}" text="{path: 'o>/Source', formatter: '.sf.source'}"/><ObjectAttribute title="{i18n>sal.received}" text="{path: 'o>/CreatedAt', formatter: '.formatter.dateTime'}"/>
+				<ObjectAttribute title="{i18n>sal.expectedValue}" text="{path: 'o>/ExpectedValue', formatter: '.sf.money'}" visible="{= !!${o>/internal} }"/>
+				<ObjectAttribute title="{i18n>customer}" text="{o>/Partner/Name}" visible="{= !!${o>/Partner} }" active="true" press=".onOpenPartner"/><ObjectAttribute title="{i18n>sal.opportunity}" text="{o>/Opportunity/Number}" visible="{= !!${o>/Opportunity} }" active="true" press=".onOpenOpportunity"/>
+			</FlexBox>
+			<MessageStrip type="Success" showIcon="true" text="{i18n>sal.convertedHint}" visible="{= ${o>/Status} === 'converted' }"/>
+			<MessageStrip type="Warning" showIcon="true" text="{i18n>sal.lostReason}: {path: 'o>/LostReason', formatter: '.sf.lost'}" visible="{= ${o>/Status} === 'lost' }"/>
+		</VBox></uxap:headerContent>
+		<uxap:sections><uxap:ObjectPageSection titleUppercase="false" title="{i18n>sal.overview}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+			<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
+				<core:Title text="{i18n>contact}"/>
+				<Label text="{i18n>sal.company}"/><Text text="{= ${o>/Company} || '–' }"/><Label text="{i18n>name}"/><Text text="{= ${o>/person} || '–' }"/><Label text="{i18n>sal.jobTitle}"/><Text text="{= ${o>/JobTitle} || '–' }"/>
+				<Label text="{i18n>email}"/><Link text="{= ${o>/Email} || '–' }" href="mailto:{o>/Email}" enabled="{= !!${o>/Email} }"/><Label text="{i18n>phone}"/><Link text="{= ${o>/Phone} || '–' }" href="tel:{o>/Phone}" enabled="{= !!${o>/Phone} }"/><Label text="{i18n>city}"/><Text text="{= ${o>/City} || '–' }"/>
+				<core:Title text="{i18n>sal.need}"/><Label text="{i18n>sal.need}"/><Text text="{= ${o>/Need} || '–' }" renderWhitespace="true"/>
+			</form:SimpleForm>
+		</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection></uxap:sections>
+	</uxap:ObjectPageLayout>
+	<IllustratedMessage visible="{= ${o>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+	<IllustratedMessage visible="{= ${o>/state} === 'failed' }" illustrationType="sapIllus-UnableToLoad" title="{i18n>sal.failed}" description="{i18n>sal.failedText}"><additionalContent><Button text="{i18n>sal.retry}" press=".onReload"/></additionalContent></IllustratedMessage>
+</mvc:View>

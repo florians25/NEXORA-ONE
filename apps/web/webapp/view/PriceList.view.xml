@@ -1,0 +1,27 @@
+<mvc:View controllerName="nexora.web.controller.PriceList" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageLayout id="page" visible="{= ${o>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
+		<uxap:headerTitle><uxap:ObjectPageDynamicHeaderTitle>
+			<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.priceLists}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs><uxap:heading><Title id="title" text="{o>/Name}" level="H1" wrapping="true"/></uxap:heading>
+			<uxap:content><HBox renderType="Bare" class="nxActions"><ObjectStatus text="{= ${o>/Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }" state="{= ${o>/Active} ? 'Success' : 'None' }"/><ObjectStatus text="{i18n>sal.defaultList}" state="Information" visible="{= !!${o>/IsDefault} }"/></HBox></uxap:content>
+			<uxap:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${o>/editable} }"/></uxap:actions>
+		</uxap:ObjectPageDynamicHeaderTitle></uxap:headerTitle>
+		<uxap:headerContent><FlexBox wrap="Wrap" class="nxFacts"><ObjectAttribute title="{i18n>sal.validity}" text="{parts: ['o>/ValidFrom', 'o>/ValidTo'], formatter: '.sf.range'}"/><ObjectAttribute title="{i18n>sal.entries}" text="{o>/prices/length}"/><ObjectAttribute title="{i18n>sal.customers}" text="{o>/Customers/length}"/><Text text="{o>/Note}" visible="{= !!${o>/Note} }"/></FlexBox></uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>sal.prices}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<Table id="entries" noDataText="{i18n>sal.noPrices}" autoPopinMode="true" growing="true" growingThreshold="50" ariaLabelledBy="entriesTitle" items="{path: 'o>/prices', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="entriesTitle" text="{i18n>sal.prices}" level="H3"/><ToolbarSpacer/><SearchField width="14rem" liveChange=".onSearch" ariaLabelledBy="searchPrices"/><Button id="addPrice" text="{i18n>sal.price.create}" press=".onAddPrice" visible="{= !!${o>/editable} }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>sal.product}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.salesPrice}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>sal.minQuantity}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>sal.price}"/></Column><Column importance="Medium" width="14rem"><Text text="{i18n>sal.validity}"/></Column><Column importance="High" width="4rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpenProduct" vAlign="Middle"><ObjectIdentifier title="{o>name}" text="{o>number}"/><Text text="{path: 'o>Product/SalesPrice', formatter: '.sf.price'}"/><Text text="{parts: ['o>MinQuantity', 'o>Product/Unit'], formatter: '.sf.amount'}"/>
+						<Text text="{= ${o>UnitPrice} ? ${path: 'o>UnitPrice', formatter: '.sf.price'} : '− ' + ${path: 'o>DiscountPercent', formatter: '.sf.percent'} }"/><Text text="{parts: ['o>ValidFrom', 'o>ValidTo'], formatter: '.sf.range'}"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {o>name}" press=".onEditPrice" visible="{= !!${o>/editable} }"/></ColumnListItem></items>
+				</Table>
+				<core:InvisibleText id="searchPrices" text="{i18n>search}"/>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>sal.customers}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<List id="customers" noDataText="{i18n>sal.noCustomers}" items="{path: 'o>/Customers', templateShareable: false}"><StandardListItem title="{o>Partner/Name}" description="{o>Partner/Number}" type="Navigation" press=".onOpenCustomer"/></List>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<IllustratedMessage visible="{= ${o>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+	<IllustratedMessage visible="{= ${o>/state} === 'failed' }" illustrationType="sapIllus-UnableToLoad" title="{i18n>sal.failed}" description="{i18n>sal.failedText}"><additionalContent><Button text="{i18n>sal.retry}" press=".onReload"/></additionalContent></IllustratedMessage>
+</mvc:View>

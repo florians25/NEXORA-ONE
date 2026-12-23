@@ -1,0 +1,39 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection id="progressSection" titleUppercase="false" title="{i18n>sal.progress}" visible="{= !${o>/isQuote} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<Table id="progress" noDataText="{i18n>sal.noItems}" autoPopinMode="true" ariaLabelledBy="progressTitle" items="{path: 'o>/progress', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="progressTitle" text="{i18n>sal.progressItems}" level="H3"/><ToolbarSpacer/>
+					<Button id="transfer" text="{i18n>sal.transferQuantity}" press=".onTransfer" visible="{= !!${o>/may/transfer} }"/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High"><Text text="{i18n>sal.item}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.ordered}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>sal.scheduled}"/></Column>
+					<Column importance="High" width="12rem"><Text text="{i18n>sal.billed}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.billedAmount}"/></Column><Column importance="High" width="8rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
+				</columns>
+				<items><ColumnListItem vAlign="Middle">
+					<ObjectIdentifier title="{o>name}" text="{path: 'o>netAmount', formatter: '.sf.money'}"/>
+					<Text text="{parts: ['o>quantity', 'o>unit'], formatter: '.sf.amount'}"/>
+					<Text text="{= ${o>stocked} ? ${i18n>sal.byWarehouse} : ${parts: ['o>scheduled', 'o>unit'], formatter: '.sf.amount'} }"/>
+					<VBox renderType="Bare"><Text text="{i18n>sal.afterDelivery}" visible="{= !!${o>stocked} }"/>
+						<ProgressIndicator visible="{= !${o>stocked} }" ariaLabelledBy="billedLabel" percentValue="{o>billedShare}" displayValue="{o>billedText}" state="{= ${o>billedShare} >= 100 ? 'Success' : 'Information' }"/></VBox>
+					<Text text="{path: 'o>billedAmount', formatter: '.sf.money'}"/>
+					<Button text="{i18n>sal.byPercent}" tooltip="{i18n>sal.transferPercent}: {o>name}" type="Transparent" press=".onTransferPercent" visible="{= !!${o>/may/transfer} &amp;&amp; !${o>stocked} &amp;&amp; ${path: 'o>openBilling', formatter: '.sf.zero'} === false &amp;&amp; ${path: 'o>billedQuantity', formatter: '.sf.zero'} }"/>
+				</ColumnListItem></items>
+			</Table>
+			<core:InvisibleText id="billedLabel" text="{i18n>sal.billed}"/>
+			<Table id="transfers" noDataText="{i18n>sal.noTransfers}" autoPopinMode="true" ariaLabelledBy="transfersTitle" items="{path: 'o>/transfers', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="transfersTitle" text="{i18n>sal.transfers}" level="H3"/></Toolbar></headerToolbar>
+				<columns>
+					<Column importance="High"><Text text="{i18n>sal.item}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>sal.quantity}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column>
+					<Column importance="Medium" width="14rem"><Text text="{i18n>sal.servicePeriod}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="9rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
+				</columns>
+				<items><ColumnListItem vAlign="Middle">
+					<ObjectIdentifier title="{o>name}" text="{parts: ['o>createdBy', {path: 'o>createdAt', formatter: '.formatter.dateTime'}], formatter: '.sf.facts'}"/>
+					<Text text="{= ${o>percent} ? ${path: 'o>percent', formatter: '.sf.percent'} : ${parts: ['o>quantity', 'o>unit'], formatter: '.sf.amount'} }"/>
+					<Text text="{path: 'o>netAmount', formatter: '.sf.money'}"/>
+					<Text text="{parts: ['o>serviceFrom', 'o>serviceTo'], formatter: '.sf.range'}"/>
+					<ObjectStatus text="{= ${o>withdrawnAt} ? ${i18n>sal.withdrawn} : ${path: 'o>billableStatus', formatter: '.sf.billable'} }" state="{= ${o>withdrawnAt} ? 'None' : ${o>billableStatus} === 'invoiced' ? 'Success' : 'Information' }"/>
+					<Button text="{i18n>sal.withdraw}" type="Transparent" press=".onWithdraw" visible="{= !!${o>/may/withdraw} &amp;&amp; !${o>withdrawnAt} &amp;&amp; ${o>billableStatus} === 'open' }"/>
+				</ColumnListItem></items>
+			</Table>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>
