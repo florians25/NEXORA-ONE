@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, problems, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, portalLogin, problems, unique, watch } from "./helpers.ts";
 
 watch();
 
@@ -248,8 +248,7 @@ test("Artikel-Import prüft zuerst und übernimmt erst nach Bestätigung", async
 });
 
 test("Ohne Vertriebsrechte kein Zugang, ohne interne Rechte keine Kosten", async ({ page }) => {
-  await login(page, "mara@lindental.example");
-  await expect(page.getByRole("treeitem", { name: "Angebote" })).toHaveCount(0);
+  await portalLogin(page, "mara@lindental.example");
   expect((await page.request.get("/api/v1/sales/overview")).status()).toBe(403);
   for (const set of ["Opportunities", "SalesDocuments", "SalesItems", "Leads", "Activities"]) expect(((await (await page.request.get(`/odata/v4/${set}`)).json()) as { value: object[] }).value, set).toEqual([]);
   const quotes = await page.request.get("/api/v1/portal/quotes");

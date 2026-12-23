@@ -283,7 +283,7 @@ test("Portalbenutzer: einladen, anmelden, Aufgaben ändern, sperren", async ({ p
 
 test("Buchhaltung sieht nur ihre Bereiche", async ({ page }) => {
   await portalLogin(page, "rechnung@lindental.example");
-  await expect(nav(page).getByRole("link").filter({ visible: true })).toHaveText(["Start", "Hilfe", "Unternehmen"].map((t) => new RegExp(`${t}$`)));
+  await expect(nav(page).getByRole("link").filter({ visible: true })).toHaveText(["Start", "Hilfe", "Rechnungen", "Angebote", "Verträge", "Unternehmen"].map((t) => new RegExp(`${t}$`)));
   await expect(page.getByRole("button", { name: "Anliegen melden" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Offene Anliegen/ })).toHaveCount(0);
   await page.goto("/portal/#/knowledge");
@@ -292,8 +292,143 @@ test("Buchhaltung sieht nur ihre Bereiche", async ({ page }) => {
   await page.goto("/portal/#/company");
   await expect(heading(page, "Bäckerei Lindental GmbH")).toBeVisible();
   expectClean(page);
-  await page.goto("/portal/#/tickets");
+  for (const path of ["tickets", "deliveries"]) {
+    await page.goto(`/portal/#/${path}`);
+    await expect(heading(page, "Hier gibt es nichts zu sehen")).toBeVisible();
+  }
+});
+
+test("Angebot: optionale Positionen mit Summe vom Server, Annahme mit Name und Prüfsumme", async ({ page, browser, baseURL }) => {
+  test.setTimeout(90_000);
+  const title = unique("Filialnetz"), other = unique("Absage");
+  const [id, no, foreign] = await arranged(baseURL, async (d) => [await d.quote(title), await d.quote(other), await d.quote(unique("Fremdangebot"), "Kanzlei")]);
+  // Der Rechnungsleser sieht das Angebot, entscheiden darf er nicht
+  const reader = await second(browser);
+  await portalLogin(reader, "rechnung@lindental.example");
+  await expect(reader.getByText("Angebot wartet auf Ihre Entscheidung")).toHaveCount(0);
+  await reader.goto(`/portal/#/quotes/${id}`);
+  await expect(reader.getByText("Annehmen oder ablehnen kann ein Freigeber")).toBeVisible();
+  await expect(reader.getByRole("button", { name: "Angebot annehmen" })).toHaveCount(0);
+
+  await portalLogin(page, "mara@lindental.example");
+  await page.getByRole("list", { name: "Das wartet auf Sie" }).getByRole("listitem").filter({ hasText: title }).click();
+  await expect(heading(page, title)).toBeVisible();
+  const gross = page.locator("[id$=quote--gross]"), box = (name: string) => page.getByRole("checkbox", { name });
+  await expect(gross).toHaveText("119,00 €");
+  await expect(page.getByText(/GEHEIM|42,42/)).toHaveCount(0);
+  await box("Schulung").click();
+  await expect(gross).toHaveText("142,79 €"); // 119,99 + 19 %
+  await box("Ersatzgerät").click();
+  await expect(gross).toHaveText("202,35 €"); // 170,04 + 32,31
+  await box("Schulung").click();
+  await expect(gross).toHaveText("178,56 €"); // 150,05 + 28,51
+  await accessible(page);
+  // Scheitert die Rechnung, bleiben Auswahl und Summe zusammen
+  await page.route("**/totals", (r) => r.abort());
+  await box("Schulung").click();
+  await page.getByRole("alertdialog").getByRole("button").first().click();
+  await expect(box("Schulung")).not.toBeChecked();
+  await expect(gross).toHaveText("178,56 €");
+  await page.unroute("**/totals");
+  problems.get(page)!.length = 0;
+
+  await page.getByRole("button", { name: "Angebot annehmen" }).click();
+  const dialog = page.getByRole("dialog", { name: "Angebot annehmen" });
+  await expect(dialog.getByText("178,56 €")).toBeVisible();
+  await expect(dialog.getByText("Mit den optionalen Positionen: Ersatzgerät")).toBeVisible();
+  const shown = await dialog.locator("[id$=checksum]").textContent();
+  expect(shown).toMatch(/^[0-9a-f]{64}$/);
+  await accessible(page);
+  await dialog.getByRole("textbox", { name: "Name" }).fill("");
+  await dialog.getByRole("button", { name: "Angebot annehmen" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Name" })).toHaveAttribute("aria-invalid", "true");
+  await dialog.getByRole("textbox", { name: "Name" }).fill("Mara Lindental");
+  const [sent] = await Promise.all([page.waitForRequest((r) => r.url().endsWith("/decision")), dialog.getByRole("button", { name: "Angebot annehmen" }).click()]);
+  expect((sent.postDataJSON() as { sha256: string }).sha256).toBe(shown);
+  await expect(page.getByText(/Angenommen von Mara Lindental am/)).toBeVisible();
+  await expect(gross).toHaveText("178,56 €");
+  await expect(page.getByRole("button", { name: "Angebot annehmen" })).toHaveCount(0);
+  await accessible(page);
+  const [pdf] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Angebot als PDF" }).click()]);
+  await pdf.close();
+  expect((await page.request.get(`/api/v1/portal/quotes/${id}/pdf`)).headers()["content-type"]).toBe("application/pdf");
+
+  await page.goto(`/portal/#/quotes/${no}`);
+  await page.getByRole("button", { name: "Ablehnen" }).click();
+  await page.getByRole("dialog").getByRole("textbox", { name: /nicht gepasst/ }).fill("Dieses Jahr nicht");
+  await page.getByRole("dialog").getByRole("button", { name: "Angebot ablehnen" }).click();
+  await expect(page.getByText(/Abgelehnt von Mara Lindental am/)).toBeVisible();
+  await page.goto("/portal/#/quotes");
+  await expect(page.getByRole("list", { name: "Frühere Angebote" }).getByRole("listitem").filter({ hasText: other })).toContainText("Abgelehnt");
+  await expect(page.getByText("Fremdangebot")).toHaveCount(0);
+  expectClean(page);
+  await page.goto(`/portal/#/quotes/${foreign}`);
   await expect(heading(page, "Hier gibt es nichts zu sehen")).toBeVisible();
+});
+
+test("Lieferungen: eigene mit Lieferschein, Seriennummern und noch Offenem", async ({ page }) => {
+  await portalLogin(page, "mara@lindental.example");
+  // Altes Lesezeichen der internen Anwendung
+  await page.goto("/?alt#/my-deliveries");
+  await expect(heading(page, "Ihre Lieferungen")).toBeVisible();
+  const row = page.getByRole("list", { name: "Geliefert" }).getByRole("listitem").filter({ hasText: "LS-100001" });
+  await expect(row).toContainText("NVPL-40021");
+  await expect(page.getByRole("list", { name: "Noch zu liefern" })).toContainText("Notebook ProLine 14");
+  await accessible(page);
+  const [note] = await Promise.all([page.context().waitForEvent("request", (r) => /\/portal\/deliveries\/[0-9a-f-]{36}\/pdf$/.test(r.url())), row.getByRole("button", { name: "Lieferschein" }).click()]);
+  expect((await page.request.get(note.url())).headers()["content-type"]).toBe("application/pdf");
+  await page.getByRole("searchbox").fill("gibt es nicht");
+  await expect(page.getByText("Dazu gibt es keinen Eintrag.")).toBeVisible();
+  await page.getByRole("searchbox").fill("nvpl-40022");
+  await expect(row).toBeVisible();
+  expectClean(page);
+});
+
+test("Rechnungen: Stand, Filter in der Adresse, PDF und E-Rechnung", async ({ page }) => {
+  await portalLogin(page, "rechnung@lindental.example");
+  await page.getByRole("list", { name: "Offene Rechnungen" }).getByRole("listitem").filter({ hasText: "RE-100005" }).click();
+  await expect(heading(page, "Rechnung RE-100005")).toBeVisible();
+  await expect(page.getByText("DE02 1203 0000 0000 2020 51")).toBeVisible();
+  await expect(page.getByText("Noch keine Zahlung verbucht.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Frage zur Rechnung" })).toHaveCount(0); // ohne Recht auf Anliegen
+  await accessible(page);
+  const [xml] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /E-Rechnung/ }).click()]);
+  expect(xml.suggestedFilename()).toMatch(/\.xml$/);
+  const [pdf] = await Promise.all([page.context().waitForEvent("request", (r) => /\/portal\/invoices\/[0-9a-f-]{36}\/pdf$/.test(r.url())), page.getByRole("button", { name: "Rechnung als PDF" }).click()]);
+  expect((await page.request.get(pdf.url())).headers()["content-type"]).toBe("application/pdf");
+
+  await page.goto("/portal/#/invoices");
+  const list = page.getByRole("list", { name: "Ihre Rechnungen" });
+  await page.getByRole("option", { name: "Erledigt" }).click();
+  await expect(page).toHaveURL(/show=done/);
+  await expect(list).toContainText("RE-100001");
+  await expect(list).not.toContainText("RE-100005");
+  await list.getByText("RE-100001").click();
+  await expect(page.getByRole("list", { name: "Zahlungen" }).getByText("681,28 €")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bezahlen" })).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/show=done/);
+  await page.getByRole("searchbox").fill("gibt es nicht");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Dazu gibt es keinen Eintrag.")).toBeVisible();
+  expectClean(page);
+});
+
+test("Verträge: Laufzeit, Guthaben mit Verlauf, Aufstockung wird zum Anliegen", async ({ page }) => {
+  await portalLogin(page, "mara@lindental.example");
+  await nav(page).getByRole("link", { name: "Verträge" }).click();
+  await expect(page.getByText("Hosting und Datensicherung Kanzlei Voss")).toHaveCount(0);
+  await main(page).getByText("Managed Services Bäckerei Lindental").click();
+  await expect(heading(page, "Managed Services Bäckerei Lindental")).toBeVisible();
+  await expect(page.locator("[id$=contract--noticeBy]")).toContainText(/bis \d\d\.\d\d\.\d{4} zum/);
+  await expect(page.getByRole("heading", { name: "Jahresbudget Server" })).toBeVisible();
+  await expect(page.getByRole("progressbar")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Verlauf der Guthaben und Kontingente" }).getByRole("listitem").first()).toContainText("Stand:");
+  for (const hidden of ["Marge", "Kosten", "Interne Notiz", "Deckungsbeitrag"]) await expect(page.getByText(hidden)).toHaveCount(0);
+  await accessible(page);
+  await page.getByRole("button", { name: "Aufstockung anfragen" }).click();
+  await expect(page.getByRole("textbox", { name: "Kurz in einem Satz" })).toHaveValue(/Aufstockung für Jahresbudget Server im Vertrag VT-/);
+  expectClean(page);
 });
 
 test("Konto: Passwort mit zweitem Faktor geschützt, Benachrichtigungen, Sprache", async ({ page }) => {
@@ -357,9 +492,11 @@ test("Tastatur: Sprungmarke, Navigation und Fokus auf der neuen Überschrift", a
 for (const mode of ["dunkel", "Smartphone"] as const) test.describe(mode, () => {
   test.use(mode === "dunkel" ? { colorScheme: "dark" } : { userAgent: devices["Pixel 7"].userAgent, isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
   test("alle Bereiche sind zugänglich und passen in die Breite", async ({ page, baseURL }) => {
-    test.setTimeout(90_000);
-    const [ticket, visit] = await arranged(baseURL, async (d) => [await d.ticket(unique("Ansicht"), "confirm"), await d.visit(unique("Ansicht"), true)]);
+    test.setTimeout(150_000);
+    const [ticket, visit, quote] = await arranged(baseURL, async (d) => [await d.ticket(unique("Ansicht"), "confirm"), await d.visit(unique("Ansicht"), true), await d.quote(unique("Ansicht"))]);
     await portalLogin(page, "mara@lindental.example");
+    const first = async (what: string) => ((await (await page.request.get(`/api/v1/portal/${what}`)).json()) as { value: { id: string }[] }).value[0]!.id;
+    const [invoice, contract] = [await first("invoices"), await first("contracts")];
     if (mode === "Smartphone") {
       await expect(nav(page).getByRole("link", { name: "Termine" })).toBeHidden();
       await nav(page).getByText("Mehr").click();
@@ -367,7 +504,7 @@ for (const mode of ["dunkel", "Smartphone"] as const) test.describe(mode, () => 
       await expect(heading(page, "Termine und Nachweise")).toBeVisible();
       await expect(nav(page).getByRole("link", { name: "Geräte" })).toBeHidden();
     }
-    for (const path of ["", "tickets", "tickets/new", `tickets/${ticket}`, "catalog", "knowledge", "visits", `visits/${visit}`, "devices", "company", "users", "notifications", "account"]) {
+    for (const path of ["", "tickets", "tickets/new", `tickets/${ticket}`, "catalog", "knowledge", "visits", `visits/${visit}`, "quotes", `quotes/${quote}`, "deliveries", "invoices", `invoices/${invoice}`, "contracts", `contracts/${contract}`, "devices", "company", "users", "notifications", "account"]) {
       await page.goto(`/portal/#/${path}`);
       await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

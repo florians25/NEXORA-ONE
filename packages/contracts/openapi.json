@@ -10009,7 +10009,7 @@
     },
     "/api/v1/portal/invoices": {
       "get": {
-        "summary": "Eigene Rechnungen, neueste zuerst",
+        "summary": "Eigene Rechnungen mit Zahlungsstand, neueste zuerst",
         "tags": [
           "portal"
         ],
@@ -10022,7 +10022,7 @@
     },
     "/api/v1/portal/invoices/{id}": {
       "get": {
-        "summary": "Eigene Rechnung mit Positionen und Zahlungen",
+        "summary": "Eigene Rechnung mit Positionen, Zahlungen und Zahlungsweg",
         "tags": [
           "portal"
         ],
@@ -10094,7 +10094,7 @@
     },
     "/api/v1/portal/open-items": {
       "get": {
-        "summary": "Eigene offene Posten; ohne Mahnvermerke und interne Hinweise",
+        "summary": "Eigene offene Posten mit Summe und Überfälligem; ohne Mahnvermerke und interne Hinweise",
         "tags": [
           "portal"
         ],
@@ -13128,7 +13128,7 @@
     },
     "/api/v1/portal/deliveries": {
       "get": {
-        "summary": "Eigene Lieferungen und Rücknahmen des angemeldeten Kunden",
+        "summary": "Eigene Lieferungen und Rücknahmen des angemeldeten Kunden; outstanding nennt bestätigte, noch nicht vollständig gelieferte Aufträge",
         "tags": [
           "portal"
         ],
@@ -15602,10 +15602,6 @@
                       "type": "string",
                       "description": "Dezimalzahl als Zeichenkette"
                     },
-                    "discountPercent": {
-                      "type": "string",
-                      "description": "Dezimalzahl als Zeichenkette"
-                    },
                     "discount": {
                       "type": "string",
                       "description": "Dezimalzahl als Zeichenkette"
@@ -15632,6 +15628,10 @@
                           }
                         }
                       }
+                    },
+                    "discountPercent": {
+                      "type": "string",
+                      "description": "Dezimalzahl als Zeichenkette"
                     },
                     "items": {
                       "type": "array",
@@ -15707,6 +15707,108 @@
                         },
                         "at": {
                           "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/quotes/{id}/totals": {
+      "post": {
+        "summary": "Summen des eigenen Angebots mit den gewählten optionalen Positionen; ändert nichts",
+        "tags": [
+          "portal"
+        ],
+        "description": "Rechnet mit derselben Regel wie die Annahme, damit die Anzeige vor der Entscheidung auf den Cent stimmt.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "selectedItemIds"
+                ],
+                "properties": {
+                  "selectedItemIds": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "subtotal": {
+                      "type": "string",
+                      "description": "Dezimalzahl als Zeichenkette"
+                    },
+                    "discount": {
+                      "type": "string",
+                      "description": "Dezimalzahl als Zeichenkette"
+                    },
+                    "net": {
+                      "type": "string",
+                      "description": "Dezimalzahl als Zeichenkette"
+                    },
+                    "tax": {
+                      "type": "string",
+                      "description": "Dezimalzahl als Zeichenkette"
+                    },
+                    "gross": {
+                      "type": "string",
+                      "description": "Dezimalzahl als Zeichenkette"
+                    },
+                    "optionalNet": {
+                      "type": "string",
+                      "description": "Summe nicht gewählter optionaler Positionen"
+                    },
+                    "taxes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rate": {
+                            "type": "string"
+                          },
+                          "net": {
+                            "type": "string",
+                            "description": "Dezimalzahl als Zeichenkette"
+                          },
+                          "tax": {
+                            "type": "string",
+                            "description": "Dezimalzahl als Zeichenkette"
+                          }
                         }
                       }
                     }
