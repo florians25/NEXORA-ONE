@@ -7,6 +7,13 @@ watch();
 const second = async (browser: Browser) => (await browser.newContext({ locale: "de-DE" })).newPage();
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC", "base64");
 const nav = (page: Page) => page.getByRole("navigation", { name: "Bereiche" });
+/** Bereich öffnen, auch wenn er unter „Mehr“ liegt */
+async function area(page: Page, name: string) {
+  const link = nav(page).getByRole("link", { name });
+  await expect(nav(page).getByRole("link", { name: "Start" })).toBeVisible();
+  if (!await link.isVisible()) await nav(page).getByText("Mehr", { exact: true }).click();
+  await link.click();
+}
 const main = (page: Page) => page.getByRole("main");
 
 /** WCAG 2.2 AA über die ganze Seite */
@@ -80,7 +87,7 @@ test("Startseite zeigt, was wartet, und nichts Internes oder Fremdes", async ({ 
 test("Melden mit Gerät, Standort und Foto; das Team sieht alles am Ticket", async ({ page, browser }) => {
   const title = unique("Kasse piept");
   await portalLogin(page, "mara@lindental.example");
-  await nav(page).getByRole("link", { name: "Geräte" }).click();
+  await area(page, "Geräte");
   await main(page).getByText("Kasse Filiale Potsdam").click();
   await page.getByRole("button", { name: "Problem mit diesem Gerät melden" }).click();
   await page.getByRole("textbox", { name: "Kurz in einem Satz" }).fill(title);
@@ -173,7 +180,7 @@ test("Kunde sieht nur eigene Geräte, ohne interne Angaben und ohne abgelehnte A
 
 test("Kunde sieht nur das eigene Unternehmen", async ({ page }) => {
   await portalLogin(page, "mara@lindental.example");
-  await nav(page).getByRole("link", { name: "Unternehmen" }).click();
+  await area(page, "Unternehmen");
   await expect(heading(page, "Bäckerei Lindental GmbH")).toBeVisible();
   await expect(page.getByRole("list", { name: "Standorte" }).getByText("Filiale Potsdam")).toBeVisible();
   for (const text of ["Kanzlei Voss", "Interne Angaben", "Zahlungsbedingung"]) await expect(page.getByText(text)).toHaveCount(0);
@@ -232,7 +239,7 @@ test("Portalbenutzer: einladen, anmelden, Aufgaben ändern, sperren", async ({ p
   test.setTimeout(60_000);
   const name = unique("Lea"), email = `${name.replace(" ", ".").toLowerCase()}@lindental.example`;
   await portalLogin(page, "mara@lindental.example");
-  await nav(page).getByRole("link", { name: "Benutzer" }).click();
+  await area(page, "Benutzer");
   await expect(heading(page, "Portalbenutzer")).toBeVisible();
   await expect(page.getByText("voss-partner")).toHaveCount(0);
   await expect(page.getByText("nordlicht.example")).toHaveCount(0);

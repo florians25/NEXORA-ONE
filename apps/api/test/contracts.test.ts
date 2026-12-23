@@ -529,7 +529,7 @@ describe("Auswertung, Warnungen und Rechte", () => {
     const watch = async () => { await sys.owner.query("UPDATE job SET status = 'queued', run_at = now() WHERE kind = 'contract.watch'"); await sys.worker.drain(); };
     await watch(); await watch();
     const rows = (await sys.owner.query("SELECT u.email, n.data FROM notification n JOIN app_user u ON u.id = n.user_id WHERE n.event = 'contract_alert' AND n.data ->> 'contractId' = $1", [k])).rows;
-    expect(rows.map((r) => [r.email, r.data.alert, r.data.free]).sort()).toEqual([["buchhaltung@nordlicht.example", "low_balance", "60.00"], ["inhaber@nordlicht.example", "low_balance", "60.00"]]);
+    expect(rows.map((r) => [r.email, r.data.alert, r.data.free]).sort()).toEqual([["buchhaltung@nordlicht.example", "low_balance", "60.00"], ["inhaber@nordlicht.example", "low_balance", "60.00"], ["vertrieb@nordlicht.example", "low_balance", "60.00"]]);
     const seeded = ok(await nord.get(`${R}/contracts/analytics`), 200).alerts.map((x: any) => x.kind);
     expect(seeded).toEqual(expect.arrayContaining(["notice", "low_balance"]));
   });
