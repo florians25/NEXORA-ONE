@@ -16,6 +16,10 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-CSRF-Token"
+      },
+      "app": {
+        "type": "http",
+        "scheme": "bearer"
       }
     },
     "schemas": {}
@@ -23,7 +27,7 @@
   "paths": {
     "/api/v1/auth/login": {
       "post": {
-        "summary": "Anmelden",
+        "summary": "Anmelden mit Passwort; mit zweitem Faktor antwortet der erste Schritt MFA_REQUIRED und nennt die möglichen Wege",
         "tags": [
           "auth"
         ],
@@ -53,6 +57,133 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 20
+                  },
+                  "passkey": {
+                    "type": "object",
+                    "required": [
+                      "challengeId",
+                      "response"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "challengeId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "response": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "rawId",
+                          "type",
+                          "response"
+                        ],
+                        "additionalProperties": true,
+                        "maxProperties": 10,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1500
+                          },
+                          "rawId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1500
+                          },
+                          "type": {
+                            "enum": [
+                              "public-key"
+                            ]
+                          },
+                          "response": {
+                            "type": "object",
+                            "maxProperties": 12,
+                            "additionalProperties": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkey/options": {
+      "post": {
+        "summary": "Anmeldung mit Passkey, ohne E-Mail-Adresse und Passwort",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/passkey": {
+      "post": {
+        "summary": "Mit Passkey anmelden",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "challengeId",
+                  "response"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "challengeId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "response": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "rawId",
+                      "type",
+                      "response"
+                    ],
+                    "additionalProperties": true,
+                    "maxProperties": 10,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1500
+                      },
+                      "rawId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1500
+                      },
+                      "type": {
+                        "enum": [
+                          "public-key"
+                        ]
+                      },
+                      "response": {
+                        "type": "object",
+                        "maxProperties": 12,
+                        "additionalProperties": true
+                      }
+                    }
                   }
                 }
               }
@@ -68,7 +199,7 @@
     },
     "/api/v1/auth/logout": {
       "post": {
-        "summary": "Abmelden",
+        "summary": "Abmelden; in der App wird das Gerät getrennt",
         "tags": [
           "auth"
         ],
@@ -208,9 +339,22 @@
         }
       }
     },
+    "/api/v1/me/security": {
+      "get": {
+        "summary": "Eigene Anmeldemittel: Passwort, zweiter Faktor, Passkeys, Firmenanmeldung, verbundene Geräte",
+        "tags": [
+          "me"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/me/password": {
       "post": {
-        "summary": "Passwort ändern",
+        "summary": "Passwort ändern; beendet alle anderen Sitzungen und verbundene Apps",
         "tags": [
           "me"
         ],
@@ -250,7 +394,7 @@
     },
     "/api/v1/me/mfa/setup": {
       "post": {
-        "summary": "Zwei-Faktor-Anmeldung vorbereiten",
+        "summary": "Authenticator-App vorbereiten; mit Passwort oder nach frischer Bestätigung",
         "tags": [
           "me"
         ],
@@ -260,9 +404,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "password"
-                ],
+                "required": [],
                 "additionalProperties": false,
                 "properties": {
                   "password": {
@@ -284,7 +426,7 @@
     },
     "/api/v1/me/mfa/activate": {
       "post": {
-        "summary": "Zwei-Faktor-Anmeldung aktivieren",
+        "summary": "Authenticator-App aktivieren",
         "tags": [
           "me"
         ],
@@ -318,7 +460,7 @@
     },
     "/api/v1/me/mfa/disable": {
       "post": {
-        "summary": "Zwei-Faktor-Anmeldung abschalten",
+        "summary": "Authenticator-App abschalten; verlangt eine frische Bestätigung mit dem zweiten Faktor",
         "tags": [
           "me"
         ],
@@ -328,9 +470,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "password"
-                ],
+                "required": [],
                 "additionalProperties": false,
                 "properties": {
                   "password": {
@@ -350,9 +490,130 @@
         }
       }
     },
+    "/api/v1/me/mfa/recovery-codes": {
+      "post": {
+        "summary": "Neue Wiederherstellungscodes; die alten verfallen",
+        "tags": [
+          "me"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/confirm": {
+      "get": {
+        "summary": "Ist die Bestätigung noch frisch, und womit lässt sie sich erneuern?",
+        "tags": [
+          "me"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Erneut bestätigen: Passkey, oder Passwort und – falls eingerichtet – zweiter Faktor",
+        "tags": [
+          "me"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "passkey": {
+                    "type": "object",
+                    "required": [
+                      "challengeId",
+                      "response"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "challengeId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "response": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "rawId",
+                          "type",
+                          "response"
+                        ],
+                        "additionalProperties": true,
+                        "maxProperties": 10,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1500
+                          },
+                          "rawId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1500
+                          },
+                          "type": {
+                            "enum": [
+                              "public-key"
+                            ]
+                          },
+                          "response": {
+                            "type": "object",
+                            "maxProperties": 12,
+                            "additionalProperties": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/confirm/passkey": {
+      "post": {
+        "summary": "Bestätigung mit einem Passkey anfordern",
+        "tags": [
+          "me"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/me/sessions": {
       "get": {
-        "summary": "Aktive Sitzungen",
+        "summary": "Aktive Sitzungen im Browser",
         "tags": [
           "me"
         ],
@@ -387,9 +648,9 @@
         }
       }
     },
-    "/api/v1/version": {
-      "get": {
-        "summary": "Version und Commit der laufenden Anwendung",
+    "/api/v1/me/sessions/end-others": {
+      "post": {
+        "summary": "Alle anderen Sitzungen beenden",
         "tags": [
           "me"
         ],
@@ -400,11 +661,694 @@
         }
       }
     },
-    "/api/v1/roles": {
-      "get": {
-        "summary": "Rollen des Mandanten",
+    "/api/v1/me/devices/{id}": {
+      "delete": {
+        "summary": "Verbundene App abmelden",
         "tags": [
-          "users"
+          "me"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/passkeys/options": {
+      "post": {
+        "summary": "Passkey hinzufügen: Aufforderung für den Browser; verlangt eine frische Bestätigung",
+        "tags": [
+          "me"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/passkeys": {
+      "post": {
+        "summary": "Passkey sichern; der erste zweite Faktor liefert Wiederherstellungscodes",
+        "tags": [
+          "me"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "challengeId",
+                  "response",
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "challengeId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "response": {
+                    "type": "object",
+                    "required": [
+                      "id",
+                      "rawId",
+                      "type",
+                      "response"
+                    ],
+                    "additionalProperties": true,
+                    "maxProperties": 10,
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1500
+                      },
+                      "rawId": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1500
+                      },
+                      "type": {
+                        "enum": [
+                          "public-key"
+                        ]
+                      },
+                      "response": {
+                        "type": "object",
+                        "maxProperties": 12,
+                        "additionalProperties": true
+                      }
+                    }
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/passkeys/{id}": {
+      "patch": {
+        "summary": "Passkey umbenennen",
+        "tags": [
+          "me"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Passkey entfernen; verlangt eine frische Bestätigung",
+        "tags": [
+          "me"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/methods": {
+      "get": {
+        "summary": "Welche Wege die Anmeldeseite anbieten soll",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sso/lookup": {
+      "post": {
+        "summary": "Firmenanmeldung zur E-Mail-Domäne; nur bestätigte Domänen",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 254
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sso/{id}/start": {
+      "get": {
+        "summary": "Firmenanmeldung über einen festen Link beginnen",
+        "tags": [
+          "auth"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sso/invite": {
+      "post": {
+        "summary": "Firmenanmeldungen zu einem Einmal-Link",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sso/{id}/invite": {
+      "post": {
+        "summary": "Einladung mit der Firmenanmeldung annehmen",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/sso/{id}/link": {
+      "post": {
+        "summary": "Eigenen Zugang mit der Firmenanmeldung verknüpfen; verlangt eine frische Bestätigung",
+        "tags": [
+          "me"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/sso/{id}": {
+      "delete": {
+        "summary": "Verknüpfung mit der Firmenanmeldung lösen",
+        "tags": [
+          "me"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/confirm/sso": {
+      "post": {
+        "summary": "Durch neue Anmeldung beim Anbieter bestätigen",
+        "tags": [
+          "me"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sso/callback": {
+      "get": {
+        "summary": "Rücksprung vom Anbieter der Firmenanmeldung",
+        "tags": [
+          "auth"
+        ],
+        "parameters": [
+          {
+            "schema": "object",
+            "in": "query",
+            "name": "type"
+          },
+          {
+            "schema": true,
+            "in": "query",
+            "name": "additionalProperties"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sso/pending": {
+      "post": {
+        "summary": "Ausstehender zweiter Faktor nach der Firmenanmeldung",
+        "tags": [
+          "auth"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sso/complete": {
+      "post": {
+        "summary": "Firmenanmeldung mit dem zweiten Faktor abschließen",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20
+                  },
+                  "passkey": {
+                    "type": "object",
+                    "required": [
+                      "challengeId",
+                      "response"
+                    ],
+                    "additionalProperties": false,
+                    "properties": {
+                      "challengeId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "response": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "rawId",
+                          "type",
+                          "response"
+                        ],
+                        "additionalProperties": true,
+                        "maxProperties": 10,
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1500
+                          },
+                          "rawId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1500
+                          },
+                          "type": {
+                            "enum": [
+                              "public-key"
+                            ]
+                          },
+                          "response": {
+                            "type": "object",
+                            "maxProperties": 12,
+                            "additionalProperties": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/.well-known/oauth-authorization-server": {
+      "get": {
+        "summary": "Beschreibung des Anmeldedienstes für Apps (RFC 8414)",
+        "tags": [
+          "oauth"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/oauth/authorize": {
+      "get": {
+        "summary": "Anmeldung einer App beginnen (Authorization Code mit PKCE)",
+        "tags": [
+          "oauth"
+        ],
+        "parameters": [
+          {
+            "schema": "object",
+            "in": "query",
+            "name": "type"
+          },
+          {
+            "schema": true,
+            "in": "query",
+            "name": "additionalProperties"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/oauth/requests/{id}": {
+      "get": {
+        "summary": "Was eine App verlangt, zur Bestätigung in der Oberfläche",
+        "tags": [
+          "oauth"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/oauth/requests/{id}/approve": {
+      "post": {
+        "summary": "App mit dem eigenen Zugang verbinden; liefert die Rücksprungadresse",
+        "tags": [
+          "oauth"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/oauth/requests/{id}/deny": {
+      "post": {
+        "summary": "Anfrage einer App ablehnen",
+        "tags": [
+          "oauth"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/oauth/token": {
+      "post": {
+        "summary": "Code einlösen oder Token erneuern",
+        "tags": [
+          "oauth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/oauth/revoke": {
+      "post": {
+        "summary": "Gerät abmelden (RFC 7009); antwortet immer gleich",
+        "tags": [
+          "oauth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/version": {
+      "get": {
+        "summary": "Version und Commit der laufenden Anwendung",
+        "tags": [
+          "me"
         ],
         "responses": {
           "200": {
@@ -560,6 +1504,30 @@
         }
       }
     },
+    "/api/v1/users/{id}/mfa-reset": {
+      "post": {
+        "summary": "Zweiten Faktor eines Zugangs zurücksetzen; beendet seine Sitzungen und wird protokolliert",
+        "tags": [
+          "users"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/tenant": {
       "get": {
         "summary": "Firmendaten",
@@ -678,6 +1646,933 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/overview": {
+      "get": {
+        "summary": "Anmelderegeln, Abdeckung mit zweitem Faktor und feste Liste heikler Aktionen",
+        "tags": [
+          "security"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/policy": {
+      "put": {
+        "summary": "Pflicht zum zweiten Faktor festlegen; verlangt If-Match. Eine Ausweitung beginnt die Übergangsfrist neu",
+        "tags": [
+          "security"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "mfaScope",
+                  "mfaGraceDays",
+                  "mfaRoles"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "mfaScope": {
+                    "enum": [
+                      "off",
+                      "roles",
+                      "internal",
+                      "all"
+                    ]
+                  },
+                  "mfaGraceDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 90
+                  },
+                  "mfaRoles": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "uniqueItems": true,
+                    "maxItems": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/features": {
+      "get": {
+        "summary": "Funktionsschalter des Mandanten",
+        "tags": [
+          "security"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/features/{key}": {
+      "put": {
+        "summary": "Funktion ein- oder ausschalten; verlangt If-Match",
+        "tags": [
+          "security"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "enabled"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer_portal",
+                "mobile_app",
+                "bulk_export",
+                "passkey_login"
+              ]
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/sessions": {
+      "get": {
+        "summary": "Offene Sitzungen und verbundene Apps in diesem Mandanten",
+        "tags": [
+          "security"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/sessions/{id}": {
+      "delete": {
+        "summary": "Sitzung eines Zugangs beenden",
+        "tags": [
+          "security"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/devices/{id}": {
+      "delete": {
+        "summary": "Verbundene App eines Zugangs abmelden",
+        "tags": [
+          "security"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/members/{id}/sessions/end": {
+      "post": {
+        "summary": "Alle Sitzungen und Apps eines Zugangs in diesem Mandanten beenden, die eigene laufende ausgenommen",
+        "tags": [
+          "security"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/events": {
+      "get": {
+        "summary": "Sicherheitsprotokoll, neueste zuerst; Auswahl nach Bereich, Person und Zeitraum",
+        "tags": [
+          "security"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "enum": [
+                "login",
+                "factor",
+                "device",
+                "access",
+                "policy"
+              ]
+            },
+            "in": "query",
+            "name": "group",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,18}$"
+            },
+            "in": "query",
+            "name": "before",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/roles": {
+      "get": {
+        "summary": "Rollen des Mandanten mit Rechten und Anzahl der Zugänge",
+        "tags": [
+          "users"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Eigene Rolle anlegen, auf Wunsch als Kopie",
+        "tags": [
+          "users"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "external",
+                  "permissions"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 56,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": [
+                        "partner.read",
+                        "partner.write",
+                        "partner.internal",
+                        "tenant.read",
+                        "tenant.write",
+                        "user.manage",
+                        "audit.read",
+                        "ticket.read",
+                        "ticket.create",
+                        "ticket.write",
+                        "ticket.approve",
+                        "ticket.internal",
+                        "ci.read",
+                        "ci.write",
+                        "ci.internal",
+                        "knowledge.read",
+                        "knowledge.write",
+                        "knowledge.publish",
+                        "catalog.read",
+                        "catalog.order",
+                        "catalog.manage",
+                        "order.read",
+                        "order.write",
+                        "order.internal",
+                        "order.confirm",
+                        "schedule.write",
+                        "time.track",
+                        "time.read",
+                        "time.approve",
+                        "product.read",
+                        "product.write",
+                        "sales.read",
+                        "sales.internal",
+                        "sales.write",
+                        "sales.accept",
+                        "purchase.read",
+                        "purchase.write",
+                        "purchase.approve",
+                        "stock.read",
+                        "stock.write",
+                        "contract.read",
+                        "contract.internal",
+                        "contract.write",
+                        "billing.run",
+                        "invoice.read",
+                        "invoice.internal",
+                        "invoice.write",
+                        "invoice.issue",
+                        "finance.read",
+                        "finance.write",
+                        "problem.read",
+                        "problem.write",
+                        "change.read",
+                        "change.write",
+                        "change.approve",
+                        "security.manage"
+                      ]
+                    }
+                  },
+                  "external": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/permissions": {
+      "get": {
+        "summary": "Berechtigungskatalog; vergebbar ist nur, was man selbst besitzt",
+        "tags": [
+          "users"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/roles/{id}/preview": {
+      "post": {
+        "summary": "Wirkung einer Rollenänderung: wer gewinnt oder verliert welche Rechte",
+        "tags": [
+          "users"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "permissions"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "permissions": {
+                    "type": "array",
+                    "minItems": 0,
+                    "maxItems": 56,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": [
+                        "partner.read",
+                        "partner.write",
+                        "partner.internal",
+                        "tenant.read",
+                        "tenant.write",
+                        "user.manage",
+                        "audit.read",
+                        "ticket.read",
+                        "ticket.create",
+                        "ticket.write",
+                        "ticket.approve",
+                        "ticket.internal",
+                        "ci.read",
+                        "ci.write",
+                        "ci.internal",
+                        "knowledge.read",
+                        "knowledge.write",
+                        "knowledge.publish",
+                        "catalog.read",
+                        "catalog.order",
+                        "catalog.manage",
+                        "order.read",
+                        "order.write",
+                        "order.internal",
+                        "order.confirm",
+                        "schedule.write",
+                        "time.track",
+                        "time.read",
+                        "time.approve",
+                        "product.read",
+                        "product.write",
+                        "sales.read",
+                        "sales.internal",
+                        "sales.write",
+                        "sales.accept",
+                        "purchase.read",
+                        "purchase.write",
+                        "purchase.approve",
+                        "stock.read",
+                        "stock.write",
+                        "contract.read",
+                        "contract.internal",
+                        "contract.write",
+                        "billing.run",
+                        "invoice.read",
+                        "invoice.internal",
+                        "invoice.write",
+                        "invoice.issue",
+                        "finance.read",
+                        "finance.write",
+                        "problem.read",
+                        "problem.write",
+                        "change.read",
+                        "change.write",
+                        "change.approve",
+                        "security.manage"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/roles/{id}": {
+      "patch": {
+        "summary": "Eigene Rolle ändern; verlangt If-Match",
+        "tags": [
+          "users"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "permissions": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 56,
+                    "uniqueItems": true,
+                    "items": {
+                      "enum": [
+                        "partner.read",
+                        "partner.write",
+                        "partner.internal",
+                        "tenant.read",
+                        "tenant.write",
+                        "user.manage",
+                        "audit.read",
+                        "ticket.read",
+                        "ticket.create",
+                        "ticket.write",
+                        "ticket.approve",
+                        "ticket.internal",
+                        "ci.read",
+                        "ci.write",
+                        "ci.internal",
+                        "knowledge.read",
+                        "knowledge.write",
+                        "knowledge.publish",
+                        "catalog.read",
+                        "catalog.order",
+                        "catalog.manage",
+                        "order.read",
+                        "order.write",
+                        "order.internal",
+                        "order.confirm",
+                        "schedule.write",
+                        "time.track",
+                        "time.read",
+                        "time.approve",
+                        "product.read",
+                        "product.write",
+                        "sales.read",
+                        "sales.internal",
+                        "sales.write",
+                        "sales.accept",
+                        "purchase.read",
+                        "purchase.write",
+                        "purchase.approve",
+                        "stock.read",
+                        "stock.write",
+                        "contract.read",
+                        "contract.internal",
+                        "contract.write",
+                        "billing.run",
+                        "invoice.read",
+                        "invoice.internal",
+                        "invoice.write",
+                        "invoice.issue",
+                        "finance.read",
+                        "finance.write",
+                        "problem.read",
+                        "problem.write",
+                        "change.read",
+                        "change.write",
+                        "change.approve",
+                        "security.manage"
+                      ]
+                    }
+                  }
+                },
+                "minProperties": 1
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Unbenutzte eigene Rolle löschen; verlangt If-Match",
+        "tags": [
+          "users"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/sso": {
+      "get": {
+        "summary": "Firmenanmeldungen mit Domänen, ohne Geheimnis",
+        "tags": [
+          "security"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Firmenanmeldung anlegen (nur Inhaber); zunächst ausgeschaltet",
+        "tags": [
+          "security"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "name",
+                  "clientId",
+                  "clientSecret"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "entra",
+                      "oidc"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "clientSecret": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "directoryId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "issuer": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "trustMfa": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/sso/{id}": {
+      "patch": {
+        "summary": "Firmenanmeldung ändern; verlangt If-Match. Einschalten prüft den Anbieter",
+        "tags": [
+          "security"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "clientSecret": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "trustMfa": {
+                    "type": "boolean"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                },
+                "minProperties": 1
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Firmenanmeldung mit Domänen und Verknüpfungen löschen; verlangt If-Match",
+        "tags": [
+          "security"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/sso/{id}/test": {
+      "post": {
+        "summary": "Beschreibung des Anbieters abrufen und prüfen; meldet niemanden an",
+        "tags": [
+          "security"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/sso/{id}/domains": {
+      "post": {
+        "summary": "E-Mail-Domäne eintragen; wirkt erst nach Bestätigung über DNS",
+        "tags": [
+          "security"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "domain"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "domain": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 253
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/sso-domains/{id}/verify": {
+      "post": {
+        "summary": "Domäne über den TXT-Eintrag im DNS bestätigen",
+        "tags": [
+          "security"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/security/sso-domains/{id}": {
+      "delete": {
+        "summary": "Domäne entfernen",
+        "tags": [
+          "security"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response"
@@ -16374,6 +18269,7 @@
                 "customer_quote_reminder",
                 "customer_order",
                 "account_link",
+                "security_notice",
                 "invoice_sent",
                 "dunning_notice"
               ]
@@ -16424,6 +18320,7 @@
                 "customer_quote_reminder",
                 "customer_order",
                 "account_link",
+                "security_notice",
                 "invoice_sent",
                 "dunning_notice"
               ]
@@ -16501,6 +18398,7 @@
                 "customer_quote_reminder",
                 "customer_order",
                 "account_link",
+                "security_notice",
                 "invoice_sent",
                 "dunning_notice"
               ]
@@ -17281,6 +19179,9 @@
     {
       "session": [],
       "csrf": []
+    },
+    {
+      "app": []
     }
   ]
 }

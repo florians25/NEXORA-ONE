@@ -22,6 +22,10 @@ export interface Config {
   worker?: boolean;
   /** Mailserver in privaten Netzen und unverschlüsselte Verbindungen zulassen */
   mailPrivateHosts?: boolean;
+  /** Anbieter der Firmenanmeldung in privaten Netzen und ohne TLS zulassen; nur für Tests und eigene Netze */
+  ssoPrivateHosts?: boolean;
+  /** Nachschlagen von TXT-Einträgen; Tests setzen eine eigene Antwort ein */
+  resolveTxt?: (name: string) => Promise<string[][]>;
   storage?: StorageConfig;
   /** Prüfwerkzeuge für E-Rechnungen (infra/einvoice/fetch-validators.sh); ohne Eintrag bleibt jeder Beleg "nicht offiziell geprüft" */
   einvoiceTools?: { directory: string; java: string } | undefined;
@@ -60,6 +64,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     logLevel: env.LOG_LEVEL ?? "info",
     worker: env.WORKER !== "off",
     mailPrivateHosts: env.MAIL_PRIVATE_HOSTS === "true",
+    ssoPrivateHosts: env.SSO_PRIVATE_HOSTS === "true",
     einvoiceTools: env.EINVOICE_TOOLS_DIR ? { directory: resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR), java: env.EINVOICE_JAVA || "java" } : undefined,
     storage: {
       directory: resolve(REPO_ROOT, env.ATTACHMENT_DIR || "data/attachments"),

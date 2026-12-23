@@ -43,7 +43,7 @@ export const WAITING: { kind: string; permission: string; sql: string }[] = [
 ];
 
 const MEMBERS = `
-  SELECT m.id, m.user_id = $3 AS self, u.email, u.display_name AS "displayName", u.totp_enabled AS "mfaEnabled", u.password_hash IS NULL AS pending, m.active, m.version, m.created_at AS "createdAt",
+  SELECT m.id, m.user_id = $3 AS self, u.email, u.display_name AS "displayName", has_second_factor(u.id) AS "mfaEnabled", u.password_hash IS NULL AS pending, m.active, m.version, m.created_at AS "createdAt",
          ARRAY(SELECT r.key FROM membership_role mr JOIN role r ON r.id = mr.role_id WHERE mr.membership_id = m.id ORDER BY r.key) AS roles
   FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.tenant_id = $1 AND m.partner_id = $2`;
 

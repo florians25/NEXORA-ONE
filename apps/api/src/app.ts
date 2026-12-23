@@ -25,6 +25,7 @@ import { portalPlugin } from "./modules/portal.ts";
 import { reportsPlugin } from "./modules/reports.ts";
 import { salesPlugin } from "./modules/sales/index.ts";
 import { schedulingPlugin } from "./modules/scheduling.ts";
+import { securityPlugin } from "./modules/security/index.ts";
 import { serviceDeskPlugin } from "./modules/service-desk.ts";
 import { viewsPlugin } from "./modules/views.ts";
 import { supplyPlugin } from "./modules/supply/index.ts";
@@ -69,8 +70,8 @@ export async function buildApp(config: Config, db: Database) {
     openapi: {
       openapi: "3.1.0",
       info: { title: "Nexora One REST API", version: "1", description: "Anmeldung, Verwaltung und Arbeitsplatz. Fachdaten liefert der OData-V4-Dienst unter /odata/v4/." },
-      components: { securitySchemes: { session: { type: "apiKey", in: "cookie", name: "__Host-nexora" }, csrf: { type: "apiKey", in: "header", name: "X-CSRF-Token" } } },
-      security: [{ session: [], csrf: [] }],
+      components: { securitySchemes: { session: { type: "apiKey", in: "cookie", name: "__Host-nexora" }, csrf: { type: "apiKey", in: "header", name: "X-CSRF-Token" }, app: { type: "http", scheme: "bearer" } } },
+      security: [{ session: [], csrf: [] }, { app: [] }],
     },
   });
 
@@ -95,6 +96,7 @@ export async function buildApp(config: Config, db: Database) {
   app.get("/api/v1/version", { schema: { tags: ["me"], summary: "Version und Commit der laufenden Anwendung" } }, async () => buildInfo);
 
   await app.register(adminPlugin, { db, config });
+  await app.register(securityPlugin, { db, config });
   await app.register(workspacePlugin, { db });
   await app.register(cockpitPlugin, { db });
   await app.register(viewsPlugin, { db });

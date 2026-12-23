@@ -55,6 +55,7 @@ export const PERMISSIONS = [
   "change.read",
   "change.write",
   "change.approve", // Changes genehmigen
+  "security.manage", // Anmelderegeln, eigene Rollen, fremde Sitzungen, Firmenanmeldung und Funktionsschalter
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -97,3 +98,6 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
   { key: "customer_approver", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ticket.approve", "ci.read", "knowledge.read", "catalog.read", "catalog.order", "order.read", "order.confirm", "sales.read", "sales.accept", "contract.read"] },
   { key: "customer_billing", external: true, permissions: ["partner.read", "knowledge.read", "sales.read", "contract.read", "invoice.read"] },
 ];
+
+/** Was ein Kundenzugang höchstens darf: die Vereinigung der Kundenrollen. Eigene Kundenrollen bleiben in diesem Rahmen. */
+export const EXTERNAL_PERMISSIONS: readonly Permission[] = PERMISSIONS.filter((p) => ROLE_TEMPLATES.some((r) => r.external && r.permissions.includes(p)));

@@ -98,6 +98,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     en: { subject: "Your access to {{company.name}}", body: "Hello {{recipient.name}},\n\nuse this link to set your password. It is valid once and for 72 hours:\n\n{{account.url}}\n\nIf you did not expect this message, you can ignore it.\n\n{{company.name}}" },
   },
   {
+    key: "security_notice", audience: "staff", placeholders: ["recipient.name", "company.name", "notice.text", "account.url"],
+    de: { subject: "Sicherheitshinweis zu Ihrem Zugang", body: "Guten Tag {{recipient.name}},\n\n{{notice.text}}\n\nWaren Sie das nicht, beenden Sie unter {{account.url}} alle fremden Sitzungen, ändern Sie Ihr Passwort und melden Sie sich bei uns.\n\n{{company.name}}" },
+    en: { subject: "Security notice about your account", body: "Hello {{recipient.name}},\n\n{{notice.text}}\n\nIf this was not you, end all unknown sessions at {{account.url}}, change your password and contact us.\n\n{{company.name}}" },
+  },
+  {
     key: "invoice_sent", audience: "customer", placeholders: DOCUMENT,
     de: { subject: "{{document.type}} {{document.number}} von {{company.name}}", body: "Guten Tag {{recipient.name}},\n\nanbei erhalten Sie die {{document.type}} {{document.number}} vom {{document.date}}.\n\nBetrag: {{document.total}}\nFällig am: {{document.due}}\n\n{{company.name}}" },
     en: { subject: "Invoice {{document.number}} from {{company.name}}", body: "Hello {{recipient.name}},\n\nplease find attached document {{document.number}} dated {{document.date}} ({{document.type}}).\n\nAmount: {{document.total}}\nDue on: {{document.due}}\n\n{{company.name}}" },
