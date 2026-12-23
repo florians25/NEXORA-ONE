@@ -3,7 +3,7 @@ import { compare, decodeXml, EInvoiceError, isZero, multiply, normalizeIban, nor
 import type { FastifyInstance } from "fastify";
 import type { Config } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
-import { AppError, validationError } from "../../errors.ts";
+import { AppError, toAppError, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { enqueue } from "../communication/jobs.ts";
 import { parseMail } from "../communication/inbound.ts";
@@ -119,7 +119,7 @@ export function inboundRoutes(app: FastifyInstance, { db, config, stores }: { db
     for (const f of files) {
       const content = Buffer.from(f.content);
       try { value.push({ fileName: f.name, ...(await db.asPrincipal(p, (c) => receive(c, p, config, { name: f.name, content, channel: "email", mailId: idOf(req) }))) }); }
-      catch (e) { if (!(e instanceof AppError)) throw e; value.push({ fileName: f.name, error: e.code }); }
+      catch (e) { const x = toAppError(e as Error); if (x.status >= 500) throw e; value.push({ fileName: f.name, error: x.code }); }
     }
     if (!value.some((v) => v.id)) throw new AppError(422, "EINVOICE_NONE");
     return { value };

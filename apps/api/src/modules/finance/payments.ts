@@ -81,8 +81,12 @@ export async function clearItems(c: Client, p: Principal, d: { partnerId: string
 }
 
 /** Rückgabe durch die Bank (z. B. Rücklastschrift): hebt alle Zuordnungen der ursprünglichen Zahlung auf. */
+/** Zahlungen sind nur anfügbar; eine Zeilensperre würde das Änderungsrecht verlangen */
+const lockPayment = (c: Client, p: Principal, id: string) => c.query("SELECT pg_advisory_xact_lock(hashtextextended('payment' || $1::uuid || $2::uuid, 0))", [p.tenantId, id]);
+
 async function chargeback(c: Client, p: Principal, paymentId: string, d: { returnedOn: string; fee: string; reason: string; bankTransactionId?: string | null }): Promise<string> {
-  const x = (await c.query("SELECT * FROM payment WHERE id = $1 FOR UPDATE", [paymentId])).rows[0];
+  await lockPayment(c, p, paymentId);
+  const x = (await c.query("SELECT * FROM payment WHERE id = $1", [paymentId])).rows[0];
   if (!x) throw new AppError(404, "NOT_FOUND");
   if (x.kind !== "payment" || (await c.query("SELECT 1 FROM payment WHERE reverses_id = $1", [paymentId])).rowCount) throw new AppError(409, "STATE_INVALID");
   return recordPayment(c, p, {
@@ -239,7 +243,8 @@ export function paymentRoutes(app: FastifyInstance, { db }: { db: Database }) {
   app.post("/api/v1/finance/payments/:id/allocations", { config: write, schema: { tags, summary: "Noch nicht zugeordneten Rest einer Zahlung zuordnen", params: idParams, body: { type: "object", additionalProperties: false, properties: { allocations, partnerId: uuid, onAccount: { type: "boolean" } } } } }, async (req, reply) => {
     const p = requirePrincipal(req), b = req.body as { allocations?: AllocationInput[]; partnerId?: string; onAccount?: boolean };
     await db.asPrincipal(p, async (c) => {
-      const x = (await c.query("SELECT kind, partner_id, paid_on::text AS day, reference FROM payment WHERE id = $1 FOR UPDATE", [idOf(req)])).rows[0];
+      await lockPayment(c, p, idOf(req));
+      const x = (await c.query("SELECT kind, partner_id, paid_on::text AS day, reference FROM payment WHERE id = $1", [idOf(req)])).rows[0];
       if (!x) throw new AppError(404, "NOT_FOUND");
       if (!["payment", "refund"].includes(x.kind) || (await c.query("SELECT 1 FROM payment WHERE reverses_id = $1", [idOf(req)])).rowCount) throw new AppError(409, "STATE_INVALID");
       const posted = await allocateTo(c, p, idOf(req), x.day, b.allocations ?? [], true);
@@ -257,7 +262,8 @@ export function paymentRoutes(app: FastifyInstance, { db }: { db: Database }) {
   app.post("/api/v1/finance/payments/:id/release", { config: write, schema: { tags, summary: "Zuordnungen einer Zahlung aufheben; die Posten werden wieder offen, die Zahlung bleibt bestehen", params: idParams, body: { type: "object", additionalProperties: false, required: ["reason"], properties: { reason } } } }, async (req, reply) => {
     const p = requirePrincipal(req);
     await db.asPrincipal(p, async (c) => {
-      const x = (await c.query("SELECT reference, kind FROM payment WHERE id = $1 FOR UPDATE", [idOf(req)])).rows[0];
+      await lockPayment(c, p, idOf(req));
+      const x = (await c.query("SELECT reference, kind FROM payment WHERE id = $1", [idOf(req)])).rows[0];
       if (!x) throw new AppError(404, "NOT_FOUND");
       if (x.kind === "chargeback" || (await c.query("SELECT 1 FROM payment WHERE reverses_id = $1", [idOf(req)])).rowCount) throw new AppError(409, "STATE_INVALID");
       const list = await netAllocations(c, idOf(req), (req.body as { reason: string }).reason);

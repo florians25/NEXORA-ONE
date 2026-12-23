@@ -100,7 +100,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
   });
   app.delete("/api/v1/finance/tax-periods/:id", { config: write, schema: { tags, summary: "Ungenutzten Steuerzeitraum entfernen", params: idParams } }, async (req, reply) => {
     await db.asPrincipal(requirePrincipal(req), async (c) => {
-      const t = (await c.query("SELECT valid_from FROM tax_period WHERE id = $1 FOR UPDATE", [idOf(req)])).rows[0];
+      const t = (await c.query("SELECT valid_from FROM tax_period WHERE id = $1", [idOf(req)])).rows[0];
       if (!t) throw new AppError(404, "NOT_FOUND");
       if ((await c.query("SELECT 1 FROM invoice WHERE status = 'issued' AND invoice_date >= $1 LIMIT 1", [t.valid_from])).rowCount) throw new AppError(409, "TAX_PERIOD_USED");
       await c.query("DELETE FROM tax_period WHERE id = $1", [idOf(req)]);

@@ -168,7 +168,7 @@ async function assertReleased(c: Client, date: string, treatments: (string | nul
 }
 
 /** Schreibt einen Entwurf fest: Nummer, Dateien, Siegel, offener Posten, Buchung und Vorrat in einer Transaktion. */
-export async function issueInvoice(c: Client, p: Principal, id: string, config: Config, version?: string): Promise<{ number: string }> {
+export async function issueInvoice(c: Client, p: Principal, id: string, config: Pick<Config, "einvoiceTools">, version?: string): Promise<{ number: string }> {
   const before = await lockInvoice(c, id, "draft");
   if (version !== undefined) assertVersion(version, before.version);
   await recalculate(c, p, id);
