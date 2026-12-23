@@ -17,7 +17,7 @@ const required = (next: Row, ...fields: string[]): Issue[] => fields.filter((f) 
 const oneOf = (next: Row, field: string, allowed: readonly unknown[]): Issue[] => (allowed.includes(next[field]) ? [] : [{ field, code: "INVALID_VALUE" }]);
 const range = (next: Row, field: string, low: string, high: string): Issue[] =>
   (next[field] === null || next[field] === undefined || (/^-?\d+(\.\d+)?$/.test(String(next[field])) && compare(String(next[field]), low) >= 0 && compare(String(next[field]), high) <= 0) ? [] : [{ field, code: "INVALID_VALUE" }]);
-const order = (next: Row): Issue[] => (next.ValidTo && String(next.ValidTo) < String(next.ValidFrom) ? [{ field: "ValidTo", code: "INVALID_VALUE" }] : []);
+const order = (next: Row): Issue[] => (next.ValidTo && next.ValidFrom && String(next.ValidTo) < String(next.ValidFrom) ? [{ field: "ValidTo", code: "INVALID_VALUE" }] : []);
 
 const read = { read: "contract.read" };
 const write = { ...read, create: "contract.write", update: "contract.write", delete: "contract.write" };

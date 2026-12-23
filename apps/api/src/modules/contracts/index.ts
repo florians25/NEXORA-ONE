@@ -33,7 +33,7 @@ const ITEM = {
   proration: { type: "string", enum: PRORATIONS, description: "Regel für angebrochene Perioden, immer ausdrücklich" }, priceModel: { type: "string", enum: PRICE_MODELS }, markupPercent: percent, settlement: { type: "string", enum: ["invoice", "account"] },
   accountId: optionalId, supplierId: optionalId, plannedCost: { type: ["string", "null"], pattern: "^\\d{1,10}(\\.\\d{1,2})?$" }, ...PRICE,
 };
-interface ItemInput {
+export interface ItemInput {
   name?: string; description?: string; productId?: string | null; costCenterId?: string | null; unit?: string; unitCode?: string; taxClass?: "standard" | "reduced" | "exempt"; validFrom?: string; validTo?: string | null; intervalMonths?: number;
   timing?: string; alignment?: string; proration: string; priceModel?: string; markupPercent?: string; settlement?: string; accountId?: string | null; supplierId?: string | null; plannedCost?: string | null;
   quantity?: string; unitPrice?: string; discountPercent?: string; minQuantity?: string; reason?: string;
@@ -79,6 +79,27 @@ async function findItem(c: Client, k: ContractRow, itemId: string): Promise<Item
   return item;
 }
 
+/** Position im Entwurf oder als Add-on eines laufenden Vertrags. */
+export async function addItem(c: Client, p: Principal, k: ContractRow, b: ItemInput): Promise<{ id: string }> {
+  assertOpen(k);
+  const { item, version } = await itemValues(c, p, k, b);
+  const names = Object.keys(item);
+  const { rows } = await c.query(
+    `INSERT INTO contract_item (tenant_id, partner_id, contract_id, position, addon, ${names.join(", ")}) SELECT $1,$2,$3, coalesce(max(position), 0) + 1, $4, ${names.map((_, i) => `$${i + 5}`).join(", ")} FROM contract_item WHERE contract_id = $3 RETURNING id`,
+    [p.tenantId, k.partner_id, k.id, k.status !== "draft", ...Object.values(item)]);
+  await addVersion(c, p, k, rows[0].id, String(item.valid_from), version, b.reason?.trim() ?? "");
+  if (k.status !== "draft") await recordVersion(c, p, k, "item_added", String(item.valid_from), String(item.name));
+  return { id: rows[0].id };
+}
+export async function activateContract(c: Client, p: Principal, k: ContractRow, acknowledged: boolean) {
+  if (k.status !== "draft") throw new AppError(409, "TRANSITION_INVALID");
+  if (!(await loadItems(c, k.id)).length && !(await c.query("SELECT 1 FROM contract_account WHERE contract_id = $1", [k.id])).rowCount) throw new AppError(422, "CONTRACT_EMPTY");
+  const hints = consumerHints(termRule(k));
+  if (hints.length && !acknowledged) throw new AppError(422, "CONSUMER_REVIEW", { issues: hints.map((code) => ({ field: "acknowledgeConsumer", code })) });
+  await c.query("UPDATE contract SET status = 'active', consumer_confirmed_by = $2 WHERE id = $1", [k.id, hints.length ? await userName(c, p) : ""]);
+  await recordVersion(c, p, k, "activation", k.start_date, "");
+}
+
 export async function contractsPlugin(app: FastifyInstance, { db }: { db: Database }) {
   analyticsRoutes(app, db);
   costRoutes(app, db);
@@ -105,31 +126,13 @@ export async function contractsPlugin(app: FastifyInstance, { db }: { db: Databa
       },
     });
 
-  command<{ acknowledgeConsumer?: boolean }>("POST", ":id/activate", "Entwurf aktivieren", object({ acknowledgeConsumer: { type: "boolean", description: "Hinweise für Verbraucherverträge geprüft" } }), async (c, p, k, b) => {
-    if (k.status !== "draft") throw new AppError(409, "TRANSITION_INVALID");
-    const items = await loadItems(c, k.id);
-    if (!items.length && !(await c.query("SELECT 1 FROM contract_account WHERE contract_id = $1", [k.id])).rowCount) throw new AppError(422, "CONTRACT_EMPTY");
-    const hints = consumerHints(termRule(k));
-    if (hints.length && !b.acknowledgeConsumer) throw new AppError(422, "CONSUMER_REVIEW", { issues: hints.map((code) => ({ field: "acknowledgeConsumer", code })) });
-    await c.query("UPDATE contract SET status = 'active', consumer_confirmed_by = $2 WHERE id = $1", [k.id, hints.length ? await userName(c, p) : ""]);
-    await recordVersion(c, p, k, "activation", k.start_date, "");
-  });
+  command<{ acknowledgeConsumer?: boolean }>("POST", ":id/activate", "Entwurf aktivieren", object({ acknowledgeConsumer: { type: "boolean", description: "Hinweise für Verbraucherverträge geprüft" } }), async (c, p, k, b) => activateContract(c, p, k, !!b.acknowledgeConsumer));
   command("POST", ":id/discard", "Entwurf verwerfen", null, async (c, _p, k) => {
     if (k.status !== "draft") throw new AppError(409, "TRANSITION_INVALID");
     await c.query("UPDATE contract SET status = 'cancelled' WHERE id = $1", [k.id]);
   });
 
-  command<ItemInput>("POST", ":id/items", "Position oder Add-on hinzufügen", object({ ...ITEM, reason }, "proration"), async (c, p, k, b) => {
-    assertOpen(k);
-    const { item, version } = await itemValues(c, p, k, b);
-    const names = Object.keys(item);
-    const { rows } = await c.query(
-      `INSERT INTO contract_item (tenant_id, partner_id, contract_id, position, addon, ${names.join(", ")}) SELECT $1,$2,$3, coalesce(max(position), 0) + 1, $4, ${names.map((_, i) => `$${i + 5}`).join(", ")} FROM contract_item WHERE contract_id = $3 RETURNING id`,
-      [p.tenantId, k.partner_id, k.id, k.status !== "draft", ...Object.values(item)]);
-    await addVersion(c, p, k, rows[0].id, String(item.valid_from), version, b.reason?.trim() ?? "");
-    if (k.status !== "draft") await recordVersion(c, p, k, "item_added", String(item.valid_from), String(item.name));
-    return { id: rows[0].id };
-  });
+  command<ItemInput>("POST", ":id/items", "Position oder Add-on hinzufügen", object({ ...ITEM, reason }, "proration"), addItem);
   command<ItemInput>("PUT", ":id/items/:itemId", "Position im Entwurf ersetzen", object(ITEM, "proration"), async (c, p, k, b, req) => {
     if (k.status !== "draft") throw new AppError(409, "CONTRACT_ACTIVE");
     const old = await findItem(c, k, itemOf(req));

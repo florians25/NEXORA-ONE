@@ -66,10 +66,12 @@ export async function reverseEntry(c: Client, p: Principal, entryId: string, boo
   const o = (await c.query("SELECT *, service_from::text AS service_from, service_to::text AS service_to FROM contract_entry WHERE id = $1", [entryId])).rows[0];
   if (!o) throw new AppError(404, "NOT_FOUND");
   if (o.type === "reversal") throw new AppError(409, "TRANSITION_INVALID");
-  return (await postEntry(c, p, { id: o.account_id, partner_id: o.partner_id, contract_id: o.contract_id }, {
+  const entry = await postEntry(c, p, { id: o.account_id, partner_id: o.partner_id, contract_id: o.contract_id }, {
     type: "reversal", amount: negate(o.amount), reserved: negate(o.reserved), key: `reversal/${o.id}`, rule: "reversal", bookedOn, serviceFrom: o.service_from, serviceTo: o.service_to,
     document: { type: o.document_type, id: o.document_id, label: o.document_label }, detail: { reverses: o.type }, note, originId: o.id, approvedBy,
-  })).id;
+  });
+  if (!entry.created) throw new AppError(409, "DUPLICATE");
+  return entry.id;
 }
 
 /** Noch gehaltene Reservierung eines Vorgangs. */
