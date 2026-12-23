@@ -14,21 +14,24 @@ base="$BACKUP_DIR/nexora-$(date -u +%Y%m%dT%H%M%SZ)"
 target="$base.dump.gpg"
 created=()
 
-encrypt() { # <ziel>
+encrypt() { # <ziel>, zunächst als .part
   gpg --batch --yes --pinentry-mode loopback --passphrase-file "$BACKUP_PASSPHRASE_FILE" --symmetric --cipher-algo AES256 --output "$1.part"
+}
+finish() { # <ziel>
   mv "$1.part" "$1"
   (cd "$(dirname "$1")" && sha256sum "$(basename "$1")") > "$1.sha256"
   created+=("$1" "$1.sha256")
 }
 trap 'rm -f "$base".*.part' EXIT
 
-# Anhänge zuerst: die Datenbank entscheidet, was gilt, und entsteht zuletzt
+# Datenbank zuerst lesen: so liegt zu jedem gesicherten Verweis auch die Datei vor. Zu viel gesicherte Dateien schaden nicht.
+# Den endgültigen Namen erhält die Datenbanksicherung zuletzt; ist sie da, ist alles vollständig.
+pg_dump --format=custom --no-password "$DATABASE_URL" | encrypt "$target"
 if [ -n "${FILES_DIR:-}" ] && [ -d "$FILES_DIR" ]; then
   tar -C "$FILES_DIR" -cf - . | encrypt "$base.files.tar.gpg"
-  created+=("$base.files.tar.gpg" "$base.files.tar.gpg.sha256")
+  finish "$base.files.tar.gpg"
 fi
-pg_dump --format=custom --no-password "$DATABASE_URL" | encrypt "$target"
-created+=("$target" "$target.sha256")
+finish "$target"
 
 [ -z "${BACKUP_UID:-}" ] || chown "$BACKUP_UID:${BACKUP_GID:-$BACKUP_UID}" "${created[@]}"
 find "$BACKUP_DIR" -maxdepth 1 -name 'nexora-*.gpg*' -mtime "+${KEEP_DAYS:-30}" -delete
