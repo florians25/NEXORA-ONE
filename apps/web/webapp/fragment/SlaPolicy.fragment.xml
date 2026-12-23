@@ -6,7 +6,7 @@
 				<Label text="{i18n>name}" required="true"/><Input value="{policy>/name}" app:field="name" maxLength="100"/>
 				<Label text="{i18n>defaultPolicy}"/><CheckBox text="{i18n>defaultPolicyHint}" selected="{policy>/isDefault}" editable="{= !${policy>/wasDefault} }" wrapping="true"/>
 				<Label text="{i18n>holidays}"/><CheckBox text="{i18n>holidaysHint}" selected="{policy>/observeHolidays}" wrapping="true"/>
-				<Label text="{i18n>closedDays}"/><Input value="{policy>/closed}" app:field="closedDays" placeholder="24.12.2027, 31.12.2027"/>
+				<Label text="{i18n>closedDays}"/><Input value="{policy>/closed}" valueLiveUpdate="true" app:field="closedDays" placeholder="24.12.2027, 31.12.2027"/>
 				<Label text="{i18n>pauseReasons}"/><MultiComboBox selectedKeys="{policy>/pauseReasons}"><core:Item key="customer" text="{i18n>waitReason.customer}"/><core:Item key="supplier" text="{i18n>waitReason.supplier}"/><core:Item key="appointment" text="{i18n>waitReason.appointment}"/></MultiComboBox>
 				<core:Title text="{i18n>responseTargetsMinutes}"/>
 				<Label text="{i18n>priority.1}"/><Input type="Number" value="{policy>/responseMinutes/0}"/>

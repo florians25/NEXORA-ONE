@@ -1,0 +1,25 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection titleUppercase="false" title="{i18n>order.checklist}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<Table id="items" autoPopinMode="true" noDataText="{i18n>order.item.none}" ariaLabelledBy="itemsTitle" items="{path: 'o>/Items', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="itemsTitle" text="{i18n>order.checklist} ({o>/itemsDone}/{o>/itemsTotal})" level="H3"/><ToolbarSpacer/>
+					<Select id="template" forceSelection="false" ariaLabelledBy="templateLabel" selectedKey="{add>/template}" visible="{= !!${o>/editable} &amp;&amp; ${add>/templates/length} > 0 }" items="{path: 'add>/templates', templateShareable: false}"><core:Item key="{add>key}" text="{add>text}"/></Select>
+					<Button text="{i18n>order.applyTemplate}" press=".onApplyTemplate" enabled="{= !!${add>/template} }" visible="{= !!${o>/editable} &amp;&amp; ${add>/templates/length} > 0 }"/></OverflowToolbar></headerToolbar>
+				<columns><Column importance="High" width="4rem"><Text text="{i18n>order.item.done}"/></Column><Column importance="High"><Text text="{i18n>order.item.title}"/></Column><Column importance="Medium"><Text text="{i18n>order.item.result}"/></Column><Column importance="Low" width="11rem"><Text text="{i18n>order.item.by}"/></Column><Column importance="High" width="4rem"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+				<items><ColumnListItem vAlign="Middle">
+					<CheckBox selected="{= ${o>State} !== 'open' }" partiallySelected="{= ${o>State} === 'not_applicable' }" select=".onItemDone" editable="{= !!${o>/editable} }" ariaLabelledBy="itemTitle"/>
+					<ObjectIdentifier id="itemTitle" title="{o>Title}" text="{= ${o>State} === 'not_applicable' ? ${i18n>order.item.skipped} : ${o>Required} ? ${i18n>order.item.required} : '' }"/>
+					<Input value="{o>Result}" change=".onItemResult" editable="{= !!${o>/editable} }" maxLength="2000" ariaLabelledBy="resultLabel" placeholder="{i18n>order.item.resultHint}"/>
+					<Text text="{= ${o>DoneAt} ? ${o>DoneByName} : '' }"/>
+					<Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>order.item.more}" press=".onItemSkip" visible="{= !!${o>/editable} }"/>
+				</ColumnListItem></items>
+			</Table>
+			<core:InvisibleText id="templateLabel" text="{i18n>order.template}"/><core:InvisibleText id="resultLabel" text="{i18n>order.item.result}"/>
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles" visible="{= !!${o>/editable} }">
+				<VBox><Label text="{i18n>order.item.new}" labelFor="newItem"/><Input id="newItem" width="20rem" maxLength="300" value="{add>/item}" valueLiveUpdate="true" submit=".onAddItem"/></VBox>
+				<CheckBox text="{i18n>order.item.required}" selected="{add>/required}"/>
+				<Button id="addItem" text="{i18n>order.item.add}" press=".onAddItem" enabled="{= !!${add>/item} }"/>
+			</FlexBox>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

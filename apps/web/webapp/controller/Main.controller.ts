@@ -12,6 +12,7 @@ import { request } from "../service/Api";
 import { clearDrafts } from "../service/drafts";
 import BaseController from "./BaseController";
 import NotificationCenter from "./NotificationCenter";
+import TimerPanel from "./TimerPanel";
 
 /** Eintrag der Seitennavigation, zu dem eine Detailseite gehört. */
 const PARENT: Record<string, string> = {
@@ -23,10 +24,11 @@ const PARENT: Record<string, string> = {
 	editorial: "knowledge",
 	articleEdit: "knowledge",
 	catalogService: "catalog",
-	orders: "catalog",
+	catalogOrders: "catalog",
 	catalogManage: "catalog",
 	catalogEdit: "catalog",
 	notifications: "",
+	order: "orders",
 	profile: ""
 };
 
@@ -36,11 +38,13 @@ const PARENT: Record<string, string> = {
 export default class Main extends BaseController {
 	notifications = new NotificationCenter(this);
 	private searchTimer: ReturnType<typeof setTimeout>;
+	private timerPanel: TimerPanel | undefined;
 	private menu: Promise<Menu> | undefined;
 
 	onInit() {
 		this.setJson("search", { value: [] });
 		this.notifications.start();
+		if (this.session().permissions.includes("time.track")) this.timerPanel = new TimerPanel(this);
 		const page = this.byId("toolPage") as ToolPage;
 		const narrow = window.matchMedia("(max-width: 700px)");
 		const layout = this.setJson("layout", { narrow: narrow.matches });
@@ -82,6 +86,7 @@ export default class Main extends BaseController {
 		field.setValue("");
 	}
 
+	onTimer(event: Button$PressEvent) { void this.timerPanel?.open(event.getSource()); }
 	async onUserMenu(event: Button$PressEvent) {
 		const button = event.getSource();
 		(await (this.menu ??= this.loadFragment({ name: "nexora.web.fragment.UserMenu" }) as Promise<Menu>)).openBy(button);

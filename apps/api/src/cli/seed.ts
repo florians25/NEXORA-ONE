@@ -7,6 +7,7 @@ import type { Principal } from "../db.ts";
 import { Database } from "../db.ts";
 import { ODataService } from "../odata/service.ts";
 import { asOwner } from "./owner.ts";
+import { seedOrders } from "./seed-orders.ts";
 
 export const DEMO_PASSWORD = "Demo-Zugang-2026!";
 
@@ -40,9 +41,9 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
     await c.query("UPDATE tenant SET street='Hafenstraße 7', postal_code='20457', city='Hamburg', federal_state='DE-HH', email='kontakt@nordlicht.example' WHERE id=$1", [nord]);
     const sued = await createTenant(c, "Südwind Systemhaus");
     const owner = await user(nord, "inhaber@nordlicht.example", "Kim Petersen", "owner");
-    await user(nord, "technik@nordlicht.example", "Alex Brandt", "technician");
+    const technician = await user(nord, "technik@nordlicht.example", "Alex Brandt", "technician");
     await user(nord, "buchhaltung@nordlicht.example", "Robin Sommer", "accounting");
-    return { nord: owner, sued: await user(sued, "inhaber@suedwind.example", "Sascha Huber", "owner") };
+    return { nord: owner, technician: technician.userId, sued: await user(sued, "inhaber@suedwind.example", "Sascha Huber", "owner") };
   });
   if (!principals) return false;
 
@@ -74,6 +75,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
   await create(principals.nord, { TicketID: cashRegister, CiID: till }, "TicketItems");
   await create(principals.sued, { Type: "incident", PartnerID: other, Title: "WLAN in der Werkstatt fällt aus", Description: "Mehrmals täglich keine Verbindung." }, "Tickets");
   await db.asPrincipal(principals.nord, (c) => seedKnowledge(c, principals.nord, ids[0]!));
+  await seedOrders(db, principals.nord, principals.technician, ids, cashRegister, create);
   await db.pool.end();
 
   // Externe Benutzer zweier Kunden desselben Mandanten

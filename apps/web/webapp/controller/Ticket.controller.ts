@@ -12,6 +12,7 @@ import type { SelectDialog$ConfirmEvent, SelectDialog$SearchEvent } from "sap/m/
 import Text from "sap/m/Text";
 import type TextArea from "sap/m/TextArea";
 import Icon from "sap/ui/core/Icon";
+import type UIComponent from "sap/ui/core/UIComponent";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type Context from "sap/ui/model/Context";
 import type JSONModel from "sap/ui/model/json/JSONModel";
@@ -22,6 +23,7 @@ import { type Draft, readDraft, writeDraft } from "../service/drafts";
 import TicketActions from "./TicketActions";
 import TicketAttachments from "./TicketAttachments";
 import TicketExtras from "./TicketExtras";
+import TicketWork from "./TicketWork.controller";
 
 const O = "/odata/v4";
 const FINAL = ["closed", "rejected", "cancelled"];
@@ -39,6 +41,7 @@ type Loaded = TicketData & { state: string; events: Entry[]; all: Entry[]; show:
 export default class Ticket extends TicketActions {
 	files = new TicketAttachments(this);
 	private ticketId = "";
+	private work: Promise<(ticketId: string) => void>;
 	private extras = new TicketExtras(this, () => this.ticketChanged());
 	private help: Promise<Popover> | undefined;
 	private picker: Promise<SelectDialog> | undefined;
@@ -49,6 +52,7 @@ export default class Ticket extends TicketActions {
 		this.setJson("change", {});
 		this.setJson("picker", { value: [] });
 		this.files.init();
+		this.work = TicketWork.addTo(this.getOwnerComponent() as UIComponent, this.byId("main") as VBox, this.session().permissions);
 		for (const route of ["ticket", "ticketSplit"])
 			this.router().getRoute(route)!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 				const { id } = event.getParameter("arguments") as { id: string };
@@ -93,6 +97,7 @@ export default class Ticket extends TicketActions {
 			});
 			this.onShow();
 			void this.extras.load(id);
+			void this.work.then((load) => load(id));
 			void this.files.load(id, { canUpload: !final && this.may("ticket.create"), canDelete: this.may("ticket.write"), internal });
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("t").setData({ state: "missing" });

@@ -1,0 +1,7 @@
+<mvc:View controllerName="nexora.web.controller.TicketWork" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxStack">
+		<OverflowToolbar><Title text="{i18n>order.times}" level="H3"/><ToolbarSpacer/>
+			<Button id="trackTicket" text="{i18n>timer.startWork}" icon="sap-icon://media-play" press=".onTrackTicket" visible="{= !!${work>/mayTrack} }"/><Button id="addTicketTime" text="{i18n>time.add}" press=".onAddTicketTime" visible="{= !!${work>/mayTrack} }"/></OverflowToolbar>
+		<core:Fragment fragmentName="nexora.web.fragment.TimeTable" type="XML"/>
+	</VBox>
+</mvc:View>

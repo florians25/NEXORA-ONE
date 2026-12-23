@@ -1,0 +1,45 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<ResponsivePopover id="popover" title="{i18n>timer.title}" placement="Bottom" contentWidth="24rem" class="sapUiContentPadding">
+		<content>
+			<VBox renderType="Bare" class="nxStack" visible="{= !!${timer>/active} }">
+				<HBox alignItems="Center" justifyContent="SpaceBetween">
+					<Text text="{timer>/text}" class="nxTimerValue"/>
+					<ObjectStatus text="{= ${timer>/active/paused} ? ${i18n>time.kind.break} : ${timer>/active/kind} === 'travel' ? ${i18n>time.kind.travel} : ${i18n>time.kind.work} }" state="{= ${timer>/active/paused} ? 'Warning' : 'Success' }"/>
+				</HBox>
+				<Link press=".onOpenTarget" wrapping="true" enabled="{= !!${timer>/active/partner} }" text="{parts: ['timer>/active/orderNumber', 'timer>/active/orderTitle', 'timer>/active/ticketNumber', 'timer>/active/ticketTitle'], formatter: '.of.target'}"/>
+				<Text text="{timer>/active/partner}" visible="{= !!${timer>/active/partner} }"/>
+				<VBox renderType="Bare" class="nxStack" visible="{= !!${timer>/active/forgotten} }">
+					<MessageStrip type="Warning" showIcon="true" text="{i18n>timer.forgotten}"/>
+					<Label text="{i18n>timer.actualEnd}" labelFor="end"/>
+					<DateTimePicker id="end" value="{timerForm>/end}" valueFormat="yyyy-MM-dd'T'HH:mm" displayFormat="EEE, dd.MM.yyyy HH:mm"/>
+					<Button text="{i18n>timer.stopAt}" press=".onStopAt"/>
+				</VBox>
+				<HBox wrap="Wrap" class="nxActions">
+					<Button id="pause" text="{i18n>timer.pause}" icon="sap-icon://media-pause" press=".onPause" visible="{= !${timer>/active/paused} }"/>
+					<Button id="resume" text="{i18n>timer.resume}" icon="sap-icon://media-play" type="Emphasized" press=".onResume" visible="{= !!${timer>/active/paused} }"/>
+					<Button id="toggleKind" text="{= ${timer>/active/kind} === 'travel' ? ${i18n>timer.arrived} : ${i18n>timer.travel} }" icon="{= ${timer>/active/kind} === 'travel' ? 'sap-icon://wrench' : 'sap-icon://car-rental' }" press=".onToggleKind" visible="{= !${timer>/active/paused} &amp;&amp; !!${timer>/active/partner} }"/>
+					<Button id="stop" text="{i18n>timer.stop}" icon="sap-icon://stop" type="Reject" press=".onStop"/>
+				</HBox>
+				<Label text="{i18n>time.activity}" labelFor="activity"/>
+				<Select id="activity" width="100%" selectedKey="{timerForm>/activityTypeId}" change=".onDetails" items="{path: 'timerForm>/activities', templateShareable: false}"><core:Item key="{timerForm>ID}" text="{timerForm>Name}"/></Select>
+				<Label text="{i18n>time.description}" labelFor="description"/>
+				<TextArea id="description" width="100%" rows="2" maxLength="2000" value="{timerForm>/description}" change=".onDetails"/>
+				<Label text="{i18n>timer.switchTo}" labelFor="next"/>
+				<HBox renderType="Bare" class="nxActions"><Select id="next" selectedKey="{timerForm>/nextOrderId}" width="15rem" items="{path: 'timerForm>/orders', templateShareable: false}"><core:Item key="{timerForm>key}" text="{timerForm>text}"/></Select><Button id="switch" text="{i18n>timer.switch}" press=".onSwitch"/></HBox>
+			</VBox>
+			<VBox renderType="Bare" class="nxStack" visible="{= !${timer>/active} }">
+				<Label text="{i18n>time.target}" labelFor="order"/>
+				<Select id="order" width="100%" selectedKey="{timerForm>/orderId}" change=".onOrderChange" items="{path: 'timerForm>/orders', templateShareable: false}"><core:Item key="{timerForm>key}" text="{timerForm>text}"/></Select>
+				<Label text="{i18n>time.activity}" labelFor="startActivity"/>
+				<Select id="startActivity" width="100%" selectedKey="{timerForm>/activityTypeId}" items="{path: 'timerForm>/activities', templateShareable: false}"><core:Item key="{timerForm>ID}" text="{timerForm>Name}"/></Select>
+				<Label text="{i18n>time.description}" labelFor="startDescription"/>
+				<TextArea id="startDescription" width="100%" rows="2" maxLength="2000" value="{timerForm>/description}"/>
+				<HBox wrap="Wrap" class="nxActions">
+					<Button id="start" text="{i18n>timer.start}" icon="sap-icon://media-play" type="Emphasized" press=".onStart" app:kind="work"/>
+					<Button id="startTravel" text="{i18n>timer.startTravel}" icon="sap-icon://car-rental" press=".onStart" app:kind="travel" visible="{= !!${timerForm>/orderId} }"/>
+				</HBox>
+			</VBox>
+		</content>
+		<endButton><Button text="{i18n>timer.allTimes}" press=".onAllTimes"/></endButton>
+	</ResponsivePopover>
+</core:FragmentDefinition>

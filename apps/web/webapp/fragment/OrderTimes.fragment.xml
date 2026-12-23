@@ -1,0 +1,8 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection titleUppercase="false" title="{i18n>order.times}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<OverflowToolbar><Title text="{i18n>order.times}" level="H3"/><ToolbarSpacer/><Button id="addTime" text="{i18n>time.add}" press=".onAddTime" visible="{= !!${o>/mayAddTime} }"/></OverflowToolbar>
+			<core:Fragment fragmentName="nexora.web.fragment.TimeTable" type="XML"/>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

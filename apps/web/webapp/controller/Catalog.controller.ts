@@ -57,6 +57,6 @@ export default class Catalog extends BaseController {
 		while (!control.getBindingContext("m")) control = control.getParent() as Control;
 		this.router().navTo("catalogService", { id: (control.getBindingContext("m")!.getObject() as Service).id });
 	}
-	onOrders() { this.router().navTo("orders"); }
+	onOrders() { this.router().navTo("catalogOrders"); }
 	onManage() { this.router().navTo("catalogManage"); }
 }

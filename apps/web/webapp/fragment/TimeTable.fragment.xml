@@ -1,0 +1,20 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxStack">
+		<VBox renderType="Bare" class="nxTotals">
+			<ObjectAttribute title="{i18n>time.kind.work}" text="{path: 'times>/totals/workSeconds', formatter: '.of.clock'}"/>
+			<ObjectAttribute title="{i18n>time.kind.travel}" text="{path: 'times>/totals/travelSeconds', formatter: '.of.clock'}"/>
+			<ObjectAttribute title="{i18n>time.kind.break}" text="{path: 'times>/totals/breakSeconds', formatter: '.of.clock'}"/>
+			<ObjectAttribute title="{i18n>time.released}" text="{path: 'times>/totals/billableMinutes', formatter: '.of.minutes'}"/>
+		</VBox>
+		<Text text="{i18n>time.ownOnly}" visible="{= !${session>/can/time_read} }"/>
+		<Table autoPopinMode="true" noDataText="{i18n>time.none}" items="{path: 'times>/value', templateShareable: false}">
+			<columns><Column importance="High" width="9rem"><Text text="{i18n>time.day} · {i18n>time.person}"/></Column><Column importance="High" autoPopinWidth="12"><Text text="{i18n>time.activity}"/></Column><Column importance="High" width="8.5rem" hAlign="End"><Text text="{i18n>time.kind.work}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>status}"/></Column></columns>
+			<items><ColumnListItem type="Navigation" press=".onOpenTime">
+				<VBox><Text text="{path: 'times>day', formatter: '.of.day'}"/><Text text="{times>userName}" class="nxMuted"/></VBox>
+				<ObjectIdentifier title="{times>activity}" text="{times>description}"/>
+				<VBox alignItems="End"><Text text="{path: 'times>workSeconds', formatter: '.of.clock'}"/><Text text="{i18n>time.kind.travel}: {path: 'times>travelSeconds', formatter: '.of.clock'}" visible="{= ${times>travelSeconds} > 0 }" class="nxMuted"/></VBox>
+				<ObjectStatus text="{path: 'times>status', formatter: '.of.entryStatus'}" state="{path: 'times>status', formatter: '.of.entryState'}"/>
+			</ColumnListItem></items>
+		</Table>
+	</VBox>
+</core:FragmentDefinition>

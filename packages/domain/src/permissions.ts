@@ -21,6 +21,14 @@ export const PERMISSIONS = [
   "catalog.read",
   "catalog.order", // Leistungen bestellen
   "catalog.manage", // Leistungen und Formulare pflegen
+  "order.read", // Serviceaufträge und eigene Termine sehen
+  "order.write", // Aufträge anlegen, bearbeiten, Status ändern, Leistungsnachweis erstellen
+  "order.internal", // interne Notizen, Checklisten, Kosten und Zuständigkeit sehen
+  "order.confirm", // als Kunde Termine und Leistungsnachweise bestätigen
+  "schedule.write", // Termine planen, Arbeitszeiten, Abwesenheiten und Qualifikationen pflegen
+  "time.track", // eigene Zeiten erfassen
+  "time.read", // Zeiten aller Personen sehen
+  "time.approve", // Zeiten freigeben oder zurückweisen
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -44,17 +52,19 @@ const catalogRead = ["knowledge.read", "catalog.read"] as const;
 const selfService = [...catalogRead, "catalog.order"] as const;
 const knowledgeWork = [...selfService, "knowledge.write"] as const;
 const knowledgeLead = [...knowledgeWork, "knowledge.publish", "catalog.manage"] as const;
+const orderRead = ["order.read", "order.internal"] as const;
+const orderWork = [...orderRead, "order.write", "time.track"] as const;
 
 /** Standardrollen, die jeder neue Mandant erhält. */
 export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
   { key: "owner", external: false, permissions: PERMISSIONS },
-  { key: "service_desk", external: false, permissions: [...partnerWrite, ...ticketWork, ...ciWork, ...knowledgeLead] },
-  { key: "technician", external: false, permissions: ["partner.read", "tenant.read", ...ticketWork, ...ciWork, ...knowledgeWork] },
-  { key: "dispatcher", external: false, permissions: [...partnerRead, ...ticketWork, ...ciWork, ...knowledgeWork] },
-  { key: "sales", external: false, permissions: [...partnerWrite, ...ticketReport, ...ciRead, ...selfService] },
-  { key: "purchasing", external: false, permissions: [...partnerWrite, ...ticketRead, ...ciRead, ...catalogRead] },
-  { key: "accounting", external: false, permissions: [...partnerWrite, ...ticketRead, ...ciRead, ...catalogRead] },
-  { key: "auditor", external: false, permissions: [...partnerRead, ...ticketRead, ...ciRead, "audit.read", ...catalogRead] },
-  { key: "customer_admin", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ticket.approve", "ci.read", "knowledge.read", "catalog.read", "catalog.order"] },
-  { key: "customer_contact", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ci.read", "knowledge.read", "catalog.read", "catalog.order"] },
+  { key: "service_desk", external: false, permissions: [...partnerWrite, ...ticketWork, ...ciWork, ...knowledgeLead, ...orderWork, "schedule.write"] },
+  { key: "technician", external: false, permissions: ["partner.read", "tenant.read", ...ticketWork, ...ciWork, ...knowledgeWork, ...orderWork] },
+  { key: "dispatcher", external: false, permissions: [...partnerRead, ...ticketWork, ...ciWork, ...knowledgeWork, ...orderWork, "schedule.write", "time.read", "time.approve"] },
+  { key: "sales", external: false, permissions: [...partnerWrite, ...ticketReport, ...ciRead, ...selfService, ...orderRead] },
+  { key: "purchasing", external: false, permissions: [...partnerWrite, ...ticketRead, ...ciRead, ...catalogRead, ...orderRead] },
+  { key: "accounting", external: false, permissions: [...partnerWrite, ...ticketRead, ...ciRead, ...catalogRead, ...orderRead, "time.read"] },
+  { key: "auditor", external: false, permissions: [...partnerRead, ...ticketRead, ...ciRead, "audit.read", ...catalogRead, ...orderRead, "time.read"] },
+  { key: "customer_admin", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ticket.approve", "ci.read", "knowledge.read", "catalog.read", "catalog.order", "order.read", "order.confirm"] },
+  { key: "customer_contact", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ci.read", "knowledge.read", "catalog.read", "catalog.order", "order.read"] },
 ];

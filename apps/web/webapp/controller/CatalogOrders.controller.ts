@@ -17,7 +17,7 @@ export default class CatalogOrders extends BaseController {
 
 	onInit() {
 		this.setJson("m", { q: "", view: "open", rows: [], loading: true });
-		this.router().getRoute("orders")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
+		this.router().getRoute("catalogOrders")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const query = ((event.getParameter("arguments") as Record<string, Record<string, string>>)["?query"]) ?? {};
 			this.patch(this.json("m"), { q: query.q ?? "", view: query.view ?? "open" });
 			void this.load();
@@ -36,7 +36,7 @@ export default class CatalogOrders extends BaseController {
 	}
 	onFilter() {
 		const { q, view } = this.json("m").getData() as { q: string; view: string };
-		this.router().navTo("orders", { "?query": { ...(q ? { q } : {}), ...(view !== "open" ? { view } : {}) } }, true);
+		this.router().navTo("catalogOrders", { "?query": { ...(q ? { q } : {}), ...(view !== "open" ? { view } : {}) } }, true);
 	}
 	onBack() { this.router().navTo("catalog"); }
 	onOpen(event: Event) { this.router().navTo("ticket", { id: ((event.getSource() as Control).getBindingContext("m")!.getObject() as Order).ticketId }); }

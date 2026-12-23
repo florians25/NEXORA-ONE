@@ -25,6 +25,11 @@
 					<customData><BadgeCustomData key="badge" value="{= '' + ${notices>/unread} }" visible="{= ${notices>/unread} > 0 }"/></customData>
 					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
 				</Button>
+				<Button id="timer" press=".onTimer" type="Transparent" visible="{= !!${session>/can/time_track} }" ariaHasPopup="Dialog" text="{timer>/text}" class="nxTimerButton" tooltip="{i18n>timer.title}" ariaLabelledBy="timerLabel"
+					icon="{= !${timer>/active} ? 'sap-icon://media-play' : ${timer>/active/paused} ? 'sap-icon://media-pause' : 'sap-icon://history' }">
+					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+				</Button>
+				<core:InvisibleText id="timerLabel" text="{i18n>timer.title}"/>
 				<Button id="user" icon="sap-icon://customer" type="Transparent" press=".onUserMenu" tooltip="{i18n>userMenu}" ariaHasPopup="Menu">
 					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
 				</Button>
@@ -39,6 +44,10 @@
 					<tnt:NavigationListItem key="assets" text="{i18n>assets}" icon="sap-icon://it-host" visible="{= !!${session>/can/ci_read} }"/>
 					<tnt:NavigationListItem key="knowledge" text="{i18n>kb.nav}" icon="sap-icon://education" visible="{= !!${session>/can/knowledge_read} }"/>
 					<tnt:NavigationListItem key="catalog" text="{i18n>cat.nav}" icon="sap-icon://cart" visible="{= !!${session>/can/catalog_read} }"/>
+					<tnt:NavigationListItem key="orders" text="{i18n>orders}" icon="sap-icon://wrench" visible="{= !!${session>/can/order_read} }"/>
+					<tnt:NavigationListItem key="myday" text="{i18n>myday}" icon="sap-icon://person-placeholder" visible="{= !!${session>/can/time_track} }"/>
+					<tnt:NavigationListItem key="dispatch" text="{i18n>dispatch}" icon="sap-icon://appointment-2" visible="{= !!${session>/can/order_internal} }"/>
+					<tnt:NavigationListItem key="times" text="{i18n>times}" icon="sap-icon://time-entry-request" visible="{= !!${session>/can/time_track} || !!${session>/can/time_read} }"/>
 				</tnt:NavigationList>
 				<tnt:fixedItem>
 					<tnt:NavigationList>
@@ -46,6 +55,7 @@
 						<tnt:NavigationListItem key="tenant" text="{i18n>company}" icon="sap-icon://factory" visible="{= !!${session>/can/tenant_read} }"/>
 						<tnt:NavigationListItem key="service" text="{i18n>serviceSettings}" icon="sap-icon://action-settings" visible="{= !!${session>/can/tenant_write} }"/>
 						<tnt:NavigationListItem key="communication" text="{i18n>comm.title}" icon="sap-icon://email" visible="{= !!${session>/can/tenant_write} || !!${session>/can/ticket_write} }"/>
+						<tnt:NavigationListItem key="fieldservice" text="{i18n>fieldservice}" icon="sap-icon://settings" visible="{= !!${session>/can/schedule_write} || !!${session>/can/tenant_write} }"/>
 						<tnt:NavigationListItem key="audit" text="{i18n>audit}" icon="sap-icon://history" visible="{= !!${session>/can/audit_read} }"/>
 					</tnt:NavigationList>
 				</tnt:fixedItem>
