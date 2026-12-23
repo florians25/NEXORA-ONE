@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, portalLogin, unique, watch } from "./helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 watch();
@@ -158,7 +158,10 @@ test("Deckung steht am Auftrag; Kunden sehen die internen Seiten nicht", async (
   expectClean(page);
 
   await page.context().clearCookies();
-  await login(page, "mara@lindental.example");
-  await expect(page.getByRole("treeitem", { name: "Tickets" }).or(page.getByText("Tickets", { exact: true })).first()).toBeVisible();
-  for (const entry of ["Verträge", "Abrechnungsläufe", "Fremdkosten"]) await expect(page.getByText(entry, { exact: true })).toBeHidden();
+  await portalLogin(page, "mara@lindental.example");
+  await expect(page.getByText("Tickets", { exact: true }).first()).toBeVisible();
+  for (const entry of ["Abrechnungsläufe", "Fremdkosten"]) await expect(page.getByText(entry, { exact: true })).toBeHidden();
+  // Auch der direkte Aufruf der internen Anwendung führt ins Portal
+  await page.goto("/#/contracts");
+  await page.waitForURL(/\/portal\//);
 });
