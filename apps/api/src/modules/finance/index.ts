@@ -8,6 +8,7 @@ import { dunningRoutes } from "./dunning.ts";
 import { inboundRoutes } from "./inbound.ts";
 import { invoiceRoutes } from "./invoices.ts";
 import { overviewRoutes } from "./overview.ts";
+import { portalInvoiceRoutes } from "./portal.ts";
 import { paymentRoutes } from "./payments.ts";
 import { settingsRoutes } from "./settings.ts";
 import { runCheck } from "./validator.ts";
@@ -33,4 +34,5 @@ export async function financePlugin(app: FastifyInstance, { db, config, stores }
   ledgerRoutes(app, { db });
   inboundRoutes(app, { db, config, stores });
   overviewRoutes(app, { db });
+  portalInvoiceRoutes(app, { db });
 }

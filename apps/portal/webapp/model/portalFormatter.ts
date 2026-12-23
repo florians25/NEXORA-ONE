@@ -32,6 +32,10 @@ export default {
 	event(this: Owner, key: string | null) { return lookup(this, "comm.event.", key); },
 	waitingIcon: (kind: string | null) => `sap-icon://${WAITING[kind ?? ""]?.icon ?? "bell"}`,
 	waiting(this: Owner, kind: string | null) { return lookup(this, "por.waiting.", kind); },
+	/** Zweite Zeile: Termin, Frist oder nur die Nummer */
+	waitingMeta(this: Owner, number: string | null, startsAt: string | null, until: string | null) {
+		return startsAt ? dateTime(startsAt) : until ? `${number} · ${bundle(this).getText("por.validUntil", [day(until)])!}` : number ?? "";
+	},
 	visitStatus(this: Owner, status: string | null) { return lookup(this, "por.visitStatus.", status); },
 	/** Stand eines Termins aus Sicht des Kunden */
 	appointment(this: Owner, status: string | null, customerState: string | null, endsAt: string | null) {

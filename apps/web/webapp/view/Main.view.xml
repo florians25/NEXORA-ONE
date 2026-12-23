@@ -82,7 +82,6 @@
 						<tnt:NavigationListItem key="purchaseDemand" text="{i18n>pur.nav.demand}"/>
 						<tnt:NavigationListItem key="supplierInvoices" text="{i18n>pur.nav.invoices}"/>
 					</tnt:NavigationListItem>
-					<tnt:NavigationListItem key="myDeliveries" text="{i18n>pur.nav.mine}" icon="sap-icon://shipping-status" visible="{= !!${session>/external} &amp;&amp; !!${session>/can/order_read} }"/>
 				</tnt:NavigationList>
 				<tnt:fixedItem>
 					<tnt:NavigationList>
