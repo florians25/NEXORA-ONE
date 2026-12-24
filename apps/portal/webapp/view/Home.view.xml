@@ -21,7 +21,7 @@
 								<VBox renderType="Bare" class="porGrow">
 									<Text text="{path: 'm>kind', formatter: '.fmt.waiting'}" class="porStrong"/>
 									<Text text="{m>title}"/>
-									<Text text="{= ${m>startsAt} ? ${path: 'm>startsAt', formatter: '.fmt.dateTime'} : ${m>number} }" class="porMuted"/>
+									<Text text="{parts: ['m>number', 'm>startsAt', 'm>until'], formatter: '.fmt.waitingMeta'}" class="porMuted"/>
 								</VBox>
 							</HBox>
 						</CustomListItem>
@@ -54,6 +54,22 @@
 										<Text text="{m>site}" class="porMuted" visible="{= !!${m>site} }"/>
 									</HBox>
 								</VBox>
+							</CustomListItem>
+						</List>
+					</VBox>
+					<VBox renderType="Bare" class="porCard" visible="{= !!${m>/invoices} }">
+						<HBox renderType="Bare" class="porCardHead"><Title id="dueTitle" text="{i18n>por.openInvoices}" level="H2" titleStyle="H4"/><Link text="{i18n>por.showAll}" href="#/invoices" ariaLabelledBy="dueTitle"/></HBox>
+						<HBox renderType="Bare" wrap="Wrap" class="porFactsRow porFactsTop" visible="{= ${m>/invoices/count} > 0 }">
+							<VBox renderType="Bare"><Text text="{i18n>por.openTotal}" class="porMuted"/><Text id="openTotal" text="{path: 'm>/invoices/total', formatter: '.erp.money'}" class="porFigure"/></VBox>
+							<VBox renderType="Bare" visible="{= ${m>/invoices/overdue} !== '0.00' }"><Text text="{i18n>por.overdueTotal}" class="porMuted"/><Text text="{path: 'm>/invoices/overdue', formatter: '.erp.money'}" class="porFigure"/></VBox>
+						</HBox>
+						<List id="due" items="{path: 'm>/invoices/value', templateShareable: false}" noDataText="{i18n>por.noOpenInvoices}" ariaLabelledBy="dueTitle" showSeparators="Inner">
+							<CustomListItem type="{= ${m>invoiceId} ? 'Navigation' : 'Inactive' }" press=".onInvoice">
+								<HBox renderType="Bare" alignItems="Center" class="porRow">
+									<VBox renderType="Bare" class="porGrow"><Text text="{m>number}" class="porStrong"/>
+										<HBox renderType="Bare" wrap="Wrap" class="porMeta"><ObjectStatus text="{path: 'm>state', formatter: '.erp.payState'}" state="{path: 'm>state', formatter: '.erp.payColor'}" inverted="true"/><Text text="{i18n>por.dueOn} {path: 'm>dueOn', formatter: '.fmt.day'}" class="porMuted" visible="{= ${m>state} !== 'credit' }"/></HBox></VBox>
+									<Text text="{path: 'm>open', formatter: '.erp.money'}" class="porAmount porStrong"/>
+								</HBox>
 							</CustomListItem>
 						</List>
 					</VBox>

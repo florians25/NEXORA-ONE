@@ -15,7 +15,7 @@ export const loadTenant = async (c: Client, p: Principal): Promise<Tenant> => (a
 interface Person extends TechnicianPlan { id: string; name: string; hours: WeeklyHours; ownHours: boolean }
 
 /** Einsetzbare Personen mit Arbeitszeit, Abwesenheit, Qualifikation und Terminen im Zeitraum. */
-async function loadPeople(c: Client, p: Principal, from: number, to: number, only?: string[]): Promise<Person[]> {
+export async function loadPeople(c: Client, p: Principal, from: number, to: number, only?: string[]): Promise<Person[]> {
   const tenant = await loadTenant(c, p);
   const range = [new Date(from), new Date(to)];
   const [people, schedules, absences, skills, busy] = [

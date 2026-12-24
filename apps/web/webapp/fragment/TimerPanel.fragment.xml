@@ -6,7 +6,7 @@
 					<Text text="{timer>/text}" class="nxTimerValue"/>
 					<ObjectStatus text="{= ${timer>/active/paused} ? ${i18n>time.kind.break} : ${timer>/active/kind} === 'travel' ? ${i18n>time.kind.travel} : ${i18n>time.kind.work} }" state="{= ${timer>/active/paused} ? 'Warning' : 'Success' }"/>
 				</HBox>
-				<Link press=".onOpenTarget" wrapping="true" enabled="{= !!${timer>/active/partner} }" text="{parts: ['timer>/active/orderNumber', 'timer>/active/orderTitle', 'timer>/active/ticketNumber', 'timer>/active/ticketTitle'], formatter: '.of.target'}"/>
+				<Link press=".onOpenTarget" wrapping="true" enabled="{= !!${timer>/active/partner} || !!${timer>/active/projectId} }" text="{parts: ['timer>/active/orderNumber', 'timer>/active/orderTitle', 'timer>/active/ticketNumber', 'timer>/active/ticketTitle', 'timer>/active/projectNumber', 'timer>/active/projectTitle', 'timer>/active/projectItemName', 'timer>/active/costCenterName'], formatter: '.of.target'}"/>
 				<Text text="{timer>/active/partner}" visible="{= !!${timer>/active/partner} }"/>
 				<VBox renderType="Bare" class="nxStack" visible="{= !!${timer>/active/forgotten} }">
 					<MessageStrip type="Warning" showIcon="true" text="{i18n>timer.forgotten}"/>
@@ -15,8 +15,8 @@
 					<Button text="{i18n>timer.stopAt}" press=".onStopAt"/>
 				</VBox>
 				<HBox wrap="Wrap" class="nxActions">
-					<Button id="pause" text="{i18n>timer.pause}" icon="sap-icon://media-pause" press=".onPause" visible="{= !${timer>/active/paused} }"/>
-					<Button id="resume" text="{i18n>timer.resume}" icon="sap-icon://media-play" type="Emphasized" press=".onResume" visible="{= !!${timer>/active/paused} }"/>
+					<!-- Ein Knopf für beides: verschwände der gedrückte, ginge der Fokus verloren und das Fenster könnte sich schließen -->
+					<Button id="pause" text="{= ${timer>/active/paused} ? ${i18n>timer.resume} : ${i18n>timer.pause} }" icon="{= ${timer>/active/paused} ? 'sap-icon://media-play' : 'sap-icon://media-pause' }" type="{= ${timer>/active/paused} ? 'Emphasized' : 'Default' }" press=".onPause"/>
 					<Button id="toggleKind" text="{= ${timer>/active/kind} === 'travel' ? ${i18n>timer.arrived} : ${i18n>timer.travel} }" icon="{= ${timer>/active/kind} === 'travel' ? 'sap-icon://wrench' : 'sap-icon://car-rental' }" press=".onToggleKind" visible="{= !${timer>/active/paused} &amp;&amp; !!${timer>/active/partner} }"/>
 					<Button id="stop" text="{i18n>timer.stop}" icon="sap-icon://stop" type="Reject" press=".onStop"/>
 				</HBox>
@@ -36,7 +36,7 @@
 				<TextArea id="startDescription" width="100%" rows="2" maxLength="2000" value="{timerForm>/description}"/>
 				<HBox wrap="Wrap" class="nxActions">
 					<Button id="start" text="{i18n>timer.start}" icon="sap-icon://media-play" type="Emphasized" press=".onStart" app:kind="work"/>
-					<Button id="startTravel" text="{i18n>timer.startTravel}" icon="sap-icon://car-rental" press=".onStart" app:kind="travel" visible="{= !!${timerForm>/orderId} }"/>
+					<Button id="startTravel" text="{i18n>timer.startTravel}" icon="sap-icon://car-rental" press=".onStart" app:kind="travel" visible="{= !!${timerForm>/orderId} &amp;&amp; !${timerForm>/orderId}.startsWith('center:') }"/>
 				</HBox>
 			</VBox>
 		</content>

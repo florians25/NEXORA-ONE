@@ -1,0 +1,40 @@
+<mvc:View controllerName="nexora.web.controller.ItsmStatus" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>itm.statusPage}" level="H1"/></f:heading>
+				<f:actions>
+					<Button id="createEvent" text="{i18n>itm.sp.create}" type="Emphasized" press=".onCreateEvent" visible="{= !!${session>/can/ticket_write} &amp;&amp; !${session>/external} }"/>
+					<Button id="subscribe" text="{= ${s>/subscribed} ? ${i18n>itm.sp.subscribed} : ${i18n>itm.sp.subscribe} }" icon="sap-icon://bell" press=".onSubscribe" enabled="{= ${s>/state} === 'ready' }"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:content>
+			<VBox id="body" renderType="Bare" class="nxStack" busy="{= ${s>/state} === 'loading' }">
+				<HBox renderType="Bare" class="nxCard itmOverall" alignItems="Center" visible="{= ${s>/state} === 'ready' }">
+					<core:Icon src="{= ${s>/overall} === 'operational' ? 'sap-icon://sys-enter-2' : ${s>/overall} === 'maintenance' ? 'sap-icon://wrench' : 'sap-icon://alert' }" color="{= ${s>/overall} === 'operational' ? 'Positive' : ${s>/overall} === 'major' ? 'Negative' : ${s>/overall} === 'maintenance' ? 'Neutral' : 'Critical' }" size="1.75rem" decorative="true"/>
+					<Title id="overall" level="H2" wrapping="true" text="{parts: [{value: 'itm.overall.'}, 's>/overall'], formatter: '.itm.text'}"/>
+				</HBox>
+				<List id="components" noDataText="{i18n>itm.sp.noComponents}" ariaLabelledBy="componentsTitle" items="{path: 's>/components', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="componentsTitle" text="{i18n>itm.sp.components}" level="H2"/></Toolbar></headerToolbar>
+					<CustomListItem><HBox justifyContent="SpaceBetween" alignItems="Center" class="sapUiSmallMargin nxRow"><ObjectIdentifier title="{s>name}" text="{s>description}"/><ObjectStatus text="{parts: [{value: 'itm.state.'}, 's>state'], formatter: '.itm.text'}" state="{path: 's>state', formatter: '.itm.state'}" showStateIcon="true"/></HBox></CustomListItem>
+				</List>
+				<VBox renderType="Bare" class="nxStack" items="{path: 's>/groups', templateShareable: false}">
+					<VBox renderType="Bare" class="nxStack">
+						<Title text="{s>title}" level="H2"/>
+						<Text class="nxMuted" text="{s>none}" visible="{= ${s>events/length} === 0 }"/>
+						<VBox renderType="Bare" class="nxCards" items="{path: 's>events', templateShareable: false}">
+							<VBox renderType="Bare" class="nxCard nxStack">
+								<Title text="{s>title}" level="H3" wrapping="true"/>
+								<HBox renderType="Bare" wrap="Wrap" class="nxRow"><ObjectStatus text="{parts: [{value: 'itm.state.'}, 's>state'], formatter: '.itm.text'}" state="{path: 's>state', formatter: '.itm.state'}"/><ObjectStatus visible="{= ${s>kind} === 'incident' &amp;&amp; !${s>final} }" text="{parts: [{value: 'itm.sev.'}, 's>severity'], formatter: '.itm.text'}" state="{path: 's>severity', formatter: '.itm.state'}"/></HBox>
+								<Text class="nxMuted" text="{parts: ['s>startsAt', 's>endsAt'], formatter: '.itm.span'}"/>
+								<Text class="nxMuted" text="{i18n>itm.sp.components}: {s>names}" visible="{= !!${s>names} }"/>
+								<List showSeparators="Inner" ariaLabelledBy="overall" items="{path: 's>updates', templateShareable: false}"><CustomListItem><VBox renderType="Bare" class="sapUiTinyMarginTopBottom"><Label text="{parts: [{value: 'itm.state.'}, 's>state'], formatter: '.itm.text'} · {path: 's>at', formatter: '.formatter.dateTime'}" wrapping="true"/><Text text="{s>body}" renderWhitespace="true"/></VBox></CustomListItem></List>
+							</VBox>
+						</VBox>
+					</VBox>
+				</VBox>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -12,6 +12,7 @@
 					<Button id="decide" text="{i18n>sal.recordDecision}" type="Emphasized" press=".onDecision" visible="{= !!${o>/may/decide} }"/>
 					<Button id="transferRest" text="{i18n>sal.transferRest}" press=".onTransferRest" visible="{= !!${o>/may/transfer} }"/>
 					<Button id="serviceOrder" text="{i18n>sal.createServiceOrder}" press=".onServiceOrder" visible="{= !!${o>/may/service} }"/>
+					<Button id="createProject" text="{i18n>prj.create}" press=".onCreateProject" visible="{= !!${session>/can/project_write} &amp;&amp; !${session>/external} &amp;&amp; ((${o>/kind} === 'order' &amp;&amp; ${o>/status} === 'open') || (${o>/kind} === 'quote' &amp;&amp; (${o>/status} === 'sent' || ${o>/status} === 'accepted'))) }"/>
 					<Button id="confirmation" text="{i18n>sal.confirmation}" press=".onConfirmation" visible="{= !!${o>/may/confirm} }"/>
 					<Button id="remind" text="{i18n>sal.remind}" press=".onRemind" visible="{= !!${o>/may/remind} }"/>
 					<Button id="revise" text="{i18n>sal.revise}" press=".onRevise" visible="{= !!${o>/may/revise} }"/>

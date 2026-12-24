@@ -1,0 +1,35 @@
+<mvc:View controllerName="nexora.portal.controller.Deliveries" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core">
+	<Page showHeader="false" backgroundDesign="Transparent">
+		<VBox renderType="Bare" class="porPage">
+			<core:Fragment fragmentName="nexora.portal.fragment.States" type="XML"/>
+			<VBox renderType="Bare" class="porStack" visible="{= ${m>/state} === 'ready' }">
+				<Title text="{i18n>por.title.deliveries}" level="H1" titleStyle="H2"/>
+				<core:Fragment fragmentName="nexora.portal.fragment.Empty" type="XML"/>
+				<VBox renderType="Bare" class="porCard" visible="{= ${m>/outstanding}.length > 0 }"><Title id="outstandingTitle" text="{i18n>por.outstanding}" level="H2" titleStyle="H4"/>
+					<List id="outstanding" items="{path: 'm>/outstanding', templateShareable: false}" ariaLabelledBy="outstandingTitle" showSeparators="Inner"><CustomListItem><VBox renderType="Bare" class="porRowText">
+						<Text text="{= ${m>title} || ${m>number} }" class="porStrong"/>
+						<HBox renderType="Bare" wrap="Wrap" class="porMeta"><Text text="{m>number}" class="porMuted"/><Text text="{i18n>por.yourReference}: {m>customerReference}" class="porMuted" visible="{= !!${m>customerReference} }"/><Text text="{i18n>por.expectedOn} {path: 'm>expectedOn', formatter: '.fmt.day'}" class="porMuted" visible="{= !!${m>expectedOn} }"/></HBox>
+						<VBox renderType="Bare" items="{path: 'm>items', templateShareable: false}"><Text text="{m>text}"/></VBox>
+					</VBox></CustomListItem></List>
+				</VBox>
+				<VBox renderType="Bare" class="porStack" visible="{= ${m>/value}.length > 0 }">
+					<SearchField id="search" liveChange=".onSearch" placeholder="{i18n>por.searchDeliveries}" ariaLabelledBy="searchLabel" class="porSearch"/>
+					<core:InvisibleText id="searchLabel" text="{i18n>por.searchDeliveries}"/>
+					<VBox renderType="Bare" class="porCard"><Title id="listTitle" text="{i18n>por.delivered}" level="H2" titleStyle="H4"/>
+						<List id="deliveries" items="{path: 'm>/shown', templateShareable: false}" noDataText="{i18n>por.noMatch}" ariaLabelledBy="listTitle" showSeparators="Inner"><CustomListItem><HBox renderType="Bare" wrap="Wrap" class="porRow porTop">
+							<VBox renderType="Bare" class="porGrow porStack porTight">
+								<VBox renderType="Bare"><Text text="{m>number}" class="porStrong"/>
+									<HBox renderType="Bare" wrap="Wrap" class="porMeta"><ObjectStatus text="{path: 'm>kind', formatter: '.erp.deliveryKind'}" state="{= ${m>kind} === 'return' ? 'Warning' : 'Success' }" inverted="true"/><Text text="{path: 'm>deliveredOn', formatter: '.fmt.day'}" class="porMuted"/><Text text="{i18n>por.order} {m>orderNumber}" class="porMuted" visible="{= !!${m>orderNumber} }"/><Text text="{i18n>por.yourReference}: {m>customerReference}" class="porMuted" visible="{= !!${m>customerReference} }"/></HBox></VBox>
+								<VBox renderType="Bare" items="{path: 'm>items', templateShareable: false}" class="porStack porTight"><VBox renderType="Bare"><Text text="{m>text}"/><Text text="{i18n>por.device.serial}: {path: 'm>serials', formatter: '.erp.serials'}" class="porMuted" visible="{= ${m>serials}.length > 0 }"/></VBox></VBox>
+								<Text text="{i18n>por.shipment} {m>carrier} {m>trackingNumber}" class="porMuted" visible="{= !!${m>carrier} || !!${m>trackingNumber} }"/>
+								<Text text="{i18n>por.receivedBy} {m>receiver}, {path: 'm>handedOverAt', formatter: '.fmt.dateTime'}" class="porMuted" visible="{= !!${m>receiver} }"/>
+							</VBox>
+							<Button text="{i18n>por.deliveryNote}" icon="sap-icon://pdf-attachment" press=".onPdf" ariaLabelledBy="noteLabel"/>
+						</HBox></CustomListItem></List>
+						<core:InvisibleText id="noteLabel" text="{i18n>por.newTab}"/>
+					</VBox>
+				</VBox>
+			</VBox>
+		</VBox>
+	</Page>
+</mvc:View>

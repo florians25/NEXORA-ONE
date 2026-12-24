@@ -3,11 +3,11 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import { ApiError, request } from "./Api";
 
 export interface ActiveTimer {
-	id: string; version: number; orderId: string | null; taskId: string | null; activityTypeId: string; description: string; orderNumber: string | null; orderTitle: string | null; ticketNumber: string | null;
+	id: string; version: number; orderId: string | null; taskId: string | null; projectId: string | null; projectItemId: string | null; costCenterId: string | null; projectNumber: string | null; projectTitle: string | null; activityTypeId: string; description: string; orderNumber: string | null; orderTitle: string | null; ticketNumber: string | null;
 	ticketTitle: string | null; partner: string | null; paused: boolean; kind: "work" | "travel"; segmentStartedAt: string; workedSeconds: number; pausedSeconds: number; forgotten: boolean;
 }
 interface State { active: ActiveTimer | null; now: string; replayed?: boolean }
-export interface TimerTarget { orderId?: string; taskId?: string; activityTypeId?: string; kind?: "work" | "travel"; description?: string }
+export interface TimerTarget { orderId?: string; taskId?: string; projectId?: string; projectItemId?: string; costCenterId?: string; activityTypeId?: string; kind?: "work" | "travel"; description?: string }
 
 /** Auch ohne sicheren Kontext (Zugriff per http im eigenen Netz) eine UUID v4 */
 export function newId(): string {
@@ -73,7 +73,7 @@ export default class Timer {
 
 	/** Startet, oder wechselt, wenn bereits etwas läuft. */
 	async start(target: TimerTarget) {
-		const customer = !!(target.orderId || target.taskId);
+		const customer = !!(target.orderId || target.taskId || target.projectId);
 		const activityTypeId = target.activityTypeId || await this.defaultActivity(customer);
 		localStorage.setItem(`${LAST_ACTIVITY}.${customer}`, activityTypeId);
 		await this.refresh();

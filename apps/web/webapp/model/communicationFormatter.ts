@@ -6,6 +6,7 @@ import fileFormatter from "nexora/ui/model/fileFormatter";
 import { relative } from "nexora/ui/model/format";
 import { describeAlert } from "./contractFormatter";
 import formatter from "./formatter";
+import { itsmNotice } from "./itsmFormatter";
 
 export interface Notice { id: string; event: string; ticketId: string | null; data: Record<string, string>; readAt: string | null; createdAt: string }
 
@@ -14,16 +15,20 @@ const bundle = (c: Controller) => (c.getOwnerComponent()!.getModel("i18n") as Re
 const lookup = (c: Controller, prefix: string, key: string | null | undefined) => (key ? (bundle(c).hasText(prefix + key) ? bundle(c).getText(prefix + key)! : key) : "");
 
 const NOTICE_ICONS: Record<string, string> = {
-	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment", security: "locked"
+	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
+	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", itsm_status: "status-in-process",
+	project_acceptance: "accept", security: "locked"
 };
 
 function noticeText(this: Controller, event: string | null, data: Notice["data"] | null): string {
 	if (!event || !data) return "";
 	if (event === "security") return bundle(this).getText(`comm.notice.security.${data.kind}`, [data.detail])!;
+	if (event.startsWith("itsm_")) return itsmNotice(this, event, data);
 	if (event === "sla_escalation") return bundle(this).getText(data.overdue ? "comm.notice.overdue" : "comm.notice.due", [lookup(this, "slaTarget.", data.target), formatter.dateTime(data.due)])!;
 	if (event === "contract_alert") return `${lookup(this, "con.alert.", data.alert)}: ${describeAlert(this, data.alert, data)}`;
 	if (event === "ticket_created") return bundle(this).getText(data.partner ? "comm.notice.ticket_created" : "comm.notice.ticket_created_own", [data.actor, data.partner])!;
 	if (event === "sales_decision") return bundle(this).getText(data.accepted ? "comm.notice.sales_accepted" : "comm.notice.sales_rejected", [data.partner])!;
+	if (event === "project_acceptance") return bundle(this).getText(`comm.notice.project_${data.result === "accepted" ? "accepted" : data.result === "rejected" ? "rejected" : "defects"}`, [data.partner])!;
 	if (event === "sales_followup") return bundle(this).getText("comm.notice.sales_followup")!;
 	return bundle(this).getText(`comm.notice.${event}`, [data.actor, data.status ? lookup(this, "ticketStatus.", data.status) : data.file])!;
 }

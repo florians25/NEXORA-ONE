@@ -356,6 +356,14 @@ describe("Lieferung und Retoure", () => {
     expect(Object.keys(own).sort()).toEqual(["carrier", "customerReference", "deliveredOn", "handedOverAt", "id", "items", "kind", "number", "orderNumber", "receiver", "shipping", "trackingNumber"]);
     expect((await ok(voss.get(`${R}/portal/deliveries`), 200)).value.map((x: { id: string }) => x.id)).not.toContain(d.id);
     expect((await voss.get(`${R}/portal/deliveries/${d.id}/pdf`)).status).toBe(404);
+    // Noch Offenes erst, wenn der Kunde den Auftrag kennt; ohne Bestand, Preise und Lieferanten
+    const partly = await sale(bakery, [{ product: d.p, quantity: "5" }]);
+    const open = async (c = mara) => (await ok(c.get(`${R}/portal/deliveries`), 200)).outstanding.find((x: { id: string }) => x.id === partly.doc);
+    expect(await open()).toBeUndefined();
+    const part = await ok(act(nord, "deliveries", { salesDocumentId: partly.doc, items: [{ salesItemId: partly.items[0], quantity: "2", locationId: main }] }));
+    await ok(act(nord, `deliveries/${part.id}/post`), 200);
+    expect(await open()).toEqual({ id: partly.doc, number: expect.any(String), title: "Testauftrag", customerReference: "", orderedOn: expect.any(String), expectedOn: null, items: [{ name: "Position", unit: expect.any(String), ordered: "5.000", open: "3.000" }] });
+    expect(await open(voss)).toBeUndefined();
     const draft = await ok(act(nord, "deliveries", { salesDocumentId: (await sale(bakery, [{ product: d.p, quantity: "1" }])).doc, items: undefined }).then(async (r) => r.status === 422 ? { status: 201, body: null } : r));
     expect(draft).toBeNull(); // ohne Reservierung entsteht kein leerer Entwurf
   });

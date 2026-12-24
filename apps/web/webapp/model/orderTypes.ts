@@ -14,5 +14,6 @@ export interface Order {
 export interface TimeSegment { id: string; kind: string; startedAt: string; endedAt: string | null; reason: string; void: boolean; valid: boolean; correctsId: string | null; createdByName: string }
 export interface TimeEntry {
 	id: string; version: number; userId: string; orderId: string | null; taskId: string | null; activityTypeId: string; description: string; internalNote: string; billable: boolean; status: string; source: string; day: string;
-	workSeconds: number; travelSeconds: number; breakSeconds: number; billableMinutes: number | null; implausible: boolean; corrected: boolean; late: boolean; segments: TimeSegment[]; userName: string; orderNumber: string | null; ticketNumber: string | null;
+	workSeconds: number; travelSeconds: number; breakSeconds: number; billableMinutes: number | null; implausible: boolean; corrected: boolean; late: boolean; segments: TimeSegment[]; userName: string; orderNumber: string | null; ticketNumber: string | null; partner: string | null;
+	projectId: string | null; projectItemId: string | null; costCenterId: string | null; projectNumber: string | null; projectTitle: string | null; projectItemName: string | null; costCenterName: string | null;
 }

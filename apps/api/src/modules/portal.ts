@@ -6,6 +6,7 @@ import { AppError, assertValid, pickLang, validationError } from "../errors.ts";
 import { ODataService } from "../odata/service.ts";
 import { requirePrincipal } from "./auth.ts";
 import { queueAccountLink } from "./communication/mail.ts";
+import { customerOpenItems } from "./finance/portal.ts";
 import { model } from "./model.ts";
 import { addMembership, issueInvite } from "./provisioning.ts";
 import { assertVersion, idOf, idParams, uuid } from "./rest.ts";
@@ -29,9 +30,10 @@ export function requireCustomer(req: FastifyRequest): Customer {
 /**
  * Was auf den Kunden wartet. Ein weiteres Modul ergänzt hier einen Eintrag; die Startseite im Portal braucht dazu nur
  * Ziel, Symbol und Text (apps/portal/webapp/model/areas.ts). Die Abfragen laufen unter Row Level Security mit den Rechten des Kunden
- * und liefern id (Ziel im Portal), number, title, at und optional startsAt; höchstens PER_KIND Zeilen.
+ * und liefern id (Ziel im Portal), number, title, at und optional startsAt (Termin) oder until (Frist, Kalendertag); höchstens PER_KIND Zeilen.
+ * Tabellen mit internen Spalten sind für Kunden gesperrt: mit `locked` läuft die Abfrage intern und bindet dafür das Unternehmen des Kunden selbst als $1.
  */
-export const WAITING: { kind: string; permission: string; sql: string }[] = [
+export const WAITING: { kind: string; permission: string; sql: string; locked?: true }[] = [
   { kind: "answer", permission: "ticket.create", sql: `SELECT t.id, t.number, t.title, t.updated_at AS at FROM task t WHERE t.wait_reason = 'customer' ORDER BY t.updated_at DESC` },
   { kind: "approval", permission: "ticket.approve", sql: `SELECT t.id, t.number, t.title, t.updated_at AS at FROM task t WHERE t.status = 'approval' ORDER BY t.updated_at DESC` },
   { kind: "confirm", permission: "ticket.create", sql: `SELECT t.id, t.number, t.title, t.resolved_at AS at FROM task t WHERE t.status = 'resolved' ORDER BY t.resolved_at DESC` },
@@ -40,6 +42,8 @@ export const WAITING: { kind: string; permission: string; sql: string }[] = [
   { kind: "report", permission: "order.confirm", sql: `SELECT o.id, r.number, o.title, r.created_at AS at FROM service_report r JOIN service_order o ON o.id = r.order_id
       WHERE r.report_version = (SELECT max(x.report_version) FROM service_report x WHERE x.order_id = r.order_id)
         AND NOT EXISTS (SELECT 1 FROM service_report_confirmation k WHERE k.report_id = r.id) ORDER BY r.created_at DESC` },
+  { kind: "quote", permission: "sales.accept", locked: true, sql: `SELECT d.id, d.number || CASE WHEN d.revision > 1 THEN '-F' || d.revision ELSE '' END AS number, d.title, d.sent_at AS at, d.valid_until::text AS until FROM sales_document d
+      WHERE d.kind = 'quote' AND d.partner_id = $1 AND d.status = 'sent' AND d.sent_at IS NOT NULL AND d.valid_until >= (now() AT TIME ZONE 'Europe/Berlin')::date ORDER BY d.valid_until, d.sent_at` },
 ];
 
 const MEMBERS = `
@@ -57,7 +61,11 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
     return db.asPrincipal(p, async (c) => {
       const rows = async (sql: string) => (await c.query(sql)).rows;
       const waiting: object[] = [];
-      for (const w of WAITING) if (may(w.permission)) waiting.push(...(await rows(`${w.sql} LIMIT ${PER_KIND}`)).map((r) => ({ kind: w.kind, ...r })));
+      for (const w of WAITING.filter((x) => may(x.permission))) {
+        const sql = `${w.sql} LIMIT ${PER_KIND}`;
+        const found = w.locked ? await elevated(c, p, async () => (await c.query(sql, [p.partnerId])).rows) : await rows(sql);
+        waiting.push(...found.map((r) => ({ kind: w.kind, ...r })));
+      }
       const tickets = may("ticket.read") ? {
         openTickets: (await rows(`SELECT count(*)::int AS n FROM task t WHERE ${OPEN}`))[0].n as number,
         tickets: await rows(`SELECT t.id, t.number, t.title, t.type, t.status, t.wait_reason AS "waitReason", t.updated_at AS "updatedAt" FROM task t WHERE ${OPEN} ORDER BY t.updated_at DESC LIMIT 5`),
@@ -68,7 +76,8 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
           WHERE a.status = 'planned' AND a.ends_at > now() AND ${ACTIVE} ORDER BY a.starts_at LIMIT 5`),
       } : {};
       const devices = may("ci.read") ? { devices: (await rows("SELECT count(*)::int AS n FROM configuration_item WHERE status <> 'retired'"))[0].n as number } : {};
-      return { waiting, ...tickets, ...appointments, ...devices };
+      const invoices = may("invoice.read") ? { invoices: await elevated(c, p, () => customerOpenItems(c, p.partnerId, 5)) } : {};
+      return { waiting, ...tickets, ...appointments, ...devices, ...invoices };
     });
   });
 

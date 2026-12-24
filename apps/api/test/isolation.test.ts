@@ -106,6 +106,26 @@ test("CMDB: Geräte, Beziehungen und Vorgangsbezüge sind für andere Mandanten 
   }
 });
 
+test("ITSM: Vorgänge, Vorlagen und Protokolle bleiben im Mandanten und für Kunden unerreichbar", async () => {
+  const seeded = ["TicketQueues", "TicketQueueMembers", "TicketTags", "StepTemplates", "ReplyTemplates", "AssignmentRules", "Problems", "ChangeTemplates", "Changes", "MaintenanceWindows", "StatusComponents", "Licenses", "LicenseAssignments", "CiTemplates"];
+  for (const set of seeded) {
+    expect([set, (await sued.get(`${O}/${set}`)).body.value]).toEqual([set, []]);
+    const [own] = (await nord.get(`${O}/${set}?$top=1`)).body.value;
+    expect([set, (await sued.get(`${O}/${set}(${own.ID})`)).status]).toEqual([set, 404]);
+  }
+  for (const set of [...seeded, "TicketSteps", "AssignmentLogs", "MajorIncidents", "TicketRatings", "EventSources", "EventAlerts", "EventDeliveries"]) {
+    expect([set, (await sued.get(`${O}/${set}`)).body.value]).toEqual([set, []]);
+    expect([set, (await mara.get(`${O}/${set}`)).status]).toEqual([set, 403]);
+  }
+  // Auch ohne die Rechteprüfung der Anwendung gibt die Datenbank einem Kunden nichts Internes heraus
+  const own = (await sys.owner.query("SELECT id, tenant_id FROM business_partner WHERE name = 'Bäckerei Lindental GmbH'")).rows[0];
+  const internal = ["itsm_settings", "ticket_queue", "ticket_queue_member", "ticket_tag", "task_tag", "task_relation", "task_step", "step_template", "reply_template", "assignment_rule", "assignment_log", "problem", "change_template", "change_request", "maintenance_window",
+    "major_incident", "itsm_link", "itsm_journal", "license", "license_assignment", "ci_template", "event_source", "event_alert", "event_delivery"];
+  await sys.db.asPrincipal({ tenantId: own.tenant_id, userId: "", membershipId: "", partnerId: own.id, permissions: new Set<string>() }, async (c) => {
+    for (const table of internal) expect([table, (await c.query(`SELECT 1 FROM ${table}`)).rowCount]).toEqual([table, 0]);
+  });
+});
+
 test("Jede Tabelle mit Mandantenbezug ist geschützt: RLS, Trennung, zusammengesetzte Fremdschlüssel, Audit", async () => {
   const tables = (await sys.owner.query(
     `SELECT c.relname AS name, c.relrowsecurity AS rls,

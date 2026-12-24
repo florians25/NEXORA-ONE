@@ -1,0 +1,16 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<!-- Pflege der Statusseite; nur mit ticket.internal laden -->
+	<VBox renderType="Bare" class="nxStack">
+		<Table id="events" autoPopinMode="true" growing="true" growingThreshold="20" noDataText="{i18n>itm.nothingYet}" ariaLabelledBy="eventsTitle" items="{path: 's>/team', templateShareable: false}">
+			<headerToolbar><Toolbar><Title id="eventsTitle" text="{i18n>itm.sp.manage} ({s>/team/length})" level="H2"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>itm.sp.title}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>itm.sp.visibility}"/></Column><Column importance="Low" width="16rem"><Text text="{i18n>itm.period}"/></Column><Column importance="High" width="14rem" hAlign="End"><HBox><Text text="{i18n>actions}"/></HBox></Column></columns>
+			<items><ColumnListItem vAlign="Middle">
+				<ObjectIdentifier title="{s>title}" text="{parts: [{value: 'itm.kind.'}, 's>kind'], formatter: '.itm.text'}"/>
+				<ObjectStatus text="{parts: [{value: 'itm.state.'}, 's>state'], formatter: '.itm.text'}" state="{path: 's>state', formatter: '.itm.state'}"/>
+				<ObjectStatus text="{s>audience}" state="{= ${s>published} ? 'Information' : 'None' }"/>
+				<Text text="{parts: ['s>startsAt', 's>endsAt'], formatter: '.itm.span'}"/>
+				<HBox renderType="Bare" justifyContent="End" wrap="Wrap"><Button text="{i18n>itm.sp.update}" type="Transparent" press=".onUpdate" visible="{= !!${session>/can/ticket_write} &amp;&amp; !${s>final} }"/><Button text="{i18n>edit}" type="Transparent" press=".onEditEvent" visible="{= !!${session>/can/ticket_write} }"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+	</VBox>
+</core:FragmentDefinition>

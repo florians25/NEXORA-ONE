@@ -1,15 +1,17 @@
 import type Dialog from "sap/m/Dialog";
 import MessageToast from "sap/m/MessageToast";
 import { request } from "../service/Api";
+import { berlinDay } from "../service/dates";
 import BaseController from "./BaseController";
 
+interface CiTemplate { ID: string; Type: string; Manufacturer: string; Model: string; Criticality: number; WarrantyMonths: number | null; Notes: string }
 const FIELDS = ["Name", "Type", "Status", "Manufacturer", "Model", "SerialNumber", "InventoryNumber"] as const;
 const OPTIONAL = ["SiteID", "ContactID", "WarrantyUntil", "ExpiresOn"] as const;
 const INTERNAL = ["Notes", "SecretReference"] as const;
 
 export const emptyAsset = (): Record<string, unknown> => ({
 	PartnerID: "", Name: "", Type: "workstation", Status: "active", Criticality: "2", Manufacturer: "", Model: "", SerialNumber: "", InventoryNumber: "",
-	SiteID: "", ContactID: "", WarrantyUntil: "", ExpiresOn: "", Notes: "", SecretReference: "", sites: [], contacts: [], duplicate: ""
+	SiteID: "", ContactID: "", WarrantyUntil: "", ExpiresOn: "", Notes: "", SecretReference: "", sites: [], contacts: [], duplicate: "", templates: [], templateId: ""
 });
 
 /**
@@ -20,7 +22,20 @@ export default class AssetBase extends BaseController {
 	protected async openAssetForm(data: Record<string, unknown>) {
 		this.json("ci").setData({ ...emptyAsset(), ...data, Criticality: String(data.Criticality ?? 2) });
 		if (data.PartnerID) await this.run(() => this.loadChoices(data.PartnerID as string));
+		if (!data.ID && this.session().permissions.includes("ci.internal")) await this.run(async () => {
+			const { value } = await request<{ value: object[] }>("GET", "/odata/v4/CiTemplates?$filter=Active eq true&$orderby=Name");
+			this.json("ci").setProperty("/templates", value.length ? [{ ID: "", Name: "–" }, ...value] : []);
+		});
 		await this.openDialog("AssetForm");
+	}
+	/** Übernimmt die Werte der Vorlage; alles bleibt änderbar. */
+	onTemplate() {
+		const model = this.json("ci"), { templates, templateId } = model.getData() as { templates: CiTemplate[]; templateId: string };
+		const t = templates.find((x) => x.ID === templateId);
+		if (!t?.ID) return;
+		const until = new Date(`${berlinDay()}T00:00:00Z`);
+		if (t.WarrantyMonths) until.setUTCMonth(until.getUTCMonth() + t.WarrantyMonths);
+		this.patch(model, { Type: t.Type, Manufacturer: t.Manufacturer, Model: t.Model, Criticality: String(t.Criticality), Notes: t.Notes, ...(t.WarrantyMonths ? { WarrantyUntil: until.toISOString().slice(0, 10) } : {}) });
 	}
 	/** Standorte und Ansprechpartner des gewählten Kunden */
 	private async loadChoices(partnerId: string) {

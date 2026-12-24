@@ -283,8 +283,8 @@ export async function ssoRoutes(app: FastifyInstance, { db, config, sessions }: 
       await assertAttemptsLeft(c, a.email, req.ip);
       let passed: boolean;
       if (b.passkey) {
-        const result = await verifyPasskey(c, config, "factor", b.passkey, null);
-        passed = !("refused" in result) && result.userId === a.id;
+        const result = await verifyPasskey(c, config, "factor", b.passkey, null, a.id);
+        passed = !("refused" in result);
       } else {
         const used = await checkCode(c, config, a, b.code ?? "");
         passed = used !== null;

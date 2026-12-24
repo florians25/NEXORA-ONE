@@ -149,7 +149,7 @@ export async function accountRoutes(app: FastifyInstance, { db, config }: Securi
     const failure = await db.asAuth(async (c): Promise<string | null> => {
       let error: string | null = null;
       if (b.passkey) {
-        const result = await verifyPasskey(c, config, "confirm", b.passkey, auth.sessionId);
+        const result = await verifyPasskey(c, config, "confirm", b.passkey, auth.sessionId, p.userId);
         if ("refused" in result) error = "PASSKEY_REJECTED";
       } else if (!passwordOk) error = "PASSWORD_WRONG";
       else if (hasFactor(account) && !b.code) return "MFA_REQUIRED";

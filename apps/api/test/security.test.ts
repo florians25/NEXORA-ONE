@@ -139,6 +139,10 @@ describe("Passkeys", () => {
     expect([first.status, first.body.error.code, first.body.factor.passkey]).toEqual([401, "MFA_REQUIRED", true]);
     expect((await post("/auth/login", { email, password: "falsch-falsch-falsch" })).body.factor).toBeUndefined();
     ok(await post("/auth/login", { email, password: PASSWORD, passkey: key.sign(first.body.factor.request) }));
+    // Ein fremder Passkey ersetzt den zweiten Faktor nicht, auch nicht mit einer Aufforderung, die für sein eigenes Konto gilt
+    const thief = await person(), stolen = await addPasskey(thief.client);
+    const theirs = (await post("/auth/login", { email: thief.email, password: PASSWORD })).body.factor.request;
+    expect((await post("/auth/login", { email, password: PASSWORD, passkey: stolen.key.sign(theirs) })).body.error?.code).toBe("AUTH_INVALID");
     // Aufforderung der Anmeldung taugt nicht als zweiter Faktor
     expect((await post("/auth/login", { email, password: PASSWORD, passkey: key.sign(await request()) })).status).toBe(401);
 

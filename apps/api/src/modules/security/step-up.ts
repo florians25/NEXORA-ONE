@@ -20,6 +20,7 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: "POST", url: "/api/v1/finance/partners/:id/accounts", reason: "bank" },
   { method: "PATCH", url: "/api/v1/finance/partner-accounts/:id", reason: "bank" },
   { method: "POST", url: "/api/v1/finance/payment-runs/:id/export", reason: "bank" },
+  { method: "GET", url: "/api/v1/finance/payment-runs/:id/file", reason: "bank" },
   // Zugänge, Rollen, Anmelderegeln
   { method: "POST", url: "/api/v1/users", reason: "access" },
   { method: "PATCH", url: "/api/v1/users/:id", reason: "access" },
@@ -36,6 +37,7 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: "POST", url: "/api/v1/security/sso/:id/domains", reason: "access" },
   // Massenexporte
   { method: "GET", url: "/api/v1/exports/partners", reason: "export", feature: "bulk_export" },
+  { method: "GET", url: "/api/v1/exports/items", reason: "export", feature: "bulk_export" },
   { method: "GET", url: "/api/v1/exports/products", reason: "export", feature: "bulk_export" },
   { method: "GET", url: "/api/v1/finance/exports/datev", reason: "export", feature: "bulk_export" },
   { method: "GET", url: "/api/v1/finance/exports/audit", reason: "export", feature: "bulk_export" },

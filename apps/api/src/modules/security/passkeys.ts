@@ -58,11 +58,15 @@ export async function requestPasskey(c: Client, config: Config, purpose: Exclude
 
 export type PasskeyResult = { userId: string } | { refused: "unknown" | "counter"; userId: string | null; name: string };
 
-/** Prüft Signatur, Herkunft, Benutzerprüfung und Zähler. Schreibt den Zähler; Ablehnungen meldet der Aufrufer außerhalb. */
-export async function verifyPasskey(c: Client, config: Config, purpose: Exclude<Purpose, "register">, answer: PasskeyAnswer, sessionId: string | null): Promise<PasskeyResult> {
+/**
+ * `account` ist das Konto, für das der Passkey gelten muss; null nur bei der Anmeldung ohne E-Mail-Adresse. Sonst könnte jemand
+ * mit dem eigenen Passkey den zweiten Faktor eines fremden Kontos erfüllen.
+ * Prüft Signatur, Herkunft, Benutzerprüfung und Zähler. Schreibt den Zähler; Ablehnungen meldet der Aufrufer außerhalb.
+ */
+export async function verifyPasskey(c: Client, config: Config, purpose: Exclude<Purpose, "register">, answer: PasskeyAnswer, sessionId: string | null, account: string | null): Promise<PasskeyResult> {
   const { challenge, user_id: expected } = await takeChallenge(c, answer.challengeId, purpose, sessionId);
   const key = (await c.query("SELECT id, user_id, credential_id, public_key, counter, transports, name FROM passkey WHERE credential_id = $1 FOR UPDATE", [answer.response.id])).rows[0];
-  if (!key || (expected && key.user_id !== expected)) return { refused: "unknown", userId: expected, name: "" };
+  if (expected !== account || !key || (account && key.user_id !== account)) return { refused: "unknown", userId: account, name: "" };
   let counter: number;
   try {
     const { verified, authenticationInfo } = await verifyAuthenticationResponse({

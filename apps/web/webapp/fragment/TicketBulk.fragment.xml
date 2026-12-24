@@ -2,8 +2,9 @@
 	<Dialog id="ticketBulk" title="{bulkForm>/title}" contentWidth="30rem">
 		<content>
 			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="1" columnsM="1">
-				<Label text="{= ${bulkForm>/kind} === 'assign' ? ${i18n>assignee} : ${i18n>category} }" visible="{= ${bulkForm>/kind} !== 'priority' }"/>
+				<Label text="{= ${bulkForm>/kind} === 'assign' ? ${i18n>assignee} : ${bulkForm>/kind} === 'queue' ? ${i18n>itm.queue} : ${bulkForm>/kind} === 'tag' ? ${i18n>itm.tag} : ${i18n>category} }" visible="{= ${bulkForm>/kind} !== 'priority' }"/>
 				<Select visible="{= ${bulkForm>/kind} !== 'priority' }" selectedKey="{bulkForm>/value}" items="{path: 'bulkForm>/options', templateShareable: false}"><core:Item key="{bulkForm>key}" text="{bulkForm>text}"/></Select>
+				<CheckBox text="{i18n>itm.removeTag}" selected="{bulkForm>/remove}" visible="{= ${bulkForm>/kind} === 'tag' }"/>
 				<Label text="{i18n>impact}" visible="{= ${bulkForm>/kind} === 'priority' }"/><Select visible="{= ${bulkForm>/kind} === 'priority' }" selectedKey="{bulkForm>/Impact}"><core:Item key="1" text="{i18n>impact.1}"/><core:Item key="2" text="{i18n>impact.2}"/><core:Item key="3" text="{i18n>impact.3}"/></Select>
 				<Label text="{i18n>urgency}" visible="{= ${bulkForm>/kind} === 'priority' }"/><Select visible="{= ${bulkForm>/kind} === 'priority' }" selectedKey="{bulkForm>/Urgency}"><core:Item key="1" text="{i18n>urgency.1}"/><core:Item key="2" text="{i18n>urgency.2}"/><core:Item key="3" text="{i18n>urgency.3}"/></Select>
 				<Label text="{i18n>priority}" visible="{= ${bulkForm>/kind} === 'priority' }"/><Text visible="{= ${bulkForm>/kind} === 'priority' }" text="{parts: ['bulkForm>/Impact', 'bulkForm>/Urgency'], formatter: '.priorityFrom'}"/>

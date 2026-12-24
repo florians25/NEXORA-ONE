@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, problems, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, portalLogin, problems, unique, watch } from "./helpers.ts";
 
 watch();
 
@@ -20,7 +20,9 @@ const press = (scope: Page | Locator, name: string) => scope.getByRole("button",
 /** Kopfaktionen liegen bei wenig Platz im Überlaufmenü. */
 async function action(page: Page, name: string) {
   const button = page.getByRole("button", { name, exact: true }).filter({ visible: true }).first();
-  if (!(await button.isVisible())) await page.locator(".sapUxAPObjectPageHeaderTitle, .sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" }).click();
+  const more = page.locator(".sapUxAPObjectPageHeaderTitle, .sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" });
+  await expect(button.or(more).first()).toBeVisible();
+  if (!(await button.isVisible())) await more.click();
   await button.click();
 }
 async function partner(page: Page, form: Locator, name: string) {
@@ -113,8 +115,8 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await page.goBack();
   await expect(page.getByText("0 von 2 Positionen")).toBeAttached();
   await page.getByRole("tab", { name: "Belegfluss" }).click();
-  await expect(page.getByRole("link", { name: /^Serviceauftrag SA-/ })).toBeVisible();
-  await page.getByRole("link", { name: /^Angebot AN-/ }).click();
+  await expect(page.getByRole("link", { name: /^SA-\d+, Serviceauftrag/ })).toBeVisible();
+  await page.getByRole("link", { name: /^AN-\d+, Angebot/ }).click();
   await expect(page).toHaveURL(/#\/quotes\//);
   expectClean(page);
 });
@@ -248,8 +250,7 @@ test("Artikel-Import prüft zuerst und übernimmt erst nach Bestätigung", async
 });
 
 test("Ohne Vertriebsrechte kein Zugang, ohne interne Rechte keine Kosten", async ({ page }) => {
-  await login(page, "mara@lindental.example");
-  await expect(page.getByRole("treeitem", { name: "Angebote" })).toHaveCount(0);
+  await portalLogin(page, "mara@lindental.example");
   expect((await page.request.get("/api/v1/sales/overview")).status()).toBe(403);
   for (const set of ["Opportunities", "SalesDocuments", "SalesItems", "Leads", "Activities"]) expect(((await (await page.request.get(`/odata/v4/${set}`)).json()) as { value: object[] }).value, set).toEqual([]);
   const quotes = await page.request.get("/api/v1/portal/quotes");

@@ -25,7 +25,7 @@
 :root { --nx-1: #257de0; --nx-2: #00b894; --nx-p1: #0e3d7e; --nx-p2: #1b64be; --nx-p3: #338ced; --nx-p4: #84b9f3; --nx-good: #0aac23; --nx-bad: #c93535; --nx-wait: #fbb315; --nx-ink: #0b1220; --nx-ink-p1: #fff; --nx-ink-p2: #fff; --nx-ink-p4: #0b1220; --nx-ink-bad: #fff; }
 html.sapUiTheme-sap_fiori_3_dark { --sapLinkColor: #5eb1f5; }
 /* Quartz unterschreitet unter dem Zeiger den Mindestkontrast grauer Texte (4,44:1) */
-html.sapUiTheme-sap_fiori_3 .sapMLIBHoverable:not(.sapMLIBSelected):hover { background: #f5f5f5; }
+html.sapUiTheme-sap_fiori_3 { --sapList_Hover_Background: #f5f5f5; }
 .sapUiTheme-sap_fiori_3_dark { --nx-1: #338ced; --nx-2: #00a888; --nx-p1: #cce3fd; --nx-p2: #84b9f3; --nx-p3: #338ced; --nx-p4: #1757ac; --nx-bad: #ef6262; --nx-ink-p1: #0b1220; --nx-ink-p2: #0b1220; --nx-ink-p4: #fff; --nx-ink-bad: #0b1220; }
 .nxFill1 { background: var(--nx-1); fill: var(--nx-1); color: var(--nx-ink); }
 .nxFill2 { background: var(--nx-2); fill: var(--nx-2); color: var(--nx-ink); }
@@ -186,6 +186,16 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .nxPlan .sapMPlanCal:is(.sapMSize0, .sapMSize1) .sapMPlanCalHead { display: none; }
 .nxPlan .sapMPlanCal:is(.sapMSize0, .sapMSize1) .sapUiCalTimesRow { width: 100%; }
 
+/* ── ITSM-Ausbau ── */
+.itmMatrix { border-collapse: separate; border-spacing: 3px; color: var(--sapTextColor); font-size: var(--sapFontSmallSize); }
+.itmMatrix th { font-weight: normal; text-align: start; padding: 0.25rem 0.5rem; }
+.itmMatrix td { width: 5.5rem; height: 2.5rem; text-align: center; border-radius: 4px; border: 2px solid transparent; }
+.itmMatrix td.itmHere { border-color: var(--sapTextColor); font-weight: 700; }
+.itmMatrixBox { max-width: 100%; overflow-x: auto; }
+.itmOverall { gap: 0.75rem; }
+.itmPriority { max-width: 52rem; overflow-x: auto; }
+.itmStepInfo { padding-inline-start: 2.75rem; }
+@media (forced-colors: active) { .itmMatrix td { border-color: GrayText; } .itmMatrix td.itmHere { border: 3px solid Highlight; } }
 /* Vertrieb */
 .salKpis .nxKpiValue { font-size: 1.375rem; white-space: nowrap; }
 .salHeader { gap: 0.75rem; }
@@ -260,3 +270,52 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .nxStrong { font-weight: bold; }
 .secField, .secField > .sapMInputBase { max-width: 100%; }
 .secLine { padding: 0.5rem 0; }
+/* ── Projekte ── */
+.prjGantt { overflow-x: auto; position: relative; color: var(--sapTextColor); font-size: var(--sapFontSmallSize); font-family: var(--sapFontFamily); border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.5rem; background: var(--sapGroup_ContentBackground); }
+.prjGantt table { border-collapse: separate; border-spacing: 0; }
+.prjGantt tbody tr { height: 36px; }
+.prjGantt .prjName { position: sticky; inset-inline-start: 0; z-index: 3; box-sizing: border-box; width: 17rem; min-width: 17rem; max-width: 17rem; height: 36px; padding: 0 0.5rem; text-align: start; font-weight: normal; background: var(--sapGroup_ContentBackground); border-inline-end: 1px solid var(--sapGroup_ContentBorderColor); }
+.prjGantt thead .prjName { font-weight: 700; vertical-align: bottom; padding-bottom: 0.375rem; }
+.prjGantt .prjName .nxLink { display: block; width: 100%; height: 100%; min-height: 2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prjGantt .prjName .nxLink:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: -2px; }
+.prjRow-phase .prjName .nxLink { font-weight: 700; }
+.prjAxis { position: relative; padding: 0; }
+.prjAxis > span { position: absolute; box-sizing: border-box; height: 22px; line-height: 22px; overflow: hidden; white-space: nowrap; border-inline-start: 1px solid var(--sapList_BorderColor); padding-inline-start: 0.25rem; }
+.prjMonth { top: 0; font-weight: 700; }
+.prjAxis > .prjDay { top: 22px; color: var(--sapContent_LabelColor); padding-inline-start: 0.125rem; }
+.prjLines { position: absolute; top: 100%; inset-inline-start: 0; pointer-events: none; }
+.prjFree { fill: var(--sapContent_LabelColor); opacity: 0.1; }
+.prjEdge { fill: none; stroke: var(--sapContent_LabelColor); stroke-width: 1.25; } .prjArrow { fill: var(--sapContent_LabelColor); }
+.prjEdge.prjEdgeCritical { stroke: var(--sapNegativeElementColor); stroke-width: 1.75; } .prjArrow.prjEdgeCritical { fill: var(--sapNegativeElementColor); }
+.prjToday { stroke: var(--nx-1); stroke-width: 2; } .prjDue { stroke: var(--sapCriticalElementColor); stroke-width: 2; stroke-dasharray: 5 4; }
+.prjCell { position: relative; padding: 0; height: 36px; border-top: 1px solid var(--sapList_BorderColor); box-sizing: border-box; }
+.prjBar { position: absolute; top: 9px; height: 18px; z-index: 1; box-sizing: border-box; border-radius: 4px; background: var(--nx-p4); border: 1px solid var(--nx-p2); overflow: hidden; cursor: pointer; }
+.prjBar > i { display: block; height: 100%; background: var(--nx-p2); }
+.prjBar > b { position: absolute; inset-block: 0; inset-inline-end: 0; width: 6px; cursor: ew-resize; }
+.prjBarMovable { cursor: grab; }
+.prjBarCritical { border: 2px solid var(--sapNegativeElementColor); }
+.prjBarLate { outline: 2px dashed var(--sapCriticalElementColor); outline-offset: 1px; }
+.prjBar-phase, .prjBar-package { top: 13px; height: 9px; border-radius: 1px; background: var(--sapContent_LabelColor); border-color: var(--sapContent_LabelColor); }
+.prjBar-phase > i, .prjBar-package > i { background: var(--sapTextColor); }
+.prjBar-milestone { width: 16px; height: 16px; top: 10px; border-radius: 2px; transform: rotate(45deg); background: var(--sapGroup_ContentBackground); border: 2px solid var(--nx-p2); }
+.prjBar-milestone.prjBarCritical { border-color: var(--sapNegativeElementColor); } .prjBar-milestone.prjBarDone { background: var(--nx-good); border-color: var(--nx-good); }
+.prjBarText { position: absolute; top: 9px; line-height: 18px; background: var(--sapGroup_ContentBackground); border-radius: 3px; white-space: nowrap; z-index: 1; color: var(--sapContent_LabelColor); pointer-events: none; }
+.prjKey { display: inline-flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.prjCard .sapMObjectNumber { font-size: 1rem; }
+.prjProgress { min-width: 4.5rem; }
+.prjProgress .sapMPI { margin: 0; }
+.prjLoad { overflow-x: auto; position: relative; }
+.prjLoad table { border-collapse: separate; border-spacing: 3px; min-width: 100%; color: var(--sapTextColor); font-size: var(--sapFontSmallSize); }
+.prjLoad th { font-weight: normal; text-align: start; padding: 0.25rem 0.5rem; white-space: nowrap; color: var(--sapTextColor); }
+.prjLoad thead th { color: var(--sapContent_LabelColor); text-align: center; }
+.prjLoad tbody th, .prjLoad thead th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--sapGroup_ContentBackground); text-align: start; max-width: 10rem; white-space: normal; }
+.prjLoad td { padding: 0; white-space: nowrap; }
+.prjLoad td > button { font: inherit; display: flex; flex-direction: column; align-items: center; gap: 0.125rem; box-sizing: border-box; width: 100%; min-width: 5.5rem; padding: 0.375rem 0.25rem; cursor: pointer; border: 1px solid var(--sapNeutralBorderColor); border-radius: 0.375rem; background: var(--sapGroup_ContentBackground); color: var(--sapTextColor); }
+.prjLoad td > button:hover { border-color: var(--sapTextColor); }
+.prjLoad td > button:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 1px; }
+.prjLoad strong { font-variant-numeric: tabular-nums; }
+.prjLoad .prjLoadOk { background: var(--sapSuccessBackground); border-color: var(--sapSuccessBorderColor); }
+.prjLoad .prjLoadHigh { background: var(--sapWarningBackground); border-color: var(--sapWarningBorderColor); }
+.prjLoad .prjLoadOver { background: var(--sapErrorBackground); border: 2px solid var(--sapErrorBorderColor); }
+@media (max-width: 599px) { .prjGantt .prjName { width: 9rem; min-width: 9rem; max-width: 9rem; } }
+@media (forced-colors: active) { .prjBar, .prjBar > i { forced-color-adjust: none; } }

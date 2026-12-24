@@ -75,7 +75,8 @@ async function decide(c: Client, s: MailSettings, config: Config, mail: Incoming
        OR EXISTS (SELECT 1 FROM contact k WHERE k.partner_id = b.id AND lower(k.email) = $1)
        OR EXISTS (SELECT 1 FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id = b.id AND m.active AND u.email = $1)`, [mail.from])).rows;
   const internal = (await c.query("SELECT 1 FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id IS NULL AND u.email = $1", [mail.from])).rowCount;
-  const task = token && token !== "invalid" ? (await c.query("SELECT id, partner_id, status FROM task WHERE id = $1", [token])).rows[0] : null;
+  // Antworten auf ein zusammengeführtes Ticket gehören zum führenden
+  const task = token && token !== "invalid" ? (await c.query("SELECT id, partner_id, status FROM task WHERE id = coalesce((SELECT duplicate_of FROM task WHERE id = $1), $1)", [token])).rows[0] : null;
   const number = /\b[A-Z]{2,5}-\d{6}\b/.exec(mail.subject)?.[0];
   const mentioned = task ?? (number ? (await c.query("SELECT id, partner_id, status FROM task WHERE number = $1", [number])).rows[0] : null);
   const partner = partners.length === 1 ? partners[0].id as string : null;
@@ -97,7 +98,7 @@ async function decide(c: Client, s: MailSettings, config: Config, mail: Incoming
 /** Schreibt als Kunde ohne Konto: dieselbe Logik und dieselben Grenzen wie im Portal, der Absender steht als Verfasser. */
 async function writeTicket(c: Client, p: Principal, ctx: InboundContext, mail: Incoming, partnerId: string, taskId: string | undefined, files: StoredFile[], skipped: string[]) {
   const service = new ODataService(ctx.model, ctx.db);
-  await c.query("SELECT set_config('app.mail_sender', $1, true)", [mail.fromName || mail.from]);
+  await c.query("SELECT set_config('app.mail_sender', $1, true), set_config('app.mail_address', $2, true)", [mail.fromName || mail.from, mail.from]);
   const text = [mail.body || "(ohne Text)", ...(skipped.length ? [`[Nicht übernommene Anhänge: ${skipped.join(", ")}]`] : [])].join("\n\n").slice(0, MAX_BODY);
   const post = async (url: string, body: object) => {
     const res = await service.handle({ method: "POST", url, headers: {}, body }, p, "de", c);

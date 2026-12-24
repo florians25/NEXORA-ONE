@@ -106,6 +106,7 @@ export default class Times extends OrderBase {
 		(this.byId("timeEntry") as Dialog).close();
 		if (e.orderId) this.router().navTo("order", { id: e.orderId });
 		else if (e.taskId) this.router().navTo("ticket", { id: e.taskId });
+		else if (e.projectId) this.router().navTo("project", { id: e.projectId });
 	}
 
 	// ── Freigabe ──

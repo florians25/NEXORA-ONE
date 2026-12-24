@@ -52,6 +52,17 @@ const PARENT: Record<string, string> = {
 	supplierInvoice: "supplierInvoices",
 	securityRole: "security",
 	authorize: "",
+	project: "projects",
+	projectTasks: "projects",
+	projectWorkload: "projects",
+	projectSettings: "projects",
+	problem: "problems",
+	change: "changes",
+	changePlanning: "changes",
+	major: "majors",
+	ratings: "quality",
+	license: "licenses",
+	expiring: "licenses",
 	profile: ""
 };
 

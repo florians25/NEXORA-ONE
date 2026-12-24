@@ -119,6 +119,35 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   INVALID_TIME: ["Dieser Zeitpunkt ist nicht möglich.", "This time is not possible."],
   OPERATION_REUSED: ["Dieser Vorgang wurde bereits mit anderem Inhalt übertragen.", "This operation was already submitted with different content."],
   REPORT_OUTDATED: ["Es gibt eine neuere Version des Leistungsnachweises. Bitte diese ansehen und bestätigen.", "There is a newer version of the service report. Please review and confirm that one."],
+  // ITSM
+  CHILDREN_OPEN: ["Es gibt noch offene Unter-Tickets. Bitte zuerst lösen oder ablösen.", "There are still open child tickets. Please resolve or detach them first."],
+  TICKET_HIERARCHY: ["Diese Verknüpfung ist nicht möglich: Unter-Tickets haben keine eigenen Unter-Tickets, und ein Duplikat zeigt immer auf das führende Ticket.", "This link is not possible: child tickets cannot have children, and a duplicate always points to the leading ticket."],
+  TICKET_OTHER_PARTNER: ["Das geht nur mit Tickets desselben Kunden.", "This only works with tickets of the same customer."],
+  TICKET_IN_MAJOR: ["Ein ausgewähltes Ticket gehört bereits zu einem anderen Major Incident.", "A selected ticket already belongs to another major incident."],
+  ITSM_CLOSED: ["Der Vorgang ist abgeschlossen und lässt sich nicht mehr ändern.", "The record is closed and can no longer be changed."],
+  CHANGE_PLAN_FIXED: ["Plan, Zeitraum, Bewertung und Geräte lassen sich nur im Entwurf ändern. Bitte den Change zuerst zurückholen.", "Plan, schedule, assessment and devices can only be changed in draft. Please withdraw the change first."],
+  CHANGE_TEMPLATE_FIXED: ["Ein Standard-Change folgt immer der genehmigten Vorlage. Für Abweichungen bitte einen normalen Change anlegen.", "A standard change always follows its approved template. Please create a normal change for deviations."],
+  CHANGE_TEMPLATE_OUTDATED: ["Die Vorlage wurde seither geändert oder abgeschaltet. Bitte einen neuen Change aus der aktuellen Vorlage anlegen.", "The template has been changed or disabled since. Please create a new change from the current template."],
+  CHANGE_APPROVAL_PENDING: ["Die nachträgliche Genehmigung fehlt noch.", "The retrospective approval is still missing."],
+  CHANGE_SELF_APPROVAL: ["Den eigenen Change muss eine andere Person genehmigen.", "Your own change must be approved by another person."],
+  RULE_CONDITION: ["Bitte mindestens eine Bedingung angeben.", "Please enter at least one condition."],
+  RULE_ACTION: ["Bitte mindestens eine Wirkung angeben.", "Please enter at least one action."],
+  INVALID_MATRIX: ["Mehr Auswirkung oder Dringlichkeit darf keine niedrigere Priorität ergeben.", "Higher impact or urgency must not result in a lower priority."],
+  STATUS_NO_AUDIENCE: ["Veröffentlicht wäre die Meldung für niemanden sichtbar. Bitte allgemein freigeben oder Kunden auswählen.", "Once published, nobody could see this. Please make it visible to everyone or select customers."],
+  RATING_NOT_RESOLVED: ["Bewerten können Sie, sobald das Ticket gelöst ist.", "You can rate once the ticket is resolved."],
+  RATING_EXISTS: ["Diese Lösung wurde bereits bewertet.", "This resolution has already been rated."],
+  EVENT_REJECTED: ["Die Meldung wurde nicht angenommen.", "The event was not accepted."],
+  EVENT_REPLAYED: ["Diese Meldung wurde bereits verarbeitet.", "This event has already been processed."],
+  IMPORT_ITEM_COLUMNS: ["Die Datei braucht mindestens die Spalten „Kunde“ und „Name“.", "The file needs at least the columns “Customer” and “Name”."],
+  IMPORT_PARTNER_UNKNOWN: ["Diesen Kunden gibt es nicht.", "This customer does not exist."],
+  IMPORT_PARTNER_AMBIGUOUS: ["Mehrere Kunden heißen so. Bitte die Kundennummer verwenden.", "Several customers have this name. Please use the customer number."],
+  RISK_OWN: ["Eigene Einschätzung", "Own estimate"],
+  RISK_CRITICALITY: ["Betroffenes Gerät mit höherer Kritikalität", "Affected device with higher criticality"],
+  RISK_MANY_ITEMS: ["Zehn oder mehr Geräte betroffen", "Ten or more devices affected"],
+  RISK_MANY_PARTNERS: ["Mehrere Kunden betroffen", "Several customers affected"],
+  RISK_NOT_TESTED: ["Nicht vorab getestet", "Not tested beforehand"],
+  RISK_NOT_REVERSIBLE: ["Nicht vollständig rückgängig zu machen", "Not fully reversible"],
+  RISK_NOT_ROUTINE: ["Keine Routinearbeit", "Not routine work"],
   SALES_LOCKED: ["Der Beleg ist festgeschrieben. Änderungen am Inhalt sind nur in einer neuen Fassung oder nach dem Wiederöffnen möglich.", "The document is locked. Its content can only change in a new revision or after reopening."],
   SALES_QUANTITY: ["Es ist weniger offen, als Sie übernehmen möchten. Bitte laden Sie den aktuellen Stand.", "Less is open than you are trying to take over. Please load the current state."],
   SALES_STOCKED: ["Lagerartikel werden mit der Lieferung abgerechnet, nicht aus dem Auftrag.", "Stocked goods are billed on delivery, not from the order."],
@@ -252,6 +281,16 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   NOTICE_PERIOD: ["Das Enddatum liegt vor dem nächstmöglichen Vertragsende.", "The end date is before the earliest possible end of the contract."],
   NOT_A_CUSTOMER: ["Der Geschäftspartner ist kein Kunde.", "The business partner is not a customer."],
   ACCOUNT_UNIT: ["Bitte wählen Sie ein Geldkonto.", "Please choose a money account."],
+  PROJECT_CYCLE: ["Diese Abhängigkeit würde einen Kreis bilden. Bitte wählen Sie andere Vorgänge.", "This dependency would create a cycle. Please choose other items."],
+  PROJECT_STRUCTURE: ["Das passt nicht in den Strukturplan: Phasen enthalten Arbeitspakete, Aufgaben und Meilensteine; nur Aufgaben und Meilensteine haben Abhängigkeiten.", "This does not fit the work breakdown: phases contain packages, tasks and milestones; only tasks and milestones have dependencies."],
+  PROJECT_TIME: ["Auf dieses Projekt oder diesen Vorgang lässt sich keine Zeit buchen.", "Time cannot be booked on this project or item."],
+  PROJECT_CLOSED: ["Das Projekt ist abgeschlossen oder der Eintrag bereits entschieden.", "The project is closed or the entry has already been decided."],
+  PROJECT_OPEN_WORK: ["Es sind noch Aufgaben, Meilensteine oder laufende Zeiten offen.", "Tasks, milestones or running timers are still open."],
+  PROJECT_NOT_ACCEPTED: ["Die Abnahme durch den Kunden fehlt noch.", "The customer's acceptance is still missing."],
+  PROJECT_MILESTONE_OPEN: ["Der Meilenstein ist noch nicht erreicht.", "The milestone has not been reached yet."],
+  PROJECT_ORDER_MISSING: ["Zum Angebot gibt es noch keinen offenen Kundenauftrag. Bitte legen Sie zuerst den Auftrag an.", "There is no open sales order for this quote yet. Please create the order first."],
+  PROJECT_TIME_ITEM: ["Bitte wählen Sie die Auftragsposition in Stunden, gegen die der Aufwand zählt.", "Please choose the hourly order item the effort counts against."],
+  PROJECT_BILLED: ["Dafür ist bereits eine Rate übergeben. Bitte nehmen Sie zuerst die Übergabe zurück.", "An instalment has already been handed over for this. Please withdraw it first."],
   ALREADY_INVOICED: ["Die Leistung steht bereits auf einer Rechnung. Bitte korrigieren Sie zuerst die Rechnung.", "The service is already on an invoice. Please correct the invoice first."],
   REVERSE_AT_SOURCE: ["Diese Buchung nimmt ihr Ursprung zurück: Zeitfreigabe, Reservierung oder Abrechnungszeile.", "This entry is reversed at its source: time approval, reservation or billing line."],
   PRICE_MISSING: ["Es ist noch kein Preis hinterlegt. Bitte Preis pflegen und neu berechnen.", "No price is maintained yet. Please add a price and recalculate."],
@@ -307,10 +346,18 @@ export function toAppError(error: unknown): AppError {
     case "22008": return new AppError(400, "BAD_REQUEST");
     // Trigger aus 0007_service_orders.sql
     case "NX005": return new AppError(409, "ORDER_CLOSED");
+    case "NX141": return new AppError(409, "ITSM_CLOSED");
+    case "NX142": return new AppError(409, "CHANGE_PLAN_FIXED");
+    case "NX143": return new AppError(409, "TICKET_HIERARCHY");
+    case "NX144": return new AppError(409, "CHANGE_TEMPLATE_FIXED");
     case "NX002": return new AppError(409, "APPOINTMENT_CONFLICT");
     case "NX003": return new AppError(409, "TIME_OVERLAP");
     case "NX004": return new AppError(409, "TIME_IMMUTABLE");
     // Trigger aus 0010_sales.sql
+    case "NX181": return new AppError(409, "PROJECT_CYCLE");
+    case "NX182": return new AppError(409, "PROJECT_STRUCTURE");
+    case "NX183": return new AppError(409, "PROJECT_TIME");
+    case "NX184": return new AppError(409, "PROJECT_CLOSED");
     case "NX101": return new AppError(409, "SALES_LOCKED");
     case "NX102": return new AppError(409, "SALES_QUANTITY");
     case "NX103": return new AppError(409, "TRANSITION_INVALID");

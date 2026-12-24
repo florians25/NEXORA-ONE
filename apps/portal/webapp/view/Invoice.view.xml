@@ -1,0 +1,56 @@
+<mvc:View controllerName="nexora.portal.controller.Invoice" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core">
+	<Page showHeader="false" backgroundDesign="Transparent">
+		<VBox renderType="Bare" class="porPage">
+			<core:Fragment fragmentName="nexora.portal.fragment.States" type="XML"/>
+			<VBox renderType="Bare" class="porStack" visible="{= ${m>/state} === 'ready' }">
+				<Link text="{i18n>por.backToInvoices}" href="#/invoices" class="porBack"/>
+				<HBox renderType="Bare" wrap="Wrap" class="porHead">
+					<VBox renderType="Bare"><Title text="{path: 'm>/kind', formatter: '.erp.invoiceKind'} {m>/number}" level="H1" titleStyle="H2" wrapping="true"/>
+						<HBox renderType="Bare" wrap="Wrap" class="porMeta"><ObjectStatus id="status" text="{path: 'm>/state0', formatter: '.erp.payState'}" state="{path: 'm>/state0', formatter: '.erp.payColor'}" inverted="true"/><Text text="{m>/title}" class="porMuted" visible="{= !!${m>/title} }"/></HBox></VBox>
+					<HBox renderType="Bare" wrap="Wrap" class="porActions">
+						<Button id="pdf" text="{i18n>por.do.invoicePdf}" icon="sap-icon://pdf-attachment" type="Emphasized" press=".onPdf" visible="{m>/hasPdf}"/>
+						<Button id="xml" text="{i18n>por.do.invoiceXml}" icon="sap-icon://download" press=".onXml" visible="{m>/hasXml}"/>
+					</HBox>
+				</HBox>
+				<Text id="formatHint" text="{m>/formatText}" class="porMuted" visible="{= !!${m>/formatText} }"/>
+				<VBox renderType="Bare" class="porHint" visible="{= !!${m>/corrects} }"><Text text="{m>/correctsText}"/><Link text="{m>/corrects}" href="#/invoices/{m>/correctsId}"/></VBox>
+				<VBox renderType="Bare" class="porHint" visible="{= ${m>/corrections}.length > 0 }"><Text text="{i18n>por.correctedBy}"/><VBox renderType="Bare" items="{path: 'm>/corrections', templateShareable: false}"><Link text="{path: 'm>kind', formatter: '.erp.invoiceKind'} {m>number}" href="#/invoices/{m>id}"/></VBox></VBox>
+				<HBox renderType="Bare" wrap="Wrap" class="porCard porFactsRow">
+					<VBox renderType="Bare"><Text text="{i18n>por.invoiceDate}" class="porMuted"/><Text text="{path: 'm>/date', formatter: '.fmt.day'}"/></VBox>
+					<VBox renderType="Bare" visible="{= !!${m>/serviceFrom} }"><Text text="{i18n>por.servicePeriod}" class="porMuted"/><Text text="{parts: ['m>/serviceFrom', 'm>/serviceTo'], formatter: '.erp.period'}"/></VBox>
+					<VBox renderType="Bare" visible="{= !!${m>/dueOn} &amp;&amp; ${m>/state0} !== 'settled' &amp;&amp; ${m>/state0} !== 'credit' }"><Text text="{i18n>por.dueDate}" class="porMuted"/><Text text="{path: 'm>/dueOn', formatter: '.fmt.day'}"/></VBox>
+					<VBox renderType="Bare"><Text text="{i18n>por.gross}" class="porMuted"/><Text text="{path: 'm>/gross', formatter: '.erp.money'}" class="porStrong"/></VBox>
+					<VBox renderType="Bare"><Text text="{i18n>por.stillOpen}" class="porMuted"/><Text id="open" text="{path: 'm>/open', formatter: '.erp.money'}" class="porStrong"/></VBox>
+				</HBox>
+				<VBox renderType="Bare" class="porSplit">
+					<VBox renderType="Bare" class="porCard"><Title id="itemsTitle" text="{i18n>por.positions}" level="H2" titleStyle="H4"/>
+						<List id="items" items="{path: 'm>/items', templateShareable: false}" ariaLabelledBy="itemsTitle" showSeparators="Inner"><CustomListItem><HBox renderType="Bare" class="porRow porTop">
+							<VBox renderType="Bare" class="porGrow"><Text text="{m>name}" class="porStrong"/><Text text="{m>description}" renderWhitespace="true" visible="{= !!${m>description} }"/>
+								<Text text="{parts: ['m>quantity', 'm>unit', 'm>unitPrice', 'm>discountPercent'], formatter: '.erp.calculation'}" class="porMuted"/><Text text="{parts: ['m>serviceFrom', 'm>serviceTo'], formatter: '.erp.period'}" class="porMuted" visible="{= !!${m>serviceFrom} }"/><Text text="{m>taxNote}" class="porMuted" visible="{= !!${m>taxNote} }"/></VBox>
+							<Text text="{path: 'm>net', formatter: '.erp.money'}" class="porAmount porStrong"/>
+						</HBox></CustomListItem></List>
+						<VBox renderType="Bare" class="porSums">
+							<HBox renderType="Bare" class="porSum" visible="{= ${m>/discountTotal} !== '0.00' }"><Text text="{i18n>por.discount}"/><Text text="{path: 'm>/discountTotal', formatter: '.erp.negativeMoney'}" class="porAmount"/></HBox>
+							<HBox renderType="Bare" class="porSum"><Text text="{i18n>por.net}"/><Text text="{path: 'm>/net', formatter: '.erp.money'}" class="porAmount"/></HBox>
+							<VBox renderType="Bare" items="{path: 'm>/taxes', templateShareable: false}"><HBox renderType="Bare" class="porSum"><Text text="{parts: ['m>rate', 'm>base'], formatter: '.erp.taxLabel'}"/><Text text="{path: 'm>tax', formatter: '.erp.money'}" class="porAmount"/></HBox></VBox>
+							<HBox renderType="Bare" class="porSum porSumTotal"><Text text="{i18n>por.gross}"/><Text text="{path: 'm>/gross', formatter: '.erp.money'}" class="porAmount"/></HBox>
+						</VBox>
+					</VBox>
+					<VBox renderType="Bare" class="porStack">
+						<VBox renderType="Bare" class="porCard porStack" visible="{= !!${m>/payText} }"><Title text="{i18n>por.howToPay}" level="H2" titleStyle="H4"/><Text text="{m>/payText}"/>
+							<VBox renderType="Bare" class="porStack porTight" visible="{= !!${m>/bank} &amp;&amp; ${m>/paymentMethod} === 'transfer' }">
+								<VBox renderType="Bare"><Text text="{i18n>por.payee}" class="porMuted"/><Text text="{m>/bank/holder}"/></VBox>
+								<VBox renderType="Bare"><Text text="IBAN" class="porMuted"/><Text text="{path: 'm>/bank/iban', formatter: '.erp.iban'}"/></VBox>
+								<VBox renderType="Bare" visible="{= !!${m>/bank/bic} }"><Text text="BIC" class="porMuted"/><Text text="{m>/bank/bic}"/></VBox>
+								<VBox renderType="Bare"><Text text="{i18n>por.paymentReference}" class="porMuted"/><Text text="{m>/number}"/></VBox>
+							</VBox>
+						</VBox>
+						<VBox renderType="Bare" class="porCard"><Title id="paymentsTitle" text="{i18n>por.payments}" level="H2" titleStyle="H4"/>
+							<List id="payments" items="{path: 'm>/payments', templateShareable: false}" ariaLabelledBy="paymentsTitle" noDataText="{i18n>por.noPayments}" showSeparators="Inner"><CustomListItem><HBox renderType="Bare" class="porRow porTop"><VBox renderType="Bare" class="porGrow"><Text text="{path: 'm>kind', formatter: '.erp.paymentKind'}" class="porStrong"/><Text text="{path: 'm>paidOn', formatter: '.fmt.day'}" class="porMuted"/><Text text="{i18n>por.cashDiscount} {path: 'm>discount', formatter: '.erp.money'}" class="porMuted" visible="{= ${m>discount} !== '0.00' }"/></VBox><Text text="{path: 'm>amount', formatter: '.erp.money'}" class="porAmount porStrong"/></HBox></CustomListItem></List></VBox>
+						<Button id="ask" text="{i18n>por.do.askInvoice}" icon="sap-icon://discussion-2" press=".onAsk" visible="{= !!${session>/can/ticket_create} }"/>
+					</VBox>
+				</VBox>
+			</VBox>
+		</VBox>
+	</Page>
+</mvc:View>

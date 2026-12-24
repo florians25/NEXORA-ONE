@@ -208,6 +208,23 @@ describe("Kundensicht", () => {
     expect((await sales.get(`${R}/notifications`)).body.value).toContainEqual(expect.objectContaining({ event: "sales_decision", data: expect.objectContaining({ route: `quotes/${d.id}` }) }));
     await expect(sys.owner.query("DELETE FROM quote_decision")).rejects.toThrow(/append-only/);
   });
+  test("Summen zur Auswahl sind auf den Cent die der Annahme und verraten keine Kosten", async () => {
+    const d = await sent([item("Pflicht", { quantity: "3", unitPrice: "33.333", unitCost: "42.42" }), item("Wahl A", { optional: true, unitPrice: "19.99", discountPercent: "7.5" }), item("Wahl B", { optional: true, unitPrice: "0.05" })], { DiscountPercent: "2.5" });
+    const totals = (ids: string[], by = mara) => by.call("POST", `${R}/portal/quotes/${d.id}/totals`, { selectedItemIds: ids });
+    const { items, sha256, gross } = (await portal(mara, `/${d.id}`)).body;
+    expect((await totals([])).body.gross).toBe(gross);
+    const chosen = (await totals([items[1].id, items[2].id])).body;
+    // 100,00 + 18,49 + 0,05 = 118,54; 2,5 % Rabatt = 2,96; 19 % aus 115,58 = 21,96
+    expect(chosen).toMatchObject({ subtotal: "118.54", discount: "2.96", net: "115.58", tax: "21.96", gross: "137.54", optionalNet: "0.00" });
+    expect(Object.keys(chosen).sort()).toEqual(["discount", "gross", "net", "optionalNet", "subtotal", "tax", "taxes"]);
+    expect((await totals([items[0].id])).status).toBe(422);
+    expect((await totals([bakery])).status).toBe(422);
+    expect((await totals([], voss)).status).toBe(404);
+    expect((await totals([], sales)).status).toBe(403);
+    expect((await portal(mara, `/${d.id}`)).body).toMatchObject({ status: "sent", gross, items: [{ selected: false }, { selected: false }, { selected: false }] });
+    expect((await mara.call("POST", `${R}/portal/quotes/${d.id}/decision`, { decision: "accept", name: "Mara", sha256, selectedItemIds: [items[1].id, items[2].id] })).status).toBe(200);
+    expect((await portal(mara, `/${d.id}`)).body).toMatchObject({ net: chosen.net, tax: chosen.tax, gross: chosen.gross });
+  });
   test("nach Ablauf nimmt das Portal nichts mehr an", async () => {
     const d = await sent([item("A")]);
     await sys.owner.query("ALTER TABLE sales_document DISABLE TRIGGER sales_document_guard");

@@ -1,0 +1,11 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection id="partnerProjects" titleUppercase="false" title="{i18n>prj.nav}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<Table id="projectTable" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>prj.none}" growing="true" growingThreshold="10" items="{path: 'Projects', parameters: {$$ownRequest: true, $orderby: 'Number desc'}, templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>prj.nav}" level="H3"/><ToolbarSpacer/><Button text="{i18n>prj.create}" type="Transparent" press=".onAddProject" visible="{= !!${session>/can/project_write} }"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>prj.title}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>status}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>prj.progress}"/></Column><Column importance="Medium" width="8.5rem"><Text text="{i18n>prj.plannedEnd}"/></Column></columns>
+			<items><ColumnListItem type="Navigation" press=".onOpenProject">
+				<ObjectIdentifier title="{Title}" text="{Number}"/><ObjectStatus text="{path: 'Status', formatter: '.pf.status'}" state="{path: 'Status', formatter: '.pf.statusState'}"/><Text textAlign="End" text="{path: 'Progress', targetType: 'any', formatter: '.pf.percent'}"/><Text text="{path: 'PlannedEnd', targetType: 'any', formatter: '.pf.day'}"/>
+			</ColumnListItem></items>
+		</Table>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

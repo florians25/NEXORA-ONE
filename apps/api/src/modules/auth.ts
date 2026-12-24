@@ -108,7 +108,7 @@ export const authPlugin = fp(async (app: FastifyInstance, { db, config }: { db: 
       const home = memberships[0];
       if (passwordOk && hasFactor(user!)) {
         if (passkey) {
-          const result = await verifyPasskey(c, config, "factor", passkey, null);
+          const result = await verifyPasskey(c, config, "factor", passkey, null, user!.id);
           verified = !("refused" in result);
           if ("refused" in result && result.refused === "counter" && home) await notifyPerson(c, config, { tenantId: home.tenant_id, userId: user!.id }, "passkey_counter", result.name);
           how = "password+passkey";
@@ -139,7 +139,7 @@ export const authPlugin = fp(async (app: FastifyInstance, { db, config }: { db: 
   app.post("/api/v1/auth/passkey", { config: { public: true, ...strict }, schema: { tags: ["auth"], summary: "Mit Passkey anmelden", body: passkeyResponse } }, async (req, reply) => {
     // Eine Ablehnung muss gespeichert bleiben, deshalb Ergebnis statt Ausnahme innerhalb der Transaktion
     const error = await db.asAuth(async (c): Promise<string | null> => {
-      const result = await verifyPasskey(c, config, "login", req.body as PasskeyAnswer, null);
+      const result = await verifyPasskey(c, config, "login", req.body as PasskeyAnswer, null, null);
       const home = result.userId && (await c.query("SELECT m.id, m.tenant_id FROM membership m WHERE m.user_id = $1 AND m.active ORDER BY m.created_at LIMIT 1", [result.userId])).rows[0];
       if ("refused" in result) {
         if (home) {
