@@ -172,5 +172,22 @@ import XCTest
         XCTAssertTrue(text("Gebucht", in: app).waitForExistence(timeout: 20))
     }
 
+    /// Große Schrift: Bilder zur Durchsicht, geprüft wird nur, dass alles erreichbar bleibt.
+    func testLargeText() throws {
+        signIn(try launch())
+        let app = try launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 20))
+        shoot("70-gross-mein-tag")
+        open(tab: "Scannen", in: app)
+        shoot("71-gross-scannen")
+        press("Reparaturen", in: app)
+        let terminal = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Kassenterminal K3'")).firstMatch
+        reach(terminal, in: app)
+        shoot("72-gross-werkstatt")
+        terminal.tap()
+        reach(app.buttons["Befund bearbeiten"], in: app)
+        shoot("73-gross-reparatur")
+    }
+
     private func toTop(_ app: XCUIApplication) { for _ in 0..<4 { app.swipeDown() } }
 }

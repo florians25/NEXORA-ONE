@@ -5,11 +5,11 @@ import XCTest
 @MainActor class AppTestCase: XCTestCase {
     let environment = ProcessInfo.processInfo.environment
 
-    func launch() throws -> XCUIApplication {
+    func launch(_ arguments: [String] = []) throws -> XCUIApplication {
         guard let server = environment["NEXORA_SERVER"] else { throw XCTSkip("NEXORA_SERVER fehlt") }
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-server", server]
+        app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-server", server] + arguments
         app.launchEnvironment["TZ"] = "Europe/Berlin"
         app.launch()
         return app
