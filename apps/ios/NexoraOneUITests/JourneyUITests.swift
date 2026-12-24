@@ -18,10 +18,10 @@ final class JourneyUITests: XCTestCase {
         let web = app.webViews.firstMatch, mail = web.textFields.firstMatch
         XCTAssertTrue(mail.waitForExistence(timeout: 60))
         shoot("02-anmeldung-server")
-        mail.tap()
+        focus(mail, in: web)
         mail.typeText("technik@nordlicht.example")
         let password = web.secureTextFields.firstMatch
-        password.tap()
+        focus(password, in: web)
         password.typeText("Demo-Zugang-2026!\n")
         let allow = web.buttons["Zugriff erlauben"]
         XCTAssertTrue(allow.waitForExistence(timeout: 60))
@@ -99,6 +99,27 @@ final class JourneyUITests: XCTestCase {
         app.navigationBars.buttons["Bestätigen lassen"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Bestätigt von Mara Lindental'")).firstMatch.waitForExistence(timeout: 30))
         shoot("16-bestaetigt")
+    }
+
+    /// Bei einem Fehlschlag zeigen Bild und Elementbaum, woran es lag.
+    override func tearDown() async throws {
+        await MainActor.run {
+            guard let folder = environment["NEXORA_SHOTS"], (testRun?.failureCount ?? 0) > 0 else { return }
+            shoot("99-fehler")
+            try? XCUIApplication().debugDescription.write(toFile: folder + "/99-fehler.txt", atomically: true, encoding: .utf8)
+        }
+    }
+
+    /// Die Tastatur verdeckt untere Felder: vor dem Antippen durch einen Tipp auf freie Fläche schließen.
+    @MainActor private func focus(_ field: XCUIElement, in web: XCUIElement) {
+        let focused = NSPredicate(format: "hasKeyboardFocus == true")
+        for _ in 0..<4 {
+            field.tap()
+            if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: field)], timeout: 4) == .completed { return }
+            web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+        }
+        XCTFail("Kein Tastaturfokus: \(field)")
     }
 
     /// Blättert, bis das Element antippbar ist: erst nach unten, dann nach oben.
