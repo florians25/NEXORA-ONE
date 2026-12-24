@@ -52,6 +52,15 @@ jobs:
           mkdir -p shots
           set -o pipefail
           xcodebuild test-without-building -project apps/ios/NexoraOne.xcodeproj -scheme NexoraOne -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO 2>&1 | grep -E "error:|Test [Cc]ase|Test .* (passed|failed)|Executed|TEST|✘|✔" | tail -200
+      # Für Umgebungen, die nur das Protokoll lesen dürfen: verkleinerte Bilder (Beispieldaten) als Text
+      - name: Bilder im Protokoll
+        if: always()
+        run: |
+          for f in shots/*.png; do
+            sips -s format jpeg -s formatOptions 75 --resampleWidth 780 "$f" --out "$RUNNER_TEMP/bild.jpg" > /dev/null
+            echo "BILD $(basename "$f" .png)"; base64 -b 4000 -i "$RUNNER_TEMP/bild.jpg"; echo "ENDE"
+          done
+          cat shots/*.txt 2> /dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: bilder, path: shots }
