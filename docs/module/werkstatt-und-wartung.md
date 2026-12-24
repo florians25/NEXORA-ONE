@@ -57,3 +57,15 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Keine Offline-Erfassung und kein Kamerascanner.** Handscanner arbeiten wie eine Tastatur; Fotos kommen über die Dateiauswahl des Geräts.
 - Keine Anbindung an Hersteller- oder Versandportale. RMA-Nummer und Sendungsdaten werden von Hand eingetragen.
 - Ausfallzeit und Qualifikation je Wartungsplan sind nicht abgebildet.
+
+## Etiketten
+
+„Etikett" auf der Reparaturseite druckt ein Annahmeetikett: Auftragsnummer, Kunde, Gerät, Seriennummer, Ticketnummer, Zusage und Fehlerbeschreibung; auf größeren Etiketten dazu Annahmetag, Zubehör und Ablageort. Der Strichcode (Code 128) enthält nur die Auftragsnummer, der QR-Code die Adresse der Reparatur. Inventar-, Seriennummern- und Artikeletiketten entstehen genauso, auch für bis zu 100 gewählte Einträge.
+
+- **Größen:** 62 × 29, 62 × 50, 57 × 32, 89 × 36 und 100 × 50 mm, eine PDF-Seite je Etikett. Größe und Sofortdruck merkt sich der Browser, weil der Drucker am Arbeitsplatz hängt.
+- **Drucken** läuft über das Druckfenster des Browsers und den Druckertreiber: Etikettendrucker wählen, Papierformat wie das Material, 100 %, keine Ränder. „Nach der Annahme" öffnet das Druckfenster von selbst. Ganz ohne Druckfenster druckt Chrome oder Edge mit dem Startparameter `--kiosk-printing` auf den Standarddrucker.
+- **Scannen:** Das Feld „Etikett scannen" über der Werkstatttafel öffnet die Reparatur zu Auftrags-, Ticket- oder Seriennummer. Es genügt ein Handscanner, der als Tastatur arbeitet.
+- **Geprüft:** Ein unabhängiger Decoder liest beide Codes in allen Größen bei 203 dpi. Auf einem echten Etikettendrucker ist noch nichts gedruckt worden.
+- **Datenschutz:** Kundenname und Fehlertext stehen lesbar auf dem Gerät. Vor dem Versand an Hersteller das Etikett entfernen oder überkleben.
+
+Code: `apps/api/src/modules/labels.ts`, `apps/web/webapp/service/labels.ts`.

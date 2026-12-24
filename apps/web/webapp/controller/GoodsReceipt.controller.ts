@@ -1,6 +1,7 @@
+import { printLabels } from "../service/labels";
 import type { Button$PressEvent } from "sap/m/Button";
 import { newId } from "../service/Timer";
-import { R } from "./OrderBase";
+
 import SupplyBase from "./SupplyBase";
 
 interface Receipt { id: string; orderId: string; deliveryId: string | null; reversesId: string | null; serialIds: string[]; items: { id: string; name: string; serials: { id: string }[] }[] }
@@ -15,7 +16,7 @@ export default class GoodsReceipt extends SupplyBase {
 	onOrder() { this.go("purchase_order", this.doc<Receipt>().orderId); }
 	onDelivery() { this.go("delivery", this.doc<Receipt>().deliveryId); }
 	onReversed() { this.go("goods_receipt", this.doc<Receipt>().reversesId); }
-	onLabels() { this.open(`${R}/stock/labels?ids=${this.doc<Receipt>().serialIds.slice(0, 100).join(",")}`); }
+	onLabels() { void printLabels(this, "serials", this.doc<Receipt>().serialIds); }
 	onInspect(event: Button$PressEvent) { void this.after(this.supply.inspect(this.row<{ id: string; name: string }>(event.getSource()), !!event.getSource().data("passed"))); }
 	onReverse() {
 		const operationId = newId();

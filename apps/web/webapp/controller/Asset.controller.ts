@@ -1,3 +1,4 @@
+import { printLabels } from "../service/labels";
 import type Button from "sap/m/Button";
 import type { Button$PressEvent } from "sap/m/Button";
 import type Dialog from "sap/m/Dialog";
@@ -141,7 +142,7 @@ export default class Asset extends AssetBase {
 	}
 
 	onNavBack() { this.router().navTo("assets"); }
-	onLabel() { window.open(`/api/v1/stock/assets/${this.assetId}/label`, "_blank", "noopener"); }
+	onLabel() { void printLabels(this, "assets", [this.assetId]); }
 	async onEdit() {
 		if (!this.may("ci.write") || !this.json("ui").getProperty("/found")) return;
 		let data: Record<string, unknown> | undefined;

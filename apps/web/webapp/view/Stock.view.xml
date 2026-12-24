@@ -14,7 +14,7 @@
 		<f:content>
 			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noProducts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle" mode="MultiSelect" selectionChange=".onSelect"
 				items="{path: '/StockProducts', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
-				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.products} ({filter>/count})" level="H2"/><ToolbarSpacer/><Button id="requestSelected" text="{i18n>pur.request.selected}" press=".onRequestSelected" enabled="{sum>/selected}" visible="{= !!${session>/can/stock_write} }"/></OverflowToolbar></headerToolbar>
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.products} ({filter>/count})" level="H2"/><ToolbarSpacer/><Button id="labels" text="{i18n>pur.labels}" icon="sap-icon://print" press=".onLabels" enabled="{sum>/selected}"/><Button id="requestSelected" text="{i18n>pur.request.selected}" press=".onRequestSelected" enabled="{sum>/selected}" visible="{= !!${session>/can/stock_write} }"/></OverflowToolbar></headerToolbar>
 				<columns>
 					<Column importance="High" app:key="name"><Text text="{i18n>pur.product}"/></Column>
 					<Column importance="High" width="9rem" hAlign="End" app:key="available"><Text text="{i18n>pur.available}"/></Column>

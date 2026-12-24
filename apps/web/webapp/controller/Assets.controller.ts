@@ -1,3 +1,4 @@
+import { printLabels } from "../service/labels";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import { URLHelper } from "sap/m/library";
 import Filter from "sap/ui/model/Filter";
@@ -20,6 +21,7 @@ export default class Assets extends AssetBase {
 
 	onInit() {
 		this.setJson("ci", emptyAsset());
+		this.setJson("ui", { selected: false });
 		const options = (prefix: string, keys: string[]) => [{ key: "all", text: this.text("status.all") }, ...keys.map((key) => ({ key, text: this.text(prefix + key) }))];
 		const internal = !this.session().external;
 		this.list = new ListSupport(this, {
@@ -56,6 +58,8 @@ export default class Assets extends AssetBase {
 	}
 	updateCount() { this.list.updateCount(); }
 	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("asset", { id: event.getSource().getBindingContext()!.getProperty("ID") as string }); }
+	onSelect() { this.json("ui").setProperty("/selected", this.list.table().getSelectedContexts(true).length > 0); }
+	onLabels() { void printLabels(this, "assets", this.list.table().getSelectedContexts(true).map((c) => c.getProperty("ID") as string)); }
 	onImport() { void this.importer.open(); }
 	onExport() { void this.run(async () => { if (await ensureConfirmed()) URLHelper.redirect("/api/v1/exports/items"); }); }
 	onCreate() { void this.openAssetForm(emptyAsset()); }

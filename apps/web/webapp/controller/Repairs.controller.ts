@@ -1,3 +1,6 @@
+import { printAfterIntake } from "../service/labels";
+import MessageToast from "sap/m/MessageToast";
+import type { SearchField$SearchEvent } from "sap/m/SearchField";
 import type { SegmentedButton$SelectionChangeEvent } from "sap/m/SegmentedButton";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
@@ -72,7 +75,19 @@ export default class Repairs extends SupplyList {
 	onOpenCard(event: Event) { this.router().navTo("repair", { id: ((event.getSource() as Control).getBindingContext("b")!.getObject() as Card).id }); }
 	onKpi(event: Event) { this.list.set({ mode: "table", open: "1", ...Object.fromEntries([((event.getSource() as Control).data("filter") as string).split("=")]) }); }
 	onCreate() { void this.create(); }
-	private async create(preset?: { taskId?: string; ciId?: string }) { const id = await this.forms.create(preset); if (id) this.router().navTo("repair", { id }); }
+	private async create(preset?: { taskId?: string; ciId?: string }) { const id = await this.forms.create(preset); if (!id) return; this.router().navTo("repair", { id }); await printAfterIntake(this, id); }
+	/** Handscanner tippen den Code und schließen mit der Eingabetaste ab. */
+	async onScan(event: SearchField$SearchEvent) {
+		const field = event.getSource(), code = (event.getParameter("query") ?? "").trim();
+		if (event.getParameter("clearButtonPressed") || !code) return;
+		await this.run(async () => {
+			const { value } = await request<{ value: { id: string }[] }>("GET", `${R}/repairs/find?code=${encodeURIComponent(code)}`);
+			field.setValue("");
+			if (value.length === 1) this.router().navTo("repair", { id: value[0].id });
+			else if (value.length) this.list.set({ mode: "table", q: code });
+			else MessageToast.show(this.text("pur.notFound", [code]));
+		});
+	}
 
 	// ── Einstellungen ──
 	async onSettings() {

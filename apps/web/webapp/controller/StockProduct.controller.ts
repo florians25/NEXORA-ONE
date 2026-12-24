@@ -1,3 +1,4 @@
+import { printLabels } from "../service/labels";
 import type { Button$PressEvent } from "sap/m/Button";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type ObjectPageSection from "sap/uxap/ObjectPageSection";
@@ -28,6 +29,7 @@ export default class StockProduct extends SupplyBase {
 			return { noStock: toInput(p.available) === "0", movements: movements.value, reservations: p.reservations.map((r) => ({ ...r, refId: r.salesDocumentId ?? r.serviceOrderId })), placeName: p.locationId ? (await this.supply.locations()).find((l) => l.key === p.locationId)?.text : "" };
 		});
 	}
+	onLabel() { void printLabels(this, "products", [this.key]); }
 	onNavBack() { this.router().navTo("stock"); }
 	onPost() { void this.after(this.supply.posting(this.doc<Product>())); }
 	onRequest() { const p = this.doc<Product>(); void this.after(this.supply.demand([{ productId: p.id, name: p.name, unit: p.unit, quantity: "1" }])); }

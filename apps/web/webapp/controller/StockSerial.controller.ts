@@ -1,3 +1,4 @@
+import { printLabels } from "../service/labels";
 import type { Serial } from "../model/supplyTypes";
 import { request } from "../service/Api";
 import { etag } from "../service/SupplyDialogs";
@@ -28,7 +29,7 @@ export default class StockSerial extends SupplyBase {
 	onPartner() { this.go("partner", this.doc<Serial>().partnerId); }
 	onProduct() { this.go("product", this.doc<Serial>().productId); }
 	onAsset() { this.go("asset", this.doc<Serial>().ciId); }
-	onLabel() { this.open(`${R}/stock/labels?ids=${this.key}`); }
+	onLabel() { void printLabels(this, "serials", [this.key]); }
 	onPost() {
 		const s = this.doc<Serial & { condition: string | null }>();
 		void this.after(this.supply.posting({ id: s.productId, name: s.productName, tracking: "serial", unit: "" }, { fromLocationId: s.locationId ?? "", fromState: s.condition ?? "available", serials: [s.number] }));

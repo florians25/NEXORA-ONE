@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { code128 } from "../src/modules/labels.ts";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
 let sys: TestSystem;
@@ -482,5 +483,44 @@ describe("Übersicht und Trennung", () => {
     expect((await voss.get(`${R}/portal/repairs/${id}`)).status).toBe(404);
     expect((await ok(voss.get(`${R}/portal/repairs`), 200)).value.map((r: Json) => r.id)).not.toContain(id);
     expect((await nord.get(`${R}/portal/repairs`)).status).toBe(403);
+  });
+});
+
+describe("Etiketten", () => {
+  test("Strichcode und PDF: eine Seite je Etikett und Kopie, in der Größe des Materials", async () => {
+    // 11 Module je Zeichen, dazu Start, Prüfzeichen und Stopp
+    expect(code128("RA-100012")!.reduce((a, b) => a + b, 0)).toBe(11 * 11 + 13);
+    expect(code128("Größe")).toBeUndefined();
+    const { id } = await ok(tech.call("POST", `${R}/repairs`, { partnerId: bakery, ...intake, receive: true }));
+    const { getDocumentProxy } = await import("unpdf");
+    const res = await tech.raw("GET", `${R}/labels/repairs?ids=${id}&format=62x50&copies=2`);
+    expect([res.statusCode, res.headers["content-type"]]).toEqual([200, "application/pdf"]);
+    expect(res.headers["content-security-policy"]).toContain("frame-ancestors 'self'");
+    const pdf = await getDocumentProxy(new Uint8Array(res.rawPayload)), page = await pdf.getPage(1);
+    expect(pdf.numPages).toBe(2);
+    expect(page.view.map((x) => Math.round((x * 25.4) / 72))).toEqual([0, 0, 62, 50]);
+    const text = (await page.getTextContent()).items.map((x) => ("str" in x ? x.str : "")).join(" ");
+    const { number } = await one("SELECT number FROM repair_order WHERE id = $1", [id]);
+    for (const part of [number, "Bäckerei Lindental", "Notebook", "SN SN-1", "Fehler: startet nicht", "Zubehör: Netzteil"]) expect(text).toContain(part);
+  });
+  test("Geräte, Artikel und Rechte: Kunden und fremde Mandanten erhalten nichts", async () => {
+    const ci = await device(), item = await product();
+    for (const path of [`assets?ids=${ci}`, `products?ids=${item}`]) {
+      expect((await nord.raw("GET", `${R}/labels/${path}`)).rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
+      expect((await sued.raw("GET", `${R}/labels/${path}`)).statusCode).toBe(404);
+      expect((await mara.raw("GET", `${R}/labels/${path}`)).statusCode).toBe(403);
+    }
+    const { id } = await ok(tech.call("POST", `${R}/repairs`, { partnerId: bakery, ...intake, receive: true }));
+    expect((await sued.raw("GET", `${R}/labels/repairs?ids=${id}`)).statusCode).toBe(404);
+    expect((await mara.raw("GET", `${R}/labels/repairs?ids=${id}`)).statusCode).toBe(403);
+    expect((await tech.raw("GET", `${R}/labels/repairs?ids=${id}&format=1x1`)).statusCode).toBe(400);
+  });
+  test("Gescanntes Etikett findet die Reparatur, auch mit US-Tastaturbelegung und als Adresse", async () => {
+    const serial = "NX-SCAN-77", { id } = await ok(tech.call("POST", `${R}/repairs`, { partnerId: bakery, ...intake, serialNumber: serial, receive: true }));
+    const { number } = await one("SELECT number FROM repair_order WHERE id = $1", [id]);
+    const find = async (code: string, who = tech) => (await ok(who.get(`${R}/repairs/find?code=${encodeURIComponent(code)}`), 200)).value.map((x: Json) => x.id);
+    for (const code of [number, number.toLowerCase().replace("-", "ß"), serial.toLowerCase(), `https://service.example/#/workshop/repairs/${id}`]) expect(await find(code)).toEqual([id]);
+    expect(await find("RA-0")).toEqual([]);
+    expect(await find(number, sued)).toEqual([]);
   });
 });

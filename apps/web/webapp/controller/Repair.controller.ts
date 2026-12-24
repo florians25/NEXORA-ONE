@@ -1,3 +1,4 @@
+import { printLabels } from "../service/labels";
 import type { Button$PressEvent } from "sap/m/Button";
 import Menu from "sap/m/Menu";
 import MenuItem from "sap/m/MenuItem";
@@ -52,6 +53,7 @@ export default class Repair extends RepairService {
 	}
 	onNavBack() { this.router().navTo("repairs"); }
 	onEdit() { void this.after(this.forms.edit(this.repair())); }
+	onLabel() { void printLabels(this, "repairs", [this.key]); }
 	onIntakePdf() { this.open(`${R}/repairs/${this.key}/intake.pdf`); }
 	onReportPdf() { this.open(`${R}/repairs/${this.key}/report.pdf`); }
 	onOpenRepair(event: Button$PressEvent) { this.router().navTo("repair", { id: event.getSource().data("id") as string }); }

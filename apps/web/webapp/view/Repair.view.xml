@@ -9,6 +9,7 @@
 					<Button id="next" text="{d>/nextText}" type="Emphasized" press=".onNext" enabled="{= !!${d>/nextOpen} }" visible="{= !!${d>/next} }"/>
 					<Button id="more" text="{i18n>rep.moreSteps}" ariaHasPopup="Menu" press=".onMore" visible="{= !!${d>/moreSteps} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/editable} }"/>
+					<Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel"/>
 					<Button id="intakePdf" text="{i18n>rep.intakePdf}" icon="sap-icon://pdf-attachment" press=".onIntakePdf"/>
 					<Button id="reportPdf" text="{i18n>rep.reportPdf}" icon="sap-icon://pdf-attachment" press=".onReportPdf" visible="{= ${d>/status} !== 'registered' &amp;&amp; ${d>/status} !== 'received' }"/>
 				</uxap:actions>

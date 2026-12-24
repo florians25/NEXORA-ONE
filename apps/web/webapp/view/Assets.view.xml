@@ -13,9 +13,9 @@
 			</f:DynamicPageHeader>
 		</f:header>
 		<f:content>
-			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>noAssets}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>noAssets}" updateFinished=".updateCount" ariaLabelledBy="tableTitle" mode="{= ${session>/can/ci_internal} ? 'MultiSelect' : 'None' }" selectionChange=".onSelect"
 				items="{path: '/ConfigurationItems', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
-				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>assets} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>assets} ({filter>/count})" level="H2"/><ToolbarSpacer/><Button id="labels" text="{i18n>pur.labels}" icon="sap-icon://print" press=".onLabels" enabled="{ui>/selected}" visible="{= !!${session>/can/ci_internal} }"/></OverflowToolbar></headerToolbar>
 				<columns>
 					<Column importance="High" app:key="name"><Text text="{i18n>name}"/></Column>
 					<Column importance="Medium" app:key="type"><Text text="{i18n>assetType}"/></Column>

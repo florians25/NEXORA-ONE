@@ -10,7 +10,6 @@ import {
   actorName, at, batchId, batchSchema, book, day, findSerials, guid, int, invalid, listSet, loadProduct, money, newSerials, noteSchema, nullableDay, nullableUuid, once, amountSchema, percentSchema, priceSchema, qty, quantitySchema,
   requirePermission, reverseMovement, serialsSchema, str, type BatchInput, type Booking, type MovementKind, type Place,
 } from "./core.ts";
-import { renderLabels } from "./labels.ts";
 
 const cost = { permission: "purchase.read" };
 /** OData: Lagerorte und Lieferantenartikel sind änderbar, Listen lesen die Ansichten der Datenbank. */
@@ -165,11 +164,9 @@ async function createAsset(c: Client, p: Principal, serialId: string, b: { ciId?
 const SETTINGS = `SELECT version, approval_limit::text AS "approvalLimit", over_delivery_percent::text AS "overDeliveryPercent", price_tolerance_percent::text AS "priceTolerancePercent", price_tolerance_amount::text AS "priceToleranceAmount",
   default_location_id AS "defaultLocationId" FROM supply_settings`;
 
-export async function stockPlugin(app: FastifyInstance, { db, publicUrl }: { db: Database; publicUrl: URL }) {
+export async function stockPlugin(app: FastifyInstance, { db }: { db: Database }) {
   const read = { permission: "stock.read" }, write = { permission: "stock.write" };
   const meta = (summary: string, more: object = {}) => ({ tags: ["stock"], summary, ...more });
-  const pdf = (reply: import("fastify").FastifyReply, name: string, file: Buffer) =>
-    reply.header("content-type", "application/pdf").header("content-disposition", `inline; filename="${name}.pdf"`).header("x-content-type-options", "nosniff").send(file);
 
   app.get("/api/v1/supply/settings", { config: read, schema: meta("Einstellungen für Einkauf und Lager") }, async (req) => {
     const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query(SETTINGS));
@@ -316,21 +313,7 @@ export async function stockPlugin(app: FastifyInstance, { db, publicUrl }: { db:
     return reply.code(201).send(await db.asPrincipal(p, (c) => createAsset(c, p, idOf(req), req.body as object)));
   });
 
-  // ── Etiketten und Suche per Nummer oder Scanner ──
-  const target = (kind: "serial" | "asset", key: string) => `${publicUrl.origin}/#/${kind === "serial" ? "stock/serials" : "assets"}/${key}`;
-  app.get("/api/v1/stock/labels", {
-    config: read, schema: meta("QR-Etiketten als PDF für bis zu 100 Exemplare", { querystring: { type: "object", additionalProperties: false, required: ["ids"], properties: { ids: { type: "string", pattern: "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$" } } } }),
-  }, async (req, reply) => {
-    const ids = (req.query as { ids: string }).ids.split(",");
-    const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query("SELECT id, number, product_name AS name, product_number AS extra FROM stock_serial_list WHERE id = ANY($1::uuid[]) ORDER BY product_name, number", [ids]));
-    if (!rows.length) throw new AppError(404, "NOT_FOUND");
-    return pdf(reply, "Etiketten", await renderLabels(rows.map((r) => ({ title: r.name, number: r.number, extra: r.extra, target: target("serial", r.id) }))));
-  });
-  app.get("/api/v1/stock/assets/:id/label", { config: { permission: "ci.internal" }, schema: meta("QR-Etikett für ein Gerät", { params: idParams }) }, async (req, reply) => {
-    const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query("SELECT id, number, name, serial_number FROM configuration_item WHERE id = $1", [idOf(req)]));
-    if (!rows[0]) throw new AppError(404, "NOT_FOUND");
-    return pdf(reply, rows[0].number, await renderLabels([{ title: rows[0].name, number: rows[0].number, extra: rows[0].serial_number && `SN ${rows[0].serial_number}`, target: target("asset", rows[0].id) }]));
-  });
+  // ── Suche per Nummer oder Scanner ──
   app.get("/api/v1/stock/find", {
     config: read, schema: meta("Artikel, Exemplar, Gerät oder Lagerort zu einer eingegebenen oder gescannten Nummer finden", { querystring: { type: "object", additionalProperties: false, required: ["code"], properties: { code: { type: "string", minLength: 1, maxLength: 300 } } } }),
   }, async (req) => {

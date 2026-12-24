@@ -1,3 +1,4 @@
+import { printLabels } from "../service/labels";
 import type { Button$PressEvent } from "sap/m/Button";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type { SearchField$SearchEvent } from "sap/m/SearchField";
@@ -45,6 +46,7 @@ export default class Stock extends SupplyList {
 	}
 	onFound(event: ListItemBase$PressEvent) { this.openFound(this.row<Found>(event.getSource(), "sum")); }
 	onSelect() { this.patchModel("sum", { selected: this.selected().length > 0 }); }
+	onLabels() { void printLabels(this, "products", this.selected().map((c) => c.getProperty("ID") as string)); }
 	onShortages() { this.list.set({ short: "1" }); }
 	onReceiving() { this.router().navTo("receiving"); }
 	onReady() { this.router().navTo("fulfilments", { "?query": { state: "ready" } }); }

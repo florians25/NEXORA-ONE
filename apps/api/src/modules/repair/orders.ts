@@ -127,6 +127,17 @@ export async function repairOrderRoutes(app: FastifyInstance, { db }: { db: Data
       return receive ? { ...made, version: await receiveRepair(c, p, made.id) } : made;
     }));
   });
+  app.get("/api/v1/repairs/find", {
+    config: read, schema: meta("Reparatur zu einem gescannten Etikett, einer Auftrags-, Ticket- oder Seriennummer finden; offene zuerst", { querystring: object({ code: { type: "string", minLength: 1, maxLength: 300 } }, ["code"]) }),
+  }, async (req) => {
+    const raw = (req.query as { code: string }).code.trim(), own = /workshop.repairs.([0-9a-f]{8}(?:.[0-9a-f]{4}){3}.[0-9a-f]{12})$/i.exec(raw)?.[1]?.replace(/[^0-9a-f]/gi, "-") ?? null;
+    // Scanner melden sich als Tastatur; steht einer auf US-Belegung, wird aus dem Bindestrich ein ß
+    const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query(
+      `SELECT o.id, o.number, o.device_name AS "deviceName" FROM repair_order o LEFT JOIN task t ON t.id = o.task_id
+       WHERE o.id = $1::uuid OR upper(o.number) = $2 OR upper(t.number) = $2 OR (o.serial_number <> '' AND upper(o.serial_number) = $2)
+       ORDER BY (o.status IN ('handed_over', 'closed', 'cancelled')), o.created_at DESC LIMIT 20`, [own, raw.replaceAll("ß", "-").toUpperCase()]));
+    return { value: rows };
+  });
   app.get("/api/v1/repairs/:id", { config: read, schema: meta("Reparatur mit Prüfungen, Teilen, Voranschlägen, RMA, Verlauf und offenen Punkten", { params: idParams }) }, async (req, reply) => {
     const p = requirePrincipal(req);
     const body = await db.asPrincipal(p, async (c) => detail(c, p, await loadRepair(c, idOf(req))));

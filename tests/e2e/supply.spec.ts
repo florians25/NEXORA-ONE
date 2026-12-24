@@ -65,7 +65,7 @@ test("Bestellen, Ware annehmen, Serienakte ansehen", async ({ page }) => {
   await page.getByRole("link", { name: serial }).click();
   await expect(heading(page, serial)).toBeVisible();
   await expect(page.getByText("im Lager").first()).toBeVisible();
-  const label = await page.request.get(`/api/v1/stock/labels?ids=${page.url().split("/").pop()}`);
+  const label = await page.request.get(`/api/v1/labels/serials?ids=${page.url().split("/").pop()}`);
   expect(label.headers()["content-type"]).toContain("application/pdf");
   await accessible(page);
 

@@ -17407,54 +17407,6 @@
         }
       }
     },
-    "/api/v1/stock/labels": {
-      "get": {
-        "summary": "QR-Etiketten als PDF für bis zu 100 Exemplare",
-        "tags": [
-          "stock"
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$"
-            },
-            "in": "query",
-            "name": "ids",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response"
-          }
-        }
-      }
-    },
-    "/api/v1/stock/assets/{id}/label": {
-      "get": {
-        "summary": "QR-Etikett für ein Gerät",
-        "tags": [
-          "stock"
-        ],
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response"
-          }
-        }
-      }
-    },
     "/api/v1/stock/find": {
       "get": {
         "summary": "Artikel, Exemplar, Gerät oder Lagerort zu einer eingegebenen oder gescannten Nummer finden",
@@ -21173,6 +21125,31 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/find": {
+      "get": {
+        "summary": "Reparatur zu einem gescannten Etikett, einer Auftrags-, Ticket- oder Seriennummer finden; offene zuerst",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "in": "query",
+            "name": "code",
+            "required": true
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response"
@@ -24987,6 +24964,206 @@
             "in": "path",
             "name": "id",
             "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/labels/repairs": {
+      "get": {
+        "summary": "Etiketten für angenommene Geräte: Auftrag, Kunde, Gerät, Fehler, Ticket, als PDF für Etikettendrucker",
+        "tags": [
+          "labels"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$"
+            },
+            "in": "query",
+            "name": "ids",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "62x29",
+                "62x50",
+                "57x32",
+                "89x36",
+                "100x50"
+              ],
+              "default": "62x29"
+            },
+            "in": "query",
+            "name": "format",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^([1-9]|10)$",
+              "default": "1"
+            },
+            "in": "query",
+            "name": "copies",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/labels/assets": {
+      "get": {
+        "summary": "Inventaretiketten für Geräte, als PDF für Etikettendrucker",
+        "tags": [
+          "labels"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$"
+            },
+            "in": "query",
+            "name": "ids",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "62x29",
+                "62x50",
+                "57x32",
+                "89x36",
+                "100x50"
+              ],
+              "default": "62x29"
+            },
+            "in": "query",
+            "name": "format",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^([1-9]|10)$",
+              "default": "1"
+            },
+            "in": "query",
+            "name": "copies",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/labels/serials": {
+      "get": {
+        "summary": "Etiketten für Exemplare mit Seriennummer, als PDF für Etikettendrucker",
+        "tags": [
+          "labels"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$"
+            },
+            "in": "query",
+            "name": "ids",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "62x29",
+                "62x50",
+                "57x32",
+                "89x36",
+                "100x50"
+              ],
+              "default": "62x29"
+            },
+            "in": "query",
+            "name": "format",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^([1-9]|10)$",
+              "default": "1"
+            },
+            "in": "query",
+            "name": "copies",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/labels/products": {
+      "get": {
+        "summary": "Regal- und Artikeletiketten; Strichcode ist die GTIN, sonst die Artikelnummer, als PDF für Etikettendrucker",
+        "tags": [
+          "labels"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$"
+            },
+            "in": "query",
+            "name": "ids",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "62x29",
+                "62x50",
+                "57x32",
+                "89x36",
+                "100x50"
+              ],
+              "default": "62x29"
+            },
+            "in": "query",
+            "name": "format",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^([1-9]|10)$",
+              "default": "1"
+            },
+            "in": "query",
+            "name": "copies",
+            "required": false
           }
         ],
         "responses": {

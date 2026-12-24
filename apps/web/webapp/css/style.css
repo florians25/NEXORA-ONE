@@ -363,3 +363,6 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .ctlDot { stroke: var(--sapTile_Background); stroke-width: 2; }
 .ctlSum.sapMText { font-weight: 700; }
 @media (max-width: 30rem) { .nxKpis .nxKpiValue { font-size: 1.375rem; } }
+
+/* Etikettendruck: der Rahmen muss vorhanden sein, darf aber weder stören noch den Druckinhalt verkleinern */
+.nxPrintFrame { position: fixed; inset-inline-start: -200vw; width: 100vw; height: 100vh; border: 0; }

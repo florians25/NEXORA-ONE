@@ -9,6 +9,7 @@
 					<Button id="post" text="{i18n>pur.posting}" type="Emphasized" press=".onPost" visible="{= !!${session>/can/stock_write} }"/>
 					<Button id="request" text="{i18n>pur.request.create}" press=".onRequest" visible="{= !!${session>/can/stock_write} }"/>
 					<Button id="plan" text="{i18n>pur.planning.edit}" press=".onPlanning" visible="{= !!${session>/can/stock_write} }"/>
+					<Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel"/>
 				</uxap:actions>
 			</uxap:ObjectPageDynamicHeaderTitle>
 		</uxap:headerTitle>

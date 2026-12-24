@@ -1,5 +1,5 @@
+import { printLabels } from "../service/labels";
 import SupplyList from "./SupplyList";
-import { R } from "./OrderBase";
 
 /**
  * Seriennummern im Bestand und beim Kunden.
@@ -19,5 +19,5 @@ export default class StockSerials extends SupplyList {
 		}, "stockSerial");
 	}
 	onSelect() { this.json("ui").setProperty("/selected", this.selected().length > 0); }
-	onLabels() { this.open(`${R}/stock/labels?ids=${this.selected().slice(0, 100).map((c) => c.getProperty("ID") as string).join(",")}`); }
+	onLabels() { void printLabels(this, "serials", this.selected().map((c) => c.getProperty("ID") as string)); }
 }

@@ -110,7 +110,7 @@ describe("Abnahmefall 13.3: fünf Geräte mit Seriennummer", () => {
     const record = await ok(nord.get(`${R}/stock/serials/${value[0].ID}`), 200);
     expect(record.movements.map((m: { kind: string }) => m.kind)).toEqual(["receipt", "reserve", "delivery"]);
     expect(record.links.map((l: { type: string }) => l.type).sort()).toEqual(["configuration_item", "delivery", "goods_receipt", "order", "purchase_order"]);
-    const label = await nord.raw("GET", `${R}/stock/labels?ids=${value[0].ID}`);
+    const label = await nord.raw("GET", `${R}/labels/serials?ids=${value[0].ID}`);
     expect(label.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
     expect((await ok(nord.get(`${R}/stock/find?code=sn-1`), 200)).value.map((x: { type: string }) => x.type).sort()).toEqual(["asset", "serial"]);
   });

@@ -26,6 +26,7 @@ import { mobilePlugin } from "./modules/mobile/index.ts";
 import { model } from "./modules/model.ts";
 import { ordersPlugin } from "./modules/orders.ts";
 import { portalPlugin } from "./modules/portal.ts";
+import { labelsPlugin } from "./modules/labels.ts";
 import { repairPlugin } from "./modules/repair/index.ts";
 import { reportsPlugin } from "./modules/reports.ts";
 import { projectsPlugin } from "./modules/projects/index.ts";
@@ -121,6 +122,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(financePlugin, { db, config, stores: new Stores(storageOf(config)) });
   await app.register(supplyPlugin, { db, config });
   await app.register(repairPlugin, { db, config });
+  await app.register(labelsPlugin, { db, config });
   await app.register(documentFlowPlugin, { db });
   await app.register(salesPlugin, { db, config, model });
   await app.register(projectsPlugin, { db });
