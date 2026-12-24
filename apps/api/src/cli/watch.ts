@@ -14,6 +14,8 @@ const hosts = { outboundPrivateHosts: new Set((env.OUTBOUND_PRIVATE_HOSTS ?? "")
 const PING_EVERY = Number(env.ALERT_PING_MINUTES || 5) * 60_000;
 /** Fehlen diese Dinge, gilt der Betrieb als ausgefallen und der Ping bleibt aus */
 const VITAL = ["app", "database", "worker", "backup"];
+/** Ohne Datenbank nicht zu beurteilen */
+const DATABASE_KINDS: ProblemKind[] = ["app", "worker", "jobs", "mail"];
 const log = (message: string) => console.log(`${new Date().toISOString()} ${message}`);
 
 async function newestBackup(): Promise<RunState | null> {
@@ -26,18 +28,19 @@ async function disk(): Promise<Disk | null> {
   const found = (await Promise.all([STATE, BACKUPS].map((path) => statfs(path).catch(() => null)))).filter((s) => s !== null).map((s) => ({ freeBytes: s.bavail * s.bsize, totalBytes: s.blocks * s.bsize, minBytes: minDisk }));
   return found.sort((a, b) => a.freeBytes - b.freeBytes)[0] ?? null;
 }
-async function serviceProblems(): Promise<{ problems: Problem[]; unknown: ProblemKind[] }> {
+async function serviceProblems(): Promise<{ problems: Problem[]; undecided: (a: OpenAlert) => boolean }> {
   const client = new pg.Client({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 5000, statement_timeout: 10_000 });
   client.on("error", () => {});
-  let found: Problem[];
+  let found: ReturnType<typeof databaseProblems>;
   try {
     await client.connect();
     const { at } = (await client.query("SELECT at FROM worker_pulse")).rows[0];
     found = databaseProblems(at, (await client.query("SELECT * FROM system_problems()")).rows, Date.now());
-  } catch { return { problems: [{ kind: "database", subject: "", detail: {}, graceMinutes: 5 }], unknown: ["app", "worker", "jobs", "mail"] }; } finally { await client.end().catch(() => {}); }
+  } catch { return { problems: [{ kind: "database", subject: "", detail: {}, graceMinutes: 5 }], undecided: (a) => DATABASE_KINDS.includes(a.kind) }; } finally { await client.end().catch(() => {}); }
   const ready = await fetch(env.APP_READY_URL || "http://app:3000/readyz", { signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);
   // Steht die Anwendung, ist der stehende Hintergrunddienst dieselbe Störung. Die Karenz deckt Updates ab.
-  return ready ? { problems: found, unknown: [] } : { problems: [{ kind: "app", subject: "", detail: {}, graceMinutes: 10 }, ...found.filter((p) => p.kind !== "worker")], unknown: ["worker"] };
+  const pending = (a: OpenAlert) => found.pending.some((p) => sameAlert(p, a));
+  return ready ? { problems: found.problems, undecided: pending } : { problems: [{ kind: "app", subject: "", detail: {}, graceMinutes: 10 }, ...found.problems.filter((p) => p.kind !== "worker")], undecided: (a) => a.kind === "worker" || pending(a) };
 }
 
 const silent = (configured: boolean, before?: Channel): Channel => ({ configured, ok: configured ? before?.ok ?? null : null, at: configured ? before?.at ?? null : null, error: configured ? before?.error ?? "" : "" });
@@ -65,7 +68,7 @@ async function cycle(): Promise<void> {
     disk: await disk(),
   };
   const services = await serviceProblems();
-  const change = reconcile(open, [...services.problems, ...hostProblems(facts, now, open)], now, services.unknown);
+  const change = reconcile(open, [...services.problems, ...hostProblems(facts, now, open)], now, services.undecided);
   let webhook = silent(Boolean(env.ALERT_WEBHOOK_URL), before?.webhook);
   open = [...change.start, ...change.update];
   for (const [list, resolved] of [[change.notify, false], [change.resolve, true]] as const) for (const a of list) {
@@ -96,15 +99,19 @@ async function report(): Promise<boolean> {
   const line = (ok: boolean, text: string) => console.log(`  ${ok ? "ok    " : "FEHLER"}  ${text}`);
   if (!s || !current()) { line(false, "Betriebsüberwachung hat noch keinen aktuellen Stand (./nexora logs watch)"); return false; }
   const when = (r: RunState | null) => (r ? `${new Intl.DateTimeFormat("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(r.at))} (${r.file}, ${(r.bytes / 1048576).toFixed(1)} MB)` : "keine");
-  const bad = (kind: string) => s.alerts.some((a) => a.kind === kind) || s[kind as "backup" | "offsite"]?.last?.result === "failed";
+  const bad = (kind: string) => s.alerts.some((a) => a.kind === kind && a.notified) || s[kind as "backup" | "offsite"]?.last?.result === "failed";
   line(!bad("backup"), `Sicherung: ${when(s.backup.success)}${s.backup.automatic ? "" : ", tägliche Sicherung ist ausgeschaltet"}`);
   if (s.offsite.type) line(!bad("offsite"), `Zweiter Ort (${s.offsite.type}): ${when(s.offsite.success)}`);
   else console.log("  Hinweis Zweiter Ort für Sicherungen ist nicht eingerichtet (OFFSITE_TYPE, docs/installation.md)");
   if (s.disk) line(!bad("disk"), `Speicherplatz: ${Math.floor(s.disk.freeBytes / 1048576)} MB frei`);
   for (const [name, c] of [["Webhook für Störungen", s.webhook], ["Totmannschalter", s.ping]] as const)
     if (!c.configured) console.log(`  Hinweis ${name} ist nicht eingerichtet`); else line(c.ok !== false, `${name}: ${c.ok === null ? "noch nicht verwendet" : c.ok ? "zuletzt zugestellt" : c.error}`);
-  for (const a of s.alerts) { const { title, text } = describeAlert(a, false); line(false, `${title}. ${text}`); }
-  return !s.alerts.length && s.backup.last?.result !== "failed" && s.offsite.last?.result !== "failed" && s.webhook.ok !== false && s.ping.ok !== false;
+  for (const a of s.alerts) {
+    const { title, text } = describeAlert(a, false);
+    // Innerhalb der Karenzzeit nur ein Hinweis, z. B. während eines Neustarts
+    if (a.notified) line(false, `${title}. ${text}`); else console.log(`  Hinweis Unter Beobachtung: ${title}. ${text}`);
+  }
+  return !s.alerts.some((a) => a.notified) && s.backup.last?.result !== "failed" && s.offsite.last?.result !== "failed" && s.webhook.ok !== false && s.ping.ok !== false;
 }
 async function test(): Promise<boolean> {
   let ok = true;

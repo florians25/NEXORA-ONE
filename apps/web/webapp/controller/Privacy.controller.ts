@@ -7,19 +7,26 @@ import { openPaper, type Paper } from "./DocPapers";
 import { toInstant, toLocal, type Field, type Option, type Values } from "./RecordDialog";
 
 interface Processor extends Versioned { name: string }
+interface Period { area: string; days: number | null; min: number; max: number }
+interface Replay extends Versioned { number: string }
 interface Processing extends Versioned { name: string; processors: { id: string; name: string }[] }
 const CHANNELS = ["email", "letter", "phone", "portal", "personal"], KINDS = ["access", "rectification", "erasure", "restriction", "portability", "objection"];
 
 /**
- * Datenschutzzentrale: Anfragen, Vorfälle, Verzeichnis, Dienstleister, Vorlagen, Einwilligungen.
+ * Datenschutzzentrale: Anfragen, Vorfälle, Verzeichnis, Dienstleister, Vorlagen, Einwilligungen, Löschfristen.
  * @namespace nexora.web.controller
  */
 export default class Privacy extends DocTabs {
 	protected route = "privacy";
-	protected tabs: Tab[] = [["requests", "PrvRequests"], ["incidents", "PrvIncidents"], ["processing", "PrvProcessing"], ["processors", "PrvProcessors"], ["papers", "PrvPapers"], ["consents", "PrvConsents"]].map(([key, fragment]) => ({ key, permission: "privacy.manage", fragment }));
+	protected tabs: Tab[] = [["requests", "PrvRequests"], ["incidents", "PrvIncidents"], ["processing", "PrvProcessing"], ["processors", "PrvProcessors"], ["papers", "PrvPapers"], ["consents", "PrvConsents"], ["periods", "PrvPeriods"]].map(([key, fragment]) => ({ key, permission: "privacy.manage", fragment }));
 
-	onInit() { this.start({ open: "open", o: {}, requests: [], incidents: [], processing: [], processors: [], papers: [], consents: [] }); }
+	onInit() { this.start({ open: "open", o: {}, requests: [], incidents: [], processing: [], processors: [], papers: [], consents: [], periods: {}, replays: [] }); }
 	protected async fetch(tab: string) {
+		if (tab === "periods") {
+			const [o, periods, { value }] = await Promise.all([request<object>("GET", `${P}/overview`), request<object>("GET", `${P}/periods`), request<List<Replay>>("GET", `${P}/replays`)]);
+			this.set({ o, periods, replays: value });
+			return false;
+		}
 		const [o, { value }] = await Promise.all([request<object>("GET", `${P}/overview`), request<List<object>>("GET", `${P}/${tab}`)]);
 		this.set({ o, [tab]: value });
 		return false;
@@ -116,6 +123,39 @@ export default class Privacy extends DocTabs {
 			title: this.text("doc.withdraw"), saveText: this.text("doc.withdraw"), data: { on: this.today(), channel: "email" }, fields: [{ name: "on", label: "doc.withdrawnOn", type: "date", required: true }, { name: "channel", label: "doc.channelLabel", type: "select", required: true, options: this.options("doc.channel.", [...CHANNELS, "web"]) }],
 			save: (v) => request("POST", `${P}/consents/${x.id}/withdraw`, { on: v.on, channel: v.channel }, match(x))
 		}));
+	}
+
+	// ── Löschfristen und Wiederholung nach einem Restore ──
+	area = (key: string) => this.text(`ops.area.${key}`);
+	areaHint = (key: string) => this.text(`ops.areaHint.${key}`);
+	period = (days: number | null) => (days ? this.text("ops.days", [String(days)]) : this.text("ops.never"));
+	private savePeriod(area: string, days: number | null, previewed?: number) {
+		return this.run(() => request("PUT", `${P}/periods/${area}`, { days, ...(previewed === undefined ? {} : { previewed }) }, match({ version: this.json("d").getProperty("/periods/version") as number })));
+	}
+	onPeriod(event: { getSource(): unknown }) {
+		const x = this.row<Period>(event, "d");
+		void (async () => {
+			let days = 0, found = { count: 0, oldest: null as string | null };
+			// Erst zählen, dann entscheiden: ohne gesehene Anzahl nimmt der Server keine Frist an
+			const asked = await this.ask({
+				title: `${this.text("ops.setPeriod")}: ${this.area(x.area)}`, saveText: this.text("ops.preview"), data: { hint: this.areaHint(x.area), days: String(x.days ?? "") }, numbers: ["days"],
+				fields: [{ name: "hint", label: "fin.important", type: "strip" }, { name: "days", label: "ops.daysLabel", type: "number", required: true, hint: `ops.min.${x.area}` }],
+				save: async (v) => { days = Number(v.days); found = await request("GET", `${P}/periods/preview?area=${x.area}&days=${encodeURIComponent(v.days as string)}`); }
+			});
+			if (!asked) return;
+			const text = found.count ? this.text("ops.confirmPeriod", [String(found.count), this.area(x.area), this.df.dateTime(found.oldest)]) : this.text("ops.confirmNone", [this.area(x.area), String(days)]);
+			if (await this.confirm(text, this.text("ops.activate"))) this.after(this.savePeriod(x.area, days, found.count));
+		})();
+	}
+	onClearPeriod(event: { getSource(): unknown }) { this.after(this.savePeriod(this.row<Period>(event, "d").area, null)); }
+	onReplay(event: { getSource(): unknown }) {
+		const x = this.row<Replay>(event, "d");
+		void (async () => {
+			let lines: { key: string; count: number; treatment: string }[] = [];
+			if (!(await this.run(async () => { lines = (await request<List<typeof lines[number]>>("GET", `${P}/replays/${x.id}/preview`)).value; }))) return;
+			const plan = lines.map((l) => `${this.df.person.call(this, l.key)} (${l.count}): ${this.df.treatment.call(this, l.treatment)}`).join("\n");
+			if (await this.confirm(`${this.text("ops.replayConfirm", [x.number])}\n\n${plan || this.text("doc.nothingStored")}`, this.text("ops.replay"))) this.after(this.run(() => request("POST", `${P}/replays/${x.id}/run`, undefined, match(x))), "ops.replayed");
+		})();
 	}
 }
 const pick = (v: Values, names: string[]) => Object.fromEntries(names.map((n) => [n, v[n] ?? ""]));

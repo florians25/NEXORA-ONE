@@ -34,6 +34,8 @@ export interface Config {
   /** Nachschlagen von TXT-Einträgen; Tests setzen eine eigene Antwort ein */
   resolveTxt?: (name: string) => Promise<string[][]>;
   storage?: StorageConfig;
+  /** Zustandsdateien der Betriebsüberwachung (infra/); ohne Eintrag gibt es keine Angaben zu Sicherung und Speicherplatz */
+  stateDir?: string | undefined;
   /** Mitteilungen an die App über Apple; ohne Eintrag registriert der Server keine Geräte */
   apns?: ApnsConfig | undefined;
   /** Prüfwerkzeuge für E-Rechnungen (infra/einvoice/fetch-validators.sh); ohne Eintrag bleibt jeder Beleg "nicht offiziell geprüft" */
@@ -103,6 +105,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // Fehlen die Werkzeuge am angegebenen Ort, weist die Oberfläche die fehlende Prüfung aus
     einvoiceTools: env.EINVOICE_TOOLS_DIR && existsSync(resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR, "versions.json")) ? { directory: resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR), java: env.EINVOICE_JAVA || "java" } : undefined,
     storage: loadStorage(env),
+    stateDir: env.STATE_DIR || undefined,
     apns: loadApns(env),
   };
 }

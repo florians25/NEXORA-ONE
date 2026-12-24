@@ -124,6 +124,7 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
   doc_record: { refs: P, portal: "x.visibility = 'customer'", fixed: "x.released_at IS NOT NULL OR EXISTS (SELECT 1 FROM doc_link e WHERE e.document_id = x.id)" },
   doc_hold: { refs: P, fixed: true, open: "x.released_at IS NULL" },
   doc_consent: EVIDENCE,
+  erasure_replay: { refs: ["person_partner_id"], fixed: true },
   doc_request: { refs: ["person_partner_id"], fixed: true, open: "x.status = 'open'" },
 };
 

@@ -8,6 +8,9 @@ CREATE TABLE worker_pulse (
   at timestamptz NOT NULL DEFAULT now()
 );
 INSERT INTO worker_pulse DEFAULT VALUES;
+-- Kein Mandantenbezug, deshalb für alle sichtbar
+ALTER TABLE worker_pulse ENABLE ROW LEVEL SECURITY;
+CREATE POLICY everyone ON worker_pulse USING (true);
 GRANT SELECT, UPDATE (at) ON worker_pulse TO nexora_app;
 
 -- ── Störungen ──
@@ -29,11 +32,11 @@ CREATE UNIQUE INDEX system_alert_open_idx ON system_alert (tenant_id, kind, subj
 CREATE INDEX system_alert_list_idx ON system_alert (tenant_id, since DESC);
 
 -- Was in den Aufgaben eines Mandanten klemmt. Ohne Mandant (Betriebsüberwachung) nur Summen über alle.
--- Eine erneut eingeplante Aufgabe gilt als gescheitert, bis sie gelingt; sonst wechselten Störung und Entwarnung bei jedem Versuch.
+-- Endgültig gescheiterte Aufgaben zählen. n = 0 heißt: nach einem Fehler läuft ein neuer Versuch; eine offene Störung bleibt dann offen, eine neue entsteht nicht.
 CREATE FUNCTION system_problems() RETURNS TABLE (kind text, subject text, n integer) LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
-  SELECT 'jobs', j.kind, count(*)::int FROM job j
+  SELECT 'jobs', j.kind, (count(*) FILTER (WHERE j.status = 'failed' OR j.finished_at IS NOT NULL))::int FROM job j
    WHERE (current_tenant() IS NULL OR j.tenant_id = current_tenant()) AND current_partner() IS NULL
-     AND (j.status = 'failed' OR (j.status IN ('queued', 'running') AND j.finished_at IS NOT NULL AND j.last_error <> ''))
+     AND (j.status = 'failed' OR (j.status IN ('queued', 'running') AND j.last_error <> ''))
    GROUP BY j.kind
   UNION ALL
   -- Mailserver nicht erreichbar: wiederholt gescheitert und seither nichts versendet
@@ -51,10 +54,10 @@ $$ SELECT id FROM tenant $$;
 CREATE TABLE data_retention (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid NOT NULL UNIQUE REFERENCES tenant,
-  mail_outbound_days integer CHECK (mail_outbound_days BETWEEN 30 AND 3650),
+  mail_outbound_days integer CHECK (mail_outbound_days BETWEEN 90 AND 3650),
   mail_inbound_days integer CHECK (mail_inbound_days BETWEEN 30 AND 3650),
-  notification_days integer CHECK (notification_days BETWEEN 30 AND 3650),
-  job_days integer CHECK (job_days BETWEEN 7 AND 3650),
+  notification_days integer CHECK (notification_days BETWEEN 90 AND 3650),
+  job_days integer CHECK (job_days BETWEEN 14 AND 3650),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   version integer NOT NULL DEFAULT 1
@@ -93,19 +96,20 @@ CREATE FUNCTION retention_due(p_area text, p_before timestamptz) RETURNS TABLE (
    WHERE p_area = 'job' AND j.tenant_id = current_tenant() AND current_partner() IS NULL AND j.status IN ('done', 'discarded') AND j.finished_at < p_before
 $$;
 
--- Löscht nur nach den gespeicherten Fristen; der Aufrufer kann keine eigenen vorgeben. Höchstens 20000 je Bereich und Lauf.
-CREATE FUNCTION apply_retention() RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+-- Löscht nur nach den gespeicherten Fristen; der Aufrufer kann keine eigenen vorgeben. Höchstens 5000 je Bereich und Aufruf; true heißt: es ist noch mehr fällig.
+CREATE FUNCTION apply_retention() RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
   s data_retention;
   r record;
   ids uuid[];
   v_cutoff timestamptz;
+  v_more boolean := false;
 BEGIN
   IF current_tenant() IS NULL OR current_partner() IS NOT NULL THEN RAISE EXCEPTION 'tenant required' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO s FROM data_retention WHERE tenant_id = current_tenant() FOR UPDATE;
   FOR r IN SELECT * FROM (VALUES ('mail_outbound', s.mail_outbound_days), ('mail_inbound', s.mail_inbound_days), ('notification', s.notification_days), ('job', s.job_days)) x (area, days) WHERE days IS NOT NULL LOOP
     v_cutoff := now() - make_interval(days => r.days);
-    ids := ARRAY(SELECT d.id FROM retention_due(r.area, v_cutoff) d ORDER BY d.created_at LIMIT 20000);
+    ids := ARRAY(SELECT d.id FROM retention_due(r.area, v_cutoff) d ORDER BY d.created_at LIMIT 5000);
     CONTINUE WHEN cardinality(ids) = 0;
     IF r.area = 'mail_outbound' THEN
       DELETE FROM mail_outbound WHERE tenant_id = current_tenant() AND id = ANY (ids);
@@ -120,7 +124,9 @@ BEGIN
       DELETE FROM job WHERE tenant_id = current_tenant() AND id = ANY (ids);
     END IF;
     INSERT INTO data_retention_run (tenant_id, area, days, cutoff, deleted) VALUES (current_tenant(), r.area, r.days, v_cutoff, cardinality(ids));
+    v_more := v_more OR cardinality(ids) = 5000;
   END LOOP;
+  RETURN v_more;
 END $$;
 
 -- Wie 0005, aber ohne die bisher fest eingebaute Löschung (Aufgaben nach 14, Benachrichtigungen nach 180 Tagen)

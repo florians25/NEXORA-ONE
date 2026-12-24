@@ -193,3 +193,19 @@ test("Controlling: wiederkehrende Kosten, Pläne, Berichte und Fakten bleiben im
     for (const t of [...tables, "ctl_fact", "internal_rate_span"]) expect([t, (await c.query(`SELECT 1 FROM ${t} WHERE tenant_id = $1`, [a])).rowCount]).toEqual([t, 0]);
   });
 });
+
+test("Betrieb: Störungen, Löschfristen und Löschliste bleiben im Mandanten und für Kunden unerreichbar", async () => {
+  const [a, b] = await Promise.all(["Nordlicht IT-Service", "Südwind Systemhaus"].map(async (name) => (await sys.owner.query("SELECT id FROM tenant WHERE name = $1", [name])).rows[0].id as string));
+  await sys.owner.query("INSERT INTO system_alert (tenant_id, kind) VALUES ($1, 'disk')", [a]);
+  await sys.owner.query("INSERT INTO erasure_replay (tenant_id, number, erased_at) VALUES ($1, 'DA-1', now())", [a]);
+  await sys.owner.query("INSERT INTO data_retention_run (tenant_id, area, days, cutoff, deleted) VALUES ($1, 'job', 14, now(), 1)", [a]);
+  await sys.owner.query("INSERT INTO job (tenant_id, kind, key, status) VALUES ($1, 'x', 'nur-a', 'failed')", [a]);
+  const customer = (await sys.owner.query("SELECT id FROM business_partner WHERE name = 'Bäckerei Lindental GmbH'")).rows[0].id as string;
+  for (const [tenantId, partnerId] of [[b!, null], [a!, customer]] as const)
+    await sys.db.asPrincipal({ tenantId, userId: "", membershipId: "", partnerId, permissions: new Set() }, async (c) => {
+      for (const t of ["system_alert", "data_retention", "data_retention_run", "erasure_replay", "erasure_list"]) expect([t, (await c.query(`SELECT 1 FROM ${t} WHERE tenant_id = $1`, [a])).rowCount]).toEqual([t, 0]);
+      expect((await c.query("SELECT 1 FROM system_problems() WHERE subject = 'x'")).rowCount).toBe(0);
+      expect((await c.query("SELECT 1 FROM retention_due('job', now() + interval '1 day')")).rowCount).toBe(0);
+    });
+  await expect(sys.db.asPrincipal({ tenantId: a!, userId: "", membershipId: "", partnerId: customer, permissions: new Set() }, (c) => c.query("SELECT apply_retention()"))).rejects.toMatchObject({ code: "42501" });
+});

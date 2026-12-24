@@ -1,0 +1,27 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<IconTabFilter key="periods" text="{i18n>ops.periods}"><VBox renderType="Bare" class="nxStack docTab">
+		<MessageStrip type="Information" showIcon="true" text="{i18n>ops.periodsHint}"/>
+		<Table id="periodsTable" autoPopinMode="true" ariaLabelledBy="periodsTitle" items="{path: 'd>/periods/value', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="periodsTitle" text="{i18n>ops.periods}" level="H2"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>ops.area}"/></Column><Column importance="High" width="13rem"><Text text="{i18n>ops.period}"/></Column><Column importance="Medium" hAlign="End" width="8rem"><Text text="{i18n>ops.stored}"/></Column><Column importance="High" width="7rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle">
+				<VBox><Text text="{path: 'd>area', formatter: '.area'}"/><Text class="nxMuted" text="{path: 'd>area', formatter: '.areaHint'}"/></VBox>
+				<ObjectStatus text="{path: 'd>days', formatter: '.period'}" state="{= ${d>days} ? 'Information' : 'None' }"/><Text text="{= ${d>total} === null ? '–' : ${d>total} }"/>
+				<HBox><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>ops.setPeriod}: {path: 'd>area', formatter: '.area'}" press=".onPeriod"/><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>ops.clearPeriod}: {path: 'd>area', formatter: '.area'}" press=".onClearPeriod" visible="{= !!${d>days} }"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+		<Table id="periodRuns" autoPopinMode="true" noDataText="{i18n>ops.noRuns}" ariaLabelledBy="runsTitle" growing="true" growingThreshold="10" items="{path: 'd>/periods/runs', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="runsTitle" text="{i18n>ops.runs}" level="H2"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High" width="12rem"><Text text="{i18n>doc.at}"/></Column><Column importance="High"><Text text="{i18n>ops.area}"/></Column><Column importance="High" hAlign="End" width="8rem"><Text text="{i18n>ops.deleted}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>ops.olderThan}"/></Column></columns>
+			<items><ColumnListItem><Text text="{path: 'd>at', formatter: '.df.dateTime'}"/><Text text="{path: 'd>area', formatter: '.area'}"/><Text text="{d>deleted}"/><Text text="{path: 'd>cutoff', formatter: '.df.dateTime'}"/></ColumnListItem></items>
+		</Table>
+		<Table id="replays" autoPopinMode="true" noDataText="{i18n>ops.noReplays}" ariaLabelledBy="replaysTitle" items="{path: 'd>/replays', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="replaysTitle" text="{i18n>ops.replays}" level="H2"/></OverflowToolbar></headerToolbar>
+			<infoToolbar><OverflowToolbar design="Info"><Text text="{i18n>ops.replaysHint}"/></OverflowToolbar></infoToolbar>
+			<columns><Column importance="High"><Text text="{i18n>ops.request}"/></Column><Column importance="Medium"><Text text="{i18n>ops.erasedAt}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" width="10rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle"><Text text="{d>number}"/><Text text="{path: 'd>erasedAt', formatter: '.df.dateTime'}"/>
+				<VBox><ObjectStatus text="{= ${d>status} === 'done' ? ${i18n>ops.replayDone} : ${i18n>ops.replayOpen} }" state="{= ${d>status} === 'done' ? 'Success' : 'Warning' }"/><Text class="nxMuted" text="{d>handledByName}, {path: 'd>handledAt', formatter: '.df.dateTime'}" visible="{= ${d>status} === 'done' }"/></VBox>
+				<HBox><Button text="{i18n>ops.replay}" press=".onReplay" visible="{= ${d>status} !== 'done' }"/></HBox></ColumnListItem></items>
+		</Table>
+	</VBox></IconTabFilter>
+</core:FragmentDefinition>

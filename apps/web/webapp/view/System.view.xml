@@ -1,0 +1,39 @@
+<mvc:View controllerName="nexora.web.controller.System" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>ops.title}" level="H1"/></f:heading>
+			<f:snappedContent><Text text="{i18n>ops.hint}"/></f:snappedContent><f:expandedContent><Text text="{i18n>ops.hint}"/></f:expandedContent>
+			<f:actions><Button id="refresh" icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>refresh}" press=".onRefresh"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content><VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+			<MessageStrip type="Error" showIcon="true" text="{i18n>ops.failed}" visible="{d>/failed}"/>
+			<MessageStrip type="Information" showIcon="true" text="{i18n>ops.noWatch}" visible="{= ${d>/watch} === null }"/>
+			<MessageStrip type="Error" showIcon="true" text="{i18n>ops.watchSilent}" visible="{= !!${d>/watch} &amp;&amp; !${d>/watch/ok} }"/>
+			<HBox id="tiles" renderType="Bare" class="nxKpis" items="{path: 'd>/tiles', templateShareable: false}"><nx:Kpi label="{d>label}" value="{d>value}" hint="{d>hint}" state="{d>state}"/></HBox>
+			<Table id="openFaults" autoPopinMode="true" noDataText="{i18n>ops.noFaults}" ariaLabelledBy="openTitle" items="{path: 'd>/open', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="openTitle" text="{i18n>ops.open}" level="H2"/></OverflowToolbar></headerToolbar>
+				<columns><Column importance="High" width="17rem"><Text text="{i18n>ops.fault}"/></Column><Column importance="High"><Text text="{i18n>ops.detail}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>ops.since}"/></Column></columns>
+				<items><ColumnListItem vAlign="Middle"><ObjectStatus icon="sap-icon://alert" state="Error" text="{parts: ['d>kind', 'd>subject'], formatter: '.of.kind'}"/><Text text="{parts: ['d>kind', 'd>detail'], formatter: '.of.detail'}"/><Text text="{path: 'd>since', formatter: '.of.dateTime'}"/></ColumnListItem></items>
+			</Table>
+			<Panel headerText="{i18n>ops.operation}" expandable="false" backgroundDesign="Solid"><form:SimpleForm editable="false" layout="ColumnLayout" columnsM="1" columnsL="2" columnsXL="2" ariaLabelledBy="openTitle">
+				<Label text="{i18n>ops.backupLast}" visible="{= !!${d>/backup} }"/><Text text="{path: 'd>/backup/success', formatter: '.of.runLine'}" visible="{= !!${d>/backup} }"/>
+				<Label text="{i18n>ops.offsiteLast}" visible="{= !!${d>/offsite/type} }"/><Text text="{path: 'd>/offsite/success', formatter: '.of.runLine'}" visible="{= !!${d>/offsite/type} }"/>
+				<Label text="{i18n>ops.webhook}" visible="{= !!${d>/webhook} }"/><ObjectStatus text="{path: 'd>/webhook', formatter: '.of.channel'}" state="{path: 'd>/webhook', formatter: '.of.channelState'}" visible="{= !!${d>/webhook} }"/>
+				<Label text="{i18n>ops.ping}" visible="{= !!${d>/ping} }"/><ObjectStatus text="{path: 'd>/ping', formatter: '.of.channel'}" state="{path: 'd>/ping', formatter: '.of.channelState'}" visible="{= !!${d>/ping} }"/>
+				<Label text="{i18n>ops.mailMode}"/><Text text="{path: 'd>/mail/mode', formatter: '.of.mailMode'}"/>
+				<Label text="{i18n>ops.mailLast}"/><Text text="{path: 'd>/mail/lastSentAt', formatter: '.of.relative'}"/>
+				<Label text="{i18n>ops.watchAt}" visible="{= !!${d>/watch} }"/><Text text="{path: 'd>/watch/at', formatter: '.of.relative'}" visible="{= !!${d>/watch} }"/>
+			</form:SimpleForm></Panel>
+			<Table id="jobs" autoPopinMode="true" noDataText="{i18n>ops.noJobs}" ariaLabelledBy="jobsTitle" items="{path: 'd>/jobs', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="jobsTitle" text="{i18n>ops.jobs}" level="H2"/><ToolbarSpacer/><Button text="{i18n>ops.openJobs}" type="Transparent" press=".onJobs" visible="{d>/mayJobs}"/></OverflowToolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>ops.job}"/></Column><Column importance="High" hAlign="End" width="7rem"><Text text="{i18n>ops.failedCount}"/></Column><Column importance="High" hAlign="End" width="7rem"><Text text="{i18n>ops.waiting}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>ops.lastDone}"/></Column></columns>
+				<items><ColumnListItem><Text text="{path: 'd>kind', formatter: '.of.job'}"/><ObjectStatus text="{d>failed}" state="{= ${d>failed} > 0 ? 'Error' : 'None' }"/><Text text="{d>waiting}"/><Text text="{path: 'd>lastDone', formatter: '.of.dateTime'}"/></ColumnListItem></items>
+			</Table>
+			<Table id="pastFaults" autoPopinMode="true" noDataText="{i18n>ops.noPast}" ariaLabelledBy="pastTitle" growing="true" growingThreshold="10" items="{path: 'd>/past', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="pastTitle" text="{i18n>ops.past}" level="H2"/></OverflowToolbar></headerToolbar>
+				<columns><Column importance="High" width="17rem"><Text text="{i18n>ops.fault}"/></Column><Column importance="Medium"><Text text="{i18n>ops.detail}"/></Column><Column importance="High" width="11rem"><Text text="{i18n>ops.since}"/></Column><Column importance="High" width="11rem"><Text text="{i18n>ops.resolved}"/></Column></columns>
+				<items><ColumnListItem><Text text="{parts: ['d>kind', 'd>subject'], formatter: '.of.kind'}"/><Text text="{parts: ['d>kind', 'd>detail'], formatter: '.of.detail'}"/><Text text="{path: 'd>since', formatter: '.of.dateTime'}"/><Text text="{path: 'd>resolvedAt', formatter: '.of.dateTime'}"/></ColumnListItem></items>
+			</Table>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

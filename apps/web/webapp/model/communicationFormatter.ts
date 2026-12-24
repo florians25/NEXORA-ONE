@@ -18,7 +18,7 @@ const lookup = (c: Controller, prefix: string, key: string | null | undefined) =
 const NOTICE_ICONS: Record<string, string> = {
 	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
 	workflow_notice: "process", workflow_approval: "accept", workflow_failed: "error",
-	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield",
+	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield", system_alert: "stethoscope",
 	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", report_ready: "pdf-attachment"
 };
 
@@ -26,6 +26,7 @@ function noticeText(this: Controller, event: string | null, data: Notice["data"]
 	if (!event || !data) return "";
 	if (event.startsWith("workflow_")) return workflowNotice(this, event, data);
 	if (event.startsWith("doc_")) return lookup(this, "doc.notice.", data.reason);
+	if (event === "system_alert") return bundle(this).getText(data.resolved ? "ops.notice.resolved" : "ops.notice.open", [lookup(this, "ops.kind.", data.reason) + (data.subject ? `: ${lookup(this, "comm.job.", data.subject)}` : "")])!;
 	if (event === "security") return bundle(this).getText(`comm.notice.security.${data.kind}`, [data.detail])!;
 	if (event.startsWith("itsm_")) return itsmNotice(this, event, data);
 	if (event === "sla_escalation") return bundle(this).getText(data.overdue ? "comm.notice.overdue" : "comm.notice.due", [lookup(this, "slaTarget.", data.target), formatter.dateTime(data.due)])!;

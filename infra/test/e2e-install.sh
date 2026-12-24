@@ -42,6 +42,7 @@ remove_project() { # nur Container, Volumes, Netze und Abbilder dieses Tests
   # shellcheck disable=SC2086
   [ -z "$ids" ] || docker image rm $ids >/dev/null 2>&1 || true
 }
+remove_peers() { docker rm -f "$P-ziel" "$P-haken" >/dev/null 2>&1 || true; }
 cleanup() {
   local code=$?
   if [ "$code" != 0 ]; then
@@ -52,6 +53,7 @@ cleanup() {
   fi
   remove_project "$P"
   remove_project "$P-b"
+  remove_peers
   rm -rf "$WORK"
   exit "$code"
 }
@@ -61,7 +63,7 @@ remove_project "$P-b"
 
 copy_source() { # <Quelle> <Ziel>
   mkdir -p "$2"
-  tar -C "$1" --exclude=node_modules --exclude=.git --exclude=.claude --exclude=dist --exclude=infra/.env --exclude=infra/backups \
+  tar -C "$1" --exclude=node_modules --exclude=.git --exclude=.claude --exclude=dist --exclude=infra/.env --exclude=infra/backups --exclude=infra/offsite \
     --exclude=infra/compose.override.yaml --exclude=infra/.nexora.lock -cf - . | tar -C "$2" -xf -
 }
 env_of() { sed -n "s/^$2=//p" "$1/infra/.env" | tail -n 1; }
@@ -235,8 +237,70 @@ backup=$(find "$APP/infra/backups" -name 'nexora-*.dump.gpg' | sort | tail -n 1)
 data_intact 0.2.0
 
 # ── 5. Sicherung und Umzug ───────────────────────────────────────────────────
-step "Sichern und in eine neue Umgebung zurückspielen"
+step "Zweiter Ort für Sicherungen (SFTP)"
 git -C "$APP" checkout -q v0.2.0
+address() { docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$1"; }
+wait_for() { # <Beschreibung> <Befehl...>: bis zu drei Minuten
+  local what=$1
+  shift
+  for _ in $(seq 90); do "$@" >/dev/null 2>&1 && { printf 'ok: %s\n' "$what"; return; }; sleep 2; done
+  die "$what"
+}
+docker run -d --name "$P-ziel" --network "${P}_egress" atmoz/sftp:alpine "sicherung:unbenutzt:1001::ziel" >/dev/null
+ziel=$(address "$P-ziel")
+printf 'OFFSITE_TYPE=sftp\nOFFSITE_SFTP_HOST=%s\nOFFSITE_SFTP_USER=sicherung\nOFFSITE_SFTP_PATH=ziel/nexora\n' "$ziel" >>"$APP/infra/.env"
+expect_exit 1 "ohne Hostschlüssel keine Verbindung" "$APP/nexora" offsite test
+wait_for "Schlüssel und Hostschlüssel angelegt" "$APP/nexora" offsite setup --yes
+docker exec -i "$P-ziel" sh -c 'mkdir -p /home/sicherung/.ssh && cat > /home/sicherung/.ssh/authorized_keys && chown -R 1001 /home/sicherung/.ssh && chmod 700 /home/sicherung/.ssh && chmod 600 /home/sicherung/.ssh/authorized_keys' <"$APP/infra/offsite/id_ed25519.pub"
+check "Verbindung zum zweiten Ort" "$APP/nexora" offsite test
+"$APP/nexora" backup
+backup=$(find "$APP/infra/backups" -name 'nexora-*.dump.gpg' | sort | tail -n 1)
+on_target() { "$APP/nexora" offsite list | grep -qxF "$1"; }
+check "Sicherung liegt am zweiten Ort" on_target "$(basename "$backup")"
+check "Löschliste liegt am zweiten Ort" on_target "$(basename "${backup%.dump.gpg}").erasures.gpg"
+mkdir "$WORK/beiseite"
+mv "${backup%.dump.gpg}".* "$WORK/beiseite/"
+"$APP/nexora" offsite fetch "$(basename "$backup")"
+check "zurückgeholte Sicherung ist identisch" cmp "$backup" "$WORK/beiseite/$(basename "$backup")"
+
+step "Störung bei stehender Anwendung: Webhook meldet, danach Entwarnung"
+docker run -d --name "$P-haken" --network "${P}_egress" --entrypoint node "$P:0.2.0" -e '
+  require("http").createServer((q, r) => { let b = ""; q.on("data", (c) => (b += c)).on("end", () => { console.log(q.method, q.url, b); r.end(); }); }).listen(8080)' >/dev/null
+haken=$(address "$P-haken")
+printf 'ALERT_WEBHOOK_URL=http://%s:8080/haken\nALERT_PING_URL=http://%s:8080/ping\nALERT_PING_MINUTES=1\nOUTBOUND_PRIVATE_HOSTS=%s:8080\n' "$haken" "$haken" "$haken" >>"$APP/infra/.env"
+check "Testmeldung" "$APP/nexora" alarm-test
+heard() { docker logs "$P-haken" 2>&1 | grep -cE "$1"; }
+"$APP/nexora" start
+wait_for "Dienst für den zweiten Ort läuft" test -n "$(dc "$APP" --profile offsite ps -q --status running offsite)"
+dc "$APP" stop app
+docker stop "$P-ziel" >/dev/null
+# In der Datenbank steht nichts davon; die Meldung kommt allein aus der Betriebsüberwachung
+expect_exit 1 "Sicherung meldet die gescheiterte Auslagerung" "$APP/nexora" backup
+wait_for "Störung über den Webhook gemeldet" heard '"event":"problem","kind":"offsite"'
+docker start "$P-ziel" >/dev/null
+[ "$(address "$P-ziel")" = "$ziel" ] || die "Testserver hat eine neue Adresse"
+wait_for "Auslagerung nachgeholt" "$APP/nexora" offsite run
+wait_for "Entwarnung über den Webhook" heard '"event":"resolved","kind":"offsite"'
+check "genau eine Meldung und eine Entwarnung" test "$(heard '"kind":"offsite"')" = 2
+"$APP/nexora" start
+check "Totmannschalter hat sich gemeldet" heard 'GET /ping'
+"$APP/nexora" status | tee "$WORK/status"
+check "Status nennt Sicherung und zweiten Ort" grep -q "Zweiter Ort (sftp)" "$WORK/status"
+login
+check "Seite Systemzustand kennt die Sicherung" grep -q '"offsite":{"type":"sftp","last":{"result":"ok"' <<<"$(api "$BASE/api/v1/system")"
+
+step "Personenlöschung übersteht das Einspielen einer älteren Sicherung"
+sql "$APP" "INSERT INTO erasure_replay (tenant_id, number, erased_at) SELECT id, 'DA-TEST', now() FROM tenant" >/dev/null
+sleep 1
+"$APP/nexora" restore "$backup" --yes 2>&1 | tee "$WORK/restore"
+check "Hinweis auf zu wiederholende Löschungen" grep -q "1 Personenlöschungen" "$WORK/restore"
+check "Löschung ist vorgemerkt" test "$(sql "$APP" "SELECT count(*) FROM erasure_replay WHERE number = 'DA-TEST' AND status = 'pending'")" = 1
+data_intact 0.2.0
+sed -i '/^OFFSITE_/d; /^ALERT_/d; /^OUTBOUND_/d' "$APP/infra/.env"
+remove_peers
+
+step "Sichern und in eine neue Umgebung zurückspielen"
+sleep 1
 "$APP/nexora" backup
 backup=$(find "$APP/infra/backups" -name 'nexora-*.dump.gpg' | sort | tail -n 1)
 check "Sicherung nur für den Besitzer" test "$(stat -c '%a %u' "$backup")" = "600 $(id -u)"

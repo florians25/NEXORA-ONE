@@ -397,6 +397,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   DOC_LINK_INVALID: ["Dokument und Vorgang gehören nicht zum selben Kunden, oder der Kunde lässt sich nicht mehr ändern.", "The document and the object do not belong to the same customer, or the customer can no longer be changed."],
   DOC_CASE_CLOSED: ["Der Vorgang ist abgeschlossen.", "The case is closed."],
   DOC_IDENTITY: ["Bitte dokumentieren Sie zuerst die Prüfung der Identität und ordnen Sie die Person zu.", "Please document the identity check and assign the person first."],
+  RETENTION_PREVIEW: ["Inzwischen würde mehr gelöscht als in der Vorschau gezeigt. Bitte rufen Sie die Vorschau erneut auf.", "More would now be deleted than the preview showed. Please open the preview again."],
   DOC_NOTHING_DUE: ["Es gibt derzeit nichts zu löschen.", "There is nothing to delete at the moment."],
   DOC_EXPORT_GONE: ["Der Export ist nicht mehr oder noch nicht abrufbar.", "The export is no longer or not yet available."],
   DOC_INCIDENT_OPEN: ["Abschließen erst, wenn Risiko, Meldung und Benachrichtigung entschieden und ausgeführt sind.", "Close only after risk, report and notification have been decided and carried out."],

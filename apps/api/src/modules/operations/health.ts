@@ -19,6 +19,7 @@ export interface Disk { freeBytes: number; totalBytes: number; minBytes: number 
 export type ProblemKind = "app" | "database" | "backup" | "offsite" | "watch" | "worker" | "jobs" | "mail" | "disk";
 export type Detail = Record<string, string | number>;
 export interface Problem { kind: ProblemKind; subject: string; detail: Detail; graceMinutes: number }
+type Key = Pick<Problem, "kind" | "subject">;
 export interface OpenAlert { kind: ProblemKind; subject: string; detail: Detail; since: string; notified: boolean }
 
 const MINUTE = 60_000, HOUR = 60 * MINUTE;
@@ -45,19 +46,21 @@ export function hostProblems(s: Pick<WatchState, "backup" | "offsite" | "disk">,
   if (d && d.freeBytes < d.minBytes * (open.some((a) => a.kind === "disk") ? 1.2 : 1)) out.push(problem("disk", { freeMb: Math.floor(d.freeBytes / 1048576), minMb: Math.round(d.minBytes / 1048576) }));
   return out;
 }
-/** Was die Datenbank meldet: Hintergrunddienst und Aufgaben (Funktion system_problems) */
-export function databaseProblems(pulse: Date, rows: { kind: "jobs" | "mail"; subject: string; n: number }[], now: number): Problem[] {
-  return [
-    ...(now - pulse.getTime() > WORKER_SILENT_MINUTES * MINUTE ? [problem("worker", { at: pulse.toISOString() })] : []),
+/** Was die Datenbank meldet: Hintergrunddienst und Aufgaben (Funktion system_problems). `pending`: ein neuer Versuch läuft, das Ergebnis steht aus. */
+export function databaseProblems(pulse: Date, rows: { kind: "jobs" | "mail"; subject: string; n: number }[], now: number): { problems: Problem[]; pending: Key[] } {
+  const failing = rows.filter((r) => r.n > 0);
+  const problems = [
+    ...(now - pulse.getTime() > WORKER_SILENT_MINUTES * MINUTE ? [problem("worker", { at: pulse.toISOString() }, 2)] : []),
     // Ein einzelner Fehlversuch beim Postfachabruf ist noch keine Störung
-    ...rows.map((r) => problem(r.kind, { count: r.n }, r.kind === "mail" || r.subject === "mail.fetch" ? 15 : 0, r.subject)),
+    ...failing.map((r) => problem(r.kind, { count: r.n }, r.kind === "mail" || r.subject === "mail.fetch" ? 15 : 0, r.subject)),
   ];
+  return { problems, pending: rows.filter((r) => r.n === 0) };
 }
 
 export interface Change { start: OpenAlert[]; update: OpenAlert[]; notify: OpenAlert[]; resolve: OpenAlert[]; drop: OpenAlert[] }
-export const sameAlert = (a: Pick<OpenAlert, "kind" | "subject">, b: Pick<OpenAlert, "kind" | "subject">) => a.kind === b.kind && a.subject === b.subject;
-/** Je Störung genau eine Meldung und eine Entwarnung; was innerhalb der Karenzzeit vergeht, bleibt still. Was sich gerade nicht messen lässt (`unknown`), bleibt unverändert offen: keine falsche Entwarnung. */
-export function reconcile(open: readonly OpenAlert[], problems: readonly Problem[], now: number, unknown: readonly ProblemKind[] = []): Change {
+export const sameAlert = (a: Key, b: Key) => a.kind === b.kind && a.subject === b.subject;
+/** Je Störung genau eine Meldung und eine Entwarnung; was innerhalb der Karenzzeit vergeht, bleibt still. Was sich gerade nicht messen lässt oder noch läuft (`undecided`), bleibt unverändert offen: keine falsche Entwarnung. */
+export function reconcile(open: readonly OpenAlert[], problems: readonly Problem[], now: number, undecided: (a: OpenAlert) => boolean = () => false): Change {
   const change: Change = { start: [], update: [], notify: [], resolve: [], drop: [] };
   for (const p of problems) {
     const known = open.find((a) => sameAlert(a, p));
@@ -65,7 +68,7 @@ export function reconcile(open: readonly OpenAlert[], problems: readonly Problem
     (known ? change.update : change.start).push(alert);
     if (!alert.notified && age(alert.since, now) >= p.graceMinutes * MINUTE) change.notify.push(alert);
   }
-  for (const a of open) if (!problems.some((p) => sameAlert(a, p))) (unknown.includes(a.kind) ? change.update : a.notified ? change.resolve : change.drop).push(a);
+  for (const a of open) if (!problems.some((p) => sameAlert(a, p))) (undecided(a) ? change.update : a.notified ? change.resolve : change.drop).push(a);
   return change;
 }
 
