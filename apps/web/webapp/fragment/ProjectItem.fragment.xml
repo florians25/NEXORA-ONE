@@ -13,7 +13,7 @@
 			<Text text="{i>/description}" renderWhitespace="true" visible="{= !!${i>/description} }"/>
 			<Table id="itemDependencies" visible="{i>/leaf}" noDataText="{i18n>prj.dep.none}" items="{path: 'i>/links', templateShareable: false}">
 				<headerToolbar><Toolbar><Title text="{i18n>prj.dep}" level="H3"/><ToolbarSpacer/><Button id="addDependency" text="{i18n>prj.dep.add}" type="Transparent" press=".onAddDependency" visible="{i>/mayWrite}"/></Toolbar></headerToolbar>
-				<columns><Column importance="High" width="8rem"><Text text="{i18n>prj.dep.direction}"/></Column><Column importance="High"><Text text="{i18n>prj.item.name}"/></Column><Column importance="Medium"><Text text="{i18n>prj.dep.type}"/></Column><Column importance="High" width="4rem"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+				<columns><Column importance="High" width="8rem"><Text text="{i18n>prj.dep.direction}"/></Column><Column importance="High"><Text text="{i18n>prj.item.name}"/></Column><Column importance="Medium"><Text text="{i18n>prj.dep.type}"/></Column><Column importance="High" width="4rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
 				<items><ColumnListItem vAlign="Middle"><Text text="{i>direction}"/><Text text="{i>name}"/><Text text="{i>typeText}"/><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>prj.dep.remove}: {i>name}" press=".onRemoveDependency" visible="{i>mayWrite}"/></ColumnListItem></items>
 			</Table>
 		</VBox></content>

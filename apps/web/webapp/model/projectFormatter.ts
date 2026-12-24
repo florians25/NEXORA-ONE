@@ -18,7 +18,7 @@ export default {
 	statusState: states({ active: ValueState.Success, on_hold: ValueState.Warning, completed: ValueState.Information, cancelled: ValueState.Error }), healthState: states({ green: ValueState.Success, yellow: ValueState.Warning, red: ValueState.Error }),
 	itemState: states({ in_progress: ValueState.Information, blocked: ValueState.Error, done: ValueState.Success }), resultState: states({ accepted: ValueState.Success, accepted_with_defects: ValueState.Warning, rejected: ValueState.Error }),
 	riskStatusState: states({ open: ValueState.Warning, occurred: ValueState.Error, mitigated: ValueState.Success, closed: ValueState.None }), changeState: states({ open: ValueState.Warning, approved: ValueState.Success, rejected: ValueState.Error }), issueState: states({ open: ValueState.Warning, done: ValueState.Success }),
-	budgetStateState: states({ ok: ValueState.Success, warn: ValueState.Warning, over: ValueState.Error }), rateState: states({ planned: ValueState.None, billed: ValueState.Success }),
+	budgetStateState: states({ ok: ValueState.Success, warn: ValueState.Warning, over: ValueState.Error, unplanned: ValueState.Warning }), rateState: states({ planned: ValueState.None, billed: ValueState.Success }),
 	healthIcon: (value: Text) => ({ green: "sap-icon://status-positive", yellow: "sap-icon://status-critical", red: "sap-icon://status-negative" })[value ?? ""] ?? "",
 	kindIcon: (value: Text) => ({ phase: "sap-icon://folder-blank", package: "sap-icon://product", task: "sap-icon://task", milestone: "sap-icon://flag" })[value ?? ""] ?? "",
 	level(this: Owner, score: number | null) { return score === null ? "" : `${score} · ${t(this, `prj.level.${score >= 15 ? "high" : score >= 6 ? "medium" : "low"}`)}`; },

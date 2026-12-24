@@ -1,5 +1,5 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
-	<uxap:ObjectPageSection id="planSection" titleUppercase="false" title="{i18n>prj.plan}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<uxap:ObjectPageSection id="planSection" titleUppercase="false" title="{i18n>prj.plan}" showTitle="false"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 		<VBox renderType="Bare" class="nxStack">
 			<OverflowToolbar id="planBar" design="Transparent">
 				<Title text="{i18n>prj.plan}" level="H3"/>
@@ -20,13 +20,13 @@
 				<columns>
 					<Column importance="High" autoPopinWidth="14"><Text text="{i18n>prj.item.name}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>prj.start}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>prj.end}"/></Column>
 					<Column importance="Medium" width="5.5rem" hAlign="End"><Text text="{i18n>prj.progress}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>prj.assignee}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>prj.effort}"/></Column>
-					<Column importance="Medium" width="6rem"><Text text="{i18n>prj.slack}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>prj.dep.before}"/></Column>
+					<Column importance="Medium" width="6rem"><Text text="{i18n>prj.slack}"/></Column>
 				</columns>
 				<items><ColumnListItem type="Navigation" press=".onPlanRow">
-					<HBox renderType="Bare" class="salIconCell"><Text text="{path: 'l>depth', formatter: '.pf.indent'}" visible="{= ${l>depth} > 0 }"/><core:Icon src="{path: 'l>kind', formatter: '.pf.kindIcon'}" alt="{path: 'l>kind', formatter: '.pf.kind'}" decorative="false"/><ObjectIdentifier title="{l>name}" text="{l>number}"/></HBox>
+					<HBox renderType="Bare" class="salIconCell"><Text text="{path: 'l>depth', formatter: '.pf.indent'}" visible="{= ${l>depth} > 0 }"/><core:Icon src="{path: 'l>kind', formatter: '.pf.kindIcon'}" alt="{path: 'l>kind', formatter: '.pf.kind'}" decorative="false"/><ObjectIdentifier title="{l>name}" text="{= ${l>number} + (${l>before} ? ' · ' + ${i18n>prj.dep.short} + ' ' + ${l>before} : '') }"/></HBox>
 					<ObjectStatus text="{path: 'l>status', formatter: '.pf.itemStatus'}" state="{path: 'l>status', formatter: '.pf.itemState'}"/><Text text="{path: 'l>start', formatter: '.pf.day'}"/><ObjectStatus text="{path: 'l>end', formatter: '.pf.day'}" state="{= ${l>late} ? 'Error' : 'None' }"/>
 					<Text text="{path: 'l>progress', formatter: '.pf.percent'}"/><Text text="{= ${l>assignee} || '–' }"/><Text text="{parts: ['l>actualMinutes', 'l>effortMinutes'], formatter: '.pf.hoursOf'}" visible="{= ${l>kind} === 'task' }"/>
-					<ObjectStatus text="{parts: ['l>slack', 'l>critical', 'l>status'], formatter: '.pf.slack'}" state="{= ${l>critical} ? 'Error' : 'None' }"/><Text text="{l>before}"/>
+					<ObjectStatus text="{parts: ['l>slack', 'l>critical', 'l>status'], formatter: '.pf.slack'}" state="{= ${l>critical} ? 'Error' : 'None' }"/>
 				</ColumnListItem></items>
 			</Table>
 			<HBox id="planBoard" renderType="Bare" class="nxBoard" visible="{= ${l>/view} === 'board' &amp;&amp; ${l>/rows/length} > 0 }"/>

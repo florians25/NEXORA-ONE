@@ -138,13 +138,13 @@ export interface BudgetInput {
   remainingMinutes: number;
   rate: string;
 }
-export interface BudgetFigures { plan: string; actual: string; committed: string; forecast: string; variance: string; usedPercent: string | null; state: "ok" | "warn" | "over" }
+export interface BudgetFigures { plan: string; actual: string; committed: string; forecast: string; variance: string; usedPercent: string | null; state: "ok" | "warn" | "over" | "unplanned" }
 const sum = (c: CostSet) => add(c.labour, c.material, c.external);
 const larger = (a: string, b: string) => (compare(a, b) >= 0 ? add(a) : add(b));
 
 /**
  * Prognose: Arbeit = Ist + Restaufwand zum internen Satz; Material und Fremdleistung = der größere Wert aus Plan und Ist mit Bestellungen.
- * Stufe "warn" ab der Schwelle, "over" sobald Verbrauch oder Prognose den Plan übersteigen.
+ * Stufe "warn" ab der Schwelle, "over" sobald Verbrauch oder Prognose den Plan übersteigen, "unplanned" bei Kosten ganz ohne Plan.
  */
 export function budgetFigures(b: BudgetInput, warnPercent: number): BudgetFigures {
   const plan = sum(b.plan), actual = sum(b.actual), committed = add(b.committed.material, b.committed.external);
@@ -153,7 +153,7 @@ export function budgetFigures(b: BudgetInput, warnPercent: number): BudgetFigure
   const used = add(actual, committed);
   const usedPercent = isZero(plan) ? null : divide(multiply([used, "100"], 2), plan, 1);
   const over = compare(used, plan) > 0 || compare(forecast, plan) > 0;
-  return { plan, actual, committed, forecast, variance: subtract(plan, forecast), usedPercent, state: over ? "over" : usedPercent !== null && compare(usedPercent, String(warnPercent)) >= 0 ? "warn" : "ok" };
+  return { plan, actual, committed, forecast, variance: subtract(plan, forecast), usedPercent, state: over ? (compare(plan, "0") === 0 ? "unplanned" : "over") : usedPercent !== null && compare(usedPercent, String(warnPercent)) >= 0 ? "warn" : "ok" };
 }
 
 /** Stufe aus Eintrittswahrscheinlichkeit × Auswirkung (je 1–5). */

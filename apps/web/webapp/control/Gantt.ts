@@ -182,7 +182,7 @@ function axis(rm: RenderManager, from: string, to: string, px: number, months: s
 	const label = (css: string, left: number, text: string, width: number) => rm.openStart("span").class(css).style("left", `${left}px`).style("width", `${width}px`).openEnd().text(text).close("span");
 	for (let day = from, i = 0; day <= to; i++) {
 		const next = addDays(`${day.slice(0, 7)}-28`, 4).slice(0, 7) + "-01", end = next > to ? addDays(to, 1) : next, width = diff(day, end) * px;
-		label("prjMonth", diff(from, day) * px, width > 60 ? `${months[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}` : width > 24 ? months[Number(day.slice(5, 7)) - 1].slice(0, 3) : "", width);
+		label("prjMonth", diff(from, day) * px, width > 100 ? `${months[Number(day.slice(5, 7)) - 1]} ${day.slice(0, 4)}` : width > 24 ? months[Number(day.slice(5, 7)) - 1].slice(0, 3) : "", width);
 		day = end;
 		if (i > 200) break;
 	}

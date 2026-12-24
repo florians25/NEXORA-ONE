@@ -57,7 +57,7 @@ describe("Budget", () => {
     const none = { material: "0", external: "0" };
     expect(budgetFigures({ plan, actual: { labour: "700", material: "500", external: "0" }, committed: none, remainingMinutes: 0, rate: "50" }, 80)).toMatchObject({ usedPercent: "80.0", state: "warn" });
     expect(budgetFigures({ plan, actual: { labour: "900", material: "0", external: "0" }, committed: none, remainingMinutes: 600, rate: "50" }, 80)).toMatchObject({ forecast: "1900.00", state: "over" });
-    expect(budgetFigures({ plan: { labour: "0", material: "0", external: "0", revenue: "0" }, actual: { labour: "1", material: "0", external: "0" }, committed: none, remainingMinutes: 0, rate: "0" }, 80)).toMatchObject({ usedPercent: null, state: "over" });
+    expect(budgetFigures({ plan: { labour: "0", material: "0", external: "0", revenue: "0" }, actual: { labour: "1", material: "0", external: "0" }, committed: none, remainingMinutes: 0, rate: "0" }, 80)).toMatchObject({ usedPercent: null, state: "unplanned" });
   });
 });
 
