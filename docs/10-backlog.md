@@ -21,7 +21,7 @@ Nur Offenes, Reihenfolge = Priorität. Belege und Größen stehen im [Abgleich m
 | 8 | Arbeitszeit getrennt erfassen (F-01) | Kommen, Gehen, Pausen und Hinweise auf Verstöße, getrennt von der Abrechnung |
 | 9 | Eigene Betriebsmittel (X-02) | Geräte ohne Kunde möglich |
 | 10 | Lieferantenanfrage, Angebotsvergleich, Bestellung per E-Mail, Abrufbestellung (E-02) | Anfrage an mehrere Lieferanten führt zur Bestellung |
-| 11 | Kommissionierung in der App, Reparatur auch ohne Verbindung, Kamerascan im Web (F-02, R-01); Reparatur, Inventur und Lager mit Verbindung sind in der App umgesetzt | offline erfasst, Konflikte sichtbar |
+| 11 | Kommissionierung in der App, Kamerascan im Web (F-02, R-01); Reparatur, Inventur und Lager sind in der App umgesetzt, Reparatur und Lager auch ohne Verbindung | offline erfasst, Konflikte sichtbar |
 | 12 | Adapter für RMM, Monitoring, Microsoft 365; zustandsbasierte Wartung (X-01, R-01) | mindestens ein Adapter gegen ein echtes System geprüft |
 | 13 | Lasttest, Tracing, Kennzahlen (Q-02) | Grenzwerte dokumentiert |
 | 14 | OLA, konfigurierbare Statusmodelle, PDF-Vorlagen, OCR, öffentliche Statusseite | je Punkt eigene Freigabe |

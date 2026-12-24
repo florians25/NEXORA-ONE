@@ -93,8 +93,8 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Forderung | Stand | Beleg oder Lücke |
 |---|---|---|
 | Fachkern: Warteschlange, Idempotenz, ETags, Konflikte, Timer, verschlüsselte Ablage | erfüllt | `apps/ios/Core`, unter Linux getestet; Serverseite `mobile.test.ts` |
-| Oberfläche: Mein Tag, Timer, Material, Scan, Fotos, Unterschrift | teilweise | geschrieben (`apps/ios/NexoraOne/Views`), **noch nie in Xcode gebaut**, auf keinem Gerät gelaufen |
-| Reparatur und Kommissionierung in der App | fehlt | keine Reparaturvorgänge in `modules/mobile`, keine Pickliste |
+| Oberfläche: Mein Tag, Timer, Material, Scan, Fotos, Unterschrift | teilweise | mit Xcode gebaut und im Simulator durchgespielt; auf keinem Gerät gelaufen, Kamera-Scan ungeprüft |
+| Reparatur und Kommissionierung in der App | teilweise | Reparatur, Inventur und Lager umgesetzt, auch ohne Verbindung (`WorkshopTests.swift`, `mobile.test.ts`); keine Pickliste |
 | Push | teilweise | Server getestet mit nachgestellter Gegenstelle; mit Apple ungeprüft, keine Termin-Mitteilung |
 | Versandbestätigung des Leistungsnachweises | teilweise | Vorschau und Teilen als PDF, kein Mailversand |
 | Signierung, TestFlight | blockiert | macOS, Xcode und Apple-Entwicklerkonto nötig |
