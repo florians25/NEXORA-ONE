@@ -31,6 +31,19 @@ test("Annahmeetikett: Größe wählen, drucken, sofort drucken nach der nächste
   await expect(labelDialog(page)).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
+  // Eigene Größe: unvollständig druckt nicht, danach wird genau sie verwendet
+  await choose(page, labelDialog(page), "Etikettengröße", "Eigene Größe …");
+  await labelDialog(page).getByRole("button", { name: "Drucken", exact: true }).click();
+  await expect(labelDialog(page).getByRole("textbox", { name: /^Breite oder Bandlänge/ })).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByText("Ganze Zahl von 25 bis 200").first()).toBeVisible();
+  await labelDialog(page).getByRole("textbox", { name: /^Breite oder Bandlänge/ }).fill("80");
+  await labelDialog(page).getByRole("textbox", { name: /^Höhe oder Bandbreite/ }).fill("24");
+  const own = printed(page, "repairs");
+  await labelDialog(page).getByRole("button", { name: "Drucken", exact: true }).click();
+  expect((await own).url()).toContain("format=80x24");
+  await expect(labelDialog(page)).toBeHidden();
+  await page.getByRole("button", { name: "Etikett", exact: true }).click();
+  await expect(labelDialog(page).getByRole("textbox", { name: /^Breite oder Bandlänge/ })).toHaveValue("80");
   await choose(page, labelDialog(page), "Etikettengröße", "62 × 50 mm");
   await labelDialog(page).getByRole("checkbox").click();
   const request = printed(page, "repairs");

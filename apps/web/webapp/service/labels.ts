@@ -1,17 +1,23 @@
 import MessageToast from "sap/m/MessageToast";
 import type BaseController from "../controller/BaseController";
 import { openRecord, type Field } from "../controller/RecordDialog";
+import { invalid } from "./InventoryDialogs";
 
 export type LabelKind = "repairs" | "assets" | "serials" | "products";
-interface Settings { format: string; auto: boolean }
+interface Settings { format: string; own: { wide: string; high: string }; auto: boolean }
 // Der Etikettendrucker hängt am Arbeitsplatz, darum merkt sich der Browser Größe und Sofortdruck
-const STORE = "nexora.labels", FORMATS = ["62x29", "62x50", "57x32", "89x36", "100x50"], LIMIT = 100;
+const STORE = "nexora.labels", LIMIT = 100, OWN = "own";
+// Bänder für Brother P-touch zuerst: die Höhe ist die Bandbreite, die Breite die Länge des Streifens
+const TAPES = ["70x24", "70x18", "60x12", "90x36"], FORMATS = [...TAPES, "62x29", "62x50", "57x32", "89x36", "100x50"];
+const fits = (value: string, from: number, to: number) => /^\d{1,3}$/.test(value) && Number(value) >= from && Number(value) <= to;
 
 function settings(): Settings {
 	let saved: Partial<Settings> = {};
 	try { saved = JSON.parse(localStorage.getItem(STORE) ?? "{}") as Partial<Settings>; } catch { /* ohne Speicher gelten die Vorgaben */ }
-	return { format: FORMATS.includes(saved.format ?? "") ? saved.format! : FORMATS[0], auto: saved.auto === true };
+	const own = { wide: saved.own?.wide ?? "", high: saved.own?.high ?? "" };
+	return { format: [...FORMATS, OWN].includes(saved.format ?? "") ? saved.format! : FORMATS[0], own, auto: saved.auto === true };
 }
+const sizeOf = (s: Pick<Settings, "format" | "own">) => (s.format === OWN ? `${Number(s.own.wide)}x${Number(s.own.high)}` : s.format);
 const address = (kind: LabelKind, ids: string[], format: string, copies: string) => `/api/v1/labels/${kind}?${new URLSearchParams({ ids: ids.join(","), format, copies }).toString()}`;
 
 /** Öffnet das Druckfenster des Browsers mit den fertigen Etiketten, ohne die Seite zu verlassen. */
@@ -36,23 +42,33 @@ async function print(url: string): Promise<void> {
 export async function printLabels(owner: BaseController, kind: LabelKind, ids: string[]): Promise<void> {
 	if (!ids.length) return;
 	if (ids.length > LIMIT) { MessageToast.show(owner.text("lbl.limit")); return; }
-	const now = settings(), data = { format: now.format, copies: "1", auto: now.auto, hint: owner.text("lbl.hint") };
+	const now = settings(), data = { format: now.format, wide: now.own.wide, high: now.own.high, copies: "1", auto: now.auto, hint: owner.text("lbl.hint") };
 	const fields: Field[] = [
-		{ name: "format", label: "lbl.format", type: "select", options: FORMATS.map((key) => ({ key, text: `${key.replace("x", " × ")} mm` })) },
+		{ name: "format", label: "lbl.format", type: "select", options: [...FORMATS.map((key) => ({ key, text: TAPES.includes(key) ? owner.text("lbl.tape", key.split("x").reverse()) : `${key.replace("x", " × ")} mm` })), { key: OWN, text: owner.text("lbl.own") }] },
+		{ name: "wide", label: "lbl.wide", type: "number", required: true, hint: "lbl.wideHint", maxLength: 3, visible: `\${r>/format} === '${OWN}'` },
+		{ name: "high", label: "lbl.high", type: "number", required: true, hint: "lbl.highHint", maxLength: 3, visible: `\${r>/format} === '${OWN}'` },
 		{ name: "copies", label: "lbl.copies", type: "select", options: Array.from({ length: 10 }, (_, i) => ({ key: String(i + 1), text: String(i + 1) })) },
 		...(kind === "repairs" ? [{ name: "auto", label: "lbl.auto", type: "check", hint: "lbl.autoHint" } satisfies Field] : []), { name: "hint", label: "rep.note", type: "strip" }
 	];
 	let chosen = data;
-	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify({ format: chosen.format, auto: chosen.auto })); } catch { /* dann eben beim nächsten Mal neu wählen */ } };
+	const keep = () => { try { localStorage.setItem(STORE, JSON.stringify({ format: chosen.format, own: { wide: chosen.wide, high: chosen.high }, auto: chosen.auto })); } catch { /* dann eben beim nächsten Mal neu wählen */ } };
+	/** Merkt sich die Wahl und liefert die Größe; eine unvollständige eigene Größe wird nicht gedruckt. */
+	const size = () => {
+		const own = { wide: chosen.wide.trim(), high: chosen.high.trim() };
+		if (chosen.format === OWN)
+			for (const [field, from, to] of [["wide", 25, 200], ["high", 9, 150]] as const) if (!fits(own[field], from, to)) throw invalid(owner, field, `lbl.${field}Invalid`);
+		keep();
+		return sizeOf({ format: chosen.format, own });
+	};
 	await openRecord(owner, {
 		title: owner.text("lbl.title", [String(ids.length)]), data, fields, saveText: owner.text("lbl.print"),
 		changed: (_, model) => { chosen = model.getData() as typeof data; },
-		save: (v) => { chosen = v as typeof data; keep(); return print(address(kind, ids, chosen.format, chosen.copies)); },
-		remove: { text: owner.text("lbl.pdf"), action: () => { keep(); window.open(address(kind, ids, chosen.format, chosen.copies), "_blank", "noopener"); return Promise.resolve(); } }
+		save: (v) => { chosen = v as typeof data; return print(address(kind, ids, size(), chosen.copies)); },
+		remove: { text: owner.text("lbl.pdf"), action: async () => { window.open(address(kind, ids, size(), chosen.copies), "_blank", "noopener"); } }
 	});
 }
 /** Druckt nach der Annahme sofort, wenn dieser Arbeitsplatz so eingestellt ist. */
 export async function printAfterIntake(owner: BaseController, id: string): Promise<void> {
-	const { format, auto } = settings();
-	if (auto) await owner.run(() => print(address("repairs", [id], format, "1")));
+	const now = settings();
+	if (now.auto) await owner.run(() => print(address("repairs", [id], sizeOf(now), "1")));
 }

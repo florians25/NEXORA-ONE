@@ -503,6 +503,17 @@ describe("Etiketten", () => {
     const { number } = await one("SELECT number FROM repair_order WHERE id = $1", [id]);
     for (const part of [number, "Bäckerei Lindental", "Notebook", "SN SN-1", "Fehler: startet nicht", "Zubehör: Netzteil"]) expect(text).toContain(part);
   });
+  test("Schriftband für P-touch: Bandbreite, wichtigste Angaben, nichts im unbedruckbaren Rand", async () => {
+    const { id } = await ok(tech.call("POST", `${R}/repairs`, { partnerId: bakery, ...intake, receive: true })), { number } = await one("SELECT number FROM repair_order WHERE id = $1", [id]);
+    const { getDocumentProxy } = await import("unpdf");
+    for (const [format, high, edge, parts] of [["70x24", 24, 2.9, ["Bäckerei", "Notebook", "startet nicht"]], ["60x12", 12, 1, ["Bäckerei", "Notebook"]]] as const) {
+      const page = await (await getDocumentProxy(new Uint8Array((await tech.raw("GET", `${R}/labels/repairs?ids=${id}&format=${format}`)).rawPayload))).getPage(1);
+      const items = (await page.getTextContent()).items.flatMap((x) => ("str" in x && x.str.trim() ? [x] : [])), text = items.map((x) => x.str).join(" ");
+      expect(Math.round((page.view[3]! * 25.4) / 72)).toBe(high);
+      for (const part of [number, ...parts]) expect(text).toContain(part);
+      for (const y of items.map((x) => (x.transform[5] * 25.4) / 72)) expect(y).toBeGreaterThan(edge);
+    }
+  });
   test("Geräte, Artikel und Rechte: Kunden und fremde Mandanten erhalten nichts", async () => {
     const ci = await device(), item = await product();
     for (const path of [`assets?ids=${ci}`, `products?ids=${item}`]) {
@@ -513,7 +524,7 @@ describe("Etiketten", () => {
     const { id } = await ok(tech.call("POST", `${R}/repairs`, { partnerId: bakery, ...intake, receive: true }));
     expect((await sued.raw("GET", `${R}/labels/repairs?ids=${id}`)).statusCode).toBe(404);
     expect((await mara.raw("GET", `${R}/labels/repairs?ids=${id}`)).statusCode).toBe(403);
-    expect((await tech.raw("GET", `${R}/labels/repairs?ids=${id}&format=1x1`)).statusCode).toBe(400);
+    for (const [format, status] of [["1x1", 400], ["70x8", 422], ["201x24", 422], ["70x24", 200], ["45x9", 200]] as const) expect((await tech.raw("GET", `${R}/labels/repairs?ids=${id}&format=${format}`)).statusCode).toBe(status);
   });
   test("Gescanntes Etikett findet die Reparatur, auch mit US-Tastaturbelegung und als Adresse", async () => {
     const serial = "NX-SCAN-77", { id } = await ok(tech.call("POST", `${R}/repairs`, { partnerId: bakery, ...intake, serialNumber: serial, receive: true }));

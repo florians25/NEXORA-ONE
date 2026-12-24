@@ -63,8 +63,10 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 
 „Etikett" auf der Reparaturseite druckt ein Annahmeetikett: Auftragsnummer, Kunde, Gerät, Seriennummer, Ticketnummer, Zusage und Fehlerbeschreibung; auf größeren Etiketten dazu Annahmetag, Zubehör und Ablageort. Der Strichcode (Code 128) enthält nur die Auftragsnummer, der QR-Code die Adresse der Reparatur. Inventar-, Seriennummern- und Artikeletiketten entstehen genauso, auch für bis zu 100 gewählte Einträge.
 
-- **Größen:** 62 × 29, 62 × 50, 57 × 32, 89 × 36 und 100 × 50 mm, eine PDF-Seite je Etikett. Größe und Sofortdruck merkt sich der Browser, weil der Drucker am Arbeitsplatz hängt.
-- **Drucken** läuft über das Druckfenster des Browsers und den Druckertreiber: Etikettendrucker wählen, Papierformat wie das Material, 100 %, keine Ränder. „Nach der Annahme" öffnet das Druckfenster von selbst. Ganz ohne Druckfenster druckt Chrome oder Edge mit dem Startparameter `--kiosk-printing` auf den Standarddrucker.
+- **Größen:** Bänder für Brother P-touch (12, 18, 24 und 36 mm), Etiketten 62 × 29, 62 × 50, 57 × 32, 89 × 36 und 100 × 50 mm oder eine eigene Größe; eine PDF-Seite je Etikett. Wechselt der Drucker, genügt eine andere Auswahl.
+- **Schriftband** (unter 26 mm Höhe): QR-Code ohne Strichcode. Der Rand bleibt frei, weil der Druckkopf ihn nicht erreicht (auf 24 mm etwa 3 mm je Seite). Auf 12 mm passen Nummer, Kunde und Gerät, der Fehler erst ab 18 mm; dort enthält der QR-Code nur die Nummer für das Scanfeld.
+- Größe und Sofortdruck merkt sich der Browser, weil der Drucker am Arbeitsplatz hängt.
+- **Drucken** läuft über das Druckfenster des Browsers und den Druckertreiber: Etikettendrucker wählen, Papierformat wie das Material, 100 %, keine Ränder, bei Bändern Querformat und die Länge wie gewählt. „Nach der Annahme" öffnet das Druckfenster von selbst. Ganz ohne Druckfenster druckt Chrome oder Edge mit dem Startparameter `--kiosk-printing` auf den Standarddrucker.
 - **Scannen:** Das Feld „Etikett scannen" über der Werkstatttafel öffnet die Reparatur zu Auftrags-, Ticket- oder Seriennummer. Es genügt ein Handscanner, der als Tastatur arbeitet.
 - **Geprüft:** Ein unabhängiger Decoder liest beide Codes in allen Größen bei 203 dpi. Auf einem echten Etikettendrucker ist noch nichts gedruckt worden.
 - **Datenschutz:** Kundenname und Fehlertext stehen lesbar auf dem Gerät. Vor dem Versand an Hersteller das Etikett entfernen oder überkleben.

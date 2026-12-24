@@ -24,9 +24,16 @@ export interface Label {
   /** Nur wenn nach dem Freitext noch Platz ist */
   extra?: string[];
 }
-/** Breite × Höhe in Millimetern, jeweils quer gelesen */
-export const LABEL_FORMATS = { "62x29": [62, 29], "62x50": [62, 50], "57x32": [57, 32], "89x36": [89, 36], "100x50": [100, 50] } as const;
-export type LabelFormat = keyof typeof LABEL_FORMATS;
+/** Breite × Höhe in Millimetern, quer gelesen. Die Größe ist frei, damit ein anderer Drucker keine neue Fassung braucht. */
+const FORMAT = "^[1-9][0-9]{1,2}x[1-9][0-9]{0,2}$", WIDTH = [25, 200] as const, HEIGHT = [9, 150] as const;
+export function labelSize(format: string): [number, number] | undefined {
+  const [wide = 0, high = 0] = format.split("x").map(Number);
+  return wide >= WIDTH[0] && wide <= WIDTH[1] && high >= HEIGHT[0] && high <= HEIGHT[1] ? [wide, high] : undefined;
+}
+/** Darunter ist es ein Schriftband (z. B. Brother P-touch): kein Platz für einen Strichcode, und der Druckkopf erreicht die Ränder nicht. */
+const TAPE = 26;
+/** Unbedruckbarer Rand quer zum Band: auf 24 mm druckt der Kopf nur etwa 18 mm, auf schmaleren fast die volle Breite */
+const inset = (high: number) => (high >= TAPE ? 2 : high > 20 ? 3 : 1.2);
 
 const require = createRequire(import.meta.url);
 const FONT = require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans.ttf");
@@ -46,29 +53,31 @@ export function code128(text: string): number[] | undefined {
   return [...[START_B, ...[...values, check].map((v) => WIDTHS[v]!), STOP].join("")].map(Number);
 }
 
-export async function renderLabels(labels: Label[], format: LabelFormat = "62x29", copies = 1): Promise<Buffer> {
-  const [wide, high] = LABEL_FORMATS[format], size: [number, number] = [wide * MM, high * MM], margin = 2 * MM;
+export async function renderLabels(labels: Label[], [wide, high]: [number, number] = [62, 29], copies = 1): Promise<Buffer> {
+  const size: [number, number] = [wide * MM, high * MM], margin = 2 * MM, top = inset(high) * MM, tape = high < TAPE;
   const doc = new PDFDocument({ size, margin: 0, autoFirstPage: false, lang: "de-DE", displayTitle: true, info: { Title: "Etiketten" } });
   const chunks: Buffer[] = [];
   doc.on("data", (chunk: Buffer) => chunks.push(chunk));
   const done = new Promise<Buffer>((resolve, reject) => { doc.on("end", () => resolve(Buffer.concat(chunks))); doc.on("error", reject); });
   doc.registerFont("regular", FONT).registerFont("bold", BOLD);
-  const scale = Math.min(1.6, high / 29, wide / 62), width = size[0] - 2 * margin;
+  const scale = tape ? Math.max(0.85, Math.min(1, (high - 2 * inset(high)) / 18)) : Math.min(1.6, high / 29, wide / 62), width = size[0] - 2 * margin;
   for (const label of labels) for (let copy = 0; copy < copies; copy++) {
     doc.addPage({ size, margin: 0 });
     // Schmaler als 0,19 mm je Modul ist auf Etikettendruckern nicht mehr verlässlich lesbar; dann bleibt der QR-Code
-    const bars = code128(label.code), modules = bars?.reduce((a, b) => a + b, 0) ?? 0, module = Math.min(0.42 * MM, (width - 4 * MM) / modules), bar = bars && module >= 0.19 * MM ? 5 * MM * Math.min(1.6, high / 29) : 0;
-    const bottom = size[1] - margin - (bar && bar + MM);
+    const bars = code128(label.code), modules = bars?.reduce((a, b) => a + b, 0) ?? 0, module = Math.min(0.42 * MM, (width - 4 * MM) / modules), bar = bars && !tape && module >= 0.19 * MM ? 5 * MM * Math.min(1.6, high / 29) : 0;
+    const bottom = size[1] - top - (bar && bar + MM);
     if (bars && bar) {
       let x = (size[0] - modules * module) / 2;
       for (const [i, n] of bars.entries()) { if (i % 2 === 0) doc.rect(x, size[1] - margin - bar, n * module, bar); x += n * module; }
     }
-    const qr = QRCode.create(label.target, { errorCorrectionLevel: "M" }).modules, side = Math.min(bottom - margin, width * 0.3), cell = side / qr.size, left = size[0] - margin - side;
-    for (let y = 0; y < qr.size; y++) for (let x = 0; x < qr.size; x++) if (qr.get(x, y)) doc.rect(left + x * cell, margin + y * cell, cell, cell);
+    const side = Math.min(bottom - top, width * (tape ? 0.35 : 0.3)), full = QRCode.create(label.target, { errorCorrectionLevel: "M" }).modules;
+    // Auf schmalem Band würden die Punkte der Adresse zu fein; dann enthält der QR-Code nur die Nummer für das Scanfeld
+    const qr = side / full.size >= 0.3 * MM ? full : QRCode.create(label.code, { errorCorrectionLevel: "M" }).modules, cell = side / qr.size, left = size[0] - margin - side;
+    for (let y = 0; y < qr.size; y++) for (let x = 0; x < qr.size; x++) if (qr.get(x, y)) doc.rect(left + x * cell, top + y * cell, cell, cell);
     doc.fill("#000000");
 
     const room = left - margin - 1.5 * MM;
-    let y = margin;
+    let y = top;
     const line = (text: string, font: string, points: number, smallest = points) => {
       let pt = points;
       while (pt > smallest && doc.font(font).fontSize(pt).widthOfString(text) > room) pt -= 0.5;
@@ -143,15 +152,16 @@ export async function labelsPlugin(app: FastifyInstance, { db, config }: { db: D
   for (const [name, kind] of Object.entries(KINDS))
     app.get(`/api/v1/labels/${name}`, {
       config: { permission: kind.permission }, schema: { tags: ["labels"], summary: `${kind.summary}, als PDF für Etikettendrucker`, querystring: { type: "object", additionalProperties: false, required: ["ids"], properties: {
-        ids: { type: "string", pattern: "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$" }, format: { type: "string", enum: Object.keys(LABEL_FORMATS), default: "62x29" }, copies: { type: "string", pattern: "^([1-9]|10)$", default: "1" } } } },
+        ids: { type: "string", pattern: "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$" }, format: { type: "string", pattern: FORMAT, default: "62x29", description: `Breite x Höhe in mm, ${WIDTH.join(" bis ")} x ${HEIGHT.join(" bis ")}; unter ${TAPE} mm Höhe als Schriftband ohne Strichcode` }, copies: { type: "string", pattern: "^([1-9]|10)$", default: "1" } } } },
     }, async (req, reply) => {
-      const p = requirePrincipal(req), q = req.query as { ids: string; format: LabelFormat; copies: string };
+      const p = requirePrincipal(req), q = req.query as { ids: string; format: string; copies: string }, size = labelSize(q.format);
       // Etiketten sind Arbeitsmittel des Betriebs, nicht des Kundenportals
       if (p.partnerId) throw new AppError(403, "FORBIDDEN");
+      if (!size) throw new AppError(422, "VALIDATION", { issues: [{ field: "format", code: "INVALID_VALUE" }] });
       const labels = await db.asPrincipal(p, (c) => build(c, p, kind, q.ids.split(","), config.publicUrl.origin));
       return reply.header("content-type", "application/pdf").header("content-disposition", `inline; filename="Etiketten-${labels.length === 1 ? labels[0]!.number.replace(/[^\w.-]/g, "_") : name}.pdf"`)
         // Die Oberfläche druckt aus einem eigenen, unsichtbaren Rahmen
         .header("content-security-policy", "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'self'")
-        .header("x-content-type-options", "nosniff").header("cache-control", "private, no-store").send(await renderLabels(labels, q.format, Number(q.copies)));
+        .header("x-content-type-options", "nosniff").header("cache-control", "private, no-store").send(await renderLabels(labels, size, Number(q.copies)));
     });
 }
