@@ -59,6 +59,10 @@ export const PERMISSIONS = [
   "project.write", // Projekte planen, steuern und Raten abrechnen
   "project.internal", // Budget, Kosten, interne Sätze und Erlöse sehen
   "project.accept", // als Kunde Meilensteine und Projekte abnehmen
+  "controlling.read", // Kennzahlen, Margen, Cashflow-Vorschau und Berichte sehen
+  "controlling.write", // Planwerte, Annahmen und wiederkehrende Kosten pflegen
+  "controlling.rates", // interne Kostensätze und einzeln bewertete Zeiten sehen
+  "controlling.people", // Auswertungen je Person sehen; Mitbestimmung und Datenschutz beachten
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -93,8 +97,8 @@ export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
   { key: "dispatcher", external: false, permissions: [...partnerRead, ...ticketWork, ...ciWork, ...knowledgeWork, ...orderWork, "schedule.write", "time.read", "time.approve", "product.read", "sales.read", "stock.read", "stock.write", "contract.read", "problem.read", "change.read", "change.write", "project.read", "project.write"] },
   { key: "sales", external: false, permissions: [...partnerWrite, ...ticketReport, ...ciRead, ...selfService, ...orderRead, "product.read", "product.write", "sales.read", "sales.internal", "sales.write", "stock.read", "contract.read", "contract.internal", "contract.write", "invoice.read", "invoice.internal", "project.read", "project.write", "project.internal"] },
   { key: "purchasing", external: false, permissions: [...partnerWrite, ...ticketRead, ...ciRead, ...catalogRead, ...orderRead, "product.read", "product.write", "sales.read", "purchase.read", "purchase.write", "stock.read", "stock.write", "contract.read", "project.read"] },
-  { key: "accounting", external: false, permissions: [...partnerWrite, ...ticketRead, ...ciRead, ...catalogRead, ...orderRead, "time.read", "product.read", "sales.read", "sales.internal", "purchase.read", "purchase.write", "purchase.approve", "stock.read", "contract.read", "contract.internal", "billing.run", "invoice.read", "invoice.internal", "invoice.write", "invoice.issue", "finance.read", "finance.write", "project.read", "project.internal"] },
-  { key: "auditor", external: false, permissions: [...partnerRead, ...ticketRead, ...ciRead, "audit.read", ...catalogRead, ...orderRead, "time.read", "product.read", "sales.read", "sales.internal", "purchase.read", "stock.read", "contract.read", "contract.internal", "invoice.read", "invoice.internal", "finance.read", "problem.read", "change.read", "project.read", "project.internal"] },
+  { key: "accounting", external: false, permissions: [...partnerWrite, ...ticketRead, ...ciRead, ...catalogRead, ...orderRead, "time.read", "product.read", "sales.read", "sales.internal", "purchase.read", "purchase.write", "purchase.approve", "stock.read", "contract.read", "contract.internal", "billing.run", "invoice.read", "invoice.internal", "invoice.write", "invoice.issue", "finance.read", "finance.write", "project.read", "project.internal", "controlling.read", "controlling.write", "controlling.rates"] },
+  { key: "auditor", external: false, permissions: [...partnerRead, ...ticketRead, ...ciRead, "audit.read", ...catalogRead, ...orderRead, "time.read", "product.read", "sales.read", "sales.internal", "purchase.read", "stock.read", "contract.read", "contract.internal", "invoice.read", "invoice.internal", "finance.read", "problem.read", "change.read", "project.read", "project.internal", "controlling.read"] },
   { key: "customer_admin", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ticket.approve", "ci.read", "knowledge.read", "catalog.read", "catalog.order", "order.read", "order.confirm", "sales.read", "sales.accept", "contract.read", "invoice.read", "project.read", "project.accept"] },
   { key: "customer_contact", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ci.read", "knowledge.read", "catalog.read", "catalog.order", "order.read", "project.read"] },
   { key: "customer_orderer", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ci.read", "knowledge.read", "catalog.read", "catalog.order", "order.read"] },

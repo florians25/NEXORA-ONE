@@ -1421,11 +1421,13 @@
         <Key><PropertyRef Name="ID"/></Key>
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="UserID" Type="Edm.Guid"/>
+        <Property Name="QualificationID" Type="Edm.Guid"/>
         <Property Name="Rate" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="4"/>
         <Property Name="ValidFrom" Type="Edm.Date" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="User" Type="nexora.Agent"/>
+        <NavigationProperty Name="Qualification" Type="nexora.Qualification"/>
       </EntityType>
       <EntityType Name="Invoice">
         <Key><PropertyRef Name="ID"/></Key>
@@ -1706,6 +1708,20 @@
         <Property Name="Overdue" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
       </EntityType>
+      <EntityType Name="RecurringCost">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="Amount" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="IntervalMonths" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="FirstOn" Type="Edm.Date" Nullable="false"/>
+        <Property Name="LastOn" Type="Edm.Date"/>
+        <Property Name="CostCenterID" Type="Edm.Guid"/>
+        <Property Name="Note" Type="Edm.String" Nullable="false" MaxLength="500"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="CostCenter" Type="nexora.CostCenter"/>
+      </EntityType>
       <EntityContainer Name="Container">
         <EntitySet Name="BusinessPartners" EntityType="nexora.BusinessPartner"><NavigationPropertyBinding Path="Sites" Target="Sites"/><NavigationPropertyBinding Path="Contacts" Target="Contacts"/><NavigationPropertyBinding Path="Tickets" Target="Tickets"/><NavigationPropertyBinding Path="ServiceOrders" Target="ServiceOrders"/><NavigationPropertyBinding Path="Projects" Target="Projects"/><NavigationPropertyBinding Path="SalesDocuments" Target="SalesDocuments"/><NavigationPropertyBinding Path="Opportunities" Target="Opportunities"/><NavigationPropertyBinding Path="Activities" Target="Activities"/><NavigationPropertyBinding Path="Segments" Target="PartnerSegments"/><NavigationPropertyBinding Path="Contracts" Target="Contracts"/><NavigationPropertyBinding Path="ConfigurationItems" Target="ConfigurationItems"/><NavigationPropertyBinding Path="PaymentTerm" Target="PaymentTerms"/></EntitySet>
         <EntitySet Name="Sites" EntityType="nexora.Site"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/></EntitySet>
@@ -1791,7 +1807,7 @@
         <EntitySet Name="ProjectIssues" EntityType="nexora.ProjectIssue"><NavigationPropertyBinding Path="Project" Target="Projects"/><NavigationPropertyBinding Path="Owner" Target="Agents"/></EntitySet>
         <EntitySet Name="ProjectChanges" EntityType="nexora.ProjectChange"><NavigationPropertyBinding Path="Project" Target="Projects"/></EntitySet>
         <EntitySet Name="CostCenters" EntityType="nexora.CostCenter"></EntitySet>
-        <EntitySet Name="InternalRates" EntityType="nexora.InternalRate"><NavigationPropertyBinding Path="User" Target="Agents"/></EntitySet>
+        <EntitySet Name="InternalRates" EntityType="nexora.InternalRate"><NavigationPropertyBinding Path="User" Target="Agents"/><NavigationPropertyBinding Path="Qualification" Target="Qualifications"/></EntitySet>
         <EntitySet Name="Invoices" EntityType="nexora.Invoice"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="OpenItem" Target="OpenItems"/></EntitySet>
         <EntitySet Name="OpenItems" EntityType="nexora.OpenItem"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Invoice" Target="Invoices"/></EntitySet>
         <EntitySet Name="StockLocations" EntityType="nexora.StockLocation"><NavigationPropertyBinding Path="Parent" Target="StockLocations"/></EntitySet>
@@ -1806,6 +1822,7 @@
         <EntitySet Name="Fulfilments" EntityType="nexora.Fulfilment"></EntitySet>
         <EntitySet Name="Deliveries" EntityType="nexora.Delivery"></EntitySet>
         <EntitySet Name="SupplierInvoices" EntityType="nexora.SupplierInvoice"></EntitySet>
+        <EntitySet Name="RecurringCosts" EntityType="nexora.RecurringCost"><NavigationPropertyBinding Path="CostCenter" Target="CostCenters"/></EntitySet>
       </EntityContainer>
       <Annotations Target="nexora.BusinessPartner/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.BusinessPartner/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2328,6 +2345,7 @@
       <Annotations Target="nexora.CostCenter/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.InternalRate/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.InternalRate/UserID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.InternalRate/QualificationID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
       <Annotations Target="nexora.InternalRate/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.InternalRate/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Invoice/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2383,6 +2401,9 @@
       <Annotations Target="nexora.Fulfilment/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Delivery/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.SupplierInvoice/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.RecurringCost/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.RecurringCost/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.RecurringCost/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
     </Schema>
   </edmx:DataServices>
 </edmx:Edmx>

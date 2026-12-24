@@ -264,7 +264,8 @@ export async function projectsPlugin(app: FastifyInstance, { db }: { db: Databas
     return db.asPrincipal(p, async (c) => {
       const j = (await c.query("SELECT * FROM project WHERE id = $1", [idOf(req)])).rows[0];
       if (!j) throw new AppError(404, "NOT_FOUND");
-      return { warnPercent: j.warn_percent, ...(await projectBudget(c, j)) };
+      const budget = await projectBudget(c, j);
+      return { warnPercent: j.warn_percent, ...budget, rate: p.permissions.has("controlling.rates") ? budget.rate : null };
     });
   });
   app.put("/api/v1/projects/:id/budget", {

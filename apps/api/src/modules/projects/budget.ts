@@ -30,7 +30,7 @@ export async function projectBudget(c: Client, project: ProjectRow) {
   const labour = await query<{ phase: string | null; minutes: number; cost: string; unrated: number }>(
     `SELECT ${phaseOf("e.item")} AS phase, round(sum(e.work_seconds + e.travel_seconds) / 60.0)::int AS minutes,
             coalesce(sum(round((e.work_seconds + e.travel_seconds) * r.rate / 3600, 2)), 0)::numeric(14,2) AS cost, count(*) FILTER (WHERE r.rate IS NULL AND e.work_seconds + e.travel_seconds > 0)::int AS unrated
-     FROM entries e LEFT JOIN LATERAL (SELECT x.rate FROM internal_rate x WHERE (x.user_id = e.user_id OR x.user_id IS NULL) AND x.valid_from <= e.day ORDER BY x.user_id IS NULL, x.valid_from DESC LIMIT 1) r ON true GROUP BY 1`);
+     FROM entries e LEFT JOIN internal_rate_span r ON r.user_id = e.user_id AND e.day >= r.valid_from AND (r.valid_to IS NULL OR e.day < r.valid_to) GROUP BY 1`);
   const spent = await query<BudgetLine>(
     `SELECT 'material' AS kind, a.name, (m.created_at AT TIME ZONE 'Europe/Berlin')::date::text AS day, (m.unit_cost * (m.quantity - coalesce(b.quantity, 0)))::numeric(14,2) AS amount, 'stock' AS source, o.number AS reference, 'service_order' AS type, o.id, ${phaseOf("k.item")} AS phase
      FROM stock_movement m JOIN linked k ON k.order_id = m.document_id JOIN service_order o ON o.id = k.order_id JOIN product a ON a.id = m.product_id
@@ -57,7 +57,7 @@ export async function projectBudget(c: Client, project: ProjectRow) {
     `SELECT ${phaseOf("i.id")} AS phase, coalesce(sum(ceil(i.effort_minutes * (100 - i.progress) / 100.0)), 0)::int AS minutes FROM project_item i WHERE i.project_id = $1 AND i.kind = 'task' AND i.status NOT IN ('done', 'cancelled') GROUP BY 1`);
   const phases = (await c.query("SELECT id, name FROM project_item WHERE project_id = $1 AND kind = 'phase' ORDER BY position, created_at", [project.id])).rows as { id: string; name: string }[];
   // Satz für den Restaufwand: der heute allgemein gültige
-  const rate = (await c.query("SELECT rate FROM internal_rate WHERE user_id IS NULL AND valid_from <= current_date ORDER BY valid_from DESC LIMIT 1")).rows[0]?.rate as string | undefined;
+  const rate = (await c.query("SELECT rate FROM internal_rate WHERE user_id IS NULL AND qualification_id IS NULL AND valid_from <= current_date ORDER BY valid_from DESC LIMIT 1")).rows[0]?.rate as string | undefined;
   const amountOf = (list: BudgetLine[], kind: string, phase: string | null) => sumOf(list.filter((x) => x.kind === kind && x.phase === phase).map((x) => x.amount ?? "0"));
 
   const row = (phaseId: string | null, name: string): BudgetRow => {

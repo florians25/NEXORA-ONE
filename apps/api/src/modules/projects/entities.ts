@@ -112,10 +112,10 @@ export const projects: Model = {
   CostCenters: table("CostCenters", "CostCenter", "cost_center", { read: "order.internal", create: "tenant.write", update: "tenant.write" }, { Code: text("code", 20), Name: text("name", 100), Active: flag("active"), ...stamps }, {
     search: ["Code", "Name"], defaultOrder: "Code", prepare: (_c, _p, next) => { defaults(next, { Active: true }); return required(next, "Code", "Name"); },
   }),
-  InternalRates: table("InternalRates", "InternalRate", "internal_rate", { read: "project.internal", create: "tenant.write", update: "tenant.write", delete: "tenant.write" }, {
-    UserID: guid("user_id", { ...nullable, ...immutable }), Rate: money("rate", {}, 4), ValidFrom: date("valid_from"), ...stamps,
+  InternalRates: table("InternalRates", "InternalRate", "internal_rate", { read: "controlling.rates", create: "tenant.write", update: "tenant.write", delete: "tenant.write" }, {
+    UserID: guid("user_id", { ...nullable, ...immutable }), QualificationID: guid("qualification_id", { ...nullable, ...immutable }), Rate: money("rate", {}, 4), ValidFrom: date("valid_from"), ...stamps,
   }, {
-    defaultOrder: "ValidFrom desc", navigations: { User: one("Agents", "UserID") },
-    prepare: (_c, _p, next) => [...required(next, "ValidFrom"), ...(next.Rate === undefined || next.Rate === null || String(next.Rate).startsWith("-") ? [{ field: "Rate", code: "INVALID_VALUE" }] : [])],
+    defaultOrder: "ValidFrom desc", navigations: { User: one("Agents", "UserID"), Qualification: one("Qualifications", "QualificationID") },
+    prepare: (_c, _p, next) => [...required(next, "ValidFrom"), ...(next.UserID && next.QualificationID ? [{ field: "QualificationID", code: "INVALID_VALUE" }] : []), ...(next.Rate === undefined || next.Rate === null || String(next.Rate).startsWith("-") ? [{ field: "Rate", code: "INVALID_VALUE" }] : [])],
   }),
 };

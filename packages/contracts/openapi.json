@@ -20348,6 +20348,1145 @@
         }
       }
     },
+    "/api/v1/controlling/cockpit": {
+      "get": {
+        "summary": "Kennzahlen, Verlauf, Abweichungen und Handlungsbedarf",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "service",
+                "booking"
+              ]
+            },
+            "in": "query",
+            "name": "basis",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "previous",
+                "year"
+              ]
+            },
+            "in": "query",
+            "name": "compare",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/entities/{type}/{id}": {
+      "get": {
+        "summary": "Kunde, Vertrag, Projekt oder Person im Detail",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "service",
+                "booking"
+              ]
+            },
+            "in": "query",
+            "name": "basis",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "previous",
+                "year"
+              ]
+            },
+            "in": "query",
+            "name": "compare",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "partner",
+                "contract",
+                "project",
+                "user"
+              ]
+            },
+            "in": "path",
+            "name": "type",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/lines": {
+      "get": {
+        "summary": "Originalbelege hinter einer Kennzahl; die Summe stimmt mit der Kennzahl überein",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "service",
+                "booking"
+              ]
+            },
+            "in": "query",
+            "name": "basis",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "revenue",
+                "advance",
+                "material",
+                "external",
+                "gross_profit",
+                "labour",
+                "contribution",
+                "contribution_percent",
+                "overhead",
+                "labour_internal",
+                "hours",
+                "hours_internal"
+              ]
+            },
+            "in": "query",
+            "name": "metric",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,7}$"
+            },
+            "in": "query",
+            "name": "offset",
+            "required": false
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ]
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": false
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ]
+            },
+            "in": "query",
+            "name": "contractId",
+            "required": false
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ]
+            },
+            "in": "query",
+            "name": "projectId",
+            "required": false
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ]
+            },
+            "in": "query",
+            "name": "userId",
+            "required": false
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ]
+            },
+            "in": "query",
+            "name": "costCenterId",
+            "required": false
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ]
+            },
+            "in": "query",
+            "name": "productId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/utilisation": {
+      "get": {
+        "summary": "Fakturierbare Auslastung; Personen nur mit controlling.people",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "previous",
+                "year"
+              ]
+            },
+            "in": "query",
+            "name": "compare",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/recurring": {
+      "get": {
+        "summary": "Wiederkehrender Umsatz (MRR, ARR) mit Bewegungen je Monat",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "6",
+                "12",
+                "24",
+                "36"
+              ]
+            },
+            "in": "query",
+            "name": "months",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/cashflow": {
+      "get": {
+        "summary": "Cashflow-Vorschau in Wochen mit Annahmen und Einzelposten",
+        "tags": [
+          "controlling"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/unbilled": {
+      "get": {
+        "summary": "Nicht fakturierte Leistungen je Kunde",
+        "tags": [
+          "controlling"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/reconciliation": {
+      "get": {
+        "summary": "Abgleich mit Finanzen, Journal, Einkauf, Verträgen und Projekten",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/options": {
+      "get": {
+        "summary": "Auswahl für Filter: Bezeichnungen, höchstens 500 je Art",
+        "tags": [
+          "controlling"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/plans": {
+      "get": {
+        "summary": "Planfassungen, neueste zuerst",
+        "tags": [
+          "controlling"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Neue Planfassung als Entwurf, leer oder als Kopie einer vorhandenen (auch eines anderen Jahres)",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "year",
+                  "name"
+                ],
+                "properties": {
+                  "year": {
+                    "type": "integer",
+                    "minimum": 2000,
+                    "maximum": 2100
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "copyFrom": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/plans/{id}": {
+      "get": {
+        "summary": "Planfassung mit Werten je Monat, Kennzahl und Kostenstelle",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Ersetzt alle Werte eines Entwurfs",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "values"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "values": {
+                    "type": "array",
+                    "maxItems": 3000,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "month",
+                        "metric",
+                        "costCenterId",
+                        "amount"
+                      ],
+                      "properties": {
+                        "month": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 12
+                        },
+                        "metric": {
+                          "type": "string",
+                          "enum": [
+                            "revenue",
+                            "material",
+                            "external",
+                            "labour",
+                            "overhead"
+                          ]
+                        },
+                        "costCenterId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Entwurf löschen",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/plans/{id}/activate": {
+      "post": {
+        "summary": "Fassung freigeben; die bisher geltende des Jahres wird archiviert",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/settings": {
+      "patch": {
+        "summary": "Annahmen der Cashflow-Vorschau",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "weeks": {
+                    "type": "integer",
+                    "minimum": 4,
+                    "maximum": 26
+                  },
+                  "openingBalance": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "openingOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "delayDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 120
+                  },
+                  "oldPercent": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "invoiceDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 120
+                  },
+                  "netDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 120
+                  },
+                  "taxPercent": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "teamMinimum": {
+                    "type": "integer",
+                    "minimum": 2,
+                    "maximum": 20
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/catalog": {
+      "get": {
+        "summary": "Feldkatalog des Berichtsgenerators für die angemeldete Person",
+        "tags": [
+          "controlling"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/reports": {
+      "get": {
+        "summary": "Eigene und geteilte Berichte mit Zeitplan",
+        "tags": [
+          "controlling"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Bericht speichern",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "kind"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "table",
+                      "monthly"
+                    ]
+                  },
+                  "definition": {
+                    "type": "object",
+                    "description": "Berichtsdefinition aus dem Feldkatalog"
+                  },
+                  "shared": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/recipients": {
+      "get": {
+        "summary": "Interne Personen mit dem Recht controlling.read",
+        "tags": [
+          "controlling"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/reports/run": {
+      "post": {
+        "summary": "Bericht rechnen, ohne ihn zu speichern",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Berichtsdefinition aus dem Feldkatalog"
+              }
+            }
+          },
+          "description": "Berichtsdefinition aus dem Feldkatalog"
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/reports/export": {
+      "get": {
+        "summary": "Bericht als CSV, XLSX oder PDF",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 6000
+            },
+            "in": "query",
+            "name": "definition",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv",
+                "xlsx",
+                "pdf"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "name",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/monthly.pdf": {
+      "get": {
+        "summary": "Monatsübersicht als PDF",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$"
+            },
+            "in": "query",
+            "name": "month",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/report-files/{id}": {
+      "get": {
+        "summary": "Zugestellter Bericht; nur die empfangende Person",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/reports/{id}": {
+      "put": {
+        "summary": "Eigenen Bericht ändern",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "kind"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "table",
+                      "monthly"
+                    ]
+                  },
+                  "definition": {
+                    "type": "object",
+                    "description": "Berichtsdefinition aus dem Feldkatalog"
+                  },
+                  "shared": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Eigenen Bericht samt Zeitplan löschen; zugestellte Dateien bleiben bis zum Ablauf",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/reports/{id}/schedule": {
+      "put": {
+        "summary": "Zeitplan setzen; Empfänger sind interne Personen mit den nötigen Rechten",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "frequency",
+                  "day",
+                  "format",
+                  "active",
+                  "recipients"
+                ],
+                "properties": {
+                  "frequency": {
+                    "type": "string",
+                    "enum": [
+                      "weekly",
+                      "monthly"
+                    ]
+                  },
+                  "day": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 31
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "csv",
+                      "xlsx",
+                      "pdf"
+                    ]
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "recipients": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/imports/partners": {
       "post": {
         "summary": "Geschäftspartner aus CSV (text/csv) importieren; standardmäßig nur Probelauf",
@@ -20840,6 +21979,7 @@
                 "customer_quote",
                 "customer_quote_reminder",
                 "customer_order",
+                "staff_report",
                 "account_link",
                 "invoice_sent",
                 "dunning_notice"
@@ -20890,6 +22030,7 @@
                 "customer_quote",
                 "customer_quote_reminder",
                 "customer_order",
+                "staff_report",
                 "account_link",
                 "invoice_sent",
                 "dunning_notice"
@@ -20967,6 +22108,7 @@
                 "customer_quote",
                 "customer_quote_reminder",
                 "customer_order",
+                "staff_report",
                 "account_link",
                 "invoice_sent",
                 "dunning_notice"
@@ -21213,7 +22355,8 @@
                 "sales_decision",
                 "sales_followup",
                 "project_acceptance",
-                "contract_alert"
+                "contract_alert",
+                "report_ready"
               ]
             },
             "in": "query",
@@ -21337,7 +22480,8 @@
                 "sales_decision",
                 "sales_followup",
                 "project_acceptance",
-                "contract_alert"
+                "contract_alert",
+                "report_ready"
               ]
             },
             "in": "path",

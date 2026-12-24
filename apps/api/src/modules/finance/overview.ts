@@ -8,7 +8,8 @@ import { smallBusinessState } from "./settings.ts";
 // Finanzübersicht
 
 const WEEKS = 12;
-async function overview(c: Client) {
+/** Auch vom Controlling genutzt, damit offene Posten und Umsatz nach Belegdatum nur einmal gerechnet werden */
+export async function overview(c: Client) {
   const now = today(), one = async (sql: string, values: unknown[] = []) => (await c.query(sql, values)).rows[0], list = async (sql: string, values: unknown[] = []) => (await c.query(sql, values)).rows;
   const buckets = await list(
     `SELECT side, CASE WHEN due_on >= $1::date THEN 'current' WHEN due_on >= $1::date - 30 THEN 'd30' WHEN due_on >= $1::date - 60 THEN 'd60' WHEN due_on >= $1::date - 90 THEN 'd90' ELSE 'older' END AS bucket, sum(open_amount)::text AS total, count(*)::int AS count

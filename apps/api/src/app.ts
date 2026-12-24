@@ -12,6 +12,7 @@ import { authPlugin } from "./modules/auth.ts";
 import { catalogPlugin } from "./modules/catalog.ts";
 import { cmdbPlugin } from "./modules/cmdb.ts";
 import { contractsPlugin } from "./modules/contracts/index.ts";
+import { controllingPlugin } from "./modules/controlling/index.ts";
 import { cockpitPlugin } from "./modules/cockpit.ts";
 import { communicationPlugin, storageOf } from "./modules/communication/index.ts";
 import { Stores } from "./modules/communication/storage.ts";
@@ -115,6 +116,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(documentFlowPlugin, { db });
   await app.register(salesPlugin, { db, config, model });
   await app.register(projectsPlugin, { db });
+  await app.register(controllingPlugin, { db });
   await app.register(odataPlugin, { db, model });
   await app.register(importPlugin, { db, model });
   await app.register(communicationPlugin, { db, config, model });

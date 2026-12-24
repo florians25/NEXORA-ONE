@@ -262,6 +262,9 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   PROJECT_MILESTONE_OPEN: ["Der Meilenstein ist noch nicht erreicht.", "The milestone has not been reached yet."],
   PROJECT_ORDER_MISSING: ["Zum Angebot gibt es noch keinen offenen Kundenauftrag. Bitte legen Sie zuerst den Auftrag an.", "There is no open sales order for this quote yet. Please create the order first."],
   PROJECT_TIME_ITEM: ["Bitte wählen Sie die Auftragsposition in Stunden, gegen die der Aufwand zählt.", "Please choose the hourly order item the effort counts against."],
+  CTL_PLAN_FINAL: ["Diese Planfassung ist freigegeben und bleibt unverändert. Bitte legen Sie eine neue Fassung an.", "This plan revision has been released and stays unchanged. Please create a new revision."],
+  CTL_RECIPIENT: ["Mindestens eine Person darf diesen Bericht nicht sehen. Bitte Empfänger oder Rechte prüfen.", "At least one person may not see this report. Please check recipients or permissions."],
+  CTL_SCHEDULE_SHARED: ["Der Bericht geht regelmäßig an andere Personen und muss deshalb geteilt bleiben.", "The report is sent to other people on a schedule and therefore has to stay shared."],
   PROJECT_BILLED: ["Dafür ist bereits eine Rate übergeben. Bitte nehmen Sie zuerst die Übergabe zurück.", "An instalment has already been handed over for this. Please withdraw it first."],
   ALREADY_INVOICED: ["Die Leistung steht bereits auf einer Rechnung. Bitte korrigieren Sie zuerst die Rechnung.", "The service is already on an invoice. Please correct the invoice first."],
   REVERSE_AT_SOURCE: ["Diese Buchung nimmt ihr Ursprung zurück: Zeitfreigabe, Reservierung oder Abrechnungszeile.", "This entry is reversed at its source: time approval, reservation or billing line."],
@@ -327,6 +330,8 @@ export function toAppError(error: unknown): AppError {
     case "NX004": return new AppError(409, "TIME_IMMUTABLE");
     // Trigger aus 0010_sales.sql
     case "NX181": return new AppError(409, "PROJECT_CYCLE");
+    // Trigger aus 0021_controlling.sql
+    case "NX211": return new AppError(409, "CTL_PLAN_FINAL");
     case "NX182": return new AppError(409, "PROJECT_STRUCTURE");
     case "NX183": return new AppError(409, "PROJECT_TIME");
     case "NX184": return new AppError(409, "PROJECT_CLOSED");
