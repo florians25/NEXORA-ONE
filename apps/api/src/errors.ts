@@ -295,7 +295,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   CTL_SCHEDULE_SHARED: ["Der Bericht geht regelmäßig an andere Personen und muss deshalb geteilt bleiben.", "The report is sent to other people on a schedule and therefore has to stay shared."],
   PROJECT_BILLED: ["Dafür ist bereits eine Rate übergeben. Bitte nehmen Sie zuerst die Übergabe zurück.", "An instalment has already been handed over for this. Please withdraw it first."],
   ALREADY_INVOICED: ["Die Leistung steht bereits auf einer Rechnung. Bitte korrigieren Sie zuerst die Rechnung.", "The service is already on an invoice. Please correct the invoice first."],
-  REVERSE_AT_SOURCE: ["Diese Buchung nimmt ihr Ursprung zurück: Zeitfreigabe, Reservierung oder Abrechnungszeile.", "This entry is reversed at its source: time approval, reservation or billing line."],
+  REVERSE_AT_SOURCE: ["Diese Buchung nimmt ihr Ursprung zurück: Zeitfreigabe, Reservierung, Abrechnungszeile oder Zahlung.", "This entry is reversed at its source: time approval, reservation, billing line or payment."],
   PRICE_MISSING: ["Es ist noch kein Preis hinterlegt. Bitte Preis pflegen und neu berechnen.", "No price is maintained yet. Please add a price and recalculate."],
   OVERAGE_PRICE_MISSING: ["Am Konto fehlt der Stundenpreis für Mehrverbrauch.", "The account has no hourly price for overuse."],
   CONSUMER_REVIEW: ["Verbrauchervertrag: Bitte prüfen und bestätigen Sie die Hinweise.", "Consumer contract: please review and confirm the notes."],

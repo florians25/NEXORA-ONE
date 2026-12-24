@@ -10,7 +10,7 @@ import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import type { PeriodCell } from "../control/ContractPeriods";
-import type { Booking, ContractAccount, ContractHead, ContractItem, ContractLine, ContractOverview, Coverage, Entry, Schedule } from "../model/contractTypes";
+import type { Booking, ContractAccount, ContractHead, ContractItem, ContractLine, ContractOverview, Coverage, Entry, Schedule, TopUp } from "../model/contractTypes";
 import { ApiError, request } from "../service/Api";
 import { berlinDay } from "../service/dates";
 import ContractBase, { decimal, etag, fromMinutes, input, NONE, O, R, toMinutes, read, type List } from "./ContractBase";
@@ -66,7 +66,7 @@ export default class Contract extends ContractBase {
 			const today = k.today, openPause = k.pauses.find((p) => !p.to || p.to >= today) ?? null;
 			const time = (kind: string) => (kind === "grant" || kind === "expiry" ? "time" : "money");
 			this.json("c").setData({
-				...k, head, state: "ready", live, openPause, mayWrite: this.may("contract.write") && (live || k.status === "draft"), mayBill: this.may("billing.run"), endsOn: k.termination?.endsOn ?? head.EndDate ?? k.term.termEnd,
+				...k, head, state: "ready", live, openPause, mayWrite: this.may("contract.write") && (live || k.status === "draft"), mayBill: this.may("billing.run"), mayProduct: this.may("product.read"), mayInvoice: this.may("invoice.internal"), endsOn: k.termination?.endsOn ?? head.EndDate ?? k.term.termEnd,
 				slaName: sla.value.find((p) => p.id === head.SlaPolicyID)?.name ?? "", dueCount: String(live ? open.value.length : 0), preview: live ? open.value.map((l) => ({ ...l, unit: time(l.kind) })) : [],
 				terminationText: k.termination ? this.text("con.terminationText", [this.cf.day(k.termination.receivedOn), this.text(`con.by.${k.termination.by}`), this.cf.day(k.termination.endsOn), k.termination.reason]) : "",
 				pauseText: openPause ? this.text("con.pauseText", [this.cf.range(openPause.from, openPause.to), openPause.reason]) : "",
@@ -117,7 +117,7 @@ export default class Contract extends ContractBase {
 		this.json("j").setSizeLimit(500);
 		this.json("j").setData({
 			account: chosen.id, unit: chosen.unit,
-			value: value.map((e) => ({ ...e, shown: ["reserve", "release"].includes(e.Type) ? e.Reserved : e.Amount, reversible: REVERSIBLE.includes(e.Type) && this.may("billing.run") }))
+			value: value.map((e) => ({ ...e, shown: ["reserve", "release"].includes(e.Type) ? e.Reserved : e.Amount, reversible: REVERSIBLE.includes(e.Type) && !(e.DocumentType === "payment" || e.Rule === "payment_returned") && this.may("billing.run") }))
 		});
 	}
 	onJournal() { void this.run(() => this.loadJournal()); }
@@ -217,6 +217,7 @@ export default class Contract extends ContractBase {
 			fields: [{ name: "plannedCost", label: "con.plannedCost", type: "number" }, { name: "supplierId", label: "con.supplier", type: "select", options: suppliers }], save: (v) => this.send("PUT", `items/${item.id}/planned-cost`, { plannedCost: decimal(v.plannedCost) || null, supplierId: v.supplierId || null })
 		}));
 	}
+	onOpenProduct(event: Link$PressEvent) { this.router().navTo("product", { id: this.row<ContractItem>(event.getSource()).productId! }); }
 	onVersions(event: Link$PressEvent) {
 		const item = this.row<ContractItem>(event.getSource());
 		MessageBox.information(item.versions.map((v) => `${this.text("con.from")} ${this.cf.day(v.validFrom)}: ${this.cf.quantity(v.quantity)} ${item.unit} × ${this.cf.price.call(this, v.unitPrice, item.priceModel, item.markupPercent)}`).join("\n"), { title: item.name });
@@ -256,6 +257,7 @@ export default class Contract extends ContractBase {
 	onAccountMenu(event: Button$PressEvent) {
 		const a = this.row<ContractAccount>(event.getSource()), write = this.may("contract.write"), bill = this.may("billing.run"), entries: [string, () => void][] = [];
 		if (write) entries.push(["con.book", () => this.book(a)], ["con.reserve", () => void this.reserve(a)], ["con.account.edit", () => this.accountDialog(a)]);
+		if (bill && a.active) entries.push(["con.topUp", () => this.topUp(a)]);
 		if (bill) entries.push(["con.transfer", () => void this.transfer(a)]);
 		if (bill && a.balance.startsWith("-")) entries.push(["con.settleOverdraft", () => void this.settleOverdraft(a)]);
 		this.menu(event, entries);
@@ -278,6 +280,19 @@ export default class Contract extends ContractBase {
 			}
 		}));
 	}
+	/** Guthaben in Rechnung stellen; gutgeschrieben wird mit der Zahlung */
+	private topUp(a: ContractAccount) {
+		const time = a.unit === "time", operationId = crypto.randomUUID();
+		void this.after(openRecord(this, {
+			title: `${this.text("con.topUp")}: ${a.name}`, saveText: this.text("con.topUp.pass"), data: { hint: this.text("con.topUp.hint"), amount: time ? "" : input(a.outstanding && !a.outstanding.startsWith("-") ? a.outstanding : ""), unitPrice: input(a.overagePrice), taxClass: "standard" },
+			fields: [
+				{ name: "hint", label: "con.topUp.flow", type: "strip" }, { name: "amount", label: time ? "con.hours" : "con.net", type: "number", required: true }, ...(time ? [{ name: "unitPrice", label: "con.topUp.price", type: "number" as const, required: true }] : []),
+				{ name: "taxClass", label: "con.taxClass", type: "select", options: this.options("con.taxClass.", ["standard", "reduced", "exempt"]) }
+			],
+			save: (v) => { this.require(v, "amount", ...(time ? ["unitPrice"] : [])); return request("POST", `${R}/contract-accounts/${a.id}/top-ups`, { operationId, amount: decimal(v.amount), taxClass: v.taxClass, ...(time ? { unitPrice: decimal(v.unitPrice) } : {}) }); }
+		}));
+	}
+	onOpenTopUp(event: Link$PressEvent) { this.router().navTo("finInvoice", { id: this.row<TopUp>(event.getSource()).invoiceId! }); }
 	private async reserve(a: ContractAccount) {
 		let orders = [NONE];
 		const loaded = await this.run(async () => {

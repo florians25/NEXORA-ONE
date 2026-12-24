@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { audit, type Client, type Database, type Principal } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
+import { syncTopUps } from "../contracts/topup.ts";
 import { nextNumber } from "../fields.ts";
 import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, bodyBuffer, exactNumber, hash, loadBlob, oneOf, sendBlob, storeBlob, string, today } from "./base.ts";
@@ -49,6 +50,9 @@ async function allocateTo(c: Client, p: Principal, paymentId: string, paidOn: st
     // Ein eingereichter Zahllauf ist für diesen Posten erledigt
     await c.query("UPDATE payment_run_item x SET active = false FROM payment_run r WHERE r.id = x.run_id AND r.status = 'exported' AND x.active AND x.open_item_id = $1", [item.id]);
   }
+  // Bezahltes Guthaben erreicht das Vertragskonto in derselben Transaktion, eine Rückgabe nimmt es zurück
+  const invoices = posted.flatMap((a) => (a.side === "receivable" && a.invoiceId ? [a.invoiceId] : []));
+  if (invoices.length) await syncTopUps(c, p, invoices, { day: paidOn, document: { type: "payment", id: paymentId, label: `Zahlung ${day(paidOn)}` } });
   return posted;
 }
 

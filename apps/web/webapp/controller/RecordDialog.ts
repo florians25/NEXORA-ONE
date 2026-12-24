@@ -24,7 +24,7 @@ export interface Field {
 	name: string;
 	/** i18n-Schlüssel */
 	label: string;
-	type?: "text" | "area" | "number" | "check" | "select" | "multi" | "date" | "datetime" | "partner" | "strip";
+	type?: "text" | "area" | "number" | "check" | "select" | "multi" | "date" | "datetime" | "partner" | "product" | "strip";
 	required?: boolean;
 	options?: Option[];
 	/** Ausdruck über das Modell r, z. B. "${r>/ID} === ''" */
@@ -58,7 +58,7 @@ export const toInstant = (local: unknown): string | undefined => { const d = new
 
 /** Einheitlicher Dialog für kleine Datensätze. Löst mit true auf, wenn gespeichert oder entfernt wurde. */
 export function openRecord(owner: BaseController, options: RecordOptions): Promise<boolean> {
-	const model = new JSONModel({ ...options.data, partners: [] });
+	const model = new JSONModel({ ...options.data, partners: [], products: [] });
 	const text = (key: string) => owner.text(key);
 	let timer: ReturnType<typeof setTimeout>;
 	// Ohne Wartesperre: sie würde beim Weitertippen den Fokus zurückholen
@@ -93,6 +93,21 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 					}, 250);
 				},
 				suggestionItems: { path: "r>/partners", templateShareable: false, template: new ListItem({ key: "{r>ID}", text: "{r>Name}", additionalText: "{r>Number}" }) }
+			});
+			// Name steht in productName; `changed` erfährt von der Wahl und übernimmt Vorschläge
+			case "product": return new Input({
+				...common, value: "{r>/productName}", selectedKey: `{${path}}`, showSuggestion: true, startSuggestion: 0, filterSuggests: false, placeholder: f.hint && text(f.hint), change,
+				suggest: (event: Input$SuggestEvent) => {
+					const term = (event.getParameter("suggestValue") ?? "").trim();
+					clearTimeout(timer);
+					timer = setTimeout(async () => {
+						try {
+							const query = new URLSearchParams({ $select: "ID,Name,Number", $top: "20", $filter: "Active eq true", ...(term ? { $search: term } : {}) }).toString();
+							model.setProperty("/products", (await request<{ value: object[] }>("GET", `/odata/v4/Products?${query}`)).value);
+						} catch (e) { owner.showError(e); }
+					}, 250);
+				},
+				suggestionItems: { path: "r>/products", templateShareable: false, template: new ListItem({ key: "{r>ID}", text: "{r>Name}", additionalText: "{r>Number}" }) }
 			});
 			default: return new Input({ ...common, value: `{${path}}`, maxLength: f.maxLength ?? 200, ...(f.type === "number" ? { textAlign: "End" as const } : {}), placeholder: f.hint && text(f.hint), change });
 		}
