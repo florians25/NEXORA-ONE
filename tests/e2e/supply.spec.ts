@@ -190,7 +190,7 @@ test("Rechte: Techniker sieht Bestand ohne Einkaufspreise und keinen Einkauf", a
   await expect(heading(page, "Notebook ProLine 14")).toBeVisible();
   await expect(page.getByText("Bestand je Lagerort").first()).toBeVisible();
   await expect(page.getByText("Lieferanten und Preise")).toHaveCount(0);
-  await expect(page.getByRole("treeitem", { name: "Einkauf" })).toHaveCount(0);
+  await expect(page.getByRole("treeitem", { name: "Einkauf", exact: true })).toHaveCount(0);
   expect((await page.request.get("/odata/v4/PurchaseOrders?$top=1")).status()).toBe(403);
   expect((problems.get(page) ?? []).filter((p) => !p.includes("PurchaseOrders"))).toEqual([]);
 });

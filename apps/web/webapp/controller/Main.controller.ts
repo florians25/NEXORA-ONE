@@ -3,6 +3,7 @@ import type { MenuItem$PressEvent } from "sap/m/MenuItem";
 import type Menu from "sap/m/Menu";
 import type { SearchField$SearchEvent, SearchField$SuggestEvent } from "sap/m/SearchField";
 import type SearchField from "sap/m/SearchField";
+import type NavigationListGroup from "sap/tnt/NavigationListGroup";
 import type NavigationListItem from "sap/tnt/NavigationListItem";
 import type { SideNavigation$ItemSelectEvent } from "sap/tnt/SideNavigation";
 import type SideNavigation from "sap/tnt/SideNavigation";
@@ -13,6 +14,8 @@ import { clearDrafts } from "../service/drafts";
 import BaseController from "./BaseController";
 import NotificationCenter from "./NotificationCenter";
 import TimerPanel from "./TimerPanel";
+
+const CLOSED_GROUPS = "nexora.nav.closed";
 
 /** Eintrag der Seitennavigation, zu dem eine Detailseite gehört. */
 const PARENT: Record<string, string> = {
@@ -91,15 +94,29 @@ export default class Main extends BaseController {
 		const layout = this.setJson("layout", { narrow: narrow.matches });
 		narrow.addEventListener("change", () => { layout.setProperty("/narrow", narrow.matches); page.setSideExpanded(!narrow.matches); });
 		page.setSideExpanded(!narrow.matches);
+		this.restoreGroups();
 		this.router().attachRouteMatched((event: Router$RouteMatchedEvent) => {
 			const route = event.getParameter("name");
 			const nav = this.byId("sideNav") as SideNavigation, key = PARENT[route!] ?? route!;
 			// Gruppe der aktuellen Seite aufklappen, sonst bliebe die Markierung unsichtbar
-			for (const group of nav.getItem().getItems() as NavigationListItem[]) if (group.getItems().some((i) => i.getKey() === key)) group.setExpanded(true);
+			const holds = (item: NavigationListItem): boolean => item.getItems().some((i) => i.getKey() === key || holds(i));
+			const reveal = (item: NavigationListItem) => { if (holds(item)) { item.setExpanded(true); item.getItems().forEach(reveal); } };
+			(nav.getItem().getItems() as NavigationListItem[]).forEach(reveal);
 			nav.setSelectedKey(key);
+			// Bei langem Menü den gewählten Eintrag in den sichtbaren Bereich holen
+			setTimeout(() => (nav.getItem().getItems() as NavigationListItem[]).flatMap((g) => [g, ...g.getItems()]).flatMap((g) => [g, ...g.getItems()]).find((i) => i.getKey() === key)?.getDomRef()?.scrollIntoView({ block: "nearest" }));
 			if (PARENT[route!] === "") (this.byId("sideNav") as SideNavigation).setSelectedItem(null as unknown as string);
 			if (narrow.matches) page.setSideExpanded(false);
 		});
+	}
+	private groups() { return ((this.byId("sideNav") as SideNavigation).getItem().getItems() as (NavigationListItem | NavigationListGroup)[]).filter((g) => g.isA<NavigationListGroup>("sap.tnt.NavigationListGroup")); }
+	/** Gruppen ohne sichtbaren Eintrag ausblenden; eingeklappte Gruppen bleiben auf diesem Gerät eingeklappt. */
+	private restoreGroups() {
+		let closed = ["admin"];
+		try { closed = JSON.parse(localStorage.getItem(CLOSED_GROUPS) ?? "null") as string[] | null ?? closed; } catch { /* gesperrter oder beschädigter Speicher: Vorgabe */ }
+		for (const group of this.groups()) group.setExpanded(!closed.includes(group.getKey()));
+		this.router().attachEventOnce("routeMatched", () => { for (const group of this.groups()) group.setVisible(group.getItems().some((i) => i.getVisible())); });
+		window.addEventListener("pagehide", () => { try { localStorage.setItem(CLOSED_GROUPS, JSON.stringify(this.groups().filter((g) => !g.getExpanded()).map((g) => g.getKey()))); } catch { /* ohne Speicher gilt die Vorgabe */ } });
 	}
 	onToggleMenu() { const page = this.byId("toolPage") as ToolPage; page.setSideExpanded(!page.getSideExpanded()); }
 	onNavigate(event: SideNavigation$ItemSelectEvent) { this.router().navTo((event.getParameter("item") as NavigationListItem).getKey()); }

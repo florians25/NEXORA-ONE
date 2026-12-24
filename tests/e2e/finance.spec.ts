@@ -326,7 +326,7 @@ test("Buchführung einschalten, buchen und stornieren", async ({ page }) => {
 
 test("Technik sieht keine Finanzdaten", async ({ page }) => {
   await login(page, "technik@nordlicht.example");
-  await expect(page.getByRole("treeitem", { name: "Finanzen" })).toHaveCount(0);
+  await expect(page.getByRole("treeitem", { name: "Finanzen", exact: true })).toHaveCount(0);
   expect((await api(page, "GET", `${F}/overview`)).status).toBe(403);
 });
 

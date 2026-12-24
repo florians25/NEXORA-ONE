@@ -97,6 +97,7 @@ test("Einstellungen: Versandart, Vorlage mit Vorschau, Eskalation, Aufgaben", as
   // Alles nacheinander: die Einstellungen gelten für den ganzen Mandanten
   test.setTimeout(60_000);
   await login(page, "inhaber@suedwind.example");
+  await page.getByRole("treeitem", { name: "Verwaltung", exact: true }).click();
   await page.getByRole("treeitem", { name: "Kommunikation" }).click();
   await expect(page).toHaveURL(/communication\/outgoing/);
   const save = page.getByRole("button", { name: "Sichern" });
