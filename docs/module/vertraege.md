@@ -57,7 +57,7 @@ Jede Bewegung trägt Regel, Beleg, Leistungszeitraum, Person und bei Folgebuchun
 
 | `rule` | Grundlage |
 | --- | --- |
-| `payment_received`, `opening_balance`, `refund_paid` | Beleg der Zahlung |
+| `payment_received`, `payment_returned`, `opening_balance`, `refund_paid` | Beleg der Zahlung |
 | `agreed_price`, `cost_plus` | Preismodell der Vertragsposition |
 | `period_grant`, `rollover_clause` | Kontoregel; Verfall mit Fundstelle im Vertrag |
 | `service_time`, `reservation`, `reservation_used`, `reservation_released` | freigegebene Zeit oder Auftrag |
@@ -84,13 +84,15 @@ Zahlung, Leistungszeitraum, steuerlicher Zeitpunkt und Verbrauch sind getrennte 
 
 ## Anschlüsse
 
-- `creditAccount(client, principal, …)` in `accounts.ts` bucht eine Zahlung mit Belegverweis und eindeutigem Schlüssel. Ein zweiter Aufruf mit demselben Schlüssel bucht nicht erneut. Das Finanzmodul soll sie beim Zahlungseingang aufrufen; bis dahin gibt es die Buchung von Hand mit Freigabe.
+- **Aufladung:** Am Vertragskonto entsteht mit „Guthaben berechnen“ eine Zeile im Fakturavorrat (`contract_credit`, Code: `topup.ts`). Das Finanzmodul schreibt das Guthaben gut, sobald die Rechnung bezahlt ist.
+  - Bei Teilzahlung zählt der bezahlte Anteil, auf den Cent ohne Rundungsrest. Skonto gilt als bezahlt, eine Ausbuchung nicht.
+  - Rücklastschrift, aufgehobene Zuordnung und Storno nehmen die Gutschrift im gleichen Umfang zurück (`payment_returned`). Der Saldo kann dadurch negativ werden.
+  - Jede Gutschrift hat einen eindeutigen Schlüssel je Rechnungsposition; ein zweiter Lauf bucht nichts. Zurückgenommen wird sie nur an der Zahlung.
+  - Welcher Steuersatz und Steuerzeitpunkt für eine Aufladung gilt, legt das Modul nicht fest; die Steuerklasse ist eine Eingabe.
 - Zahlungen ohne Finanzbeleg erscheinen in der Auswertung.
-- Eine Eingangsrechnung muss im Einkauf freigegeben sein, bevor ihre Aufteilung freigegeben werden kann.
+- Eine Eingangsrechnung muss im Einkauf freigegeben sein, bevor ihre Aufteilung freigegeben werden kann. Die Rechnung zeigt den Stand je Position und bietet vorhandene Entwürfe nach der Freigabe an. Lagerware lässt sich nicht aufteilen.
+- **Artikel an der Position:** Bezeichnung, Einheit, Steuer und Preis des Kunden sind ein Vorschlag und bleiben änderbar.
 
 ## Was fehlt
 
-- Aufruf von `creditAccount` durch das Finanzmodul
-- Freigabe der Eingangsrechnung in der Oberfläche (Einkaufsmodul)
-- Auswahl eines Artikels an der Position: Datenmodell und API kennen `productId`, der Dialog noch nicht
 - Freigabe der Steuer- und Verbraucherregeln durch Fachleute

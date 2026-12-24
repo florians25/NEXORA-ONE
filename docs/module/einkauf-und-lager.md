@@ -48,6 +48,8 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Ware für einen Kundenauftrag** wird beim Eingang automatisch reserviert.
 - **Lieferungen** setzen einen Kundenauftrag voraus. Rabatte des Auftrags sind im abrechenbaren Einzelpreis enthalten.
 - **Rücknahme** nimmt die Berechnung zurück, liefert Ersatz oder lässt sie bestehen. Ein vorhandenes Gerät zur Seriennummer wird ausgemustert.
+- **Geräte aus Lieferungen**: Nach dem Buchen fragt die Lieferung, ob die Exemplare in die Geräteliste des Kunden sollen: anlegen, verbinden oder auslassen. Gibt es dort schon ein Gerät mit gleicher Seriennummer, wird es verbunden, nie doppelt angelegt. Lieferung, Exemplar und Gerät verweisen aufeinander.
+- **Kostenaufteilung** an der Eingangsrechnung: Stand je Position mit Verweis. Zurückweisen und Verwerfen löschen Entwürfe; Ändern verlangt, sie vorher zu verwerfen.
 - **PDF** werden beim Buchen festgeschrieben. Die Übergabe erzeugt eine zweite Fassung des Lieferscheins.
 - **Verdeckte Inventur** zeigt die Sollmenge erst nach dem Sichern einer Zählmenge.
 - Der Abschnitt „Bestand und Lieferanten“ (`fragment/ProductSupply`, `service/ProductSupply.ts`) lässt sich in die Artikelseite des Vertriebs einsetzen. Bisher steht er nur auf der Bestandsseite.

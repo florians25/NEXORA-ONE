@@ -10,7 +10,7 @@ Automatische Abläufe, Genehmigungsketten, eigene Felder, Nummernkreise und KI-H
 | Schritte | Verzweigung, Warten, Genehmigung, Aufgabe, Ticket anlegen, Ticket ändern oder zuweisen, Nachricht am Ticket, Benachrichtigung, E-Mail, Webhook, Ende. |
 | Ausführung | Protokoll je Schritt, Fehlerwarteschlange mit erneutem Versuch und Abbruch, Zustellungen, ausgelöste Folgeabläufe. |
 | Genehmigungen | Ketten mit bis zu zehn Stufen: Rolle, Person oder vorgesetzte Stelle, Betrags- oder Rabattgrenze, Frist, Eskalation, Vertretung. „Zu genehmigen“ zeigt auch offene Freigaben an Ticket, Change, Bestellung und Eingangsrechnung und führt zum Beleg. |
-| Eigene Felder | Für Ticket, Partner, Gerät, Serviceauftrag, Artikel, Vertrag: Text, Zahl, Ja/Nein, Datum, Auswahl; Pflicht, Prüfung, Reihenfolge, intern oder kundensichtbar, Fassungen, Import und Export als JSON, Filter in der Ticketliste, Werte in Bedingungen und Platzhaltern. |
+| Eigene Felder | Für Ticket, Partner, Gerät, Serviceauftrag, Artikel, Vertrag, Projekt: Text, Zahl, Ja/Nein, Datum, Auswahl; Pflicht, Prüfung, Reihenfolge, intern oder kundensichtbar, Fassungen, Import und Export als JSON, Filter in der Ticketliste, Werte in Bedingungen und Platzhaltern. |
 | Nummernkreise | Präfix und nächste Nummer. E-Mail-Texte bleiben auf der Seite Kommunikation. |
 | KI-Hilfe | Zusammenfassung, Einordnung, Antwortentwurf und Wissenssuche mit Quellen am Ticket. Ab Werk aus. |
 
@@ -66,7 +66,7 @@ Ohne eigenen Schlüssel oder eigene Adresse ist nichts angebunden. Es gibt zwei 
 
 ## Was fehlt
 
-- Projekte als Datensatzart. Das Projektmodul entstand parallel und ist weder für Abläufe noch für eigene Felder angebunden.
+- Eigene Felder an Projekten sind intern; das Portal zeigt sie nicht. Interne Projekte haben keinen Kunden, dort scheitern die Aktionen Aufgabe und Ticket mit Hinweis.
 - Die Rabattgrenze misst den eingegebenen Rabatt, nicht den Abstand zum Listenpreis.
 - Wer genehmigt, sieht Nummer, Titel und Betrag auch ohne Leserecht am Beleg.
 - Filter nach eigenen Feldern gibt es nur in der Ticketliste.

@@ -96,7 +96,7 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 			});
 			// Name steht in productName; `changed` erfährt von der Wahl und übernimmt Vorschläge
 			case "product": return new Input({
-				...common, value: "{r>/productName}", selectedKey: `{${path}}`, showSuggestion: true, startSuggestion: 0, filterSuggests: false, placeholder: f.hint && text(f.hint), change,
+				...common, value: "{r>/productName}", selectedKey: `{${path}}`, showSuggestion: true, startSuggestion: 1, filterSuggests: false, placeholder: f.hint && text(f.hint), change,
 				suggest: (event: Input$SuggestEvent) => {
 					const term = (event.getParameter("suggestValue") ?? "").trim();
 					clearTimeout(timer);

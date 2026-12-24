@@ -12,7 +12,7 @@
 				<ObjectStatus title="{i18n>con.kind}" text="{i18n>con.creditNote}" state="Information" visible="{= ${x>/kind} === 'credit_note' }"/>
 			</FlexBox>
 			<HBox renderType="Bare" class="nxKpis">
-				<nx:Kpi label="{i18n>con.cost}" value="{path: 'x>/cost', formatter: '.cf.money'}"/><nx:Kpi label="{i18n>con.cost.assigned}" value="{path: 'x>/allocated', formatter: '.cf.money'}"/><nx:Kpi label="{i18n>con.cost.rest}" value="{path: 'x>/open', formatter: '.cf.money'}" state="{= ${x>/isOpen} ? 'Warning' : 'Success' }"/>
+				<nx:Kpi label="{i18n>con.cost}" value="{path: 'x>/cost', formatter: '.cf.money'}"/><nx:Kpi label="{i18n>con.cost.assigned}" value="{path: 'x>/allocated', formatter: '.cf.money'}" visible="{= !${x>/stocked} }"/><nx:Kpi label="{i18n>con.cost.rest}" value="{path: 'x>/open', formatter: '.cf.money'}" state="{= ${x>/isOpen} ? 'Warning' : 'Success' }" visible="{= !${x>/stocked} }"/>
 			</HBox>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxStack">
