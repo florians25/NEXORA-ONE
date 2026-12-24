@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, portalLogin, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, openSection, portalLogin, unique, watch } from "./helpers.ts";
 
 test.use({ viewport: { width: 1440, height: 1000 } });
 watch();
@@ -39,7 +39,7 @@ test("Dokument beim Kunden ablegen, ansehen, neue Fassung, im Volltext finden", 
   await login(page, "inhaber@nordlicht.example");
   const partner = ((await (await page.request.get("/api/v1/documents?q=Netzplan")).json()) as { value: { partnerId: string }[] }).value[0]!.partnerId;
   await page.goto(`/#/partners/${partner}`);
-  await page.getByRole("option", { name: "Dokumente" }).or(page.getByRole("tab", { name: "Dokumente" })).first().click();
+  await openSection(page, "Dokumente");
   await attach(page, () => press(page, "Dokument ablegen"), "Notfallplan.pdf", pdf("Entwurf"));
   const form = dialog(page, "Dokument ablegen");
   await fill(form, "Titel", title);

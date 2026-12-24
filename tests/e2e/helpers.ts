@@ -33,3 +33,10 @@ export async function portalLogin(page: Page, user: string, password = PASSWORD)
 export const internal = (page: Page) => `/#/tickets/${/tickets\/([0-9a-f-]{36})/.exec(page.url())![1]}`;
 export const heading = (page: Page, name: string) => page.getByRole("heading", { name, level: 1 });
 export const field = (page: Page, label: string) => page.getByRole("textbox", { name: new RegExp(`^${label}:?$`) });
+/** Abschnitt einer Objektseite öffnen; bei wenig Platz steht er im Überlauf „+n“ */
+export async function openSection(page: Page, name: string) {
+  const tab = page.getByRole("tab", { name, exact: true }), more = page.getByRole("navigation", { name: "Abschnittsnavigationsleiste" }).getByRole("button", { name: /^\+\d+$/ });
+  await expect(tab.or(more).first()).toBeVisible();
+  if (await tab.isVisible()) await tab.click();
+  else { await more.click(); await page.locator(".sapMPopover").getByText(name, { exact: true }).click(); }
+}
