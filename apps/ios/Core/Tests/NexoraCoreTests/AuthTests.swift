@@ -115,7 +115,7 @@ import Testing
         await session.save(drafts: ["note": "Entwurf"])
         #expect(await session.drafts() == ["note": "Entwurf"])
         // Kein Token in den Dateien
-        for case let url as URL in FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)! where !url.hasDirectoryPath { #expect(try !String(decoding: Data(contentsOf: url), as: UTF8.self).contains("refresh")) }
+        for text in try contents(of: root) { #expect(!text.contains("refresh")) }
         await fake.respond { _ in throw Lost() }
         #expect(try await session.signOut() == SignOutSummary(revoked: false, discarded: 1))
         #expect(!FileManager.default.fileExists(atPath: root.path))
@@ -152,3 +152,10 @@ import Testing
 }
 
 actor Counter { private var value = 0; func next() -> Int { value += 1; return value } }
+
+/// Alle Dateien eines Ordners als Text. Eigene Funktion, weil der Aufzähler in asynchronem Code gesperrt ist.
+private func contents(of folder: URL) throws -> [String] {
+    var found: [String] = []
+    for case let url as URL in FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)! where !url.hasDirectoryPath { found.append(String(decoding: try Data(contentsOf: url), as: UTF8.self)) }
+    return found
+}
