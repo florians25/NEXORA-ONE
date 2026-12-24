@@ -350,7 +350,7 @@ export default class Contract extends ContractBase {
 	async onAddDevice() {
 		const k = this.data();
 		let devices = [NONE];
-		if (!(await this.run(async () => { devices = (await this.pickList("ConfigurationItems", "Name", `PartnerID eq ${k.head.PartnerID} and Status ne 'retired'`)).filter((d) => !k.head.Assets?.some((a) => a.CiID === d.key)); }))) return;
+		if (!(await this.run(async () => { devices = (await this.pickList("ConfigurationItems", "Name", `PartnerID eq ${k.head.PartnerID} and Present eq true`)).filter((d) => !k.head.Assets?.some((a) => a.CiID === d.key)); }))) return;
 		if (!devices.length) { MessageBox.information(this.text("con.device.empty")); return; }
 		await this.after(openRecord(this, { title: this.text("con.device.add"), data: { CiID: devices[0].key }, fields: [{ name: "CiID", label: "con.device", type: "select", options: devices }], save: (v) => request("POST", `${O}/ContractAssets`, { ContractID: k.id, CiID: v.CiID }) }));
 	}

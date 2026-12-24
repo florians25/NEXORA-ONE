@@ -121,6 +121,9 @@ export default class Partner extends BaseController {
 	}
 	onOpenAsset(event: ListItemBase$PressEvent) { this.router().navTo("asset", { id: (event.getSource().getBindingContext() as Context).getProperty("ID") as string }); }
 
+	onOpenInventory() { this.router().navTo("assets", { "?query": { partner: this.partnerId, status: "present", v: "std" } }); }
+	onPersonInventory(event: { getSource(): Control }) { this.router().navTo("inventoryPerson", { id: event.getSource().getBindingContext()!.getProperty("ID") as string }); }
+
 	onSiteCount() { this.setCount("sites", "/siteCount"); }
 	onContactCount() { this.setCount("contacts", "/contactCount"); }
 	private setCount(table: string, path: string) { this.json("ui").setProperty(path, ((this.byId(table) as Table).getBinding("items") as ODataListBinding).getCount() ?? 0); }

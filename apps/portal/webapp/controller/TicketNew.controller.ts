@@ -27,7 +27,7 @@ export default class TicketNew extends PortalController {
 			const list = async <T>(may: boolean, url: string) => (may ? (await request<{ value: T[] }>("GET", url)).value : []);
 			const [sites, devices] = await Promise.all([
 				list<{ ID: string; Name: string }>(this.may("partner.read"), `${O}/Sites?$select=ID,Name&$orderby=Name&$top=200`),
-				list<{ ID: string; Name: string }>(this.may("ci.read"), `${O}/ConfigurationItems?$select=ID,Name&$filter=Status ne 'retired'&$orderby=Name&$top=500`)
+				list<{ ID: string; Name: string }>(this.may("ci.read"), `${O}/ConfigurationItems?$select=ID,Name&$filter=Present eq true&$orderby=Name&$top=500`)
 			]);
 			const device = devices.find((d) => d.ID === this.query.device);
 			return {

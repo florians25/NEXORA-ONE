@@ -4,16 +4,18 @@
 			<core:Fragment fragmentName="nexora.portal.fragment.States" type="XML"/>
 			<VBox renderType="Bare" class="porStack" visible="{= ${m>/state} === 'ready' }">
 				<Title text="{i18n>por.title.devices}" level="H1" titleStyle="H2"/>
-				<SearchField id="search" liveChange=".onSearch" placeholder="{i18n>por.searchDevices}" ariaLabelledBy="searchLabel" class="porSearch"/>
+				<SearchField id="search" value="{f>/q}" liveChange=".onFilter" placeholder="{i18n>por.searchDevices}" ariaLabelledBy="searchLabel" class="porSearch"/>
+				<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="porMeta"><Select id="site" ariaLabelledBy="siteLabel" selectedKey="{f>/site}" change=".onFilter" items="{path: 'm>/sites', templateShareable: false}" visible="{= ${m>/sites}.length > 2 }"><core:Item key="{m>key}" text="{m>name}"/></Select><CheckBox id="gone" text="{i18n>por.inv.gone}" selected="{f>/gone}" select=".onFilter" visible="{= !!${m>/hasGone} }"/></HBox>
+				<core:InvisibleText id="siteLabel" text="{i18n>por.inv.site}"/>
 				<core:InvisibleText id="searchLabel" text="{i18n>por.searchDevices}"/>
 				<VBox renderType="Bare" class="porCard">
 					<List id="devices" items="{path: 'm>/shown', templateShareable: false}" noDataText="{i18n>por.noDevices}" ariaLabelledBy="listLabel" showSeparators="Inner">
 						<CustomListItem type="Navigation" press=".onOpen">
 							<HBox renderType="Bare" alignItems="Center" class="porRow">
-								<core:Icon src="{path: 'm>Type', formatter: '.fmt.ciIcon'}" decorative="true" size="1.5rem" class="porRowIcon"/>
-								<VBox renderType="Bare" class="porGrow"><Text text="{m>Name}" class="porStrong"/>
-									<HBox renderType="Bare" wrap="Wrap" class="porMeta"><Text text="{path: 'm>Type', formatter: '.fmt.ciType'}" class="porMuted"/><Text text="{m>Number}" class="porMuted"/><Text text="{m>Site/Name}" class="porMuted" visible="{= !!${m>Site} }"/>
-										<ObjectStatus text="{path: 'm>Status', formatter: '.fmt.ciStatus'}" visible="{= ${m>Status} !== 'active' }" state="Information"/></HBox></VBox>
+								<core:Icon src="{path: 'm>type', formatter: '.fmt.ciIcon'}" decorative="true" size="1.5rem" class="porRowIcon"/>
+								<VBox renderType="Bare" class="porGrow"><Text text="{m>name}" class="porStrong"/>
+									<HBox renderType="Bare" wrap="Wrap" class="porMeta"><Text text="{path: 'm>type', formatter: '.fmt.ciType'}" class="porMuted"/><Text text="{m>number}" class="porMuted"/><Text text="{parts: ['m>site', 'm>room'], formatter: '.where'}" class="porMuted" visible="{= !!${m>site} || !!${m>room} }"/><Text text="{m>person}" class="porMuted" visible="{= !!${m>person} }"/>
+										<ObjectStatus text="{path: 'm>status', formatter: '.fmt.ciStatus'}" visible="{= ${m>status} !== 'active' }" state="{= ${m>status} === 'lost' ? 'Error' : 'Information' }"/></HBox></VBox>
 							</HBox>
 						</CustomListItem>
 					</List>

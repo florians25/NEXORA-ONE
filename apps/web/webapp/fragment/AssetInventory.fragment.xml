@@ -1,0 +1,22 @@
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" id="inventorySection" titleUppercase="false" title="{i18n>inv.usage}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<!-- Nur mit dem Recht ci.internal laden; Daten aus /api/v1/inventory/items -->
+	<VBox renderType="Bare" class="nxStack">
+		<VBox renderType="Bare">
+			<Toolbar design="Transparent"><Title id="specsTitle" text="{i18n>inv.specs}" level="H3"/><ToolbarSpacer/><Button id="editSpecs" text="{i18n>inv.editSpecs}" type="Transparent" press=".onEditSpecs" visible="{= !!${session>/can/ci_write} }"/></Toolbar>
+			<List id="specs" ariaLabelledBy="specsTitle" noDataText="{i18n>inv.noSpecs}" items="{path: 'inv>/specRows', templateShareable: false}"><DisplayListItem label="{path: 'inv>key', formatter: '.inv.spec'}" value="{inv>value}"/></List>
+		</VBox>
+		<Table id="holders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>inv.noHolders}" items="{path: 'inv>/holders', templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>inv.holders}" level="H3"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>inv.person}"/></Column><Column importance="High"><Text text="{i18n>inv.period}"/></Column><Column importance="Medium"><Text text="{i18n>inv.protocols}"/></Column></columns>
+			<items><ColumnListItem><Link text="{inv>name}" press=".onHolder" wrapping="true"/><Text text="{parts: ['inv>since', 'inv>until'], formatter: '.inv.span'}"/>
+				<FlexBox wrap="Wrap" class="nxRow"><Link text="{i18n>inv.kind.issue} {inv>issueNumber}" press=".onProtocol" visible="{= !!${inv>issueId} }"/><Link text="{i18n>inv.kind.return} {inv>returnNumber}" press=".onReturnProtocol" visible="{= !!${inv>returnId} }"/><Text text="–" visible="{= !${inv>issueId} &amp;&amp; !${inv>returnId} }"/></FlexBox></ColumnListItem></items>
+		</Table>
+		<Table id="lifecycle" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>inv.noLifecycle}" items="{path: 'inv>/lifecycle', templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>inv.lifecycle}" level="H3"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High"><Text text="{i18n>inv.reason}"/></Column><Column importance="Medium"><Text text="{i18n>rep.when}"/></Column><Column importance="Low"><Text text="{i18n>pur.by}"/></Column></columns>
+			<items><ColumnListItem><Text text="{parts: ['inv>from', 'inv>to'], formatter: '.inv.step'}"/>
+				<VBox renderType="Bare"><Text text="{= ${inv>reason} || '–' }"/><Text class="nxMuted" visible="{= !!${inv>dataCarrier} }" text="{i18n>inv.dataCarrier}: {path: 'inv>dataCarrier', formatter: '.inv.carrier'}{= ${inv>dataProof} ? ', ' + ${inv>dataProof} : '' }"/></VBox>
+				<Text text="{path: 'inv>at', formatter: '.formatter.dateTime'}"/><Text text="{inv>by}"/></ColumnListItem></items>
+		</Table>
+	</VBox>
+</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

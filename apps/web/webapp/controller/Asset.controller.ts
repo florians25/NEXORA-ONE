@@ -10,12 +10,18 @@ import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import type Event from "sap/ui/base/Event";
+import type Control from "sap/ui/core/Control";
 import type Context from "sap/ui/model/odata/v4/Context";
 import type { ODataContextBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataContextBinding";
 import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
+import inventoryFormatter from "../model/inventoryFormatter";
+import { quantity, toInput } from "../model/supplyFormatter";
 import repairFormatter from "../model/repairFormatter";
 import itsmFormatter from "../model/itsmFormatter";
 import { request } from "../service/Api";
+import { INV, openHandover, openStatus, sendStatus, type HandoverItem } from "../service/InventoryDialogs";
+import { etag } from "../service/SupplyDialogs";
+import { openRecord } from "./RecordDialog";
 import MaintenanceDialogs from "../service/MaintenanceDialogs";
 import type { MapEdge, MapNode } from "../control/ServiceMap";
 import AssetBase, { emptyAsset } from "./AssetBase";
@@ -23,6 +29,7 @@ import { itsmRows } from "../service/itsmTools";
 import { RecordExtras } from "../service/recordExtras";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
 
+interface InventoryItem extends HandoverItem { partnerId: string; contactId: string | null; status: string; specKeys: string[]; specs: Record<string, string> }
 interface RawNode { id: string; name: string; type: string; status: string; depth: number }
 
 /**
@@ -32,12 +39,14 @@ export default class Asset extends AssetBase {
 	private custom: RecordExtras | undefined;
 	rf = repairFormatter;
 	itm = itsmFormatter;
+	inv = inventoryFormatter;
 	private assetId: string;
 
 	onInit() {
 		this.setJson("ui", { found: true });
 		this.setJson("ci", emptyAsset());
 		this.setJson("impact", { value: [] });
+		this.setJson("inv", {});
 		this.setJson("itsm", { rows: [] });
 		this.setJson("map", { nodes: [], edges: [], rows: [], show: "map" });
 		this.setJson("relation", { Kind: "depends_on", TargetID: "", targets: [] });
@@ -53,7 +62,7 @@ export default class Asset extends AssetBase {
 	private async addPermittedSections() {
 		const page = this.byId("page") as ObjectPageLayout;
 		const load = async (name: string) => await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection;
-		if (this.may("ci.internal")) page.insertSection(await load("AssetInternal"), 1);
+		if (this.may("ci.internal")) { page.insertSection(await load("AssetInternal"), 1); page.insertSection(await load("AssetInventory"), 1); }
 		if (this.may("ticket.read")) page.addSection(await load("AssetTickets"));
 		if (this.mayService()) { this.setJson("svc", {}); page.addSection(await load("AssetRepairs")); }
 		if (this.may("ci.internal")) page.addSection(await load("AssetItsm"));
@@ -66,6 +75,7 @@ export default class Asset extends AssetBase {
 		this.assetId = id;
 		this.json("ui").setProperty("/found", /^[0-9a-f-]{36}$/i.test(id));
 		this.json("impact").setData({ value: [] });
+		if (this.json("inv").getProperty("/id") !== id) this.json("inv").setData({});
 		if (!this.json("ui").getProperty("/found")) return;
 		const path = `/ConfigurationItems(${id})`;
 		if (this.context()?.getPath() === path) this.context().refresh();
@@ -84,7 +94,43 @@ export default class Asset extends AssetBase {
 		void this.loadService();
 		void loadDocumentSection(this, "asset", id, () => (this.context()?.getProperty("PartnerID") as string | undefined) ?? null);
 		if (this.may("ci.internal")) void this.loadItsm();
+		void this.loadInventory();
 	}
+	// ── Inventar: technische Daten, Zustand, Besitzer ──
+	owned(ownership: string | null, until: string | null) { return ownership ? [this.text(`inv.own.${ownership}`), until && this.text("inv.untilDay", [this.formatter.day(until)])].filter(Boolean).join(" ") : ""; }
+	valueText(value: string | null | undefined) { return value ?? "–"; }
+	private async loadInventory() {
+		if (!this.may("ci.internal") || this.session().external) return;
+		const id = this.assetId;
+		try {
+			const d = await request<InventoryItem & { value: string | null; valueVisible: boolean }>("GET", `${INV}/items/${id}`);
+			if (id !== this.assetId) return;
+			const shown = d.value === null ? null : `${quantity(d.value)} €${d.valueVisible ? ` (${this.text("inv.released")})` : ""}`;
+			this.json("inv").setData({ ...d, value: shown, specRows: d.specKeys.filter((key) => d.specs[key]).map((key) => ({ key, value: d.specs[key] })) });
+		} catch (e) { if ((e as { status?: number }).status !== 404) this.showError(e); }
+	}
+	private async inventoryChanged(done: Promise<boolean>) {
+		if (!(await done)) return;
+		MessageToast.show(this.text("saved"));
+		this.context().refresh();
+		await this.loadInventory();
+	}
+	private item() { return this.json("inv").getData() as InventoryItem; }
+	onIssue() { const d = this.item(); void this.inventoryChanged(openHandover(this, "issue", { partnerId: d.partnerId }, [d])); }
+	onReturn() { const d = this.item(); void this.inventoryChanged(openHandover(this, "return", { partnerId: d.partnerId, contactId: d.contactId! }, [d])); }
+	onChangeStatus() { const d = this.item(); void this.inventoryChanged(openStatus(this, d.status, (change) => sendStatus(d.id, d.version, change))); }
+	onEditSpecs() {
+		const d = this.item();
+		void this.inventoryChanged(openRecord(this, {
+			title: this.text("inv.specs"), data: Object.fromEntries(d.specKeys.map((k) => [`specs/${k}`, d.specs[k] ?? ""]).map(([k, v]) => [k.slice(6), v])),
+			fields: d.specKeys.map((name) => ({ name, label: `inv.spec.${name}`, maxLength: 200 })),
+			save: (v) => request("PUT", `${INV}/items/${d.id}/specs`, { specs: Object.fromEntries(d.specKeys.map((k) => [k, v[k]])) }, etag(d.version))
+		}));
+	}
+	private pdf(source: Control, key: string) { window.open(`${INV}/protocols/${source.getBindingContext("inv")!.getProperty(key) as string}/pdf`, "_blank", "noopener"); }
+	onProtocol(event: Event) { this.pdf(event.getSource() as Control, "issueId"); }
+	onReturnProtocol(event: Event) { this.pdf(event.getSource() as Control, "returnId"); }
+	onHolder(event: Event) { this.router().navTo("inventoryPerson", { id: (event.getSource() as Control).getBindingContext("inv")!.getProperty("contactId") as string }); }
 	// ── Reparaturen und Wartung ──
 	private async loadService() {
 		if (!this.mayService()) return;
@@ -146,11 +192,11 @@ export default class Asset extends AssetBase {
 	async onEdit() {
 		if (!this.may("ci.write") || !this.json("ui").getProperty("/found")) return;
 		let data: Record<string, unknown> | undefined;
-		if (!(await this.run(async () => { data = await request<Record<string, unknown>>("GET", `/odata/v4/ConfigurationItems(${this.assetId})`); }))) return;
+		if (!(await this.run(async () => { data = await request<Record<string, unknown>>("GET", `/odata/v4/ConfigurationItems(${this.assetId})`, undefined, { Accept: "application/json;IEEE754Compatible=true" }); }))) return;
 		for (const key of Object.keys(data!)) data![key] ??= "";
-		await this.openAssetForm(data!);
+		await this.openAssetForm({ ...data!, PurchaseValue: toInput(data!.PurchaseValue as string, 2) });
 	}
-	protected assetSaved() { this.context().refresh(); }
+	protected assetSaved() { this.context().refresh(); void this.loadInventory(); }
 
 	// ── Beziehungen ──
 	async onAddRelation() {

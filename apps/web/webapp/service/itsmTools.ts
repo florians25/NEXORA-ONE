@@ -54,7 +54,7 @@ export const searchTickets = (owner: BaseController, filter: { partnerId?: strin
 };
 const query = (q: string, more: Record<string, string>) => new URLSearchParams({ $top: "50", ...more, ...(q ? { $search: q } : {}) }).toString();
 export const searchItems = (owner: BaseController, partnerId?: string) => async (q: string): Promise<Choice[]> =>
-	(await request<Rows<{ ID: string; Name: string; Number: string; Type: string; Partner: { Name: string } }>>("GET", `${O}/ConfigurationItems?${query(q, { $select: "ID,Name,Number,Type", $expand: "Partner($select=Name)", $filter: ["Status ne 'retired'", partnerId && `PartnerID eq ${partnerId}`].filter(Boolean).join(" and ") })}`))
+	(await request<Rows<{ ID: string; Name: string; Number: string; Type: string; Partner: { Name: string } }>>("GET", `${O}/ConfigurationItems?${query(q, { $select: "ID,Name,Number,Type", $expand: "Partner($select=Name)", $filter: ["Present eq true", partnerId && `PartnerID eq ${partnerId}`].filter(Boolean).join(" and ") })}`))
 		.value.map((i) => ({ id: i.ID, title: i.Name, description: `${i.Number} · ${i.Partner.Name}`, info: owner.text(`ciType.${i.Type}`) }));
 /** Problems, Changes oder Major Incidents, die noch laufen */
 export const searchProcesses = (owner: BaseController, set: "Problems" | "Changes" | "MajorIncidents") => async (q: string): Promise<Choice[]> =>

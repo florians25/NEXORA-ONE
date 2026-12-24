@@ -222,6 +222,17 @@
         <Property Name="ExpiresOn" Type="Edm.Date"/>
         <Property Name="Notes" Type="Edm.String" Nullable="false" MaxLength="5000"/>
         <Property Name="SecretReference" Type="Edm.String" Nullable="false" MaxLength="300"/>
+        <Property Name="Present" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Room" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="Ownership" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="OwnershipUntil" Type="Edm.Date"/>
+        <Property Name="PurchasedOn" Type="Edm.Date"/>
+        <Property Name="ReplaceOn" Type="Edm.Date"/>
+        <Property Name="PurchaseValue" Type="Edm.Decimal" Precision="15" Scale="2"/>
+        <Property Name="ValueVisible" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Supplier" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="ReceiptReference" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="StewardID" Type="Edm.Guid"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
@@ -1807,6 +1818,22 @@
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
       </EntityType>
+      <EntityType Name="InventoryCount">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Number" Type="Edm.String" MaxLength="20"/>
+        <Property Name="PartnerID" Type="Edm.Guid"/>
+        <Property Name="PartnerName" Type="Edm.String" MaxLength="200"/>
+        <Property Name="SiteName" Type="Edm.String" MaxLength="200"/>
+        <Property Name="Note" Type="Edm.String" MaxLength="2000"/>
+        <Property Name="Status" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Total" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Counted" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="Deviations" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="CreatedByName" Type="Edm.String" MaxLength="200"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="ClosedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+      </EntityType>
       <EntityContainer Name="Container">
         <EntitySet Name="BusinessPartners" EntityType="nexora.BusinessPartner"><NavigationPropertyBinding Path="Sites" Target="Sites"/><NavigationPropertyBinding Path="Contacts" Target="Contacts"/><NavigationPropertyBinding Path="Tickets" Target="Tickets"/><NavigationPropertyBinding Path="ServiceOrders" Target="ServiceOrders"/><NavigationPropertyBinding Path="Projects" Target="Projects"/><NavigationPropertyBinding Path="SalesDocuments" Target="SalesDocuments"/><NavigationPropertyBinding Path="Opportunities" Target="Opportunities"/><NavigationPropertyBinding Path="Activities" Target="Activities"/><NavigationPropertyBinding Path="Segments" Target="PartnerSegments"/><NavigationPropertyBinding Path="Contracts" Target="Contracts"/><NavigationPropertyBinding Path="ConfigurationItems" Target="ConfigurationItems"/><NavigationPropertyBinding Path="PaymentTerm" Target="PaymentTerms"/></EntitySet>
         <EntitySet Name="Sites" EntityType="nexora.Site"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/></EntitySet>
@@ -1912,6 +1939,7 @@
         <EntitySet Name="SpareParts" EntityType="nexora.SparePart"></EntitySet>
         <EntitySet Name="MaintenanceOrders" EntityType="nexora.MaintenanceOrder"></EntitySet>
         <EntitySet Name="RepairFaultCodes" EntityType="nexora.RepairFaultCode"></EntitySet>
+        <EntitySet Name="InventoryCounts" EntityType="nexora.InventoryCount"></EntitySet>
       </EntityContainer>
       <Annotations Target="nexora.BusinessPartner/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.BusinessPartner/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -1985,6 +2013,7 @@
       <Annotations Target="nexora.ConfigurationItem/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ConfigurationItem/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ConfigurationItem/PartnerID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ConfigurationItem/Present"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ConfigurationItem/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ConfigurationItem/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.CiRelation/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2501,6 +2530,7 @@
       <Annotations Target="nexora.RepairFaultCode/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.RepairFaultCode/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.RepairFaultCode/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.InventoryCount/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
     </Schema>
   </edmx:DataServices>
 </edmx:Edmx>

@@ -52,7 +52,7 @@
 							<tnt:NavigationListItem key="quality" text="{i18n>itm.quality}"/>
 						</tnt:NavigationListItem>
 						<tnt:NavigationListItem key="status" text="{i18n>itm.statusPage}" icon="sap-icon://status-in-process" visible="{= !!${session>/can/partner_read} }"/>
-						<tnt:NavigationListItem key="assets" text="{i18n>assets}" icon="sap-icon://it-host" visible="{= !!${session>/can/ci_read} }"/>
+						<tnt:NavigationListItem key="assets" text="{i18n>inv.nav}" icon="sap-icon://it-host" visible="{= !!${session>/can/ci_read} }"/>
 						<tnt:NavigationListItem key="knowledge" text="{i18n>kb.nav}" icon="sap-icon://education" visible="{= !!${session>/can/knowledge_read} }"/>
 						<tnt:NavigationListItem key="catalog" text="{i18n>cat.nav}" icon="sap-icon://cart" visible="{= !!${session>/can/catalog_read} }"/>
 					</tnt:NavigationListGroup>

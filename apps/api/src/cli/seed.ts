@@ -1,6 +1,7 @@
 import { pathToFileURL } from "node:url";
 import { loadStorage, type StorageConfig } from "../config.ts";
 import { hashPassword } from "../crypto.ts";
+import { seedInventory } from "./seed-inventory.ts";
 import { seedItsm } from "./seed-itsm.ts";
 import { seedWorkflow } from "./seed-workflow.ts";
 import { seedKnowledge } from "./seed-knowledge.ts";
@@ -96,6 +97,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string, storage
   await seedSupply(db, principals.nord, principals.technician, ids, create);
   await seedSales(db, principals.nord, ids, create);
   await seedRepair(db, principals.nord, principals.technician, ids, create);
+  await seedInventory(db, principals.nord, ids, create);
   if (storage) await seedDocuments(db, principals.nord, ids, storage);
   await seedProjects(db, principals.nord, principals.technician, ids, create);
   await seedControlling(db, principals.nord, create);

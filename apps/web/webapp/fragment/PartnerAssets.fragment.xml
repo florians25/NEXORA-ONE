@@ -1,8 +1,8 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
 	<!-- Nur mit dem Recht ci.read laden -->
-	<uxap:ObjectPageSection id="partnerAssets" titleUppercase="false" title="{i18n>assets}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<uxap:ObjectPageSection id="partnerAssets" titleUppercase="false" title="{i18n>inv.nav}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 		<Table id="assetTable" autoPopinMode="true" noDataText="{i18n>noAssets}" growing="true" growingThreshold="10" items="{path: 'ConfigurationItems', parameters: {$$ownRequest: true, $orderby: 'Name'}, templateShareable: false}">
-			<headerToolbar><Toolbar><Title text="{i18n>assets}" level="H3"/></Toolbar></headerToolbar>
+			<headerToolbar><Toolbar><Title text="{i18n>assets}" level="H3"/><ToolbarSpacer/><Button id="openInventory" text="{i18n>inv.open}" type="Transparent" press=".onOpenInventory" visible="{= !!${session>/can/ci_internal} }"/></Toolbar></headerToolbar>
 			<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>assetType}"/></Column><Column importance="Medium"><Text text="{i18n>status}"/></Column><Column importance="Low"><Text text="{i18n>expiresOn}"/></Column><Column importance="Low"><Text text="{i18n>warrantyUntil}"/></Column></columns>
 			<items><ColumnListItem type="Navigation" press=".onOpenAsset">
 				<ObjectIdentifier title="{Name}" text="{Number}"/>

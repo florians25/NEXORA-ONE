@@ -27,7 +27,7 @@ export default class RepairDialogs {
 		if (!id) return { ciId: [NONE], contactId: [NONE], siteId: [NONE], contractId: [NONE] };
 		const own = encodeURIComponent(`PartnerID eq ${id}`);
 		const [ciId, contactId, siteId, contractId] = await Promise.all([
-			this.may("ci.read") ? this.pick(`ConfigurationItems?$select=ID,Name,SerialNumber&$filter=${encodeURIComponent(`PartnerID eq ${id} and Status ne 'retired'`)}&$orderby=Name&$top=500`, (r) => [r.Name, r.SerialNumber].filter(Boolean).join(" · ")) : [NONE],
+			this.may("ci.read") ? this.pick(`ConfigurationItems?$select=ID,Name,SerialNumber&$filter=${encodeURIComponent(`PartnerID eq ${id} and Present eq true`)}&$orderby=Name&$top=500`, (r) => [r.Name, r.SerialNumber].filter(Boolean).join(" · ")) : [NONE],
 			this.pick(`BusinessPartners(${id})/Contacts?$select=ID,FirstName,LastName`, (r) => [r.FirstName, r.LastName].filter(Boolean).join(" ")), this.pick(`BusinessPartners(${id})/Sites?$select=ID,Name,City`, (r) => [r.Name, r.City].filter(Boolean).join(", ")),
 			this.may("contract.read") ? this.pick(`Contracts?$select=ID,Number,Title&$filter=${own}`, (r) => `${r.Number} · ${r.Title}`) : [NONE]
 		]);

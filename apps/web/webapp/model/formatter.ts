@@ -86,7 +86,7 @@ export default {
 	ciType(this: Controller, type: string | null) { return type ? lookup(this, "ciType.", type) : ""; },
 	ciKind(this: Controller, kind: string | null) { return kind ? lookup(this, "kind.", kind) : ""; },
 	ciKindReverse(this: Controller, kind: string | null) { return kind ? lookup(this, "kindReverse.", kind) : ""; },
-	ciState(status: string | null) { return status === "active" ? ValueState.Success : status === "in_repair" ? ValueState.Warning : ValueState.None; },
+	ciState(status: string | null) { return status === "active" ? ValueState.Success : status === "in_repair" ? ValueState.Warning : status === "lost" ? ValueState.Error : status === "stock" ? ValueState.Information : ValueState.None; },
 	criticality(this: Controller, value: number | null) { return value ? lookup(this, "criticality.", String(value)) : ""; },
 	day,
 	fullName: (first: string, last: string) => [first, last].filter(Boolean).join(" "),

@@ -27,7 +27,7 @@ export async function itemRoutes(app: FastifyInstance, { db }: { db: Database })
     const p = internalOnly(requirePrincipal(req)), id = idOf(req);
     return db.asPrincipal(p, async (c) => {
       const item = (await c.query(
-        `SELECT i.id, i.version, i.type, i.status, i.specs, u.display_name AS steward FROM configuration_item i LEFT JOIN app_user u ON u.id = i.steward_id WHERE i.id = $1`, [id])).rows[0];
+        `SELECT i.id, i.version, i.number, i.name, i.type, i.status, i.present, i.serial_number AS serial, i.partner_id AS "partnerId", i.contact_id AS "contactId", i.specs, i.purchase_value::text AS value, i.value_visible AS "valueVisible", u.display_name AS steward FROM configuration_item i LEFT JOIN app_user u ON u.id = i.steward_id WHERE i.id = $1`, [id])).rows[0];
       if (!item) throw new AppError(404, "NOT_FOUND");
       return {
         ...item, specKeys: CI_SPECS[item.type as keyof typeof CI_SPECS],

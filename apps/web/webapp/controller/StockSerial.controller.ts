@@ -42,7 +42,7 @@ export default class StockSerial extends SupplyBase {
 	async onLinkAsset() {
 		const s = this.doc<Serial>();
 		let assets: { key: string; text: string }[] = [];
-		if (!(await this.run(async () => { assets = (await request<List>("GET", `${O}/ConfigurationItems?$select=ID,Number,Name&$top=500&$orderby=Name&$filter=${encodeURIComponent(`PartnerID eq ${s.partnerId} and Status ne 'retired'`)}`)).value.map((a) => ({ key: a.ID as string, text: `${a.Name as string} · ${a.Number as string}` })); }))) return;
+		if (!(await this.run(async () => { assets = (await request<List>("GET", `${O}/ConfigurationItems?$select=ID,Number,Name&$top=500&$orderby=Name&$filter=${encodeURIComponent(`PartnerID eq ${s.partnerId} and Present eq true`)}`)).value.map((a) => ({ key: a.ID as string, text: `${a.Name as string} · ${a.Number as string}` })); }))) return;
 		await this.after(openRecord(this, { title: this.text("pur.asset.link"), data: { ciId: assets[0]?.key ?? "" }, fields: [{ name: "ciId", label: "pur.asset", type: "select", required: true, options: assets }], save: (v) => { if (!v.ciId) throw this.supply.invalid("ciId"); return request("POST", `${R}/stock/serials/${s.id}/asset`, { ciId: v.ciId }); } }));
 	}
 }

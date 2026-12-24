@@ -1,17 +1,19 @@
 import type Dialog from "sap/m/Dialog";
 import MessageToast from "sap/m/MessageToast";
 import { request } from "../service/Api";
+import { toDecimal } from "../model/supplyFormatter";
 import { berlinDay } from "../service/dates";
 import BaseController from "./BaseController";
 
 interface CiTemplate { ID: string; Type: string; Manufacturer: string; Model: string; Criticality: number; WarrantyMonths: number | null; Notes: string }
-const FIELDS = ["Name", "Type", "Status", "Manufacturer", "Model", "SerialNumber", "InventoryNumber"] as const;
-const OPTIONAL = ["SiteID", "ContactID", "WarrantyUntil", "ExpiresOn"] as const;
-const INTERNAL = ["Notes", "SecretReference"] as const;
+const FIELDS = ["Name", "Type", "Manufacturer", "Model", "SerialNumber", "InventoryNumber", "Room", "Ownership"] as const;
+const OPTIONAL = ["SiteID", "ContactID", "WarrantyUntil", "ExpiresOn", "PurchasedOn", "ReplaceOn"] as const;
+const INTERNAL = ["Notes", "SecretReference", "Supplier", "ReceiptReference", "ValueVisible"] as const;
 
 export const emptyAsset = (): Record<string, unknown> => ({
 	PartnerID: "", Name: "", Type: "workstation", Status: "active", Criticality: "2", Manufacturer: "", Model: "", SerialNumber: "", InventoryNumber: "",
-	SiteID: "", ContactID: "", WarrantyUntil: "", ExpiresOn: "", Notes: "", SecretReference: "", sites: [], contacts: [], duplicate: "", templates: [], templateId: ""
+	SiteID: "", ContactID: "", WarrantyUntil: "", ExpiresOn: "", Notes: "", SecretReference: "",
+	Room: "", Ownership: "customer", OwnershipUntil: "", PurchasedOn: "", ReplaceOn: "", PurchaseValue: "", ValueVisible: false, Supplier: "", ReceiptReference: "", StewardID: "", stewards: [], sites: [], contacts: [], duplicate: "", templates: [], templateId: ""
 });
 
 /**
@@ -22,6 +24,10 @@ export default class AssetBase extends BaseController {
 	protected async openAssetForm(data: Record<string, unknown>) {
 		this.json("ci").setData({ ...emptyAsset(), ...data, Criticality: String(data.Criticality ?? 2) });
 		if (data.PartnerID) await this.run(() => this.loadChoices(data.PartnerID as string));
+		if (this.session().permissions.includes("ci.internal")) await this.run(async () => {
+			const { value } = await request<{ value: { ID: string; DisplayName: string }[] }>("GET", "/odata/v4/Agents?$select=ID,DisplayName&$filter=Active eq true&$orderby=DisplayName");
+			this.json("ci").setProperty("/stewards", [{ key: "", text: "–" }, ...value.map((a) => ({ key: a.ID, text: a.DisplayName }))]);
+		});
 		if (!data.ID && this.session().permissions.includes("ci.internal")) await this.run(async () => {
 			const { value } = await request<{ value: object[] }>("GET", "/odata/v4/CiTemplates?$filter=Active eq true&$orderby=Name");
 			this.json("ci").setProperty("/templates", value.length ? [{ ID: "", Name: "–" }, ...value] : []);
@@ -68,7 +74,10 @@ export default class AssetBase extends BaseController {
 		const body: Record<string, unknown> = { Criticality: Number(data.Criticality) };
 		for (const key of [...FIELDS, ...(internal ? INTERNAL : [])]) body[key] = data[key];
 		for (const key of OPTIONAL) body[key] = data[key] || null;
-		if (!data.ID) body.PartnerID = data.PartnerID || null;
+		body.OwnershipUntil = data.Ownership === "customer" ? null : data.OwnershipUntil || null;
+		if (internal) Object.assign(body, { StewardID: data.StewardID || null, PurchaseValue: toDecimal(data.PurchaseValue) || null });
+		// Den Zustand ändert später nur der eigene Vorgang, weil er begründet und festgehalten wird
+		if (!data.ID) Object.assign(body, { PartnerID: data.PartnerID || null, Status: data.Status });
 		const dialog = this.byId("assetDialog") as Dialog;
 		let id = "";
 		const saved = await this.run(async () => {

@@ -7,12 +7,19 @@
 				<HBox renderType="Bare" wrap="Wrap" class="porHead">
 					<Title text="{m>/Name}" level="H1" titleStyle="H2" wrapping="true"/>
 					<Button id="report" text="{i18n>por.reportDevice}" icon="sap-icon://add-document" type="Emphasized" press=".onReport" visible="{= !!${session>/can/ticket_create} }"/>
+					<Button id="reportChange" text="{i18n>por.inv.report}" press=".onChange" visible="{= !!${session>/can/ticket_create} }"/>
 				</HBox>
 				<VBox renderType="Bare" class="porCard porStack">
 					<Title id="factsTitle" text="{i18n>por.details}" level="H2" titleStyle="H4"/>
 					<HBox renderType="Bare" wrap="Wrap" class="porFactsRow" items="{path: 'm>/facts', templateShareable: false}"><VBox renderType="Bare"><Text text="{m>label}" class="porMuted"/><Text text="{m>value}"/></VBox></HBox>
 				</VBox>
+				<VBox renderType="Bare" class="porCard porStack" visible="{= ${m>/specs}.length > 0 }">
+					<Title text="{i18n>por.inv.specs}" level="H2" titleStyle="H4"/>
+					<HBox renderType="Bare" wrap="Wrap" class="porFactsRow" items="{path: 'm>/specs', templateShareable: false}"><VBox renderType="Bare"><Text text="{m>label}" class="porMuted"/><Text text="{m>value}"/></VBox></HBox>
+				</VBox>
 				<VBox renderType="Bare" class="porGrid">
+					<VBox renderType="Bare" class="porCard" visible="{= ${m>/protocols}.length > 0 }"><Title id="protocolsTitle" text="{i18n>por.inv.protocols}" level="H2" titleStyle="H4" wrapping="true"/>
+						<List id="protocols" items="{path: 'm>/protocols', templateShareable: false}" ariaLabelledBy="protocolsTitle" showSeparators="Inner"><CustomListItem type="Active" press=".onProtocol"><VBox renderType="Bare" class="porRow"><Text text="{m>title}" class="porStrong"/><Text text="{path: 'm>at', formatter: '.fmt.day'} · {m>number} (PDF)" class="porMuted"/></VBox></CustomListItem></List></VBox>
 					<VBox renderType="Bare" class="porCard"><Title id="ticketsTitle" text="{i18n>por.deviceTickets}" level="H2" titleStyle="H4" wrapping="true"/>
 						<List id="deviceTickets" items="{path: 'm>/tickets', templateShareable: false}" ariaLabelledBy="ticketsTitle" noDataText="{i18n>por.noTickets}" showSeparators="Inner"><CustomListItem type="Navigation" press=".onTicket"><VBox renderType="Bare" class="porRowText"><Text text="{m>Title}" class="porStrong"/><HBox renderType="Bare" wrap="Wrap" class="porMeta"><ObjectStatus text="{parts: ['m>Status', 'm>WaitReason'], formatter: '.fmt.status'}" state="{parts: ['m>Status', 'm>WaitReason'], formatter: '.fmt.statusState'}" inverted="true"/><Text text="{m>Number}" class="porMuted"/></HBox></VBox></CustomListItem></List></VBox>
 					<VBox renderType="Bare" class="porCard" visible="{= ${m>/linked}.length > 0 }"><Title id="linkedTitle" text="{i18n>por.linkedDevices}" level="H2" titleStyle="H4" wrapping="true"/>

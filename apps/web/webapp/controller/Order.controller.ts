@@ -101,7 +101,7 @@ export default class Order extends OrderBase {
 	}
 	private async loadPickers(order: OrderData) {
 		try {
-			const [templates, assets] = await Promise.all([this.pickList("ChecklistTemplates"), this.may("ci.read") ? this.pickList("ConfigurationItems", "Name", `PartnerID eq ${order.PartnerID} and Status ne 'retired'`) : []]);
+			const [templates, assets] = await Promise.all([this.pickList("ChecklistTemplates"), this.may("ci.read") ? this.pickList("ConfigurationItems", "Name", `PartnerID eq ${order.PartnerID} and Present eq true`) : []]);
 			this.patchModel("add", { templates, assets: assets.filter((a) => !order.Assets?.some((x) => x.CiID === a.key)) });
 		} catch (e) { this.showError(e); }
 	}

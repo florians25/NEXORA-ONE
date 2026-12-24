@@ -3,9 +3,12 @@
 		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
 		<uxap:headerTitle>
 			<uxap:ObjectPageDynamicHeaderTitle>
-				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>assets}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>inv.nav}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 				<uxap:heading><Title id="title" text="{Name}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/ci_write} }"/><Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel" visible="{= !!${session>/can/ci_internal} }"/></uxap:actions>
+				<uxap:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/ci_write} }"/>
+					<Button id="issue" text="{i18n>inv.issue}" press=".onIssue" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/present} &amp;&amp; !${inv>/contactId} &amp;&amp; ${inv>/status} !== 'in_repair' }"/>
+					<Button id="return" text="{i18n>inv.return}" press=".onReturn" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/contactId} }"/>
+					<Button id="changeStatus" text="{i18n>inv.changeStatus}" press=".onChangeStatus" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/id} }"/><Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel" visible="{= !!${session>/can/ci_internal} }"/></uxap:actions>
 			</uxap:ObjectPageDynamicHeaderTitle>
 		</uxap:headerTitle>
 		<uxap:headerContent>
@@ -22,6 +25,7 @@
 					<Label text="{i18n>assetType}"/><Text text="{path: 'Type', formatter: '.formatter.ciType'}"/>
 					<Label text="{i18n>criticality}"/><Text text="{path: 'Criticality', targetType: 'any', formatter: '.formatter.criticality'}"/>
 					<Label text="{i18n>site}"/><Text text="{Site/Name}"/>
+					<Label text="{i18n>inv.room}"/><Text text="{Room}"/>
 					<Label text="{i18n>contact}"/><Text text="{Contact/FirstName} {Contact/LastName}"/>
 					<core:Title text="{i18n>hardware}"/>
 					<Label text="{i18n>manufacturer}"/><Text text="{Manufacturer}"/>
@@ -29,6 +33,9 @@
 					<Label text="{i18n>serialNumber}"/><Text text="{SerialNumber}"/>
 					<Label text="{i18n>inventoryNumber}"/><Text text="{InventoryNumber}"/>
 					<core:Title text="{i18n>validity}"/>
+					<Label text="{i18n>inv.ownership}"/><Text text="{parts: [{path: 'Ownership'}, {path: 'OwnershipUntil', targetType: 'any'}], formatter: '.owned'}"/>
+					<Label text="{i18n>inv.purchasedOn}"/><Text text="{path: 'PurchasedOn', targetType: 'any', formatter: '.formatter.day'}"/>
+					<Label text="{i18n>inv.replaceOn}"/><Text text="{path: 'ReplaceOn', targetType: 'any', formatter: '.formatter.day'}"/>
 					<Label text="{i18n>warrantyUntil}"/><Text text="{path: 'WarrantyUntil', targetType: 'any', formatter: '.formatter.day'}"/>
 					<Label text="{i18n>expiresOn}"/><Text text="{path: 'ExpiresOn', targetType: 'any', formatter: '.formatter.day'}"/>
 				</form:SimpleForm>

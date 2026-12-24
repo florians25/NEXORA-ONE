@@ -1,0 +1,40 @@
+<mvc:View controllerName="nexora.web.controller.InventoryCounts" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:breadcrumbs><Breadcrumbs><Link text="{i18n>inv.nav}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+				<f:heading><Title text="{i18n>inv.counts}" level="H1"/></f:heading>
+				<f:actions><Button id="create" text="{i18n>inv.startCount}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/ci_write} }"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>inv.noCounts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/InventoryCounts', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>inv.counts} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" app:key="number"><Text text="{i18n>number}"/></Column>
+					<Column importance="High" app:key="partner"><Text text="{i18n>partner}"/></Column>
+					<Column importance="Medium" width="11rem" app:key="progress"><Text text="{i18n>inv.checked}"/></Column>
+					<Column importance="Medium" width="9rem" hAlign="End" app:key="deviations"><Text text="{i18n>inv.deviations}"/></Column>
+					<Column importance="High" width="9rem" app:key="status"><Text text="{i18n>status}"/></Column>
+					<Column importance="Low" app:key="by"><Text text="{i18n>pur.by}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<ObjectIdentifier title="{Number}" text="{path: 'CreatedAt', targetType: 'any', formatter: '.formatter.dateTime'}"/>
+						<ObjectIdentifier title="{PartnerName}" text="{= ${SiteName} || ${i18n>inv.allSites} }"/>
+						<ProgressIndicator percentValue="{= ${path: 'Total', targetType: 'any'} > 0 ? 100 * ${path: 'Counted', targetType: 'any'} / ${path: 'Total', targetType: 'any'} : 0 }" displayValue="{Counted} / {Total}" ariaLabelledBy="tableTitle" width="100%"/>
+						<ObjectNumber number="{Deviations}" state="{= ${path: 'Deviations', targetType: 'any'} > 0 ? 'Warning' : 'None' }" emphasized="false"/>
+						<ObjectStatus text="{path: 'Status', formatter: '.inv.countStatus'}" state="{path: 'Status', formatter: '.inv.countState'}"/>
+						<Text text="{CreatedByName}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>
