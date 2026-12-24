@@ -3,7 +3,8 @@ import { add, addDays, compare, dueOccurrence, isMeasurement, isQuantity, MAINTE
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
-import type { Job } from "../communication/jobs.ts";
+import type { Job, JobContext } from "../communication/jobs.ts";
+import { notifyDecision } from "../communication/notices.ts";
 import { nextNumber } from "../fields.ts";
 import { applyTemplate } from "../orders.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
@@ -83,7 +84,7 @@ export async function escalateMaintenance(c: Client, p: Principal) {
   }
 }
 /** Hinweis an eine Person oder, wenn niemand zuständig ist, an alle mit dem Recht. */
-export async function notifyStaff(c: Client, tenantId: string, userId: string | null, permission: string, event: "maintenance_overdue" | "repair_decision", key: string, data: { number: string; title: string; route: string; [more: string]: unknown }) {
+export async function notifyStaff(c: Client, tenantId: string, userId: string | null, permission: string, event: "maintenance_overdue", key: string, data: { number: string; title: string; route: string; [more: string]: unknown }) {
   await c.query(
     `INSERT INTO notification (tenant_id, user_id, event, event_key, data)
      SELECT DISTINCT m.tenant_id, m.user_id, $4, $5, $6::jsonb FROM membership m WHERE m.tenant_id = $1 AND m.active AND m.partner_id IS NULL
@@ -98,9 +99,12 @@ export async function onMaintenanceRun(c: Client, job: Job) {
   await generateMaintenance(c, p, true);
   await escalateMaintenance(c, p);
 }
-export async function onRepairDecision(c: Client, job: Job) {
-  const o = (await c.query("SELECT o.id, o.number, o.device_name, o.assignee_id, b.name AS partner FROM repair_order o JOIN business_partner b ON b.id = o.partner_id WHERE o.id = $1", [job.ref_id])).rows[0];
-  if (o) await notifyStaff(c, job.tenant_id, o.assignee_id, "repair.release", "repair_decision", job.kind + ":" + job.id, { number: o.number, title: o.device_name, partner: o.partner, accepted: job.payload.accepted === true, subject: job.payload.subject, route: `workshop/repairs/${o.id}` });
+export async function onRepairDecision(c: Client, job: Job, { config }: JobContext) {
+  const o = (await c.query("SELECT o.id, o.partner_id, o.number, o.device_name, o.assignee_id, b.name AS partner FROM repair_order o JOIN business_partner b ON b.id = o.partner_id WHERE o.id = $1", [job.ref_id])).rows[0];
+  if (o) await notifyDecision(c, config, {
+    tenantId: job.tenant_id, partnerId: o.partner_id, event: "repair_decision", key: job.kind + ":" + job.id, subject: job.payload.subject as "estimate" | "erasure", accepted: job.payload.accepted === true, ownerId: o.assignee_id, permission: "repair.release",
+    number: o.number, title: o.device_name, partner: o.partner, route: `workshop/repairs/${o.id}`,
+  });
 }
 
 interface Measurement { title: string; unit?: string; value: string; min?: string | null; max?: string | null }

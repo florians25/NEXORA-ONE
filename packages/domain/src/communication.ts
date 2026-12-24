@@ -2,7 +2,7 @@ import type { Issue } from "./validation.ts";
 
 // ── Ereignisse und Vorgaben ──
 
-export interface NotificationEvent { key: string; /** Kunden erhalten dieses Ereignis ebenfalls */ external: boolean; app: boolean; email: boolean; /** E-Mail überhaupt möglich */ mailable: boolean }
+export interface NotificationEvent { key: string; /** Kunden erhalten dieses Ereignis ebenfalls */ external: boolean; app: boolean; email: boolean; /** E-Mail überhaupt möglich */ mailable: boolean; /** nur für Kunden, das Team erhält es nie */ customerOnly?: true }
 /** Einzige Quelle für Ereignisse und Vorgaben; Benutzer können je Ereignis abweichen. */
 export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "ticket_created", external: true, app: true, email: true, mailable: true },
@@ -18,9 +18,9 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "itsm_alert", external: false, app: true, email: false, mailable: false },
   { key: "itsm_expiry", external: false, app: true, email: false, mailable: false },
   { key: "itsm_status", external: true, app: true, email: false, mailable: false },
-  { key: "sales_decision", external: false, app: true, email: false, mailable: false },
+  { key: "sales_decision", external: false, app: true, email: true, mailable: true },
   { key: "sales_followup", external: false, app: true, email: false, mailable: false },
-  { key: "repair_decision", external: false, app: true, email: false, mailable: false },
+  { key: "repair_decision", external: false, app: true, email: true, mailable: true },
   { key: "maintenance_overdue", external: false, app: true, email: false, mailable: false },
   { key: "project_acceptance", external: false, app: true, email: false, mailable: false },
   { key: "contract_alert", external: false, app: true, email: false, mailable: false },
@@ -30,7 +30,13 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "report_ready", external: false, app: true, email: true, mailable: true },
   { key: "doc_alarm", external: false, app: true, email: false, mailable: false },
   { key: "doc_privacy", external: false, app: true, email: false, mailable: false },
+  { key: "visit", external: true, app: true, email: true, mailable: true },
+  { key: "repair_update", external: true, app: true, email: true, mailable: true, customerOnly: true },
+  { key: "inventory_due", external: false, app: true, email: true, mailable: true },
 ];
+/** Meldungen an Kunden, die der Mandant einzeln abschalten kann; je Meldung gibt es die Vorlage `customer_…`. */
+export const CUSTOMER_NOTICES = ["visit_planned", "visit_confirmed", "visit_moved", "visit_cancelled", "visit_reminder", "repair_estimate", "repair_ready", "repair_returned"] as const;
+export type CustomerNotice = (typeof CUSTOMER_NOTICES)[number];
 
 export const ESCALATION_RECIPIENTS = ["assignee", "team", "owner"] as const;
 
@@ -44,6 +50,14 @@ const DOCUMENT = ["recipient.name", "company.name", "document.type", "document.n
 const COMMON = ["recipient.name", "company.name", "ticket.number", "ticket.title", "ticket.status", "ticket.priority", "ticket.url"] as const;
 
 const SALES_DOCUMENT = ["recipient.name", "company.name", "customer.name", "document.number", "document.title", "document.total", "portal.url"] as const;
+
+const VISIT = ["recipient.name", "company.name", "customer.name", "order.number", "order.title", "visit.time", "visit.place", "visit.note", "portal.url"] as const;
+const REPAIR = ["recipient.name", "company.name", "customer.name", "repair.number", "repair.device", "portal.url"] as const;
+/** Kundentext mit Anrede und Unterschrift */
+const letter = (de: TemplateText, en: TemplateText) => ({
+  de: { subject: de.subject, body: `Guten Tag {{recipient.name}},\n\n${de.body}\n\n{{company.name}}` }, en: { subject: en.subject, body: `Hello {{recipient.name}},\n\n${en.body}\n\n{{company.name}}` },
+});
+const WHEN_DE = "{{visit.time}}\nOrt: {{visit.place}}\nAuftrag: {{order.number}} {{order.title}}", WHEN_EN = "{{visit.time}}\nPlace: {{visit.place}}\nOrder: {{order.number}} {{order.title}}";
 
 export const MAIL_TEMPLATES: readonly MailTemplate[] = [
   {
@@ -141,6 +155,61 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     de: { subject: "{{message.subject}}", body: "Guten Tag {{recipient.name}},\n\n{{message.text}}\n\n{{company.name}}" },
     en: { subject: "{{message.subject}}", body: "Hello {{recipient.name}},\n\n{{message.text}}\n\n{{company.name}}" },
   },
+  {
+    key: "customer_visit_planned", audience: "customer", placeholders: VISIT, ...letter(
+      { subject: "Ihr Termin: {{visit.time}}", body: `wir haben einen Termin für Sie eingeplant:\n\n${WHEN_DE}\n\n{{visit.note}}\n\nBestätigen oder einen anderen Termin vorschlagen: {{portal.url}}` },
+      { subject: "Your appointment: {{visit.time}}", body: `we have scheduled an appointment for you:\n\n${WHEN_EN}\n\n{{visit.note}}\n\nConfirm or suggest another time: {{portal.url}}` }),
+  },
+  {
+    key: "customer_visit_confirmed", audience: "customer", placeholders: VISIT, ...letter(
+      { subject: "Termin bestätigt: {{visit.time}}", body: `Ihr Termin ist bestätigt:\n\n${WHEN_DE}\n\n{{visit.note}}\n\nZum Auftrag: {{portal.url}}` },
+      { subject: "Appointment confirmed: {{visit.time}}", body: `your appointment is confirmed:\n\n${WHEN_EN}\n\n{{visit.note}}\n\nOpen order: {{portal.url}}` }),
+  },
+  {
+    key: "customer_visit_moved", audience: "customer", placeholders: [...VISIT, "visit.previous"], ...letter(
+      { subject: "Termin verschoben: {{visit.time}}", body: `Ihr Termin hat sich geändert. Neu:\n\n${WHEN_DE}\n\nBisher: {{visit.previous}}\n\n{{visit.note}}\n\nBestätigen oder einen anderen Termin vorschlagen: {{portal.url}}` },
+      { subject: "Appointment moved: {{visit.time}}", body: `your appointment has changed. New time:\n\n${WHEN_EN}\n\nPreviously: {{visit.previous}}\n\n{{visit.note}}\n\nConfirm or suggest another time: {{portal.url}}` }),
+  },
+  {
+    key: "customer_visit_cancelled", audience: "customer", placeholders: [...VISIT.filter((n) => n !== "visit.note"), "visit.reason"], ...letter(
+      { subject: "Termin abgesagt: {{visit.time}}", body: `dieser Termin findet nicht statt:\n\n${WHEN_DE}\n\nGrund: {{visit.reason}}\n\nZum Auftrag: {{portal.url}}` },
+      { subject: "Appointment cancelled: {{visit.time}}", body: `this appointment will not take place:\n\n${WHEN_EN}\n\nReason: {{visit.reason}}\n\nOpen order: {{portal.url}}` }),
+  },
+  {
+    key: "customer_visit_reminder", audience: "customer", placeholders: VISIT, ...letter(
+      { subject: "Erinnerung an Ihren Termin: {{visit.time}}", body: `wir erinnern an Ihren Termin:\n\n${WHEN_DE}\n\n{{visit.note}}\n\nZum Auftrag: {{portal.url}}` },
+      { subject: "Reminder of your appointment: {{visit.time}}", body: `this is a reminder of your appointment:\n\n${WHEN_EN}\n\n{{visit.note}}\n\nOpen order: {{portal.url}}` }),
+  },
+  {
+    key: "customer_repair_estimate", audience: "customer", placeholders: [...REPAIR, "estimate.total", "estimate.valid"], ...letter(
+      { subject: "Kostenvoranschlag zu {{repair.number}}: {{repair.device}}", body: "für die Reparatur {{repair.number}} ({{repair.device}}) liegt ein Kostenvoranschlag über {{estimate.total}} brutto bereit. Er gilt bis {{estimate.valid}}. Wir arbeiten weiter, sobald Sie entschieden haben.\n\nAnsehen und entscheiden: {{portal.url}}" },
+      { subject: "Cost estimate for {{repair.number}}: {{repair.device}}", body: "a cost estimate of {{estimate.total}} including VAT is ready for repair {{repair.number}} ({{repair.device}}). It is valid until {{estimate.valid}}. We will continue as soon as you have decided.\n\nView and decide: {{portal.url}}" }),
+  },
+  {
+    key: "customer_repair_ready", audience: "customer", placeholders: [...REPAIR, "repair.outcome"], ...letter(
+      { subject: "Abholbereit: {{repair.device}} ({{repair.number}})", body: "Ihr Gerät {{repair.device}} ist fertig und liegt für Sie bereit.\n\nReparatur: {{repair.number}}\nErgebnis: {{repair.outcome}}\n\nDetails: {{portal.url}}" },
+      { subject: "Ready: {{repair.device}} ({{repair.number}})", body: "your device {{repair.device}} is finished and ready for you.\n\nRepair: {{repair.number}}\nResult: {{repair.outcome}}\n\nDetails: {{portal.url}}" }),
+  },
+  {
+    key: "customer_repair_returned", audience: "customer", placeholders: [...REPAIR, "repair.way", "repair.returned"], ...letter(
+      { subject: "Zurückgegeben: {{repair.device}} ({{repair.number}})", body: "Ihr Gerät {{repair.device}} aus der Reparatur {{repair.number}} haben wir am {{repair.returned}} zurückgegeben ({{repair.way}}).\n\nDen Reparaturbericht finden Sie hier: {{portal.url}}" },
+      { subject: "Returned: {{repair.device}} ({{repair.number}})", body: "we returned your device {{repair.device}} from repair {{repair.number}} on {{repair.returned}} ({{repair.way}}).\n\nYou will find the repair report here: {{portal.url}}" }),
+  },
+  {
+    key: "staff_visit", audience: "staff", placeholders: ["recipient.name", "company.name", "customer.name", "order.number", "order.title", "visit.change", "visit.time", "visit.previous", "visit.place", "actor.name", "record.url"],
+    de: { subject: "{{visit.change}}: {{order.number}} {{visit.time}}", body: "{{visit.change}} durch {{actor.name}}:\n\n{{visit.time}}\nBisher: {{visit.previous}}\nKunde: {{customer.name}}\nOrt: {{visit.place}}\nAuftrag: {{order.number}} {{order.title}}\n\n{{record.url}}" },
+    en: { subject: "{{visit.change}}: {{order.number}} {{visit.time}}", body: "{{visit.change}} by {{actor.name}}:\n\n{{visit.time}}\nPreviously: {{visit.previous}}\nCustomer: {{customer.name}}\nPlace: {{visit.place}}\nOrder: {{order.number}} {{order.title}}\n\n{{record.url}}" },
+  },
+  {
+    key: "staff_decision", audience: "staff", placeholders: ["recipient.name", "company.name", "customer.name", "decision.text", "record.number", "record.title", "record.url"],
+    de: { subject: "{{decision.text}}: {{record.number}} ({{customer.name}})", body: "{{customer.name}} hat entschieden.\n\n{{decision.text}}: {{record.number}} {{record.title}}\n\n{{record.url}}" },
+    en: { subject: "{{decision.text}}: {{record.number}} ({{customer.name}})", body: "{{customer.name}} has decided.\n\n{{decision.text}}: {{record.number}} {{record.title}}\n\n{{record.url}}" },
+  },
+  {
+    key: "staff_inventory", audience: "staff", placeholders: ["recipient.name", "company.name", "inventory.count", "inventory.list", "record.url"],
+    de: { subject: "Inventar: {{inventory.count}} Fristen", body: "Guten Tag {{recipient.name}},\n\ndiese Fristen im Inventar stehen an:\n\n{{inventory.list}}\n\n{{record.url}}" },
+    en: { subject: "Inventory: {{inventory.count}} due dates", body: "Hello {{recipient.name}},\n\nthese inventory dates are coming up:\n\n{{inventory.list}}\n\n{{record.url}}" },
+  },
 ];
 
 const PLACEHOLDER = /\{\{\s*([^{}]*?)\s*\}\}/g;
@@ -149,6 +218,9 @@ const PLACEHOLDER = /\{\{\s*([^{}]*?)\s*\}\}/g;
 export function renderTemplate(text: string, values: Readonly<Record<string, string>>): string {
   return text.replace(PLACEHOLDER, (_all, name: string) => (Object.hasOwn(values, name) ? values[name]! : ""));
 }
+/** Wie renderTemplate; ein Absatz aus nur einem leeren Platzhalter entfällt samt Leerzeile. */
+export const renderBody = (text: string, values: Readonly<Record<string, string>>): string =>
+  renderTemplate(text.replace(/\n\n\{\{\s*([^{}]*?)\s*\}\}(?=\n\n|$)/g, (all, name: string) => (Object.hasOwn(values, name) && values[name]!.trim() === "" ? "" : all)), values);
 /** Betreffzeilen sind einzeilig; so gelangen keine zusätzlichen Kopfzeilen in die Nachricht. */
 // eslint-disable-next-line no-control-regex
 export const singleLine = (text: string, max = 200) => text.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, " ").trim().slice(0, max);

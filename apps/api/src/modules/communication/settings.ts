@@ -70,6 +70,12 @@ const SAMPLE: Record<string, [de: string, en: string]> = {
   "document.number": ["AN-100001", "AN-100001"], "document.title": ["Arbeitsplätze erneuern", "Workplace renewal"], "document.total": ["1.190,00 €", "€1,190.00"], "document.valid": ["31.12.2026", "31 Dec 2026"], "portal.url": ["https://portal.example", "https://portal.example"],
   "message.subject": ["Frist läuft ab", "Due soon"], "record.number": ["INC-100001", "INC-100001"], "record.url": ["https://nexora.example/#/tickets", "https://nexora.example/#/tickets"],
   "sla.target": ["Reaktionsfrist", "Response time"], "sla.state": ["bald fällig", "due soon"], "sla.due": ["23.12.2026, 14:00", "23 Dec 2026, 14:00"],
+  "order.number": ["SA-100001", "SA-100001"], "order.title": ["Kasse tauschen", "Replace till"], "visit.time": ["Dienstag, 5. Oktober 2027, 09:00–10:00 Uhr", "Tuesday 5 October 2027, 09:00–10:00"],
+  "visit.previous": ["Montag, 4. Oktober 2027, 09:00–10:00 Uhr", "Monday 4 October 2027, 09:00–10:00"], "visit.place": ["Musterweg 1, 10115 Berlin", "Musterweg 1, 10115 Berlin"], "visit.note": ["Bitte halten Sie den Zugang frei.", "Please keep the entrance clear."],
+  "visit.reason": ["Techniker erkrankt", "Technician is ill"], "visit.change": ["Einsatz geändert", "Assignment changed"],
+  "repair.number": ["RA-100001", "RA-100001"], "repair.device": ["Notebook", "Laptop"], "repair.outcome": ["repariert", "repaired"], "repair.way": ["Abholung", "collected"], "repair.returned": ["05.10.2027", "05/10/2027"],
+  "estimate.total": ["204,68 €", "€204.68"], "estimate.valid": ["19.10.2027", "19/10/2027"], "decision.text": ["Angebot angenommen", "Quote accepted"], "record.title": ["Arbeitsplätze erneuern", "Workplace renewal"],
+  "inventory.count": ["2", "2"], "inventory.list": ["CI-100001 Notebook (Beispiel GmbH): Ersatz fällig am 01.10.2027\nCI-100002 Server (Beispiel GmbH): Garantie endet am 15.10.2027", "CI-100001 Laptop (Example Ltd): replacement due on 01/10/2027\nCI-100002 Server (Example Ltd): warranty ends on 15/10/2027"],
 };
 
 export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
@@ -234,7 +240,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
   });
 }
 
-const eventsFor = (p: Principal) => NOTIFICATION_EVENTS.filter((e) => (p.partnerId ? e.external : true));
+const eventsFor = (p: Principal) => NOTIFICATION_EVENTS.filter((e) => (p.partnerId ? e.external : !e.customerOnly));
 
 /** Benachrichtigungen gehören dem angemeldeten Benutzer; die Datenbank lässt nur eigene Zeilen zu. */
 export function notificationRoutes(app: FastifyInstance, { db }: { db: Database }) {

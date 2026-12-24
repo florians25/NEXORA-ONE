@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { detectFileType, htmlToText, MAIL_TEMPLATES, renderTemplate, safeFileName, singleLine, stripQuote, validateTemplate } from "../src/index.ts";
+import { CUSTOMER_NOTICES, detectFileType, htmlToText, MAIL_TEMPLATES, renderBody, renderTemplate, safeFileName, singleLine, stripQuote, validateTemplate } from "../src/index.ts";
 
 describe("Vorlagen", () => {
   test("Mitgelieferte Texte sind gültig", () => {
@@ -10,6 +10,21 @@ describe("Vorlagen", () => {
     expect(singleLine("Hallo\r\nBcc: x@y.de")).toBe("Hallo Bcc: x@y.de");
     for (const bad of ["{{x", "x}}", "{{#if a}}", "{{ticket.number.length}}"]) expect(validateTemplate("customer_status", { subject: "x", body: bad })).toEqual([{ field: "body", code: "PLACEHOLDER_UNKNOWN" }]);
     expect(validateTemplate("account_link", { subject: "x", body: "ohne" })).toEqual([{ field: "body", code: "PLACEHOLDER_MISSING" }]);
+  });
+});
+
+describe("Meldungen an Kunden", () => {
+  test("je Meldung eine Vorlage für Kunden, ohne Platzhalter für Kosten außer der Summe des Voranschlags", () => {
+    for (const key of CUSTOMER_NOTICES) {
+      const template = MAIL_TEMPLATES.find((t) => t.key === `customer_${key}`)!;
+      expect([key, template.audience]).toEqual([key, "customer"]);
+      expect(template.placeholders.filter((p) => /total|price|cost|actor/.test(p))).toEqual(key === "repair_estimate" ? ["estimate.total"] : []);
+    }
+  });
+  test("ein Absatz aus nur einem leeren Platzhalter entfällt, sonst bleibt alles stehen", () => {
+    expect(renderBody("a\n\n{{x}}\n\n{{y}}\n\nb", { x: "", y: "" })).toBe("a\n\nb");
+    expect(renderBody("a\n\n{{x}}\n\nb {{y}}", { x: "z", y: "" })).toBe("a\n\nz\n\nb ");
+    expect(renderBody("a\n{{x}}\n\nb", { x: "" })).toBe("a\n\n\nb");
   });
 });
 

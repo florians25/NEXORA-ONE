@@ -6,7 +6,7 @@ import { requirePrincipal } from "../auth.ts";
 import type { Stores } from "./storage.ts";
 
 export interface Job {
-  id: string; tenant_id: string; kind: string; ref_id: string | null; payload: Record<string, unknown>;
+  id: string; tenant_id: string; kind: string; key: string; ref_id: string | null; payload: Record<string, unknown>;
   attempts: number; max_attempts: number; lock_token: string; created_at: Date;
 }
 export interface JobContext { db: Database; config: Config; stores: Stores }
@@ -84,7 +84,7 @@ export class Worker {
     return rows.length;
   }
   private async plan() {
-    await this.context.db.pool.query("SELECT schedule_jobs(), schedule_contract_jobs(), schedule_sales_jobs(), schedule_itsm_jobs(), schedule_document_jobs(), schedule_repair_jobs(), schedule_controlling_jobs(), schedule_workflow_jobs()");
+    await this.context.db.pool.query("SELECT schedule_jobs(), schedule_contract_jobs(), schedule_sales_jobs(), schedule_itsm_jobs(), schedule_document_jobs(), schedule_repair_jobs(), schedule_controlling_jobs(), schedule_workflow_jobs(), schedule_notice_jobs()");
   }
   /** Plant fällige Daueraufgaben und arbeitet, bis nichts mehr ansteht. */
   async drain() {

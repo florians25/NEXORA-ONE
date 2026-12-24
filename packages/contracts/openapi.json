@@ -32395,7 +32395,18 @@
                 "invoice_sent",
                 "dunning_notice",
                 "staff_workflow",
-                "customer_workflow"
+                "customer_workflow",
+                "customer_visit_planned",
+                "customer_visit_confirmed",
+                "customer_visit_moved",
+                "customer_visit_cancelled",
+                "customer_visit_reminder",
+                "customer_repair_estimate",
+                "customer_repair_ready",
+                "customer_repair_returned",
+                "staff_visit",
+                "staff_decision",
+                "staff_inventory"
               ]
             },
             "in": "path",
@@ -32449,7 +32460,18 @@
                 "invoice_sent",
                 "dunning_notice",
                 "staff_workflow",
-                "customer_workflow"
+                "customer_workflow",
+                "customer_visit_planned",
+                "customer_visit_confirmed",
+                "customer_visit_moved",
+                "customer_visit_cancelled",
+                "customer_visit_reminder",
+                "customer_repair_estimate",
+                "customer_repair_ready",
+                "customer_repair_returned",
+                "staff_visit",
+                "staff_decision",
+                "staff_inventory"
               ]
             },
             "in": "path",
@@ -32530,7 +32552,18 @@
                 "invoice_sent",
                 "dunning_notice",
                 "staff_workflow",
-                "customer_workflow"
+                "customer_workflow",
+                "customer_visit_planned",
+                "customer_visit_confirmed",
+                "customer_visit_moved",
+                "customer_visit_cancelled",
+                "customer_visit_reminder",
+                "customer_repair_estimate",
+                "customer_repair_ready",
+                "customer_repair_returned",
+                "staff_visit",
+                "staff_decision",
+                "staff_inventory"
               ]
             },
             "in": "path",
@@ -32782,7 +32815,10 @@
                 "workflow_failed",
                 "report_ready",
                 "doc_alarm",
-                "doc_privacy"
+                "doc_privacy",
+                "visit",
+                "repair_update",
+                "inventory_due"
               ]
             },
             "in": "query",
@@ -32914,7 +32950,10 @@
                 "workflow_failed",
                 "report_ready",
                 "doc_alarm",
-                "doc_privacy"
+                "doc_privacy",
+                "visit",
+                "repair_update",
+                "inventory_due"
               ]
             },
             "in": "path",
@@ -32922,6 +32961,97 @@
             "required": true
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/notices": {
+      "get": {
+        "summary": "Welche Ereignisse Kunden gemeldet werden, Ruhezeit und Vorläufe",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Ereignisse und Vorläufe sichern; verlangt If-Match",
+        "tags": [
+          "communication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "disabledEvents",
+                  "settleMinutes",
+                  "reminderHours",
+                  "replaceDays",
+                  "leaseDays",
+                  "warrantyDays"
+                ],
+                "properties": {
+                  "disabledEvents": {
+                    "type": "array",
+                    "uniqueItems": true,
+                    "maxItems": 8,
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "visit_planned",
+                        "visit_confirmed",
+                        "visit_moved",
+                        "visit_cancelled",
+                        "visit_reminder",
+                        "repair_estimate",
+                        "repair_ready",
+                        "repair_returned"
+                      ]
+                    },
+                    "description": "Ereignisse, die Kunden nicht erhalten"
+                  },
+                  "settleMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60,
+                    "description": "Ruhezeit, bevor eine Änderung gemeldet wird"
+                  },
+                  "reminderHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 168,
+                    "description": "Vorlauf der Terminerinnerung in Ortszeit"
+                  },
+                  "replaceDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 365
+                  },
+                  "leaseDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 365
+                  },
+                  "warrantyDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 365
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Default Response"
