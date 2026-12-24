@@ -9,18 +9,7 @@ struct TimerCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(TimeText.clock(timer.worked(at: context.date), showsSeconds: true)).font(.largeTitle.monospacedDigit().weight(.semibold))
-                        Spacer()
-                        Label(L(timer.paused ? "timer.paused" : timer.kind == .travel ? "timer.travel" : "timer.work"), systemImage: timer.paused ? "pause.fill" : timer.kind == .travel ? "car" : "wrench.adjustable").font(.subheadline)
-                    }
-                    if timer.paused { Text(L("timer.pause", TimeText.clock(timer.pause(at: context.date)))).font(.subheadline).foregroundStyle(.secondary) }
-                    if timer.looksForgotten(at: context.date) { Label(L("timer.forgotten"), systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Theme.wait) }
-                }
-                .accessibilityElement(children: .combine)
-            }
+            TimelineView(.periodic(from: .now, by: 1)) { context in reading(at: context.date) }
             if let title = model.workspace?.order(timer.orderId)?.title ?? model.workspace?.ticket(timer.taskId)?.title { Text(title).font(.subheadline) }
             HStack {
                 Button { act(timer.paused ? .resume : .pause) } label: { Label(L(timer.paused ? "timer.resume" : "timer.doPause"), systemImage: timer.paused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
@@ -30,6 +19,21 @@ struct TimerCard: View {
         }
         .padding(.vertical, 4)
         .sheet(isPresented: $isStopping) { StopTimerView(timerID: timer.id) }
+    }
+
+    private func reading(at now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(TimeText.clock(timer.worked(at: now), showsSeconds: true)).font(.largeTitle.monospacedDigit().weight(.semibold))
+                Spacer()
+                if timer.paused { Label(L("timer.paused"), systemImage: "pause.fill") }
+                else if timer.kind == .travel { Label(L("timer.travel"), systemImage: "car") }
+                else { Label(L("timer.work"), systemImage: "wrench.adjustable") }
+            }
+            if timer.paused { Text(L("timer.pause", TimeText.clock(timer.pause(at: now)))).font(.subheadline).foregroundStyle(.secondary) }
+            if timer.looksForgotten(at: now) { Label(L("timer.forgotten"), systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(Theme.wait) }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func act(_ action: TimerCommand.Action) { Task { await model.perform { w, now in try w.timer(action, at: now) } } }

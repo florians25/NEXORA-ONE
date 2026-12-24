@@ -8,7 +8,7 @@ private let operations = "/api/v1/mobile/operations", snapshotPath = "/api/v1/mo
     @Test func capturedWorkSurvivesRestartAndLostAnswer() async throws {
         let root = temporaryFolder(), clock = Clock()
         let rig = try await Rig.start(root: root, clock: clock)
-        await rig.server.respond { r in r.url.path == operations ? throw Lost() : Fixture.snapshotResponse() }
+        await rig.server.respond { r in if r.url.path == operations { throw Lost() }; return Fixture.snapshotResponse() }
         let note = try await rig.engine.capture { [try $0.addNote(order: Fixture.order, "Zugang über den Hof", at: clock.now)] }[0]
         #expect(await rig.workspace().order(Fixture.order)?.internalNote == "Schlüssel beim Empfang\nZugang über den Hof")
         await rig.engine.sync() // angekommen, aber die Antwort ging verloren

@@ -16,14 +16,14 @@ private func approve(_ request: AuthorizationRequest, email: String) async throw
     }
     let start = try await http.send(HTTPRequest(url: request.url))
     #expect(start.status == 302)
-    let id = try #require(start.headers["location"]).split(separator: "/").last!
+    let target = try #require(start.headers["location"]), id = target.split(separator: "/").last!
     let login = try await call("POST", "/api/v1/auth/login", [:], ["email": .string(email), "password": "Demo-Zugang-2026!"])
     #expect(login.status == 200)
-    let cookie = String(try #require(login.headers["set-cookie"]).split(separator: ";")[0])
+    let session = try #require(login.headers["set-cookie"]), cookie = String(session.split(separator: ";")[0])
     let csrf = try #require(try await call("GET", "/api/v1/me", ["cookie": cookie, "x-csrf-token": "Fetch"]).headers["x-csrf-token"])
     let approved = try await call("POST", "/api/v1/oauth/requests/\(id)/approve", ["cookie": cookie, "x-csrf-token": csrf], [:])
-    let location = try Wire.decoder().decode(JSONValue.self, from: approved.body)["location"]?.stringValue
-    return try #require(URL(string: try #require(location)))
+    let answer = try Wire.decoder().decode(JSONValue.self, from: approved.body), location = try #require(answer["location"]?.stringValue)
+    return try #require(URL(string: location))
 }
 
 /// Schneidet Antworten ab, nachdem der Server sie verarbeitet hat: der schwierigste Fall für Wiederholungen.
@@ -61,7 +61,7 @@ private actor Unreliable: HTTPTransport {
         // Laufenden Timer aus einem früheren Lauf beenden
         if base.snapshot.timer != nil { try await engine.capture { [try $0.timer(.stop, at: now)] }; await engine.sync() }
 
-        let at = { (minutes: Double) in now.addingTimeInterval(minutes * 60) }
+        let at = { @Sendable (minutes: Double) in now.addingTimeInterval(minutes * 60) }
         let order = try await engine.capture { [try $0.newOrder(partner: partner.id, type: "onsite", title: "Integrationstest", description: "Offline angelegt", at: at(-10))] }[0].createdID
         let item = try await engine.capture { [try $0.addItem(order: order, title: "Funktion prüfen", at: at(-9))] }[0].createdID
         try await engine.capture { [try $0.startTimer(order: order, activity: activity.id, kind: .travel, at: at(-8))] }
@@ -122,7 +122,8 @@ private actor Unreliable: HTTPTransport {
         await van.sync()
         let decisions = await van.current().decisions
         #expect(decisions.count == 1)
-        try await van.keepMine(try #require(decisions.first).id)
+        let decision = try #require(decisions.first)
+        try await van.keepMine(decision.id)
         await van.sync()
         let shown = try #require(await van.current().workspace?.order(orderID))
         #expect(shown.items[0].result == "vor Ort" && shown.internalNote == "Büro\nvor Ort")
@@ -163,10 +164,10 @@ private actor Unreliable: HTTPTransport {
         let ticket = try #require(await engine.current().open.first).createdID
         try await engine.capture { [try $0.message(ticket: ticket, "interne Notiz", isPublic: false, at: now)] }
         await engine.sync()
-        #expect(await engine.current().open.isEmpty, "\(await engine.current().open.map(\.status))")
+        #expect(await engine.current().open.map(\.status) == [])
         try await engine.capture { [try $0.setStatus(ticket: ticket, to: "in_progress", at: now)] }
         await engine.sync()
-        #expect(await engine.current().open.isEmpty, "\(await engine.current().open.map(\.status))")
+        #expect(await engine.current().open.map(\.status) == [])
         let shown = await engine.current().workspace?.ticket(ticket)
         #expect(shown?.messages.map(\.body) == ["interne Notiz"])
     }

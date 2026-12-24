@@ -88,7 +88,7 @@ private struct PDFFile: Transferable {
     let name: String
     let data: Data
     static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation(exportedContentType: .pdf) { $0.data }.suggestedFileName { "\($0.name).pdf" }
+        DataRepresentation<PDFFile>(exportedContentType: .pdf) { file in file.data }.suggestedFileName { file in "\(file.name).pdf" }
     }
 }
 
