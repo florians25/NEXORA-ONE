@@ -63,11 +63,7 @@ import XCTest
         shoot("12b-foto")
         confirm("Sichern", in: app)
 
-        if !app.buttons["Arbeiten abschließen"].exists {
-            reach(app.buttons["In Arbeit nehmen"], in: app)
-            app.buttons["In Arbeit nehmen"].tap()
-            app.navigationBars.buttons["Sichern"].tap()
-        }
+        // Der erste Timer hat den Auftrag bereits in Arbeit genommen
         reach(app.buttons["Arbeiten abschließen"], in: app)
         app.buttons["Arbeiten abschließen"].tap()
         write("Bondrucker geprüft, Netzwerkkabel getauscht, Testbon in Ordnung.", into: "Ausgeführte Arbeiten", in: app)
