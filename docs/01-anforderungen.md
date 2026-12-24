@@ -12,11 +12,11 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | A-04 | Admin | Eigene Felder, Abläufe, Genehmigungsketten (19) ✅; Projekte nicht angebunden, Statusmodelle fest | S | 5 | 🟡 |
 | A-05 | Admin | Eigene Rollen in der Oberfläche (19) | S | 2 | ✅ |
 | C-01 | CRM | Partner, Standorte, Ansprechpartner, Nummernkreise, Historie (5) | M | 1 | ✅ |
-| C-02 | CRM | Dublettenhinweis ✅; Zusammenführen offen (5) | S | 1/4 | 🟡 |
+| C-02 | CRM | Dublettenhinweis, Dublettenliste, Zusammenführen (5) | S | 1/4 | ✅ |
 | C-03 | CRM | Leads, Chancen, Pipeline, Wiedervorlagen, Aktivitäten (5) | S | 4 | ✅ |
 | C-04 | CRM | CSV-Import mit Probelauf für Partner, Geräte, Artikel (5, 20) ✅; Altdaten wie offene Posten und Verträge offen | M | 2/6 | 🟡 |
 | C-05 | CRM | Preislisten, Steuerprofile, Segmente (5) | M | 4 | ✅ |
-| U-01 | UX | Navigation, Dunkelmodus ✅; Suche und Favoriten nur für Stammdaten und Tickets (4) | M | 1 | 🟡 |
+| U-01 | UX | Navigation, Dunkelmodus ✅; Suche über alle Bereiche ✅; Favoriten nur für Stammdaten und Tickets (4) | M | 1 | 🟡 |
 | U-02 | UX | Filter als Lesezeichen, benannte Ansichten, wählbare Spalten, Mehrfachaktionen für Tickets ✅; übrige Listen teilweise (4) | S | 2 | 🟡 |
 | U-03 | UX | Rollenarbeitsplätze, Board, Einsatzkalender ✅; Startseite nur ausblenden und umordnen (4) | S | 2–5 | 🟡 |
 | S-01 | Service | Tickets mit Warteschlangen, Schlagworten, Unter-Tickets, Prioritätsmatrix, Regeln, SLA aus dem Vertrag ✅; OLA fehlt (6) | M | 2 | 🟡 |
@@ -33,7 +33,7 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | E-01 | ERP | Artikel, Angebot, Auftrag, Lieferung, Belegfluss (11) | M | 4 | ✅ |
 | E-02 | ERP | Einkauf, Wareneingang, Lager, Drei-Wege-Abgleich ✅; Lieferantenanfrage, Abrufbestellung, Bewertung offen (13, 13.1) | S | 4 | 🟡 |
 | B-01 | Billing | Verträge, Abos, idempotente Abrechnungsläufe (12) | M | 4 | ✅ |
-| B-02 | Billing | Vertragsguthaben und Fremdkosten ✅; Zahlungseingang lädt das Guthaben nicht (12.1) | M | 4 | 🟡 |
+| B-02 | Billing | Vertragsguthaben mit Aufladung durch Zahlungseingang, Fremdkosten (12.1) | M | 4 | ✅ |
 | N-01 | Finance | Steuerentscheidung, Rechnungen, Korrekturen (14) ✅; Bauleistungen nach § 13b und fachliche Freigabe offen | M | 4 | 🟡 |
 | N-02 | Finance | E-Rechnung senden und empfangen, offizielle Prüfung auch in der Docker-Installation (15) | M | 4 | ✅ |
 | N-03 | Finance | Offene Posten, Zahlungsabgleich, Mahnwesen, DATEV-Export (16) ✅; Import bei DATEV und Bank ungeprüft | M | 4 | 🟡 |

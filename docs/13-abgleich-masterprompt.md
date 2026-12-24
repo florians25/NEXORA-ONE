@@ -279,18 +279,18 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 | 1 | ~~SLA des Vertrags in der Fristberechnung anwenden~~ erledigt | 6, 12 | klein |
 | 2 | Bauleistungen nach § 13b fachlich klären, bis dahin zur Prüfung vorlegen | 14 | klein |
 | 3 | ~~Offizielle E-Rechnungsprüfung in der Docker-Installation lauffähig machen~~ erledigt | 15 | mittel |
-| 4 | Zahlungseingang mit dem Vertragsguthaben verbinden | 12.1 | mittel |
+| 4 | ~~Zahlungseingang mit dem Vertragsguthaben verbinden~~ erledigt | 12.1 | mittel |
 | 5 | Docker-Installation, Update und Restore mit allen Modulen erneut prüfen, CI in Betrieb nehmen | 3, 20 | mittel |
 | 6 | Alarmierung bei Ausfall, Fehlern und fehlender Sicherung; Sicherung automatisch auslagern | 20 | mittel |
 | 7 | Durchgehender Test vom Portal-Ticket bis zur fakturierten Rechnung | 22 | mittel |
 | 8 | Kunden und Team über Termine, Voranschläge und Fertigmeldung benachrichtigen | 8, 13.3 | mittel |
 | 9 | OAuth 2 für Microsoft 365 und Google, Rückläufer auswerten | 6, 17 | mittel |
-| 10 | Globale Suche und Favoriten für alle wichtigen Objekte | 4 | mittel |
+| 10 | ~~Globale Suche~~ erledigt; Favoriten für alle wichtigen Objekte | 4 | mittel |
 | 11 | Löschfristen für Mails und Änderungsprotokoll, Löschungen nach Restore wiederholen | 18 | mittel |
 | 12 | USt-IdNr. bei BZSt oder VIES abfragen, mit Nachweis | 5, 14 | mittel |
 | 13 | Import von Altdaten: offene Posten, Verträge, Bestände | 5, 20 | mittel |
 | 14 | Arbeitszeit getrennt erfassen, Ruhe- und Höchstzeiten prüfen | 10 | groß |
-| 15 | Geschäftspartner zusammenführen | 5 | groß |
+| 15 | ~~Geschäftspartner zusammenführen~~ erledigt | 5 | groß |
 | 16 | Eigene Betriebsmittel, Leasing, Miete, voller Lebenszyklus | 13.2 | mittel |
 | 17 | Lieferantenanfrage und Angebotsvergleich; Bestellung per E-Mail | 13 | mittel |
 | 18 | Reparatur und Kommissionierung in App und Warteschlange, Kamerascan im Web | 9, 13.3 | groß |
