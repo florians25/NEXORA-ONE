@@ -1,5 +1,5 @@
 import { createPrivateKey } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ApnsConfig } from "./modules/mobile/apns.ts";
 
@@ -100,7 +100,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     outboundPrivateHosts: new Set((env.OUTBOUND_PRIVATE_HOSTS ?? "").split(",").map((h) => h.trim()).filter(Boolean)),
     claudeUrl: env.CLAUDE_API_URL || undefined,
     ssoPrivateHosts: env.SSO_PRIVATE_HOSTS === "true",
-    einvoiceTools: env.EINVOICE_TOOLS_DIR ? { directory: resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR), java: env.EINVOICE_JAVA || "java" } : undefined,
+    // Fehlen die Werkzeuge am angegebenen Ort, weist die Oberfläche die fehlende Prüfung aus
+    einvoiceTools: env.EINVOICE_TOOLS_DIR && existsSync(resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR, "versions.json")) ? { directory: resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR), java: env.EINVOICE_JAVA || "java" } : undefined,
     storage: loadStorage(env),
     apns: loadApns(env),
   };

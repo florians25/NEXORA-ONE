@@ -1,6 +1,8 @@
 # syntax=docker/dockerfile:1
 # Baut für amd64 und arm64. NODE_IMAGE erlaubt ein eigenes Spiegel-Abbild desselben Node-Stands.
 ARG NODE_IMAGE=node:24-bookworm-slim
+# Offizielle E-Rechnungsprüfung (KoSIT, veraPDF) samt Java einbauen: on oder off
+ARG EINVOICE_CHECK=on
 
 # Die Oberfläche ist plattformunabhängig und wird nur einmal auf der Bauplattform erzeugt
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS web
@@ -17,6 +19,20 @@ COPY packages/ui packages/ui
 COPY apps/web apps/web
 COPY apps/portal apps/portal
 RUN npm run build
+
+# Die Prüfwerkzeuge sind reines Java und werden nur einmal beschafft; feste Versionen mit Prüfsummen
+FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21 AS einvoice-tools
+COPY infra/einvoice /build
+RUN bash /build/fetch-validators.sh /opt/einvoice/tools
+
+FROM eclipse-temurin:21-jre AS einvoice-on
+COPY --from=einvoice-tools /opt/einvoice/tools /opt/einvoice/tools
+RUN mv /opt/java/openjdk /opt/einvoice/java && /opt/einvoice/java/bin/java -version
+
+FROM ${NODE_IMAGE} AS einvoice-off
+RUN mkdir -p /opt/einvoice
+
+FROM einvoice-${EINVOICE_CHECK} AS einvoice
 
 FROM ${NODE_IMAGE} AS api-deps
 WORKDIR /src
@@ -37,6 +53,7 @@ COPY packages/domain packages/domain
 COPY apps/api apps/api
 COPY --from=web /src/apps/web/dist apps/web/dist
 COPY --from=web /src/apps/portal/dist apps/portal/dist
+COPY --from=einvoice /opt/einvoice /opt/einvoice
 # Ablage der Anhänge: ein leeres Volume übernimmt diesen Eigentümer
 RUN mkdir -p /data/files && chown node:node /data/files
 ARG NEXORA_BUILD_VERSION=

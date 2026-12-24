@@ -1,3 +1,4 @@
+import { refreshSla } from "./sla.ts";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { isEmail, type Issue } from "@nexora/domain";
 import { portalUrl, type Config } from "../config.ts";
@@ -117,6 +118,7 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
       if (res.status !== 201) throw new AppError(res.status, body.error!.code, { issues: (body.error!.details ?? []).map((d) => ({ field: d.target.toLowerCase(), code: d.code })) });
       if (devices.length)
         await elevated(c, p, () => c.query("INSERT INTO task_ci (tenant_id, partner_id, task_id, ci_id) SELECT $1, $2, $3, unnest($4::uuid[])", [p.tenantId, p.partnerId, body.ID, devices]));
+      if (devices.length) await refreshSla(c, p, body.ID);
       return { id: body.ID, number: body.Number };
     });
     return reply.code(201).send(created);

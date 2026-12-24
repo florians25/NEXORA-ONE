@@ -615,3 +615,38 @@ describe("Portal", () => {
     expect(await sys.db.asPrincipal(owner, (c) => lockAccount(c, a))).toMatchObject({ balance: "500.00", free: "500.00" });
   });
 });
+
+describe("SLA aus dem Vertrag", () => {
+  const always = Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((d) => [d, [["00:00", "24:00"]]]));
+  const policy = async (name: string, resolution: number) => ok(await post("sla-policies", { name, isDefault: false, hours: always, observeHolidays: false, closedDays: [], responseMinutes: [5, 5, 5, 5], resolutionMinutes: [resolution, resolution, resolution, resolution], pauseReasons: [] })).id as string;
+  const ticket = async (partnerId: string) => ok(await nord.call("POST", `${O}/Tickets`, { PartnerID: partnerId, Type: "incident", Title: "Störung", Description: "Test" })).ID as string;
+  const target = async (id: string) => (await sys.owner.query("SELECT target_minutes AS n FROM sla_clock WHERE task_id = $1 AND target = 'resolution'", [id])).rows[0].n as number;
+
+  test("Vertrag geht vor Kunde; Entwurf, abgelaufener und fremder Vertrag zählen nicht; Gerätevertrag nur mit Gerät", async () => {
+    const [byCustomer, byContract, byDevice] = [await policy(`Kunde ${randomUUID()}`, 700), await policy(`Vertrag ${randomUUID()}`, 300), await policy(`Gerät ${randomUUID()}`, 500)];
+    const partner = await customer("SLA", { SlaPolicyID: byCustomer });
+    expect(await target(await ticket(partner))).toBe(700);
+    const draft = await contract(partner, { SlaPolicyID: byContract });
+    expect(await target(await ticket(partner))).toBe(700);
+    await item(draft);
+    await activate(draft);
+    const running = await ticket(partner);
+    expect(await target(running)).toBe(300);
+    expect(await target(await ticket(await customer("Anderer", { SlaPolicyID: byCustomer })))).toBe(700);
+
+    const ci = ok(await nord.call("POST", `${O}/ConfigurationItems`, { PartnerID: partner, Name: "Server", Type: "server" })).ID;
+    const special = await contract(partner, { SlaPolicyID: byDevice, DevicesOnly: true });
+    await item(special);
+    ok(await nord.call("POST", `${O}/ContractAssets`, { ContractID: special, CiID: ci }));
+    await activate(special);
+    const t = await ticket(partner);
+    expect(await target(t)).toBe(300);
+    // Zugesagt ist die Frist für dieses Gerät, auch wenn sie länger ist als die allgemeine
+    ok(await nord.call("POST", `${O}/TicketItems`, { TicketID: t, CiID: ci }));
+    expect(await target(t)).toBe(500);
+
+    // Vertrag endete vor der Meldung
+    await sys.owner.query("UPDATE contract SET end_date = '2025-06-30' WHERE id = $1", [draft]);
+    expect(await target(await ticket(partner))).toBe(700);
+  });
+});

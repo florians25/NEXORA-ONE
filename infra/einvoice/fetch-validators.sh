@@ -3,7 +3,7 @@
 #   KoSIT Validator (Maven Central), Prüfkonfiguration XRechnung, Schematron-Regeln XRechnung und CEN/EN 16931 (Git), veraPDF (Maven Central).
 # Die Regeln werden wie im build.xml der KoSIT-Konfiguration übersetzt, beschränkt auf die Syntax UN/CEFACT CII; UBL-Szenarien entfallen,
 # weil Nexora One CII erzeugt und die UBL-Schemas nur bei OASIS liegen. Im Repository liegen nur diese Beschaffung und die Prüfsummen.
-# Aufruf: infra/einvoice/fetch-validators.sh [Zielverzeichnis]   (Standard: data/einvoice)   Braucht: bash, git, curl, unzip, Java 17+, Maven
+# Aufruf: infra/einvoice/fetch-validators.sh [Zielverzeichnis]   (Standard: data/einvoice)   Braucht: bash, git, curl, JDK 17+, Maven
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 target="${1:-$here/../../data/einvoice}"
@@ -32,7 +32,7 @@ else (cd "$work/jars" && sha256sum -c --quiet "$here/SHA256SUMS" && [ "$(find . 
 
 # ── Regeln übersetzen; Saxon steckt im eigenständigen Validator ──
 jar="$work/jars/kosit/validator-$VALIDATOR-standalone.jar"
-unzip -q "$work/jars/kosit/schxslt-$SCHXSLT.jar" -d "$work/schxslt"
+mkdir "$work/schxslt" && (cd "$work/schxslt" && jar xf "$work/jars/kosit/schxslt-$SCHXSLT.jar")
 pipeline="$(find "$work/schxslt" -path '*2.0/pipeline-for-svrl.xsl')"
 saxon() { java -cp "$jar" net.sf.saxon.Transform "$@"; }
 repo="$work/repo"; xr="$repo/resources/xrechnung/$XRECHNUNG/xsl"; cii="$repo/resources/cii/16b"
