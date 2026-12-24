@@ -1,0 +1,34 @@
+import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
+import { request } from "nexora/ui/service/Api";
+import PortalController from "./PortalController";
+
+const N = "/api/v1/notifications";
+interface Notice { id: string; ticketId: string | null; readAt: string | null }
+
+/**
+ * @namespace nexora.portal.controller
+ */
+export default class Notifications extends PortalController {
+	onInit() {
+		this.page("notifications", async () => {
+			const filter = this.query.filter === "unread" ? "unread" : "all";
+			return { ...(await request<object>("GET", `${N}?limit=100${filter === "unread" ? "&unread=true" : ""}`)), filter };
+		});
+	}
+	onFilter() {
+		const filter = this.json("m").getProperty("/filter") as string;
+		this.router().navTo("notifications", { "?query": filter === "unread" ? { filter } : {} }, true);
+	}
+	async onReadAll() {
+		await this.run(() => request("POST", `${N}/read`, {}));
+		this.refreshBell();
+		await this.reload();
+	}
+	async onOpen(event: ListItemBase$PressEvent) {
+		const { id, ticketId, readAt } = event.getSource().getBindingContext("m")!.getObject() as Notice;
+		if (!readAt && !(await this.run(() => request("POST", `${N}/read`, { ids: [id] })))) return;
+		this.refreshBell();
+		if (ticketId) this.router().navTo("ticket", { id: ticketId });
+		else await this.reload();
+	}
+}

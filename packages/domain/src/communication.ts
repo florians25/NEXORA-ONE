@@ -18,6 +18,9 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "itsm_alert", external: false, app: true, email: false, mailable: false },
   { key: "itsm_expiry", external: false, app: true, email: false, mailable: false },
   { key: "itsm_status", external: true, app: true, email: false, mailable: false },
+  { key: "sales_decision", external: false, app: true, email: false, mailable: false },
+  { key: "sales_followup", external: false, app: true, email: false, mailable: false },
+  { key: "contract_alert", external: false, app: true, email: false, mailable: false },
 ];
 
 export const ESCALATION_RECIPIENTS = ["assignee", "team", "owner"] as const;
@@ -28,7 +31,10 @@ export type MailLanguage = "de" | "en";
 export interface TemplateText { subject: string; body: string }
 export interface MailTemplate { key: string; audience: "customer" | "staff"; placeholders: readonly string[]; de: TemplateText; en: TemplateText }
 
+const DOCUMENT = ["recipient.name", "company.name", "document.type", "document.number", "document.date", "document.total", "document.due"] as const;
 const COMMON = ["recipient.name", "company.name", "ticket.number", "ticket.title", "ticket.status", "ticket.priority", "ticket.url"] as const;
+
+const SALES_DOCUMENT = ["recipient.name", "company.name", "customer.name", "document.number", "document.title", "document.total", "portal.url"] as const;
 
 export const MAIL_TEMPLATES: readonly MailTemplate[] = [
   {
@@ -77,9 +83,34 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     en: { subject: "{{sla.target}} {{sla.state}}: {{ticket.number}} {{ticket.title}}", body: "{{sla.target}} for {{ticket.number}} “{{ticket.title}}” ({{customer.name}}) is {{sla.state}}.\n\nDue: {{sla.due}}\nPriority: {{ticket.priority}}\nStatus: {{ticket.status}}\n\n{{ticket.url}}" },
   },
   {
+    key: "customer_quote", audience: "customer", placeholders: [...SALES_DOCUMENT, "document.valid"],
+    de: { subject: "Angebot {{document.number}}: {{document.title}}", body: "Guten Tag {{recipient.name}},\n\nanbei erhalten Sie unser Angebot {{document.number}} „{{document.title}}“ über {{document.total}}, gültig bis {{document.valid}}.\n\nIn Ihrem Kundenportal können Sie es ansehen und annehmen: {{portal.url}}\n\n{{company.name}}" },
+    en: { subject: "Quote {{document.number}}: {{document.title}}", body: "Hello {{recipient.name}},\n\nplease find attached our quote {{document.number}} “{{document.title}}” for {{document.total}}, valid until {{document.valid}}.\n\nYou can view and accept it in your customer portal: {{portal.url}}\n\n{{company.name}}" },
+  },
+  {
+    key: "customer_quote_reminder", audience: "customer", placeholders: [...SALES_DOCUMENT, "document.valid"],
+    de: { subject: "Erinnerung: Angebot {{document.number}}", body: "Guten Tag {{recipient.name}},\n\nzu unserem Angebot {{document.number}} „{{document.title}}“ haben wir noch keine Antwort erhalten. Es gilt bis {{document.valid}}.\n\nBei Fragen melden Sie sich gerne. Ansehen und annehmen: {{portal.url}}\n\n{{company.name}}" },
+    en: { subject: "Reminder: quote {{document.number}}", body: "Hello {{recipient.name}},\n\nwe have not yet received a reply to our quote {{document.number}} “{{document.title}}”. It is valid until {{document.valid}}.\n\nPlease contact us with any questions. View and accept: {{portal.url}}\n\n{{company.name}}" },
+  },
+  {
+    key: "customer_order", audience: "customer", placeholders: SALES_DOCUMENT,
+    de: { subject: "Auftragsbestätigung {{document.number}}: {{document.title}}", body: "Guten Tag {{recipient.name}},\n\nvielen Dank für Ihren Auftrag. Anbei erhalten Sie unsere Auftragsbestätigung {{document.number}} „{{document.title}}“ über {{document.total}}.\n\n{{company.name}}" },
+    en: { subject: "Order confirmation {{document.number}}: {{document.title}}", body: "Hello {{recipient.name}},\n\nthank you for your order. Please find attached our order confirmation {{document.number}} “{{document.title}}” for {{document.total}}.\n\n{{company.name}}" },
+  },
+  {
     key: "account_link", audience: "staff", placeholders: ["recipient.name", "company.name", "account.url"],
     de: { subject: "Ihr Zugang zu {{company.name}}", body: "Guten Tag {{recipient.name}},\n\nüber diesen Link legen Sie Ihr Passwort fest. Er ist 72 Stunden und nur einmal gültig:\n\n{{account.url}}\n\nWenn Sie diese Nachricht nicht erwartet haben, können Sie sie ignorieren.\n\n{{company.name}}" },
     en: { subject: "Your access to {{company.name}}", body: "Hello {{recipient.name}},\n\nuse this link to set your password. It is valid once and for 72 hours:\n\n{{account.url}}\n\nIf you did not expect this message, you can ignore it.\n\n{{company.name}}" },
+  },
+  {
+    key: "invoice_sent", audience: "customer", placeholders: DOCUMENT,
+    de: { subject: "{{document.type}} {{document.number}} von {{company.name}}", body: "Guten Tag {{recipient.name}},\n\nanbei erhalten Sie die {{document.type}} {{document.number}} vom {{document.date}}.\n\nBetrag: {{document.total}}\nFällig am: {{document.due}}\n\n{{company.name}}" },
+    en: { subject: "Invoice {{document.number}} from {{company.name}}", body: "Hello {{recipient.name}},\n\nplease find attached document {{document.number}} dated {{document.date}} ({{document.type}}).\n\nAmount: {{document.total}}\nDue on: {{document.due}}\n\n{{company.name}}" },
+  },
+  {
+    key: "dunning_notice", audience: "customer", placeholders: DOCUMENT.filter((n) => n !== "document.date"),
+    de: { subject: "{{document.type}} von {{company.name}}", body: "Guten Tag {{recipient.name}},\n\nzu Ihren offenen Rechnungen erhalten Sie anbei unser Schreiben „{{document.type}}“.\n\nOffen: {{document.total}}\nBitte zahlen Sie bis: {{document.due}}\n\n{{company.name}}" },
+    en: { subject: "Payment reminder from {{company.name}}", body: "Hello {{recipient.name}},\n\nplease find attached our letter regarding your open invoices ({{document.type}}).\n\nOpen: {{document.total}}\nPlease pay by: {{document.due}}\n\n{{company.name}}" },
   },
 ];
 

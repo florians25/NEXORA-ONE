@@ -14,8 +14,8 @@ export interface Property {
   computed?: boolean;
   /** nur beim Anlegen setzbar */
   immutable?: boolean;
-  /** nur mit diesem Recht sichtbar und änderbar */
-  permission?: string;
+  /** nur mit diesem Recht sichtbar und änderbar; bei mehreren genügt eines */
+  permission?: string | readonly string[];
 }
 
 export interface Navigation {
@@ -43,6 +43,10 @@ export interface EntitySet {
   /** Folgeschritte in derselben Transaktion, nachdem der Eintrag `id` geschrieben wurde. */
   after?: (c: Client, p: Principal, id: string, next: Row, before: Row | null) => Promise<void>;
 }
+
+/** Darf der Benutzer diese Eigenschaft sehen und setzen? */
+export const mayUse = (p: Principal, { permission }: Property): boolean =>
+  !permission || (typeof permission === "string" ? p.permissions.has(permission) : permission.some((x) => p.permissions.has(x)));
 
 export type Row = Record<string, unknown>;
 export type Model = Record<string, EntitySet>;

@@ -1,0 +1,52 @@
+<mvc:View controllerName="nexora.web.controller.FinOverview" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>fin.title}" level="H1"/></f:heading>
+				<f:snappedContent><Text text="{i18n>fin.asOf} {path: 'd>/day', formatter: '.ff.day'}"/></f:snappedContent>
+				<f:expandedContent><Text text="{i18n>fin.asOf} {path: 'd>/day', formatter: '.ff.day'}"/></f:expandedContent>
+				<f:actions>
+					<Button text="{i18n>fin.invoice.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/invoice_write} }"/>
+					<Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>hm.refresh}" press=".onRefresh"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+				<MessageStrip type="Warning" showIcon="true" visible="{= ${d>/counts/released} === false }" text="{i18n>fin.locked}"><link><Link text="{i18n>fin.openRelease}" press=".onFinanceNavLink" app:to="finSettings"/></link></MessageStrip>
+				<MessageStrip type="Warning" showIcon="true" visible="{= ${d>/counts/taxOpen} > 0 }" text="{i18n>fin.taxOpen}: {d>/counts/taxOpen}"/>
+				<MessageStrip type="Information" showIcon="true" visible="{= !!${d>/smallBusiness} }" text="{d>/smallText}"/>
+				<FlexBox id="kpis" class="nxKpis" renderType="Bare" items="{path: 'd>/kpis', templateShareable: false}">
+					<nx:Kpi label="{d>label}" value="{d>value}" hint="{d>hint}" state="{d>state}" press=".onKpi"/>
+				</FlexBox>
+				<VBox renderType="Bare" class="nxCockpit">
+					<VBox renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>fin.liquidity}" level="H2"/></HBox>
+						<Text class="nxMuted" text="{i18n>fin.liquidityHint}"/>
+						<nx:DayBars days="{d>/weekLabels}" series="{d>/weekSeries}" caption="{i18n>fin.liquidity}" dayHeader="{i18n>fin.week}" tableText="{i18n>hm.asTable}"/>
+					</VBox>
+					<VBox renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>fin.revenue}" level="H2"/></HBox>
+						<Text class="nxMuted" text="{i18n>fin.revenueHint}"/>
+						<nx:DayBars days="{d>/monthLabels}" series="{d>/monthSeries}" caption="{i18n>fin.revenue}" dayHeader="{i18n>fin.month}" tableText="{i18n>hm.asTable}"/>
+					</VBox>
+					<VBox renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>fin.aging}" level="H2"/><Button text="{i18n>hm.all}" type="Transparent" press=".onFinanceNav" app:to="finOpenItems"/></HBox>
+						<Text class="nxMuted" text="{i18n>fin.agingHint}"/>
+						<nx:BarList rows="{d>/aging}" caption="{i18n>fin.aging}" rowHeader="{i18n>fin.due}" endHeader="{i18n>fin.sum}"/>
+					</VBox>
+					<VBox renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title id="dueTitle" text="{i18n>fin.nextDue}" level="H2"/></HBox>
+						<List ariaLabelledBy="dueTitle" noDataText="{i18n>fin.nothingDue}" items="{path: 'd>/due', templateShareable: false}">
+							<CustomListItem><HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="sapUiSmallMarginTopBottom nxRow">
+								<VBox class="nxGrow"><Link text="{d>number}" visible="{= !!${d>invoiceId} }" press=".onOpenInvoice" app:id="{d>invoiceId}"/><Text text="{d>number}" visible="{= !${d>invoiceId} }"/><Text text="{d>partnerName}"/>
+									<ObjectStatus text="{path: 'd>dueOn', formatter: '.ff.day'} {path: 'd>days', formatter: '.ff.overdue'}" state="{= ${d>days} > 0 ? 'Error' : 'None' }"/></VBox>
+								<VBox alignItems="End"><ObjectNumber number="{path: 'd>open', formatter: '.ff.money'}"/><Text class="nxMuted" text="{= ${d>side} === 'receivable' ? ${i18n>fin.receivable} : ${i18n>fin.payable} }"/></VBox>
+							</HBox></CustomListItem>
+						</List>
+					</VBox>
+				</VBox>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

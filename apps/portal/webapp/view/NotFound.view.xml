@@ -1,0 +1,9 @@
+<mvc:View controllerName="nexora.portal.controller.NotFound" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc">
+	<Page showHeader="false" backgroundDesign="Transparent">
+		<VBox renderType="Bare" class="porPage"><VBox renderType="Bare" class="porCard porStack">
+			<Title text="{i18n>por.missing}" level="H1" titleStyle="H3" wrapping="true"/>
+			<Text text="{i18n>por.missingText}"/>
+			<Link text="{i18n>por.toHome}" href="#/"/>
+		</VBox></VBox>
+	</Page>
+</mvc:View>

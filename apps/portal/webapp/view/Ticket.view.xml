@@ -1,0 +1,64 @@
+<mvc:View controllerName="nexora.portal.controller.Ticket" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:por="nexora.portal.control">
+	<Page showHeader="false" backgroundDesign="Transparent">
+		<VBox renderType="Bare" class="porPage">
+			<core:Fragment fragmentName="nexora.portal.fragment.States" type="XML"/>
+			<VBox renderType="Bare" class="porStack" visible="{= ${m>/state} === 'ready' }">
+				<Link text="{i18n>por.backToTickets}" href="#/tickets" class="porBack"/>
+				<VBox renderType="Bare">
+					<Title text="{m>/Title}" level="H1" titleStyle="H2" wrapping="true"/>
+					<HBox renderType="Bare" wrap="Wrap" class="porMeta">
+						<ObjectStatus id="status" text="{parts: ['m>/Status', 'm>/WaitReason'], formatter: '.fmt.status'}" state="{parts: ['m>/Status', 'm>/WaitReason'], formatter: '.fmt.statusState'}" inverted="true"/>
+						<Text text="{m>/Number}" class="porMuted"/><Text text="{path: 'm>/Type', formatter: '.fmt.type'}" class="porMuted"/>
+					</HBox>
+				</VBox>
+				<por:Steps steps="{m>/steps}" current="{m>/step}" label="{i18n>por.progress}" doneText="{i18n>por.stepDone}" visible="{= ${m>/steps}.length > 0 }"/>
+				<VBox id="todo" renderType="Bare" class="porCard porWaiting porStack" visible="{= !!${m>/todo} }">
+					<Title text="{m>/todoTitle}" level="H2" titleStyle="H4" wrapping="true"/>
+					<Text text="{m>/Resolution}" renderWhitespace="true" visible="{= ${m>/todo} === 'confirm' &amp;&amp; !!${m>/Resolution} }"/>
+					<Text text="{m>/todoText}"/>
+					<HBox renderType="Bare" wrap="Wrap" class="porActions">
+						<Button id="confirm" text="{i18n>por.do.confirm}" icon="sap-icon://accept" type="Emphasized" press=".onConfirm" visible="{= ${m>/todo} === 'confirm' }"/>
+						<Button id="reopen" text="{i18n>por.do.reopen}" press=".onReopen" visible="{= ${m>/todo} === 'confirm' }"/>
+						<Button id="approve" text="{i18n>por.do.approve}" icon="sap-icon://accept" type="Emphasized" press=".onApprove" visible="{= ${m>/todo} === 'approval' }"/>
+						<Button id="reject" text="{i18n>por.do.reject}" press=".onReject" visible="{= ${m>/todo} === 'approval' }"/>
+						<Button text="{i18n>por.do.answer}" icon="sap-icon://discussion-2" type="Emphasized" press=".onFocusReply" visible="{= ${m>/todo} === 'answer' }"/>
+					</HBox>
+				</VBox>
+				<VBox renderType="Bare" class="porCard porStack" visible="{= !${m>/todo} &amp;&amp; !!${m>/Resolution} }"><Title text="{i18n>por.resolution}" level="H2" titleStyle="H4"/><Text text="{m>/Resolution}" renderWhitespace="true"/></VBox>
+				<VBox renderType="Bare" class="porSplit">
+					<VBox renderType="Bare" class="porStack">
+						<VBox renderType="Bare" class="porCard porStack">
+							<Title id="talkTitle" text="{i18n>por.conversation}" level="H2" titleStyle="H4"/>
+							<List id="talk" items="{path: 'm>/entries', factory: '.entry', templateShareable: false}" ariaLabelledBy="talkTitle" showSeparators="None" class="porTalk"/>
+							<VBox id="composer" renderType="Bare" class="porStack" visible="{m>/canReply}">
+								<Label text="{i18n>por.reply}" labelFor="reply"/>
+								<TextArea id="reply" value="{reply>/Body}" valueLiveUpdate="true" liveChange=".onDraft" rows="4" width="100%" maxLength="10000"/>
+								<core:Fragment fragmentName="nexora.ui.fragment.AttachmentComposer" type="XML"/>
+								<Button id="send" text="{i18n>por.sendReply}" icon="sap-icon://paper-plane" type="Emphasized" enabled="{= !!${reply>/Body}.trim() }" press=".onSend"/>
+							</VBox>
+							<Text text="{i18n>por.closedHint}" class="porMuted" visible="{= !${m>/canReply} }"/>
+						</VBox>
+						<VBox renderType="Bare" class="porCard"><core:Fragment fragmentName="nexora.portal.fragment.Files" type="XML"/></VBox>
+					</VBox>
+					<VBox renderType="Bare" class="porStack">
+						<VBox renderType="Bare" class="porCard porStack porFacts">
+							<Title text="{i18n>por.details}" level="H2" titleStyle="H4"/>
+							<VBox renderType="Bare"><Text text="{i18n>por.reportedAt}" class="porMuted"/><Text text="{path: 'm>/CreatedAt', formatter: '.fmt.dateTime'}"/></VBox>
+							<VBox renderType="Bare" visible="{= !!${m>/Site} }"><Text text="{i18n>por.new.site}" class="porMuted"/><Text text="{m>/Site/Name}"/></VBox>
+							<VBox renderType="Bare" visible="{= ${m>/devices}.length > 0 }"><Text id="devicesLabel" text="{i18n>por.title.devices}" class="porMuted"/>
+								<List items="{path: 'm>/devices', templateShareable: false}" ariaLabelledBy="devicesLabel" showSeparators="None"><CustomListItem><Link text="{m>Ci/Name}" href="#/devices/{m>Ci/ID}" wrapping="true"/></CustomListItem></List></VBox>
+							<VBox renderType="Bare" class="porStack" visible="{= !!${m>/order} }">
+								<VBox renderType="Bare"><Text text="{i18n>por.orderedService}" class="porMuted"/><Text text="{m>/order/serviceName}"/></VBox>
+								<List items="{path: 'm>/answers', templateShareable: false}" ariaLabelledBy="answersLabel" showSeparators="None"><CustomListItem><VBox renderType="Bare" class="porRowText"><Text text="{m>label}" class="porMuted"/><Text text="{m>display}" renderWhitespace="true"/></VBox></CustomListItem></List>
+								<core:InvisibleText id="answersLabel" text="{i18n>por.answers}"/>
+							</VBox>
+							<Button id="withdraw" text="{i18n>por.do.withdraw}" type="Transparent" icon="sap-icon://cancel" press=".onWithdraw" visible="{m>/canWithdraw}"/>
+						</VBox>
+						<VBox renderType="Bare" class="porCard" visible="{= ${m>/articles}.length > 0 }"><Title id="articlesTitle" text="{i18n>por.articles}" level="H2" titleStyle="H4"/>
+							<List items="{path: 'm>/articles', templateShareable: false}" ariaLabelledBy="articlesTitle" showSeparators="None"><CustomListItem><Link text="{m>title}" href="#/knowledge/{m>id}" wrapping="true"/></CustomListItem></List></VBox>
+					</VBox>
+				</VBox>
+			</VBox>
+		</VBox>
+	</Page>
+</mvc:View>

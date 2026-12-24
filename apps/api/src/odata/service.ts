@@ -1,7 +1,7 @@
 import type { Client, Database, Principal } from "../db.ts";
 import { AppError, assertValid, errorBody, toAppError, type Lang } from "../errors.ts";
 import { isIsoDate, type Issue } from "@nexora/domain";
-import { toCsdl, type EntitySet, type Model, type Property, type Row } from "./edm.ts";
+import { mayUse, toCsdl, type EntitySet, type Model, type Property, type Row } from "./edm.ts";
 import { filterToSql } from "./filter.ts";
 
 export const SERVICE_ROOT = "/odata/v4/";
@@ -219,13 +219,13 @@ export class ODataService {
   }
 
   private visible(set: EntitySet, p: Principal): [string, Property][] {
-    return Object.entries(set.properties).filter(([, prop]) => !prop.permission || p.permissions.has(prop.permission));
+    return Object.entries(set.properties).filter(([, prop]) => mayUse(p, prop));
   }
 
   private property(set: EntitySet, name: string, p: Principal): Property {
     const prop = Object.hasOwn(set.properties, name) ? set.properties[name] : undefined;
     // Fehlende Rechte sehen aus wie eine unbekannte Eigenschaft: kein Orakel über Filter oder Sortierung
-    if (!prop || (prop.permission && !p.permissions.has(prop.permission))) throw bad(`Unbekannte Eigenschaft ${name}`);
+    if (!prop || !mayUse(p, prop)) throw bad(`Unbekannte Eigenschaft ${name}`);
     return prop;
   }
 
@@ -298,7 +298,7 @@ export class ODataService {
       // Alle Wörter müssen in irgendeinem Suchfeld vorkommen
       for (const word of q.search.replaceAll('"', " ").split(/\s+/).filter(Boolean).slice(0, 10)) {
         const pattern = params.bind(`%${word.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`);
-        const fields = set.search.filter((n) => { const x = set.properties[n]!.permission; return !x || p!.permissions.has(x); });
+        const fields = set.search.filter((n) => mayUse(p!, set.properties[n]!));
         conditions.push(`(${fields.map((n) => `lower(${sqlColumn(set.properties[n]!)}) LIKE ${pattern}`).join(" OR ")})`);
       }
     }

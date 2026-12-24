@@ -22,6 +22,7 @@ import { ApiError, request } from "../service/Api";
 import { type Draft, readDraft, writeDraft } from "../service/drafts";
 import TicketActions from "./TicketActions";
 import TicketAttachments from "./TicketAttachments";
+import CoverageCard from "./CoverageCard";
 import TicketExtras from "./TicketExtras";
 import TicketItsm from "./TicketItsm";
 import TicketWork from "./TicketWork.controller";
@@ -43,6 +44,7 @@ export default class Ticket extends TicketActions {
 	files = new TicketAttachments(this);
 	private ticketId = "";
 	private work: Promise<(ticketId: string) => void>;
+	private coverage = new CoverageCard(this, "coverageHost");
 	private extras = new TicketExtras(this, () => this.ticketChanged());
 	private itsm = new TicketItsm(this, () => this.ticketChanged());
 	private help: Promise<Popover> | undefined;
@@ -99,6 +101,7 @@ export default class Ticket extends TicketActions {
 			});
 			this.onShow();
 			void this.extras.load(id);
+			void this.coverage.load("ticketId", id);
 			void this.itsm.load(id);
 			void this.work.then((load) => load(id));
 			void this.files.load(id, { canUpload: !final && this.may("ticket.create"), canDelete: this.may("ticket.write"), internal });

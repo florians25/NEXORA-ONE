@@ -1,0 +1,22 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection id="fileSection" titleUppercase="false" title="{i18n>sal.filesAndRevisions}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<Table id="files" noDataText="{i18n>sal.noFiles}" autoPopinMode="true" ariaLabelledBy="filesTitle" items="{path: 'o>/files', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="filesTitle" text="{i18n>sal.files}" level="H3"/></Toolbar></headerToolbar>
+				<columns><Column importance="High" width="16rem"><Text text="{i18n>sal.document}"/></Column><Column importance="Medium" width="16rem"><Text text="{i18n>sal.createdBy}"/></Column><Column importance="Low"><Text text="{i18n>sal.checksum}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onOpenFile">
+					<ObjectIdentifier title="{= ${o>kind} === 'quote' ? ${i18n>sal.quote} : ${i18n>sal.confirmationDocument} }" text="{o>number}"/>
+					<Text text="{parts: ['o>createdBy', {path: 'o>createdAt', formatter: '.formatter.dateTime'}], formatter: '.sf.facts'}"/><Text text="{o>sha256}" class="nxHash"/>
+				</ColumnListItem></items>
+			</Table>
+			<Table id="revisions" autoPopinMode="true" visible="{= !!${o>/isQuote} }" ariaLabelledBy="revisionsTitle" items="{path: 'o>/revisions', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="revisionsTitle" text="{i18n>sal.revisions}" level="H3"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>sal.revision}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>sal.sentAt}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onOpenRevision" highlight="{= ${o>id} === ${o>/id} ? 'Information' : 'None' }">
+					<ObjectIdentifier title="{i18n>sal.revision} {o>revision}" text="{o>createdBy}"/><ObjectStatus text="{path: 'o>status', formatter: '.sf.status'}" state="{path: 'o>status', formatter: '.sf.statusState'}"/>
+					<Text text="{path: 'o>sentAt', formatter: '.formatter.dateTime'}"/><Text text="{path: 'o>netTotal', formatter: '.sf.money'}"/>
+				</ColumnListItem></items>
+			</Table>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

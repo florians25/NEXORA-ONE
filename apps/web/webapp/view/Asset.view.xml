@@ -5,7 +5,7 @@
 			<uxap:ObjectPageDynamicHeaderTitle>
 				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>assets}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 				<uxap:heading><Title id="title" text="{Name}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/ci_write} }"/></uxap:actions>
+				<uxap:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/ci_write} }"/><Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel" visible="{= !!${session>/can/ci_internal} }"/></uxap:actions>
 			</uxap:ObjectPageDynamicHeaderTitle>
 		</uxap:headerTitle>
 		<uxap:headerContent>

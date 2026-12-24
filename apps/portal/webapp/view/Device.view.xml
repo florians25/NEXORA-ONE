@@ -1,0 +1,24 @@
+<mvc:View controllerName="nexora.portal.controller.Device" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core">
+	<Page showHeader="false" backgroundDesign="Transparent">
+		<VBox renderType="Bare" class="porPage">
+			<core:Fragment fragmentName="nexora.portal.fragment.States" type="XML"/>
+			<VBox renderType="Bare" class="porStack" visible="{= ${m>/state} === 'ready' }">
+				<Link text="{i18n>por.backToDevices}" href="#/devices" class="porBack"/>
+				<HBox renderType="Bare" wrap="Wrap" class="porHead">
+					<Title text="{m>/Name}" level="H1" titleStyle="H2" wrapping="true"/>
+					<Button id="report" text="{i18n>por.reportDevice}" icon="sap-icon://add-document" type="Emphasized" press=".onReport" visible="{= !!${session>/can/ticket_create} }"/>
+				</HBox>
+				<VBox renderType="Bare" class="porCard porStack">
+					<Title id="factsTitle" text="{i18n>por.details}" level="H2" titleStyle="H4"/>
+					<HBox renderType="Bare" wrap="Wrap" class="porFactsRow" items="{path: 'm>/facts', templateShareable: false}"><VBox renderType="Bare"><Text text="{m>label}" class="porMuted"/><Text text="{m>value}"/></VBox></HBox>
+				</VBox>
+				<VBox renderType="Bare" class="porGrid">
+					<VBox renderType="Bare" class="porCard"><Title id="ticketsTitle" text="{i18n>por.deviceTickets}" level="H2" titleStyle="H4" wrapping="true"/>
+						<List id="deviceTickets" items="{path: 'm>/tickets', templateShareable: false}" ariaLabelledBy="ticketsTitle" noDataText="{i18n>por.noTickets}" showSeparators="Inner"><CustomListItem type="Navigation" press=".onTicket"><VBox renderType="Bare" class="porRowText"><Text text="{m>Title}" class="porStrong"/><HBox renderType="Bare" wrap="Wrap" class="porMeta"><ObjectStatus text="{parts: ['m>Status', 'm>WaitReason'], formatter: '.fmt.status'}" state="{parts: ['m>Status', 'm>WaitReason'], formatter: '.fmt.statusState'}" inverted="true"/><Text text="{m>Number}" class="porMuted"/></HBox></VBox></CustomListItem></List></VBox>
+					<VBox renderType="Bare" class="porCard" visible="{= ${m>/linked}.length > 0 }"><Title id="linkedTitle" text="{i18n>por.linkedDevices}" level="H2" titleStyle="H4" wrapping="true"/>
+						<List id="linked" items="{path: 'm>/linked', templateShareable: false}" ariaLabelledBy="linkedTitle" showSeparators="None"><CustomListItem><Link text="{m>Name}" href="#/devices/{m>ID}" wrapping="true"/></CustomListItem></List></VBox>
+				</VBox>
+			</VBox>
+		</VBox>
+	</Page>
+</mvc:View>

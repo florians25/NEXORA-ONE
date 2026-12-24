@@ -29,6 +29,27 @@ const PARENT: Record<string, string> = {
 	catalogEdit: "catalog",
 	notifications: "",
 	order: "orders",
+	product: "products",
+	lead: "leads",
+	opportunity: "pipeline",
+	quote: "quotes",
+	salesOrder: "salesOrders",
+	priceList: "salesSettings",
+	contract: "contracts",
+	contractAnalytics: "contracts",
+	contractPrices: "contracts",
+	billingRun: "billingRuns",
+	costAllocation: "costAllocations",
+	finInvoice: "finInvoices",
+	finPartner: "finOpenItems",
+	stockProduct: "stock",
+	stockSerial: "stockSerials",
+	stockCount: "stockCounts",
+	goodsReceipt: "receiving",
+	fulfilment: "fulfilments",
+	delivery: "deliveries",
+	purchaseOrder: "purchaseOrders",
+	supplierInvoice: "supplierInvoices",
 	problem: "problems",
 	change: "changes",
 	changePlanning: "changes",
@@ -59,9 +80,10 @@ export default class Main extends BaseController {
 		page.setSideExpanded(!narrow.matches);
 		this.router().attachRouteMatched((event: Router$RouteMatchedEvent) => {
 			const route = event.getParameter("name");
-			(this.byId("sideNav") as SideNavigation).setSelectedKey(PARENT[route!] ?? route!);
-			const group = this.byId("itsmNav") as NavigationListItem;
-			if (group.getItems().some((item) => item.getKey() === (PARENT[route!] ?? route))) group.setExpanded(true);
+			const nav = this.byId("sideNav") as SideNavigation, key = PARENT[route!] ?? route!;
+			// Gruppe der aktuellen Seite aufklappen, sonst bliebe die Markierung unsichtbar
+			for (const group of nav.getItem().getItems() as NavigationListItem[]) if (group.getItems().some((i) => i.getKey() === key)) group.setExpanded(true);
+			nav.setSelectedKey(key);
 			if (PARENT[route!] === "") (this.byId("sideNav") as SideNavigation).setSelectedItem(null as unknown as string);
 			if (narrow.matches) page.setSideExpanded(false);
 		});

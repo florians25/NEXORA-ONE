@@ -1,0 +1,32 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection id="priceSection" titleUppercase="false" title="{i18n>sal.prices}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<Table id="prices" noDataText="{i18n>sal.noPrices}" autoPopinMode="true" ariaLabelledBy="pricesTitle" items="{path: 'o>/prices', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="pricesTitle" text="{i18n>sal.specialPrices}" level="H3"/><ToolbarSpacer/><Button id="addPrice" text="{i18n>sal.price.create}" press=".onAddPrice" visible="{= !!${session>/can/sales_write} }"/></OverflowToolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>sal.price.target}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>sal.minQuantity}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>sal.price}"/></Column><Column importance="Medium" width="14rem"><Text text="{i18n>sal.validity}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="4rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onOpenPriceOwner" vAlign="Middle">
+					<ObjectIdentifier title="{= ${o>PriceList/Name} || ${o>Partner/Name} }" text="{= ${o>PriceListID} ? ${i18n>sal.priceList} : ${i18n>customer} }"/><Text text="{path: 'o>MinQuantity', formatter: '.sf.quantity'}"/>
+					<Text text="{= ${o>UnitPrice} ? ${path: 'o>UnitPrice', formatter: '.sf.price'} : '− ' + ${path: 'o>DiscountPercent', formatter: '.sf.percent'} }"/><Text text="{parts: ['o>ValidFrom', 'o>ValidTo'], formatter: '.sf.range'}"/>
+					<Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>sal.price.edit}" press=".onEditPrice" visible="{= !!${session>/can/sales_write} }"/>
+				</ColumnListItem></items>
+			</Table>
+			<VBox renderType="Bare" class="nxCard nxStack">
+				<Title text="{i18n>sal.priceCheck}" level="H3"/>
+				<Text class="nxMuted" text="{i18n>sal.priceCheckHint}"/>
+				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles">
+					<VBox><Label text="{i18n>customer}" labelFor="calcPartner"/><Input id="calcPartner" width="16rem" value="{calc>/partnerName}" selectedKey="{calc>/partner}" showSuggestion="true" startSuggestion="0" filterSuggests="false" placeholder="{i18n>searchCustomer}" suggest=".onSuggestPartner" suggestionItems="{path: 'calc>/partners', templateShareable: false}"><suggestionItems><core:ListItem key="{calc>ID}" text="{calc>Name}" additionalText="{calc>Number}"/></suggestionItems></Input></VBox>
+					<VBox><Label text="{i18n>sal.quantity}" labelFor="calcQuantity"/><Input id="calcQuantity" width="7rem" textAlign="End" value="{calc>/quantity}" submit=".onCalculate"/></VBox>
+					<VBox><Label text="{i18n>sal.day}" labelFor="calcDay"/><DatePicker id="calcDay" width="10rem" value="{calc>/day}" valueFormat="yyyy-MM-dd" displayFormat="medium"/></VBox>
+					<Button id="calculate" text="{i18n>sal.findPrice}" press=".onCalculate"/>
+				</FlexBox>
+				<VBox renderType="Bare" class="nxStack" visible="{= !!${calc>/result} }">
+					<ObjectStatus id="calcResult" inverted="true" state="Information" text="{path: 'calc>/result', formatter: '.priceText'}"/>
+					<Table id="steps" autoPopinMode="true" items="{path: 'calc>/result/steps', templateShareable: false}" ariaLabelledBy="stepsTitle"><headerToolbar><Toolbar><Title id="stepsTitle" text="{i18n>sal.priceSteps}" level="H4"/></Toolbar></headerToolbar>
+						<columns><Column importance="High"><Text text="{i18n>sal.source}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sal.minQuantity}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>sal.price}"/></Column><Column importance="High" width="14rem"><Text text="{i18n>sal.effect}"/></Column></columns>
+						<items><ColumnListItem highlight="{= ${calc>result} === 'applied' ? 'Success' : 'None' }"><ObjectIdentifier title="{path: 'calc>source', formatter: '.sf.priceKind'}" text="{calc>label}"/><Text text="{path: 'calc>minQuantity', formatter: '.sf.quantity'}"/>
+							<Text text="{= ${calc>unitPrice} ? ${path: 'calc>unitPrice', formatter: '.sf.price'} : '− ' + ${path: 'calc>discountPercent', formatter: '.sf.percent'} }"/><ObjectStatus text="{path: 'calc>result', formatter: '.sf.step'}" state="{= ${calc>result} === 'applied' ? 'Success' : 'None' }"/></ColumnListItem></items></Table>
+				</VBox>
+			</VBox>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

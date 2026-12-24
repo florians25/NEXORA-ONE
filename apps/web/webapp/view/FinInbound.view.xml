@@ -1,0 +1,42 @@
+<mvc:View controllerName="nexora.web.controller.FinInbound" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>fin.inboundTitle}" level="H1"/></f:heading>
+			<f:snappedContent><Text text="{i18n>fin.inboundHint}"/></f:snappedContent><f:expandedContent><Text text="{i18n>fin.inboundHint}"/></f:expandedContent>
+			<f:actions><Button id="upload" text="{i18n>fin.upload}" icon="sap-icon://upload" type="Emphasized" press=".onUpload" visible="{= !!${session>/can/purchase_write} }"/><Button text="{i18n>fin.fromMail}" press=".onMail" visible="{= !!${session>/can/purchase_write} &amp;&amp; !!${session>/can/ticket_write} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{e>/loading}" busyIndicatorDelay="400">
+				<VBox renderType="Bare" class="nxCard nxStack" visible="{= !!${e>/x} }">
+					<OverflowToolbar style="Clear"><Title text="{e>/x/content/seller/name} · {e>/x/number}" level="H2"/><ToolbarSpacer/>
+						<Button text="{i18n>fin.acceptInvoice}" type="Emphasized" press=".onAccept" visible="{= !!${e>/open} }"/><Button text="{i18n>fin.rejectInvoice}" press=".onReject" visible="{= !!${e>/open} }"/><Button text="{i18n>fin.original}" icon="sap-icon://download" press=".onOriginal"/><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>close}" press=".onCloseOne"/></OverflowToolbar>
+					<MessageStrip type="Error" showIcon="true" visible="{= !!${e>/x/duplicateOf} }" text="{i18n>fin.duplicateOf} {e>/x/duplicateOf}"/>
+					<VBox renderType="Bare" class="nxTight" visible="{= ${e>/x/issues/length} > 0 }"><MessageStrip type="Warning" showIcon="true" text="{i18n>fin.inboundIssues}"/><List showSeparators="None" ariaLabelledBy="inboundIssues" items="{path: 'e>/x/issues', templateShareable: false}"><StandardListItem title="{e>message}" icon="sap-icon://alert" wrapping="true"/></List></VBox>
+					<core:InvisibleText id="inboundIssues" text="{i18n>fin.inboundIssues}"/>
+					<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
+						<core:Title text="{i18n>fin.issuer}"/>
+						<Label text="{i18n>name}"/><Text text="{e>/x/content/seller/name}"/><Label text="{i18n>address}"/><Text text="{parts: ['e>/x/content/seller/street', 'e>/x/content/seller/postalCode', 'e>/x/content/seller/city', 'e>/x/content/seller/country'], formatter: '.formatter.address'}"/>
+						<Label text="{i18n>fin.vatId}"/><Text text="{= ${e>/x/content/seller/vatId} || '–' }"/><Label text="{i18n>fin.iban}"/><Text text="{= ${path: 'e>/x/content/iban', formatter: '.ff.iban'} || '–' }"/><Label text="{i18n>fin.supplier}"/><Text text="{= ${e>/x/supplierName} || ${i18n>fin.supplierUnknown} }"/>
+						<core:Title text="{i18n>fin.details}"/>
+						<Label text="{i18n>fin.date}"/><Text text="{path: 'e>/x/date', formatter: '.ff.day'}"/><Label text="{i18n>fin.due}"/><Text text="{path: 'e>/x/dueOn', formatter: '.ff.day'}"/><Label text="{i18n>fin.servicePeriod}"/><Text text="{parts: ['e>/x/content/serviceFrom', 'e>/x/content/serviceTo'], formatter: '.ff.period'}"/>
+						<Label text="{i18n>fin.buyerReference}"/><Text text="{= ${e>/x/content/buyerReference} || ${e>/x/content/orderReference} || '–' }"/><Label text="{i18n>fin.profile}"/><Text text="{e>/x/profile}"/><Label text="{i18n>fin.received}"/><Text text="{path: 'e>/x/receivedAt', formatter: '.ff.dateTime'} ({path: 'e>/x/channel', formatter: '.channel'})"/><Label text="{i18n>fin.hash}"/><Text class="nxHash" text="{e>/x/sha256}"/>
+						<Label text="{i18n>fin.note}" visible="{= !!${e>/x/statusNote} }"/><Text text="{e>/x/statusNote}" visible="{= !!${e>/x/statusNote} }"/>
+					</form:SimpleForm>
+					<Table autoPopinMode="true" ariaLabelledBy="lines" items="{path: 'e>/x/content/lines', templateShareable: false}">
+						<columns><Column importance="High"><Text text="{i18n>fin.service}"/></Column><Column importance="Low" hAlign="End" width="7rem"><Text text="{i18n>fin.quantity}"/></Column><Column importance="Medium" hAlign="End" width="8rem"><Text text="{i18n>fin.unitPrice}"/></Column><Column importance="Medium" hAlign="End" width="6rem"><Text text="{i18n>fin.vat}"/></Column><Column importance="High" hAlign="End" width="8rem"><Text text="{i18n>fin.net}"/></Column></columns>
+						<items><ColumnListItem><VBox><Text text="{e>name}"/><Text class="nxMuted" text="{e>description}" visible="{= !!${e>description} }"/></VBox><Text text="{path: 'e>quantity', formatter: '.ff.quantity'} {path: 'e>unitCode', formatter: '.unit'}"/><Text text="{path: 'e>unitPrice', formatter: '.ff.price'}"/><Text text="{path: 'e>rate', formatter: '.ff.percent'}"/><Text text="{path: 'e>netAmount', formatter: '.ff.money'}"/></ColumnListItem></items>
+					</Table>
+					<core:InvisibleText id="lines" text="{i18n>fin.items}"/>
+					<VBox renderType="Bare" class="nxFinTotals"><HBox justifyContent="SpaceBetween"><Text text="{i18n>fin.net}"/><Text text="{path: 'e>/x/content/net', formatter: '.ff.money'}"/></HBox><HBox justifyContent="SpaceBetween"><Text text="{i18n>fin.vat}"/><Text text="{path: 'e>/x/content/tax', formatter: '.ff.money'}"/></HBox><HBox justifyContent="SpaceBetween" class="nxFinGross"><Title text="{i18n>fin.gross}" level="H3" titleStyle="H5"/><Title text="{path: 'e>/x/content/gross', formatter: '.ff.money'}" level="H3" titleStyle="H5"/></HBox></VBox>
+					<Text class="nxMuted" text="{i18n>fin.notChecked}" visible="{= ${e>/x/checks/length} === 0 }"/>
+					<VBox renderType="Bare" class="nxTight" items="{path: 'e>/x/checks', templateShareable: false}"><ObjectStatus text="{e>tool} {e>toolVersion}: {path: 'e>result', formatter: '.ff.check'} ({path: 'e>createdAt', formatter: '.ff.dateTime'})" state="{path: 'e>result', formatter: '.ff.checkState'}"/></VBox>
+				</VBox>
+				<Table id="table" autoPopinMode="true" growing="true" growingThreshold="50" noDataText="{i18n>fin.noInbound}" ariaLabelledBy="tableTitle" items="{path: 'e>/list', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="tableTitle" text="{i18n>fin.inboundTitle} ({e>/list/length})" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>fin.issuer}"/></Column><Column importance="Medium"><Text text="{i18n>fin.received}"/></Column><Column importance="Medium"><Text text="{i18n>fin.due}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>fin.gross}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpen"><ObjectIdentifier title="{e>sellerName}" text="{e>number}"/><Text text="{path: 'e>receivedAt', formatter: '.ff.dateTime'}"/><Text text="{path: 'e>dueOn', formatter: '.ff.day'}"/><VBox><ObjectStatus text="{path: 'e>status', formatter: '.ff.inbound'}" state="{path: 'e>status', formatter: '.ff.inboundState'}"/><Text class="nxMuted" text="{e>supplierInvoiceNumber}" visible="{= !!${e>supplierInvoiceNumber} }"/></VBox><Text text="{path: 'e>gross', formatter: '.ff.money'}"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

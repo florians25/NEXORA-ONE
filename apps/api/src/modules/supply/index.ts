@@ -1,0 +1,20 @@
+import type { FastifyInstance } from "fastify";
+import type { Config } from "../../config.ts";
+import type { Database } from "../../db.ts";
+import type { Model } from "../../odata/edm.ts";
+import { storageOf } from "../communication/index.ts";
+import { Stores } from "../communication/storage.ts";
+import { deliveriesPlugin, deliveryModel } from "./deliveries.ts";
+import { invoiceModel, supplierInvoicesPlugin } from "./invoices.ts";
+import { purchasingModel, purchasingPlugin } from "./purchasing.ts";
+import { stockModel, stockPlugin } from "./stock.ts";
+
+/** Einkauf und Lager: Bestand, Bestellung, Wareneingang, Lieferung, Eingangsrechnung */
+export async function supplyPlugin(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
+  const storage = storageOf(config);
+  await app.register(stockPlugin, { db, publicUrl: config.publicUrl });
+  await app.register(purchasingPlugin, { db });
+  await app.register(deliveriesPlugin, { db });
+  await app.register(supplierInvoicesPlugin, { db, stores: new Stores(storage), storage });
+}
+export const supplyModel: Model = { ...stockModel, ...purchasingModel, ...deliveryModel, ...invoiceModel };

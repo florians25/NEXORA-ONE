@@ -1,0 +1,49 @@
+<mvc:View controllerName="nexora.web.controller.Pipeline" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:dnd="sap.ui.core.dnd" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:dependents><core:CommandExecution command="Create" execute=".onCreate"/></f:dependents>
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>sal.pipeline}" level="H1"/></f:heading>
+			<f:actions>
+				<Button id="create" text="{i18n>sal.opportunity.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/sales_write} }"/>
+				<SegmentedButton id="mode" selectedKey="{filter>/mode}" selectionChange=".onMode" ariaLabelledBy="modeLabel"><items><SegmentedButtonItem key="board" icon="sap-icon://screen-split-three" text="{i18n>sal.board}"/><SegmentedButtonItem key="table" icon="sap-icon://list" text="{i18n>sal.list}"/></items></SegmentedButton>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<core:InvisibleText id="modeLabel" text="{i18n>sal.display}"/>
+			<FlexBox renderType="Bare" class="nxKpis salKpis" items="{path: 'kpi>/tiles', templateShareable: false}"><nx:Kpi label="{kpi>label}" value="{kpi>value}" hint="{kpi>hint}" state="{kpi>state}" press=".onKpi"/></FlexBox>
+			<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack">
+			<VBox renderType="Bare" class="nxStack" visible="{= ${filter>/mode} === 'board' }" busy="{b>/loading}" busyIndicatorDelay="400">
+				<MessageStrip type="Information" showIcon="true" text="{i18n>sal.boardTruncated}" visible="{= !!${b>/truncated} }"/>
+				<HBox id="board" renderType="Bare" class="nxBoard salBoard" items="{path: 'b>/columns', templateShareable: false}">
+					<List class="nxBoardColumn" showSeparators="None" backgroundDesign="Transparent" noDataText="{i18n>sal.boardEmpty}" items="{path: 'b>rows', templateShareable: false}">
+						<headerToolbar><Toolbar design="Transparent"><Title text="{b>name}" level="H2" titleStyle="H6"/><ToolbarSpacer/><Text text="{b>sum}" class="nxMuted" wrapping="false"/></Toolbar></headerToolbar>
+						<dragDropConfig><dnd:DragInfo sourceAggregation="items" groupName="chance" enabled="{= !!${b>/writable} }"/><dnd:DropInfo groupName="chance" dropEffect="Move" drop=".onDrop" enabled="{= !!${b>/writable} }"/></dragDropConfig>
+						<CustomListItem class="nxTicketCard"><VBox renderType="Bare" class="nxCardBody">
+							<Link text="{b>Title}" press=".onOpenCard" wrapping="true" emphasized="true"/>
+							<Text text="{b>Partner/Name}" class="nxMuted" wrapping="false"/>
+							<HBox renderType="Bare" justifyContent="SpaceBetween" wrap="Wrap"><Text text="{path: 'b>ExpectedValue', formatter: '.sf.whole'}" class="salStrong" visible="{= !!${b>/internal} }"/><Text text="{b>Probability} %"/></HBox>
+							<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center">
+								<VBox renderType="Bare"><ObjectStatus icon="sap-icon://appointment" text="{path: 'b>ExpectedOn', formatter: '.of.day'}" state="{parts: ['b>ExpectedOn', {path: 'b>ClosedAt', formatter: '.isOpen'}], formatter: '.sf.dayState'}"/><Text text="{b>Owner/DisplayName}" class="nxMuted" wrapping="false"/></VBox>
+								<Button icon="sap-icon://move" type="Transparent" tooltip="{i18n>sal.changeStage}: {b>Title}" ariaHasPopup="Menu" press=".onMove" visible="{= !!${b>/writable} }"/>
+							</HBox>
+						</VBox></CustomListItem>
+					</List>
+				</HBox>
+			</VBox>
+			<Table id="table" visible="{= ${filter>/mode} !== 'board' }" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>sal.noOpportunities}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/Opportunities', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>sal.opportunities} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" app:key="title"><Text text="{i18n>sal.subject}"/></Column><Column importance="High" app:key="partner"><Text text="{i18n>customer}"/></Column><Column importance="High" width="10rem" app:key="stage"><Text text="{i18n>sal.stage}"/></Column>
+					<Column importance="Medium" width="7rem" hAlign="End" app:key="probability"><Text text="{i18n>sal.probability}"/></Column><Column importance="Medium" width="8rem" app:key="expected"><Text text="{i18n>sal.expectedOn}"/></Column><Column importance="Low" width="9rem" app:key="owner"><Text text="{i18n>sal.owner}"/></Column>
+				</columns>
+				<items><ColumnListItem type="Navigation" press=".onOpen">
+					<ObjectIdentifier title="{Title}" text="{Number}"/><Text text="{Partner/Name}"/><ObjectStatus text="{Stage/Name}" state="{= ${Stage/Kind} === 'won' ? 'Success' : ${Stage/Kind} === 'lost' ? 'Error' : 'None' }"/><Text text="{path: 'Probability', targetType: 'any'} %"/>
+					<ObjectStatus text="{path: 'ExpectedOn', targetType: 'any', formatter: '.of.day'}" state="{parts: [{path: 'ExpectedOn', targetType: 'any'}, {path: 'ClosedAt', targetType: 'any', formatter: '.isOpen'}], formatter: '.sf.dayState'}"/><Text text="{Owner/DisplayName}"/>
+				</ColumnListItem></items>
+			</Table>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

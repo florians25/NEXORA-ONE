@@ -1,0 +1,27 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection id="partnerSales" titleUppercase="false" title="{i18n>sal.title}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<OverflowToolbar visible="{= !!${session>/can/sales_write} }"><Title text="{i18n>sal.title}" level="H3"/><ToolbarSpacer/><Button text="{i18n>sal.quote.create}" press=".sales.onNewQuote"/><Button text="{i18n>sal.order.create}" press=".sales.onNewOrder"/><Button text="{i18n>sal.opportunity.create}" press=".sales.onNewChance"/><Button text="{i18n>sal.activity.create}" press=".sales.onNewActivity"/></OverflowToolbar>
+			<FlexBox wrap="Wrap" class="nxFacts" alignItems="Center">
+				<ObjectAttribute title="{i18n>sal.priceList}" text="{= ${ps>/profile/PriceList/Name} || '–' }" visible="{= !!${ps>/internal} }"/><ObjectAttribute title="{i18n>sal.customerDiscount}" text="{path: 'ps>/profile/DiscountPercent', formatter: '.sales.sf.percent'}" visible="{= !!${ps>/internal} }"/><ObjectAttribute title="{i18n>sal.owner}" text="{= ${ps>/profile/Owner/DisplayName} || '–' }" visible="{= !!${ps>/internal} }"/>
+				<Button id="conditions" text="{i18n>sal.conditions}" type="Transparent" press=".sales.onConditions" visible="{= !!${ps>/internal} &amp;&amp; !!${session>/can/sales_write} }"/>
+				<ObjectAttribute title="{i18n>sal.segments}" text="{path: 'ps>/tags', formatter: '.sales.segmentNames'}"/><Button id="editSegments" text="{i18n>sal.editSegments}" type="Transparent" press=".sales.onSegments" visible="{= !!${session>/can/sales_write} }"/>
+			</FlexBox>
+			<Table id="partnerChances" noDataText="{i18n>sal.noOpportunities}" autoPopinMode="true" growing="true" growingThreshold="5" ariaLabelledBy="partnerChancesTitle" items="{path: 'ps>/chances', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="partnerChancesTitle" text="{i18n>sal.opportunities}" level="H3"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>sal.subject}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>sal.stage}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>sal.expectedOn}"/></Column><Column importance="Medium" width="9rem" hAlign="End" visible="{= !!${ps>/internal} }"><Text text="{i18n>sal.expectedValue}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".sales.onOpenChance"><ObjectIdentifier title="{ps>Title}" text="{ps>Number}"/><ObjectStatus text="{ps>Stage/Name}" state="{= ${ps>Stage/Kind} === 'won' ? 'Success' : ${ps>Stage/Kind} === 'lost' ? 'Error' : 'None' }"/><Text text="{path: 'ps>ExpectedOn', formatter: '.of.day'}"/><Text text="{path: 'ps>ExpectedValue', formatter: '.sales.sf.money'}"/></ColumnListItem></items>
+			</Table>
+			<Table id="partnerDocuments" noDataText="{i18n>sal.noDocuments}" autoPopinMode="true" growing="true" growingThreshold="5" ariaLabelledBy="partnerDocumentsTitle" items="{path: 'ps>/documents', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="partnerDocumentsTitle" text="{i18n>sal.quotesAndOrders}" level="H3"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>sal.subject}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>sal.documentDate}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".sales.onOpenDocument"><ObjectIdentifier title="{ps>Title}" text="{parts: ['ps>Number', 'ps>Revision'], formatter: '.sales.sf.number'}"/><ObjectStatus text="{path: 'ps>Status', formatter: '.sales.sf.status'}" state="{path: 'ps>Status', formatter: '.sales.sf.statusState'}"/><Text text="{path: 'ps>DocumentDate', formatter: '.of.day'}"/><Text text="{path: 'ps>NetTotal', formatter: '.sales.sf.money'}"/></ColumnListItem></items>
+			</Table>
+			<List id="partnerTimeline" noDataText="{i18n>sal.noTimeline}" growing="true" growingThreshold="10" items="{path: 'ps>/timeline', templateShareable: false}">
+				<headerToolbar><Toolbar><Title text="{i18n>sal.timeline}" level="H3"/></Toolbar></headerToolbar>
+				<CustomListItem type="{parts: ['ps>ticketId', 'ps>documentId', 'ps>opportunityId'], formatter: '.sales.entryType'}" press=".sales.onOpenEntry"><HBox renderType="Bare" class="salEntry"><core:Icon src="{ps>icon}" decorative="true" size="1.25rem"/>
+					<VBox renderType="Bare" class="nxGrow"><Text text="{ps>title}" class="salStrong"/><Text text="{ps>text}" maxLines="3" visible="{= !!${ps>text} }"/><Text class="nxMuted" text="{parts: ['ps>source', 'ps>kind', 'ps>person', 'ps>at'], formatter: '.sales.entryText'}"/></VBox></HBox></CustomListItem>
+			</List>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

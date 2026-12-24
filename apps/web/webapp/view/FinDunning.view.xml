@@ -1,0 +1,39 @@
+<mvc:View controllerName="nexora.web.controller.FinDunning" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>fin.dunning}" level="H1"/></f:heading>
+			<f:snappedContent><Text text="{i18n>fin.dunningHint}"/></f:snappedContent><f:expandedContent><Text text="{i18n>fin.dunningHint}"/></f:expandedContent>
+			<f:actions><Button id="propose" text="{i18n>fin.dunningPropose}" type="Emphasized" press=".onPropose" visible="{= !!${session>/can/finance_write} }"/><Button text="{i18n>fin.dunningLevels}" press=".onFinanceNav" app:to="finSettings?tab=dunning"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+				<VBox renderType="Bare" class="nxCard nxStack" visible="{= !!${d>/run} }">
+					<OverflowToolbar style="Clear"><Title text="{d>/run/number} · {path: 'd>/run/day', formatter: '.ff.day'}" level="H2"/><ObjectStatus text="{path: 'd>/run/status', formatter: '.ff.runStatus'}" state="{path: 'd>/run/status', formatter: '.ff.runState'}"/><ToolbarSpacer/>
+						<Button text="{i18n>fin.dunningRelease}" type="Emphasized" press=".onRelease" visible="{= !!${d>/open} }" enabled="{= ${d>/selected} > 0 }"/><Button text="{i18n>fin.dunningReleaseMail}" press=".onReleaseMail" visible="{= !!${d>/open} }" enabled="{= ${d>/selected} > 0 }"/>
+						<Button text="{i18n>fin.discard}" type="Transparent" press=".onDiscard" visible="{= !!${d>/open} }"/><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>close}" press=".onCloseRun"/></OverflowToolbar>
+					<VBox id="notices" renderType="Bare" class="nxStack" items="{path: 'd>/run/notices', templateShareable: false}">
+						<VBox renderType="Bare" class="nxFinNotice">
+							<HBox wrap="Wrap" class="nxRow" alignItems="Center" justifyContent="SpaceBetween">
+								<HBox alignItems="Center" class="nxGrow"><CheckBox selected="{path: 'd>selected', mode: 'OneWay'}" select=".onSelect" enabled="{= !!${d>/open} }" ariaLabelledBy="noticeLabel"/>
+									<VBox><Link text="{d>partnerName}" class="nxFinStrong" press=".onOpenFinPartner" app:id="{d>partnerId}"/><Text class="nxMuted" text="{d>levelName} · {= ${d>consumer} ? ${i18n>fin.consumer} : ${i18n>fin.business} } · {i18n>fin.payUntil} {path: 'd>payUntil', formatter: '.ff.day'}"/></VBox></HBox>
+								<HBox alignItems="Center" class="nxRow"><VBox alignItems="End"><ObjectNumber number="{path: 'd>openTotal', formatter: '.ff.money'}"/><Text class="nxMuted" text="{i18n>fin.interest} {path: 'd>interestTotal', formatter: '.ff.money'}" visible="{= ${d>interestTotal} !== '0.00' }"/></VBox><Button icon="sap-icon://pdf-attachment" type="Transparent" tooltip="{i18n>fin.letter}: {d>partnerName}" press=".onLetter"/></HBox>
+							</HBox>
+							<MessageStrip type="Warning" showIcon="true" visible="{= ${d>hints/length} > 0 }" text="{path: 'd>hints', formatter: '.ff.hints'}"/>
+							<Text visible="{= !!${d>sentTo} }" text="{i18n>fin.sentTo} {d>sentTo}"/>
+							<Table autoPopinMode="true" ariaLabelledBy="noticeItems" items="{path: 'd>items', templateShareable: false}">
+								<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>fin.due}"/></Column><Column importance="Medium"><Text text="{i18n>fin.level}"/></Column><Column importance="Medium"><Text text="{i18n>fin.interestShort}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>fin.openAmount}"/></Column></columns>
+								<items><ColumnListItem><Link text="{d>number}" press=".onOpenInvoice" app:id="{d>invoiceId}"/><VBox><Text text="{path: 'd>dueOn', formatter: '.ff.day'}"/><ObjectStatus state="Error" text="{path: 'd>daysOverdue', formatter: '.ff.overdue'}"/></VBox><Text text="{d>level}"/><Text text="{= ${d>interestFrom} ? ${path: 'd>interest', formatter: '.ff.money'} + ' (' + ${i18n>fin.since} + ' ' + ${path: 'd>interestFrom', formatter: '.ff.day'} + ')' : '–' }"/><Text text="{path: 'd>open', formatter: '.ff.money'}"/></ColumnListItem></items>
+							</Table>
+						</VBox>
+					</VBox>
+					<core:InvisibleText id="noticeLabel" text="{i18n>fin.selectNotice}"/><core:InvisibleText id="noticeItems" text="{i18n>fin.items}"/>
+				</VBox>
+				<Table id="table" autoPopinMode="true" noDataText="{i18n>fin.noDunning}" ariaLabelledBy="tableTitle" items="{path: 'd>/runs', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="tableTitle" text="{i18n>fin.dunningRuns} ({d>/runs/length})" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>fin.day}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="Low" hAlign="End"><Text text="{i18n>fin.letters}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>fin.openAmount}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpen"><ObjectIdentifier title="{d>number}" text="{d>createdBy}"/><Text text="{path: 'd>day', formatter: '.ff.day'}"/><ObjectStatus text="{path: 'd>status', formatter: '.ff.runStatus'}" state="{path: 'd>status', formatter: '.ff.runState'}"/><Text text="{d>notices}"/><Text text="{path: 'd>total', formatter: '.ff.money'}"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

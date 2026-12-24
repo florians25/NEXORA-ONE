@@ -1,18 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { expectClean, field, heading, login, problems, unique, watch } from "./helpers.ts";
+import { expectClean, field, heading, internal, login, portalLogin, problems, unique, watch } from "./helpers.ts";
 
 watch();
 const second = async (browser: Browser) => (await browser.newContext({ locale: "de-DE" })).newPage();
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC", "base64");
 
 async function report(page: Page, title: string) {
-  await page.getByRole("button", { name: "Ticket anlegen" }).click();
-  const form = page.getByRole("dialog");
-  await expect(form.getByRole("option", { name: "Etwas funktioniert nicht" })).toBeFocused();
-  await form.getByRole("textbox", { name: "Betreff" }).fill(title);
-  await form.getByRole("textbox", { name: "Beschreibung" }).fill("Siehe Bild.");
-  await form.getByRole("button", { name: "Anlegen", exact: true }).click();
+  await page.getByRole("button", { name: "Anliegen melden" }).click();
+  await page.getByRole("textbox", { name: "Kurz in einem Satz" }).fill(title);
+  await page.getByRole("textbox", { name: /^Was ist passiert/ }).fill("Siehe Bild.");
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await page.getByRole("button", { name: "Absenden" }).click();
   await expect(heading(page, title)).toBeVisible();
 }
 async function choose(page: Page, label: string, option: { name: string | RegExp; exact?: boolean }) {
@@ -22,11 +22,12 @@ async function choose(page: Page, label: string, option: { name: string | RegExp
 }
 const bellOf = (page: Page) => page.locator("button[id$=main--bell]");
 const files = (page: Page) => page.getByRole("grid", { name: /^Dateien/ });
+const portalFiles = (page: Page) => page.getByRole("list", { name: /^Dateien \(/ });
 
 test("Dateien und Glocke: Kunde hängt an, Technik wird benachrichtigt, Internes bleibt intern", async ({ page, browser }) => {
   test.setTimeout(60_000); // wartet auf den Hintergrunddienst
   const title = unique("Fehlermeldung am Drucker");
-  await login(page, "mara@lindental.example");
+  await portalLogin(page, "mara@lindental.example");
   await report(page, title);
 
   // Abgelehnte Datei nennt den Grund und lässt sich entfernen
@@ -37,11 +38,11 @@ test("Dateien und Glocke: Kunde hängt an, Technik wird benachrichtigt, Internes
 
   await page.locator("input[type=file][id*=pendingPicker]").setInputFiles({ name: "Foto Büro.png", mimeType: "image/png", buffer: PNG });
   await expect(page.getByRole("list", { name: "Dateien zur Nachricht" }).getByText("Foto Büro.png")).toBeVisible();
-  await page.getByRole("textbox", { name: "Nachricht" }).fill("Hier das Foto.");
-  await page.getByRole("button", { name: "Senden" }).click();
-  await expect(files(page).getByRole("link", { name: "Foto Büro.png" })).toBeVisible();
-  await expect(files(page).getByText("Ungeprüft")).toHaveCount(1); // genau einmal übertragen
-  const url = page.url();
+  await page.getByRole("textbox", { name: "Ihre Nachricht" }).fill("Hier das Foto.");
+  await page.getByRole("button", { name: "Nachricht senden" }).click();
+  await expect(portalFiles(page).getByRole("link", { name: "Foto Büro.png" })).toBeVisible();
+  await expect(portalFiles(page).getByText("Ungeprüft")).toHaveCount(1); // genau einmal übertragen
+  const url = internal(page);
 
   const tech = await second(browser);
   await login(tech, "technik@nordlicht.example");
@@ -54,7 +55,7 @@ test("Dateien und Glocke: Kunde hängt an, Technik wird benachrichtigt, Internes
   }).toPass({ timeout: 25_000 });
   await tech.getByRole("dialog").getByText(new RegExp(title)).first().click();
   await expect(heading(tech, title)).toBeVisible();
-  expect(tech.url()).toBe(url);
+  expect(tech.url()).toBe(new URL(url, page.url()).href);
 
   await files(tech).getByRole("link", { name: "Foto Büro.png" }).click();
   await expect(tech.getByRole("dialog").getByRole("img", { name: "Foto Büro.png" })).toBeVisible();
@@ -68,7 +69,7 @@ test("Dateien und Glocke: Kunde hängt an, Technik wird benachrichtigt, Internes
   expect(download.suggestedFilename()).toBe("messung.txt");
 
   await page.reload();
-  await expect(files(page).getByRole("link", { name: "Foto Büro.png" })).toBeVisible();
+  await expect(portalFiles(page).getByRole("link", { name: "Foto Büro.png" })).toBeVisible();
   await expect(page.getByText("messung.txt")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Datei löschen" })).toHaveCount(0);
 
@@ -79,10 +80,9 @@ test("Dateien und Glocke: Kunde hängt an, Technik wird benachrichtigt, Internes
 });
 
 test("Benachrichtigungen: Einstellung bleibt erhalten, Filter steht in der Adresse", async ({ page }) => {
-  await login(page, "h.voss@voss-partner.example");
+  await login(page, "buchhaltung@nordlicht.example");
   await page.goto("/#/notifications");
   await expect(heading(page, "Benachrichtigungen")).toBeVisible();
-  await expect(page.getByText("Interne Notiz")).toHaveCount(0);
   const box = page.getByRole("checkbox", { name: "Neue Datei: In der Anwendung" });
   const before = await box.isChecked();
   await Promise.all([page.waitForResponse((r) => r.url().includes("notification-preferences/ticket_file")), box.click()]);

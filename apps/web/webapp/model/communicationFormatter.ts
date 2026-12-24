@@ -1,9 +1,10 @@
 import type Controller from "sap/ui/core/mvc/Controller";
 import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
-import DateFormat from "sap/ui/core/format/DateFormat";
-import FileSizeFormat from "sap/ui/core/format/FileSizeFormat";
 import { ValueState } from "sap/ui/core/library";
+import fileFormatter from "nexora/ui/model/fileFormatter";
+import { relative } from "nexora/ui/model/format";
+import { describeAlert } from "./contractFormatter";
 import formatter from "./formatter";
 import { itsmNotice } from "./itsmFormatter";
 
@@ -12,20 +13,20 @@ export interface Notice { id: string; event: string; ticketId: string | null; da
 const bundle = (c: Controller) => (c.getOwnerComponent()!.getModel("i18n") as ResourceModel).getResourceBundle() as ResourceBundle;
 /** Übersetzt technische Werte; Unbekanntes bleibt sichtbar. */
 const lookup = (c: Controller, prefix: string, key: string | null | undefined) => (key ? (bundle(c).hasText(prefix + key) ? bundle(c).getText(prefix + key)! : key) : "");
-const relative = (value: string) => DateFormat.getDateTimeInstance({ relative: true, relativeScale: "auto", relativeStyle: "short" } as object).format(new Date(value));
 
 const NOTICE_ICONS: Record<string, string> = {
-	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email",
+	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
 	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", itsm_status: "status-in-process"
 };
-const IMAGES = ["image/png", "image/jpeg", "image/gif", "image/webp"];
-const isImage = (mimeType: string | null, scanStatus: string | null) => IMAGES.includes(mimeType ?? "") && (scanStatus === "clean" || scanStatus === "unscanned");
 
 function noticeText(this: Controller, event: string | null, data: Notice["data"] | null): string {
 	if (!event || !data) return "";
 	if (event.startsWith("itsm_")) return itsmNotice(this, event, data);
 	if (event === "sla_escalation") return bundle(this).getText(data.overdue ? "comm.notice.overdue" : "comm.notice.due", [lookup(this, "slaTarget.", data.target), formatter.dateTime(data.due)])!;
+	if (event === "contract_alert") return `${lookup(this, "con.alert.", data.alert)}: ${describeAlert(this, data.alert, data)}`;
 	if (event === "ticket_created") return bundle(this).getText(data.partner ? "comm.notice.ticket_created" : "comm.notice.ticket_created_own", [data.actor, data.partner])!;
+	if (event === "sales_decision") return bundle(this).getText(data.accepted ? "comm.notice.sales_accepted" : "comm.notice.sales_rejected", [data.partner])!;
+	if (event === "sales_followup") return bundle(this).getText("comm.notice.sales_followup")!;
 	return bundle(this).getText(`comm.notice.${event}`, [data.actor, data.status ? lookup(this, "ticketStatus.", data.status) : data.file])!;
 }
 
@@ -39,19 +40,7 @@ export default {
 	event(this: Controller, event: string | null) { return lookup(this, "comm.event.", event); },
 	bellLabel(this: Controller, unread: number | null) { return bundle(this).getText(unread ? "comm.bellUnread" : "comm.notifications", [unread ?? 0])!; },
 
-	size: (bytes: number | null) => (bytes === null || bytes === undefined ? "" : FileSizeFormat.getInstance({ binaryFilesize: false, maxFractionDigits: 1 } as object).format(bytes)),
-	isImage,
-	thumbnail: (id: string | null, mimeType: string | null, scanStatus: string | null, size: number | null) =>
-		(id && isImage(mimeType, scanStatus) && (size ?? 0) < 3_000_000 ? `/api/v1/attachments/${id}/content` : ""),
-	fileIcon(mimeType: string | null) {
-		const type = mimeType ?? "";
-		const icon = type.startsWith("image/") ? "attachment-photo" : type.startsWith("video/") ? "attachment-video" : type === "application/pdf" ? "pdf-attachment" : /zip|gzip|7z/.test(type) ? "attachment-zip-file"
-			: /word|opendocument\.text/.test(type) ? "doc-attachment" : /excel|spreadsheet|csv/.test(type) ? "excel-attachment" : /presentation|powerpoint/.test(type) ? "ppt-attachment" : type.startsWith("text/") ? "attachment-text-file" : "document";
-		return `sap-icon://${icon}`;
-	},
-	downloadable: (scanStatus: string | null) => scanStatus === "clean" || scanStatus === "unscanned",
-	scanText(this: Controller, status: string | null) { return lookup(this, "comm.scan.", status); },
-	scanState: (status: string | null) => (status === "clean" ? ValueState.Success : status === "infected" ? ValueState.Error : status === "pending" ? ValueState.Information : ValueState.None),
+	...fileFormatter,
 
 	jobKind(this: Controller, kind: string | null) { return lookup(this, "comm.job.", kind); },
 	jobStatus(this: Controller, status: string | null) { return lookup(this, "comm.jobStatus.", status); },

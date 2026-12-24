@@ -2,13 +2,18 @@ import { pathToFileURL } from "node:url";
 import { hashPassword } from "../crypto.ts";
 import { seedItsm } from "./seed-itsm.ts";
 import { seedKnowledge } from "./seed-knowledge.ts";
+import { seedPortal } from "./seed-portal.ts";
 import { model } from "../modules/model.ts";
 import { addMembership, createTenant } from "../modules/provisioning.ts";
 import type { Principal } from "../db.ts";
 import { Database } from "../db.ts";
 import { ODataService } from "../odata/service.ts";
 import { asOwner } from "./owner.ts";
+import { seedContracts } from "./seed-contracts.ts";
+import { seedFinance } from "./seed-finance.ts";
 import { seedOrders } from "./seed-orders.ts";
+import { seedSales } from "./seed-sales.ts";
+import { seedSupply } from "./seed-supply.ts";
 
 export const DEMO_PASSWORD = "Demo-Zugang-2026!";
 
@@ -44,6 +49,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
     const owner = await user(nord, "inhaber@nordlicht.example", "Kim Petersen", "owner");
     const technician = await user(nord, "technik@nordlicht.example", "Alex Brandt", "technician");
     await user(nord, "buchhaltung@nordlicht.example", "Robin Sommer", "accounting");
+    await user(nord, "vertrieb@nordlicht.example", "Jule Hansen", "sales");
     return { nord: owner, technician: technician.userId, sued: await user(sued, "inhaber@suedwind.example", "Sascha Huber", "owner") };
   });
   if (!principals) return false;
@@ -78,6 +84,10 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
   await db.asPrincipal(principals.nord, (c) => seedKnowledge(c, principals.nord, ids[0]!));
   await seedOrders(db, principals.nord, principals.technician, ids, cashRegister, create);
   await seedItsm(db, principals.nord, principals.technician, { bakery: ids[0]!, ticketId: cashRegister, server, till, router }, create);
+  await seedContracts(db, principals.nord, ids, create);
+  await seedFinance(db, principals.nord, ids);
+  await seedSupply(db, principals.nord, principals.technician, ids, create);
+  await seedSales(db, principals.nord, ids, create);
   await db.pool.end();
 
   // Externe Benutzer zweier Kunden desselben Mandanten
@@ -87,6 +97,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
       const { rows } = await c.query("INSERT INTO app_user (email, display_name, password_hash) VALUES ($1,$2,$3) RETURNING id", [email, name, passwordHash]);
       await addMembership(c, principals.nord.tenantId, rows[0].id, [role], ids[i]!);
     }
+    await seedPortal(c, principals.nord.tenantId, ids[0]!, passwordHash);
   });
   return true;
 }
@@ -95,6 +106,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   if (process.env.NODE_ENV === "production") throw new Error("Demodaten sind in Produktion gesperrt (bekanntes Passwort).");
   const created = await seed(process.env.MIGRATION_DATABASE_URL, process.env.DATABASE_URL ?? "");
   console.log(created
-    ? `Demodaten angelegt. Passwort für alle Konten: ${DEMO_PASSWORD}\n  inhaber@nordlicht.example (Inhaber)\n  technik@nordlicht.example (Technik)\n  buchhaltung@nordlicht.example (Buchhaltung)\n  inhaber@suedwind.example (anderer Mandant)`
+    ? `Demodaten angelegt. Passwort für alle Konten: ${DEMO_PASSWORD}\n  inhaber@nordlicht.example (Inhaber)\n  technik@nordlicht.example (Technik)\n  buchhaltung@nordlicht.example (Buchhaltung)\n  vertrieb@nordlicht.example (Vertrieb)\n  inhaber@suedwind.example (anderer Mandant)\n  mara@lindental.example (Kundenportal, Kunden-Admin)\n  jonas@lindental.example (Kundenportal, Ansprechpartner)\n  rechnung@lindental.example (Kundenportal, Buchhaltung)`
     : "Es existiert bereits ein Mandant – nichts geändert.");
 }

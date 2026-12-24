@@ -113,6 +113,7 @@ export default class Asset extends AssetBase {
 	}
 
 	onNavBack() { this.router().navTo("assets"); }
+	onLabel() { window.open(`/api/v1/stock/assets/${this.assetId}/label`, "_blank", "noopener"); }
 	async onEdit() {
 		if (!this.may("ci.write") || !this.json("ui").getProperty("/found")) return;
 		let data: Record<string, unknown> | undefined;

@@ -1,0 +1,29 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageSection id="activitySection" titleUppercase="false" title="{i18n>sal.activities}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<List id="activityList" class="salTimeline" noDataText="{i18n>sal.noActivities}" growing="true" growingThreshold="20" items="{path: 'o>/activities', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>sal.activities}" level="H3"/><ToolbarSpacer/>
+				<Button text="{i18n>sal.activity.call}" icon="sap-icon://outgoing-call" press=".onAddActivity" app:kind="call" visible="{= !!${session>/can/sales_write} }"/>
+				<Button text="{i18n>sal.activity.meeting}" icon="sap-icon://appointment" press=".onAddActivity" app:kind="meeting" visible="{= !!${session>/can/sales_write} }"/>
+				<Button text="{i18n>sal.activity.task}" icon="sap-icon://task" press=".onAddActivity" app:kind="task" visible="{= !!${session>/can/sales_write} }"/>
+				<Button text="{i18n>sal.activity.note}" icon="sap-icon://notes" press=".onAddActivity" app:kind="note" visible="{= !!${session>/can/sales_write} }"/>
+			</OverflowToolbar></headerToolbar>
+			<CustomListItem>
+				<HBox renderType="Bare" class="salEntry">
+					<core:Icon src="{path: 'o>Kind', formatter: '.sf.activityIcon'}" decorative="true" size="1.25rem"/>
+					<VBox renderType="Bare" class="nxGrow">
+						<HBox renderType="Bare" class="salEntryHead"><Text text="{o>Subject}" class="salStrong"/>
+							<ObjectStatus visible="{= !${o>DoneAt} &amp;&amp; !!${o>DueAt} }" icon="sap-icon://history" text="{path: 'o>DueAt', formatter: '.formatter.dateTime'}" state="{parts: ['o>DueAt', 'o>DoneAt'], formatter: '.sf.dueState'}"/>
+							<ObjectStatus visible="{= !!${o>DoneAt} &amp;&amp; ${o>Kind} !== 'note' }" text="{i18n>sal.done}" state="Success"/></HBox>
+						<Text text="{o>Body}" visible="{= !!${o>Body} }" renderWhitespace="true"/>
+						<Text text="{i18n>sal.result}: {o>Result}" visible="{= !!${o>Result} }" renderWhitespace="true"/>
+						<Text class="nxMuted" text="{parts: [{path: 'o>Kind', formatter: '.sf.activity'}, 'o>Owner/DisplayName', {path: 'o>CreatedAt', formatter: '.formatter.dateTime'}], formatter: '.sf.facts'}"/>
+					</VBox>
+					<HBox renderType="Bare" class="nxActions" visible="{= !!${session>/can/sales_write} }">
+						<Button text="{i18n>sal.complete}" type="Transparent" press=".onCompleteActivity" visible="{= !${o>DoneAt} }"/>
+						<Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {o>Subject}" press=".onEditActivity"/>
+					</HBox>
+				</HBox>
+			</CustomListItem>
+		</List>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

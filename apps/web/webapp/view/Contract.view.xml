@@ -1,0 +1,61 @@
+<mvc:View controllerName="nexora.web.controller.Contract" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageLayout id="page" visible="{= ${c>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>con.nav}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{c>/head/Title}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:actions>
+					<Button id="activate" text="{i18n>con.do.activate}" type="Emphasized" press=".onActivate" visible="{= !!${c>/mayWrite} &amp;&amp; ${c>/status} === 'draft' }"/>
+					<Button id="bill" text="{i18n>con.run.create}" press=".onRun" visible="{= !!${c>/mayBill} &amp;&amp; ${c>/live} }"/>
+					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${c>/mayWrite} }"/>
+					<Button id="pause" text="{i18n>con.do.pause}" press=".onPause" visible="{= !!${c>/mayWrite} &amp;&amp; ${c>/live} &amp;&amp; !${c>/openPause} }"/>
+					<Button id="resume" text="{i18n>con.do.resume}" press=".onResume" visible="{= !!${c>/mayWrite} &amp;&amp; !!${c>/openPause} }"/>
+					<Button id="terminate" text="{i18n>con.do.terminate}" press=".onTerminate" visible="{= !!${c>/mayWrite} &amp;&amp; ${c>/live} &amp;&amp; !${c>/termination} }"/>
+					<Button id="withdrawTermination" text="{i18n>con.do.withdrawTermination}" press=".onWithdrawTermination" visible="{= !!${c>/mayWrite} &amp;&amp; !!${c>/termination} }"/>
+					<Button id="discard" text="{i18n>con.do.discard}" type="Transparent" press=".onDiscard" visible="{= !!${c>/mayWrite} &amp;&amp; ${c>/status} === 'draft' }"/>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<VBox renderType="Bare" class="nxStack">
+				<FlexBox wrap="Wrap" class="nxFacts">
+					<ObjectAttribute title="{i18n>number}" text="{c>/number}"/>
+					<ObjectStatus title="{i18n>status}" text="{path: 'c>/status', formatter: '.cf.status'}" state="{path: 'c>/status', formatter: '.cf.statusState'}"/>
+					<ObjectAttribute title="{i18n>customer}" text="{c>/head/Partner/Name}" active="{= !!${session>/can/partner_read} }" press=".onOpenPartner"/>
+					<ObjectAttribute title="{i18n>con.kind}" text="{path: 'c>/head/Kind', formatter: '.cf.kind'}"/>
+					<ObjectAttribute title="{i18n>con.owner}" text="{= ${c>/head/Owner/DisplayName} || '–' }"/>
+				</FlexBox>
+				<HBox renderType="Bare" class="nxKpis">
+					<nx:Kpi label="{i18n>con.monthly}" value="{path: 'c>/monthlyValue', formatter: '.cf.money'}" hint="{path: 'c>/yearlyValue', formatter: '.cf.money'} {i18n>con.perYear}"/>
+					<nx:Kpi label="{i18n>con.termEnd}" value="{path: 'c>/endsOn', formatter: '.cf.day'}" hint="{i18n>con.remaining}: {path: 'c>/remainingValue', formatter: '.cf.money'}"/>
+					<nx:Kpi label="{i18n>con.noticeBy}" value="{path: 'c>/term/noticeBy', formatter: '.cf.day'}" state="{path: 'c>/term/noticeBy', formatter: '.cf.noticeState'}" hint="{= ${c>/term/renewsOn} ? ${i18n>con.renews} : ${i18n>con.noRenewal} }"/>
+					<nx:Kpi label="{i18n>con.dueNow}" value="{c>/dueCount}" state="{= ${c>/dueCount} > 0 ? 'Warning' : 'Success' }" hint="{i18n>con.duePeriods}"/>
+				</HBox>
+			</VBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>con.overview}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<MessageStrip type="Warning" showIcon="true" visible="{= !!${c>/termination} }" text="{c>/terminationText}"/>
+					<MessageStrip type="Information" showIcon="true" visible="{= !!${c>/pauseText} }" text="{c>/pauseText}"/>
+					<MessageStrip id="consumer" type="Information" showIcon="true" class="conHint" visible="{= !!${c>/consumer} }" text="{c>/consumerText}"/>
+					<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
+						<core:Title text="{i18n>con.scope}"/>
+						<Label text="{i18n>con.description}"/><Text text="{= ${c>/head/Description} || '–' }" renderWhitespace="true"/>
+						<Label text="{i18n>con.reference}"/><Text text="{= ${c>/head/CustomerReference} || '–' }"/>
+						<Label text="{i18n>slaPolicy}"/><Text text="{= ${c>/slaName} || '–' }"/>
+						<Label text="{i18n>con.internalNote}" visible="{= !!${c>/head/InternalNote} }"/><Text text="{c>/head/InternalNote}" renderWhitespace="true" visible="{= !!${c>/head/InternalNote} }"/>
+						<core:Title text="{i18n>con.terms}"/>
+						<Label text="{i18n>con.start}"/><Text text="{path: 'c>/head/StartDate', formatter: '.cf.day'}"/>
+						<Label text="{i18n>con.billingFrom}"/><Text text="{path: 'c>/head/BillingFrom', formatter: '.cf.day'}"/>
+						<Label text="{i18n>con.termRule}"/><Text text="{parts: ['c>/head/MinTermMonths', 'c>/head/RenewalMonths', 'c>/head/NoticeCount', 'c>/head/NoticeUnit', 'c>/head/NoticeTo'], formatter: '.cf.term'}"/>
+						<Label text="{i18n>con.earliestEnd}"/><Text text="{path: 'c>/term/earliestEnd', formatter: '.cf.day'}"/>
+						<Label text="{i18n>con.renewsOn}" visible="{= !!${c>/term/renewsOn} }"/><Text text="{path: 'c>/term/renewsOn', formatter: '.cf.day'}" visible="{= !!${c>/term/renewsOn} }"/>
+					</form:SimpleForm>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<IllustratedMessage visible="{= ${c>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

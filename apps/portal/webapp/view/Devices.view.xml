@@ -1,0 +1,25 @@
+<mvc:View controllerName="nexora.portal.controller.Devices" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core">
+	<Page showHeader="false" backgroundDesign="Transparent">
+		<VBox renderType="Bare" class="porPage">
+			<core:Fragment fragmentName="nexora.portal.fragment.States" type="XML"/>
+			<VBox renderType="Bare" class="porStack" visible="{= ${m>/state} === 'ready' }">
+				<Title text="{i18n>por.title.devices}" level="H1" titleStyle="H2"/>
+				<SearchField id="search" liveChange=".onSearch" placeholder="{i18n>por.searchDevices}" ariaLabelledBy="searchLabel" class="porSearch"/>
+				<core:InvisibleText id="searchLabel" text="{i18n>por.searchDevices}"/>
+				<VBox renderType="Bare" class="porCard">
+					<List id="devices" items="{path: 'm>/shown', templateShareable: false}" noDataText="{i18n>por.noDevices}" ariaLabelledBy="listLabel" showSeparators="Inner">
+						<CustomListItem type="Navigation" press=".onOpen">
+							<HBox renderType="Bare" alignItems="Center" class="porRow">
+								<core:Icon src="{path: 'm>Type', formatter: '.fmt.ciIcon'}" decorative="true" size="1.5rem" class="porRowIcon"/>
+								<VBox renderType="Bare" class="porGrow"><Text text="{m>Name}" class="porStrong"/>
+									<HBox renderType="Bare" wrap="Wrap" class="porMeta"><Text text="{path: 'm>Type', formatter: '.fmt.ciType'}" class="porMuted"/><Text text="{m>Number}" class="porMuted"/><Text text="{m>Site/Name}" class="porMuted" visible="{= !!${m>Site} }"/>
+										<ObjectStatus text="{path: 'm>Status', formatter: '.fmt.ciStatus'}" visible="{= ${m>Status} !== 'active' }" state="Information"/></HBox></VBox>
+							</HBox>
+						</CustomListItem>
+					</List>
+					<core:InvisibleText id="listLabel" text="{i18n>por.title.devices}"/>
+				</VBox>
+			</VBox>
+		</VBox>
+	</Page>
+</mvc:View>

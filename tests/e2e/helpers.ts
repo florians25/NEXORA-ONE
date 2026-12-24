@@ -21,5 +21,15 @@ export async function login(page: Page, user: string) {
   await page.getByRole("button", { name: "Anmelden" }).click();
   await expect(page.getByRole("heading", { name: "Startseite" })).toBeVisible();
 }
+/** Anmeldung im Kundenportal; dieselbe Sitzung, eigene Oberfläche */
+export async function portalLogin(page: Page, user: string, password = PASSWORD) {
+  await page.goto("/portal/");
+  await page.getByRole("textbox", { name: "E-Mail" }).fill(user);
+  await page.getByRole("textbox", { name: "Passwort" }).fill(password);
+  await page.getByRole("button", { name: "Anmelden" }).click();
+  await expect(page.getByRole("heading", { name: /^Hallo / })).toBeVisible();
+}
+/** Adresse desselben Tickets in der internen Anwendung */
+export const internal = (page: Page) => `/#/tickets/${/tickets\/([0-9a-f-]{36})/.exec(page.url())![1]}`;
 export const heading = (page: Page, name: string) => page.getByRole("heading", { name, level: 1 });
 export const field = (page: Page, label: string) => page.getByRole("textbox", { name: new RegExp(`^${label}:?$`) });

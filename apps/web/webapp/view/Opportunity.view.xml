@@ -1,0 +1,35 @@
+<mvc:View controllerName="nexora.web.controller.Opportunity" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageLayout id="page" visible="{= ${o>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
+		<uxap:headerTitle><uxap:ObjectPageDynamicHeaderTitle>
+			<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.pipeline}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+			<uxap:heading><Title id="title" text="{o>/Title}" level="H1" wrapping="true"/></uxap:heading>
+			<uxap:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{o>/Number}"/><ObjectStatus id="status" inverted="true" text="{o>/Stage/Name}" state="{= ${o>/Stage/Kind} === 'won' ? 'Success' : ${o>/Stage/Kind} === 'lost' ? 'Error' : 'Information' }"/></HBox></uxap:content>
+			<uxap:actions>
+				<Button id="move" text="{i18n>sal.changeStage}" type="Emphasized" ariaHasPopup="Menu" press=".onMove" visible="{= !!${o>/editable} }"/><Button id="createQuote" text="{i18n>sal.quote.create}" press=".onCreateQuote" visible="{= !!${o>/editable} &amp;&amp; !!${o>/open} }"/><Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${o>/editable} }"/>
+			</uxap:actions>
+		</uxap:ObjectPageDynamicHeaderTitle></uxap:headerTitle>
+		<uxap:headerContent><VBox renderType="Bare" class="nxStack salHeader">
+			<HBox renderType="Bare" class="salPath" items="{path: 'o>/path', templateShareable: false}"><Text text="{o>name}"><customData><core:CustomData key="state" value="{o>state}" writeToDom="true"/></customData></Text></HBox>
+			<core:InvisibleText id="pathText" text="{o>/step}"/>
+			<FlexBox renderType="Bare" class="nxKpis salKpis">
+				<nx:Kpi visible="{= !!${o>/internal} }" label="{i18n>sal.expectedValue}" value="{path: 'o>/ExpectedValue', formatter: '.sf.money'}"/><nx:Kpi label="{i18n>sal.probability}" value="{o>/Probability} %"/>
+				<nx:Kpi label="{i18n>sal.expectedOn}" value="{path: 'o>/ExpectedOn', formatter: '.of.day'}" state="{parts: ['o>/ExpectedOn', 'o>/open'], formatter: '.sf.dayState'}"/>
+			</FlexBox>
+			<FlexBox wrap="Wrap" class="nxFacts"><ObjectAttribute title="{i18n>customer}" text="{o>/Partner/Name}" active="{= !!${session>/can/partner_read} }" press=".onOpenPartner"/><ObjectAttribute title="{i18n>contact}" text="{o>/contact}"/><ObjectAttribute title="{i18n>sal.owner}" text="{= ${o>/Owner/DisplayName} || '–' }"/><ObjectAttribute title="{i18n>sal.leadSource}" text="{path: 'o>/Source', formatter: '.sf.source'}"/><ObjectAttribute title="{i18n>sal.stageSince}" text="{path: 'o>/StageSince', formatter: '.formatter.dateTime'}"/></FlexBox>
+			<MessageStrip type="Warning" showIcon="true" text="{i18n>sal.lostReason}: {path: 'o>/LostReason', formatter: '.sf.lost'} {o>/LostNote}" visible="{= !!${o>/LostReason} }"/>
+		</VBox></uxap:headerContent>
+		<uxap:sections><uxap:ObjectPageSection titleUppercase="false" title="{i18n>sal.overview}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+			<VBox renderType="Bare" class="nxStack">
+				<Text text="{= ${o>/Description} || ${i18n>sal.noDescription} }" renderWhitespace="true"/>
+				<Table id="documents" noDataText="{i18n>sal.noDocuments}" autoPopinMode="true" ariaLabelledBy="documentsTitle" items="{path: 'o>/Documents', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="documentsTitle" text="{i18n>sal.quotesAndOrders}" level="H3"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>sal.subject}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>sal.documentDate}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpenDocument"><ObjectIdentifier title="{o>Title}" text="{parts: ['o>Number', 'o>Revision'], formatter: '.sf.number'}"/><ObjectStatus text="{path: 'o>Status', formatter: '.sf.status'}" state="{path: 'o>Status', formatter: '.sf.statusState'}"/><Text text="{path: 'o>DocumentDate', formatter: '.of.day'}"/><Text text="{path: 'o>NetTotal', formatter: '.sf.money'}"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection></uxap:sections>
+	</uxap:ObjectPageLayout>
+	<IllustratedMessage visible="{= ${o>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+	<IllustratedMessage visible="{= ${o>/state} === 'failed' }" illustrationType="sapIllus-UnableToLoad" title="{i18n>sal.failed}" description="{i18n>sal.failedText}"><additionalContent><Button text="{i18n>sal.retry}" press=".onReload"/></additionalContent></IllustratedMessage>
+</mvc:View>

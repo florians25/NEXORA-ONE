@@ -8,10 +8,14 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY apps/portal/package.json apps/portal/
 COPY packages/domain/package.json packages/domain/
 COPY packages/contracts/package.json packages/contracts/
+COPY packages/ui/package.json packages/ui/
 RUN npm ci --no-audit --no-fund
+COPY packages/ui packages/ui
 COPY apps/web apps/web
+COPY apps/portal apps/portal
 RUN npm run build
 
 FROM ${NODE_IMAGE} AS api-deps
@@ -19,17 +23,20 @@ WORKDIR /src
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY apps/portal/package.json apps/portal/
 COPY packages/domain/package.json packages/domain/
 COPY packages/contracts/package.json packages/contracts/
+COPY packages/ui/package.json packages/ui/
 RUN npm ci --omit=dev --no-audit --no-fund -w @nexora/api -w @nexora/domain
 
 FROM ${NODE_IMAGE}
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 WEB_DIST=apps/web/dist
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 WEB_DIST=apps/web/dist PORTAL_DIST=apps/portal/dist
 WORKDIR /app
 COPY --from=api-deps /src ./
 COPY packages/domain packages/domain
 COPY apps/api apps/api
 COPY --from=web /src/apps/web/dist apps/web/dist
+COPY --from=web /src/apps/portal/dist apps/portal/dist
 # Ablage der Anhänge: ein leeres Volume übernimmt diesen Eigentümer
 RUN mkdir -p /data/files && chown node:node /data/files
 ARG NEXORA_BUILD_VERSION=

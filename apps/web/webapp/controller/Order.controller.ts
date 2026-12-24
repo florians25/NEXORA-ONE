@@ -11,7 +11,10 @@ import Label from "sap/m/Label";
 import SignaturePad from "../control/SignaturePad";
 import type { Appointment, Order as OrderData, OrderItem, Position, Report, TimeEntry } from "../model/orderTypes";
 import { ApiError, request } from "../service/Api";
+import OrderMaterial from "../service/OrderMaterial";
 import OrderBase, { O, R, type List } from "./OrderBase";
+import CoverageCard from "./CoverageCard";
+import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { openRecord, toInstant, toLocal } from "./RecordDialog";
 
 const SETTLED = ["completed", "closed", "cancelled"];
@@ -21,12 +24,15 @@ const decimal = (v: unknown) => String(v ?? "").trim().replace(",", ".");
  * @namespace nexora.web.controller
  */
 export default class Order extends OrderBase {
+	material = new OrderMaterial(this);
 	private orderId = "";
+	private coverage = new CoverageCard(this, "coverageHost");
 
 	onInit() {
 		this.setJson("o", { state: "loading" });
 		this.setJson("times", { value: [], totals: {} });
 		this.setJson("add", { item: "", required: false, template: "", templates: [], asset: "", assets: [] });
+		this.material.prepare();
 		const sections = this.addPermittedSections();
 		if (this.may("time.track")) this.timer().onChange(() => { if (this.getView()!.getDomRef() && this.json("o").getProperty("/state") === "ready") void this.load(); });
 		this.router().getRoute("order")!.attachPatternMatched(async (event: Route$PatternMatchedEvent) => {
@@ -35,13 +41,15 @@ export default class Order extends OrderBase {
 			this.orderId = id;
 			await sections;
 			void this.load();
+			if (!this.json("session").getProperty("/external")) void this.run(() => loadDocumentFlow(this, "service_order", id));
 		});
 	}
 	private async addPermittedSections() {
 		const page = this.byId("page") as ObjectPageLayout;
 		// Reihenfolge der Seite: Übersicht, Termine, dann nach Recht
-		for (const [permission, name] of [["order.internal", "OrderChecklist"], ["order.internal", "OrderTimes"], ["order.internal", "OrderPositions"], ["order.read", "OrderReports"], ["audit.read", "OrderHistory"]])
+		for (const [permission, name] of [["order.internal", "OrderChecklist"], ["order.internal", "OrderTimes"], ["order.internal", "OrderPositions"], ["contract.read", "OrderCoverage"], ["stock.read", "OrderMaterial"], ["order.read", "OrderReports"], ["audit.read", "OrderHistory"]])
 			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
+		if (!this.json("session").getProperty("/external")) await addFlowSection(this);
 	}
 
 	/** Lädt über JSON statt Bindung: welche Verknüpfungen erlaubt sind, hängt von den Rechten ab. */
@@ -77,6 +85,8 @@ export default class Order extends OrderBase {
 				Reports: (order.Reports ?? []).map((r) => ({ ...r, outdated: r.ID !== latest, mayConfirm: r.ID === latest && !r.Confirmation && this.may(this.session().external ? "order.confirm" : "order.write") }))
 			});
 			if (editable) void this.loadPickers(order);
+			void this.coverage.load("orderId", id);
+			if (this.may("stock.read")) void this.material.show(id, order.Title).catch((e: unknown) => this.showError(e));
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("o").setData({ state: "missing" });
 			else this.showError(e);

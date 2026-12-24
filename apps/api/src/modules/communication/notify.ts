@@ -1,5 +1,5 @@
 import { NOTIFICATION_EVENTS, type MailLanguage } from "@nexora/domain";
-import type { Config } from "../../config.ts";
+import { portalUrl, type Config } from "../../config.ts";
 import type { Client } from "../../db.ts";
 import type { Job, JobContext } from "./jobs.ts";
 import { loadSettings, queueMail, type MailSettings } from "./mail.ts";
@@ -82,7 +82,8 @@ async function deliver(c: Client, d: Delivery) {
       values: {
         "company.name": t.company, "customer.name": t.partner_name, "ticket.number": t.number, "ticket.title": t.title, "ticket.description": t.description, "ticket.resolution": t.resolution,
         "ticket.status": pick(STATUS[t.wait_reason ? `waiting.${t.wait_reason}` : t.status], language, t.status), "ticket.priority": pick(PRIORITY[t.priority - 1], language),
-        "ticket.url": new URL(`/#/tickets/${t.id}`, d.config.publicUrl).href, ...d.values?.(language),
+        // Vorlagen für Kunden führen ins Portal, die des Teams in die interne Anwendung
+        "ticket.url": d.template.startsWith("customer_") ? portalUrl(d.config, `tickets/${t.id}`) : new URL(`/#/tickets/${t.id}`, d.config.publicUrl).href, ...d.values?.(language),
       },
     });
   }

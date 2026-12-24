@@ -1,0 +1,37 @@
+<mvc:View controllerName="nexora.web.controller.FinPaymentRuns" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>fin.paymentRuns}" level="H1"/></f:heading>
+			<f:snappedContent><Text text="{i18n>fin.paymentRunsHint}"/></f:snappedContent><f:expandedContent><Text text="{i18n>fin.paymentRunsHint}"/></f:expandedContent>
+			<f:actions><Button text="{i18n>fin.newTransfer}" type="Emphasized" press=".onFinanceNav" app:to="finOpenItems?side=payable"/><Button text="{i18n>fin.newDebit}" press=".onFinanceNav" app:to="finOpenItems"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{r>/loading}" busyIndicatorDelay="400">
+				<VBox renderType="Bare" class="nxCard" visible="{= !!${r>/run} }">
+					<OverflowToolbar style="Clear"><Title text="{r>/run/number} · {r>/run/kindText}" level="H2"/><ToolbarSpacer/>
+						<Button text="{i18n>fin.exportRun}" type="Emphasized" press=".onExport" visible="{= ${r>/run/status} === 'draft' &amp;&amp; !!${session>/can/finance_write} }"/>
+						<Button text="{i18n>fin.downloadRun}" icon="sap-icon://download" press=".onDownload" visible="{= ${r>/run/status} === 'exported' }"/>
+						<Button text="{i18n>fin.cancelRun}" press=".onCancel" visible="{= ${r>/run/status} !== 'cancelled' &amp;&amp; !!${session>/can/finance_write} }"/>
+						<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>close}" press=".onCloseRun"/></OverflowToolbar>
+					<FlexBox wrap="Wrap" class="nxTiles sapUiSmallMarginTop">
+						<ObjectStatus title="{i18n>status}" text="{path: 'r>/run/status', formatter: '.ff.runStatus'}" state="{path: 'r>/run/status', formatter: '.ff.runState'}"/>
+						<ObjectAttribute title="{i18n>fin.executionOn}" text="{path: 'r>/run/executionOn', formatter: '.ff.day'}"/><ObjectAttribute title="{i18n>fin.bankAccount}" text="{r>/run/bankAccount}"/>
+						<ObjectNumber number="{path: 'r>/run/total', formatter: '.ff.money'}" unit="{i18n>fin.sum}"/>
+					</FlexBox>
+					<MessageStrip type="Information" showIcon="true" text="{i18n>fin.noTransfer}" visible="{= ${r>/run/status} === 'exported' }"/>
+					<MessageStrip type="Warning" showIcon="true" text="{r>/run/statusNote}" visible="{= !!${r>/run/statusNote} }"/>
+					<Table autoPopinMode="true" ariaLabelledBy="runItems" items="{path: 'r>/run/items', templateShareable: false}">
+						<columns><Column importance="High"><Text text="{i18n>fin.partner}"/></Column><Column importance="Medium"><Text text="{i18n>fin.purpose}"/></Column><Column importance="High" width="15rem"><Text text="{i18n>fin.iban}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>fin.cashDiscount}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.amount}"/></Column></columns>
+						<items><ColumnListItem><ObjectIdentifier title="{r>partnerName}" text="{r>number}"/><ObjectIdentifier text="{r>purpose}" title="{r>endToEndId}"/><ObjectIdentifier title="{path: 'r>iban', formatter: '.ff.iban'}" text="{r>mandateReference} {r>sequence}"/><Text text="{path: 'r>discount', formatter: '.ff.money'}"/><Text text="{path: 'r>amount', formatter: '.ff.money'}"/></ColumnListItem></items>
+					</Table>
+					<core:InvisibleText id="runItems" text="{i18n>fin.items}"/>
+				</VBox>
+				<Table id="table" autoPopinMode="true" noDataText="{i18n>fin.noPaymentRuns}" ariaLabelledBy="tableTitle" items="{path: 'r>/runs', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="tableTitle" text="{i18n>fin.paymentRuns} ({r>/runs/length})" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="Medium"><Text text="{i18n>fin.executionOn}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="Low" hAlign="End"><Text text="{i18n>fin.payments}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>fin.sum}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpen"><ObjectIdentifier title="{r>number}" text="{r>kindText}"/><Text text="{path: 'r>executionOn', formatter: '.ff.day'}"/><ObjectStatus text="{path: 'r>status', formatter: '.ff.runStatus'}" state="{path: 'r>status', formatter: '.ff.runState'}"/><Text text="{r>itemCount}"/><Text text="{path: 'r>total', formatter: '.ff.money'}"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

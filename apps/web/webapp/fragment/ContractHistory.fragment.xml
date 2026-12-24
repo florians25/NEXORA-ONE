@@ -1,0 +1,8 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageSection id="conHistory" titleUppercase="false" title="{i18n>con.history}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks><VBox renderType="Bare" class="nxStack">
+		<Table id="versions" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.history.none}" growing="true" growingThreshold="15" items="{path: 'c>/history', templateShareable: false}">
+			<columns><Column importance="High" width="5rem"><Text text="{i18n>con.version}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>con.validFrom}"/></Column><Column importance="High"><Text text="{i18n>changes}"/></Column><Column importance="Medium" width="13rem"><Text text="{i18n>user}"/></Column></columns>
+			<items><ColumnListItem><Text text="{c>number}"/><Text text="{path: 'c>validFrom', formatter: '.cf.day'}"/><ObjectIdentifier title="{path: 'c>change', formatter: '.cf.change'}" text="{c>summary}"/><Text text="{c>createdByName}, {path: 'c>createdAt', formatter: '.formatter.dateTime'}"/></ColumnListItem></items>
+		</Table>
+	</VBox></uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

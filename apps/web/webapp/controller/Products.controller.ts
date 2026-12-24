@@ -1,0 +1,77 @@
+import type Dialog from "sap/m/Dialog";
+import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
+import MessageToast from "sap/m/MessageToast";
+import type Table from "sap/m/Table";
+import type ListBinding from "sap/ui/model/ListBinding";
+import Filter from "sap/ui/model/Filter";
+import FilterOperator from "sap/ui/model/FilterOperator";
+import type FileUploader from "sap/ui/unified/FileUploader";
+import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
+import { ApiError, request } from "../service/Api";
+import { editProduct, PRODUCT_KINDS } from "./ProductForm";
+import SalesList from "./SalesList";
+
+interface ImportRow { line: number; status: string; number: string; name: string; messages: { column: string; message: string }[] }
+interface Report { created: number; updated: number; unchanged: number; errors: number; total: number; unknownColumns: string[]; rows: ImportRow[] }
+const MAX_BYTES = 2 * 1024 * 1024;
+const empty = () => ({ report: null as Report | null, rows: [] as (ImportRow & { detail: string })[], onlyProblems: false, count: 0, summary: "", unknown: "" });
+
+/**
+ * @namespace nexora.web.controller
+ */
+export default class Products extends SalesList {
+	private file: File | undefined;
+
+	onInit() {
+		this.setJson("import", empty());
+		this.startList({
+			list: "products", route: "products",
+			fields: [
+				{ key: "q", label: "search", kind: "search" }, { key: "kind", label: "sal.productKind", kind: "multi", path: "Kind", options: this.codes("sal.kind.", PRODUCT_KINDS) },
+				{ key: "group", label: "sal.group", kind: "multi", path: "GroupID", options: () => this.pickList("ProductGroups") },
+				{ key: "state", label: "status", kind: "select", initial: "active", options: [{ key: "active", text: this.text("sal.active") }, { key: "inactive", text: this.text("sal.inactive") }, { key: "all", text: this.text("status.all") }], filter: ([v]) => (v === "all" ? undefined : new Filter("Active", FilterOperator.EQ, v === "active")) }
+			],
+			sorts: [{ key: "Name", label: "sort.Name" }, { key: "Number", label: "sort.Number" }, { key: "SalesPrice", label: "sal.salesPrice", desc: true }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true }],
+			groups: [{ key: "group", label: "sal.group", path: "Group/Name", text: (r) => (r.getProperty("Group/Name") as string | null) ?? this.text("sal.noGroup") }, { key: "kind", label: "sal.productKind", path: "Kind", text: (r) => this.sf.kind.call(this, r.getProperty("Kind") as string) }]
+		});
+	}
+	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("product", { id: this.rowId(event) }); }
+	onCreate() { if (this.may("product.write")) void editProduct(this).then((id) => { if (id) this.router().navTo("product", { id }); }); }
+	onExport() { this.open("/api/v1/exports/products"); }
+
+	// ── CSV ──
+	async onImport() {
+		this.file = undefined;
+		this.json("import").setData(empty());
+		await this.openDialog("ProductImport");
+		(this.byId("importFile") as FileUploader).clear();
+	}
+	private send(file: File, dryRun: boolean) {
+		return request<Report>("POST", `/api/v1/imports/products?${new URLSearchParams({ dryRun: String(dryRun), fileName: file.name.slice(0, 200) }).toString()}`, file, { "Content-Type": "text/csv" });
+	}
+	/** Nach der Dateiwahl läuft sofort der Probelauf; geändert wird dabei nichts. */
+	async onImportFile(event: FileUploader$ChangeEvent) {
+		const file = (event.getParameter("files") as unknown as FileList | undefined)?.[0];
+		this.file = file;
+		this.json("import").setData(empty());
+		if (!file) return;
+		if (file.size > MAX_BYTES) { this.showError(new ApiError(413, "", this.text("import.tooLarge"))); return; }
+		if (!(await this.run(async () => this.showReport(await this.send(file, true)), this.byId("productImport") as Dialog))) this.file = undefined;
+	}
+	private showReport(report: Report) {
+		this.json("import").setData({
+			...empty(), report, rows: report.rows.map((r) => ({ ...r, detail: r.messages.map((m) => (m.column ? `${m.column}: ${m.message}` : m.message)).join("\n") })), count: report.errors ? 0 : report.created + report.updated,
+			summary: this.text("sal.import.summary", [report.total, report.created, report.updated, report.unchanged, report.errors].map(String)), unknown: report.unknownColumns.length ? this.text("import.unknownColumns", [report.unknownColumns.join(", ")]) : ""
+		});
+	}
+	onImportOptions() { ((this.byId("importRows") as Table).getBinding("items") as ListBinding).filter(this.json("import").getProperty("/onlyProblems") ? [new Filter("status", FilterOperator.EQ, "error")] : []); }
+	async onImportRun() {
+		const { file } = this, dialog = this.byId("productImport") as Dialog;
+		if (!file) return;
+		let report: Report | undefined;
+		if (!(await this.run(async () => { report = await this.send(file, false); }, dialog))) return;
+		dialog.close();
+		MessageToast.show(this.text("sal.import.done", [String(report!.created), String(report!.updated)]));
+		this.list.refresh();
+	}
+}

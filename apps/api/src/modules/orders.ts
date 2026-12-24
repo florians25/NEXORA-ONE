@@ -7,6 +7,7 @@ import type { Client, Database, Principal } from "../db.ts";
 import { AppError, assertValid } from "../errors.ts";
 import type { EntitySet, Model, Row } from "../odata/edm.ts";
 import { requirePrincipal } from "./auth.ts";
+import { reverseOrderPositions, settleOrderPositions } from "./contracts/settle.ts";
 import { defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
 import { assertVersion, idOf, idParams, uuid } from "./rest.ts";
 
@@ -319,6 +320,8 @@ export async function ordersPlugin(app: FastifyInstance, { db }: { db: Database 
                 completed_at = CASE WHEN $2 = 'completed' THEN now() WHEN $2 = 'closed' THEN completed_at END,
                 closed_at = CASE WHEN $2 IN ('closed', 'cancelled') THEN now() END
          WHERE id = $1`, [order.id, change.status, change.note?.trim() ?? "", change.workSummary?.trim() ?? "", p.userId]);
+      if (change.status === "completed") await settleOrderPositions(c, p, order.id);
+      else if (order.status === "completed" && change.status === "in_progress") await reverseOrderPositions(c, p, order.id, change.note?.trim() ?? "");
     });
     return reply.code(204).send();
   });

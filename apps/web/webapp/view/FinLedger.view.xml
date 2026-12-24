@@ -1,0 +1,37 @@
+<mvc:View controllerName="nexora.web.controller.FinLedger" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>fin.ledger}" level="H1"/></f:heading>
+			<f:actions><Button text="{i18n>fin.postManual}" type="Emphasized" press=".onPost" visible="{= !!${l>/active} &amp;&amp; !!${session>/can/finance_write} }"/><Button text="{i18n>fin.exportDatev}" press=".onDatev" visible="{= !!${l>/active} }"/><Button text="{i18n>fin.exportAudit}" press=".onAudit"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles"><core:InvisibleText id="tabLabel" text="{i18n>fin.view}"/>
+				<SegmentedButton id="tab" ariaLabelledBy="tabLabel" selectedKey="{l>/tab}" selectionChange=".onFilter" visible="{= !!${l>/active} }"><items><SegmentedButtonItem key="balances" width="7rem" text="{i18n>fin.balances}"/><SegmentedButtonItem key="journal" width="7rem" text="{i18n>fin.journal}"/><SegmentedButtonItem key="periods" width="7rem" text="{i18n>fin.periods}"/></items></SegmentedButton>
+				<VBox><Label text="{i18n>fin.from}" labelFor="from"/><DatePicker id="from" value="{l>/from}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
+				<VBox><Label text="{i18n>fin.to}" labelFor="to"/><DatePicker id="to" value="{l>/to}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{l>/loading}" busyIndicatorDelay="400">
+				<VBox renderType="Bare" class="nxCard nxStack" visible="{= ${l>/active} === false }"><Title text="{i18n>fin.ledgerOff}" level="H2"/><Text text="{i18n>fin.ledgerOffHint}"/><Button text="{i18n>fin.activate}" type="Emphasized" press=".onActivate" visible="{= !!${session>/can/finance_write} }"/></VBox>
+				<MessageStrip type="Information" showIcon="true" visible="{= !!${l>/active} }" text="{i18n>fin.ledgerHint}"/>
+				<Table id="balances" visible="{= !!${l>/active} &amp;&amp; ${l>/tab} === 'balances' }" autoPopinMode="true" sticky="ColumnHeaders" noDataText="{i18n>fin.noEntries}" ariaLabelledBy="balancesTitle" items="{path: 'l>/balances', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="balancesTitle" text="{i18n>fin.balancesTitle}" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High" width="6rem"><Text text="{i18n>fin.account}"/><footer><Text text="{i18n>fin.sum}"/></footer></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Low" hAlign="End"><Text text="{i18n>fin.opening}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>fin.debit}"/><footer><Text text="{path: 'l>/debit', formatter: '.ff.money'}"/></footer></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>fin.credit}"/><footer><Text text="{path: 'l>/credit', formatter: '.ff.money'}"/></footer></Column><Column importance="High" hAlign="End"><Text text="{i18n>fin.balance}"/></Column></columns>
+					<items><ColumnListItem><Text text="{l>number}"/><Text text="{l>name}"/><Text text="{path: 'l>opening', formatter: '.ff.money'}" wrapping="false"/><Text text="{path: 'l>debit', formatter: '.ff.money'}" wrapping="false"/><Text text="{path: 'l>credit', formatter: '.ff.money'}" wrapping="false"/><Text text="{path: 'l>closing', formatter: '.ff.money'}" wrapping="false"/></ColumnListItem></items>
+				</Table>
+				<MessageStrip type="Warning" showIcon="true" visible="{= !!${l>/more} &amp;&amp; ${l>/tab} === 'journal' }" text="{i18n>fin.journalMore}"/>
+				<Table id="journal" visible="{= !!${l>/active} &amp;&amp; ${l>/tab} === 'journal' }" autoPopinMode="true" growing="true" growingThreshold="100" sticky="ColumnHeaders" noDataText="{i18n>fin.noEntries}" ariaLabelledBy="journalTitle" items="{path: 'l>/journal', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="journalTitle" text="{i18n>fin.journal}" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High" width="10rem"><Text text="{i18n>fin.entry}"/></Column><Column importance="High"><Text text="{i18n>fin.postingText}"/></Column><Column importance="High"><Text text="{i18n>fin.account}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.debit}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.credit}"/></Column></columns>
+					<items><ColumnListItem><ObjectIdentifier title="{l>head}" text="{path: 'l>shownDay', formatter: '.ff.dayOrEmpty'}"/><VBox><Text text="{l>shownText}" visible="{= !!${l>shownText} }"/><Text class="nxMuted" text="{l>partner}" visible="{= !!${l>partner} }"/><Link text="{i18n>fin.reverseEntry}" press=".onReverse" visible="{= !!${l>reversible} }"/></VBox><Text text="{l>account} {l>accountName}"/><Text text="{path: 'l>debit', formatter: '.ff.moneyOrEmpty'}" wrapping="false"/><Text text="{path: 'l>credit', formatter: '.ff.moneyOrEmpty'}" wrapping="false"/></ColumnListItem></items>
+				</Table>
+				<Table id="periods" visible="{= !!${l>/active} &amp;&amp; ${l>/tab} === 'periods' }" autoPopinMode="true" noDataText="{i18n>fin.noEntries}" ariaLabelledBy="periodsTitle" items="{path: 'l>/periods', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="periodsTitle" text="{i18n>fin.periods}" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>fin.month}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>fin.entries}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="9rem"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+					<items><ColumnListItem><Text text="{path: 'l>month', formatter: '.ff.month'}"/><Text text="{l>entries}"/><VBox><ObjectStatus text="{= ${l>status} === 'closed' ? ${i18n>fin.closed} : ${i18n>fin.openPeriod} }" state="{= ${l>status} === 'closed' ? 'Success' : 'Information' }"/><Text class="nxMuted" visible="{= ${l>status} === 'closed' }" text="{l>closedBy}, {path: 'l>closedAt', formatter: '.ff.dateTime'}"/></VBox><Button text="{= ${l>status} === 'closed' ? ${i18n>fin.reopen} : ${i18n>fin.closePeriod} }" press=".onPeriod" visible="{= !!${session>/can/finance_write} }"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

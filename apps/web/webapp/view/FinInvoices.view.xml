@@ -1,0 +1,47 @@
+<mvc:View controllerName="nexora.web.controller.FinInvoices" displayBlock="true" height="100%" xmlns:mvc="sap.ui.core.mvc" xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:dependents><core:CommandExecution command="Create" execute=".onCreate" enabled="{= !!${session>/can/invoice_write} }"/></f:dependents>
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>fin.invoices}" level="H1"/></f:heading>
+				<f:actions>
+					<Button id="create" text="{i18n>fin.invoice.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/invoice_write} }"/>
+					<Button text="{i18n>fin.billables}" icon="sap-icon://sales-order-item" press=".onFinanceNav" app:to="finBillables"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/></f:DynamicPageHeader></f:header>
+		<f:content>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>fin.noInvoices}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/Invoices', suspended: true, parameters: {$count: true, $expand: {Partner: {$select: ['ID', 'Name']}, OpenItem: {$select: ['ID', 'OpenAmount', 'DueOn']}}}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>fin.invoices} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" width="8rem"><Text text="{i18n>number}"/></Column>
+					<Column importance="High" app:key="partner"><Text text="{i18n>customer}"/></Column>
+					<Column importance="Low" app:key="title" visible="false"><Text text="{i18n>fin.subject}"/></Column>
+					<Column importance="High" width="7.75rem" app:key="status"><Text text="{i18n>status}"/></Column>
+					<Column importance="Medium" width="6.5rem" app:key="date"><Text text="{i18n>fin.day}"/></Column>
+					<Column importance="Medium" width="6.5rem" app:key="due"><Text text="{i18n>fin.due}"/></Column>
+					<Column importance="High" width="7rem" hAlign="End" app:key="gross"><Text text="{i18n>fin.gross}"/></Column>
+					<Column importance="Medium" width="7rem" hAlign="End" app:key="open"><Text text="{i18n>fin.openAmount}"/></Column>
+					<Column importance="Low" hAlign="End" app:key="net" visible="false"><Text text="{i18n>fin.net}"/></Column>
+					<Column importance="Low" app:key="reference" visible="false"><Text text="{i18n>fin.reference}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<ObjectIdentifier title="{= ${Number} || ${i18n>fin.noNumber} }" text="{path: 'Kind', formatter: '.ff.kind'}"/>
+						<ObjectIdentifier title="{Partner/Name}" text="{Title}"/>
+						<Text text="{Title}"/>
+						<ObjectStatus text="{path: 'Status', formatter: '.ff.status'}" state="{path: 'Status', formatter: '.ff.statusState'}"/>
+						<Text text="{path: 'InvoiceDate', targetType: 'any', formatter: '.ff.day'}"/>
+						<ObjectStatus text="{path: 'DueOn', targetType: 'any', formatter: '.ff.day'}" state="{parts: [{path: 'OpenItem/DueOn', targetType: 'any'}, {path: 'OpenItem/OpenAmount', targetType: 'any'}], formatter: '.dueState'}"/>
+						<Text text="{path: 'GrossTotal', targetType: 'any', formatter: '.ff.money'}" wrapping="false"/>
+						<Text text="{path: 'OpenItem/OpenAmount', targetType: 'any', formatter: '.ff.money'}" wrapping="false"/>
+						<Text text="{path: 'NetTotal', targetType: 'any', formatter: '.ff.money'}" wrapping="false"/>
+						<Text text="{ReferenceLabel}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -1,0 +1,52 @@
+# Modul Vertrieb
+
+Migration `0010_sales.sql`, API unter `apps/api/src/modules/sales/`, Rechenregeln in `packages/domain/src/sales.ts`, Oberfläche unter `apps/web/webapp` (Controller `Sales*`, `Product*`, `Lead*`, `Pipeline`, `Opportunity`, `Quotes`, `PriceList`).
+
+## Umfang
+
+- **Artikel:** Liste, Objektseite, Gruppen, Einheiten, Lagerkennzeichen, Stückliste für Servicepakete, Verwendung, CSV-Import mit Probelauf und CSV-Export.
+- **Preisfindung:** Kundenpreis vor Preisliste des Kunden vor Standardpreisliste vor Artikelpreis; Staffeln, Gültigkeit, Kundenrabatt. Der Rechner am Artikel zeigt jeden geprüften Preis und warum er zählt oder nicht. Belegpositionen merken sich die Preisherkunft.
+- **CRM:** Leads mit Umwandlung und Dublettenhinweis, Verkaufschancen als Board (Ziehen oder Menü) und Liste, Phasen, Verlustgründe, Aktivitäten mit Wiedervorlage, Segmente, Konditionen und Kommunikationsverlauf in der Kundenakte.
+- **Angebot:** Positionseditor (Artikel, freie Position, Text, optional, Rabatt, Reihenfolge), Steuervorschau je Klasse, Kosten und Marge intern, Fassungen, Ablauf, PDF, Versand über das Kommunikationsmodul, Nachfassen, Annahme durch Kunden oder erfasst durch Mitarbeiter.
+- **Kundenauftrag:** aus Angebot (auch Teilmengen) oder direkt, Auftragsbestätigung als PDF, Serviceaufträge aus Positionen, Übergabe an den Fakturavorrat nach Menge oder Prozent, Rücknahme, Storno, Abschluss.
+- **Belegfluss:** `GET /api/v1/document-flow/:type/:id`, Fragment `DocumentFlow` mit `service/documentFlow.ts`.
+- **Startseite:** Kennzahlen, Wiedervorlagen, Angebote ohne Antwort und Chancen je Phase.
+
+## Datenmodell
+
+`product_component`, `product_import`, `price_list`, `product_price`, `customer_segment`, `partner_segment`, `partner_sales`, `pipeline_stage`, `opportunity`, `sales_lead`, `crm_activity`, `sales_file`, `quote_decision`, `sales_transfer`; dazu Spalten an `product`, `sales_document`, `sales_item` aus 0009. Angebot und Auftrag sind beide `sales_document` (Feld `kind`), eine neue Fassung ist ein eigener Datensatz mit gemeinsamer Wurzel. Offene Mengen werden aus Belegfluss und Übergaben berechnet, nicht gespeichert.
+
+## Rechte
+
+| Recht | Wirkung |
+| --- | --- |
+| `product.read` / `product.write` | Artikel lesen / pflegen, importieren |
+| `sales.read` / `sales.write` | Vertrieb lesen / bearbeiten |
+| `sales.internal` | Kosten, Marge, erwarteter Wert, Preislisten, Konditionen, interne Notizen |
+| `purchase.read` | Einkaufspreis am Artikel (auch ohne `sales.internal`) |
+| `sales.accept` | Kunde nimmt Angebote an oder lehnt ab |
+| `order.write` | Serviceauftrag aus Auftragspositionen erzeugen; die Rolle Vertrieb hat dieses Recht nicht |
+| `billing.run` | Übergabe an die Abrechnung auch ohne `sales.write` |
+
+Externe erreichen Angebote ausschließlich über `/api/v1/portal/quotes…` mit fester Spaltenliste; die OData-Mengen des Vertriebs liefern ihnen durch Row Level Security keine Zeilen oder sind gesperrt.
+
+## Entscheidungen
+
+- Eine Position wird entweder nach Menge oder nach Prozent abgerechnet. Der letzte Schritt übergibt den Rest, damit keine Rundungsdifferenz bleibt.
+- Lagerartikel übergibt der Vertrieb nie an die Abrechnung, das folgt aus der Lieferung. Pakete mit Lagerartikeln werden deshalb beim Einfügen aufgelöst.
+- Mit dem Versand ist eine Fassung fest. Die Annahme hält Name, Zeitpunkt, Fassung, gewählte Optionen und SHA-256 des PDF fest; stimmt die Prüfsumme nicht, wird sie abgelehnt.
+- Die Annahme setzt die verknüpfte Verkaufschance auf gewonnen.
+- Steuerbeträge in Angebot und Auftrag sind eine Vorschau. Maßgeblich ist die Rechnung; fachliche Prüfung und Freigabe durch die Steuerberatung stehen aus.
+- E-Mails laufen nur über das Kommunikationsmodul und werden erst nach dessen Freischaltung versendet.
+
+## Andere Module anbinden
+
+- Belegfluss: Typ in `modules/document-flow.ts` mit `registerDocumentType` anmelden (Tabelle, Route, Leserecht), Oberfläche mit `registerFlowType` und Text `flow.<typ>`. Verknüpfungen schreibt `linkDocuments`.
+- Kundenportal: Antwortformen stehen im OpenAPI-Dokument unter `/api/v1/portal/quotes`.
+- Lager: gelieferte Mengen am Auftrag entstehen aus Belegfluss-Einträgen von Auftrag zu Lieferung. Stornierte Lieferungen muss das Lager dort berücksichtigen.
+
+## Nicht enthalten
+
+- Geschäftspartner zusammenführen (C-02): unveränderliche Nachweise und Belege verweisen auf den Partner; ein sicheres Zusammenführen braucht eine modulübergreifende Regel.
+- Artikel und Belege in der globalen Suche.
+- Fremdwährungen, Provisionen, Kampagnen, qualifizierte elektronische Signatur.

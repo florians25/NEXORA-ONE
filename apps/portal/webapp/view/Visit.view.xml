@@ -1,0 +1,44 @@
+<mvc:View controllerName="nexora.portal.controller.Visit" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core">
+	<Page showHeader="false" backgroundDesign="Transparent">
+		<VBox renderType="Bare" class="porPage porNarrow">
+			<core:Fragment fragmentName="nexora.portal.fragment.States" type="XML"/>
+			<VBox renderType="Bare" class="porStack" visible="{= ${m>/state} === 'ready' }">
+				<Link text="{i18n>por.backToVisits}" href="#/visits" class="porBack"/>
+				<VBox renderType="Bare"><Title text="{m>/Title}" level="H1" titleStyle="H2" wrapping="true"/>
+					<HBox renderType="Bare" wrap="Wrap" class="porMeta"><ObjectStatus text="{path: 'm>/Status', formatter: '.fmt.visitStatus'}" inverted="true" state="Information"/><Text text="{m>/Number}" class="porMuted"/></HBox></VBox>
+				<Text text="{m>/Description}" renderWhitespace="true" visible="{= !!${m>/Description} }"/>
+				<HBox renderType="Bare" wrap="Wrap" class="porFactsRow">
+					<VBox renderType="Bare" visible="{= !!${m>/Site} }"><Text text="{i18n>por.new.site}" class="porMuted"/><Text text="{m>/Site/Name}"/></VBox>
+					<VBox renderType="Bare" visible="{= !!${m>/Ticket} }"><Text text="{i18n>por.ticket}" class="porMuted"/><Link text="{m>/Ticket/Number}" href="#/tickets/{m>/TicketID}"/></VBox>
+				</HBox>
+				<VBox renderType="Bare" class="porCard porStack"><Title id="appointmentsTitle" text="{i18n>por.appointments}" level="H2" titleStyle="H4"/>
+					<List id="appointments" items="{path: 'm>/Appointments', templateShareable: false}" ariaLabelledBy="appointmentsTitle" noDataText="{i18n>por.noAppointments}" showSeparators="Inner">
+						<CustomListItem><VBox renderType="Bare" class="porRowText porStack">
+							<VBox renderType="Bare"><Text text="{parts: ['m>StartsAt', 'm>EndsAt'], formatter: '.fmt.span'}" class="porStrong"/>
+								<ObjectStatus text="{parts: ['m>Status', 'm>CustomerState', 'm>EndsAt'], formatter: '.fmt.appointment'}" state="{parts: ['m>Status', 'm>CustomerState'], formatter: '.fmt.appointmentState'}" inverted="true"/></VBox>
+							<Text text="{i18n>por.comes} {m>who}" visible="{= !!${m>who} }"/>
+							<Text text="{m>Note}" renderWhitespace="true" visible="{= !!${m>Note} }"/>
+							<Text text="{i18n>por.yourProposal} {parts: ['m>ProposedStartsAt', 'm>ProposedEndsAt'], formatter: '.fmt.span'}" visible="{= ${m>CustomerState} === 'proposed' }"/>
+							<HBox renderType="Bare" wrap="Wrap" class="porActions">
+								<Button text="{i18n>por.do.confirmVisit}" icon="sap-icon://accept" type="Emphasized" press=".onConfirm" visible="{= !!${m>answerable} &amp;&amp; ${m>CustomerState} !== 'confirmed' }"/>
+								<Button text="{i18n>por.do.propose}" press=".onPropose" visible="{= !!${m>answerable} }"/>
+								<Button text="{i18n>por.do.calendar}" icon="sap-icon://calendar" type="Transparent" press=".onCalendar" visible="{= ${m>Status} === 'planned' }"/>
+							</HBox>
+						</VBox></CustomListItem>
+					</List></VBox>
+				<VBox renderType="Bare" class="porCard porStack" visible="{= !!${m>/WorkSummary} }"><Title text="{i18n>por.workDone}" level="H2" titleStyle="H4"/><Text text="{m>/WorkSummary}" renderWhitespace="true"/></VBox>
+				<VBox renderType="Bare" class="porCard porStack" visible="{= ${m>/Reports}.length > 0 }"><Title id="reportsTitle" text="{i18n>por.reports}" level="H2" titleStyle="H4"/>
+					<List id="reports" items="{path: 'm>/Reports', templateShareable: false}" ariaLabelledBy="reportsTitle" showSeparators="Inner">
+						<CustomListItem><VBox renderType="Bare" class="porRowText porStack">
+							<VBox renderType="Bare"><Text text="{m>Number}" class="porStrong"/><Text text="{path: 'm>CreatedAt', formatter: '.fmt.dateTime'}" class="porMuted"/>
+								<ObjectStatus text="{m>stateText}" state="{m>state}" inverted="true"/></VBox>
+							<HBox renderType="Bare" wrap="Wrap" class="porActions">
+								<Button text="{i18n>por.do.viewReport}" icon="sap-icon://pdf-attachment" press=".onReport"/>
+								<Button text="{i18n>por.do.confirmReport}" icon="sap-icon://signature" type="Emphasized" press=".onConfirmReport" visible="{= !!${m>confirmable} }"/>
+							</HBox>
+						</VBox></CustomListItem>
+					</List></VBox>
+			</VBox>
+		</VBox>
+	</Page>
+</mvc:View>

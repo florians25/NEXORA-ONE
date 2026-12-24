@@ -4,6 +4,7 @@ import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type ResponsivePopover from "sap/m/ResponsivePopover";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
+import HashChanger from "sap/ui/core/routing/HashChanger";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import formatter, { type Notice } from "../model/communicationFormatter";
 import { request } from "../service/Api";
@@ -21,6 +22,9 @@ export async function openNotice(host: BaseController, notice: Notice) {
 	}
 	if (notice.ticketId) host.router().navTo("ticket", { id: notice.ticketId });
 	else if (itsmTarget(notice.data)) host.router().navTo(...itsmTarget(notice.data)!);
+	else if (notice.data.contractId) host.router().navTo("contract", { id: notice.data.contractId });
+	else if (notice.data.alert === "billing_due") host.router().navTo("billingRuns");
+	else if (notice.data.route) HashChanger.getInstance().setHash(notice.data.route); // Ziel aus dem Fachmodul, z. B. ein Angebot
 	else if (notice.event === "mail_review") host.router().navTo("communication", { tab: "review" });
 }
 

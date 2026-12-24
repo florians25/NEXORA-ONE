@@ -10,7 +10,7 @@
     "strictPropertyInitialization": false,
     "noEmit": true,
     "noUnusedLocals": true,
-    "paths": { "nexora/web/*": ["./webapp/*"] }
+    "paths": { "nexora/web/*": ["./webapp/*"], "nexora/ui/*": ["../../packages/ui/src/nexora/ui/*"] }
   },
   "include": ["webapp"]
 }

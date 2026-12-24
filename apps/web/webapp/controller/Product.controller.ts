@@ -1,0 +1,92 @@
+import type { Button$PressEvent } from "sap/m/Button";
+import type { Input$SuggestEvent } from "sap/m/Input";
+import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
+import { showDecimal } from "../model/salesFormatter";
+import { request } from "../service/Api";
+import { berlinDay } from "../service/dates";
+import { R } from "./OrderBase";
+import ProductSupply from "../service/ProductSupply";
+import { editPrice, editProduct } from "./ProductForm";
+import { openRecord, type Option } from "./RecordDialog";
+import type { Row } from "./SalesBase";
+import SalesObject from "./SalesObject";
+
+/**
+ * @namespace nexora.web.controller
+ */
+export default class Product extends SalesObject {
+	goods = new ProductSupply(this, () => this.load());
+	onInit() {
+		this.goods.prepare();
+		this.setJson("calc", { partner: "", partnerName: "", quantity: "1", day: "", result: null });
+		this.start(["product"], [["sales.internal", "ProductPrices"], ["stock.read", "ProductSupply"], ["sales.read", "ProductUsage"], ["audit.read", "OrderHistory"]]);
+	}
+	protected async fetch(id: string) {
+		const internal = this.may("sales.internal");
+		const [product, prices, usage, history] = await Promise.all([
+			this.read(`Products(${id})?$expand=Group($select=Name),Components($expand=Product($select=ID,Number,Name,Unit,SalesPrice,Stocked)),Bundles($expand=Bundle($select=ID,Number,Name))`),
+			internal ? this.rows(`ProductPrices?$filter=ProductID eq ${id}&$expand=PriceList($select=ID,Name),Partner($select=ID,Name)`) : [],
+			this.may("sales.read") ? this.rows(`SalesItems?$filter=ProductID eq ${id}&$expand=Document($expand=Partner($select=Name))&$orderby=CreatedAt desc&$top=50`) : [], this.history(id)
+		]);
+		return { ...product, prices, usage, history, bundle: product.Kind === "bundle", goods: product.Kind === "goods", editable: this.may("product.write"), internal, costs: "PurchasePrice" in product };
+	}
+	protected shown() { this.patchModel("calc", { result: null, day: berlinDay() }); if (this.may("sales.internal")) void this.onCalculate(); void this.showStock(); }
+	private async showStock() {
+		if (this.data().Stocked && this.may("stock.read")) await this.run(() => this.goods.show(this.id)); else this.goods.prepare();
+	}
+
+	onNavBack() { this.router().navTo("products"); }
+	onEdit() { if (this.json("o").getProperty("/editable")) void this.after(editProduct(this, this.data())); }
+
+	// ── Stückliste ──
+	async onAddComponent() {
+		let options: Option[] = [];
+		const used = new Set([this.id, ...(this.data().Components as Row[]).map((c) => c.ProductID as string)]);
+		if (!(await this.run(async () => { options = (await this.rows("Products?$select=ID,Number,Name&$filter=Active eq true and Kind ne 'bundle'&$top=1000")).filter((p) => !used.has(p.ID)).map((p) => ({ key: p.ID, text: `${p.Name as string} (${p.Number as string})` })); }))) return;
+		await this.after(openRecord(this, {
+			title: this.text("sal.addComponent"), data: { ProductID: "", Quantity: "1" },
+			fields: [{ name: "ProductID", label: "sal.product", type: "select", required: true, options }, { name: "Quantity", label: "sal.quantity", type: "number", required: true }],
+			save: async (v) => { this.needed(v, "ProductID", "Quantity"); await this.write("ProductComponents", { BundleID: this.id, ProductID: v.ProductID, Quantity: this.decimals(v, ["Quantity"]).Quantity }); }
+		}));
+	}
+	onEditComponent(event: Button$PressEvent) {
+		const row = this.rowOf<Row>(event);
+		void this.after(openRecord(this, {
+			title: (row.Product as Row).Name as string, data: { Quantity: showDecimal(row.Quantity as string) }, fields: [{ name: "Quantity", label: "sal.quantity", type: "number", required: true }],
+			save: async (v) => { this.needed(v, "Quantity"); await this.write("ProductComponents", { Quantity: this.decimals(v, ["Quantity"]).Quantity }, row); },
+			remove: { text: this.text("sal.removeComponent"), action: () => this.remove("ProductComponents", row) }
+		}));
+	}
+	onOpenComponent(event: ListItemBase$PressEvent) { this.router().navTo("product", { id: this.rowOf<Row>(event).ProductID as string }); }
+	onOpenBundle(event: ListItemBase$PressEvent) { this.router().navTo("product", { id: this.rowOf<Row>(event).BundleID as string }); }
+
+	// ── Preise ──
+	async onAddPrice() {
+		let lists: Option[] = [];
+		if (await this.run(async () => { lists = await this.pickList("PriceLists"); })) await this.after(editPrice(this, { ProductID: this.id }, { lists }));
+	}
+	onEditPrice(event: Button$PressEvent) { const row = this.rowOf<Row>(event); void this.after(editPrice(this, { ProductID: this.id, PriceListID: (row.PriceListID as string | null) ?? undefined, PartnerID: (row.PartnerID as string | null) ?? undefined }, {}, row)); }
+	onOpenPriceOwner(event: ListItemBase$PressEvent) {
+		const row = this.rowOf<Row>(event);
+		if (row.PriceListID) this.router().navTo("priceList", { id: row.PriceListID as string }); else this.router().navTo("partner", { id: row.PartnerID as string });
+	}
+	private suggestTimer: ReturnType<typeof setTimeout>;
+	onSuggestPartner(event: Input$SuggestEvent) {
+		const term = (event.getParameter("suggestValue") ?? "").trim();
+		clearTimeout(this.suggestTimer);
+		this.suggestTimer = setTimeout(() => void this.run(async () => this.json("calc").setProperty("/partners", await this.rows(`BusinessPartners?${new URLSearchParams({ $select: "ID,Name,Number", $top: "20", ...(term ? { $search: term } : {}) }).toString()}`))), 250);
+	}
+	priceText(r: { unitPrice: string; discountPercent: string; net: string; source: string; label: string; customerDiscount: boolean } | null) {
+		if (!r) return "";
+		return [this.sf.price(r.unitPrice), !this.sf.zero(r.discountPercent) && `− ${this.sf.percent(r.discountPercent)}`, `${this.text("sal.net")} ${this.sf.money(r.net)}`, this.sf.priceKind.call(this, r.source), r.label, r.customerDiscount && this.text("sal.customerDiscount")].filter(Boolean).join(" · ");
+	}
+	async onCalculate() {
+		const calc = this.json("calc").getData() as { partner: string; partnerName: string; quantity: string; day: string };
+		await this.run(async () => {
+			const { quantity } = this.decimals(calc as never, ["quantity"]);
+			const query = new URLSearchParams({ productId: this.id, quantity: quantity ?? "1", ...(calc.day ? { day: calc.day } : {}), ...(calc.partner && calc.partnerName ? { partnerId: calc.partner } : {}) });
+			this.json("calc").setProperty("/result", await request("GET", `${R}/sales/price?${query.toString()}`));
+		});
+	}
+	onOpenUsage(event: ListItemBase$PressEvent) { const d = this.rowOf<Row>(event).Document as Row; this.router().navTo(d.Kind === "order" ? "salesOrder" : "quote", { id: d.ID }); }
+}

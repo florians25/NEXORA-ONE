@@ -1,24 +1,24 @@
 import { expect, test, type Browser } from "@playwright/test";
-import { expectClean, heading, login, problems, unique, watch } from "./helpers.ts";
+import { expectClean, heading, internal, login, portalLogin, unique, watch } from "./helpers.ts";
 
 watch();
 const second = async (browser: Browser) => (await browser.newContext({ locale: "de-DE" })).newPage();
 
 test("Portal bis Lösung: Kunde meldet, Technik antwortet und löst, Kunde bestätigt", async ({ page, browser }) => {
   const title = unique("Kasse startet nicht");
-  await login(page, "mara@lindental.example");
-  await page.getByRole("button", { name: "Ticket anlegen" }).click();
-  const form = page.getByRole("dialog");
-  await form.getByRole("button", { name: "Anlegen", exact: true }).click();
-  await expect(form.getByRole("textbox", { name: "Betreff" })).toHaveAttribute("aria-invalid", "true");
-  problems.get(page)!.length = 0; // die 422 ist hier erwartet
-  await form.getByRole("textbox", { name: "Betreff" }).fill(title);
-  await form.getByRole("textbox", { name: "Beschreibung" }).fill("Seit dem Update bleibt der Bildschirm schwarz.");
-  await expect(form.getByText("Zuständig")).toHaveCount(0);
-  await form.getByRole("button", { name: "Anlegen", exact: true }).click();
+  await portalLogin(page, "mara@lindental.example");
+  await page.getByRole("button", { name: "Anliegen melden" }).click();
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Kurz in einem Satz" })).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("textbox", { name: "Kurz in einem Satz" }).fill(title);
+  await page.getByRole("textbox", { name: /^Was ist passiert/ }).fill("Seit dem Update bleibt der Bildschirm schwarz.");
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await expect(page.getByText("Zuständig")).toHaveCount(0);
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await page.getByRole("button", { name: "Absenden" }).click();
   await expect(heading(page, title)).toBeVisible();
   await expect(page.getByText("Nächste Frist")).toHaveCount(0);
-  const url = page.url();
+  const url = internal(page);
 
   const tech = await second(browser);
   await login(tech, "technik@nordlicht.example");
@@ -40,12 +40,12 @@ test("Portal bis Lösung: Kunde meldet, Technik antwortet und löst, Kunde best�
 
   await page.reload();
   await expect(page.getByText("Wir schalten uns auf.")).toBeVisible();
-  await expect(page.getByText("Lösung: Treiber zurückgesetzt")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ist das Problem gelöst?" })).toBeVisible();
+  await expect(page.getByText("Treiber zurückgesetzt", { exact: true })).toBeVisible();
   await expect(page.getByText("Grafiktreiber verdächtig")).toHaveCount(0);
-  await page.getByRole("button", { name: "Lösung bestätigen" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Lösung bestätigen" }).click();
-  await expect(page.getByText("Abgeschlossen", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Senden" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Ja, gelöst" }).click();
+  await expect(page.locator("[id$=status]").getByText("Abgeschlossen", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Nachricht senden" })).toHaveCount(0);
   expectClean(page);
 });
 

@@ -1,0 +1,289 @@
+import { AxeBuilder } from "@axe-core/playwright";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { expectClean, heading, login, portalLogin, problems, unique, watch } from "./helpers.ts";
+
+watch();
+
+async function accessible(page: Page) {
+  await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
+}
+const dialog = (page: Page, name: string | RegExp) => page.getByRole("dialog", { name });
+/** Erst wenn der Dialog den Fokus hat, ist er fertig geöffnet; vorher holt UI5 ihn ins erste Feld zurück. */
+const ready = (form: Locator) => expect(form.locator(":focus")).toHaveCount(1);
+async function fill(form: Locator, label: string, value: string) {
+  await ready(form);
+  await form.getByRole("textbox", { name: new RegExp(`^${label}`) }).fill(value);
+}
+const press = (scope: Page | Locator, name: string) => scope.getByRole("button", { name, exact: true }).click();
+/** Kopfaktionen liegen bei wenig Platz im Überlaufmenü. */
+async function action(page: Page, name: string) {
+  const button = page.getByRole("button", { name, exact: true }).filter({ visible: true }).first();
+  const more = page.locator(".sapUxAPObjectPageHeaderTitle, .sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" });
+  await expect(button.or(more).first()).toBeVisible();
+  if (!(await button.isVisible())) await more.click();
+  await button.click();
+}
+async function partner(page: Page, form: Locator, name: string) {
+  await fill(form, "Kunde", name);
+  await page.getByRole("option", { name: new RegExp(name) }).click();
+}
+async function createQuote(page: Page, title: string) {
+  await page.goto("/#/quotes");
+  await press(page, "Angebot anlegen");
+  const form = dialog(page, "Angebot anlegen");
+  await partner(page, form, "Kanzlei Voss");
+  await fill(form, "Betreff", title);
+  await press(form, "Anlegen");
+  await expect(heading(page, title)).toBeVisible();
+}
+
+test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page, "inhaber@nordlicht.example");
+  const title = unique("Serverumzug");
+  await createQuote(page, title);
+
+  // Artikel mit Kundenpreis und eine freie, optionale Position
+  await page.getByRole("textbox", { name: "Artikel hinzufügen" }).fill("IT-Beratung");
+  await page.getByRole("option", { name: /IT-Beratung/ }).click();
+  await expect(page.getByText("Kundenpreis").filter({ visible: true })).toBeVisible();
+  await press(page, "Freie Position");
+  const free = dialog(page, "Freie Position");
+  await fill(free, "Position", "Einweisung");
+  await fill(free, "Menge", "1");
+  await fill(free, "Einzelpreis", "abc");
+  await press(free, "Übernehmen");
+  await expect(free.getByRole("textbox", { name: /^Einzelpreis/ })).toHaveAttribute("aria-invalid", "true");
+  await fill(free, "Einzelpreis", "250,00");
+  await free.getByRole("checkbox", { name: /^Zählt nicht zur Summe|^Optional/ }).click();
+  await press(free, "Übernehmen");
+  await expect(free).toBeHidden();
+  const quantity = page.locator("[id$='--lines']").getByRole("textbox", { name: "Menge" }).first();
+  await quantity.fill("10");
+  await quantity.press("Tab");
+  await expect(page.getByText("1.150,00 €").filter({ visible: true }).first()).toBeVisible();
+  await press(page, "Positionen speichern");
+  await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
+  await expect(page.getByText("1.368,50 €").filter({ visible: true }).first()).toBeVisible();
+  await accessible(page);
+
+  await action(page, "Versenden");
+  const send = dialog(page, "Versenden");
+  const byMail = send.getByRole("checkbox");
+  if (await byMail.isChecked()) await byMail.click();
+  await press(send, "Versenden");
+  await expect(page.getByText("Das Angebot wartet auf die Antwort des Kunden.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Artikel hinzufügen" })).toBeHidden();
+
+  // Annahme mit der optionalen Position
+  await action(page, "Antwort erfassen");
+  const reply = dialog(page, "Antwort erfassen");
+  await fill(reply, "Erklärt durch", "Helena Voss");
+  await reply.getByRole("checkbox", { name: "Einweisung" }).click();
+  await accessible(page);
+  await press(reply, "Antwort erfassen");
+  await expect(page.getByText(/Angenommen von Helena Voss/).filter({ visible: true })).toBeVisible();
+
+  // Teilmenge beauftragen
+  await action(page, "Auftrag anlegen");
+  const order = dialog(page, "Auftrag anlegen");
+  await order.getByRole("textbox", { name: "Menge: IT-Beratung" }).fill("6");
+  await press(order, "Auftrag anlegen");
+  await expect(page.getByText(/^KA-\d+/).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText("690,00 €").filter({ visible: true }).first()).toBeVisible();
+
+  // Anteil und Rest an die Abrechnung geben
+  await page.getByRole("tab", { name: "Abwicklung" }).click();
+  await page.getByRole("row").filter({ hasText: "Einweisung" }).getByRole("button", { name: "In Prozent" }).click();
+  const share = dialog(page, /^Nach Prozent abrechnen/);
+  await fill(share, "Anteil jetzt", "40");
+  await press(share, "Übergeben");
+  await expect(share).toBeHidden();
+  await expect(page.getByText("40 %").filter({ visible: true }).first()).toBeVisible();
+  await action(page, "Rest abrechnen");
+  await press(dialog(page, "Rest abrechnen"), "Rest abrechnen");
+  // Der Kopf kann eingeklappt sein, der Wert ist trotzdem aktuell
+  await expect(page.getByText("0 von 2 Positionen")).toBeAttached();
+  await accessible(page);
+
+  // Serviceauftrag und Belegfluss
+  await action(page, "Serviceauftrag anlegen");
+  await press(dialog(page, "Serviceauftrag anlegen"), "Serviceauftrag anlegen");
+  await expect(page.getByText(/SA-\d+/).filter({ visible: true }).first()).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText("0 von 2 Positionen")).toBeAttached();
+  await page.getByRole("tab", { name: "Belegfluss" }).click();
+  await expect(page.getByRole("link", { name: /^Serviceauftrag SA-/ })).toBeVisible();
+  await page.getByRole("link", { name: /^Angebot AN-/ }).click();
+  await expect(page).toHaveURL(/#\/quotes\//);
+  expectClean(page);
+});
+
+test("Neue Fassung löst die versendete ab, ungespeicherte Positionen bleiben erhalten", async ({ page }) => {
+  test.setTimeout(90_000);
+  await login(page, "vertrieb@nordlicht.example");
+  await createQuote(page, unique("Fassungen"));
+  await press(page, "Freie Position");
+  const free = dialog(page, "Freie Position");
+  await fill(free, "Position", "Konzept");
+  await fill(free, "Menge", "2");
+  await fill(free, "Einzelpreis", "300");
+  await press(free, "Übernehmen");
+  await expect(page.getByText("Positionen nicht gespeichert")).toBeVisible();
+  await page.goto("/#/leads");
+  await expect(heading(page, "Leads")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText("Ihre nicht gespeicherten Änderungen wurden wiederhergestellt.")).toBeVisible();
+  await press(page, "Positionen speichern");
+  await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
+  await action(page, "Versenden");
+  const send = dialog(page, "Versenden");
+  if (await send.getByRole("checkbox").isChecked()) await send.getByRole("checkbox").click();
+  await press(send, "Versenden");
+  await action(page, "Neue Fassung");
+  await press(page.getByRole("alertdialog"), "Neue Fassung");
+  await expect(page.getByText(/^AN-\d+-F2$/).filter({ visible: true }).first()).toBeVisible();
+  expectClean(page);
+});
+
+test("Lead umwandeln, Chance auf dem Board verschieben und verlieren", async ({ page }) => {
+  test.setTimeout(90_000);
+  await login(page, "vertrieb@nordlicht.example");
+  const company = unique("Atelier");
+  await page.goto("/#/leads");
+  await press(page, "Lead anlegen");
+  const form = dialog(page, "Lead anlegen");
+  await fill(form, "Firma", company);
+  await fill(form, "Nachname", "Berger");
+  await fill(form, "Bedarf", `Telefonanlage ${company}`);
+  await press(form, "Anlegen");
+  await expect(heading(page, company)).toBeVisible();
+  await action(page, "Umwandeln");
+  await press(dialog(page, "Umwandeln"), "Umwandeln");
+  const title = `Telefonanlage ${company}`;
+  await expect(heading(page, title)).toBeVisible();
+  await expect(page).toHaveURL(/#\/opportunities\//);
+
+  await page.goto("/#/pipeline");
+  const column = (name: string) => page.locator(".nxBoardColumn").filter({ has: page.getByRole("heading", { name: new RegExp(`^${name} \\(`) }) });
+  await expect(column("Neu").getByRole("link", { name: title })).toBeVisible();
+  await accessible(page);
+  // Menü als gleichwertiger Weg zum Ziehen
+  await page.getByRole("button", { name: `Phase ändern: ${title}` }).click();
+  await page.getByRole("menuitem", { name: "Qualifiziert" }).click();
+  await expect(column("Qualifiziert").getByRole("link", { name: title })).toBeVisible();
+  await column("Qualifiziert").getByRole("listitem").filter({ hasText: title }).dragTo(column("Angebot"));
+  await expect(column("Angebot").getByRole("link", { name: title })).toBeVisible();
+  // Verlieren verlangt einen Grund
+  await page.getByRole("button", { name: `Phase ändern: ${title}` }).click();
+  await page.getByRole("menuitem", { name: "Verloren" }).click();
+  const lost = dialog(page, /^Verloren/);
+  await lost.getByRole("combobox", { name: /^Verlustgrund/ }).click({ force: true });
+  await page.getByRole("option", { name: "Preis", exact: true }).click();
+  await press(lost, "Als verloren kennzeichnen");
+  await expect(lost).toBeHidden();
+  await expect(page.getByRole("link", { name: title })).toHaveCount(0);
+  expectClean(page);
+});
+
+test("Wiedervorlage anlegen und mit Ergebnis erledigen", async ({ page }) => {
+  await login(page, "vertrieb@nordlicht.example");
+  const subject = unique("Rückruf");
+  await page.goto("/#/sales-activities");
+  await press(page, "Aktivität anlegen");
+  const form = dialog(page, "Aktivität anlegen");
+  await partner(page, form, "Lindental");
+  await fill(form, "Betreff", subject);
+  await fill(form, "Fällig am", "Mi., 06.01.2027 10:00");
+  await press(form, "Anlegen");
+  await expect(form).toBeHidden();
+  const row = page.getByRole("row").filter({ hasText: subject });
+  await press(row, "Erledigen");
+  const done = dialog(page, /^Erledigen/);
+  await fill(done, "Ergebnis", "Termin vereinbart");
+  await press(done, "Erledigen");
+  await expect(row).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/sales-activities/);
+  expectClean(page);
+});
+
+test("Artikel mit Sonderpreis: die Preisfindung ist nachvollziehbar", async ({ page }) => {
+  test.setTimeout(60_000);
+  await login(page, "inhaber@nordlicht.example");
+  const name = unique("Prüfpaket");
+  await page.goto("/#/products");
+  await press(page, "Artikel anlegen");
+  const form = dialog(page, "Artikel anlegen");
+  await fill(form, "Artikel", name);
+  await fill(form, "Verkaufspreis", "1.200,50");
+  await press(form, "Anlegen");
+  await expect(heading(page, name)).toBeVisible();
+  await expect(page.getByText("1.200,50 €").filter({ visible: true }).first()).toBeVisible();
+  await press(page, "Preis hinzufügen");
+  const price = dialog(page, "Preis hinzufügen");
+  await fill(price, "Einzelpreis", "999");
+  await fill(price, "Ab Menge", "5");
+  await press(price, "Sichern");
+  await expect(price).toBeHidden();
+  await accessible(page);
+  // Unter der Staffel gilt der Artikelpreis
+  await expect(page.getByRole("row").filter({ hasText: "Artikelpreis" }).filter({ hasText: "Verwendet" })).toBeVisible();
+  expectClean(page);
+});
+
+test("Artikel-Import prüft zuerst und übernimmt erst nach Bestätigung", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  const name = unique("Importartikel");
+  await page.goto("/#/products");
+  await press(page, "Importieren");
+  const form = dialog(page, "Artikel importieren");
+  await form.locator("input[type=file]").setInputFiles({ name: "artikel.csv", mimeType: "text/csv", buffer: Buffer.from(`Name;Verkaufspreis\n${name};19,90\n`) });
+  await expect(form.getByText("1 Zeilen: 1 neu, 0 geändert, 0 unverändert, 0 fehlerhaft")).toBeVisible();
+  await form.getByRole("button", { name: /1/ }).click();
+  await expect(form).toBeHidden();
+  await page.getByRole("searchbox").filter({ visible: true }).last().fill(name);
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("row").filter({ hasText: name })).toBeVisible();
+  expectClean(page);
+});
+
+test("Ohne Vertriebsrechte kein Zugang, ohne interne Rechte keine Kosten", async ({ page }) => {
+  await portalLogin(page, "mara@lindental.example");
+  expect((await page.request.get("/api/v1/sales/overview")).status()).toBe(403);
+  for (const set of ["Opportunities", "SalesDocuments", "SalesItems", "Leads", "Activities"]) expect(((await (await page.request.get(`/odata/v4/${set}`)).json()) as { value: object[] }).value, set).toEqual([]);
+  const quotes = await page.request.get("/api/v1/portal/quotes");
+  expect(quotes.status()).toBe(200);
+  expect(await quotes.text()).not.toMatch(/cost|margin|internal/i);
+  expect(problems.get(page)).toEqual([]);
+});
+
+test("Alle Vertriebsseiten sind barrierefrei und fehlerfrei", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page, "vertrieb@nordlicht.example");
+  for (const [route, title] of [["leads", "Leads"], ["pipeline?mode=table", "Verkaufschancen"], ["sales-activities", "Wiedervorlagen"], ["quotes", "Angebote"], ["sales-orders", "Kundenaufträge"], ["products", "Artikel"], ["sales-settings/prices", "Vertrieb einrichten"], ["sales-settings/stages", "Vertrieb einrichten"]]) {
+    await page.goto(`/#/${route}`);
+    await expect(heading(page, title)).toBeVisible();
+    await accessible(page);
+  }
+  await page.goto("/#/sales-settings/prices");
+  await page.getByText("Rahmenvertrag").click();
+  await expect(heading(page, "Rahmenvertrag")).toBeVisible();
+  await accessible(page);
+  await page.goto("/#/leads?status=all");
+  await page.getByRole("row").filter({ hasText: "Musikschule Klangraum" }).click();
+  await expect(heading(page, "Musikschule Klangraum")).toBeVisible();
+  await accessible(page);
+  await page.goto("/#/pipeline?mode=table");
+  await page.getByRole("row").filter({ hasText: "Umzug in die Cloud" }).click();
+  await expect(heading(page, "Umzug in die Cloud")).toBeVisible();
+  await accessible(page);
+  await page.goto("/#/partners");
+  await page.getByRole("row").filter({ hasText: "Bäckerei Lindental GmbH" }).click();
+  await expect(page.getByRole("tab", { name: "Vertrieb" })).toBeVisible();
+  await page.getByRole("tab", { name: "Vertrieb" }).click();
+  await expect(page.getByRole("heading", { name: "Kommunikationsverlauf" })).toBeVisible();
+  await accessible(page);
+  expectClean(page);
+});

@@ -1,0 +1,10 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxFinTotals">
+		<HBox justifyContent="SpaceBetween" visible="{= ${v>/totals/discount} !== '0.00' }"><Text text="{i18n>fin.discountLine}"/><Text text="-{path: 'v>/totals/discount', formatter: '.ff.money'}" wrapping="false"/></HBox>
+		<HBox justifyContent="SpaceBetween"><Text text="{i18n>fin.net}"/><Text text="{path: 'v>/totals/net', formatter: '.ff.money'}" wrapping="false"/></HBox>
+		<VBox renderType="Bare" items="{path: 'v>/totals/groups', templateShareable: false}">
+			<HBox justifyContent="SpaceBetween"><Text text="{i18n>fin.vatOn} {path: 'v>rate', formatter: '.ff.percent'} ({path: 'v>base', formatter: '.ff.money'})"/><Text text="{path: 'v>tax', formatter: '.ff.money'}" wrapping="false"/></HBox>
+		</VBox>
+		<HBox justifyContent="SpaceBetween" class="nxFinGross"><Title text="{i18n>fin.gross}" level="H3" titleStyle="H5"/><Title text="{path: 'v>/totals/gross', formatter: '.ff.money'}" level="H3" titleStyle="H5"/></HBox>
+	</VBox>
+</core:FragmentDefinition>

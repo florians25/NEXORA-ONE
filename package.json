@@ -9,19 +9,21 @@
   "workspaces": [
     "apps/api",
     "apps/web",
+    "apps/portal",
     "packages/*"
   ],
   "scripts": {
     "dev:api": "npm run dev -w @nexora/api",
     "dev:web": "npm run start -w @nexora/web",
+    "dev:portal": "npm run start -w @nexora/portal",
     "db:migrate": "npm run migrate -w @nexora/api",
     "db:seed": "npm run seed -w @nexora/api",
     "admin": "npm run admin -w @nexora/api --",
     "contracts": "npm run contracts -w @nexora/api",
-    "build": "npm run build -w @nexora/web",
+    "build": "npm run build -w @nexora/web -w @nexora/portal",
     "lint": "eslint .",
-    "lint:ui5": "npm run lint -w @nexora/web",
-    "typecheck": "npm run typecheck -w @nexora/domain -w @nexora/api -w @nexora/web",
+    "lint:ui5": "npm run lint -w @nexora/web -w @nexora/portal -w @nexora/ui",
+    "typecheck": "npm run typecheck -w @nexora/domain -w @nexora/api -w @nexora/ui -w @nexora/web -w @nexora/portal",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off"
   },

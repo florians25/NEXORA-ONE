@@ -57,6 +57,41 @@
 					<tnt:NavigationListItem key="myday" text="{i18n>myday}" icon="sap-icon://person-placeholder" visible="{= !!${session>/can/time_track} }"/>
 					<tnt:NavigationListItem key="dispatch" text="{i18n>dispatch}" icon="sap-icon://appointment-2" visible="{= !!${session>/can/order_internal} }"/>
 					<tnt:NavigationListItem key="times" text="{i18n>times}" icon="sap-icon://time-entry-request" visible="{= !!${session>/can/time_track} || !!${session>/can/time_read} }"/>
+					<tnt:NavigationListItem key="leads" text="{i18n>sal.leads}" icon="sap-icon://lead" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>
+					<tnt:NavigationListItem key="pipeline" text="{i18n>sal.pipeline}" icon="sap-icon://opportunity" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>
+					<tnt:NavigationListItem key="salesActivities" text="{i18n>sal.followUps}" icon="sap-icon://task" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>
+					<tnt:NavigationListItem key="quotes" text="{i18n>sal.quotes}" icon="sap-icon://sales-quote" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>
+					<tnt:NavigationListItem key="salesOrders" text="{i18n>sal.orders}" icon="sap-icon://sales-order" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>
+					<tnt:NavigationListItem key="products" text="{i18n>sal.products}" icon="sap-icon://product" visible="{= !!${session>/can/product_read} }"/>
+					<tnt:NavigationListItem key="contracts" text="{i18n>con.nav}" icon="sap-icon://document-text" visible="{= !!${session>/can/contract_read} &amp;&amp; !${session>/external} }"/>
+					<tnt:NavigationListItem key="billingRuns" text="{i18n>con.runs}" icon="sap-icon://accounting-document-verification" visible="{= !!${session>/can/contract_read} &amp;&amp; !${session>/external} }"/>
+					<tnt:NavigationListItem key="costAllocations" text="{i18n>con.costNav}" icon="sap-icon://split" visible="{= !!${session>/can/purchase_read} }"/>
+					<tnt:NavigationListItem text="{i18n>fin.title}" icon="sap-icon://money-bills" selectable="false" expanded="false" visible="{= !!${session>/can/finance_read} || !!${session>/can/invoice_internal} || !!${session>/can/purchase_read} }">
+						<tnt:NavigationListItem key="finOverview" text="{i18n>fin.overview}" visible="{= !!${session>/can/finance_read} }"/>
+						<tnt:NavigationListItem key="finInvoices" text="{i18n>fin.invoices}" visible="{= !!${session>/can/invoice_internal} }"/>
+						<tnt:NavigationListItem key="finBillables" text="{i18n>fin.billables}" visible="{= !!${session>/can/invoice_internal} }"/>
+						<tnt:NavigationListItem key="finOpenItems" text="{i18n>fin.openItems}" visible="{= !!${session>/can/finance_read} }"/>
+						<tnt:NavigationListItem key="finBank" text="{i18n>fin.bank}" visible="{= !!${session>/can/finance_read} }"/>
+						<tnt:NavigationListItem key="finPaymentRuns" text="{i18n>fin.paymentRuns}" visible="{= !!${session>/can/finance_read} }"/>
+						<tnt:NavigationListItem key="finDunning" text="{i18n>fin.dunning}" visible="{= !!${session>/can/finance_read} }"/>
+						<tnt:NavigationListItem key="finInbound" text="{i18n>fin.inboundTitle}" visible="{= !!${session>/can/purchase_read} }"/>
+						<tnt:NavigationListItem key="finLedger" text="{i18n>fin.ledger}" visible="{= !!${session>/can/finance_read} }"/>
+						<tnt:NavigationListItem key="finSettings" text="{i18n>fin.settings}" visible="{= !!${session>/can/finance_read} }"/>
+					</tnt:NavigationListItem>
+					<tnt:NavigationListItem key="stock" text="{i18n>pur.nav.stockGroup}" icon="sap-icon://product" visible="{= !!${session>/can/stock_read} }" expanded="false">
+						<tnt:NavigationListItem key="receiving" text="{i18n>pur.nav.receiving}"/>
+						<tnt:NavigationListItem key="fulfilments" text="{i18n>pur.nav.fulfilment}"/>
+						<tnt:NavigationListItem key="deliveries" text="{i18n>pur.nav.deliveries}"/>
+						<tnt:NavigationListItem key="stockSerials" text="{i18n>pur.nav.serials}"/>
+						<tnt:NavigationListItem key="stockMovements" text="{i18n>pur.nav.movements}"/>
+						<tnt:NavigationListItem key="stockCounts" text="{i18n>pur.nav.counts}"/>
+						<tnt:NavigationListItem key="stockSetup" text="{i18n>pur.nav.setup}"/>
+					</tnt:NavigationListItem>
+					<tnt:NavigationListItem key="purchaseOrders" text="{i18n>pur.nav.purchasing}" icon="sap-icon://supplier" visible="{= !!${session>/can/purchase_read} }" expanded="false">
+						<tnt:NavigationListItem key="purchaseDemand" text="{i18n>pur.nav.demand}"/>
+						<tnt:NavigationListItem key="supplierInvoices" text="{i18n>pur.nav.invoices}"/>
+					</tnt:NavigationListItem>
+					<tnt:NavigationListItem key="myDeliveries" text="{i18n>pur.nav.mine}" icon="sap-icon://shipping-status" visible="{= !!${session>/external} &amp;&amp; !!${session>/can/order_read} }"/>
 				</tnt:NavigationList>
 				<tnt:fixedItem>
 					<tnt:NavigationList>
@@ -66,6 +101,7 @@
 						<tnt:NavigationListItem key="itsmSettings" text="{i18n>itm.settings}" icon="sap-icon://customize" visible="{= !!${session>/can/tenant_write} || !!${session>/can/ticket_write} }"/>
 						<tnt:NavigationListItem key="communication" text="{i18n>comm.title}" icon="sap-icon://email" visible="{= !!${session>/can/tenant_write} || !!${session>/can/ticket_write} }"/>
 						<tnt:NavigationListItem key="fieldservice" text="{i18n>fieldservice}" icon="sap-icon://settings" visible="{= !!${session>/can/schedule_write} || !!${session>/can/tenant_write} }"/>
+						<tnt:NavigationListItem key="salesSettings" text="{i18n>sal.settings}" icon="sap-icon://money-bills" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>
 						<tnt:NavigationListItem key="audit" text="{i18n>audit}" icon="sap-icon://history" visible="{= !!${session>/can/audit_read} }"/>
 					</tnt:NavigationList>
 				</tnt:fixedItem>

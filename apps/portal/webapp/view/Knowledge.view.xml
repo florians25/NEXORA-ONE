@@ -1,0 +1,32 @@
+<mvc:View controllerName="nexora.portal.controller.Knowledge" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core">
+	<Page showHeader="false" backgroundDesign="Transparent">
+		<VBox renderType="Bare" class="porPage porNarrow">
+			<core:Fragment fragmentName="nexora.portal.fragment.States" type="XML"/>
+			<VBox renderType="Bare" class="porStack" visible="{= ${m>/state} === 'ready' }">
+				<Title text="{i18n>por.title.knowledge}" level="H1" titleStyle="H2"/>
+				<Text text="{i18n>por.knowledgeLead}"/>
+				<SearchField id="search" value="{m>/q}" search=".onSearch" placeholder="{i18n>por.searchKnowledge}" ariaLabelledBy="searchLabel" maxLength="100" class="porSearch"/>
+				<core:InvisibleText id="searchLabel" text="{i18n>por.searchKnowledge}"/>
+				<HBox renderType="Bare" wrap="Wrap" class="porChips" items="{path: 'm>/categories', templateShareable: false}" visible="{= ${m>/categories}.length > 1 }">
+					<ToggleButton text="{m>text}" pressed="{m>selected}" press=".onCategory"/>
+				</HBox>
+				<Text id="count" text="{m>/found}" class="porMuted"/>
+				<VBox id="faq" renderType="Bare" class="porFaq" items="{path: 'm>/value', templateShareable: false}">
+					<Panel headerText="{m>title}" expandable="true" expanded="{m>expanded}" accessibleRole="Region" expand=".onExpand" class="porCard" backgroundDesign="Transparent">
+						<VBox renderType="Bare" class="porStack">
+							<Text text="{m>summary}" class="porMuted"/>
+							<BusyIndicator visible="{= !${m>html} }" size="1.5rem"/>
+							<FormattedText htmlText="{m>html}" visible="{= !!${m>html} }" class="porArticle"/>
+							<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="porActions" visible="{= !!${m>html} }">
+								<Text text="{= ${m>answered} ? ${i18n>por.thanks} : ${i18n>por.helpful} }"/>
+								<Button text="{i18n>por.yes}" icon="sap-icon://thumb-up" press=".onYes" visible="{= !${m>answered} }"/><Button text="{i18n>por.no}" icon="sap-icon://thumb-down" press=".onNo" visible="{= !${m>answered} }"/>
+								<Link text="{i18n>por.openArticle}" href="#/knowledge/{m>id}"/>
+							</HBox>
+						</VBox>
+					</Panel>
+				</VBox>
+				<VBox renderType="Bare" class="porHint porStack" visible="{= !!${session>/can/ticket_create} }"><Text text="{i18n>por.notFoundHelp}"/><Button text="{i18n>por.reportProblem}" icon="sap-icon://add-document" press=".onReport"/></VBox>
+			</VBox>
+		</VBox>
+	</Page>
+</mvc:View>
