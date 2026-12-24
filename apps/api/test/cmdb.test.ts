@@ -105,7 +105,7 @@ describe("Trennung und interne Felder", () => {
     expect((await sued.get(`${CI}(${own.ID})`)).status).toBe(404);
     expect((await sued.call("PATCH", `${CI}(${own.ID})`, { Name: "X" }, { "if-match": "*" })).status).toBe(404);
     expect((await sued.call("POST", CI, { PartnerID: bakery, Name: "Eingeschleust" })).body.error.code).toBe("REFERENCE_INVALID");
-    expect((await sued.call("POST", `${O}/CiRelations`, { SourceID: own.ID, TargetID: own.ID.replace(/.$/, "0"), Kind: "runs_on" })).status).toBe(404);
+    expect((await sued.call("POST", `${O}/CiRelations`, { SourceID: own.ID, TargetID: own.ID.replace(/.$/, (x: string) => (x === "0" ? "1" : "0")), Kind: "runs_on" })).status).toBe(404);
   });
 
   test("Kunde sieht nur eigene Geräte, ohne Notizen und Tresor-Verweis, und schreibt nichts", async () => {
