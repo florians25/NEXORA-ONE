@@ -58,7 +58,7 @@ export const toInstant = (local: unknown): string | undefined => { const d = new
 
 /** Einheitlicher Dialog für kleine Datensätze. Löst mit true auf, wenn gespeichert oder entfernt wurde. */
 export function openRecord(owner: BaseController, options: RecordOptions): Promise<boolean> {
-	const model = new JSONModel({ ...options.data, partners: [], products: [] });
+	const model = new JSONModel({ ...options.data, partners: [], ...(options.fields.some((f) => f.type === "product") ? { products: [] } : {}) });
 	const text = (key: string) => owner.text(key);
 	let timer: ReturnType<typeof setTimeout>;
 	// Ohne Wartesperre: sie würde beim Weitertippen den Fokus zurückholen
