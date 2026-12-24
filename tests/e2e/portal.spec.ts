@@ -425,7 +425,7 @@ test("Rechnungen: Stand, Filter in der Adresse, PDF und E-Rechnung", async ({ pa
 
 test("Verträge: Laufzeit, Guthaben mit Verlauf, Aufstockung wird zum Anliegen", async ({ page }) => {
   await portalLogin(page, "mara@lindental.example");
-  await nav(page).getByRole("link", { name: "Verträge" }).click();
+  await area(page, "Verträge");
   await expect(page.getByText("Hosting und Datensicherung Kanzlei Voss")).toHaveCount(0);
   await main(page).getByText("Managed Services Bäckerei Lindental").click();
   await expect(heading(page, "Managed Services Bäckerei Lindental")).toBeVisible();

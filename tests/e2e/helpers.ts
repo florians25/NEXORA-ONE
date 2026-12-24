@@ -38,5 +38,5 @@ export async function openSection(page: Page, name: string) {
   const tab = page.getByRole("tab", { name, exact: true }), more = page.getByRole("navigation", { name: "Abschnittsnavigationsleiste" }).getByRole("button", { name: /^\+\d+$/ });
   await expect(tab.or(more).first()).toBeVisible();
   if (await tab.isVisible()) await tab.click();
-  else { await more.click(); await page.locator(".sapMPopover").getByText(name, { exact: true }).click(); }
+  else { await more.click(); await page.getByRole("menuitem", { name, exact: true }).click(); }
 }
