@@ -18,7 +18,7 @@ const STATUS: Record<string, [string, string]> = {
   resolved: ["Gelöst", "Resolved"], closed: ["Abgeschlossen", "Closed"], rejected: ["Abgelehnt", "Rejected"], cancelled: ["Storniert", "Cancelled"],
 };
 const PRIORITY: [string, string][] = [["Kritisch", "Critical"], ["Hoch", "High"], ["Mittel", "Medium"], ["Niedrig", "Low"]];
-const pick = (pair: [string, string] | undefined, language: MailLanguage, fallback = "") => pair?.[language === "en" ? 1 : 0] ?? fallback;
+export const pick = (pair: [string, string] | undefined, language: MailLanguage, fallback = "") => pair?.[language === "en" ? 1 : 0] ?? fallback;
 
 const PEOPLE = `SELECT u.id AS "userId", u.email, u.display_name AS name, u.language FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.tenant_id = current_tenant() AND m.active`;
 
@@ -26,14 +26,16 @@ export async function loadTicket(c: Client, id: string): Promise<Ticket> {
   return (await c.query(
     `SELECT t.*, b.name AS partner_name, n.name AS company, n.time_zone FROM task t JOIN business_partner b ON b.id = t.partner_id JOIN tenant n ON n.id = t.tenant_id WHERE t.id = $1`, [id])).rows[0];
 }
-/** Zuständig ist die eingetragene Person, sonst alle, die Tickets bearbeiten dürfen. */
-async function team(c: Client): Promise<Person[]> {
-  return (await c.query(`${PEOPLE} AND m.partner_id IS NULL AND EXISTS (SELECT 1 FROM membership_role mr JOIN role r ON r.id = mr.role_id WHERE mr.membership_id = m.id AND 'ticket.write' = ANY(r.permissions))`)).rows;
+/** Interne Personen mit einem Recht */
+export async function withPermission(c: Client, permission: string): Promise<Person[]> {
+  return (await c.query(`${PEOPLE} AND m.partner_id IS NULL AND EXISTS (SELECT 1 FROM membership_role mr JOIN role r ON r.id = mr.role_id WHERE mr.membership_id = m.id AND $1 = ANY(r.permissions))`, [permission])).rows;
 }
+/** Zuständig ist die eingetragene Person, sonst alle, die Tickets bearbeiten dürfen. */
+const team = (c: Client) => withPermission(c, "ticket.write");
 async function owners(c: Client): Promise<Person[]> {
   return (await c.query(`${PEOPLE} AND m.partner_id IS NULL AND EXISTS (SELECT 1 FROM membership_role mr JOIN role r ON r.id = mr.role_id WHERE mr.membership_id = m.id AND r.key = 'owner')`)).rows;
 }
-async function user(c: Client, id: string | null): Promise<Person[]> {
+export async function user(c: Client, id: string | null): Promise<Person[]> {
   return id ? (await c.query(`${PEOPLE} AND m.partner_id IS NULL AND u.id = $1`, [id])).rows : [];
 }
 const responsible = async (c: Client, t: Ticket) => { const own = await user(c, t.assignee_id); return own.length ? own : team(c); };
@@ -49,44 +51,61 @@ export async function customers(c: Client, t: Ticket): Promise<Person[]> {
       const known: Person | undefined = (await c.query(`${PEOPLE} AND m.partner_id = $1 AND u.email = $2`, [t.partner_id, sender.from_address])).rows[0];
       users.push(known ?? { userId: null, email: sender.from_address, name: sender.from_name || sender.from_address, language: null });
     }
-  const contact = t.contact_id && (await c.query(
-    `SELECT k.email, trim(k.first_name || ' ' || k.last_name) AS name FROM contact k WHERE k.id = $1 AND k.partner_id = $2 AND k.email <> ''`, [t.contact_id, t.partner_id])).rows[0];
-  if (!contact || users.some((u) => u.email === contact.email.toLowerCase())) return users;
-  // Hat der Ansprechpartner einen Zugang, gelten dessen Einstellungen
-  const account: Person | undefined = (await c.query(`${PEOPLE} AND m.partner_id = $1 AND u.email = lower($2)`, [t.partner_id, contact.email])).rows[0];
-  return [...users, account ?? { userId: null, email: contact.email, name: contact.name, language: null }];
+  const contact = t.contact_id && await contactPerson(c, t.partner_id, t.contact_id);
+  return !contact || users.some((u) => u.email === contact.email.toLowerCase()) ? users : [...users, contact];
+}
+/** Ansprechpartner mit E-Mail-Adresse. Hat er einen Zugang, gelten dessen Einstellungen. */
+export async function contactPerson(c: Client, partnerId: string, contactId: string): Promise<Person | undefined> {
+  const contact = (await c.query(
+    `SELECT k.email, trim(k.first_name || ' ' || k.last_name) AS name FROM contact k WHERE k.id = $1 AND k.partner_id = $2 AND k.email <> ''`, [contactId, partnerId])).rows[0];
+  const account: Person | undefined = contact && (await c.query(`${PEOPLE} AND m.partner_id = $1 AND u.email = lower($2)`, [partnerId, contact.email])).rows[0];
+  return account ?? (contact && { userId: null, email: contact.email, name: contact.name, language: null });
+}
+/** Zugang eines Kunden, sofern er zum Geschäftspartner gehört */
+export async function customerAccount(c: Client, partnerId: string, userId: string): Promise<Person | undefined> {
+  return (await c.query(`${PEOPLE} AND m.partner_id = $1 AND u.id = $2`, [partnerId, userId])).rows[0];
 }
 
-interface Delivery {
-  event: string; key: string; ticket: Ticket; people: Person[]; settings: MailSettings; config: Config;
-  data?: Record<string, unknown>; template?: string | undefined; messageId?: string | undefined;
-  values?: ((language: MailLanguage) => Record<string, string>) | undefined;
+interface Audience {
+  event: string; key: string; people: Person[]; settings: MailSettings; config: Config; template?: string | undefined; messageId?: string | undefined;
   /** erhält E-Mail, aber keinen Hinweis in der Anwendung, z. B. Eingangsbestätigung an den Absender selbst */
   mailOnly?: string | null | undefined;
 }
-async function deliver(c: Client, d: Delivery) {
+interface Notice extends Audience {
+  tenantId: string; data: Record<string, unknown>; values?: ((language: MailLanguage) => Record<string, string>) | undefined;
+  /** öffnet beim Antippen das Ticket */
+  ticketId?: string; task?: { id: string; partnerId: string } | undefined; partnerId?: string | undefined;
+}
+/** Einziger Weg für Hinweise und E-Mails an Personen: beachtet deren Einstellung je Ereignis, danach Betriebsart und Sperren des Versands. */
+export async function notify(c: Client, d: Notice) {
   const event = NOTIFICATION_EVENTS.find((e) => e.key === d.event)!;
   const ids = d.people.flatMap((p) => p.userId ?? []);
   const own = new Map((await c.query("SELECT user_id, in_app, email FROM notification_preference WHERE event = $1 AND user_id = ANY($2)", [d.event, ids])).rows.map((r) => [r.user_id, r]));
-  const t = d.ticket;
   for (const person of d.people) {
     const wants = own.get(person.userId);
     if (person.userId && (wants?.in_app ?? event.app) && person.userId !== d.mailOnly)
       await c.query(
         "INSERT INTO notification (tenant_id, user_id, event, event_key, task_id, data) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (tenant_id, user_id, event_key) DO NOTHING",
-        [t.tenant_id, person.userId, d.event, d.key, t.id, JSON.stringify({ number: t.number, title: t.title, ...d.data })]);
+        [d.tenantId, person.userId, d.event, d.key, d.ticketId ?? null, JSON.stringify(d.data)]);
     if (!d.template || !event.mailable || !(wants?.email ?? event.email)) continue;
-    const language = person.language ?? d.settings.language;
     await queueMail(c, d.settings, d.config, {
-      template: d.template, eventKey: d.key, recipient: { address: person.email, name: person.name, language: person.language }, task: { id: t.id, partnerId: t.partner_id }, messageId: d.messageId,
-      values: {
-        "company.name": t.company, "customer.name": t.partner_name, "ticket.number": t.number, "ticket.title": t.title, "ticket.description": t.description, "ticket.resolution": t.resolution,
-        "ticket.status": pick(STATUS[t.wait_reason ? `waiting.${t.wait_reason}` : t.status], language, t.status), "ticket.priority": pick(PRIORITY[t.priority - 1], language),
-        // Vorlagen für Kunden führen ins Portal, die des Teams in die interne Anwendung
-        "ticket.url": d.template.startsWith("customer_") ? portalUrl(d.config, `tickets/${t.id}`) : new URL(`/#/tickets/${t.id}`, d.config.publicUrl).href, ...d.values?.(language),
-      },
+      template: d.template, eventKey: d.key, recipient: { address: person.email, name: person.name, language: person.language }, task: d.task, partnerId: d.partnerId, messageId: d.messageId,
+      values: d.values?.(person.language ?? d.settings.language) ?? {},
     });
   }
+}
+
+interface Delivery extends Audience { ticket: Ticket; data?: Record<string, unknown>; values?: ((language: MailLanguage) => Record<string, string>) | undefined }
+async function deliver(c: Client, { ticket: t, data, values, ...d }: Delivery) {
+  await notify(c, {
+    ...d, tenantId: t.tenant_id, ticketId: t.id, task: { id: t.id, partnerId: t.partner_id }, data: { number: t.number, title: t.title, ...data },
+    values: (language) => ({
+      "company.name": t.company, "customer.name": t.partner_name, "ticket.number": t.number, "ticket.title": t.title, "ticket.description": t.description, "ticket.resolution": t.resolution,
+      "ticket.status": pick(STATUS[t.wait_reason ? `waiting.${t.wait_reason}` : t.status], language, t.status), "ticket.priority": pick(PRIORITY[t.priority - 1], language),
+      // Vorlagen für Kunden führen ins Portal, die des Teams in die interne Anwendung
+      "ticket.url": d.template?.startsWith("customer_") ? portalUrl(d.config, `tickets/${t.id}`) : new URL(`/#/tickets/${t.id}`, d.config.publicUrl).href, ...values?.(language),
+    }),
+  });
 }
 
 const actorName = async (c: Client, e: EventPayload) =>

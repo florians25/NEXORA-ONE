@@ -3,7 +3,7 @@ import type ResourceBundle from "sap/base/i18n/ResourceBundle";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import { ValueState } from "sap/ui/core/library";
 import fileFormatter from "nexora/ui/model/fileFormatter";
-import { relative } from "nexora/ui/model/format";
+import { berlinSpan, relative } from "nexora/ui/model/format";
 import { describeAlert } from "./contractFormatter";
 import formatter from "./formatter";
 import { itsmNotice } from "./itsmFormatter";
@@ -19,7 +19,7 @@ const NOTICE_ICONS: Record<string, string> = {
 	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
 	workflow_notice: "process", workflow_approval: "accept", workflow_failed: "error",
 	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield",
-	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", report_ready: "pdf-attachment"
+	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", report_ready: "pdf-attachment", visit: "appointment-2", inventory_due: "date-time"
 };
 
 function noticeText(this: Controller, event: string | null, data: Notice["data"] | null): string {
@@ -33,6 +33,8 @@ function noticeText(this: Controller, event: string | null, data: Notice["data"]
 	if (event === "ticket_created") return bundle(this).getText(data.partner ? "comm.notice.ticket_created" : "comm.notice.ticket_created_own", [data.actor, data.partner])!;
 	if (event === "sales_decision") return bundle(this).getText(data.accepted ? "comm.notice.sales_accepted" : "comm.notice.sales_rejected", [data.partner])!;
 	if (event === "repair_decision") return bundle(this).getText(data.accepted ? "comm.notice.repair_accepted" : "comm.notice.repair_rejected", [data.partner, bundle(this).getText(`rep.decided.${data.subject}`)!])!;
+	if (event === "visit") return bundle(this).getText(`comm.notice.visit.${data.kind}`, [data.partner, berlinSpan(data.startsAt, data.endsAt)])!;
+	if (event === "inventory_due") return ["replace", "lease", "warranty"].filter((k) => data[k]).map((k) => bundle(this).getText(`ntf.due.${k}`, [data[k]])!).join(", ");
 	if (event === "maintenance_overdue") return bundle(this).getText("comm.notice.maintenance_overdue", [data.partner])!;
 	if (event === "project_acceptance") return bundle(this).getText(`comm.notice.project_${data.result === "accepted" ? "accepted" : data.result === "rejected" ? "rejected" : "defects"}`, [data.partner])!;
 	if (event === "report_ready") return bundle(this).getText("comm.notice.report_ready")!;
@@ -59,6 +61,7 @@ export default {
 		return [lookup(this, "comm.mailStatus.", status), detail && lookup(this, "comm.mailDetail.", detail)].filter(Boolean).join(": ");
 	},
 	mailState: (status: string | null) => (status === "failed" ? ValueState.Error : status === "sent" ? ValueState.Success : status === "suppressed" ? ValueState.Warning : status === "recorded" ? ValueState.Information : ValueState.None),
+	customerNotice(this: Controller, key: string | null) { return lookup(this, "ntf.event.", key); },
 	template(this: Controller, key: string | null) { return lookup(this, "comm.template.", key); },
 	inboundStatus(this: Controller, status: string | null) { return lookup(this, "comm.inboundStatus.", status); },
 	inboundState: (status: string | null) => (status === "accepted" ? ValueState.Success : status === "review" ? ValueState.Warning : ValueState.None),

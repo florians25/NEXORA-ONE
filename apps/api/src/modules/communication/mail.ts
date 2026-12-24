@@ -2,7 +2,7 @@ import { createHmac, hkdfSync, randomBytes } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import net from "node:net";
 import nodemailer from "nodemailer";
-import { MAIL_TEMPLATES, REPLY_MARKER, renderTemplate, singleLine, type MailLanguage } from "@nexora/domain";
+import { MAIL_TEMPLATES, REPLY_MARKER, renderBody, renderTemplate, singleLine, type MailLanguage } from "@nexora/domain";
 import type { Config } from "../../config.ts";
 import { decrypt, encrypt, safeEqual } from "../../crypto.ts";
 import type { Client } from "../../db.ts";
@@ -92,6 +92,8 @@ export interface Recipient { address: string; name: string; language: MailLangua
 export interface OutboundMail {
   template: string; eventKey: string; recipient: Recipient; values: Record<string, string>;
   task?: { id: string; partnerId: string } | undefined; messageId?: string | undefined;
+  /** Kunde der Nachricht, wenn weder Ticket noch Beleg ihn nennt */
+  partnerId?: string | undefined;
   /** festgeschriebenes PDF eines Verkaufsbelegs als Anlage */
   sales?: { partnerId: string; fileId: string };
   /** Text enthält ein Geheimnis: verschlüsselt ablegen, nur an echte Empfänger, danach löschen */
@@ -112,7 +114,7 @@ export async function queueMail(c: Client, settings: MailSettings, config: Confi
   const recipient = mail.recipient.address.trim().toLowerCase();
   const text = await templateText(c, mail.template, mail.recipient.language ?? settings.language);
   const values = { ...mail.values, "recipient.name": mail.recipient.name };
-  const subject = singleLine(renderTemplate(text.subject, values)), body = renderTemplate(text.body, values);
+  const subject = singleLine(renderTemplate(text.subject, values)), body = renderBody(text.body, values);
   const blocked = mode === "live" && settings.allowed_domains.length > 0 && !settings.allowed_domains.includes(domainOf(recipient));
   const status = mode === "record" ? "recorded" : blocked ? "suppressed" : "queued";
 
@@ -126,7 +128,7 @@ export async function queueMail(c: Client, settings: MailSettings, config: Confi
   const { rows } = await c.query(
     `INSERT INTO mail_outbound (tenant_id, partner_id, task_id, message_id, template, audience, event_key, recipient, recipient_name, subject, body, sealed_body, message_ref, reply_to, thread_refs, status, detail, sales_file_id)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) ON CONFLICT (tenant_id, event_key, recipient) DO NOTHING RETURNING id`,
-    [settings.tenant_id, mail.task?.partnerId ?? mail.sales?.partnerId ?? null, mail.task?.id ?? null, mail.messageId ?? null, mail.template, template.audience, mail.eventKey, recipient, singleLine(mail.recipient.name),
+    [settings.tenant_id, mail.task?.partnerId ?? mail.sales?.partnerId ?? mail.partnerId ?? null, mail.task?.id ?? null, mail.messageId ?? null, mail.template, template.audience, mail.eventKey, recipient, singleLine(mail.recipient.name),
       subject, mail.secret ? "(Einmal-Link, nicht gespeichert)" : body, mail.secret ? seal(body, settings.tenant_id, "body", config) : null,
       `<${randomBytes(12).toString("hex")}${token ? `.${token}` : ""}@${domain}>`, replyTo,
       [...(token ? [`<${token}@${domain}>`] : []), ...(lastInbound ? [lastInbound] : [])], status, blocked ? "domain" : "", mail.sales?.fileId ?? null]);

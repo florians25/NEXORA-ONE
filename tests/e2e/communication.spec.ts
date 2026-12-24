@@ -162,7 +162,62 @@ test("Technik sieht nur die Prüfablage", async ({ page }) => {
   expectClean(page);
 });
 
-const TABS = ["outgoing", "incoming", "review", "templates", "escalation", "jobs"];
+test("Ereignisse: Einstellung sichern, Termin melden, Kunde öffnet ihn aus dem Portal", async ({ page, browser }) => {
+  test.setTimeout(90_000); // wartet auf den Hintergrunddienst
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/communication/notices");
+  const settle = page.getByRole("spinbutton", { name: /^Ruhezeit nach einer Änderung/ }), save = page.getByRole("button", { name: "Sichern" }), reminder = page.getByRole("checkbox", { name: "Erinnerung vor dem Termin" });
+  await expect(reminder).toBeChecked();
+  await expect(save).toBeDisabled();
+  await settle.fill("0");
+  await page.keyboard.press("Tab");
+  await reminder.click();
+  await save.click();
+  await expect(save).toBeDisabled();
+  await page.reload();
+  await expect(settle).toHaveValue("0");
+  await expect(reminder).not.toBeChecked();
+  await reminder.click();
+  await save.click();
+  await expect(save).toBeDisabled();
+
+  // Alle Vorlagen und Platzhalter haben Bezeichnungen
+  await page.getByRole("tab", { name: "Vorlagen" }).click();
+  await choose(page, "Vorlage", { name: "Kunde: Termin verschoben" });
+  await expect(page.getByRole("heading", { name: /^Termin verschoben: Dienstag, 5\. Oktober 2027/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "{{visit.previous}}" })).toBeVisible();
+
+  const title = unique("Kasse tauschen"), token = (await page.request.get("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } })).headers()["x-csrf-token"]!;
+  const headers = { Origin: new URL(page.url()).origin, "X-CSRF-Token": token }, get = async (url: string) => ((await (await page.request.get(url)).json()) as { value: { ID: string }[] }).value[0]!.ID;
+  const partner = await get("/odata/v4/BusinessPartners?$filter=startswith(Name,'Bäckerei')"), contact = await get(`/odata/v4/Contacts?$filter=PartnerID eq ${partner} and Email eq 'mara@lindental.example'`), tech = await get("/odata/v4/Agents?$filter=startswith(DisplayName,'Alex')");
+  const order = (await (await page.request.post("/odata/v4/ServiceOrders", { headers, data: { PartnerID: partner, ContactID: contact, Title: title, Type: "onsite" } })).json()) as { ID: string };
+  expect((await page.request.post(`/api/v1/service-orders/${order.ID}/appointments`, { headers, data: { technicianIds: [tech], startsAt: "2027-12-07T09:00:00+01:00", endsAt: "2027-12-07T10:00:00+01:00", overrideReason: "Test" } })).status()).toBe(201);
+
+  const mara = await second(browser);
+  await portalLogin(mara, "mara@lindental.example");
+  await expect(async () => { await mara.goto("/portal/#/notifications"); await mara.reload(); await expect(mara.getByText(title).first()).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 30_000 });
+  await expect(mara.getByText(/Neuer Termin: Di\.?, 07\.12\.2027 09:00 – 10:00/).first()).toBeVisible();
+  await mara.getByText(title).first().click();
+  await expect(mara).toHaveURL(new RegExp(`visits/${order.ID}`));
+  await mara.context().close();
+
+  const alex = await second(browser);
+  await login(alex, "technik@nordlicht.example");
+  await alex.goto("/#/notifications");
+  await expect(alex.getByText(/Einsatz zugewiesen bei Bäckerei Lindental GmbH: Di\.?, 07\.12\.2027 09:00 – 10:00/).first()).toBeVisible();
+  await alex.getByText(title).first().click();
+  await expect(alex).toHaveURL(new RegExp(`orders/${order.ID}`));
+  await alex.context().close();
+
+  await page.goto("/#/communication/notices");
+  await settle.fill("5");
+  await page.keyboard.press("Tab");
+  await save.click();
+  await expect(save).toBeDisabled();
+  expectClean(page);
+});
+
+const TABS = ["outgoing", "incoming", "review", "notices", "templates", "escalation", "jobs"];
 for (const scheme of ["light", "dark"] as const)
   test(`Barrierefreiheit (axe, WCAG 2.2 AA), Kommunikation, Darstellung ${scheme}`, async ({ page }) => {
     test.setTimeout(90_000);
@@ -176,7 +231,7 @@ for (const scheme of ["light", "dark"] as const)
     await login(page, "inhaber@suedwind.example");
     for (const tab of TABS) {
       await page.goto(`/#/communication/${tab}`);
-      await expect(page.locator(`[id$=tabs-content] table, [id$=tabs-content] textarea`).first()).toBeVisible();
+      await expect(page.locator(`[id$=tabs-content] table, [id$=tabs-content] textarea, [id$=settleMinutes]`).filter({ visible: true }).first()).toBeVisible();
       await scan(tab);
     }
     await page.goto("/#/communication/escalation");
@@ -196,7 +251,7 @@ for (const scheme of ["light", "dark"] as const)
 test("Smartphone: Kommunikation, Benachrichtigungen und Dateien ohne waagerechtes Scrollen", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page, "inhaber@suedwind.example");
-  for (const [hash, title] of [["communication/outgoing", "Kommunikation"], ["communication/templates", "Kommunikation"], ["communication/jobs", "Kommunikation"], ["notifications", "Benachrichtigungen"]] as const) {
+  for (const [hash, title] of [["communication/outgoing", "Kommunikation"], ["communication/templates", "Kommunikation"], ["communication/notices", "Kommunikation"], ["communication/jobs", "Kommunikation"], ["notifications", "Benachrichtigungen"]] as const) {
     await page.goto(`/#/${hash}`);
     await expect(heading(page, title)).toBeVisible();
     await page.waitForLoadState("networkidle");

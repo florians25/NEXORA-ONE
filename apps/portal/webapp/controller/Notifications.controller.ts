@@ -30,6 +30,7 @@ export default class Notifications extends PortalController {
 		this.refreshBell();
 		if (ticketId) this.router().navTo("ticket", { id: ticketId });
 		else if (data?.route === "status") this.router().navTo("status");
+		else if (kind === "visit" || kind === "repair_update") this.router().navTo(kind === "visit" ? "visit" : "repair", { id: data!.route!.split("/")[1] });
 		else if (kind === "security") this.router().navTo("profile");
 		else await this.reload();
 	}

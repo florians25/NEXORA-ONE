@@ -8,6 +8,7 @@
 					<IconTabFilter key="incoming" text="{i18n>comm.tab.incoming}" visible="{c>/admin}"><core:Fragment fragmentName="nexora.web.fragment.CommIncoming" type="XML"/></IconTabFilter>
 					<IconTabFilter key="review" text="{i18n>comm.tab.review}" count="{= ${c>/reviewCount} ? '' + ${c>/reviewCount} : '' }"><core:Fragment fragmentName="nexora.web.fragment.CommReview" type="XML"/></IconTabFilter>
 					<IconTabFilter key="templates" text="{i18n>comm.tab.templates}" visible="{c>/admin}"><core:Fragment fragmentName="nexora.web.fragment.CommTemplates" type="XML"/></IconTabFilter>
+					<IconTabFilter key="notices" text="{i18n>ntf.tab}" visible="{c>/admin}"><core:Fragment fragmentName="nexora.web.fragment.CommNotices" type="XML"/></IconTabFilter>
 					<IconTabFilter key="escalation" text="{i18n>comm.tab.escalation}" visible="{c>/admin}"><core:Fragment fragmentName="nexora.web.fragment.CommEscalation" type="XML"/></IconTabFilter>
 					<IconTabFilter key="jobs" text="{i18n>comm.tab.jobs}" visible="{c>/admin}"><core:Fragment fragmentName="nexora.web.fragment.CommJobs" type="XML"/></IconTabFilter>
 				</items>

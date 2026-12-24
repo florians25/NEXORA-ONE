@@ -1,0 +1,32 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<VBox id="noticesForm" renderType="Bare" class="nxStack nxNarrow sapUiSmallMarginTop">
+		<VBox renderType="Bare" class="nxCard nxStack">
+			<Title text="{i18n>ntf.customerTitle}" level="H2"/>
+			<Text class="nxMuted" text="{i18n>ntf.customerHint}"/>
+			<VBox renderType="Bare" items="{path: 'ntf>/events', templateShareable: false}"><CheckBox text="{path: 'ntf>key', formatter: '.comm.customerNotice'}" selected="{ntf>active}" wrapping="true"/></VBox>
+		</VBox>
+		<VBox renderType="Bare" class="nxCard nxStack">
+			<Title text="{i18n>ntf.timingTitle}" level="H2"/>
+			<Label text="{i18n>ntf.settle}" labelFor="settleMinutes" wrapping="true"/>
+			<StepInput id="settleMinutes" value="{ntf>/settleMinutes}" min="0" max="60" description="{i18n>ntf.unitMinutes}" fieldWidth="60%" width="14rem" ariaDescribedBy="settleHint" app:field="settleMinutes"/>
+			<Text id="settleHint" class="nxMuted" text="{i18n>ntf.settleHint}"/>
+			<Label text="{i18n>ntf.reminder}" labelFor="reminderHours" wrapping="true"/>
+			<StepInput id="reminderHours" value="{ntf>/reminderHours}" min="1" max="168" description="{i18n>ntf.unitHours}" fieldWidth="60%" width="14rem" ariaDescribedBy="reminderHint" app:field="reminderHours"/>
+			<Text id="reminderHint" class="nxMuted" text="{i18n>ntf.reminderHint}"/>
+		</VBox>
+		<VBox renderType="Bare" class="nxCard nxStack">
+			<Title text="{i18n>ntf.inventoryTitle}" level="H2"/>
+			<Text class="nxMuted" text="{i18n>ntf.inventoryHint}"/>
+			<Label text="{i18n>ntf.replaceDays}" labelFor="replaceDays" wrapping="true"/>
+			<StepInput id="replaceDays" value="{ntf>/replaceDays}" min="0" max="365" description="{i18n>ntf.unitDays}" fieldWidth="60%" width="14rem" app:field="replaceDays"/>
+			<Label text="{i18n>ntf.leaseDays}" labelFor="leaseDays" wrapping="true"/>
+			<StepInput id="leaseDays" value="{ntf>/leaseDays}" min="0" max="365" description="{i18n>ntf.unitDays}" fieldWidth="60%" width="14rem" app:field="leaseDays"/>
+			<Label text="{i18n>ntf.warrantyDays}" labelFor="warrantyDays" wrapping="true"/>
+			<StepInput id="warrantyDays" value="{ntf>/warrantyDays}" min="0" max="365" description="{i18n>ntf.unitDays}" fieldWidth="60%" width="14rem" app:field="warrantyDays"/>
+		</VBox>
+		<FlexBox wrap="Wrap" class="nxFormActions">
+			<Button id="saveNotices" text="{i18n>save}" type="Emphasized" enabled="{c>/noticesDirty}" press=".onSaveNotices"/>
+			<Button text="{i18n>comm.revert}" enabled="{c>/noticesDirty}" press=".onRevertNotices"/>
+		</FlexBox>
+	</VBox>
+</core:FragmentDefinition>

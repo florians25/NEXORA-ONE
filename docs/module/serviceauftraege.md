@@ -53,7 +53,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security und zusammengesetzte Fremdsc
 
 - **Arbeitsrecht:** Höchstarbeitszeit, Ruhezeit und Pausenpflicht werden nicht geprüft.
 - Stundensätze, Zuschläge und Übergabe an Rechnungen.
-- Benachrichtigung von Kunden und Team über Termine.
+- Schlägt der Kunde einen anderen Termin vor, wird das Team nicht benachrichtigt. Übrige Terminmeldungen: siehe [Kommunikation](kommunikation.md).
 - Wartungsaufträge entstehen auf Knopfdruck; es läuft kein Hintergrunddienst.
 - Kalender nur als Download, kein Abonnement.
 - Zeiterfassung ohne Verbindung: der Server nimmt nachträgliche Zeitpunkte an, die Oberfläche speichert Befehle aber nicht dauerhaft auf dem Gerät.

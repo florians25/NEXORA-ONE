@@ -54,7 +54,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 ## Offen
 
 - **Zustandsbasierte Wartung über Monitoring** fehlt: Es gibt keinen Adapter. Zählerstände werden von Hand erfasst.
-- **Keine E-Mail an Kunden** zu Voranschlag oder Fertigmeldung; der Hinweis steht nur im Kundenportal.
+- **Meldungen an Kunden** gibt es zu Voranschlag, Abholbereitschaft und Rückgabe (siehe [Kommunikation](kommunikation.md)). Zu einer angefragten Datenlöschung steht der Hinweis nur im Kundenportal.
 - **Keine Offline-Erfassung und kein Kamerascanner.** Handscanner arbeiten wie eine Tastatur; Fotos kommen über die Dateiauswahl des Geräts.
 - Keine Anbindung an Hersteller- oder Versandportale. RMA-Nummer und Sendungsdaten werden von Hand eingetragen.
 - Ausfallzeit und Qualifikation je Wartungsplan sind nicht abgebildet.
