@@ -117,7 +117,7 @@
         { "name": "status", "pattern": "status", "target": "status" },
         { "name": "quality", "pattern": "quality:?query:", "target": "quality" },
         { "name": "expiring", "pattern": "expiring:?query:", "target": "expiring" },
-        { "name": "itsmSettings", "pattern": "itsm-settings/:tab:", "target": "itsmSettings" }
+        { "name": "itsmSettings", "pattern": "itsm-settings/:tab:", "target": "itsmSettings" },
         { "name": "products", "pattern": "products:?query:", "target": "products" },
         { "name": "product", "pattern": "products/{id}", "target": "product" },
         { "name": "leads", "pattern": "leads:?query:", "target": "leads" },
