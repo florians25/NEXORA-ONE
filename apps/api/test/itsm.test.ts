@@ -1,3 +1,4 @@
+import { localDay } from "@nexora/domain";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { signEvent } from "../src/modules/itsm/events.ts";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
@@ -344,7 +345,7 @@ describe("Statusseite und Zufriedenheit", () => {
   });
 
   test("Qualitätsbericht zählt nachvollziehbar und exportiert CSV", async () => {
-    const today = new Date().toISOString().slice(0, 10), year = `${today.slice(0, 4)}-01-01`;
+    const today = localDay(Date.now(), "Europe/Berlin"), year = `${today.slice(0, 4)}-01-01`;
     const q = await get(`${I}/quality?from=${year}&to=${today}&group=partner&partnerId=${lindental}`);
     const list = async (filter: string) => (await get(`${O}/Tickets?$count=true&$top=1&$filter=${encodeURIComponent(`PartnerID eq ${lindental} and DuplicateOfID eq null and ${filter}`)}`))["@odata.count"];
     const range = (f: string) => `${f} ge ${q.range.start} and ${f} lt ${q.range.end}`;
