@@ -75,6 +75,7 @@ for kind in sftp s3; do
   check "$kind: nichts entfernt" test "$(run list | wc -l)" = 12
   common+=(-e OFFSITE_KEEP_MIN=1)
   check "$kind: Aufräumen" run once
+  check "$kind: Zustand nennt auch nach dem Aufräumen den neuesten Satz" grep -q "\"file\":\"nexora-$new" "$WORK/state/offsite-success.json"
   check "$kind: nur der neueste Satz bleibt" test "$(run list | grep -c "$new")" = "$(run list | wc -l)"
 done
 

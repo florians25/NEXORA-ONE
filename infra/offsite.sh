@@ -106,15 +106,16 @@ prune() {
 once() {
   exec 9>"$state/offsite.lock"
   flock 9
-  set=$(newest)
-  [ -n "$set" ] || { message="Es gibt noch keine Sicherung"; echo "$message" >&2; flock -u 9; return 1; }
+  # Eigener Name: transfer und prune verwenden $set in ihren Schleifen (sh kennt hier keine lokalen Variablen)
+  latest=$(newest)
+  [ -n "$latest" ] || { message="Es gibt noch keine Sicherung"; echo "$message" >&2; flock -u 9; return 1; }
   if transfer; then
     message=""
-    write_state ok "$set.dump.gpg"
-    echo "Ausgelagert: $set"
+    write_state ok "$latest.dump.gpg"
+    echo "Ausgelagert: $latest"
     flock -u 9
   else
-    write_state failed "$set.dump.gpg"
+    write_state failed "$latest.dump.gpg"
     echo "FEHLER: Auslagerung: $message" >&2
     flock -u 9
     return 1
@@ -136,9 +137,9 @@ case ${1:-loop} in
     trap 'exit 0' TERM INT
     configure || true
     while :; do
-      set=$(newest)
+      latest=$(newest)
       pause=60
-      if [ -n "$set" ] && { [ "$(field file)" != "$set.dump.gpg" ] || [ "$(field target)" != "${target:-}" ]; }; then once || pause=900; fi
+      if [ -n "$latest" ] && { [ "$(field file)" != "$latest.dump.gpg" ] || [ "$(field target)" != "${target:-}" ]; }; then once || pause=900; fi
       sleep "$pause" &
       wait $!
     done

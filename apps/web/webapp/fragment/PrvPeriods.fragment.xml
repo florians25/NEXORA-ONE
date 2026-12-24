@@ -15,9 +15,9 @@
 			<columns><Column importance="High" width="12rem"><Text text="{i18n>doc.at}"/></Column><Column importance="High"><Text text="{i18n>ops.area}"/></Column><Column importance="High" hAlign="End" width="8rem"><Text text="{i18n>ops.deleted}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>ops.olderThan}"/></Column></columns>
 			<items><ColumnListItem><Text text="{path: 'd>at', formatter: '.df.dateTime'}"/><Text text="{path: 'd>area', formatter: '.area'}"/><Text text="{d>deleted}"/><Text text="{path: 'd>cutoff', formatter: '.df.dateTime'}"/></ColumnListItem></items>
 		</Table>
+		<MessageStrip text="{i18n>ops.replaysHint}" showIcon="true" visible="{= ${d>/replays}.length > 0 }" class="sapUiSmallMarginTop"/>
 		<Table id="replays" autoPopinMode="true" noDataText="{i18n>ops.noReplays}" ariaLabelledBy="replaysTitle" items="{path: 'd>/replays', templateShareable: false}">
 			<headerToolbar><OverflowToolbar><Title id="replaysTitle" text="{i18n>ops.replays}" level="H2"/></OverflowToolbar></headerToolbar>
-			<infoToolbar><OverflowToolbar design="Info"><Text text="{i18n>ops.replaysHint}"/></OverflowToolbar></infoToolbar>
 			<columns><Column importance="High"><Text text="{i18n>ops.request}"/></Column><Column importance="Medium"><Text text="{i18n>ops.erasedAt}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" width="10rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
 			<items><ColumnListItem vAlign="Middle"><Text text="{d>number}"/><Text text="{path: 'd>erasedAt', formatter: '.df.dateTime'}"/>
 				<VBox><ObjectStatus text="{= ${d>status} === 'done' ? ${i18n>ops.replayDone} : ${i18n>ops.replayOpen} }" state="{= ${d>status} === 'done' ? 'Success' : 'Warning' }"/><Text class="nxMuted" text="{d>handledByName}, {path: 'd>handledAt', formatter: '.df.dateTime'}" visible="{= ${d>status} === 'done' }"/></VBox>
