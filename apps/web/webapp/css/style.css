@@ -277,7 +277,7 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .wfDepth2 { margin-inline-start: 2.5rem; }
 .wfDepth3 { margin-inline-start: 3.75rem; }
 .wfDepth4 { margin-inline-start: 5rem; }
-.wfGroup { border-inline-start: 3px solid var(--sapGroup_ContentBorderColor); padding-inline-start: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.wfGroup { padding-block: 0.5rem; border-inline-start: 3px solid var(--sapGroup_ContentBorderColor); padding-inline-start: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .wfCondition { gap: 0.25rem 0.5rem; }
 .wfRequest { font-weight: bold; }
 .wfFacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 0.75rem 1rem; }

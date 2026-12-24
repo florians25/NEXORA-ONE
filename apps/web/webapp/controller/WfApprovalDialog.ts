@@ -33,7 +33,7 @@ export function approvalDialog(owner: BaseController, id: string): Promise<boole
 		let changed = false;
 		void owner.run(async () => {
 			const a = await request<ApprovalDetail>("GET", `/api/v1/approvals/${id}`), t = (key: string) => owner.text(key);
-			const note = new TextArea({ width: "100%", rows: 3, maxLength: 2000 }), act = async (path: string, body?: object) => { if (await owner.run(() => request("POST", `/api/v1/approvals/${id}/${path}`, body, etag(a.version)), dialog)) { changed = true; dialog.close(); } };
+			const note: TextArea = new TextArea({ width: "100%", rows: 3, maxLength: 2000, liveChange: () => { note.setValueState("None"); } }), act = async (path: string, body?: object) => { if (await owner.run(() => request("POST", `/api/v1/approvals/${id}/${path}`, body, etag(a.version)), dialog)) { changed = true; dialog.close(); } };
 			const decide = (approved: boolean) => {
 				if (!approved && !note.getValue().trim()) { note.setValueState("Error").setValueStateText(t("wf.reasonNeeded")); note.focus(); return; }
 				void act("decision", { approved, note: note.getValue().trim() });

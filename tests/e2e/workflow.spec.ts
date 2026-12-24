@@ -10,7 +10,9 @@ const OWNER = "inhaber@nordlicht.example", TECH = "technik@nordlicht.example";
 /** Aufruf mit der Sitzung der Seite; prüft den Erfolg */
 async function api(page: Page, method: string, url: string, body?: object, headers: Record<string, string> = {}): Promise<Json> {
   const { status, text } = await page.evaluate(async ([method, url, body, headers]) => {
-    const token = method === "GET" ? "" : (await fetch("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } })).headers.get("X-CSRF-Token")!;
+    let token = "";
+    // Antwort ganz lesen, sonst gilt das Netz für Playwright nie als ruhig
+    if (method !== "GET") { const me = await fetch("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } }); await me.text(); token = me.headers.get("X-CSRF-Token")!; }
     const res = await fetch(url as string, { method: method as string, headers: { ...(token ? { "X-CSRF-Token": token } : {}), ...(body ? { "Content-Type": "application/json" } : {}), ...(headers as object) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     return { status: res.status, text: await res.text() };
   }, [method, url, body ?? null, headers] as const);
@@ -23,14 +25,14 @@ const ticket = async (page: Page, Title: string) => api(page, "POST", "/odata/v4
 const go = async (page: Page, hash: string) => { await page.evaluate((h) => { location.hash = `#/${h}`; }, hash); };
 const dialog = (page: Page) => page.getByRole("dialog").last();
 const select = async (scope: Page | Locator, page: Page, name: string | RegExp, option: string) => {
-  await scope.getByRole("combobox", { name }).click({ force: true });
+  await scope.getByRole("combobox", { name, exact: true }).click({ force: true });
   await page.getByRole("option", { name: option, exact: true }).filter({ visible: true }).click();
 };
 const multi = async (page: Page, name: string, option: string) => {
   const box = dialog(page).getByRole("combobox", { name });
   await box.fill(option);
   await page.getByRole("option", { name: option }).filter({ visible: true }).first().click();
-  await box.press("Escape");
+  await box.press("Tab");
 };
 const axe = async (page: Page, where: string) => {
   await expect(page.locator(".sapUiLocalBusyIndicator").filter({ visible: true })).toHaveCount(0);
@@ -79,20 +81,20 @@ test("Ablauf bauen: Schritte, Verzweigung, Prüfung, Testlauf, Veröffentlichen,
   await expect(page.getByText("Muss behoben werden").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Veröffentlichen" })).toBeDisabled();
 
-  await page.locator("[id$=editTrigger]").click();
+  await page.locator("[id$=wfEditor--editTrigger]").click();
   await select(dialog(page), page, "Startet durch", "Von Hand");
   await dialog(page).getByRole("button", { name: "Übernehmen" }).click();
-  await expect(page.locator("[id$=triggerText]")).toHaveText("Von Hand");
+  await expect(page.locator("[id$=wfEditor--triggerText]")).toHaveText("Von Hand");
 
   // Bedingung und Schritte nur mit der Tastatur
-  await page.locator("[id$=editCondition]").press("Enter");
+  await page.locator("[id$=wfEditor--editCondition]").press("Enter");
   await dialog(page).getByRole("button", { name: "Bedingung hinzufügen" }).press("Enter");
-  await select(dialog(page), page, "Feld", "Betreff");
+  await select(dialog(page), page, "Feld", "Titel");
   await select(dialog(page), page, "Vergleich", "enthält");
   await dialog(page).getByRole("textbox", { name: "Wert" }).fill("Netzlaufwerk");
   await axe(page, "Bedingung");
   await dialog(page).getByRole("button", { name: "Übernehmen" }).click();
-  await expect(page.locator("[id$=conditionText]")).toHaveText(/enthält Netzlaufwerk/);
+  await expect(page.locator("[id$=wfEditor--conditionText]")).toHaveText(/enthält Netzlaufwerk/);
 
   await page.getByRole("button", { name: "Schritt hinzufügen" }).press("Enter");
   await page.getByRole("menuitem", { name: "Verzweigung" }).click();
@@ -117,7 +119,7 @@ test("Ablauf bauen: Schritte, Verzweigung, Prüfung, Testlauf, Veröffentlichen,
   await dialog(page).getByRole("textbox", { name: "Aufgabe" }).fill("Freigabe prüfen");
   await dialog(page).getByRole("button", { name: "Übernehmen" }).click();
   await expect(page.getByRole("heading", { name: "Schritte (3)" })).toBeVisible();
-  await expect(page.locator("[id$=graph]").getByRole("button")).toHaveCount(5);
+  await expect(page.locator("[id$=wfEditor--graph]").getByRole("button")).toHaveCount(5);
 
   await page.getByRole("button", { name: "Testlauf" }).click();
   await dialog(page).getByRole("searchbox").fill(title);
@@ -133,17 +135,36 @@ test("Ablauf bauen: Schritte, Verzweigung, Prüfung, Testlauf, Veröffentlichen,
   await page.getByRole("button", { name: "Veröffentlichen" }).click();
   await dialog(page).getByRole("textbox", { name: "Vermerk" }).fill("Erste Fassung");
   await dialog(page).getByRole("button", { name: "Veröffentlichen" }).click();
-  await expect(page.getByText("Eingeschaltet", { exact: true })).toBeVisible();
+  await expect(page.getByText("Eingeschaltet", { exact: true }).filter({ visible: true })).toBeVisible();
 
   await go(page, `tickets/${t.ID}`);
   await page.getByRole("button", { name: "Ablauf starten" }).click();
   await page.getByRole("menuitem", { name }).click();
   await page.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByText("Ablauf gestartet")).toBeVisible();
   await expect.poll(async () => (await list(page, `/api/v1/workflow-runs?workflow=${(await list(page, "/api/v1/workflows")).find((w) => w.name === name)!.id}`))[0]?.status, { timeout: 20_000 }).toBe("done");
   await page.reload();
   await page.getByRole("link", { name }).click();
   await expect(page.getByRole("heading", { name: new RegExp(`^${name}`), level: 1 })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Freigabe prüfen" })).toBeVisible();
+  expectClean(page);
+});
+
+test("Fehlgeschlagene Ausführungen gesammelt abbrechen", async ({ page }) => {
+  await login(page, OWNER);
+  // Kim Petersen legt an, fragt an und ist die einzige Inhaberin: Es bleibt niemand, der genehmigen darf
+  const title = unique("Sammelabbruch"), goodwill = (await list(page, "/api/v1/workflows")).find((w) => w.name === "Kulanz anfragen")!;
+  for (const n of [1, 2]) await api(page, "POST", `/api/v1/workflows/${goodwill.id}/start`, { object: "ticket", recordId: (await ticket(page, `${title} ${n}`)).ID, operationId: await page.evaluate(() => crypto.randomUUID()) });
+  const states = async () => (await list(page, `/api/v1/workflow-runs?search=${encodeURIComponent(title)}`)).map((r) => r.status);
+  await expect.poll(states, { timeout: 25_000 }).toEqual(["failed", "failed"]);
+  await go(page, `workflow-center/runs?q=${encodeURIComponent(title)}`);
+  await expect(page.getByRole("heading", { name: "Ausführungen (2)" })).toBeVisible();
+  await expect(page.locator("[id$=cancelRuns]")).toBeDisabled();
+  await page.locator("[id$=runsTable-sa]").click();
+  await page.locator("[id$=cancelRuns]").click();
+  await page.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByText("2 Ausführungen bearbeitet")).toBeVisible();
+  expect(await states()).toEqual(["cancelled", "cancelled"]);
   expectClean(page);
 });
 
@@ -155,8 +176,10 @@ test("Genehmigung: anfragen am Ticket, nicht selbst, entscheiden mit Begründung
   await page.getByRole("button", { name: "Ablauf starten" }).click();
   await page.getByRole("menuitem", { name: "Kulanz anfragen" }).click();
   await page.getByRole("button", { name: "OK" }).click();
+  await expect(page.getByText("Ablauf gestartet")).toBeVisible();
+  await expect.poll(async () => JSON.stringify(await api(page, "GET", "/api/v1/approvals?view=requested")), { timeout: 25_000 }).toContain(title);
   await go(page, "approvals?view=requested");
-  await expect.poll(async () => { await page.reload(); return page.getByRole("row").filter({ hasText: title }).count(); }, { timeout: 25_000 }).toBeGreaterThan(0);
+  await expect(page.getByRole("row").filter({ hasText: title })).toBeVisible();
   expect(((await api(page, "GET", "/api/v1/approvals")).chain as Json[]).filter((a) => String(a.title).includes(title))).toEqual([]);
 
   const boss = await (await browser.newContext({ locale: "de-DE" })).newPage();
@@ -198,7 +221,7 @@ test("Eigene Felder: anlegen, am Ticket pflegen, filtern, Kunde sieht nur Freige
 
   await go(page, `tickets?custom=${encodeURIComponent(encodeURIComponent(`${key}=Saal`))}`);
   await expect(page.getByRole("heading", { name: "Tickets (1)" })).toBeVisible();
-  await expect(page.getByText(title)).toBeVisible();
+  await expect(page.getByRole("grid", { name: "Tickets (1)" }).getByText(title)).toBeVisible();
 
   const customer = await (await browser.newContext({ locale: "de-DE" })).newPage();
   await portalLogin(customer, "mara@lindental.example");

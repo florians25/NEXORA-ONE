@@ -19,7 +19,7 @@ export default class WfBase extends BaseController {
 	wf = workflowFormatter;
 
 	may(permission: string) { return this.session().permissions.includes(permission); }
-	toast(key = "saved") { MessageToast.show(this.text(key)); }
+	toast(key = "saved", args?: string[]) { MessageToast.show(this.text(key, args)); }
 	catalog() { return request<Catalog>("GET", `${R}/workflows/catalog`); }
 	status(prefix: string, key: string) { return new ObjectStatus({ text: this.text(`${prefix}${key}`), state: this.wf.state(key) }); }
 	button(id: string, text: string, press: () => void, more: Record<string, unknown> = {}) { return new Button(this.createId(id), { text: this.text(text), type: "Transparent", press, ...more }); }

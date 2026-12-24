@@ -29,23 +29,27 @@ export const needsValue = (op: string) => !NO_VALUE.includes(op);
 export const isMany = (op: string) => ["in", "not_in", "has", "has_not"].includes(op);
 
 export interface GridColumn { label: string; width?: string; low?: boolean; end?: boolean }
-export interface GridRow { cells: (string | Control)[]; sub?: string; press?: () => void }
+export interface GridRow { cells: (string | Control)[]; sub?: string; press?: () => void; data?: unknown }
 /** Tabelle für einfache Listen aus JSON-Daten. Die erste Zelle ist die Bezeichnung mit Unterzeile. */
 export class Grid {
 	readonly table: Table;
 	private readonly title: Title;
 	private readonly heading: string;
-	constructor(owner: BaseController, id: string, options: { title: string; columns: GridColumn[]; buttons?: Control[]; noData?: string }) {
+	private rows: GridRow[] = [];
+	constructor(owner: BaseController, id: string, options: { title: string; columns: GridColumn[]; buttons?: Control[]; noData?: string; onSelect?: (rows: unknown[]) => void }) {
 		this.heading = owner.text(options.title);
 		this.title = new Title(owner.createId(`${id}Title`), { text: this.heading, level: "H2" });
 		this.table = new Table(owner.createId(id), {
+			...(options.onSelect ? { mode: "MultiSelect", selectionChange: () => options.onSelect!(this.selected()) } : {}),
 			autoPopinMode: true, growing: true, growingThreshold: 50, noDataText: owner.text(options.noData ?? "wf.none"), ariaLabelledBy: [this.title],
 			headerToolbar: new OverflowToolbar({ content: [this.title, new ToolbarSpacer(), ...(options.buttons ?? [])] }),
 			// Kopf der letzten Spalte in einer Box, sonst benennt UI5 Schaltflächen in den Zellen nach dem Kopf
 			columns: options.columns.map((c, i) => new Column({ importance: i === 0 || c.end ? "High" : c.low ? "Low" : "Medium", width: c.width ?? "", hAlign: c.end ? "End" : "Begin", header: c.end ? new HBox({ items: [new Text({ text: owner.text(c.label) })] }) : new Text({ text: owner.text(c.label) }) }))
 		});
 	}
+	selected() { return this.table.getSelectedItems().map((i) => this.rows[this.table.indexOfItem(i)]!.data); }
 	show(rows: GridRow[]) {
+		this.rows = rows;
 		this.table.destroyItems();
 		for (const row of rows) this.table.addItem(new ColumnListItem({
 			vAlign: "Middle", type: row.press ? "Navigation" : "Inactive", ...(row.press ? { press: row.press } : {}),

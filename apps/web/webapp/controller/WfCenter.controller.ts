@@ -7,7 +7,7 @@ import ObjectStatus from "sap/m/ObjectStatus";
 import type VBox from "sap/m/VBox";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import Kpi from "../control/Kpi";
-import { request } from "../service/Api";
+import { ApiError, request } from "../service/Api";
 import { etag, plain } from "../service/itsmTools";
 import { type Catalog, Describe, Grid, type Trigger } from "../service/workflowTools";
 import { openRecord } from "./RecordDialog";
@@ -18,6 +18,8 @@ import type { RunRow } from "./WfRun.controller";
 interface Row { id: string; version: number; name: string; description: string; active: boolean; archived: boolean; currentVersion: number | null; object: string; trigger: Trigger; changed: boolean | null; publisherActive: boolean; publishedByName: string | null; runs: number; failed: number; open: number; lastRunAt: string | null; nextRunAt: string | null }
 interface Endpoint { id: string; version: number; name: string; url: string; active: boolean; lastStatus: string | null; lastAt: string | null; lastDetail: string | null }
 const TABS = ["workflows", "runs", "chains", "endpoints"], QUERY = ["q", "state", "status", "workflow"];
+/** Zustände, in denen die Mehrfachaktion eine Ausführung erreicht */
+const ACTIONS = { retry: ["failed"], cancel: ["waiting", "failed"] };
 const stateOf = (w: Row) => (w.archived ? "archived" : w.active ? "live" : w.currentVersion ? "off" : "draft");
 
 /**
@@ -28,6 +30,7 @@ export default class WfCenter extends WfBase {
 	private grids: Record<string, Grid> = {};
 	private cat: Catalog;
 	private rows: Row[] = [];
+	private mark: (rows: RunRow[]) => void;
 	private timer: ReturnType<typeof setTimeout>;
 
 	onInit() {
@@ -35,7 +38,9 @@ export default class WfCenter extends WfBase {
 		this.setJson("m", { tab: "workflows", admin, q: "", state: "", status: "", workflow: "", names: [] });
 		const grid = (tab: string, options: ConstructorParameters<typeof Grid>[2]) => { this.grids[tab] = new Grid(this, `${tab}Table`, options); (this.byId(`${tab}-box`) as VBox).addItem(this.grids[tab].table); };
 		grid("workflows", { title: "wf.workflows", noData: "wf.noWorkflows", columns: [{ label: "name" }, { label: "wf.starts" }, { label: "status", width: "10rem" }, { label: "wf.runs", width: "8rem", low: true }, { label: "wf.kpi.last", width: "10.5rem", low: true }] });
-		grid("runs", { title: "wf.runs", noData: "wf.noRuns", columns: [{ label: "wf.workflow" }, { label: "wf.record" }, { label: "status", width: "9rem" }, { label: "details", low: true }, { label: "wf.startedAt", width: "10.5rem", low: true }] });
+		const retry = this.button("retryRuns", "wf.retry", () => void this.bulk("retry")), cancel = this.button("cancelRuns", "wf.cancelRun", () => void this.bulk("cancel"));
+		this.mark = (rows) => { retry.setEnabled(rows.some((r) => ACTIONS.retry.includes(r.status))); cancel.setEnabled(rows.some((r) => ACTIONS.cancel.includes(r.status))); };
+		grid("runs", { title: "wf.runs", noData: "wf.noRuns", ...(write ? { buttons: [retry, cancel], onSelect: (rows: unknown[]) => this.mark(rows as RunRow[]) } : {}), columns: [{ label: "wf.workflow" }, { label: "wf.record" }, { label: "status", width: "9rem" }, { label: "details", low: true }, { label: "wf.startedAt", width: "10.5rem", low: true }] });
 		grid("chains", { title: "wf.chains", noData: "wf.noChains", buttons: write ? [this.button("addPolicy", "wf.addPolicy", () => void this.policy())] : [], columns: [{ label: "name" }, { label: "wf.appliesTo", width: "13rem" }, { label: "wf.stages" }, { label: "status", width: "7rem" }] });
 		if (admin) grid("endpoints", { title: "wf.endpoints", noData: "wf.noEndpoints", buttons: [this.button("addEndpoint", "wf.addEndpoint", () => void this.endpoint())], columns: [{ label: "name" }, { label: "status", width: "7rem" }, { label: "wf.lastDelivery" }, { label: "actions", width: "9rem", end: true }] });
 		this.router().getRoute("wfCenter")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
@@ -85,7 +90,17 @@ export default class WfCenter extends WfBase {
 		const query = new URLSearchParams(Object.entries({ status: this.m("status"), workflow: this.m("workflow"), search: this.m("q") }).filter(([, v]) => v)).toString();
 		const { value } = await request<{ value: RunRow[] }>("GET", `${R}/workflow-runs?${query}`);
 		const reason = (r: RunRow) => (["LOOP", "DEPTH", "RATE"].includes(r.error) ? this.text(`wf.info.${r.error}`) : r.error || (r.dueAt ? this.text("wf.until", [this.formatter.dateTime(r.dueAt)]) : r.waitKind ? this.text(`wf.waitKind.${r.waitKind}`) : ""));
-		this.grids.runs.show(value.map((r) => ({ cells: [r.workflowName, `${r.number} ${r.title}`, this.status("wf.run.", r.status), reason(r), this.formatter.dateTime(r.createdAt)], sub: `${this.text("wf.version")} ${r.workflowVersion}`, press: () => this.router().navTo("wfRun", { id: r.id }) })));
+		this.grids.runs.show(value.map((r) => ({ cells: [r.workflowName, `${r.number} ${r.title}`, this.status("wf.run.", r.status), reason(r), this.formatter.dateTime(r.createdAt)], sub: `${this.text("wf.version")} ${r.workflowVersion}`, press: () => this.router().navTo("wfRun", { id: r.id }), data: r })));
+		this.mark([]);
+	}
+	/** Einzeln nacheinander; was inzwischen weitergelaufen ist, bleibt unberührt und wird gezählt */
+	private async bulk(action: keyof typeof ACTIONS) {
+		const rows = (this.grids.runs.selected() as RunRow[]).filter((r) => ACTIONS[action].includes(r.status));
+		if (action === "cancel" && !await this.confirm(this.text("wf.cancelRunsConfirm", [String(rows.length)]))) return;
+		let done = 0;
+		for (const r of rows) try { await request("POST", `${R}/workflow-runs/${r.id}/${action}`, undefined, etag(r.version)); done++; } catch (e) { if (!(e instanceof ApiError)) throw e; }
+		if (done === rows.length) this.toast("wf.bulkDone", [String(done)]); else MessageBox.warning(this.text("wf.bulkPartly", [String(done), String(rows.length)]));
+		await this.load();
 	}
 
 	async onCreate() {
@@ -105,7 +120,7 @@ export default class WfCenter extends WfBase {
 		const { value } = await request<{ value: Policy[] }>("GET", `${R}/approval-policies`);
 		this.grids.chains.show(value.map((p) => ({
 			cells: [p.name, p.binding === "workflow" ? this.text("wf.binding.workflow") : `${this.text(`wf.doc.${p.object}`)}${p.measure === "discount" ? `, ${this.text("wf.measure.discount")}` : ""}`,
-				p.stages.map((s, i) => `${i + 1}. ${s.name} (${s.approver === "manager" ? this.text("wf.to.manager") : s.approver === "role" ? this.formatter.roleName.call(this, s.who!) : s.who})${s.minValue ? ` ${this.text("wf.from", [this.wf.value(s.minValue, p.measure)])}` : ""}`).join("\n"), new ObjectStatus({ text: this.text(p.active ? "userActive" : "userInactive"), state: p.active ? "Success" : "None" })],
+				p.stages.map((s, i) => `${i + 1}. ${s.name}${s.approver === "manager" && s.name === this.text("wf.to.manager") ? "" : ` (${s.approver === "manager" ? this.text("wf.to.manager") : s.approver === "role" ? this.formatter.roleName.call(this, s.who!) : s.who})`}${s.minValue ? ` ${this.text("wf.from", [this.wf.value(s.minValue, p.measure)])}` : ""}`).join("\n"), new ObjectStatus({ text: this.text(p.active ? "userActive" : "userInactive"), state: p.active ? "Success" : "None" })],
 			sub: p.pending ? this.text("wf.pendingRequests", [String(p.pending)]) : "", ...(this.may("workflow.write") ? { press: () => void this.policy(p) } : {})
 		})));
 	}
