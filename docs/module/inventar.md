@@ -49,7 +49,6 @@ Neue Rechte gibt es nicht. Der CSV-Bericht verlangt eine frische Anmeldung und s
 - **Meldungen aus dem Portal** ändern nichts am Gerät. Das Team prüft das Ticket.
 - **Datenschutz**: Auskunft nennt aktuelle und frühere Geräte und Protokolle. Löschung beendet die Zuordnung; der Name im Verlauf verschwindet mit der Anonymisierung des Ansprechpartners. Protokolle bleiben als Nachweis mit Namen erhalten.
 - **Zugangsdaten** gehören nicht ins Inventar. Der Server weist erkannte Kennwörter in allen Texten ab; die Prüfung erkennt nicht alles.
-
 - **Erinnerungen** an fälligen Ersatz, Ende von Leasing oder Miete und Ende der Garantie gehen täglich zusammengefasst an die zuständige Person, sonst an alle mit `ci.write`; Vorlauf unter Kommunikation, Ereignisse. Ausgemusterte Geräte und bereits abgelaufene Garantien werden nicht gemeldet.
 
 ## Was fehlt
