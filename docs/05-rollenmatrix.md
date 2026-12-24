@@ -109,6 +109,7 @@ Quelle im Code: `packages/domain/src/permissions.ts` (76 Rechte, 13 Rollenvorlag
 | Aufbewahrung, Sperren und Löschläufe verwalten `document.admin` | ● |  |  |  |  |  | ● |  |
 | Prüfläufe, Prüfexporte und Verfahrensdokumentation `document.audit` | ● |  |  |  |  |  | ● | ● |
 | Datenschutzzentrale führen `privacy.manage` | ● |  |  |  |  |  |  |  |
+| Systemzustand sehen, Störungen melden lassen `system.read` | ● |  |  |  |  |  |  |  |
 
 ## Kundenrollen
 

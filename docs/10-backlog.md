@@ -8,26 +8,24 @@ Nur Offenes, Reihenfolge = Priorität. Belege und Größen stehen im [Abgleich m
 |---|---|---|
 | 1 | Bauleistungen nach § 13b klären (N-01) | Entscheidung der Steuerberatung liegt vor; bis dahin legt das System gekennzeichnete Positionen zur Entscheidung vor |
 | 2 | CI-Workflows in Betrieb nehmen (Q-01) | alle GitHub-Workflows laufen grün |
-| 3 | Alarmierung und Auslagerung der Sicherung (Q-02) | Ausfall, Fehler und fehlende Sicherung lösen eine Nachricht aus; Sicherungen liegen automatisch an einem zweiten Ort |
-| 4 | Durchgehender Test vom Portal-Ticket bis zur Rechnung | ein Test deckt den ganzen Weg samt App-Vorgängen ab |
-| 5 | Termine, Voranschläge und Fertigmeldungen mitteilen (F-01, R-01) | Kunde und Team erhalten Mitteilung und E-Mail nach ihren Einstellungen |
-| 6 | Echtes Postfach (S-02) | OAuth 2 für Microsoft 365 und Google; Rückläufer erscheinen am Vorgang |
-| 7 | Löschfristen (D-01) | Mails und Protokollwerte folgen einer festgelegten Frist; nach einem Restore werden Löschungen wiederholt |
+| 3 | Echtes Postfach anbinden (S-02) | Empfang, Versand und ein Rückläufer mit einem Testkonto bei Microsoft 365 oder Google geprüft; Angaben der Anbieter im Volltext gegengelesen |
+| 4 | Zweiter Sicherungsort und Meldewege (Q-02) | beim gewählten Anbieter eingerichtet, Rücksicherung von dort einmal geübt |
+| 5 | Personendaten im Änderungsprotokoll (D-01) | fachlich geklärt, ob und wie lange alte Werte im unveränderlichen Protokoll bleiben dürfen |
 
 ## Danach
 
 | Nr. | Aufgabe | Fertig, wenn |
 |---|---|---|
-| 8 | USt-IdNr. abfragen (N-01) | Ergebnis mit Zeitpunkt und Nachweis am Partner; Ausfall des Dienstes blockiert nicht still |
-| 9 | Altdaten übernehmen (C-04) | Probelauf und Import für offene Posten, Verträge und Bestände |
-| 10 | Arbeitszeit getrennt erfassen (F-01) | Kommen, Gehen, Pausen und Hinweise auf Verstöße, getrennt von der Abrechnung |
-| 11 | Eigene Betriebsmittel, Erinnerungen im Inventar (X-02) | Geräte ohne Kunde möglich; fälliger Ersatz und Leasingende lösen eine Mitteilung aus |
-| 12 | Lieferantenanfrage, Angebotsvergleich, Bestellung per E-Mail, Abrufbestellung (E-02) | Anfrage an mehrere Lieferanten führt zur Bestellung |
-| 13 | Reparatur und Kommissionierung in der App, Kamerascan im Web (F-02, R-01) | offline erfasst, Konflikte sichtbar |
-| 14 | Adapter für RMM, Monitoring, Microsoft 365; zustandsbasierte Wartung (X-01, R-01) | mindestens ein Adapter gegen ein echtes System geprüft |
-| 15 | Lasttest, Tracing, Kennzahlen (Q-02) | Grenzwerte dokumentiert |
-| 16 | OLA, konfigurierbare Statusmodelle, PDF-Vorlagen, OCR, öffentliche Statusseite | je Punkt eigene Freigabe |
-| 17 | UStVA-Vorbereitung, Anlagen, Profitcenter, Bestandsbewertung (N-04) | erst nach Klärung von Rechtsform und Verfahren |
+| 6 | USt-IdNr. abfragen (N-01) | Ergebnis mit Zeitpunkt und Nachweis am Partner; Ausfall des Dienstes blockiert nicht still |
+| 7 | Altdaten übernehmen (C-04) | Probelauf und Import für offene Posten, Verträge und Bestände |
+| 8 | Arbeitszeit getrennt erfassen (F-01) | Kommen, Gehen, Pausen und Hinweise auf Verstöße, getrennt von der Abrechnung |
+| 9 | Eigene Betriebsmittel (X-02) | Geräte ohne Kunde möglich |
+| 10 | Lieferantenanfrage, Angebotsvergleich, Bestellung per E-Mail, Abrufbestellung (E-02) | Anfrage an mehrere Lieferanten führt zur Bestellung |
+| 11 | Reparatur und Kommissionierung in der App, Kamerascan im Web (F-02, R-01) | offline erfasst, Konflikte sichtbar |
+| 12 | Adapter für RMM, Monitoring, Microsoft 365; zustandsbasierte Wartung (X-01, R-01) | mindestens ein Adapter gegen ein echtes System geprüft |
+| 13 | Lasttest, Tracing, Kennzahlen (Q-02) | Grenzwerte dokumentiert |
+| 14 | OLA, konfigurierbare Statusmodelle, PDF-Vorlagen, OCR, öffentliche Statusseite | je Punkt eigene Freigabe |
+| 15 | UStVA-Vorbereitung, Anlagen, Profitcenter, Bestandsbewertung (N-04) | erst nach Klärung von Rechtsform und Verfahren |
 
 ## Nur mit Hilfe von außen
 

@@ -15,7 +15,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 
 | Forderung | Stand | Beleg oder Lücke |
 |---|---|---|
-| Durchgängiger Prozess Lead bis Reporting, eigene Identität, für kleine Betriebe | teilweise | Alle Stationen sind vorhanden. Angebot bis bezahlte Rechnung läuft als ein Test (`scenario.test.ts`). Ticket über mobilen Einsatz bis zur Rechnung ist nur in Abschnitten getestet. |
+| Durchgängiger Prozess Lead bis Reporting, eigene Identität, für kleine Betriebe | erfüllt | Alle Stationen sind vorhanden. Angebot bis bezahlte Rechnung (`scenario.test.ts`) und Portal-Ticket über mobilen Einsatz bis zur bezahlten Rechnung (`journey.test.ts`) laufen je als ein Test. |
 | Ticket ohne Angebot, Vertrag oder Pauschale verändert den Ablauf | erfüllt | Module `contracts/settle.ts`, `contracts.test.ts` |
 | Belegfluss mit Vorgänger, Nachfolger, Teilmengen | erfüllt | `document_flow` (0009), `document-flow.ts`, `erp.test.ts` |
 | Keine doppelte Dateneingabe | teilweise | Zahlung, Vertragsguthaben, Kostenaufteilung, Lieferung und Gerät sind verbunden; Lieferantenanfrage fehlt. |
@@ -62,7 +62,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Tickets: Prioritätsmatrix, Queue, Tags, Checklisten, Unter-Tickets, Duplikate, Beziehungen, Audit | erfüllt | `itsm.test.ts` |
 | Servicekatalog, Formulare, Fulfillment, Genehmigungsketten | erfüllt | 0006, 0019; `knowledge.test.ts`, `workflow.test.ts` |
 | Wissensbasis | teilweise | keine Bilder oder Anhänge in Artikeln, keine eigene FAQ-Ansicht |
-| E-Mail zu Ticket, Webhooks | teilweise | sicheres Threading und signierter Eingang getestet; OAuth 2 für Microsoft 365 und Google fehlt, Rückläufer werden nicht ausgewertet |
+| E-Mail zu Ticket, Webhooks | teilweise | sicheres Threading, signierter Eingang, OAuth 2 und Rückläufer gegen lokale Ersatzserver getestet; kein echtes Postfach angebunden |
 | SLA mit Geschäftszeit, Feiertagen, Pausen, Eskalation, DST | erfüllt | `modules/sla.ts`, `packages/domain/test/tickets.test.ts` |
 | SLA mit Vertragsbezug | erfüllt | `modules/sla.ts`, Test „SLA aus dem Vertrag“ in `apps/api/test/contracts.test.ts` |
 | OLA | fehlt | kein Datenmodell |
@@ -82,7 +82,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Forderung | Stand | Beleg oder Lücke |
 |---|---|---|
 | Auftragsarten, Aufgaben, Qualifikation, Disposition, Konflikte, Auslastung, Material, Spesen, Leistungsnachweis mit Prüfsumme | erfüllt | 0007, 0011; `orders.test.ts`, `time.test.ts`, `supply.test.ts` |
-| Kunde und Team über Termine benachrichtigen | fehlt | kein Terminereignis in `packages/domain/src/communication.ts:7` |
+| Kunde und Team über Termine benachrichtigen | erfüllt | `modules/communication/notices.ts`, `notices.test.ts` |
 | Kalenderexport | teilweise | ICS-Datei zum Herunterladen, kein Abonnement |
 | Fotos, Vorher und Nachher | teilweise | über App und Dokumentenbereich; nicht im Leistungsnachweis und nicht als Vorher/Nachher gekennzeichnet |
 | Karten und Routen (optional) | teilweise | Navigationslink in der App, im Web nichts |
@@ -175,7 +175,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Qualifikation, Wartungsfenster und SLA je Plan | teilweise | Checkliste und Teile ja; Qualifikation je Plan fehlt |
 | Zustandsbasierte Wartung | fehlt | kein Adapter; Zählerstände von Hand |
 | Berichte | teilweise | Durchlaufzeit, Erstlösung, Garantiequote, Kosten vorhanden; Ausfallzeit fehlt |
-| Benachrichtigung des Kunden | teilweise | nur im Portal, keine E-Mail |
+| Benachrichtigung des Kunden | erfüllt | Portal und E-Mail bei Voranschlag, Abholbereitschaft und Rückgabe (`notices.test.ts`) |
 | Reparatur offline in der App | fehlt | siehe Abschnitt 9 |
 
 ## 14 Steuerlogik
@@ -196,7 +196,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | UBL | teilweise | wird beim Empfang gelesen, nicht erzeugt und nicht mit KoSIT geprüft |
 | Offizielle Prüfung im Betrieb | erfüllt | im Docker-Abbild enthalten; `infra/test/einvoice-probe.mjs` prüft das im Installationstest |
 | Empfang per Upload und E-Mail, Schutz gegen XXE, Dubletten, Übernahme | teilweise | getestet; aus dem Postfach nur nach Auswahl von Hand (`finance/inbound.ts`) |
-| Versand per E-Mail, Wiederholung, Archiv | erfüllt | `finance.test.ts`; Rückläufer nicht ausgewertet |
+| Versand per E-Mail, Wiederholung, Archiv | erfüllt | `finance.test.ts`; Rückläufer am Beleg (`mailbox.test.ts`) |
 | Peppol (optional) | fehlt | braucht zudem einen Zugangsanbieter |
 
 ## 16 Finanzen
@@ -217,7 +217,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Fünf Rollen, alle genannten Funktionen, keine internen Angaben | erfüllt | `apps/portal`; `portal.test.ts`, `portal.spec.ts`. Listen enden ohne Hinweis bei 200 bis 500 Einträgen. |
 | Benachrichtigungszentrum, Präferenzen, Vorlagen, signierte Webhooks | erfüllt | `communication.test.ts`, `workflow.test.ts` |
 | Schutz vor Versand aus Testsystemen | erfüllt | `communication.test.ts` |
-| Microsoft-365-Integration | fehlt | OAuth 2; ein Test braucht zusätzlich ein echtes Konto |
+| Microsoft-365-Integration | teilweise | Postfach mit OAuth 2 gegen Ersatzserver getestet; ein Test mit echtem Konto fehlt |
 | Passwort vergessen per E-Mail | fehlt | neuer Link nur über Verwalter |
 
 ## 18 Dokumente, GoBD, DSGVO
@@ -248,7 +248,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Schutz gegen IDOR, SQLi, XSS, CSRF, SSRF, XXE, Brute Force; Rate Limits, CSP, Verschlüsselung | erfüllt | [Threat Model](08-threat-model.md) mit Testverweisen |
 | SBOM, Abhängigkeitsprüfung | teilweise | im CI-Workflow, der noch nie lief; Lizenzscan fehlt |
-| Tracing, Alarmierung | fehlt | kein Export von Metriken oder Spuren |
+| Tracing, Alarmierung | teilweise | Störungsmeldung über Glocke, E-Mail und Webhook (`operations.test.ts`, `infra/test/offsite.sh`); kein Export von Metriken oder Spuren |
 | Übersicht der Hintergrundaufträge mit Wiederholung | erfüllt | `communication/jobs.ts`, `communication.test.ts`; ohne Meldung nach außen |
 | Tägliche verschlüsselte Sicherung, Restore, Runbook | teilweise | `infra/backup.sh`, [Betrieb](12-betrieb.md); keine Auslagerung. Bei S3 sind Anhänge nicht enthalten. |
 | Import mit Probelauf und Fehlerbericht | teilweise | nur CSV, kein JSON |
@@ -260,7 +260,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Geforderte Dokumente, CLAUDE.md, STATUS.md | erfüllt | `docs/`; einige Moduldokumente nennen inzwischen gelöste Lücken |
 | Zwei Mandanten, zwei Kunden, direkte API | erfüllt | `isolation.test.ts`, `idor.test.ts` |
-| Portal-Ticket bis fakturierte Rechnung mit Offline-Timer | teilweise | in Teilen (`portal.test.ts`, `mobile.test.ts` bis Unterschrift, `contracts.test.ts`), **kein durchgehender Test** |
+| Portal-Ticket bis fakturierte Rechnung mit Offline-Timer | erfüllt | `journey.test.ts` und `journey.spec.ts`, Zeiten und Material über die Schnittstelle der App |
 | Angebot, Teilrechnung, Schlussrechnung, Korrektur | erfüllt | `scenario.test.ts`, `finance.test.ts` |
 | Abo, Vorauszahlung, Fremdkosten | erfüllt | `contracts.test.ts` |
 | Beschaffung bis Asset, Reparatur, Wartung | erfüllt | `supply.test.ts`, `repair.test.ts` |
@@ -281,17 +281,17 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 | 3 | ~~Offizielle E-Rechnungsprüfung in der Docker-Installation lauffähig machen~~ erledigt | 15 | mittel |
 | 4 | ~~Zahlungseingang mit dem Vertragsguthaben verbinden~~ erledigt | 12.1 | mittel |
 | 5 | Docker-Installation, Update und Restore mit allen Modulen erneut prüfen, CI in Betrieb nehmen | 3, 20 | mittel |
-| 6 | Alarmierung bei Ausfall, Fehlern und fehlender Sicherung; Sicherung automatisch auslagern | 20 | mittel |
-| 7 | Durchgehender Test vom Portal-Ticket bis zur fakturierten Rechnung | 22 | mittel |
-| 8 | Kunden und Team über Termine, Voranschläge und Fertigmeldung benachrichtigen | 8, 13.3 | mittel |
-| 9 | OAuth 2 für Microsoft 365 und Google, Rückläufer auswerten | 6, 17 | mittel |
+| 6 | ~~Alarmierung bei Ausfall, Fehlern und fehlender Sicherung; Sicherung automatisch auslagern~~ erledigt | 20 | mittel |
+| 7 | ~~Durchgehender Test vom Portal-Ticket bis zur fakturierten Rechnung~~ erledigt | 22 | mittel |
+| 8 | ~~Kunden und Team über Termine, Voranschläge und Fertigmeldung benachrichtigen~~ erledigt | 8, 13.3 | mittel |
+| 9 | ~~OAuth 2 für Microsoft 365 und Google, Rückläufer auswerten~~ erledigt; Prüfung mit echtem Konto offen | 6, 17 | mittel |
 | 10 | ~~Globale Suche~~ erledigt; Favoriten für alle wichtigen Objekte | 4 | mittel |
-| 11 | Löschfristen für Mails und Änderungsprotokoll, Löschungen nach Restore wiederholen | 18 | mittel |
+| 11 | ~~Löschfristen für Mails, Löschungen nach Restore wiederholen~~ erledigt; Personendaten im Änderungsprotokoll zu klären | 18 | mittel |
 | 12 | USt-IdNr. bei BZSt oder VIES abfragen, mit Nachweis | 5, 14 | mittel |
 | 13 | Import von Altdaten: offene Posten, Verträge, Bestände | 5, 20 | mittel |
 | 14 | Arbeitszeit getrennt erfassen, Ruhe- und Höchstzeiten prüfen | 10 | groß |
 | 15 | ~~Geschäftspartner zusammenführen~~ erledigt | 5 | groß |
-| 16 | Eigene Betriebsmittel ohne Kunden, Erinnerung an Leasingende und Ersatz; Leasing, Miete und Lebenszyklus beim Kunden erledigt | 13.2 | mittel |
+| 16 | Eigene Betriebsmittel ohne Kunden; Lebenszyklus und Erinnerungen beim Kunden erledigt | 13.2 | mittel |
 | 17 | Lieferantenanfrage und Angebotsvergleich; Bestellung per E-Mail | 13 | mittel |
 | 18 | Reparatur und Kommissionierung in App und Warteschlange, Kamerascan im Web | 9, 13.3 | groß |
 | 19 | Konkrete Adapter für RMM, Monitoring und Microsoft 365, danach zustandsbasierte Wartung | 7, 13.3 | groß |

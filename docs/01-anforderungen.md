@@ -20,13 +20,13 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | U-02 | UX | Filter als Lesezeichen, benannte Ansichten, wählbare Spalten, Mehrfachaktionen für Tickets ✅; übrige Listen teilweise (4) | S | 2 | 🟡 |
 | U-03 | UX | Rollenarbeitsplätze, Board, Einsatzkalender ✅; Startseite nur ausblenden und umordnen (4) | S | 2–5 | 🟡 |
 | S-01 | Service | Tickets mit Warteschlangen, Schlagworten, Unter-Tickets, Prioritätsmatrix, Regeln, SLA aus dem Vertrag ✅; OLA fehlt (6) | M | 2 | 🟡 |
-| S-02 | Service | E-Mail-to-Ticket mit sicherem Threading ✅ gegen lokale Testserver; echtes Postfach, OAuth 2 und Rückläufer offen (6, 17) | M | 2 | 🟡 |
+| S-02 | Service | E-Mail-to-Ticket mit sicherem Threading, OAuth 2 für Microsoft 365 und Google, Rückläufer ✅ gegen lokale Testserver; echtes Postfach offen (6, 17) | M | 2 | 🟡 |
 | S-03 | Service | Wissensbasis, Servicekatalog, mehrstufige Genehmigung (6) | S | 2/5 | ✅ |
 | S-04 | Service | Problem, Change, Major Incident, Statusseite für angemeldete Kunden (6) | S | 5 | ✅ |
 | X-01 | Assets | CMDB, Beziehungen, Auswirkung, Lizenzen, Etiketten, CSV ✅; Adapter und Kamerascan offen (7) | M | 2 | 🟡 |
 | X-02 | Assets | Seriennummern bis zum Kundengerät, IT-Inventar der Kunden mit Lebenszyklus, Übergabe und Inventur ✅; eigene Betriebsmittel offen (13.2) | S | 4/5 | 🟡 |
 | P-01 | Connect | Kundenportal mit eigenem Rollenmodell (17) | M | 2 | ✅ |
-| F-01 | Field | Serviceaufträge, Disposition, Zeiten, Material, Leistungsnachweis ✅; Terminbenachrichtigung und Fotos im Nachweis offen (8) | M | 3 | 🟡 |
+| F-01 | Field | Serviceaufträge, Disposition, Zeiten, Material, Leistungsnachweis, Terminbenachrichtigung ✅; Fotos im Nachweis offen (8) | M | 3 | 🟡 |
 | F-02 | Field | Native iOS-App: Kern und Server getestet, Oberfläche nie in Xcode gebaut (9) | M | 3 | 🟡 |
 | R-01 | Maintenance | Reparatur, RMA, Wartung nach Kalender und Zähler ✅; zustandsbasierte Wartung und Offline-Erfassung offen (13.3) | S | 3–5 | 🟡 |
 | J-01 | Projekte | Plan, Meilensteine, Budget, Abnahme, Abrechnung (10) | S | 5 | ✅ |
@@ -38,7 +38,7 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | N-02 | Finance | E-Rechnung senden und empfangen, offizielle Prüfung auch in der Docker-Installation (15) | M | 4 | ✅ |
 | N-03 | Finance | Offene Posten, Zahlungsabgleich, Mahnwesen, DATEV-Export (16) ✅; Import bei DATEV und Bank ungeprüft | M | 4 | 🟡 |
 | N-04 | Finance | Doppelte Buchführung, Kostenstellen, Controlling (16) ✅; Profitcenter, UStVA und Anlagen offen | K | 5 | 🟡 |
-| D-01 | Dokumente | Ablage, Fassungen, Aufbewahrung, Prüfexport, Datenschutz (18) ✅; Löschfrist für Protokoll und Mails offen | M | 2/4 | 🟡 |
+| D-01 | Dokumente | Ablage, Fassungen, Aufbewahrung, Prüfexport, Datenschutz, Löschfrist für Mails (18) ✅; Umgang mit Personendaten im Änderungsprotokoll zu klären | M | 2/4 | 🟡 |
 | Q-01 | Betrieb | Installation und Updates mit einem Befehl, TLS, Backup, Restore (3, 20); zuletzt vor den ERP-Modulen geprüft, nie auf realem Server | M | 1 | 🟡 |
-| Q-02 | Betrieb | Tracing, Alarmierung, Lasttests (20) | S | 6 | ⬜ |
+| Q-02 | Betrieb | Alarmierung und Auslagerung der Sicherungen ✅ gegen lokale Ziele; Tracing, Lasttests offen (20) | S | 6 | 🟡 |
 | K-01 | KI | Zusammenfassung, Klassifizierung, Entwürfe, Opt-in (19); nur gegen nachgestellten Dienst getestet | K | 5 | 🟡 |

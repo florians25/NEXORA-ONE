@@ -26,6 +26,9 @@ Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Verknüpfungen:** Zahlung lädt Vertragsguthaben auf, Eingangsrechnung mit Kostenaufteilung, Artikel an Vertragspositionen, Geräte aus Lieferungen, Dokumente an Reparaturen, Projekte in Abläufen und eigenen Feldern
 - **IT-Inventar der Kunden:** Inventar- und technische Daten, Lebenszyklus, Ausgabe und Rücknahme mit Protokoll, Inventur vor Ort, Übersicht und Bericht, Portalansicht → [Modul](docs/module/inventar.md)
 - **Suche über alle Bereiche** (Strg+K) nach eigenem Recht und **Zusammenführen doppelter Geschäftspartner** mit Vorschau; Festgeschriebenes bleibt unverändert → [Modul](docs/module/suche-und-zusammenfuehren.md)
+- **Mitteilungen** an Kunden und Team zu Terminen, Werkstatt, Entscheidungen und Fristen im Inventar, je Ereignis abschaltbar → [Modul](docs/module/kommunikation.md)
+- **Postfach mit OAuth 2** für Microsoft 365 und Google (nur gegen Ersatzserver geprüft) und Auswertung unzustellbarer E-Mails
+- **Betrieb:** Sicherungen am zweiten Ort, Störungsmeldungen auch bei stehender Anwendung, Seite „Systemzustand“, Löschfristen → [Modul](docs/module/betrieb.md)
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
 - **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
 
@@ -47,13 +50,13 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 ## Noch nicht geprüft
 
 - Import in DATEV und bei einer Bank; es besteht keine Verbindung zu DATEV, ELSTER oder einer Bank
-- echter Etikettendrucker; die Codes liest ein unabhängiges Programm bei 203 dpi in allen fünf Größen
+- echter Etikettendrucker, auch kein Brother P-touch; die Codes liest ein unabhängiges Programm, Etiketten bei 203 dpi und Bänder bei 180 dpi
 - KI-Dienst und Webhooks gegen echte Gegenstellen (getestet nur gegen lokale Ersatzserver)
 - echtes Überwachungssystem am Meldungseingang
 - echtes Postfach (Microsoft 365, Google, Provider); getestet nur gegen lokale Testserver
 - öffentliches TLS-Zertifikat, realer Server, arm64, GitHub-Actions-Workflows, fertige Abbilder aus der Registry
 - Firmenanmeldung mit echtem Microsoft-Entra-Verzeichnis (getestet nur gegen einen lokalen Anbieter), Passkeys auf echten Geräten (getestet mit nachgebildetem Schlüssel)
-- S3-Speicher und ClamAV im Dauerbetrieb
+- S3-Speicher und ClamAV im Dauerbetrieb; zweiter Sicherungsort, Webhook und Totmannschalter bei einem echten Anbieter
 - Passwortwechsel, Firmendaten und Klickweg der Firmenanmeldung **im Browser** (serverseitig getestet)
 - Safari, Firefox, Screenreader, Lastverhalten
 - iOS-App: Kern unter Linux gebaut und getestet, **Oberfläche nicht kompiliert**, nicht signiert, auf keinem Gerät; Mitteilungen nicht mit Apple ([Einzelheiten](docs/module/ios.md))

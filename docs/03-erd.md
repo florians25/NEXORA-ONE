@@ -42,6 +42,7 @@ erDiagram
 
 - Stammdaten: `tenant`, `number_range`, `payment_term`, `business_partner`, `site`, `contact`, `user_object`, `audit_event`
 - Zugang: `app_user`, `membership`, `role`, `membership_role`, `app_session`, `auth_token`, `recovery_code`, `login_failure`
+- Betrieb (0030): `worker_pulse` (ohne Mandant), `system_alert`, `data_retention`, `data_retention_run`, `erasure_replay`
 - Sicherheit: `security_policy`, `mfa_role`, `tenant_feature`, `sso_provider`, `sso_domain`, `sso_flow`, `user_identity`, `passkey`, `auth_challenge`, `known_device`, `app_grant`, `app_refresh`, `oauth_request`
 
 Ein Benutzerkonto gilt global. `membership.partner_id` macht die Mitgliedschaft extern und bindet sie dauerhaft an genau einen Kunden. Geschäftspartner werden archiviert, nicht gelöscht.
@@ -71,7 +72,7 @@ erDiagram
 
 ## Kommunikation, Import, Oberfläche (0004, 0005, 0008, 0023)
 
-- `job`, `mail_settings`, `mail_cursor`, `mail_template`, `mail_outbound`, `mail_inbound`, `notification`, `notification_preference`, `escalation_step`, `escalation_event`, `attachment`
+- `job`, `mail_settings`, `mail_oauth`, `mail_oauth_token`, `mail_cursor`, `mail_template`, `mail_outbound`, `mail_inbound`, `mail_undeliverable`, `notice_settings`, `appointment_notice`, `ci_reminder`, `notification`, `notification_preference`, `escalation_step`, `escalation_event`, `attachment`
 - `import_run`, `import_row`, `saved_view`, `user_preference`
 - App: `mobile_operation`, `push_device`
 
