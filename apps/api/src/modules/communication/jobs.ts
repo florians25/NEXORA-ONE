@@ -84,7 +84,7 @@ export class Worker {
     return rows.length;
   }
   private async plan() {
-    await this.context.db.pool.query("SELECT schedule_jobs(), schedule_contract_jobs(), schedule_sales_jobs(), schedule_itsm_jobs()");
+    await this.context.db.pool.query("SELECT schedule_jobs(), schedule_contract_jobs(), schedule_sales_jobs(), schedule_itsm_jobs(), schedule_workflow_jobs()");
   }
   /** Plant fällige Daueraufgaben und arbeitet, bis nichts mehr ansteht. */
   async drain() {

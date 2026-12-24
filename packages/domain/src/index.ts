@@ -22,3 +22,6 @@ export * from "./banking.ts";
 export * from "./dunning.ts";
 export * from "./ledger.ts";
 export * from "./supply.ts";
+export * from "./workflow.ts";
+export * from "./customfields.ts";
+export * from "./assistant.ts";
