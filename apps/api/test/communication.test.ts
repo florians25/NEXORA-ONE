@@ -559,7 +559,7 @@ describe("Virenprüfung", () => {
       await guarded.stop();
       clamd.close();
     }
-  });
+  }, 60_000); // startet ein zweites Testsystem
 });
 
 describe("E-Mail zu Ticket", () => {

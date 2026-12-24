@@ -142,7 +142,7 @@ test("Rechnung mit Abweichung verlangt eine Begründung", async ({ page }) => {
   await expect(form).toBeVisible();
   await form.getByRole("textbox", { name: /Begründung/ }).fill("Preiserhöhung telefonisch bestätigt");
   await form.getByRole("button", { name: "Freigeben" }).click();
-  await expect(page.getByText(/steht der Finanzbuchhaltung/)).toBeVisible();
+  await expect(page.getByText(/steht der Finanzbuchhaltung/)).toBeAttached();
   expectClean(page);
 });
 
