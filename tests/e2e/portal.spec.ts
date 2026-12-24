@@ -152,7 +152,8 @@ test("Genehmigen, ablehnen, widersprechen und zurückziehen", async ({ page, bas
 test("Kunde sieht nur eigene Geräte, ohne interne Angaben und ohne abgelehnte Anfragen", async ({ page }) => {
   await portalLogin(page, "h.voss@voss-partner.example");
   await page.goto("/portal/#/devices");
-  await expect(page.getByText("Keine Geräte gefunden.")).toBeVisible();
+  await expect(main(page).getByText("Notebook Empfang")).toBeVisible();
+  await expect(main(page).getByText("Router Hauptsitz")).toHaveCount(0);
   expectClean(page);
 
   await page.context().clearCookies();
