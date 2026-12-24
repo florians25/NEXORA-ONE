@@ -12,6 +12,14 @@ jobs:
       - run: python3 apps/ios/scripts/check.py
       - run: swift test --package-path apps/ios/Core
   app:
+    name: app-${{ matrix.id }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: einsatz, device: iPhone 16 Pro, appearance: light, tests: "-skip-testing:NexoraOneUITests/ShopUITests -skip-testing:NexoraOneUITests/TourUITests" }
+          - { id: werkstatt, device: iPhone 16 Pro, appearance: light, tests: "-only-testing:NexoraOneUITests/ShopUITests" }
+          - { id: ipad-dunkel, device: iPad Pro 11-inch (M4), appearance: dark, tests: "-only-testing:NexoraOneUITests/TourUITests" }
     runs-on: macos-15
     timeout-minutes: 60
     env:
@@ -27,13 +35,15 @@ jobs:
       - name: Server mit Beispieldaten im Hintergrund starten
         run: nohup apps/ios/scripts/demo-server.sh > "$RUNNER_TEMP/server.log" 2>&1 &
       - name: Simulator auf Deutsch vorbereiten
+        env: { WANTED: "${{ matrix.device }}" }
         run: |
-          device=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; phones=[d for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"].startswith("iPhone")]; print(next((d for d in phones if d["name"]=="iPhone 16 Pro"), phones[0])["udid"])')
+          device=$(xcrun simctl list devices available --json | python3 -c 'import json,os,sys; wanted=os.environ["WANTED"]; phones=[d for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"].startswith(wanted.split()[0])]; print(next((d for d in phones if d["name"]==wanted), phones[0])["udid"])')
           echo "DEVICE=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device" && xcrun simctl bootstatus "$device"
           xcrun simctl spawn "$device" defaults write -g AppleLanguages -array de-DE
           xcrun simctl spawn "$device" defaults write -g AppleLocale de_DE
           xcrun simctl shutdown "$device" && xcrun simctl boot "$device" && xcrun simctl bootstatus "$device"
+          xcrun simctl ui "$device" appearance ${{ matrix.appearance }}
           xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100
       # Ohne Team, nur örtlich signiert: Der Schlüsselbund verlangt auch im Simulator eine Kennung der App.
       - name: App bauen
@@ -51,7 +61,7 @@ jobs:
         run: |
           mkdir -p shots
           set -o pipefail
-          xcodebuild test-without-building -project apps/ios/NexoraOne.xcodeproj -scheme NexoraOne -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO 2>&1 | grep -E "error:|Test [Cc]ase|Test .* (passed|failed)|Executed|TEST|✘|✔" | tail -200
+          xcodebuild test-without-building -project apps/ios/NexoraOne.xcodeproj -scheme NexoraOne -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO ${{ matrix.tests }} 2>&1 | grep -E "error:|Test [Cc]ase|Test .* (passed|failed)|Executed|TEST|✘|✔" | tail -200
       # Für Umgebungen, die nur das Protokoll lesen dürfen: verkleinerte Bilder (Beispieldaten) als Text
       - name: Bilder im Protokoll
         if: always()
@@ -63,4 +73,4 @@ jobs:
           cat shots/*.txt 2> /dev/null || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: bilder, path: shots }
+        with: { "name": "bilder-${{ matrix.id }}", path: shots }

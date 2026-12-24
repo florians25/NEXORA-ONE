@@ -25,6 +25,12 @@ Auf einem echten Gerät lief die App noch nicht.
 | Leistungsnachweis | Vorschau, Festschreiben, Bestätigung mit Name und freiwilliger Unterschrift, Teilen als PDF |
 | Tickets | eigene und freie Tickets, Nachricht intern oder an den Kunden, Status, Foto, Timer |
 | Schnellerfassung | Kunde, Ticket, Auftrag, Gerät |
+| Scannen | Etikett, Seriennummer, Ticket-, Auftrags- oder Artikelnummer und Lagerort öffnen das passende Objekt; Eingabe von Hand oder mit Handscanner |
+| Werkstatt | Übersicht nach Status, Annahme am Tresen, zu einem Gerät oder aus einem Ticket; Befund, Prüfungen mit Messwert, Arbeitszeit, Teile planen und entnehmen, Fotos, nächster Schritt mit fehlenden Angaben, Übergabe mit Unterschrift, Belege als PDF |
+| Serien-Scan | Lagerplatz setzen oder nächster Schritt für viele Geräte, ein Scan je Gerät |
+| Inventur beim Kunden | Stichtagsliste je Kunde oder Standort, fortlaufend scannen, unbekannte Geräte aufnehmen, Abweichungen gezielt übernehmen, Protokoll als PDF |
+| Gerätekarte | Person, Ort, Garantie, technische Angaben, Reparaturen, Verlauf; Zustand ändern, ausgeben und zurücknehmen mit Unterschrift |
+| Lager | Bestand und Reservierungen, Umlagern, Seriennummer mit Bewegungen, Lagerinventur auf Wunsch ohne Sollmengen |
 | Übertragung | Stand, wartende Vorgänge, Konflikte und Ablehnungen mit Entscheidung |
 | Einstellungen | App-Sperre, Mitteilungen, Abmelden |
 
@@ -51,6 +57,9 @@ Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}
 - **Offline angelegte Objekte** lassen sich sofort bearbeiten; die Warteschlange setzt Kennung und Stand vor dem Senden ein. Wird ein Vorgang abgelehnt, warten nur die darauf aufbauenden.
 - **Die Erneuerung läuft einzeln.** Ein Erneuerungstoken gilt einmal; doppelte Vorlage trennt das Gerät.
 - **Leistungsnachweis braucht Verbindung.** Das Dokument entsteht nur auf dem Server, die Bestätigung bindet sich an dessen Prüfsumme.
+- **Werkstatt und Lager brauchen Verbindung.** Freigabe, Bestand und Pflichtangaben prüft nur der Server. Die App nutzt dieselben Wege wie die Weboberfläche (`/repairs`, `/inventory`, `/stock` und OData), es gibt keine zweite Fachlogik.
+- **Inventur beim Kunden zählt auch ohne Netz weiter.** Scans liegen mit Dateischutz auf dem Gerät und gehen später in derselben Reihenfolge hinaus. Voraussetzung ist, dass die Inventur vorher geöffnet war. Abmelden warnt, weil es sie löscht.
+- **Ein Scan löst nichts Endgültiges aus.** Serien-Scans gehen höchstens einen Schritt weiter und nur, wenn nichts fehlt; Übergabe, Abschluss und Buchung verlangen eine eigene Bestätigung.
 - **Mitteilungen ohne Inhalt.** Apple erhält Art des Ereignisses, Zahl der ungelesenen Mitteilungen und Ticketkennung, keine Namen, Nummern oder Texte.
 
 ## Schutz auf dem Gerät

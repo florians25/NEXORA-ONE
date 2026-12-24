@@ -1,0 +1,105 @@
+import XCTest
+
+/// Gemeinsames Handwerkszeug für Abläufe gegen einen laufenden Server mit Beispieldaten.
+/// Nur mit NEXORA_SERVER; die Tests verändern Daten. Mit NEXORA_SHOTS legen sie Bildschirmfotos in diesem Ordner ab.
+@MainActor class AppTestCase: XCTestCase {
+    let environment = ProcessInfo.processInfo.environment
+
+    func launch() throws -> XCUIApplication {
+        guard let server = environment["NEXORA_SERVER"] else { throw XCTSkip("NEXORA_SERVER fehlt") }
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-server", server]
+        app.launchEnvironment["TZ"] = "Europe/Berlin"
+        app.launch()
+        return app
+    }
+
+    func signIn(_ app: XCUIApplication, showing: Bool = false) {
+        // Ein früherer Ablauf kann die Anmeldung hinterlassen haben
+        if !app.buttons["signIn"].waitForExistence(timeout: 20), app.navigationBars["Mein Tag"].exists { return }
+        if showing { shoot("01-anmeldung") }
+        app.buttons["signIn"].tap()
+        let web = app.webViews.firstMatch, mail = web.textFields.firstMatch, allow = web.buttons["Zugriff erlauben"]
+        XCTAssertTrue(mail.waitForExistence(timeout: 60))
+        if showing { shoot("02-anmeldung-server") }
+        focus(mail)
+        mail.typeText("technik@nordlicht.example")
+        let password = web.secureTextFields.firstMatch, next = app.toolbars.buttons["Weiter"].firstMatch
+        if next.waitForExistence(timeout: 3) { next.tap() } else { focus(password) } // auf dem iPhone verdeckt die Tastatur das Passwortfeld
+        XCTAssertTrue(hasFocus(password))
+        password.typeText("Demo-Zugang-2026!\n")
+        XCTAssertTrue(allow.waitForExistence(timeout: 60))
+        if showing { shoot("03-app-verbinden") }
+        allow.tap()
+        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 30))
+    }
+
+    /// Reiter; auf dem iPad liegen sie oben und nicht immer in einer Reiterleiste.
+    func open(tab name: String, in app: XCUIApplication) {
+        let inBar = app.tabBars.buttons[name].firstMatch
+        (inBar.waitForExistence(timeout: 3) ? inBar : app.buttons[name].firstMatch).tap()
+    }
+    func text(_ part: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+    func press(_ label: String, in app: XCUIApplication) {
+        let button = app.buttons[label].firstMatch
+        reach(button, in: app)
+        button.tap()
+    }
+    func confirm(_ label: String, in app: XCUIApplication) {
+        let button = app.navigationBars.buttons[label].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), label)
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: button)], timeout: 10), .completed, "Gesperrt: \(label)")
+        button.tap()
+    }
+    /// Die Kamera gibt es im Simulator nicht: Der Code wird wie von einem Handscanner eingetippt.
+    func scan(_ code: String, in app: XCUIApplication) { write(code + "\n", into: "Nummer eingeben", in: app) }
+
+    func sign(in app: XCUIApplication) {
+        let pad = app.descendants(matching: .any)["signature"].firstMatch
+        if app.keyboards.firstMatch.exists { app.swipeUp(velocity: .slow) }
+        reach(pad, in: app)
+        let path = [(0.15, 0.6), (0.3, 0.25), (0.4, 0.7), (0.55, 0.3), (0.65, 0.65), (0.85, 0.4)].map { pad.coordinate(withNormalizedOffset: CGVector(dx: $0.0, dy: $0.1)) }
+        for (from, to) in zip(path, path.dropFirst()) { from.press(forDuration: 0.05, thenDragTo: to) }
+        XCTAssertTrue(app.buttons["Unterschrift löschen"].waitForExistence(timeout: 5), "Es wurde nichts gezeichnet")
+    }
+
+    /// Bei einem Fehlschlag zeigen Bild und Elementbaum, woran es lag.
+    override func tearDown() async throws {
+        guard let folder = environment["NEXORA_SHOTS"], (testRun?.failureCount ?? 0) > 0 else { return }
+        shoot("99-fehler")
+        try? XCUIApplication().debugDescription.write(toFile: folder + "/99-fehler.txt", atomically: true, encoding: .utf8)
+    }
+
+    func hasFocus(_ field: XCUIElement) -> Bool {
+        XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)], timeout: 5) == .completed
+    }
+    func focus(_ field: XCUIElement) {
+        field.tap()
+        if !hasFocus(field) { field.tap() }
+        XCTAssertTrue(hasFocus(field), "Kein Tastaturfokus: \(field)")
+    }
+
+    /// Blättert, bis das Element antippbar ist: erst nach unten, dann nach oben.
+    func reach(_ element: XCUIElement, in app: XCUIApplication) {
+        _ = element.waitForExistence(timeout: 5)
+        for step in 0..<16 where !(element.exists && element.isHittable) { step < 8 ? app.swipeUp(velocity: .slow) : app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(element.exists && element.isHittable, "Nicht erreichbar: \(element)")
+    }
+
+    func write(_ text: String, into label: String, in app: XCUIApplication) {
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (label == %@ OR placeholderValue == %@)", XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue, label, label)).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), label)
+        reach(field, in: app)
+        focus(field)
+        field.typeText(text)
+    }
+
+    func shoot(_ name: String) {
+        RunLoop.current.run(until: Date().addingTimeInterval(0.8)) // Übergänge auslaufen lassen
+        let data = XCUIScreen.main.screenshot().pngRepresentation
+        if let folder = environment["NEXORA_SHOTS"] { XCTAssertNoThrow(try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))) }
+    }
+}
