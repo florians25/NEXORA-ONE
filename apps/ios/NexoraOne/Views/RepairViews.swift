@@ -193,7 +193,7 @@ struct RepairView: View {
                     Text(L("repair.partState", Quantity.display(part.issued), Quantity.display(part.quantity), part.unit)).font(.caption).foregroundStyle(Color.secondary)
                     if part.open <= 0 { StatusLabel(L("repair.partDone"), symbol: "checkmark.circle", color: Theme.good) }
                     else if (Quantity.decimal(part.missing) ?? 0) > 0 { StatusLabel(L("repair.partsMissing"), symbol: "shippingbox", color: Theme.wait) }
-                    if open, part.open > 0 { Button(L("repair.issuePart")) { sheet = .issue(part, "") }.buttonStyle(.bordered) }
+                    if open, part.open > 0 { Button(L("repair.issuePart")) { sheet = .issue(part, "") }.buttonStyle(.bordered).disabled(!r.approval.authorised) }
                 }
             }
             if open, model.workspace?.snapshot.may("stock.write") == true { Button(L("repair.addPart"), systemImage: "plus") { sheet = .part(nil) } }

@@ -41,6 +41,31 @@ private let id = "00000000-0000-4000-8000-0000000000a1", part = "00000000-0000-4
         return rig
     }
 
+    @Test func partsNeedTheCustomersApproval() async throws {
+        let rig = try await rig(repairJSON(status: "diagnosis", transitions: [], diagnosis: "Kabel gebrochen", parts: Self.planned)), now = rig.clock.now
+        await rig.server.respond { _ in throw Lost() }
+        func issue() async throws {
+            _ = try await rig.engine.capture { w in
+                let r = try #require(w.repair(id)), source = try #require(w.sources(of: r.parts[0], in: r).first)
+                return [try w.issue(r.parts[0], in: r, from: source, quantity: "1", serial: "", at: now)]
+            }
+        }
+        func limit(_ value: String) async throws {
+            _ = try await rig.engine.capture { w in
+                let r = try #require(w.repair(id))
+                var form = RepairForm(r)
+                form.budgetLimit = value
+                return try w.update(r, form, at: now).map { [$0] } ?? []
+            }
+        }
+        try await limit("")
+        await #expect(throws: InputError.notAuthorised) { try await issue() }
+        // Am Telefon freigegeben und ohne Verbindung eingetragen
+        try await limit("80")
+        try await issue()
+        #expect(await rig.workspace().repair(id)?.parts[0].issued == "1")
+    }
+
     @Test func stepsMaterialAndTransferCountImmediately() async throws {
         let rig = try await rig(repairJSON(status: "diagnosis", transitions: [["to": "in_repair", "issues": []]], diagnosis: "Kabel gebrochen", parts: Self.planned)), now = rig.clock.now
         await rig.server.respond { _ in throw Lost() }

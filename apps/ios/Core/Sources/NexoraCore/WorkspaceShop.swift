@@ -245,6 +245,8 @@ extension Workspace {
         try need("repair.write"); try need("stock.write")
         let r = current(repair)
         guard ["diagnosis", "parts", "in_repair"].contains(r.status) else { throw InputError.transition }
+        // Wie auf dem Server: Ohne gültige Freigabe des Kunden bleibt das Teil im Regal
+        guard r.approval.authorised else { throw r.approval.overBudget ? InputError.overBudget : InputError.notAuthorised }
         guard let amount = Quantity.normalized(quantity), let value = Quantity.decimal(amount), value <= (r.parts.first { $0.id == resolve(part.id) } ?? part).open else { throw InputError.quantity }
         let serials = part.tracking == .serial ? [try text(serial, "serial")] : []
         if part.tracking == .serial, value != 1 { throw InputError.serialCount }

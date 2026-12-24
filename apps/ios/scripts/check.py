@@ -64,10 +64,15 @@ def catalog(name):
     strings = json.loads((ROOT / "NexoraOne/Resources" / name).read_text())["strings"]
     out = {}
     for key, entry in strings.items():
-        values = {lang: entry.get("localizations", {}).get(lang, {}).get("stringUnit", {}).get("value", "") for lang in ("de", "en")}
-        check(all(values.values()), f"{name}: {key} unvollständig")
-        placeholders = [re.findall(r"%(?:lld|@)", v) for v in values.values()]
-        check(placeholders[0] == placeholders[1], f"{name}: {key} mit verschiedenen Platzhaltern")
+        values = []
+        for lang in ("de", "en"):
+            text = entry.get("localizations", {}).get(lang, {})
+            forms = text.get("variations", {}).get("plural")
+            # Mit Mehrzahl braucht jede Sprache beide Formen
+            values += [(forms.get(n) or {}).get("stringUnit", {}).get("value", "") for n in ("one", "other")] if forms else [text.get("stringUnit", {}).get("value", "")]
+        check(all(values), f"{name}: {key} unvollständig")
+        placeholders = [re.findall(r"%(?:lld|@)", v) for v in values]
+        check(all(p == placeholders[0] for p in placeholders), f"{name}: {key} mit verschiedenen Platzhaltern")
         out[key] = placeholders[0]
     return out
 

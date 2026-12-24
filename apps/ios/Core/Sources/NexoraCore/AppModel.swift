@@ -30,6 +30,8 @@ public enum Notice: Sendable, Equatable {
         case InputError.range: self = .key("error.range")
         case InputError.tooLarge: self = .key("error.tooLarge")
         case InputError.needsSync: self = .key("error.needsSync")
+        case InputError.notAuthorised: self = .key("error.notAuthorised")
+        case InputError.overBudget: self = .key("error.overBudget")
         case InputError.countChanged: self = .key("error.countChanged")
         case InputError.forbidden: self = .key("error.forbidden")
         case InputError.notFound, InputError.notLoaded: self = .key("error.notFound")
@@ -39,7 +41,7 @@ public enum Notice: Sendable, Equatable {
     /// Alle Schlüssel für die Prüfung der Übersetzungen
     public static let keys = [
         "error.server", "error.offline", "error.signedOut", "error.invalidResponse", "error.invalidServer", "error.unknownServer", "error.denied", "error.mismatch", "error.rejected", "error.foreignOperations", "error.required", "error.quantity",
-        "error.serialCount", "error.serialRepeated", "error.checklistOpen", "error.transition", "error.noTimer", "error.timerOrder", "error.range", "error.tooLarge", "error.needsSync", "error.countChanged", "error.forbidden", "error.notFound", "error.storage",
+        "error.serialCount", "error.serialRepeated", "error.checklistOpen", "error.transition", "error.noTimer", "error.timerOrder", "error.range", "error.tooLarge", "error.needsSync", "error.countChanged", "error.notAuthorised", "error.overBudget", "error.forbidden", "error.notFound", "error.storage",
     ]
 }
 

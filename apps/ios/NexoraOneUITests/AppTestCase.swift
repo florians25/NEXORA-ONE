@@ -95,8 +95,7 @@ import XCTest
 
     func write(_ text: String, into label: String, in app: XCUIApplication) {
         let field = app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (label == %@ OR placeholderValue == %@)", XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue, label, label)).firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10), label)
-        reach(field, in: app)
+        reach(field, in: app) // Felder unterhalb des Bildschirms entstehen erst beim Blättern
         focus(field)
         field.typeText(text)
     }

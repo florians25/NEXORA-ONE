@@ -6,6 +6,8 @@ public enum InputError: Error, Sendable, Equatable {
     case quantity, serialCount, serialRepeated
     case checklistOpen(Int)
     case transition
+    /// Freigabe des Kunden fehlt oder reicht nicht mehr
+    case notAuthorised, overBudget
     case timerActive, noTimer, timerOrder
     case range, tooLarge
     /// Rückgabe oder Nachweis braucht erst die Übertragung
