@@ -21,7 +21,7 @@ export interface DocumentPage { count: number; skip: number; value: FileRow[] }
 
 /** Seite zum Vorgang einer Datei; `#` steht für die Kennung. Ohne Kennung führt der Weg zur Liste. */
 const ROUTES: Record<string, string> = {
-	asset: "assets/#", contract: "contracts/#", project: "projects/#", service_order: "orders/#", ticket: "tickets/#", invoice: "finance/invoices/#", delivery: "stock/deliveries/#", purchase_order: "purchase/orders/#", supplier_invoice: "purchase/invoices/#",
+	asset: "assets/#", contract: "contracts/#", project: "projects/#", repair: "workshop/repairs/#", service_order: "orders/#", ticket: "tickets/#", invoice: "finance/invoices/#", delivery: "stock/deliveries/#", purchase_order: "purchase/orders/#", supplier_invoice: "purchase/invoices/#",
 	quote: "quotes/#", order: "sales-orders/#", einvoice_inbound: "finance/e-invoices?id=#", dunning: "finance/dunning", bank_statement: "finance/bank", payment_run: "finance/payment-runs"
 };
 export function openObject(type: string | null, id: string | null) { if (type && id && ROUTES[type]) HashChanger.getInstance().setHash(ROUTES[type].replace("#", id)); }
@@ -115,7 +115,7 @@ export async function newVersion(owner: BaseController, id: string): Promise<boo
 
 interface Section { type: string; id: string; partnerId: () => string | null }
 const sections = new WeakMap<BaseController, Section>();
-const allowed = (owner: BaseController) => owner.session().permissions.includes("document.read") && !owner.session().external;
+const allowed = (owner: BaseController) => owner.session().permissions.includes("document.read");
 
 /** Hängt den Abschnitt an eine Objektseite, `back` Abschnitte vor das Ende; geladen wird er danach mit `loadDocumentSection`. */
 export async function addDocumentSection(owner: BaseController, back = 0) {

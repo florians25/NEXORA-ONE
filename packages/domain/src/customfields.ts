@@ -3,7 +3,7 @@ import { isEmail, isWebUrl, type Issue } from "./validation.ts";
 import type { WfField, WfObject } from "./workflow.ts";
 
 // Eigene Felder je Mandant. Prüfungen sind fest vorgegeben; freie Suchmuster gibt es bewusst nicht.
-export const CUSTOM_OBJECTS = ["ticket", "partner", "asset", "order", "item", "contract"] as const;
+export const CUSTOM_OBJECTS = ["ticket", "partner", "asset", "order", "item", "contract", "project"] as const;
 export type CustomObject = (typeof CUSTOM_OBJECTS)[number];
 export const CUSTOM_TYPES = ["text", "area", "number", "boolean", "date", "select"] as const;
 export const CUSTOM_FORMATS = ["email", "url", "phone", "digits"] as const;
@@ -25,7 +25,8 @@ export function validateCustomField(x: CustomField): Issue[] {
   for (const k of ["minValue", "maxValue"] as const) if (x[k] !== null && (x.type !== "number" || !isDecimal(x[k]))) add(k, "INVALID_VALUE");
   if (!issues.length && x.minValue !== null && x.maxValue !== null && compare(x.minValue, x.maxValue) > 0) add("maxValue", "INVALID_VALUE");
   if (x.maxLength !== null && x.type !== "text" && x.type !== "area") add("maxLength", "INVALID_VALUE");
-  if (x.object === "item" && x.customerVisible) add("customerVisible", "INVALID_VALUE");
+  // Artikel sind intern; das Portal zeigt Projekte ohne eigene Felder
+  if ((x.object === "item" || x.object === "project") && x.customerVisible) add("customerVisible", "INVALID_VALUE");
   return issues;
 }
 

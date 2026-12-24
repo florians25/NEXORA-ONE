@@ -159,6 +159,10 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   BUNDLE_RESOLVE: ["Dieses Bundle enthält Lagerartikel und muss in seine Bestandteile aufgelöst werden.", "This bundle contains stocked goods and must be resolved into its components."],
   PRICE_OR_DISCOUNT: ["Bitte entweder einen Preis oder einen Rabatt angeben.", "Please enter either a price or a discount."],
   RECIPIENT_MISSING: ["Weder beim Ansprechpartner noch beim Kunden ist eine E-Mail-Adresse hinterlegt.", "Neither the contact nor the customer has an email address."],
+  PARTNER_MERGED: ["Dieser Geschäftspartner wurde mit einem anderen zusammengeführt und ist stillgelegt.", "This business partner was merged into another one and is retired."],
+  PARTNER_MERGE_BLOCKED: ["Diese Geschäftspartner lassen sich so nicht zusammenführen. Die Vorschau nennt die Gründe.", "These business partners cannot be merged as they are. The preview lists the reasons."],
+  PARTNER_MERGE_CHANGED: ["Seit der Vorschau hat sich etwas geändert. Bitte prüfen Sie die neue Vorschau.", "Something has changed since the preview. Please check the new preview."],
+  PARTNER_MERGE_ACCESS: ["Bitte entscheiden Sie für jeden Kundenzugang und bestätigen Sie, was Kunden danach sehen.", "Please decide on every customer account and confirm what customers will see afterwards."],
   PARTNER_BLOCKED: ["Dieser Geschäftspartner ist gesperrt oder archiviert.", "This business partner is blocked or archived."],
   // Rechnungen und Finanzen
   INVOICE_ISSUED: ["Festgeschriebene Belege lassen sich nicht ändern. Erstellen Sie eine Korrektur oder ein Storno.", "Issued documents cannot be changed. Create a correction or a cancellation."],
@@ -249,6 +253,8 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   SERIAL_ELSEWHERE: ["Ein Exemplar befindet sich nicht am gewählten Ort oder in einem anderen Zustand.", "A serial number is not at the selected location or is in a different state."],
   SERIAL_IN_STOCK: ["Dieses Exemplar ist bereits im Bestand.", "This serial number is already in stock."],
   SERIAL_DUPLICATE: ["Diese Seriennummer gibt es für den Artikel bereits.", "This serial number already exists for the product."],
+  ASSET_EXISTS: ["Der Kunde hat bereits ein Gerät mit dieser Seriennummer. Bitte verbinden Sie es, statt ein zweites anzulegen.", "The customer already has a device with this serial number. Please link it instead of creating a second one."],
+  ASSET_OTHER_SERIAL: ["Dieses Gerät gehört bereits zu einer anderen Seriennummer.", "This device already belongs to another serial number."],
   SERIAL_UNKNOWN: ["Diese Seriennummer ist für den Artikel nicht bekannt.", "This serial number is not known for the product."],
   SERIAL_COUNT: ["Die Zahl der Seriennummern muss der Menge entsprechen.", "The number of serial numbers must match the quantity."],
   SERIAL_REQUIRED: ["Für diesen Artikel ist eine Seriennummer oder Charge nötig.", "This product requires a serial or batch number."],
@@ -270,6 +276,8 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   // Verträge und Abrechnung
   ACCOUNT_OVERDRAWN: ["Das freie Guthaben reicht für diese Buchung nicht aus.", "The free balance is not sufficient for this entry."],
   ALLOCATION_MISMATCH: ["Die Aufteilung passt nicht zum offenen Betrag der freigegebenen Eingangsrechnung.", "The split does not match the open amount of the approved supplier invoice."],
+  ALLOCATION_STOCKED: ["Lagerware wird mit der Ausgabe aus dem Lager zu Kosten und lässt sich nicht zusätzlich aufteilen.", "Stocked goods become costs when they leave the warehouse and cannot be split in addition."],
+  ALLOCATION_DRAFT: ["Zu dieser Rechnung gibt es Entwürfe der Kostenaufteilung. Bitte verwerfen Sie diese vor der Änderung.", "There are draft cost splits for this invoice. Please discard them before changing it."],
   ALLOCATION_DEVIATES: ["Der Betrag weicht deutlich von der Vorlage ab. Bitte begründen Sie die Freigabe.", "The amount differs considerably from the template. Please give a reason for the approval."],
   NOT_RECHARGEABLE: ["Weiterberechnen ist nur für laufende Positionen nach Ist-Kosten möglich.", "Recharging is only possible for running cost-plus items."],
   CONTRACT_FINAL: ["Der Eintrag ist abgeschlossen und kann nicht mehr geändert werden.", "The entry is final and can no longer be changed."],
@@ -295,7 +303,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   CTL_SCHEDULE_SHARED: ["Der Bericht geht regelmäßig an andere Personen und muss deshalb geteilt bleiben.", "The report is sent to other people on a schedule and therefore has to stay shared."],
   PROJECT_BILLED: ["Dafür ist bereits eine Rate übergeben. Bitte nehmen Sie zuerst die Übergabe zurück.", "An instalment has already been handed over for this. Please withdraw it first."],
   ALREADY_INVOICED: ["Die Leistung steht bereits auf einer Rechnung. Bitte korrigieren Sie zuerst die Rechnung.", "The service is already on an invoice. Please correct the invoice first."],
-  REVERSE_AT_SOURCE: ["Diese Buchung nimmt ihr Ursprung zurück: Zeitfreigabe, Reservierung oder Abrechnungszeile.", "This entry is reversed at its source: time approval, reservation or billing line."],
+  REVERSE_AT_SOURCE: ["Diese Buchung nimmt ihr Ursprung zurück: Zeitfreigabe, Reservierung, Abrechnungszeile oder Zahlung.", "This entry is reversed at its source: time approval, reservation, billing line or payment."],
   PRICE_MISSING: ["Es ist noch kein Preis hinterlegt. Bitte Preis pflegen und neu berechnen.", "No price is maintained yet. Please add a price and recalculate."],
   OVERAGE_PRICE_MISSING: ["Am Konto fehlt der Stundenpreis für Mehrverbrauch.", "The account has no hourly price for overuse."],
   CONSUMER_REVIEW: ["Verbrauchervertrag: Bitte prüfen und bestätigen Sie die Hinweise.", "Consumer contract: please review and confirm the notes."],
@@ -453,6 +461,8 @@ export function toAppError(error: unknown): AppError {
     // Trigger aus 0010_sales.sql
     case "NX181": return new AppError(409, "PROJECT_CYCLE");
     // Trigger aus 0021_controlling.sql
+    // Trigger aus 0025_search_merge.sql
+    case "NX221": return new AppError(409, "PARTNER_MERGED");
     case "NX211": return new AppError(409, "CTL_PLAN_FINAL");
     case "NX182": return new AppError(409, "PROJECT_STRUCTURE");
     case "NX183": return new AppError(409, "PROJECT_TIME");

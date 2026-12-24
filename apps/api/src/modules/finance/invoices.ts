@@ -10,6 +10,7 @@ import { requirePrincipal } from "../auth.ts";
 import { enqueue } from "../communication/jobs.ts";
 import { effectiveMode, loadSettings, queueMail } from "../communication/mail.ts";
 import { linkDocuments } from "../erp.ts";
+import { syncTopUps } from "../contracts/topup.ts";
 import { nextNumber } from "../fields.ts";
 import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts";
 import { loadTenant } from "../scheduling.ts";
@@ -218,6 +219,8 @@ export async function issueInvoice(c: Client, p: Principal, id: string, config: 
     }
   }
   if (inv.kind === "cancellation") await releaseCancelled(c, inv.corrects_id!, id);
+  // Storno und Korrektur mindern bereits gutgeschriebenes Guthaben am Vertragskonto
+  await syncTopUps(c, p, [id], { day: date, document: { type: "invoice", id, label: number } });
   await postInvoiceEntry(c, p, { id, number, date, partnerId: inv.partner_id, kind: inv.kind, gross: inv.gross_total, cash: check.accounting === "cash" });
   await audit(c, p.tenantId, p.userId, "issue", "invoice", id, { number: { new: number }, hash: { new: sealHash(seal) } });
   if (config.einvoiceTools) await enqueue(c, p.tenantId, "finance.check", `finance.check:${id}`, id, {}, 3);

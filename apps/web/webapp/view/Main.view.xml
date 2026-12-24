@@ -10,13 +10,12 @@
 					<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
 				</Text>
 				<ToolbarSpacer/>
-				<SearchField id="globalSearch" width="{= ${layout>/narrow} ? '12rem' : '24rem' }" placeholder="{i18n>globalSearch}" ariaLabelledBy="searchLabel" enableSuggestions="true"
+				<SearchField id="globalSearch" width="{= ${layout>/narrow} ? '12rem' : '24rem' }" placeholder="{= ${layout>/narrow} ? ${i18n>search} : ${i18n>search.placeholder} }" ariaLabelledBy="searchLabel" enableSuggestions="true"
 					suggest=".onSuggest" search=".onSearch" suggestionItems="{path: 'search>/value', templateShareable: false}">
-					<suggestionItems><SuggestionItem key="{= ${search>ticketId} ? 'ticket/' + ${search>ticketId} : 'partner/' + ${search>partnerId} }" text="{search>title}" description="{search>subtitle}"
-						icon="{= ${search>type} === 'partner' ? 'sap-icon://building' : ${search>type} === 'ticket' ? 'sap-icon://customer-and-contacts' : ${search>type} === 'contact' ? 'sap-icon://person-placeholder' : 'sap-icon://map' }"/></suggestionItems>
+					<suggestionItems><SuggestionItem key="{parts: ['search>type', 'search>id', 'search>partnerId'], formatter: '.sf.key'}" text="{search>title}" description="{parts: ['search>type', 'search>subtitle'], formatter: '.sf.about'}" icon="{path: 'search>type', formatter: '.sf.icon'}"/></suggestionItems>
 					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow" shrinkable="true" minWidth="8rem"/></layoutData>
 				</SearchField>
-				<core:InvisibleText id="searchLabel" text="{i18n>globalSearch}"/>
+				<core:InvisibleText id="searchLabel" text="{i18n>search.label}"/>
 				<ToolbarSpacer/>
 				<Text text="{session>/tenant/name}" class="nxTenant" visible="{= !${layout>/narrow} }" wrapping="false">
 					<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
@@ -40,7 +39,7 @@
 				<tnt:NavigationList>
 					<tnt:NavigationListItem key="home" text="{i18n>home}" icon="sap-icon://home"/>
 					<tnt:NavigationListItem key="myday" text="{i18n>myday}" icon="sap-icon://person-placeholder" visible="{= !!${session>/can/time_track} }"/>
-					<tnt:NavigationListItem key="wfApprovals" text="{i18n>wf.approvals}" icon="sap-icon://workflow-tasks" visible="{= !!${session>/can/tenant_read} &amp;&amp; !${session>/external} }"/>
+					<tnt:NavigationListItem key="wfApprovals" text="{i18n>wf.approvals}" icon="sap-icon://workflow-tasks" visible="{= !!${session>/can/tenant_read} }"/>
 					<tnt:NavigationListGroup key="service" text="{i18n>nav.service}">
 						<tnt:NavigationListItem key="tickets" text="{i18n>tickets}" icon="sap-icon://customer-and-contacts" visible="{= !!${session>/can/ticket_read} }"/>
 						<tnt:NavigationListItem id="itsmNav" key="itsm" text="{i18n>itm.nav}" icon="sap-icon://process" selectable="false" expanded="false" visible="{= !!${session>/can/ticket_internal} }">
@@ -60,8 +59,8 @@
 						<tnt:NavigationListItem key="orders" text="{i18n>orders}" icon="sap-icon://wrench" visible="{= !!${session>/can/order_read} }"/>
 						<tnt:NavigationListItem key="dispatch" text="{i18n>dispatch}" icon="sap-icon://appointment-2" visible="{= !!${session>/can/order_internal} }"/>
 						<tnt:NavigationListItem key="times" text="{i18n>times}" icon="sap-icon://time-entry-request" visible="{= !!${session>/can/time_track} || !!${session>/can/time_read} }"/>
-						<tnt:NavigationListItem key="projects" text="{i18n>prj.nav}" icon="sap-icon://gantt-bars" visible="{= !!${session>/can/project_read} &amp;&amp; !${session>/external} }"/>
-						<tnt:NavigationListItem key="repairs" text="{i18n>rep.workshop}" icon="sap-icon://technical-object" visible="{= !!${session>/can/repair_read} &amp;&amp; !${session>/external} }" expanded="false">
+						<tnt:NavigationListItem key="projects" text="{i18n>prj.nav}" icon="sap-icon://gantt-bars" visible="{= !!${session>/can/project_read} }"/>
+						<tnt:NavigationListItem key="repairs" text="{i18n>rep.workshop}" icon="sap-icon://technical-object" visible="{= !!${session>/can/repair_read} }" expanded="false">
 							<tnt:NavigationListItem key="maintenance" text="{i18n>rep.maintenance}" visible="{= !!${session>/can/order_internal} }"/>
 							<tnt:NavigationListItem key="spareParts" text="{i18n>rep.spareParts}"/>
 							<tnt:NavigationListItem key="repairAnalytics" text="{i18n>rep.analytics}"/>
@@ -69,14 +68,14 @@
 					</tnt:NavigationListGroup>
 					<tnt:NavigationListGroup key="sales" text="{i18n>nav.sales}">
 						<tnt:NavigationListItem key="partners" text="{i18n>partners}" icon="sap-icon://building" visible="{= !!${session>/can/partner_read} }"/>
-						<tnt:NavigationListItem key="leads" text="{i18n>sal.leads}" icon="sap-icon://lead" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>
-						<tnt:NavigationListItem key="pipeline" text="{i18n>sal.pipeline}" icon="sap-icon://opportunity" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>
-						<tnt:NavigationListItem key="salesActivities" text="{i18n>sal.followUps}" icon="sap-icon://task" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>
-						<tnt:NavigationListItem key="quotes" text="{i18n>sal.quotes}" icon="sap-icon://sales-quote" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>
-						<tnt:NavigationListItem key="salesOrders" text="{i18n>sal.orders}" icon="sap-icon://sales-order" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>
+						<tnt:NavigationListItem key="leads" text="{i18n>sal.leads}" icon="sap-icon://lead" visible="{= !!${session>/can/sales_read} }"/>
+						<tnt:NavigationListItem key="pipeline" text="{i18n>sal.pipeline}" icon="sap-icon://opportunity" visible="{= !!${session>/can/sales_read} }"/>
+						<tnt:NavigationListItem key="salesActivities" text="{i18n>sal.followUps}" icon="sap-icon://task" visible="{= !!${session>/can/sales_read} }"/>
+						<tnt:NavigationListItem key="quotes" text="{i18n>sal.quotes}" icon="sap-icon://sales-quote" visible="{= !!${session>/can/sales_read} }"/>
+						<tnt:NavigationListItem key="salesOrders" text="{i18n>sal.orders}" icon="sap-icon://sales-order" visible="{= !!${session>/can/sales_read} }"/>
 						<tnt:NavigationListItem key="products" text="{i18n>sal.products}" icon="sap-icon://product" visible="{= !!${session>/can/product_read} }"/>
-						<tnt:NavigationListItem key="contracts" text="{i18n>con.nav}" icon="sap-icon://document-text" visible="{= !!${session>/can/contract_read} &amp;&amp; !${session>/external} }"/>
-						<tnt:NavigationListItem key="billingRuns" text="{i18n>con.runs}" icon="sap-icon://accounting-document-verification" visible="{= !!${session>/can/contract_read} &amp;&amp; !${session>/external} }"/>
+						<tnt:NavigationListItem key="contracts" text="{i18n>con.nav}" icon="sap-icon://document-text" visible="{= !!${session>/can/contract_read} }"/>
+						<tnt:NavigationListItem key="billingRuns" text="{i18n>con.runs}" icon="sap-icon://accounting-document-verification" visible="{= !!${session>/can/contract_read} }"/>
 					</tnt:NavigationListGroup>
 					<tnt:NavigationListGroup key="supply" text="{i18n>nav.supply}">
 						<tnt:NavigationListItem key="purchaseOrders" text="{i18n>pur.nav.purchasing}" icon="sap-icon://supplier" visible="{= !!${session>/can/purchase_read} }" expanded="false">
@@ -116,7 +115,7 @@
 							<tnt:NavigationListItem key="ctlReports" text="{i18n>ctl.reports}"/>
 							<tnt:NavigationListItem key="ctlMetrics" text="{i18n>ctl.definitions}"/>
 						</tnt:NavigationListItem>
-						<tnt:NavigationListItem key="documents" text="{i18n>doc.nav}" icon="sap-icon://documents" expanded="false" visible="{= !!${session>/can/document_read} &amp;&amp; !${session>/external} }">
+						<tnt:NavigationListItem key="documents" text="{i18n>doc.nav}" icon="sap-icon://documents" expanded="false" visible="{= !!${session>/can/document_read} }">
 							<tnt:NavigationListItem key="docEvidence" text="{i18n>doc.evidence}"/>
 							<tnt:NavigationListItem key="privacy" text="{i18n>doc.privacy}" visible="{= !!${session>/can/privacy_manage} }"/>
 						</tnt:NavigationListItem>
@@ -131,7 +130,7 @@
 						<tnt:NavigationListItem key="wfAssistant" text="{i18n>wf.ai}" icon="sap-icon://da" visible="{= !!${session>/can/tenant_write} }"/>
 						<tnt:NavigationListItem key="communication" text="{i18n>comm.title}" icon="sap-icon://email" visible="{= !!${session>/can/tenant_write} || !!${session>/can/ticket_write} }"/>
 						<tnt:NavigationListItem key="fieldservice" text="{i18n>fieldservice}" icon="sap-icon://settings" visible="{= !!${session>/can/schedule_write} || !!${session>/can/tenant_write} }"/>
-						<tnt:NavigationListItem key="salesSettings" text="{i18n>sal.settings}" icon="sap-icon://money-bills" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>
+						<tnt:NavigationListItem key="salesSettings" text="{i18n>sal.settings}" icon="sap-icon://money-bills" visible="{= !!${session>/can/sales_read} }"/>
 						<tnt:NavigationListItem key="security" text="{i18n>sec.title}" icon="sap-icon://shield" visible="{= !!${session>/can/security_manage} || !!${session>/can/audit_read} }"/>
 						<tnt:NavigationListItem key="audit" text="{i18n>audit}" icon="sap-icon://history" visible="{= !!${session>/can/audit_read} }"/>
 					</tnt:NavigationListGroup>

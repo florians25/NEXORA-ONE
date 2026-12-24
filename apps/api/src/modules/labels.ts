@@ -17,7 +17,8 @@ export interface Label {
   /** Adresse im QR-Code */
   target: string;
   title: string;
-  lines: string[];
+  /** Zusammengehörige Angaben teilen sich eine Zeile, wenn sie lesbar hineinpassen */
+  lines: (string | [string, string])[];
   /** Freitext, füllt den übrigen Platz */
   body?: string;
   /** Nur wenn nach dem Freitext noch Platz ist */
@@ -56,8 +57,8 @@ export async function renderLabels(labels: Label[], format: LabelFormat = "62x29
   for (const label of labels) for (let copy = 0; copy < copies; copy++) {
     doc.addPage({ size, margin: 0 });
     // Schmaler als 0,19 mm je Modul ist auf Etikettendruckern nicht mehr verlässlich lesbar; dann bleibt der QR-Code
-    const bars = code128(label.code), modules = bars?.reduce((a, b) => a + b, 0) ?? 0, module = Math.min(0.42 * MM, (width - 4 * MM) / modules), bar = bars && module >= 0.19 * MM ? 5.5 * MM * Math.min(1.6, high / 29) : 0;
-    const bottom = size[1] - margin - (bar && bar + 1.2 * MM);
+    const bars = code128(label.code), modules = bars?.reduce((a, b) => a + b, 0) ?? 0, module = Math.min(0.42 * MM, (width - 4 * MM) / modules), bar = bars && module >= 0.19 * MM ? 5 * MM * Math.min(1.6, high / 29) : 0;
+    const bottom = size[1] - margin - (bar && bar + MM);
     if (bars && bar) {
       let x = (size[0] - modules * module) / 2;
       for (const [i, n] of bars.entries()) { if (i % 2 === 0) doc.rect(x, size[1] - margin - bar, n * module, bar); x += n * module; }
@@ -79,7 +80,10 @@ export async function renderLabels(labels: Label[], format: LabelFormat = "62x29
     // Lange Nummern verkleinern statt abschneiden: das Etikett muss auch ohne Scanner lesbar sein
     line(label.number, "bold", 10 * scale, 5);
     line(label.title, "bold", 7 * scale, 6 * scale);
-    for (const text of label.lines.filter(Boolean)) line(text, "regular", 6 * scale, 5 * scale);
+    for (const part of label.lines) {
+      const parts = [part].flat().filter(Boolean), joined = parts.join(" · ");
+      for (const text of doc.font("regular").fontSize(5 * scale).widthOfString(joined) <= room ? [joined] : parts) if (text) line(text, "regular", 6 * scale, 5 * scale);
+    }
     if (label.body) {
       doc.font("regular").fontSize(6 * scale);
       const row = doc.currentLineHeight(), rows = Math.floor((bottom - y + 0.5) / row);
@@ -97,7 +101,7 @@ export async function renderLabels(labels: Label[], format: LabelFormat = "62x29
 
 const german = (day: string | null) => (day ? day.split("-").reverse().join(".") : "");
 type Row = Record<string, string | null>;
-type Build = (r: Row, provider: string) => Omit<Label, "target">;
+type Build = (r: Row, provider: [string, string]) => Omit<Label, "target">;
 /** Datenquelle und Aufbau je Art. Jede Abfrage läuft mit den Rechten des Benutzers. */
 const KINDS: Record<string, { permission: string; summary: string; route: string; sql: string; build: Build }> = {
   repairs: {
@@ -107,14 +111,14 @@ const KINDS: Record<string, { permission: string; summary: string; route: string
           FROM repair_order o JOIN business_partner b ON b.id = o.partner_id LEFT JOIN task t ON t.id = o.task_id WHERE o.id = ANY($1::uuid[]) ORDER BY o.number`,
     build: (r) => ({
       number: r.number!, code: r.number!, title: r.partner!,
-      lines: [r.device!, r.serial ? `SN ${r.serial}` : "", [r.ticket && `Ticket ${r.ticket}`, r.promised && `bis ${german(r.promised)}`].filter(Boolean).join(" · ")],
+      lines: [[r.device!, r.serial ? `SN ${r.serial}` : ""], [r.ticket ? `Ticket ${r.ticket}` : "", r.promised ? `bis ${german(r.promised)}` : ""]],
       body: r.symptom ? `Fehler: ${r.symptom}` : "", extra: [r.received ? `Annahme ${german(r.received)}` : "", r.accessories ? `Zubehör: ${r.accessories}` : "", r.model ?? "", r.place ? `Ablage: ${r.place}` : ""],
     }),
   },
   assets: {
     permission: "ci.internal", summary: "Inventaretiketten für Geräte", route: "assets",
     sql: "SELECT id, number, name, concat_ws(' ', nullif(manufacturer, ''), nullif(model, '')) AS model, serial_number AS serial, inventory_number AS inventory FROM configuration_item WHERE id = ANY($1::uuid[]) ORDER BY number",
-    build: (r, provider) => ({ number: r.number!, code: r.number!, title: r.name!, lines: [r.model ?? "", r.serial ? `SN ${r.serial}` : "", r.inventory ? `Inventar-Nr. ${r.inventory}` : "", provider] }),
+    build: (r, provider) => ({ number: r.number!, code: r.number!, title: r.name!, lines: [[r.model ?? "", r.serial ? `SN ${r.serial}` : ""], r.inventory ? `Inventar-Nr. ${r.inventory}` : "", provider] }),
   },
   serials: {
     permission: "stock.read", summary: "Etiketten für Exemplare mit Seriennummer", route: "stock/serials",
@@ -131,7 +135,7 @@ const KINDS: Record<string, { permission: string; summary: string; route: string
 async function build(c: Client, p: Principal, kind: (typeof KINDS)[string], ids: string[], origin: string): Promise<Label[]> {
   const { rows } = await c.query(kind.sql, [ids]);
   if (!rows.length) throw new AppError(404, "NOT_FOUND");
-  const tenant = await paperTenant(c, p), provider = ["Service", tenant.name, tenant.phone].filter(Boolean).join(" · ").replace(" · ", ": ");
+  const tenant = await paperTenant(c, p), provider: [string, string] = [`Service: ${tenant.name}`, tenant.phone];
   return rows.map((r) => ({ ...kind.build(r, provider), target: `${origin}/#/${kind.route}/${r.id}` }));
 }
 

@@ -1,3 +1,4 @@
+import { refreshSla } from "./sla.ts";
 import type { FastifyInstance } from "fastify";
 import { CI_GONE, containsSecret, validateCi } from "@nexora/domain";
 import { elevated, type Client, type Database } from "../db.ts";
@@ -142,6 +143,8 @@ export const cmdb: Model = {
       if (!issues.length) next.PartnerID = await partnerOf(c, next.CiID);
       return issues;
     },
+    // Ein Gerätevertrag kann andere Fristen zusagen
+    after: (c, p, _id, next) => refreshSla(c, p, next.TicketID as string),
   },
 };
 

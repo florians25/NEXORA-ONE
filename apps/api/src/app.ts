@@ -39,6 +39,8 @@ import { viewsPlugin } from "./modules/views.ts";
 import { supplyPlugin } from "./modules/supply/index.ts";
 import { timePlugin } from "./modules/time.ts";
 import { workflowPlugin } from "./modules/workflow/index.ts";
+import { partnerMergePlugin } from "./modules/partners/merge.ts";
+import { searchPlugin } from "./modules/search.ts";
 import { workspacePlugin } from "./modules/workspace.ts";
 import { odataPlugin } from "./odata/plugin.ts";
 import { buildInfo } from "./version.ts";
@@ -107,6 +109,8 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(adminPlugin, { db, config });
   await app.register(securityPlugin, { db, config });
   await app.register(workspacePlugin, { db });
+  await app.register(searchPlugin, { db });
+  await app.register(partnerMergePlugin, { db, model });
   await app.register(cockpitPlugin, { db });
   await app.register(viewsPlugin, { db });
   await app.register(serviceDeskPlugin, { db });

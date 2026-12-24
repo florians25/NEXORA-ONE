@@ -56,17 +56,11 @@ export default class TicketItsm {
 	async load(ticketId: string) {
 		const changed = ticketId !== this.ticketId;
 		this.ticketId = ticketId;
-		const team = this.can("ticket.internal");
-		if (!team && !this.view.session().external) return;
+		if (!this.can("ticket.internal")) return;
 		if (changed) this.model.setData({});
 		try {
-			if (team) await this.loadTeam(ticketId);
-			else {
-				const data = await request<{ possible: boolean; rating: { score: number; comment: string } | null }>("GET", `/api/v1/portal/tickets/${ticketId}/rating`);
-				if (ticketId !== this.ticketId) return;
-				this.model.setData({ ...data, score: data.rating?.score ?? 0, comment: "" });
-			}
-			await (this.content ??= this.create(team));
+			await this.loadTeam(ticketId);
+			await (this.content ??= this.create());
 		} catch (e) { if (!(e instanceof ApiError && e.status === 404)) this.view.showError(e); }
 	}
 	private async loadTeam(ticketId: string) {
@@ -99,7 +93,7 @@ export default class TicketItsm {
 		});
 	}
 	/** Eigene Karten vor den Nachbarn einfügen, ohne deren Reihenfolge zu kennen */
-	private async create(team: boolean) {
+	private async create() {
 		const view = this.view.getView()!, main = this.view.byId("main") as VBox, side = this.view.byId("side") as VBox;
 		const fragment = async (name: string) => {
 			const content = await Fragment.load({ id: view.getId(), name: `nexora.web.fragment.${name}`, controller: this }) as Control;
@@ -107,7 +101,6 @@ export default class TicketItsm {
 			return content;
 		};
 		const at = main.indexOfItem(this.view.byId("composer") as Control);
-		if (!team) { main.insertItem(await fragment("TicketRating"), at); return; }
 		main.insertItem(await fragment("TicketItsmMain"), at + 1);
 		side.insertItem(await fragment("TicketItsmSide"), 2);
 		if (this.can("ticket.write")) (this.view.byId("send")!.getParent() as HBox).insertItem(new Button(view.createId("itmReply"), { text: this.text("itm.replyTemplates"), icon: "sap-icon://text-align-justified", type: "Transparent", ariaHasPopup: "Menu", press: (event) => void this.onReplyTemplates(event.getSource()) }), 1);
@@ -263,10 +256,5 @@ export default class TicketItsm {
 			save: async (v) => { ({ id } = await request<{ id: string }>("POST", `${I}/majors`, { title: v.title, description: v.description, managerId: v.managerId, startedAt: toInstant(v.startedAt), ticketIds: [this.ticketId] })); }
 		})) this.go("major", id);
 	}
-
-	// ── Bewertung durch den Kunden ──
-	onRate() {
-		const { score, comment } = this.model.getData() as { score: number; comment: string };
-		void this.act(() => request("POST", `/api/v1/portal/tickets/${this.ticketId}/rating`, { score, comment }));
-	}
 }
+

@@ -25,6 +25,7 @@ afterAll(() => sys?.stop());
 afterEach(async () => { expect((await sys.owner.query("SELECT * FROM stock_reconciliation")).rows).toEqual([]); });
 
 let count = 0;
+interface Row { id: string; number: string; matchId?: string | null; ciId?: string | null; ciNumber?: string }
 const product = async (tracking = "none", more: Record<string, unknown> = {}) => {
   const row = { tenant_id: tenant, number: `T-${++count}`, kind: "goods", name: `Testartikel ${count}`, unit: "Stück", stocked: true, tracking, sales_price: "150.00", purchase_price: "80", ...more };
   const keys = Object.keys(row);
@@ -113,6 +114,39 @@ describe("Abnahmefall 13.3: fünf Geräte mit Seriennummer", () => {
     const label = await nord.raw("GET", `${R}/labels/serials?ids=${value[0].ID}`);
     expect(label.rawPayload.subarray(0, 5).toString()).toBe("%PDF-");
     expect((await ok(nord.get(`${R}/stock/find?code=sn-1`), 200)).value.map((x: { type: string }) => x.type).sort()).toEqual(["asset", "serial"]);
+  });
+  test("aus der Lieferung: vorhandenes Gerät verbinden, keines doppelt, Verweise in beide Richtungen", async () => {
+    const p = await product("serial"), so = await sale(bakery, [{ product: p, quantity: "3" }]), serials3 = ["VB-1", "VB-2", "VB-3"];
+    await ok(opening(p, "3", { serials: serials3, unitCost: "50" }));
+    const d = await ok(nord.call("POST", `${R}/deliveries`, { salesDocumentId: so.doc, items: [{ salesItemId: so.items[0], quantity: "3", locationId: main, serials: serials3 }] }));
+    expect((await nord.get(`${R}/deliveries/${d.id}/assets`)).status).toBe(404); // Entwurf
+    await ok(act(nord, `deliveries/${d.id}/post`), 200);
+    const known = (await ok(nord.call("POST", `${O}/ConfigurationItems`, { PartnerID: bakery, Name: "Kasse 1", Type: "workstation", SerialNumber: "vb-1" }))).ID;
+    const other = (await ok(nord.call("POST", `${O}/ConfigurationItems`, { PartnerID: bakery, Name: "Kasse 9", Type: "workstation", SerialNumber: "XX-9" }))).ID;
+    expect((await tech.get(`${R}/deliveries/${d.id}/assets`)).status).toBe(200);
+    for (const who of [books, mara]) expect((await who.get(`${R}/deliveries/${d.id}/assets`)).status).toBe(403);
+    expect((await sued.get(`${R}/deliveries/${d.id}/assets`)).status).toBe(404);
+    const { serials, devices } = await ok(nord.get(`${R}/deliveries/${d.id}/assets`), 200);
+    expect(serials.map((s: Row) => [s.number, s.matchId])).toEqual([["VB-1", known], ["VB-2", null], ["VB-3", null]]);
+    expect(devices.map((x: Row) => x.id)).not.toContain(other);
+    const [first, second, third] = serials, send = (items: object[]) => nord.call("POST", `${R}/deliveries/${d.id}/assets`, { items });
+    // Alles oder nichts: das zweite Exemplar würde doppelt angelegt
+    expect(await code(send([{ serialId: second.id }, { serialId: first.id }]))).toEqual([409, "ASSET_EXISTS"]);
+    expect(await code(send([{ serialId: second.id, ciId: other }]))).toEqual([409, "ASSET_OTHER_SERIAL"]);
+    expect(await code(send([{ serialId: second.id, ciId: known }]))).toEqual([409, "ASSET_OTHER_SERIAL"]);
+    expect((await ok(nord.get(`${R}/deliveries/${d.id}/assets`), 200)).serials).toHaveLength(3);
+    const made = await ok(send([{ serialId: first.id, ciId: known }, { serialId: second.id, name: "Kasse 2", type: "workstation" }]));
+    expect(made.value[0].id).toBe(known);
+    expect(await code(send([{ serialId: second.id }]))).toEqual([409, "DUPLICATE"]);
+    expect((await ok(nord.get(`${R}/deliveries/${d.id}/assets`), 200)).serials.map((s: Row) => s.id)).toEqual([third.id]);
+    // gleichzeitige Übernahme ergibt ein Gerät
+    const twice = await Promise.all([1, 2].map(() => nord.call("POST", `${R}/stock/serials/${third.id}/asset`, {})));
+    expect(twice.map((x) => x.status).sort()).toEqual([201, 409]);
+    const view = await ok(nord.get(`${R}/deliveries/${d.id}`), 200);
+    expect(view.items[0].serials.map((s: Row) => [s.ciId === known, Boolean(s.ciNumber)])).toEqual([[true, true], [false, true], [false, true]]);
+    expect((await ok(nord.get(`${R}/stock/assets/${known}/origin`), 200)).value).toMatchObject([{ id: first.id, number: "VB-1", documentType: "delivery", documentId: d.id, documentNumber: view.number, endedAt: null }]);
+    expect((await mara.get(`${R}/stock/assets/${known}/origin`)).status).toBe(403);
+    expect((await ok(sued.get(`${R}/stock/assets/${known}/origin`), 200)).value).toEqual([]);
   });
   test("Seriennummern sind je Artikel eindeutig und nicht änderbar", async () => {
     const again = await placeOrder([{ productId: item, quantity: "2" }]);

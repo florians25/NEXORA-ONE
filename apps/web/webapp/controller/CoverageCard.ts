@@ -23,8 +23,7 @@ export default class CoverageCard {
 	getOwnerComponent() { return this.owner.getOwnerComponent(); }
 
 	async load(kind: "orderId" | "ticketId", id: string) {
-		const session = this.owner.session();
-		if (session.external || !session.permissions.includes("contract.read")) return;
+		if (!this.owner.session().permissions.includes("contract.read")) return;
 		this.current = id;
 		try {
 			const c = await request<Coverage>("GET", `/api/v1/contracts/coverage?${kind}=${id}`);

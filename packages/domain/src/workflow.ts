@@ -1,3 +1,4 @@
+import { PROJECT_BILLING_TYPES, PROJECT_STATUSES } from "./projects.ts";
 import { CI_STATUSES, CI_TYPES } from "./cmdb.ts";
 import { compare, isDecimal } from "./money.ts";
 import { ORDER_STATUSES, ORDER_TYPES } from "./orders.ts";
@@ -19,7 +20,7 @@ export interface WfField {
   ref?: "user" | "category" | "queue" | "partner";
   nullable?: boolean;
 }
-export const WF_OBJECTS = ["ticket", "order", "contract", "quote", "purchase_order", "supplier_invoice", "asset", "partner"] as const;
+export const WF_OBJECTS = ["ticket", "order", "contract", "quote", "purchase_order", "supplier_invoice", "asset", "partner", "project"] as const;
 export type WfObject = (typeof WF_OBJECTS)[number];
 export interface WfObjectDef {
   label: Label;
@@ -41,6 +42,9 @@ const TEXTS: Record<string, Label> = {
   network: ["Netzwerk", "Network"], printer: ["Drucker", "Printer"], mobile: ["Mobilgerät", "Mobile device"], cloud_service: ["Cloud-Dienst", "Cloud service"], domain: ["Domain", "Domain"], certificate: ["Zertifikat", "Certificate"], software: ["Software", "Software"], service: ["Dienst", "Service"], other: ["Sonstiges", "Other"],
   managed_services: ["Managed Services", "Managed services"], support: ["Support", "Support"], hosting: ["Hosting", "Hosting"], cloud_license: ["Cloud-Lizenzen", "Cloud licences"], backup: ["Datensicherung", "Backup"], device_rental: ["Gerätemiete", "Device rental"], retainer: ["Pauschale", "Retainer"], hour_quota: ["Stundenkontingent", "Hour quota"], sla: ["SLA", "SLA"],
 };
+/** Eigene Bezeichnungen, wo ein Schlüssel an anderer Stelle schon belegt ist */
+const PROJECT_TEXTS: Record<string, Label> = { completed: ["Abgeschlossen", "Completed"], cancelled: ["Abgebrochen", "Cancelled"], fixed: ["Festpreis", "Fixed price"], time_material: ["Nach Aufwand", "Time and material"], internal: ["Intern", "Internal"], green: ["Grün", "Green"], yellow: ["Gelb", "Yellow"], red: ["Rot", "Red"] };
+const projectOpts = (keys: readonly string[]) => keys.map((k) => [k, ...(PROJECT_TEXTS[k] ?? TEXTS[k] ?? [k, k])] as const);
 const opts = (keys: readonly string[]) => keys.map((k) => [k, ...(TEXTS[k] ?? [k, k])] as const);
 const LEVELS: WfField["options"] = [["1", "Hoch", "High"], ["2", "Mittel", "Medium"], ["3", "Niedrig", "Low"]];
 const PRIORITIES: WfField["options"] = [["1", "Kritisch", "Critical"], ["2", "Hoch", "High"], ["3", "Mittel", "Medium"], ["4", "Niedrig", "Low"]];
@@ -99,6 +103,13 @@ export const WF_CATALOG: Record<WfObject, WfObjectDef> = {
     label: ["Geschäftspartner", "Business partner"], read: "partner.internal", route: "partner",
     fields: [NUMBER, TITLE, f("status", "enum", "Status", "Status", { options: opts(["active", "blocked", "archived"]) }), f("customer", "boolean", "Ist Kunde", "Is customer", internal), f("supplier", "boolean", "Ist Lieferant", "Is supplier", internal), f("prospect", "boolean", "Ist Interessent", "Is prospect", internal), CREATED],
     events: [{ key: "partner.created", label: ["Partner angelegt", "Partner created"] }, { key: "partner.status", label: ["Partnerstatus geändert", "Partner status changed"] }],
+  },
+  project: {
+    label: ["Projekt", "Project"], read: "project.read", route: "project",
+    fields: [NUMBER, TITLE, f("description", "text", "Beschreibung", "Description"), { ...PARTNER, nullable: true }, f("type", "enum", "Abrechnung", "Billing", { options: projectOpts(PROJECT_BILLING_TYPES) }), f("status", "enum", "Status", "Status", { options: projectOpts(PROJECT_STATUSES) }),
+      f("health", "enum", "Ampel", "Health", { options: projectOpts(["green", "yellow", "red"]), ...internal }), f("progress", "number", "Fortschritt in %", "Progress in %"), f("assignee", "ref", "Leitung", "Lead", person), f("startDate", "date", "Beginn", "Start"),
+      f("dueDate", "date", "Zugesagtes Ende", "Promised end", { nullable: true }), f("plannedEnd", "date", "Errechnetes Ende", "Calculated end", { nullable: true, ...internal }), CREATED],
+    events: [{ key: "project.created", label: ["Projekt angelegt", "Project created"] }, { key: "project.status", label: ["Projektstatus geändert", "Project status changed"] }],
   },
 };
 export const WF_EVENTS = WF_OBJECTS.flatMap((object) => WF_CATALOG[object].events.map((e) => ({ ...e, object })));
@@ -170,7 +181,7 @@ export interface WfDefinition { object: WfObject; trigger: WfTrigger; condition:
 export const WF_ACTIONS: Record<Exclude<WfStepKind, "branch" | "wait" | "end">, { objects: readonly WfObject[]; permission: string | ((object: WfObject) => string) }> = {
   approval: { objects: WF_OBJECTS, permission: "workflow.write" },
   task: { objects: WF_OBJECTS, permission: (o) => (o === "ticket" ? "ticket.write" : "sales.write") },
-  ticket: { objects: ["order", "contract", "quote", "asset", "partner", "ticket"], permission: "ticket.write" },
+  ticket: { objects: ["order", "contract", "quote", "asset", "partner", "ticket", "project"], permission: "ticket.write" },
   update: { objects: ["ticket"], permission: "ticket.write" },
   note: { objects: ["ticket"], permission: "ticket.write" },
   notify: { objects: WF_OBJECTS, permission: "workflow.write" },

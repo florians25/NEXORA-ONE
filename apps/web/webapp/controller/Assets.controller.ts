@@ -42,15 +42,14 @@ export default class Assets extends AssetBase {
 		this.setJson("ui", { selected: false });
 		this.setJson("o", {});
 		const options = (prefix: string, keys: string[]) => [{ key: "all", text: this.text("status.all") }, ...keys.map((key) => ({ key, text: this.text(prefix + key) }))];
-		const internal = !this.session().external;
 		this.list = new ListSupport(this, {
 			list: "assets", route: "assets", bar: "bar", table: "table", toolbar: "toolbar",
 			fields: [
 				{ key: "q", label: "search", kind: "search" },
-				...(internal ? [{ key: "partner", label: "partner", kind: "partner" as const, filter: ([v]: string[]) => (v ? this.scope(v) : undefined) }] : []),
+				{ key: "partner", label: "partner", kind: "partner" as const, filter: ([v]: string[]) => (v ? this.scope(v) : undefined) },
 				{ key: "type", label: "assetType", kind: "select", initial: "all", path: "Type", options: options("ciType.", TYPES) },
 				{ key: "status", label: "status", kind: "select", initial: "all", filter: ([v]) => (v === "all" ? undefined : v === "present" ? new Filter("Present", FilterOperator.EQ, true) : new Filter("Status", FilterOperator.EQ, v)), options: [...options("status.", ["present", ...STATUSES])] },
-				...(internal ? [{ key: "gap", label: "inv.gap", kind: "select" as const, initial: "all", filter: ([v]: string[]) => this.gap(v), options: options("inv.gap.", GAPS) }] : []),
+				{ key: "gap", label: "inv.gap", kind: "select" as const, initial: "all", filter: ([v]: string[]) => this.gap(v), options: options("inv.gap.", GAPS) },
 				{ key: "expiring", label: "expiringSoon", kind: "check", filter: ([v]) => (v === "1" ? this.expiring() : undefined) }
 			],
 			sorts: [
@@ -63,7 +62,7 @@ export default class Assets extends AssetBase {
 			groups: [
 				{ key: "type", label: "assetType", path: "Type", text: (r) => this.formatter.ciType.call(this, r.getProperty("Type") as string) },
 				{ key: "status", label: "status", path: "Status", text: (r) => this.formatter.status.call(this, r.getProperty("Status") as string) },
-				...(internal ? [{ key: "partner", label: "partner", path: "Partner/Name", text: (r: { getProperty(path: string): unknown }) => r.getProperty("Partner/Name") as string }] : [])
+				{ key: "partner", label: "partner", path: "Partner/Name", text: (r) => r.getProperty("Partner/Name") as string }
 			]
 		});
 	}
@@ -88,7 +87,7 @@ export default class Assets extends AssetBase {
 
 	// ── Übersicht des Kunden ──
 	private async loadOverview({ partner, site, room, months }: State) {
-		if (!partner || this.session().external || !this.session().permissions.includes("ci.internal")) { this.json("o").setData({}); this.loaded = ""; return; }
+		if (!partner || !this.session().permissions.includes("ci.internal")) { this.json("o").setData({}); this.loaded = ""; return; }
 		const query = new URLSearchParams({ partnerId: partner, ...(site ? { siteId: site } : {}), until: this.until() }).toString();
 		try {
 			const o = await request<Overview>("GET", `${INV}/overview?${query}`);

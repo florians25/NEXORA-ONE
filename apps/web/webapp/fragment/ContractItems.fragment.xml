@@ -7,7 +7,7 @@
 				<Column importance="Medium" width="13rem"><Text text="{i18n>con.billingRule}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>con.validity}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="3.5rem" hAlign="End" visible="{= !!${c>/mayWrite} }"><core:InvisibleText text="{i18n>con.actions}"/></Column>
 			</columns>
 			<items><ColumnListItem vAlign="Middle">
-				<ObjectIdentifier title="{c>name}" text="{c>description}"/>
+				<VBox renderType="Bare"><ObjectIdentifier title="{c>name}" text="{c>description}"/><Link text="{i18n>sal.product} {c>productNumber}" press=".onOpenProduct" visible="{= !!${c>productNumber} &amp;&amp; !!${c>/mayProduct} }"/></VBox>
 				<VBox renderType="Bare" alignItems="End"><Text text="{path: 'c>quantity', formatter: '.cf.quantity'} {c>unit}" textAlign="End"/><Text class="nxMuted" textAlign="End" text="{parts: ['c>minQuantity', 'c>discountPercent'], formatter: '.cf.quantityNote'}" visible="{= ${c>minQuantity} > 0 || ${c>discountPercent} > 0 }"/></VBox>
 				<Text textAlign="End" text="{parts: ['c>unitPrice', 'c>priceModel', 'c>markupPercent'], formatter: '.cf.price'}"/>
 				<VBox renderType="Bare"><Text text="{parts: ['c>intervalMonths', 'c>timing', 'c>proration'], formatter: '.cf.billing'}"/><Text class="nxMuted" text="{i18n>con.fromAccount}: {c>accountName}" visible="{= !!${c>accountName} }"/></VBox>

@@ -129,6 +129,56 @@ describe("Kennzahlen", () => {
   });
 });
 
+describe("Eingangsrechnung und Kostenaufteilung", () => {
+  const facts = async (invoiceId: string) => (await sys.db.asPrincipal(p, (c) => c.query("SELECT measure, amount::text, partner_id, project_id FROM ctl_fact WHERE doc_type = 'supplier_invoice' AND doc_id = $1 ORDER BY ctl_fact.amount", [invoiceId]))).rows;
+  const post = (url: string, body: object = {}, who = owner, headers: Record<string, string> = any) => who.call("POST", `${R}/${url}`, body, headers);
+  const view = (id: string, who = owner) => ok(who.get(`${R}/supplier-invoices/${id}`));
+  const line = (name: string, netAmount: string, more: object = {}) => ({ name, quantity: "1", unitPrice: netAmount, netAmount, taxRate: "19", ...more });
+  const body = (number: string, stocked: string) => ({ supplierId: hoster, supplierNumber: number, invoiceDate: ago(3), receivedOn: ago(2), netTotal: "350.00", taxTotal: "66.50", grossTotal: "416.50",
+    items: [line("Rechenzentrum", "100.00"), line("Beratung", "200.00"), line("Ware", "50.00", { category: "goods", productId: stocked })] });
+
+  test("Entwurf an der Rechnung, Freigabe beider, Rest zählt weiter, Lagerware nie, Rücknahme", async () => {
+    const stocked = (await sys.owner.query("SELECT id FROM product WHERE stocked AND tenant_id = $1 LIMIT 1", [p.tenantId])).rows[0].id as string;
+    const { id } = await ok(post("supplier-invoices", body("AUFTEILUNG-1", stocked)), 201);
+    const [host, advice, goods] = (await view(id)).costs as any[];
+    expect([host.state, advice.state, goods.state]).toEqual(["none", "none", "stock"]);
+    const split = (itemId: string, amount?: string, who = owner) => post("cost-allocations", { itemId, method: "count", basis: "Nutzung", lines: [{ partnerId: bakery }], ...(amount ? { amount } : {}) }, who);
+    expect((await split(goods.itemId)).body.error.code).toBe("ALLOCATION_STOCKED");
+    expect((await split(host.itemId, undefined, tech)).status).toBe(403);
+    expect((await tech.get(`${R}/supplier-invoices/${id}`)).status).toBe(403);
+    expect((await sued.get(`${R}/supplier-invoices/${id}`)).status).toBe(404);
+    const draft = await ok(split(host.itemId, "60.00"), 201);
+    const before = await view(id);
+    expect(before.costs[0]).toMatchObject({ state: "draft", cost: "100.00", allocated: "0.00", drafted: "60.00", open: "100.00", drafts: [{ id: draft.id, total: "60.00" }] });
+    // Entwürfe blockieren eine Änderung der Rechnung und gelten nicht vor ihrer Freigabe
+    expect((await owner.call("PUT", `${R}/supplier-invoices/${id}`, body("AUFTEILUNG-1", stocked), any)).body.error.code).toBe("ALLOCATION_DRAFT");
+    expect((await post(`cost-allocations/${draft.id}/approve`)).body.error.code).toBe("ALLOCATION_MISMATCH");
+    expect(await facts(id)).toEqual([]);
+    await ok(post(`supplier-invoices/${id}/approve`, { note: "geprüft" }));
+    expect(await facts(id)).toMatchObject([{ measure: "overhead", amount: "100.00" }, { measure: "overhead", amount: "200.00" }]);
+    await ok(post(`cost-allocations/${draft.id}/approve`, {}, owner, tag(before.costs[0].drafts[0].version)), 204);
+    expect((await view(id)).costs[0]).toMatchObject({ state: "partial", allocated: "60.00", open: "40.00", drafts: [] });
+    expect(await facts(id)).toMatchObject([{ measure: "overhead", amount: "40.00" }, { measure: "external", amount: "60.00", partner_id: bakery }, { measure: "overhead", amount: "200.00" }]);
+    const rest = await ok(split(host.itemId), 201);
+    await ok(post(`cost-allocations/${rest.id}/approve`), 204);
+    expect((await view(id)).costs[0].state).toBe("done");
+    expect(await facts(id)).toMatchObject([{ measure: "external", amount: "40.00" }, { measure: "external", amount: "60.00" }, { measure: "overhead", amount: "200.00" }]);
+    await ok(post(`cost-allocations/${rest.id}/reverse`, { reason: "Falscher Kunde" }), 204);
+    expect(await facts(id)).toMatchObject([{ amount: "40.00", measure: "overhead" }, { amount: "60.00" }, { amount: "200.00" }]);
+    const list = (await ok(owner.get(`${R}/cost-allocations/items?q=AUFTEILUNG-1`))).value as any[];
+    expect(list.map((x) => x.name).sort()).toEqual(["Beratung", "Rechenzentrum"]);
+    await clean();
+  });
+  test("Zurückweisen verwirft die Entwürfe", async () => {
+    const stocked = (await sys.owner.query("SELECT id FROM product WHERE stocked AND tenant_id = $1 LIMIT 1", [p.tenantId])).rows[0].id as string;
+    const { id } = await ok(post("supplier-invoices", body("AUFTEILUNG-2", stocked)), 201), item = (await view(id)).costs[0].itemId;
+    const draft = await ok(post("cost-allocations", { itemId: item, method: "count", basis: "Nutzung", lines: [{ partnerId: bakery }] }), 201);
+    await ok(post(`supplier-invoices/${id}/reject`, { note: "Nicht bestellt" }));
+    expect((await view(id)).costs).toEqual([]);
+    expect((await sys.owner.query("SELECT 1 FROM cost_allocation WHERE id = $1", [draft.id])).rowCount).toBe(0);
+  });
+});
+
 describe("Rechte", () => {
   test("Kunden, Technik und Vertrieb sehen nichts; Fremdmandant sieht nur Eigenes", async () => {
     const urls = [`cockpit?${wide}`, `lines?${wide}&metric=revenue`, `utilisation?${wide}`, "recurring", "cashflow", "unbilled", `reconciliation?${wide}`, "options", "plans", "reports", "catalog", "recipients", "monthly.pdf?month=2026-01", `entities/partner/${bakery}?${wide}`];

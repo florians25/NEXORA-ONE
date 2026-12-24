@@ -107,15 +107,18 @@ export default abstract class ContractBase extends OrderBase {
 		if (internal && !(await this.run(async () => { suppliers = await this.suppliers(); }))) return false;
 		const accounts = contract.accounts.filter((a) => a.unit === "money").map((a) => ({ key: a.id, text: a.name }));
 		const agreed = "${r>/priceModel} === 'agreed'";
+		const products = this.may("product.read");
+		let chosen = item?.productId ?? "", unitCode = item?.unitCode;
 		return this.done(await openRecord(this, {
 			title: this.text(item ? "con.item.edit" : contract.draft ? "con.item.add" : "con.item.addon"),
 			data: {
 				name: item?.name ?? "", description: item?.description ?? "", priceModel: item?.priceModel ?? "agreed", quantity: input(item?.quantity ?? "1"), unit: item?.unit ?? "Stück", unitPrice: input(item?.unitPrice), discountPercent: input(item?.discountPercent ?? "0"),
 				minQuantity: input(item?.minQuantity ?? "0"), markupPercent: input(item?.markupPercent ?? "0"), intervalMonths: String(item?.intervalMonths ?? 1), timing: item?.timing ?? "advance", proration: item?.proration ?? "", alignment: item?.alignment ?? "calendar",
 				taxClass: item?.taxClass ?? "standard", settlement: item?.settlement ?? "invoice", accountId: item?.accountId ?? accounts[0]?.key ?? "", validFrom: item?.validFrom ?? (contract.draft ? contract.start : berlinDay()), validTo: item?.validTo ?? "",
-				plannedCost: input(item?.plannedCost), supplierId: item?.supplierId ?? "", reason: "", addon: !contract.draft
+				plannedCost: input(item?.plannedCost), supplierId: item?.supplierId ?? "", reason: "", addon: !contract.draft, productId: item?.productId ?? "", productName: item?.productName ?? ""
 			},
 			fields: [
+				...(products ? [{ name: "productId", label: "sal.product", type: "product" as const, hint: "con.item.productHint" }] : []),
 				{ name: "name", label: "con.item", required: true }, { name: "description", label: "con.description", type: "area", maxLength: 4000 },
 				{ name: "priceModel", label: "con.priceModel", type: "select", options: this.options("con.priceModel.", ["agreed", "cost_plus"]) },
 				{ name: "quantity", label: "con.quantity", type: "number", required: true, visible: agreed }, { name: "unit", label: "con.unit", required: true, maxLength: 20 },
@@ -132,12 +135,25 @@ export default abstract class ContractBase extends OrderBase {
 				...(internal ? [{ name: "plannedCost", label: "con.plannedCost", type: "number" as const }, { name: "supplierId", label: "con.supplier", type: "select" as const, options: suppliers }] : []),
 				{ name: "reason", label: "con.reason", type: "area", visible: "!!${r>/addon}" }
 			],
+			// Der Artikel schlägt Angaben und Preis vor; alles bleibt änderbar
+			changed: async (name, model) => {
+				if (name !== "productId") return;
+				const id = String(model.getProperty("/productId") ?? "");
+				if (!id) { chosen = ""; model.setProperty("/productName", ""); return; }
+				if (id === chosen) return;
+				chosen = id;
+				const query = new URLSearchParams({ day: String(model.getProperty("/validFrom") || berlinDay()), ...(/^\d+(\.\d{1,3})?$/.test(decimal(model.getProperty("/quantity"))) ? { quantity: decimal(model.getProperty("/quantity")) } : {}) });
+				const x = await request<{ name: string; description: string; unit: string; unitCode: string; taxClass: string; unitPrice: string; discountPercent: string }>("GET", `${R}/contracts/${contract.id}/products/${id}?${query.toString()}`);
+				if (chosen !== id) return;
+				unitCode = x.unitCode;
+				for (const [field, value] of Object.entries({ name: x.name, description: x.description, unit: x.unit, taxClass: x.taxClass, unitPrice: input(x.unitPrice), discountPercent: input(x.discountPercent) })) model.setProperty(`/${field}`, value);
+			},
 			save: (v) => {
 				const fixed = v.priceModel === "agreed";
 				this.require(v, "name", "proration", ...(fixed ? ["quantity", "unitPrice"] : ["markupPercent"]));
 				const body = {
 					name: v.name, description: v.description, priceModel: v.priceModel, unit: v.unit, intervalMonths: integer(v.intervalMonths), timing: v.timing, proration: v.proration, alignment: v.alignment, taxClass: v.taxClass, settlement: v.settlement,
-					accountId: v.settlement === "account" ? v.accountId : null, validFrom: v.validFrom, validTo: v.validTo || null, ...(item ? { productId: item.productId, costCenterId: item.costCenterId, unitCode: item.unitCode } : {}),
+					accountId: v.settlement === "account" ? v.accountId : null, validFrom: v.validFrom, validTo: v.validTo || null, productId: products ? v.productId || null : item?.productId ?? null, ...(item ? { costCenterId: item.costCenterId } : {}), ...(unitCode ? { unitCode } : {}),
 					...(fixed ? { quantity: decimal(v.quantity), unitPrice: decimal(v.unitPrice), discountPercent: decimal(v.discountPercent) || "0", minQuantity: decimal(v.minQuantity) || "0" } : { markupPercent: decimal(v.markupPercent) }),
 					...(internal ? { plannedCost: decimal(v.plannedCost) || null, supplierId: v.supplierId || null } : {}), ...(contract.draft ? {} : { reason: v.reason })
 				};

@@ -1,5 +1,5 @@
 import { createPrivateKey } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { ApnsConfig } from "./modules/mobile/apns.ts";
 
@@ -69,12 +69,12 @@ export function loadStorage(env: NodeJS.ProcessEnv = process.env): StorageConfig
   };
 }
 
-/** Mitteilungen an die App: alle vier Angaben oder keine. Der Schlüssel (.p8) bleibt eine Datei und steht nie in einer Variablen. */
+/** Mitteilungen an die App: alle vier Angaben oder keine. Der Schlüssel (.p8) kommt als Datei oder, für Docker, base64-kodiert aus infra/.env. */
 function loadApns(env: NodeJS.ProcessEnv): ApnsConfig | undefined {
-  if (!env.APNS_KEY_FILE) return undefined;
+  if (!env.APNS_KEY && !env.APNS_KEY_FILE) return undefined;
   const required = requiredFrom(env);
-  const key = createPrivateKey(readFileSync(resolve(REPO_ROOT, env.APNS_KEY_FILE)));
-  if (key.asymmetricKeyType !== "ec" || key.asymmetricKeyDetails?.namedCurve !== "prime256v1") throw new Error("APNS_KEY_FILE muss der Schlüssel (.p8) aus dem Apple-Entwicklerkonto sein");
+  const key = createPrivateKey(env.APNS_KEY ? Buffer.from(env.APNS_KEY, "base64") : readFileSync(resolve(REPO_ROOT, env.APNS_KEY_FILE!)));
+  if (key.asymmetricKeyType !== "ec" || key.asymmetricKeyDetails?.namedCurve !== "prime256v1") throw new Error("APNS_KEY bzw. APNS_KEY_FILE muss der Schlüssel (.p8) aus dem Apple-Entwicklerkonto sein");
   return { key, keyId: required("APNS_KEY_ID"), teamId: required("APNS_TEAM_ID"), topic: required("APNS_TOPIC") };
 }
 
@@ -100,7 +100,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     outboundPrivateHosts: new Set((env.OUTBOUND_PRIVATE_HOSTS ?? "").split(",").map((h) => h.trim()).filter(Boolean)),
     claudeUrl: env.CLAUDE_API_URL || undefined,
     ssoPrivateHosts: env.SSO_PRIVATE_HOSTS === "true",
-    einvoiceTools: env.EINVOICE_TOOLS_DIR ? { directory: resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR), java: env.EINVOICE_JAVA || "java" } : undefined,
+    // Fehlen die Werkzeuge am angegebenen Ort, weist die Oberfläche die fehlende Prüfung aus
+    einvoiceTools: env.EINVOICE_TOOLS_DIR && existsSync(resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR, "versions.json")) ? { directory: resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR), java: env.EINVOICE_JAVA || "java" } : undefined,
     storage: loadStorage(env),
     apns: loadApns(env),
   };

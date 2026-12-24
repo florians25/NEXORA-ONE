@@ -48,7 +48,7 @@ export default class TicketExtras {
 			if (ticketId !== this.ticketId) return;
 			const rights = {
 				link: can("ticket.write") && can("knowledge.read"), create: can("knowledge.write") && can("ticket.internal"),
-				approve: can("ticket.approve") && !this.view.session().external, work: can("ticket.write"), internal: can("ticket.internal") && !this.view.session().external
+				approve: can("ticket.approve"), work: can("ticket.write"), internal: can("ticket.internal")
 			};
 			const show = !!data.order || data.articles.length > 0 || rights.link || rights.create;
 			section.setVisible(show);

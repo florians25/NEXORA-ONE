@@ -18,7 +18,7 @@ import SupplyBase from "./SupplyBase";
  */
 export default class Delivery extends SupplyBase {
 	onInit() {
-		this.page("delivery", "deliveries", (d: Doc) => ({ draft: ["draft", "picked"].includes(d.status), mayReturn: d.kind === "delivery" && d.status === "posted" && d.items.some((i) => toInput(i.returned) !== toInput(i.quantity)) }), "delivery");
+		this.page("delivery", "deliveries", (d: Doc) => ({ draft: ["draft", "picked"].includes(d.status), mayReturn: d.kind === "delivery" && d.status === "posted" && d.items.some((i) => toInput(i.returned) !== toInput(i.quantity)), missingAssets: d.kind === "delivery" && d.status === "posted" && d.items.some((i) => i.serials.some((s) => s.here && !s.ciId)) }), "delivery");
 	}
 	onNavBack() { this.router().navTo("deliveries"); }
 	onPartner() { this.go("partner", this.doc<Doc>().partnerId); }
@@ -42,6 +42,30 @@ export default class Delivery extends SupplyBase {
 		void this.after(openRecord(this, {
 			title: `${this.text("pur.dl.post")}: ${d.number}`, saveText: this.text("pur.dl.post"), data: { hint: this.text("pur.dl.postHint"), deliveredOn: berlinDay() }, fields: [{ name: "hint", label: "pur.note", type: "strip" }, { name: "deliveredOn", label: "pur.deliveredOn", type: "date", required: true }],
 			save: (v) => request("POST", `${R}/deliveries/${d.id}/post`, { deliveredOn: v.deliveredOn }, etag(d.version))
+		})).then(() => { if (this.doc<{ missingAssets: boolean }>().missingAssets && this.may("ci.write")) return this.onAssets(); });
+	}
+	/** Gelieferte Exemplare in die Geräteliste des Kunden übernehmen: anlegen, mit vorhandenem Gerät verbinden oder auslassen */
+	async onAssets() {
+		const { id, number } = this.doc<Doc>();
+		interface Open { serials: { id: string; number: string; name: string; matchId: string | null }[]; devices: { id: string; number: string; name: string }[] }
+		let open: Open = { serials: [], devices: [] };
+		if (!(await this.run(async () => { open = await request<Open>("GET", `${R}/deliveries/${id}/assets`); })) || !open.serials.length) return;
+		const fields: LineField[] = [
+			{ name: "action", label: "pur.asset.action", type: "select", options: this.options("pur.asset.action.", ["create", ...(open.devices.length ? ["link"] : []), "skip"]) },
+			{ name: "name", label: "name", visible: "${r>action} === 'create'", maxLength: 200 }, { name: "type", label: "assetType", type: "select", options: this.options("ciType.", ["workstation", "server", "network", "printer", "mobile", "other"]), visible: "${r>action} === 'create'" },
+			{ name: "ciId", label: "pur.asset", type: "select", options: open.devices.map((x) => ({ key: x.id, text: `${x.name} · ${x.number}` })), visible: "${r>action} === 'link'" }
+		];
+		await this.after(openRecord(this, {
+			title: `${this.text("pur.asset.fromDelivery")}: ${number}`, saveText: this.text("pur.asset.apply"), wide: true,
+			data: {
+				hint: this.text("pur.asset.fromDeliveryHint"), options: lineOptions("items", fields),
+				items: open.serials.map((s) => ({ serialId: s.id, product: s.name, serial: s.number, action: s.matchId ? "link" : "create", name: s.name, type: "other", ciId: s.matchId ?? open.devices[0]?.id ?? "" }))
+			},
+			fields: [{ name: "hint", label: "pur.note", type: "strip" }], extra: [linesEditor(this, { path: "items", title: "pur.serials", heading: "{r>product} · {r>serial}", fields })],
+			save: (v) => {
+				const items = (v.items as Record<string, string>[]).filter((x) => x.action !== "skip");
+				return items.length ? request("POST", `${R}/deliveries/${id}/assets`, { items: items.map((x) => (x.action === "link" ? { serialId: x.serialId, ciId: x.ciId } : { serialId: x.serialId, name: x.name, type: x.type })) }) : Promise.resolve();
+			}
 		}));
 	}
 	async onCancel() { const d = this.doc<Doc>(); if (await this.confirm(this.text("pur.dl.cancelConfirm"), this.text("pur.dl.cancel"))) await this.change(() => this.post(`deliveries/${d.id}/cancel`, undefined, d.version)); }

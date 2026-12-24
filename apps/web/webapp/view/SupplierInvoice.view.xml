@@ -35,6 +35,19 @@
 					</ColumnListItem></items>
 				</Table></VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.cost}" visible="{= ${d>/costs/length} > 0 }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Table id="costs" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/costs', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.cost}" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>pur.lineName}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>con.cost}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>con.cost.assigned}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>con.cost.rest}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem>
+						<Link text="{d>name}" press=".onCost" wrapping="true"/>
+						<Text text="{path: 'd>cost', formatter: '.of.money'}"/>
+						<Text text="{path: 'd>allocated', formatter: '.of.money'}"/>
+						<Text text="{= ${d>state} === 'stock' ? '–' : ${path: 'd>open', formatter: '.of.money'} }"/>
+						<ObjectStatus text="{path: 'd>state', formatter: '.sf.costState'}" state="{path: 'd>state', formatter: '.sf.costColor'}"/>
+					</ColumnListItem></items>
+				</Table></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.original}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<VBox renderType="Bare" class="nxStack"><FlexBox wrap="Wrap" alignItems="Center" class="nxChips nxRow" visible="{= !!${session>/can/purchase_write} }"><u:FileUploader id="upload" buttonOnly="true" sameFilenameAllowed="true" icon="sap-icon://upload" buttonText="{i18n>pur.upload}" change=".onUpload" fileType="pdf,xml,png,jpg,jpeg,tif,tiff,csv,txt"/><Text class="nxMuted" text="{i18n>pur.uploadHint}"/></FlexBox><Table id="files" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noFiles}" items="{path: 'd>/files', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.files}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>

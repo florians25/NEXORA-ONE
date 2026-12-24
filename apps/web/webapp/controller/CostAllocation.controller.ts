@@ -13,7 +13,7 @@ interface Line { kind: string; target: string; contractItemId: string; weight: s
 interface Suggested { partnerId: string | null; contractId: string | null; contractItemId: string | null; orderId: string | null; ciId: string | null; costCenterId: string | null; weight: string; serviceFrom: string; serviceTo: string; rechargeable: boolean }
 interface Allocation { id: string; etag: string; status: string; total: string; basis: string; deviationNote: string; createdByName: string; createdAt: string; approvedByName: string | null; approvedAt: string | null; reversedByName: string | null; reversedAt: string | null; reversalReason: string }
 interface Item {
-	id: string; supplierId: string; open: string; serviceFrom: string; serviceTo: string; allocations: Allocation[];
+	id: string; supplierId: string; invoiceId: string; stocked: boolean; open: string; serviceFrom: string; serviceTo: string; allocations: Allocation[];
 	suggestion: { template: { id: string; method: string; invoiceNumber: string; basis: string } | null; lines: Suggested[]; deviationPercent: string | null };
 }
 /** Betrag in Cent; undefined bei unlesbarer Eingabe */
@@ -47,7 +47,7 @@ export default class CostAllocation extends ContractBase {
 			const { template, deviationPercent } = x.suggestion;
 			const at = (key: string, name: string | null, when: string | null) => (when ? [`${this.text(key)}: ${name}, ${this.formatter.dateTime(when)}`] : []);
 			this.json("x").setData({
-				...x, state: "ready", isOpen: cents(x.open) !== 0n,
+				...x, state: "ready", isOpen: !x.stocked && cents(x.open) !== 0n,
 				suggestionText: template ? this.text(deviationPercent === null ? "con.cost.suggestionText" : "con.cost.suggestionDeviation", [template.invoiceNumber, template.basis, this.cf.percent(deviationPercent)]) : "",
 				allocations: x.allocations.map((a) => ({
 					...a, trace: [...at("con.cost.createdBy", a.createdByName, a.createdAt), ...at("con.approvedBy", a.approvedByName, a.approvedAt), ...at("con.cost.reversedBy", a.reversedByName, a.reversedAt), a.deviationNote, a.reversalReason].filter(Boolean).join(" · ")
@@ -153,10 +153,12 @@ export default class CostAllocation extends ContractBase {
 		void this.withReason("con.cost.reverse", (reason) => this.post(a, "reverse", { reason }), "con.cost.reverse").then((ok) => { if (ok) void this.load(); });
 	}
 	onOpenLine(event: ListItemBase$PressEvent) {
-		const l = this.row<{ contractId: string | null; orderId: string | null }>(event.getSource(), "x");
+		const l = this.row<{ contractId: string | null; orderId: string | null; projectId: string | null }>(event.getSource(), "x");
 		if (l.contractId) { if (this.may("contract.read")) this.router().navTo("contract", { id: l.contractId }); }
-		else if (l.orderId) this.router().navTo("order", { id: l.orderId });
+		else if (l.orderId) { if (this.may("order.read")) this.router().navTo("order", { id: l.orderId }); }
+		else if (l.projectId && this.may("project.read")) this.router().navTo("project", { id: l.projectId });
 	}
+	onOpenInvoice() { this.router().navTo("supplierInvoice", { id: this.data().invoiceId }); }
 	onOpenSupplier() { this.router().navTo("partner", { id: this.data().supplierId }); }
 	onNavBack() { this.router().navTo("costAllocations"); }
 }

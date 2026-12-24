@@ -9,12 +9,14 @@ import { enqueue } from "../communication/jobs.ts";
 import { addBillable, linkDocuments } from "../erp.ts";
 import { nextNumber } from "../fields.ts";
 import { assertVersion, day, idOf, idParams, uuid } from "../rest.ts";
+import { loadProduct, priceFor } from "../sales/pricing.ts";
 import { creditAccount, lockAccount, postEntry, reservedFor, reverseEntry } from "./accounts.ts";
 import { analyticsRoutes, marginRows, plannedCosts, withMargin } from "./analytics.ts";
 import { cancelBillables, createRun, planContract, withdrawLine } from "./billing.ts";
 import { costRoutes } from "./costs.ts";
 import { portalRoutes } from "./portal.ts";
 import { coverageFor, reverseSettlement, settleOrderPosition, settleTimeEntry } from "./settle.ts";
+import { isTopUpEntry, loadTopUps, topUpRoutes } from "./topup.ts";
 import { dateDe, internalPrincipal, loadItems, loadPauses, lockContract, moneyDe, recordVersion, refreshContract, termRule, todayOf, userName, versionOn, type ContractRow, type ItemRow } from "./store.ts";
 
 const amount = { type: "string", pattern: "^\\d{1,10}(\\.\\d{1,2})?$" } as const;
@@ -103,6 +105,7 @@ export async function activateContract(c: Client, p: Principal, k: ContractRow, 
 export async function contractsPlugin(app: FastifyInstance, { db }: { db: Database }) {
   analyticsRoutes(app, db);
   costRoutes(app, db);
+  topUpRoutes(app, db);
   portalRoutes(app, db);
 
   const read = { permission: "contract.read" }, write = { permission: "contract.write" }, billing = { permission: "billing.run" };
@@ -132,6 +135,18 @@ export async function contractsPlugin(app: FastifyInstance, { db }: { db: Databa
     await c.query("UPDATE contract SET status = 'cancelled' WHERE id = $1", [k.id]);
   });
 
+  // Artikel verlangen zusätzlich ihr eigenes Leserecht
+  app.get("/api/v1/contracts/:id/products/:productId", {
+    config: write, schema: { tags: ["contracts"], summary: "Artikel als Vorschlag für eine Position: Bezeichnung, Einheit, Steuerklasse und Preis des Kunden am Stichtag", params: { type: "object", required: ["id", "productId"], properties: { id: uuid, productId: uuid } }, querystring: object({ quantity, day }) },
+  }, async (req) => {
+    const p = internalPrincipal(req), q = req.query as { quantity?: string; day?: string };
+    if (!p.permissions.has("product.read")) throw new AppError(403, "FORBIDDEN");
+    return db.asPrincipal(p, async (c) => {
+      const k = await lockContract(c, idOf(req), null), x = await loadProduct(c, (req.params as { productId: string }).productId);
+      const price = await priceFor(c, x, k.partner_id, q.quantity && !isZero(q.quantity) ? q.quantity : "1", q.day ?? await todayOf(c, p));
+      return { id: x.id, number: x.number, name: x.name, description: x.description, unit: x.unit, unitCode: x.unit_code, taxClass: x.tax_class, unitPrice: price.unitPrice, discountPercent: price.discountPercent };
+    });
+  });
   command<ItemInput>("POST", ":id/items", "Position oder Add-on hinzufügen", object({ ...ITEM, reason }, "proration"), addItem);
   command<ItemInput>("PUT", ":id/items/:itemId", "Position im Entwurf ersetzen", object(ITEM, "proration"), async (c, p, k, b, req) => {
     if (k.status !== "draft") throw new AppError(409, "CONTRACT_ACTIVE");
@@ -218,10 +233,11 @@ export async function contractsPlugin(app: FastifyInstance, { db }: { db: Databa
       const today = await todayOf(c, p);
       const k = await lockContract(c, idOf(req), null) as ContractRow & Record<string, unknown>;
       const [items, pauses] = [await loadItems(c, k.id), await loadPauses(c, k.id)];
+      const products = new Map((await c.query("SELECT id, number, name FROM product WHERE id = ANY($1)", [items.map((i) => i.product_id).filter(Boolean)])).rows.map((x) => [x.id as string | null, x as { number: string; name: string }]));
       const accounts = (await c.query(
         `SELECT a.id, a.name, a.unit, a.valid_from::text AS "validFrom", a.valid_to::text AS "validTo", a.planned_amount AS "plannedAmount", a.grant_amount AS "grantAmount", a.grant_interval_months AS "grantIntervalMonths", a.overdraft_rule AS "overdraftRule",
                 a.overdraft_limit AS "overdraftLimit", a.overage_price AS "overagePrice", a.rollover_rule AS "rolloverRule", a.rollover_limit AS "rolloverLimit", a.rollover_clause AS "rolloverClause", a.low_balance AS "lowBalance", a.active, a.version,
-                coalesce(sum(e.amount), 0)::numeric(14,2) AS balance, coalesce(sum(e.reserved), 0)::numeric(14,2) AS reserved, coalesce(sum(e.amount) FILTER (WHERE e.type IN ('payment', 'opening') OR (e.type = 'reversal' AND o.type IN ('payment', 'opening'))), 0)::numeric(14,2) AS paid,
+                coalesce(sum(e.amount), 0)::numeric(14,2) AS balance, coalesce(sum(e.reserved), 0)::numeric(14,2) AS reserved, coalesce(sum(e.amount) FILTER (WHERE e.type IN ('payment', 'opening') OR (e.type = 'reversal' AND o.type IN ('payment', 'opening')) OR e.rule = 'payment_returned'), 0)::numeric(14,2) AS paid,
                 coalesce(-sum(e.amount) FILTER (WHERE 'consumption' IN (e.type, o.type)), 0)::numeric(14,2) AS consumed
          FROM contract_account a LEFT JOIN contract_entry e ON e.account_id = a.id LEFT JOIN contract_entry o ON o.id = e.origin_id WHERE a.contract_id = $1 GROUP BY a.id ORDER BY a.valid_from, lower(a.name)`, [k.id])).rows
         .map((a) => ({ ...a, free: subtract(a.balance, a.reserved), outstanding: a.plannedAmount ? subtract(a.plannedAmount, a.paid) : null }));
@@ -258,13 +274,13 @@ export async function contractsPlugin(app: FastifyInstance, { db }: { db: Databa
         items: items.map((i) => {
           const v = versionOn(i.versions, today);
           return {
-            id: i.id, position: i.position, name: i.name, description: i.description, unit: i.unit, unitCode: i.unit_code, taxClass: i.tax_class, productId: i.product_id, costCenterId: i.cost_center_id, addon: i.addon, validFrom: i.valid_from, validTo: i.valid_to, intervalMonths: i.interval_months,
+            id: i.id, position: i.position, name: i.name, description: i.description, unit: i.unit, unitCode: i.unit_code, taxClass: i.tax_class, productId: i.product_id, productNumber: products.get(i.product_id)?.number ?? null, productName: products.get(i.product_id)?.name ?? "", costCenterId: i.cost_center_id, addon: i.addon, validFrom: i.valid_from, validTo: i.valid_to, intervalMonths: i.interval_months,
             timing: i.timing, alignment: i.alignment, proration: i.proration, priceModel: i.price_model, markupPercent: i.markup_percent, settlement: i.settlement, accountId: i.account_id, accountName: accounts.find((a) => a.id === i.account_id)?.name ?? null,
             quantity: v?.quantity ?? "0", minQuantity: v?.minQuantity ?? "0", unitPrice: v?.unitPrice ?? "0", discountPercent: v?.discountPercent ?? "0", versions: i.versions, billed: lines.some((l) => l.itemId === i.id),
             ...(internal ? { supplierId: i.supplier_id, plannedCost: i.planned_cost } : {}),
           };
         }),
-        pauses, accounts: accounts.map((a) => ({ ...a, etag: `W/"${a.version}"` })), schedule, lines, settled, bookings, history,
+        pauses, accounts: accounts.map((a) => ({ ...a, etag: `W/"${a.version}"` })), schedule, lines, settled, bookings, topUps: await loadTopUps(c, k.id), history,
         costs: internal ? {
           months: margins.map((m) => ({ month: m.month, ...withMargin(m.revenue, m.cost) })), total: withMargin(sumOf(margins.map((m) => m.revenue)), sumOf(margins.map((m) => m.cost))),
           planned: (await plannedCosts(c, k.id, today)).map(({ contract: _, ...x }) => ({ ...x, difference: subtract(x.actual, x.planned) })),
@@ -321,9 +337,9 @@ export async function contractsPlugin(app: FastifyInstance, { db }: { db: Databa
     const p = internalPrincipal(req), b = req.body as { reason: string };
     if (!b.reason.trim()) throw validationError([{ field: "reason", code: "REQUIRED" }]);
     const entryId = await db.asPrincipal(p, async (c) => {
-      const e = (await c.query("SELECT type FROM contract_entry WHERE id = $1", [idOf(req)])).rows[0];
+      const e = (await c.query("SELECT type, key FROM contract_entry WHERE id = $1", [idOf(req)])).rows[0];
       if (!e) throw new AppError(404, "NOT_FOUND");
-      if (!["opening", "payment", "refund", "correction", "expiry", "settlement"].includes(e.type)) throw new AppError(409, "REVERSE_AT_SOURCE");
+      if (!["opening", "payment", "refund", "correction", "expiry", "settlement"].includes(e.type) || isTopUpEntry(e.key)) throw new AppError(409, "REVERSE_AT_SOURCE");
       return reverseEntry(c, p, idOf(req), await todayOf(c, p), b.reason.trim(), await userName(c, p));
     });
     return reply.code(201).send({ id: entryId });

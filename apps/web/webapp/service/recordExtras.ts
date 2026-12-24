@@ -32,7 +32,7 @@ interface Startable { id: string; name: string; description: string; applies: bo
 interface Doc { required: boolean; granted: boolean; canRequest: boolean; request: (Approval & ApprovalDetail) | null }
 
 /** Leserecht, das der Server für die Abläufe eines Datensatzes verlangt; Artikel haben keine Abläufe */
-const READ: Record<string, string> = { ticket: "ticket.internal", order: "order.internal", contract: "contract.read", quote: "sales.read", purchase_order: "purchase.read", supplier_invoice: "purchase.read", asset: "ci.internal", partner: "partner.internal" };
+const READ: Record<string, string> = { project: "project.read", ticket: "ticket.internal", order: "order.internal", contract: "contract.read", quote: "sales.read", purchase_order: "purchase.read", supplier_invoice: "purchase.read", asset: "ci.internal", partner: "partner.internal" };
 
 /** Eigene Felder, Genehmigungsstand und Abläufe an einem Datensatz. Fehlt alles davon, bleibt der Bereich unsichtbar. */
 export class RecordExtras {
@@ -55,12 +55,11 @@ export class RecordExtras {
 
 	async load(id: string) {
 		this.id = id;
-		const staff = !this.owner.session().external;
 		try {
 			const [custom, flows, doc] = await Promise.all([
 				["quote", "purchase_order", "supplier_invoice"].includes(this.object) ? null : request<CustomValues>("GET", `${R}/custom-values/${this.object}/${id}`),
-				staff && this.may(READ[this.object]) ? request<{ startable: Startable[]; runs: RunRow[] }>("GET", `${R}/workflows/for/${this.object}/${id}`) : null,
-				staff && ["quote", "purchase_order", "supplier_invoice"].includes(this.object) ? request<Doc>("GET", `${R}/approvals/document/${this.object}/${id}`) : null
+				this.may(READ[this.object]) ? request<{ startable: Startable[]; runs: RunRow[] }>("GET", `${R}/workflows/for/${this.object}/${id}`) : null,
+				["quote", "purchase_order", "supplier_invoice"].includes(this.object) ? request<Doc>("GET", `${R}/approvals/document/${this.object}/${id}`) : null
 			]);
 			if (id !== this.id) return;
 			this.host.destroyItems();
@@ -79,9 +78,8 @@ export class RecordExtras {
 	// ── Eigene Felder ──
 	private display(f: CustomValue) { return !f.value ? "–" : f.type === "boolean" ? this.t(f.value === "true" ? "wf.yes" : "wf.no") : f.type === "date" ? formatter.day(f.value) : f.type === "number" ? f.value.replace(".", ",") : f.value; }
 	private customCard(c: CustomValues) {
-		const internal = !this.owner.session().external;
 		return this.card("wf.customFields", c.editable ? [new Button(this.owner.createId("editCustom"), { icon: "sap-icon://edit", type: "Transparent", tooltip: this.t("wf.editCustom"), press: () => void this.edit(c) })] : [], [
-			new VBox({ renderType: "Bare", items: c.fields.map((f) => new VBox({ renderType: "Bare", items: [new Label({ showColon: false }).setText(f.label + (internal && f.customerVisible ? ` (${this.t("wf.customerSees")})` : "")), plain(this.display(f))] })) }).addStyleClass("wfFacts")
+			new VBox({ renderType: "Bare", items: c.fields.map((f) => new VBox({ renderType: "Bare", items: [new Label({ showColon: false }).setText(f.label + (f.customerVisible ? ` (${this.t("wf.customerSees")})` : "")), plain(this.display(f))] })) }).addStyleClass("wfFacts")
 		]);
 	}
 	private async edit(c: CustomValues) {
@@ -139,7 +137,7 @@ export class TicketAssistant {
 
 	async load(id: string, editable: boolean) {
 		this.id = id;
-		if (this.owner.session().external || !this.may("ai.use")) return;
+		if (!this.may("ai.use")) return;
 		this.enabled = request<{ enabled: boolean }>("GET", `${R}/ai/status`).then((s) => s.enabled, () => false);
 		const on = await this.enabled;
 		this.host.destroyItems();

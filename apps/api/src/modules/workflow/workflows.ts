@@ -157,7 +157,7 @@ export function workflowRoutes(app: FastifyInstance, { db, config, model }: { db
   app.get("/api/v1/workflows/records", { config: write, schema: { tags, summary: "Datensätze für den Testlauf suchen", querystring: body({ object: { type: "string", enum: WF_OBJECTS }, search: short(100) }, ["object"]) } }, async (req) => {
     const p = requirePrincipal(req), q = req.query as { object: WfObject; search?: string };
     if (!readable(p).includes(q.object)) throw new AppError(403, "FORBIDDEN");
-    const T: Record<WfObject, [string, string, string]> = { ticket: ["task", "title", ""], order: ["service_order", "title", ""], contract: ["contract", "title", ""], quote: ["sales_document", "title", "AND kind = 'quote'"], asset: ["configuration_item", "name", ""], partner: ["business_partner", "name", ""],
+    const T: Record<WfObject, [string, string, string]> = { ticket: ["task", "title", ""], order: ["service_order", "title", ""], contract: ["contract", "title", ""], quote: ["sales_document", "title", "AND kind = 'quote'"], asset: ["configuration_item", "name", ""], partner: ["business_partner", "name", ""], project: ["project", "title", "AND NOT template"],
       purchase_order: ["purchase_order", "(SELECT name FROM business_partner b WHERE b.id = supplier_id)", ""], supplier_invoice: ["supplier_invoice", "(SELECT name FROM business_partner b WHERE b.id = supplier_id)", ""] };
     const [table, title, more] = T[q.object];
     return db.asPrincipal(p, async (c) => ({ value: (await c.query(`SELECT id, number, ${title} AS title FROM ${table} WHERE (position(lower($1) in lower(number)) > 0 OR position(lower($1) in lower(${title})) > 0) ${more} ORDER BY created_at DESC, id LIMIT 20`, [q.search?.trim() ?? ""])).rows }));

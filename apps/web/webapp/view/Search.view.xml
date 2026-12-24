@@ -1,0 +1,25 @@
+<mvc:View controllerName="nexora.web.controller.Search" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{= ${s>/term} ? ${i18n>search.for} + ' „' + ${s>/term} + '“' : ${i18n>search.title} }" level="H1" wrapping="true"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare">
+			<Label text="{i18n>search.term}" labelFor="term"/><SearchField id="term" value="{s>/q}" search=".onSearch" width="20rem"/>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<IconTabHeader id="types" selectedKey="{s>/type}" select=".onType" mode="Inline" visible="{= ${s>/tabs}.length > 0 }" items="{path: 's>/tabs', templateShareable: false}">
+					<items><IconTabFilter key="{s>key}" text="{s>text}" count="{s>count}"/></items>
+				</IconTabHeader>
+				<Table id="table" busy="{s>/busy}" growing="true" growingThreshold="100" sticky="ColumnHeaders" ariaLabelledBy="count" noDataText="{= ${s>/busy} ? ${i18n>search.running} : ${s>/term}.length &lt; 2 ? ${i18n>search.start} : ${i18n>search.none} }" items="{path: 's>/rows', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="count" text="{i18n>search.results} ({= ${s>/rows}.length })" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column><Text text="{i18n>name}"/></Column><Column width="11rem" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>search.kind}"/></Column><Column width="11rem" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpen" highlight="{= ${s>exact} ? 'Information' : 'None' }">
+						<HBox alignItems="Center"><core:Icon src="{path: 's>type', formatter: '.sf.icon'}" decorative="true" size="1.125rem" width="1.5rem" class="sapUiTinyMarginEnd"><core:layoutData><FlexItemData shrinkFactor="0"/></core:layoutData></core:Icon><ObjectIdentifier title="{s>title}" text="{s>subtitle}"><layoutData><FlexItemData growFactor="1" minWidth="0"/></layoutData></ObjectIdentifier></HBox>
+						<Text text="{path: 's>type', formatter: '.sf.type'}"/>
+						<ObjectStatus text="{parts: ['s>type', 's>status'], formatter: '.sf.status'}" state="{path: 's>status', formatter: '.sf.statusState'}"/>
+					</ColumnListItem></items>
+				</Table>
+				<Text class="nxMuted" text="{s>/note}" visible="{= !!${s>/note} }"/>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -40,7 +40,7 @@ const axe = async (page: Page, where: string) => {
   expect(violations.map((v) => `${where} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 4).join(", ")}`)).toEqual([]);
 };
 
-test("Alle Seiten: ohne Fehler und barrierefrei, hell und dunkel, auch am Telefon", async ({ page }) => {
+for (const scheme of ["light", "dark"] as const) test(`Alle Seiten: ohne Fehler und barrierefrei, auch am Telefon (${scheme})`, async ({ page }) => {
   test.setTimeout(240_000);
   await login(page, OWNER);
   const workflows = await list(page, "/api/v1/workflows"), goodwill = workflows.find((w) => w.name === "Kulanz anfragen")!, sla = workflows.find((w) => w.name === "SLA-Eskalation")!;
@@ -50,16 +50,14 @@ test("Alle Seiten: ohne Fehler und barrierefrei, hell und dunkel, auch am Telefo
     ["approvals", "Zu genehmigen"], ["approvals?view=all", "Zu genehmigen"], ["approvals?view=delegates", "Zu genehmigen"], ["workflow-center", "Automatische Abläufe"], ["workflow-center/runs", "Automatische Abläufe"], ["workflow-center/chains", "Automatische Abläufe"], ["workflow-center/endpoints", "Automatische Abläufe"],
     [`workflows/${sla.id}`, "SLA-Eskalation"], [`workflow-runs/${run.id}`, "Kulanz anfragen"], ["customizing", "Eigene Felder und Nummern"], ["customizing/numbers", "Eigene Felder und Nummern"], ["customizing/texts", "Eigene Felder und Nummern"], ["assistant", "KI-Hilfe"], [`tickets/${t.ID}`, String(t.Title)]
   ];
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    for (const [hash, title] of pages) {
-      await go(page, hash);
-      await expect(page.getByRole("heading", { name: title, level: 1 }).filter({ visible: true })).toBeVisible();
-      await page.waitForLoadState("networkidle");
-      await axe(page, `${scheme} ${hash}`);
-      const row = page.locator(".sapMListTblRow.sapMLIBActionable").filter({ visible: true }).first();
-      if (await row.count()) { await row.hover(); await axe(page, `${scheme} ${hash} Zeile`); }
-    }
+  await page.emulateMedia({ colorScheme: scheme });
+  for (const [hash, title] of pages) {
+    await go(page, hash);
+    await expect(page.getByRole("heading", { name: title, level: 1 }).filter({ visible: true })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await axe(page, `${scheme} ${hash}`);
+    const row = page.locator(".sapMListTblRow.sapMLIBActionable").filter({ visible: true }).first();
+    if (await row.count()) { await row.hover(); await axe(page, `${scheme} ${hash} Zeile`); }
   }
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [hash] of pages) {

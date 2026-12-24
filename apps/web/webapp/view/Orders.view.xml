@@ -27,7 +27,7 @@
 						<VBox><Label text="{i18n>sortBy}" labelFor="sort"/><Select id="sort" selectedKey="{filter>/sort}" change=".onFilterChange" items="{path: 'filter>/sorts', templateShareable: false}"><core:Item key="{filter>key}" text="{filter>text}"/></Select></VBox>
 						<Button text="{i18n>resetFilter}" type="Transparent" press=".onResetFilter"/>
 					</FlexBox>
-					<MessageStrip type="Warning" showIcon="true" visible="{= ${filter>/summary/proposals} > 0 &amp;&amp; !${session>/external} }" text="{i18n>order.proposals}: {filter>/summary/proposals}"/>
+					<MessageStrip type="Warning" showIcon="true" visible="{= ${filter>/summary/proposals} > 0 }" text="{i18n>order.proposals}: {filter>/summary/proposals}"/>
 				</VBox>
 			</f:DynamicPageHeader>
 		</f:header>

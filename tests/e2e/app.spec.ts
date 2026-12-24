@@ -63,7 +63,7 @@ test("Kunde: Feldfehler, anlegen, bearbeiten, Standort und Kontakt, Historie, Su
   await expect(heading(page, name)).toBeVisible();
   await expect(field(page, "Telefon")).toHaveValue("+49 30 123");
 
-  await page.getByRole("searchbox", { name: "Kunden, Kontakte, Standorte suchen" }).fill(name.slice(-9));
+  await page.getByRole("searchbox", { name: "Alles durchsuchen" }).fill(name.slice(-9));
   await expect(page.getByRole("option", { name: new RegExp(name) })).toBeVisible();
   expectClean(page);
 });

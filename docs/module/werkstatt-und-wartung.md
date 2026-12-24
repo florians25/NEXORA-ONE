@@ -43,6 +43,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 
 - **Keine Kennwörter in der Reparaturakte.** Der Server prüft Freitexte auf Kennwörter, PINs und Schlüssel und lehnt sie ab, ohne den Text zu speichern oder zu wiederholen. Die Prüfung ist eine Hilfe und erkennt nicht alles. Vorgesehen ist ein Verweis auf den Passworttresor.
 - **Abrechnung** läuft mit der Fertigmeldung in den Fakturavorrat. Garantie, Vertrag und Kulanz bleiben ohne Berechnung. Ein Garantieersatz ist kein Umsatz.
+- **Dokumente**: Eine Reparatur ist ein Vorgang der Dokumentenverwaltung. Der Abschnitt auf der Reparaturseite zeigt und ergänzt Dokumente desselben Kunden; Fotos bleiben im eigenen Abschnitt.
 - **Keine doppelte Berechnung**: Verknüpfte Zeiten aus der Zeiterfassung rechnet allein die Zeiterfassung ab.
 - **Sonderausgänge** berechnen nur die Diagnosepauschale. Nebenkosten bleiben dann beim Betrieb.
 - **Wiedereröffnen** nimmt offene Positionen aus dem Fakturavorrat zurück. Stehen sie schon auf einer Rechnung, lehnt der Server das Wiedereröffnen ab.

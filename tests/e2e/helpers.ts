@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 export const PASSWORD = "Demo-Zugang-2026!";
 export const unique = (label: string) => `${label} ${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
@@ -39,4 +39,15 @@ export async function openSection(page: Page, name: string) {
   await expect(tab.or(more).first()).toBeVisible();
   if (await tab.isVisible()) await tab.click();
   else { await more.click(); await page.getByRole("menuitem", { name, exact: true }).click(); }
+}
+
+/** Wählt in einem Listenfeld; der Klick wird wiederholt, bis die Liste wirklich offen ist. */
+export async function choose(page: Page, scope: Locator, label: string, option: string | RegExp) {
+  const wanted = page.getByRole("option", { name: option });
+  await expect(async () => {
+    if (!(await wanted.isVisible())) await scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).first().click({ force: true });
+    await expect(wanted).toBeVisible({ timeout: 1_000 });
+  }).toPass();
+  await wanted.click();
+  await expect(page.locator(".sapMSltPicker, .sapMPopover").filter({ visible: true })).toHaveCount(0);
 }

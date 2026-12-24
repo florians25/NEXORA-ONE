@@ -1,0 +1,62 @@
+<mvc:View controllerName="nexora.web.controller.PartnerMerge" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page" busy="{= ${m>/state} === 'loading' }" busyIndicatorDelay="300">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>partners}" press=".onNavPartners"/><Link text="{i18n>mrg.duplicates}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title text="{i18n>mrg.title}" level="H1" wrapping="true"/></f:heading>
+			<f:actions>
+				<Button id="merge" text="{i18n>mrg.do}" type="Emphasized" press=".onMerge" visible="{= ${m>/state} === 'ready' }" enabled="{= !${m>/blockerCount} &amp;&amp; (!${m>/needsConfirm} || !!${m>/confirmed}) }"/>
+				<Button id="swap" text="{i18n>mrg.swap}" icon="sap-icon://journey-change" press=".onSwap" visible="{= ${m>/state} === 'ready' }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" class="nxTiles">
+			<VBox renderType="Bare"><Label text="{i18n>mrg.source}" labelFor="source"/><Link id="source" text="{m>/source/number} {m>/source/name}" press=".onPartner" app:side="source" wrapping="true"/></VBox>
+			<VBox renderType="Bare"><Label text="{i18n>mrg.target}" labelFor="target"/><Link id="target" text="{m>/target/number} {m>/target/name}" press=".onPartner" app:side="target" wrapping="true"/></VBox>
+		</FlexBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare">
+				<IllustratedMessage visible="{= ${m>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+				<IllustratedMessage visible="{= ${m>/state} === 'failed' }" illustrationType="sapIllus-UnableToLoad" title="{i18n>mrg.failed}"><additionalContent><Button text="{i18n>mrg.retry}" press=".onReload"/></additionalContent></IllustratedMessage>
+				<VBox renderType="Bare" class="nxStack" visible="{= ${m>/state} === 'ready' }">
+					<MessageStrip type="Information" showIcon="true" text="{i18n>mrg.hint}" visible="{= !${m>/blockerCount} }"/>
+					<MessageStrip type="Warning" showIcon="true" text="{i18n>mrg.kindDiffers}" visible="{= !!${m>/kindDiffers} }"/>
+					<VBox renderType="Bare" class="nxStack" visible="{= ${m>/blockerCount} > 0 }">
+						<MessageStrip type="Error" showIcon="true" text="{i18n>mrg.blocked}"/>
+						<Table id="blockers" autoPopinMode="true" growing="true" growingThreshold="20" ariaLabelledBy="blockersTitle" items="{path: 'm>/blockers', templateShareable: false}">
+							<headerToolbar><Toolbar><Title id="blockersTitle" text="{i18n>mrg.blockers} ({m>/blockerCount})" level="H2"/></Toolbar></headerToolbar>
+							<columns><Column importance="High" width="18rem"><Text text="{i18n>mrg.object}"/></Column><Column importance="High"><Text text="{i18n>mrg.why}"/></Column></columns>
+							<items><ColumnListItem><Text text="{m>what}" emptyIndicatorMode="On"/><Text text="{m>why}"/></ColumnListItem></items>
+						</Table>
+					</VBox>
+					<Table id="fields" autoPopinMode="true" ariaLabelledBy="fieldsTitle" noDataText="{i18n>mrg.noFields}" items="{path: 'm>/fields', templateShareable: false}">
+						<headerToolbar><Toolbar><Title id="fieldsTitle" text="{i18n>mrg.compareTitle}" level="H2"/></Toolbar></headerToolbar>
+						<columns><Column importance="High" width="11rem"><Text text="{i18n>mrg.fieldName}"/></Column><Column importance="High"><Text text="{i18n>mrg.targetValue}"/></Column><Column importance="High"><Text text="{i18n>mrg.sourceValue}"/></Column><Column importance="High" width="13rem"><Text text="{i18n>mrg.result}"/></Column></columns>
+						<items><ColumnListItem vAlign="Middle">
+							<Text text="{m>label}"/><Text text="{m>target}" emptyIndicatorMode="On"/><Text text="{m>source}" emptyIndicatorMode="On"/>
+							<VBox renderType="Bare"><Text text="{i18n>mrg.same}" visible="{m>same}"/>
+								<CheckBox text="{= ${m>append} ? ${i18n>mrg.append} : ${i18n>mrg.take} }" selected="{m>take}" visible="{= !${m>same} &amp;&amp; !!${m>source} }" ariaDescribedBy="fieldLabel"/><core:InvisibleText id="fieldLabel" text="{m>label}"/></VBox>
+						</ColumnListItem></items>
+					</Table>
+					<VBox renderType="Bare" class="nxStack" visible="{= ${m>/accounts}.length > 0 || !!${m>/gainText} }">
+						<Title text="{i18n>mrg.portal.title}" level="H2"/>
+						<MessageStrip type="Warning" showIcon="true" text="{m>/gainText}" visible="{= !!${m>/gainText} }"/>
+						<Table id="accounts" autoPopinMode="true" ariaLabelledBy="accountsTitle" visible="{= ${m>/accounts}.length > 0 }" items="{path: 'm>/accounts', templateShareable: false}">
+							<headerToolbar><Toolbar><Title id="accountsTitle" text="{i18n>mrg.portal.accounts} ({= ${m>/accounts}.length })" level="H3"/></Toolbar></headerToolbar>
+							<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High" width="18rem"><Text text="{i18n>mrg.portal.decision}"/></Column></columns>
+							<items><ColumnListItem vAlign="Middle"><ObjectIdentifier title="{m>name}" text="{m>about}"/>
+								<VBox renderType="Bare"><core:InvisibleText id="accessLabel" text="{i18n>mrg.portal.decision}: {m>name}"/><Select width="100%" selectedKey="{m>action}" change=".onAccess" ariaLabelledBy="accessLabel"><core:Item key="disable" text="{i18n>mrg.portal.disable}"/><core:Item key="move" text="{i18n>mrg.portal.move}" enabled="{m>/access/mayMove}"/></Select></VBox>
+							</ColumnListItem></items>
+						</Table>
+						<Text class="nxMuted" text="{i18n>mrg.portal.mayMove}" visible="{= ${m>/accounts}.length > 0 &amp;&amp; !${m>/access/mayMove} }"/>
+						<MessageStrip type="Warning" showIcon="true" text="{m>/moveText}" visible="{= !!${m>/moving} }"/>
+						<CheckBox id="confirmAccess" text="{i18n>mrg.portal.confirm}" selected="{m>/confirmed}" visible="{= !!${m>/needsConfirm} }" wrapping="true"/>
+					</VBox>
+					<Table id="scope" autoPopinMode="true" growing="true" growingThreshold="100" ariaLabelledBy="scopeTitle" noDataText="{i18n>mrg.nothing}" items="{path: 'm>/scope', templateShareable: false}">
+						<headerToolbar><Toolbar><Title id="scopeTitle" text="{i18n>mrg.scope}" level="H2"/></Toolbar></headerToolbar>
+						<columns><Column importance="High"><Text text="{i18n>mrg.object}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>mrg.count}"/></Column><Column importance="High" width="13rem"><Text text="{i18n>mrg.effect}"/></Column><Column importance="Low"><Text text="{i18n>mrg.why}"/></Column></columns>
+						<items><ColumnListItem><Text text="{m>what}"/><Text text="{m>count}"/><ObjectStatus text="{m>effect}" state="{m>state}"/><Text text="{m>why}"/></ColumnListItem></items>
+					</Table>
+				</VBox>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

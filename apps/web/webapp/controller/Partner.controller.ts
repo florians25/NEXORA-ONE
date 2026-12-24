@@ -21,6 +21,7 @@ import orderFormatter from "../model/orderFormatter";
 import type { Contact, Site } from "../model/types";
 import { request } from "../service/Api";
 import BaseController from "./BaseController";
+import { openRecord } from "./RecordDialog";
 import PartnerSales from "./PartnerSales";
 import { RecordExtras } from "../service/recordExtras";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
@@ -49,7 +50,7 @@ export default class Partner extends BaseController {
 		this.setJson("sla", { value: [] });
 		this.setJson("summary", { tiles: [] });
 		if (this.may("partner.internal")) request<object>("GET", "/api/v1/sla-policies").then((r) => this.json("sla").setData(r), (e) => this.showError(e));
-		if (this.may("sales.read") && !this.session().external) this.sales = new PartnerSales(this);
+		if (this.may("sales.read")) this.sales = new PartnerSales(this);
 		const sections = this.addPermittedSections();
 		this.router().getRoute("partner")!.attachPatternMatched(async (event: Route$PatternMatchedEvent) => {
 			const { id } = event.getParameter("arguments") as { id: string };
@@ -93,8 +94,7 @@ export default class Partner extends BaseController {
 			history.filter(new Filter("PartnerID", FilterOperator.EQ, id));
 			if (history.isSuspended()) history.resume();
 		}
-		if (!this.session().external)
-			request<{ favorite: boolean }>("PUT", `/api/v1/me/objects/${id}`, {}).then((r) => this.json("ui").setProperty("/favorite", r.favorite), () => undefined);
+		request<{ favorite: boolean }>("PUT", `/api/v1/me/objects/${id}`, {}).then((r) => this.json("ui").setProperty("/favorite", r.favorite), () => undefined);
 	}
 
 	/** Kennzahlen im Kopf; nur Werte, die der Server für diese Rechte liefert, werden zu Kacheln. */
@@ -103,9 +103,8 @@ export default class Partner extends BaseController {
 		try {
 			const data = await request<Record<string, number | null> & { lastActivity?: string | null }>("GET", `/api/v1/partners/${id}/summary`);
 			if (id !== this.partnerId) return;
-			const partner = this.session().external ? {} : { partner: id };
 			const tile = (key: string, route: string, query: Record<string, string>, state = "None") =>
-				(data[key] === undefined ? [] : [{ label: this.text(`hm.kpi.${key}`), value: String(data[key]), state: data[key] ? state : "None", route, query: { ...query, ...partner, v: "std" } }]);
+				(data[key] === undefined ? [] : [{ label: this.text(`hm.kpi.${key}`), value: String(data[key]), state: data[key] ? state : "None", route, query: { ...query, partner: id, v: "std" } }]);
 			this.json("summary").setData({
 				tiles: [
 					...tile("open", "tickets", {}), ...tile("overdue", "tickets", { view: "overdue" }, "Error"), ...tile("unanswered", "tickets", { view: "unanswered" }, "Warning"),
@@ -146,8 +145,19 @@ export default class Partner extends BaseController {
 		}
 	}
 
+	/** Den angezeigten Partner mit einem anderen zusammenführen; welcher bleibt, lässt sich auf der Vergleichsseite tauschen. */
+	async onMergeWith() {
+		let other = "";
+		if (await openRecord(this, {
+			title: this.text("mrg.with"), saveText: this.text("mrg.compare"), data: { partnerId: "" }, fields: [{ name: "partnerId", label: "mrg.other", type: "partner", required: true }],
+			save: async (v) => { other = await Promise.resolve(String(v.partnerId)); }
+		}) && other) this.router().navTo("partnerMerge", { source: other, target: this.partnerId });
+	}
+	onOpenMerged() { this.router().navTo("partner", { id: this.context().getProperty("MergedIntoID") as string }); }
+
 	// ── Stammdaten: Zwei-Wege-Bindung mit eigener Änderungsgruppe und ETag-Prüfung ──
 	onEdit() {
+		if (this.context()?.getProperty("MergedIntoID")) return;
 		if (!this.json("ui").getProperty("/found") || !this.may("partner.write")) return;
 		this.json("ui").setProperty("/edit", true);
 		const field = (this.byId("name") as Control).getVisible() ? "name" : "email";

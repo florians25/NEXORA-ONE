@@ -15,7 +15,7 @@
 						<ObjectAttribute title="{i18n>number}" text="{m>/number}"/>
 						<ObjectAttribute title="{i18n>kb.version}" text="{path: 'm>/versionNo', formatter: '.kb.version'}"/>
 						<ObjectAttribute title="{i18n>kb.publishedAt}" text="{path: 'm>/publishedAt', formatter: '.formatter.dateTime'}"/>
-						<ObjectAttribute title="{i18n>kb.visibilityLabel}" text="{path: 'm>/visibility', formatter: '.kb.visibility'}" visible="{= !${session>/external} }"/>
+						<ObjectAttribute title="{i18n>kb.visibilityLabel}" text="{path: 'm>/visibility', formatter: '.kb.visibility'}"/>
 						<ObjectAttribute title="{i18n>kb.tags}" text="{path: 'm>/tags', targetType: 'any', formatter: '.kb.tags'}" visible="{= ${m>/tags}.length > 0 }"/>
 					</HBox>
 				</f:DynamicPageHeader>

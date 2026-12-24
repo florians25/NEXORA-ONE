@@ -9,14 +9,16 @@
 				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>partners}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 				<uxap:heading><Title id="title" text="{Name}" level="H1" wrapping="true"/></uxap:heading>
 				<uxap:actions>
-					<ToggleButton id="favorite" icon="{= ${ui>/favorite} ? 'sap-icon://favorite' : 'sap-icon://unfavorite' }" type="Transparent" pressed="{= ${ui>/favorite} }" tooltip="{i18n>favorite}" press=".onFavorite" visible="{= !${session>/external} }"/>
-					<Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !${ui>/edit} &amp;&amp; !!${session>/can/partner_write} }"/>
+					<ToggleButton id="favorite" icon="{= ${ui>/favorite} ? 'sap-icon://favorite' : 'sap-icon://unfavorite' }" type="Transparent" pressed="{= ${ui>/favorite} }" tooltip="{i18n>favorite}" press=".onFavorite"/>
+					<Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !${ui>/edit} &amp;&amp; !!${session>/can/partner_write} &amp;&amp; !${path: 'MergedIntoID', targetType: 'any'} }"/>
+					<Button id="mergeWith" text="{i18n>mrg.with}" press=".onMergeWith" visible="{= !${ui>/edit} &amp;&amp; !!${session>/can/partner_merge} &amp;&amp; !${path: 'MergedIntoID', targetType: 'any'} }"/>
 					<Button id="save" text="{i18n>save}" type="Emphasized" press=".onSave" visible="{ui>/edit}"/>
 					<Button id="cancel" text="{i18n>cancel}" press=".onCancel" visible="{ui>/edit}"/>
 				</uxap:actions>
 			</uxap:ObjectPageDynamicHeaderTitle>
 		</uxap:headerTitle>
 		<uxap:headerContent>
+			<MessageStrip id="merged" type="Warning" showIcon="true" class="sapUiSmallMarginBottom" text="{i18n>mrg.mergedInto} {MergedInto/Number} {MergedInto/Name}" visible="{= !!${path: 'MergedIntoID', targetType: 'any'} }"><link><Link text="{i18n>mrg.openTarget}" press=".onOpenMerged"/></link></MessageStrip>
 			<FlexBox wrap="Wrap" class="nxTiles">
 				<ObjectAttribute title="{i18n>number}" text="{Number}"/>
 				<ObjectAttribute title="{i18n>customerNumber}" text="{CustomerNumber}" visible="{= !!${path: 'CustomerNumber', targetType: 'any'} }"/>

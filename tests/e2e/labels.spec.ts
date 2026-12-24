@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { heading, login, unique, watch } from "./helpers.ts";
+import { choose, heading, login, unique, watch } from "./helpers.ts";
 
 watch();
 
@@ -21,10 +21,7 @@ test("Annahmeetikett: Größe wählen, drucken, sofort drucken nach der nächste
     await form.getByRole("textbox", { name: /^Fehlerbeschreibung/ }).fill("Lüfter schleift");
     await form.getByRole("textbox", { name: /^Zustand/ }).fill("gut");
     await form.getByRole("textbox", { name: /^Zubehör/ }).fill("Netzteil");
-    for (const [label, option] of [["Verantwortung für die Datensicherung", "Gerät ohne Daten"], ["Zugang zum Gerät", "Nicht erforderlich"]] as const) {
-      await form.getByRole("combobox", { name: new RegExp(`^${label}`) }).press("F4"); // das Listenfeld liegt unter seiner Anzeige
-      await page.getByRole("option", { name: option }).click();
-    }
+    for (const [label, option] of [["Verantwortung für die Datensicherung", "Gerät ohne Daten"], ["Zugang zum Gerät", "Nicht erforderlich"]] as const) await choose(page, form, label, option);
     await form.getByRole("button", { name: "Anlegen" }).click();
     await expect(heading(page, new RegExp(device))).toBeVisible();
   };
@@ -34,8 +31,7 @@ test("Annahmeetikett: Größe wählen, drucken, sofort drucken nach der nächste
   await expect(labelDialog(page)).toBeVisible();
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
-  await labelDialog(page).getByRole("combobox", { name: /^Etikettengröße/ }).press("F4");
-  await page.getByRole("option", { name: "62 × 50 mm" }).click();
+  await choose(page, labelDialog(page), "Etikettengröße", "62 × 50 mm");
   await labelDialog(page).getByRole("checkbox").click();
   const request = printed(page, "repairs");
   await labelDialog(page).getByRole("button", { name: "Drucken", exact: true }).click();

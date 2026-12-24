@@ -50,7 +50,7 @@ const choose = async (page: Page, text: string) => {
   await box.getByRole("option", { name: text }).or(box.getByRole("listitem").filter({ hasText: text })).first().click();
 };
 
-test("Alle Seiten: ohne Fehler und barrierefrei, hell und dunkel", async ({ page }) => {
+for (const scheme of ["light", "dark"] as const) test(`Alle Seiten: ohne Fehler und barrierefrei (${scheme})`, async ({ page }) => {
   test.setTimeout(240_000);
   await login(page, "inhaber@nordlicht.example");
   const id = async (query: string) => (await first(page, `${query}&$select=ID&$top=1`)).ID;
@@ -59,14 +59,12 @@ test("Alle Seiten: ohne Fehler und barrierefrei, hell und dunkel", async ({ page
     ["majors", "Major Incidents"], ["licenses", "Lizenzen"], [`licenses/${await id("Licenses?$filter=Name eq 'Bürosoftware Standard'")}`, "Bürosoftware Standard"], ["expiring", "Abläufe"], ["alerts", "Meldungen"], ["ratings", "Bewertungen"], ["quality", "Servicequalität"], ["status", "Statusseite"],
     ...["queues", "rules", "priority", "templates", "events"].map((tab): [string, string] => [`itsm-settings/${tab}`, "ITSM-Einstellungen"]), [`tickets/${await id("Tickets?$filter=contains(Title,'Bons')")}`, "Kasse in der Filiale druckt keine Bons"]
   ];
-  for (const scheme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: scheme });
-    for (const [hash, title] of pages) {
-      await go(page, hash);
-      await expect(heading(page, title).filter({ visible: true })).toBeVisible();
-      await page.waitForLoadState("networkidle");
-      await axe(page, `${scheme} ${hash}`);
-    }
+  await page.emulateMedia({ colorScheme: scheme });
+  for (const [hash, title] of pages) {
+    await go(page, hash);
+    await expect(heading(page, title).filter({ visible: true })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await axe(page, `${scheme} ${hash}`);
   }
   expectClean(page);
 });

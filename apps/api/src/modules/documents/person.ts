@@ -94,14 +94,17 @@ export const PERSON_SOURCES: readonly Source[] = [
 ];
 
 const args = (x: Subject) => [x.contactId ? [x.contactId] : [], x.email ? [x.email.toLowerCase()] : [], x.userId ? [x.userId] : [], x.partnerId ? [x.partnerId] : []];
-const WITH = "WITH s AS (SELECT $1::uuid[] AS contacts, $2::text[] AS emails, $3::uuid[] AS users, $4::uuid[] AS partners)";
+/** Nach dem Zusammenführen liegen Angaben derselben Person beim stillgelegten und beim bleibenden Partner; beides gehört dazu. */
+const WITH = `WITH RECURSIVE pairs AS (SELECT source_id AS a, target_id AS b FROM partner_merge UNION ALL SELECT key::uuid, value::uuid FROM partner_merge, jsonb_each_text(copies)),
+  same (id) AS (SELECT unnest($1::uuid[] || $4::uuid[]) UNION SELECT CASE WHEN p.a = same.id THEN p.b ELSE p.a END FROM same JOIN pairs p ON same.id IN (p.a, p.b)),
+  s AS (SELECT ARRAY(SELECT id FROM same WHERE EXISTS (SELECT 1 FROM contact k WHERE k.id = same.id)) AS contacts, $2::text[] AS emails, $3::uuid[] AS users, ARRAY(SELECT id FROM same WHERE EXISTS (SELECT 1 FROM business_partner k WHERE k.id = same.id)) AS partners)`;
 
 export interface PlanLine { key: string; count: number; treatment: Treatment; reason: string; years: number | null; basis: string }
 /** Was gelöscht, anonymisiert oder aufbewahrt wird, und warum. Dieselbe Liste steuert die Ausführung. */
 export async function erasurePlan(c: Client, x: Subject): Promise<PlanLine[]> {
   // Eine Sperre auf dem Kunden der Person hält alles fest
   const held = (await c.query(
-    `SELECT EXISTS (SELECT 1 FROM business_partner b WHERE doc_on_hold(b.tenant_id, NULL, b.id, NULL) AND (b.id = $1 OR b.id = (SELECT partner_id FROM contact WHERE id = $2))) OR doc_on_hold(current_tenant(), NULL, NULL, NULL) AS held`, [x.partnerId, x.contactId])).rows[0].held as boolean;
+    `${WITH} SELECT EXISTS (SELECT 1 FROM s, business_partner b WHERE doc_on_hold(b.tenant_id, NULL, b.id, NULL) AND (b.id = ANY(s.partners) OR b.id IN (SELECT partner_id FROM contact WHERE id = ANY(s.contacts)))) OR doc_on_hold(current_tenant(), NULL, NULL, NULL) AS held`, args(x))).rows[0].held as boolean;
   const rules = new Map((await c.query("SELECT key, years, basis FROM doc_class_rule")).rows.map((r) => [r.key as string, r as { years: number | null; basis: string }]));
   const lines: PlanLine[] = [];
   for (const s of PERSON_SOURCES) {

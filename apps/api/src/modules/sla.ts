@@ -1,19 +1,27 @@
 import { addBusinessTime, businessTimeBetween, type BusinessCalendar } from "@nexora/domain";
-import type { Client } from "../db.ts";
+import { elevated, type Client, type Principal } from "../db.ts";
 
 // Alle Funktionen erwarten internen Zugriff (siehe `elevated`) und eine gesperrte Vorgangszeile.
 
 interface Policy { id: string; response: number[]; resolution: number[]; pauseReasons: string[]; calendar: BusinessCalendar }
 interface Clock { id: string; target: "response" | "resolution"; target_minutes: number; started_at: Date; paused_ms: string; paused_at: Date | null; stopped_at: Date | null }
 
-/** SLA-Regel des Kunden, sonst Standard. Feiertage folgen dem Einsatzort, dann dem Hauptstandort, dann der eigenen Firma. */
+/**
+ * SLA-Regel des Vertrags, der am Tag der Meldung galt, sonst die des Kunden, sonst Standard. Ein Vertrag nur für bestimmte Geräte
+ * zählt, wenn eines davon am Ticket hängt, und geht dann vor. Gelten mehrere gleichrangig, zählt die kürzere Lösungszeit. Feiertage folgen dem Einsatzort, dann dem Hauptstandort, dann der eigenen Firma. */
 async function loadPolicy(c: Client, taskId: string): Promise<Policy> {
   const { rows } = await c.query(
     `SELECT p.id, p.response_minutes AS response, p.resolution_minutes AS resolution, p.pause_reasons AS "pauseReasons",
             json_build_object('hours', p.hours, 'timeZone', n.time_zone, 'observeHolidays', p.observe_holidays, 'closedDays', p.closed_days,
               'state', coalesce(s.federal_state, h.federal_state, n.federal_state)) AS calendar
      FROM task t JOIN tenant n ON n.id = t.tenant_id JOIN business_partner b ON b.id = t.partner_id
-     JOIN sla_policy p ON p.tenant_id = t.tenant_id AND CASE WHEN b.sla_policy_id IS NULL THEN p.is_default ELSE p.id = b.sla_policy_id END
+     LEFT JOIN LATERAL (
+       SELECT k.sla_policy_id AS id FROM contract k JOIN sla_policy x ON x.tenant_id = k.tenant_id AND x.id = k.sla_policy_id
+       WHERE k.tenant_id = t.tenant_id AND k.partner_id = t.partner_id AND k.status IN ('active', 'terminated', 'ended')
+         AND (t.created_at AT TIME ZONE 'Europe/Berlin')::date BETWEEN k.start_date AND coalesce(k.effective_end, 'infinity')
+         AND (NOT k.devices_only OR EXISTS (SELECT 1 FROM contract_ci d JOIN task_ci i ON i.tenant_id = d.tenant_id AND i.ci_id = d.ci_id WHERE d.contract_id = k.id AND i.task_id = t.id))
+       ORDER BY k.devices_only DESC, x.resolution_minutes[t.priority], x.response_minutes[t.priority], x.id LIMIT 1) k ON true
+     JOIN sla_policy p ON p.tenant_id = t.tenant_id AND CASE WHEN coalesce(k.id, b.sla_policy_id) IS NULL THEN p.is_default ELSE p.id = coalesce(k.id, b.sla_policy_id) END
      LEFT JOIN site s ON s.id = t.site_id LEFT JOIN site h ON h.partner_id = t.partner_id AND h.is_primary
      WHERE t.id = $1`, [taskId]);
   if (!rows[0]) throw new Error("Keine Standard-SLA vorhanden");
@@ -71,6 +79,12 @@ export async function syncClocks(c: Client, taskId: string, answered = false) {
   }
   await publishDue(c, taskId);
 }
+
+/** Nach geänderten Gerätezuordnungen: Regel neu bestimmen. */
+export const refreshSla = (c: Client, p: Principal, taskId: string) => elevated(c, p, async () => {
+  await c.query("SELECT 1 FROM task WHERE id = $1 FOR UPDATE", [taskId]);
+  await syncClocks(c, taskId);
+});
 
 /** Nächste laufende Frist am Vorgang, damit Listen danach sortieren und filtern können. */
 async function publishDue(c: Client, taskId: string) {
