@@ -1,0 +1,17 @@
+// Gemeinsame Einstellungen aller Ziele. Team und eigene Bundle-ID stehen in Local.xcconfig (nicht im Repository).
+SDKROOT = iphoneos
+SUPPORTED_PLATFORMS = iphoneos iphonesimulator
+TARGETED_DEVICE_FAMILY = 1,2
+IPHONEOS_DEPLOYMENT_TARGET = 17.0
+SWIFT_VERSION = 6.0
+SWIFT_EMIT_LOC_STRINGS = NO
+MARKETING_VERSION = 0.1.0
+CURRENT_PROJECT_VERSION = 1
+NEXORA_BUNDLE_ID = de.nexora.one
+CODE_SIGN_STYLE = Automatic
+DEVELOPMENT_TEAM =
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+CLANG_ENABLE_MODULES = YES
+GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR
+
+#include? "Local.xcconfig"

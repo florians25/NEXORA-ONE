@@ -1,0 +1,92 @@
+import NexoraCore
+import SwiftUI
+
+enum Route: Hashable { case order(ObjectID), ticket(ObjectID) }
+
+struct RootView: View {
+    enum Tab: Hashable { case today, orders, tickets, more }
+    @Environment(AppModel.self) private var model
+    @State private var tab = Tab.today
+    @State private var ticketPath: [Route] = []
+
+    var body: some View {
+        TabView(selection: $tab) {
+            Stack { TodayView() }.tabItem { Label(L("tab.today"), systemImage: "sun.max") }.tag(Tab.today)
+            Stack { AppointmentsView() }.tabItem { Label(L("tab.orders"), systemImage: "calendar") }.tag(Tab.orders)
+            NavigationStack(path: $ticketPath) { TicketsView().destinations().noticeBanner() }.tabItem { Label(L("tab.tickets"), systemImage: "tray.full") }.tag(Tab.tickets)
+            Stack { MoreView() }.tabItem { Label(L("tab.more"), systemImage: "ellipsis.circle") }.badge(model.state.decisions.count).tag(Tab.more)
+        }
+        .onChange(of: model.openTicket, initial: true) { _, id in
+            guard let id else { return }
+            tab = .tickets
+            ticketPath = [.ticket(id)]
+            model.openTicket = nil
+        }
+    }
+}
+
+private struct Stack<Content: View>: View {
+    @ViewBuilder let content: Content
+    var body: some View { NavigationStack { content.destinations().noticeBanner() } }
+}
+
+extension View {
+    fileprivate func destinations() -> some View {
+        navigationDestination(for: Route.self) { route in
+            switch route {
+            case .order(let id): OrderView(id: id)
+            case .ticket(let id): TicketView(id: id)
+            }
+        }
+    }
+}
+
+/// Verbindungsstand in einem Satz, führt zu den Einzelheiten
+struct SyncRow: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        NavigationLink { SyncView() } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(title, systemImage: symbol).foregroundStyle(color)
+                if let date = model.state.stored?.fetchedAt { Text(L("sync.asOf", Format.dateTime(date))).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+    }
+    private var pending: Int { model.state.open.count }
+    private var title: String {
+        if !model.state.decisions.isEmpty { return L("sync.decisions", model.state.decisions.count) }
+        switch model.state.phase {
+        case .syncing: return L("sync.running")
+        case .signedOut: return L("sync.signedOut")
+        case .offline: return pending == 0 ? L("sync.offline") : L("sync.offlinePending", pending)
+        case .failed: return L("sync.failed")
+        case .idle: return pending == 0 ? L("sync.done") : L("sync.pending", pending)
+        }
+    }
+    private var symbol: String {
+        if !model.state.decisions.isEmpty { return "exclamationmark.triangle" }
+        switch model.state.phase {
+        case .syncing: return "arrow.triangle.2.circlepath"
+        case .offline: return "wifi.slash"
+        case .signedOut, .failed: return "exclamationmark.triangle"
+        case .idle: return pending == 0 ? "checkmark.circle" : "clock.arrow.circlepath"
+        }
+    }
+    private var color: Color {
+        if !model.state.decisions.isEmpty { return Theme.bad }
+        switch model.state.phase {
+        case .signedOut, .failed: return Theme.bad
+        case .offline: return Theme.wait
+        default: return pending == 0 ? Theme.good : .secondary
+        }
+    }
+}
+
+struct ClockWarning: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if model.state.stored?.clock?.isUnreliable == true {
+            Label(L("clock.warning"), systemImage: "clock.badge.exclamationmark").font(.subheadline).foregroundStyle(Theme.bad)
+        }
+    }
+}
