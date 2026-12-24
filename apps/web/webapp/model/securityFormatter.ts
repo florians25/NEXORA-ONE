@@ -31,7 +31,8 @@ export default {
 	changes(this: Controller, action: string | null, changes: string | null) {
 		const known = Object.fromEntries(Object.entries(JSON.parse(changes ?? "{}") as Record<string, { old?: unknown; new?: unknown }>).map(([k, v]) => {
 			const text = (x: unknown) => (Array.isArray(x) && k === "permissions" ? x.map((y: string) => lookup(this, "sec.perm.", y)) : k === "method" ? String(x ?? "").split("+").map((y) => lookup(this, "sec.method.", y)).join(" + ") : k === "reason" ? lookup(this, "sec.sso.", x as string) : k === "mfa_scope" ? lookup(this, "sec.scope.", x as string) : k === "key" ? lookup(this, "sec.feature.", x as string) : x);
-			return [k, { old: text(v.old), new: text(v.new) }];
+			// method heißt an anderer Stelle „Verteilung"
+			return [k === "method" ? "sign_in_method" : k, { old: text(v.old), new: text(v.new) }];
 		}));
 		return formatter.auditChanges.call(this, action, JSON.stringify(known));
 	}

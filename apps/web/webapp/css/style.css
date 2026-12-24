@@ -258,3 +258,5 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 
 /* Sicherheit und Anmeldung */
 .nxStrong { font-weight: bold; }
+.secField, .secField > .sapMInputBase { max-width: 100%; }
+.secLine { padding: 0.5rem 0; }

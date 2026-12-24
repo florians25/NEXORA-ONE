@@ -4,44 +4,44 @@
 			<Title id="signInTitle" text="{i18n>sec.signIn}" level="H2" titleStyle="H4"/>
 			<MessageStrip type="Warning" showIcon="true" visible="{= !!${sec>/deadline} }" text="{i18n>sec.deadline} {path: 'sec>/deadline', formatter: 'format.dateTime'}"/>
 			<MessageStrip type="Information" showIcon="true" visible="{= ${sec>/mandatory} &amp;&amp; !${sec>/deadline} }" text="{i18n>sec.mandatory}"/>
-			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow porRow">
+			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow porHead">
 				<ObjectStatus title="{i18n>password}" text="{= ${sec>/password} ? ${i18n>sec.set} : ${i18n>sec.notSet} }" state="{= ${sec>/password} ? 'Success' : 'None' }"/>
 				<Button id="changePassword" text="{i18n>changePassword}" press=".onChangePassword" visible="{= !!${sec>/password} }"/>
 			</HBox>
-			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow porRow">
+			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow porHead">
 				<ObjectStatus title="{i18n>sec.totp}" text="{= ${sec>/totp} ? ${i18n>mfaOn} : ${i18n>mfaOff} }" state="{= ${sec>/totp} ? 'Success' : 'None' }"/>
 				<Button id="mfaButton" text="{= ${sec>/totp} ? ${i18n>sec.totpOff} : ${i18n>sec.totpSetup} }" press=".onMfa"/>
 			</HBox>
-			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow porRow" visible="{= !!${sec>/totp} || ${sec>/passkeys}.length > 0 }">
+			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow porHead" visible="{= !!${sec>/totp} || ${sec>/passkeys}.length > 0 }">
 				<ObjectStatus title="{i18n>recoveryCodes}" text="{sec>/recoveryCodes} {i18n>sec.codesLeft}" state="{= ${sec>/recoveryCodes} > 2 ? 'Success' : 'Warning' }"/>
 				<Button id="recoveryButton" text="{i18n>sec.codesRenew}" press=".onRecoveryCodes"/>
 			</HBox>
 		</VBox>
 		<VBox renderType="Bare" class="nxCard porCard">
-			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow porRow"><Title id="passkeysTitle" text="{i18n>sec.passkeys}" level="H2" titleStyle="H4"/><Button id="addPasskey" text="{i18n>sec.passkeyAdd}" icon="sap-icon://key" press=".onAddPasskey" enabled="{sec>/supported}"/></HBox>
+			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow porHead"><Title id="passkeysTitle" text="{i18n>sec.passkeys}" level="H2" titleStyle="H4"/><Button id="addPasskey" text="{i18n>sec.passkeyAdd}" icon="sap-icon://key" press=".onAddPasskey" enabled="{sec>/supported}"/></HBox>
 			<Text text="{= ${sec>/supported} ? ${i18n>sec.passkeysHint} : ${i18n>sec.passkeysUnsupported} }" class="nxMuted porMuted"/>
-			<List id="passkeys" ariaLabelledBy="passkeysTitle" noDataText="{i18n>sec.noPasskeys}" items="{path: 'sec>/passkeys', templateShareable: false}"><CustomListItem><HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow porRow">
+			<List id="passkeys" ariaLabelledBy="passkeysTitle" noDataText="{i18n>sec.noPasskeys}" items="{path: 'sec>/passkeys', templateShareable: false}"><CustomListItem><HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow porRow secLine">
 				<VBox renderType="Bare" class="porGrow"><Text text="{sec>name}" class="nxStrong porStrong"/><Text class="nxMuted porMuted" text="{i18n>sec.lastUsed}: {path: 'sec>lastUsedAt', formatter: 'format.dateTime'} · {i18n>sec.added}: {path: 'sec>createdAt', formatter: 'format.dateTime'}"/></VBox>
 				<HBox renderType="Bare"><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>sec.passkeyRename}: {sec>name}" press=".onRenamePasskey"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>sec.remove}: {sec>name}" press=".onRemovePasskey"/></HBox>
 			</HBox></CustomListItem></List>
 		</VBox>
 		<VBox renderType="Bare" class="nxCard porCard" visible="{= ${sec>/providers}.length > 0 }">
 			<Title id="providersTitle" text="{i18n>sec.companyAccounts}" level="H2" titleStyle="H4"/>
-			<List id="providers" ariaLabelledBy="providersTitle" items="{path: 'sec>/providers', templateShareable: false}"><CustomListItem><HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow porRow">
+			<List id="providers" ariaLabelledBy="providersTitle" items="{path: 'sec>/providers', templateShareable: false}"><CustomListItem><HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow porRow secLine">
 				<VBox renderType="Bare" class="porGrow"><Text text="{sec>name}" class="nxStrong porStrong"/><Text class="nxMuted porMuted" text="{= ${sec>linked} ? ${sec>email} : ${i18n>sec.notLinked} }"/></VBox>
 				<Button text="{= ${sec>linked} ? ${i18n>sec.unlink} : ${i18n>sec.link} }" ariaDescribedBy="providersTitle" press=".onProvider"/>
 			</HBox></CustomListItem></List>
 		</VBox>
 		<VBox renderType="Bare" class="nxCard porCard" visible="{= ${sec>/devices}.length > 0 }">
 			<Title id="devicesTitle" text="{i18n>sec.apps}" level="H2" titleStyle="H4"/>
-			<List id="devices" ariaLabelledBy="devicesTitle" items="{path: 'sec>/devices', templateShareable: false}"><CustomListItem><HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow porRow">
+			<List id="devices" ariaLabelledBy="devicesTitle" items="{path: 'sec>/devices', templateShareable: false}"><CustomListItem><HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow porRow secLine">
 				<VBox renderType="Bare" class="porGrow"><Text text="{= ${sec>name} || ${sec>app} }" class="nxStrong porStrong"/><Text class="nxMuted porMuted" text="{sec>app} · {i18n>sec.lastUsed}: {path: 'sec>lastUsedAt', formatter: 'format.dateTime'}"/></VBox>
 				<Button text="{i18n>sec.disconnect}" ariaDescribedBy="devicesTitle" press=".onRemoveDevice"/>
 			</HBox></CustomListItem></List>
 		</VBox>
 		<VBox renderType="Bare" class="nxCard porCard">
-			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow porRow"><Title id="sessionsTitle" text="{i18n>sessions}" level="H2" titleStyle="H4"/><Button id="endOthers" text="{i18n>sec.endOthers}" press=".onEndOthers" enabled="{= ${sessions>/value}.length > 1 }"/></HBox>
-			<List id="sessions" ariaLabelledBy="sessionsTitle" items="{path: 'sessions>/value', templateShareable: false}"><CustomListItem><HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow porRow">
+			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow porHead"><Title id="sessionsTitle" text="{i18n>sessions}" level="H2" titleStyle="H4"/><Button id="endOthers" text="{i18n>sec.endOthers}" press=".onEndOthers" enabled="{= ${sessions>/value}.length > 1 }"/></HBox>
+			<List id="sessions" ariaLabelledBy="sessionsTitle" items="{path: 'sessions>/value', templateShareable: false}"><CustomListItem><HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow porRow secLine">
 				<VBox renderType="Bare" class="porGrow"><Text text="{sessions>device}" class="nxStrong porStrong"/><Text class="nxMuted porMuted" text="{i18n>lastSeen}: {path: 'sessions>lastSeenAt', formatter: 'format.dateTime'} · {i18n>sec.since}: {path: 'sessions>createdAt', formatter: 'format.dateTime'}"/></VBox>
 				<ObjectStatus text="{i18n>currentSession}" state="Success" visible="{sessions>current}"/><Button text="{i18n>endSession}" ariaDescribedBy="sessionsTitle" press=".onEndSession" visible="{= !${sessions>current} }"/>
 			</HBox></CustomListItem></List>

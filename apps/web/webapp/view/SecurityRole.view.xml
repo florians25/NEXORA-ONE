@@ -13,9 +13,9 @@
 			<MessageStrip text="{i18n>sec.roleSystem}" type="Information" showIcon="true" visible="{= !!${r>/role/system} }"/>
 			<MessageStrip text="{i18n>sec.roleTooMuch}" type="Information" showIcon="true" visible="{= !${r>/editable} &amp;&amp; !${r>/role/system} &amp;&amp; !${r>/loading} }"/>
 			<HBox renderType="Bare" wrap="Wrap" alignItems="End" class="nxCard nxRow">
-				<VBox renderType="Bare"><Label text="{i18n>name}" labelFor="roleName" required="true"/><Input id="roleName" value="{r>/role/name}" maxLength="100" width="18rem" editable="{r>/editable}"/></VBox>
-				<VBox renderType="Bare"><Label text="{i18n>sec.description}" labelFor="roleText"/><Input id="roleText" value="{r>/role/description}" maxLength="500" width="24rem" editable="{r>/editable}"/></VBox>
-				<VBox renderType="Bare"><Label text="{i18n>userType}" labelFor="audience"/><Select id="audience" selectedKey="{= ${r>/role/external} ? 'x' : 'i' }" enabled="{r>/isNew}" change=".onAudience"><core:Item key="i" text="{i18n>userInternal}"/><core:Item key="x" text="{i18n>userExternal}"/></Select></VBox>
+				<VBox renderType="Bare" class="secField"><Label text="{i18n>name}" labelFor="roleName" required="true"/><Input id="roleName" value="{r>/role/name}" maxLength="100" width="18rem" editable="{r>/editable}"/></VBox>
+				<VBox renderType="Bare" class="secField"><Label text="{i18n>sec.description}" labelFor="roleText"/><Input id="roleText" value="{r>/role/description}" maxLength="500" width="24rem" editable="{r>/editable}"/></VBox>
+				<VBox renderType="Bare"><Label text="{i18n>userType}" labelFor="audience"/><Select id="audience" selectedKey="{= ${r>/role/external} ? 'x' : 'i' }" editable="{r>/isNew}" change=".onAudience"><core:Item key="i" text="{i18n>userInternal}"/><core:Item key="x" text="{i18n>userExternal}"/></Select></VBox>
 				<ObjectStatus title="{i18n>sec.members}" text="{r>/role/members}" visible="{= !${r>/isNew} }"/>
 			</HBox>
 			<HBox renderType="Bare" wrap="Wrap" alignItems="End" class="nxRow">

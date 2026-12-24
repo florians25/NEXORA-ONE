@@ -8,7 +8,7 @@
 			<ObjectIdentifier title="{parts: ['s>key', 's>name'], formatter: '.sf.roleName'}" text="{s>description}"/>
 			<ObjectStatus text="{= ${s>system} ? ${i18n>sec.role.standard} : ${i18n>sec.role.own} }" state="{= ${s>system} ? 'None' : 'Information' }"/>
 			<Text text="{= ${s>external} ? ${i18n>userExternal} : ${i18n>userInternal} }"/><Text text="{s>members}"/><Text text="{s>permissions/length}"/>
-			<Button icon="sap-icon://copy" type="Transparent" tooltip="{i18n>sec.roleCopy}: {parts: ['s>key', 's>name'], formatter: '.sf.roleName'}" press=".onCopyRole"/>
+			<HBox renderType="Bare" justifyContent="End"><Button icon="sap-icon://copy" type="Transparent" tooltip="{i18n>sec.roleCopy}: {parts: ['s>key', 's>name'], formatter: '.sf.roleName'}" press=".onCopyRole"/></HBox>
 		</ColumnListItem></items>
 	</Table>
 </core:FragmentDefinition>
