@@ -15,7 +15,7 @@ import { ApiError, request } from "../service/Api";
 import BaseController from "./BaseController";
 
 const API = "/api/v1/communication";
-const TABS = ["outgoing", "incoming", "review", "templates", "escalation", "jobs"];
+const TABS = ["outgoing", "incoming", "review", "notices", "templates", "escalation", "jobs"];
 /** Tabelle je Reiter und die Spalten, in denen die Suche sucht */
 const TABLES: Record<string, [table: string, fields: string[]]> = {
 	outgoing: ["outbound", ["recipient", "subject", "ticketNumber"]], incoming: ["inbound", ["subject", "from", "fromName", "partnerName", "ticketNumber"]],
@@ -28,6 +28,7 @@ interface Settings { [key: string]: unknown; version: number; allowedDomains: st
 interface Inbound { id: string; version: number; status: string; ticketId: string | null; partnerId: string | null; suggestedTicketId: string | null; suggestedPartnerId: string | null }
 interface Template { key: string; language: string; subject: string; body: string; version: number; custom: boolean; placeholders: string[] }
 interface Step { id?: string; version?: number; target: string; offsetMinutes: number; recipients: string[]; active: boolean }
+interface Notices { version: number; events: { key: string; active: boolean }[]; settleMinutes: number; reminderHours: number; replaceDays: number; leaseDays: number; warrantyDays: number }
 interface Job { id: string; kind: string; status: string; runAt: string; finishedAt: string | null }
 type List<T> = { value: T[]; counts?: Record<string, number> };
 const etag = (o: { version?: number }) => ({ "If-Match": `W/"${o.version}"` });
@@ -38,13 +39,15 @@ const etag = (o: { version?: number }) => ({ "If-Match": `W/"${o.version}"` });
 export default class Communication extends BaseController {
 	comm = comm;
 	private saved = "";
+	private savedNotices = "";
 	private templates: Template[] = [];
 	private previewTimer: ReturnType<typeof setTimeout>;
 
 	onInit() {
 		const admin = this.may("tenant.write");
-		this.setJson("c", { tab: "", admin, status: "", q: "", outbound: [], inbound: [], review: [], steps: [], jobs: [], jobCounts: {}, jobFilter: [], reviewCount: 0, dirty: false });
+		this.setJson("c", { tab: "", admin, status: "", q: "", outbound: [], inbound: [], review: [], steps: [], jobs: [], jobCounts: {}, jobFilter: [], reviewCount: 0, dirty: false, noticesDirty: false });
 		this.setJson("s", {}).attachPropertyChange(() => { this.json("c").setProperty("/dirty", JSON.stringify(this.json("s").getData()) !== this.saved); });
+		this.setJson("ntf", {}).attachPropertyChange(() => { this.set("noticesDirty", JSON.stringify(this.json("ntf").getData()) !== this.savedNotices); });
 		this.setJson("tpl", { language: this.session().language, key: "customer_created", keys: [], placeholders: [], preview: {} });
 		for (const name of ["mail", "in", "step"]) this.setJson(name, {});
 		this.router().getRoute("communication")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
@@ -74,6 +77,8 @@ export default class Communication extends BaseController {
 				const list = await request<List<Inbound>>("GET", `${API}/inbound?status=review`);
 				this.set("review", list.value);
 				this.set("reviewCount", list.counts?.review ?? 0);
+			} else if (tab === "notices") {
+				if (!this.json("c").getProperty("/noticesDirty")) this.showNotices(await request<Notices>("GET", `${API}/notices`));
 			} else if (tab === "templates") {
 				if (!this.templates.length || !this.json("tpl").getProperty("/dirty")) await this.loadTemplates();
 			} else if (tab === "escalation") this.set("steps", (await request<List<Step>>("GET", `${API}/escalations`)).value);
@@ -261,6 +266,19 @@ export default class Communication extends BaseController {
 			}
 		});
 	}
+
+	// ── Ereignisse ──
+	private showNotices(notices: Notices) {
+		this.savedNotices = JSON.stringify(notices);
+		this.json("ntf").setData(notices);
+		this.set("noticesDirty", false);
+	}
+	async onSaveNotices() {
+		const { version, events, ...numbers } = this.json("ntf").getData() as Notices;
+		const body = { ...numbers, disabledEvents: events.filter((e) => !e.active).map((e) => e.key) };
+		if (await this.run(async () => this.showNotices(await request<Notices>("PUT", `${API}/notices`, body, etag({ version }))), this.byId("noticesForm") as unknown as Dialog)) MessageToast.show(this.text("saved"));
+	}
+	onRevertNotices() { this.set("noticesDirty", false); void this.load(); }
 
 	// ── Eskalation ──
 	private editStep(step: Step) {

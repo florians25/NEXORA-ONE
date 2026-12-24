@@ -1,6 +1,6 @@
 # Modul Kommunikation
 
-E-Mail, Benachrichtigungen, Anhänge und Hintergrundaufgaben. Code: `apps/api/src/modules/communication/`, Regeln ohne Datenbank: `packages/domain/src/communication.ts`, Migration `0005_communication.sql`.
+E-Mail, Benachrichtigungen, Anhänge und Hintergrundaufgaben. Code: `apps/api/src/modules/communication/`, Regeln ohne Datenbank: `packages/domain/src/communication.ts`, Migrationen `0005_communication.sql` und `0029_notices.sql`.
 
 ## Umfang
 
@@ -8,6 +8,8 @@ E-Mail, Benachrichtigungen, Anhänge und Hintergrundaufgaben. Code: `apps/api/sr
 | --- | --- |
 | Aufgaben | Warteschlange in PostgreSQL, läuft im API-Prozess (`WORKER=off` schaltet ab). Wiederholung nach 30 s bis 6 h, danach Fehlerablage mit „Erneut versuchen" und „Verwerfen". |
 | Benachrichtigungen | Glocke mit Zähler (Abfrage alle 30 s, nur bei sichtbarem Fenster, verlängert die Sitzung nicht), Seite mit Filter, Einstellung je Ereignis für App und E-Mail. |
+| Ereignisse an Kunden | Termin eingeplant, bestätigt, verschoben, abgesagt, Erinnerung davor; Kostenvoranschlag wartet, Gerät abholbereit, Gerät zurückgegeben. E-Mail nach Vorlage und Hinweis im Portal, je Ereignis unter „Ereignisse" abschaltbar. |
+| Ereignisse an das Team | Einsatz zugewiesen, geändert, abgesagt; Entscheidung zu Angebot, Voranschlag und Datenlöschung; Fristen im Inventar. Glocke und E-Mail nach eigener Einstellung. |
 | Postausgang | SMTP mit vier Versandarten: aus (Vorgabe), nur aufzeichnen, alles umleiten, echt. Freigabeliste für Domains, Vorlagen in Deutsch und Englisch mit Vorschau. |
 | Eskalation | Stufen vor und nach `sla_clock.due_at`; je Stufe und Uhr genau eine Meldung. |
 | Posteingang | IMAP-Abruf, Zuordnung zu Tickets, Prüfablage für alles Zweifelhafte. |
@@ -15,15 +17,15 @@ E-Mail, Benachrichtigungen, Anhänge und Hintergrundaufgaben. Code: `apps/api/sr
 
 ## Datenmodell
 
-`job` · `mail_settings` (eine Zeile je Mandant) · `mail_cursor` (Lesestand) · `mail_template` (nur Abweichungen vom Standard) · `mail_outbound` · `mail_inbound` · `notification` · `notification_preference` · `escalation_step` · `escalation_event` · `attachment`.
+`job` · `mail_settings` (eine Zeile je Mandant) · `mail_cursor` (Lesestand) · `mail_template` (nur Abweichungen vom Standard) · `mail_outbound` · `mail_inbound` · `notification` · `notification_preference` · `escalation_step` · `escalation_event` · `attachment` · `notice_settings` (eine Zeile je Mandant) · `appointment_notice` (Termin, wie ihn Kunde und Einsatzkräfte zuletzt kannten) · `ci_reminder` (gemeldete Fristen je Gerät).
 
-Trigger an `task`, `task_message` und `attachment` legen Aufgaben in derselben Transaktion an. Eine zurückgerollte Änderung erzeugt daher keine Nachricht.
+Trigger an `task`, `task_message`, `attachment`, `appointment`, `appointment_technician`, `repair_order` und `repair_estimate` legen Aufgaben in derselben Transaktion an. Eine zurückgerollte Änderung erzeugt daher keine Nachricht.
 
 ## Rechte
 
 | Aktion | Recht |
 | --- | --- |
-| Einstellungen, Vorlagen, Eskalation, ausgehende E-Mails, Aufgaben | `tenant.write` |
+| Einstellungen, Ereignisse, Vorlagen, Eskalation, ausgehende E-Mails, Aufgaben | `tenant.write` |
 | Prüfablage | `ticket.write`; Ansprechpartner anlegen zusätzlich `partner.write` |
 | Anhang lesen / hochladen / löschen | `ticket.read` / `ticket.create` / `ticket.write` |
 | Benachrichtigungen | jeder für sich; die Datenbank gibt nur eigene Zeilen heraus |
@@ -40,6 +42,13 @@ Trigger an `task`, `task_message` und `attachment` legen Aufgaben in derselben T
 - **Erster Abruf** merkt sich nur den Stand; vorhandene Mails werden nicht zu Tickets.
 - **Anhänge:** Typ nach Inhalt und Endung, kein HTML oder SVG. Ohne clamd steht „Ungeprüft" an jeder Datei. Mit clamd ist sie erst nach der Prüfung abrufbar. Dateien von Mitarbeitern sind im Dateibereich intern, bis „Für den Kunden sichtbar" gewählt ist.
 
+- **Schnelle Folgeänderungen:** Je Termin oder Reparatur gibt es eine Aufgabe. Jede Änderung schiebt sie um die Ruhezeit (Vorgabe 5 Minuten) hinaus und bricht einen laufenden Durchgang ab. Gemeldet wird der Unterschied zum zuletzt mitgeteilten Stand: Dreimal verschoben ergibt eine Nachricht, hin und zurück keine.
+- **Empfänger beim Kunden** ist der Ansprechpartner des Vorgangs, sonst der des verknüpften Tickets, sonst wer es im Portal gemeldet hat. Ohne Leserecht im Portal bleibt es bei der E-Mail. Wer einen Termin selbst im Portal bestätigt, erhält darüber keine Nachricht.
+- **Inhalt für Kunden:** Terminhinweis und Absagegrund sind für Kunden bestimmte Felder; interne Notizen und Begründungen von Planungskonflikten kommen nicht vor. Der einzige Betrag ist die Bruttosumme des Voranschlags, die auch im Portal steht.
+- **Eigene Änderungen** meldet der Dienst den Einsatzkräften nicht. Wer einen Termin vor der Ruhezeit anlegt und wieder absagt, erzeugt keine Nachricht.
+- **Terminerinnerung:** Der Vorlauf rechnet in Ortszeit des Mandanten, auch über die Zeitumstellung. Wer erst innerhalb des Vorlaufs vom Termin erfuhr, erhält keine Erinnerung.
+- **Fristen im Inventar:** täglich ab 6 Uhr, je Gerät, Anlass und Datum genau einmal, eine Nachricht je Person. Empfänger ist die zuständige Person, sonst alle mit `ci.write`. Ein geändertes Datum zählt als neuer Anlass.
+
 ## Betrieb
 
 - Variablen: `WORKER`, `MAIL_PRIVATE_HOSTS`, `ATTACHMENT_DIR`, `ATTACHMENT_MAX_MB`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `CLAMD_HOST`, `CLAMD_PORT` (siehe `.env.example`).
@@ -53,6 +62,9 @@ SMTP und IMAP gegen lokale Testserver, S3 gegen versitygw, Virenprüfung gegen c
 
 ## Was fehlt
 
+- Schlägt der Kunde einen anderen Termin vor, wird das Team nicht benachrichtigt; der Vorschlag steht nur am Auftrag.
+- Als geändert gilt ein Einsatz nur bei neuer Zeit oder Besetzung, nicht bei geändertem Ort oder Betreff.
+- Hat ein Auftrag oder eine Reparatur keinen Ansprechpartner mit E-Mail-Adresse, geht keine Nachricht hinaus; die Oberfläche weist nicht darauf hin.
 - Microsoft 365 und Google verlangen OAuth 2; unterstützt ist nur Anmeldung mit Benutzer und Kennwort. Kein öffentlicher Mailanbieter wurde angebunden oder getestet.
 - Unzustellbare Nachrichten (Rückläufer) werden nicht ausgewertet.
 - Keine Frist, nach der Nachrichten in Postausgang und Prüfablage gelöscht werden; das Löschkonzept steht aus.

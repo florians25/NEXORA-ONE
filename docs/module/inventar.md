@@ -50,6 +50,8 @@ Neue Rechte gibt es nicht. Der CSV-Bericht verlangt eine frische Anmeldung und s
 - **Datenschutz**: Auskunft nennt aktuelle und frühere Geräte und Protokolle. Löschung beendet die Zuordnung; der Name im Verlauf verschwindet mit der Anonymisierung des Ansprechpartners. Protokolle bleiben als Nachweis mit Namen erhalten.
 - **Zugangsdaten** gehören nicht ins Inventar. Der Server weist erkannte Kennwörter in allen Texten ab; die Prüfung erkennt nicht alles.
 
+- **Erinnerungen** an fälligen Ersatz, Ende von Leasing oder Miete und Ende der Garantie gehen täglich zusammengefasst an die zuständige Person, sonst an alle mit `ci.write`; Vorlauf unter Kommunikation, Ereignisse. Ausgemusterte Geräte und bereits abgelaufene Garantien werden nicht gemeldet.
+
 ## Was fehlt
 
 - Beginn der Zuordnung ist bei Geräten unbekannt, die vor der Migration schon eine Person hatten.
@@ -57,7 +59,6 @@ Neue Rechte gibt es nicht. Der CSV-Bericht verlangt eine frische Anmeldung und s
 - Keine Restwerte und keine Abschreibung; ausgewiesen wird nur der Anschaffungswert.
 - Kein Kamerascanner und keine Inventur ohne Netz. Handscanner arbeiten wie eine Tastatur; mit echtem Gerät ist noch nicht geprüft.
 - Keine automatische Erfassung über Agenten oder MDM.
-- Keine Erinnerung an fälligen Ersatz oder ablaufendes Leasing; beides zeigt nur die Übersicht.
 - Aufbewahrungsfristen für Übergabeprotokolle sind nicht automatisiert.
 
 Code: `apps/api/src/modules/inventory/`, `apps/web/webapp/service/InventoryDialogs.ts`, Tests in `apps/api/test/inventory.test.ts` und `tests/e2e/inventory.spec.ts`.

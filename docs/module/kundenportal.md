@@ -13,6 +13,7 @@ Laufzeit, Kündigungstag, Guthaben und Kontingenten samt Verlauf; Geräte mit fr
   dem Portal zur Hauptanwendung. Das ist Bedienkomfort: die Grenze ist allein der Server (Rechte, RLS).
 - Gemeinsamer Code liegt in `packages/ui` (OpenUI5-Bibliothek `nexora.ui`). OpenUI5 und `nexora.ui` kommen aus dem Bundle
   von `apps/web` unter `/resources`; `PORTAL_DIST` zeigt auf das Portal-Bundle. Beide müssen aus demselben Stand stammen.
+- Hinweise zu Terminen und Reparaturen öffnen den Vorgang; Kunden stellen sie im Konto unter „Termine“ und „Reparaturen“ ein.
 - Links in E-Mails an Kunden und Einladungen externer Benutzer führen ins Portal.
 
 ## Datenmodell und Rechte

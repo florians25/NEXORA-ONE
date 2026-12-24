@@ -62,6 +62,7 @@ export default {
 	notice(this: Owner, event: string | null, data: Record<string, string> | null, createdAt: string | null) {
 		if (!event || !data) return "";
 		if (event === "security") return [bundle(this).getText(`comm.notice.security.${data.kind}`, [data.detail ?? ""])!, createdAt && relative(createdAt)].filter(Boolean).join(" · ");
+		if (event === "visit" || event === "repair_update") return [bundle(this).getText(`comm.notice.${event}.${data.kind}`, [event === "visit" ? span(data.startsAt, data.endsAt) : ""])!, createdAt && relative(createdAt)].filter(Boolean).join(" · ");
 		const key = event === "ticket_created" ? "comm.notice.ticket_created_own" : `comm.notice.${event}`;
 		return [bundle(this).getText(key, [data.actor ?? "", data.status ? lookup(this, "por.status.", data.status) : event === "itsm_status" ? lookup(this, "por.status.service.", data.state) : data.file ?? ""])!, createdAt && relative(createdAt)].filter(Boolean).join(" · ");
 	},
