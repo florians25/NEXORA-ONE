@@ -3,6 +3,7 @@ import type { Client } from "../db.ts";
 import type { Model, Row } from "../odata/edm.ts";
 import { defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
 import { cmdb } from "./cmdb.ts";
+import { itsm } from "./itsm/model.ts";
 import { contracts } from "./contracts/entities.ts";
 import { finance } from "./finance/entities.ts";
 import { orders } from "./orders.ts";
@@ -186,6 +187,7 @@ export const model: Model = {
   ...serviceDesk,
   ...cmdb,
   ...orders,
+  ...itsm,
   ...salesModel,
   ...contracts,
   ...finance,

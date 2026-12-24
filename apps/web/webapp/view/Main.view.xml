@@ -44,6 +44,15 @@
 					<tnt:NavigationListItem key="assets" text="{i18n>assets}" icon="sap-icon://it-host" visible="{= !!${session>/can/ci_read} }"/>
 					<tnt:NavigationListItem key="knowledge" text="{i18n>kb.nav}" icon="sap-icon://education" visible="{= !!${session>/can/knowledge_read} }"/>
 					<tnt:NavigationListItem key="catalog" text="{i18n>cat.nav}" icon="sap-icon://cart" visible="{= !!${session>/can/catalog_read} }"/>
+					<tnt:NavigationListItem id="itsmNav" key="itsm" text="{i18n>itm.nav}" icon="sap-icon://process" selectable="false" expanded="false" visible="{= !!${session>/can/ticket_internal} }">
+						<tnt:NavigationListItem key="majors" text="{i18n>itm.majors}"/>
+						<tnt:NavigationListItem key="problems" text="{i18n>itm.problems}" visible="{= !!${session>/can/problem_read} }"/>
+						<tnt:NavigationListItem key="changes" text="{i18n>itm.changes}" visible="{= !!${session>/can/change_read} }"/>
+						<tnt:NavigationListItem key="alerts" text="{i18n>itm.alerts}"/>
+						<tnt:NavigationListItem key="licenses" text="{i18n>itm.licenses}" visible="{= !!${session>/can/ci_internal} }"/>
+						<tnt:NavigationListItem key="quality" text="{i18n>itm.quality}"/>
+					</tnt:NavigationListItem>
+					<tnt:NavigationListItem key="status" text="{i18n>itm.statusPage}" icon="sap-icon://status-in-process" visible="{= !!${session>/can/partner_read} }"/>
 					<tnt:NavigationListItem key="orders" text="{i18n>orders}" icon="sap-icon://wrench" visible="{= !!${session>/can/order_read} }"/>
 					<tnt:NavigationListItem key="myday" text="{i18n>myday}" icon="sap-icon://person-placeholder" visible="{= !!${session>/can/time_track} }"/>
 					<tnt:NavigationListItem key="dispatch" text="{i18n>dispatch}" icon="sap-icon://appointment-2" visible="{= !!${session>/can/order_internal} }"/>
@@ -88,6 +97,7 @@
 						<tnt:NavigationListItem key="users" text="{i18n>users}" icon="sap-icon://group" visible="{= !!${session>/can/user_manage} }"/>
 						<tnt:NavigationListItem key="tenant" text="{i18n>company}" icon="sap-icon://factory" visible="{= !!${session>/can/tenant_read} }"/>
 						<tnt:NavigationListItem key="service" text="{i18n>serviceSettings}" icon="sap-icon://action-settings" visible="{= !!${session>/can/tenant_write} }"/>
+						<tnt:NavigationListItem key="itsmSettings" text="{i18n>itm.settings}" icon="sap-icon://customize" visible="{= !!${session>/can/tenant_write} || !!${session>/can/ticket_write} }"/>
 						<tnt:NavigationListItem key="communication" text="{i18n>comm.title}" icon="sap-icon://email" visible="{= !!${session>/can/tenant_write} || !!${session>/can/ticket_write} }"/>
 						<tnt:NavigationListItem key="fieldservice" text="{i18n>fieldservice}" icon="sap-icon://settings" visible="{= !!${session>/can/schedule_write} || !!${session>/can/tenant_write} }"/>
 						<tnt:NavigationListItem key="salesSettings" text="{i18n>sal.settings}" icon="sap-icon://money-bills" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>

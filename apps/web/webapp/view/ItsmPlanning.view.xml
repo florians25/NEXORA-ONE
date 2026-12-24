@@ -1,0 +1,45 @@
+<mvc:View controllerName="nexora.web.controller.ItsmPlanning" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:unified="sap.ui.unified">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:breadcrumbs><Breadcrumbs><Link text="{i18n>itm.changes}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+				<f:heading><Title text="{i18n>itm.planning}" level="H1"/></f:heading>
+				<f:actions><Button id="create" text="{i18n>itm.change.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/change_write} }"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:content>
+			<IconTabBar id="tabs" expandable="false" backgroundDesign="Transparent">
+				<items>
+					<IconTabFilter key="calendar" text="{i18n>itm.calendar}">
+						<VBox renderType="Bare" class="nxStack nxPlan">
+							<PlanningCalendar id="calendar" startDate="{c>/start}" viewKey="{path: 'c>/view', mode: 'OneWay'}" rows="{path: 'c>/rows', templateShareable: false}" showRowHeaders="true" showEmptyIntervalHeaders="false" showIntervalHeaders="false" showWeekNumbers="true" firstDayOfWeek="1" busyIndicatorDelay="300" busy="{c>/busy}"
+								appointmentsVisualization="Filled" noDataText="{i18n>itm.nothingYet}" startDateChange=".onStartDate" viewChange=".onViewChange" appointmentSelect=".onSelect">
+								<toolbarContent><Title text="{i18n>itm.calendar}" level="H2"/></toolbarContent>
+								<views>
+									<PlanningCalendarView key="week" intervalType="Day" description="{i18n>dispatch.week}" intervalsS="3" intervalsM="7" intervalsL="7" showSubIntervals="false"/>
+									<PlanningCalendarView key="days" intervalType="Day" description="{i18n>itm.fourWeeks}" intervalsS="7" intervalsM="14" intervalsL="28" showSubIntervals="false"/>
+									<PlanningCalendarView key="day" intervalType="Hour" description="{i18n>dispatch.day}" intervalsS="6" intervalsM="12" intervalsL="24"/>
+								</views>
+								<rows>
+									<PlanningCalendarRow title="{c>title}" appointments="{path: 'c>items', templateShareable: false}">
+										<appointments><unified:CalendarAppointment startDate="{c>start}" endDate="{c>end}" title="{c>title}" text="{c>text}" tooltip="{c>tip}" type="{c>color}" tentative="{c>tentative}" icon="{c>icon}"/></appointments>
+									</PlanningCalendarRow>
+								</rows>
+							</PlanningCalendar>
+							<Text class="nxMuted" text="{i18n>itm.calendarHint}"/>
+							<!-- Dieselben Einträge als Tabelle: lesbar ohne Kalendergitter und auf dem Smartphone -->
+							<Table id="plan" autoPopinMode="true" noDataText="{i18n>itm.noPlanned}" ariaLabelledBy="planTitle" items="{path: 'c>/changes', templateShareable: false}">
+								<headerToolbar><Toolbar><Title id="planTitle" text="{i18n>itm.plannedChanges} ({c>/changes/length})" level="H2"/></Toolbar></headerToolbar>
+								<columns><Column importance="High"><Text text="{i18n>ticketTitle}"/></Column><Column importance="High" width="17rem"><Text text="{i18n>itm.planned}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="Medium"><Text text="{i18n>assets}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>itm.conflicts}"/></Column></columns>
+								<items><ColumnListItem type="Navigation" press=".onOpen"><ObjectIdentifier title="{c>title}" text="{c>number}"/><Text text="{parts: ['c>startsAt', 'c>endsAt'], formatter: '.itm.span'}"/>
+									<ObjectStatus text="{parts: [{value: 'itm.state.'}, 'c>status'], formatter: '.itm.text'}" state="{path: 'c>status', formatter: '.itm.state'}"/><Text text="{= ${c>items} || '–' }"/><ObjectStatus text="{= ${c>conflict} ? ${i18n>itm.checkConflicts} : '–' }" state="{= ${c>conflict} ? 'Warning' : 'None' }" icon="{= ${c>conflict} ? 'sap-icon://alert' : '' }"/></ColumnListItem></items>
+							</Table>
+						</VBox>
+					</IconTabFilter>
+					<IconTabFilter key="windows" text="{i18n>itm.windows}"><VBox id="windowsBox" renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>itm.windowsHint}"/></VBox></IconTabFilter>
+					<IconTabFilter key="templates" text="{i18n>itm.changeTemplates}"><VBox id="templatesBox" renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>itm.changeTemplatesHint}"/></VBox></IconTabFilter>
+				</items>
+			</IconTabBar>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

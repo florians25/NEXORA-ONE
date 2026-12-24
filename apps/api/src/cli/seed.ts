@@ -1,5 +1,6 @@
 import { pathToFileURL } from "node:url";
 import { hashPassword } from "../crypto.ts";
+import { seedItsm } from "./seed-itsm.ts";
 import { seedKnowledge } from "./seed-knowledge.ts";
 import { seedPortal } from "./seed-portal.ts";
 import { model } from "../modules/model.ts";
@@ -73,7 +74,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
   const server = await ci({ Name: "Warenwirtschaftsserver", Type: "server", Manufacturer: "Dell", Model: "PowerEdge T150", SerialNumber: "DL-7Q2K9", Criticality: 1, WarrantyUntil: inDays(400), Notes: "Steht im Büro hinter der Backstube.", SecretReference: "Tresor: Lindental / Server / Administrator" });
   const vm = await ci({ Name: "Kassen-VM", Type: "vm", Criticality: 1 });
   const till = await ci({ Name: "Kasse Filiale Potsdam", Type: "workstation", InventoryNumber: "BL-0007" });
-  await ci({ Name: "Router Hauptsitz", Type: "network", Manufacturer: "AVM", Model: "FRITZ!Box 7590", Criticality: 1 });
+  const router = await ci({ Name: "Router Hauptsitz", Type: "network", Manufacturer: "AVM", Model: "FRITZ!Box 7590", Criticality: 1 });
   await ci({ Name: "lindental.example", Type: "domain", ExpiresOn: inDays(30) });
   const relate = (SourceID: string, TargetID: string, Kind: string) => create(principals.nord, { SourceID, TargetID, Kind }, "CiRelations");
   await relate(vm, server, "runs_on");
@@ -82,6 +83,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
   await create(principals.sued, { Type: "incident", PartnerID: other, Title: "WLAN in der Werkstatt fällt aus", Description: "Mehrmals täglich keine Verbindung." }, "Tickets");
   await db.asPrincipal(principals.nord, (c) => seedKnowledge(c, principals.nord, ids[0]!));
   await seedOrders(db, principals.nord, principals.technician, ids, cashRegister, create);
+  await seedItsm(db, principals.nord, principals.technician, { bakery: ids[0]!, ticketId: cashRegister, server, till, router }, create);
   await seedContracts(db, principals.nord, ids, create);
   await seedFinance(db, principals.nord, ids);
   await seedSupply(db, principals.nord, principals.technician, ids, create);

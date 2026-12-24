@@ -1,0 +1,156 @@
+<mvc:View controllerName="nexora.web.controller.ItsmRecord" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap">
+	<!-- Eine Objektseite für Problem, Change und Major Incident; alle Daten liegen im JSON-Modell "p", unsichtbare Teile lösen daher keine Anfragen aus -->
+	<uxap:ObjectPageLayout id="page" visible="{= ${p>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEdit"/></uxap:dependents>
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle id="pageTitle">
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{p>/listTitle}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{p>/record/Title}" level="H1" wrapping="true"/></uxap:heading>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<FlexBox wrap="Wrap" class="nxTiles">
+				<VBox>
+					<ObjectAttribute title="{i18n>number}" text="{p>/record/Number}"/>
+					<ObjectStatus title="{i18n>status}" text="{parts: [{value: 'itm.state.'}, 'p>/record/Status'], formatter: '.itm.text'}" state="{path: 'p>/record/Status', formatter: '.itm.state'}"/>
+					<ObjectStatus title="{i18n>priority}" visible="{= ${p>/kind} === 'problem' }" text="{path: 'p>/record/Priority', formatter: '.formatter.priority'}" state="{path: 'p>/record/Priority', formatter: '.formatter.priorityState'}"/>
+					<ObjectStatus title="{i18n>itm.change.type}" visible="{= ${p>/kind} === 'change' }" text="{parts: [{value: 'itm.type.'}, 'p>/record/Type'], formatter: '.itm.text'}" state="{= ${p>/record/Type} === 'emergency' ? 'Error' : 'None' }"/>
+				</VBox>
+				<VBox>
+					<ObjectAttribute title="{i18n>assignee}" visible="{= ${p>/kind} !== 'major' }" text="{= ${p>/record/Assignee/DisplayName} || ${i18n>unassigned} }"/>
+					<ObjectAttribute title="{i18n>itm.major.manager}" visible="{= ${p>/kind} === 'major' }" text="{p>/record/Manager/DisplayName}"/>
+					<ObjectAttribute title="{i18n>category}" visible="{= ${p>/kind} === 'problem' }" text="{= ${p>/record/Category/Name} || '–' }"/>
+					<ObjectStatus title="{i18n>itm.risk}" visible="{= ${p>/kind} === 'change' }" text="{parts: [{value: 'itm.level.'}, 'p>/record/Risk'], formatter: '.itm.text'}" state="{path: 'p>/record/Risk', formatter: '.itm.riskState'}"/>
+					<ObjectStatus title="{i18n>approval}" visible="{= ${p>/kind} === 'change' }" text="{= ${p>/approvalText} || '–' }" state="{path: 'p>/record/Approval', formatter: '.itm.state'}"/>
+				</VBox>
+				<VBox visible="{= ${p>/kind} === 'change' }">
+					<ObjectAttribute title="{i18n>itm.planned}" text="{parts: ['p>/record/PlannedStart', 'p>/record/PlannedEnd'], formatter: '.itm.span'}"/>
+					<ObjectAttribute title="{i18n>itm.actual}" text="{parts: ['p>/record/ActualStart', 'p>/record/ActualEnd'], formatter: '.itm.span'}"/>
+					<ObjectStatus title="{i18n>itm.outcome}" visible="{= !!${p>/record/Outcome} }" text="{parts: [{value: 'itm.outcome.'}, 'p>/record/Outcome'], formatter: '.itm.text'}" state="{path: 'p>/record/Outcome', formatter: '.itm.state'}"/>
+				</VBox>
+				<VBox visible="{= ${p>/kind} === 'major' }">
+					<ObjectAttribute title="{i18n>itm.startedAt}" text="{path: 'p>/record/StartedAt', formatter: '.formatter.dateTime'}"/>
+					<ObjectAttribute title="{i18n>itm.duration}" text="{p>/duration}"/>
+				</VBox>
+				<ObjectNumber number="{p>/tickets/length}" unit="{i18n>tickets}"/>
+				<ObjectNumber visible="{= ${p>/kind} === 'major' }" number="{p>/partners/length}" unit="{i18n>itm.customers}"/>
+				<ObjectNumber visible="{= ${p>/conflicts/length} > 0 }" number="{p>/conflicts/length}" unit="{i18n>itm.conflicts}" state="Warning"/>
+			</FlexBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection id="overview" titleUppercase="false" title="{i18n>order.overview}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<MessageStrip type="Error" showIcon="true" visible="{= ${p>/record/Status} === 'rejected' }" text="{i18n>itm.rejectedBecause} {p>/record/ApprovalNote}"/>
+					<MessageStrip type="Warning" showIcon="true" visible="{= ${p>/record/Type} === 'emergency' &amp;&amp; ${p>/record/Approval} === 'pending' }" text="{i18n>itm.change.lateApproval}"/>
+					<MessageStrip type="Success" showIcon="true" visible="{= !!${p>/record/Resolution} }" text="{i18n>resolution}: {p>/record/Resolution}"/>
+					<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="3" labelSpanL="3" labelSpanM="3" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1" ariaLabelledBy="title">
+						<Label text="{i18n>description}" visible="{= ${p>/kind} !== 'change' }"/><Text text="{= ${p>/record/Description} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} !== 'change' }"/>
+						<Label text="{i18n>itm.change.reason}" visible="{= ${p>/kind} === 'change' }"/><Text text="{= ${p>/record/Description} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'change' }"/>
+						<Label text="{i18n>itm.rootCause}" visible="{= ${p>/kind} === 'problem' }"/><Text text="{= ${p>/record/Cause} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'problem' }"/>
+						<Label text="{i18n>itm.workaround}" visible="{= ${p>/kind} === 'problem' }"/><Text text="{= ${p>/record/Workaround} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'problem' }"/>
+						<Label text="{i18n>itm.solution}" visible="{= ${p>/kind} === 'problem' }"/><Text text="{= ${p>/record/Solution} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'problem' }"/>
+						<Label text="{i18n>itm.major.summary}" visible="{= ${p>/kind} === 'major' }"/><Text text="{= ${p>/record/Summary} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'major' }"/>
+						<Label text="{i18n>itm.major.lessons}" visible="{= ${p>/kind} === 'major' }"/><Text text="{= ${p>/record/Lessons} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'major' }"/>
+						<Label text="{i18n>itm.implementPlan}" visible="{= ${p>/kind} === 'change' }"/><Text text="{= ${p>/record/ImplementPlan} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'change' }"/>
+						<Label text="{i18n>itm.testPlan}" visible="{= ${p>/kind} === 'change' }"/><Text text="{= ${p>/record/TestPlan} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'change' }"/>
+						<Label text="{i18n>itm.backoutPlan}" visible="{= ${p>/kind} === 'change' }"/><Text text="{= ${p>/record/BackoutPlan} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'change' }"/>
+						<Label text="{i18n>itm.reviewNote}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/ReviewNote} }"/><Text text="{= ${p>/record/ReviewNote} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/ReviewNote} }"/>
+					</form:SimpleForm>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="risk" titleUppercase="false" title="{i18n>itm.riskAndImpact}" visible="{= ${p>/kind} === 'change' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<Text class="nxMuted" text="{i18n>itm.riskHint}"/>
+					<FlexBox wrap="Wrap" class="nxTiles">
+						<VBox class="itmMatrixBox"><Label text="{i18n>itm.riskMatrix}"/><FlexBox id="riskMatrix" renderType="Bare"/></VBox>
+						<VBox renderType="Bare" class="nxStack">
+							<ObjectStatus title="{i18n>itm.assessedImpact}" text="{parts: [{value: 'itm.level.'}, 'p>/assessment/impact'], formatter: '.itm.text'}" state="{path: 'p>/assessment/impact', formatter: '.itm.riskState'}"/>
+							<List showSeparators="None" ariaLabelledBy="impactReasons" items="{path: 'p>/assessment/impactReasons', templateShareable: false}"><StandardListItem title="{p>text}" wrapping="true"/></List>
+							<core:InvisibleText id="impactReasons" text="{i18n>itm.assessedImpact}"/>
+							<ObjectStatus title="{i18n>itm.likelihood}" text="{parts: [{value: 'itm.level.'}, 'p>/assessment/likelihood'], formatter: '.itm.text'}" state="{path: 'p>/assessment/likelihood', formatter: '.itm.riskState'}"/>
+							<List showSeparators="None" ariaLabelledBy="likeReasons" noDataText="{i18n>itm.noConcerns}" items="{path: 'p>/assessment/likelihoodReasons', templateShareable: false}"><StandardListItem title="{p>text}" wrapping="true"/></List>
+							<core:InvisibleText id="likeReasons" text="{i18n>itm.likelihood}"/>
+						</VBox>
+					</FlexBox>
+					<Table id="affected" autoPopinMode="true" growing="true" growingThreshold="20" noDataText="{i18n>itm.noAffected}" items="{path: 'p>/affected', templateShareable: false}" ariaLabelledBy="affectedTitle">
+						<headerToolbar><Toolbar><Title id="affectedTitle" text="{i18n>itm.affected} ({p>/affected/length})" level="H3"/></Toolbar></headerToolbar>
+						<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>criticality}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>itm.relation}"/></Column></columns>
+						<items><ColumnListItem type="Navigation" press=".onOpenItem"><ObjectIdentifier title="{p>name}" text="{p>number}"/><Text text="{p>partnerName}"/><ObjectStatus text="{path: 'p>criticality', formatter: '.formatter.criticality'}" state="{path: 'p>criticality', formatter: '.itm.riskState'}"/>
+							<Text text="{= ${p>depth} === 0 ? ${i18n>itm.direct} : ${i18n>itm.dependent} }"/></ColumnListItem></items>
+					</Table>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="planning" titleUppercase="false" title="{i18n>itm.planning}" visible="{= ${p>/kind} === 'change' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<List id="conflicts" noDataText="{i18n>itm.noConflicts}" ariaLabelledBy="conflictsTitle" items="{path: 'p>/conflicts', templateShareable: false}">
+						<headerToolbar><Toolbar><Title id="conflictsTitle" text="{i18n>itm.conflicts} ({p>/conflicts/length})" level="H3"/></Toolbar></headerToolbar>
+						<CustomListItem type="{= ${p>number} ? 'Navigation' : 'Inactive' }" press=".onOpenConflict"><VBox class="sapUiSmallMargin nxTight">
+							<ObjectStatus text="{parts: [{value: 'itm.conflict.'}, 'p>kind'], formatter: '.itm.text'}" state="{path: 'p>kind', formatter: '.itm.state'}" icon="sap-icon://alert"/>
+							<Text text="{= ${p>number} ? ${p>number} + ' · ' + ${p>title} : ${p>title} }" visible="{= !!${p>title} }"/>
+							<Text class="nxMuted" text="{parts: ['p>startsAt', 'p>endsAt'], formatter: '.itm.span'}" visible="{= !!${p>startsAt} }"/>
+							<Text class="nxMuted" text="{i18n>assets}: {= ${p>items}.join(', ') }" visible="{= ${p>items/length} > 0 }"/>
+						</VBox></CustomListItem>
+					</List>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="customers" titleUppercase="false" title="{i18n>itm.affectedPartners}" visible="{= ${p>/kind} === 'major' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<Table id="partners" autoPopinMode="true" noDataText="{i18n>itm.noPartners}" items="{path: 'p>/partners', templateShareable: false}" ariaLabelledBy="partnersTitle">
+						<headerToolbar><Toolbar><Title id="partnersTitle" text="{i18n>itm.affectedPartners} ({p>/partners/length})" level="H3"/></Toolbar></headerToolbar>
+						<columns><Column importance="High"><Text text="{i18n>customer}"/></Column><Column width="8rem" hAlign="End"><Text text="{i18n>tickets}"/></Column><Column width="8rem" hAlign="End"><Text text="{i18n>assets}"/></Column></columns>
+						<items><ColumnListItem type="Navigation" press=".onOpenPartner"><Text text="{p>name}"/><Text text="{p>tickets}"/><Text text="{p>items}"/></ColumnListItem></items>
+					</Table>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="links" titleUppercase="false" title="{i18n>itm.links}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<Table id="tickets" autoPopinMode="true" noDataText="{i18n>itm.nothingLinked}" ariaLabelledBy="ticketsTitle" items="{path: 'p>/tickets', templateShareable: false}">
+						<headerToolbar><OverflowToolbar><Title id="ticketsTitle" text="{i18n>tickets} ({p>/tickets/length})" level="H3"/><ToolbarSpacer/><Button id="resolveTickets" text="{i18n>itm.major.resolveTickets}" type="Transparent" press=".onResolveTickets" visible="{= !!${p>/may/resolveTickets} }"/><Button id="addTickets" text="{i18n>itm.addTickets}" type="Transparent" press=".onAddTickets" visible="{= !!${p>/may/link} }"/></OverflowToolbar></headerToolbar>
+						<columns><Column importance="High"><Text text="{i18n>ticketTitle}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>priority}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column><Column hAlign="End" width="6rem" importance="High"><HBox><Text text="{i18n>actions}"/></HBox></Column></columns>
+						<items><ColumnListItem type="Navigation" press=".onOpenTicket"><ObjectIdentifier title="{p>title}" text="{p>number}"/><Text text="{p>partnerName}"/><ObjectStatus text="{path: 'p>priority', formatter: '.formatter.priority'}" state="{path: 'p>priority', formatter: '.formatter.priorityState'}"/><ObjectStatus text="{parts: ['p>status', 'p>waitReason'], formatter: '.formatter.ticketStatus'}" state="{path: 'p>status', formatter: '.formatter.ticketStatusState'}"/><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>itm.unlink}" press=".onUnlink" visible="{= !!${p>/may/link} }"/></ColumnListItem></items>
+					</Table>
+					<Table id="items" autoPopinMode="true" noDataText="{i18n>itm.nothingLinked}" ariaLabelledBy="itemsTitle" items="{path: 'p>/items', templateShareable: false}">
+						<headerToolbar><OverflowToolbar><Title id="itemsTitle" text="{i18n>assets} ({p>/items/length})" level="H3"/><ToolbarSpacer/><Button id="addItems" text="{i18n>itm.addItems}" type="Transparent" press=".onAddItems" visible="{= !!${p>/may/linkItems} }"/></OverflowToolbar></headerToolbar>
+						<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>criticality}"/></Column><Column hAlign="End" width="6rem" importance="High"><HBox><Text text="{i18n>actions}"/></HBox></Column></columns>
+						<items><ColumnListItem type="Navigation" press=".onOpenItem"><ObjectIdentifier title="{p>name}" text="{p>number}"/><Text text="{p>partnerName}"/><Text text="{path: 'p>type', formatter: '.formatter.ciType'}"/><Text text="{path: 'p>criticality', formatter: '.formatter.criticality'}"/><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>itm.unlink}" press=".onUnlink" visible="{= !!${p>/may/linkItems} }"/></ColumnListItem></items>
+					</Table>
+					<Table id="problems" visible="{= ${p>/kind} !== 'problem' &amp;&amp; !!${session>/can/problem_read} }" autoPopinMode="true" noDataText="{i18n>itm.nothingLinked}" ariaLabelledBy="problemsTitle" items="{path: 'p>/problems', templateShareable: false}">
+						<headerToolbar><OverflowToolbar><Title id="problemsTitle" text="{i18n>itm.problems} ({p>/problems/length})" level="H3"/><ToolbarSpacer/><Button id="addProblems" text="{i18n>itm.addProblem}" type="Transparent" press=".onAddProblems" visible="{= !!${p>/may/link} }"/></OverflowToolbar></headerToolbar>
+						<columns><Column importance="High"><Text text="{i18n>ticketTitle}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column><Column hAlign="End" width="6rem" importance="High"><HBox><Text text="{i18n>actions}"/></HBox></Column></columns>
+						<items><ColumnListItem type="Navigation" press=".onOpenProblem"><ObjectIdentifier title="{p>title}" text="{p>number}"/><ObjectStatus text="{parts: [{value: 'itm.state.'}, 'p>status'], formatter: '.itm.text'}" state="{path: 'p>status', formatter: '.itm.state'}"/><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>itm.unlink}" press=".onUnlink" visible="{= !!${p>/may/link} }"/></ColumnListItem></items>
+					</Table>
+					<Table id="changes" visible="{= ${p>/kind} === 'problem' &amp;&amp; !!${session>/can/change_read} }" autoPopinMode="true" noDataText="{i18n>itm.nothingLinked}" ariaLabelledBy="changesTitle" items="{path: 'p>/changes', templateShareable: false}">
+						<headerToolbar><OverflowToolbar><Title id="changesTitle" text="{i18n>itm.changes} ({p>/changes/length})" level="H3"/><ToolbarSpacer/><Button id="newChange" text="{i18n>itm.change.create}" type="Transparent" press=".onChangeFromProblem" visible="{= !!${session>/can/change_write} }"/></OverflowToolbar></headerToolbar>
+						<columns><Column importance="High"><Text text="{i18n>ticketTitle}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column></columns>
+						<items><ColumnListItem type="Navigation" press=".onOpenChange"><ObjectIdentifier title="{p>title}" text="{p>number}"/><ObjectStatus text="{parts: [{value: 'itm.state.'}, 'p>status'], formatter: '.itm.text'}" state="{path: 'p>status', formatter: '.itm.state'}"/></ColumnListItem></items>
+					</Table>
+					<Table id="majors" visible="{= ${p>/kind} === 'problem' }" autoPopinMode="true" noDataText="{i18n>itm.nothingLinked}" ariaLabelledBy="majorsTitle" items="{path: 'p>/majors', templateShareable: false}">
+						<headerToolbar><OverflowToolbar><Title id="majorsTitle" text="{i18n>itm.majors} ({p>/majors/length})" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+						<columns><Column importance="High"><Text text="{i18n>ticketTitle}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column></columns>
+						<items><ColumnListItem type="Navigation" press=".onOpenMajor"><ObjectIdentifier title="{p>title}" text="{p>number}"/><ObjectStatus text="{parts: [{value: 'itm.state.'}, 'p>status'], formatter: '.itm.text'}" state="{path: 'p>status', formatter: '.itm.state'}"/></ColumnListItem></items>
+					</Table>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="statusSection" titleUppercase="false" title="{i18n>itm.statusPage}" visible="{= ${p>/kind} !== 'problem' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<List id="statusEvents" noDataText="{i18n>itm.sp.noneLinked}" ariaLabelledBy="statusEventsTitle" items="{path: 'p>/statusEvents', templateShareable: false}">
+						<headerToolbar><OverflowToolbar><Title id="statusEventsTitle" text="{i18n>itm.statusPage}" level="H3"/><ToolbarSpacer/><Button id="addStatusEvent" text="{i18n>itm.sp.create}" type="Transparent" press=".onStatusEvent" visible="{= !!${p>/may/statusEvent} }"/></OverflowToolbar></headerToolbar>
+						<StandardListItem type="Navigation" press=".onOpenStatusPage" title="{p>title}" description="{= ${p>published} ? ${i18n>itm.sp.isPublic} : ${i18n>itm.sp.isDraft} }" info="{parts: [{value: 'itm.state.'}, 'p>state'], formatter: '.itm.text'}" infoState="{path: 'p>state', formatter: '.itm.state'}"/>
+					</List>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection id="history" titleUppercase="false" title="{i18n>conversation}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<VBox renderType="Bare" class="nxCard nxStack" visible="{= !!${p>/may/write} }">
+						<SegmentedButton id="noteKind" ariaLabelledBy="noteLabel" selectedKey="{note>/kind}" visible="{= !!${p>/may/inform} }"><items><SegmentedButtonItem key="note" text="{i18n>itm.note}"/><SegmentedButtonItem key="customer" text="{i18n>itm.customerUpdate}"/></items></SegmentedButton>
+						<Label id="noteLabel" text="{= ${note>/kind} === 'customer' ? ${i18n>itm.customerUpdateHint} : ${i18n>itm.note} }" labelFor="note"/>
+						<TextArea id="note" value="{note>/body}" valueLiveUpdate="true" rows="3" growing="true" growingMaxLines="12" width="100%" maxLength="10000"/>
+						<Button id="sendNote" text="{= ${note>/kind} === 'customer' ? ${i18n>itm.informCustomers} : ${i18n>saveNote} }" type="Emphasized" enabled="{= ${note>/body}.trim().length > 0 }" press=".onSendNote"/>
+					</VBox>
+					<List id="journal" class="nxTimeline" showSeparators="None" noDataText="{i18n>itm.nothingYet}" ariaLabelledBy="title" items="{path: 'p>/journal', factory: '.journalItem', templateShareable: false}"/>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<IllustratedMessage visible="{= ${p>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

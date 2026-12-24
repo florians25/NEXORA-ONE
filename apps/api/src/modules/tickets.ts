@@ -1,8 +1,9 @@
-import { FINAL_STATUSES, priorityOf, validateTicket, type TicketStatus } from "@nexora/domain";
+import { FINAL_STATUSES, validateTicket, type TicketStatus } from "@nexora/domain";
 import { elevated } from "../db.ts";
 import { AppError } from "../errors.ts";
 import type { Model } from "../odata/edm.ts";
 import { defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
+import { applyAssignmentRules, ticketPriority } from "./itsm/routing.ts";
 import { startClocks, syncClocks } from "./sla.ts";
 
 const internal = { permission: "ticket.internal" };
@@ -39,6 +40,14 @@ export const serviceDesk: Model = {
       ClosedAt: prop("closed_at", "Edm.DateTimeOffset", { nullable: true, ...computed }),
       Unanswered: prop("unanswered", "Edm.Boolean", { ...computed, ...internal }),
       DueAt: prop("due_at", "Edm.DateTimeOffset", { nullable: true, ...computed, ...internal }),
+      QueueID: prop("queue_id", "Edm.Guid", { nullable: true, ...internal }),
+      ParentID: prop("parent_id", "Edm.Guid", { nullable: true, ...computed, ...internal }),
+      DuplicateOfID: prop("duplicate_of", "Edm.Guid", { nullable: true, ...computed, ...internal }),
+      Tags: text("tags", 2000, { ...computed, ...internal }),
+      ReopenCount: prop("reopen_count", "Edm.Int32", { ...computed, ...internal }),
+      HandoffCount: prop("handoff_count", "Edm.Int32", { ...computed, ...internal }),
+      ResponseMet: prop("response_met", "Edm.Boolean", { nullable: true, ...computed, ...internal }),
+      ResolutionMet: prop("resolution_met", "Edm.Boolean", { nullable: true, ...computed, ...internal }),
       Source: text("source", 10, { ...computed, ...internal }),
       CreatedByName: text("created_by_name", 200, computed),
       ...stamps,
@@ -49,6 +58,7 @@ export const serviceDesk: Model = {
       Contact: { target: "Contacts", collection: false, local: "ContactID", remote: "ID" },
       Category: { target: "TicketCategories", collection: false, local: "CategoryID", remote: "ID" },
       Assignee: { target: "Agents", collection: false, local: "AssigneeID", remote: "ID" },
+      Queue: { target: "TicketQueues", collection: false, local: "QueueID", remote: "ID" },
       Items: { target: "TicketItems", collection: true, local: "ID", remote: "TicketID" },
       ServiceOrders: { target: "ServiceOrders", collection: true, local: "ID", remote: "TicketID" },
       Messages: { target: "TicketMessages", collection: true, local: "ID", remote: "TicketID" },
@@ -62,7 +72,8 @@ export const serviceDesk: Model = {
       if (p.partnerId) defaults(next, { PartnerID: p.partnerId });
       const issues = validateTicket(next);
       if (issues.length) return issues;
-      next.Priority = priorityOf(next.Impact as number, next.Urgency as number);
+      // Eine durch Regel gesetzte Priorität bleibt, bis jemand die Einstufung ändert
+      if (!before || next.Impact !== before.Impact || next.Urgency !== before.Urgency) next.Priority = await elevated(c, p, () => ticketPriority(c, next.Impact as number, next.Urgency as number));
       if (!before) next.Number = await elevated(c, p, () => nextNumber(c, next.Type as string));
       return [];
     },
@@ -74,6 +85,7 @@ export const serviceDesk: Model = {
       await elevated(c, p, async () => {
         await c.query(`INSERT INTO ${next.Type === "incident" ? "incident" : "service_request"} (id, tenant_id, partner_id) VALUES ($1,$2,$3)`,
           [taskId, p.tenantId, next.PartnerID]);
+        await applyAssignmentRules(c, p.tenantId, taskId);
         await startClocks(c, taskId);
       });
     },
@@ -154,8 +166,8 @@ export const serviceDesk: Model = {
   TicketCategories: {
     name: "TicketCategories", type: "TicketCategory", table: "ticket_category", versioned: true,
     permissions: { read: "ticket.internal", create: "tenant.write", update: "tenant.write" }, search: ["Name"], defaultOrder: "Name",
-    properties: { ...id, Name: text("name", 100), Active: flag("active"), ...stamps },
-    navigations: {},
+    properties: { ...id, Name: text("name", 100), Active: flag("active"), DefaultQueueID: prop("default_queue_id", "Edm.Guid", { nullable: true }), ...stamps },
+    navigations: { DefaultQueue: { target: "TicketQueues", collection: false, local: "DefaultQueueID", remote: "ID" } },
     prepare(_c, _p, next) {
       defaults(next, { Active: true });
       return next.Name ? [] : [{ field: "Name", code: "REQUIRED" }];

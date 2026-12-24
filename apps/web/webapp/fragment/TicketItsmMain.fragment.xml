@@ -1,0 +1,28 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<!-- Hauptspalte der Ticketseite, nur für das Team: Hinweise, bekannte Fehler und Checkliste -->
+	<VBox id="itmMain" renderType="Bare" class="nxStack">
+		<MessageStrip type="Information" showIcon="true" visible="{= !!${i>/duplicateOf} }" text="{i18n>itm.isDuplicate} {i>/duplicateOf/number} {i>/duplicateOf/title}"><link><Link text="{i18n>itm.open}" press=".onOpenLeading"/></link></MessageStrip>
+		<MessageStrip type="Error" showIcon="true" visible="{= !!${i>/major} &amp;&amp; ${i>/major/status} !== 'closed' }" text="{i18n>itm.partOfMajor} {i>/major/number} {i>/major/title}"><link><Link text="{i18n>itm.open}" press=".onOpenMajor"/></link></MessageStrip>
+		<List id="itmKnown" class="nxCard" visible="{= ${i>/open} &amp;&amp; ${i>/suggestions/length} > 0 }" showSeparators="Inner" ariaLabelledBy="itmKnownTitle" items="{path: 'i>/suggestions', templateShareable: false}">
+			<headerToolbar><OverflowToolbar design="Transparent"><Title id="itmKnownTitle" text="{i18n>itm.knownErrors} ({i>/suggestions/length})" level="H2"/><ToolbarSpacer/><Button text="{i18n>itm.searchKnown}" type="Transparent" icon="sap-icon://search" press=".onSearchKnown"/></OverflowToolbar></headerToolbar>
+			<CustomListItem><VBox renderType="Bare" class="nxTight sapUiTinyMarginTopBottom">
+				<Link text="{i>number} · {i>title}" press=".onOpenProblem" wrapping="true" emphasized="true"/>
+				<Text text="{= ${i>status} === 'known_error' ? ${i18n>itm.workaround} : ${i18n>itm.solution} }: {= ${i>status} === 'known_error' ? ${i>workaround} : ( ${i>solution} || ${i>workaround} ) }" renderWhitespace="true"/>
+				<HBox renderType="Bare" wrap="Wrap" class="nxRow"><Button text="{i18n>itm.insertWorkaround}" press=".onInsertWorkaround" visible="{= !!${i>workaround} &amp;&amp; ${i>/may/write} }"/><Button text="{i18n>itm.linkProblem}" type="Transparent" press=".onLinkSuggestion" visible="{i>/may/problem}"/></HBox>
+			</VBox></CustomListItem>
+		</List>
+		<VBox renderType="Bare" class="nxCard nxStack" visible="{= ${i>/steps/length} > 0 || ${i>/may/write} }">
+			<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="nxRow">
+				<Title id="itmStepsTitle" text="{i18n>itm.checklist} ({i>/stepsDone}/{i>/steps/length})" level="H2"/>
+				<HBox renderType="Bare" class="nxRow" visible="{i>/may/write}"><Button id="itmStepTemplate" text="{i18n>itm.fromTemplate}" type="Transparent" press=".onStepTemplate" visible="{= ${i>/stepTemplates/length} > 0 }"/><Button id="itmAddStep" text="{i18n>itm.addStep}" type="Transparent" press=".onAddStep"/></HBox>
+			</HBox>
+			<List id="itmSteps" visible="{= ${i>/steps/length} > 0 }" showSeparators="Inner" ariaLabelledBy="itmStepsTitle" items="{path: 'i>/steps', templateShareable: false}">
+				<CustomListItem><HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow">
+					<VBox class="nxGrow"><CheckBox text="{i>title}" selected="{= !!${i>doneAt} }" wrapping="true" enabled="{i>/may/write}" select=".onToggleStep"/>
+						<ObjectStatus visible="{= !!${i>info} }" text="{i>info}" state="{= ${i>overdue} ? 'Error' : 'None' }" class="itmStepInfo"/></VBox>
+					<HBox renderType="Bare" visible="{i>/may/write}"><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>itm.editStep}" press=".onEditStep"/><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>itm.removeStep}" press=".onRemoveStep"/></HBox>
+				</HBox></CustomListItem>
+			</List>
+		</VBox>
+	</VBox>
+</core:FragmentDefinition>

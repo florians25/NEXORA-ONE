@@ -1,3 +1,4 @@
+import { itsmTarget } from "../model/itsmFormatter";
 import type { Button$PressEvent } from "sap/m/Button";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type ResponsivePopover from "sap/m/ResponsivePopover";
@@ -20,6 +21,7 @@ export async function openNotice(host: BaseController, notice: Notice) {
 		} catch (e) { host.showError(e); return; }
 	}
 	if (notice.ticketId) host.router().navTo("ticket", { id: notice.ticketId });
+	else if (itsmTarget(notice.data)) host.router().navTo(...itsmTarget(notice.data)!);
 	else if (notice.data.contractId) host.router().navTo("contract", { id: notice.data.contractId });
 	else if (notice.data.alert === "billing_due") host.router().navTo("billingRuns");
 	else if (notice.data.route) HashChanger.getInstance().setHash(notice.data.route); // Ziel aus dem Fachmodul, z. B. ein Angebot

@@ -32,8 +32,10 @@ export async function loadDocumentFlow(owner: BaseController, type: string, id: 
 		direction: owner.text(n.depth === 0 ? "flow.self" : n.depth < 0 ? "flow.before" : "flow.after")
 	}));
 	const nodes: MapNode[] = [self, ...flow.nodes.filter((n) => n !== self)].map((n) => {
-		const row = rows.find((r) => r.key === n.key)!;
-		return { id: n.key, name: n.readable ? `${row.typeText} ${n.number}` : row.typeText, detail: n.readable ? [row.statusText, n.date && orderFormatter.day(n.date)].filter(Boolean).join(" · ") : owner.text("flow.hidden"), depth: n.depth, css: n.readable ? "" : "nxMapOff", inert: !n.readable };
+		const row = rows.find((r) => r.key === n.key)!, long = `${row.typeText} · ${row.statusText}`;
+		return { id: n.key, name: n.readable && n.number ? n.number : row.typeText,
+			// Gekürzter Text stünde im Widerspruch zum vorgelesenen Namen; Status und Datum stehen vollständig in der Tabelle
+			detail: !n.readable ? owner.text("flow.hidden") : row.statusText && long.length <= 28 ? long : row.typeText, depth: n.depth, css: n.readable ? "" : "nxMapOff", inert: !n.readable };
 	});
 	const edges: MapEdge[] = flow.edges.map((e) => ({ source: e.from, target: e.to, directed: true, label: e.items.length ? owner.text("flow.items", [String(e.items.length)]) : "" }));
 	owner.setJson("flow", { rows, nodes, edges, truncated: flow.truncated, empty: flow.nodes.length < 2 });

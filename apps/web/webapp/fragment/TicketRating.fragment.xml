@@ -1,0 +1,11 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<!-- Bewertung durch den Kunden, einmal je Lösung -->
+	<VBox id="itmRating" renderType="Bare" class="nxCard nxStack" visible="{= ${i>/possible} || !!${i>/rating} }">
+		<Title id="itmRatingAsk" text="{= ${i>/possible} ? ${i18n>itm.rateTitle} : ${i18n>itm.rateThanks} }" level="H2"/>
+		<RatingIndicator id="itmScore" value="{i>/score}" enabled="true" editable="{i>/possible}" ariaLabelledBy="itmRatingAsk"/>
+		<Label text="{i18n>itm.rating.comment}" labelFor="itmComment" visible="{i>/possible}"/>
+		<TextArea id="itmComment" value="{i>/comment}" rows="2" growing="true" width="100%" maxLength="2000" visible="{i>/possible}"/>
+		<Text text="{i>/rating/comment}" visible="{= !!${i>/rating/comment} }" renderWhitespace="true"/>
+		<Button id="itmRate" text="{i18n>itm.rate}" type="Emphasized" enabled="{= ${i>/score} > 0 }" visible="{i>/possible}" press=".onRate"/>
+	</VBox>
+</core:FragmentDefinition>

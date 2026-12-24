@@ -4,7 +4,7 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>assets}" level="H1"/></f:heading>
-				<f:actions><Button id="create" text="{i18n>createAsset}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/ci_write} }"/></f:actions>
+				<f:actions><Button id="create" text="{i18n>createAsset}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/ci_write} }"/><Button id="importItems" text="{i18n>import.action}" press=".onImport" visible="{= !!${session>/can/ci_write} }"/><Button id="exportItems" text="{i18n>export.action}" press=".onExport" visible="{= !!${session>/can/ci_internal} }"/></f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:header>

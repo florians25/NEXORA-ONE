@@ -1,0 +1,10 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<!-- Nur mit dem Recht ci.internal laden -->
+	<uxap:ObjectPageSection id="itsmSection" titleUppercase="false" title="{i18n>itm.processes}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<Table id="processes" autoPopinMode="true" noDataText="{i18n>itm.nothingLinked}" ariaLabelledBy="processesTitle" items="{path: 'itsm>/rows', templateShareable: false}">
+			<headerToolbar><Toolbar><Title id="processesTitle" text="{i18n>itm.processes} ({itsm>/rows/length})" level="H3"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>ticketTitle}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>itm.kindOf}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column></columns>
+			<items><ColumnListItem type="{= ${itsm>id} ? 'Navigation' : 'Inactive' }" press=".onOpenProcess"><ObjectIdentifier title="{itsm>title}" text="{itsm>number}"/><Text text="{itsm>kind}"/><ObjectStatus text="{= ${itsm>statusText} || '–' }" state="{path: 'itsm>status', formatter: '.itm.state'}"/></ColumnListItem></items>
+		</Table>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

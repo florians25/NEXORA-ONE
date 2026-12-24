@@ -24,6 +24,7 @@ import TicketActions from "./TicketActions";
 import TicketAttachments from "./TicketAttachments";
 import CoverageCard from "./CoverageCard";
 import TicketExtras from "./TicketExtras";
+import TicketItsm from "./TicketItsm";
 import TicketWork from "./TicketWork.controller";
 
 const O = "/odata/v4";
@@ -45,6 +46,7 @@ export default class Ticket extends TicketActions {
 	private work: Promise<(ticketId: string) => void>;
 	private coverage = new CoverageCard(this, "coverageHost");
 	private extras = new TicketExtras(this, () => this.ticketChanged());
+	private itsm = new TicketItsm(this, () => this.ticketChanged());
 	private help: Promise<Popover> | undefined;
 	private picker: Promise<SelectDialog> | undefined;
 
@@ -100,6 +102,7 @@ export default class Ticket extends TicketActions {
 			this.onShow();
 			void this.extras.load(id);
 			void this.coverage.load("ticketId", id);
+			void this.itsm.load(id);
 			void this.work.then((load) => load(id));
 			void this.files.load(id, { canUpload: !final && this.may("ticket.create"), canDelete: this.may("ticket.write"), internal });
 		} catch (e) {

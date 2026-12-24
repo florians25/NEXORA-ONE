@@ -1,0 +1,21 @@
+<mvc:View controllerName="nexora.web.controller.ItsmList" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<!-- Gemeinsame Liste für Problems, Changes, Major Incidents, Lizenzen, Meldungen und Bewertungen; Spalten und Filter stehen in itsmLists.ts -->
+	<f:DynamicPage id="page">
+		<f:dependents><core:CommandExecution command="Create" execute=".onCreate"/></f:dependents>
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{ui>/title}" level="H1"/></f:heading>
+				<f:actions>
+					<Button id="create" text="{ui>/createText}" type="{= ${ui>/danger} ? 'Negative' : 'Emphasized' }" press=".onCreate" visible="{= !!${ui>/createText} }"/>
+					<Button id="second" text="{ui>/secondText}" icon="{ui>/secondIcon}" press=".onSecond" visible="{= !!${ui>/secondText} }"/>
+				</f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/></f:DynamicPageHeader></f:header>
+		<f:content>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{ui>/noData}" updateFinished=".updateCount" ariaLabelledBy="tableTitle">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{ui>/title} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>
