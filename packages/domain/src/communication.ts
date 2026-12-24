@@ -20,8 +20,11 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "itsm_status", external: true, app: true, email: false, mailable: false },
   { key: "sales_decision", external: false, app: true, email: false, mailable: false },
   { key: "sales_followup", external: false, app: true, email: false, mailable: false },
+  { key: "repair_decision", external: false, app: true, email: false, mailable: false },
+  { key: "maintenance_overdue", external: false, app: true, email: false, mailable: false },
   { key: "project_acceptance", external: false, app: true, email: false, mailable: false },
   { key: "contract_alert", external: false, app: true, email: false, mailable: false },
+  { key: "report_ready", external: false, app: true, email: true, mailable: true },
   { key: "doc_alarm", external: false, app: true, email: false, mailable: false },
   { key: "doc_privacy", external: false, app: true, email: false, mailable: false },
 ];
@@ -99,6 +102,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "customer_order", audience: "customer", placeholders: SALES_DOCUMENT,
     de: { subject: "Auftragsbestätigung {{document.number}}: {{document.title}}", body: "Guten Tag {{recipient.name}},\n\nvielen Dank für Ihren Auftrag. Anbei erhalten Sie unsere Auftragsbestätigung {{document.number}} „{{document.title}}“ über {{document.total}}.\n\n{{company.name}}" },
     en: { subject: "Order confirmation {{document.number}}: {{document.title}}", body: "Hello {{recipient.name}},\n\nthank you for your order. Please find attached our order confirmation {{document.number}} “{{document.title}}” for {{document.total}}.\n\n{{company.name}}" },
+  },
+  {
+    key: "staff_report", audience: "staff", placeholders: ["recipient.name", "company.name", "report.name", "report.date", "report.url"],
+    de: { subject: "Bericht bereit: {{report.name}} ({{report.date}})", body: "Guten Tag {{recipient.name}},\n\nder Bericht „{{report.name}}“ vom {{report.date}} liegt für Sie bereit. Die Zahlen stehen aus Sicherheitsgründen nicht in dieser Nachricht:\n\n{{report.url}}\n\n{{company.name}}" },
+    en: { subject: "Report ready: {{report.name}} ({{report.date}})", body: "Hello {{recipient.name}},\n\nthe report “{{report.name}}” dated {{report.date}} is ready for you. For security reasons the figures are not part of this message:\n\n{{report.url}}\n\n{{company.name}}" },
   },
   {
     key: "account_link", audience: "staff", placeholders: ["recipient.name", "company.name", "account.url"],

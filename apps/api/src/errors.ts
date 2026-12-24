@@ -290,6 +290,9 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   PROJECT_MILESTONE_OPEN: ["Der Meilenstein ist noch nicht erreicht.", "The milestone has not been reached yet."],
   PROJECT_ORDER_MISSING: ["Zum Angebot gibt es noch keinen offenen Kundenauftrag. Bitte legen Sie zuerst den Auftrag an.", "There is no open sales order for this quote yet. Please create the order first."],
   PROJECT_TIME_ITEM: ["Bitte wählen Sie die Auftragsposition in Stunden, gegen die der Aufwand zählt.", "Please choose the hourly order item the effort counts against."],
+  CTL_PLAN_FINAL: ["Diese Planfassung ist freigegeben und bleibt unverändert. Bitte legen Sie eine neue Fassung an.", "This plan revision has been released and stays unchanged. Please create a new revision."],
+  CTL_RECIPIENT: ["Mindestens eine Person darf diesen Bericht nicht sehen. Bitte Empfänger oder Rechte prüfen.", "At least one person may not see this report. Please check recipients or permissions."],
+  CTL_SCHEDULE_SHARED: ["Der Bericht geht regelmäßig an andere Personen und muss deshalb geteilt bleiben.", "The report is sent to other people on a schedule and therefore has to stay shared."],
   PROJECT_BILLED: ["Dafür ist bereits eine Rate übergeben. Bitte nehmen Sie zuerst die Übergabe zurück.", "An instalment has already been handed over for this. Please withdraw it first."],
   ALREADY_INVOICED: ["Die Leistung steht bereits auf einer Rechnung. Bitte korrigieren Sie zuerst die Rechnung.", "The service is already on an invoice. Please correct the invoice first."],
   REVERSE_AT_SOURCE: ["Diese Buchung nimmt ihr Ursprung zurück: Zeitfreigabe, Reservierung oder Abrechnungszeile.", "This entry is reversed at its source: time approval, reservation or billing line."],
@@ -300,6 +303,32 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   CONSUMER_TERM: ["Die Erstlaufzeit übersteigt zwei Jahre (§ 309 Nr. 9 BGB).", "The initial term exceeds two years (section 309 no. 9 BGB)."],
   CONSUMER_RENEWAL: ["Eine feste Verlängerung wird nicht angewandt; der Vertrag läuft unbefristet mit höchstens einem Monat Frist weiter (§ 309 Nr. 9 BGB).", "A fixed renewal is not applied; the contract continues indefinitely with at most one month's notice (section 309 no. 9 BGB)."],
   CONSUMER_NOTICE: ["Die Kündigungsfrist übersteigt einen Monat; angewandt wird ein Monat (§ 309 Nr. 9 BGB).", "The notice period exceeds one month; one month is applied (section 309 no. 9 BGB)."],
+  // Werkstatt und Wartung
+  REPAIR_SETTLED: ["Die Reparatur ist abgeschlossen. Öffnen Sie sie zuerst wieder.", "The repair is completed. Reopen it first."],
+  REPAIR_ACTIVE: ["Für dieses Gerät läuft bereits eine Reparatur.", "A repair for this device is already in progress."],
+  REPAIR_NOT_AUTHORISED: ["Es fehlt die Freigabe des Kunden: ein angenommener Voranschlag oder ein Freigabelimit.", "Customer approval is missing: an accepted estimate or an approved limit."],
+  REPAIR_BUDGET: ["Die Kosten liegen über dem freigegebenen Betrag. Bitte senden Sie einen neuen Voranschlag.", "The cost exceeds the approved amount. Please send a new estimate."],
+  REPAIR_ESTIMATE_MISSING: ["Es gibt keinen offenen Voranschlag.", "There is no pending estimate."],
+  REPAIR_ESTIMATE_EMPTY: ["Der Voranschlag enthält keine Positionen.", "The estimate has no items."],
+  REPAIR_MATERIAL_OPEN: ["Material ist noch offen: Teile entnehmen oder aus der Planung nehmen.", "Material is still open: issue the parts or remove them from the plan."],
+  REPAIR_MATERIAL_ISSUED: ["Entnommenes Material muss zuerst zurückgegeben werden.", "Issued material must be returned first."],
+  REPAIR_CHECKS_OPEN: ["Pflichtprüfungen sind noch offen.", "Mandatory checks are still open."],
+  REPAIR_CHECKS_FAILED: ["Mindestens eine Pflichtprüfung ist nicht bestanden.", "At least one mandatory check failed."],
+  REPAIR_QUALITY_MISSING: ["Es fehlt eine Qualitätsprüfung.", "A quality check is missing."],
+  REPAIR_RMA_OPEN: ["Eine Herstellerabwicklung ist noch offen.", "A manufacturer return is still open."],
+  REPAIR_LOAN_OPEN: ["Ein Leihgerät ist noch nicht zurück.", "A loan device has not been returned."],
+  REPAIR_OLD_PART_OPEN: ["Der Verbleib eines Altteils ist noch offen.", "The whereabouts of an old part are still open."],
+  REPAIR_ERASURE_OPEN: ["Eine Datenlöschung oder Entsorgung ist noch offen.", "A data erasure or disposal is still open."],
+  REPAIR_OUTCOME_REQUIRED: ["Ohne Reparatur ist ein Ergebnis nötig, z. B. kein Fehler gefunden.", "Without a repair an outcome is required, e.g. no fault found."],
+  REPAIR_TIME_BILLED: ["Diese Zeit wird bereits gesondert berechnet.", "This time is already billed separately."],
+  ESTIMATE_FINAL: ["Diese Fassung des Voranschlags ist entschieden oder ersetzt.", "This version of the estimate is decided or superseded."],
+  ESTIMATE_EXPIRED: ["Der Voranschlag ist abgelaufen.", "The estimate has expired."],
+  ESTIMATE_OUTDATED: ["Der Voranschlag wurde geändert. Bitte laden Sie die Seite neu.", "The estimate has changed. Please reload the page."],
+  ERASURE_NOT_APPROVED: ["Datenlöschung und Entsorgung brauchen vorher eine protokollierte Freigabe.", "Data erasure and disposal require a recorded approval first."],
+  MEASUREMENT_OUT_OF_RANGE: ["Ein Messwert liegt außerhalb der Grenzen. Wählen Sie ein Ergebnis mit Mängeln.", "A measurement is out of range. Choose a result with defects."],
+  METER_BACKWARDS: ["Der Zählerstand liegt unter dem letzten Stand. Bei einem Zählertausch geben Sie den Grund an.", "The meter reading is below the last one. State the reason if the meter was replaced."],
+  PLAN_DAY_INVALID: ["Der neue Termin muss nach heute und vor der nächsten Fälligkeit liegen.", "The new date must be after today and before the next due date."],
+  SECRET_IN_TEXT: ["Der Text enthält offenbar ein Kennwort oder eine PIN. Hinterlegen Sie es im Passwort-Tresor und hier nur den Verweis.", "The text appears to contain a password or PIN. Store it in the password vault and only keep the reference here."],
   // Dokumente und Datenschutz
   DOC_IMMUTABLE: ["Dieser Nachweis lässt sich nicht mehr ändern.", "This record can no longer be changed."],
   DOC_RETENTION: ["Das Löschen ist gesperrt: Die Aufbewahrungsfrist läuft noch, oder es fehlt ein freigegebener Löschlauf.", "Deletion is locked: the retention period is still running or there is no approved deletion run."],
@@ -367,6 +396,8 @@ export function toAppError(error: unknown): AppError {
     case "NX004": return new AppError(409, "TIME_IMMUTABLE");
     // Trigger aus 0010_sales.sql
     case "NX181": return new AppError(409, "PROJECT_CYCLE");
+    // Trigger aus 0021_controlling.sql
+    case "NX211": return new AppError(409, "CTL_PLAN_FINAL");
     case "NX182": return new AppError(409, "PROJECT_STRUCTURE");
     case "NX183": return new AppError(409, "PROJECT_TIME");
     case "NX184": return new AppError(409, "PROJECT_CLOSED");
@@ -395,6 +426,11 @@ export function toAppError(error: unknown): AppError {
     case "NX114": return new AppError(409, "DOCUMENT_FINAL");
     case "NX115": return new AppError(422, "SERIAL_REQUIRED");
     case "NX116": return new AppError(409, "PRODUCT_HAS_STOCK");
+    // Trigger aus 0017_repair.sql
+    case "NX171": return new AppError(409, "REPAIR_SETTLED");
+    case "NX172": return new AppError(409, "ESTIMATE_FINAL");
+    case "NX173": return new AppError(409, "ERASURE_NOT_APPROVED");
+    case "NX174": return new AppError(409, "METER_BACKWARDS");
     // Trigger aus 0020_documents.sql
     case "NX201": return new AppError(409, "DOC_IMMUTABLE");
     case "NX202": return new AppError(409, "DOC_RETENTION");

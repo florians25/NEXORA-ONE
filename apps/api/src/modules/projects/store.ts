@@ -164,7 +164,7 @@ async function copyPlan(c: Client, p: Principal, source: ProjectRow, id: string,
 /** Startbudget aus dem Beleg: Erlös, Stunden der Zeitpositionen zum internen Satz, Einkaufswert der Lagerartikel, übrige Kosten als Fremdleistung. */
 async function budgetFromDocument(c: Client, p: Principal, documentId: string, projectId: string) {
   const items = (await loadSalesItems(c, documentId)).filter((i) => i.kind === "item" && countsInTotal(toLine(i)));
-  const rate = (await c.query("SELECT rate FROM internal_rate WHERE user_id IS NULL AND valid_from <= current_date ORDER BY valid_from DESC LIMIT 1")).rows[0]?.rate ?? "0";
+  const rate = (await c.query("SELECT rate FROM internal_rate WHERE user_id IS NULL AND qualification_id IS NULL AND valid_from <= current_date ORDER BY valid_from DESC LIMIT 1")).rows[0]?.rate ?? "0";
   let hours = "0", material = "0", external = "0";
   for (const i of items) {
     if (i.unit_code === "HUR") hours = add(hours, i.quantity);

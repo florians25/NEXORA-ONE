@@ -1,0 +1,59 @@
+# Modul Werkstatt und Wartung
+
+## Umfang
+
+- **Reparaturen** aus Ticket, Gerät oder Werkstattannahme: Annahmebeleg, Zubehör, Zustand, Fotos, Verantwortung für Datensicherung und Zugang.
+- **Statusmodell** von „Angemeldet“ bis „Abgeschlossen“ mit Pflichtangaben und Freigaben je Status. Sonderausgänge: ohne Fehler, nicht reparierbar, abgelehnt, storniert, beim Hersteller.
+- **Diagnose** mit Fehlercodes, Prüfpunkten und Messwerten. Der Server bewertet Messwerte gegen ihre Grenzen.
+- **Kostenvoranschlag** in unveränderlichen Fassungen als PDF. Der Kunde nimmt im Portal an oder lehnt ab; eine Entscheidung am Telefon oder vor Ort lässt sich erfassen. Mehrkosten über der Freigabe verlangen eine neue Freigabe.
+- **Teile**: Ersatzteilkatalog mit passenden Modellen und Alternativen, Reservierung, Entnahme und Rückgabe über das Bestandsjournal, Bedarf im Einkauf bei Fehlbestand, Verbleib der Altteile.
+- **Gerätetausch** mit alter und neuer Seriennummer, Austauschbeziehung am Gerät und Übergang der Verträge.
+- **Herstellervorgänge**: RMA-Nummer, Versand, Transit, Vorabaustausch, Ersatzlieferung, Verweis auf die Lieferantengutschrift, Kostenentscheidung. Dazu Leihgeräte.
+- **Rückgabe** mit Endprüfung, Reparaturbericht und Unterschrift. Löschung und Entsorgung nur nach protokollierter Freigabe.
+- **Wartungspläne** je Gerät, Vertrag oder Standort nach Kalender oder Zählerstand, mit Teilebedarf, Eskalation und Protokoll.
+- **Oberfläche**: Werkstatttafel, Listen, Reparaturseite, Wartungskalender, Ersatzteile, Auswertung mit Einzelnachweis, Historie am Gerät.
+- **Kundenportal**: Stand der Reparatur, Voranschlag, Löschfreigabe, Belege und freigegebene Fotos.
+
+## Datenmodell (Migration `0017_repair.sql`)
+
+| Bereich | Tabellen |
+|---|---|
+| Stammdaten | `repair_settings`, `repair_fault_code`, `spare_part`, `spare_part_model`, `spare_part_alternative` |
+| Reparatur | `repair_order`, `repair_event`, `repair_check`, `repair_labor`, `repair_part`, `repair_old_part`, `repair_charge`, `repair_file` |
+| Freigaben | `repair_estimate`, `repair_estimate_item`, `repair_estimate_decision`, `repair_erasure` |
+| Hersteller und Austausch | `repair_rma`, `repair_loan`, `repair_exchange` |
+| Abschluss | `repair_handover`, `repair_paper` (festgeschriebene PDF) |
+| Wartung | `maintenance_plan` (erweitert), `maintenance_plan_part`, `maintenance_event`, `maintenance_protocol`, `asset_meter_reading` |
+
+Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschlüssel und Audit-Trigger. Sie sind für Kunden gesperrt; das Portal liest nur eine feste Spaltenliste.
+
+## Rechte
+
+| Recht | Bedeutung |
+|---|---|
+| `repair.read` | Reparaturen sehen; als Kunde nur die eigenen |
+| `repair.write` | Reparaturen anlegen und bearbeiten, Protokolle schreiben |
+| `repair.release` | Endprüfung freigeben, Fehlercodes pflegen |
+| `repair.accept` | als Kunde über Voranschlag und Löschung entscheiden |
+| `schedule.write` | Wartungspläne pflegen, verschieben, auslassen |
+| `product.write` | Ersatzteilkatalog pflegen |
+| `sales.internal` | eigene Kosten und Ergebnis sehen |
+
+## Entscheidungen
+
+- **Keine Kennwörter in der Reparaturakte.** Der Server prüft Freitexte auf Kennwörter, PINs und Schlüssel und lehnt sie ab, ohne den Text zu speichern oder zu wiederholen. Die Prüfung ist eine Hilfe und erkennt nicht alles. Vorgesehen ist ein Verweis auf den Passworttresor.
+- **Abrechnung** läuft mit der Fertigmeldung in den Fakturavorrat. Garantie, Vertrag und Kulanz bleiben ohne Berechnung. Ein Garantieersatz ist kein Umsatz.
+- **Keine doppelte Berechnung**: Verknüpfte Zeiten aus der Zeiterfassung rechnet allein die Zeiterfassung ab.
+- **Sonderausgänge** berechnen nur die Diagnosepauschale. Nebenkosten bleiben dann beim Betrieb.
+- **Wiedereröffnen** nimmt offene Positionen aus dem Fakturavorrat zurück. Stehen sie schon auf einer Rechnung, lehnt der Server das Wiedereröffnen ab.
+- **Zustimmung im Portal** ist an die Prüfsumme des angezeigten PDF gebunden. Sie ist keine qualifizierte elektronische Signatur.
+- **Automatische Wartungsaufträge** erzeugt der Hintergrunddienst je Plan und Fälligkeit genau einmal. Pläne ohne diese Einstellung startet ein Mensch.
+- **Beim ersten Mal behoben** heißt: Dasselbe Gerät kam innerhalb von 90 Tagen nicht erneut in die Werkstatt.
+
+## Offen
+
+- **Zustandsbasierte Wartung über Monitoring** fehlt: Es gibt keinen Adapter. Zählerstände werden von Hand erfasst.
+- **Keine E-Mail an Kunden** zu Voranschlag oder Fertigmeldung; der Hinweis steht nur im Kundenportal.
+- **Keine Offline-Erfassung und kein Kamerascanner.** Handscanner arbeiten wie eine Tastatur; Fotos kommen über die Dateiauswahl des Geräts.
+- Keine Anbindung an Hersteller- oder Versandportale. RMA-Nummer und Sendungsdaten werden von Hand eingetragen.
+- Ausfallzeit und Qualifikation je Wartungsplan sind nicht abgebildet.

@@ -79,6 +79,15 @@
 						<tnt:NavigationListItem key="finLedger" text="{i18n>fin.ledger}" visible="{= !!${session>/can/finance_read} }"/>
 						<tnt:NavigationListItem key="finSettings" text="{i18n>fin.settings}" visible="{= !!${session>/can/finance_read} }"/>
 					</tnt:NavigationListItem>
+					<tnt:NavigationListItem text="{i18n>ctl.title}" icon="sap-icon://business-objects-experience" selectable="false" expanded="false" visible="{= !!${session>/can/controlling_read} }">
+						<tnt:NavigationListItem key="controlling" text="{i18n>ctl.cockpit}"/>
+						<tnt:NavigationListItem key="ctlUnbilled" text="{i18n>ctl.unbilled}"/>
+						<tnt:NavigationListItem key="ctlCashflow" text="{i18n>ctl.cashflow}"/>
+						<tnt:NavigationListItem key="ctlRecurring" text="{i18n>ctl.recurring}"/>
+						<tnt:NavigationListItem key="ctlPlanning" text="{i18n>ctl.planning}"/>
+						<tnt:NavigationListItem key="ctlReports" text="{i18n>ctl.reports}"/>
+						<tnt:NavigationListItem key="ctlMetrics" text="{i18n>ctl.definitions}"/>
+					</tnt:NavigationListItem>
 					<tnt:NavigationListItem key="stock" text="{i18n>pur.nav.stockGroup}" icon="sap-icon://product" visible="{= !!${session>/can/stock_read} }" expanded="false">
 						<tnt:NavigationListItem key="receiving" text="{i18n>pur.nav.receiving}"/>
 						<tnt:NavigationListItem key="fulfilments" text="{i18n>pur.nav.fulfilment}"/>
@@ -91,6 +100,11 @@
 					<tnt:NavigationListItem key="purchaseOrders" text="{i18n>pur.nav.purchasing}" icon="sap-icon://supplier" visible="{= !!${session>/can/purchase_read} }" expanded="false">
 						<tnt:NavigationListItem key="purchaseDemand" text="{i18n>pur.nav.demand}"/>
 						<tnt:NavigationListItem key="supplierInvoices" text="{i18n>pur.nav.invoices}"/>
+					</tnt:NavigationListItem>
+					<tnt:NavigationListItem key="repairs" text="{i18n>rep.workshop}" icon="sap-icon://technical-object" visible="{= !!${session>/can/repair_read} &amp;&amp; !${session>/external} }" expanded="false">
+						<tnt:NavigationListItem key="maintenance" text="{i18n>rep.maintenance}" visible="{= !!${session>/can/order_internal} }"/>
+						<tnt:NavigationListItem key="spareParts" text="{i18n>rep.spareParts}"/>
+						<tnt:NavigationListItem key="repairAnalytics" text="{i18n>rep.analytics}"/>
 					</tnt:NavigationListItem>
 					<tnt:NavigationListItem key="documents" text="{i18n>doc.nav}" icon="sap-icon://documents" expanded="false" visible="{= !!${session>/can/document_read} &amp;&amp; !${session>/external} }">
 						<tnt:NavigationListItem key="docEvidence" text="{i18n>doc.evidence}"/>

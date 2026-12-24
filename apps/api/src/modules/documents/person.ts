@@ -25,10 +25,10 @@ export const GONE = "Gelöschte Person";
 const GONE_MAIL = "geloescht@invalid.example";
 const mine = "s.emails <> '{}' AND lower(x.email) = ANY(s.emails)";
 /** Verweise, wegen derer ein Ansprechpartner als Zeile bestehen bleibt */
-const REFERENCED = ["project", "task", "configuration_item", "service_order", "sales_document", "opportunity", "purchase_order", "delivery"];
+const REFERENCED = ["repair_order", "project", "task", "configuration_item", "service_order", "sales_document", "opportunity", "purchase_order", "delivery"];
 const isReferenced = REFERENCED.map((t) => `EXISTS (SELECT 1 FROM ${t} r WHERE r.contact_id = x.id)`).join(" OR ");
 /** Ein Partner, der eine Person ist, bleibt bestehen, solange Belege auf ihn zeigen */
-const hasDocuments = ["project", "invoice", "sales_document", "supplier_invoice", "contract", "delivery", "service_order", "payment"].map((t) => `EXISTS (SELECT 1 FROM ${t} r WHERE r.${t === "supplier_invoice" ? "supplier_id" : "partner_id"} = x.id)`).join(" OR ");
+const hasDocuments = ["repair_order", "project", "invoice", "sales_document", "supplier_invoice", "contract", "delivery", "service_order", "payment"].map((t) => `EXISTS (SELECT 1 FROM ${t} r WHERE r.${t === "supplier_invoice" ? "supplier_id" : "partner_id"} = x.id)`).join(" OR ");
 const contactColumns = `x.id AS "_id", b.name AS "Partner", x.salutation AS "Anrede", x.first_name AS "Vorname", x.last_name AS "Nachname", x.job_title AS "Funktion", x.email AS "E-Mail", x.phone AS "Telefon", x.mobile AS "Mobil", x.created_at AS "Angelegt"`;
 const contactFrom = "FROM s, contact x JOIN business_partner b ON b.id = x.partner_id WHERE x.id = ANY(s.contacts)";
 const partnerColumns = `x.id AS "_id", x.number AS "Nummer", x.name AS "Name", x.email AS "E-Mail", x.phone AS "Telefon", x.website AS "Internet", x.internal_note AS "Interne Notiz", x.created_at AS "Angelegt"`;
@@ -57,6 +57,7 @@ export const PERSON_SOURCES: readonly Source[] = [
   { key: "partner_used", title: "Geschäftspartner (Person) mit Belegen", treatment: "keep", reason: "retention", classKey: "invoice_out", sql: `SELECT ${partnerColumns} ${partnerFrom} AND (${hasDocuments})` },
   { key: "invoice", title: "Rechnungen", treatment: "keep", reason: "retention", classKey: "invoice_out", sql: `SELECT x.id AS "_id", x.number AS "Nummer", x.invoice_date AS "Datum", x.title AS "Titel", x.gross_total AS "Brutto" FROM s, invoice x WHERE x.partner_id = ANY(s.partners) AND x.status = 'issued'` },
   { key: "sales", title: "Angebote und Aufträge", treatment: "keep", reason: "retention", classKey: "business_letter", sql: `SELECT x.id AS "_id", x.number AS "Nummer", x.kind AS "Art", x.title AS "Titel", x.document_date AS "Datum" FROM s, sales_document x WHERE x.contact_id = ANY(s.contacts) OR x.partner_id = ANY(s.partners)` },
+  { key: "repair", title: "Reparaturen", treatment: "keep", reason: "contract", sql: `SELECT x.id AS "_id", x.number AS "Nummer", x.device_name AS "Gerät", x.status AS "Status", x.created_at AS "Angelegt" FROM s, repair_order x WHERE x.contact_id = ANY(s.contacts) OR x.partner_id = ANY(s.partners)` },
   { key: "project", title: "Projekte", treatment: "keep", reason: "contract", sql: `SELECT x.id AS "_id", x.number AS "Nummer", x.title AS "Titel", x.status AS "Status", x.created_at AS "Angelegt" FROM s, project x WHERE x.contact_id = ANY(s.contacts) OR x.partner_id = ANY(s.partners)` },
   { key: "ticket", title: "Tickets", treatment: "keep", reason: "contract", sql: `SELECT x.id AS "_id", x.number AS "Nummer", x.title AS "Titel", x.description AS "Beschreibung", x.status AS "Status", x.created_at AS "Angelegt" FROM s, task x WHERE x.contact_id = ANY(s.contacts) OR x.created_by = ANY(s.users) OR x.partner_id = ANY(s.partners)` },
   { key: "message", title: "Eigene Nachrichten in Tickets", treatment: "keep", reason: "evidence", sql: `SELECT x.id AS "_id", t.number AS "Ticket", x.author_name AS "Name", x.body AS "Text", x.created_at AS "Zeitpunkt" FROM s, task_message x JOIN task t ON t.id = x.task_id WHERE x.author_id = ANY(s.users)` },

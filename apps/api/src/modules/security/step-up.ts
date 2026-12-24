@@ -41,6 +41,7 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: "GET", url: "/api/v1/exports/products", reason: "export", feature: "bulk_export" },
   { method: "GET", url: "/api/v1/finance/exports/datev", reason: "export", feature: "bulk_export" },
   { method: "GET", url: "/api/v1/finance/exports/audit", reason: "export", feature: "bulk_export" },
+  { method: "GET", url: "/api/v1/controlling/reports/export", reason: "export", feature: "bulk_export" },
   { method: "POST", url: "/api/v1/documents/exports", reason: "export" },
   { method: "GET", url: "/api/v1/documents/exports/:id/content", reason: "export" },
   { method: "POST", url: "/api/v1/privacy/requests/:id/export", reason: "export" },

@@ -41,7 +41,7 @@ Die Anmeldung oder Bestätigung darf höchstens 15 Minuten alt sein. Die Liste s
 | Rechnungen | Rechnungsversand freigeben und Freigabe zurücknehmen |
 | Bank | Eigene Bankkonten und Bankverbindungen von Partnern anlegen und ändern, Zahlungsdatei erzeugen und abrufen |
 | Zugänge | Zugang anlegen, ändern, einladen; zweiten Faktor zurücksetzen; Rollen; Anmelderegeln; Funktionsschalter; Firmenanmeldung samt neuer Domäne |
-| Export | Kunden, Geräte, Artikel, DATEV, Prüfungsexport, Prüfexport der Dokumente, Datenauskunft |
+| Export | Kunden, Geräte, Artikel, DATEV, Controlling-Berichte, Prüfungsexport, Prüfexport der Dokumente, Datenauskunft |
 | Löschen | Löschlauf freigeben, Personendaten löschen |
 | Eigenes Konto | Passkey hinzufügen und entfernen, zweiten Faktor abschalten, neue Wiederherstellungscodes, Firmenkonto verknüpfen, App verbinden |
 

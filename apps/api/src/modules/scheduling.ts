@@ -250,7 +250,7 @@ export async function schedulingPlugin(app: FastifyInstance, { db }: { db: Datab
            AND ($1 = '' OR lower(o.number || ' ' || o.title || ' ' || b.name || ' ' || coalesce(s.city, '')) LIKE $2) AND ($3 = '' OR o.type = $3)
          ORDER BY o.priority, o.due_on NULLS LAST, o.created_at LIMIT 200`,
         [q.q?.trim() ?? "", `%${(q.q ?? "").trim().toLowerCase().replace(/[\\%_]/g, "\\$&")}%`, q.type ?? ""])).rows;
-      const plansDue = (await c.query("SELECT count(*)::int AS n FROM maintenance_plan WHERE active AND next_due - lead_days <= (now() AT TIME ZONE $1)::date", [tz])).rows[0].n;
+      const plansDue = (await c.query("SELECT count(*)::int AS n FROM maintenance_plan WHERE active AND trigger_kind = 'calendar' AND next_due - lead_days <= (now() AT TIME ZONE $1)::date", [tz])).rows[0].n;
       const names = (await c.query("SELECT id, name FROM qualification")).rows;
       const dates = Array.from({ length: Number(q.days) }, (_, i) => addDays(q.from, i));
       return {

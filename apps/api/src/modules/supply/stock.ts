@@ -132,6 +132,7 @@ const SERIAL_LINKS = `
     UNION ALL SELECT 'delivery', d.id, d.number, b.name, d.created_at FROM delivery_item_serial s JOIN delivery_item i ON i.id = s.item_id JOIN delivery d ON d.id = i.delivery_id JOIN business_partner b ON b.id = d.partner_id WHERE s.serial_id = $1 AND d.status <> 'cancelled'
     UNION ALL SELECT 'order', k.id, k.number, b.name, k.created_at FROM delivery_item_serial s JOIN delivery_item i ON i.id = s.item_id JOIN delivery d ON d.id = i.delivery_id JOIN sales_document k ON k.id = d.sales_document_id JOIN business_partner b ON b.id = d.partner_id WHERE s.serial_id = $1 AND d.status <> 'cancelled'
     UNION ALL SELECT 'service_order', o.id, o.number, o.title, o.created_at FROM stock_movement m JOIN service_order o ON o.id = m.document_id WHERE m.serial_id = $1 AND m.document_type = 'service_order'
+    UNION ALL SELECT 'repair', o.id, o.number, o.device_name, o.created_at FROM stock_movement m JOIN repair_order o ON o.id = m.document_id WHERE m.serial_id = $1 AND m.document_type = 'repair'
     UNION ALL SELECT 'configuration_item', i.id, i.number, i.name, a.created_at FROM serial_asset a JOIN configuration_item i ON i.id = a.ci_id WHERE a.serial_id = $1) x ORDER BY x.type, x.id, x.at`;
 
 /** Legt aus einem ausgelieferten oder eingebauten Exemplar ein Gerät an oder verknüpft ein vorhandenes. */
@@ -218,9 +219,9 @@ export async function stockPlugin(app: FastifyInstance, { db, publicUrl }: { db:
           `SELECT b.location_id AS "locationId", l.code, l.name, l.kind, b.state, b.owner_id AS "ownerId", o.name AS "ownerName", x.number AS batch, x.expires_on::text AS "expiresOn", b.quantity::text FROM stock_balance b JOIN stock_location l ON l.id = b.location_id
            LEFT JOIN business_partner o ON o.id = b.owner_id LEFT JOIN stock_batch x ON x.id = b.batch_id WHERE b.product_id = $1 AND b.quantity > 0 ORDER BY l.code, b.state, x.number`),
         reservations: await q(
-          `SELECT r.id, r.open_quantity::text AS quantity, l.code, s.number AS serial, b.name AS partner, d.id AS "salesDocumentId", d.number AS "salesNumber", o.id AS "serviceOrderId", o.number AS "serviceNumber", r.created_by_name AS "createdBy", r.created_at AS "createdAt"
+          `SELECT r.id, r.open_quantity::text AS quantity, l.code, s.number AS serial, b.name AS partner, d.id AS "salesDocumentId", d.number AS "salesNumber", o.id AS "serviceOrderId", o.number AS "serviceNumber", w.id AS "repairOrderId", w.number AS "repairNumber", r.created_by_name AS "createdBy", r.created_at AS "createdAt"
            FROM stock_reservation r JOIN stock_location l ON l.id = r.location_id JOIN business_partner b ON b.id = r.partner_id LEFT JOIN stock_serial s ON s.id = r.serial_id LEFT JOIN sales_item i ON i.id = r.sales_item_id
-           LEFT JOIN sales_document d ON d.id = i.document_id LEFT JOIN service_order o ON o.id = r.service_order_id WHERE r.product_id = $1 AND r.open_quantity > 0 ORDER BY r.created_at`),
+           LEFT JOIN sales_document d ON d.id = i.document_id LEFT JOIN service_order o ON o.id = r.service_order_id LEFT JOIN repair_order w ON w.id = r.repair_order_id WHERE r.product_id = $1 AND r.open_quantity > 0 ORDER BY r.created_at`),
         purchases: p.permissions.has("purchase.read") ? await q(
           `SELECT h.id, h.number, h.status, b.name AS supplier, g.open::text, coalesce(i.confirmed_on, i.expected_on, h.expected_on)::text AS "expectedOn" FROM purchase_order_item i JOIN purchase_order h ON h.id = i.order_id JOIN business_partner b ON b.id = h.supplier_id
            JOIN purchase_order_item_progress g ON g.id = i.id WHERE i.product_id = $1 AND g.open > 0 AND h.status NOT IN ('completed', 'cancelled') ORDER BY h.number`) : [],

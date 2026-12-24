@@ -10,10 +10,12 @@ import type { Principal } from "../db.ts";
 import { Database } from "../db.ts";
 import { ODataService } from "../odata/service.ts";
 import { asOwner } from "./owner.ts";
+import { seedControlling } from "./seed-controlling.ts";
 import { seedContracts } from "./seed-contracts.ts";
 import { seedDocuments } from "./seed-documents.ts";
 import { seedFinance } from "./seed-finance.ts";
 import { seedOrders } from "./seed-orders.ts";
+import { seedRepair } from "./seed-repair.ts";
 import { seedProjects } from "./seed-projects.ts";
 import { seedSales } from "./seed-sales.ts";
 import { seedSupply } from "./seed-supply.ts";
@@ -92,8 +94,10 @@ export async function seed(ownerUrl: string | undefined, appUrl: string, storage
   await seedFinance(db, principals.nord, ids);
   await seedSupply(db, principals.nord, principals.technician, ids, create);
   await seedSales(db, principals.nord, ids, create);
+  await seedRepair(db, principals.nord, principals.technician, ids, create);
   if (storage) await seedDocuments(db, principals.nord, ids, storage);
   await seedProjects(db, principals.nord, principals.technician, ids, create);
+  await seedControlling(db, principals.nord, create);
   await db.pool.end();
 
   // Externe Benutzer zweier Kunden desselben Mandanten

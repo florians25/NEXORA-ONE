@@ -265,6 +265,11 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .purFind { max-width: 32rem; }
 @media (max-width: 599px) { .purWide { grid-column: 1 / -1; } }
 .purLinks .sapMLnk { display: inline-block; min-height: 1.5rem; line-height: 1.5rem; }
+/* Werkstatt und Wartung: Fortschritt, Tafel, große Ziele am Tablet */
+.repProgress { max-width: 40rem; width: 100%; }
+.repActions { gap: 0.25rem; }
+.repBoard > .nxBoardColumn { min-width: 15rem; }
+.repCard .nxCardBody { gap: 0.25rem; }
 
 /* Dokumente */
 .docTab { padding-top: 1rem; }
@@ -327,3 +332,15 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .prjLoad .prjLoadOver { background: var(--sapErrorBackground); border: 2px solid var(--sapErrorBorderColor); }
 @media (max-width: 599px) { .prjGantt .prjName { width: 9rem; min-width: 9rem; max-width: 9rem; } }
 @media (forced-colors: active) { .prjBar, .prjBar > i { forced-color-adjust: none; } }
+
+/* Controlling */
+.ctlTrend { box-sizing: border-box; padding-inline-start: 4rem; }
+.ctlTrend svg { overflow: visible; display: block; }
+.ctlTrend .nxLegend, .ctlTrend details { margin-inline-start: -4rem; }
+.ctlTrend line { pointer-events: none; }
+.ctlLine1, .ctlLine2 { stroke-width: 2; stroke-linecap: round; }
+.ctlLine1 { stroke: var(--nx-1); } .ctlLine2 { stroke: var(--nx-2); }
+.ctlZero { stroke: var(--sapContent_LabelColor); stroke-width: 1; }
+.ctlDot { stroke: var(--sapTile_Background); stroke-width: 2; }
+.ctlSum.sapMText { font-weight: 700; }
+@media (max-width: 30rem) { .nxKpis .nxKpiValue { font-size: 1.375rem; } }

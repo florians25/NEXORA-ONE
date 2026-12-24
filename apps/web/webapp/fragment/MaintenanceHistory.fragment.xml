@@ -1,0 +1,12 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog title="{i18n>rep.planHistory}: {h>/title}" contentWidth="50rem">
+		<content>
+			<Table ariaLabelledBy="historyLabel" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noEvents}" items="{path: 'h>/events', templateShareable: false}">
+				<columns><Column importance="High" width="9rem"><Text text="{i18n>rep.when}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.what}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>order.dueOn}"/></Column><Column importance="Medium"><Text text="{i18n>pur.reason}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>number}"/></Column></columns>
+				<items><ColumnListItem><Text text="{path: 'h>createdAt', formatter: '.formatter.dateTime'}"/><Text text="{path: 'h>kind', formatter: '.rf.planEvent'}"/><Text text="{path: 'h>dueOn', formatter: '.of.day'}{= ${h>newDueOn} ? ' → ' + ${path: 'h>newDueOn', formatter: '.of.day'} : '' }"/><Text text="{h>reason}"/><Link text="{h>orderNumber}" press=".onHistoryOrder" app:id="{h>orderId}"/></ColumnListItem></items>
+			</Table>
+			<core:InvisibleText id="historyLabel" text="{i18n>rep.planHistory}"/>
+		</content>
+		<endButton><Button text="{i18n>close}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

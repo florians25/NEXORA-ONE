@@ -123,6 +123,9 @@ test("Ticketliste: Mehrfachaktionen, eigene Warteschlangen und Regeln", async ({
   await page.getByRole("button", { name: "Tag setzen" }).click();
   await select(dialog(page), page, "Tag", tag);
   await dialog(page).getByRole("button", { name: /Anwenden auf/ }).click();
+  await expect(dialog(page).getByText("2 von 2 geändert")).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Schließen" }).click();
+  await expect(dialog(page)).toHaveCount(0);
   await go(page, `tickets?tag=${encodeURIComponent(tag)}`);
   await expect(page.getByRole("heading", { name: "Tickets (2)" })).toBeVisible();
 

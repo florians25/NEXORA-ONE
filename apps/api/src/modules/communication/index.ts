@@ -1,3 +1,4 @@
+import { runScheduledReport } from "../controlling/reports.ts";
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import { onProjectAcceptance } from "../projects/portal.ts";
 import { resolve } from "node:path";
@@ -19,6 +20,7 @@ import { itsmJobs } from "../itsm/jobs.ts";
 import { mobileJobs } from "../mobile/push.ts";
 import { assertVersion, notificationRoutes, settingsRoutes } from "./settings.ts";
 import { Stores } from "./storage.ts";
+import { repairHandlers } from "../repair/index.ts";
 import { scanInvoiceFile } from "../supply/invoices.ts";
 import { onQuoteDecision, onSalesDue } from "../sales/reminders.ts";
 
@@ -34,7 +36,9 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
     "sales.due": { tx: onSalesDue }, "sales.decision": { tx: onQuoteDecision }, "project.acceptance": { tx: onProjectAcceptance },
     "contract.billing": billingJob, "contract.watch": { tx: watchContracts },
     "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile }, ...financeHandlers,
+    ...repairHandlers,
     "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...documentJobs, ...mobileJobs,
+    "controlling.report": { tx: runScheduledReport },
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);
 }

@@ -1,3 +1,4 @@
+import { controlling } from "./controlling/plans.ts";
 import { normalizeVatId, validateContact, validatePartner, validateSite } from "@nexora/domain";
 import type { Client } from "../db.ts";
 import type { Model, Row } from "../odata/edm.ts";
@@ -7,6 +8,7 @@ import { itsm } from "./itsm/model.ts";
 import { contracts } from "./contracts/entities.ts";
 import { finance } from "./finance/entities.ts";
 import { orders } from "./orders.ts";
+import { repairModel } from "./repair/index.ts";
 import { projects } from "./projects/entities.ts";
 import { salesModel } from "./sales/model.ts";
 import { supplyModel } from "./supply/index.ts";
@@ -195,4 +197,6 @@ export const model: Model = {
   ...projects,
   ...finance,
   ...supplyModel,
+  ...controlling,
+  ...repairModel,
 };

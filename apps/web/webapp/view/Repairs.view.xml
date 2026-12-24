@@ -1,0 +1,52 @@
+<mvc:View controllerName="nexora.web.controller.Repairs" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>rep.repairs}" level="H1"/></f:heading>
+			<f:actions>
+				<Button id="create" text="{i18n>rep.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/repair_write} }"/>
+				<SegmentedButton id="mode" selectedKey="{filter>/mode}" selectionChange=".onMode" ariaLabelledBy="modeLabel"><items><SegmentedButtonItem key="board" icon="sap-icon://screen-split-three" text="{i18n>rep.board}"/><SegmentedButtonItem key="table" icon="sap-icon://list" text="{i18n>rep.list}"/></items></SegmentedButton>
+				<Button id="faultCodes" text="{i18n>rep.faultCodes}" press=".onFaultCodes" visible="{= !!${session>/can/repair_release} }"/>
+				<Button id="settings" text="{i18n>rep.settings}" press=".onSettings" visible="{= !!${session>/can/tenant_write} }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<core:InvisibleText id="modeLabel" text="{i18n>rep.display}"/>
+			<VBox renderType="Bare" class="nxKpis" visible="{= ${filter>/mode} === 'board' }">
+				<nx:Kpi label="{i18n>rep.openRepairs}" value="{b>/open}" press=".onKpi" app:filter="open=1"/><nx:Kpi label="{i18n>rep.overdue}" value="{b>/overdue}" state="{= ${b>/overdue} > 0 ? 'Error' : 'None' }" press=".onKpi" app:filter="overdue=1"/>
+				<nx:Kpi label="{i18n>rep.status.waiting_approval}" value="{b>/waiting}" press=".onKpi" app:filter="status=waiting_approval"/><nx:Kpi label="{i18n>rep.toCollect}" value="{b>/ready}" press=".onKpi" app:filter="status=ready"/>
+			</VBox>
+			<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar" visible="{= ${filter>/mode} !== 'board' }"/>
+			<FlexBox wrap="Wrap" alignItems="Center" class="nxChips nxRow" visible="{= ${filter>/mode} === 'board' }"><CheckBox id="mine" text="{i18n>rep.mine}" selected="{b>/mine}" select=".onMine"/><Button id="refresh" icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>rep.refresh}" press=".onRefresh"/></FlexBox>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack">
+			<VBox renderType="Bare" visible="{= ${filter>/mode} === 'board' }" busy="{b>/loading}" busyIndicatorDelay="400">
+				<HBox id="board" renderType="Bare" class="nxBoard repBoard" items="{path: 'b>/columns', templateShareable: false}">
+					<List class="nxBoardColumn" showSeparators="None" backgroundDesign="Transparent" noDataText="{i18n>rep.boardEmpty}" items="{path: 'b>items', templateShareable: false}">
+						<headerToolbar><Toolbar design="Transparent"><Title text="{b>name}" level="H2" titleStyle="H6" wrapping="true"/></Toolbar></headerToolbar>
+						<CustomListItem class="nxTicketCard repCard" type="Active" press=".onOpenCard"><VBox renderType="Bare" class="nxCardBody">
+							<Title text="{b>device}" level="H3" titleStyle="H6" wrapping="true"/><Text text="{b>number} · {b>partnerName}" class="nxMuted"/>
+							<ObjectStatus icon="sap-icon://appointment" text="{path: 'b>promisedOn', formatter: '.of.day'}" state="{= ${b>overdue} ? 'Error' : 'None' }" visible="{= !!${b>promisedOn} }"/>
+							<ObjectStatus icon="sap-icon://shipping-status" text="{i18n>rep.partsMissing}" state="Warning" visible="{= !!${b>partsMissing} }"/>
+							<ObjectStatus text="{path: 'b>priority', formatter: '.formatter.priority'}" state="{path: 'b>priority', formatter: '.formatter.priorityState'}" visible="{= ${b>priority} &lt; 3 }"/>
+							<Text text="{= [${b>assigneeName}, ${b>storagePlace}].filter(Boolean).join(' · ') }" class="nxMuted"/>
+						</VBox></CustomListItem>
+					</List>
+				</HBox>
+			</VBox>
+			<Table id="table" visible="{= ${filter>/mode} !== 'board' }" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noRepairs}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/Repairs', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>rep.repairs} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" app:key="device"><Text text="{i18n>rep.device}"/></Column><Column importance="High" app:key="partner"><Text text="{i18n>customer}"/></Column><Column importance="Medium" app:key="symptom"><Text text="{i18n>rep.symptom}"/></Column>
+					<Column importance="Medium" width="8rem" app:key="promised"><Text text="{i18n>rep.promisedOn}"/></Column><Column importance="Low" width="9rem" app:key="assignee"><Text text="{i18n>rep.assignee}"/></Column><Column importance="Low" width="8rem" app:key="billing" visible="false"><Text text="{i18n>rep.billingLabel}"/></Column>
+					<Column importance="Low" width="8rem" app:key="received" visible="false"><Text text="{i18n>rep.receivedAt}"/></Column><Column importance="High" width="11rem" app:key="status"><Text text="{i18n>status}"/></Column>
+				</columns>
+				<items><ColumnListItem type="Navigation" press=".onOpen">
+					<ObjectIdentifier title="{DeviceName}" text="{Number} {SerialNumber}"/><Text text="{PartnerName}"/><Text text="{Symptom}" maxLines="2"/>
+					<ObjectStatus text="{path: 'PromisedOn', targetType: 'any', formatter: '.of.day'}" state="{= ${path: 'Overdue', targetType: 'any'} ? 'Error' : 'None' }"/><Text text="{AssigneeName}"/><Text text="{path: 'Billing', formatter: '.rf.billing'}"/><Text text="{path: 'ReceivedAt', targetType: 'any', formatter: '.formatter.dateTime'}"/>
+					<VBox renderType="Bare"><ObjectStatus text="{path: 'Status', formatter: '.rf.status'}" state="{path: 'Status', formatter: '.rf.statusState'}"/><Text text="{path: 'Outcome', targetType: 'any', formatter: '.rf.outcome'}" class="nxMuted"/></VBox>
+				</ColumnListItem></items>
+			</Table>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

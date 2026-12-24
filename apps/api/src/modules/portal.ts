@@ -9,6 +9,7 @@ import { queueAccountLink } from "./communication/mail.ts";
 import { customerOpenItems } from "./finance/portal.ts";
 import { model } from "./model.ts";
 import { addMembership, issueInvite } from "./provisioning.ts";
+import { waitingRepairs } from "./repair/portal.ts";
 import { assertVersion, idOf, idParams, uuid } from "./rest.ts";
 
 /** Wer Portalbenutzer verwaltet. Bewusst nicht `user.manage`: dieses Recht gilt für den ganzen Mandanten. */
@@ -66,6 +67,7 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
         const found = w.locked ? await elevated(c, p, async () => (await c.query(sql, [p.partnerId])).rows) : await rows(sql);
         waiting.push(...found.map((r) => ({ kind: w.kind, ...r })));
       }
+      if (may("repair.read")) waiting.push(...await waitingRepairs(c, p, PER_KIND));
       const tickets = may("ticket.read") ? {
         openTickets: (await rows(`SELECT count(*)::int AS n FROM task t WHERE ${OPEN}`))[0].n as number,
         tickets: await rows(`SELECT t.id, t.number, t.title, t.type, t.status, t.wait_reason AS "waitReason", t.updated_at AS "updatedAt" FROM task t WHERE ${OPEN} ORDER BY t.updated_at DESC LIMIT 5`),

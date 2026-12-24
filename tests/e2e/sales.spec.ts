@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, portalLogin, problems, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, openSection, portalLogin, problems, unique, watch } from "./helpers.ts";
 
 watch();
 
@@ -281,8 +281,7 @@ test("Alle Vertriebsseiten sind barrierefrei und fehlerfrei", async ({ page }) =
   await accessible(page);
   await page.goto("/#/partners");
   await page.getByRole("row").filter({ hasText: "Bäckerei Lindental GmbH" }).click();
-  await expect(page.getByRole("tab", { name: "Vertrieb" })).toBeVisible();
-  await page.getByRole("tab", { name: "Vertrieb" }).click();
+  await openSection(page, "Vertrieb");
   await expect(page.getByRole("heading", { name: "Kommunikationsverlauf" })).toBeVisible();
   await accessible(page);
   expectClean(page);

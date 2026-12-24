@@ -1,0 +1,4 @@
+<VBox xmlns="sap.m" xmlns:nx="nexora.web.control" renderType="Bare" class="nxStack nxCard">
+	<Title text="{i18n>rep.ownCosts}" level="H3"/>
+	<VBox renderType="Bare" class="nxKpis"><nx:Kpi label="{i18n>rep.costLabor}" value="{path: 'd>/costs/labor', formatter: '.of.money'}"/><nx:Kpi label="{i18n>rep.costParts}" value="{path: 'd>/costs/parts', formatter: '.of.money'}"/><nx:Kpi label="{i18n>rep.costOther}" value="{path: 'd>/costs/charges', formatter: '.of.money'}"/><nx:Kpi label="{i18n>rep.costTotal}" value="{path: 'd>/costs/total', formatter: '.of.money'}"/></VBox>
+</VBox>

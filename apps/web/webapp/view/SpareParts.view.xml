@@ -1,0 +1,23 @@
+<mvc:View controllerName="nexora.web.controller.SpareParts" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>rep.spareParts}" level="H1"/></f:heading>
+			<f:actions><Button id="create" text="{i18n>rep.spareCreate}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/product_write} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/></f:DynamicPageHeader></f:header>
+		<f:content>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noSpareParts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/SpareParts', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>rep.spareParts} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" app:key="name"><Text text="{i18n>name}"/></Column><Column importance="Medium" app:key="models"><Text text="{i18n>rep.models}"/></Column><Column importance="Low" width="9rem" app:key="category"><Text text="{i18n>rep.category}"/></Column>
+					<Column importance="Low" width="7rem" hAlign="End" app:key="alternatives"><Text text="{i18n>rep.alternatives}"/></Column><Column importance="High" width="8rem" hAlign="End" app:key="available"><Text text="{i18n>rep.available}"/></Column><Column importance="Medium" width="8rem" hAlign="End" app:key="price"><Text text="{i18n>rep.salesPrice}"/></Column>
+				</columns>
+				<items><ColumnListItem type="Navigation" press=".onOpenPart">
+					<VBox renderType="Bare"><ObjectIdentifier title="{Name}" text="{Number} {ManufacturerNumber}"/><ObjectStatus text="{i18n>rep.returnRequired}" state="Information" visible="{= !!${path: 'ReturnRequired', targetType: 'any'} }"/></VBox><Text text="{Models}" maxLines="3"/><Text text="{Category}"/><Text text="{Alternatives}"/>
+					<ObjectNumber number="{path: 'Available', targetType: 'any', formatter: '.sf.quantity'}" unit="{Unit}" state="{= ${path: 'Available', targetType: 'any'} > 0 ? 'Success' : 'Warning' }" emphasized="false"/><Text text="{path: 'SalesPrice', targetType: 'any', formatter: '.sf.price'}"/>
+				</ColumnListItem></items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

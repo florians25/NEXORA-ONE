@@ -90,4 +90,4 @@ Der erste `npm run build` übersetzt auch OpenUI5 und dauert über eine Minute; 
 | `infra` | Docker Compose, TLS-Proxy, Datenbankrollen, Backup und Restore |
 | `docs` | Anforderungen, Architektur, Compliance, Betrieb |
 
-`apps/portal` und `apps/ios` gibt es noch nicht; Kunden nutzen dieselbe Oberfläche mit eigenen Rollen. Betrieb: [docs/12-betrieb.md](docs/12-betrieb.md).
+`apps/portal` ist das Kundenportal. `apps/ios` enthält die App für den Außendienst; ihre Oberfläche ist noch nie in Xcode gebaut worden (siehe [docs/module/ios.md](docs/module/ios.md)). Betrieb: [docs/12-betrieb.md](docs/12-betrieb.md).

@@ -1,0 +1,17 @@
+export interface Transition { to: string; issues: string[] }
+export interface Part { id: string; version: number; productId: string; productNumber: string; tracking: string; name: string; unit: string; quantity: string; unitPrice: string | null; reserved: string; issued: string; requested: string; missing: string }
+export interface Movement { id: string; kind: string; productId: string; productName: string; quantity: string; unit: string; location: string; locationId: string; serial: string | null; batch: string | null; returned: string }
+export interface Check { id: string; version: number; phase: string; title: string; unit: string; minValue: string | null; maxValue: string | null; measured: string | null; result: string; note: string }
+export interface OldPart { id: string; version: number; name: string; serialNumber: string; hasData: boolean; disposition: string; settledAt: string | null }
+export interface Rma { id: string; version: number; supplierId: string; rmaNumber: string; itemName: string; serialNumber: string; reason: string; status: string; advance: boolean; returnDueOn: string | null; carrier: string; trackingNumber: string; shippedOn: string | null; expectedOn: string | null; receivedOn: string | null; reaction: string | null; replacementSerial: string; creditInvoiceId: string | null; costBearer: string | null; costAmount: string | null; costNote: string }
+export interface Loan { id: string; version: number; serial: string; productName: string; returnedOn: string | null }
+export interface Erasure { id: string; version: number; action: string; subject: string; method: string; status: string }
+export interface Estimate { id: string; revision: number; status: string; sha256: string; net: string; gross: string; items: { kind: string; name: string; quantity: string; unit: string; unitPrice: string; net: string }[] }
+export interface Repair {
+	id: string; version: number; number: string; status: string; outcome: string | null; partnerId: string; partnerName: string; ciId: string | null; taskId: string | null; contractId: string | null; siteId: string | null; contactId: string | null; assigneeId: string | null; faultCodeId: string | null;
+	deviceName: string; manufacturer: string; model: string; serialNumber: string; serialMissingReason: string; ownerName: string; symptom: string; accessories: string; condition: string; backupDuty: string | null; accessDuty: string | null; vaultReference: string; internalNote: string; priority: number; storagePlace: string;
+	desiredOn: string | null; promisedOn: string | null; diagnosis: string; workSummary: string; billing: string; billingReason: string; flatPrice: string | null; diagnosisFee: string; feeCredited: boolean; budgetLimit: string | null; receivedAt: string | null; finishedAt: string | null;
+	transitions: Transition[]; approval: { limit: string | null; total: string; authorised: boolean; overBudget: boolean }; net: string; checks: Check[]; parts: Part[]; movements: Movement[]; oldParts: OldPart[]; estimates: Estimate[]; rmas: Rma[]; loans: Loan[]; erasures: Erasure[];
+	labor: { id: string; version: number; timeEntryId: string | null }[]; charges: { id: string; version: number }[]; files: { id: string; customerVisible: boolean }[]; exchange: object | null; handover: object | null; state?: string;
+}
+export interface MaintenanceRow { ID: string; Version: number; Title: string; Number: string; Status: string; DueOn: string; HasProtocol: boolean }
