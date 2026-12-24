@@ -6,8 +6,10 @@
 				<Link text="{i18n>por.backToDevices}" href="#/devices" class="porBack"/>
 				<HBox renderType="Bare" wrap="Wrap" class="porHead">
 					<Title text="{m>/Name}" level="H1" titleStyle="H2" wrapping="true"/>
-					<Button id="report" text="{i18n>por.reportDevice}" icon="sap-icon://add-document" type="Emphasized" press=".onReport" visible="{= !!${session>/can/ticket_create} }"/>
-					<Button id="reportChange" text="{i18n>por.inv.report}" press=".onChange" visible="{= !!${session>/can/ticket_create} }"/>
+					<HBox renderType="Bare" wrap="Wrap" class="porActions">
+						<Button id="report" text="{i18n>por.reportDevice}" icon="sap-icon://add-document" type="Emphasized" press=".onReport" visible="{= !!${session>/can/ticket_create} }"/>
+						<Button id="reportChange" text="{i18n>por.inv.report}" press=".onChange" visible="{= !!${session>/can/ticket_create} }"/>
+					</HBox>
 				</HBox>
 				<VBox renderType="Bare" class="porCard porStack">
 					<Title id="factsTitle" text="{i18n>por.details}" level="H2" titleStyle="H4"/>

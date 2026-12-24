@@ -57,7 +57,7 @@ test("Gerät: Inventardaten, technische Daten, Ausgabe mit Unterschrift, gesamme
   await dialog.getByRole("button", { name: "Sichern" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Büro 3", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Technische Daten bearbeiten" }).click();
+  await page.getByRole("button", { name: "Technische Daten ändern" }).click();
   await dialog.getByRole("textbox", { name: /^MAC-Adresse/ }).fill("001a2b3c4d5e");
   await dialog.getByRole("button", { name: "Sichern" }).click();
   await expect(page.getByText("00:1A:2B:3C:4D:5E")).toBeVisible();
@@ -83,7 +83,7 @@ test("Gerät: Inventardaten, technische Daten, Ausgabe mit Unterschrift, gesamme
   await dialog.getByRole("button", { name: "Zurücknehmen", exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText("Keine Geräte zugeordnet")).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Protokoll öffnen: UP-/ })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: /UP-\d+ \(PDF\)/ })).toHaveCount(2);
 
   await page.goto(`/#/assets/${device.ID}`);
   await expect(heading(page, "Notebook Ausgabe")).toBeVisible();
@@ -167,8 +167,8 @@ test("Inventar eines Kunden: Kennzahlen, Filter, Sammelaktion, Bericht", async (
   await expect(page.getByText("2 von 2 geändert")).toBeVisible();
   await page.getByRole("dialog").getByRole("button", { name: "Schließen" }).click();
   await expect(page.getByRole("heading", { name: "Geräte (0)" })).toBeVisible();
-  const [report] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Bericht (PDF)" }).click()]);
-  expect(report.url()).toMatch(/about:blank|inventory\/report/);
+  const [report] = await Promise.all([page.context().waitForEvent("request", (r) => r.url().includes("/inventory/report?")), page.getByRole("button", { name: "Bericht (PDF)" }).click()]);
+  expect(new URL(report.url()).searchParams.get("partnerId")).toBe(k.id);
   expectClean(page);
 });
 

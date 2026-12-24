@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { CI_SPECS } from "@nexora/domain";
 import { elevated, type Client, type Database } from "../../db.ts";
 import { AppError, pickLang } from "../../errors.ts";
 import { ODataService } from "../../odata/service.ts";
@@ -24,7 +25,8 @@ export async function portalInventoryRoutes(app: FastifyInstance, { db }: { db: 
   const own = async (c: Client, id: string) => {
     const row = (await c.query(`${ITEM} WHERE i.id = $1`, [id])).rows[0];
     if (!row) throw new AppError(404, "NOT_FOUND");
-    return row;
+    // jsonb sortiert Schlüssel um; gezeigt wird die fachliche Reihenfolge
+    return { ...row, specs: Object.fromEntries(CI_SPECS[row.type as keyof typeof CI_SPECS].filter((k) => row.specs[k]).map((k) => [k, row.specs[k]])) };
   };
 
   app.get("/api/v1/portal/inventory", { config: read, schema: { tags, summary: "Eigenes Inventar mit den freigegebenen Angaben", response: { 200: { type: "object", properties: { value: { type: "array", items: { type: "object", properties: itemSchema } } } } } } }, async (req) =>

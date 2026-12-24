@@ -118,7 +118,7 @@ export default class InventoryCount extends SupplyBase {
 		void this.after(openRecord(this, {
 			title: this.text("inv.closeCount"), saveText: this.text("inv.closeCount"), wide: rows.length > 0, fields: [{ name: "hint", label: "rep.note", type: "strip" }],
 			data: { hint: this.text(rows.length ? "inv.closeHint" : "inv.closeClean"), rows: rows.map(() => ({ chosen: true })) },
-			extra: rows.length ? [new Title({ text: this.text("inv.applyTitle"), level: "H2", titleStyle: "H5" }), new VBox({ renderType: "Bare", items: rows.map((i, at) => new CheckBox({ selected: `{r>/rows/${at}/chosen}`, wrapping: true, text: `${i.name}${i.number ? ` · ${i.number}` : ""}: ${effect(i)}` })) })] : [],
+			extra: rows.length ? [new VBox({ renderType: "Bare", items: [new Title({ text: this.text("inv.applyTitle"), level: "H2", titleStyle: "H5" }), ...rows.map((i, at) => new CheckBox({ selected: `{r>/rows/${at}/chosen}`, wrapping: true, text: `${i.name}${i.number ? ` · ${i.number}` : ""}: ${effect(i)}` }))] }).addStyleClass("sapUiSmallMargin")] : [],
 			save: (v) => { const chosen = v.rows as { chosen: boolean }[]; return this.post(`inventory/counts/${n.id}/close`, { apply: rows.filter((_, at) => chosen[at].chosen).map((i) => ({ itemId: i.id, version: i.version })) }, n.version); }
 		}));
 	}

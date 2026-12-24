@@ -1,4 +1,4 @@
-import type { Button$PressEvent } from "sap/m/Button";
+import type { Link$PressEvent } from "sap/m/Link";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import inventoryFormatter from "../model/inventoryFormatter";
 import { INV, openHandover, type HandoverItem, type HandoverLicense } from "../service/InventoryDialogs";
@@ -34,5 +34,5 @@ export default class InventoryPerson extends SupplyBase {
 	}
 	onDevice(event: ListItemBase$PressEvent) { const x = this.row<{ id: string; ciId?: string }>(event.getSource()); this.router().navTo("asset", { id: x.ciId ?? x.id }); }
 	onLicense(event: ListItemBase$PressEvent) { this.router().navTo("license", { id: this.row<{ licenseId: string }>(event.getSource()).licenseId }); }
-	onProtocol(event: Button$PressEvent) { window.open(`${INV}/protocols/${this.row<{ id: string }>(event.getSource()).id}/pdf`, "_blank", "noopener"); }
+	onProtocol(event: Link$PressEvent) { window.open(`${INV}/protocols/${this.row<{ id: string }>(event.getSource()).id}/pdf`, "_blank", "noopener"); }
 }

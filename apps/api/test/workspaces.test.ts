@@ -43,7 +43,7 @@ describe("Startseite", () => {
     expect(JSON.stringify(own)).not.toMatch(/dueAt|assignee/);
     const other = (await voss.get("/api/v1/cockpit")).body;
     expect(other.activity.map((a: { kind: string }) => a.kind)).not.toContain("note");
-    expect(other.devices).toBe(2); // Notebook und Drucker der Kanzlei aus den Werkstatt-Demodaten
+    expect(other.devices).toBe(7); // Bestand der Kanzlei; das ausgemusterte Notebook zählt nicht
     expect(other.expiring).toEqual([]);
     expect(JSON.stringify((await sued.get("/api/v1/cockpit")).body)).not.toMatch(/Lindental|Voss/);
   });

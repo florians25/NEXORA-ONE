@@ -57,11 +57,11 @@ export async function openHandover(owner: BaseController, kind: "issue" | "retur
 			{ name: "note", label: "pur.remark", type: "area", hint: "inv.unsignedHint" }
 		],
 		changed: (name, model) => { if (name === "contactId") model.setProperty("/signedName", nameOf(model.getProperty("/contactId") as string)); },
-		extra: [
-			new Title({ text: owner.text("inv.devicesTitle"), level: "H2", titleStyle: "H5" }).addStyleClass("sapUiSmallMarginTop"), new VBox({ renderType: "Bare", items: items.map((x, i) => line(`items/${i}`, title(x), true)) }).addStyleClass("nxStack"),
-			...(licenses.length ? [new Title({ text: owner.text("itm.licenses"), level: "H2", titleStyle: "H5" }).addStyleClass("sapUiSmallMarginTop"), new VBox({ renderType: "Bare", items: licenses.map((x, i) => line(`licenses/${i}`, title(x), false)) }).addStyleClass("nxStack")] : []),
-			new Label({ text: owner.text("pur.signature") }).addStyleClass("sapUiSmallMarginTop"), pad, new Button({ text: owner.text("pur.signatureClear"), type: "Transparent", press: () => pad.clear() })
-		],
+		extra: [new VBox({ renderType: "Bare", items: [
+			new Title({ text: owner.text("inv.devicesTitle"), level: "H2", titleStyle: "H5" }), new VBox({ renderType: "Bare", items: items.map((x, i) => line(`items/${i}`, title(x), true)) }).addStyleClass("nxStack"),
+			...(licenses.length ? [new Title({ text: owner.text("itm.licenses"), level: "H2", titleStyle: "H5" }), new VBox({ renderType: "Bare", items: licenses.map((x, i) => line(`licenses/${i}`, title(x), false)) }).addStyleClass("nxStack")] : []),
+			new Label({ text: owner.text("pur.signature") }), pad, new Button({ text: owner.text("pur.signatureClear"), type: "Transparent", press: () => pad.clear() })
+		] }).addStyleClass("nxStack sapUiSmallMargin")],
 		save: async (v) => {
 			const signature = pad.image(), when = toInstant(v.handedOverAt), lines = v.items as { chosen: boolean; condition: string; accessories: string }[], seats = v.licenses as { chosen: boolean }[];
 			if (!v.contactId) throw invalid(owner, "contactId");

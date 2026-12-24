@@ -27,8 +27,8 @@
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>inv.historyTitle}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks><VBox renderType="Bare" class="nxStack">
 				<Table id="protocols" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>inv.noProtocols}" items="{path: 'd>/protocols', templateShareable: false}">
 					<headerToolbar><Toolbar><Title text="{i18n>inv.protocols}" level="H3"/></Toolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>inv.kindLabel}"/></Column><Column importance="Medium"><Text text="{i18n>rep.when}"/></Column><Column importance="Low"><Text text="{i18n>pur.by}"/></Column><Column importance="High" hAlign="End" width="5rem"><Text text="{i18n>actions}"/></Column></columns>
-					<items><ColumnListItem><Text text="{d>number}"/><Text text="{path: 'd>kind', formatter: '.inv.kind'} ({d>items})"/><Text text="{path: 'd>at', formatter: '.formatter.dateTime'}"/><Text text="{d>by}"/><Button icon="sap-icon://pdf-attachment" type="Transparent" tooltip="{i18n>inv.openProtocol} {d>number}" press=".onProtocol"/></ColumnListItem></items>
+					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>inv.kindLabel}"/></Column><Column importance="Medium"><Text text="{i18n>rep.when}"/></Column><Column importance="Low"><Text text="{i18n>pur.by}"/></Column></columns>
+					<items><ColumnListItem><Link text="{d>number} (PDF)" press=".onProtocol"/><Text text="{path: 'd>kind', formatter: '.inv.kind'} ({d>items})"/><Text text="{path: 'd>at', formatter: '.formatter.dateTime'}"/><Text text="{d>by}"/></ColumnListItem></items>
 				</Table>
 				<Table id="history" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>inv.noHistory}" items="{path: 'd>/history', templateShareable: false}">
 					<headerToolbar><Toolbar><Title text="{i18n>inv.formerDevices}" level="H3"/></Toolbar></headerToolbar>
