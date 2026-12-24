@@ -32,7 +32,7 @@ async function warnExpiry(c: Client, job: Job) {
 /** Ein Zeitpunkt, zwei Quellen; Tage zählen im Kalender des Mandanten. */
 export const EXPIRING = `WITH expiring AS (
   SELECT 'item' AS source, i.id, i.number, i.name, i.type, i.partner_id AS "partnerId", b.name AS "partnerName", i.expires_on::text AS "expiresOn", i.expires_on - (now() AT TIME ZONE n.time_zone)::date AS "daysLeft", false AS renews
-  FROM configuration_item i JOIN business_partner b ON b.id = i.partner_id JOIN tenant n ON n.id = i.tenant_id WHERE i.expires_on IS NOT NULL AND i.status <> 'retired'
+  FROM configuration_item i JOIN business_partner b ON b.id = i.partner_id JOIN tenant n ON n.id = i.tenant_id WHERE i.expires_on IS NOT NULL AND i.present
   UNION ALL SELECT 'license', l.id, l.number, l.name, 'license', l.partner_id, b.name, l.expires_on::text, l.expires_on - (now() AT TIME ZONE n.time_zone)::date, l.auto_renew
   FROM license l JOIN business_partner b ON b.id = l.partner_id JOIN tenant n ON n.id = l.tenant_id WHERE l.expires_on IS NOT NULL AND l.active)`;
 

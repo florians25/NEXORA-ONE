@@ -4,6 +4,7 @@ import {
 } from "@nexora/domain";
 import type { Client, Principal } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
+import { withCiReason } from "../cmdb.ts";
 import { loadRates } from "../contracts/settle.ts";
 import { cancelBillables } from "../contracts/billing.ts";
 import { addBillable, type DocumentRef } from "../erp.ts";
@@ -143,7 +144,7 @@ async function settle(c: Client, p: Principal, o: RepairRow, outcome: RepairOutc
     });
 }
 async function deviceStatus(c: Client, o: RepairRow, to: string) {
-  if (o.ci_id) await c.query("UPDATE configuration_item SET status = $2 WHERE id = $1 AND status NOT IN ('retired', $2)", [o.ci_id, to]);
+  if (o.ci_id) await withCiReason(c, { reason: `Reparatur ${o.number}` }, () => c.query("UPDATE configuration_item SET status = $2 WHERE id = $1 AND present AND status <> $2", [o.ci_id, to]));
 }
 
 /** Führt einen Statuswechsel aus. Prüfung, Folgen und Verlauf stehen nur hier; `internal` überspringt allein die Liste der erlaubten Ziele für die Übergabe. */

@@ -6,7 +6,7 @@ import type { Client } from "../../db.ts";
 export const affectedItems = (change: string) => `WITH RECURSIVE hit AS (
     SELECT l.ci_id AS id, 0 AS depth FROM itsm_link l WHERE l.change_id = ${change} AND l.ci_id IS NOT NULL
     UNION SELECT r.source_id, h.depth + 1 FROM hit h JOIN ci_relation r ON r.target_id = h.id AND r.kind IN ('depends_on', 'runs_on') WHERE h.depth < 10
-  ), closure AS (SELECT h.id, min(h.depth) AS depth FROM hit h JOIN configuration_item i ON i.id = h.id AND i.status <> 'retired' GROUP BY h.id)`;
+  ), closure AS (SELECT h.id, min(h.depth) AS depth FROM hit h JOIN configuration_item i ON i.id = h.id AND i.present GROUP BY h.id)`;
 
 export async function assessmentInput(c: Client, changeId: string, own: Pick<AssessmentInput, "impact" | "tested" | "reversible" | "routine">): Promise<AssessmentInput> {
   const { rows } = await c.query(

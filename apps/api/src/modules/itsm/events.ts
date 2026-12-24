@@ -30,7 +30,7 @@ export function eventRoutes(app: FastifyInstance, { db, model }: { db: Database;
   async function assign(c: Client, source: Source, a: AlertInput) {
     const customer = source.partner_id ?? (a.customer ? (await c.query("SELECT id FROM business_partner WHERE $1 IN (number, customer_number) AND status <> 'archived'", [a.customer])).rows[0]?.id : null) ?? null;
     const items = a.device ? (await c.query(
-      `SELECT id, partner_id FROM configuration_item WHERE status <> 'retired' AND ($2::uuid IS NULL OR partner_id = $2) AND lower($1) IN (lower(name), lower(serial_number), lower(inventory_number), lower(number)) LIMIT 2`, [a.device, customer])).rows : [];
+      `SELECT id, partner_id FROM configuration_item WHERE present AND ($2::uuid IS NULL OR partner_id = $2) AND lower($1) IN (lower(name), lower(serial_number), lower(inventory_number), lower(number)) LIMIT 2`, [a.device, customer])).rows : [];
     const item = items.length === 1 ? items[0] : null;
     return { partnerId: customer ?? item?.partner_id ?? null, ciId: item?.id ?? null, reason: a.device && !item ? (items.length ? "device_ambiguous" : "device_unknown") : "" };
   }

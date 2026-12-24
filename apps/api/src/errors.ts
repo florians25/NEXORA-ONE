@@ -367,6 +367,14 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   ESTIMATE_FINAL: ["Diese Fassung des Voranschlags ist entschieden oder ersetzt.", "This version of the estimate is decided or superseded."],
   ESTIMATE_EXPIRED: ["Der Voranschlag ist abgelaufen.", "The estimate has expired."],
   ESTIMATE_OUTDATED: ["Der Voranschlag wurde geändert. Bitte laden Sie die Seite neu.", "The estimate has changed. Please reload the page."],
+  CI_STATUS_COMMAND: ["Dieser Zustand verlangt eine Begründung. Bitte verwenden Sie „Zustand ändern“.", "This state requires a reason. Please use “Change state”."],
+  CI_VALUE_OWN: ["Unser eigener Einkaufspreis kann nicht für den Kunden freigegeben werden.", "Our own purchase price cannot be released to the customer."],
+  CI_HELD: ["Das Gerät ist bereits an eine andere Person ausgegeben. Nehmen Sie es zuerst zurück.", "The device is already issued to someone else. Take it back first."],
+  CI_NOT_HELD: ["Das Gerät ist dieser Person nicht mehr zugeordnet. Bitte laden Sie die Seite neu.", "The device is no longer assigned to this person. Please reload the page."],
+  CI_COUNT_CLOSED: ["Die Inventur ist abgeschlossen und kann nicht mehr geändert werden.", "The stocktake is closed and can no longer be changed."],
+  CI_COUNT_OPEN: ["Es sind noch nicht alle Geräte erfasst.", "Not all devices have been recorded yet."],
+  CI_COUNT_EXISTS: ["Für diesen Kunden und Standort läuft bereits eine Inventur.", "A stocktake is already running for this customer and site."],
+  CI_COUNT_CHANGED: ["Das Gerät wurde seit Beginn der Inventur geändert. Übernehmen Sie diese Abweichung nicht oder prüfen Sie sie am Gerät.", "The device has changed since the stocktake began. Do not apply this deviation or check it on the device."],
   ERASURE_NOT_APPROVED: ["Datenlöschung und Entsorgung brauchen vorher eine protokollierte Freigabe.", "Data erasure and disposal require a recorded approval first."],
   MEASUREMENT_OUT_OF_RANGE: ["Ein Messwert liegt außerhalb der Grenzen. Wählen Sie ein Ergebnis mit Mängeln.", "A measurement is out of range. Choose a result with defects."],
   METER_BACKWARDS: ["Der Zählerstand liegt unter dem letzten Stand. Bei einem Zählertausch geben Sie den Grund an.", "The meter reading is below the last one. State the reason if the meter was replaced."],
@@ -479,6 +487,8 @@ export function toAppError(error: unknown): AppError {
     case "NX172": return new AppError(409, "ESTIMATE_FINAL");
     case "NX173": return new AppError(409, "ERASURE_NOT_APPROVED");
     case "NX174": return new AppError(409, "METER_BACKWARDS");
+    // Trigger aus 0026_inventory.sql
+    case "NX261": return new AppError(409, "CI_COUNT_CLOSED");
     // Trigger aus 0020_documents.sql
     case "NX201": return new AppError(409, "DOC_IMMUTABLE");
     case "NX202": return new AppError(409, "DOC_RETENTION");

@@ -35,7 +35,7 @@ const checkTerms = (o: RepairInput) => {
 };
 async function checkDevice(c: Client, ciId: string | null | undefined, except: string | null) {
   if (!ciId) return;
-  if ((await c.query("SELECT 1 FROM configuration_item WHERE id = $1 AND status = 'retired'", [ciId])).rowCount) throw new AppError(409, "STATE_INVALID");
+  if ((await c.query("SELECT 1 FROM configuration_item WHERE id = $1 AND NOT present", [ciId])).rowCount) throw new AppError(409, "STATE_INVALID");
   if ((await c.query("SELECT 1 FROM repair_order WHERE ci_id = $1 AND status NOT IN ('handed_over', 'closed', 'cancelled') AND id IS DISTINCT FROM $2", [ciId, except])).rowCount) throw new AppError(409, "REPAIR_ACTIVE");
 }
 /** Zugewiesen werden nur interne, aktive Personen des Mandanten. */

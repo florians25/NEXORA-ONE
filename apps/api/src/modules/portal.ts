@@ -77,7 +77,7 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
           FROM appointment a JOIN service_order o ON o.id = a.order_id LEFT JOIN site s ON s.id = o.site_id
           WHERE a.status = 'planned' AND a.ends_at > now() AND ${ACTIVE} ORDER BY a.starts_at LIMIT 5`),
       } : {};
-      const devices = may("ci.read") ? { devices: (await rows("SELECT count(*)::int AS n FROM configuration_item WHERE status <> 'retired'"))[0].n as number } : {};
+      const devices = may("ci.read") ? { devices: (await rows("SELECT count(*)::int AS n FROM configuration_item WHERE present"))[0].n as number } : {};
       const invoices = may("invoice.read") ? { invoices: await elevated(c, p, () => customerOpenItems(c, p.partnerId, 5)) } : {};
       return { waiting, ...tickets, ...appointments, ...devices, ...invoices };
     });

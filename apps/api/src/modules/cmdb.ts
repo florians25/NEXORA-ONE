@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { validateCi } from "@nexora/domain";
+import { CI_GONE, containsSecret, validateCi } from "@nexora/domain";
 import { elevated, type Client, type Database } from "../db.ts";
 import { AppError } from "../errors.ts";
 import type { Model, Row } from "../odata/edm.ts";
@@ -9,6 +9,16 @@ import { requirePrincipal } from "./auth.ts";
 const computed = { computed: true };
 const immutable = { immutable: true };
 const internal = { permission: "ci.internal" };
+
+/** Führt eine Änderung an Geräten mit Begründung aus; den Verlauf schreibt der Trigger configuration_item_history. */
+export async function withCiReason<T>(c: Client, why: { reason?: string; carrier?: string | null; proof?: string; protocol?: string }, run: () => Promise<T>): Promise<T> {
+  const set = (reason: string, carrier: string, proof: string, protocol: string) =>
+    c.query("SELECT set_config('app.ci_reason', $1, true), set_config('app.ci_carrier', $2, true), set_config('app.ci_proof', $3, true), set_config('app.ci_protocol', $4, true)", [reason, carrier, proof, protocol]);
+  await set(why.reason?.trim() ?? "", why.carrier ?? "", why.proof?.trim() ?? "", why.protocol ?? "");
+  const result = await run();
+  await set("", "", "", "");
+  return result;
+}
 
 /** Der Kunde einer Verknüpfung folgt aus dem Gerät; dass die Gegenseite dazu passt, erzwingen die Fremdschlüssel. */
 async function partnerOf(c: Client, ciId: unknown): Promise<unknown> {
@@ -46,6 +56,18 @@ export const cmdb: Model = {
       ExpiresOn: prop("expires_on", "Edm.Date", { nullable: true }),
       Notes: text("notes", 5000, internal),
       SecretReference: text("secret_reference", 300, internal),
+      Present: prop("present", "Edm.Boolean", computed),
+      Room: text("room", 100),
+      Ownership: text("ownership", 20),
+      OwnershipUntil: prop("ownership_until", "Edm.Date", { nullable: true }),
+      PurchasedOn: prop("purchased_on", "Edm.Date", { nullable: true }),
+      ReplaceOn: prop("replace_on", "Edm.Date", { nullable: true }),
+      // Wert, Bezugsquelle und Zuständigkeit sind intern; einen freigegebenen Wert liefert dem Kunden nur modules/inventory/portal.ts
+      PurchaseValue: prop("purchase_value", "Edm.Decimal", { scale: 2, nullable: true, ...internal }),
+      ValueVisible: prop("value_visible", "Edm.Boolean", internal),
+      Supplier: text("supplier", 200, internal),
+      ReceiptReference: text("receipt_reference", 200, internal),
+      StewardID: prop("steward_id", "Edm.Guid", { nullable: true, ...internal }),
       ...stamps,
     },
     navigations: {
@@ -57,8 +79,12 @@ export const cmdb: Model = {
       TicketLinks: { target: "TicketItems", collection: true, local: "ID", remote: "CiID" },
     },
     async prepare(c, p, next, before) {
-      defaults(next, { Name: "", Type: "other", Status: "active", Criticality: 2 });
+      defaults(next, { Name: "", Type: "other", Status: "active", Criticality: 2, Ownership: "customer", ValueVisible: false });
       const issues = validateCi(next);
+      // Begründungspflichtige Wechsel laufen über POST …/status, damit der Verlauf vollständig bleibt
+      if (before && next.Status !== before.Status && (CI_GONE.includes(String(next.Status)) || CI_GONE.includes(String(before.Status)))) issues.push({ field: "Status", code: "CI_STATUS_COMMAND" });
+      for (const field of ["Room", "Supplier", "ReceiptReference"]) if (containsSecret(String(next[field] ?? ""))) issues.push({ field, code: "SECRET_IN_TEXT" });
+      if (next.StewardID && next.StewardID !== before?.StewardID && !(await c.query("SELECT 1 FROM membership WHERE user_id = $1 AND active AND partner_id IS NULL", [next.StewardID])).rowCount) issues.push({ field: "StewardID", code: "REFERENCE_INVALID" });
       if (issues.length) return issues;
       if (!before) next.Number = await elevated(c, p, () => nextNumber(c, "ci"));
       return [];

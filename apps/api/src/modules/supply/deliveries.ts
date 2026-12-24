@@ -5,6 +5,7 @@ import { elevated } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { requirePrincipal } from "../auth.ts";
+import { withCiReason } from "../cmdb.ts";
 import { addBillable, linkDocuments } from "../erp.ts";
 import { flag, nextNumber } from "../fields.ts";
 import { assertVersion, idOf, idParams, instant, uuid } from "../rest.ts";
@@ -135,7 +136,7 @@ async function paper(c: Client, p: Principal, deliveryId: string, draft: boolean
 /** Beendet Gerätezuordnungen zurückgenommener Exemplare; das Gerät bleibt mit seiner Historie beim Kunden sichtbar. */
 async function endAssets(c: Client, serialIds: string[]) {
   if (!serialIds.length) return;
-  await c.query("UPDATE configuration_item SET status = 'retired', version = version + 1 WHERE id IN (SELECT ci_id FROM serial_asset WHERE serial_id = ANY($1::uuid[]) AND ended_at IS NULL)", [serialIds]);
+  await withCiReason(c, { reason: "Zurückgeliefert" }, () => c.query("UPDATE configuration_item SET status = 'retired', contact_id = NULL, version = version + 1 WHERE present AND id IN (SELECT ci_id FROM serial_asset WHERE serial_id = ANY($1::uuid[]) AND ended_at IS NULL)", [serialIds]));
   await c.query("UPDATE serial_asset SET ended_at = now() WHERE serial_id = ANY($1::uuid[]) AND ended_at IS NULL", [serialIds]);
 }
 

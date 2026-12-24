@@ -19,7 +19,7 @@ const TYPES: Record<string, string> = {
   arbeitsplatz: "workstation", pc: "workstation", notebook: "workstation", laptop: "workstation", server: "server", "virtuelle maschine": "vm", "virtual machine": "vm", vm: "vm", netzwerk: "network", "netzwerkgerät": "network", "network device": "network", router: "network", switch: "network", firewall: "network",
   drucker: "printer", printer: "printer", "mobilgerät": "mobile", "mobile device": "mobile", smartphone: "mobile", tablet: "mobile", "cloud-dienst": "cloud_service", "cloud service": "cloud_service", domain: "domain", zertifikat: "certificate", certificate: "certificate", software: "software", dienst: "service", service: "service", sonstiges: "other", other: "other",
 };
-const STATUSES: Record<string, string> = { geplant: "planned", planned: "planned", aktiv: "active", "in betrieb": "active", active: "active", "in reparatur": "in_repair", "in repair": "in_repair", ausgemustert: "retired", "außer betrieb": "retired", retired: "retired" };
+const STATUSES: Record<string, string> = { geplant: "planned", planned: "planned", aktiv: "active", "in betrieb": "active", active: "active", "in reparatur": "in_repair", "in repair": "in_repair", ausgemustert: "retired", "außer betrieb": "retired", retired: "retired", lager: "stock", reserve: "stock", "lager/reserve": "stock", stock: "stock", verloren: "lost", gestohlen: "lost", lost: "lost", stolen: "lost", entsorgt: "disposed", disposed: "disposed" };
 const LEVELS: Record<string, number> = { "1": 1, hoch: 1, high: 1, "2": 2, mittel: 2, medium: 2, "3": 3, niedrig: 3, low: 3 };
 
 /** Datum als JJJJ-MM-TT oder TT.MM.JJJJ */
@@ -66,7 +66,7 @@ export function assetRoutes(app: FastifyInstance, { db, model }: { db: Database;
     const partners = (await c.query("SELECT id, number, coalesce(customer_number, '') AS customer, lower(name) AS name FROM business_partner WHERE status <> 'archived'")).rows;
     const sites = (await c.query("SELECT id, partner_id, lower(name) AS name FROM site")).rows;
     const index = new Map<string, Match>();
-    for (const i of (await c.query("SELECT id, number, name, partner_id, serial_number, inventory_number FROM configuration_item WHERE status <> 'retired' ORDER BY number")).rows)
+    for (const i of (await c.query("SELECT id, number, name, partner_id, serial_number, inventory_number FROM configuration_item WHERE present ORDER BY number")).rows)
       for (const key of keys(i.partner_id, i.serial_number, i.inventory_number, i.name)) if (!index.has(key)) index.set(key, { id: i.id, number: i.number, name: i.name, line: null });
 
     const report: Report = { dryRun, encoding, unknownColumns, total: doc.rows.length, created: 0, duplicates: 0, errors: 0, rows: [] };

@@ -92,7 +92,7 @@ const expiring = (c: Client, zone: string, partnerId: string | null = null) => r
    SELECT i.id, i.name, i.number, i.type, b.name AS partner, x.kind, x.day::text AS day, x.day - today.d AS days
    FROM today, configuration_item i JOIN business_partner b ON b.id = i.partner_id
    CROSS JOIN LATERAL (VALUES ('expiry', i.expires_on), ('warranty', i.warranty_until)) x (kind, day)
-   WHERE i.status <> 'retired' AND x.day <= today.d + ${EXPIRY_DAYS} AND (x.kind = 'expiry' OR x.day >= today.d - 30) AND ($2::uuid IS NULL OR i.partner_id = $2)
+   WHERE i.present AND x.day <= today.d + ${EXPIRY_DAYS} AND (x.kind = 'expiry' OR x.day >= today.d - 30) AND ($2::uuid IS NULL OR i.partner_id = $2)
    ORDER BY x.day, lower(i.name) LIMIT 8`, [zone, partnerId]);
 
 const timeZone = async (c: Client) => (await rows(c, "SELECT time_zone FROM tenant"))[0].time_zone as string;
@@ -110,7 +110,7 @@ export async function cockpitPlugin(app: FastifyInstance, { db }: { db: Database
       const tickets = !p.permissions.has("ticket.read") ? {}
         : p.permissions.has("ticket.internal") && !p.partnerId ? await staffTickets(c, p, zone) : await customerTickets(c, p);
       const devices = p.permissions.has("ci.read")
-        ? { devices: (await rows(c, "SELECT count(*)::int AS n FROM configuration_item WHERE status <> 'retired'"))[0].n, expiring: await expiring(c, zone) } : {};
+        ? { devices: (await rows(c, "SELECT count(*)::int AS n FROM configuration_item WHERE present"))[0].n, expiring: await expiring(c, zone) } : {};
       return {
         workspace: workspaceOf(p), layout, generatedAt: new Date().toISOString(), flowDays: FLOW_DAYS, slaDays: SLA_DAYS, expiryDays: EXPIRY_DAYS,
         ...tickets, ...devices, ...(p.permissions.has("ticket.read") ? { activity: await activity(c) } : {}),
@@ -136,7 +136,7 @@ export async function cockpitPlugin(app: FastifyInstance, { db }: { db: Database
         Object.assign(out, common, p.permissions.has("ticket.internal") ? { overdue, unanswered } : {});
       }
       if (p.permissions.has("ci.read")) {
-        out.devices = (await rows(c, "SELECT count(*)::int AS n FROM configuration_item WHERE partner_id = $1 AND status <> 'retired'", [id]))[0].n;
+        out.devices = (await rows(c, "SELECT count(*)::int AS n FROM configuration_item WHERE partner_id = $1 AND present", [id]))[0].n;
         out.expiring = (await expiring(c, await timeZone(c), id)).length;
       }
       return out;

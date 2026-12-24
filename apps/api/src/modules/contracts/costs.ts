@@ -147,7 +147,7 @@ export function costRoutes(app: FastifyInstance, db: Database) {
         `SELECT k.id, k.number, k.title, k.partner_id AS "partnerId", b.name AS partner, coalesce(json_agg(json_build_object('id', i.id, 'name', i.name, 'costPlus', i.price_model = 'cost_plus') ORDER BY i.position) FILTER (WHERE i.id IS NOT NULL), '[]') AS items
          FROM contract k JOIN business_partner b ON b.id = k.partner_id LEFT JOIN contract_item i ON i.contract_id = k.id WHERE k.status NOT IN ('draft', 'cancelled') GROUP BY k.id, b.name ORDER BY lower(b.name), k.number LIMIT 1000`)).rows,
       orders: (await c.query(`SELECT o.id, o.number, o.title, o.partner_id AS "partnerId", b.name AS partner FROM service_order o JOIN business_partner b ON b.id = o.partner_id WHERE o.status <> 'cancelled' ORDER BY o.created_at DESC LIMIT 300`)).rows,
-      devices: (await c.query(`SELECT d.id, d.number, d.name AS title, d.partner_id AS "partnerId", b.name AS partner FROM configuration_item d JOIN business_partner b ON b.id = d.partner_id WHERE d.status <> 'retired' ORDER BY lower(b.name), lower(d.name) LIMIT 1000`)).rows,
+      devices: (await c.query(`SELECT d.id, d.number, d.name AS title, d.partner_id AS "partnerId", b.name AS partner FROM configuration_item d JOIN business_partner b ON b.id = d.partner_id WHERE d.present ORDER BY lower(b.name), lower(d.name) LIMIT 1000`)).rows,
       costCenters: (await c.query("SELECT id, name FROM cost_center ORDER BY lower(name)")).rows,
     }));
   });

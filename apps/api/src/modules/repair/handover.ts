@@ -4,6 +4,7 @@ import type { StorageConfig } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
+import { withCiReason } from "../cmdb.ts";
 import { storeFile } from "../communication/attachments.ts";
 import { enqueue, systemPrincipal, type Job, type JobContext } from "../communication/jobs.ts";
 import { scan, type Stores } from "../communication/storage.ts";
@@ -28,7 +29,7 @@ export async function handOver(c: Client, p: Principal, o: RepairRow, b: Handove
   const version = await changeStatus(c, p, o, { status: "handed_over", note: b.note }, { handover: true });
   await c.query("INSERT INTO repair_handover (tenant_id, order_id, way, name, handed_over_at, accessories, tracking_number, note, signature) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
     [p.tenantId, o.id, b.way, b.name.trim(), b.handedOverAt, b.accessories?.trim() ?? o.accessories, b.trackingNumber?.trim() ?? "", b.note?.trim() ?? "", image]);
-  if (b.way === "disposed" && o.ci_id) await c.query("UPDATE configuration_item SET status = 'retired' WHERE id = $1 AND status <> 'retired'", [o.ci_id]);
+  if (b.way === "disposed" && o.ci_id) await withCiReason(c, { reason: `Entsorgt nach Reparatur ${o.number}` }, () => c.query("UPDATE configuration_item SET status = 'disposed' WHERE id = $1 AND status <> 'disposed'", [o.ci_id]));
   await logEvent(c, p, o.id, "handover", b.name.trim());
   try { await savePaper(c, p, "report", o.id, { orderId: o.id }, await reportPaper(c, p, o.id)); }
   catch (e) { if (image && !(e as { code?: string }).code) throw invalid("signature"); throw e; } // beschädigtes Bild

@@ -19,7 +19,7 @@ export interface PaperContent {
   rows: string[][];
   totals: [string, string][];
   closing: string[];
-  signature?: { name: string; at: string; note: string; image: Buffer | null } | undefined;
+  signature?: { name: string; at: string; note: string; image: Buffer | null; caption?: string } | undefined;
 }
 const require = createRequire(import.meta.url);
 const FONT = require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans.ttf");
@@ -86,7 +86,7 @@ export function renderPaper(r: PaperContent): Promise<Buffer> {
   for (const text of r.closing.filter(Boolean)) { room(30); doc.moveDown(1).font("regular").fontSize(9).fillColor(INK).text(text, 56, doc.y, { width }); }
   if (r.signature) {
     room(130);
-    doc.moveDown(1.2).font("bold").fontSize(10).text("Übergabenachweis", 56, doc.y).font("regular").fontSize(9).text(`Entgegengenommen von ${r.signature.name} am ${r.signature.at}`, { width });
+    doc.moveDown(1.2).font("bold").fontSize(10).text("Übergabenachweis", 56, doc.y).font("regular").fontSize(9).text(`${r.signature.caption ?? "Entgegengenommen von"} ${r.signature.name} am ${r.signature.at}`, { width });
     if (r.signature.note) doc.text(r.signature.note, { width });
     if (r.signature.image) { const y = doc.y + 4; doc.image(r.signature.image, 56, y, { fit: [200, 60] }); doc.y = y + 64; }
     doc.fontSize(7.5).fillColor(MUTED).text("Einfacher Nachweis der Übergabe, keine qualifizierte elektronische Signatur.", 56, doc.y, { width });

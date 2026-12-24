@@ -105,7 +105,7 @@ export async function catalogPlugin(app: FastifyInstance, { db }: { db: Database
     const partners = p.partnerId ? [] : (await c.query("SELECT id, name FROM business_partner WHERE is_customer AND status <> 'archived' ORDER BY lower(name) LIMIT 1000")).rows;
     const sites = (await c.query("SELECT id, name FROM site WHERE partner_id = $1 ORDER BY lower(name)", [partnerId])).rows;
     const devices = p.permissions.has("ci.read")
-      ? (await c.query("SELECT id, name, number FROM configuration_item WHERE partner_id = $1 AND status <> 'retired' ORDER BY lower(name) LIMIT 1000", [partnerId])).rows : [];
+      ? (await c.query("SELECT id, name, number FROM configuration_item WHERE partner_id = $1 AND present ORDER BY lower(name) LIMIT 1000", [partnerId])).rows : [];
     return { partnerId, partners, sites, devices };
   }));
 

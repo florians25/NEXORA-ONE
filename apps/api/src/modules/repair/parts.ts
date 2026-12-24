@@ -3,6 +3,7 @@ import { compare, FREE_BILLING, isPrice, isQuantity, isWhole, serialKey, subtrac
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
+import { withCiReason } from "../cmdb.ts";
 import { nextNumber } from "../fields.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import {
@@ -219,6 +220,8 @@ export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Datab
         `INSERT INTO configuration_item (tenant_id, partner_id, number, site_id, contact_id, name, type, status, manufacturer, model, serial_number, inventory_number, criticality, warranty_until, notes, secret_reference) VALUES ($1,$2,$3,$4,$5,$6,$7,'active',$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
         [p.tenantId, o.partner_id, await nextNumber(c, "ci"), old.site_id, old.contact_id, b.name?.trim() || old.name, old.type, (b.manufacturer?.trim() || stock?.manufacturer || old.manufacturer).slice(0, 100), (b.model?.trim() || stock?.manufacturer_number || old.model).slice(0, 100), serial, old.inventory_number, old.criticality,
           b.warrantyUntil ?? stock?.warranty ?? null, old.notes, old.secret_reference])).rows[0].id as string;
+      // Platz, Eigentum und Zuständigkeit gelten für das Ersatzgerät weiter
+      await c.query("UPDATE configuration_item n SET room = x.room, ownership = x.ownership, ownership_until = x.ownership_until, steward_id = x.steward_id, replace_on = x.replace_on FROM configuration_item x WHERE n.id = $1 AND x.id = $2", [newId, o.ci_id]);
       if (stock) await c.query("INSERT INTO serial_asset (tenant_id, partner_id, serial_id, ci_id) VALUES ($1,$2,$3,$4)", [p.tenantId, o.partner_id, stock.id, newId]);
       await c.query("INSERT INTO ci_relation (tenant_id, partner_id, source_id, target_id, kind) VALUES ($1,$2,$3,$4,'replaces')", [p.tenantId, o.partner_id, newId, o.ci_id]);
       let moved = 0;
@@ -229,7 +232,7 @@ export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Datab
       await c.query("UPDATE maintenance_plan SET ci_id = $2 WHERE ci_id = $1 AND trigger_kind = 'calendar'", [o.ci_id, newId]);
       // Zählerpläne beginnen am neuen Gerät von vorn, mit dessen erstem Zählerstand
       await c.query("UPDATE maintenance_plan SET ci_id = $2, next_meter = meter_interval WHERE ci_id = $1 AND trigger_kind = 'meter'", [o.ci_id, newId]);
-      await c.query("UPDATE configuration_item SET status = 'retired' WHERE id = $1", [o.ci_id]);
+      await withCiReason(c, { reason: `Ausgetauscht in Reparatur ${o.number}` }, () => c.query("UPDATE configuration_item SET status = 'retired', contact_id = NULL WHERE id = $1", [o.ci_id]));
       await c.query("INSERT INTO repair_exchange (tenant_id, partner_id, order_id, old_ci_id, new_ci_id, old_serial, new_serial, reason, consent_by, data_migrated, contracts_moved) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
         [p.tenantId, o.partner_id, o.id, o.ci_id, newId, o.serial_number || old.serial_number, serial, b.reason.trim(), b.consentBy.trim(), b.dataMigrated ?? false, moved]);
       await logEvent(c, p, o.id, "exchange", `${o.serial_number || old.serial_number} → ${serial}`);
