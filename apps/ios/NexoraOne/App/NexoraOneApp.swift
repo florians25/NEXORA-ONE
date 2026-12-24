@@ -96,7 +96,7 @@ private struct LoadingView: View {
             LogoView(size: 72)
             if let notice = model.notice {
                 Text(notice.text).multilineTextAlignment(.center)
-                Button(L("action.retry")) { Task { await model.start() } }.buttonStyle(.borderedProminent)
+                Button(L("action.retry")) { Task { await model.start() } }.prominent()
                 Button(L("start.reset"), role: .destructive) { asksForReset = true }
             } else { ProgressView().accessibilityLabel(L("state.loading")) }
         }
@@ -118,7 +118,7 @@ private struct CoverView: View {
             VStack(spacing: 24) {
                 LogoView(size: 88)
                 if showsUnlock {
-                    Button(L("lock.unlock")) { Task { await lock.unlock() } }.buttonStyle(.borderedProminent).controlSize(.large)
+                    Button(L("lock.unlock")) { Task { await lock.unlock() } }.prominent().controlSize(.large)
                 }
             }
         }

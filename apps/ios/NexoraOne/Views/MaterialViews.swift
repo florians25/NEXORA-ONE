@@ -37,7 +37,7 @@ struct MaterialView: View {
             if choice.tracking != .serial {
                 HStack { Text("\(L("material.quantity")) (\(choice.unit))"); TextField(L("material.quantity"), text: $quantity).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
             }
-            if choice.tracking == .batch { TextField(L("material.batch"), text: $batch) }
+            if choice.tracking == .batch { Field(L("material.batch"), text: $batch) }
         }
         if choice.tracking == .serial {
             Section(L("material.serials")) {
@@ -51,7 +51,7 @@ struct MaterialView: View {
         }
         Section {
             Picker(L("material.kind"), selection: $kind) { ForEach(Withdrawal.Kind.allCases, id: \.self) { Text(L("material.kind.\($0.rawValue)")).tag($0) } }
-            TextField(L("material.reason"), text: $reason)
+            Field(L("material.reason"), text: $reason)
         } footer: { if kind != .service { Text(L("material.reasonHint")) } }
     }
 
@@ -137,10 +137,10 @@ struct ReturnView: View {
     var body: some View {
         Form {
             LabeledContent(L("material.product"), value: movement.productName)
-            if let serial = movement.serial { LabeledContent(L("material.serial"), value: serial) } else { TextField(L("material.quantity"), text: $quantity).keyboardType(.decimalPad) }
+            if let serial = movement.serial { LabeledContent(L("material.serial"), value: serial) } else { Field(L("material.quantity"), text: $quantity).keyboardType(.decimalPad) }
             Picker(L("material.location"), selection: $location) { ForEach(model.workspace?.snapshot.locations ?? []) { Text("\($0.code) \($0.name)").tag($0.id) } }
             Picker(L("material.condition"), selection: $condition) { ForEach(MaterialReturn.Condition.allCases, id: \.self) { Text(L("condition.\($0.rawValue)")).tag($0) } }
-            TextField(L("material.reason"), text: $reason)
+            Field(L("material.reason"), text: $reason)
         }
         .sheetActions(L("material.return"), isValid: !location.isEmpty) {
             let (order, movement, quantity, location, condition, reason) = (order, movement, quantity, location, condition, reason)

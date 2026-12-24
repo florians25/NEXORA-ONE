@@ -47,7 +47,7 @@ struct CodeField: View {
     var body: some View {
         HStack {
             TextField(L("scan.manual"), text: $text).textFieldStyle(.roundedBorder).textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done).onSubmit(finish)
-            Button(L("action.apply"), action: finish).disabled(text.isEmpty)
+            Button(action: finish) { Image(systemName: "arrow.right.circle.fill").font(.title2) }.buttonStyle(.borderless).accessibilityLabel(L("action.apply")).disabled(text.isEmpty)
         }
     }
     private func finish() {
@@ -162,7 +162,7 @@ struct PhotoCaptureView: View {
                 PhotosPicker(selection: $selection, matching: .images) { Label(L("photo.library"), systemImage: "photo.on.rectangle") }
             } footer: { Text(L("photo.hint")) }
             Section {
-                TextField(L("photo.title"), text: $title)
+                Field(L("photo.title"), text: $title)
                 if asksForVisibility { Toggle(L("photo.visible"), isOn: $isVisible) }
             }
         }

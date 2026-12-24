@@ -146,8 +146,8 @@ private struct TicketStatusView: View {
     var body: some View {
         Form {
             if status == "waiting" { Picker(L("ticket.waitReason"), selection: $waitReason) { ForEach(["customer", "supplier", "appointment"], id: \.self) { Text(L("wait.\($0)")).tag($0) } } }
-            if status == "resolved" { Section { TextField(L("ticket.resolution"), text: $resolution, axis: .vertical).lineLimit(3...10) } footer: { Text(L("ticket.resolutionHint")) } }
-            Section { TextField(L("ticket.note"), text: $note, axis: .vertical).lineLimit(2...6) } footer: { Text(L("ticket.noteHint")) }
+            if status == "resolved" { Section { Field(L("ticket.resolution"), text: $resolution, axis: .vertical).lineLimit(3...10) } footer: { Text(L("ticket.resolutionHint")) } }
+            Section { Field(L("ticket.note"), text: $note, axis: .vertical).lineLimit(2...6) } footer: { Text(L("ticket.noteHint")) }
         }
         .sheetActions(L("ticket.action.\(status)")) {
             let (id, status, reason, note, resolution) = (ticket, status, waitReason, note, resolution)

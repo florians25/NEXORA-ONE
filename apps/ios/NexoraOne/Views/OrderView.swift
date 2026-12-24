@@ -241,7 +241,7 @@ private struct ItemView: View {
             Section { Text(item.title) }
             Section {
                 Picker(L("item.state"), selection: $state) { ForEach([ItemState.open, .done, .notApplicable], id: \.self) { Text(L("item.\($0.rawValue)")).tag($0) } }
-                TextField(L("item.result"), text: $result, axis: .vertical).lineLimit(2...6)
+                Field(L("item.result"), text: $result, axis: .vertical).lineLimit(2...6)
             }
             if !item.doneByName.isEmpty { Section { LabeledContent(L("item.doneBy"), value: item.doneByName) } }
         }
@@ -268,9 +268,9 @@ private struct PositionView: View {
                     if description.isEmpty || description == L("position.\(old.rawValue)") { description = L("position.\(new.rawValue)") }
                     unit = new == .mileage ? "km" : L("unit.piece")
                 }
-            TextField(L("position.description"), text: $description)
-            TextField(L("material.quantity"), text: $quantity).keyboardType(.decimalPad)
-            TextField(L("position.unit"), text: $unit)
+            Field(L("position.description"), text: $description)
+            Field(L("material.quantity"), text: $quantity).keyboardType(.decimalPad)
+            Field(L("position.unit"), text: $unit)
         }
         .sheetActions(L("position.add")) {
             let (order, kind, description, quantity, unit) = (order, kind, description, quantity, unit)
@@ -296,11 +296,11 @@ private struct OrderStatusView: View {
     var body: some View {
         Form {
             if status == .completed {
-                Section { TextField(L("order.workSummary"), text: $summary, axis: .vertical).lineLimit(4...12) } footer: { Text(L("order.workSummaryHint")) }
+                Section { Field(L("order.workSummary"), text: $summary, axis: .vertical).lineLimit(4...12) } footer: { Text(L("order.workSummaryHint")) }
                 if order.openRequiredItems > 0 { Section { Label(L("error.checklistOpen", order.openRequiredItems), systemImage: "exclamationmark.triangle").foregroundStyle(Theme.wait) } }
                 if model.workspace?.snapshot.timer?.orderId == order.id { Section { Label(L("order.timerRunning"), systemImage: "timer").foregroundStyle(Theme.wait) } }
             }
-            Section { TextField(L("order.statusNote"), text: $note, axis: .vertical).lineLimit(2...6) } footer: { Text(L("order.statusNoteHint")) }
+            Section { Field(L("order.statusNote"), text: $note, axis: .vertical).lineLimit(2...6) } footer: { Text(L("order.statusNoteHint")) }
         }
         .sheetActions(L("order.action.\(status.rawValue)")) {
             let (id, status, note, summary) = (order.id, status, note, summary)

@@ -78,7 +78,7 @@ struct DeviceView: View {
                         ForEach(r.lifecycle) { step in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text([L("device.status.\(step.to)"), step.reason].filter { !$0.isEmpty }.joined(separator: ": "))
-                                Text("\(Format.dateTime(step.at)) · \(step.by)").font(.caption).foregroundStyle(.secondary)
+                                Text("\(Format.dateTime(step.at)) · \(step.by)").font(.caption).foregroundStyle(Color.secondary)
                             }
                             .accessibilityElement(children: .combine)
                         }
@@ -116,10 +116,10 @@ private struct DeviceStatusView: View {
             if Device.leaves(status) {
                 Section {
                     Picker(L("device.carrier"), selection: $carrier) { ForEach(["erased", "destroyed", "retained", "none"], id: \.self) { Text(L("device.carrier.\($0)")).tag($0) } }
-                    if carrier != "none" { TextField(L("device.proof"), text: $proof) }
+                    if carrier != "none" { Field(L("device.proof"), text: $proof) }
                 } footer: { Text(L("device.carrierHint")) }
             }
-            Section { TextField(L("ticket.note"), text: $reason, axis: .vertical).lineLimit(2...6) }
+            Section { Field(L("ticket.note"), text: $reason, axis: .vertical).lineLimit(2...6) }
         }
         .sheetActions(L("device.setStatus"), isValid: !status.isEmpty && (!Device.needsReason(from: device.record.status, to: status) || !reason.trimmingCharacters(in: .whitespaces).isEmpty)) {
             let done = await model.attempt { try await model.api.setStatus(of: device, to: status, reason: reason, carrier: carrier, proof: proof) }
@@ -147,21 +147,21 @@ private struct DeviceHandoverView: View {
         Form {
             Section {
                 if isIssue { Picker(L("device.person"), selection: $contact) { Text(L("capture.choose")).tag(""); ForEach(contacts) { Text($0.name).tag($0.id) } } }
-                TextField(L("handover.name"), text: $name).textContentType(.name)
+                Field(L("handover.name"), text: $name).textContentType(.name)
             } footer: { Text(L(isIssue ? "device.issueHint" : "device.returnHint")) }
             Section {
-                TextField(L("repair.condition"), text: $condition)
-                TextField(L("repair.accessories"), text: $accessories)
+                Field(L("repair.condition"), text: $condition)
+                Field(L("repair.accessories"), text: $accessories)
             }
             SignatureSection(signature: $signature, hint: L("handover.signatureHint"))
-            Section { TextField(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
+            Section { Field(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
         }
         .task {
             if isIssue { _ = await model.attempt { contacts = try await model.api.contacts(ofPartner: device.record.partnerId) } }
             else if name.isEmpty, let c = device.master.contact { name = "\(c.firstName) \(c.lastName)".trimmingCharacters(in: .whitespaces) }
         }
         .onChange(of: contact) { _, id in name = contacts.first { $0.id == id }?.name ?? name }
-        .sheetActions(L(isIssue ? "device.issue" : "device.return"), confirm: L("handover.confirm"), isValid: (!isIssue || !contact.isEmpty) && !name.trimmingCharacters(in: .whitespaces).isEmpty && (signature.isSet || !note.trimmingCharacters(in: .whitespaces).isEmpty)) {
+        .sheetActions(L(isIssue ? "device.issue" : "device.return"), confirm: L("device.confirm"), isValid: (!isIssue || !contact.isEmpty) && !name.trimmingCharacters(in: .whitespaces).isEmpty && (signature.isSet || !note.trimmingCharacters(in: .whitespaces).isEmpty)) {
             var paper: HandoverPaper?
             let person = device.record.contactId ?? contact
             _ = await model.attempt { paper = try await model.api.handOver(device, issue: isIssue, contact: person, signedName: name, condition: condition, accessories: accessories, note: note, signature: signature.png, at: Date()) }

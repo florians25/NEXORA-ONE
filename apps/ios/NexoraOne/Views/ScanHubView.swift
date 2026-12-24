@@ -42,7 +42,7 @@ struct ScanHubView: View {
         List {
             Section {
                 Button { isScanning = true } label: { Label(L("scan.action"), systemImage: "qrcode.viewfinder").labelStyle(.compact).frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).controlSize(.large).listRowSeparator(.hidden)
+                    .prominent().controlSize(.large).listRowSeparator(.hidden)
                 CodeField(text: $manual) { text in if let code = ScannedCode(text) { Task { await open(code) } } }
                 if isWorking { ProgressView().accessibilityLabel(L("state.loading")) }
             } footer: { Text(L("scan.hint")) }
@@ -109,7 +109,7 @@ struct BatchView: View {
             List {
                 Section {
                     Picker(L("batch.mode"), selection: $mode) { Text(L("batch.place")).tag(Mode.place); Text(L("batch.step")).tag(Mode.step) }.pickerStyle(.segmented)
-                    if mode == .place { TextField(L("repair.storagePlace"), text: $place) }
+                    if mode == .place { Field(L("repair.storagePlace"), text: $place) }
                 } footer: { Text(L(mode == .place ? "batch.placeHint" : "batch.stepHint")) }
                 if !lines.isEmpty { Section(L("scan.log")) { ScanLines(lines: lines) } }
             }

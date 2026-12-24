@@ -1888,6 +1888,23 @@
         }
       }
     },
+    "device.confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bestätigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm"
+          }
+        }
+      }
+    },
     "device.details" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9334,6 +9351,23 @@
         }
       }
     },
+    "shop.takeInTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerät annehmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take in device"
+          }
+        }
+      }
+    },
     "shop.title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10095,6 +10129,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Undo count"
+          }
+        }
+      }
+    },
+    "stock.scan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artikel scannen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan products"
           }
         }
       }

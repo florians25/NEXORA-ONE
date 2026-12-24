@@ -37,7 +37,7 @@ struct ReportView: View {
             if let report, let name = report.confirmedBy {
                 StatusLabel(L("report.confirmedBy", name), symbol: "checkmark.seal", color: Theme.good)
             } else if let report, pdf != nil {
-                Button { confirming = report } label: { Text(L("report.confirm")).frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).controlSize(.large)
+                Button { confirming = report } label: { Text(L("report.confirm")).frame(maxWidth: .infinity) }.prominent().controlSize(.large)
             }
             if order.status == .completed {
                 Button { Task { await create() } } label: { Text(L(report == nil ? "report.create" : "report.createAgain")).frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large).disabled(isWorking)
@@ -77,9 +77,9 @@ private struct ConfirmView: View {
 
     var body: some View {
         Form {
-            Section { TextField(L("report.name"), text: $name).textContentType(.name) } footer: { Text(L("report.confirmText", report.number)) }
+            Section { Field(L("report.name"), text: $name).textContentType(.name) } footer: { Text(L("report.confirmText", report.number)) }
             SignatureSection(signature: $signature, hint: L("report.signatureOptional"))
-            Section { TextField(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
+            Section { Field(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
         }
         .sheetActions(L("report.signature"), confirm: L("report.confirm"), isValid: !name.trimmingCharacters(in: .whitespaces).isEmpty) {
             let (order, report, name, note) = (orderID, report, name, note)

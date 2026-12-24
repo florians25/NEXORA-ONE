@@ -41,10 +41,10 @@ struct RepairsView: View {
         NavigationLink(value: Route.repair(card.id)) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(card.device).font(.headline)
-                Text("\(card.number) · \(card.partnerName)").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(card.number) · \(card.partnerName)").font(.subheadline).foregroundStyle(Color.secondary)
                 HStack(spacing: 12) {
                     PriorityLabel(priority: card.priority)
-                    if !card.storagePlace.isEmpty { Label(card.storagePlace, systemImage: "archivebox").labelStyle(.compact).font(.caption).foregroundStyle(.secondary) }
+                    if !card.storagePlace.isEmpty { Label(card.storagePlace, systemImage: "archivebox").labelStyle(.compact).font(.caption).foregroundStyle(Color.secondary) }
                 }
                 if card.overdue { StatusLabel(L("repair.overdue"), symbol: "clock.badge.exclamationmark", color: Theme.bad) }
                 if card.partsMissing { StatusLabel(L("repair.partsMissing"), symbol: "shippingbox", color: Theme.wait) }
@@ -130,10 +130,10 @@ struct RepairView: View {
         if !r.transitions.isEmpty {
             Section(L("repair.next")) {
                 if let step = r.nextStep {
-                    Button { go(r, step, reload) } label: { Text(L("repair.step.\(step.to)")).frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!step.issues.isEmpty || isWorking)
+                    Button { go(r, step, reload) } label: { Text(L("repair.step.\(step.to)")).frame(maxWidth: .infinity) }.prominent().controlSize(.large).disabled(!step.issues.isEmpty || isWorking)
                     ForEach(step.issues, id: \.self) { issue in
                         if let target = target(of: issue, r) { Button(L("repair.missing", L("repair.issue.\(issue)")), systemImage: "exclamationmark.circle") { sheet = target } }
-                        else { Label(L("repair.missing", L("repair.issue.\(issue)")), systemImage: "exclamationmark.circle").foregroundStyle(.secondary) }
+                        else { Label(L("repair.missing", L("repair.issue.\(issue)")), systemImage: "exclamationmark.circle").foregroundStyle(Color.secondary) }
                     }
                 }
                 if !r.otherSteps.isEmpty {
@@ -174,24 +174,14 @@ struct RepairView: View {
         }
     }
     private func text(_ title: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) { Text(title).font(.caption).foregroundStyle(.secondary); Text(value.isEmpty ? "–" : value).textSelection(.enabled) }.accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: 2) { Text(title).font(.caption).foregroundStyle(Color.secondary); Text(value.isEmpty ? "–" : value).textSelection(.enabled) }.accessibilityElement(children: .combine)
     }
 
     private func checks(_ r: Repair, _ open: Bool) -> some View {
         Section(L("repair.checks")) {
-            if r.checks.isEmpty { Text(L("repair.noChecks")).foregroundStyle(.secondary) }
+            if r.checks.isEmpty { Text(L("repair.noChecks")).foregroundStyle(Color.secondary) }
             ForEach(r.checks) { check in
-                Button { sheet = .record(check) } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(check.title).foregroundStyle(Color.primary)
-                        HStack(spacing: 12) {
-                            CheckLabel(result: check.result)
-                            Text(L("repair.phase.\(check.phase)")).font(.caption).foregroundStyle(.secondary)
-                            if let value = check.measured { Text("\(Quantity.display(value)) \(check.unit)").font(.caption).foregroundStyle(.secondary) }
-                        }
-                    }
-                }
-                .disabled(!open)
+                if open { Button { sheet = .record(check) } label: { CheckRow(check: check) } } else { CheckRow(check: check) }
             }
             if open { Button(L("repair.addCheck"), systemImage: "plus") { sheet = .check } }
         }
@@ -199,11 +189,11 @@ struct RepairView: View {
 
     private func parts(_ r: Repair, _ open: Bool) -> some View {
         Section(L("repair.parts")) {
-            if r.parts.isEmpty { Text(L("repair.noParts")).foregroundStyle(.secondary) }
+            if r.parts.isEmpty { Text(L("repair.noParts")).foregroundStyle(Color.secondary) }
             ForEach(r.parts) { part in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(part.name)
-                    Text(L("repair.partState", Quantity.display(part.issued), Quantity.display(part.quantity), part.unit)).font(.caption).foregroundStyle(.secondary)
+                    Text(L("repair.partState", Quantity.display(part.issued), Quantity.display(part.quantity), part.unit)).font(.caption).foregroundStyle(Color.secondary)
                     if part.open <= 0 { StatusLabel(L("repair.partDone"), symbol: "checkmark.circle", color: Theme.good) }
                     else if (Quantity.decimal(part.missing) ?? 0) > 0 { StatusLabel(L("repair.partsMissing"), symbol: "shippingbox", color: Theme.wait) }
                     if open, part.open > 0 { Button(L("repair.issuePart")) { sheet = .issue(part, "") }.buttonStyle(.bordered) }
@@ -218,7 +208,7 @@ struct RepairView: View {
             ForEach(r.labor) { entry in
                 VStack(alignment: .leading, spacing: 2) {
                     LabeledContent(L("repair.kind.\(entry.kind)"), value: L("repair.minutes", entry.minutes))
-                    Text([Format.day(iso: entry.workOn), entry.userName, entry.description].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                    Text([Format.day(iso: entry.workOn), entry.userName, entry.description].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(Color.secondary)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -231,7 +221,7 @@ struct RepairView: View {
             ForEach(r.files) { file in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(file.fileName)
-                    Text([L("repair.filePhase.\(file.phase)"), Format.dateTime(file.createdAt), L(file.customerVisible ? "repair.visible" : "message.internal")].joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                    Text([L("repair.filePhase.\(file.phase)"), Format.dateTime(file.createdAt), L(file.customerVisible ? "repair.visible" : "message.internal")].joined(separator: " · ")).font(.caption).foregroundStyle(Color.secondary)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -265,7 +255,7 @@ struct RepairView: View {
                 ForEach(r.events) { event in
                     VStack(alignment: .leading, spacing: 2) {
                         Text([event.to.map { L("repair.status.\($0)") } ?? "", event.note].filter { !$0.isEmpty }.joined(separator: ": "))
-                        Text("\(Format.dateTime(event.createdAt)) · \(event.createdBy)").font(.caption).foregroundStyle(.secondary)
+                        Text("\(Format.dateTime(event.createdAt)) · \(event.createdBy)").font(.caption).foregroundStyle(Color.secondary)
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -291,6 +281,21 @@ struct RepairView: View {
     }
 }
 
+private struct CheckRow: View {
+    let check: Repair.Check
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(check.title).foregroundStyle(Color.primary)
+            HStack(spacing: 12) {
+                CheckLabel(result: check.result)
+                Text(L("repair.phase.\(check.phase)")).font(.caption).foregroundStyle(Color.secondary)
+                if let value = check.measured { Text("\(Quantity.display(value)) \(check.unit)").font(.caption).foregroundStyle(Color.secondary) }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 private struct CheckLabel: View {
     let result: String
     var body: some View {
@@ -309,17 +314,17 @@ private struct IntakeFields: View {
     @Binding var form: RepairForm
     var body: some View {
         Section(L("repair.intake")) {
-            TextField(L("repair.symptom"), text: $form.symptom, axis: .vertical).lineLimit(2...8)
-            TextField(L("repair.condition"), text: $form.condition, axis: .vertical).lineLimit(1...5)
-            TextField(L("repair.accessories"), text: $form.accessories, axis: .vertical).lineLimit(1...4)
+            Field(L("repair.symptom"), text: $form.symptom, axis: .vertical).lineLimit(2...8)
+            Field(L("repair.condition"), text: $form.condition, axis: .vertical).lineLimit(1...5)
+            Field(L("repair.accessories"), text: $form.accessories, axis: .vertical).lineLimit(1...4)
             Picker(L("repair.backupDuty"), selection: $form.backupDuty) { choices(["customer", "provider", "not_needed"], "backup") }
             Picker(L("repair.accessDuty"), selection: $form.accessDuty) { choices(["not_needed", "customer_present", "on_request", "vault"], "access") }
-            if form.accessDuty == "vault" { TextField(L("repair.vaultReference"), text: $form.vaultReference) }
+            if form.accessDuty == "vault" { Field(L("repair.vaultReference"), text: $form.vaultReference) }
         }
         Section {
-            TextField(L("repair.storagePlace"), text: $form.storagePlace)
+            Field(L("repair.storagePlace"), text: $form.storagePlace)
             Picker(L("repair.priority"), selection: $form.priority) { ForEach(1...4, id: \.self) { Text(L("priority.\($0)")).tag($0) } }
-            TextField(L("repair.budgetLimit"), text: $form.budgetLimit).keyboardType(.decimalPad)
+            Field(L("repair.budgetLimit"), text: $form.budgetLimit).keyboardType(.decimalPad)
         } footer: { Text(L("repair.budgetHint")) }
     }
     private func choices(_ values: [String], _ prefix: String) -> some View {
@@ -332,10 +337,10 @@ private struct SerialFields: View {
     @State private var isScanning = false
     @Binding var form: RepairForm
     var body: some View {
-        TextField(L("asset.serial"), text: $form.serialNumber).textInputAutocapitalization(.characters).autocorrectionDisabled()
+        Field(L("asset.serial"), text: $form.serialNumber).textInputAutocapitalization(.characters).autocorrectionDisabled()
         Button(L("repair.scanSerial"), systemImage: "barcode.viewfinder") { isScanning = true }
             .sheet(isPresented: $isScanning) { ScannerView { if case .number(let number) = $0 { form.serialNumber = number } else { model.notice = .key("scan.ownLabel") } } }
-        if form.serialNumber.isEmpty { TextField(L("repair.serialMissingReason"), text: $form.serialMissingReason) }
+        if form.serialNumber.isEmpty { Field(L("repair.serialMissingReason"), text: $form.serialMissingReason) }
     }
 }
 
@@ -359,12 +364,12 @@ private struct RepairFieldsView: View {
         Form {
             switch group {
             case .intake:
-                Section(L("repair.device")) { TextField(L("asset.name"), text: $form.deviceName); SerialFields(form: $form) }
+                Section(L("repair.device")) { Field(L("asset.name"), text: $form.deviceName); SerialFields(form: $form) }
                 IntakeFields(form: $form)
             case .findings:
-                Section { TextField(L("repair.diagnosis"), text: $form.diagnosis, axis: .vertical).lineLimit(3...12) } footer: { Text(L("repair.secretHint")) }
-                Section { TextField(L("field.WorkSummary"), text: $form.workSummary, axis: .vertical).lineLimit(3...12) } footer: { Text(L("repair.workHint")) }
-                Section { TextField(L("field.InternalNote"), text: $form.internalNote, axis: .vertical).lineLimit(2...8) }
+                Section { Field(L("repair.diagnosis"), text: $form.diagnosis, axis: .vertical).lineLimit(3...12) } footer: { Text(L("repair.secretHint")) }
+                Section { Field(L("field.WorkSummary"), text: $form.workSummary, axis: .vertical).lineLimit(3...12) } footer: { Text(L("repair.workHint")) }
+                Section { Field(L("field.InternalNote"), text: $form.internalNote, axis: .vertical).lineLimit(2...8) }
             }
         }
         .sheetActions(L(group == .intake ? "repair.intake" : "repair.findings")) {
@@ -400,7 +405,7 @@ struct RepairIntakeView: View {
                 if device == nil, !assets.isEmpty {
                     Picker(L("repair.knownDevice"), selection: $asset) { Text(L("repair.otherDevice")).tag(""); ForEach(assets) { Text([$0.name, $0.serialNumber].filter { !$0.isEmpty }.joined(separator: " · ")).tag($0.id) } }
                 }
-                TextField(L("asset.name"), text: $form.deviceName)
+                Field(L("asset.name"), text: $form.deviceName)
                 SerialFields(form: $form)
             }
             IntakeFields(form: $form)
@@ -417,7 +422,7 @@ struct RepairIntakeView: View {
             guard let chosen = assets.first(where: { $0.id == id }) else { return }
             (form.deviceName, form.serialNumber) = (chosen.name, chosen.serialNumber)
         }
-        .sheetActions(L("shop.takeIn"), confirm: L("repair.takeIn"), isValid: (partner != nil || device != nil) && !form.deviceName.trimmingCharacters(in: .whitespaces).isEmpty && (!receives || form.missingForReceipt.isEmpty)) {
+        .sheetActions(L("shop.takeInTitle"), confirm: L("repair.takeIn"), isValid: (partner != nil || device != nil) && !form.deviceName.trimmingCharacters(in: .whitespaces).isEmpty && (!receives || form.missingForReceipt.isEmpty)) {
             guard let partner = device?.record.partnerId ?? partner?.id else { return }
             var made: ObjectID?
             let ci = device?.id ?? (asset.isEmpty ? nil : asset)
@@ -451,7 +456,7 @@ private struct RepairStepView: View {
             if repair.needsOutcome(step.to) {
                 Section { Picker(L("repair.outcome"), selection: $outcome) { ForEach(["no_fault", "not_repairable", "declined"], id: \.self) { Text(L("repair.outcome.\($0)")).tag($0) } } } footer: { Text(L("repair.outcomeHint")) }
             }
-            Section { TextField(L("ticket.note"), text: $note, axis: .vertical).lineLimit(2...8) }
+            Section { Field(L("ticket.note"), text: $note, axis: .vertical).lineLimit(2...8) }
         }
         .sheetActions(L(repair.needsOutcome(step.to) ? "repair.withoutRepair" : "repair.step.\(step.to)"), isValid: !note.trimmingCharacters(in: .whitespaces).isEmpty) {
             let done = await model.attempt { try await model.api.setStatus(of: repair, to: step.to, outcome: repair.needsOutcome(step.to) ? outcome : nil, note: note) }
@@ -480,15 +485,15 @@ private struct NewCheckView: View {
     var body: some View {
         Form {
             Section {
-                TextField(L("check.title"), text: $title)
+                Field(L("check.title"), text: $title)
                 Picker(L("repair.phase"), selection: $phase) { Text(L("repair.phase.diagnosis")).tag("diagnosis"); Text(L("repair.phase.quality")).tag("quality") }
             }
             Section {
                 Toggle(L("check.measured"), isOn: $isMeasured)
                 if isMeasured {
-                    TextField(L("check.unit"), text: $unit)
-                    TextField(L("check.min"), text: $low).keyboardType(.numbersAndPunctuation)
-                    TextField(L("check.max"), text: $high).keyboardType(.numbersAndPunctuation)
+                    Field(L("check.unit"), text: $unit)
+                    Field(L("check.min"), text: $low).keyboardType(.numbersAndPunctuation)
+                    Field(L("check.max"), text: $high).keyboardType(.numbersAndPunctuation)
                 }
             } footer: { Text(L("check.measuredHint")) }
         }
@@ -521,13 +526,13 @@ private struct RecordCheckView: View {
         Form {
             Section { Text(check.title).font(.headline) }
             if hasLimits || !check.unit.isEmpty {
-                Section { TextField("\(L("check.value")) \(check.unit)".trimmingCharacters(in: .whitespaces), text: $measured).keyboardType(.numbersAndPunctuation) } footer: {
+                Section { Field("\(L("check.value")) \(check.unit)".trimmingCharacters(in: .whitespaces), text: $measured).keyboardType(.numbersAndPunctuation) } footer: {
                     if hasLimits { Text(L("check.range", check.minValue.map { Quantity.display($0) } ?? "–", check.maxValue.map { Quantity.display($0) } ?? "–", check.unit)) }
                 }
             }
             // Ein Messwert mit Grenzen entscheidet selbst
             if !hasLimits || measured.isEmpty { Section { Picker(L("check.result"), selection: $result) { ForEach(["passed", "failed", "not_applicable", "open"], id: \.self) { Text(L("check.\($0)")).tag($0) } }.pickerStyle(.inline) } }
-            Section { TextField(L("report.note"), text: $note, axis: .vertical).lineLimit(1...5) }
+            Section { Field(L("report.note"), text: $note, axis: .vertical).lineLimit(1...5) }
         }
         .sheetActions(L("repair.check")) {
             let done = await model.attempt { try await model.api.record(check, result: hasLimits && !measured.isEmpty ? nil : result, measured: measured, note: note) }
@@ -554,7 +559,7 @@ private struct LaborView: View {
         Form {
             Picker(L("repair.kind"), selection: $kind) { ForEach(["diagnosis", "repair", "quality"], id: \.self) { Text(L("repair.kind.\($0)")).tag($0) } }
             Stepper(L("repair.minutes", minutes), value: $minutes, in: 5...600, step: 5)
-            TextField(L("capture.description"), text: $text, axis: .vertical).lineLimit(1...6)
+            Field(L("capture.description"), text: $text, axis: .vertical).lineLimit(1...6)
         }
         .sheetActions(L("repair.addLabor")) {
             let done = await model.attempt { try await model.api.addLabor(to: repair.id, kind: kind, minutes: minutes, description: text) }
@@ -579,7 +584,7 @@ struct ProductPicker: View {
                 .sheet(isPresented: $isScanning) { ScannerView { code in Task { await scanned(code) } } }
             TextField(L("material.search"), text: $search).submitLabel(.search).onSubmit(find)
             if isSearching { ProgressView().accessibilityLabel(L("state.loading")) }
-            ForEach(found) { p in Button { onPick(p) } label: { VStack(alignment: .leading) { Text(p.name); Text(p.number).font(.caption).foregroundStyle(.secondary) } } }
+            ForEach(found) { p in Button { onPick(p) } label: { VStack(alignment: .leading) { Text(p.name); Text(p.number).font(.caption).foregroundStyle(Color.secondary) } } }
         } header: { Text(L("material.search")) } footer: { Text(L("state.needsConnection")) }
     }
     private func find() {
@@ -651,15 +656,15 @@ private struct IssuePartView: View {
         Form {
             LabeledContent(L("material.product"), value: part.name)
             if let sources {
-                if sources.isEmpty { Text(L("repair.noSource")).foregroundStyle(.secondary) } else {
+                if sources.isEmpty { Text(L("repair.noSource")).foregroundStyle(Color.secondary) } else {
                     Picker(L("material.location"), selection: $source) {
-                        ForEach(sources) { s in Text(([s.location, s.serial ?? s.batch ?? ""].filter { !$0.isEmpty } + ["\(Quantity.display(s.quantity)) \(part.unit)"]).joined(separator: " · ")).tag(PartSource?.some(s)) }
+                        ForEach(sources) { s in Text(([s.location, s.serial ?? s.batch ?? ""].filter { !$0.isEmpty } + ["\(Quantity.display(s.quantity)) \(part.unit)"] + (s.reserved ? [L("stock.state.reserved")] : [])).joined(separator: " · ")).tag(PartSource?.some(s)) }
                     }
                     .pickerStyle(.inline)
                 }
             } else { ProgressView().accessibilityLabel(L("state.loading")) }
             if part.tracking == .serial {
-                TextField(L("material.serial"), text: $serial).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                Field(L("material.serial"), text: $serial).textInputAutocapitalization(.characters).autocorrectionDisabled()
                 Button(L("repair.scanSerial"), systemImage: "barcode.viewfinder") { isScanning = true }
             } else { HStack { Text("\(L("material.quantity")) (\(part.unit))"); TextField(L("material.quantity"), text: $quantity).keyboardType(.decimalPad).multilineTextAlignment(.trailing) } }
         }
@@ -701,12 +706,12 @@ private struct RepairHandoverView: View {
         Form {
             Section {
                 Picker(L("handover.way"), selection: $way) { ForEach(["pickup", "delivery", "shipping", "disposed"], id: \.self) { Text(L("handover.way.\($0)")).tag($0) } }
-                TextField(L("handover.name"), text: $name).textContentType(.name)
-                TextField(L("repair.accessories"), text: $accessories, axis: .vertical).lineLimit(1...4)
-                if way == "shipping" { TextField(L("handover.tracking"), text: $tracking).textInputAutocapitalization(.characters).autocorrectionDisabled() }
+                Field(L("handover.name"), text: $name).textContentType(.name)
+                Field(L("repair.accessories"), text: $accessories, axis: .vertical).lineLimit(1...4)
+                if way == "shipping" { Field(L("handover.tracking"), text: $tracking).textInputAutocapitalization(.characters).autocorrectionDisabled() }
             } footer: { Text(L("handover.repairHint")) }
             SignatureSection(signature: $signature, hint: L("handover.signatureHint"))
-            Section { TextField(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
+            Section { Field(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
         }
         .sheetActions(L("handover.title"), confirm: L("handover.confirm"), isValid: !name.trimmingCharacters(in: .whitespaces).isEmpty && (!["pickup", "delivery"].contains(way) || signature.isSet || !note.trimmingCharacters(in: .whitespaces).isEmpty)) {
             let done = await model.attempt { try await model.api.handOver(repair, way: way, name: name, accessories: accessories, tracking: way == "shipping" ? tracking : "", note: note, signature: signature.png, at: Date()) }

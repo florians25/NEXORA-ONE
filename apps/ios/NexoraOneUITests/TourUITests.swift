@@ -21,7 +21,7 @@ import XCTest
         XCTAssertTrue(terminal.waitForExistence(timeout: 20))
         shoot("64-werkstatt")
         terminal.tap()
-        XCTAssertTrue(text("KT3-88120", in: app).waitForExistence(timeout: 20))
+        XCTAssertTrue(text("Terminal startet nur", in: app).waitForExistence(timeout: 20))
         shoot("65-reparatur")
     }
 }

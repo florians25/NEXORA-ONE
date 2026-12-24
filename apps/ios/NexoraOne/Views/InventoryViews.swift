@@ -25,7 +25,7 @@ struct CountsView: View {
         NavigationLink(value: Route.count(count.id)) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(count.partnerName).font(.headline)
-                Text([count.number, count.siteName, count.createdAt.formatted(date: .numeric, time: .omitted)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
+                Text([count.number, count.siteName, count.createdAt.formatted(date: .numeric, time: .omitted)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.secondary)
                 if count.status == "cancelled" { StatusLabel(L("count.cancelled"), symbol: "xmark.circle", color: .secondary) }
                 else {
                     Text(L("count.progress", count.counted, count.total)).font(.caption)
@@ -51,7 +51,7 @@ private struct StartCountView: View {
             Section {
                 NavigationLink { PartnerPicker(selection: $partner) } label: { LabeledContent(L("capture.choosePartner"), value: partner?.name ?? L("capture.choose")) }
                 if !sites.isEmpty { Picker(L("count.site"), selection: $site) { Text(L("count.allSites")).tag(""); ForEach(sites) { Text($0.name).tag($0.id) } } }
-                TextField(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4)
+                Field(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4)
             } footer: { Text(L("inventory.startHint")) }
         }
         .task(id: partner?.id) {
@@ -98,7 +98,7 @@ private struct CountContent: View {
             if let count { summary(count) }
             if counting.isOffline { Section { Label(L("count.offline"), systemImage: "wifi.slash").foregroundStyle(Theme.wait) } }
             if writes {
-                Section { Button { sheet = .scan } label: { Label(L("count.scan"), systemImage: "qrcode.viewfinder").labelStyle(.compact).frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).controlSize(.large) }
+                Section { Button { sheet = .scan } label: { Label(L("count.scan"), systemImage: "qrcode.viewfinder").labelStyle(.compact).frame(maxWidth: .infinity) }.prominent().controlSize(.large) }
                 UnclearSection(adding: $adding, counting: counting)
             }
             if !counting.pending.isEmpty { Section { Label(L("count.pending", counting.pending.count), systemImage: "clock.arrow.circlepath"); Button(L("sync.now")) { Task { await reload() } } } }
@@ -113,6 +113,7 @@ private struct CountContent: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await reload() }
         .refreshable { await reload() }
+        .toolbarBackground(.visible, for: .tabBar)
         .sheet(item: $adding) { NewCountItemView(counting: counting, entry: $0) }
         .sheet(item: $sheet) { sheet in
             switch sheet {
@@ -135,7 +136,7 @@ private struct CountContent: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 Text(count.partner).font(.title3.bold())
-                Text(count.site.isEmpty ? L("count.allSites") : count.site).foregroundStyle(.secondary)
+                Text(count.site.isEmpty ? L("count.allSites") : count.site).foregroundStyle(Color.secondary)
                 ProgressView(value: Double(count.counted), total: Double(max(count.items.count, 1))) { Text(L("count.progress", count.counted, count.items.count)).font(.caption) }
             }
             let deviating = count.items.filter(\.deviates).count
@@ -149,8 +150,8 @@ private struct CountContent: View {
         }
         return Section {
             Picker(L("shop.filter"), selection: $filter) { Text(L("count.filter.open")).tag(Filter.open); Text(L("count.filter.deviating")).tag(Filter.deviating); Text(L("shop.all")).tag(Filter.all) }.pickerStyle(.segmented)
-            if shown.isEmpty { Text(L("count.nothing")).foregroundStyle(.secondary) }
-            ForEach(shown) { item in Button { sheet = .item(item) } label: { CountItemRow(item: item) }.disabled(!writes) }
+            if shown.isEmpty { Text(L("count.nothing")).foregroundStyle(Color.secondary) }
+            ForEach(shown) { item in if writes { Button { sheet = .item(item) } label: { CountItemRow(item: item) } } else { CountItemRow(item: item) } }
         }
     }
 
@@ -181,10 +182,10 @@ private struct CountItemRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.name).foregroundStyle(Color.primary)
-            Text([item.number, item.serial].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
-            if !item.place.isEmpty { Text(L("count.expectedAt", item.place)).font(.caption).foregroundStyle(.secondary) }
+            Text([item.number, item.serial].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(Color.secondary)
+            if !item.place.isEmpty { Text(L("count.expectedAt", item.place)).font(.caption).foregroundStyle(Color.secondary) }
             CountResultLabel(result: item.result)
-            if item.result == "misplaced", !item.foundPlace.isEmpty { Text(L("count.foundAt", item.foundPlace)).font(.caption).foregroundStyle(.secondary) }
+            if item.result == "misplaced", !item.foundPlace.isEmpty { Text(L("count.foundAt", item.foundPlace)).font(.caption).foregroundStyle(Color.secondary) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -224,7 +225,7 @@ private struct CountScanView: View {
                 List {
                     Section {
                         if let sites = counting.count?.sites, sites.count > 1 { Picker(L("count.site"), selection: $counting.siteId) { Text(counting.count?.site.isEmpty == false ? counting.count!.site : L("count.noSite")).tag(ObjectID?.none); ForEach(sites) { Text($0.name).tag(ObjectID?.some($0.id)) } } }
-                        TextField(L("count.room"), text: $counting.room)
+                        Field(L("count.room"), text: $counting.room)
                     } footer: { Text(L("count.placeHint")) }
                     UnclearSection(adding: $adding, counting: counting)
                     if counting.isOffline { Section { Label(L("count.offline"), systemImage: "wifi.slash").foregroundStyle(Theme.wait) } }
@@ -260,10 +261,10 @@ private struct NewCountItemView: View {
     var body: some View {
         Form {
             Section {
-                TextField(L("asset.name"), text: $name)
+                Field(L("asset.name"), text: $name)
                 Picker(L("asset.type"), selection: $type) { ForEach(["workstation", "server", "network", "printer", "mobile", "other"], id: \.self) { Text(L("asset.type.\($0)")).tag($0) } }
-                TextField(L("asset.serial"), text: $serial).textInputAutocapitalization(.characters).autocorrectionDisabled()
-                TextField(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4)
+                Field(L("asset.serial"), text: $serial).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                Field(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4)
             } footer: { Text(L("count.newHint")) }
         }
         .sheetActions(L("count.addDevice"), isValid: !name.trimmingCharacters(in: .whitespaces).isEmpty) {
@@ -291,12 +292,12 @@ private struct CountItemView: View {
     var body: some View {
         Form {
             Section { CountItemRow(item: item) }
-            if choices.isEmpty { Section { Text(L("count.fixed")).foregroundStyle(.secondary) } } else {
+            if choices.isEmpty { Section { Text(L("count.fixed")).foregroundStyle(Color.secondary) } } else {
                 Section { Picker(L("check.result"), selection: $result) { ForEach(choices, id: \.self) { Text(L("count.set.\($0)")).tag($0) } }.pickerStyle(.inline) } footer: {
                     let site = counting.count?.sites.first { $0.id == counting.siteId }?.name ?? counting.count?.site ?? ""
                     Text(L("count.here", [site, counting.room].filter { !$0.isEmpty }.joined(separator: ", ").nonEmpty ?? L("count.noPlace")))
                 }
-                Section { TextField(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
+                Section { Field(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
             }
         }
         .sheetActions(L("count.itemTitle"), isValid: !choices.isEmpty) {
@@ -322,7 +323,7 @@ private struct CloseCountView: View {
             }
         }
         .onAppear { chosen = Set(deviating.filter { $0.result != "missing" }.map(\.id)) }
-        .sheetActions(L("count.close"), confirm: L("count.closeAction")) {
+        .sheetActions(L("count.finish"), confirm: L("count.closeAction")) {
             if await model.attempt({ try await counting.close(applying: chosen) }) { dismiss() }
         }
     }
@@ -334,7 +335,7 @@ private struct CancelCountView: View {
     @State private var note = ""
     let counting: CountModel
     var body: some View {
-        Form { Section { TextField(L("ticket.note"), text: $note, axis: .vertical).lineLimit(2...6) } footer: { Text(L("count.cancelHint")) } }
+        Form { Section { Field(L("ticket.note"), text: $note, axis: .vertical).lineLimit(2...6) } footer: { Text(L("count.cancelHint")) } }
             .sheetActions(L("count.cancel"), confirm: L("count.cancelAction"), isValid: !note.trimmingCharacters(in: .whitespaces).isEmpty) {
                 if await model.attempt({ try await counting.cancel(note: note) }) { dismiss() }
             }

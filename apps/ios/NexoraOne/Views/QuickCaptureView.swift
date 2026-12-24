@@ -69,23 +69,23 @@ struct QuickCaptureView: View {
         switch kind {
         case .partner:
             Picker(L("partner.kind"), selection: $isCompany) { Text(L("partner.company")).tag(true); Text(L("partner.person")).tag(false) }.pickerStyle(.segmented)
-            if !isCompany { TextField(L("partner.firstName"), text: $firstName).textContentType(.givenName) }
-            TextField(L(isCompany ? "partner.companyName" : "partner.lastName"), text: $title)
-            TextField(L("partner.phone"), text: $phone).keyboardType(.phonePad)
-            TextField(L("partner.email"), text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+            if !isCompany { Field(L("partner.firstName"), text: $firstName).textContentType(.givenName) }
+            Field(L(isCompany ? "partner.companyName" : "partner.lastName"), text: $title)
+            Field(L("partner.phone"), text: $phone).keyboardType(.phonePad)
+            Field(L("partner.email"), text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
         case .asset:
             Picker(L("asset.type"), selection: $type) { ForEach(["workstation", "server", "network", "printer", "mobile", "other"], id: \.self) { Text(L("asset.type.\($0)")).tag($0) } }
-            TextField(L("asset.name"), text: $title)
-            TextField(L("asset.serial"), text: $serial).textInputAutocapitalization(.characters).autocorrectionDisabled()
+            Field(L("asset.name"), text: $title)
+            Field(L("asset.serial"), text: $serial).textInputAutocapitalization(.characters).autocorrectionDisabled()
             Button(L("scan.action"), systemImage: "qrcode.viewfinder") { isScanning = true }
         case .ticket:
             Picker(L("ticket.type"), selection: $type) { Text(L("ticket.type.incident")).tag("incident"); Text(L("ticket.type.request")).tag("request") }
-            TextField(L("capture.titleField"), text: $title)
-            TextField(L("capture.description"), text: $text, axis: .vertical).lineLimit(3...10)
+            Field(L("capture.titleField"), text: $title)
+            Field(L("capture.description"), text: $text, axis: .vertical).lineLimit(3...10)
         case .order:
             Picker(L("order.type"), selection: $type) { ForEach(["onsite", "remote", "installation", "maintenance"], id: \.self) { Text(L("order.type.\($0)")).tag($0) } }
-            TextField(L("capture.titleField"), text: $title)
-            TextField(L("capture.description"), text: $text, axis: .vertical).lineLimit(2...10)
+            Field(L("capture.titleField"), text: $title)
+            Field(L("capture.description"), text: $text, axis: .vertical).lineLimit(2...10)
         }
     }
 

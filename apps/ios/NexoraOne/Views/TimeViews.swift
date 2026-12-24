@@ -13,7 +13,7 @@ struct TimerCard: View {
             if let title = model.workspace?.order(timer.orderId)?.title ?? model.workspace?.ticket(timer.taskId)?.title { Text(title).font(.subheadline) }
             HStack {
                 Button { act(timer.paused ? .resume : .pause) } label: { Label(L(timer.paused ? "timer.resume" : "timer.doPause"), systemImage: timer.paused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
-                Button { isStopping = true } label: { Label(L("timer.stop"), systemImage: "stop.fill").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
+                Button { isStopping = true } label: { Label(L("timer.stop"), systemImage: "stop.fill").frame(maxWidth: .infinity) }.prominent()
             }
             .labelStyle(.compact)
             .controlSize(.large)
@@ -52,8 +52,8 @@ private struct StopTimerView: View {
     var body: some View {
         Form {
             Section { LabeledContent(L("timer.stoppedAt"), value: Format.time(stoppedAt)) }
-            Section { TextField(L("time.description"), text: $description, axis: .vertical).lineLimit(3...8) } footer: { Text(L("time.descriptionHint")) }
-            Section { TextField(L("time.internalNote"), text: $note, axis: .vertical).lineLimit(2...6) }
+            Section { Field(L("time.description"), text: $description, axis: .vertical).lineLimit(3...8) } footer: { Text(L("time.descriptionHint")) }
+            Section { Field(L("time.internalNote"), text: $note, axis: .vertical).lineLimit(2...6) }
         }
         .sheetActions(L("timer.stop"), confirm: L("timer.stop")) {
             let (at, text, internalNote) = (stoppedAt, description, note)
@@ -131,7 +131,7 @@ struct ManualTimeView: View {
                 }
             }
             Section { Button(L("time.addSegment"), systemImage: "plus") { let end = rows.map(\.end).max() ?? Date(); rows.append(Row(kind: .work, start: end, end: min(Date(), end.addingTimeInterval(900)))) } }
-            Section { TextField(L("time.description"), text: $description, axis: .vertical).lineLimit(2...6); TextField(L("time.internalNote"), text: $note, axis: .vertical).lineLimit(2...6) } footer: { Text(L("time.descriptionHint")) }
+            Section { Field(L("time.description"), text: $description, axis: .vertical).lineLimit(2...6); Field(L("time.internalNote"), text: $note, axis: .vertical).lineLimit(2...6) } footer: { Text(L("time.descriptionHint")) }
         }
         .onAppear { if activity.isEmpty { activity = types.first?.id ?? "" } }
         .sheetActions(L("time.manual"), isValid: !activity.isEmpty) {

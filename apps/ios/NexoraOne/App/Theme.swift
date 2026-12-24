@@ -5,6 +5,8 @@ import UIKit
 /// Farben der Marke, wie in der Weboberfläche
 enum Theme {
     static let accent = color(0x1B64BE, dark: 0x84B9F3)
+    /// Fläche hinter weißer Schrift, in beiden Darstellungen dunkel genug
+    static let fill = color(0x1B64BE, dark: 0x1B64BE)
     static let blue = color(0x257DE0, dark: 0x338CED)
     static let deep = color(0x0E3D7E, dark: 0xCCE3FD)
     static let good = color(0x08741A, dark: 0x4CD06A)
@@ -115,7 +117,26 @@ private struct NoticeBanner: ViewModifier {
     }
 }
 
+/// Eingabe, deren Bezeichnung auch nach dem Ausfüllen sichtbar bleibt
+struct Field: View {
+    let title: String
+    @Binding var text: String
+    let axis: Axis
+    init(_ title: String, text: Binding<String>, axis: Axis = .horizontal) {
+        self.title = title
+        _text = text
+        self.axis = axis
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if !text.isEmpty { Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(nil).accessibilityHidden(true) }
+            TextField(title, text: $text, axis: axis)
+        }
+    }
+}
+
 extension View {
+    func prominent() -> some View { buttonStyle(.borderedProminent).tint(Theme.fill) }
     func noticeBanner() -> some View { modifier(NoticeBanner()) }
 
     /// Blatt mit Abbrechen und Sichern

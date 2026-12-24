@@ -22,7 +22,7 @@ struct ProductView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(p.name).font(.title3.bold())
-                        if !p.manufacturer.isEmpty { Text([p.manufacturer, p.manufacturerNumber].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(.secondary) }
+                        if !p.manufacturer.isEmpty { Text([p.manufacturer, p.manufacturerNumber].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(Color.secondary) }
                     }
                     LabeledContent(L("stock.available"), value: amount(p.available, p))
                     if p.reserved != "0" { LabeledContent(L("material.reserved"), value: amount(p.reserved, p)) }
@@ -30,11 +30,11 @@ struct ProductView: View {
                     if p.shortage { StatusLabel(L("stock.shortage", Quantity.display(p.minimumStock ?? "0"), p.unit), symbol: "exclamationmark.triangle", color: Theme.wait) }
                 }
                 Section(L("stock.balances")) {
-                    if p.balances.isEmpty { Text(L("stock.none")).foregroundStyle(.secondary) }
+                    if p.balances.isEmpty { Text(L("stock.none")).foregroundStyle(Color.secondary) }
                     ForEach(p.balances) { b in
                         VStack(alignment: .leading, spacing: 4) {
                             LabeledContent("\(b.code) \(b.name)", value: amount(b.quantity, p))
-                            Text([L("stock.state.\(b.state)"), b.batch ?? "", b.ownerName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                            Text([L("stock.state.\(b.state)"), b.batch ?? "", b.ownerName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(Color.secondary)
                             if b.state != "reserved", model.workspace?.snapshot.may("stock.write") == true { Button(L("stock.move")) { moving = b }.buttonStyle(.bordered) }
                         }
                     }
@@ -42,7 +42,7 @@ struct ProductView: View {
                 if !p.reservations.isEmpty {
                     Section(L("material.reserved")) {
                         ForEach(p.reservations) { r in
-                            VStack(alignment: .leading, spacing: 2) { LabeledContent(r.partner, value: amount(r.quantity, p)); Text("\(r.document) · \(r.code)").font(.caption).foregroundStyle(.secondary) }.accessibilityElement(children: .combine)
+                            VStack(alignment: .leading, spacing: 2) { LabeledContent(r.partner, value: amount(r.quantity, p)); Text("\(r.document) · \(r.code)").font(.caption).foregroundStyle(Color.secondary) }.accessibilityElement(children: .combine)
                         }
                     }
                 }
@@ -81,7 +81,7 @@ private struct TransferView: View {
                     Button(L("repair.scanSerial"), systemImage: "barcode.viewfinder") { isScanning = true }
                 }
             } else { HStack { Text("\(L("material.quantity")) (\(product.unit))"); TextField(L("material.quantity"), text: $quantity).keyboardType(.decimalPad).multilineTextAlignment(.trailing) } }
-            TextField(L("material.reason"), text: $reason)
+            Field(L("material.reason"), text: $reason)
         }
         .sheet(isPresented: $isScanning) { ScannerView { code in Task { await scanned(code) } } }
         .onChange(of: [target, quantity, reason] + serials) { operation = UUID() }
@@ -122,13 +122,13 @@ struct SerialView: View {
                 if !s.movements.isEmpty {
                     Section(L("repair.history")) {
                         ForEach(s.movements.reversed()) { m in
-                            VStack(alignment: .leading, spacing: 2) { Text([m.from ?? "", m.to ?? ""].filter { !$0.isEmpty }.joined(separator: " → ")); Text([Format.dateTime(m.createdAt), m.documentNumber ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
+                            VStack(alignment: .leading, spacing: 2) { Text([m.from ?? "", m.to ?? ""].filter { !$0.isEmpty }.joined(separator: " → ")); Text([Format.dateTime(m.createdAt), m.documentNumber ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(Color.secondary) }
                                 .accessibilityElement(children: .combine)
                         }
                     }
                 }
             }
-            .navigationTitle(s.productNumber)
+            .navigationTitle(s.number)
             .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -161,7 +161,7 @@ struct StockCountsView: View {
         NavigationLink(value: Route.stockCount(count.id)) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(count.locationCode) \(count.locationName)").font(.headline)
-                Text("\(count.number) · \(Format.day(iso: count.countDay))").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(count.number) · \(Format.day(iso: count.countDay))").font(.subheadline).foregroundStyle(Color.secondary)
                 if count.status == "cancelled" { StatusLabel(L("count.cancelled"), symbol: "xmark.circle", color: .secondary) } else { Text(L("count.progress", count.counted, count.items)).font(.caption) }
             }
             .accessibilityElement(children: .combine)
@@ -225,9 +225,9 @@ private struct StockCountContent: View {
                     }
                     if count.status == "posted" { StatusLabel(L("stock.posted"), symbol: "checkmark.seal", color: Theme.good) }
                 }
-                if writes { Section { Button { sheet = .scan } label: { Label(L("count.scan"), systemImage: "qrcode.viewfinder").labelStyle(.compact).frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).controlSize(.large) } footer: { Text(L("stock.scanHint")) } }
+                if writes { Section { Button { sheet = .scan } label: { Label(L("stock.scan"), systemImage: "qrcode.viewfinder").labelStyle(.compact).frame(maxWidth: .infinity) }.prominent().controlSize(.large) } footer: { Text(L("stock.scanHint")) } }
                 Section(L("stock.items")) {
-                    ForEach(count.items.filter { search.isEmpty || [$0.productName, $0.productNumber, $0.serial ?? "", $0.batch ?? ""].contains { $0.localizedStandardContains(search) } }) { item in Button { sheet = .item(item) } label: { StockCountRowView(item: item) }.disabled(!writes) }
+                    ForEach(count.items.filter { search.isEmpty || [$0.productName, $0.productNumber, $0.serial ?? "", $0.batch ?? ""].contains { $0.localizedStandardContains(search) } }) { item in if writes { Button { sheet = .item(item) } label: { StockCountRowView(item: item) } } else { StockCountRowView(item: item) } }
                 }
                 if writes {
                     Section {
@@ -242,6 +242,7 @@ private struct StockCountContent: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await reload() }
         .refreshable { await reload() }
+        .toolbarBackground(.visible, for: .tabBar)
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .scan: StockScanView(counting: counting)
@@ -265,7 +266,7 @@ private struct StockCountRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(item.productName).foregroundStyle(Color.primary)
-            Text([item.productNumber, item.serial ?? "", item.batch ?? "", L("stock.state.\(item.state)"), item.ownerName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+            Text([item.productNumber, item.serial ?? "", item.batch ?? "", L("stock.state.\(item.state)"), item.ownerName ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(Color.secondary)
             if let counted = item.counted {
                 if item.differs, let expected = item.expected { StatusLabel(L("stock.differs", Quantity.display(counted), Quantity.display(expected), item.unit), symbol: "exclamationmark.triangle", color: Theme.wait) }
                 else { StatusLabel(L("stock.counted", Quantity.display(counted), item.unit), symbol: "checkmark.circle", color: Theme.good) }
@@ -291,10 +292,10 @@ private struct StockScanView: View {
                             }
                         }
                     }
-                    Section { if counting.lines.isEmpty { Text(L("stock.scanHint")).foregroundStyle(.secondary) }; ScanLines(lines: counting.lines) } header: { Text(L("scan.log")) }
+                    Section { if counting.lines.isEmpty { Text(L("stock.scanHint")).foregroundStyle(Color.secondary) }; ScanLines(lines: counting.lines) } header: { Text(L("scan.log")) }
                 }
             }
-            .navigationTitle(counting.count.map { L("count.progress", $0.counted, $0.items.count) } ?? L("count.scan"))
+            .navigationTitle(counting.count.map { L("count.progress", $0.counted, $0.items.count) } ?? L("stock.scan"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("action.done")) { dismiss() } } }
             .noticeBanner()
@@ -321,7 +322,7 @@ private struct StockItemView: View {
             Section { StockCountRowView(item: item) }
             Section {
                 HStack { Text("\(L("material.quantity")) (\(item.unit))"); TextField(L("material.quantity"), text: $quantity).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
-                TextField(L("material.reason"), text: $reason)
+                Field(L("material.reason"), text: $reason)
             } footer: { Text(L("stock.reasonHint")) }
             if item.counted != nil { Section { Button(L("stock.recount"), role: .destructive) { Task { await save(nil) } } } }
         }

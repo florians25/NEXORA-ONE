@@ -50,7 +50,7 @@ import XCTest
         XCTAssertTrue(app.navigationBars["Material entnehmen"].waitForExistence(timeout: 10))
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Patchkabel'")).firstMatch.tap()
         shoot("12-material")
-        app.navigationBars.buttons["Sichern"].tap()
+        confirm("Sichern", in: app)
         reach(text("Patchkabel", in: app), in: app)
 
         reach(app.buttons["Foto hinzufügen"], in: app)
@@ -61,7 +61,7 @@ import XCTest
         photo.tap()
         XCTAssertTrue(app.images["Ausgewähltes Foto"].firstMatch.waitForExistence(timeout: 30))
         shoot("12b-foto")
-        app.navigationBars.buttons["Sichern"].tap()
+        confirm("Sichern", in: app)
 
         if !app.buttons["Arbeiten abschließen"].exists {
             reach(app.buttons["In Arbeit nehmen"], in: app)
