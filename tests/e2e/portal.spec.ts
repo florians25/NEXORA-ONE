@@ -192,6 +192,7 @@ test("Termin bestätigen und verschieben, Leistungsnachweis unterschreiben, nich
   const [first, next, done] = await arranged(baseURL, async (d) => [await d.visit(unique("WLAN messen")), await d.visit(unique("Drucker tauschen")), await d.visit(unique("Etiketten"), true)]);
   await portalLogin(page, "mara@lindental.example");
   await page.goto("/portal/#/visits");
+  await expect(heading(page, "Termine und Nachweise")).toBeVisible();
   await expect(main(page).getByText("Bondrucker in der Filiale prüfen")).toBeVisible();
   await expect(page.getByText("WLAN im Besprechungsraum")).toHaveCount(0);
   await accessible(page);
@@ -290,7 +291,7 @@ test("Portalbenutzer: einladen, anmelden, Aufgaben ändern, sperren", async ({ p
 
 test("Buchhaltung sieht nur ihre Bereiche", async ({ page }) => {
   await portalLogin(page, "rechnung@lindental.example");
-  await expect(nav(page).getByRole("link").filter({ visible: true })).toHaveText(["Start", "Hilfe", "Rechnungen", "Angebote", "Verträge", "Unternehmen"].map((t) => new RegExp(`${t}$`)));
+  await expect(nav(page).getByRole("link").filter({ visible: true })).toHaveText(["Start", "Hilfe", "Rechnungen", "Angebote", "Verträge", "Status", "Unternehmen"].map((t) => new RegExp(`${t}$`)));
   await expect(page.getByRole("button", { name: "Anliegen melden" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Offene Anliegen/ })).toHaveCount(0);
   await page.goto("/portal/#/knowledge");

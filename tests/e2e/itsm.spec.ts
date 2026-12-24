@@ -323,8 +323,9 @@ test("Lizenz zuweisen, Geräte importieren, Statusmeldung für Kunden", async ({
   await dialog(page).getByRole("button", { name: "Update schreiben" }).click();
   await expect(page.getByText("Die Anmeldung geht wieder.")).toBeVisible();
   // Der Hinweis kommt über die Warteschlange und führt auf die Statusseite
+  await mara.goto("/portal/#/notifications");
   await expect(async () => {
-    await mara.goto("/portal/?alt#/notifications");
+    await mara.reload();
     await mara.getByRole("listitem").filter({ hasText: title }).filter({ hasText: "Gelöst" }).click({ timeout: 2000 });
   }).toPass({ timeout: 30_000 });
   await expect(mara.getByRole("heading", { name: "Status der Dienste" })).toBeVisible();
