@@ -43,6 +43,7 @@ Externe erreichen Angebote ausschließlich über `/api/v1/portal/quotes…` mit 
 ## Andere Module anbinden
 
 - Belegfluss: Typ in `modules/document-flow.ts` mit `registerDocumentType` anmelden (Tabelle, Route, Leserecht), Oberfläche mit `registerFlowType` und Text `flow.<typ>`. Verknüpfungen schreibt `linkDocuments`.
+- Zwei Stufen stehen nicht in `document_flow`, sondern werden aus ihrer einzigen Quelle abgeleitet (`LINKS` in `document-flow.ts`): Ticket zu Serviceauftrag aus `service_order.task_id`, Rechnung zu Zahlung aus `payment_allocation` (nur mit `finance.read`, ohne Verrechnungen).
 - Kundenportal: Antwortformen stehen im OpenAPI-Dokument unter `/api/v1/portal/quotes`.
 - Lager: gelieferte Mengen am Auftrag entstehen aus Belegfluss-Einträgen von Auftrag zu Lieferung. Stornierte Lieferungen muss das Lager dort berücksichtigen.
 

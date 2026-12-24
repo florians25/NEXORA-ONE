@@ -7,6 +7,7 @@ import type { Config } from "../../config.ts";
 import { decrypt, encrypt, safeEqual } from "../../crypto.ts";
 import type { Client } from "../../db.ts";
 import { isPrivateAddress } from "../../outbound.ts";
+import { accessFor, dropAccess, type MailAccess } from "./oauth.ts";
 import { enqueue, PermanentError, systemPrincipal, type Job, type JobContext } from "./jobs.ts";
 
 export type MailMode = "off" | "record" | "redirect" | "live";
@@ -17,6 +18,7 @@ export interface MailSettings {
   from_name: string; from_address: string; smtp_host: string; smtp_port: number; smtp_security: Security; smtp_user: string; smtp_password: string | null;
   inbound_enabled: boolean; inbound_address: string; plus_addressing: boolean; auto_create: boolean; trusted_authserv: string;
   imap_host: string; imap_port: number; imap_security: Security; imap_user: string; imap_password: string | null; imap_folder: string; poll_minutes: number;
+  auth_method: "password" | "oauth";
 }
 export const loadSettings = async (c: Client): Promise<MailSettings> => (await c.query("SELECT * FROM mail_settings")).rows[0];
 
@@ -63,8 +65,8 @@ const PORTS = { smtp: [25, 465, 587, 2525], imap: [143, 993] };
  * Löst den Namen selbst auf und verbindet zur geprüften Adresse: Mandanten erreichen darüber keine Dienste im Netz des Servers,
  * auch nicht über einen Namen, der erst beim zweiten Nachschlagen dorthin zeigt.
  */
-export async function connection(kind: "smtp" | "imap", s: MailSettings, config: Config) {
-  const [host, port, security, user, password] = kind === "smtp"
+export async function connection(kind: "smtp" | "imap", s: MailSettings, config: Config, access?: MailAccess) {
+  const [host, port, security, user, password] = access ? [access[kind].host, access[kind].port, access[kind].security, access.user, null] : kind === "smtp"
     ? [s.smtp_host, s.smtp_port, s.smtp_security, s.smtp_user, s.smtp_password] : [s.imap_host, s.imap_port, s.imap_security, s.imap_user, s.imap_password];
   if (!host) throw new PermanentError("Kein Mailserver eingetragen");
   const addresses = await lookup(host, { all: true });
@@ -75,14 +77,14 @@ export async function connection(kind: "smtp" | "imap", s: MailSettings, config:
   }
   return {
     host: addresses[0]!.address, port, security, secure: security === "tls", ...(net.isIP(host) ? {} : { servername: host }),
-    ...(user ? { auth: { user, pass: password ? unseal(password, s.tenant_id, kind, config) : "" } } : {}),
+    auth: access ? { user, accessToken: access.accessToken } : user ? { user, pass: password ? unseal(password, s.tenant_id, kind, config) : "" } : undefined,
   };
 }
 
-export async function smtpTransport(s: MailSettings, config: Config) {
-  const { servername, security, ...options } = await connection("smtp", s, config);
+export async function smtpTransport(s: MailSettings, config: Config, access?: MailAccess) {
+  const { servername, security, auth, ...options } = await connection("smtp", s, config, access);
   return nodemailer.createTransport({
-    ...options, requireTLS: security === "starttls", ignoreTLS: security === "none", name: config.publicUrl.hostname, tls: servername ? { servername } : {},
+    ...options, ...(auth ? { auth: "accessToken" in auth ? { type: "OAuth2" as const, ...auth } : auth } : {}), requireTLS: security === "starttls", ignoreTLS: security === "none", name: config.publicUrl.hostname, tls: servername ? { servername } : {},
     connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 60_000, disableFileAccess: true, disableUrlAccess: true,
   });
 }
@@ -165,7 +167,7 @@ export async function sendMail(job: Job, { db, config }: JobContext) {
   const content = mail.sealed_body ? unseal(mail.sealed_body, job.tenant_id, "body", config) : mail.body;
   const text = `${mail.task_id && mail.audience === "customer" && settings.inbound_enabled ? `${REPLY_MARKER}\n\n` : ""}${mode === "redirect" ? `[Testmodus: eigentlich an ${mail.recipient}]\n\n` : ""}${content}`;
   try {
-    const transport = await smtpTransport(settings, config);
+    const transport = await smtpTransport(settings, config, await accessFor(db, settings, config));
     try {
       await transport.sendMail({
         from: { name: settings.from_name, address: settings.from_address }, to: { name: mode === "redirect" ? "" : mail.recipient_name, address: to },
@@ -178,6 +180,7 @@ export async function sendMail(job: Job, { db, config }: JobContext) {
     } finally { transport.close(); }
   } catch (error) {
     const { code, responseCode = 0 } = error as { code?: string; responseCode?: number };
+    if (code === "EAUTH" && settings.auth_method === "oauth") await dropAccess(db, job.tenant_id);
     // Eine abgelehnte Anmeldung liegt an den Einstellungen, nicht an der Nachricht: weiter versuchen
     const permanent = error instanceof PermanentError || (responseCode >= 500 && code !== "EAUTH");
     if (permanent || job.attempts >= job.max_attempts) await set("failed", "smtp");

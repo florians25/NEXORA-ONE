@@ -12,7 +12,7 @@ interface Node { key: string; type: string; id: string | null; depth: number; nu
 interface Edge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }
 
 /** Textpräfix der Statuswerte je Belegtyp. Die Bezeichnung des Typs steht unter `flow.<typ>`. Weitere Module melden sich hier an. */
-const STATUS: Record<string, string> = { project: "prj.status.", quote: "sal.status.", order: "sal.status.", service_order: "order.status.", ticket: "ticketStatus.", delivery: "pur.delivery.", purchase_order: "pur.po.", supplier_invoice: "pur.invoice.", invoice: "fin.status.", contract: "con.status.", einvoice_inbound: "fin.inbound.", repair: "rep.status." };
+const STATUS: Record<string, string> = { project: "prj.status.", quote: "sal.status.", order: "sal.status.", service_order: "order.status.", ticket: "ticketStatus.", delivery: "pur.delivery.", purchase_order: "pur.po.", supplier_invoice: "pur.invoice.", invoice: "fin.status.", contract: "con.status.", einvoice_inbound: "fin.inbound.", repair: "rep.status.", payment: "fin.payment." };
 export function registerFlowType(type: string, statusPrefix: string) { STATUS[type] = statusPrefix; }
 
 /**

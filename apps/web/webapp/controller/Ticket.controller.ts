@@ -109,6 +109,7 @@ export default class Ticket extends TicketActions {
 			});
 			this.onShow();
 			void this.extras.load(id);
+			if (internal) void this.loadMailProblems(id, (ticket as { Contact?: { Email: string } | null }).Contact?.Email);
 			void this.coverage.load("ticketId", id);
 			void this.itsm.load(id);
 			void this.custom.load(id);
@@ -119,6 +120,18 @@ export default class Ticket extends TicketActions {
 			if (e instanceof ApiError && e.status === 404) this.json("t").setData({ state: "missing" });
 			else this.showError(e);
 		}
+	}
+	/** Rückläufer zu diesem Ticket und Beteiligte, die per E-Mail nicht mehr erreichbar sind */
+	private async loadMailProblems(id: string, contact: string | undefined) {
+		try {
+			const { bounces, undeliverable } = await request<{ bounces: { recipient: string; kind: string; code: string; at: string }[]; undeliverable: string[] }>("GET", `/api/v1/tickets/${id}/mail-problems`);
+			if (id !== this.ticketId) return;
+			const gone = undeliverable.map((address) => this.text("mbx.ticketAddress", [address]));
+			const single = bounces.filter((b) => !undeliverable.includes(b.recipient.toLowerCase())).slice(0, 3)
+				.map((b) => this.text("mbx.ticketBounce", [b.recipient, this.formatter.dateTime(b.at), this.text(`mbx.bounce.${b.kind}`), b.code || "–"]));
+			this.json("t").setProperty("/mailProblem", [...gone, ...single].join("\n"));
+			this.json("t").setProperty("/contactUndeliverable", !!contact && undeliverable.includes(contact.toLowerCase()));
+		} catch (e) { this.showError(e); }
 	}
 	private ticket() { return this.json("t").getData() as Loaded; }
 

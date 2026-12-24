@@ -1,6 +1,7 @@
 import { createPrivateKey } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import type { MailProvider, ProviderEndpoints } from "./modules/communication/oauth.ts";
 import type { ApnsConfig } from "./modules/mobile/apns.ts";
 
 /** Adresse im Portal für Kunden. Beide Oberflächen laufen unter derselben Herkunft und teilen die Sitzung. */
@@ -25,6 +26,8 @@ export interface Config {
   worker?: boolean;
   /** Mailserver in privaten Netzen und unverschlüsselte Verbindungen zulassen */
   mailPrivateHosts?: boolean;
+  /** Ersatzserver für die Anmeldung am Postfach; nur Tests setzen sie, im Betrieb gelten die festen Adressen der Anbieter */
+  mailOauthEndpoints?: Partial<Record<MailProvider, ProviderEndpoints>>;
   /** Ziele für Webhooks und KI im eigenen Netz als "host:port"; nur der Betreiber trägt sie ein */
   outboundPrivateHosts?: Set<string>;
   /** Abweichende Adresse der Claude-API, z. B. ein eigenes Gateway */

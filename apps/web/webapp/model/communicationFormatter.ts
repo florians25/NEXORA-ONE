@@ -16,7 +16,7 @@ const bundle = (c: Controller) => (c.getOwnerComponent()!.getModel("i18n") as Re
 const lookup = (c: Controller, prefix: string, key: string | null | undefined) => (key ? (bundle(c).hasText(prefix + key) ? bundle(c).getText(prefix + key)! : key) : "");
 
 const NOTICE_ICONS: Record<string, string> = {
-	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
+	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", mail_bounce: "email", mail_reauth: "locked", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
 	workflow_notice: "process", workflow_approval: "accept", workflow_failed: "error",
 	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield", system_alert: "stethoscope",
 	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", report_ready: "pdf-attachment", visit: "appointment-2", inventory_due: "date-time"
@@ -55,14 +55,22 @@ export default {
 
 	...fileFormatter,
 
+	bounce(this: Controller, bounce: string | null) { return lookup(this, "mbx.bounce.", bounce); },
 	jobKind(this: Controller, kind: string | null) { return lookup(this, "comm.job.", kind); },
 	jobStatus(this: Controller, status: string | null) { return lookup(this, "comm.jobStatus.", status); },
 	jobState: (status: string | null) => (status === "failed" ? ValueState.Error : status === "done" ? ValueState.Success : status === "running" ? ValueState.Information : ValueState.None),
-	mailStatus(this: Controller, status: string | null, detail: string | null) {
+	mailStatus(this: Controller, status: string | null, detail: string | null, bounce?: string | null) {
+		if (bounce) return lookup(this, "mbx.bounce.", bounce);
 		return [lookup(this, "comm.mailStatus.", status), detail && lookup(this, "comm.mailDetail.", detail)].filter(Boolean).join(": ");
 	},
-	mailState: (status: string | null) => (status === "failed" ? ValueState.Error : status === "sent" ? ValueState.Success : status === "suppressed" ? ValueState.Warning : status === "recorded" ? ValueState.Information : ValueState.None),
 	customerNotice(this: Controller, key: string | null) { return lookup(this, "ntf.event.", key); },
+	mailState: (status: string | null, bounce?: string | null) => (bounce === "delayed" ? ValueState.Warning : bounce || status === "failed" ? ValueState.Error : status === "sent" ? ValueState.Success : status === "suppressed" ? ValueState.Warning : status === "recorded" ? ValueState.Information : ValueState.None),
+	accountStatus(this: Controller, status: string | null, smtp: string | null, imap: string | null) {
+		return status ? bundle(this).getText(`mbx.status.${status === "connected" ? (smtp && imap ? "verified" : "unverified") : status}`)! : "";
+	},
+	accountState: (status: string | null, smtp: string | null, imap: string | null) => (status === "connected" ? (smtp && imap ? ValueState.Success : ValueState.Warning) : status === "reauth" ? ValueState.Error : status === "suspended" ? ValueState.Warning : ValueState.None),
+	accountError(this: Controller, error: string | null) { return bundle(this).getText(error === "invalid_client" ? "mbx.error.secret" : "mbx.error.reauth", [error])!; },
+	verified(this: Controller, server: string | null, at: string | null) { return `${server ?? ""} · ${at ? bundle(this).getText("mbx.verifiedAt", [formatter.dateTime(at)])! : bundle(this).getText("mbx.notVerified")!}`; },
 	template(this: Controller, key: string | null) { return lookup(this, "comm.template.", key); },
 	inboundStatus(this: Controller, status: string | null) { return lookup(this, "comm.inboundStatus.", status); },
 	inboundState: (status: string | null) => (status === "accepted" ? ValueState.Success : status === "review" ? ValueState.Warning : ValueState.None),

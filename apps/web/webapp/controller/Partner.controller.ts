@@ -19,6 +19,7 @@ import contractFormatter from "../model/contractFormatter";
 import projectFormatter from "../model/projectFormatter";
 import orderFormatter from "../model/orderFormatter";
 import type { Contact, Site } from "../model/types";
+import formatter from "../model/formatter";
 import { request } from "../service/Api";
 import BaseController from "./BaseController";
 import { openRecord } from "./RecordDialog";
@@ -30,6 +31,7 @@ const EDIT_GROUP = "partnerEdit";
 const newSite = (): Site => ({
 	Name: "", Street: "", AddressAddition: "", PostalCode: "", City: "", Country: "DE", FederalState: null, Phone: "", AccessNote: "", IsPrimary: false, IsBilling: false, IsDelivery: false
 });
+interface Undeliverable { id: string; address: string; code: string; since: string }
 const newContact = (): Contact => ({ SiteID: null, Salutation: "", FirstName: "", LastName: "", JobTitle: "", Email: "", Phone: "", Mobile: "", IsPrimary: false });
 
 /**
@@ -47,6 +49,7 @@ export default class Partner extends BaseController {
 		this.setJson("ui", { edit: false, favorite: false, found: true, siteCount: 0, contactCount: 0 });
 		this.setJson("site", newSite());
 		this.setJson("contact", { ...newContact(), sites: [] });
+		this.setJson("undeliverable", { byAddress: {} });
 		this.setJson("sla", { value: [] });
 		this.setJson("summary", { tiles: [] });
 		if (this.may("partner.internal")) request<object>("GET", "/api/v1/sla-policies").then((r) => this.json("sla").setData(r), (e) => this.showError(e));
@@ -86,6 +89,7 @@ export default class Partner extends BaseController {
 			}
 		});
 		void this.loadSummary(id);
+		void this.loadUndeliverable(id);
 		void (this.custom ??= new RecordExtras(this, "partner", "page", () => this.custom!.load(this.partnerId))).load(id);
 		void this.sales?.load(id);
 		void loadDocumentSection(this, "partner", id, () => id);
@@ -95,6 +99,25 @@ export default class Partner extends BaseController {
 			if (history.isSuspended()) history.resume();
 		}
 		request<{ favorite: boolean }>("PUT", `/api/v1/me/objects/${id}`, {}).then((r) => this.json("ui").setProperty("/favorite", r.favorite), () => undefined);
+	}
+
+	// ── Unzustellbare Adressen ──
+	private async loadUndeliverable(id: string) {
+		this.json("undeliverable").setData({ byAddress: {} });
+		try {
+			const { value } = await request<{ value: Undeliverable[] }>("GET", `/api/v1/communication/undeliverable?partnerId=${id}`);
+			if (id === this.partnerId) this.json("undeliverable").setData({ byAddress: Object.fromEntries(value.map((u) => [u.address, u])) });
+		} catch (e) { this.showError(e); }
+	}
+	isUndeliverable(email: string | null, byAddress: Record<string, Undeliverable> | null) { return !!email && !!byAddress?.[email.toLowerCase()]; }
+	onReachable() {
+		const { id } = this.json("contact").getProperty("/undeliverable") as Undeliverable;
+		void this.run(async () => {
+			await request("DELETE", `/api/v1/communication/undeliverable/${id}`);
+			this.json("contact").setProperty("/undeliverable", null);
+			MessageToast.show(this.text("mbx.reachableDone"));
+			await this.loadUndeliverable(this.partnerId);
+		}, this.byId("contactDialog") as Dialog);
 	}
 
 	/** Kennzahlen im Kopf; nur Werte, die der Server für diese Rechte liefert, werden zu Kacheln. */
@@ -221,7 +244,8 @@ export default class Partner extends BaseController {
 	private async openContact(contact: Contact) {
 		await this.run(async () => {
 			const { value } = await request<{ value: object[] }>("GET", `/odata/v4/BusinessPartners(${this.partnerId})/Sites?$select=ID,Name`);
-			this.json("contact").setData({ ...contact, SiteID: contact.SiteID ?? "", sites: [{ ID: "", Name: "–" }, ...value] });
+			const gone = (this.json("undeliverable").getProperty("/byAddress") as Record<string, Undeliverable>)[contact.Email.toLowerCase()];
+			this.json("contact").setData({ ...contact, undeliverable: gone ? { ...gone, text: this.text("mbx.contactUndeliverable", [gone.address, formatter.dateTime(gone.since), gone.code]) } : null, SiteID: contact.SiteID ?? "", sites: [{ ID: "", Name: "–" }, ...value] });
 			await this.openDialog("Contact");
 		});
 	}
@@ -256,6 +280,7 @@ export default class Partner extends BaseController {
 	private childChanged(dialog: Dialog) {
 		dialog.close();
 		MessageToast.show(this.text("saved"));
+		void this.loadUndeliverable(this.partnerId);
 		// Beide Listen: Ansprechpartner zeigen Standortnamen, Haupteinträge wechseln mit
 		for (const id of ["sites", "contacts"]) ((this.byId(id) as Table).getBinding("items") as ODataListBinding).refresh();
 		this.refreshHistory();

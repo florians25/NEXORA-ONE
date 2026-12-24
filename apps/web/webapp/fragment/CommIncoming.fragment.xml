@@ -11,18 +11,19 @@
 			<Label text="{i18n>col.auto_create}"/><CheckBox text="{i18n>comm.autoCreateHint}" selected="{s>/autoCreate}" wrapping="true"/>
 			<Label id="authLabel" text="{i18n>col.trusted_authserv}"/><VBox><Input ariaLabelledBy="authLabel" value="{s>/trustedAuthserv}" maxLength="253" app:field="trustedAuthserv" placeholder="mx.example.com" ariaDescribedBy="authHint"/><Text id="authHint" text="{i18n>comm.authHint}" class="nxMuted"/></VBox>
 			<core:Title text="{i18n>comm.imap}"/>
-			<Label text="{i18n>comm.server}" required="{s>/inboundEnabled}"/><Input value="{s>/imapHost}" maxLength="253" app:field="imapHost" placeholder="imap.example.com"/>
-			<Label text="{i18n>comm.security}"/><Select selectedKey="{s>/imapSecurity}" change=".onImapSecurity"><core:Item key="tls" text="TLS"/><core:Item key="starttls" text="STARTTLS"/><core:Item key="none" text="{i18n>comm.security.none}"/></Select>
-			<Label text="{i18n>comm.port}"/><Input type="Number" value="{s>/imapPort}" width="8rem" app:field="imapPort"/>
-			<Label text="{i18n>comm.loginName}" required="{s>/inboundEnabled}"/><Input value="{s>/imapUser}" maxLength="254" app:field="imapUser"/>
-			<Label id="imapPasswordLabel" text="{i18n>password}"/><VBox><Input ariaLabelledBy="imapPasswordLabel" type="Password" value="{s>/imapPassword}" maxLength="500" app:field="imapPassword" autocomplete="false" editable="{= !${s>/imapClear} }" placeholder="{= ${s>/imapPasswordSet} ? ${i18n>comm.passwordSet} : '' }"/><CheckBox text="{i18n>comm.passwordClear}" selected="{s>/imapClear}" visible="{= !!${s>/imapPasswordSet} }"/></VBox>
+			<Label id="imapAuthLabel" text="{i18n>col.auth_method}"/><VBox><Select ariaLabelledBy="imapAuthLabel" selectedKey="{s>/authMethod}" app:field="authMethod"><core:Item key="password" text="{i18n>mbx.method.password}"/><core:Item key="oauth" text="{i18n>mbx.method.oauth}"/></Select><Link text="{i18n>mbx.manage}" press=".onOpenAccount" visible="{= ${s>/authMethod} === 'oauth' }"/></VBox>
+			<Label text="{i18n>comm.server}" required="{s>/inboundEnabled}" visible="{= ${s>/authMethod} !== 'oauth' }"/><Input value="{s>/imapHost}" visible="{= ${s>/authMethod} !== 'oauth' }" maxLength="253" app:field="imapHost" placeholder="imap.example.com"/>
+			<Label text="{i18n>comm.security}" visible="{= ${s>/authMethod} !== 'oauth' }"/><Select selectedKey="{s>/imapSecurity}" visible="{= ${s>/authMethod} !== 'oauth' }" change=".onImapSecurity"><core:Item key="tls" text="TLS"/><core:Item key="starttls" text="STARTTLS"/><core:Item key="none" text="{i18n>comm.security.none}"/></Select>
+			<Label text="{i18n>comm.port}" visible="{= ${s>/authMethod} !== 'oauth' }"/><Input type="Number" visible="{= ${s>/authMethod} !== 'oauth' }" value="{s>/imapPort}" width="8rem" app:field="imapPort"/>
+			<Label text="{i18n>comm.loginName}" required="{s>/inboundEnabled}" visible="{= ${s>/authMethod} !== 'oauth' }"/><Input value="{s>/imapUser}" visible="{= ${s>/authMethod} !== 'oauth' }" maxLength="254" app:field="imapUser"/>
+			<Label id="imapPasswordLabel" text="{i18n>password}" visible="{= ${s>/authMethod} !== 'oauth' }"/><VBox visible="{= ${s>/authMethod} !== 'oauth' }"><Input ariaLabelledBy="imapPasswordLabel" type="Password" value="{s>/imapPassword}" maxLength="500" app:field="imapPassword" autocomplete="false" editable="{= !${s>/imapClear} }" placeholder="{= ${s>/imapPasswordSet} ? ${i18n>comm.passwordSet} : '' }"/><CheckBox text="{i18n>comm.passwordClear}" selected="{s>/imapClear}" visible="{= !!${s>/imapPasswordSet} }"/></VBox>
 			<Label text="{i18n>col.imap_folder}" required="{s>/inboundEnabled}"/><Input value="{s>/imapFolder}" maxLength="200" app:field="imapFolder"/>
 			<Label text="{i18n>col.poll_minutes}"/><StepInput value="{s>/pollMinutes}" min="1" max="60" width="8rem"/>
 		</form:SimpleForm>
 		<FlexBox wrap="Wrap" class="nxFormActions">
 			<Button id="saveIncoming" text="{i18n>save}" type="Emphasized" enabled="{c>/dirty}" press=".onSaveSettings"/>
 			<Button id="revertIncoming" text="{i18n>comm.revert}" enabled="{c>/dirty}" press=".onRevert"/>
-			<Button id="testImap" text="{i18n>comm.test}" enabled="{= !${c>/dirty} &amp;&amp; !!${s>/imapHost} }" press=".onTestImap"/>
+			<Button id="testImap" text="{i18n>comm.test}" enabled="{= !${c>/dirty} &amp;&amp; (!!${s>/imapHost} || ${s>/authMethod} === 'oauth') }" press=".onTestImap"/>
 		</FlexBox>
 		<Table id="inbound" items="{path: 'c>/inbound', templateShareable: false}" growing="true" growingThreshold="25" autoPopinMode="true" noDataText="{i18n>comm.noInbound}" ariaLabelledBy="inboundTitle">
 			<headerToolbar><OverflowToolbar><Title id="inboundTitle" text="{i18n>comm.inbound} ({= ${c>/inbound}.length })" level="H2"/><ToolbarSpacer/>

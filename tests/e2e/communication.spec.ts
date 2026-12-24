@@ -259,3 +259,120 @@ test("Smartphone: Kommunikation, Benachrichtigungen und Dateien ohne waagerechte
   }
   expectClean(page);
 });
+
+test("Postfach verbinden: Angaben sichern, Rückkehr vom Anbieter, erst der Verbindungstest gilt als verbunden", async ({ page }) => {
+  // Statt des Anbieters antwortet eine Ersatzseite; die Person bricht dort ab, daher spricht auch der Server mit niemandem
+  await page.context().route("https://login.microsoftonline.com/**", (route) => {
+    const url = new URL(route.request().url()), target = new URL(url.searchParams.get("redirect_uri")!);
+    expect(url.pathname).toBe("/firma.example/oauth2/v2.0/authorize");
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+    target.search = new URLSearchParams({ state: url.searchParams.get("state")!, error: "access_denied" }).toString();
+    return route.fulfill({ contentType: "text/html", body: `<a href="${target.href.replaceAll("&", "&amp;")}">Abbrechen</a>` });
+  });
+  const main = page.locator("[id$=tabs-content]");
+  const save = async (secret: string) => {
+    await main.getByRole("textbox", { name: "Client-Kennung" }).fill(unique("kennung"));
+    if (secret) await main.locator("input[type=password]").fill(secret);
+    await main.getByRole("button", { name: "Sichern" }).click();
+  };
+  await login(page, "inhaber@suedwind.example");
+  await page.goto("/#/communication/account");
+  await expect(main.getByText("Verbunden ist das Postfach erst")).toBeVisible();
+  await main.getByRole("textbox", { name: "Verzeichnis" }).fill("firma.example");
+  await main.getByRole("textbox", { name: "Postfach" }).fill("service@suedwind.example");
+  await save("");
+  await expect(main.locator("input[type=password]")).toHaveAttribute("aria-invalid", "true");
+  await save("nur-ein-test");
+  await expect(main.getByText("Nicht verbunden")).toBeVisible();
+  await expect(main.locator("input[type=password]")).toHaveValue("");
+  await main.getByRole("button", { name: "Beim Anbieter anmelden" }).click();
+  await page.getByRole("link", { name: "Abbrechen" }).click();
+  await expect(page.getByRole("alertdialog").getByText("beim Anbieter abgebrochen")).toBeVisible();
+  await expect(page).toHaveURL(/communication\/account$/);
+  await page.getByRole("alertdialog").getByRole("button").first().click();
+  await expect(main.getByText("Nicht verbunden")).toBeVisible();
+  // Mit OAuth 2 stehen Server und Kennwort fest und verschwinden samt Beschriftung
+  await page.goto("/#/communication/outgoing");
+  await expect(main.getByText("Port", { exact: false }).first()).toBeVisible();
+  await choose(page, "Anmeldung", { name: /Microsoft 365 oder Google/ });
+  await expect(main.getByRole("link", { name: "Anmeldung verwalten" })).toBeVisible();
+  await expect(main.locator("label:visible").filter({ hasText: /^(Server|Port|Kennwort)/ })).toHaveCount(0);
+  await main.getByRole("button", { name: "Verwerfen" }).click();
+  await page.goto("/#/communication/account");
+  await expect(main.getByText("Nicht verbunden")).toBeVisible();
+
+  // Darstellung der übrigen Zustände mit vorgegebener Antwort
+  const show = async (state: object) => {
+    await page.route("**/api/v1/communication/oauth", async (route) => { const res = await route.fetch(); await route.fulfill({ json: { ...(await res.json()), ...state } }); });
+    await page.reload();
+  };
+  await show({ status: "connected", connectedAt: "2026-07-01T08:00:00Z", connectedBy: "Kim" });
+  await expect(main.getByText("Zugriff erteilt, noch nicht vollständig geprüft")).toBeVisible();
+  await expect(main.getByText("zeigt erst der Verbindungstest")).toBeVisible();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForLoadState("networkidle");
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await show({ status: "reauth", error: "invalid_client" });
+  await expect(main.getByText("Neu anmelden nötig")).toBeVisible();
+  await expect(main.getByText("lehnt das Client-Geheimnis ab")).toBeVisible();
+});
+
+test("Rückläufer: Ticket, Ansprechpartner und Postausgang zeigen sie, vor dem Versand kommt eine Rückfrage", async ({ page }) => {
+  // Erkennung und Zuordnung prüft mailbox.test.ts mit Ersatz-Mailserver; hier geht es um die Anzeige
+  await login(page, "inhaber@nordlicht.example");
+  const get = async (path: string) => (await (await page.request.get(path)).json()) as { value: Record<string, string>[] };
+  const contact = (await get("/odata/v4/Contacts?$filter=Email ne ''&$top=50")).value.find((c) => c.Email)!, email = contact.Email!, since = "2026-07-01T08:00:00Z";
+  let flags = [{ id: "00000000-0000-4000-8000-000000000001", address: email.toLowerCase(), code: "5.1.1", since }];
+  await page.route("**/api/v1/communication/undeliverable?**", (route) => route.fulfill({ json: { value: flags } }));
+  await page.route("**/api/v1/communication/undeliverable/*", (route) => { flags = []; return route.fulfill({ status: 204 }); });
+  await page.route("**/api/v1/tickets/*/mail-problems", (route) => route.fulfill({ json: { undeliverable: [email.toLowerCase()], bounces: [{ recipient: "voll@example.com", kind: "failed", code: "5.2.2", at: since }] } }));
+  await page.route("**/api/v1/communication/outbound**", (route) => route.fulfill({ json: { value: [{ id: "1", template: "customer_reply", audience: "customer", recipient: email, sentTo: email, subject: "Antwort", body: "Text", status: "sent", detail: "", bounce: "address", bounceCode: "5.1.1", bounceText: "550 User unknown", bouncedAt: since, createdAt: since }] } }));
+  const axe = async () => {
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+  };
+  await page.goto("/#/communication/outgoing");
+  await page.getByRole("row").filter({ hasText: "Adresse unzustellbar" }).click();
+  await expect(page.getByRole("dialog").getByText("5.1.1 · 550 User unknown")).toBeVisible();
+  await axe();
+  await page.getByRole("dialog").getByRole("button", { name: "Schließen" }).click();
+
+  const ticket = (await get("/odata/v4/Tickets?$filter=Status eq 'new' or Status eq 'open'&$top=1")).value[0] ?? (await get("/odata/v4/Tickets?$top=1")).value[0]!;
+  await page.goto(`/#/tickets/${ticket.ID}`);
+  await expect(page.getByText(`${email.toLowerCase()} ist unzustellbar.`)).toBeVisible();
+  await expect(page.getByText("E-Mail an voll@example.com: Nicht zugestellt (5.2.2)")).toBeVisible();
+
+  await page.goto(`/#/partners/${contact.PartnerID}`);
+  const row = page.locator("[id$=contacts-tblBody] tr").filter({ hasText: email });
+  await expect(row.getByText("Unzustellbar")).toBeVisible();
+  await row.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("als unzustellbar gemeldet (5.1.1)")).toBeVisible();
+  await axe();
+  await dialog.getByRole("button", { name: "Adresse ist wieder erreichbar" }).click();
+  await expect(dialog.getByText("als unzustellbar gemeldet")).toBeHidden();
+  await dialog.getByRole("button", { name: "Schließen" }).click();
+  await expect(row.getByText("Unzustellbar")).toBeHidden();
+
+  // Der Server verlangt eine Bestätigung; ohne sie geht nichts hinaus
+  const quote = (await get("/odata/v4/SalesDocuments?$filter=Kind eq 'quote' and Status eq 'sent'&$top=1")).value[0]!, sent: string[] = [];
+  await page.route("**/api/v1/sales/documents/*/remind", (route) => {
+    sent.push(route.request().postData()!);
+    return route.request().postData()!.includes("confirmUndeliverable") ? route.fulfill({ json: { mailed: true } }) : route.fulfill({ status: 409, json: { error: { code: "MAIL_UNDELIVERABLE", message: "x" } } });
+  });
+  await page.goto(`/#/quotes/${quote.ID}`);
+  const remind = async (answer: string) => {
+    await page.getByRole("button", { name: "Nachfassen", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Nachfassen" }).click();
+    await page.getByRole("alertdialog").filter({ hasText: "Trotzdem senden?" }).getByRole("button", { name: answer }).click();
+  };
+  await remind("Abbrechen");
+  expect(sent).toEqual(["{}"]);
+  await remind("Trotzdem senden");
+  await expect.poll(() => sent).toEqual(["{}", "{}", '{"confirmUndeliverable":true}']);
+});

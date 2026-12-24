@@ -167,7 +167,9 @@ describe("Löschfristen", () => {
     expect(await count("mail_outbound")).toBe(1);
   });
   test("Vorschau, Einschalten, Lauf: gelöscht wird genau, was die Vorschau zählt", async () => {
-    await mail("alt1", 200); await mail("alt2", 91); await mail("neu", 10); await mail("wartet", 200, { status: "queued" });
+    const old = (await mail("alt1", 200)).rows[0].id; await mail("alt2", 91); await mail("neu", 10); await mail("wartet", 200, { status: "queued" });
+    // Die Kennzeichnung einer unzustellbaren Adresse überdauert die Nachricht, die sie ausgelöst hat
+    await q("INSERT INTO mail_undeliverable (tenant_id, address, code, outbound_id) VALUES ($1,'weg@example.org','5.1.1',$2)", [tenant, old]);
     const letter = (await mail("beleg", 200)).rows[0].id;
     // Eine E-Mail mit Beleg bleibt
     const file = (await q("INSERT INTO finance_file (tenant_id, name, mime, content, size, sha256) VALUES ($1,'r.pdf','application/pdf','x',1,encode(sha256('x'),'hex')) RETURNING id", [tenant])).rows[0].id;
@@ -183,6 +185,7 @@ describe("Löschfristen", () => {
     expect((await put({ days: 90, previewed: 2 })).status).toBe(204);
     await t.worker.drain();
     expect((await q("SELECT event_key FROM mail_outbound WHERE event_key NOT LIKE 'system:%' ORDER BY 1")).rows.map((r) => r.event_key)).toEqual(["beleg", "neu", "wartet"]);
+    expect((await q("SELECT address, outbound_id FROM mail_undeliverable")).rows).toEqual([{ address: "weg@example.org", outbound_id: null }]);
     expect((await periods()).runs).toEqual([expect.objectContaining({ area: "mail_outbound", deleted: 2, days: 90 })]);
     // Wer die Frist gesetzt hat, steht im Protokoll; Inhalte gelöschter Mails nicht
     expect((await q("SELECT 1 FROM audit_event WHERE entity = 'data_retention' AND actor_id IS NOT NULL")).rowCount).toBeGreaterThan(0);

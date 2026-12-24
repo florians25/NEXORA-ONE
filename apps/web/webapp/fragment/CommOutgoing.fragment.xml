@@ -11,28 +11,29 @@
 			<Label text="{i18n>col.language}"/><Select selectedKey="{s>/language}"><core:Item key="de" text="Deutsch"/><core:Item key="en" text="English"/></Select>
 			<Label id="domainLabel" text="{i18n>col.allowed_domains}"/><VBox><Input ariaLabelledBy="domainLabel" value="{s>/domains}" app:field="allowedDomains" placeholder="kunde.de, partner.com" ariaDescribedBy="domainHint"/><Text id="domainHint" text="{i18n>comm.domainHint}" class="nxMuted"/></VBox>
 			<core:Title text="{i18n>comm.smtp}"/>
-			<Label text="{i18n>comm.server}" required="{= ${s>/mode} === 'live' || ${s>/mode} === 'redirect' }"/><Input value="{s>/smtpHost}" maxLength="253" app:field="smtpHost" placeholder="smtp.example.com"/>
-			<Label text="{i18n>comm.security}"/><Select selectedKey="{s>/smtpSecurity}" change=".onSmtpSecurity"><core:Item key="starttls" text="STARTTLS"/><core:Item key="tls" text="TLS"/><core:Item key="none" text="{i18n>comm.security.none}"/></Select>
-			<Label text="{i18n>comm.port}"/><Input type="Number" value="{s>/smtpPort}" width="8rem" app:field="smtpPort"/>
-			<Label text="{i18n>comm.loginName}"/><Input value="{s>/smtpUser}" maxLength="254" app:field="smtpUser"/>
-			<Label id="smtpPasswordLabel" text="{i18n>password}"/><VBox><Input ariaLabelledBy="smtpPasswordLabel" type="Password" value="{s>/smtpPassword}" maxLength="500" app:field="smtpPassword" autocomplete="false" editable="{= !${s>/smtpClear} }" placeholder="{= ${s>/smtpPasswordSet} ? ${i18n>comm.passwordSet} : '' }"/><CheckBox text="{i18n>comm.passwordClear}" selected="{s>/smtpClear}" visible="{= !!${s>/smtpPasswordSet} }"/></VBox>
+			<Label id="smtpAuthLabel" text="{i18n>col.auth_method}"/><VBox><Select ariaLabelledBy="smtpAuthLabel" selectedKey="{s>/authMethod}" app:field="authMethod"><core:Item key="password" text="{i18n>mbx.method.password}"/><core:Item key="oauth" text="{i18n>mbx.method.oauth}"/></Select><Link text="{i18n>mbx.manage}" press=".onOpenAccount" visible="{= ${s>/authMethod} === 'oauth' }"/></VBox>
+			<Label text="{i18n>comm.server}" required="{= ${s>/mode} === 'live' || ${s>/mode} === 'redirect' }" visible="{= ${s>/authMethod} !== 'oauth' }"/><Input value="{s>/smtpHost}" visible="{= ${s>/authMethod} !== 'oauth' }" maxLength="253" app:field="smtpHost" placeholder="smtp.example.com"/>
+			<Label text="{i18n>comm.security}" visible="{= ${s>/authMethod} !== 'oauth' }"/><Select selectedKey="{s>/smtpSecurity}" visible="{= ${s>/authMethod} !== 'oauth' }" change=".onSmtpSecurity"><core:Item key="starttls" text="STARTTLS"/><core:Item key="tls" text="TLS"/><core:Item key="none" text="{i18n>comm.security.none}"/></Select>
+			<Label text="{i18n>comm.port}" visible="{= ${s>/authMethod} !== 'oauth' }"/><Input type="Number" visible="{= ${s>/authMethod} !== 'oauth' }" value="{s>/smtpPort}" width="8rem" app:field="smtpPort"/>
+			<Label text="{i18n>comm.loginName}" visible="{= ${s>/authMethod} !== 'oauth' }"/><Input value="{s>/smtpUser}" visible="{= ${s>/authMethod} !== 'oauth' }" maxLength="254" app:field="smtpUser"/>
+			<Label id="smtpPasswordLabel" text="{i18n>password}" visible="{= ${s>/authMethod} !== 'oauth' }"/><VBox visible="{= ${s>/authMethod} !== 'oauth' }"><Input ariaLabelledBy="smtpPasswordLabel" type="Password" value="{s>/smtpPassword}" maxLength="500" app:field="smtpPassword" autocomplete="false" editable="{= !${s>/smtpClear} }" placeholder="{= ${s>/smtpPasswordSet} ? ${i18n>comm.passwordSet} : '' }"/><CheckBox text="{i18n>comm.passwordClear}" selected="{s>/smtpClear}" visible="{= !!${s>/smtpPasswordSet} }"/></VBox>
 		</form:SimpleForm>
 		<FlexBox wrap="Wrap" class="nxFormActions">
 			<Button id="saveOutgoing" text="{i18n>save}" type="Emphasized" enabled="{c>/dirty}" press=".onSaveSettings"/>
 			<Button id="revertOutgoing" text="{i18n>comm.revert}" enabled="{c>/dirty}" press=".onRevert"/>
-			<Button id="testSmtp" text="{i18n>comm.test}" enabled="{= !${c>/dirty} &amp;&amp; !!${s>/smtpHost} }" press=".onTestSmtp"/>
-			<Button id="testMail" text="{i18n>comm.testMail}" enabled="{= !${c>/dirty} &amp;&amp; !!${s>/smtpHost} &amp;&amp; !!${s>/fromAddress} }" press=".onTestMail"/>
+			<Button id="testSmtp" text="{i18n>comm.test}" enabled="{= !${c>/dirty} &amp;&amp; (!!${s>/smtpHost} || ${s>/authMethod} === 'oauth') }" press=".onTestSmtp"/>
+			<Button id="testMail" text="{i18n>comm.testMail}" enabled="{= !${c>/dirty} &amp;&amp; (!!${s>/smtpHost} || ${s>/authMethod} === 'oauth') &amp;&amp; !!${s>/fromAddress} }" press=".onTestMail"/>
 		</FlexBox>
 		<Table id="outbound" items="{path: 'c>/outbound', templateShareable: false}" growing="true" growingThreshold="25" autoPopinMode="true" noDataText="{i18n>comm.noMail}" ariaLabelledBy="outboundTitle">
 			<headerToolbar><OverflowToolbar><Title id="outboundTitle" text="{i18n>comm.outbound} ({= ${c>/outbound}.length })" level="H2"/><ToolbarSpacer/>
 				<SearchField id="outboundSearch" width="14rem" value="{c>/q}" search=".onSearch" placeholder="{i18n>search}"><customData><core:CustomData key="table" value="outbound"/></customData></SearchField>
-				<Select id="outboundStatus" selectedKey="{c>/status}" change=".onStatus" ariaLabelledBy="outboundStatusLabel"><core:Item key="" text="{i18n>comm.allStatus}"/><core:Item key="queued" text="{i18n>comm.mailStatus.queued}"/><core:Item key="sent" text="{i18n>comm.mailStatus.sent}"/><core:Item key="recorded" text="{i18n>comm.mailStatus.recorded}"/><core:Item key="suppressed" text="{i18n>comm.mailStatus.suppressed}"/><core:Item key="failed" text="{i18n>comm.mailStatus.failed}"/></Select>
+				<Select id="outboundStatus" selectedKey="{c>/status}" change=".onStatus" ariaLabelledBy="outboundStatusLabel"><core:Item key="" text="{i18n>comm.allStatus}"/><core:Item key="queued" text="{i18n>comm.mailStatus.queued}"/><core:Item key="sent" text="{i18n>comm.mailStatus.sent}"/><core:Item key="recorded" text="{i18n>comm.mailStatus.recorded}"/><core:Item key="suppressed" text="{i18n>comm.mailStatus.suppressed}"/><core:Item key="failed" text="{i18n>comm.mailStatus.failed}"/><core:Item key="bounced" text="{i18n>mbx.bounced}"/></Select>
 				<Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>comm.refresh}" press=".onRefresh"/></OverflowToolbar></headerToolbar>
 			<columns><Column importance="High"><Text text="{i18n>col.recipient}"/></Column><Column importance="Medium"><Text text="{i18n>col.subject}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>status}"/></Column><Column importance="Low" width="11rem"><Text text="{i18n>time}"/></Column></columns>
 			<items><ColumnListItem type="Navigation" press=".onOpenMail">
 				<ObjectIdentifier title="{c>recipient}" text="{path: 'c>template', formatter: '.comm.template'}"/>
 				<Text text="{c>subject}" maxLines="2"/>
-				<ObjectStatus text="{parts: ['c>status', 'c>detail'], formatter: '.comm.mailStatus'}" state="{path: 'c>status', formatter: '.comm.mailState'}"/>
+				<ObjectStatus text="{parts: ['c>status', 'c>detail', 'c>bounce'], formatter: '.comm.mailStatus'}" state="{parts: ['c>status', 'c>bounce'], formatter: '.comm.mailState'}"/>
 				<Text text="{path: 'c>createdAt', formatter: '.formatter.dateTime'}"/>
 			</ColumnListItem></items>
 		</Table>

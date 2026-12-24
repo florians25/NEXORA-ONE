@@ -13,6 +13,8 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "ticket_note", external: false, app: true, email: false, mailable: false },
   { key: "ticket_file", external: true, app: true, email: false, mailable: false },
   { key: "mail_review", external: false, app: true, email: false, mailable: false },
+  { key: "mail_bounce", external: false, app: true, email: false, mailable: false },
+  { key: "mail_reauth", external: false, app: true, email: false, mailable: false },
   { key: "itsm_change", external: false, app: true, email: false, mailable: false },
   { key: "itsm_major", external: false, app: true, email: false, mailable: false },
   { key: "itsm_alert", external: false, app: true, email: false, mailable: false },

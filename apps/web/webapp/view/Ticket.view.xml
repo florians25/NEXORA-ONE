@@ -46,6 +46,7 @@
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<MessageStrip type="Success" showIcon="true" visible="{= !!${t>/Resolution} &amp;&amp; (${t>/Status} === 'resolved' || ${t>/Status} === 'closed') }" text="{i18n>resolution}: {t>/Resolution}"/>
+					<MessageStrip id="mailProblems" type="Warning" showIcon="true" visible="{= !!${t>/mailProblem} }" text="{t>/mailProblem}"/>
 					<VBox visible="{= !!${t>/canReply} }" renderType="Bare" class="nxStack nxCard" id="composer">
 						<core:InvisibleText id="visibilityLabel" text="{i18n>col.visibility}"/>
 						<SegmentedButton id="visibility" ariaLabelledBy="visibilityLabel" visible="{= !!${t>/internal} }" selectedKey="{reply>/Visibility}" selectionChange=".onDraft"><items><SegmentedButtonItem key="public" text="{i18n>replyPublic}"/><SegmentedButtonItem key="internal" text="{i18n>replyInternal}"/></items></SegmentedButton>
@@ -78,6 +79,7 @@
 							<Link text="{t>/Contact/Phone}" href="{path: 't>/Contact/Phone', formatter: '.tel'}" visible="{= !!${t>/Contact/Phone} }" ariaLabelledBy="callLabel"/>
 							<Link text="{t>/Contact/Mobile}" href="{path: 't>/Contact/Mobile', formatter: '.tel'}" visible="{= !!${t>/Contact/Mobile} }" ariaLabelledBy="callLabel"/>
 							<Link text="{t>/Contact/Email}" href="{parts: ['t>/Contact/Email', 't>/Number', 't>/Title'], formatter: '.mail'}" visible="{= !!${t>/Contact/Email} }" ariaLabelledBy="mailLabel"/>
+							<ObjectStatus text="{i18n>mbx.undeliverable}" state="Error" icon="sap-icon://email" visible="{= !!${t>/contactUndeliverable} }"/>
 						</VBox>
 						<core:InvisibleText id="callLabel" text="{i18n>tk.call}"/><core:InvisibleText id="mailLabel" text="{i18n>tk.mail}"/>
 						<Text class="nxMuted" text="{i18n>tk.noContact}" visible="{= !!${t>/internal} &amp;&amp; !${t>/Contact} }"/>

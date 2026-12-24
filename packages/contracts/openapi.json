@@ -15529,6 +15529,10 @@
                   "recipient": {
                     "type": "string",
                     "maxLength": 254
+                  },
+                  "confirmUndeliverable": {
+                    "type": "boolean",
+                    "description": "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit 409 MAIL_UNDELIVERABLE"
                   }
                 }
               }
@@ -27514,6 +27518,10 @@
                   "mail": {
                     "type": "boolean",
                     "description": "zusätzlich per E-Mail an den Ansprechpartner; sonst nur festschreiben"
+                  },
+                  "confirmUndeliverable": {
+                    "type": "boolean",
+                    "description": "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit 409 MAIL_UNDELIVERABLE"
                   }
                 }
               }
@@ -27544,6 +27552,23 @@
         "tags": [
           "sales"
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "confirmUndeliverable": {
+                    "type": "boolean",
+                    "description": "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit 409 MAIL_UNDELIVERABLE"
+                  }
+                }
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {
@@ -27774,6 +27799,10 @@
                   "mail": {
                     "type": "boolean",
                     "description": "zusätzlich per E-Mail an den Ansprechpartner; sonst nur festschreiben"
+                  },
+                  "confirmUndeliverable": {
+                    "type": "boolean",
+                    "description": "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit 409 MAIL_UNDELIVERABLE"
                   }
                 }
               }
@@ -32066,6 +32095,137 @@
         }
       }
     },
+    "/api/v1/communication/oauth": {
+      "get": {
+        "summary": "Anmeldung des Postfachs beim Mailanbieter, ohne Geheimnis und Token",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Eigene Client-Kennung für Microsoft 365 oder Google sichern; verlangt If-Match (W/\"0\" beim ersten Mal). Geänderte Angaben trennen die Verbindung",
+        "tags": [
+          "communication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "provider",
+                  "directory",
+                  "clientId",
+                  "account"
+                ],
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "microsoft",
+                      "google"
+                    ]
+                  },
+                  "directory": {
+                    "type": "string",
+                    "maxLength": 253
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "clientSecret": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Fehlt = unverändert. Wird nie ausgeliefert."
+                  },
+                  "account": {
+                    "type": "string",
+                    "maxLength": 254
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/oauth/start": {
+      "post": {
+        "summary": "Anmeldung beim Mailanbieter beginnen; liefert die Adresse, die der Browser öffnet",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/oauth/callback": {
+      "get": {
+        "summary": "Rücksprung vom Mailanbieter",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": "object",
+            "in": "query",
+            "name": "type"
+          },
+          {
+            "schema": true,
+            "in": "query",
+            "name": "additionalProperties"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/oauth/test": {
+      "post": {
+        "summary": "Mit dem Zugriffstoken bei SMTP und IMAP anmelden; sendet nichts",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/oauth/disconnect": {
+      "post": {
+        "summary": "Verbindung trennen: Token löschen und, wo der Anbieter das vorsieht, widerrufen",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/communication/settings": {
       "get": {
         "summary": "E-Mail-Einstellungen, ohne Kennwörter",
@@ -32092,6 +32252,7 @@
                 "additionalProperties": false,
                 "required": [
                   "mode",
+                  "authMethod",
                   "redirectTo",
                   "allowedDomains",
                   "language",
@@ -32122,6 +32283,14 @@
                       "redirect",
                       "live"
                     ]
+                  },
+                  "authMethod": {
+                    "type": "string",
+                    "enum": [
+                      "password",
+                      "oauth"
+                    ],
+                    "description": "Anmeldung an SMTP und IMAP"
                   },
                   "redirectTo": {
                     "type": "string",
@@ -32283,7 +32452,7 @@
     },
     "/api/v1/communication/outbound": {
       "get": {
-        "summary": "Ausgehende E-Mails, neueste zuerst",
+        "summary": "Ausgehende E-Mails, neueste zuerst; bounced liefert zurückgekommene",
         "tags": [
           "communication"
         ],
@@ -32296,7 +32465,8 @@
                 "sent",
                 "recorded",
                 "suppressed",
-                "failed"
+                "failed",
+                "bounced"
               ]
             },
             "in": "query",
@@ -32742,6 +32912,78 @@
         }
       }
     },
+    "/api/v1/tickets/{id}/mail-problems": {
+      "get": {
+        "summary": "Unzustellbare Nachrichten zu einem Ticket und Beteiligte, deren Adresse es nicht mehr gibt",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/undeliverable": {
+      "get": {
+        "summary": "Unzustellbare Adressen eines Geschäftspartners: seine eigene, die der Ansprechpartner und der Portalzugänge",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/undeliverable/{id}": {
+      "delete": {
+        "summary": "Kennzeichnung aufheben, weil die Adresse wieder erreichbar ist",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/notifications/unread": {
       "get": {
         "summary": "Anzahl ungelesener Benachrichtigungen; verlängert die Sitzung nicht",
@@ -32785,6 +33027,8 @@
                 "ticket_note",
                 "ticket_file",
                 "mail_review",
+                "mail_bounce",
+                "mail_reauth",
                 "itsm_change",
                 "itsm_major",
                 "itsm_alert",
@@ -32921,6 +33165,8 @@
                 "ticket_note",
                 "ticket_file",
                 "mail_review",
+                "mail_bounce",
+                "mail_reauth",
                 "itsm_change",
                 "itsm_major",
                 "itsm_alert",

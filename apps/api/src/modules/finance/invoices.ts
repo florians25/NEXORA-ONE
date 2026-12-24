@@ -8,6 +8,7 @@ import type { Config } from "../../config.ts";
 import { AppError, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { enqueue } from "../communication/jobs.ts";
+import { assertDeliverable } from "../communication/bounce.ts";
 import { effectiveMode, loadSettings, queueMail } from "../communication/mail.ts";
 import { linkDocuments } from "../erp.ts";
 import { syncTopUps } from "../contracts/topup.ts";
@@ -379,7 +380,7 @@ export async function viewInvoice(c: Client, p: Principal, id: string) {
        WHERE i.id <> $1 AND (i.corrects_id = $1 OR i.test_of_id = $1 OR i.id = (SELECT corrects_id FROM invoice WHERE id = $1) OR i.id IN (SELECT advance_id FROM invoice_deduction WHERE invoice_id = $1) OR i.id IN (SELECT invoice_id FROM invoice_deduction WHERE advance_id = $1)) ORDER BY i.number NULLS LAST`),
     payments: await list(
       `SELECT p.id, p.kind, p.paid_on::text AS "paidOn", p.reference, a.amount, a.discount, a.write_off AS "writeOff", a.note FROM payment_allocation a JOIN payment p ON p.id = a.payment_id JOIN open_item o ON o.id = a.open_item_id WHERE o.invoice_id = $1 ORDER BY a.created_at`),
-    mails: await list(`SELECT DISTINCT m.id, m.recipient, m.status, m.detail, m.sent_at AS "sentAt", m.created_at AS "createdAt" FROM mail_file f JOIN mail_outbound m ON m.id = f.mail_id WHERE f.invoice_id = $1 ORDER BY "createdAt" DESC`),
+    mails: await list(`SELECT DISTINCT m.id, m.recipient, m.status, m.detail, m.bounce, m.bounce_code AS "bounceCode", m.sent_at AS "sentAt", m.created_at AS "createdAt" FROM mail_file f JOIN mail_outbound m ON m.id = f.mail_id WHERE f.invoice_id = $1 ORDER BY "createdAt" DESC`),
     partnerName: doc.buyer.name,
   };
 }
@@ -655,13 +656,15 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
 
   // ── Versand über das Kommunikationsmodul ──
   app.post("/api/v1/invoices/:id/send", {
-    config: write, schema: { tags, summary: "Festgeschriebene Rechnung per E-Mail bereitstellen. Ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten", params: idParams, body: { type: "object", additionalProperties: false, properties: { recipient: string(254) } } },
+    config: write, schema: { tags, summary: "Festgeschriebene Rechnung per E-Mail bereitstellen. Ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten", params: idParams, body: { type: "object", additionalProperties: false, properties: { recipient: string(254), confirmUndeliverable: { type: "boolean", description: "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit 409 MAIL_UNDELIVERABLE" } } } },
   }, async (req) => {
     const p = requirePrincipal(req);
     return db.asPrincipal(p, async (c) => {
       const inv = await lockInvoice(c, idOf(req), "issued");
-      const recipient = ((req.body as { recipient?: string } | null)?.recipient ?? inv.buyer!.email).trim().toLowerCase();
+      const body = req.body as { recipient?: string; confirmUndeliverable?: boolean } | null;
+      const recipient = (body?.recipient ?? inv.buyer!.email).trim().toLowerCase();
       if (!isEmail(recipient)) throw validationError([{ field: "recipient", code: "INVALID_EMAIL" }]);
+      await assertDeliverable(c, recipient, body?.confirmUndeliverable);
       return queueWithFiles(c, p, config, {
         template: "invoice_sent", eventKey: `invoice:${inv.id}:${(await c.query("SELECT count(*)::int AS n FROM mail_file WHERE invoice_id = $1 AND file_id = $2", [inv.id, inv.pdf_file_id])).rows[0].n + 1}`, recipient, name: inv.buyer!.name,
         // XRechnung ist die Rechnung selbst, bei ZUGFeRD steckt sie im PDF

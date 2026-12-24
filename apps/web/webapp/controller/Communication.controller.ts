@@ -15,7 +15,7 @@ import { ApiError, request } from "../service/Api";
 import BaseController from "./BaseController";
 
 const API = "/api/v1/communication";
-const TABS = ["outgoing", "incoming", "review", "notices", "templates", "escalation", "jobs"];
+const TABS = ["outgoing", "incoming", "account", "review", "notices", "templates", "escalation", "jobs"];
 /** Tabelle je Reiter und die Spalten, in denen die Suche sucht */
 const TABLES: Record<string, [table: string, fields: string[]]> = {
 	outgoing: ["outbound", ["recipient", "subject", "ticketNumber"]], incoming: ["inbound", ["subject", "from", "fromName", "partnerName", "ticketNumber"]],
@@ -25,6 +25,9 @@ const PORTS: Record<string, Record<string, number>> = { smtp: { tls: 465, startt
 const READ_ONLY = ["version", "smtpPasswordSet", "imapPasswordSet", "suspended", "fetch", "domains", "smtpClear", "imapClear", "allowedDomains", "smtpPassword", "imapPassword"];
 
 interface Settings { [key: string]: unknown; version: number; allowedDomains: string[]; domains: string; smtpPassword: string; imapPassword: string; smtpClear: boolean; imapClear: boolean }
+interface Account { provider: string; directory: string; clientId: string; clientSecret: string; account: string; version: number; redirectUri: string; status: string; dirty?: boolean }
+/** Rückmeldungen nach der Rückkehr vom Mailanbieter; alles andere in der Adresse wird übergangen */
+const RETURNED = ["ok", "expired", "denied", "secret", "refused", "unreachable", "scope", "offline"];
 interface Inbound { id: string; version: number; status: string; ticketId: string | null; partnerId: string | null; suggestedTicketId: string | null; suggestedPartnerId: string | null }
 interface Template { key: string; language: string; subject: string; body: string; version: number; custom: boolean; placeholders: string[] }
 interface Step { id?: string; version?: number; target: string; offsetMinutes: number; recipients: string[]; active: boolean }
@@ -40,6 +43,7 @@ export default class Communication extends BaseController {
 	comm = comm;
 	private saved = "";
 	private savedNotices = "";
+	private savedAccount = "";
 	private templates: Template[] = [];
 	private previewTimer: ReturnType<typeof setTimeout>;
 
@@ -48,12 +52,14 @@ export default class Communication extends BaseController {
 		this.setJson("c", { tab: "", admin, status: "", q: "", outbound: [], inbound: [], review: [], steps: [], jobs: [], jobCounts: {}, jobFilter: [], reviewCount: 0, dirty: false, noticesDirty: false });
 		this.setJson("s", {}).attachPropertyChange(() => { this.json("c").setProperty("/dirty", JSON.stringify(this.json("s").getData()) !== this.saved); });
 		this.setJson("ntf", {}).attachPropertyChange(() => { this.set("noticesDirty", JSON.stringify(this.json("ntf").getData()) !== this.savedNotices); });
+		this.setJson("oa", {}).attachPropertyChange(() => { this.json("oa").setProperty("/dirty", this.accountFields() !== this.savedAccount); });
 		this.setJson("tpl", { language: this.session().language, key: "customer_created", keys: [], placeholders: [], preview: {} });
 		for (const name of ["mail", "in", "step"]) this.setJson(name, {});
 		this.router().getRoute("communication")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const { tab, "?query": query } = event.getParameter("arguments") as { tab?: string; "?query"?: Record<string, string> };
 			const allowed = admin ? TABS : ["review"];
 			if (!tab || !allowed.includes(tab)) { this.router().navTo("communication", { tab: allowed[0] }, true); return; }
+			if (query?.oauth) { this.router().navTo("communication", { tab }, true); this.returned(query.oauth); return; }
 			this.json("c").setData({ tab, status: query?.status ?? "", q: query?.q ?? "" }, true);
 			void this.load();
 		});
@@ -73,6 +79,8 @@ export default class Communication extends BaseController {
 				const list = await request<List<Inbound>>("GET", `${API}/${tab === "outgoing" ? "outbound" : "inbound"}${query}`);
 				this.set(tab === "outgoing" ? "outbound" : "inbound", list.value);
 				if (list.counts) this.set("reviewCount", list.counts.review ?? 0);
+			} else if (tab === "account") {
+				if (!this.json("oa").getProperty("/dirty")) this.showAccount(await request<Account>("GET", `${API}/oauth`));
 			} else if (tab === "review") {
 				const list = await request<List<Inbound>>("GET", `${API}/inbound?status=review`);
 				this.set("review", list.value);
@@ -157,6 +165,58 @@ export default class Communication extends BaseController {
 		MessageBox.confirm(this.text("comm.testMailConfirm", [this.session().email]), { onClose: (a: string | null) => { if (a === (MessageBox.Action.OK as string)) void this.test("test-smtp", { send: true }, "comm.testMailOk"); } });
 	}
 	onTestImap() { void this.test("test-imap", undefined, "comm.testImapOk"); }
+
+	// ── Anmeldung beim Mailanbieter (OAuth 2) ──
+	private accountFields() {
+		const { provider, directory, clientId, clientSecret, account } = this.json("oa").getData() as Account;
+		return JSON.stringify([provider, provider === "google" ? "" : directory, clientId, clientSecret, account]);
+	}
+	private showAccount(account: Account) {
+		this.json("oa").setData({ ...account, clientSecret: "", dirty: false });
+		this.savedAccount = this.accountFields();
+	}
+	private returned(result: string) {
+		if (!RETURNED.includes(result)) return;
+		if (result === "ok") MessageBox.success(this.text("mbx.returned.ok"));
+		else MessageBox.error(this.text(`mbx.returned.${result}`));
+	}
+	onOpenAccount() { this.router().navTo("communication", { tab: "account" }); }
+	onUseAccount() { this.router().navTo("communication", { tab: "outgoing" }); }
+	async onCopyRedirect() {
+		try { await navigator.clipboard.writeText(this.json("oa").getProperty("/redirectUri") as string); MessageToast.show(this.text("copied")); } catch { MessageToast.show(this.text("mbx.copyFailed")); }
+	}
+	onRevertAccount() { this.json("oa").setProperty("/dirty", false); void this.load(); }
+	onSaveAccount() {
+		const { provider, directory, clientId, clientSecret, account, status, ...rest } = this.json("oa").getData() as Account;
+		const before = JSON.parse(this.savedAccount) as string[];
+		const moved = provider !== before[0] || (provider === "microsoft" && directory !== before[1]) || clientId !== before[2] || account !== before[4];
+		const save = async () => {
+			const body = { provider, directory: provider === "google" ? "" : directory, clientId, account, ...(clientSecret ? { clientSecret } : {}) };
+			if (await this.run(async () => { this.showAccount(await request<Account>("PUT", `${API}/oauth`, body, etag(rest))); }, this.byId("accountForm") as unknown as Dialog)) MessageToast.show(this.text("saved"));
+		};
+		if (!moved || !["connected", "reauth"].includes(status)) { void save(); return; }
+		MessageBox.warning(this.text("mbx.movedConfirm"), { actions: [MessageBox.Action.OK, MessageBox.Action.CANCEL], onClose: (a: string | null) => { if (a === (MessageBox.Action.OK as string)) void save(); } });
+	}
+	onConnectAccount() { void this.run(async () => { window.location.assign((await request<{ location: string }>("POST", `${API}/oauth/start`)).location); }); }
+	onTestAccount() {
+		void this.run(async () => {
+			const result = await request<Record<"smtp" | "imap", { ok: boolean; detail: string }>>("POST", `${API}/oauth/test`);
+			const failed = (["smtp", "imap"] as const).filter((k) => !result[k].ok);
+			if (failed.length) MessageBox.error(this.text(failed.length === 2 ? "mbx.testFailed" : `mbx.testFailed.${failed[0]}`), { details: failed.map((k) => `${k.toUpperCase()}: ${result[k].detail}`).join("\n") });
+			else MessageBox.success(this.text("mbx.testOk"));
+			this.showAccount(await request<Account>("GET", `${API}/oauth`));
+		});
+	}
+	onDisconnectAccount() {
+		const go = this.text("mbx.disconnect"), provider = this.json("oa").getProperty("/provider") as string;
+		MessageBox.warning(this.text(`mbx.disconnectConfirm.${provider}`), { actions: [go, MessageBox.Action.CANCEL], emphasizedAction: go, onClose: (a: string | null) => {
+			if (a === go) void this.run(async () => {
+				const { revoked, ...account } = await request<Account & { revoked: boolean | null }>("POST", `${API}/oauth/disconnect`);
+				this.showAccount(account);
+				if (revoked === false) MessageBox.information(this.text("mbx.notRevoked")); else MessageToast.show(this.text("mbx.disconnected"));
+			});
+		} });
+	}
 
 	onOpenMail(event: ListItemBase$PressEvent) {
 		this.json("mail").setData({ ...(event.getSource().getBindingContext("c")!.getObject() as object) });

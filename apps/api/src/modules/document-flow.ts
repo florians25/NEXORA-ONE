@@ -42,11 +42,24 @@ registerDocumentType({ ...erp, type: "invoice", table: "invoice", permission: "i
 registerDocumentType({ ...erp, type: "contract", table: "contract", permission: "contract.read", number: "t.number", title: "t.title", date: "t.start_date", route: "contracts/{id}" });
 registerDocumentType({ ...erp, type: "project", table: "project", permission: "project.read", number: "t.number", title: "t.title", date: "t.start_date", route: "projects/{id}" });
 
+registerDocumentType({ ...erp, type: "payment", table: "payment", permission: "finance.read", number: "to_char(t.paid_on, 'DD.MM.YYYY')", title: "t.reference", status: "t.kind", date: "t.paid_on", route: "finance/bank?tab=payments" });
+
+/**
+ * Alle Verknüpfungen. Was die Fachtabelle selbst festhält, wird dort gelesen statt ein zweites Mal gespeichert:
+ * das Ticket am Serviceauftrag und die Zuordnung von Zahlungen. Verrechnungen zweier Belege bewegen kein Geld und sind keine Zahlung.
+ */
+const LINKS = `(SELECT from_type, from_id, from_item_id, to_type, to_id, to_item_id, quantity, created_at, id FROM document_flow
+  UNION ALL SELECT 'ticket', task_id, NULL, 'service_order', id, NULL, NULL, created_at, id FROM service_order WHERE task_id IS NOT NULL
+  UNION ALL SELECT 'invoice', o.invoice_id, NULL, 'payment', a.payment_id, NULL, NULL, a.created_at, a.id FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id JOIN payment p ON p.id = a.payment_id
+    WHERE o.invoice_id IS NOT NULL AND p.kind <> 'clearing' AND (a.amount <> 0 OR a.discount <> 0)
+  UNION ALL SELECT 'supplier_invoice', o.supplier_invoice_id, NULL, 'payment', a.payment_id, NULL, NULL, a.created_at, a.id FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id JOIN payment p ON p.id = a.payment_id
+    WHERE o.supplier_invoice_id IS NOT NULL AND p.kind <> 'clearing' AND (a.amount <> 0 OR a.discount <> 0))`;
+
 export interface FlowNode { key: string; type: string; id: string | null; depth: number; number: string; title: string; status: string; date: string | null; amount: string | null; route: string | null; /** false: vorhanden, aber ohne Leserecht oder Modul */ readable: boolean }
 export interface FlowEdge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }
 const MAX_NODES = 200, MAX_DEPTH = 8;
 
-/** Vorgänger (negative Tiefe) und Nachfolger (positive) eines Belegs aus document_flow. */
+/** Vorgänger (negative Tiefe) und Nachfolger (positive) eines Belegs aus allen Verknüpfungen. */
 export async function documentFlow(c: Client, p: Principal, type: string, id: string): Promise<{ nodes: FlowNode[]; edges: FlowEdge[]; truncated: boolean }> {
   const found = new Map<string, { type: string; id: string; depth: number }>([[`${type}:${id}`, { type, id, depth: 0 }]]);
   let truncated = false;
@@ -55,7 +68,7 @@ export async function documentFlow(c: Client, p: Principal, type: string, id: st
     let front = [{ type, id }];
     for (let depth = 1; front.length; depth++) {
       const { rows } = await c.query(
-        `SELECT DISTINCT f.${there}_type AS type, f.${there}_id AS id FROM document_flow f JOIN unnest($1::text[], $2::uuid[]) AS x(type, id) ON f.${here}_type = x.type AND f.${here}_id = x.id ORDER BY 1, 2`,
+        `SELECT DISTINCT f.${there}_type AS type, f.${there}_id AS id FROM ${LINKS} f JOIN unnest($1::text[], $2::uuid[]) AS x(type, id) ON f.${here}_type = x.type AND f.${here}_id = x.id ORDER BY 1, 2`,
         [front.map((x) => x.type), front.map((x) => x.id)]);
       front = [];
       for (const row of rows as { type: string; id: string }[]) {
@@ -85,7 +98,7 @@ export async function documentFlow(c: Client, p: Principal, type: string, id: st
     };
   }).sort((a, b) => a.depth - b.depth || (a.date ?? "").localeCompare(b.date ?? "") || a.number.localeCompare(b.number));
   const { rows } = await c.query(
-    `SELECT from_type, from_id, from_item_id, to_type, to_id, to_item_id, quantity::text FROM document_flow
+    `SELECT from_type, from_id, from_item_id, to_type, to_id, to_item_id, quantity::text FROM ${LINKS} f
      WHERE from_type || ':' || from_id = ANY($1) AND to_type || ':' || to_id = ANY($1) AND from_id = ANY($2) ORDER BY created_at, id`, [[...found.keys()], [...found.values()].map((x) => x.id)]);
   const edges = new Map<string, FlowEdge>();
   for (const r of rows) {

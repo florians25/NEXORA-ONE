@@ -11,6 +11,7 @@ import { watchContracts } from "../contracts/analytics.ts";
 import { billingJob } from "../contracts/billing.ts";
 import { financeHandlers } from "../finance/index.ts";
 import { attachmentRoutes, removeFile, scanAttachment } from "./attachments.ts";
+import { bounceRoutes } from "./bounce.ts";
 import { approve, fetchMail, type InboundContext } from "./inbound.ts";
 import { jobRoutes, Worker, type JobHandler } from "./jobs.ts";
 import { sendMail } from "./mail.ts";
@@ -51,6 +52,7 @@ export async function communicationPlugin(app: FastifyInstance, { db, config, mo
   const storage = storageOf(config), stores = new Stores(storage);
   attachmentRoutes(app, { db, stores, config: storage });
   settingsRoutes(app, { db, config });
+  bounceRoutes(app, { db });
   notificationRoutes(app, { db });
   noticeRoutes(app, db);
   jobRoutes(app, db);
