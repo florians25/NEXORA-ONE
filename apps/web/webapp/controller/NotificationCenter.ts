@@ -1,3 +1,4 @@
+import { itsmTarget } from "../model/itsmFormatter";
 import type { Button$PressEvent } from "sap/m/Button";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type ResponsivePopover from "sap/m/ResponsivePopover";
@@ -19,6 +20,7 @@ export async function openNotice(host: BaseController, notice: Notice) {
 		} catch (e) { host.showError(e); return; }
 	}
 	if (notice.ticketId) host.router().navTo("ticket", { id: notice.ticketId });
+	else if (itsmTarget(notice.data)) host.router().navTo(...itsmTarget(notice.data)!);
 	else if (notice.event === "mail_review") host.router().navTo("communication", { tab: "review" });
 }
 

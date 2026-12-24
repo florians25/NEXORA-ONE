@@ -29,6 +29,13 @@ const PARENT: Record<string, string> = {
 	catalogEdit: "catalog",
 	notifications: "",
 	order: "orders",
+	problem: "problems",
+	change: "changes",
+	changePlanning: "changes",
+	major: "majors",
+	ratings: "quality",
+	license: "licenses",
+	expiring: "licenses",
 	profile: ""
 };
 
@@ -53,6 +60,8 @@ export default class Main extends BaseController {
 		this.router().attachRouteMatched((event: Router$RouteMatchedEvent) => {
 			const route = event.getParameter("name");
 			(this.byId("sideNav") as SideNavigation).setSelectedKey(PARENT[route!] ?? route!);
+			const group = this.byId("itsmNav") as NavigationListItem;
+			if (group.getItems().some((item) => item.getKey() === (PARENT[route!] ?? route))) group.setExpanded(true);
 			if (PARENT[route!] === "") (this.byId("sideNav") as SideNavigation).setSelectedItem(null as unknown as string);
 			if (narrow.matches) page.setSideExpanded(false);
 		});

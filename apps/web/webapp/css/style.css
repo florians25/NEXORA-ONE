@@ -182,3 +182,14 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 /* Schmaler Kalender auf breitem Bildschirm: Namen stehen über der Zeile, die Zeitleiste beginnt dann ebenfalls links */
 .nxPlan .sapMPlanCal:is(.sapMSize0, .sapMSize1) .sapMPlanCalHead { display: none; }
 .nxPlan .sapMPlanCal:is(.sapMSize0, .sapMSize1) .sapUiCalTimesRow { width: 100%; }
+
+/* ── ITSM-Ausbau ── */
+.itmMatrix { border-collapse: separate; border-spacing: 3px; color: var(--sapTextColor); font-size: var(--sapFontSmallSize); }
+.itmMatrix th { font-weight: normal; text-align: start; padding: 0.25rem 0.5rem; }
+.itmMatrix td { width: 5.5rem; height: 2.5rem; text-align: center; border-radius: 4px; border: 2px solid transparent; }
+.itmMatrix td.itmHere { border-color: var(--sapTextColor); font-weight: 700; }
+.itmMatrixBox { max-width: 100%; overflow-x: auto; }
+.itmOverall { gap: 0.75rem; }
+.itmPriority { max-width: 52rem; overflow-x: auto; }
+.itmStepInfo { padding-inline-start: 2.75rem; }
+@media (forced-colors: active) { .itmMatrix td { border-color: GrayText; } .itmMatrix td.itmHere { border: 3px solid Highlight; } }

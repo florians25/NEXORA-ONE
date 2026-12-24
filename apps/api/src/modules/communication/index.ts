@@ -10,6 +10,7 @@ import { approve, fetchMail, type InboundContext } from "./inbound.ts";
 import { jobRoutes, Worker, type JobHandler } from "./jobs.ts";
 import { sendMail } from "./mail.ts";
 import { onTicketAssigned, onTicketCreated, onTicketFile, onTicketMessage, onTicketStatus, runEscalations } from "./notify.ts";
+import { itsmJobs } from "../itsm/jobs.ts";
 import { assertVersion, notificationRoutes, settingsRoutes } from "./settings.ts";
 import { Stores } from "./storage.ts";
 
@@ -22,7 +23,7 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
   const handlers: Record<string, JobHandler> = {
     "ticket.created": { tx: onTicketCreated }, "ticket.message": { tx: onTicketMessage }, "ticket.status": { tx: onTicketStatus }, "ticket.assigned": { tx: onTicketAssigned }, "ticket.file": { tx: onTicketFile },
     escalation: { tx: runEscalations }, "mail.send": { run: sendMail }, "mail.fetch": { run: (job, context) => fetchMail(job, { ...context, model }) },
-    "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile },
+    "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile }, ...itsmJobs,
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);
 }

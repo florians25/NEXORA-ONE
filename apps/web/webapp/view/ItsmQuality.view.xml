@@ -1,0 +1,32 @@
+<mvc:View controllerName="nexora.web.controller.ItsmQuality" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>itm.quality}" level="H1"/></f:heading><f:actions><Button id="export" text="{i18n>export.action}" icon="sap-icon://download" press=".onExport"/><Button text="{i18n>itm.ratings}" icon="sap-icon://feedback" press=".onRatings"/></f:actions></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+			<VBox><Label text="{i18n>itm.period}" labelFor="preset"/><Select id="preset" selectedKey="{q>/preset}" change=".onPreset"><core:Item key="30" text="{i18n>itm.last30}"/><core:Item key="90" text="{i18n>itm.last90}"/><core:Item key="year" text="{i18n>itm.thisYear}"/><core:Item key="12m" text="{i18n>itm.last12m}"/><core:Item key="own" text="{i18n>itm.ownPeriod}"/></Select></VBox>
+			<VBox><Label text="{i18n>itm.from}" labelFor="from"/><DatePicker id="from" value="{q>/from}" valueFormat="yyyy-MM-dd" displayFormat="medium" width="10rem" change=".onDates"/></VBox>
+			<VBox><Label text="{i18n>itm.to}" labelFor="to"/><DatePicker id="to" value="{q>/to}" valueFormat="yyyy-MM-dd" displayFormat="medium" width="10rem" change=".onDates"/></VBox>
+			<VBox><Label text="{i18n>itm.groupBy}" labelFor="group"/><Select id="group" selectedKey="{q>/group}" change=".onFilter"><core:Item key="month" text="{i18n>itm.month}"/><core:Item key="partner" text="{i18n>customer}"/><core:Item key="category" text="{i18n>category}"/></Select></VBox>
+			<VBox><Label text="{i18n>customer}" labelFor="partner"/><ComboBox id="partner" selectedKey="{q>/partnerId}" change=".onFilter" showClearIcon="true" items="{path: 'q>/partners', templateShareable: false}"><core:Item key="{q>key}" text="{q>text}"/></ComboBox></VBox>
+			<VBox><Label text="{i18n>category}" labelFor="category"/><Select id="category" selectedKey="{q>/categoryId}" change=".onFilter" items="{path: 'q>/categories', templateShareable: false}"><core:Item key="{q>key}" text="{q>text}"/></Select></VBox>
+		</FlexBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{q>/busy}">
+				<VBox id="kpis" renderType="Bare" class="nxKpis"/>
+				<Table id="table" autoPopinMode="true" noDataText="{i18n>itm.quality.none}" ariaLabelledBy="tableTitle" items="{path: 'q>/rows', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="tableTitle" text="{q>/tableTitle}" level="H2"/></Toolbar></headerToolbar>
+					<columns>
+						<Column importance="High"><Text text="{q>/rowHeader}"/></Column><Column importance="Medium" hAlign="End" width="5rem"><Text text="{i18n>itm.q.created}"/></Column><Column importance="High" hAlign="End" width="5rem"><Text text="{i18n>itm.q.resolved}"/></Column><Column importance="High" hAlign="End" width="6.5rem"><Text text="{i18n>itm.q.response}"/></Column><Column importance="High" hAlign="End" width="6.5rem"><Text text="{i18n>itm.q.resolution}"/></Column>
+						<Column importance="Medium" hAlign="End" width="6rem"><Text text="{i18n>itm.q.first}"/></Column><Column importance="Medium" hAlign="End" width="5.75rem"><Text text="{i18n>itm.q.reopened}"/></Column><Column importance="Medium" hAlign="End" width="6rem"><Text text="{i18n>itm.q.backlog}"/></Column><Column importance="Medium" hAlign="End" width="6rem"><Text text="{i18n>itm.q.score}"/></Column>
+					</columns>
+					<items><ColumnListItem type="Navigation" press=".onOpenRow">
+						<Text text="{q>label}"/><Text text="{q>created}"/><Text text="{q>resolved}"/>
+						<ObjectStatus text="{parts: ['q>responseMet', 'q>responseTotal'], formatter: '.itm.percent'}" state="{parts: ['q>responseMet', 'q>responseTotal'], formatter: '.goal'}"/><ObjectStatus text="{parts: ['q>resolutionMet', 'q>resolutionTotal'], formatter: '.itm.percent'}" state="{parts: ['q>resolutionMet', 'q>resolutionTotal'], formatter: '.goal'}"/>
+						<Text text="{parts: ['q>firstTime', 'q>resolved'], formatter: '.itm.percent'}"/><Text text="{parts: ['q>reopened', 'q>resolved'], formatter: '.itm.percent'}"/><Text text="{q>backlog}"/><Text text="{parts: ['q>averageScore', 'q>ratings'], formatter: '.score'}"/>
+					</ColumnListItem></items>
+				</Table>
+				<VBox renderType="Bare" class="nxCard"><Title text="{i18n>itm.scoreDistribution}" level="H2"/><nx:BarList id="scores" rows="{q>/scoreRows}" caption="{i18n>itm.scoreDistribution}" rowHeader="{i18n>itm.rating}" endHeader="{i18n>itm.count}" rowPress=".onScore"/></VBox>
+				<Text class="nxMuted" text="{i18n>itm.qualityHint}"/>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

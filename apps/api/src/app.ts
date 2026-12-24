@@ -14,6 +14,7 @@ import { cmdbPlugin } from "./modules/cmdb.ts";
 import { cockpitPlugin } from "./modules/cockpit.ts";
 import { communicationPlugin } from "./modules/communication/index.ts";
 import { importPlugin } from "./modules/import.ts";
+import { itsmPlugin } from "./modules/itsm/index.ts";
 import { knowledgePlugin } from "./modules/knowledge.ts";
 import { model } from "./modules/model.ts";
 import { ordersPlugin } from "./modules/orders.ts";
@@ -99,6 +100,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(schedulingPlugin, { db });
   await app.register(timePlugin, { db });
   await app.register(reportsPlugin, { db });
+  await app.register(itsmPlugin, { db, model });
   await app.register(odataPlugin, { db, model });
   await app.register(importPlugin, { db, model });
   await app.register(communicationPlugin, { db, config, model });

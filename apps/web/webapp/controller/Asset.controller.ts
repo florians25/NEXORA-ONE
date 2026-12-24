@@ -12,9 +12,11 @@ import type Event from "sap/ui/base/Event";
 import type Context from "sap/ui/model/odata/v4/Context";
 import type { ODataContextBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataContextBinding";
 import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
+import itsmFormatter from "../model/itsmFormatter";
 import { request } from "../service/Api";
 import type { MapEdge, MapNode } from "../control/ServiceMap";
 import AssetBase, { emptyAsset } from "./AssetBase";
+import { itsmRows } from "../service/itsmTools";
 
 interface RawNode { id: string; name: string; type: string; status: string; depth: number }
 
@@ -22,12 +24,14 @@ interface RawNode { id: string; name: string; type: string; status: string; dept
  * @namespace nexora.web.controller
  */
 export default class Asset extends AssetBase {
+	itm = itsmFormatter;
 	private assetId: string;
 
 	onInit() {
 		this.setJson("ui", { found: true });
 		this.setJson("ci", emptyAsset());
 		this.setJson("impact", { value: [] });
+		this.setJson("itsm", { rows: [] });
 		this.setJson("map", { nodes: [], edges: [], rows: [], show: "map" });
 		this.setJson("relation", { Kind: "depends_on", TargetID: "", targets: [] });
 		const sections = this.addPermittedSections();
@@ -44,6 +48,7 @@ export default class Asset extends AssetBase {
 		const load = async (name: string) => await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection;
 		if (this.may("ci.internal")) page.insertSection(await load("AssetInternal"), 1);
 		if (this.may("ticket.read")) page.addSection(await load("AssetTickets"));
+		if (this.may("ci.internal")) page.addSection(await load("AssetItsm"));
 	}
 	private context() { return this.getView()!.getBindingContext() as Context; }
 
@@ -65,6 +70,7 @@ export default class Asset extends AssetBase {
 			}
 		});
 		void this.loadImpact();
+		if (this.may("ci.internal")) void this.loadItsm();
 	}
 	private async loadMap() {
 		const id = this.assetId;
@@ -90,6 +96,20 @@ export default class Asset extends AssetBase {
 		} catch (e) {
 			if ((e as { status?: number }).status !== 404) this.showError(e);
 		}
+	}
+
+	/** Problems, Changes, Major Incidents, Lizenzen und Meldungen zu diesem Gerät */
+	private async loadItsm() {
+		const id = this.assetId;
+		this.json("itsm").setData({ rows: [] });
+		try {
+			const rows = await itsmRows(this, id);
+			if (id === this.assetId) this.json("itsm").setData({ rows });
+		} catch (e) { if ((e as { status?: number }).status !== 404) this.showError(e); }
+	}
+	onOpenProcess(event: ListItemBase$PressEvent) {
+		const { route, id } = event.getSource().getBindingContext("itsm")!.getObject() as { route: string; id: string };
+		if (id) this.router().navTo(route, { id });
 	}
 
 	onNavBack() { this.router().navTo("assets"); }

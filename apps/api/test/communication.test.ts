@@ -178,7 +178,7 @@ describe("Benachrichtigungen", () => {
     expect(await notes(tech, t.ID)).toEqual([]);
     expect(await notes(nord, t.ID)).toHaveLength(1);
     await tech.call("PUT", "/api/v1/me/notification-preferences/ticket_created", { app: true, email: true });
-    expect((await mara.get("/api/v1/me/notification-preferences")).body.value.map((e: { event: string }) => e.event)).toEqual(["ticket_created", "ticket_reply", "ticket_status", "ticket_file"]);
+    expect((await mara.get("/api/v1/me/notification-preferences")).body.value.map((e: { event: string }) => e.event)).toEqual(["ticket_created", "ticket_reply", "ticket_status", "ticket_file", "itsm_status"]);
     expect((await mara.call("PUT", "/api/v1/me/notification-preferences/sla_escalation", { app: true, email: true })).status).toBe(404);
   });
 

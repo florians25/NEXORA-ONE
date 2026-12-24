@@ -16,6 +16,8 @@
 					<Button id="bulkAssign" text="{i18n>tk.assign}" press=".onBulk" app:kind="assign" visible="{= ${filter>/selected} > 0 }"/>
 					<Button id="bulkCategory" text="{i18n>tk.setCategory}" press=".onBulk" app:kind="category" visible="{= ${filter>/selected} > 0 }"/>
 					<Button id="bulkPriority" text="{i18n>tk.setPriority}" press=".onBulk" app:kind="priority" visible="{= ${filter>/selected} > 0 }"/>
+					<Button id="bulkQueue" text="{i18n>itm.setQueue}" press=".onBulk" app:kind="queue" visible="{= ${filter>/selected} > 0 }"/>
+					<Button id="bulkTag" text="{i18n>itm.setTag}" press=".onBulk" app:kind="tag" visible="{= ${filter>/selected} > 0 }"/>
 					<ToolbarSpacer/>
 					<core:InvisibleText id="modeLabel" text="{i18n>tk.mode}"/>
 					<SegmentedButton id="mode" ariaLabelledBy="modeLabel" selectedKey="{filter>/mode}" selectionChange=".onMode">
