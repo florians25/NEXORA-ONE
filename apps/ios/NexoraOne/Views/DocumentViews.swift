@@ -124,7 +124,7 @@ private struct SignaturePad: View {
     }
 }
 
-private enum SignatureImage {
+enum SignatureImage {
     static func path(_ strokes: [[CGPoint]]) -> Path {
         var path = Path()
         for stroke in strokes {
