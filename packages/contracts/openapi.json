@@ -8589,6 +8589,2458 @@
         }
       }
     },
+    "/api/v1/workflows/catalog": {
+      "get": {
+        "summary": "Feste Kataloge: Datensatzarten, Felder, Ereignisse, Aktionen, Vorlagen und Auswahllisten",
+        "tags": [
+          "workflow"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflows": {
+      "get": {
+        "summary": "Abläufe mit Kennzahlen der letzten 30 Tage",
+        "tags": [
+          "workflow"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Ablauf anlegen, leer oder aus einer Vorlage",
+        "tags": [
+          "workflow"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "template": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "definition": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "object",
+                      "trigger",
+                      "condition",
+                      "steps"
+                    ],
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "enum": [
+                          "ticket",
+                          "order",
+                          "contract",
+                          "quote",
+                          "purchase_order",
+                          "supplier_invoice",
+                          "asset",
+                          "partner"
+                        ]
+                      },
+                      "trigger": {
+                        "type": "object",
+                        "required": [
+                          "kind"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "condition": {
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "steps": {
+                        "type": "array",
+                        "maxItems": 60,
+                        "items": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{id}": {
+      "get": {
+        "summary": "Ablauf mit Arbeitsstand, Prüfung und Fassungen",
+        "tags": [
+          "workflow"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Arbeitsstand speichern; die veröffentlichte Fassung bleibt unverändert. Verlangt If-Match",
+        "tags": [
+          "workflow"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "definition"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "definition": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "object",
+                      "trigger",
+                      "condition",
+                      "steps"
+                    ],
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "enum": [
+                          "ticket",
+                          "order",
+                          "contract",
+                          "quote",
+                          "purchase_order",
+                          "supplier_invoice",
+                          "asset",
+                          "partner"
+                        ]
+                      },
+                      "trigger": {
+                        "type": "object",
+                        "required": [
+                          "kind"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "condition": {
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "steps": {
+                        "type": "array",
+                        "maxItems": 60,
+                        "items": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{id}/publish": {
+      "post": {
+        "summary": "Arbeitsstand als neue, unveränderliche Fassung veröffentlichen und einschalten. Verlangt If-Match",
+        "tags": [
+          "workflow"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{id}/state": {
+      "post": {
+        "summary": "Ein- oder ausschalten oder archivieren. Laufende Ausführungen gehen weiter. Verlangt If-Match",
+        "tags": [
+          "workflow"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "archived": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{id}/simulate": {
+      "post": {
+        "summary": "Testlauf an einem echten Datensatz ohne Wirkung",
+        "tags": [
+          "workflow"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "recordId"
+                ],
+                "properties": {
+                  "recordId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "definition": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "object",
+                      "trigger",
+                      "condition",
+                      "steps"
+                    ],
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "enum": [
+                          "ticket",
+                          "order",
+                          "contract",
+                          "quote",
+                          "purchase_order",
+                          "supplier_invoice",
+                          "asset",
+                          "partner"
+                        ]
+                      },
+                      "trigger": {
+                        "type": "object",
+                        "required": [
+                          "kind"
+                        ],
+                        "properties": {
+                          "kind": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "condition": {
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "steps": {
+                        "type": "array",
+                        "maxItems": 60,
+                        "items": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  },
+                  "approvals": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/records": {
+      "get": {
+        "summary": "Datensätze für den Testlauf suchen",
+        "tags": [
+          "workflow"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ticket",
+                "order",
+                "contract",
+                "quote",
+                "purchase_order",
+                "supplier_invoice",
+                "asset",
+                "partner"
+              ]
+            },
+            "in": "query",
+            "name": "object",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/for/{object}/{id}": {
+      "get": {
+        "summary": "Von Hand startbare Abläufe und letzte Ausführungen eines Datensatzes",
+        "tags": [
+          "workflow"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ticket",
+                "order",
+                "contract",
+                "quote",
+                "purchase_order",
+                "supplier_invoice",
+                "asset",
+                "partner"
+              ]
+            },
+            "in": "path",
+            "name": "object",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflows/{id}/start": {
+      "post": {
+        "summary": "Ablauf von Hand starten; es gelten die Rechte beider Personen. Eine Wiederholung mit derselben Vorgangskennung startet nichts doppelt",
+        "tags": [
+          "workflow"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "object",
+                  "recordId",
+                  "operationId"
+                ],
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "enum": [
+                      "ticket",
+                      "order",
+                      "contract",
+                      "quote",
+                      "purchase_order",
+                      "supplier_invoice",
+                      "asset",
+                      "partner"
+                    ]
+                  },
+                  "recordId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflow-runs": {
+      "get": {
+        "summary": "Ausführungen, neueste zuerst",
+        "tags": [
+          "workflow"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "running",
+                "waiting",
+                "done",
+                "failed",
+                "cancelled",
+                "skipped"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "workflow",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "search",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "offset",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflow-runs/{id}": {
+      "get": {
+        "summary": "Ausführung mit vollständigem Schrittprotokoll",
+        "tags": [
+          "workflow"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflow-runs/{id}/retry": {
+      "post": {
+        "summary": "Fehlgeschlagenen Schritt erneut versuchen",
+        "tags": [
+          "workflow"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflow-runs/{id}/cancel": {
+      "post": {
+        "summary": "Ausführung abbrechen; bereits Erledigtes bleibt bestehen",
+        "tags": [
+          "workflow"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflow-endpoints": {
+      "get": {
+        "summary": "Webhook-Ziele mit letzter Zustellung",
+        "tags": [
+          "workflow"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Webhook-Ziel anlegen; liefert das Geheimnis einmalig",
+        "tags": [
+          "workflow"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "url"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1
+                  },
+                  "url": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "minLength": 1
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflow-endpoints/{id}": {
+      "put": {
+        "summary": "Webhook-Ziel ändern. Verlangt If-Match",
+        "tags": [
+          "workflow"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "url"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1
+                  },
+                  "url": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "minLength": 1
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflow-endpoints/{id}/secret": {
+      "post": {
+        "summary": "Geheimnis erneuern; das alte gilt sofort nicht mehr. Verlangt If-Match",
+        "tags": [
+          "workflow"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/workflow-endpoints/{id}/test": {
+      "post": {
+        "summary": "Signierte Testnachricht ohne Fachdaten senden",
+        "tags": [
+          "workflow"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/approvals": {
+      "get": {
+        "summary": "Zentrale Genehmigungen: eigene Aufgaben, eigene Anfragen oder alle",
+        "tags": [
+          "approvals"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mine",
+                "requested",
+                "all"
+              ],
+              "default": "mine"
+            },
+            "in": "query",
+            "name": "view",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "approved",
+                "rejected",
+                "cancelled"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/approvals/{id}": {
+      "get": {
+        "summary": "Anfrage mit Stufen und Entscheidungen",
+        "tags": [
+          "approvals"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/approvals/{id}/decision": {
+      "post": {
+        "summary": "Aktive Stufe genehmigen oder ablehnen. Verlangt If-Match",
+        "tags": [
+          "approvals"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "approved"
+                ],
+                "properties": {
+                  "approved": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/approvals/{id}/cancel": {
+      "post": {
+        "summary": "Offene Anfrage zurückziehen: anfordernde Person oder Verwaltung der Abläufe",
+        "tags": [
+          "approvals"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/approvals/document/{object}/{id}": {
+      "get": {
+        "summary": "Genehmigungsstand eines Belegs",
+        "tags": [
+          "approvals"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "quote",
+                "purchase_order",
+                "supplier_invoice"
+              ]
+            },
+            "in": "path",
+            "name": "object",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Genehmigung eines Belegs anfordern",
+        "tags": [
+          "approvals"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "quote",
+                "purchase_order",
+                "supplier_invoice"
+              ]
+            },
+            "in": "path",
+            "name": "object",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/approval-policies": {
+      "get": {
+        "summary": "Genehmigungsketten mit Stufen",
+        "tags": [
+          "approvals"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Genehmigungskette anlegen",
+        "tags": [
+          "approvals"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "binding",
+                  "stages"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "binding": {
+                    "type": "string",
+                    "enum": [
+                      "document",
+                      "workflow"
+                    ]
+                  },
+                  "object": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "quote",
+                      "purchase_order",
+                      "supplier_invoice",
+                      null
+                    ]
+                  },
+                  "measure": {
+                    "type": "string",
+                    "enum": [
+                      "amount",
+                      "discount"
+                    ]
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "stages": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name",
+                        "approver"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "approver": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "role",
+                            "manager"
+                          ]
+                        },
+                        "userId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "roleId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "minValue": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 16
+                        },
+                        "dueHours": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 8760
+                        },
+                        "escalateUserId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/approval-policies/{id}": {
+      "put": {
+        "summary": "Genehmigungskette ändern. Verlangt If-Match",
+        "tags": [
+          "approvals"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "binding",
+                  "stages"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "binding": {
+                    "type": "string",
+                    "enum": [
+                      "document",
+                      "workflow"
+                    ]
+                  },
+                  "object": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "quote",
+                      "purchase_order",
+                      "supplier_invoice",
+                      null
+                    ]
+                  },
+                  "measure": {
+                    "type": "string",
+                    "enum": [
+                      "amount",
+                      "discount"
+                    ]
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "stages": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "name",
+                        "approver"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 100
+                        },
+                        "approver": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "role",
+                            "manager"
+                          ]
+                        },
+                        "userId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "roleId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "minValue": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 16
+                        },
+                        "dueHours": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 8760
+                        },
+                        "escalateUserId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/approval-delegates": {
+      "get": {
+        "summary": "Eigene Vertretungen; mit Verwaltungsrecht alle. Dazu die vorgesetzten Stellen",
+        "tags": [
+          "approvals"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Vertretung eintragen: für sich selbst, mit Verwaltungsrecht auch für andere",
+        "tags": [
+          "approvals"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "delegateId",
+                  "fromDay",
+                  "toDay"
+                ],
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "delegateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "fromDay": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "toDay": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/approval-delegates/{id}": {
+      "delete": {
+        "summary": "Vertretung beenden",
+        "tags": [
+          "approvals"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/staff-managers/{id}": {
+      "put": {
+        "summary": "Vorgesetzte Stelle einer Person setzen oder entfernen. Verlangt If-Match",
+        "tags": [
+          "approvals"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "managerId"
+                ],
+                "properties": {
+                  "managerId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/custom-fields": {
+      "get": {
+        "summary": "Eigene Felder mit Nutzung",
+        "tags": [
+          "customizing"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ticket",
+                "partner",
+                "asset",
+                "order",
+                "item",
+                "contract"
+              ]
+            },
+            "in": "query",
+            "name": "object",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Eigenes Feld anlegen",
+        "tags": [
+          "customizing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "object",
+                  "key",
+                  "type",
+                  "labelDe"
+                ],
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "enum": [
+                      "ticket",
+                      "partner",
+                      "asset",
+                      "order",
+                      "item",
+                      "contract"
+                    ]
+                  },
+                  "key": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "area",
+                      "number",
+                      "boolean",
+                      "date",
+                      "select"
+                    ]
+                  },
+                  "labelDe": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "labelEn": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "help": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "options": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 100
+                    }
+                  },
+                  "format": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "email",
+                      "url",
+                      "phone",
+                      "digits",
+                      null
+                    ]
+                  },
+                  "minValue": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 19
+                  },
+                  "maxValue": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 19
+                  },
+                  "maxLength": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 2000
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9999
+                  },
+                  "customerVisible": {
+                    "type": "boolean"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/custom-fields/{id}/versions": {
+      "get": {
+        "summary": "Frühere Definitionen eines Feldes",
+        "tags": [
+          "customizing"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/custom-fields/{id}": {
+      "put": {
+        "summary": "Eigenes Feld ändern; Art, Schlüssel und Typ stehen fest. Verlangt If-Match",
+        "tags": [
+          "customizing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "object",
+                  "key",
+                  "type",
+                  "labelDe"
+                ],
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "enum": [
+                      "ticket",
+                      "partner",
+                      "asset",
+                      "order",
+                      "item",
+                      "contract"
+                    ]
+                  },
+                  "key": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "area",
+                      "number",
+                      "boolean",
+                      "date",
+                      "select"
+                    ]
+                  },
+                  "labelDe": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "labelEn": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "help": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "options": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 100
+                    }
+                  },
+                  "format": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "email",
+                      "url",
+                      "phone",
+                      "digits",
+                      null
+                    ]
+                  },
+                  "minValue": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 19
+                  },
+                  "maxValue": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 19
+                  },
+                  "maxLength": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 2000
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9999
+                  },
+                  "customerVisible": {
+                    "type": "boolean"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/custom-fields/export": {
+      "get": {
+        "summary": "Definitionen als JSON",
+        "tags": [
+          "customizing"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/custom-fields/import": {
+      "post": {
+        "summary": "Definitionen einspielen; dryRun zeigt nur, was geschähe. Alles oder nichts",
+        "tags": [
+          "customizing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "format",
+                  "version",
+                  "fields"
+                ],
+                "properties": {
+                  "dryRun": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "nexora-custom-fields"
+                    ]
+                  },
+                  "version": {
+                    "type": "integer",
+                    "enum": [
+                      1
+                    ]
+                  },
+                  "fields": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 300,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "object",
+                        "key",
+                        "type",
+                        "labelDe"
+                      ],
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "enum": [
+                            "ticket",
+                            "partner",
+                            "asset",
+                            "order",
+                            "item",
+                            "contract"
+                          ]
+                        },
+                        "key": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "text",
+                            "area",
+                            "number",
+                            "boolean",
+                            "date",
+                            "select"
+                          ]
+                        },
+                        "labelDe": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "labelEn": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "help": {
+                          "type": "string",
+                          "maxLength": 300
+                        },
+                        "required": {
+                          "type": "boolean"
+                        },
+                        "options": {
+                          "type": "array",
+                          "maxItems": 100,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        },
+                        "format": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "email",
+                            "url",
+                            "phone",
+                            "digits",
+                            null
+                          ]
+                        },
+                        "minValue": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 19
+                        },
+                        "maxValue": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 19
+                        },
+                        "maxLength": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 2000
+                        },
+                        "position": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9999
+                        },
+                        "customerVisible": {
+                          "type": "boolean"
+                        },
+                        "active": {
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/custom-values/{object}/{id}": {
+      "get": {
+        "summary": "Eigene Felder eines Datensatzes; Kunden sehen nur freigegebene",
+        "tags": [
+          "customizing"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ticket",
+                "partner",
+                "asset",
+                "order",
+                "item",
+                "contract"
+              ]
+            },
+            "in": "path",
+            "name": "object",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Eigene Felder eines Datensatzes speichern. Verlangt If-Match",
+        "tags": [
+          "customizing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "values"
+                ],
+                "properties": {
+                  "values": {
+                    "type": "object",
+                    "maxProperties": 300,
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ticket",
+                "partner",
+                "asset",
+                "order",
+                "item",
+                "contract"
+              ]
+            },
+            "in": "path",
+            "name": "object",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/custom-filters/{object}": {
+      "get": {
+        "summary": "Filterbare eigene Felder einer Liste",
+        "tags": [
+          "customizing"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ticket",
+                "partner",
+                "asset",
+                "order",
+                "item",
+                "contract"
+              ]
+            },
+            "in": "path",
+            "name": "object",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/number-ranges": {
+      "get": {
+        "summary": "Nummernkreise mit nächster Nummer",
+        "tags": [
+          "customizing"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/number-ranges/{object}": {
+      "put": {
+        "summary": "Präfix ändern oder nächste Nummer erhöhen. Verlangt If-Match",
+        "tags": [
+          "customizing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "prefix",
+                  "nextValue"
+                ],
+                "properties": {
+                  "prefix": {
+                    "type": "string",
+                    "maxLength": 10,
+                    "pattern": "^[A-Za-z0-9ÄÖÜäöüß/_-]*$"
+                  },
+                  "nextValue": {
+                    "type": "string",
+                    "pattern": "^[1-9]\\d{0,14}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "in": "path",
+            "name": "object",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/ai/status": {
+      "get": {
+        "summary": "Ist die KI-Hilfe eingeschaltet, und wohin gehen Daten?",
+        "tags": [
+          "assistant"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/ai/tickets/{id}/preview": {
+      "post": {
+        "summary": "Zeigt genau, was gesendet würde. Sendet nichts",
+        "tags": [
+          "assistant"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "summary",
+                      "classify",
+                      "reply",
+                      "knowledge"
+                    ]
+                  },
+                  "language": {
+                    "type": "string",
+                    "enum": [
+                      "de",
+                      "en"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/ai/tickets/{id}/run": {
+      "post": {
+        "summary": "Sendet die geprüfte Vorschau. Das Ergebnis ist ein Entwurf und ändert nichts",
+        "tags": [
+          "assistant"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "language",
+                  "digest"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "summary",
+                      "classify",
+                      "reply",
+                      "knowledge"
+                    ]
+                  },
+                  "language": {
+                    "type": "string",
+                    "enum": [
+                      "de",
+                      "en"
+                    ]
+                  },
+                  "digest": {
+                    "type": "string",
+                    "maxLength": 64
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/ai/requests/{id}/used": {
+      "post": {
+        "summary": "Hält fest, ob ein Mensch den eigenen Entwurf übernommen hat",
+        "tags": [
+          "assistant"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "used"
+                ],
+                "properties": {
+                  "used": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/ai/settings": {
+      "get": {
+        "summary": "Einstellungen der KI-Hilfe; der Schlüssel wird nie ausgeliefert",
+        "tags": [
+          "assistant"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "KI-Hilfe einrichten; nur Inhaber. Verlangt If-Match",
+        "tags": [
+          "assistant"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "enabled",
+                  "provider",
+                  "baseUrl",
+                  "model",
+                  "redactEmail",
+                  "redactPhone",
+                  "redactIban",
+                  "includeInternal",
+                  "monthlyRequests"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "claude",
+                      "compatible"
+                    ]
+                  },
+                  "baseUrl": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "model": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "apiKey": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 500
+                  },
+                  "accept": {
+                    "type": "boolean"
+                  },
+                  "redactEmail": {
+                    "type": "boolean"
+                  },
+                  "redactPhone": {
+                    "type": "boolean"
+                  },
+                  "redactIban": {
+                    "type": "boolean"
+                  },
+                  "includeInternal": {
+                    "type": "boolean"
+                  },
+                  "monthlyRequests": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/ai/requests": {
+      "get": {
+        "summary": "Protokoll: was wann von wem wohin ging, höchstens 90 Tage",
+        "tags": [
+          "assistant"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/finance/settings": {
       "get": {
         "summary": "Finanzeinstellungen mit Steuerzeiträumen, Freigaben, Regeln und Quellen",
@@ -18680,7 +21132,9 @@
                 "customer_order",
                 "account_link",
                 "invoice_sent",
-                "dunning_notice"
+                "dunning_notice",
+                "staff_workflow",
+                "customer_workflow"
               ]
             },
             "in": "path",
@@ -18730,7 +21184,9 @@
                 "customer_order",
                 "account_link",
                 "invoice_sent",
-                "dunning_notice"
+                "dunning_notice",
+                "staff_workflow",
+                "customer_workflow"
               ]
             },
             "in": "path",
@@ -18807,7 +21263,9 @@
                 "customer_order",
                 "account_link",
                 "invoice_sent",
-                "dunning_notice"
+                "dunning_notice",
+                "staff_workflow",
+                "customer_workflow"
               ]
             },
             "in": "path",
@@ -19050,7 +21508,10 @@
                 "itsm_status",
                 "sales_decision",
                 "sales_followup",
-                "contract_alert"
+                "contract_alert",
+                "workflow_notice",
+                "workflow_approval",
+                "workflow_failed"
               ]
             },
             "in": "query",
@@ -19173,7 +21634,10 @@
                 "itsm_status",
                 "sales_decision",
                 "sales_followup",
-                "contract_alert"
+                "contract_alert",
+                "workflow_notice",
+                "workflow_approval",
+                "workflow_failed"
               ]
             },
             "in": "path",

@@ -6,6 +6,7 @@ import { MAIL_TEMPLATES, REPLY_MARKER, renderTemplate, singleLine, type MailLang
 import type { Config } from "../../config.ts";
 import { decrypt, encrypt, safeEqual } from "../../crypto.ts";
 import type { Client } from "../../db.ts";
+import { isPrivateAddress } from "../../outbound.ts";
 import { enqueue, PermanentError, systemPrincipal, type Job, type JobContext } from "./jobs.ts";
 
 export type MailMode = "off" | "record" | "redirect" | "live";
@@ -56,14 +57,6 @@ export function readToken(text: string, tenantId: string, config: Config): strin
 }
 
 // ── Verbindungen ──
-const PRIVATE = new net.BlockList();
-for (const [address, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3]] as const)
-  PRIVATE.addSubnet(address, bits, "ipv4");
-for (const [address, bits] of [["::", 128], ["::1", 128], ["64:ff9b::", 96], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]] as const) PRIVATE.addSubnet(address, bits, "ipv6");
-const isPrivate = (address: string) => {
-  const mapped = /^::ffff:([\d.]+)$/i.exec(address)?.[1];
-  return mapped ? PRIVATE.check(mapped, "ipv4") : PRIVATE.check(address, net.isIPv6(address) ? "ipv6" : "ipv4");
-};
 const PORTS = { smtp: [25, 465, 587, 2525], imap: [143, 993] };
 
 /**
@@ -78,7 +71,7 @@ export async function connection(kind: "smtp" | "imap", s: MailSettings, config:
   if (!config.mailPrivateHosts) {
     if (security === "none") throw new PermanentError("Unverschlüsselte Verbindungen sind gesperrt");
     if (!PORTS[kind].includes(port)) throw new PermanentError(`Port ${port} ist gesperrt`);
-    if (addresses.some((a) => isPrivate(a.address))) throw new PermanentError("Der Mailserver liegt in einem gesperrten Netz");
+    if (addresses.some((a) => isPrivateAddress(a.address))) throw new PermanentError("Der Mailserver liegt in einem gesperrten Netz");
   }
   return {
     host: addresses[0]!.address, port, security, secure: security === "tls", ...(net.isIP(host) ? {} : { servername: host }),

@@ -21,6 +21,9 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "sales_decision", external: false, app: true, email: false, mailable: false },
   { key: "sales_followup", external: false, app: true, email: false, mailable: false },
   { key: "contract_alert", external: false, app: true, email: false, mailable: false },
+  { key: "workflow_notice", external: false, app: true, email: true, mailable: true },
+  { key: "workflow_approval", external: false, app: true, email: true, mailable: true },
+  { key: "workflow_failed", external: false, app: true, email: false, mailable: false },
 ];
 
 export const ESCALATION_RECIPIENTS = ["assignee", "team", "owner"] as const;
@@ -111,6 +114,16 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "dunning_notice", audience: "customer", placeholders: DOCUMENT.filter((n) => n !== "document.date"),
     de: { subject: "{{document.type}} von {{company.name}}", body: "Guten Tag {{recipient.name}},\n\nzu Ihren offenen Rechnungen erhalten Sie anbei unser Schreiben „{{document.type}}“.\n\nOffen: {{document.total}}\nBitte zahlen Sie bis: {{document.due}}\n\n{{company.name}}" },
     en: { subject: "Payment reminder from {{company.name}}", body: "Hello {{recipient.name}},\n\nplease find attached our letter regarding your open invoices ({{document.type}}).\n\nOpen: {{document.total}}\nPlease pay by: {{document.due}}\n\n{{company.name}}" },
+  },
+  {
+    key: "staff_workflow", audience: "staff", placeholders: ["recipient.name", "company.name", "message.subject", "message.text", "record.number", "record.url"],
+    de: { subject: "{{message.subject}}", body: "Guten Tag {{recipient.name}},\n\n{{message.text}}\n\n{{record.number}}: {{record.url}}\n\n{{company.name}}" },
+    en: { subject: "{{message.subject}}", body: "Hello {{recipient.name}},\n\n{{message.text}}\n\n{{record.number}}: {{record.url}}\n\n{{company.name}}" },
+  },
+  {
+    key: "customer_workflow", audience: "customer", placeholders: ["recipient.name", "company.name", "message.subject", "message.text", "record.number"],
+    de: { subject: "{{message.subject}}", body: "Guten Tag {{recipient.name}},\n\n{{message.text}}\n\n{{company.name}}" },
+    en: { subject: "{{message.subject}}", body: "Hello {{recipient.name}},\n\n{{message.text}}\n\n{{company.name}}" },
   },
 ];
 

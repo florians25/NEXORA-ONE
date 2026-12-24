@@ -44,6 +44,7 @@ export const serviceDesk: Model = {
       ParentID: prop("parent_id", "Edm.Guid", { nullable: true, ...computed, ...internal }),
       DuplicateOfID: prop("duplicate_of", "Edm.Guid", { nullable: true, ...computed, ...internal }),
       Tags: text("tags", 2000, { ...computed, ...internal }),
+      CustomValues: text("custom_values", 100_000, { ...computed, ...internal }),
       ReopenCount: prop("reopen_count", "Edm.Int32", { ...computed, ...internal }),
       HandoffCount: prop("handoff_count", "Edm.Int32", { ...computed, ...internal }),
       ResponseMet: prop("response_met", "Edm.Boolean", { nullable: true, ...computed, ...internal }),

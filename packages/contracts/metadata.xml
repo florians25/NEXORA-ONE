@@ -128,6 +128,7 @@
         <Property Name="ParentID" Type="Edm.Guid"/>
         <Property Name="DuplicateOfID" Type="Edm.Guid"/>
         <Property Name="Tags" Type="Edm.String" Nullable="false" MaxLength="2000"/>
+        <Property Name="CustomValues" Type="Edm.String" Nullable="false" MaxLength="100000"/>
         <Property Name="ReopenCount" Type="Edm.Int32" Nullable="false"/>
         <Property Name="HandoffCount" Type="Edm.Int32" Nullable="false"/>
         <Property Name="ResponseMet" Type="Edm.Boolean"/>
@@ -1672,6 +1673,7 @@
       <Annotations Target="nexora.Ticket/ParentID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/DuplicateOfID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/Tags"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Ticket/CustomValues"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/ReopenCount"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/HandoffCount"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/ResponseMet"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

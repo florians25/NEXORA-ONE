@@ -4,8 +4,8 @@ import type { Client } from "../../db.ts";
 import type { Job, JobContext } from "./jobs.ts";
 import { loadSettings, queueMail, type MailSettings } from "./mail.ts";
 
-interface Person { userId: string | null; email: string; name: string; language: MailLanguage | null }
-interface Ticket {
+export interface Person { userId: string | null; email: string; name: string; language: MailLanguage | null }
+export interface Ticket {
   id: string; tenant_id: string; partner_id: string; number: string; title: string; description: string; status: string; wait_reason: string | null; priority: number; resolution: string;
   assignee_id: string | null; contact_id: string | null; created_by: string | null; partner_name: string; company: string; time_zone: string;
 }
@@ -22,7 +22,7 @@ const pick = (pair: [string, string] | undefined, language: MailLanguage, fallba
 
 const PEOPLE = `SELECT u.id AS "userId", u.email, u.display_name AS name, u.language FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.tenant_id = current_tenant() AND m.active`;
 
-async function loadTicket(c: Client, id: string): Promise<Ticket> {
+export async function loadTicket(c: Client, id: string): Promise<Ticket> {
   return (await c.query(
     `SELECT t.*, b.name AS partner_name, n.name AS company, n.time_zone FROM task t JOIN business_partner b ON b.id = t.partner_id JOIN tenant n ON n.id = t.tenant_id WHERE t.id = $1`, [id])).rows[0];
 }
@@ -39,7 +39,7 @@ async function user(c: Client, id: string | null): Promise<Person[]> {
 const responsible = async (c: Client, t: Ticket) => { const own = await user(c, t.assignee_id); return own.length ? own : team(c); };
 
 /** Kundenseite: Ansprechpartner des Tickets, Ersteller und alle Kundenbenutzer, die dort öffentlich geschrieben haben. */
-async function customers(c: Client, t: Ticket): Promise<Person[]> {
+export async function customers(c: Client, t: Ticket): Promise<Person[]> {
   const users: Person[] = (await c.query(
     `${PEOPLE} AND m.partner_id = $1 AND (u.id = $2 OR EXISTS (SELECT 1 FROM task_message x WHERE x.task_id = $3 AND x.author_id = u.id AND x.visibility = 'public'))`,
     [t.partner_id, t.created_by, t.id])).rows;

@@ -262,6 +262,49 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   CONSUMER_TERM: ["Die Erstlaufzeit übersteigt zwei Jahre (§ 309 Nr. 9 BGB).", "The initial term exceeds two years (section 309 no. 9 BGB)."],
   CONSUMER_RENEWAL: ["Eine feste Verlängerung wird nicht angewandt; der Vertrag läuft unbefristet mit höchstens einem Monat Frist weiter (§ 309 Nr. 9 BGB).", "A fixed renewal is not applied; the contract continues indefinitely with at most one month's notice (section 309 no. 9 BGB)."],
   CONSUMER_NOTICE: ["Die Kündigungsfrist übersteigt einen Monat; angewandt wird ein Monat (§ 309 Nr. 9 BGB).", "The notice period exceeds one month; one month is applied (section 309 no. 9 BGB)."],
+  // Abläufe, Genehmigungsketten, eigene Felder, KI-Hilfe
+  APPROVAL_REQUIRED: ["Für diesen Beleg gilt eine Genehmigungskette. Bitte zuerst die Genehmigung einholen.", "An approval chain applies to this document. Please obtain the approval first."],
+  APPROVAL_NOT_ENTITLED: ["Sie dürfen hier nicht entscheiden: Es ist nicht Ihre Stufe, Sie haben angefordert oder bereits entschieden.", "You cannot decide here: this is not your stage, you made the request or have already decided."],
+  APPROVAL_NO_APPROVER: ["Für mindestens eine Stufe gibt es keine berechtigte Person. Bitte die Genehmigungskette prüfen.", "At least one stage has no eligible person. Please check the approval chain."],
+  APPROVAL_CHANGED: ["Beleg oder Anfrage haben sich geändert. Bitte neu laden und gegebenenfalls neu anfordern.", "The document or request has changed. Please reload and request again if needed."],
+  APPROVAL_NOT_NEEDED: ["Für diesen Beleg ist keine Genehmigung nötig oder sie liegt bereits vor.", "This document needs no approval or has already been approved."],
+  CUSTOM_FIELD_FIXED: ["Datensatzart, Schlüssel und Typ eines Feldes stehen fest. Bitte ein neues Feld anlegen.", "Record type, key and type of a field are fixed. Please create a new field."],
+  CUSTOM_OPTION_USED: ["Eine entfernte Auswahl wird an Datensätzen noch verwendet.", "A removed option is still used in records."],
+  WORKFLOW_INACTIVE: ["Der Ablauf ist nicht veröffentlicht oder ausgeschaltet.", "The workflow is not published or switched off."],
+  WORKFLOW_NOT_MATCHING: ["Die Bedingung des Ablaufs trifft auf diesen Datensatz nicht zu.", "The workflow condition does not match this record."],
+  OUTBOUND_URL: ["Bitte eine öffentliche https-Adresse ohne Zugangsdaten angeben.", "Please enter a public https address without credentials."],
+  OUTBOUND_FAILED: ["Die Gegenstelle war nicht erreichbar oder hat abgelehnt.", "The remote service was unreachable or refused the request."],
+  NUMBER_RANGE_LOWER: ["Die nächste Nummer darf nur steigen und muss im Bereich bleiben.", "The next number can only increase and must stay within the range."],
+  NUMBER_RANGE_LOCKED: ["Dieser Nummernkreis gehört zum Rechnungswesen und ist hier nicht änderbar.", "This number range belongs to accounting and cannot be changed here."],
+  AI_OFF: ["Die KI-Hilfe ist nicht eingeschaltet.", "The AI assistant is not switched on."],
+  AI_CONSENT: ["Bitte bestätigen Sie den Datenschutzhinweis.", "Please confirm the privacy notice."],
+  AI_KEY_MISSING: ["Es ist kein Schlüssel hinterlegt.", "No key is configured."],
+  AI_QUOTA: ["Das monatliche Kontingent ist aufgebraucht.", "The monthly quota has been used up."],
+  AI_PREVIEW_CHANGED: ["Das Ticket hat sich seit der Vorschau geändert. Bitte die Vorschau neu prüfen.", "The ticket has changed since the preview. Please check the preview again."],
+  AI_FAILED: ["Der KI-Dienst hat keine verwertbare Antwort geliefert.", "The AI service did not return a usable answer."],
+  AI_NO_ARTICLES: ["In der Wissensdatenbank wurde nichts Passendes gefunden. Es wurde nichts gesendet.", "Nothing suitable was found in the knowledge base. Nothing was sent."],
+  WF_FIELD_UNKNOWN: ["Dieses Feld gibt es nicht mehr.", "This field no longer exists."],
+  WF_CONDITION_EMPTY: ["Eine Bedingungsgruppe ist leer.", "A condition group is empty."],
+  WF_VALUE_MISSING: ["Der Vergleichswert fehlt.", "The comparison value is missing."],
+  WF_SCHEDULE_CONDITION: ["Ein Zeitplan braucht eine Bedingung, sonst träfe er jeden Datensatz.", "A schedule needs a condition, otherwise it would match every record."],
+  WF_NEVER: ["Die Bedingungen widersprechen sich; der Ablauf würde nie starten.", "The conditions contradict each other; the workflow would never start."],
+  WF_NO_STEPS: ["Der Ablauf hat noch keinen Schritt.", "The workflow has no step yet."],
+  WF_TOO_DEEP: ["Verzweigungen sind zu tief verschachtelt.", "Branches are nested too deeply."],
+  WF_TOO_MANY: ["Der Ablauf ist zu umfangreich.", "The workflow is too large."],
+  WF_UNREACHABLE: ["Dieser Schritt wird nie erreicht.", "This step is never reached."],
+  WF_ACTION_OBJECT: ["Diese Aktion gibt es für die gewählte Datensatzart nicht.", "This action is not available for the chosen record type."],
+  WF_BRANCH_EMPTY: ["Beide Zweige sind leer.", "Both branches are empty."],
+  WF_DEAD_THEN: ["Der Ja-Zweig kann nie eintreten.", "The yes branch can never happen."],
+  WF_DEAD_ELSE: ["Der Nein-Zweig kann nie eintreten.", "The no branch can never happen."],
+  WF_APPROVAL_NO_EFFECT: ["Beide Ergebnisse führen zum selben Weg.", "Both results lead to the same path."],
+  WF_NO_RECIPIENT: ["Es fehlt ein gültiger Empfänger.", "A valid recipient is missing."],
+  WF_RECIPIENT_MAY_BE_EMPTY: ["Ist niemand zuständig, schlägt der Schritt fehl. Bitte zusätzlich eine Person oder Rolle angeben.", "The step fails if nobody is assigned. Please also add a person or role."],
+  WF_NOTHING_TO_DO: ["Bitte mindestens eine Änderung angeben.", "Please enter at least one change."],
+  WF_INTERNAL_FIELD: ["Interne Felder dürfen nicht an Kunden gehen.", "Internal fields must not be sent to customers."],
+  WF_CUSTOMER_TICKET: ["E-Mails an Kunden sind nur bei Tickets möglich.", "Emails to customers are only possible for tickets."],
+  WF_REFERENCE: ["Der Eintrag ist nicht mehr vorhanden oder nicht aktiv.", "The entry no longer exists or is not active."],
+  WF_PERMISSION: ["Dafür fehlt Ihnen das Recht. Ein Ablauf darf nur, was Sie selbst dürfen.", "You lack the permission. A workflow may only do what you may do yourself."],
+  WF_MAIL_OFF: ["Der echte E-Mail-Versand ist nicht eingeschaltet; E-Mails werden nicht zugestellt.", "Live email delivery is not switched on; emails will not be delivered."],
 };
 
 export class AppError extends Error {
@@ -312,6 +355,11 @@ export function toAppError(error: unknown): AppError {
     case "NX142": return new AppError(409, "CHANGE_PLAN_FIXED");
     case "NX143": return new AppError(409, "TICKET_HIERARCHY");
     case "NX144": return new AppError(409, "CHANGE_TEMPLATE_FIXED");
+    case "NX191": return new AppError(409, "APPROVAL_REQUIRED");
+    case "NX192": return new AppError(403, "APPROVAL_NOT_ENTITLED");
+    case "NX193": return new AppError(409, "APPROVAL_NO_APPROVER");
+    case "NX194": return new AppError(409, "CUSTOM_FIELD_FIXED");
+    case "NX195": return new AppError(409, "APPROVAL_CHANGED");
     case "NX002": return new AppError(409, "APPOINTMENT_CONFLICT");
     case "NX003": return new AppError(409, "TIME_OVERLAP");
     case "NX004": return new AppError(409, "TIME_IMMUTABLE");

@@ -8,6 +8,7 @@ import { requirePrincipal } from "../auth.ts";
 import { linkDocuments } from "../erp.ts";
 import { flag, nextNumber } from "../fields.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
+import { requestDocumentApproval } from "../workflow/approvals.ts";
 import {
   actorName, at, batchId, batchSchema, book, day, findSerials, guid, int, invalid, listSet, loadProduct, locationOfKind, money, newSerials, noteSchema, nullableDay, nullableUuid, once, openReservations, percentSchema, priceSchema, qty,
   quantitySchema, releaseReservation, reserveStock, reverseMovement, serialsSchema, str, today, type BatchInput, type Booking, type StockProduct,
@@ -277,7 +278,9 @@ async function inspect(c: Client, p: Principal, itemId: string, b: { passed: boo
 export async function submitPurchaseOrder(c: Client, orderId: string): Promise<string> {
   const { rows } = await c.query(
     `UPDATE purchase_order o SET status = CASE WHEN x.needed THEN 'approval' ELSE 'approved' END, approval_kind = CASE WHEN x.needed THEN NULL ELSE 'none' END
-     FROM (SELECT coalesce(o.net_total >= s.approval_limit, false) AS needed FROM purchase_order o, supply_settings s WHERE o.id = $1) x WHERE o.id = $1 RETURNING o.status`, [orderId]);
+     FROM (SELECT coalesce(o.net_total >= s.approval_limit, false) OR NOT approval_granted('purchase_order', o.id) AS needed FROM purchase_order o, supply_settings s WHERE o.id = $1) x WHERE o.id = $1 RETURNING o.status`, [orderId]);
+  // Eine eingerichtete Genehmigungskette läuft zusätzlich zur Freigabe im Einkauf
+  if (rows[0].status === "approval") await requestDocumentApproval(c, "purchase_order", orderId, (await c.query("SELECT current_actor() AS id")).rows[0].id);
   return rows[0].status;
 }
 /** Hält die Bestellung als bestellt fest und schreibt das PDF fest. */

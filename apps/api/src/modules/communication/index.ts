@@ -17,6 +17,7 @@ import { itsmJobs } from "../itsm/jobs.ts";
 import { assertVersion, notificationRoutes, settingsRoutes } from "./settings.ts";
 import { Stores } from "./storage.ts";
 import { scanInvoiceFile } from "../supply/invoices.ts";
+import { workflowJobs } from "../workflow/engine.ts";
 import { onQuoteDecision, onSalesDue } from "../sales/reminders.ts";
 
 export const storageOf = (config: Config): StorageConfig => config.storage ?? { directory: resolve("data/attachments"), maxBytes: 25 * 1024 * 1024 };
@@ -31,7 +32,7 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
     "sales.due": { tx: onSalesDue }, "sales.decision": { tx: onQuoteDecision },
     "contract.billing": billingJob, "contract.watch": { tx: watchContracts },
     "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile }, ...financeHandlers,
-    "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs,
+    "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...workflowJobs(model),
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);
 }

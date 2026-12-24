@@ -22,6 +22,10 @@ export interface Config {
   worker?: boolean;
   /** Mailserver in privaten Netzen und unverschlüsselte Verbindungen zulassen */
   mailPrivateHosts?: boolean;
+  /** Ziele für Webhooks und KI im eigenen Netz als "host:port"; nur der Betreiber trägt sie ein */
+  outboundPrivateHosts?: Set<string>;
+  /** Abweichende Adresse der Claude-API, z. B. ein eigenes Gateway */
+  claudeUrl?: string | undefined;
   storage?: StorageConfig;
   /** Prüfwerkzeuge für E-Rechnungen (infra/einvoice/fetch-validators.sh); ohne Eintrag bleibt jeder Beleg "nicht offiziell geprüft" */
   einvoiceTools?: { directory: string; java: string } | undefined;
@@ -60,6 +64,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     logLevel: env.LOG_LEVEL ?? "info",
     worker: env.WORKER !== "off",
     mailPrivateHosts: env.MAIL_PRIVATE_HOSTS === "true",
+    outboundPrivateHosts: new Set((env.OUTBOUND_PRIVATE_HOSTS ?? "").split(",").map((h) => h.trim()).filter(Boolean)),
+    claudeUrl: env.CLAUDE_API_URL || undefined,
     einvoiceTools: env.EINVOICE_TOOLS_DIR ? { directory: resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR), java: env.EINVOICE_JAVA || "java" } : undefined,
     storage: {
       directory: resolve(REPO_ROOT, env.ATTACHMENT_DIR || "data/attachments"),
