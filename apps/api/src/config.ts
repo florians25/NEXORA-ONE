@@ -37,12 +37,27 @@ export interface StorageConfig {
   clamd?: { host: string; port: number } | undefined;
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const required = (name: string) => {
-    const value = env[name];
-    if (!value) throw new Error(`Umgebungsvariable ${name} fehlt (siehe .env.example)`);
-    return value;
+const requiredFrom = (env: NodeJS.ProcessEnv) => (name: string) => {
+  const value = env[name];
+  if (!value) throw new Error(`Umgebungsvariable ${name} fehlt (siehe .env.example)`);
+  return value;
+};
+
+/** Dateiablage; auch die Demodaten brauchen nur diesen Teil. */
+export function loadStorage(env: NodeJS.ProcessEnv = process.env): StorageConfig {
+  const required = requiredFrom(env);
+  return {
+    directory: resolve(REPO_ROOT, env.ATTACHMENT_DIR || "data/attachments"),
+    maxBytes: Number(env.ATTACHMENT_MAX_MB || 25) * 1024 * 1024,
+    s3: env.S3_ENDPOINT
+      ? { endpoint: new URL(env.S3_ENDPOINT), region: env.S3_REGION || "us-east-1", bucket: required("S3_BUCKET"), accessKey: required("S3_ACCESS_KEY"), secretKey: required("S3_SECRET_KEY") }
+      : undefined,
+    clamd: env.CLAMD_HOST ? { host: env.CLAMD_HOST, port: Number(env.CLAMD_PORT || 3310) } : undefined,
   };
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const required = requiredFrom(env);
   const encryptionKey = Buffer.from(required("APP_ENCRYPTION_KEY"), "base64");
   if (encryptionKey.length !== 32) throw new Error("APP_ENCRYPTION_KEY muss 32 Byte Base64 sein (openssl rand -base64 32)");
   const publicUrl = new URL(required("PUBLIC_URL"));
@@ -61,13 +76,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     worker: env.WORKER !== "off",
     mailPrivateHosts: env.MAIL_PRIVATE_HOSTS === "true",
     einvoiceTools: env.EINVOICE_TOOLS_DIR ? { directory: resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR), java: env.EINVOICE_JAVA || "java" } : undefined,
-    storage: {
-      directory: resolve(REPO_ROOT, env.ATTACHMENT_DIR || "data/attachments"),
-      maxBytes: Number(env.ATTACHMENT_MAX_MB || 25) * 1024 * 1024,
-      s3: env.S3_ENDPOINT
-        ? { endpoint: new URL(env.S3_ENDPOINT), region: env.S3_REGION || "us-east-1", bucket: required("S3_BUCKET"), accessKey: required("S3_ACCESS_KEY"), secretKey: required("S3_SECRET_KEY") }
-        : undefined,
-      clamd: env.CLAMD_HOST ? { host: env.CLAMD_HOST, port: Number(env.CLAMD_PORT || 3310) } : undefined,
-    },
+    storage: loadStorage(env),
   };
 }

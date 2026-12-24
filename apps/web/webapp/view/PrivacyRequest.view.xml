@@ -1,0 +1,40 @@
+<mvc:View controllerName="nexora.web.controller.PrivacyRequest" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form">
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+	<f:DynamicPage id="page" visible="{= ${d>/state} !== 'missing' }">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{path: 'd>/x/kind', formatter: '.df.request'}: {d>/x/personName}" level="H1"/></f:heading>
+			<f:snappedContent><Text text="{d>/x/number}"/></f:snappedContent><f:expandedContent><HBox renderType="Bare" wrap="Wrap" class="nxRow"><Text text="{d>/x/number}"/>
+				<ObjectStatus text="{path: 'd>/x/status', formatter: '.df.requestStatus'}" state="{path: 'd>/x/status', formatter: '.df.requestStatusState'}"/>
+				<ObjectStatus title="{i18n>doc.due}" text="{path: 'd>/x/dueOn', formatter: '.df.day'} {parts: ['d>/x/daysLeft', 'd>/x/status'], formatter: '.df.left'}" state="{parts: ['d>/x/daysLeft', 'd>/x/status'], formatter: '.df.leftState'}"/>
+				<ObjectStatus title="{i18n>doc.identityLabel}" text="{path: 'd>/x/identityStatus', formatter: '.df.identity'}" state="{path: 'd>/x/identityStatus', formatter: '.df.identityState'}"/>
+			</HBox></f:expandedContent>
+			<f:actions><Button id="closeCase" text="{i18n>doc.closeCase}" type="Emphasized" press=".onClose" visible="{= !!${d>/open} }"/><Button text="{i18n>doc.checkIdentity}" press=".onIdentity" visible="{= !!${d>/open} }"/><Button text="{i18n>doc.extend}" press=".onExtend" visible="{= !!${d>/mayExtend} }"/><Button text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/open} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content><VBox renderType="Bare" class="nxStack" busy="{= ${d>/state} === 'loading' }" busyIndicatorDelay="400">
+			<VBox renderType="Bare" class="nxCard"><form:SimpleForm title="{i18n>details}" layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
+				<core:Title text="{i18n>doc.requestTitle}"/>
+				<Label text="{i18n>doc.receivedOn}"/><Text text="{path: 'd>/x/receivedOn', formatter: '.df.day'} ({path: 'd>/x/channel', formatter: '.df.channel'})"/><Label text="{i18n>description}"/><Text text="{path: 'd>/x/description', formatter: '.df.orDash'}" renderWhitespace="true"/>
+				<Label text="{i18n>assignee}"/><Text text="{path: 'd>/x/assigneeName', formatter: '.df.orDash'}"/><Label text="{i18n>doc.extended}" visible="{= !!${d>/x/extendedOn} }"/><Text text="{path: 'd>/x/extendedOn', formatter: '.df.day'}: {d>/x/extensionReason}" visible="{= !!${d>/x/extendedOn} }"/>
+				<Label text="{i18n>doc.answer}" visible="{= !!${d>/x/answer} }"/><Text text="{d>/x/answer}" visible="{= !!${d>/x/answer} }"/>
+				<core:Title text="{i18n>doc.personTitle}"/>
+				<Label text="{i18n>doc.personName}"/><Text text="{d>/x/personName}"/><Label text="{i18n>email}"/><Text text="{path: 'd>/x/email', formatter: '.df.orDash'}"/>
+				<Label text="{i18n>doc.assigned}"/><HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow"><Text text="{path: 'd>/person', formatter: '.df.orDash'}"/><Button text="{i18n>doc.assignPerson}" type="Transparent" press=".onAssign" visible="{= !!${d>/open} }"/><Button text="{i18n>doc.unassign}" type="Transparent" press=".onUnassign" visible="{= !!${d>/open} &amp;&amp; !!${d>/person} }"/></HBox>
+				<Label text="{i18n>doc.identityLabel}"/><Text text="{= ${d>/x/identityMethod} ? ${d>/x/identityMethod} + ' (' + ${d>/x/identityByName} + ')' : '–' }"/>
+			</form:SimpleForm></VBox>
+			<MessageStrip type="Information" showIcon="true" text="{i18n>doc.unknownPerson}" visible="{= !!${d>/unassigned} }"/>
+			<MessageStrip type="Information" showIcon="true" text="{i18n>doc.nothingStored}" visible="{= !!${d>/nothing} }"/>
+			<Table id="lines" autoPopinMode="true" visible="{= ${d>/lines/length} > 0 }" ariaLabelledBy="linesTitle" items="{path: 'd>/lines', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="linesTitle" text="{= ${d>/x/erasedAt} ? ${i18n>doc.erasureResult} : ${i18n>doc.erasurePreview} }" level="H2"/><ToolbarSpacer/><Button id="erase" text="{i18n>doc.erase}" type="Reject" press=".onErase" visible="{= !!${d>/mayErase} }"/></OverflowToolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>doc.data}"/></Column><Column importance="High" hAlign="End" width="6rem"><Text text="{i18n>doc.count}"/></Column><Column importance="High" width="11rem"><Text text="{i18n>doc.treatmentLabel}"/></Column><Column importance="Medium"><Text text="{i18n>doc.whyLabel}"/></Column></columns>
+				<items><ColumnListItem><Text text="{path: 'd>key', formatter: '.df.person'}"/><Text text="{d>count}"/><ObjectStatus text="{path: 'd>treatment', formatter: '.df.treatment'}" state="{path: 'd>treatment', formatter: '.df.treatmentState'}"/><Text text="{parts: ['d>reason', 'd>years', 'd>basis'], formatter: '.df.why'}"/></ColumnListItem></items>
+			</Table>
+			<Table id="personExports" autoPopinMode="true" noDataText="{i18n>doc.noPersonExport}" ariaLabelledBy="personExportsTitle" items="{path: 'd>/x/exports', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="personExportsTitle" text="{i18n>doc.personExport}" level="H2"/><ToolbarSpacer/><Button id="export" text="{i18n>doc.compile}" press=".onExport" visible="{= !!${d>/ready} }"/></OverflowToolbar></headerToolbar>
+				<infoToolbar><Toolbar><Text text="{i18n>doc.personExportHint}"/></Toolbar></infoToolbar>
+				<columns><Column importance="High"><Text text="{i18n>doc.requestedBy}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="Medium"><Text text="{i18n>doc.available}"/></Column><Column importance="High" width="4rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+				<items><ColumnListItem vAlign="Middle"><Text text="{d>createdByName}, {path: 'd>createdAt', formatter: '.df.dateTime'}"/><ObjectStatus text="{path: 'd>status', formatter: '.df.job'}" state="{path: 'd>status', formatter: '.df.jobState'}"/><Text text="{path: 'd>expiresAt', formatter: '.df.dateTime'}"/><Button icon="sap-icon://download" type="Transparent" tooltip="{i18n>doc.download}: {d>fileName}" press=".onDownloadExport" visible="{= ${d>status} === 'ready' }"/></ColumnListItem></items>
+			</Table>
+			<core:Fragment fragmentName="nexora.web.fragment.PrvEvents" type="XML"/>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -57,6 +57,10 @@ const PARENT: Record<string, string> = {
 	ratings: "quality",
 	license: "licenses",
 	expiring: "licenses",
+	document: "documents",
+	docDeletion: "docEvidence",
+	privacyRequest: "privacy",
+	privacyIncident: "privacy",
 	profile: ""
 };
 

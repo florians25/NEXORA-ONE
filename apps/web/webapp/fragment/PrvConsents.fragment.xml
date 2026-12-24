@@ -1,0 +1,9 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<IconTabFilter key="consents" text="{i18n>doc.consents}"><VBox renderType="Bare" class="nxStack docTab">
+		<Table id="consentsTable" autoPopinMode="true" growing="true" growingThreshold="50" noDataText="{i18n>doc.noConsents}" ariaLabelledBy="consentsTitle" items="{path: 'd>/consents', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="consentsTitle" text="{i18n>doc.consents}" level="H2"/><ToolbarSpacer/><Button text="{i18n>doc.newConsent}" press=".onConsent"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>doc.personName}"/></Column><Column importance="High"><Text text="{i18n>doc.f.purpose}"/></Column><Column importance="Low"><Text text="{i18n>doc.wording}"/></Column><Column importance="Medium"><Text text="{i18n>doc.grantedOn}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" width="11rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle"><ObjectIdentifier title="{d>personName}" text="{d>email}"/><VBox><Text text="{d>purpose}"/><Text class="nxMuted" text="{d>partnerName}" visible="{= !!${d>partnerName} }"/></VBox><Text text="{d>wording}" maxLines="3"/><VBox><Text text="{path: 'd>grantedOn', formatter: '.df.day'}, {path: 'd>channel', formatter: '.df.channel'}"/><Text class="nxMuted" text="{d>evidence}"/></VBox><ObjectStatus text="{= ${d>withdrawnOn} ? ${i18n>doc.withdrawn} : ${i18n>doc.active} } {path: 'd>withdrawnOn', formatter: '.ff.dayOrEmpty'}" state="{= ${d>withdrawnOn} ? 'None' : 'Success' }"/><HBox><Button text="{i18n>doc.withdraw}" type="Transparent" press=".onWithdraw" visible="{= !${d>withdrawnOn} }"/></HBox></ColumnListItem></items>
+		</Table>
+	</VBox></IconTabFilter>
+</core:FragmentDefinition>

@@ -166,6 +166,11 @@
           "target": "quote"
         },
         {
+          "name": "documents",
+          "pattern": "documents:?query:",
+          "target": "documents"
+        },
+        {
           "name": "deliveries",
           "pattern": "deliveries",
           "target": "deliveries"
@@ -312,6 +317,12 @@
         "quote": {
           "id": "quote",
           "name": "Quote",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "documents": {
+          "id": "documents",
+          "name": "Documents",
           "parent": "main",
           "controlId": "pages"
         },

@@ -16,6 +16,7 @@ import { berlinDay } from "../service/dates";
 import ContractBase, { decimal, etag, fromMinutes, input, NONE, O, R, toMinutes, read, type List } from "./ContractBase";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { openRecord, type Field } from "./RecordDialog";
+import { addDocumentSection, loadDocumentSection } from "../service/documents";
 
 const REVERSIBLE = ["opening", "payment", "refund", "correction", "expiry", "settlement"];
 const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
@@ -38,12 +39,14 @@ export default class Contract extends ContractBase {
 			await this.sections;
 			void this.load();
 			void this.run(() => loadDocumentFlow(this, "contract", id));
+			void loadDocumentSection(this, "contract", id, () => (this.json("c").getProperty("/head/PartnerID") as string | undefined) ?? null);
 		});
 	}
 	private async addSections() {
 		const page = this.byId("page") as ObjectPageLayout;
 		for (const [permission, name] of [["contract.read", "ContractItems"], ["contract.read", "ContractAccounts"], ["contract.read", "ContractBilling"], ["contract.read", "ContractService"], ["contract.internal", "ContractCosts"], ["contract.read", "ContractHistory"]])
 			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
+		await addDocumentSection(this);
 		await addFlowSection(this);
 	}
 

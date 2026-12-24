@@ -17,6 +17,7 @@ import { request } from "../service/Api";
 import type { MapEdge, MapNode } from "../control/ServiceMap";
 import AssetBase, { emptyAsset } from "./AssetBase";
 import { itsmRows } from "../service/itsmTools";
+import { addDocumentSection, loadDocumentSection } from "../service/documents";
 
 interface RawNode { id: string; name: string; type: string; status: string; depth: number }
 
@@ -49,6 +50,7 @@ export default class Asset extends AssetBase {
 		if (this.may("ci.internal")) page.insertSection(await load("AssetInternal"), 1);
 		if (this.may("ticket.read")) page.addSection(await load("AssetTickets"));
 		if (this.may("ci.internal")) page.addSection(await load("AssetItsm"));
+		await addDocumentSection(this);
 	}
 	private context() { return this.getView()!.getBindingContext() as Context; }
 
@@ -70,6 +72,7 @@ export default class Asset extends AssetBase {
 			}
 		});
 		void this.loadImpact();
+		void loadDocumentSection(this, "asset", id, () => (this.context()?.getProperty("PartnerID") as string | undefined) ?? null);
 		if (this.may("ci.internal")) void this.loadItsm();
 	}
 	private async loadMap() {

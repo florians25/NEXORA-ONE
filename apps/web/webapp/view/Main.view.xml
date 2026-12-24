@@ -91,6 +91,10 @@
 						<tnt:NavigationListItem key="purchaseDemand" text="{i18n>pur.nav.demand}"/>
 						<tnt:NavigationListItem key="supplierInvoices" text="{i18n>pur.nav.invoices}"/>
 					</tnt:NavigationListItem>
+					<tnt:NavigationListItem key="documents" text="{i18n>doc.nav}" icon="sap-icon://documents" expanded="false" visible="{= !!${session>/can/document_read} &amp;&amp; !${session>/external} }">
+						<tnt:NavigationListItem key="docEvidence" text="{i18n>doc.evidence}"/>
+						<tnt:NavigationListItem key="privacy" text="{i18n>doc.privacy}" visible="{= !!${session>/can/privacy_manage} }"/>
+					</tnt:NavigationListItem>
 				</tnt:NavigationList>
 				<tnt:fixedItem>
 					<tnt:NavigationList>
