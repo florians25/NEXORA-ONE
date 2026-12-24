@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, problems, unique, watch } from "./helpers.ts";
+import { exclusive, expectClean, heading, login, problems, unique, watch } from "./helpers.ts";
 
 watch();
 const F = "/api/v1/finance";
@@ -71,7 +71,8 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("Ohne Freigabe entsteht nur ein gekennzeichneter Testbeleg", async ({ page }) => {
+test("Ohne Freigabe entsteht nur ein gekennzeichneter Testbeleg", async ({ page }) => exclusive("finance-release", async () => {
+  test.setTimeout(180_000);
   await login(page, "buchhaltung@nordlicht.example");
   const title = unique("Testbeleg");
   await createInvoice(page, title);
@@ -93,10 +94,10 @@ test("Ohne Freigabe entsteht nur ein gekennzeichneter Testbeleg", async ({ page 
   await press(page.getByRole("alertdialog"), "Verwerfen");
   await expect(heading(page, "Ausgangsrechnungen")).toBeVisible();
   expectClean(page);
-});
+}));
 
-test("Freigabe eintragen, festschreiben, Zahlung abgleichen, stornieren und Freigabe widerrufen", async ({ page }) => {
-  test.setTimeout(120_000);
+test("Freigabe eintragen, festschreiben, Zahlung abgleichen, stornieren und Freigabe widerrufen", async ({ page }) => exclusive("finance-release", async () => {
+  test.setTimeout(240_000);
   await login(page, "inhaber@nordlicht.example");
   await page.goto("/#/finance/settings");
   await expect(heading(page, "Finanzeinstellungen")).toBeVisible();
@@ -166,7 +167,7 @@ test("Freigabe eintragen, festschreiben, Zahlung abgleichen, stornieren und Frei
   await press(dialog(page, "Freigabe widerrufen"), "Freigabe widerrufen");
   await expect(enter).toBeVisible();
   expectClean(page);
-});
+}));
 
 test("Fakturavorrat zeigt eine Vorschau, ohne etwas anzulegen", async ({ page }) => {
   await login(page, "buchhaltung@nordlicht.example");

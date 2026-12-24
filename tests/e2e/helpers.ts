@@ -1,3 +1,6 @@
+import { mkdir, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 export const PASSWORD = "Demo-Zugang-2026!";
@@ -50,4 +53,17 @@ export async function choose(page: Page, scope: Locator, label: string, option: 
   }).toPass();
   await wanted.click();
   await expect(page.locator(".sapMSltPicker, .sapMPopover").filter({ visible: true })).toHaveCount(0);
+}
+
+/** Zustand, den sich alle Tests einer Installation teilen (z. B. die Rechnungsfreigabe): nur ein Test zugleich. Alle Playwright-Prozesse laufen auf demselben Rechner. */
+export async function exclusive<T>(name: string, fn: () => Promise<T>): Promise<T> {
+  const lock = join(tmpdir(), `nexora-e2e-${name}-${new URL(process.env.E2E_BASE_URL ?? "http://localhost:3000").port}`);
+  for (;;) {
+    try { await mkdir(lock); break; } catch {
+      // Rest eines abgebrochenen Laufs
+      if (await stat(lock).then((s) => Date.now() - s.mtimeMs > 300_000, () => false)) await rm(lock, { recursive: true, force: true });
+      else await new Promise((done) => { setTimeout(done, 500); });
+    }
+  }
+  try { return await fn(); } finally { await rm(lock, { recursive: true, force: true }); }
 }
