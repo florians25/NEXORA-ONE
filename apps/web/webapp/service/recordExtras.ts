@@ -31,6 +31,9 @@ interface CustomValues { version: string; editable: boolean; fields: CustomValue
 interface Startable { id: string; name: string; description: string; applies: boolean }
 interface Doc { required: boolean; granted: boolean; canRequest: boolean; request: (Approval & ApprovalDetail) | null }
 
+/** Leserecht, das der Server für die Abläufe eines Datensatzes verlangt; Artikel haben keine Abläufe */
+const READ: Record<string, string> = { ticket: "ticket.internal", order: "order.internal", contract: "contract.read", quote: "sales.read", purchase_order: "purchase.read", supplier_invoice: "purchase.read", asset: "ci.internal", partner: "partner.internal" };
+
 /** Eigene Felder, Genehmigungsstand und Abläufe an einem Datensatz. Fehlt alles davon, bleibt der Bereich unsichtbar. */
 export class RecordExtras {
 	private readonly owner: BaseController;
@@ -48,6 +51,7 @@ export class RecordExtras {
 		(owner.byId("page") as ObjectPageLayout).addSection(this.section);
 	}
 	private t(key: string, args?: string[]) { return this.owner.text(key, args); }
+	private may(p: string | undefined) { return !!p && this.owner.session().permissions.includes(p); }
 
 	async load(id: string) {
 		this.id = id;
@@ -55,7 +59,7 @@ export class RecordExtras {
 		try {
 			const [custom, flows, doc] = await Promise.all([
 				["quote", "purchase_order", "supplier_invoice"].includes(this.object) ? null : request<CustomValues>("GET", `${R}/custom-values/${this.object}/${id}`),
-				staff && this.object !== "item" ? request<{ startable: Startable[]; runs: RunRow[] }>("GET", `${R}/workflows/for/${this.object}/${id}`) : null,
+				staff && this.may(READ[this.object]) ? request<{ startable: Startable[]; runs: RunRow[] }>("GET", `${R}/workflows/for/${this.object}/${id}`) : null,
 				staff && ["quote", "purchase_order", "supplier_invoice"].includes(this.object) ? request<Doc>("GET", `${R}/approvals/document/${this.object}/${id}`) : null
 			]);
 			if (id !== this.id) return;

@@ -213,7 +213,7 @@ test("Eigene Felder: anlegen, am Ticket pflegen, filtern, Kunde sieht nur Freige
   await api(page, "POST", "/api/v1/custom-fields", { object: "ticket", key: `${key}x`, type: "text", labelDe: hidden });
 
   await go(page, `tickets/${t.ID}`);
-  await page.getByRole("button", { name: "Eigene Felder bearbeiten" }).click();
+  await page.getByRole("button", { name: "Eigene Felder ändern" }).click();
   await select(dialog(page), page, new RegExp(`^${label}`), "Saal");
   await dialog(page).getByRole("textbox", { name: hidden }).fill("nur intern");
   await dialog(page).getByRole("button", { name: "Sichern" }).click();
