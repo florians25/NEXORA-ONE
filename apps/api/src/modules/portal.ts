@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { isEmail, type Issue } from "@nexora/domain";
 import { portalUrl, type Config } from "../config.ts";
 import { audit, elevated, type Client, type Database, type Principal } from "../db.ts";
-import { AppError, assertValid, pickLang, validationError } from "../errors.ts";
+import { AppError, assertValid, pickLang, validationError, type Lang } from "../errors.ts";
 import { ODataService } from "../odata/service.ts";
 import { requirePrincipal } from "./auth.ts";
 import { queueAccountLink } from "./communication/mail.ts";
@@ -21,7 +21,7 @@ const ACTIVE = "o.status NOT IN ('completed', 'closed', 'cancelled')";
 const OPEN = "t.status NOT IN ('resolved', 'closed', 'rejected', 'cancelled')";
 
 /** Rollen für interne Benutzer sind über das Portal nicht erreichbar, auch nicht mit passenden Rechten. */
-type Customer = Principal & { partnerId: string };
+export type Customer = Principal & { partnerId: string };
 export function requireCustomer(req: FastifyRequest): Customer {
   const p = requirePrincipal(req);
   if (!p.partnerId) throw new AppError(403, "FORBIDDEN");
@@ -51,6 +51,27 @@ const MEMBERS = `
   SELECT m.id, m.user_id = $3 AS self, u.email, u.display_name AS "displayName", has_second_factor(u.id) AS "mfaEnabled", u.password_hash IS NULL AS pending, m.active, m.version, m.created_at AS "createdAt",
          ARRAY(SELECT r.key FROM membership_role mr JOIN role r ON r.id = mr.role_id WHERE mr.membership_id = m.id ORDER BY r.key) AS roles
   FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.tenant_id = $1 AND m.partner_id = $2`;
+
+export interface PortalReport { type: string; title: string; description: string; siteId?: string | null; deviceIds?: string[]; impact?: number; urgency?: number }
+/** Legt ein Anliegen mit den Rechten des Kunden an; auch für Änderungsmeldungen zum Inventar. */
+export async function createPortalTicket(c: Client, p: Customer, service: ODataService, lang: Lang, b: PortalReport): Promise<{ id: string; number: string }> {
+  // Bezüge mit den Rechten des Kunden prüfen: Fremdes gibt es für ihn nicht
+  const devices = b.deviceIds ?? [];
+  if (devices.length) {
+    if (!p.permissions.has("ci.read")) throw new AppError(403, "FORBIDDEN");
+    if ((await c.query("SELECT 1 FROM configuration_item WHERE id = ANY($1::uuid[])", [devices])).rowCount !== devices.length) throw validationError([{ field: "deviceIds", code: "REFERENCE_INVALID" }]);
+  }
+  if (b.siteId && !(await c.query("SELECT 1 FROM site WHERE id = $1", [b.siteId])).rowCount) throw validationError([{ field: "siteId", code: "REFERENCE_INVALID" }]);
+  const res = await service.handle({
+    method: "POST", url: "Tickets", headers: {},
+    body: { Type: b.type, Title: b.title.trim(), Description: b.description.trim(), SiteID: b.siteId ?? null, Impact: b.impact ?? 3, Urgency: b.urgency ?? 3 },
+  }, p, lang, c);
+  const body = JSON.parse(res.body!) as { ID: string; Number: string; error?: { code: string; details?: { code: string; target: string }[] } };
+  if (res.status !== 201) throw new AppError(res.status, body.error!.code, { issues: (body.error!.details ?? []).map((d) => ({ field: d.target.toLowerCase(), code: d.code })) });
+  if (devices.length)
+    await elevated(c, p, () => c.query("INSERT INTO task_ci (tenant_id, partner_id, task_id, ci_id) SELECT $1, $2, $3, unnest($4::uuid[])", [p.tenantId, p.partnerId, body.ID, devices]));
+  return { id: body.ID, number: body.Number };
+}
 
 export async function portalPlugin(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
   const tags = ["portal"];
@@ -100,25 +121,8 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
     },
   }, async (req, reply) => {
     const p = requireCustomer(req);
-    const b = req.body as { type: string; title: string; description: string; siteId?: string | null; deviceIds?: string[]; impact?: number; urgency?: number };
-    const created = await db.asPrincipal(p, async (c) => {
-      // Bezüge mit den Rechten des Kunden prüfen: Fremdes gibt es für ihn nicht
-      const devices = b.deviceIds ?? [];
-      if (devices.length) {
-        if (!p.permissions.has("ci.read")) throw new AppError(403, "FORBIDDEN");
-        if ((await c.query("SELECT 1 FROM configuration_item WHERE id = ANY($1::uuid[])", [devices])).rowCount !== devices.length) throw validationError([{ field: "deviceIds", code: "REFERENCE_INVALID" }]);
-      }
-      if (b.siteId && !(await c.query("SELECT 1 FROM site WHERE id = $1", [b.siteId])).rowCount) throw validationError([{ field: "siteId", code: "REFERENCE_INVALID" }]);
-      const res = await tickets.handle({
-        method: "POST", url: "Tickets", headers: {},
-        body: { Type: b.type, Title: b.title.trim(), Description: b.description.trim(), SiteID: b.siteId ?? null, Impact: b.impact ?? 3, Urgency: b.urgency ?? 3 },
-      }, p, pickLang(req.headers["accept-language"]), c);
-      const body = JSON.parse(res.body!) as { ID: string; Number: string; error?: { code: string; details?: { code: string; target: string }[] } };
-      if (res.status !== 201) throw new AppError(res.status, body.error!.code, { issues: (body.error!.details ?? []).map((d) => ({ field: d.target.toLowerCase(), code: d.code })) });
-      if (devices.length)
-        await elevated(c, p, () => c.query("INSERT INTO task_ci (tenant_id, partner_id, task_id, ci_id) SELECT $1, $2, $3, unnest($4::uuid[])", [p.tenantId, p.partnerId, body.ID, devices]));
-      return { id: body.ID, number: body.Number };
-    });
+    const b = req.body as PortalReport;
+    const created = await db.asPrincipal(p, (c) => createPortalTicket(c, p, tickets, pickLang(req.headers["accept-language"]), b));
     return reply.code(201).send(created);
   });
 

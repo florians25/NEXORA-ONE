@@ -43,6 +43,7 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   // Massenexporte
   { method: "GET", url: "/api/v1/exports/partners", reason: "export", feature: "bulk_export" },
   { method: "GET", url: "/api/v1/exports/items", reason: "export", feature: "bulk_export" },
+  { method: "GET", url: "/api/v1/exports/inventory", reason: "export", feature: "bulk_export" },
   { method: "GET", url: "/api/v1/exports/products", reason: "export", feature: "bulk_export" },
   { method: "GET", url: "/api/v1/finance/exports/datev", reason: "export", feature: "bulk_export" },
   { method: "GET", url: "/api/v1/finance/exports/audit", reason: "export", feature: "bulk_export" },

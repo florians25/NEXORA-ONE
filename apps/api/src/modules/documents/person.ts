@@ -25,7 +25,7 @@ export const GONE = "Gelöschte Person";
 const GONE_MAIL = "geloescht@invalid.example";
 const mine = "s.emails <> '{}' AND lower(x.email) = ANY(s.emails)";
 /** Verweise, wegen derer ein Ansprechpartner als Zeile bestehen bleibt */
-const REFERENCED = ["repair_order", "project", "task", "configuration_item", "service_order", "sales_document", "opportunity", "purchase_order", "delivery"];
+const REFERENCED = ["repair_order", "project", "task", "configuration_item", "service_order", "sales_document", "opportunity", "purchase_order", "delivery", "ci_holder", "ci_protocol"];
 const isReferenced = REFERENCED.map((t) => `EXISTS (SELECT 1 FROM ${t} r WHERE r.contact_id = x.id)`).join(" OR ");
 /** Ein Partner, der eine Person ist, bleibt bestehen, solange Belege auf ihn zeigen */
 const hasDocuments = ["repair_order", "project", "invoice", "sales_document", "supplier_invoice", "contract", "delivery", "service_order", "payment"].map((t) => `EXISTS (SELECT 1 FROM ${t} r WHERE r.${t === "supplier_invoice" ? "supplier_id" : "partner_id"} = x.id)`).join(" OR ");
@@ -46,6 +46,12 @@ export const PERSON_SOURCES: readonly Source[] = [
     apply: (c, ids) => c.query("DELETE FROM crm_activity WHERE id = ANY($1)", [ids]) },
   { key: "license", title: "Zugeordnete Lizenzen", treatment: "erase", sql: `SELECT x.id AS "_id", l.number AS "Lizenz", x.created_at AS "Zugeordnet" FROM s, license_assignment x JOIN license l ON l.id = x.license_id WHERE x.contact_id = ANY(s.contacts)`,
     apply: (c, ids) => c.query("DELETE FROM license_assignment WHERE id = ANY($1)", [ids]) },
+  { key: "device", title: "Zugeordnete Geräte", treatment: "erase", sql: `SELECT x.id AS "_id", x.number AS "Nummer", x.name AS "Gerät", x.serial_number AS "Seriennummer", h.since AS "Seit" FROM s, configuration_item x LEFT JOIN ci_holder h ON h.ci_id = x.id AND h.until IS NULL WHERE x.contact_id = ANY(s.contacts)`,
+    apply: (c, ids) => c.query("UPDATE configuration_item SET contact_id = NULL WHERE id = ANY($1)", [ids]) },
+  // Der Name im Verlauf stammt vom Ansprechpartner und verschwindet mit dessen Anonymisierung
+  { key: "device_history", title: "Früher zugeordnete Geräte", treatment: "keep", reason: "evidence", sql: `SELECT x.id AS "_id", i.number AS "Nummer", i.name AS "Gerät", x.since AS "Von", x.until AS "Bis" FROM s, ci_holder x JOIN configuration_item i ON i.id = x.ci_id WHERE x.contact_id = ANY(s.contacts) AND x.until IS NOT NULL` },
+  { key: "device_protocol", title: "Übergabeprotokolle zu Geräten", treatment: "keep", reason: "evidence", sql: `SELECT x.id AS "_id", x.number AS "Nummer", CASE x.kind WHEN 'issue' THEN 'Ausgabe' ELSE 'Rücknahme' END AS "Art", x.contact_name AS "Person", x.signed_name AS "Unterschrift", x.handed_over_at AS "Zeitpunkt",
+      (SELECT string_agg(i.name || coalesce(nullif(', ' || i.condition, ', '), ''), '; ' ORDER BY i.position) FROM ci_protocol_item i WHERE i.protocol_id = x.id) AS "Geräte" FROM s, ci_protocol x WHERE x.contact_id = ANY(s.contacts)` },
   { key: "lead", title: "Leads", treatment: "anonymise", sql: `SELECT x.id AS "_id", x.number AS "Nummer", x.company AS "Unternehmen", x.first_name AS "Vorname", x.last_name AS "Nachname", x.job_title AS "Funktion", x.email AS "E-Mail", x.phone AS "Telefon", x.need AS "Bedarf", x.created_at AS "Angelegt" FROM s, sales_lead x WHERE ${mine} AND x.status <> 'converted'`,
     apply: (c, ids) => c.query("UPDATE sales_lead SET first_name = '', last_name = $2, job_title = '', email = '', phone = '', need = '' WHERE id = ANY($1)", [ids, GONE]) },
   { key: "lead_converted", title: "Übernommene Leads", treatment: "keep", reason: "contract", classKey: "business_letter", sql: `SELECT x.id AS "_id", x.number AS "Nummer", x.company AS "Unternehmen", x.first_name AS "Vorname", x.last_name AS "Nachname", x.email AS "E-Mail", x.phone AS "Telefon", x.converted_at AS "Übernommen" FROM s, sales_lead x WHERE ${mine} AND x.status = 'converted'` },

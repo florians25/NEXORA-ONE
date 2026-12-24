@@ -196,7 +196,7 @@ export async function countRoutes(app: FastifyInstance, { db }: { db: Database }
     await db.asPrincipal(p, async (c) => {
       const n = await openCount(c, idOf(req), "UPDATE");
       assertVersion(req.headers["if-match"], n.version);
-      await c.query("UPDATE ci_count SET status = 'cancelled', closed_at = now(), closed_by_name = $2, note = concat_ws(E'\\n', nullif(note, ''), $3) WHERE id = $1", [n.id, await actorName(c, p), note]);
+      await c.query("UPDATE ci_count SET status = 'cancelled', closed_at = now(), closed_by_name = $2, note = concat_ws(E'\\n', nullif(note, ''), $3::text) WHERE id = $1", [n.id, await actorName(c, p), note]);
     });
     return reply.code(204).send();
   });

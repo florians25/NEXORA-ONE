@@ -8,6 +8,7 @@ import { itsm } from "./itsm/model.ts";
 import { contracts } from "./contracts/entities.ts";
 import { finance } from "./finance/entities.ts";
 import { orders } from "./orders.ts";
+import { countModel } from "./inventory/counts.ts";
 import { repairModel } from "./repair/index.ts";
 import { projects } from "./projects/entities.ts";
 import { salesModel } from "./sales/model.ts";
@@ -199,4 +200,5 @@ export const model: Model = {
   ...supplyModel,
   ...controlling,
   ...repairModel,
+  ...countModel,
 };

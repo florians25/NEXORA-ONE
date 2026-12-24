@@ -97,3 +97,173 @@ describe("Lebenszyklus", () => {
     expect((await tech.get(`${CI}?$filter=Present eq false and PartnerID eq ${bakery}`)).body.value.map((x: any) => x.ID)).toContain(a.id);
   });
 });
+
+const PIXEL = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+const now = () => new Date().toISOString();
+const hand = (kind: string, items: { id: string; version: number }[], more: object = {}, who = tech) =>
+  who.call("POST", `${I}/handovers`, { kind, partnerId: bakery, contactId: contact, handedOverAt: now(), signedName: "Ines Ausgabe", signature: PIXEL, items: items.map((i) => ({ ciId: i.id, version: i.version, condition: "gut", accessories: "Netzteil" })), ...more });
+const pdf = async (who: TestClient, url: string) => { const r = await who.raw("GET", url); return [r.statusCode, r.rawPayload.subarray(0, 4).toString()]; };
+const fresh = async (id: string) => ({ id, version: (await item(id)).version as number });
+
+describe("Ausgabe und Rücknahme", () => {
+  test("Ausgabe, Verlauf, Protokoll, Konflikte; Austritt nimmt Geräte und Lizenzen gesammelt zurück", async () => {
+    const a = await make("Übergabe A", { Status: "stock" }), b = await make("Übergabe B"), foreign = await make("Fremd", { PartnerID: office, SiteID: null });
+    expect(code(await hand("issue", [a], { signature: undefined }))).toEqual([422, "VALIDATION", "signature"]);
+    expect(code(await hand("issue", [a], { signature: Buffer.from("kein Bild, aber lang genug").toString("base64") }))).toEqual([422, "VALIDATION", "signature"]);
+    expect(code(await hand("issue", [a, foreign]))).toEqual([409, "REFERENCE_INVALID"]);
+    expect(code(await hand("issue", [{ ...a, version: a.version + 1 }]))).toEqual([412, "CONFLICT_VERSION"]);
+    expect((await hand("issue", [a], {}, books)).status).toBe(403);
+    expect((await hand("issue", [a], {}, mara)).status).toBe(403);
+    // Fehlgeschlagene Versuche hinterlassen nichts
+    expect((await one("SELECT count(*)::int AS n FROM ci_protocol")).n).toBe(0);
+
+    const issued = await hand("issue", [a, b], { siteId: otherSite, room: "Backstube" });
+    expect(issued.status, JSON.stringify(issued.body)).toBe(201);
+    expect(issued.body.number).toMatch(/^UP-1000\d\d$/);
+    expect(await item(a.id)).toMatchObject({ contact_id: contact, status: "active", site_id: otherSite, room: "Backstube" });
+    expect(await pdf(tech, `${I}/protocols/${issued.body.id}/pdf`)).toEqual([200, "%PDF"]);
+    expect(code(await hand("issue", [await fresh(a.id)], { contactId: colleague }))).toEqual([409, "CI_HELD"]);
+    expect(code(await hand("return", [await fresh(a.id)], { contactId: colleague }))).toEqual([409, "CI_NOT_HELD"]);
+
+    const license = (await tech.call("POST", `${O}/Licenses`, { PartnerID: bakery, Name: "Büropaket", Metric: "user", Quantity: 5 })).body;
+    expect((await tech.call("POST", `${O}/LicenseAssignments`, { LicenseID: license.ID, ContactID: contact })).status).toBe(201);
+    const person = (await tech.get(`${I}/people/${contact}`)).body;
+    expect(person.devices.map((d: any) => d.name)).toEqual(["Übergabe A", "Übergabe B"]);
+    expect(person.licenses).toHaveLength(1);
+    const back = await hand("return", person.devices.map((d: any) => ({ id: d.id, version: d.version })), { licenseAssignmentIds: person.licenses.map((l: any) => l.id), signature: undefined, note: "Austritt, Unterschrift verweigert" });
+    expect(back.status, JSON.stringify(back.body)).toBe(201);
+    const after = (await tech.get(`${I}/people/${contact}`)).body;
+    expect([after.devices, after.licenses, after.protocols.length]).toEqual([[], [], 2]);
+    expect(after.history.map((h: any) => h.name)).toEqual(expect.arrayContaining(["Übergabe A", "Übergabe B"]));
+    expect(await item(a.id)).toMatchObject({ contact_id: null, status: "stock" });
+    const detail = (await tech.get(`${I}/items/${a.id}`)).body;
+    expect(detail.holders[0]).toMatchObject({ issueNumber: issued.body.number, returnNumber: back.body.number });
+    expect(detail.lifecycle[0].reason).toBe(`Rücknahme ${back.body.number}`);
+    for (const table of ["ci_protocol", "ci_protocol_item"]) await expect(sys.owner.query(`DELETE FROM ${table}`)).rejects.toThrow(/append-only/);
+    // Gleichzeitig ausgegeben: nur einer gewinnt
+    const race = await fresh(a.id), results = await Promise.all([hand("issue", [race]), hand("issue", [race], { contactId: colleague })]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 412]);
+    // Unterschrift und PDF stehen nicht im Änderungsprotokoll
+    expect(JSON.stringify((await one("SELECT changes FROM audit_event WHERE entity = 'ci_protocol' LIMIT 1")).changes)).not.toMatch(/signature"|"file"/);
+  });
+});
+
+describe("Inventur beim Kunden", () => {
+  test("eingefrorene Liste, Scan, Doppelscan, falscher Ort, neu, fehlt; Abschluss übernimmt nur Bestätigtes", async () => {
+    const here = await make("Zählung hier", { SerialNumber: "ZS-1" }), wrong = await make("Zählung falsch", { SiteID: otherSite, InventoryNumber: "INV-77" }), gone = await make("Zählung fehlt"), keep = await make("Zählung bleibt");
+    const lost = await make("Zählung verloren");
+    await tech.call("POST", `${I}/items/${lost.id}/status`, { status: "lost", reason: "weg" }, etag(lost.version));
+    const foreign = await make("Zählung Kanzlei", { PartnerID: office, SiteID: null, SerialNumber: "KZ-1" });
+    const started = await tech.call("POST", `${I}/counts`, { partnerId: bakery, siteId: site });
+    expect(started.status, JSON.stringify(started.body)).toBe(201);
+    const N = `${I}/counts/${started.body.id}`;
+    expect(code(await boss.call("POST", `${I}/counts`, { partnerId: bakery, siteId: site }))).toEqual([409, "CI_COUNT_EXISTS"]);
+    expect((await books.call("POST", `${I}/counts`, { partnerId: bakery })).status).toBe(403);
+    const late = await make("Nach dem Start"), load = async () => (await tech.get(N)).body;
+    expect((await load()).items.map((i: any) => i.name)).not.toContain("Nach dem Start");
+    await make("Doppelt 1", { SerialNumber: "DUP" }); await make("Doppelt 2", { SerialNumber: "dup" });
+    const scan = async (scanned: string, more: object = {}, who = tech) => (await who.call("POST", `${N}/scan`, { code: scanned, ...more })).body;
+
+    // Zwei Personen scannen dasselbe Gerät zugleich
+    const twice = await Promise.all([scan("zs-1"), scan(here.number, {}, boss)]);
+    expect(twice.map((r) => r.result)).toEqual(["found", "found"]);
+    expect(twice.filter((r) => r.repeated)).toHaveLength(1);
+    expect(await scan(`http://localhost:3000/#/assets/${here.id}`)).toMatchObject({ result: "found", repeated: true });
+    expect(await scan("INV-77")).toMatchObject({ result: "misplaced", item: { expected: false } });
+    expect(await scan(lost.number, { room: "Keller" })).toMatchObject({ result: "new" });
+    expect(await scan("DUP")).toMatchObject({ result: "ambiguous", matches: [{ name: "Doppelt 1" }, { name: "Doppelt 2" }] });
+    expect(await scan("KZ-1")).toEqual({ result: "foreign", partner: expect.stringContaining("Kanzlei"), number: foreign.number });
+    expect(await scan("UNBEKANNT-1")).toEqual({ result: "unknown", code: "UNBEKANNT-1" });
+    const add = () => tech.call("POST", `${N}/items`, { name: "Neuer Router", type: "network", serialNumber: "UNBEKANNT-1", room: "Technik" });
+    expect((await Promise.all([add(), add()])).map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await scan("unbekannt-1")).toMatchObject({ result: "new", repeated: true });
+    // Am Gerät hat sich bis hierher nichts geändert
+    expect((await item(wrong.id)).site_id).toBe(otherSite);
+
+    let n = await load();
+    expect(code(await tech.call("POST", `${N}/close`, { apply: [] }, etag(n.version)))).toEqual([409, "CI_COUNT_OPEN"]);
+    const row = (name: string) => n.items.find((i: any) => i.name === name);
+    expect((await tech.call("POST", `${I}/count-items/${row("Zählung bleibt").id}/result`, { result: "found", note: "im Schrank" })).status).toBe(428);
+    expect((await tech.call("POST", `${I}/count-items/${row("Zählung bleibt").id}/result`, { result: "missing" }, etag(row("Zählung bleibt").version))).body.result).toBe("missing");
+    expect((await tech.call("POST", `${I}/count-items/${row("Zählung falsch").id}/result`, { result: "missing" }, etag(row("Zählung falsch").version))).status).toBe(409);
+    expect((await tech.call("POST", `${N}/missing`)).body.missing).toBeGreaterThan(0);
+    n = await load();
+    const apply = (...names: string[]) => names.map((name) => ({ itemId: row(name).id, version: row(name).version }));
+    expect(code(await tech.call("POST", `${N}/close`, { apply: apply("Zählung hier") }, etag(n.version)))).toEqual([422, "VALIDATION", "apply"]);
+    // Zwischenzeitliche Änderung am Gerät wird nicht überschrieben
+    await tech.call("PATCH", `${CI}(${gone.id})`, { Room: "Büro 9" }, { "if-match": "*" });
+    expect(code(await tech.call("POST", `${N}/close`, { apply: apply("Zählung fehlt") }, etag(n.version)))).toEqual([409, "CI_COUNT_CHANGED"]);
+    await tech.call("PATCH", `${CI}(${gone.id})`, { Room: "" }, { "if-match": "*" });
+    const closed = await tech.call("POST", `${N}/close`, { apply: apply("Zählung fehlt", "Zählung falsch", "Zählung verloren", "Neuer Router") }, etag(n.version));
+    expect(closed.body, JSON.stringify(closed.body)).toEqual({ applied: 4 });
+    expect((await item(wrong.id)).site_id).toBe(site);
+    expect((await item(gone.id)).status).toBe("lost");
+    expect((await item(keep.id)).status).toBe("active"); // fehlt, aber nicht übernommen
+    expect((await item(late.id)).status).toBe("active");
+    expect(await item(lost.id)).toMatchObject({ status: "stock", room: "Keller" });
+    expect(await one("SELECT type, room, site_id FROM configuration_item WHERE serial_number = 'UNBEKANNT-1'")).toEqual({ type: "network", room: "Technik", site_id: site });
+    expect(await pdf(tech, `${N}/pdf`)).toEqual([200, "%PDF"]);
+    // Abgeschlossen heißt unveränderlich, auch in der Datenbank
+    expect(code(await tech.call("POST", `${N}/scan`, { code: "ZS-1" }))).toEqual([409, "CI_COUNT_CLOSED"]);
+    await expect(sys.owner.query("UPDATE ci_count SET note = 'x' WHERE status = 'closed'")).rejects.toMatchObject({ code: "NX261" });
+    await expect(sys.owner.query("UPDATE ci_count_item SET note = 'x' WHERE count_id = $1", [started.body.id])).rejects.toMatchObject({ code: "NX261" });
+    expect((await tech.get(`${O}/InventoryCounts`)).body.value[0]).toMatchObject({ Status: "closed", SiteName: expect.any(String) });
+    expect((await sued.get(N)).status).toBe(404);
+    expect((await mara.get(N)).status).toBe(403);
+    // Abbrechen bleibt folgenlos und gibt den Standort wieder frei
+    const again = (await tech.call("POST", `${I}/counts`, { partnerId: bakery, siteId: site })).body.id;
+    expect((await tech.call("POST", `${I}/counts/${again}/cancel`, { note: "Kunde nicht da" }, etag(1))).status).toBe(204);
+  });
+});
+
+describe("Übersicht, Bericht und Portal", () => {
+  test("Kennzahlen je Kunde und Standort, Bericht nur mit freigegebenen Werten", async () => {
+    await make("Wert frei", { PurchaseValue: "1000.10", ValueVisible: true, WarrantyUntil: "2020-01-01", ReplaceOn: "2020-06-01", PurchasedOn: "2015-01-01" });
+    await make("Wert intern", { PurchaseValue: "777.77" });
+    const o = (await tech.get(`${I}/overview?partnerId=${bakery}&until=2027-12-31`)).body;
+    expect(o.total).toBe((await one("SELECT count(*)::int AS n FROM configuration_item WHERE partner_id = $1 AND present", [bakery])).n);
+    expect(o.types.reduce((n: number, t: any) => n + t.count, 0)).toBe(o.total);
+    expect(o.value).toBe((await one("SELECT sum(purchase_value)::text AS v FROM configuration_item WHERE partner_id = $1 AND present", [bakery])).v);
+    expect(o.warrantyOver).toBeGreaterThan(0);
+    expect((await tech.get(`${I}/overview?partnerId=${bakery}&siteId=${otherSite}&until=2027-12-31`)).body.total).toBeLessThan(o.total);
+    expect((await sued.get(`${I}/overview?partnerId=${bakery}&until=2027-12-31`)).status).toBe(404);
+    expect(await pdf(tech, `${I}/report?partnerId=${bakery}`)).toEqual([200, "%PDF"]);
+    const csv = (await boss.get(`/api/v1/exports/inventory?partnerId=${bakery}`)).body as string;
+    expect(csv).toContain("1.000,10");
+    expect(csv).not.toContain("777,77");
+    expect((await mara.get(`/api/v1/exports/inventory?partnerId=${bakery}`)).status).toBe(403);
+  });
+
+  test("Kunde sieht sein Inventar, meldet Änderungen als Ticket und ändert nichts selbst", async () => {
+    const a = await make("Portalgerät", { PurchaseValue: "500.00", Supplier: "Geheimlieferant", Notes: "INTERNNOTIZ", SecretReference: "tresor/1", ReceiptReference: "RE-INTERN", Status: "stock" });
+    const issued = (await hand("issue", [a])).body, P = "/api/v1/portal";
+    const list = (await mara.get(`${P}/inventory`)).body.value, own = list.find((i: any) => i.id === a.id);
+    expect(own).toMatchObject({ name: "Portalgerät", person: "Ines Ausgabe", value: null, ownership: "customer" });
+    for (const secret of ["Geheimlieferant", "INTERNNOTIZ", "tresor/1", "RE-INTERN", "500.00", "777.77"]) expect(JSON.stringify([list, (await mara.get(`${P}/inventory/${a.id}`)).body])).not.toContain(secret);
+    await tech.call("PATCH", `${CI}(${a.id})`, { ValueVisible: true }, { "if-match": "*" });
+    expect((await mara.get(`${P}/inventory/${a.id}`)).body).toMatchObject({ value: "500.00", protocols: [{ number: issued.number, person: "Ines Ausgabe" }] });
+    expect(await pdf(mara, `${P}/inventory-protocols/${issued.id}/pdf`)).toEqual([200, "%PDF"]);
+    // Andere Kunden, Rollen ohne Dokumentenrecht und interne Benutzer
+    expect((await voss.get(`${P}/inventory`)).body.value.map((i: any) => i.id)).not.toContain(a.id);
+    expect((await voss.get(`${P}/inventory/${a.id}`)).status).toBe(404);
+    expect([403, 404]).toContain((await voss.raw("GET", `${P}/inventory-protocols/${issued.id}/pdf`)).statusCode);
+    expect((await voss.call("POST", `${P}/inventory/${a.id}/report`, { kind: "lost" })).status).toBe(404);
+    expect((await tech.get(`${P}/inventory`)).status).toBe(403);
+    const before = await item(a.id);
+    expect(code(await mara.call("POST", `${P}/inventory/${a.id}/report`, { kind: "holder" }))).toEqual([422, "VALIDATION", "person"]);
+    const ticket = await mara.call("POST", `${P}/inventory/${a.id}/report`, { kind: "holder", personId: colleague, note: "ab Montag" });
+    expect(ticket.status, JSON.stringify(ticket.body)).toBe(201);
+    expect(await one("SELECT t.title, t.description, c.ci_id FROM task t JOIN task_ci c ON c.task_id = t.id WHERE t.id = $1", [ticket.body.id])).toMatchObject({ title: "Neuer Besitzer: Portalgerät", ci_id: a.id, description: expect.stringContaining("Jan Kollege") });
+    expect((await mara.call("POST", `${P}/inventory/${a.id}/report`, { kind: "lost" })).status).toBe(201);
+    expect(await item(a.id)).toEqual(before);
+  });
+
+  test("Datenbank gibt Kunden und anderen Mandanten nichts aus Verlauf, Protokollen und Inventuren", async () => {
+    const tables = ["ci_lifecycle", "ci_holder", "ci_protocol", "ci_protocol_item", "ci_count", "ci_count_item", "ci_count_list"], { tenant_id: tenant } = await one("SELECT tenant_id FROM business_partner WHERE id = $1", [bakery]);
+    const other = (await one("SELECT id FROM tenant WHERE id <> $1", [tenant])).id as string;
+    for (const [tenantId, partnerId] of [[tenant, bakery], [other, null]] as const)
+      await sys.db.asPrincipal({ tenantId, userId: "", membershipId: "", partnerId, permissions: new Set<string>() }, async (c) => {
+        for (const t of tables) expect([t, (await c.query(`SELECT 1 FROM ${t}${partnerId ? "" : ` WHERE tenant_id = '${tenant}'`}`)).rowCount]).toEqual([t, 0]);
+      });
+  });
+});
