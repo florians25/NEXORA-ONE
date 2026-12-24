@@ -169,6 +169,16 @@ func repairJSON(status: String, transitions: JSONValue = [], version: Int = 4, d
         #expect(model.lines.first?.outcome == .rejected)
     }
 
+    @Test func blindCountShowsTheDifferenceOnceCounted() async throws {
+        let fake = FakeServer { _ in ok(Self.stock(counted: nil, version: 1)) }, model = StockCountModel(id: id, api: try client(fake))
+        try await model.load()
+        #expect(model.count?.items[0].expected == nil)
+        await fake.respond { r in r.method == "POST" ? ok(["id": .string(device)]) : ok(Self.stock(counted: "3.000", version: 2)) }
+        try model.set(try #require(model.count?.items.first), "3", reason: "")
+        await model.send()
+        #expect(model.count?.items[0].differs == true && model.count?.needsReason == 1)
+    }
+
     @Test func foundPiecesJoinTheListAtOnce() async throws {
         let fake = FakeServer { r in r.method == "POST" ? ok(["id": .string(device)]) : ok(Self.stock(counted: nil, version: 1)) }
         let other = StockProduct(id: partner, number: "AP", name: "Access Point", unit: "Stück", tracking: .serial, manufacturer: "", manufacturerNumber: "", gtin: nil, available: "0", reserved: "0", onOrder: "0", minimumStock: "0", shortage: false, balances: [], reservations: [])

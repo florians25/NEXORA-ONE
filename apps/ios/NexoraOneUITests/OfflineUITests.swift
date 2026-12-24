@@ -11,6 +11,7 @@ import XCTest
         press("Neue Zählung", in: app)
         confirm("Beginnen", in: app)
         XCTAssertTrue(text("Patchkabel", in: app).waitForExistence(timeout: 20))
+        RunLoop.current.run(until: Date().addingTimeInterval(2)) // Liste sichern lassen
         app.terminate()
 
         app = try launch(["-unplugged", "YES"])
@@ -81,6 +82,18 @@ import XCTest
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'FZG-01'")).firstMatch.tap()
         XCTAssertTrue(text("Gezählt: 1", in: app).waitForExistence(timeout: 30))
         XCTAssertTrue(text("noch nicht übertragen", in: app).waitForNonExistence(timeout: 30))
+    }
+
+    /// Die Anmeldetests danach erwarten ein abgemeldetes Gerät, auch wenn dieser Ablauf scheitert.
+    override func tearDown() async throws {
+        try await super.tearDown()
+        guard environment["NEXORA_SERVER"] != nil else { return }
+        let app = try launch()
+        if app.buttons["signIn"].waitForExistence(timeout: 10) { return }
+        open(tab: "Mehr", in: app)
+        press("Abmelden", in: app)
+        app.sheets.buttons["Abmelden"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))
     }
 
     private func choose(_ value: String, for label: String, in app: XCUIApplication) {

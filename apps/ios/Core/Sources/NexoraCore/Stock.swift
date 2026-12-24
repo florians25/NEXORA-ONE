@@ -212,29 +212,36 @@ public final class StockCountModel {
     }
     /// Der Reihe nach. Ein Verbindungsfehler hält an, eine Ablehnung betrifft nur die eine Zählung.
     private func transmit() async {
-        var isStale = false
-        while let entry = entries.first {
-            do {
-                let result = try await api.perform(entry.id, entry.command(for: id), at: entry.capturedAt)
-                isOffline = false
-                if let old = base {
-                    var new = Self.applying(old, entry)
-                    // Der ergänzte Posten hat jetzt seine endgültige Kennung
-                    if let real = result.id, let i = new.items.firstIndex(where: { $0.id == Reference.id(entry.id) }) { new.items[i].id = real }
-                    base = new
+        var isHalted = false
+        repeat {
+            var isStale = false
+            while let entry = entries.first {
+                do {
+                    let result = try await api.perform(entry.id, entry.command(for: id), at: entry.capturedAt)
+                    isOffline = false
+                    if let old = base {
+                        // Bei blinder Zählung nennt der Server die Sollmenge erst nach dem Zählen
+                        isStale = isStale || entry.itemId == nil || old.items.first { $0.id == entry.itemId }?.expected == nil
+                        var new = Self.applying(old, entry)
+                        // Der ergänzte Posten hat jetzt seine endgültige Kennung
+                        if let real = result.id, let i = new.items.firstIndex(where: { $0.id == Reference.id(entry.id) }) { new.items[i].id = real }
+                        base = new
+                    }
+                    entries.removeFirst()
+                } catch let error as ServerError where (400..<500).contains(error.status) && ![408, 425, 429].contains(error.status) {
+                    entries.removeFirst()
+                    isStale = true // jemand anders war schneller oder die Liste ist abgeschlossen: der neue Stand ist gleich zu sehen
+                    add(ScanLine(.rejected, title: entry.name, detail: error.message))
+                } catch {
+                    isOffline = (error as? ClientError) == .offline
+                    isHalted = true
+                    break
                 }
-                entries.removeFirst()
-            } catch let error as ServerError where (400..<500).contains(error.status) && ![408, 425, 429].contains(error.status) {
-                entries.removeFirst()
-                isStale = true // jemand anders war schneller oder die Liste ist abgeschlossen: der neue Stand ist gleich zu sehen
-                add(ScanLine(.rejected, title: entry.name, detail: error.message))
-            } catch {
-                isOffline = (error as? ClientError) == .offline
-                break
+                persist()
             }
-            persist()
-        }
-        if isStale, let fresh = try? await api.stockCount(id) { base = fresh; persist() }
+            if isStale, let fresh = try? await api.stockCount(id) { base = fresh; persist() }
+            // Während des Nachladens kann weitergezählt worden sein
+        } while !entries.isEmpty && !isHalted
     }
 
     /// Hat sich der Bestand seit dem Zählen bewegt, meldet der Server das und verlangt eine neue Zählung der betroffenen Posten.

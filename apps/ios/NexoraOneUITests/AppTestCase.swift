@@ -21,6 +21,9 @@ import XCTest
         if showing { shoot("01-anmeldung") }
         app.buttons["signIn"].tap()
         let web = app.webViews.firstMatch, mail = web.textFields.firstMatch, allow = web.buttons["Zugriff erlauben"]
+        // Solange die Seite noch aufbaut, beantwortet sie auf langsamen Rechnern keine Abfragen
+        XCTAssertTrue(web.waitForExistence(timeout: 60))
+        RunLoop.current.run(until: Date().addingTimeInterval(8))
         XCTAssertTrue(mail.waitForExistence(timeout: 60))
         if showing { shoot("02-anmeldung-server") }
         focus(mail)

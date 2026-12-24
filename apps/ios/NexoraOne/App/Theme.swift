@@ -156,6 +156,8 @@ private struct SheetActions: ViewModifier {
     func body(content: Content) -> some View {
         NavigationStack {
             content
+                // Lange Formulare: Blättern gibt den Platz der Tastatur frei
+                .scrollDismissesKeyboard(.immediately)
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
