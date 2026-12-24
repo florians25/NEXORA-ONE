@@ -7,7 +7,7 @@ verfolgen, beantworten, zurückziehen, Lösung bestätigen oder ablehnen, genehm
 und Rückmeldung; Termine bestätigen oder anders vorschlagen, Kalenderdatei; Leistungsnachweise ansehen und mit Unterschrift
 bestätigen; Angebote mit optionalen Positionen ansehen, annehmen oder ablehnen; Lieferungen mit Lieferschein,
 Seriennummern und noch Offenem; Rechnungen mit Zahlungsstand, Zahlungsweg, PDF und E-Rechnung (XML); Verträge mit
-Laufzeit, Kündigungstag, Guthaben und Kontingenten samt Verlauf; Geräte, Unternehmen, Konto, Benachrichtigungen; Portalbenutzer für Kunden-Admins.
+Laufzeit, Kündigungstag, Guthaben und Kontingenten samt Verlauf; Geräte mit freigegebenen Inventarangaben und „Änderung melden“, Unternehmen, Konto, Benachrichtigungen; Portalbenutzer für Kunden-Admins.
 
 - Externe werden aus der internen Anwendung zur gleichen Sache im Portal umgeleitet (`portalAddress`), Interne aus
   dem Portal zur Hauptanwendung. Das ist Bedienkomfort: die Grenze ist allein der Server (Rechte, RLS).

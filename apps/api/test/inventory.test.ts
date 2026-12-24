@@ -258,6 +258,23 @@ describe("Übersicht, Bericht und Portal", () => {
     expect(await item(a.id)).toEqual(before);
   });
 
+  test("Datenschutz: Löschung beendet die Zuordnung, Verlauf und Protokoll bleiben als Nachweis", async () => {
+    await boss.call("POST", `${O}/BusinessPartners(${bakery})/Contacts`, { FirstName: "Petra", LastName: "Löschfall" });
+    const petra = (await one("SELECT id FROM contact WHERE last_name = 'Löschfall'")).id, a = await make("Datenschutzgerät");
+    expect((await hand("issue", [a], { contactId: petra, signedName: "Petra Löschfall" })).status).toBe(201);
+    const V = "/api/v1/privacy/requests", r = (await boss.call("POST", V, { kind: "erasure", personName: "Petra Löschfall", receivedOn: new Date().toISOString().slice(0, 10), channel: "email" })).body;
+    const act = async (method: string, path: string, body: object) => { const res = await boss.call(method, `${V}/${r.id}${path}`, body, etag((await boss.get(`${V}/${r.id}`)).body.version)); expect(res.status, JSON.stringify(res.body)).toBeLessThan(300); return res; };
+    await act("PATCH", "", { contactId: petra });
+    await act("POST", "/identity", { status: "verified", method: "Persönlich bekannt" });
+    const plan = (await boss.get(`${V}/${r.id}/preview`)).body.value, line = (key: string) => plan.find((l: any) => l.key === key);
+    expect(line("device")).toMatchObject({ count: 1, treatment: "erase" });
+    expect(line("device_protocol")).toMatchObject({ count: 1, treatment: "keep", reason: "evidence" });
+    await act("POST", "/erase", { confirm: r.number });
+    expect((await item(a.id)).contact_id).toBeNull();
+    expect((await one("SELECT to_jsonb(k)::text AS row FROM contact k WHERE id = $1", [petra])).row).not.toMatch(/Petra|Löschfall/);
+    expect((await tech.get(`${I}/items/${a.id}`)).body.holders).toHaveLength(1);
+  });
+
   test("Datenbank gibt Kunden und anderen Mandanten nichts aus Verlauf, Protokollen und Inventuren", async () => {
     const tables = ["ci_lifecycle", "ci_holder", "ci_protocol", "ci_protocol_item", "ci_count", "ci_count_item", "ci_count_list"], { tenant_id: tenant } = await one("SELECT tenant_id FROM business_partner WHERE id = $1", [bakery]);
     const other = (await one("SELECT id FROM tenant WHERE id <> $1", [tenant])).id as string;

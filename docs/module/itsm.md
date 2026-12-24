@@ -13,7 +13,7 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Change | Standard, Normal, Notfall; Risikomatrix mit Begründung aus der CMDB, Genehmigung, Pläne, Wartungsfenster und Sperrzeiten, Kalender mit Konflikthinweis, Durchführung, Prüfung. |
 | Statusseite | Dienste, Störungen, geplante Wartungen, Updates, Abonnement in der Anwendung. |
 | Qualität | Fristerfüllung, Erstlösung, Wiedereröffnung, Rückstand und Bewertung nach Monat, Kunde oder Kategorie; Absprung in die Ticketliste, CSV. |
-| CMDB | Lizenzen mit Zuweisung und Über-/Unterlizenzierung, Ablaufliste und Ablaufwarnung, Gerätevorlagen, Geräteimport und -export als CSV. |
+| CMDB | Lizenzen mit Zuweisung und Über-/Unterlizenzierung, Ablaufliste und Ablaufwarnung, Gerätevorlagen, Geräteimport und -export als CSV. Inventar der Kunden: `docs/module/inventar.md`. |
 | Ereigniseingang | Signierter Webhook für beliebige Überwachungssysteme, siehe unten. |
 
 ## Datenmodell

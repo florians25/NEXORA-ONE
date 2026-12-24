@@ -1,0 +1,63 @@
+# Modul Inventar
+
+IT-Inventar der Kunden: was sie haben, wo es steht, wer es benutzt und was damit geschehen ist. Baut auf den Geräten der CMDB auf (`docs/module/itsm.md`) und ersetzt den früheren Menüpunkt „Geräte“.
+
+## Umfang
+
+- **Inventardaten am Gerät**: Anschaffung, Wert, Lieferant, Beleghinweis, Eigentum (Kunde, Leasing, Miete, Leihgerät), Raum, zuständige Person, geplanter Ersatz.
+- **Technische Daten** je Geräteart aus einer festen Liste, geprüft und vereinheitlicht (IP, MAC, IMEI, Rufnummer, URL).
+- **Lebenszyklus**: Geplant, Lager/Reserve, Aktiv, In Reparatur, Verloren/gestohlen, Ausgemustert, Entsorgt. Verlauf mit Person, Zeitpunkt und Grund, bei Außerbetriebnahme mit Angabe zum Datenträger und Nachweis.
+- **Ausgabe und Rücknahme** an Mitarbeitende des Kunden mit Zustand, Zubehör, Unterschrift und PDF-Protokoll. Seite je Person mit allen Geräten und Lizenzen, gesammelte Rücknahme beim Austritt.
+- **Inventur beim Kunden** je Standort oder für alle: eingefrorene Sollliste, Handscanner oder Handarbeit, mehrere Personen zugleich, Abschluss mit PDF-Protokoll.
+- **Übersicht je Kunde**: Bestand, Wert, Lücken, Garantie, Ersatz und Vertragsende im wählbaren Zeitraum, Art und Alter; Filter nach Standort, Raum und Person; Sammeländerungen; Bericht als PDF und CSV.
+- **Kundenportal**: eigenes Inventar mit freigegebenen Angaben, Protokolle, Änderung melden (wird ein Ticket).
+
+## Datenmodell (Migration `0026_inventory.sql`)
+
+| Tabelle | Inhalt |
+|---|---|
+| `configuration_item` | neue Spalten; `present` ist berechnet: weder verloren noch ausgemustert noch entsorgt |
+| `ci_lifecycle` | Zustandswechsel, unveränderlich, von einem Trigger geschrieben |
+| `ci_holder` | wer das Gerät von wann bis wann hatte, von einem Trigger geschrieben |
+| `ci_protocol`, `ci_protocol_item` | Übergabeprotokolle mit PDF und Prüfsumme, unveränderlich |
+| `ci_count`, `ci_count_item` | Inventur mit eingefrorener Sollliste; nach dem Abschluss gesperrt |
+
+Nummernkreise: `UP-` für Übergaben, `IV-` für Inventuren. Alle neuen Tabellen haben Row Level Security, zusammengesetzte Fremdschlüssel und Audit. Kunden sind dort gesperrt; das Portal liest eine feste Spaltenliste.
+
+**Regel für andere Module:** Wer fragt, ob ein Gerät noch da ist, prüft `present` (OData: `Present`), nicht `status <> 'retired'`.
+
+## Rechte
+
+| Recht | Bedeutung |
+|---|---|
+| `ci.read` | Geräte sehen; als Kunde nur die eigenen mit freigegebenen Angaben |
+| `ci.write` | anlegen, Zustand ändern, ausgeben, zurücknehmen, Inventur führen |
+| `ci.internal` | Wert, Lieferant, Beleg, Verlauf, Protokolle, Übersicht und Berichte |
+| `document.read` | als Kunde Übergabeprotokolle öffnen |
+| `ticket.create` | als Kunde Änderungen melden |
+
+Neue Rechte gibt es nicht. Der CSV-Bericht verlangt eine frische Anmeldung und steht wie der PDF-Bericht im Audit.
+
+## Entscheidungen
+
+- **Wert**: intern, bis jemand ihn je Gerät freigibt. Er kann aus unserem Einkauf stammen, deshalb ist „sichtbar“ nie die Vorgabe. Bei unserem Eigentum ist die Freigabe ausgeschlossen. Der Bericht enthält nur freigegebene Werte, weil er zum Weitergeben gedacht ist.
+- **Zustand** hat einen eigenen Vorgang. In und aus Verloren, Ausgemustert und Entsorgt führt nur er, weil eine Begründung dazugehört; eine einfache Änderung über OData lehnt der Server dort ab.
+- **Verlust** lässt die Person am Gerät stehen, alle anderen Abgänge und das Lager beenden die Zuordnung.
+- **Ohne Unterschrift** verlangt das Protokoll eine Begründung.
+- **Inventur** ändert Geräte erst beim Abschluss und nur, was ausgewählt ist. Hat sich ein Gerät seit dem Start geändert, bricht der Abschluss ab, statt den neueren Stand zu überschreiben. Doppeltes Scannen ändert nichts. Personen stehen weder in Sollliste noch Protokoll.
+- **Gezählt** werden Arbeitsplätze, Server, Netzwerk, Drucker, Mobilgeräte und Sonstiges, keine virtuellen Maschinen, Dienste, Domains, Zertifikate oder Software.
+- **Meldungen aus dem Portal** ändern nichts am Gerät. Das Team prüft das Ticket.
+- **Datenschutz**: Auskunft nennt aktuelle und frühere Geräte und Protokolle. Löschung beendet die Zuordnung; der Name im Verlauf verschwindet mit der Anonymisierung des Ansprechpartners. Protokolle bleiben als Nachweis mit Namen erhalten.
+- **Zugangsdaten** gehören nicht ins Inventar. Der Server weist erkannte Kennwörter in allen Texten ab; die Prüfung erkennt nicht alles.
+
+## Was fehlt
+
+- Beginn der Zuordnung ist bei Geräten unbekannt, die vor der Migration schon eine Person hatten.
+- Lizenzen lassen sich gesammelt zurücknehmen, aber nicht über das Protokoll ausgeben.
+- Keine Restwerte und keine Abschreibung; ausgewiesen wird nur der Anschaffungswert.
+- Kein Kamerascanner und keine Inventur ohne Netz. Handscanner arbeiten wie eine Tastatur; mit echtem Gerät ist noch nicht geprüft.
+- Keine automatische Erfassung über Agenten oder MDM.
+- Keine Erinnerung an fälligen Ersatz oder ablaufendes Leasing; beides zeigt nur die Übersicht.
+- Aufbewahrungsfristen für Übergabeprotokolle sind nicht automatisiert.
+
+Code: `apps/api/src/modules/inventory/`, `apps/web/webapp/service/InventoryDialogs.ts`, Tests in `apps/api/test/inventory.test.ts` und `tests/e2e/inventory.spec.ts`.

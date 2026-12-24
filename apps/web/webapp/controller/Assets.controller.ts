@@ -97,12 +97,13 @@ export default class Assets extends AssetBase {
 			if ((this.loaded && this.loaded !== partner && (site || room || this.list.state.person)) || (site && !o.sites.some((s) => s.id === site))) { this.loaded = partner; this.list.set({ site: "", room: "", person: "" }); return; }
 			this.loaded = partner;
 			const any = { id: "", name: this.text("status.all") }, rows = (prefix: string, list: { key: string; count: number }[]) => list.map((x) => ({ key: x.key, label: this.text(prefix + x.key), end: String(x.count), segments: [{ value: x.count, css: "nxFill1", label: this.text("itm.count") }] }));
-			const gap = (key: string, count: number, state = "Warning") => ({ gap: key, label: this.text(`inv.gap.${key}`), value: String(count), hint: "", state: count ? state : "None" });
+			const gap = (key: string, count: number, state = "Warning") => ({ gap: key, label: this.text(`inv.gap.${key}`), value: String(count), hint: "", state });
 			this.json("o").setData({
 				ready: true, partner: o.partner, siteOptions: [any, ...o.sites], roomOptions: [any, ...o.rooms.map((r) => ({ id: r, name: r }))], peopleOptions: [any, ...o.people], typeRows: rows("ciType.", o.types), ageRows: rows("inv.age.", o.ages),
 				kpis: [
 					{ gap: "all", label: this.text("inv.total"), value: String(o.total), hint: "", state: "None" }, { gap: "all", label: this.text("inv.valueSum"), value: financeFormatter.money(o.value), hint: o.noValue ? this.text("inv.withoutValue", [String(o.noValue)]) : "", state: "None" },
-					gap("noPerson", o.noPerson), gap("noSite", o.noSite), gap("noSerial", o.noSerial), gap("warrantyOver", o.warrantyOver), gap("warrantyDue", o.warrantyDue), gap("replaceDue", o.replaceDue), gap("ownershipDue", o.ownershipDue)
+					// Nur was Aufmerksamkeit braucht; Nullen stünden sonst zwischen den Befunden
+					...[gap("noPerson", o.noPerson), gap("noSite", o.noSite), gap("noSerial", o.noSerial), gap("warrantyOver", o.warrantyOver), gap("warrantyDue", o.warrantyDue), gap("replaceDue", o.replaceDue), gap("ownershipDue", o.ownershipDue)].filter((k) => k.value !== "0")
 				],
 				openCount: o.openCounts[0] ? { id: o.openCounts[0].id, text: this.text("inv.countRunning", [o.openCounts[0].number, o.openCounts[0].site || this.text("inv.allSites")]) } : null
 			});

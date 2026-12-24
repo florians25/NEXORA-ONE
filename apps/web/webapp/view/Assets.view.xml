@@ -20,12 +20,12 @@
 				<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
 					<VBox><Label text="{i18n>site}" labelFor="siteFilter"/><Select id="siteFilter" width="12rem" selectedKey="{filter>/site}" change=".onPlace" items="{path: 'o>/siteOptions', templateShareable: false}"><core:Item key="{o>id}" text="{o>name}"/></Select></VBox>
 					<VBox><Label text="{i18n>inv.room}" labelFor="roomFilter"/><Select id="roomFilter" width="10rem" selectedKey="{filter>/room}" change=".onPlace" items="{path: 'o>/roomOptions', templateShareable: false}"><core:Item key="{o>id}" text="{o>name}"/></Select></VBox>
-					<VBox><Label text="{i18n>inv.person}" labelFor="personFilter"/><ComboBox id="personFilter" width="13rem" selectedKey="{filter>/person}" change=".onPlace" items="{path: 'o>/peopleOptions', length: 1000, templateShareable: false}"><core:Item key="{o>id}" text="{o>name}"/></ComboBox></VBox>
+					<VBox><Label text="{i18n>inv.person}" labelFor="personFilter"/><ComboBox id="personFilter" width="13rem" placeholder="{i18n>status.all}" selectedKey="{filter>/person}" change=".onPlace" items="{path: 'o>/peopleOptions', length: 1000, templateShareable: false}"><core:Item key="{o>id}" text="{o>name}"/></ComboBox></VBox>
 					<VBox><Label text="{i18n>inv.horizon}" labelFor="monthsFilter"/><Select id="monthsFilter" width="9rem" selectedKey="{filter>/months}" change=".onPlace"><core:Item key="3" text="{i18n>inv.months.3}"/><core:Item key="6" text="{i18n>inv.months.6}"/><core:Item key="12" text="{i18n>inv.months.12}"/><core:Item key="24" text="{i18n>inv.months.24}"/></Select></VBox>
 				</FlexBox>
 				<HBox renderType="Bare" class="nxKpis" items="{path: 'o>/kpis', templateShareable: false}"><nx:Kpi label="{o>label}" value="{o>value}" hint="{o>hint}" state="{o>state}" press=".onKpi"/></HBox>
 				<MessageStrip type="Information" showIcon="true" visible="{= !!${o>/openCount} }" text="{o>/openCount/text}"><link><Link text="{i18n>inv.openCount}" press=".onOpenCount"/></link></MessageStrip>
-				<HBox renderType="Bare" class="nxCards"><nx:BarList id="types" rows="{o>/typeRows}" caption="{i18n>inv.byType}" rowHeader="{i18n>assetType}" endHeader="{i18n>itm.count}" rowPress=".onType"/><nx:BarList rows="{o>/ageRows}" caption="{i18n>inv.byAge}" rowHeader="{i18n>inv.age}" endHeader="{i18n>itm.count}"/></HBox>
+				<HBox renderType="Bare" class="nxCards"><VBox renderType="Bare" class="nxStack"><Title text="{i18n>inv.byType}" level="H3" titleStyle="H6"/><nx:BarList id="types" rows="{o>/typeRows}" caption="{i18n>inv.byType}" rowHeader="{i18n>assetType}" endHeader="{i18n>itm.count}" rowPress=".onType"/></VBox><VBox renderType="Bare" class="nxStack"><Title text="{i18n>inv.byAge}" level="H3" titleStyle="H6"/><nx:BarList rows="{o>/ageRows}" caption="{i18n>inv.byAge}" rowHeader="{i18n>inv.age}" endHeader="{i18n>itm.count}"/></VBox></HBox>
 			</VBox>
 			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>noAssets}" updateFinished=".updateCount" ariaLabelledBy="tableTitle" mode="{= ${session>/can/ci_internal} ? 'MultiSelect' : 'None' }" selectionChange=".onSelect"
 				items="{path: '/ConfigurationItems', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
@@ -34,10 +34,10 @@
 					<Column importance="High" app:key="name"><Text text="{i18n>name}"/></Column>
 					<Column importance="Medium" app:key="type"><Text text="{i18n>assetType}"/></Column>
 					<Column importance="Medium" app:key="partner"><Text text="{i18n>partner}"/></Column>
+					<Column importance="Medium" app:key="person"><Text text="{i18n>inv.person}"/></Column>
 					<Column importance="Low" app:key="expires"><Text text="{i18n>expiresOn}"/></Column>
 					<Column importance="Low" app:key="warranty"><Text text="{i18n>warrantyUntil}"/></Column>
 					<Column importance="High" width="9rem" app:key="status"><Text text="{i18n>status}"/></Column>
-					<Column importance="Medium" app:key="person"><Text text="{i18n>inv.person}"/></Column>
 					<Column importance="Low" app:key="site" visible="false"><Text text="{i18n>site}"/></Column>
 					<Column importance="Low" app:key="room" visible="false"><Text text="{i18n>inv.room}"/></Column>
 					<Column importance="Low" app:key="replace" visible="false"><Text text="{i18n>inv.replaceOn}"/></Column>
@@ -51,10 +51,10 @@
 						<ObjectIdentifier title="{Name}" text="{Number}"/>
 						<Text text="{path: 'Type', formatter: '.formatter.ciType'}"/>
 						<Text text="{Partner/Name}"/>
+						<Text text="{Contact/FirstName} {Contact/LastName}"/>
 						<Text text="{path: 'ExpiresOn', targetType: 'any', formatter: '.formatter.day'}"/>
 						<Text text="{path: 'WarrantyUntil', targetType: 'any', formatter: '.formatter.day'}"/>
 						<ObjectStatus text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.ciState'}"/>
-						<Text text="{Contact/FirstName} {Contact/LastName}"/>
 						<Text text="{Site/Name}"/>
 						<Text text="{Room}"/>
 						<Text text="{path: 'ReplaceOn', targetType: 'any', formatter: '.formatter.day'}"/>

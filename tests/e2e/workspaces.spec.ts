@@ -165,7 +165,7 @@ test("Kundenakte und Service-Map: Kennzahlen, Geräte, Karte mit gleichwertiger 
   await page.goto("/#/partners");
   await page.getByRole("row", { name: /Bäckerei Lindental GmbH/ }).click();
   await page.getByRole("button", { name: /^Geräte \d/ }).click();
-  await expect(heading(page, "Geräte")).toBeVisible();
+  await expect(heading(page, "Inventar")).toBeVisible();
   await page.getByRole("row", { name: /Kassen-VM/ }).click();
   await expect(heading(page, "Kassen-VM")).toBeVisible();
   await page.getByRole("tab", { name: "Service-Map" }).click();
