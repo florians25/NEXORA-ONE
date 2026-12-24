@@ -89,7 +89,13 @@ Voraussetzung: Mac mit Xcode 16 oder neuer, für Geräte ein Apple-Entwicklerkon
 
 ## Geprüft
 
-ERGEBNISSE
+| Prüfung | Ergebnis |
+| --- | --- |
+| `apps/api/test/mobile.test.ts` | 13 Tests: Wiederholung und Gleichzeitigkeit, Konflikte, Rechte, Mandanten, Einsatz bis zur Unterschrift, Offline-Zeiten, Fotos, Mitteilungen mit Prüfung der Signatur |
+| `apps/ios/Core` unter Linux, Swift 6.2 | 40 Tests in 7 Gruppen, davon 4 gegen das laufende API mit Beispieldaten: ein Einsatz ohne Netz, bei dem jede Antwort einmal verloren geht, Konflikt zweier Geräte, gleichzeitige Erneuerung, Abrufe |
+| Oberfläche | Syntaxprüfung; zusätzlich Typprüfung gegen einen selbst geschriebenen Nachbau der benutzten Apple-Schnittstellen. Der Nachbau ist nicht das SDK und liegt nicht im Repository |
+| `scripts/check.py` | Projektdatei, Verweise, Schema, plist, Symbol, Begründungen, 376 Texte in beiden Sprachen |
+| Projektdatei | zusätzlich mit der Bibliothek `xcodeproj` geöffnet: drei Ziele, Paket und Konfigurationen aufgelöst |
 
 ## Offen
 

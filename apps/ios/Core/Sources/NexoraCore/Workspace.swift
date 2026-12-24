@@ -215,7 +215,7 @@ public struct Workspace: Sendable, Equatable {
 
     // Material
     public func withdraw(order id: ObjectID, kind: Withdrawal.Kind, product: ObjectID, name: String, unit: String, tracking: Tracking, quantity: String, location: ObjectID, serials: [String] = [], batch: String? = nil, reason: String = "", at now: Date) throws -> PendingOperation {
-        try need("stock.move")
+        try need("stock.write")
         let order = try found(id)
         guard let amount = Quantity.normalized(quantity), let value = Quantity.decimal(amount) else { throw InputError.quantity }
         let numbers = serials.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
@@ -228,7 +228,7 @@ public struct Workspace: Sendable, Equatable {
     }
 
     public func giveBack(order id: ObjectID, movement: MaterialMovement, quantity: String, location: ObjectID, condition: MaterialReturn.Condition, reason: String, at now: Date) throws -> PendingOperation {
-        try need("stock.move")
+        try need("stock.write")
         guard UUID(uuidString: movement.id) != nil else { throw InputError.needsSync }
         guard let amount = Quantity.normalized(quantity), let value = Quantity.decimal(amount), value <= movement.returnable else { throw InputError.quantity }
         return PendingOperation(capturedAt: now, request: .giveBack(MaterialReturn(orderId: try found(id).id, movementId: movement.id, quantity: amount, locationId: location, state: condition, reason: reason)))
@@ -338,7 +338,8 @@ public struct Workspace: Sendable, Equatable {
     }
     public func newOrder(partner: ObjectID, type: String, title: String, description: String, at now: Date) throws -> PendingOperation {
         try need("order.write")
-        return command(.createOrder, ["PartnerID": .string(try text(resolve(partner), "partner")), "Type": .string(type), "Title": .string(try text(title, "title")), "Description": .string(description)], at: now)
+        // Wer unterwegs erfasst, ist zuständig; sonst fehlte der Auftrag im nächsten Arbeitsstand
+        return command(.createOrder, ["LeadID": .string(snapshot.user.id), "PartnerID": .string(try text(resolve(partner), "partner")), "Type": .string(type), "Title": .string(try text(title, "title")), "Description": .string(description)], at: now)
     }
     public func newAsset(partner: ObjectID, type: String, name: String, serialNumber: String, at now: Date) throws -> PendingOperation {
         try need("ci.write")

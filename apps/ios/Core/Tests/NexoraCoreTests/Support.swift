@@ -97,7 +97,7 @@ enum Fixture {
     static func snapshot(itemState: String = "open", timer: JSONValue = nil, status: String = "scheduled") -> JSONValue {
         [
             "today": "2026-03-02", "timeZone": "Europe/Berlin", "user": ["id": .string(user), "name": "Alex Brandt"],
-            "permissions": ["order.write", "order.internal", "time.track", "stock.move", "stock.read", "ticket.create", "ticket.write", "ticket.internal", "partner.write", "ci.write"],
+            "permissions": ["order.write", "order.internal", "time.track", "stock.write", "stock.read", "ticket.create", "ticket.write", "ticket.internal", "partner.write", "ci.write"],
             "truncated": ["orders": false, "tickets": false], "timer": timer, "activityTypes": [["id": .string(activity), "name": "Service vor Ort", "billable": true]],
             "appointments": [],
             "orders": [[

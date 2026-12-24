@@ -72,7 +72,12 @@ public enum Wire {
     private static let precise = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
     private static let plain = Date.ISO8601FormatStyle()
 
-    public static func string(_ date: Date) -> String { rounded(date).formatted(precise) }
+    /// Aus ganzen Millisekunden zusammengesetzt: Die Formatierung des Systems schneidet ab und verlöre sonst gelegentlich eine.
+    public static func string(_ date: Date) -> String {
+        let (seconds, milliseconds) = Int64((date.timeIntervalSince1970 * 1000).rounded()).quotientAndRemainder(dividingBy: 1000)
+        let whole = milliseconds < 0 ? seconds - 1 : seconds, rest = milliseconds < 0 ? milliseconds + 1000 : milliseconds
+        return Date(timeIntervalSince1970: TimeInterval(whole)).formatted(plain).dropLast() + ".\(String(rest + 1000).dropFirst())Z"
+    }
     public static func date(_ text: String) -> Date? { (try? precise.parse(text)) ?? (try? plain.parse(text)) }
 
     /// Auf Millisekunden gerundet, damit ein Zeitpunkt nach Speichern und Laden derselbe bleibt.

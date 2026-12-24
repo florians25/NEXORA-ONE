@@ -157,7 +157,7 @@ struct OrderView: View {
                         if isOpen(order), m.returnable > 0, UUID(uuidString: m.id) != nil { Button(L("material.return")) { returning = m }.buttonStyle(.borderless) }
                     }
                 }
-                if isOpen(order), model.workspace?.snapshot.may("stock.move") == true { Button(L("material.take"), systemImage: "shippingbox") { sheet = .material } }
+                if isOpen(order), model.workspace?.snapshot.may("stock.write") == true { Button(L("material.take"), systemImage: "shippingbox") { sheet = .material } }
             }
         }
     }

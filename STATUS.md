@@ -46,6 +46,7 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 - S3-Speicher und ClamAV im Dauerbetrieb
 - Zwei-Faktor-Einrichtung, Passwortwechsel und Firmendaten **im Browser** (serverseitig getestet)
 - Safari, Firefox, Screenreader, Lastverhalten
+- iOS-App: Kern unter Linux gebaut und getestet, **Oberfläche nicht kompiliert**, nicht signiert, auf keinem Gerät; Mitteilungen nicht mit Apple ([Einzelheiten](docs/module/ios.md))
 
 ## Offen
 
