@@ -56,7 +56,8 @@ export default class BarList extends Control {
 					if (!s.value) continue;
 					const width = (100 * s.value) / ((bars.getProperty("share") as boolean) ? total : max);
 					rm.openStart("span").class(s.css).style("width", `${width}%`).attr("title", `${row.label} · ${s.label}: ${s.value}`).openEnd();
-					if (width >= 8) rm.text(String(s.value));
+					// Bei nur einem Segment steht der Wert schon am Zeilenende
+					if (width >= 8 && (legend.length > 1 || row.end !== undefined)) rm.text(String(s.value));
 					rm.close("span");
 				}
 				rm.close("div").close("td");
