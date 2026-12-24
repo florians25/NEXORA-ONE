@@ -88,7 +88,7 @@ export default class Tickets extends TicketActions {
 			groups: [
 				{ key: "status", label: "status", path: "Status", text: (r) => this.formatter.ticketStatus.call(this, r.getProperty("Status") as string, null) },
 				{ key: "prio", label: "priority", path: "Priority", text: (r) => this.formatter.priority.call(this, r.getProperty("Priority") as number) },
-				...(this.session().external ? [] : [{ key: "partner", label: "customer", path: "Partner/Name", text: (r: Context) => r.getProperty("Partner/Name") as string }]),
+				{ key: "partner", label: "customer", path: "Partner/Name", text: (r: Context) => r.getProperty("Partner/Name") as string },
 				...(this.internal ? [{ key: "assignee", label: "assignee", path: "Assignee/DisplayName", text: (r: Context) => (r.getProperty("Assignee/DisplayName") as string | null) ?? this.text("unassigned") }, { key: "queue", label: "itm.queue", path: "Queue/Name", text: (r: Context) => (r.getProperty("Queue/Name") as string | null) ?? this.text("tk.none") }] : [])
 			],
 			onState: (state) => this.showMode(state), tableActive: (state) => state.mode !== "board"

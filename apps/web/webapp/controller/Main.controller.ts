@@ -2,6 +2,7 @@ import type { Button$PressEvent } from "sap/m/Button";
 import type { MenuItem$PressEvent } from "sap/m/MenuItem";
 import type Menu from "sap/m/Menu";
 import type { SearchField$SearchEvent, SearchField$SuggestEvent } from "sap/m/SearchField";
+import InstanceManager from "sap/m/InstanceManager";
 import type SearchField from "sap/m/SearchField";
 import type NavigationListGroup from "sap/tnt/NavigationListGroup";
 import type NavigationListItem from "sap/tnt/NavigationListItem";
@@ -9,6 +10,7 @@ import type { SideNavigation$ItemSelectEvent } from "sap/tnt/SideNavigation";
 import type SideNavigation from "sap/tnt/SideNavigation";
 import type ToolPage from "sap/tnt/ToolPage";
 import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
+import searchFormatter, { type Results } from "../model/searchFormatter";
 import { request } from "../service/Api";
 import { clearDrafts } from "../service/drafts";
 import BaseController from "./BaseController";
@@ -20,6 +22,9 @@ const CLOSED_GROUPS = "nexora.nav.closed";
 /** Eintrag der Seitennavigation, zu dem eine Detailseite gehört. */
 const PARENT: Record<string, string> = {
 	partner: "partners",
+	partnerDuplicates: "partners",
+	partnerMerge: "partners",
+	search: "",
 	ticket: "tickets",
 	ticketSplit: "tickets",
 	asset: "assets",
@@ -82,6 +87,7 @@ const PARENT: Record<string, string> = {
  * @namespace nexora.web.controller
  */
 export default class Main extends BaseController {
+	sf = searchFormatter;
 	notifications = new NotificationCenter(this);
 	private searchTimer: ReturnType<typeof setTimeout>;
 	private timerPanel: TimerPanel | undefined;
@@ -90,6 +96,7 @@ export default class Main extends BaseController {
 	onInit() {
 		this.setJson("search", { value: [] });
 		this.notifications.start();
+		document.addEventListener("keydown", this.onShortcut);
 		if (this.session().permissions.includes("time.track")) this.timerPanel = new TimerPanel(this);
 		const page = this.byId("toolPage") as ToolPage;
 		const narrow = window.matchMedia("(max-width: 700px)");
@@ -123,28 +130,37 @@ export default class Main extends BaseController {
 	onToggleMenu() { const page = this.byId("toolPage") as ToolPage; page.setSideExpanded(!page.getSideExpanded()); }
 	onNavigate(event: SideNavigation$ItemSelectEvent) { this.router().navTo((event.getParameter("item") as NavigationListItem).getKey()); }
 
+	/** Strg+K (am Mac Befehl+K) führt von überall ins Suchfeld; offene Dialoge behalten den Fokus. */
+	private readonly onShortcut = (event: KeyboardEvent) => {
+		if (event.key.toLowerCase() !== "k" || !(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey) return;
+		event.preventDefault();
+		if (!InstanceManager.hasOpenDialog()) (this.byId("globalSearch") as SearchField).focus();
+	};
+	onExit() { document.removeEventListener("keydown", this.onShortcut); }
+
 	onSuggest(event: SearchField$SuggestEvent) {
-		const field = event.getSource();
+		const field = event.getSource(), model = this.json("search");
 		const q = (event.getParameter("suggestValue") ?? "").trim();
 		clearTimeout(this.searchTimer);
-		if (q.length < 2) { this.json("search").setData({ value: [] }); return; }
+		if (q.length < 2) { model.setData({ value: [] }); return; }
 		this.searchTimer = setTimeout(async () => {
 			try {
-				this.json("search").setData(await request<object>("GET", `/api/v1/search?q=${encodeURIComponent(q)}`));
+				const { value } = await request<Results>("GET", `/api/v1/search?top=3&q=${encodeURIComponent(q)}`);
+				if (field.getValue().trim() !== q) return; // inzwischen weitergetippt oder abgeschickt
+				model.setData({ value });
 				field.suggest();
 			} catch (e) { this.showError(e); }
 		}, 250);
 	}
 	onSearch(event: SearchField$SearchEvent) {
-		const field = event.getSource() as SearchField;
-		const item = event.getParameter("suggestionItem");
-		const q = event.getParameter("query")?.trim();
+		const field = event.getSource() as SearchField, item = event.getParameter("suggestionItem"), q = event.getParameter("query")?.trim();
+		clearTimeout(this.searchTimer);
 		if (event.getParameter("clearButtonPressed")) return;
 		if (item) {
 			const [route, id] = item.getKey().split("/");
 			this.router().navTo(route, { id });
 		}
-		else if (q) this.router().navTo("partners", { "?query": { q } });
+		else if (q) this.router().navTo("search", { "?query": { q } });
 		else return;
 		field.setValue("");
 	}

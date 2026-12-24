@@ -1,0 +1,26 @@
+<mvc:View controllerName="nexora.web.controller.PartnerDuplicates" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>partners}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs><f:heading><Title text="{i18n>mrg.duplicates}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+			<VBox><Label text="{i18n>mrg.show}" labelFor="show"/><Select id="show" selectedKey="{d>/show}" change=".onShow"><core:Item key="open" text="{i18n>mrg.showOpen}"/><core:Item key="distinct" text="{i18n>mrg.showDistinct}"/></Select></VBox>
+		</FlexBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<Text class="nxMuted" text="{i18n>mrg.duplicatesHint}"/>
+				<Table id="table" busy="{d>/busy}" autoPopinMode="true" growing="true" growingThreshold="50" sticky="ColumnHeaders" ariaLabelledBy="tableTitle" noDataText="{= ${d>/show} === 'open' ? ${i18n>mrg.noDuplicates} : ${i18n>mrg.noDistinct} }" items="{path: 'd>/rows', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="tableTitle" text="{i18n>mrg.pairs} ({d>/total})" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>mrg.firstPartner}"/></Column><Column importance="High"><Text text="{i18n>mrg.secondPartner}"/></Column><Column importance="Medium" width="20rem"><Text text="{i18n>mrg.reasons}"/></Column><Column importance="High" width="16rem" hAlign="End" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>action}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle">
+						<ObjectIdentifier title="{d>first/name}" text="{d>first/facts}" titleActive="true" titlePress=".onPartner" app:side="first"/>
+						<ObjectIdentifier title="{d>second/name}" text="{d>second/facts}" titleActive="true" titlePress=".onPartner" app:side="second"/>
+						<VBox renderType="Bare"><Text text="{d>reasonText}" renderWhitespace="true"/><Text class="nxMuted" text="{d>checkedBy}: {d>note}" visible="{= !!${d>distinctId} }"/></VBox>
+						<FlexBox wrap="Wrap" justifyContent="End">
+							<Button text="{i18n>mrg.distinct}" type="Transparent" press=".onDistinct" visible="{= !${d>distinctId} }"/><Button text="{i18n>mrg.compare}" press=".onCompare" visible="{= !${d>distinctId} }"/>
+							<Button text="{i18n>mrg.reopen}" type="Transparent" press=".onReopen" visible="{= !!${d>distinctId} }"/>
+						</FlexBox>
+					</ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

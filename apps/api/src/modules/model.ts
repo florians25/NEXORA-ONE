@@ -1,6 +1,7 @@
 import { controlling } from "./controlling/plans.ts";
 import { normalizeVatId, validateContact, validatePartner, validateSite } from "@nexora/domain";
 import type { Client } from "../db.ts";
+import { AppError } from "../errors.ts";
 import type { Model, Row } from "../odata/edm.ts";
 import { defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
 import { cmdb } from "./cmdb.ts";
@@ -52,6 +53,7 @@ export const model: Model = {
       Status: text("status", 10),
       SlaPolicyID: prop("sla_policy_id", "Edm.Guid", { nullable: true, permission: "partner.internal" }),
       InternalNote: text("internal_note", 5000, { permission: "partner.internal" }),
+      MergedIntoID: prop("merged_into_id", "Edm.Guid", { nullable: true, computed: true }),
       ...stamps,
     },
     navigations: {
@@ -66,9 +68,11 @@ export const model: Model = {
       Segments: { target: "PartnerSegments", collection: true, local: "ID", remote: "PartnerID" },
       Contracts: { target: "Contracts", collection: true, local: "ID", remote: "PartnerID" },
       ConfigurationItems: { target: "ConfigurationItems", collection: true, local: "ID", remote: "PartnerID" },
+      MergedInto: { target: "BusinessPartners", collection: false, local: "MergedIntoID", remote: "ID" },
       PaymentTerm: { target: "PaymentTerms", collection: false, local: "PaymentTermID", remote: "ID" },
     },
     async prepare(c, _p, next, before) {
+      if (before?.MergedIntoID) throw new AppError(409, "PARTNER_MERGED");
       defaults(next, { Kind: "company", Status: "active", IsCustomer: false, IsSupplier: false, IsProspect: false, Name: "" });
       if (typeof next.VatID === "string") next.VatID = normalizeVatId(next.VatID);
       if (next.Kind === "person") next.Name = [next.FirstName, next.LastName].filter(Boolean).join(" ");

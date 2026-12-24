@@ -71,9 +71,9 @@ async function decide(c: Client, s: MailSettings, config: Config, mail: Incoming
   const addressed = ["to", "cc", "delivered-to", "x-original-to", "envelope-to", "in-reply-to", "references"].map((h) => mail.email!.headers.filter((x) => x.key === h).map((x) => x.value).join(" ")).join(" ");
   const token = readToken(addressed.slice(0, 50_000), s.tenant_id, config);
   const partners = (await c.query(
-    `SELECT DISTINCT b.id, b.status FROM business_partner b WHERE lower(b.email) = $1
+    `SELECT DISTINCT b.id, b.status FROM business_partner b WHERE b.merged_into_id IS NULL AND (lower(b.email) = $1
        OR EXISTS (SELECT 1 FROM contact k WHERE k.partner_id = b.id AND lower(k.email) = $1)
-       OR EXISTS (SELECT 1 FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id = b.id AND m.active AND u.email = $1)`, [mail.from])).rows;
+       OR EXISTS (SELECT 1 FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id = b.id AND m.active AND u.email = $1))`, [mail.from])).rows;
   const internal = (await c.query("SELECT 1 FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id IS NULL AND u.email = $1", [mail.from])).rowCount;
   // Antworten auf ein zusammengeführtes Ticket gehören zum führenden
   const task = token && token !== "invalid" ? (await c.query("SELECT id, partner_id, status FROM task WHERE id = coalesce((SELECT duplicate_of FROM task WHERE id = $1), $1)", [token])).rows[0] : null;

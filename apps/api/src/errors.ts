@@ -159,6 +159,10 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   BUNDLE_RESOLVE: ["Dieses Bundle enthält Lagerartikel und muss in seine Bestandteile aufgelöst werden.", "This bundle contains stocked goods and must be resolved into its components."],
   PRICE_OR_DISCOUNT: ["Bitte entweder einen Preis oder einen Rabatt angeben.", "Please enter either a price or a discount."],
   RECIPIENT_MISSING: ["Weder beim Ansprechpartner noch beim Kunden ist eine E-Mail-Adresse hinterlegt.", "Neither the contact nor the customer has an email address."],
+  PARTNER_MERGED: ["Dieser Geschäftspartner wurde mit einem anderen zusammengeführt und ist stillgelegt.", "This business partner was merged into another one and is retired."],
+  PARTNER_MERGE_BLOCKED: ["Diese Geschäftspartner lassen sich so nicht zusammenführen. Die Vorschau nennt die Gründe.", "These business partners cannot be merged as they are. The preview lists the reasons."],
+  PARTNER_MERGE_CHANGED: ["Seit der Vorschau hat sich etwas geändert. Bitte prüfen Sie die neue Vorschau.", "Something has changed since the preview. Please check the new preview."],
+  PARTNER_MERGE_ACCESS: ["Bitte entscheiden Sie für jeden Kundenzugang und bestätigen Sie, was Kunden danach sehen.", "Please decide on every customer account and confirm what customers will see afterwards."],
   PARTNER_BLOCKED: ["Dieser Geschäftspartner ist gesperrt oder archiviert.", "This business partner is blocked or archived."],
   // Rechnungen und Finanzen
   INVOICE_ISSUED: ["Festgeschriebene Belege lassen sich nicht ändern. Erstellen Sie eine Korrektur oder ein Storno.", "Issued documents cannot be changed. Create a correction or a cancellation."],
@@ -445,6 +449,8 @@ export function toAppError(error: unknown): AppError {
     // Trigger aus 0010_sales.sql
     case "NX181": return new AppError(409, "PROJECT_CYCLE");
     // Trigger aus 0021_controlling.sql
+    // Trigger aus 0025_search_merge.sql
+    case "NX221": return new AppError(409, "PARTNER_MERGED");
     case "NX211": return new AppError(409, "CTL_PLAN_FINAL");
     case "NX182": return new AppError(409, "PROJECT_STRUCTURE");
     case "NX183": return new AppError(409, "PROJECT_TIME");

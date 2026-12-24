@@ -115,7 +115,7 @@ export async function newVersion(owner: BaseController, id: string): Promise<boo
 
 interface Section { type: string; id: string; partnerId: () => string | null }
 const sections = new WeakMap<BaseController, Section>();
-const allowed = (owner: BaseController) => owner.session().permissions.includes("document.read") && !owner.session().external;
+const allowed = (owner: BaseController) => owner.session().permissions.includes("document.read");
 
 /** Hängt den Abschnitt an eine Objektseite, `back` Abschnitte vor das Ende; geladen wird er danach mit `loadDocumentSection`. */
 export async function addDocumentSection(owner: BaseController, back = 0) {

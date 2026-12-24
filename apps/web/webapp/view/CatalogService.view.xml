@@ -27,7 +27,7 @@
 					<Wizard id="wizard" showNextButton="false" enableBranching="false" visible="{= !!${session>/can/catalog_order} }" renderMode="Page">
 						<WizardStep id="stepDetails" title="{i18n>cat.stepDetails}">
 							<VBox id="orderForm" renderType="Bare" class="nxStack nxNarrow">
-								<VBox renderType="Bare" visible="{= !${session>/external} }">
+								<VBox renderType="Bare">
 									<Label text="{i18n>customer}" labelFor="partner" required="true"/>
 									<Select id="partner" selectedKey="{m>/partnerId}" change=".onPartner" forceSelection="false" width="100%" items="{path: 'm>/partners', templateShareable: false}">
 										<customData><core:CustomData key="field" value="partnerId"/></customData>

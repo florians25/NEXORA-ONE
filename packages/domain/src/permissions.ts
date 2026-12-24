@@ -3,6 +3,7 @@ export const PERMISSIONS = [
   "partner.read",
   "partner.write",
   "partner.internal", // interne Notizen, Steuernummern und Zahlungsbedingungen sehen
+  "partner.merge", // Dubletten prüfen und Geschäftspartner zusammenführen; zeigt Umfang und Belegnummern aller Bereiche
   "tenant.read",
   "tenant.write",
   "user.manage",

@@ -47,19 +47,18 @@ export default class Home extends BaseController {
 	private async load() {
 		const model = this.json("home");
 		model.setProperty("/loading", true);
-		const staff = !this.session().external;
 		try {
 			const [home, data, sales] = await Promise.all([
 				request<{ counts: Record<string, number>; favorites: object[]; recent: object[] }>("GET", "/api/v1/home"),
-				request<Cockpit>("GET", "/api/v1/cockpit"), staff && this.may("sales.read") ? request<Parameters<typeof salesCards>[1]>("GET", "/api/v1/sales/overview") : null
+				request<Cockpit>("GET", "/api/v1/cockpit"), this.may("sales.read") ? request<Parameters<typeof salesCards>[1]>("GET", "/api/v1/sales/overview") : null
 			]);
 			const cards = salesCards(this, sales);
 			model.setData({
-				...data, due: data.due?.slice(0, SHORT), activity: data.activity?.slice(0, SHORT), favorites: home.favorites, recent: home.recent, failed: false, kpis: this.kpis(data), partners: staff ? this.partnerKpis(home.counts) : [],
-				withoutBilling: staff ? home.counts.withoutBillingAddress : 0, stand: this.text("hm.stand", [this.formatter.dateTime(data.generatedAt)]), subtitle: this.text(`hm.workspace.${data.workspace}`),
+				...data, due: data.due?.slice(0, SHORT), activity: data.activity?.slice(0, SHORT), favorites: home.favorites, recent: home.recent, failed: false, kpis: this.kpis(data), partners: this.partnerKpis(home.counts),
+				withoutBilling: home.counts.withoutBillingAddress, stand: this.text("hm.stand", [this.formatter.dateTime(data.generatedAt)]), subtitle: this.text(`hm.workspace.${data.workspace}`),
 				flowTitle: this.text("hm.flowTitle", [String(data.flowDays)]), slaTitle: this.text("hm.slaTitle", [String(data.slaDays)]), expiringTitle: this.text("hm.expiringTitle", [String(data.expiryDays)]), ...this.charts(data), ...cards
 			});
-			const present: Record<string, unknown> = { ...data, ...cards, favorites: staff, recent: staff, partners: staff };
+			const present: Record<string, unknown> = { ...data, ...cards, favorites: true, recent: true, partners: true };
 			this.available = LAYOUT[data.workspace].filter((key) => present[key]);
 			this.showLayout(data.layout);
 		} catch (e) {
@@ -166,10 +165,10 @@ export default class Home extends BaseController {
 	reason(reason: string | null) { return reason ? this.text(`hm.reason.${reason}`) : ""; }
 	reasonState(reason: string | null) { return reason === "overdue" ? "Error" : reason === "new" || reason === "confirm" ? "Information" : "Warning"; }
 	facts(...parts: (string | null)[]) { return parts.filter(Boolean).join(" · "); }
-	waitingFacts(number: string | null, partner: string | null) { return this.facts(number, this.session().external ? null : partner); }
+	waitingFacts(number: string | null, partner: string | null) { return this.facts(number, partner); }
 	activityText(kind: string | null, actor: string | null, at: string | null, number: string | null) { return kind ? this.facts(this.text(`hm.activity.${kind}`), actor, number, this.formatter.dateTime(at)) : ""; }
 	activityIcon(kind: string | null) { return `sap-icon://${({ created: "add-document", resolved: "accept", note: "notes" } as Record<string, string>)[kind ?? ""] ?? "discussion"}`; }
-	expiryText(kind: string | null, day: string | null, partner: string | null) { return kind ? this.facts(this.text(`hm.expiry.${kind}`), this.formatter.day(day), this.session().external ? null : partner) : ""; }
+	expiryText(kind: string | null, day: string | null, partner: string | null) { return kind ? this.facts(this.text(`hm.expiry.${kind}`), this.formatter.day(day), partner) : ""; }
 	expiryLeft(days: number | null) { return days === null ? "" : days < 0 ? this.text("hm.expired") : days === 0 ? this.text("hm.today") : this.text("hm.inDays", [String(days)]); }
 	expiryState(days: number | null) { return days === null ? "None" : days < 0 ? "Error" : days <= 14 ? "Warning" : "None"; }
 }

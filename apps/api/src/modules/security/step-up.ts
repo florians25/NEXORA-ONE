@@ -50,6 +50,8 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: "POST", url: "/api/v1/documents/exports", reason: "export" },
   { method: "GET", url: "/api/v1/documents/exports/:id/content", reason: "export" },
   { method: "POST", url: "/api/v1/privacy/requests/:id/export", reason: "export" },
+  // Zusammenführen lässt sich nicht zurücknehmen und kann ändern, was Kundenzugänge sehen
+  { method: "POST", url: "/api/v1/partners/merge", reason: "access" },
   // Endgültiges Löschen
   { method: "POST", url: "/api/v1/documents/deletion-runs/:id/approve", reason: "erase" },
   { method: "POST", url: "/api/v1/privacy/requests/:id/erase", reason: "erase" },

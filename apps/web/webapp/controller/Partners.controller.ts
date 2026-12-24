@@ -59,6 +59,7 @@ export default class Partners extends BaseController {
 	updateCount() { this.list.updateCount(); }
 	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("partner", { id: event.getSource().getBindingContext()!.getProperty("ID") as string }); }
 
+	onDuplicates() { this.router().navTo("partnerDuplicates"); }
 	onCreate() {
 		this.json("create").setData(emptyForm());
 		void this.openDialog("PartnerCreate");

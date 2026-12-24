@@ -19,7 +19,6 @@ export default abstract class TicketActions extends TicketFormController {
 
 	protected actionLabel(from: string, to: string) {
 		if (to === "in_progress") return this.text(from === "approval" ? "do.approve" : from === "resolved" ? "do.reopen" : from === "waiting" ? "do.continue" : "do.start");
-		if (this.session().external && (to === "closed" || to === "cancelled")) return this.text(to === "closed" ? "do.confirm" : "do.withdraw");
 		return this.text(`do.${to}`);
 	}
 

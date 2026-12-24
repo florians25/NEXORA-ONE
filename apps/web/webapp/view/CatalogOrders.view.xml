@@ -3,7 +3,7 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:breadcrumbs><Breadcrumbs><Link text="{i18n>cat.title}" press=".onBack"/></Breadcrumbs></f:breadcrumbs>
-				<f:heading><Title text="{= ${session>/external} ? ${i18n>cat.myOrders} : ${i18n>cat.orders} }" level="H1"/></f:heading>
+				<f:heading><Title text="{i18n>cat.orders}" level="H1"/></f:heading>
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:header>
@@ -34,7 +34,7 @@
 						<Text text="{m>partner}"/>
 						<ObjectStatus text="{parts: ['m>status'], formatter: '.formatter.ticketStatus'}" state="{path: 'm>status', formatter: '.formatter.ticketStatusState'}"/>
 						<ObjectStatus text="{path: 'm>internalApproval', formatter: '.kb.internalApproval'}" state="{path: 'm>internalApproval', formatter: '.kb.approvalState'}"/>
-						<ProgressIndicator percentValue="{parts: ['m>done', 'm>steps'], formatter: '.kb.progress'}" displayValue="{parts: ['m>done', 'm>steps'], formatter: '.kb.progressText'}" visible="{= !${session>/external} }" width="8rem"/>
+						<ProgressIndicator percentValue="{parts: ['m>done', 'm>steps'], formatter: '.kb.progress'}" displayValue="{parts: ['m>done', 'm>steps'], formatter: '.kb.progressText'}" width="8rem"/>
 						<Text text="{m>orderedBy}"/>
 						<Text text="{path: 'm>createdAt', formatter: '.formatter.dateTime'}"/>
 					</ColumnListItem>

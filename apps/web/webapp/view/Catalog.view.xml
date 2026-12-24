@@ -4,7 +4,7 @@
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>cat.title}" level="H1"/></f:heading>
 				<f:actions>
-					<Button id="orders" text="{= ${session>/external} ? ${i18n>cat.myOrders} : ${i18n>cat.orders} }" press=".onOrders"/>
+					<Button id="orders" text="{i18n>cat.orders}" press=".onOrders"/>
 					<Button id="manage" text="{i18n>cat.manage}" press=".onManage" visible="{= !!${session>/can/catalog_manage} }"/>
 				</f:actions>
 			</f:DynamicPageTitle>

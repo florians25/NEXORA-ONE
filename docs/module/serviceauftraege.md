@@ -57,5 +57,5 @@ Alle Tabellen haben `tenant_id`, Row Level Security und zusammengesetzte Fremdsc
 - Wartungsaufträge entstehen auf Knopfdruck; es läuft kein Hintergrunddienst.
 - Kalender nur als Download, kein Abonnement.
 - Zeiterfassung ohne Verbindung: der Server nimmt nachträgliche Zeitpunkte an, die Oberfläche speichert Befehle aber nicht dauerhaft auf dem Gerät.
-- Fotos am Auftrag, Karten und Routen, Materialreservierung, Projekte, CSV-Export der Zeiten, Aufträge in der globalen Suche.
+- Fotos am Auftrag, Karten und Routen, Materialreservierung, Projekte, CSV-Export der Zeiten.
 - Die automatische Barrierefreiheitsprüfung nimmt Zeitleiste und Zeilenliste des OpenUI5-Kalenders aus; deren Aufbau meldet axe als Abweichung. Der Dialog bietet dieselben Funktionen.

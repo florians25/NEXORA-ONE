@@ -59,7 +59,7 @@ export default class Asset extends AssetBase {
 		if (this.may("ci.internal")) page.addSection(await load("AssetItsm"));
 		await addDocumentSection(this);
 	}
-	private mayService() { return this.may("repair.read") && !this.session().external; }
+	private mayService() { return this.may("repair.read"); }
 	private context() { return this.getView()!.getBindingContext() as Context; }
 
 	private bind(id: string) {

@@ -46,7 +46,7 @@
 						<List noDataText="{i18n>kb.empty}" items="{path: 'm>/recent', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.recent}" level="H3"/></Toolbar></headerToolbar>
 							<items><StandardListItem title="{m>title}" description="{m>summary}" type="Navigation" press=".onOpen" wrapping="true"/></items>
 						</List>
-						<List noDataText="{i18n>kb.empty}" visible="{= !${session>/external} }" items="{path: 'm>/helpful', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.helpfulList}" level="H3"/></Toolbar></headerToolbar>
+						<List noDataText="{i18n>kb.empty}" items="{path: 'm>/helpful', templateShareable: false}"><headerToolbar><Toolbar><Title text="{i18n>kb.helpfulList}" level="H3"/></Toolbar></headerToolbar>
 							<items><StandardListItem title="{m>title}" description="{m>summary}" type="Navigation" press=".onOpen" wrapping="true"/></items>
 						</List>
 					</grid:CSSGrid>
