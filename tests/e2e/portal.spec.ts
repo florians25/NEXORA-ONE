@@ -290,7 +290,7 @@ test("Portalbenutzer: einladen, anmelden, Aufgaben ändern, sperren", async ({ p
 
 test("Buchhaltung sieht nur ihre Bereiche", async ({ page }) => {
   await portalLogin(page, "rechnung@lindental.example");
-  await expect(nav(page).getByRole("link").filter({ visible: true })).toHaveText(["Start", "Hilfe", "Rechnungen", "Angebote", "Verträge", "Unternehmen"].map((t) => new RegExp(`${t}$`)));
+  await expect(nav(page).getByRole("link").filter({ visible: true })).toHaveText(["Start", "Hilfe", "Rechnungen", "Angebote", "Verträge", "Dokumente", "Unternehmen"].map((t) => new RegExp(`${t}$`)));
   await expect(page.getByRole("button", { name: "Anliegen melden" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Offene Anliegen/ })).toHaveCount(0);
   await page.goto("/portal/#/knowledge");
