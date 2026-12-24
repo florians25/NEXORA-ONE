@@ -214,7 +214,7 @@ test("Termin bestätigen und verschieben, Leistungsnachweis unterschreiben, nich
   await proposal.getByRole("textbox", { name: "Bemerkung" }).fill("Vormittags ist es ruhiger");
   await accessible(page);
   await proposal.getByRole("button", { name: "Vorschlag senden" }).click();
-  await expect(page.getByText("Anderer Termin vorgeschlagen")).toBeVisible();
+  await expect(page.getByText("Anderer Termin vorgeschlagen").filter({ visible: true })).toBeVisible();
   await expect(page.getByText(/Ihr Vorschlag: .*14\.03\.2090 09:00 – 11:00/)).toBeVisible(); // gleiche Dauer wie geplant
 
   await page.goto(`/portal/#/visits/${done}`);
