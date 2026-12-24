@@ -76,7 +76,8 @@ export default class WorkflowGraph extends Control {
 				for (const css of step.css.split(" ").filter(Boolean)) rm.class(css);
 				rm.openEnd().openStart("title").openEnd().text(`${step.name}\n${step.detail}`).close("title");
 				rm.openStart("rect").attr("width", W).attr("height", H).attr("rx", step.then ? 24 : 8).openEnd().close("rect");
-				rm.openStart("text").class("nxMapName").attr("x", W / 2).attr("y", 20).attr("text-anchor", "middle").openEnd().text(short(step.name, 24)).close("text");
+				rm.openStart("text").class("nxMapName").attr("x", W / 2).attr("y", 20).attr("text-anchor", "middle").openEnd().text(short(step.name, 24)).close("text")
+					.text(" "); // trennt die Zeilen im sichtbaren Text, sonst weicht er vom vorgelesenen Namen ab
 				rm.openStart("text").class("nxMapDetail").attr("x", W / 2).attr("y", 37).attr("text-anchor", "middle").openEnd().text(short(step.detail, 31)).close("text");
 				rm.close("g");
 			}
