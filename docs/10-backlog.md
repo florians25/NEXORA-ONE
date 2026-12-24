@@ -21,7 +21,7 @@ Nur Offenes, Reihenfolge = Priorität. Belege und Größen stehen im [Abgleich m
 | 8 | USt-IdNr. abfragen (N-01) | Ergebnis mit Zeitpunkt und Nachweis am Partner; Ausfall des Dienstes blockiert nicht still |
 | 9 | Altdaten übernehmen (C-04) | Probelauf und Import für offene Posten, Verträge und Bestände |
 | 10 | Arbeitszeit getrennt erfassen (F-01) | Kommen, Gehen, Pausen und Hinweise auf Verstöße, getrennt von der Abrechnung |
-| 11 | Eigene Betriebsmittel, Leasing, Lebenszyklus (X-02) | Geräte ohne Kunde möglich, Eigentumsart und weitere Status |
+| 11 | Eigene Betriebsmittel, Erinnerungen im Inventar (X-02) | Geräte ohne Kunde möglich; fälliger Ersatz und Leasingende lösen eine Mitteilung aus |
 | 12 | Lieferantenanfrage, Angebotsvergleich, Bestellung per E-Mail, Abrufbestellung (E-02) | Anfrage an mehrere Lieferanten führt zur Bestellung |
 | 13 | Reparatur und Kommissionierung in der App, Kamerascan im Web (F-02, R-01) | offline erfasst, Konflikte sichtbar |
 | 14 | Adapter für RMM, Monitoring, Microsoft 365; zustandsbasierte Wartung (X-01, R-01) | mindestens ein Adapter gegen ein echtes System geprüft |

@@ -18,7 +18,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Durchgängiger Prozess Lead bis Reporting, eigene Identität, für kleine Betriebe | teilweise | Alle Stationen sind vorhanden. Angebot bis bezahlte Rechnung läuft als ein Test (`scenario.test.ts`). Ticket über mobilen Einsatz bis zur Rechnung ist nur in Abschnitten getestet. |
 | Ticket ohne Angebot, Vertrag oder Pauschale verändert den Ablauf | erfüllt | Module `contracts/settle.ts`, `contracts.test.ts` |
 | Belegfluss mit Vorgänger, Nachfolger, Teilmengen | erfüllt | `document_flow` (0009), `document-flow.ts`, `erp.test.ts` |
-| Keine doppelte Dateneingabe | teilweise | Ein Zahlungseingang lädt das Vertragsguthaben nicht auf (`contracts/accounts.ts:55` wird nur manuell und von Demodaten aufgerufen). |
+| Keine doppelte Dateneingabe | teilweise | Zahlung, Vertragsguthaben, Kostenaufteilung, Lieferung und Gerät sind verbunden; Lieferantenanfrage fehlt. |
 | Mandant, Kunde, Standort, externe Benutzer getrennt | erfüllt | Row Level Security, `isolation.test.ts`, `idor.test.ts` |
 
 ## 3 Technologiestack
@@ -39,7 +39,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Forderung | Stand | Beleg oder Lücke |
 |---|---|---|
 | Navigation, Dunkelmodus, Benachrichtigungen, gespeicherte Ansichten, Spaltenwahl, Kalender, Board, Tastatur, Deutsch und Englisch | erfüllt | `app.spec.ts`, `workspaces.spec.ts`, `i18n.test.ts` |
-| Globale Suche | teilweise | findet nur Partner, Kontakte, Standorte und Tickets (`modules/workspace.ts:29`), keine Aufträge, Belege, Geräte, Artikel, Projekte |
+| Globale Suche | erfüllt | 16 Arten je nach Recht, `modules/search.ts`, `search.test.ts` |
 | Favoriten, zuletzt geöffnet | teilweise | nur Geschäftspartner (`user_object.partner_id`) |
 | Konfigurierbare Dashboards | teilweise | Bereiche ausblenden und umordnen, keine eigenen Kacheln |
 | Mehrfachaktionen, personalisierte Spalten überall | teilweise | vollständig bei Tickets, sonst nicht in jeder Liste |
@@ -50,7 +50,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Forderung | Stand | Beleg oder Lücke |
 |---|---|---|
 | Partner, Kontakte, Standorte, Kundenakte, Leads, Pipeline, Wiedervorlagen, Segmente, Preislisten, Nummernkreise, Geschäftsjahr, Kostenstellen | erfüllt | 0001, 0009, 0010; `sales.test.ts`, `workspaces.test.ts` |
-| Dubletten | teilweise | Hinweis beim Anlegen; **Zusammenführen fehlt** |
+| Dubletten | erfüllt | Hinweis beim Anlegen, Dublettenliste, Zusammenführen mit Vorschau, `partner-merge.test.ts`; nicht rückgängig zu machen |
 | Import und Export | teilweise | CSV mit Probelauf für Partner, Geräte und Artikel; kein Import offener Posten, Verträge oder Bestände |
 | USt-IdNr. | teilweise | Formatprüfung und von Hand bestätigter Status; Abfrage bei BZSt oder VIES fehlt |
 
@@ -73,7 +73,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Forderung | Stand | Beleg oder Lücke |
 |---|---|---|
 | CI-Arten, Beziehungen, Auswirkung, Vorlagen, Lizenzen, Ablaufwarnungen, Tresor-Verweis statt Passwort, CSV-Import | erfüllt | 0003, 0014; `cmdb.test.ts`, `itsm.test.ts`, `import.test.ts` |
-| Lebenszyklus, Besitzer, Zuständigkeit | teilweise | nur geplant, aktiv, in Reparatur, außer Betrieb; kein Eigentumsfeld, kein zuständiger Mitarbeiter am Gerät |
+| Lebenszyklus, Besitzer, Zuständigkeit | erfüllt | sieben Zustände mit Verlauf, Eigentumsart, Benutzer und zuständige Person (0026), `inventory.test.ts` |
 | QR- und Barcode-Erfassung | teilweise | Etiketten mit QR- und Strichcode für Reparaturen, Geräte, Seriennummern und Artikel, Suche per Handscanner (`modules/labels.ts`); Kamerascan nur in der ungebauten App, nicht im Web |
 | Adapter RMM, MDM, Microsoft 365, Monitoring | fehlt | nur ein allgemeiner signierter Meldungseingang (`modules/itsm/events.ts`); konkrete Adapter brauchen Zugänge |
 
@@ -163,7 +163,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Serien eindeutig, weitergegeben, Kundengerät aus Lieferung, Austausch ohne Überschreiben | erfüllt | `stock_serial`, `serial_asset`; `supply.test.ts`, `repair.test.ts` |
 | Leihgerät, Rückgabe, protokollierte Datenlöschung | erfüllt | `repair_loan`, `repair_erasure`; `repair.test.ts` |
-| Eigene Betriebsmittel, Leasing, Miete | fehlt | `configuration_item.partner_id` ist Pflicht (0003); keine Eigentumsart |
+| Eigene Betriebsmittel, Leasing, Miete | teilweise | Kauf, Leasing, Miete und Leihgerät beim Kunden; eigene Betriebsmittel ohne Kunden fehlen, `configuration_item.partner_id` ist Pflicht |
 | Komponenten mit Ein- und Ausbaudatum | teilweise | Altteile und Neuteile je Reparatur, kein Baum aller verbauten Teile |
 
 ### 13.3 Werkstatt und Wartung
@@ -291,7 +291,7 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 | 13 | Import von Altdaten: offene Posten, Verträge, Bestände | 5, 20 | mittel |
 | 14 | Arbeitszeit getrennt erfassen, Ruhe- und Höchstzeiten prüfen | 10 | groß |
 | 15 | ~~Geschäftspartner zusammenführen~~ erledigt | 5 | groß |
-| 16 | Eigene Betriebsmittel, Leasing, Miete, voller Lebenszyklus | 13.2 | mittel |
+| 16 | Eigene Betriebsmittel ohne Kunden, Erinnerung an Leasingende und Ersatz; Leasing, Miete und Lebenszyklus beim Kunden erledigt | 13.2 | mittel |
 | 17 | Lieferantenanfrage und Angebotsvergleich; Bestellung per E-Mail | 13 | mittel |
 | 18 | Reparatur und Kommissionierung in App und Warteschlange, Kamerascan im Web | 9, 13.3 | groß |
 | 19 | Konkrete Adapter für RMM, Monitoring und Microsoft 365, danach zustandsbasierte Wartung | 7, 13.3 | groß |

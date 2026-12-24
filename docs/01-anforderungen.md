@@ -24,7 +24,7 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | S-03 | Service | Wissensbasis, Servicekatalog, mehrstufige Genehmigung (6) | S | 2/5 | ✅ |
 | S-04 | Service | Problem, Change, Major Incident, Statusseite für angemeldete Kunden (6) | S | 5 | ✅ |
 | X-01 | Assets | CMDB, Beziehungen, Auswirkung, Lizenzen, Etiketten, CSV ✅; Adapter und Kamerascan offen (7) | M | 2 | 🟡 |
-| X-02 | Assets | Seriennummern bis zum Kundengerät ✅; eigene Betriebsmittel, Leasing und voller Lebenszyklus offen (13.2) | S | 4/5 | 🟡 |
+| X-02 | Assets | Seriennummern bis zum Kundengerät, IT-Inventar der Kunden mit Lebenszyklus, Übergabe und Inventur ✅; eigene Betriebsmittel offen (13.2) | S | 4/5 | 🟡 |
 | P-01 | Connect | Kundenportal mit eigenem Rollenmodell (17) | M | 2 | ✅ |
 | F-01 | Field | Serviceaufträge, Disposition, Zeiten, Material, Leistungsnachweis ✅; Terminbenachrichtigung und Fotos im Nachweis offen (8) | M | 3 | 🟡 |
 | F-02 | Field | Native iOS-App: Kern und Server getestet, Oberfläche nie in Xcode gebaut (9) | M | 3 | 🟡 |
