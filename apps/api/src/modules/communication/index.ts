@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
+import { onProjectAcceptance } from "../projects/portal.ts";
 import { resolve } from "node:path";
 import type { Config, StorageConfig } from "../../config.ts";
 import type { Database } from "../../db.ts";
@@ -29,7 +30,7 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
   const handlers: Record<string, JobHandler> = {
     "ticket.created": { tx: onTicketCreated }, "ticket.message": { tx: onTicketMessage }, "ticket.status": { tx: onTicketStatus }, "ticket.assigned": { tx: onTicketAssigned }, "ticket.file": { tx: onTicketFile },
     escalation: { tx: runEscalations }, "mail.send": { run: sendMail }, "mail.fetch": { run: (job, context) => fetchMail(job, { ...context, model }) },
-    "sales.due": { tx: onSalesDue }, "sales.decision": { tx: onQuoteDecision },
+    "sales.due": { tx: onSalesDue }, "sales.decision": { tx: onQuoteDecision }, "project.acceptance": { tx: onProjectAcceptance },
     "contract.billing": billingJob, "contract.watch": { tx: watchContracts },
     "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile }, ...financeHandlers,
     "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...documentJobs,

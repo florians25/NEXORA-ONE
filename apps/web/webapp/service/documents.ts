@@ -7,6 +7,7 @@ import type Control from "sap/ui/core/Control";
 import HashChanger from "sap/ui/core/routing/HashChanger";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type ObjectPageSection from "sap/uxap/ObjectPageSection";
+import { ensureConfirmed } from "nexora/ui/service/stepUp";
 import type BaseController from "../controller/BaseController";
 import FilePreview from "../control/FilePreview";
 import { openRecord, type Field, type Values } from "../controller/RecordDialog";
@@ -20,7 +21,7 @@ export interface DocumentPage { count: number; skip: number; value: FileRow[] }
 
 /** Seite zum Vorgang einer Datei; `#` steht für die Kennung. Ohne Kennung führt der Weg zur Liste. */
 const ROUTES: Record<string, string> = {
-	asset: "assets/#", contract: "contracts/#", service_order: "orders/#", ticket: "tickets/#", invoice: "finance/invoices/#", delivery: "stock/deliveries/#", purchase_order: "purchase/orders/#", supplier_invoice: "purchase/invoices/#",
+	asset: "assets/#", contract: "contracts/#", project: "projects/#", service_order: "orders/#", ticket: "tickets/#", invoice: "finance/invoices/#", delivery: "stock/deliveries/#", purchase_order: "purchase/orders/#", supplier_invoice: "purchase/invoices/#",
 	quote: "quotes/#", order: "sales-orders/#", einvoice_inbound: "finance/e-invoices?id=#", dunning: "finance/dunning", bank_statement: "finance/bank", payment_run: "finance/payment-runs"
 };
 export function openObject(type: string | null, id: string | null) { if (type && id && ROUTES[type]) HashChanger.getInstance().setHash(ROUTES[type].replace("#", id)); }
@@ -41,8 +42,13 @@ export function preview(owner: BaseController, file: Pick<FileRow, "title" | "fi
 	owner.getView()!.addDependent(dialog);
 	dialog.open();
 }
+/** Exporte und Zahlungsdateien verlangen eine frische Bestätigung; der Browser könnte sie bei einem Download nicht nachholen. */
+const GUARDED = /\/files\/payment_run\/|\/exports\//;
 /** Der Server liefert die Datei als Anhang; die Seite bleibt stehen. */
-export function download(url: string) { const a = document.createElement("a"); a.href = url; a.download = ""; a.click(); }
+export function download(url: string) {
+	const start = () => { const a = document.createElement("a"); a.href = url; a.download = ""; a.click(); };
+	if (GUARDED.test(url)) ensureConfirmed().then((ok) => { if (ok) start(); }, (e: Error) => MessageBox.error(e.message)); else start();
+}
 
 function pickFile(): Promise<File | undefined> {
 	return new Promise((done) => {

@@ -18,12 +18,14 @@ export const AREAS: Area[] = [
 	{ key: "catalog", icon: "cart", hash: "#/catalog", permission: "catalog.read", routes: ["catalog", "service"] },
 	{ key: "knowledge", icon: "sys-help", hash: "#/knowledge", permission: "knowledge.read", routes: ["knowledge", "article"] },
 	{ key: "visits", icon: "appointment-2", hash: "#/visits", permission: "order.read", routes: ["visits", "visit"] },
+	{ key: "projects", icon: "gantt-bars", hash: "#/projects", permission: "project.read", routes: ["projects", "project"] },
 	{ key: "invoices", icon: "receipt", hash: "#/invoices", permission: "invoice.read", routes: ["invoices", "invoice"] },
 	{ key: "quotes", icon: "sales-quote", hash: "#/quotes", permission: "sales.read", routes: ["quotes", "quote"] },
 	{ key: "contracts", icon: "document-text", hash: "#/contracts", permission: "contract.read", routes: ["contracts", "contract"] },
 	{ key: "deliveries", icon: "shipping-status", hash: "#/deliveries", permission: "order.read", routes: ["deliveries"] },
 	{ key: "documents", icon: "documents", hash: "#/documents", permission: "document.read", routes: ["documents"] },
 	{ key: "devices", icon: "it-host", hash: "#/devices", permission: "ci.read", routes: ["devices", "device"] },
+	{ key: "status", icon: "status-in-process", hash: "#/status", permission: "partner.read", routes: ["status"] },
 	{ key: "company", icon: "building", hash: "#/company", permission: "partner.read", routes: ["company"] },
 	{ key: "users", icon: "group", hash: "#/users", role: "customer_admin", routes: ["users"] }
 ];

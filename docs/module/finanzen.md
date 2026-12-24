@@ -97,7 +97,6 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - Fachliche Freigabe durch eine Steuerberatung, auch für Kontenzuordnung und Texte.
 - Import der EXTF-Datei in DATEV und der SEPA-Dateien bei einer Bank sind ungetestet. Es besteht keine Verbindung zu Bank, DATEV oder ELSTER.
 - UBL-Rechnungen werden beim Empfang gelesen, aber nicht mit KoSIT geprüft.
-- Oberfläche der Rechnungen im Kundenportal.
 - Umsatzsteuer-Voranmeldung, Jahresabschluss, Anlagen, OSS-Verfahren, Fremdwährungen, Zahlungsdienstleister.
 - Vorsteuer nur mit 19 % und 7 %; Eingangsrechnungen landen ohne Kontierung auf einem Sammelkonto.
 - Teilmengen einer Vorratszeile.

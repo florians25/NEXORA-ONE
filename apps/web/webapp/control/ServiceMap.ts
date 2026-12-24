@@ -73,7 +73,8 @@ export default class ServiceMap extends Control {
 				if (self || n.inert) rm.attr("role", "img"); else rm.attr("role", "link").attr("tabindex", 0).attr("data-node", n.id);
 				rm.openEnd().openStart("title").openEnd().text(`${n.name}\n${n.detail}`).close("title");
 				rm.openStart("rect").attr("width", W).attr("height", H).attr("rx", 8).openEnd().close("rect");
-				rm.openStart("text").class("nxMapName").attr("x", 12).attr("y", 20).openEnd().text(short(n.name, 23)).close("text");
+				rm.openStart("text").class("nxMapName").attr("x", 12).attr("y", 20).openEnd().text(short(n.name, 23)).close("text")
+					.text(" "); // trennt die Zeilen im sichtbaren Text, sonst weicht er vom vorgelesenen Namen ab
 				rm.openStart("text").class("nxMapDetail").attr("x", 12).attr("y", 37).openEnd().text(short(n.detail, 28)).close("text");
 				rm.close("g");
 			}

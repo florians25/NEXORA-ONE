@@ -8,7 +8,7 @@ const USAGE = `Betreiber-Konsole
   create-tenant --name "Firma" --email inhaber@example.org --user "Vorname Nachname"
       Neuer Mandant mit Inhaber. Existiert der Benutzer schon, erhält er eine weitere Mitgliedschaft.
   reset-access --email person@example.org
-      Neuer Einmal-Link zum Setzen des Passworts; schaltet die Zwei-Faktor-Anmeldung ab und beendet alle Sitzungen.`;
+      Neuer Einmal-Link zum Setzen des Passworts; entfernt zweite Faktoren samt Passkeys und beendet alle Sitzungen.`;
 
 const { positionals, values } = parseArgs({
   allowPositionals: true, options: { name: { type: "string" }, email: { type: "string" }, user: { type: "string" } },
@@ -34,6 +34,8 @@ if (positionals[0] === "create-tenant" && values.name && isEmail(email)) {
     if (!rows[0]) throw new Error("Benutzer nicht gefunden");
     await c.query("UPDATE app_user SET totp_enabled = false, totp_secret = NULL WHERE id = $1", [rows[0].id]);
     await c.query("DELETE FROM recovery_code WHERE user_id = $1", [rows[0].id]);
+    await c.query("DELETE FROM passkey WHERE user_id = $1", [rows[0].id]);
+    await c.query("DELETE FROM app_grant WHERE user_id = $1", [rows[0].id]);
     await c.query("DELETE FROM app_session WHERE user_id = $1", [rows[0].id]);
     for (const r of rows) await audit(c, r.tenant_id, null, "access_reset", "app_user", r.id);
     link(await issueInvite(c, rows[0].id, rows[0].tenant_id), rows.every((r) => r.partner_id !== null));

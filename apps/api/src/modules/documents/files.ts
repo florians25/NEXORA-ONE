@@ -140,6 +140,8 @@ export function fileRoutes(app: FastifyInstance, { db, stores, storage }: { db: 
     },
   }, async (req, reply) => {
     const p = internal(requirePrincipal(req)), { source, id } = req.params as { source: string; id: string };
+    // Wie beim Abruf am Zahllauf selbst: Bankdaten nur nach frischer Bestätigung
+    if (source === "payment_run" && !req.auth?.fresh) throw new AppError(403, "STEP_UP_REQUIRED");
     const [file, blob] = await db.asPrincipal(p, async (c) => {
       const row = (await c.query<FileRow>(`SELECT ${FILE_COLUMNS} FROM doc_file WHERE source = $1 AND file_id = $2 AND permission = ANY($3) LIMIT 1`, [source, id, allowed(p)])).rows[0];
       if (!row) throw new AppError(404, "NOT_FOUND");
@@ -297,7 +299,7 @@ export function fileRoutes(app: FastifyInstance, { db, stores, storage }: { db: 
 // Feste Tabellen- und Spaltennamen; nichts davon stammt aus der Anfrage
 const OBJECTS: Record<string, { table: string; title: string; permission: string }> = {
   asset: { table: "configuration_item", title: "name", permission: "ci.read" }, contract: { table: "contract", title: "title", permission: "contract.read" }, service_order: { table: "service_order", title: "title", permission: "order.read" },
-  sales_document: { table: "sales_document", title: "title", permission: "sales.read" }, ticket: { table: "task", title: "title", permission: "ticket.read" }, invoice: { table: "invoice", title: "title", permission: "invoice.internal" },
+  sales_document: { table: "sales_document", title: "title", permission: "sales.read" }, project: { table: "project", title: "title", permission: "project.read" }, ticket: { table: "task", title: "title", permission: "ticket.read" }, invoice: { table: "invoice", title: "title", permission: "invoice.internal" },
 };
 async function describeObject(c: Client, p: Principal, type: string, id: string): Promise<{ number: string; title: string; kind?: string }> {
   const o = OBJECTS[type];

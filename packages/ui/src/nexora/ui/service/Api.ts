@@ -6,11 +6,14 @@ export class ApiError extends Error {
 	status: number;
 	code: string;
 	details: FieldError[];
-	constructor(status: number, code: string, message: string, details: FieldError[] = []) {
+	/** Zusätzliche Angaben neben dem Fehler, z. B. mögliche zweite Faktoren */
+	data: Record<string, unknown>;
+	constructor(status: number, code: string, message: string, details: FieldError[] = [], data: Record<string, unknown> = {}) {
 		super(message);
 		this.status = status;
 		this.code = code;
 		this.details = details;
+		this.data = data;
 	}
 }
 
@@ -40,14 +43,28 @@ async function send(method: string, url: string, body?: object, headers: Record<
 }
 
 interface ErrorBody { error?: { code: string; message: string; details?: FieldError[] } }
-const failure = (status: number, text: string, data?: ErrorBody) => new ApiError(status, data?.error?.code ?? "", data?.error?.message ?? text, data?.error?.details);
+const failure = (status: number, text: string, data?: ErrorBody) => new ApiError(status, data?.error?.code ?? "", data?.error?.message ?? text, data?.error?.details, { ...data });
+
+let confirmPerson: (() => Promise<boolean>) | undefined;
+/** Meldet den Dialog an, der vor heiklen Aktionen erneut nach Passwort, Code oder Passkey fragt (service/stepUp.ts). */
+export const onStepUp = (handler: () => Promise<boolean>) => { confirmPerson = handler; };
 
 /** Aufruf der REST- und OData-Endpunkte außerhalb von Datenbindungen. Wirft ApiError mit übersetzter Meldung. */
 export async function request<T = unknown>(method: string, url: string, body?: object, headers?: Record<string, string>): Promise<T> {
 	const res = await send(method, url, body, headers);
 	if (res.status === 204) return undefined as T;
 	const data = await res.json().catch(() => undefined) as ErrorBody | undefined;
-	if (!res.ok) throw failure(res.status, res.statusText, data);
+	if (!res.ok) {
+		const code = data?.error?.code;
+		if (code === "STEP_UP_REQUIRED" && confirmPerson) {
+			// Dieselbe Anfrage nach der Bestätigung wiederholen; Abbruch bleibt ohne Fehlermeldung
+			if (await confirmPerson()) return request<T>(method, url, body, headers);
+			throw Object.assign(new Error("canceled"), { canceled: true });
+		}
+		// Die Übergangsfrist ist abgelaufen, während die Seite offen war
+		if (code === "MFA_ENROLL_REQUIRED") window.location.reload();
+		throw failure(res.status, res.statusText, data);
+	}
 	return data as T;
 }
 

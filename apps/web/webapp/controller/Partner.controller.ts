@@ -16,6 +16,7 @@ import type { ODataContextBinding$DataReceivedEvent } from "sap/ui/model/odata/v
 import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
 import type ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import contractFormatter from "../model/contractFormatter";
+import projectFormatter from "../model/projectFormatter";
 import orderFormatter from "../model/orderFormatter";
 import type { Contact, Site } from "../model/types";
 import { request } from "../service/Api";
@@ -34,6 +35,7 @@ const newContact = (): Contact => ({ SiteID: null, Salutation: "", FirstName: ""
  */
 export default class Partner extends BaseController {
 	cf = contractFormatter;
+	pf = projectFormatter;
 	of = orderFormatter;
 	private partnerId: string;
 	sales: PartnerSales | undefined;
@@ -56,7 +58,7 @@ export default class Partner extends BaseController {
 	private may(permission: string) { return this.session().permissions.includes(permission); }
 	private async addPermittedSections() {
 		const page = this.byId("page") as ObjectPageLayout;
-		for (const [permission, name] of [["ticket.read", "PartnerTickets"], ["order.read", "PartnerOrders"], ["contract.read", "PartnerContracts"], ["ci.read", "PartnerAssets"], ["partner.internal", "PartnerInternal"], ["audit.read", "PartnerHistory"]])
+		for (const [permission, name] of [["ticket.read", "PartnerTickets"], ["order.read", "PartnerOrders"], ["contract.read", "PartnerContracts"], ["project.read", "PartnerProjects"], ["ci.read", "PartnerAssets"], ["partner.internal", "PartnerInternal"], ["audit.read", "PartnerHistory"]])
 			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
 		if (this.sales) page.insertSection(await this.loadFragment({ name: "nexora.web.fragment.PartnerSales", addToDependents: false }) as ObjectPageSection, page.getSections().length - (this.may("audit.read") ? 1 : 0));
 		await addDocumentSection(this, this.may("audit.read") ? 1 : 0); // vor der Historie
@@ -123,6 +125,8 @@ export default class Partner extends BaseController {
 	onAddTicket() { this.router().navTo("tickets", { "?query": { newFor: this.partnerId } }); }
 	onAddContract() { this.router().navTo("contracts", { "?query": { newFor: this.partnerId } }); }
 	onOpenContract(event: ListItemBase$PressEvent) { this.router().navTo("contract", { id: (event.getSource().getBindingContext() as Context).getProperty("ID") as string }); }
+	onAddProject() { this.router().navTo("projects", { "?query": { newFor: this.partnerId } }); }
+	onOpenProject(event: ListItemBase$PressEvent) { this.router().navTo("project", { id: (event.getSource().getBindingContext() as Context).getProperty("ID") as string }); }
 	onAddOrder() { this.router().navTo("orders", { "?query": { newFor: this.partnerId } }); }
 	onOpenOrder(event: ListItemBase$PressEvent) { this.router().navTo("order", { id: (event.getSource().getBindingContext() as Context).getProperty("ID") as string }); }
 	onOpenTicket(event: ListItemBase$PressEvent) { this.router().navTo("ticket", { id: (event.getSource().getBindingContext() as Context).getProperty("ID") as string }); }

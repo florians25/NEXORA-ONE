@@ -1,0 +1,30 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<VBox renderType="Bare" class="nxStack">
+		<MessageStrip text="{i18n>sec.ownerOnly}" type="Information" showIcon="true" visible="{= !${s>/owner} }"/>
+		<VBox renderType="Bare" class="nxCard nxStack" visible="{s>/owner}">
+			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow"><Title text="{i18n>sec.sso.title}" level="H2" titleStyle="H4"/><Button id="addProvider" text="{i18n>sec.sso.add}" type="Emphasized" press=".sso.onAdd"/></HBox>
+			<Text text="{i18n>sec.sso.hint}" class="nxMuted"/>
+			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow"><ObjectAttribute title="{i18n>sec.sso.redirect}" text="{s>/redirectUri}"/><Button icon="sap-icon://copy" type="Transparent" tooltip="{i18n>sec.copyValue}: {i18n>sec.sso.redirect}" press=".sso.onCopy" app:value="{s>/redirectUri}"/></HBox>
+			<Text text="{i18n>sec.sso.none}" visible="{= ${s>/providers}.length === 0 &amp;&amp; !${s>/loading} }"/>
+		</VBox>
+		<VBox id="providers" renderType="Bare" class="nxStack" items="{path: 's>/providers', templateShareable: false}">
+			<VBox renderType="Bare" class="nxCard nxStack">
+				<HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow">
+					<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow"><Title text="{s>name}" level="H3" titleStyle="H5"/><ObjectStatus text="{= ${s>active} ? ${i18n>status.active} : ${i18n>sec.off} }" state="{= ${s>active} ? 'Success' : 'None' }"/></HBox>
+					<HBox renderType="Bare" wrap="Wrap" class="nxActions"><Button text="{= ${s>active} ? ${i18n>sec.turnOff} : ${i18n>sec.turnOn} }" press=".sso.onToggle"/><Button text="{i18n>sec.sso.test}" press=".sso.onTest"/><Button text="{i18n>edit}" press=".sso.onEdit"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>delete}: {s>name}" press=".sso.onRemove"/></HBox>
+				</HBox>
+				<ObjectAttribute title="{i18n>sec.sso.kind}" text="{= ${s>kind} === 'entra' ? ${i18n>sec.sso.entra} : ${i18n>sec.sso.oidc} }"/>
+				<ObjectAttribute title="{i18n>sec.sso.issuer}" text="{s>issuer}"/>
+				<ObjectAttribute title="{i18n>sec.sso.linked}" text="{s>linked}"/>
+				<ObjectAttribute title="{i18n>sec.sso.trust}" text="{= ${s>trustMfa} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
+				<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow"><ObjectAttribute title="{i18n>sec.sso.start}" text="{s>startUrl}"/><Button icon="sap-icon://copy" type="Transparent" tooltip="{i18n>sec.copyValue}: {i18n>sec.sso.start}" press=".sso.onCopy" app:value="{s>startUrl}"/></HBox>
+				<Table autoPopinMode="true" noDataText="{i18n>sec.sso.noDomains}" items="{path: 's>domains', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>sec.sso.domains}" level="H4" titleStyle="H6"/><ToolbarSpacer/><Button text="{i18n>sec.sso.addDomain}" press=".sso.onAddDomain"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="14rem"><Text text="{i18n>sec.sso.domain}"/></Column><Column importance="Medium"><Text text="{i18n>sec.sso.txt}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="10rem" hAlign="End" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>action}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle"><Text text="{s>domain}"/><VBox renderType="Bare"><Text text="{s>txtName}"/><Text text="{s>txtValue}" class="nxMuted"/></VBox><ObjectStatus text="{= ${s>confirmedAt} ? ${i18n>sec.sso.confirmed} : ${i18n>sec.sso.open} }" state="{= ${s>confirmedAt} ? 'Success' : 'Warning' }"/>
+						<HBox renderType="Bare" justifyContent="End"><Button text="{i18n>sec.sso.verify}" press=".sso.onVerify" visible="{= !${s>confirmedAt} }"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>sec.remove}: {s>domain}" press=".sso.onRemoveDomain"/></HBox></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</VBox>
+	</VBox>
+</core:FragmentDefinition>

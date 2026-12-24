@@ -5,6 +5,7 @@ import {
 import type { Client, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { addBillable, type Billable } from "../erp.ts";
+import { billTimeToOrder, projectOf, withdrawProjectTransfer } from "../projects/settle.ts";
 import { lockAccount, postEntry, releaseFor, reservedFor, reverseEntry, usableOn } from "./accounts.ts";
 import { cancelBillables } from "./billing.ts";
 import { dateDe, decimalDe, moneyDe, todayOf } from "./store.ts";
@@ -30,7 +31,7 @@ export const devicesOf = async (c: Client, ref: { orderId: string | null; taskId
 interface Settlement {
   sourceType: "time_entry" | "service_order_position"; sourceId: string; partnerId: string; day: string; orderId: string | null; taskId: string | null;
   state: "included" | "quota" | "over_quota" | "uncovered" | "not_billable"; contractId?: string | null; accountId?: string | null; minutes?: number; consumed?: string; billed?: string;
-  rateId?: string | null; ratePrice?: string | null; blocked?: boolean; detail?: object;
+  rateId?: string | null; ratePrice?: string | null; blocked?: boolean; detail?: object; projectId?: string | null; transferId?: string | null;
 }
 async function nextGeneration(c: Client, sourceType: string, sourceId: string): Promise<number> {
   const { rows } = await c.query("SELECT coalesce(max(generation), 0)::int + 1 AS n, bool_or(status = 'active') AS active FROM service_settlement WHERE source_type = $1 AND source_id = $2", [sourceType, sourceId]);
@@ -39,10 +40,10 @@ async function nextGeneration(c: Client, sourceType: string, sourceId: string): 
 }
 async function save(c: Client, p: Principal, generation: number, s: Settlement) {
   await c.query(
-    `INSERT INTO service_settlement (tenant_id, partner_id, source_type, source_id, generation, day, order_id, task_id, state, contract_id, account_id, minutes, consumed, billed_amount, rate_id, rate_price, blocked, detail)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+    `INSERT INTO service_settlement (tenant_id, partner_id, source_type, source_id, generation, day, order_id, task_id, state, contract_id, account_id, minutes, consumed, billed_amount, rate_id, rate_price, blocked, detail, project_id, transfer_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
     [p.tenantId, s.partnerId, s.sourceType, s.sourceId, generation, s.day, s.orderId, s.taskId, s.state, s.contractId ?? null, s.accountId ?? null, s.minutes ?? 0, s.consumed ?? "0", s.billed ?? "0",
-      s.rateId ?? null, s.ratePrice ?? null, s.blocked ?? false, JSON.stringify(s.detail ?? {})]);
+      s.rateId ?? null, s.ratePrice ?? null, s.blocked ?? false, JSON.stringify(s.detail ?? {}), s.projectId ?? null, s.transferId ?? null]);
 }
 
 interface PriceLine { key: string; label: string; minutes: number; percent: string; amount: string }
@@ -50,18 +51,27 @@ interface PriceLine { key: string; label: string; minutes: number; percent: stri
 /** Rechnet eine freigegebene Zeitbuchung ab. Läuft in der Transaktion der Freigabe: beides gilt oder nichts. */
 export async function settleTimeEntry(c: Client, p: Principal, entryId: string) {
   const e = (await c.query(
-    `SELECT e.id, e.user_id, e.partner_id, e.order_id, e.task_id, e.activity_type_id, e.billable, e.billable_minutes, e.day::text AS day, e.description, t.name AS activity, n.time_zone,
-            coalesce(o.number, k.number) AS number, coalesce(s.federal_state, h.federal_state, n.federal_state) AS state
+    `SELECT e.id, e.user_id, e.partner_id, e.order_id, e.task_id, e.project_id, e.activity_type_id, e.billable, e.billable_minutes, e.day::text AS day, e.description, t.name AS activity, n.time_zone,
+            coalesce(o.number, k.number, j.number) AS number, coalesce(s.federal_state, h.federal_state, n.federal_state) AS state
      FROM time_entry e JOIN activity_type t ON t.id = e.activity_type_id JOIN tenant n ON n.id = e.tenant_id
-     LEFT JOIN service_order o ON o.id = e.order_id LEFT JOIN task k ON k.id = e.task_id
-     LEFT JOIN site s ON s.id = coalesce(o.site_id, k.site_id) LEFT JOIN site h ON h.partner_id = e.partner_id AND h.is_primary
+     LEFT JOIN service_order o ON o.id = e.order_id LEFT JOIN task k ON k.id = e.task_id LEFT JOIN project j ON j.id = e.project_id
+     LEFT JOIN site s ON s.id = coalesce(o.site_id, k.site_id, j.site_id) LEFT JOIN site h ON h.partner_id = e.partner_id AND h.is_primary
      WHERE e.id = $1 AND e.status = 'released'`, [entryId])).rows[0];
   if (!e?.partner_id) return; // interne Zeit
   const generation = await nextGeneration(c, "time_entry", e.id);
-  const common = { sourceType: "time_entry", sourceId: e.id, partnerId: e.partner_id, day: e.day, orderId: e.order_id, taskId: e.task_id } as const;
-  if (!e.billable || !e.billable_minutes) return save(c, p, generation, { ...common, state: "not_billable" });
+  const project = await projectOf(c, e);
+  const common = { sourceType: "time_entry", sourceId: e.id, partnerId: e.partner_id, day: e.day, orderId: e.order_id, taskId: e.task_id, projectId: project?.id ?? null } as const;
+  // Festpreis: der Kunde zahlt Raten, die Zeit zählt nur als Kosten
+  if (!e.billable || !e.billable_minutes || project?.billing_type === "fixed") return save(c, p, generation, { ...common, state: "not_billable", detail: project?.billing_type === "fixed" ? { project: project.number } : {} });
+  let projectBlock = "";
+  if (project?.time_item_id) {
+    // Projekt aus einem Kundenauftrag: der Aufwand zählt gegen dessen Position, nicht daneben
+    const done = await billTimeToOrder(c, p, project, e.billable_minutes, e.day);
+    if (done) return save(c, p, generation, { ...common, state: "uncovered", minutes: e.billable_minutes, billed: done.net, transferId: done.transferId, detail: { project: project.number, order: done.order } });
+    projectBlock = "Auftragsmenge überschritten: Klärung nötig";
+  }
 
-  const match = decideCoverage(await coverageRules(c, e.partner_id, e.day), e.activity_type_id, await devicesOf(c, { orderId: e.order_id, taskId: e.task_id }));
+  const match = decideCoverage(projectBlock ? [] : await coverageRules(c, e.partner_id, e.day), e.activity_type_id, await devicesOf(c, { orderId: e.order_id, taskId: e.task_id }));
   const contractId = match.rule?.contractId ?? null;
   const qualificationIds = (await c.query("SELECT qualification_id FROM user_qualification WHERE user_id = $1 AND (valid_until IS NULL OR valid_until >= $2)", [e.user_id, e.day])).rows.map((r) => r.qualification_id);
   const rates = await loadRates(c, e.partner_id);
@@ -81,9 +91,9 @@ export async function settleTimeEntry(c: Client, p: Principal, entryId: string) 
   ];
 
   const mode = (await c.query("SELECT charge_surcharges FROM contract_coverage WHERE id = $1", [match.rule?.ruleId ?? null])).rows[0];
-  const reference = e.order_id ? { type: "service_order", id: e.order_id, label: e.number } : { type: "ticket", id: e.task_id, label: e.number };
+  const reference = e.order_id ? { type: "service_order", id: e.order_id, label: e.number } : e.project_id ? { type: "project", id: e.project_id, label: e.number } : { type: "ticket", id: e.task_id, label: e.number };
   const sourceKey = `g${generation}`, entryKey = `time_entry/${e.id}/${sourceKey}`;
-  let state: Settlement["state"] = match.state, consumed = "0.00", charge: PriceLine[] = [], blockReason = "", accountId: string | null = null, excessMoney = "0.00";
+  let state: Settlement["state"] = match.state, consumed = "0.00", charge: PriceLine[] = [], blockReason = projectBlock, accountId: string | null = null, excessMoney = "0.00";
 
   if (match.state === "uncovered") charge = lines(e.billable_minutes, true);
   else if (match.state === "included") charge = mode.charge_surcharges ? lines(e.billable_minutes, false) : [];
@@ -144,10 +154,11 @@ export async function settleTimeEntry(c: Client, p: Principal, entryId: string) 
 
 /** Nimmt die Abrechnung zurück: offene Zeilen stornieren, Kontobuchungen gegenbuchen. Auf einer Rechnung stehende Leistung bleibt gesperrt. */
 export async function reverseSettlement(c: Client, p: Principal, sourceType: Settlement["sourceType"], sourceId: string, note: string): Promise<boolean> {
-  const s = (await c.query("SELECT id, generation, contract_id FROM service_settlement WHERE source_type = $1 AND source_id = $2 AND status = 'active'", [sourceType, sourceId])).rows[0];
+  const s = (await c.query("SELECT id, generation, contract_id, transfer_id FROM service_settlement WHERE source_type = $1 AND source_id = $2 AND status = 'active'", [sourceType, sourceId])).rows[0];
   if (!s) return false;
   if (s.contract_id) await c.query("SELECT 1 FROM contract WHERE id = $1 FOR UPDATE", [s.contract_id]);
   await cancelBillables(c, (await c.query("SELECT id FROM billable_item WHERE source_type = $1 AND source_id = $2 AND source_key LIKE $3 AND status <> 'cancelled'", [sourceType, sourceId, `g${s.generation}/%`])).rows.map((r) => r.id));
+  if (s.transfer_id) await withdrawProjectTransfer(c, p, s.transfer_id);
   const entries = await c.query("SELECT id FROM contract_entry WHERE key LIKE $1 AND type <> 'reversal' ORDER BY seq DESC", [`${sourceType}/${sourceId}/g${s.generation}/%`]);
   const today = await todayOf(c, p);
   for (const { id } of entries.rows) await reverseEntry(c, p, id, today, note);
@@ -228,3 +239,10 @@ export async function coverageFor(c: Client, p: Principal, ref: { orderId: strin
   return { partnerId: subject.partner_id, number: subject.number, overall: !activities.length ? "uncovered" : known.length === 0 ? "uncovered" : new Set(activities.map((x) => x.state)).size === 1 ? activities[0]!.state : "mixed", activities, settled, reservations };
 }
 
+
+/** Neu abrechnen, wenn ein Vorgang einem Projekt zugeordnet oder davon gelöst wurde; die bisherige Abrechnung wird gegengebucht. */
+export async function resettleTimes(c: Client, p: Principal, ref: { orderId: string | null; taskId: string | null }, note: string) {
+  const { rows } = await c.query(
+    `SELECT e.id FROM time_entry e LEFT JOIN service_order o ON o.id = e.order_id WHERE e.status = 'released' AND e.project_id IS NULL AND (e.order_id = $1 OR e.task_id = $2 OR o.task_id = $2) ORDER BY e.day, e.id`, [ref.orderId, ref.taskId]);
+  for (const { id } of rows) { await reverseSettlement(c, p, "time_entry", id, note); await settleTimeEntry(c, p, id); }
+}

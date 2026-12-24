@@ -98,6 +98,6 @@ Schritt 3 ist Handarbeit; eine automatische Wiederanwendung gibt es nicht.
 - Die Anwendung meldet nichts an Behörden und benachrichtigt keine Betroffenen; sie hält fest, was der Betrieb getan hat.
 - Exporte sind nicht zusätzlich verschlüsselt und auf 4 GB begrenzt.
 - Die Auskunft enthält keine gespeicherten Ansichten und Oberflächeneinstellungen. Aktive Konten müssen vor der Löschung abgemeldet werden.
-- Verknüpfungen mit Projekten setzen das Projektmodul voraus und sind ungetestet.
+- Die Auskunft nennt keine Passkeys und bekannten Browser; beim Anonymisieren eines Kontos werden sie gelöscht.
 - Prüfläufe und Exporte laufen in derselben Aufgabenverteilung wie der Mailversand; große Bestände verzögern andere Aufgaben, solange nur ein Prozess arbeitet.
 - Ohne eingerichteten Virenscanner sind neue Dateien ungeprüft abrufbar; die Oberfläche weist darauf hin.

@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, problems, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, portalLogin, problems, unique, watch } from "./helpers.ts";
 
 watch();
 test.slow();
@@ -21,14 +21,14 @@ const first = async (page: Page, query: string) => ((await api(page, "GET", `/od
 const partner = async (page: Page, name: string) => (await first(page, `BusinessPartners?$filter=contains(Name,'${name}')&$select=ID`)).ID;
 const ticket = async (page: Page, Title: string, more: object = {}) => api(page, "POST", "/odata/v4/Tickets", { Type: "incident", PartnerID: await partner(page, "Lindental"), Title, Description: "Beispiel für den Test", ...more });
 const go = async (page: Page, hash: string) => { await page.evaluate((h) => { location.hash = `#/${h}`; }, hash); };
-const second = async (browser: Browser, user: string) => {
+const second = async (browser: Browser, user: string, signIn = login) => {
   const page = await (await browser.newContext({ locale: "de-DE" })).newPage();
   const list: string[] = [];
   problems.set(page, list);
   page.on("pageerror", (e) => list.push(e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/unload is not allowed|Failed to load resource/.test(m.text())) list.push(m.text()); });
   page.on("response", (r) => { if (r.status() >= 400 && r.status() !== 401) list.push(`${r.status()} ${r.url()}`); });
-  await login(page, user);
+  await signIn(page, user);
   return page;
 };
 const axe = async (page: Page, where: string) => {
@@ -181,8 +181,8 @@ test("Major Incident: ausrufen, Kunden informieren, gesammelt lösen, Kunde bewe
   await dialog(page).getByRole("button", { name: "Abschließen" }).click();
   await expect(page.getByText("Abgeschlossen").first()).toBeAttached();
 
-  const mara = await second(browser, "mara@lindental.example");
-  await go(mara, `tickets/${a.ID}`);
+  const mara = await second(browser, "mara@lindental.example", portalLogin);
+  await mara.goto(`/portal/#/tickets/${a.ID}`);
   await expect(mara.getByText("Der Anbieter arbeitet an der Leitung.")).toBeVisible();
   await expect(mara.getByText("Warteschlange")).toHaveCount(0);
   await expect(mara.getByRole("heading", { name: "Wie zufrieden sind Sie mit der Lösung?" })).toBeVisible();
@@ -195,9 +195,6 @@ test("Major Incident: ausrufen, Kunden informieren, gesammelt lösen, Kunde bewe
   const { ratings } = await api(page, "GET", `/api/v1/itsm/tickets/${a.ID}`) as unknown as { ratings: { score: number }[] };
   expect(ratings.map((r) => r.score)).toEqual([4]);
 
-  // Kunden sehen im Menü nur die Statusseite
-  await expect(mara.getByRole("treeitem", { name: "Statusseite" })).toBeVisible();
-  await expect(mara.getByRole("treeitem", { name: "Service Management" })).toHaveCount(0);
   expectClean(mara);
   expectClean(page);
 });
@@ -309,13 +306,15 @@ test("Lizenz zuweisen, Geräte importieren, Statusmeldung für Kunden", async ({
   await expect(dialog(page).getByRole("checkbox", { name: "Für alle Kunden sichtbar" })).toBeChecked();
   await dialog(page).getByRole("button", { name: "Sichern" }).click();
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  const mara = await second(browser, "mara@lindental.example");
-  await go(mara, "status");
+  const mara = await second(browser, "mara@lindental.example", portalLogin);
+  await mara.goto("/portal/#/status");
   await expect(mara.getByRole("heading", { name: title })).toBeVisible();
   await expect(mara.getByRole("button", { name: "Update schreiben" })).toHaveCount(0);
   await axe(mara, "Statusseite Kunde");
-  await mara.getByRole("button", { name: /Benachrichtigungen/ }).last().click();
-  await dialog(mara).getByRole("checkbox").first().click();
+  await mara.getByRole("button", { name: /^Benachrichtigungen (einstellen|aktiv)$/ }).click();
+  const all = dialog(mara).getByRole("checkbox", { name: "Alle Dienste" });
+  if (!(await all.isChecked())) await all.click();
+  await axe(mara, "Benachrichtigungen einstellen");
   await dialog(mara).getByRole("button", { name: "Sichern" }).click();
   await expect(mara.getByRole("button", { name: "Benachrichtigungen aktiv" })).toBeVisible();
   await page.getByRole("row").filter({ hasText: title }).getByRole("button", { name: "Update schreiben" }).click();
@@ -323,6 +322,13 @@ test("Lizenz zuweisen, Geräte importieren, Statusmeldung für Kunden", async ({
   await dialog(page).getByRole("textbox", { name: "Mitteilung" }).fill("Die Anmeldung geht wieder.");
   await dialog(page).getByRole("button", { name: "Update schreiben" }).click();
   await expect(page.getByText("Die Anmeldung geht wieder.")).toBeVisible();
+  // Der Hinweis kommt über die Warteschlange und führt auf die Statusseite
+  await mara.goto("/portal/#/notifications");
+  await expect(async () => {
+    await mara.reload();
+    await mara.getByRole("listitem").filter({ hasText: title }).filter({ hasText: "Gelöst" }).click({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(mara.getByRole("heading", { name: "Status der Dienste" })).toBeVisible();
   expectClean(mara);
   expectClean(page);
 });

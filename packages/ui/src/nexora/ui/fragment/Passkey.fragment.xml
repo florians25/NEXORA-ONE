@@ -1,0 +1,11 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="passkeyDialog" title="{= ${passkey>/id} ? ${i18n>sec.passkeyRename} : ${i18n>sec.passkeyAdd} }" contentWidth="26rem" class="sapUiContentPadding">
+		<content><VBox renderType="Bare">
+			<Text text="{i18n>sec.passkeyAddHint}" visible="{= !${passkey>/id} }" class="sapUiSmallMarginBottom"/>
+			<Label text="{i18n>sec.passkeyName}" labelFor="passkeyName" required="true"/>
+			<Input id="passkeyName" value="{passkey>/name}" maxLength="60" placeholder="{i18n>sec.passkeyExample}" submit=".onSavePasskey" app:field="name"/>
+		</VBox></content>
+		<beginButton><Button id="savePasskey" text="{= ${passkey>/id} ? ${i18n>save} : ${i18n>sec.continue} }" type="Emphasized" press=".onSavePasskey"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

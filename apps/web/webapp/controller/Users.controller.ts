@@ -7,7 +7,7 @@ import { request } from "../service/Api";
 import BaseController from "./BaseController";
 
 interface User { id: string; displayName: string; email: string; active: boolean; version: number; roles: { id: string }[]; partnerId: string | null; pending: boolean }
-interface Role { id: string; key: string; external: boolean }
+interface Role { id: string; key: string; name: string; external: boolean }
 
 /**
  * @namespace nexora.web.controller
@@ -24,7 +24,7 @@ export default class Users extends BaseController {
 	private async load() {
 		try {
 			const [users, roles] = await Promise.all([request<{ value: User[] }>("GET", "/api/v1/users"), request<{ value: Role[] }>("GET", "/api/v1/roles")]);
-			this.roles = roles.value.map((r) => ({ ...r, name: this.text(`role.${r.key}`) }));
+			this.roles = roles.value.map((r) => ({ ...r, name: r.name || this.text(`role.${r.key}`) }));
 			this.json("users").setData({ value: users.value });
 		} catch (e) { this.showError(e); }
 		this.json("users").setProperty("/loading", false);
@@ -63,6 +63,17 @@ export default class Users extends BaseController {
 		dialog.close();
 		if (link) this.showLink(link); else MessageToast.show(this.text("saved"));
 		void this.load();
+	}
+	onMfaReset() {
+		const e = this.json("edit").getData() as User;
+		MessageBox.confirm(this.text("sec.mfaResetConfirm", [e.displayName]), {
+			onClose: async (action: string | null) => {
+				if (action !== (MessageBox.Action.OK as string) || !(await this.run(() => request("POST", `/api/v1/users/${e.id}/mfa-reset`)))) return;
+				(this.byId("userDialog") as Dialog).close();
+				MessageToast.show(this.text("sec.mfaResetDone"));
+				void this.load();
+			}
+		});
 	}
 	onReset() {
 		const e = this.json("edit").getData() as User;

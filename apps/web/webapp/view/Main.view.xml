@@ -54,6 +54,7 @@
 					</tnt:NavigationListItem>
 					<tnt:NavigationListItem key="status" text="{i18n>itm.statusPage}" icon="sap-icon://status-in-process" visible="{= !!${session>/can/partner_read} }"/>
 					<tnt:NavigationListItem key="orders" text="{i18n>orders}" icon="sap-icon://wrench" visible="{= !!${session>/can/order_read} }"/>
+					<tnt:NavigationListItem key="projects" text="{i18n>prj.nav}" icon="sap-icon://gantt-bars" visible="{= !!${session>/can/project_read} &amp;&amp; !${session>/external} }"/>
 					<tnt:NavigationListItem key="myday" text="{i18n>myday}" icon="sap-icon://person-placeholder" visible="{= !!${session>/can/time_track} }"/>
 					<tnt:NavigationListItem key="dispatch" text="{i18n>dispatch}" icon="sap-icon://appointment-2" visible="{= !!${session>/can/order_internal} }"/>
 					<tnt:NavigationListItem key="times" text="{i18n>times}" icon="sap-icon://time-entry-request" visible="{= !!${session>/can/time_track} || !!${session>/can/time_read} }"/>
@@ -105,6 +106,7 @@
 						<tnt:NavigationListItem key="communication" text="{i18n>comm.title}" icon="sap-icon://email" visible="{= !!${session>/can/tenant_write} || !!${session>/can/ticket_write} }"/>
 						<tnt:NavigationListItem key="fieldservice" text="{i18n>fieldservice}" icon="sap-icon://settings" visible="{= !!${session>/can/schedule_write} || !!${session>/can/tenant_write} }"/>
 						<tnt:NavigationListItem key="salesSettings" text="{i18n>sal.settings}" icon="sap-icon://money-bills" visible="{= !!${session>/can/sales_read} &amp;&amp; !${session>/external} }"/>
+						<tnt:NavigationListItem key="security" text="{i18n>sec.title}" icon="sap-icon://shield" visible="{= !!${session>/can/security_manage} || !!${session>/can/audit_read} }"/>
 						<tnt:NavigationListItem key="audit" text="{i18n>audit}" icon="sap-icon://history" visible="{= !!${session>/can/audit_read} }"/>
 					</tnt:NavigationList>
 				</tnt:fixedItem>

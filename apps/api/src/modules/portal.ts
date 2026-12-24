@@ -47,7 +47,7 @@ export const WAITING: { kind: string; permission: string; sql: string; locked?: 
 ];
 
 const MEMBERS = `
-  SELECT m.id, m.user_id = $3 AS self, u.email, u.display_name AS "displayName", u.totp_enabled AS "mfaEnabled", u.password_hash IS NULL AS pending, m.active, m.version, m.created_at AS "createdAt",
+  SELECT m.id, m.user_id = $3 AS self, u.email, u.display_name AS "displayName", has_second_factor(u.id) AS "mfaEnabled", u.password_hash IS NULL AS pending, m.active, m.version, m.created_at AS "createdAt",
          ARRAY(SELECT r.key FROM membership_role mr JOIN role r ON r.id = mr.role_id WHERE mr.membership_id = m.id ORDER BY r.key) AS roles
   FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.tenant_id = $1 AND m.partner_id = $2`;
 
@@ -137,8 +137,8 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
 
   /** Nur Kundenrollen und nur solche, deren Rechte der Handelnde selbst vollständig besitzt. */
   async function assignableRoles(c: Client, p: Customer) {
-    const { rows } = await c.query("SELECT id, key, permissions FROM role WHERE tenant_id = $1 AND external ORDER BY key", [p.tenantId]);
-    return (rows as { id: string; key: string; permissions: string[] }[]).filter((r) => r.permissions.every((x) => p.permissions.has(x)));
+    const { rows } = await c.query("SELECT id, key, name, description, permissions FROM role WHERE tenant_id = $1 AND external ORDER BY system DESC, key", [p.tenantId]);
+    return (rows as { id: string; key: string; name: string; description: string; permissions: string[] }[]).filter((r) => r.permissions.every((x) => p.permissions.has(x)));
   }
   async function resolveRoles(c: Client, p: Customer, keys: string[]) {
     const allowed = await assignableRoles(c, p);
@@ -161,10 +161,15 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
 
   app.get("/api/v1/portal/users", { schema: { tags, summary: "Portalbenutzer des eigenen Unternehmens und vergebbare Rollen; nur Kunden-Admin" } }, async (req) => {
     const p = requireCustomer(req);
-    return asCustomerAdmin(p, async (c) => ({
-      roles: (await assignableRoles(c, p)).map((r) => r.key),
-      value: (await c.query(`${MEMBERS} ORDER BY lower(u.display_name), m.id`, [p.tenantId, p.partnerId, p.userId])).rows,
-    }));
+    return asCustomerAdmin(p, async (c) => {
+      const assignable = await assignableRoles(c, p);
+      return {
+        roles: assignable.map((r) => r.key),
+        // Eigene Rollen des Dienstleisters haben keinen übersetzten Text
+        custom: assignable.filter((r) => r.name).map(({ key, name, description }) => ({ key, name, description })),
+        value: (await c.query(`${MEMBERS} ORDER BY lower(u.display_name), m.id`, [p.tenantId, p.partnerId, p.userId])).rows,
+      };
+    });
   });
 
   app.post("/api/v1/portal/users", {

@@ -126,7 +126,7 @@ test("Timer läuft in der Kopfleiste und Zeiten lassen sich korrigieren und frei
   await expect(timer).toContainText(/0:00:\d\d/);
   await timer.click();
   await panel.getByRole("button", { name: "Pause" }).click();
-  await expect(panel.getByRole("button", { name: "Fortsetzen" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Fortsetzen" })).toBeFocused();
   await accessible(page);
   await panel.getByRole("button", { name: "Fortsetzen" }).click();
   await panel.getByRole("button", { name: "Stoppen" }).click();

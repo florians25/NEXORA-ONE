@@ -1,0 +1,15 @@
+<mvc:View controllerName="nexora.web.controller.Security" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>sec.title}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content>
+			<IconTabBar id="tabs" selectedKey="{s>/tab}" select=".onTab" expandable="false" busy="{s>/loading}" busyIndicatorDelay="400" backgroundDesign="Transparent"><items>
+				<IconTabFilter key="overview" text="{i18n>sec.tab.overview}" visible="{s>/manage}"><core:Fragment fragmentName="nexora.web.fragment.SecurityPolicy" type="XML"/></IconTabFilter>
+				<IconTabFilter key="roles" text="{i18n>sec.tab.roles}" visible="{s>/manage}"><core:Fragment fragmentName="nexora.web.fragment.SecurityRoles" type="XML"/></IconTabFilter>
+				<IconTabFilter key="sessions" text="{i18n>sec.tab.sessions}" visible="{s>/manage}"><core:Fragment fragmentName="nexora.web.fragment.SecuritySessions" type="XML"/></IconTabFilter>
+				<IconTabFilter key="sso" text="{i18n>sec.tab.sso}" visible="{s>/manage}"><core:Fragment fragmentName="nexora.web.fragment.SecuritySso" type="XML"/></IconTabFilter>
+				<IconTabFilter key="events" text="{i18n>sec.tab.events}" visible="{s>/audit}"><core:Fragment fragmentName="nexora.web.fragment.SecurityEvents" type="XML"/></IconTabFilter>
+				<IconTabFilter key="features" text="{i18n>sec.tab.features}" visible="{s>/manage}"><core:Fragment fragmentName="nexora.web.fragment.SecurityFeatures" type="XML"/></IconTabFilter>
+			</items></IconTabBar>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

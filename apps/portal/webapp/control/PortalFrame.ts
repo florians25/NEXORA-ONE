@@ -4,7 +4,7 @@ import IconPool from "sap/ui/core/IconPool";
 
 export interface NavItem { key: string; text: string; icon: string; hash: string }
 /** So viele Bereiche passen je Breite; der Rest steht unter „Mehr“ (gleiche Grenzen in css/style.css). */
-const PHONE = 4, TABLET = 5, DESKTOP = 8;
+const PHONE = 4, TABLET = 5, DESKTOP = 9;
 
 /**
  * Rahmen des Portals mit echten Landmarken und echten Links: Kopf, Navigation und Hauptbereich.

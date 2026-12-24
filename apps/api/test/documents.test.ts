@@ -104,6 +104,9 @@ describe("Ablage", () => {
     expect((await owner.get(`/api/v1/documents?objectId=${own}`)).body.value.map((x: { number: string }) => x.number)).toContain(doc.number);
     expect((await owner.call("POST", `/api/v1/documents/${doc.id}/links`, { type: "ticket", id: strange })).body.error.code).toBe("DOC_LINK_INVALID");
     expect((await owner.call("POST", `/api/v1/documents/${doc.id}/links`, { type: "project", id: own })).status).toBe(409);
+    const project = (await sys.owner.query("SELECT id, number FROM project WHERE partner_id = $1 LIMIT 1", [lindental])).rows[0];
+    expect((await owner.call("POST", `/api/v1/documents/${doc.id}/links`, { type: "project", id: project.id })).status).toBe(201);
+    expect((await owner.get(`/api/v1/documents/${doc.id}`)).body.links.map((l: { number: string }) => l.number)).toContain(project.number);
     const v = (await owner.get(`/api/v1/documents/${doc.id}`)).body;
     expect((await owner.call("PATCH", `/api/v1/documents/${doc.id}`, { partnerId: null }, match(v.version))).body.error.code).toBe("DOC_LINK_INVALID");
     expect((await owner.call("DELETE", `/api/v1/documents/${doc.id}/links/${v.links[0].id}`)).status).toBe(204);
@@ -411,7 +414,13 @@ describe("Datenschutz", () => {
     expect(await keys()).toContain("user_active");
     await sys.owner.query("UPDATE membership SET active = false WHERE user_id = $1", [user.id]);
     expect(await keys()).toContain("user");
+    await sys.owner.query("INSERT INTO passkey (user_id, credential_id, public_key, name) VALUES ($1, 'weg', '\\x00', 'Jonas Telefon')", [user.id]);
+    await sys.owner.query("INSERT INTO known_device (user_id, token_hash, network_hash, user_agent) VALUES ($1, 'x', 'x', 'Browser')", [user.id]);
     expect((await act(r.id, "erase", { confirm: r.number })).status).toBe(200);
+    // Keine Tabelle der Anmeldung behält etwas zurück, auch keine künftige
+    const tables = (await sys.owner.query("SELECT DISTINCT c.relname AS t FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'user_id' WHERE k.contype = 'f' AND k.confrelid = 'app_user'::regclass AND c.relname <> 'membership' AND a.attnum = ANY(k.conkey) ORDER BY 1")).rows.map((x) => x.t as string);
+    expect(tables).toEqual(expect.arrayContaining(["passkey", "known_device", "app_grant"]));
+    for (const t of tables) expect((await sys.owner.query(`SELECT count(*)::int AS n FROM ${t} WHERE user_id = $1`, [user.id])).rows[0].n, t).toBe(0);
     expect((await sys.owner.query("SELECT email, display_name, password_hash FROM app_user WHERE id = $1", [user.id])).rows[0]).toEqual({ email: `geloescht-${user.id}@invalid.example`, display_name: "Gelöschte Person", password_hash: null });
   });
   test("Vorfall: 72 Stunden ab Kenntnis, Entscheidung mit Begründung, verspätete Meldung nur begründet", async () => {

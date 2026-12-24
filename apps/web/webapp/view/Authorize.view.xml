@@ -1,0 +1,14 @@
+<mvc:View controllerName="nexora.web.controller.Authorize" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>sec.authorizeTitle}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content><VBox renderType="Bare" class="nxCard nxStack nxNarrow" busy="{= ${a>/state} === 'loading' }">
+			<MessageStrip text="{a>/message}" type="Error" showIcon="true" visible="{= ${a>/state} === 'failed' }"/>
+			<MessageStrip text="{= ${a>/state} === 'approved' ? ${i18n>sec.authorizeDone} : ${i18n>sec.authorizeDenied} }" type="Information" showIcon="true" visible="{= ${a>/state} === 'approved' || ${a>/state} === 'denied' }"/>
+			<VBox renderType="Bare" class="nxStack" visible="{= ${a>/state} === 'ready' }">
+				<ObjectAttribute title="{i18n>sec.app}" text="{a>/app}"/><ObjectAttribute title="{i18n>device}" text="{a>/deviceName}" visible="{= !!${a>/deviceName} }"/><ObjectAttribute title="{i18n>sec.company}" text="{session>/tenant/name}"/>
+				<Text text="{i18n>sec.authorizeHint}"/>
+				<HBox renderType="Bare" wrap="Wrap" class="nxActions"><Button id="approve" text="{i18n>sec.authorizeAllow}" type="Emphasized" press=".onApprove"/><Button id="deny" text="{i18n>sec.authorizeDeny}" press=".onDeny"/></HBox>
+			</VBox>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -12,11 +12,13 @@ import { loadTenant } from "./scheduling.ts";
 const CLOCK_SKEW = 2 * 60_000;
 const MAX_AGE = 31 * 86_400_000;
 
-interface Target { orderId?: string | null; taskId?: string | null; activityTypeId?: string; kind?: TimeKind; description?: string; internalNote?: string; billable?: boolean }
+interface Target { orderId?: string | null; taskId?: string | null; projectId?: string | null; projectItemId?: string | null; costCenterId?: string | null; activityTypeId?: string; kind?: TimeKind; description?: string; internalNote?: string; billable?: boolean }
 interface Segment { kind: TimeKind; startedAt: string; endedAt: string }
 
 const target = {
   orderId: { ...uuid, type: ["string", "null"] }, taskId: { ...uuid, type: ["string", "null"] }, activityTypeId: uuid,
+  projectId: { ...uuid, type: ["string", "null"] }, projectItemId: { ...uuid, type: ["string", "null"], description: "Aufgabe im Projekt" },
+  costCenterId: { ...uuid, type: ["string", "null"], description: "nur für interne Zeit; bei internen Projekten sonst die des Projekts" },
   description: { type: "string", maxLength: 2000, description: "erscheint im Leistungsnachweis" }, internalNote: { type: "string", maxLength: 2000 }, billable: { type: "boolean" },
 } as const;
 
@@ -25,7 +27,7 @@ const lockPerson = (c: Client, p: Principal, userId = p.userId) => c.query("SELE
 
 /** Prüft Auftrag, Ticket und Leistungsart und ergänzt Kunde und Abrechenbarkeit. */
 async function resolveTarget(c: Client, t: Target) {
-  if (t.orderId && t.taskId) throw validationError([{ field: "orderId", code: "INVALID_VALUE" }]);
+  if ([t.orderId, t.taskId, t.projectId].filter(Boolean).length > 1) throw validationError([{ field: "orderId", code: "INVALID_VALUE" }]);
   if (!t.activityTypeId) throw validationError([{ field: "activityTypeId", code: "REQUIRED" }]);
   const activity = (await c.query("SELECT billable, active FROM activity_type WHERE id = $1", [t.activityTypeId])).rows[0];
   if (!activity) throw new AppError(409, "REFERENCE_INVALID");
@@ -40,7 +42,20 @@ async function resolveTarget(c: Client, t: Target) {
     if (!task) throw new AppError(404, "NOT_FOUND");
     partnerId = task.partner_id;
   }
-  return { orderId: t.orderId ?? null, taskId: t.taskId ?? null, partnerId, orderStatus, activityTypeId: t.activityTypeId, billable: partnerId !== null && (t.billable ?? activity.billable) };
+  let costCenterId = t.costCenterId ?? null;
+  if (t.projectId) {
+    const project = (await c.query("SELECT partner_id, status, cost_center_id FROM project WHERE id = $1 AND NOT template FOR SHARE", [t.projectId])).rows[0];
+    if (!project) throw new AppError(404, "NOT_FOUND");
+    if (project.status !== "active") throw new AppError(409, "PROJECT_TIME");
+    if (t.projectItemId && !(await c.query("SELECT 1 FROM project_item WHERE id = $1 AND project_id = $2 AND kind = 'task' AND status <> 'cancelled'", [t.projectItemId, t.projectId])).rowCount) throw new AppError(409, "PROJECT_TIME");
+    partnerId = project.partner_id;
+    if (!partnerId) costCenterId ??= project.cost_center_id;
+  } else if (t.projectItemId) throw validationError([{ field: "projectId", code: "REQUIRED" }]);
+  if (t.costCenterId && partnerId) throw validationError([{ field: "costCenterId", code: "INVALID_VALUE" }]);
+  if (t.costCenterId && !(await c.query("SELECT 1 FROM cost_center WHERE id = $1 AND active", [t.costCenterId])).rowCount) throw new AppError(409, "REFERENCE_INVALID");
+  return {
+    orderId: t.orderId ?? null, taskId: t.taskId ?? null, projectId: t.projectId ?? null, projectItemId: t.projectItemId ?? null, costCenterId, partnerId, orderStatus, activityTypeId: t.activityTypeId, billable: partnerId !== null && (t.billable ?? activity.billable),
+  };
 }
 
 async function insertEntry(c: Client, p: Principal, t: Target, status: "running" | "recorded", source: "timer" | "manual", startedAt: Date): Promise<string> {
@@ -48,9 +63,11 @@ async function insertEntry(c: Client, p: Principal, t: Target, status: "running"
   if (status === "running" && r.orderStatus === "completed") throw new AppError(409, "ORDER_CLOSED");
   const tz = (await loadTenant(c, p)).time_zone;
   const { rows } = await c.query(
-    `INSERT INTO time_entry (tenant_id, user_id, partner_id, order_id, task_id, activity_type_id, description, internal_note, billable, status, source, day)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
-    [p.tenantId, p.userId, r.partnerId, r.orderId, r.taskId, r.activityTypeId, t.description?.trim() ?? "", t.internalNote?.trim() ?? "", r.billable, status, source, localDay(startedAt.getTime(), tz)]);
+    `INSERT INTO time_entry (tenant_id, user_id, partner_id, order_id, task_id, activity_type_id, description, internal_note, billable, status, source, day, project_id, project_item_id, cost_center_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id`,
+    [p.tenantId, p.userId, r.partnerId, r.orderId, r.taskId, r.activityTypeId, t.description?.trim() ?? "", t.internalNote?.trim() ?? "", r.billable, status, source, localDay(startedAt.getTime(), tz), r.projectId, r.projectItemId, r.costCenterId]);
+  // Wer an einer Aufgabe arbeitet, hat sie begonnen
+  if (r.projectItemId) await c.query("UPDATE project_item SET status = 'in_progress', status_note = '' WHERE id = $1 AND status IN ('open', 'blocked')", [r.projectItemId]);
   // Wer am Auftrag arbeitet, hat ihn begonnen; die Anfahrt zählt noch nicht
   if (status === "running" && r.orderId && t.kind !== "travel")
     await c.query("UPDATE service_order SET status = 'in_progress', status_note = '', lead_id = coalesce(lead_id, $2) WHERE id = $1 AND status IN ('new', 'scheduled', 'on_hold')", [r.orderId, p.userId]);
@@ -70,13 +87,18 @@ async function recalculate(c: Client, p: Principal, entryId: string) {
            FROM time_segment_valid WHERE entry_id = $1) s WHERE e.id = $1`, [entryId, tz]);
 }
 
-const LABELS = `u.display_name AS "userName", y.name AS activity, o.number AS "orderNumber", o.title AS "orderTitle", k.number AS "ticketNumber", k.title AS "ticketTitle", b.name AS partner`;
+const LABELS = `u.display_name AS "userName", y.name AS activity, o.number AS "orderNumber", o.title AS "orderTitle", k.number AS "ticketNumber", k.title AS "ticketTitle", b.name AS partner,
+  e.project_id AS "projectId", e.project_item_id AS "projectItemId", e.cost_center_id AS "costCenterId", j.number AS "projectNumber", j.title AS "projectTitle", i.name AS "projectItemName", z.name AS "costCenterName"`;
 const JOINS = `JOIN app_user u ON u.id = e.user_id JOIN activity_type y ON y.id = e.activity_type_id
-  LEFT JOIN service_order o ON o.id = e.order_id LEFT JOIN task k ON k.id = e.task_id LEFT JOIN business_partner b ON b.id = e.partner_id`;
+  LEFT JOIN service_order o ON o.id = e.order_id LEFT JOIN task k ON k.id = e.task_id LEFT JOIN business_partner b ON b.id = e.partner_id
+  LEFT JOIN project j ON j.id = e.project_id LEFT JOIN project_item i ON i.id = e.project_item_id LEFT JOIN cost_center z ON z.id = e.cost_center_id`;
 const ENTRY = `SELECT e.id, e.version, e.user_id AS "userId", e.order_id AS "orderId", e.task_id AS "taskId", e.partner_id AS "partnerId", e.activity_type_id AS "activityTypeId", e.description,
     e.internal_note AS "internalNote", e.billable, e.status, e.source, e.day::text AS day, e.work_seconds AS "workSeconds", e.travel_seconds AS "travelSeconds", e.break_seconds AS "breakSeconds",
     e.billable_minutes AS "billableMinutes", e.billing_rule AS "billingRule", e.decided_by_name AS "decidedByName", e.decided_at AS "decidedAt", e.decision_note AS "decisionNote", ${LABELS}
   FROM time_entry e ${JOINS}`;
+
+/** Zum Projekt zählen auch Zeiten verknüpfter Aufträge und Tickets; $7 ist das Projekt. */
+const PROJECT_TIME = `(e.project_id = $7 OR EXISTS (SELECT 1 FROM project_link l LEFT JOIN service_order so ON so.id = e.order_id WHERE l.project_id = $7 AND (l.order_id = e.order_id OR l.task_id = coalesce(e.task_id, so.task_id))))`;
 
 async function timerState(c: Client, p: Principal) {
   const settings = (await c.query("SELECT forgotten_after_minutes AS n FROM time_settings")).rows[0];
@@ -118,7 +140,7 @@ async function applyOperation(c: Client, p: Principal, op: Operation): Promise<s
   if (at > now + CLOCK_SKEW || at < now - MAX_AGE) throw validationError([{ field: "occurredAt", code: "INVALID_TIME" }]);
   const when = new Date(Math.min(at, now));
   const active = (await c.query(
-    "SELECT s.id, s.entry_id, s.kind, s.started_at, e.order_id, e.task_id, e.activity_type_id FROM time_segment s JOIN time_entry e ON e.id = s.entry_id WHERE s.user_id = $1 AND s.ended_at IS NULL", [p.userId])).rows[0];
+    "SELECT s.id, s.entry_id, s.kind, s.started_at, e.order_id, e.task_id, e.project_id, e.project_item_id, e.cost_center_id, e.activity_type_id FROM time_segment s JOIN time_entry e ON e.id = s.entry_id WHERE s.user_id = $1 AND s.ended_at IS NULL", [p.userId])).rows[0];
   if (op.action === "start") {
     if (active) throw new AppError(409, "TIMER_ACTIVE");
     const entryId = await insertEntry(c, p, op, "running", "timer", when);
@@ -139,7 +161,8 @@ async function applyOperation(c: Client, p: Principal, op: Operation): Promise<s
     await c.query("UPDATE time_entry SET status = 'running' WHERE id = $1", [entryId]);
   } else {
     const kind = op.kind === "travel" ? "travel" : "work";
-    const same = op.action === "switch" && (op.orderId ?? null) === active.order_id && (op.taskId ?? null) === active.task_id && op.activityTypeId === active.activity_type_id;
+    const same = op.action === "switch" && (op.orderId ?? null) === active.order_id && (op.taskId ?? null) === active.task_id && (op.projectId ?? null) === active.project_id && (op.projectItemId ?? null) === active.project_item_id
+      && (op.projectId || (op.costCenterId ?? null) === active.cost_center_id) && op.activityTypeId === active.activity_type_id;
     if (same) {
       // Nur Anfahrt ↔ Arbeit: dieselbe Buchung läuft weiter
       await openSegment(c, p, entryId, kind, when);
@@ -251,14 +274,16 @@ export async function timePlugin(app: FastifyInstance, { db }: { db: Database })
     await db.asPrincipal(p, async (c) => {
       const e = await lockEntry(c, p, idOf(req), req.headers["if-match"]);
       if (e.status === "released") throw new AppError(409, "TIME_RELEASED");
-      const moved = body.orderId !== undefined || body.taskId !== undefined;
+      const moved = body.orderId !== undefined || body.taskId !== undefined || body.projectId !== undefined;
+      const kept = !moved && body.costCenterId === undefined;
       const next = await resolveTarget(c, {
-        orderId: moved ? body.orderId ?? null : e.order_id, taskId: moved ? body.taskId ?? null : e.task_id, activityTypeId: body.activityTypeId ?? e.activity_type_id, billable: body.billable ?? e.billable,
+        orderId: moved ? body.orderId ?? null : e.order_id, taskId: moved ? body.taskId ?? null : e.task_id, projectId: moved ? body.projectId ?? null : e.project_id,
+        projectItemId: moved || body.projectItemId !== undefined ? body.projectItemId ?? null : e.project_item_id, costCenterId: kept ? e.cost_center_id : body.costCenterId ?? null, activityTypeId: body.activityTypeId ?? e.activity_type_id, billable: body.billable ?? e.billable,
       });
       await c.query(
-        `UPDATE time_entry SET order_id = $2, task_id = $3, partner_id = $4, activity_type_id = $5, billable = $6, description = coalesce($7, description), internal_note = coalesce($8, internal_note),
+        `UPDATE time_entry SET order_id = $2, task_id = $3, partner_id = $4, activity_type_id = $5, billable = $6, description = coalesce($7, description), internal_note = coalesce($8, internal_note), project_id = $9, project_item_id = $10, cost_center_id = $11,
                 status = CASE WHEN status = 'rejected' THEN 'recorded' ELSE status END WHERE id = $1`,
-        [e.id, next.orderId, next.taskId, next.partnerId, next.activityTypeId, next.billable, body.description?.trim() ?? null, body.internalNote?.trim() ?? null]);
+        [e.id, next.orderId, next.taskId, next.partnerId, next.activityTypeId, next.billable, body.description?.trim() ?? null, body.internalNote?.trim() ?? null, next.projectId, next.projectItemId, next.costCenterId]);
     });
     return reply.code(204).send();
   });
@@ -331,20 +356,21 @@ export async function timePlugin(app: FastifyInstance, { db }: { db: Database })
       tags: ["time"], summary: "Buchungen mit Rohabschnitten; ohne das Recht time.read nur die eigenen. Summen gelten für alle Personen.",
       querystring: {
         type: "object", additionalProperties: false,
-        properties: { from: day, to: day, userId: uuid, orderId: uuid, ticketId: uuid, status: { type: "string", enum: ["running", "paused", "recorded", "rejected", "released"] } },
+        properties: { from: day, to: day, userId: uuid, orderId: uuid, ticketId: uuid, projectId: uuid, projectItemId: uuid, status: { type: "string", enum: ["running", "paused", "recorded", "rejected", "released"] } },
       },
     },
   }, async (req) => {
     const p = requirePrincipal(req);
-    const q = req.query as { from?: string; to?: string; userId?: string; orderId?: string; ticketId?: string; status?: string };
+    const q = req.query as { from?: string; to?: string; userId?: string; orderId?: string; ticketId?: string; projectId?: string; projectItemId?: string; status?: string };
     const all = mayReadAll(p);
     if (q.userId && q.userId !== p.userId && !all) throw new AppError(403, "FORBIDDEN");
     return db.asPrincipal(p, async (c) => {
       // Zum Ticket zählen auch die Zeiten seiner Aufträge
       const where = `($1::date IS NULL OR e.day >= $1) AND ($2::date IS NULL OR e.day <= $2) AND ($3::uuid IS NULL OR e.user_id = $3) AND ($4::uuid IS NULL OR e.order_id = $4)
-        AND ($5::uuid IS NULL OR e.task_id = $5 OR e.order_id IN (SELECT id FROM service_order WHERE task_id = $5)) AND ($6::text IS NULL OR e.status = $6)`;
-      const values = [q.from ?? null, q.to ?? null, q.userId ?? null, q.orderId ?? null, q.ticketId ?? null, q.status ?? null];
-      const entries = (await c.query(`${ENTRY} WHERE ${where} AND ($7 OR e.user_id = $8) ORDER BY e.day DESC, e.created_at DESC LIMIT 501`, [...values, all, p.userId])).rows;
+        AND ($5::uuid IS NULL OR e.task_id = $5 OR e.order_id IN (SELECT id FROM service_order WHERE task_id = $5)) AND ($6::text IS NULL OR e.status = $6)
+        AND ($7::uuid IS NULL OR ${PROJECT_TIME}) AND ($8::uuid IS NULL OR e.project_item_id = $8)`;
+      const values = [q.from ?? null, q.to ?? null, q.userId ?? null, q.orderId ?? null, q.ticketId ?? null, q.status ?? null, q.projectId ?? null, q.projectItemId ?? null];
+      const entries = (await c.query(`${ENTRY} WHERE ${where} AND ($9 OR e.user_id = $10) ORDER BY e.day DESC, e.created_at DESC LIMIT 501`, [...values, all, p.userId])).rows;
       const more = entries.length > 500;
       if (more) entries.length = 500;
       const segments = (await c.query(
@@ -355,10 +381,10 @@ export async function timePlugin(app: FastifyInstance, { db }: { db: Database })
       const forgotten = (await c.query("SELECT forgotten_after_minutes AS n FROM time_settings")).rows[0].n * 60_000;
       const byEntry = Map.groupBy(segments, (s) => s.entryId);
       // Ohne Leserecht auf alle Zeiten nur zu einem konkreten Vorgang Summen nennen, nie zu Personen
-      const wide = all || q.orderId || q.ticketId;
+      const wide = all || q.orderId || q.ticketId || q.projectId;
       const totals = (await c.query(
         `SELECT coalesce(sum(e.work_seconds), 0)::int AS "workSeconds", coalesce(sum(e.travel_seconds), 0)::int AS "travelSeconds", coalesce(sum(e.break_seconds), 0)::int AS "breakSeconds",
-                coalesce(sum(e.billable_minutes), 0)::int AS "billableMinutes", count(*)::int AS count FROM time_entry e WHERE ${where} AND ($7 OR e.user_id = $8) AND e.status <> 'rejected'`,
+                coalesce(sum(e.billable_minutes), 0)::int AS "billableMinutes", count(*)::int AS count FROM time_entry e WHERE ${where} AND ($9 OR e.user_id = $10) AND e.status <> 'rejected'`,
         [...values, !!wide, p.userId])).rows[0];
       return {
         value: entries.map((e) => {

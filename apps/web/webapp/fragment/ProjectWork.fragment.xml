@@ -1,0 +1,14 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
+	<uxap:ObjectPageSection titleUppercase="false" title="{i18n>prj.work}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<Table id="links" visible="{= !!${p>/partnerId} }" autoPopinMode="true" noDataText="{i18n>prj.links.none}" items="{path: 'p>/links', templateShareable: false}">
+				<headerToolbar><Toolbar><Title text="{i18n>prj.links}" level="H3"/><ToolbarSpacer/><Button id="addLink" text="{i18n>prj.links.add}" type="Transparent" press=".onAddLink" visible="{= !!${p>/mayWrite} }"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>prj.title}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>prj.links.type}"/></Column><Column importance="Medium"><Text text="{i18n>prj.links.item}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="4rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onOpenLink" vAlign="Middle"><ObjectIdentifier title="{p>title}" text="{p>number}"/><Text text="{path: 'p>type', formatter: '.pf.linkType'}"/><Text text="{= ${p>itemName} || '–' }"/><Text text="{p>statusText}"/><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>prj.links.remove}: {p>number}" press=".onRemoveLink" visible="{= !!${p>/mayWrite} }"/></ColumnListItem></items>
+			</Table>
+			<OverflowToolbar><Title text="{i18n>prj.times}" level="H3"/><ToolbarSpacer/><Button id="addTime" text="{i18n>time.add}" press=".onAddTime" visible="{= !!${session>/can/time_track} &amp;&amp; ${p>/status} === 'active' }"/></OverflowToolbar>
+			<core:Fragment fragmentName="nexora.web.fragment.TimeTable" type="XML"/>
+			<Text class="nxMuted" text="{p>/timeHint}"/>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

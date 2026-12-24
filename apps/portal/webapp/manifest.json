@@ -131,6 +131,16 @@
           "target": "company"
         },
         {
+          "name": "projects",
+          "pattern": "projects",
+          "target": "projects"
+        },
+        {
+          "name": "project",
+          "pattern": "projects/{id}",
+          "target": "project"
+        },
+        {
           "name": "visits",
           "pattern": "visits",
           "target": "visits"
@@ -169,6 +179,11 @@
           "name": "documents",
           "pattern": "documents:?query:",
           "target": "documents"
+          },
+          {
+          "name": "status",
+          "pattern": "status",
+          "target": "status"
         },
         {
           "name": "deliveries",
@@ -200,6 +215,11 @@
         "login": {
           "id": "login",
           "name": "Login",
+          "controlId": "root"
+        },
+        "enroll": {
+          "id": "enroll",
+          "name": "Enroll",
           "controlId": "root"
         },
         "invite": {
@@ -278,6 +298,18 @@
           "parent": "main",
           "controlId": "pages"
         },
+        "projects": {
+          "id": "projects",
+          "name": "Projects",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "project": {
+          "id": "project",
+          "name": "Project",
+          "parent": "main",
+          "controlId": "pages"
+        },
         "visits": {
           "id": "visits",
           "name": "Visits",
@@ -323,6 +355,12 @@
         "documents": {
           "id": "documents",
           "name": "Documents",
+            "parent": "main",
+            "controlId": "pages"
+          },
+        "status": {
+          "id": "status",
+          "name": "Status",
           "parent": "main",
           "controlId": "pages"
         },

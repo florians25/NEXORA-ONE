@@ -11,7 +11,7 @@ interface Doc extends Versioned {
 	number: string; title: string; classKey: string; partnerId: string | null; partnerName: string | null; documentDate: string; retentionFrom: string | null; visibility: string; keywords: string[]; description: string;
 	currentVersion: number; versions: Version[]; links: Link[]; holds: { id: string }[];
 }
-const TYPES: Record<string, string> = { asset: "ci.read", contract: "contract.read", service_order: "order.read", sales_document: "sales.read", ticket: "ticket.read", invoice: "invoice.internal" };
+const TYPES: Record<string, string> = { asset: "ci.read", contract: "contract.read", service_order: "order.read", sales_document: "sales.read", ticket: "ticket.read", invoice: "invoice.internal", project: "project.read" };
 
 /**
  * Ein abgelegtes Dokument: Angaben, Fassungen, Verknüpfungen, Aufbewahrung.

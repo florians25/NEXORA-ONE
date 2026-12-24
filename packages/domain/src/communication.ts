@@ -20,6 +20,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "itsm_status", external: true, app: true, email: false, mailable: false },
   { key: "sales_decision", external: false, app: true, email: false, mailable: false },
   { key: "sales_followup", external: false, app: true, email: false, mailable: false },
+  { key: "project_acceptance", external: false, app: true, email: false, mailable: false },
   { key: "contract_alert", external: false, app: true, email: false, mailable: false },
   { key: "doc_alarm", external: false, app: true, email: false, mailable: false },
   { key: "doc_privacy", external: false, app: true, email: false, mailable: false },
@@ -103,6 +104,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "account_link", audience: "staff", placeholders: ["recipient.name", "company.name", "account.url"],
     de: { subject: "Ihr Zugang zu {{company.name}}", body: "Guten Tag {{recipient.name}},\n\nüber diesen Link legen Sie Ihr Passwort fest. Er ist 72 Stunden und nur einmal gültig:\n\n{{account.url}}\n\nWenn Sie diese Nachricht nicht erwartet haben, können Sie sie ignorieren.\n\n{{company.name}}" },
     en: { subject: "Your access to {{company.name}}", body: "Hello {{recipient.name}},\n\nuse this link to set your password. It is valid once and for 72 hours:\n\n{{account.url}}\n\nIf you did not expect this message, you can ignore it.\n\n{{company.name}}" },
+  },
+  {
+    key: "security_notice", audience: "staff", placeholders: ["recipient.name", "company.name", "notice.text", "account.url"],
+    de: { subject: "Sicherheitshinweis zu Ihrem Zugang", body: "Guten Tag {{recipient.name}},\n\n{{notice.text}}\n\nWaren Sie das nicht, beenden Sie unter {{account.url}} alle fremden Sitzungen, ändern Sie Ihr Passwort und melden Sie sich bei uns.\n\n{{company.name}}" },
+    en: { subject: "Security notice about your account", body: "Hello {{recipient.name}},\n\n{{notice.text}}\n\nIf this was not you, end all unknown sessions at {{account.url}}, change your password and contact us.\n\n{{company.name}}" },
   },
   {
     key: "invoice_sent", audience: "customer", placeholders: DOCUMENT,
