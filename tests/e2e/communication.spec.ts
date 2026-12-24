@@ -196,7 +196,7 @@ test("Ereignisse: Einstellung sichern, Termin melden, Kunde öffnet ihn aus dem 
   const mara = await second(browser);
   await portalLogin(mara, "mara@lindental.example");
   await expect(async () => { await mara.goto("/portal/#/notifications"); await mara.reload(); await expect(mara.getByText(title).first()).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 30_000 });
-  await expect(mara.getByText(/Neuer Termin: Di\.?, 07\.12\.2027 09:00/).first()).toBeVisible();
+  await expect(mara.getByText(/Neuer Termin: Di\.?, 07\.12\.2027 09:00 – 10:00/).first()).toBeVisible();
   await mara.getByText(title).first().click();
   await expect(mara).toHaveURL(new RegExp(`visits/${order.ID}`));
   await mara.context().close();
@@ -204,7 +204,7 @@ test("Ereignisse: Einstellung sichern, Termin melden, Kunde öffnet ihn aus dem 
   const alex = await second(browser);
   await login(alex, "technik@nordlicht.example");
   await alex.goto("/#/notifications");
-  await expect(alex.getByText(/Einsatz zugewiesen bei Bäckerei Lindental GmbH/).first()).toBeVisible();
+  await expect(alex.getByText(/Einsatz zugewiesen bei Bäckerei Lindental GmbH: Di\.?, 07\.12\.2027 09:00 – 10:00/).first()).toBeVisible();
   await alex.getByText(title).first().click();
   await expect(alex).toHaveURL(new RegExp(`orders/${order.ID}`));
   await alex.context().close();
