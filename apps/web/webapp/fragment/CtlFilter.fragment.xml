@@ -1,0 +1,9 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+		<VBox><Label text="{i18n>itm.period}" labelFor="preset"/><Select id="preset" selectedKey="{q>/preset}" change=".onPeriod"><core:Item key="month" text="{i18n>ctl.p.month}"/><core:Item key="last_month" text="{i18n>ctl.p.last_month}"/><core:Item key="quarter" text="{i18n>ctl.p.quarter}"/><core:Item key="last_quarter" text="{i18n>ctl.p.last_quarter}"/><core:Item key="year" text="{i18n>ctl.p.year}"/><core:Item key="last_year" text="{i18n>ctl.p.last_year}"/><core:Item key="last_12" text="{i18n>ctl.p.last_12}"/><core:Item key="own" text="{i18n>itm.ownPeriod}"/></Select></VBox>
+		<VBox><Label text="{i18n>itm.from}" labelFor="from"/><DatePicker id="from" value="{q>/from}" valueFormat="yyyy-MM-dd" displayFormat="medium" width="10rem" change=".onDates"/></VBox>
+		<VBox><Label text="{i18n>itm.to}" labelFor="to"/><DatePicker id="to" value="{q>/to}" valueFormat="yyyy-MM-dd" displayFormat="medium" width="10rem" change=".onDates"/></VBox>
+		<VBox visible="{= !${q>/simple} }"><Label text="{i18n>ctl.basis}" labelFor="basis"/><Select id="basis" selectedKey="{q>/basis}" change=".onPeriod"><core:Item key="service" text="{i18n>ctl.basis.service}"/><core:Item key="booking" text="{i18n>ctl.basis.booking}"/></Select></VBox>
+		<VBox visible="{= !${q>/simple} &amp;&amp; !${q>/noCompare} }"><Label text="{i18n>ctl.compare}" labelFor="compare"/><Select id="compare" selectedKey="{q>/compare}" change=".onPeriod"><core:Item key="previous" text="{i18n>ctl.compare.previous}"/><core:Item key="year" text="{i18n>ctl.compare.year}"/></Select></VBox>
+	</FlexBox>
+</core:FragmentDefinition>

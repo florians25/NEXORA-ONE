@@ -1,0 +1,19 @@
+<mvc:View controllerName="nexora.web.controller.CtlMetrics" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>ctl.title}" press=".onCockpit"/></Breadcrumbs></f:breadcrumbs><f:heading><Title text="{i18n>ctl.definitions}" level="H1" wrapping="true"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><core:Fragment fragmentName="nexora.web.fragment.CtlFilter" type="XML"/></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+			<VBox renderType="Bare" class="nxCard"><Table id="checks" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>ctl.noData}" ariaLabelledBy="checksTitle" items="{path: 'd>/checks', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="checksTitle" text="{i18n>ctl.reconciliation}" level="H2" wrapping="true"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>ctl.check}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>ctl.title}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>ctl.module}"/></Column><Column importance="High"><Text text="{i18n>ctl.result}"/></Column></columns>
+				<items><ColumnListItem><VBox><Text text="{d>name}"/><Text class="nxMuted" text="{d>against}"/><Text class="nxMuted" text="{d>scopeText}"/><Text class="nxMuted" text="{d>explainedText}" visible="{= !!${d>explainedText} }"/></VBox><Text textAlign="End" text="{path: 'd>left', formatter: '.ff.money'}"/><Text textAlign="End" text="{= ${d>available} ? ${path: 'd>right', formatter: '.ff.money'} : '–' }"/>
+					<ObjectStatus icon="{= !${d>available} ? 'sap-icon://hint' : ${d>ok} ? 'sap-icon://accept' : 'sap-icon://alert' }" text="{= !${d>available} ? ${i18n>ctl.notAvailable} : ${d>ok} ? ${i18n>ctl.matches} : ${path: 'd>difference', formatter: '.cf.signed'} }" state="{= !${d>available} ? 'None' : ${d>ok} ? 'Success' : 'Error' }"/></ColumnListItem></items>
+			</Table><Text class="nxMuted" text="{i18n>ctl.reconciliationHint}"/></VBox>
+			<VBox renderType="Bare" class="nxCard"><Table id="metrics" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>ctl.noData}" ariaLabelledBy="metricsTitle" items="{path: 'd>/metrics', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="metricsTitle" text="{i18n>ctl.definitions}" level="H2"/></Toolbar></headerToolbar>
+				<columns><Column importance="High" width="13rem"><Text text="{i18n>ctl.metric}"/></Column><Column importance="High"><Text text="{i18n>ctl.formula}"/></Column><Column importance="Medium"><Text text="{i18n>ctl.sourceAndDay}"/></Column></columns>
+				<items><ColumnListItem><Text text="{d>name}"/><Text text="{d>formula}"/><Text text="{d>source}"/></ColumnListItem></items>
+			</Table></VBox>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

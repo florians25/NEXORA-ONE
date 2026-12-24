@@ -1,0 +1,50 @@
+<mvc:View controllerName="nexora.web.controller.CtlCockpit" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>ctl.title}" level="H1"/></f:heading><f:snappedContent><Text text="{d>/rangeText}"/></f:snappedContent><f:expandedContent><Text text="{d>/rangeText}"/></f:expandedContent>
+			<f:actions><Button id="monthly" text="{i18n>ctl.monthly}" icon="sap-icon://pdf-attachment" press=".onMonthly"/><Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>hm.refresh}" press=".onRefresh"/></f:actions></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><core:Fragment fragmentName="nexora.web.fragment.CtlFilter" type="XML"/></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+				<FlexBox id="kpis" class="nxKpis" renderType="Bare" items="{path: 'd>/kpis', templateShareable: false}"><nx:Kpi label="{d>label}" value="{d>value}" hint="{d>hint}" state="{d>state}" press=".onKpi"/></FlexBox>
+				<VBox renderType="Bare" class="nxCard">
+					<HBox renderType="Bare" class="nxCardHead"><Title id="actionsTitle" text="{i18n>ctl.actions}" level="H2"/></HBox>
+					<List id="actions" ariaLabelledBy="actionsTitle" noDataText="{i18n>ctl.nothingToDo}" items="{path: 'd>/actions', templateShareable: false}">
+						<CustomListItem type="Navigation" press=".onAction"><HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" class="sapUiTinyMarginTopBottom nxRow">
+							<ObjectStatus icon="{= ${d>severity} === 'high' ? 'sap-icon://alert' : ${d>severity} === 'medium' ? 'sap-icon://warning' : 'sap-icon://hint' }" text="{path: 'd>key', formatter: '.cf.action'}" state="{path: 'd>severity', formatter: '.cf.severity'}"/>
+							<Text text="{d>count}{= ${d>amount} ? ' · ' : '' }{path: 'd>amount', formatter: '.ff.moneyOrEmpty'}"/>
+						</HBox></CustomListItem>
+					</List>
+				</VBox>
+				<core:Fragment fragmentName="nexora.web.fragment.CtlFigures" type="XML"/>
+				<VBox renderType="Bare" class="nxCockpit">
+					<VBox renderType="Bare" class="nxCard">
+						<Table id="deviations" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>ctl.noDeviation}" ariaLabelledBy="deviationsTitle" items="{path: 'd>/deviations', templateShareable: false}">
+							<headerToolbar><Toolbar><Title id="deviationsTitle" text="{i18n>ctl.deviations}" level="H2" wrapping="true"/></Toolbar></headerToolbar>
+							<columns><Column importance="High"><Text text="{i18n>customer}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>ctl.m.contribution}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>ctl.change}"/></Column></columns>
+							<items><ColumnListItem><VBox><Link text="{d>name}" visible="{= !!${d>id} }" press=".onDetail" app:type="partner" app:id="{d>id}" wrapping="true"/><Text text="{i18n>ctl.unassigned}" visible="{= !${d>id} }"/></VBox><ObjectNumber number="{path: 'd>contribution', formatter: '.ff.money'}" emphasized="false"/><ObjectStatus text="{path: 'd>difference', formatter: '.cf.signed'}" state="{= ${d>difference}.startsWith('-') ? 'Error' : 'Success' }"/></ColumnListItem></items>
+						</Table>
+					</VBox>
+					<VBox renderType="Bare" class="nxCard">
+						<Table id="top" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>ctl.noData}" ariaLabelledBy="topTitle" items="{path: 'd>/top', templateShareable: false}">
+							<headerToolbar><Toolbar><Title id="topTitle" text="{i18n>ctl.topCustomers}" level="H2" wrapping="true"/></Toolbar></headerToolbar>
+							<columns><Column importance="High"><Text text="{i18n>customer}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>ctl.m.revenue}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>ctl.m.contribution}"/></Column></columns>
+							<items><ColumnListItem><VBox><Link text="{d>name}" visible="{= !!${d>id} }" press=".onDetail" app:type="partner" app:id="{d>id}" wrapping="true"/><Text text="{i18n>ctl.unassigned}" visible="{= !${d>id} }"/></VBox><ObjectNumber number="{path: 'd>revenue', formatter: '.ff.money'}" emphasized="false"/><ObjectNumber number="{path: 'd>contribution', formatter: '.ff.money'}" state="{path: 'd>contribution', formatter: '.cf.amountState'}"/></ColumnListItem></items>
+						</Table>
+					</VBox>
+					<VBox renderType="Bare" class="nxCard" visible="{d>/hasPeople}">
+						<Table id="people" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" ariaLabelledBy="peopleTitle" items="{path: 'd>/peopleRows', templateShareable: false}">
+							<headerToolbar><Toolbar><Title id="peopleTitle" text="{i18n>ctl.utilisation}" level="H2"/></Toolbar></headerToolbar>
+							<columns><Column importance="High"><Text text="{i18n>time.person}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>ctl.billable}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>ctl.capacity}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>ctl.share}"/></Column></columns>
+							<items><ColumnListItem><VBox><Link text="{d>name}" enabled="{= !!${session>/can/controlling_rates} }" press=".onDetail" app:type="user" app:id="{d>id}"/></VBox><Text textAlign="End" text="{path: 'd>billable', formatter: '.cf.hours'}"/><Text textAlign="End" text="{path: 'd>capacity', formatter: '.cf.hours'}"/><ObjectNumber number="{path: 'd>percent', formatter: '.cf.percent'}"/></ColumnListItem></items>
+						</Table>
+						<Text class="nxMuted" text="{i18n>ctl.peopleHint}"/>
+					</VBox>
+					<VBox renderType="Bare" class="nxCard" visible="{= !!${d>/quality} }">
+						<HBox renderType="Bare" class="nxCardHead"><Title id="qualityTitle" text="{i18n>ctl.quality}" level="H2"/><Button text="{i18n>ctl.toReport}" type="Transparent" press=".onQuality"/></HBox>
+						<List ariaLabelledBy="qualityTitle" items="{path: 'd>/quality/rows', templateShareable: false}"><DisplayListItem label="{d>label}" value="{d>value}"/></List>
+					</VBox>
+				</VBox>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

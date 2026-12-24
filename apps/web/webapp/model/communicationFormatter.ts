@@ -17,7 +17,7 @@ const lookup = (c: Controller, prefix: string, key: string | null | undefined) =
 const NOTICE_ICONS: Record<string, string> = {
 	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
 	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", itsm_status: "status-in-process",
-	project_acceptance: "accept"
+	project_acceptance: "accept", report_ready: "pdf-attachment"
 };
 
 function noticeText(this: Controller, event: string | null, data: Notice["data"] | null): string {
@@ -28,6 +28,7 @@ function noticeText(this: Controller, event: string | null, data: Notice["data"]
 	if (event === "ticket_created") return bundle(this).getText(data.partner ? "comm.notice.ticket_created" : "comm.notice.ticket_created_own", [data.actor, data.partner])!;
 	if (event === "sales_decision") return bundle(this).getText(data.accepted ? "comm.notice.sales_accepted" : "comm.notice.sales_rejected", [data.partner])!;
 	if (event === "project_acceptance") return bundle(this).getText(`comm.notice.project_${data.result === "accepted" ? "accepted" : data.result === "rejected" ? "rejected" : "defects"}`, [data.partner])!;
+	if (event === "report_ready") return bundle(this).getText("comm.notice.report_ready")!;
 	if (event === "sales_followup") return bundle(this).getText("comm.notice.sales_followup")!;
 	return bundle(this).getText(`comm.notice.${event}`, [data.actor, data.status ? lookup(this, "ticketStatus.", data.status) : data.file])!;
 }

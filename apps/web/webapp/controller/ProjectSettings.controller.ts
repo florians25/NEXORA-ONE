@@ -5,7 +5,7 @@ import { decimal, input } from "./ContractBase";
 import ProjectBase, { etag, O, read, type List } from "./ProjectBase";
 import { openRecord } from "./RecordDialog";
 
-interface Rate { ID: string; "@odata.etag": string; UserID: string | null; Rate: string; ValidFrom: string }
+interface Rate { ID: string; "@odata.etag": string; UserID: string | null; QualificationID: string | null; Rate: string; ValidFrom: string }
 interface Center { ID: string; "@odata.etag": string; Code: string; Name: string; Active: boolean }
 
 /**
@@ -19,7 +19,7 @@ export default class ProjectSettings extends ProjectBase {
 	}
 	private async load() {
 		await this.run(async () => {
-			const [rates, centers] = await Promise.all([this.may("project.internal") ? read<List>(`${O}/InternalRates?$expand=User($select=DisplayName)&$top=500`) : { value: [] }, this.may("order.internal") ? read<List>(`${O}/CostCenters?$top=500`) : { value: [] }]);
+			const [rates, centers] = await Promise.all([this.may("controlling.rates") ? read<List>(`${O}/InternalRates?$expand=User($select=DisplayName),Qualification($select=Name)&$top=500`) : { value: [] }, this.may("order.internal") ? read<List>(`${O}/CostCenters?$top=500`) : { value: [] }]);
 			this.json("s").setSizeLimit(500);
 			this.json("s").setData({ rates: rates.value, centers: centers.value });
 		});
@@ -28,16 +28,16 @@ export default class ProjectSettings extends ProjectBase {
 	onAddRate() { void this.editRate(); }
 	onRate(event: ListItemBase$PressEvent) { void this.editRate(this.row<Rate>(event)); }
 	private async editRate(rate?: Rate) {
-		let people = [{ key: "", text: this.text("prj.rate.all") }];
-		if (!(await this.run(async () => { people = [...people, ...await this.people()]; }))) return;
+		let people = [{ key: "", text: this.text("prj.rate.all") }], roles = [{ key: "", text: this.text("ctl.none") }];
+		if (!(await this.run(async () => { people = [...people, ...await this.people()]; roles = [...roles, ...await this.pickList("Qualifications")]; }))) return;
 		const match = rate && etag(rate["@odata.etag"]);
 		if (this.done(await openRecord(this, {
-			title: this.text(rate ? "prj.rate.edit" : "prj.rate.add"), data: { UserID: rate?.UserID ?? "", Rate: input(rate?.Rate), ValidFrom: rate?.ValidFrom ?? berlinDay() },
-			fields: [...(rate ? [] : [{ name: "UserID", label: "time.person", type: "select" as const, options: people }]), { name: "Rate", label: "prj.rate.perHour", type: "number", required: true }, { name: "ValidFrom", label: "prj.rate.from", type: "date", required: true }],
+			title: this.text(rate ? "prj.rate.edit" : "prj.rate.add"), data: { UserID: rate?.UserID ?? "", QualificationID: rate?.QualificationID ?? "", Rate: input(rate?.Rate), ValidFrom: rate?.ValidFrom ?? berlinDay() },
+			fields: [...(rate ? [] : [{ name: "UserID", label: "time.person", type: "select" as const, options: people }, { name: "QualificationID", label: "ctl.role", type: "select" as const, options: roles, visible: "!${r>/UserID}" }]), { name: "Rate", label: "prj.rate.perHour", type: "number", required: true }, { name: "ValidFrom", label: "prj.rate.from", type: "date", required: true }],
 			save: (v) => {
 				this.require(v, "Rate", "ValidFrom");
 				const body = { Rate: decimal(v.Rate), ValidFrom: v.ValidFrom };
-				return rate ? request("PATCH", `${O}/InternalRates(${rate.ID})`, body, match) : request("POST", `${O}/InternalRates`, { ...body, UserID: v.UserID || null });
+				return rate ? request("PATCH", `${O}/InternalRates(${rate.ID})`, body, match) : request("POST", `${O}/InternalRates`, { ...body, UserID: v.UserID || null, QualificationID: v.UserID ? null : v.QualificationID || null });
 			},
 			...(rate ? { remove: { text: this.text("delete"), action: () => request("DELETE", `${O}/InternalRates(${rate.ID})`, undefined, match) } } : {})
 		}))) await this.load();

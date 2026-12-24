@@ -79,6 +79,15 @@
 						<tnt:NavigationListItem key="finLedger" text="{i18n>fin.ledger}" visible="{= !!${session>/can/finance_read} }"/>
 						<tnt:NavigationListItem key="finSettings" text="{i18n>fin.settings}" visible="{= !!${session>/can/finance_read} }"/>
 					</tnt:NavigationListItem>
+					<tnt:NavigationListItem text="{i18n>ctl.title}" icon="sap-icon://business-objects-experience" selectable="false" expanded="false" visible="{= !!${session>/can/controlling_read} }">
+						<tnt:NavigationListItem key="controlling" text="{i18n>ctl.cockpit}"/>
+						<tnt:NavigationListItem key="ctlUnbilled" text="{i18n>ctl.unbilled}"/>
+						<tnt:NavigationListItem key="ctlCashflow" text="{i18n>ctl.cashflow}"/>
+						<tnt:NavigationListItem key="ctlRecurring" text="{i18n>ctl.recurring}"/>
+						<tnt:NavigationListItem key="ctlPlanning" text="{i18n>ctl.planning}"/>
+						<tnt:NavigationListItem key="ctlReports" text="{i18n>ctl.reports}"/>
+						<tnt:NavigationListItem key="ctlMetrics" text="{i18n>ctl.definitions}"/>
+					</tnt:NavigationListItem>
 					<tnt:NavigationListItem key="stock" text="{i18n>pur.nav.stockGroup}" icon="sap-icon://product" visible="{= !!${session>/can/stock_read} }" expanded="false">
 						<tnt:NavigationListItem key="receiving" text="{i18n>pur.nav.receiving}"/>
 						<tnt:NavigationListItem key="fulfilments" text="{i18n>pur.nav.fulfilment}"/>

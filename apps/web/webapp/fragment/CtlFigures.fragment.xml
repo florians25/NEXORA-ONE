@@ -1,0 +1,22 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:nx="nexora.web.control">
+	<MessageStrip type="Warning" showIcon="true" visible="{= ${d>/issues/unrated} > 0 }" text="{i18n>ctl.unratedHint}: {d>/issues/unrated}"/>
+	<MessageStrip type="Warning" showIcon="true" visible="{= ${d>/issues/uncosted} > 0 }" text="{i18n>ctl.uncostedHint}: {d>/issues/uncosted}"/>
+	<VBox renderType="Bare" class="nxCard">
+		<Table id="figures" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" ariaLabelledBy="figuresTitle" items="{path: 'd>/figureRows', templateShareable: false}">
+			<headerToolbar><Toolbar><Title id="figuresTitle" text="{i18n>ctl.figures}" level="H2"/><ToolbarSpacer/><Link text="{i18n>ctl.explain}" press=".onFinanceNav" app:to="ctlMetrics" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1"/></Toolbar></headerToolbar>
+			<columns><Column importance="High" width="13rem"><Text text="{i18n>ctl.metric}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>ctl.actual}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>ctl.before}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>ctl.change}"/></Column><Column importance="Medium" hAlign="End" visible="{= !!${d>/plan} }"><Text text="{i18n>ctl.planned}"/></Column><Column importance="Medium" hAlign="End" visible="{= !!${d>/plan} }"><Text text="{i18n>ctl.deviation}"/></Column></columns>
+			<items><ColumnListItem>
+				<VBox><Link text="{path: 'd>key', formatter: '.cf.name'}" visible="{d>lines}" emphasized="{d>strong}" press=".onFigure"/><Text text="{path: 'd>key', formatter: '.cf.name'}" visible="{= !${d>lines} }"/></VBox>
+				<ObjectNumber number="{parts: ['d>key', 'd>value'], formatter: '.cf.metric'}" emphasized="{d>strong}"/><Text textAlign="End" text="{parts: ['d>key', 'd>before'], formatter: '.cf.metric'}"/>
+				<ObjectStatus text="{parts: ['d>key', 'd>change'], formatter: '.cf.change'}" state="{path: 'd>change', formatter: '.cf.state'}"/>
+				<Text textAlign="End" text="{parts: ['d>key', 'd>plan'], formatter: '.cf.metric'}"/><ObjectStatus text="{parts: ['d>key', 'd>planChange'], formatter: '.cf.change'}" state="{path: 'd>planChange', formatter: '.cf.state'}"/>
+			</ColumnListItem></items>
+		</Table>
+		<Text class="nxMuted" text="{d>/comparedText}"/>
+		<Text class="nxMuted" visible="{= !${d>/plan} }" text="{i18n>ctl.noPlan}"/>
+	</VBox>
+	<VBox renderType="Bare" class="nxCard">
+		<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>ctl.trend}" level="H2"/></HBox>
+		<nx:TrendLines labels="{d>/trendLabels}" series="{d>/trendSeries}" caption="{i18n>ctl.trend}" rowHeader="{i18n>fin.month}" tableText="{i18n>hm.asTable}"/>
+	</VBox>
+</core:FragmentDefinition>
