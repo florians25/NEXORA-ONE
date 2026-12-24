@@ -2,18 +2,21 @@
 
 Enterprise Service & Business Management für kleine IT-Dienstleister: ITSM, PSA, CRM, ERP, Field Service und Kundenportal in einer Anwendung.
 
-**Stand: Phase 2 (ITSM) mit Teilen der Phase 3.** Was läuft und was fehlt, steht in [STATUS.md](STATUS.md). Der Name ist ein Arbeitstitel.
+**Stand: Entwicklungsfassung, noch kein Produktiveinsatz.** Die Module sind umgesetzt und automatisch getestet. Echte Rechnungen bleiben gesperrt, bis eine Freigabe der Steuerberatung eingetragen ist. Was geprüft ist und was nicht, steht in [STATUS.md](STATUS.md), was zum Zielbild fehlt, im [Abgleich](docs/13-abgleich-masterprompt.md). Der Name ist ein Arbeitstitel.
 
-## Was heute benutzbar ist
+## Was enthalten ist
 
-- Anmeldung mit Zwei-Faktor-Option, Einladung per Einmal-Link, Sitzungsverwaltung, zehn Rollen
-- Geschäftspartner (Kunden, Lieferanten, Interessenten) mit Standorten, Ansprechpartnern, Nummernkreisen, Dublettenhinweis und Änderungshistorie
-- Tickets mit Fristen nach Geschäftszeit, Board, Kundenantworten, internen Notizen, Dateien und Genehmigung
-- E-Mail zu Ticket und zurück, Benachrichtigungen, Eskalation; ab Werk ist der Versand gesperrt
-- Geräte (CMDB) mit Beziehungen und Auswirkungsanalyse, Wissensdatenbank, Servicekatalog mit geführten Formularen
-- Serviceaufträge mit Einsatzplanung, Timer, Zeitfreigabe und Leistungsnachweis als PDF
-- Startseite je Rolle, gespeicherte Ansichten, globale Suche, Favoriten, Hell-/Dunkeldarstellung, Deutsch und Englisch
-- strikte Trennung von Mandanten und von Kunden innerhalb eines Mandanten, durchgesetzt in PostgreSQL
+- **Service:** Tickets mit Fristen, E-Mail zu Ticket, Probleme, Changes, größere Störungen, Statusseite, Wissen, Servicekatalog, Geräte und Lizenzen
+- **Einsatz:** Aufträge, Disposition, Zeiten, Leistungsnachweis, Projekte, Werkstatt und Wartung
+- **Vertrieb und Verträge:** Leads, Chancen, Angebote, Kundenaufträge, Verträge mit Kontingenten und Abrechnungsläufen
+- **Einkauf und Lager:** Bestellungen, Wareneingang, Seriennummern, Lieferungen, Inventur, Eingangsrechnungen
+- **Finanzen:** Rechnungen, E-Rechnung, Zahlungen, Mahnwesen, Buchführung, DATEV-Export, Controlling
+- **Dokumente und Datenschutz:** Aufbewahrung, Prüfexport, Auskunft und Löschung
+- **Kundenportal** unter `/portal/` mit fünf Kundenrollen
+- **Verwaltung:** Passkeys, Zwei-Faktor-Pflicht, Firmenanmeldung, eigene Rollen, automatische Abläufe, eigene Felder, KI-Hilfe (ab Werk aus)
+- Trennung von Mandanten und Kunden in PostgreSQL, Deutsch und Englisch, Hell und Dunkel
+
+Beschreibung je Modul: [docs/module](docs/module/). Es bestehen keine geprüften Verbindungen zu Bank, DATEV, ELSTER, Microsoft 365 oder Apple.
 
 ## Mit Docker installieren
 
@@ -60,9 +63,12 @@ Danach <http://localhost:3000> öffnen. Demozugänge (erfundene Daten, Passwort 
 | Konto | Rolle |
 |---|---|
 | inhaber@nordlicht.example | Inhaber |
-| technik@nordlicht.example | Technik: Tickets, Geräte, Aufträge und Zeiten; Partner nur lesend, ohne interne Partnerangaben |
+| technik@nordlicht.example | Technik |
+| vertrieb@nordlicht.example | Vertrieb |
 | buchhaltung@nordlicht.example | Buchhaltung |
-| mara@lindental.example | Kundenbenutzerin, sieht nur das eigene Unternehmen |
+| mara@lindental.example | Kunden-Admin im Portal |
+| jonas@lindental.example, rechnung@lindental.example | Ansprechpartner und Rechnungsleser desselben Kunden |
+| h.voss@voss-partner.example | Zugang eines anderen Kunden im Portal |
 | inhaber@suedwind.example | Inhaber eines anderen Mandanten |
 
 Demodaten sind mit `NODE_ENV=production` gesperrt.
@@ -84,10 +90,11 @@ Der erste `npm run build` übersetzt auch OpenUI5 und dauert über eine Minute; 
 | Pfad | Inhalt |
 |---|---|
 | `apps/api` | Node.js-API: OData V4, REST, Anmeldung, Migrationen, Betreiber-Konsole |
-| `apps/web` | OpenUI5-Anwendung (TypeScript, XML Views) |
+| `apps/web`, `apps/portal` | OpenUI5-Anwendungen für das Team und für Kunden (TypeScript, XML Views) |
+| `packages/ui` | gemeinsame Bausteine beider Oberflächen |
 | `packages/domain` | Rechtekatalog und fachliche Prüfregeln |
 | `packages/contracts` | erzeugte Verträge: OData-CSDL und OpenAPI |
 | `infra` | Docker Compose, TLS-Proxy, Datenbankrollen, Backup und Restore |
-| `docs` | Anforderungen, Architektur, Compliance, Betrieb |
+| `docs` | Anforderungen, Architektur, Compliance, Betrieb, Module |
 
-`apps/portal` ist das Kundenportal. `apps/ios` enthält die App für den Außendienst; ihre Oberfläche ist noch nie in Xcode gebaut worden (siehe [docs/module/ios.md](docs/module/ios.md)). Betrieb: [docs/12-betrieb.md](docs/12-betrieb.md).
+`apps/ios` enthält die App für den Außendienst; ihre Oberfläche ist noch nie in Xcode gebaut worden (siehe [docs/module/ios.md](docs/module/ios.md)). Betrieb: [docs/12-betrieb.md](docs/12-betrieb.md).

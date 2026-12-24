@@ -1,34 +1,46 @@
 # Threat Model
 
-Stand Phase 2. Schutzgüter: Kundenstammdaten, Tickets und Dateien, Arbeitszeiten, Zugänge, Postfach-Kennwort, Protokoll; später Rechnungen und Zahlungsdaten.
+Stand 24.12.2026, alle Module. Schutzgüter: Stammdaten, Tickets und Dateien, Rechnungen, Zahlungs- und Bankdaten, Preise und Margen, Arbeitszeiten, Zugänge und Schlüssel, Protokoll. Alle Nachweise sind eigene Tests; eine externe Prüfung gab es nicht.
 
 | Bedrohung | Maßnahme | Nachweis |
 |---|---|---|
-| Zugriff auf fremde Mandanten oder Kunden (IDOR) | Row Level Security, zusammengesetzte Fremdschlüssel, 404 statt 403 | `isolation.test.ts` |
+| Zugriff auf fremde Mandanten oder Kunden (IDOR) | Row Level Security, zusammengesetzte Fremdschlüssel, 404 statt 403; jede Route wird mit fremden Kennungen aufgerufen | `isolation.test.ts`, `idor.test.ts` |
 | Auslesen interner Felder über Filter oder Sortierung | Feldrechte im OData-Modell | `isolation.test.ts` |
 | SQL-Injection | gebundene Parameter, Namen nur aus dem Modell, eigener Filter-Parser | `odata.test.ts` |
-| Rechteausweitung durch Benutzerverwalter | Vergabe und Verwaltung nur im Rahmen eigener Rechte | `auth.test.ts` |
-| Kontoübernahme zwischen Mandanten | kein Einmal-Link für Konten mit mehreren Mandanten | `auth.test.ts` |
+| Rechteausweitung durch Benutzerverwalter | Vergabe und Verwaltung nur im Rahmen eigener Rechte, auch bei eigenen Rollen und im Portal | `auth.test.ts`, `security.test.ts`, `portal.test.ts` |
+| Kontoübernahme zwischen Mandanten | kein Einmal-Link für Konten mit mehreren Mandanten; Firmenkonto wird nie still verknüpft | `auth.test.ts`, `sso.test.ts` |
+| Gefälschte Anmeldetoken | Signatur, Aussteller, Verzeichnis, `state` und PKCE geprüft | `sso.test.ts`, `security.test.ts` |
+| Gestohlenes App-Token | kurze Laufzeit, Erneuerung rotiert, Wiederverwendung sperrt das Gerät | `security.test.ts` |
+| Offene Sitzung am fremden Rechner | frische Bestätigung vor heiklen Aktionen, Hinweis bei neuem Gerät | `security.test.ts` |
 | Passwort-Raten | Sperre je Quelle und Konto, Rate-Limit, scrypt, gleiche Antwort für unbekannte Konten | `auth.test.ts` |
 | Sitzungsdiebstahl | HttpOnly, SameSite=Strict, Token nur gehasht, Ablauf, Widerruf | `auth.test.ts` |
 | CSRF | Token, Herkunftsprüfung, `Sec-Fetch-Site` | `auth.test.ts` |
 | XSS | OpenUI5-Escaping, CSP ohne `unsafe-eval` und ohne Inline-Skripte | Browser-Tests laufen mit aktiver CSP |
 | Wiederverwendung von TOTP-Codes | jeder Zeitschritt einmal gültig, Geheimnis AES-256-GCM-verschlüsselt | `auth.test.ts` |
-| Manipulation des Protokolls über die Anwendung | nur Leserecht, Trigger gegen Ändern und Löschen | `isolation.test.ts` |
+| Manipulation von Protokoll und Belegen | nur Leserecht, Trigger, verkettete Prüfsummen, täglicher Prüflauf | `isolation.test.ts`, `documents.test.ts`, `finance.test.ts` |
+| Doppelte Rechnung, Zahlung oder Lagerbuchung | eindeutige Schlüssel in der Datenbank, Sperren, Vorgangs-UUID | `finance.test.ts`, `contracts.test.ts`, `supply.test.ts` |
 | Überlastung | Größenlimits, Rate-Limit, Abfrage-Timeout 15 s, höchstens 100 Batch-Anfragen | teilweise in `odata.test.ts` |
 | Schadhafte Dateien | Typ und Inhalt geprüft, Auslieferung nur nach Rechteprüfung, optional ClamAV | `communication.test.ts`; dort mit nachgestelltem Scanner, echtes ClamAV nur von Hand geprüft |
+| Präparierte XML- und Archivdateien (XXE, Archivbomben) | keine externen Entitäten, Größen- und Tiefengrenzen | `documents.test.ts`, `packages/domain/test/finance.test.ts` |
 | Fremde Mail in ein Ticket einschleusen | signierte Referenz statt Betreff, Absenderprüfung, Prüfablage | `communication.test.ts` |
 | Mailversand aus Testsystemen | Versand ab Werk gesperrt, an die öffentliche Adresse gebunden | `communication.test.ts` |
-| Zugriff auf interne Netze über Mailserver-Adresse | private Adressen gesperrt, außer ausdrücklich erlaubt | `communication.test.ts` |
+| Zugriff auf interne Netze über Mailserver, Webhooks, Anmeldeanbieter (SSRF) | private Adressen gesperrt, Umleitungen nicht verfolgt | `communication.test.ts`, `workflow.test.ts`, `sso.test.ts` |
+| Rechteausweitung über Abläufe | ein Ablauf darf nur, was veröffentlichende und startende Person dürfen; kein freier Code | `workflow.test.ts` |
+| Abfluss von Kundendaten an einen KI-Dienst | ab Werk aus, Vorschau, Schwärzung, keine internen Notizen, keine selbsttätige Änderung | `workflow.test.ts` |
+| Preise und Margen im Portal | eigene Endpunkte und Feldrechte | `portal.test.ts`, `sales.test.ts` |
 | Skripte in Artikeln | eigenes, eng begrenztes Markdown, kein HTML | `knowledge.test.ts` |
 | Nachträglich geänderte Zeiten | Rohzeit unveränderlich, Korrektur als Folgeabschnitt | `time.test.ts` |
-| Datenverlust | verschlüsseltes Backup, erprobter Restore | [Betrieb](12-betrieb.md) |
+| Datenverlust | verschlüsseltes Backup; Restore im Docker-Installationstest, zuletzt am 23.12.2026 vor den ERP-Modulen | [Betrieb](12-betrieb.md) |
 
 ## Bekannte Restrisiken
 
-- **Datenbank-Eigentümer** und Superuser können das Protokoll ändern (Trigger abschalten). Externe Verankerung von Hashes folgt in Phase 4.
+- **Datenbank-Eigentümer** und Superuser können Trigger abschalten. Prüfsummen decken das auf, liegen aber in derselben Datenbank: Wer beides neu schreibt, fällt nur mit einem außerhalb abgelegten Siegel auf. Eine automatische Ablage außerhalb gibt es nicht.
 - **Kontosperre:** 30 Fehlversuche in 15 Minuten aus verschiedenen Quellen sperren ein Konto kurzzeitig; ein Angreifer kann das ausnutzen.
-- **Zwei-Faktor-Anmeldung ist freiwillig.** Eine Pflicht je Mandant ist noch offen.
+- **Zwei-Faktor-Pflicht ist ab Werk aus.** Der Inhaber schaltet sie unter „Sicherheit“ ein.
+- **Firmenanmeldung:** Wer beim Anbieter gesperrt wird, behält eine laufende Sitzung bis zu deren Ende.
+- **Virenprüfung** nur mit eingerichtetem ClamAV; sonst sind neue Dateien ungeprüft abrufbar.
+- **Verlorenes Gerät:** Die App ist noch nie auf einem Gerät gelaufen; ihr lokaler Schutz ist nur im Kern getestet.
+- **Sicherungen** liegen ab Werk auf demselben Server.
 - **Gefälschte Absender:** Ohne hinterlegten vertrauenswürdigen Prüfserver (DMARC-Ergebnis) kann eine gefälschte Kundenadresse ein neues Ticket erzeugen.
 - **Mail mindestens einmal:** Bei einem Abbruch im falschen Moment kann eine Nachricht doppelt ankommen.
 - **Rate-Limit je Prozess** im Arbeitsspeicher; bei mehreren Instanzen wäre ein gemeinsamer Speicher nötig.
