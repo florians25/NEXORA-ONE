@@ -183,7 +183,7 @@ public struct PendingOperation: Codable, Sendable, Equatable, Identifiable {
     public var createdID: ObjectID { result?.id ?? Reference.id(id) }
 
     /// Bewegt Lagerbestand
-    var movesStock: Bool { switch request { case .withdraw, .giveBack, .issue, .transfer: true; default: false } }
+    public var movesStock: Bool { switch request { case .withdraw, .giveBack, .issue, .transfer: true; default: false } }
 
     /// Auftrag, Ticket oder Reparatur, zu dem der Vorgang gehört
     public var objectID: ObjectID? {
