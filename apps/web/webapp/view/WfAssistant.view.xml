@@ -1,0 +1,38 @@
+<mvc:View controllerName="nexora.web.controller.WfAssistant" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>wf.ai}" level="H1"/></f:heading><f:content><ObjectStatus text="{m>/stateText}" state="{= ${m>/saved/enabled} ? 'Success' : 'None' }"/></f:content></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox id="kpis" renderType="Bare" class="nxKpis"/></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<MessageStrip id="untested" type="Warning" showIcon="true" text="{i18n>wf.ai.untested}"/>
+				<MessageStrip type="Information" showIcon="true" text="{i18n>wf.ai.ownerOnly}" visible="{= ${m>/owner} === false }"/>
+				<FlexBox renderType="Bare" class="wfHead">
+					<VBox renderType="Bare" class="nxCard nxStack">
+						<Title text="{i18n>wf.ai.target}" level="H2"/>
+						<Label text="{i18n>wf.ai.provider}" labelFor="provider"/><Select id="provider" selectedKey="{m>/provider}" change=".onChange" enabled="{= !!${m>/owner} }" width="100%"><core:Item key="claude" text="{i18n>wf.ai.claude}"/><core:Item key="compatible" text="{i18n>wf.ai.compatible}"/></Select>
+						<Label text="{i18n>wf.ai.address}" labelFor="baseUrl" required="true" visible="{= ${m>/provider} === 'compatible' }"/><Input id="baseUrl" value="{m>/baseUrl}" change=".onChange" placeholder="https://" maxLength="500" enabled="{= !!${m>/owner} }" visible="{= ${m>/provider} === 'compatible' }" valueState="{= ${m>/errors/baseUrl} ? 'Error' : 'None' }" valueStateText="{m>/errors/baseUrl}"/>
+						<Label text="{i18n>wf.ai.model}" labelFor="model"/><Input id="model" value="{m>/model}" maxLength="200" enabled="{= !!${m>/owner} }" valueState="{= ${m>/errors/model} ? 'Error' : 'None' }" valueStateText="{m>/errors/model}" description="" placeholder="{i18n>wf.ai.modelHint}"/>
+						<Label text="{i18n>wf.ai.key}" labelFor="apiKey"/><Input id="apiKey" type="Password" value="{m>/apiKey}" maxLength="500" autocomplete="false" enabled="{= !!${m>/owner} }" placeholder="{m>/keyHint}" valueState="{= ${m>/errors/apiKey} ? 'Error' : 'None' }" valueStateText="{m>/errors/apiKey}"/>
+						<Text class="nxMuted" text="{i18n>wf.ai.keyStored}"/>
+						<CheckBox id="dropKey" text="{i18n>wf.ai.dropKey}" selected="{m>/dropKey}" visible="{= !!${m>/hasKey} &amp;&amp; !!${m>/owner} }"/>
+						<Label text="{i18n>wf.ai.quota}" labelFor="quota"/><StepInput id="quota" value="{m>/monthlyRequests}" min="0" max="100000" step="10" width="10rem" enabled="{= !!${m>/owner} }"/>
+					</VBox>
+					<VBox renderType="Bare" class="nxCard nxStack">
+						<Title text="{i18n>wf.ai.privacy}" level="H2"/>
+						<Text text="{i18n>wf.ai.privacyText}" renderWhitespace="true"/>
+						<Text id="destination" class="wfRequest" text="{m>/destination}"/>
+						<CheckBox id="redactEmail" text="{i18n>wf.ai.redactEmail}" selected="{m>/redactEmail}" select=".onChange" enabled="{= !!${m>/owner} }"/><CheckBox id="redactPhone" text="{i18n>wf.ai.redactPhone}" selected="{m>/redactPhone}" select=".onChange" enabled="{= !!${m>/owner} }"/>
+						<CheckBox id="redactIban" text="{i18n>wf.ai.redactIban}" selected="{m>/redactIban}" select=".onChange" enabled="{= !!${m>/owner} }"/><CheckBox id="includeInternal" text="{i18n>wf.ai.includeInternal}" selected="{m>/includeInternal}" select=".onChange" enabled="{= !!${m>/owner} }" wrapping="true"/>
+						<Text class="nxMuted" text="{i18n>wf.ai.redactLimits}"/>
+						<CheckBox id="enabled" text="{i18n>wf.ai.enable}" selected="{m>/enabled}" enabled="{= !!${m>/owner} }"/>
+						<CheckBox id="accept" text="{i18n>wf.ai.accept}" selected="{m>/accept}" wrapping="true" visible="{= !!${m>/needsConsent} &amp;&amp; !!${m>/enabled} }" enabled="{= !!${m>/owner} }" valueState="{= ${m>/errors/accept} ? 'Error' : 'None' }"/>
+						<ObjectStatus state="Error" text="{m>/errors/accept}" visible="{= !!${m>/errors/accept} }"/>
+						<Text class="nxMuted" text="{m>/acceptedText}" visible="{= !!${m>/acceptedText} }"/>
+						<Button id="save" text="{i18n>save}" type="Emphasized" press=".onSave" visible="{= !!${m>/owner} }"/>
+					</VBox>
+				</FlexBox>
+				<VBox id="logBox" renderType="Bare"/>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

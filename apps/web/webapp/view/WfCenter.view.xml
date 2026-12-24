@@ -1,0 +1,27 @@
+<mvc:View controllerName="nexora.web.controller.WfCenter" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>wf.title}" level="H1"/></f:heading><f:actions><Button id="create" text="{i18n>wf.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/workflow_write} }"/></f:actions></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox id="kpis" renderType="Bare" class="nxKpis"/></f:DynamicPageHeader></f:header>
+		<f:content>
+			<IconTabBar id="tabs" expandable="false" backgroundDesign="Transparent" selectedKey="{m>/tab}" select=".onTab">
+				<items>
+					<IconTabFilter key="workflows" text="{i18n>wf.workflows}"><VBox id="workflows-box" renderType="Bare" class="nxStack">
+						<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+							<VBox><Label text="{i18n>wf.search}" labelFor="search"/><SearchField id="search" value="{m>/q}" liveChange=".onSearch" search=".onSearch" width="16rem"/></VBox>
+							<VBox><Label text="{i18n>status}" labelFor="state"/><Select id="state" selectedKey="{m>/state}" change=".onFilter"><core:Item key="" text="{i18n>wf.all}"/><core:Item key="live" text="{i18n>wf.status.live}"/><core:Item key="off" text="{i18n>wf.status.off}"/><core:Item key="draft" text="{i18n>wf.status.draft}"/><core:Item key="archived" text="{i18n>wf.status.archived}"/></Select></VBox>
+						</FlexBox>
+					</VBox></IconTabFilter>
+					<IconTabFilter key="runs" text="{i18n>wf.runs}"><VBox id="runs-box" renderType="Bare" class="nxStack">
+						<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+							<VBox><Label text="{i18n>wf.search}" labelFor="runSearch"/><SearchField id="runSearch" value="{m>/q}" search=".onFilter" width="16rem"/></VBox>
+							<VBox><Label text="{i18n>status}" labelFor="runStatus"/><Select id="runStatus" selectedKey="{m>/status}" change=".onFilter"><core:Item key="" text="{i18n>wf.all}"/><core:Item key="failed" text="{i18n>wf.run.failed}"/><core:Item key="waiting" text="{i18n>wf.run.waiting}"/><core:Item key="running" text="{i18n>wf.run.running}"/><core:Item key="done" text="{i18n>wf.run.done}"/><core:Item key="cancelled" text="{i18n>wf.run.cancelled}"/><core:Item key="skipped" text="{i18n>wf.run.skipped}"/></Select></VBox>
+							<VBox><Label text="{i18n>wf.workflow}" labelFor="runWorkflow"/><Select id="runWorkflow" selectedKey="{m>/workflow}" change=".onFilter" width="16rem" items="{path: 'm>/names', templateShareable: false}"><core:Item key="{m>key}" text="{m>text}"/></Select></VBox>
+						</FlexBox>
+					</VBox></IconTabFilter>
+					<IconTabFilter key="chains" text="{i18n>wf.chains}"><VBox id="chains-box" renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>wf.chainsHint}"/></VBox></IconTabFilter>
+					<IconTabFilter key="endpoints" text="{i18n>wf.endpoints}" visible="{m>/admin}"><VBox id="endpoints-box" renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>wf.endpointsHint}"/></VBox></IconTabFilter>
+				</items>
+			</IconTabBar>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

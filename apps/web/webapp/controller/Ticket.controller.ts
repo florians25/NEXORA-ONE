@@ -26,6 +26,7 @@ import CoverageCard from "./CoverageCard";
 import TicketExtras from "./TicketExtras";
 import TicketItsm from "./TicketItsm";
 import TicketWork from "./TicketWork.controller";
+import { RecordExtras, TicketAssistant } from "../service/recordExtras";
 
 const O = "/odata/v4";
 const FINAL = ["closed", "rejected", "cancelled"];
@@ -47,6 +48,8 @@ export default class Ticket extends TicketActions {
 	private coverage = new CoverageCard(this, "coverageHost");
 	private extras = new TicketExtras(this, () => this.ticketChanged());
 	private itsm = new TicketItsm(this, () => this.ticketChanged());
+	private custom: RecordExtras;
+	private assistant: TicketAssistant;
 	private help: Promise<Popover> | undefined;
 	private picker: Promise<SelectDialog> | undefined;
 
@@ -56,6 +59,11 @@ export default class Ticket extends TicketActions {
 		this.setJson("change", {});
 		this.setJson("picker", { value: [] });
 		this.files.init();
+		this.custom = new RecordExtras(this, "ticket", "side", () => this.load());
+		this.assistant = new TicketAssistant(this, "side", {
+			draft: (text, visibility) => { const old = (this.json("reply").getData() as Draft).Body.trim(); this.setReply({ Body: old ? `${old}\n\n${text}` : text, Visibility: visibility }); this.onDraft(); this.onFocusReply(); },
+			patch: async (body) => { await request("PATCH", `${O}/Tickets(${this.ticketId})`, body, { "If-Match": this.ticket()["@odata.etag"]! }); await this.ticketChanged(); }
+		});
 		this.work = TicketWork.addTo(this.getOwnerComponent() as UIComponent, this.byId("main") as VBox, this.session().permissions);
 		for (const route of ["ticket", "ticketSplit"])
 			this.router().getRoute(route)!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
@@ -103,6 +111,8 @@ export default class Ticket extends TicketActions {
 			void this.extras.load(id);
 			void this.coverage.load("ticketId", id);
 			void this.itsm.load(id);
+			void this.custom.load(id);
+			void this.assistant.load(id, editable);
 			void this.work.then((load) => load(id));
 			void this.files.load(id, { canUpload: !final && this.may("ticket.create"), canDelete: this.may("ticket.write"), internal });
 		} catch (e) {

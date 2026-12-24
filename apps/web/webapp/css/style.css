@@ -265,3 +265,22 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .purFind { max-width: 32rem; }
 @media (max-width: 599px) { .purWide { grid-column: 1 / -1; } }
 .purLinks .sapMLnk { display: inline-block; min-height: 1.5rem; line-height: 1.5rem; }
+
+/* Abläufe und Anpassung */
+.wfHead { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; align-items: start; }
+.wfGraph .nxMapNode { cursor: pointer; outline: none; }
+.wfGraph .nxMapNode:hover rect { fill: var(--sapList_Hover_Background); }
+.wfGraph .nxMapNode:focus-visible rect { stroke: var(--sapContent_FocusColor); stroke-width: 3; }
+.wfBad rect { stroke: var(--sapNegativeElementColor); stroke-width: 2.5; }
+.wfDone rect { stroke: var(--sapPositiveElementColor); stroke-width: 2.5; }
+.wfDepth1 { margin-inline-start: 1.25rem; }
+.wfDepth2 { margin-inline-start: 2.5rem; }
+.wfDepth3 { margin-inline-start: 3.75rem; }
+.wfDepth4 { margin-inline-start: 5rem; }
+.wfGroup { border-inline-start: 3px solid var(--sapGroup_ContentBorderColor); padding-inline-start: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.wfCondition { gap: 0.25rem 0.5rem; }
+.wfRequest { font-weight: bold; }
+.wfFacts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 0.75rem 1rem; }
+.wfFacts > .sapMVBox { min-width: 0; }
+.wfStage { border-inline-start: 3px solid var(--sapGroup_ContentBorderColor); padding-inline-start: 0.75rem; }
+@media (max-width: 599px) { .wfCondition .sapMSlt, .wfCondition .sapMInputBase { width: 100% !important; } .wfDepth2, .wfDepth3, .wfDepth4 { margin-inline-start: 1.75rem; } }

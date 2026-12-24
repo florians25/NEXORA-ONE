@@ -7,6 +7,7 @@ import { relative } from "nexora/ui/model/format";
 import { describeAlert } from "./contractFormatter";
 import formatter from "./formatter";
 import { itsmNotice } from "./itsmFormatter";
+import { workflowNotice } from "./workflowFormatter";
 
 export interface Notice { id: string; event: string; ticketId: string | null; data: Record<string, string>; readAt: string | null; createdAt: string }
 
@@ -16,11 +17,13 @@ const lookup = (c: Controller, prefix: string, key: string | null | undefined) =
 
 const NOTICE_ICONS: Record<string, string> = {
 	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
+	workflow_notice: "process", workflow_approval: "accept", workflow_failed: "error",
 	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", itsm_status: "status-in-process"
 };
 
 function noticeText(this: Controller, event: string | null, data: Notice["data"] | null): string {
 	if (!event || !data) return "";
+	if (event.startsWith("workflow_")) return workflowNotice(this, event, data);
 	if (event.startsWith("itsm_")) return itsmNotice(this, event, data);
 	if (event === "sla_escalation") return bundle(this).getText(data.overdue ? "comm.notice.overdue" : "comm.notice.due", [lookup(this, "slaTarget.", data.target), formatter.dateTime(data.due)])!;
 	if (event === "contract_alert") return `${lookup(this, "con.alert.", data.alert)}: ${describeAlert(this, data.alert, data)}`;

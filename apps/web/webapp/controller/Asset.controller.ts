@@ -17,6 +17,7 @@ import { request } from "../service/Api";
 import type { MapEdge, MapNode } from "../control/ServiceMap";
 import AssetBase, { emptyAsset } from "./AssetBase";
 import { itsmRows } from "../service/itsmTools";
+import { RecordExtras } from "../service/recordExtras";
 
 interface RawNode { id: string; name: string; type: string; status: string; depth: number }
 
@@ -24,6 +25,7 @@ interface RawNode { id: string; name: string; type: string; status: string; dept
  * @namespace nexora.web.controller
  */
 export default class Asset extends AssetBase {
+	private custom: RecordExtras | undefined;
 	itm = itsmFormatter;
 	private assetId: string;
 
@@ -70,6 +72,7 @@ export default class Asset extends AssetBase {
 			}
 		});
 		void this.loadImpact();
+		void (this.custom ??= new RecordExtras(this, "asset", "page", () => this.custom!.load(this.assetId))).load(id);
 		if (this.may("ci.internal")) void this.loadItsm();
 	}
 	private async loadMap() {

@@ -52,6 +52,9 @@
 								<List items="{path: 'm>/answers', templateShareable: false}" ariaLabelledBy="answersLabel" showSeparators="None"><CustomListItem><VBox renderType="Bare" class="porRowText"><Text text="{m>label}" class="porMuted"/><Text text="{m>display}" renderWhitespace="true"/></VBox></CustomListItem></List>
 								<core:InvisibleText id="answersLabel" text="{i18n>por.answers}"/>
 							</VBox>
+							<VBox renderType="Bare" class="porStack" visible="{= ${m>/custom}.length > 0 }"><core:InvisibleText id="customLabel" text="{i18n>wf.moreDetails}"/>
+								<List id="custom" items="{path: 'm>/custom', templateShareable: false}" ariaLabelledBy="customLabel" showSeparators="None"><CustomListItem><VBox renderType="Bare" class="porRowText"><Text text="{m>label}" class="porMuted"/><Text text="{m>text}" renderWhitespace="true"/></VBox></CustomListItem></List>
+							</VBox>
 							<Button id="withdraw" text="{i18n>por.do.withdraw}" type="Transparent" icon="sap-icon://cancel" press=".onWithdraw" visible="{m>/canWithdraw}"/>
 						</VBox>
 						<VBox renderType="Bare" class="porCard" visible="{= ${m>/articles}.length > 0 }"><Title id="articlesTitle" text="{i18n>por.articles}" level="H2" titleStyle="H4"/>

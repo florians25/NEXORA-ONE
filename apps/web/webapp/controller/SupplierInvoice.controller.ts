@@ -7,16 +7,20 @@ import type { InvoiceItem, SupplierInvoice as Invoice } from "../model/supplyTyp
 import { ApiError, upload } from "../service/Api";
 import { R } from "./OrderBase";
 import SupplyBase from "./SupplyBase";
+import { RecordExtras } from "../service/recordExtras";
 
 /**
  * Eingangsrechnung mit Dreifachabgleich gegen Bestellung und Wareneingang.
  * @namespace nexora.web.controller
  */
 export default class SupplierInvoice extends SupplyBase {
+	private approval: RecordExtras | undefined;
 	onInit() {
 		this.page("supplierInvoice", "supplier-invoices", (v: Invoice) => ({
 			open: ["received", "review"].includes(v.status), items: v.items.map((i) => { const x = i as InvoiceItem & { expectedPrice: string | null }; return { ...i, expectedText: x.expectedPrice === null ? "" : `${this.text("pur.ordered")}: ${this.sf.price(x.expectedPrice)}` }; })
 		}), "supplier_invoice");
+		const load = this.reload;
+		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") void (this.approval ??= new RecordExtras(this, "supplier_invoice", "page", () => this.reload())).load(this.key); };
 	}
 	private decide(path: string, note?: string) { const v = this.doc<Invoice>(); return this.post(`supplier-invoices/${v.id}/${path}`, { ...(note ? { note } : {}) }, v.version); }
 	onNavBack() { this.router().navTo("supplierInvoices"); }

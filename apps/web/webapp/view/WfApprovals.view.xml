@@ -1,0 +1,16 @@
+<mvc:View controllerName="nexora.web.controller.WfApprovals" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>wf.approvals}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox id="kpis" renderType="Bare" class="nxKpis"/></f:DynamicPageHeader></f:header>
+		<f:content>
+			<IconTabBar id="tabs" expandable="false" backgroundDesign="Transparent" selectedKey="{m>/view}" select=".onTab">
+				<items>
+					<IconTabFilter key="mine" text="{i18n>wf.mine}"><VBox id="mine-box" renderType="Bare" class="nxStack"/></IconTabFilter>
+					<IconTabFilter key="requested" text="{i18n>wf.requested}"><VBox id="requested-box" renderType="Bare" class="nxStack"/></IconTabFilter>
+					<IconTabFilter key="all" text="{i18n>wf.allRequests}" visible="{m>/all}"><VBox id="all-box" renderType="Bare" class="nxStack"/></IconTabFilter>
+					<IconTabFilter key="delegates" text="{i18n>wf.delegates}"><VBox id="delegates-box" renderType="Bare" class="nxStack"/></IconTabFilter>
+				</items>
+			</IconTabBar>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -57,6 +57,8 @@ const PARENT: Record<string, string> = {
 	ratings: "quality",
 	license: "licenses",
 	expiring: "licenses",
+	wfEditor: "wfCenter",
+	wfRun: "wfCenter",
 	profile: ""
 };
 

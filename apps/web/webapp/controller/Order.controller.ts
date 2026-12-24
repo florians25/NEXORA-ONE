@@ -16,6 +16,7 @@ import OrderBase, { O, R, type List } from "./OrderBase";
 import CoverageCard from "./CoverageCard";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { openRecord, toInstant, toLocal } from "./RecordDialog";
+import { RecordExtras } from "../service/recordExtras";
 
 const SETTLED = ["completed", "closed", "cancelled"];
 const decimal = (v: unknown) => String(v ?? "").trim().replace(",", ".");
@@ -24,6 +25,7 @@ const decimal = (v: unknown) => String(v ?? "").trim().replace(",", ".");
  * @namespace nexora.web.controller
  */
 export default class Order extends OrderBase {
+	private custom: RecordExtras | undefined;
 	material = new OrderMaterial(this);
 	private orderId = "";
 	private coverage = new CoverageCard(this, "coverageHost");
@@ -86,6 +88,7 @@ export default class Order extends OrderBase {
 			});
 			if (editable) void this.loadPickers(order);
 			void this.coverage.load("orderId", id);
+			void (this.custom ??= new RecordExtras(this, "order", "page", () => this.load())).load(id);
 			if (this.may("stock.read")) void this.material.show(id, order.Title).catch((e: unknown) => this.showError(e));
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("o").setData({ state: "missing" });

@@ -1,6 +1,7 @@
 import { pathToFileURL } from "node:url";
 import { hashPassword } from "../crypto.ts";
 import { seedItsm } from "./seed-itsm.ts";
+import { seedWorkflow } from "./seed-workflow.ts";
 import { seedKnowledge } from "./seed-knowledge.ts";
 import { seedPortal } from "./seed-portal.ts";
 import { model } from "../modules/model.ts";
@@ -88,6 +89,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
   await seedFinance(db, principals.nord, ids);
   await seedSupply(db, principals.nord, principals.technician, ids, create);
   await seedSales(db, principals.nord, ids, create);
+  await seedWorkflow(db, principals.nord, principals.technician, cashRegister);
   await db.pool.end();
 
   // Externe Benutzer zweier Kunden desselben Mandanten

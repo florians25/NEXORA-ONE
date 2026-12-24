@@ -21,6 +21,7 @@ import type { Contact, Site } from "../model/types";
 import { request } from "../service/Api";
 import BaseController from "./BaseController";
 import PartnerSales from "./PartnerSales";
+import { RecordExtras } from "../service/recordExtras";
 
 const EDIT_GROUP = "partnerEdit";
 const newSite = (): Site => ({
@@ -32,6 +33,7 @@ const newContact = (): Contact => ({ SiteID: null, Salutation: "", FirstName: ""
  * @namespace nexora.web.controller
  */
 export default class Partner extends BaseController {
+	private custom: RecordExtras | undefined;
 	cf = contractFormatter;
 	of = orderFormatter;
 	private partnerId: string;
@@ -79,6 +81,7 @@ export default class Partner extends BaseController {
 			}
 		});
 		void this.loadSummary(id);
+		void (this.custom ??= new RecordExtras(this, "partner", "page", () => this.custom!.load(this.partnerId))).load(id);
 		void this.sales?.load(id);
 		if (this.may("audit.read")) {
 			const history = (this.byId("history") as Table).getBinding("items") as ODataListBinding;

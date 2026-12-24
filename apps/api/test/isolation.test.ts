@@ -120,7 +120,8 @@ test("ITSM: Vorgänge, Vorlagen und Protokolle bleiben im Mandanten und für Kun
   // Auch ohne die Rechteprüfung der Anwendung gibt die Datenbank einem Kunden nichts Internes heraus
   const own = (await sys.owner.query("SELECT id, tenant_id FROM business_partner WHERE name = 'Bäckerei Lindental GmbH'")).rows[0];
   const internal = ["itsm_settings", "ticket_queue", "ticket_queue_member", "ticket_tag", "task_tag", "task_relation", "task_step", "step_template", "reply_template", "assignment_rule", "assignment_log", "problem", "change_template", "change_request", "maintenance_window",
-    "major_incident", "itsm_link", "itsm_journal", "license", "license_assignment", "ci_template", "event_source", "event_alert", "event_delivery"];
+    "major_incident", "itsm_link", "itsm_journal", "license", "license_assignment", "ci_template", "event_source", "event_alert", "event_delivery",
+    "staff_manager", "approval_delegate", "approval_policy", "approval_stage", "workflow", "workflow_version", "workflow_run", "workflow_run_step", "workflow_endpoint", "workflow_delivery", "approval_request", "approval_request_stage", "approval_decision", "custom_field_version", "ai_settings", "ai_request"];
   await sys.db.asPrincipal({ tenantId: own.tenant_id, userId: "", membershipId: "", partnerId: own.id, permissions: new Set<string>() }, async (c) => {
     for (const table of internal) expect([table, (await c.query(`SELECT 1 FROM ${table}`)).rowCount]).toEqual([table, 0]);
   });

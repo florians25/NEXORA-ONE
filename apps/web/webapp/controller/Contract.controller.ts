@@ -16,6 +16,7 @@ import { berlinDay } from "../service/dates";
 import ContractBase, { decimal, etag, fromMinutes, input, NONE, O, R, toMinutes, read, type List } from "./ContractBase";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { openRecord, type Field } from "./RecordDialog";
+import { RecordExtras } from "../service/recordExtras";
 
 const REVERSIBLE = ["opening", "payment", "refund", "correction", "expiry", "settlement"];
 const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
@@ -24,6 +25,7 @@ const monthIndex = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.sl
  * @namespace nexora.web.controller
  */
 export default class Contract extends ContractBase {
+	private custom: RecordExtras | undefined;
 	private contractId = "";
 	private sections: Promise<void>;
 
@@ -74,6 +76,7 @@ export default class Contract extends ContractBase {
 				costs: k.costs && { ...k.costs, planned: (k.costs.planned as { actual: string; difference: string }[]).map((p) => ({ ...p, actualText: this.cf.money(p.actual), differenceText: this.cf.money(p.difference) })) }
 			});
 			await this.loadJournal();
+			void (this.custom ??= new RecordExtras(this, "contract", "page", () => this.load())).load(id);
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 404) this.json("c").setData({ state: "missing" });
 			else this.showError(e);

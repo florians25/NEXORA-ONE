@@ -1,0 +1,21 @@
+<mvc:View controllerName="nexora.web.controller.WfCustomize" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:u="sap.ui.unified">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>wf.customize}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content>
+			<IconTabBar id="tabs" expandable="false" backgroundDesign="Transparent" selectedKey="{m>/tab}" select=".onTab">
+				<items>
+					<IconTabFilter key="fields" text="{i18n>wf.customFields}"><VBox id="fields-box" renderType="Bare" class="nxStack">
+						<Text class="nxMuted" text="{i18n>wf.customFieldsHint}"/>
+						<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+							<VBox><Label text="{i18n>wf.object}" labelFor="object"/><Select id="object" selectedKey="{m>/object}" change=".onObject"><core:Item key="" text="{i18n>wf.all}"/><core:Item key="ticket" text="{i18n>wf.obj.ticket}"/><core:Item key="partner" text="{i18n>wf.obj.partner}"/><core:Item key="asset" text="{i18n>wf.obj.asset}"/><core:Item key="order" text="{i18n>wf.obj.order}"/><core:Item key="item" text="{i18n>wf.obj.item}"/><core:Item key="contract" text="{i18n>wf.obj.contract}"/></Select></VBox>
+							<u:FileUploader id="import" buttonOnly="true" buttonText="{i18n>wf.import}" icon="sap-icon://upload" fileType="json" change=".onImport" typeMissmatch=".onWrongType" tooltip="{i18n>wf.importHint}"/>
+							<Button id="export" text="{i18n>wf.export}" icon="sap-icon://download" type="Transparent" press=".onExport"/>
+						</FlexBox>
+					</VBox></IconTabFilter>
+					<IconTabFilter key="numbers" text="{i18n>wf.numbers}"><VBox id="numbers-box" renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>wf.numbersHint}"/></VBox></IconTabFilter>
+					<IconTabFilter key="texts" text="{i18n>wf.texts}"><VBox renderType="Bare" class="nxCard nxStack"><Title text="{i18n>wf.mailTexts}" level="H2"/><Text text="{i18n>wf.mailTextsHint}"/><Link text="{i18n>wf.openMailTexts}" press=".onMailTexts"/><Title text="{i18n>wf.pdfTexts}" level="H2"/><Text text="{i18n>wf.pdfTextsHint}"/><Link text="{i18n>wf.openCompany}" press=".onCompany"/></VBox></IconTabFilter>
+				</items>
+			</IconTabBar>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

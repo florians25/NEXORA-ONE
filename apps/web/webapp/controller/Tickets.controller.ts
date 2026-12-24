@@ -22,6 +22,7 @@ import { berlinDay, berlinStart } from "../service/dates";
 import ListSupport, { type State } from "../service/ListSupport";
 import TicketActions, { type TicketRef } from "./TicketActions";
 import TicketBoard from "./TicketBoard";
+import { customFilter, customOptions } from "../service/customFilter";
 
 const FINAL = ["resolved", "closed", "rejected", "cancelled"];
 const STATUSES = ["new", "approval", "in_progress", "waiting", ...FINAL];
@@ -72,6 +73,8 @@ export default class Tickets extends TicketActions {
 					{ key: "queue", label: "itm.queue", kind: "multi" as const, options: () => this.names("TicketQueues?$select=ID,Name,Active"), filter: (ids: string[]) => this.anyOf("QueueID", ids) },
 					{ key: "tag", label: "itm.tag", kind: "multi" as const, options: async () => (await this.names("TicketTags?$select=ID,Name,Active")).slice(1).map((o) => ({ key: o.text, text: o.text })), filter: (names: string[]) => (names.length ? new Filter({ and: false, filters: names.map((n) => new Filter("Tags", FilterOperator.Contains, `|${n}|`)) }) : undefined) },
 					{ key: "quality", label: "itm.quality", kind: "select" as const, initial: "all", options: [{ key: "all", text: this.text("view.all") }, ...this.options("itm.qf.", ["unique", "responseMissed", "resolutionMissed", "firstTime", "reopened"])], filter: ([v]: string[]) => this.quality(v) },
+					{ key: "custom", label: "wf.customFields", kind: "multi" as const, options: () => customOptions(this), filter: customFilter },
+					{ key: "customText", label: "wf.customText", kind: "search" as const, filter: ([v]: string[]) => (v.trim() ? new Filter("CustomValues", FilterOperator.Contains, v.trim()) : undefined) },
 					{ key: "resolved", label: "itm.resolvedPeriod", kind: "period" as const, path: "ResolvedAt" }
 				] : []),
 				{ key: "type", label: "ticketType", kind: "select", initial: "all", path: "Type", options: [{ key: "all", text: this.text("view.all") }, ...this.options("ticketType.", ["incident", "request"])] },

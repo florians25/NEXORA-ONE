@@ -78,6 +78,12 @@
 						<tnt:NavigationListItem key="finLedger" text="{i18n>fin.ledger}" visible="{= !!${session>/can/finance_read} }"/>
 						<tnt:NavigationListItem key="finSettings" text="{i18n>fin.settings}" visible="{= !!${session>/can/finance_read} }"/>
 					</tnt:NavigationListItem>
+					<tnt:NavigationListItem id="wfNav" text="{i18n>wf.nav}" icon="sap-icon://workflow-tasks" selectable="false" expanded="false" visible="{= !!${session>/can/tenant_read} &amp;&amp; !${session>/external} }">
+						<tnt:NavigationListItem key="wfApprovals" text="{i18n>wf.approvals}"/>
+						<tnt:NavigationListItem key="wfCenter" text="{i18n>wf.title}" visible="{= !!${session>/can/workflow_read} }"/>
+						<tnt:NavigationListItem key="wfCustomize" text="{i18n>wf.customize}" visible="{= !!${session>/can/tenant_write} }"/>
+						<tnt:NavigationListItem key="wfAssistant" text="{i18n>wf.ai}" visible="{= !!${session>/can/tenant_write} }"/>
+					</tnt:NavigationListItem>
 					<tnt:NavigationListItem key="stock" text="{i18n>pur.nav.stockGroup}" icon="sap-icon://product" visible="{= !!${session>/can/stock_read} }" expanded="false">
 						<tnt:NavigationListItem key="receiving" text="{i18n>pur.nav.receiving}"/>
 						<tnt:NavigationListItem key="fulfilments" text="{i18n>pur.nav.fulfilment}"/>

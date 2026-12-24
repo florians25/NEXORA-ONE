@@ -34,12 +34,13 @@ export default class Ticket extends PortalController {
 		const { id } = this;
 		if (id !== this.shown) this.json("reply").setData({ Body: readDraft(this.session().id, id)?.Body ?? "" });
 		this.shown = id;
-		const [ticket, transitions, timeline, devices, extras] = await Promise.all([
+		const [ticket, transitions, timeline, devices, extras, custom] = await Promise.all([
 			request<TicketData>("GET", `${O}/Tickets(${id})?$expand=Site($select=Name),Messages,Request`),
 			request<{ value: string[] }>("GET", `/api/v1/tickets/${id}/transitions`),
 			request<{ value: TimelineEvent[] }>("GET", `/api/v1/tickets/${id}/timeline`),
 			this.may("ci.read") ? request<{ value: object[] }>("GET", `${O}/Tickets(${id})/Items?$expand=Ci($select=ID,Name)`) : { value: [] },
-			request<Extras>("GET", `/api/v1/tickets/${id}/catalog`)
+			request<Extras>("GET", `/api/v1/tickets/${id}/catalog`),
+			request<{ fields: { label: string; type: string; value: string }[] }>("GET", `/api/v1/custom-values/ticket/${id}`)
 		]);
 		const { Status: status } = ticket;
 		const can = (to: string) => transitions.value.includes(to);
@@ -53,7 +54,7 @@ export default class Ticket extends PortalController {
 			if (handover.files.length) this.files.addNow(handover.files);
 		});
 		return {
-			...ticket, canReply, todo, canWithdraw: can("cancelled"), devices: devices.value, order: extras.order, answers: extras.order?.answers ?? [], articles: extras.articles,
+			...ticket, canReply, todo, canWithdraw: can("cancelled"), devices: devices.value, order: extras.order, answers: extras.order?.answers ?? [], custom: custom.fields.filter((f) => f.value).map((f) => ({ label: f.label, text: f.type === "boolean" ? this.text(f.value === "true" ? "wf.yes" : "wf.no") : f.type === "date" ? this.fmt.day(f.value) : f.type === "number" ? f.value.replace(".", ",") : f.value })), articles: extras.articles,
 			todoTitle: todo ? this.text(`por.waiting.${todo}`) : "", todoText: todo ? this.text(`por.todo.${todo}`) : "",
 			entries: this.entries(ticket, timeline.value), ...this.progress(status, timeline.value)
 		};

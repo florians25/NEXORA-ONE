@@ -12,6 +12,7 @@ import type { Row } from "./SalesBase";
 import SalesLines, { type Line } from "./SalesLines";
 import SalesObject from "./SalesObject";
 import { openPick, type PickRow } from "./SalesPick";
+import { RecordExtras } from "../service/recordExtras";
 
 interface Ref { id: string; name: string }
 export interface Item extends Line { id: string; ordered: string; scheduled: string; delivered: string; billedQuantity: string; billedPercent: string; billedAmount: string; openBilling: string; openOrder: string; openSchedule: string; netAmount: string }
@@ -27,6 +28,7 @@ const has = (value: string | null | undefined) => /[1-9]/.test(value ?? "") && !
  * @namespace nexora.web.controller
  */
 export default class SalesDocument extends SalesObject {
+	private approval: RecordExtras | undefined;
 	lines: SalesLines;
 
 	onInit() {
@@ -69,6 +71,7 @@ export default class SalesDocument extends SalesObject {
 	protected shown() {
 		const d = this.data<Doc & { all: Item[]; may: { edit: boolean } }>();
 		this.lines.show({ ...d, items: d.all }, d.may.edit);
+		if (d.kind === "quote") void (this.approval ??= new RecordExtras(this, "quote", "page", () => this.load())).load(d.id); else this.approval?.hide();
 		void this.run(() => loadDocumentFlow(this, d.kind, d.id, Object.fromEntries(d.all.map((i) => [i.id, i.name]))));
 	}
 

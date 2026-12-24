@@ -160,13 +160,13 @@ export default class ListSupport {
 
 	// ── Laden ──
 	search(): string | undefined {
-		const field = this.config.fields.find((f) => f.kind === "search");
+		const field = this.config.fields.find((f) => f.kind === "search" && !f.filter);
 		return (field && this.state[field.key].trim()) || undefined;
 	}
 	filters(): Filter[] {
 		return this.config.fields.flatMap((f) => {
 			const value = this.state[f.key];
-			if (f.kind === "search" || (!value && !f.initial)) return [];
+			if ((f.kind === "search" && !f.filter) || (!value && !f.initial)) return [];
 			const values = f.kind === "multi" ? value.split(",").filter(Boolean) : [value];
 			if (f.filter) return f.filter(values) ?? [];
 			if (!f.path || !values.length || value === "all") return [];

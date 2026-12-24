@@ -8,6 +8,7 @@ import { newId } from "../service/Timer";
 import { R } from "./OrderBase";
 import { openRecord, type Option } from "./RecordDialog";
 import SupplyBase from "./SupplyBase";
+import { RecordExtras } from "../service/recordExtras";
 
 const zero = (v: string) => /^0(\.0+)?$/.test(v);
 
@@ -16,6 +17,7 @@ const zero = (v: string) => /^0(\.0+)?$/.test(v);
  * @namespace nexora.web.controller
  */
 export default class PurchaseOrder extends SupplyBase {
+	private approval: RecordExtras | undefined;
 	onInit() {
 		this.page("purchaseOrder", "purchase/orders", (o: Order) => ({
 			nextOn: o.announcedOn ?? o.confirmedOn ?? o.expectedOn, mayReturn: o.items.some((i) => i.stocked && toInput(i.received) !== toInput(i.returned)),
@@ -27,6 +29,8 @@ export default class PurchaseOrder extends SupplyBase {
 				};
 			})
 		}), "purchase_order");
+		const load = this.reload;
+		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") void (this.approval ??= new RecordExtras(this, "purchase_order", "page", () => this.reload())).load(this.key); };
 	}
 	private act(path: string, body?: object) { const o = this.doc<Order>(); return this.post(`purchase/orders/${o.id}/${path}`, body, o.version); }
 	onNavBack() { this.router().navTo("purchaseOrders"); }

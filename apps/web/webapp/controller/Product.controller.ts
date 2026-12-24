@@ -10,11 +10,13 @@ import { editPrice, editProduct } from "./ProductForm";
 import { openRecord, type Option } from "./RecordDialog";
 import type { Row } from "./SalesBase";
 import SalesObject from "./SalesObject";
+import { RecordExtras } from "../service/recordExtras";
 
 /**
  * @namespace nexora.web.controller
  */
 export default class Product extends SalesObject {
+	private custom: RecordExtras | undefined;
 	goods = new ProductSupply(this, () => this.load());
 	onInit() {
 		this.goods.prepare();
@@ -30,7 +32,7 @@ export default class Product extends SalesObject {
 		]);
 		return { ...product, prices, usage, history, bundle: product.Kind === "bundle", goods: product.Kind === "goods", editable: this.may("product.write"), internal, costs: "PurchasePrice" in product };
 	}
-	protected shown() { this.patchModel("calc", { result: null, day: berlinDay() }); if (this.may("sales.internal")) void this.onCalculate(); void this.showStock(); }
+	protected shown() { void (this.custom ??= new RecordExtras(this, "item", "page")).load(this.id); this.patchModel("calc", { result: null, day: berlinDay() }); if (this.may("sales.internal")) void this.onCalculate(); void this.showStock(); }
 	private async showStock() {
 		if (this.data().Stocked && this.may("stock.read")) await this.run(() => this.goods.show(this.id)); else this.goods.prepare();
 	}

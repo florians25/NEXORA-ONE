@@ -68,6 +68,7 @@ const SAMPLE: Record<string, [de: string, en: string]> = {
   "ticket.description": ["Seit heute Morgen kommt nur eine Fehlermeldung.", "Since this morning there is only an error message."], "ticket.status": ["In Bearbeitung", "In progress"], "ticket.priority": ["Hoch", "High"],
   "ticket.resolution": ["Treiber aktualisiert.", "Driver updated."], "message.author": ["Alex Muster", "Alex Sample"], "message.text": ["Wir schauen uns das an.", "We are looking into it."], "actor.name": ["Alex Muster", "Alex Sample"],
   "document.number": ["AN-100001", "AN-100001"], "document.title": ["Arbeitsplätze erneuern", "Workplace renewal"], "document.total": ["1.190,00 €", "€1,190.00"], "document.valid": ["31.12.2026", "31 Dec 2026"], "portal.url": ["https://portal.example", "https://portal.example"],
+  "message.subject": ["Frist läuft ab", "Due soon"], "record.number": ["INC-100001", "INC-100001"], "record.url": ["https://nexora.example/#/tickets", "https://nexora.example/#/tickets"],
   "sla.target": ["Reaktionsfrist", "Response time"], "sla.state": ["bald fällig", "due soon"], "sla.due": ["23.12.2026, 14:00", "23 Dec 2026, 14:00"],
 };
 
