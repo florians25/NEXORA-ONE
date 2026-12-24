@@ -100,7 +100,7 @@ BEGIN
     ELSE PERFORM queue_notice(NEW.tenant_id, 'visit.notice', NEW.appointment_id); END IF;
     RETURN NULL;
   END IF;
-  IF TG_OP = 'UPDATE' AND NEW.customer_state IS DISTINCT FROM OLD.customer_state THEN
+  IF TG_OP = 'UPDATE' AND (NEW.customer_state, NEW.customer_at) IS DISTINCT FROM (OLD.customer_state, OLD.customer_at) THEN
     detail := jsonb_build_object('byCustomer', EXISTS (SELECT 1 FROM membership WHERE tenant_id = NEW.tenant_id AND user_id = current_actor() AND partner_id IS NOT NULL));
   END IF;
   PERFORM queue_notice(NEW.tenant_id, 'visit.notice', NEW.id, detail);
@@ -108,7 +108,7 @@ BEGIN
 END $$;
 CREATE TRIGGER appointment_notice_new AFTER INSERT ON appointment FOR EACH ROW EXECUTE FUNCTION queue_visit_notice();
 CREATE TRIGGER appointment_notice_changed AFTER UPDATE ON appointment FOR EACH ROW
-  WHEN ((OLD.starts_at, OLD.ends_at, OLD.status, OLD.customer_state) IS DISTINCT FROM (NEW.starts_at, NEW.ends_at, NEW.status, NEW.customer_state)) EXECUTE FUNCTION queue_visit_notice();
+  WHEN ((OLD.starts_at, OLD.ends_at, OLD.status, OLD.customer_state, OLD.customer_at) IS DISTINCT FROM (NEW.starts_at, NEW.ends_at, NEW.status, NEW.customer_state, NEW.customer_at)) EXECUTE FUNCTION queue_visit_notice();
 CREATE TRIGGER appointment_technician_notice AFTER INSERT OR DELETE ON appointment_technician FOR EACH ROW EXECUTE FUNCTION queue_visit_notice();
 
 CREATE FUNCTION queue_repair_notice() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$

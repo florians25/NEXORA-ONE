@@ -43,7 +43,7 @@ async function customerOf(c: Client, x: { partner_id: string; contact_id: string
 
 // ── Termine ──
 interface Visit {
-  id: string; tenant_id: string; partner_id: string; order_id: string; starts_at: Date; ends_at: Date; status: string; customer_state: string; cancel_reason: string; note: string;
+  id: string; tenant_id: string; partner_id: string; order_id: string; starts_at: Date; ends_at: Date; status: string; customer_state: string; customer_name: string; proposed_starts_at: Date | null; proposed_ends_at: Date | null; cancel_reason: string; note: string;
   number: string; title: string; contact_id: string | null; task_id: string | null; partner: string; place: string;
 }
 interface Told { user_id: string | null; starts_at: Date; ends_at: Date; confirmed: boolean }
@@ -74,7 +74,7 @@ async function tellCustomer(c: Client, config: Config, a: Visit, kind: Extract<C
     }),
   });
 }
-const CHANGE: Record<"assigned" | "changed" | "cancelled", [string, string]> = { assigned: ["Einsatz zugewiesen", "Assignment received"], changed: ["Einsatz geändert", "Assignment changed"], cancelled: ["Einsatz abgesagt", "Assignment cancelled"] };
+const CHANGE: Record<"assigned" | "changed" | "cancelled" | "proposed", [string, string]> = { assigned: ["Einsatz zugewiesen", "Assignment received"], changed: ["Einsatz geändert", "Assignment changed"], cancelled: ["Einsatz abgesagt", "Assignment cancelled"], proposed: ["Terminvorschlag", "Suggested time"] };
 
 /** Vergleicht den Termin mit dem, was Kunde und Einsatzkräfte zuletzt wussten, und meldet nur den Unterschied. */
 async function onVisitChanged(c: Client, job: Job, { config }: JobContext) {
@@ -97,26 +97,28 @@ async function onVisitChanged(c: Client, job: Job, { config }: JobContext) {
   const team: { user_id: string }[] = planned ? (await c.query("SELECT user_id FROM appointment_technician WHERE appointment_id = $1 ORDER BY user_id", [a.id])).rows : [];
   const settings = await loadSettings(c), s = await loadNotices(c), actor = job.payload.actor as string | null;
   const actorName: string = (actor && (await c.query("SELECT display_name FROM app_user WHERE id = $1", [actor])).rows[0]?.display_name) || "System";
-  const tell = async (userId: string, kind: keyof typeof CHANGE, time: { starts_at: Date; ends_at: Date }, previous?: Told) => {
-    if (userId === actor) return;
+  const tell = async (people: Person[], kind: keyof typeof CHANGE, time: { starts_at: Date; ends_at: Date }, previous?: { starts_at: Date; ends_at: Date }, who = actorName, eventKey = key) => {
     await notify(c, {
-      event: "visit", key, tenantId: a.tenant_id, settings, config, template: "staff_visit", partnerId: a.partner_id, people: await user(c, userId),
-      data: { kind, number: a.number, title: a.title, partner: a.partner, actor: actorName, startsAt: time.starts_at.toISOString(), endsAt: time.ends_at.toISOString(), route: `orders/${a.order_id}` },
+      event: "visit", key: eventKey, tenantId: a.tenant_id, settings, config, template: "staff_visit", partnerId: a.partner_id, people: people.filter((x) => x.userId !== actor),
+      data: { kind, number: a.number, title: a.title, partner: a.partner, actor: who, startsAt: time.starts_at.toISOString(), endsAt: time.ends_at.toISOString(), route: `orders/${a.order_id}` },
       values: (language) => ({
-        "company.name": s.company, "customer.name": a.partner, "order.number": a.number, "order.title": a.title, "actor.name": actorName, "visit.change": pick(CHANGE[kind], language), "visit.place": a.place || NONE,
+        "company.name": s.company, "customer.name": a.partner, "order.number": a.number, "order.title": a.title, "actor.name": who, "visit.change": pick(CHANGE[kind], language), "visit.place": a.place || NONE,
         "visit.time": periodText(time.starts_at, time.ends_at, language, s.time_zone), "visit.previous": previous ? periodText(previous.starts_at, previous.ends_at, language, s.time_zone) : NONE, "record.url": internalUrl(config, `orders/${a.order_id}`),
       }),
     });
   };
+  // Vorschlag des Kunden: an alle, die disponieren. Ist er schon beantwortet, entfällt die Meldung.
+  if (planned && a.customer_state === "proposed" && job.payload.byCustomer === true && a.proposed_ends_at! > new Date())
+    await tell(await withPermission(c, "schedule.write"), "proposed", { starts_at: a.proposed_starts_at!, ends_at: a.proposed_ends_at! }, a, a.customer_name, `visit-proposal:${a.id}:${a.proposed_starts_at!.getTime()}:${a.proposed_ends_at!.getTime()}`);
   for (const { user_id } of team) {
     const before = told.find((x) => x.user_id === user_id);
     if (!ahead(a)) continue;
-    if (!before) await tell(user_id, "assigned", a);
-    else if (!sameTime(before, a)) await tell(user_id, "changed", a, before);
+    if (!before) await tell(await user(c, user_id), "assigned", a);
+    else if (!sameTime(before, a)) await tell(await user(c, user_id), "changed", a, before);
     await remember(c, a, user_id);
   }
   for (const before of told)
-    if (before.user_id && !team.some((x) => x.user_id === before.user_id) && a.status !== "done" && ahead(before)) await tell(before.user_id, "cancelled", before);
+    if (before.user_id && !team.some((x) => x.user_id === before.user_id) && a.status !== "done" && ahead(before)) await tell(await user(c, before.user_id), "cancelled", before);
   // Wer nicht mehr beteiligt ist, wird bei einer erneuten Einteilung wieder neu benachrichtigt
   await c.query("DELETE FROM appointment_notice WHERE appointment_id = $1 AND (NOT $2 OR user_id IS NOT NULL AND user_id <> ALL ($3::uuid[]))", [a.id, planned, team.map((x) => x.user_id)]);
 }

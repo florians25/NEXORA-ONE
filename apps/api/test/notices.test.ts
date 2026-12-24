@@ -157,8 +157,13 @@ describe("Termine", () => {
     await mails();
     ok(await answer(mara, { answer: "confirm" }), 204);
     expect(await mails()).toEqual([]);
-    ok(await answer(mara, { answer: "propose", ...slot("2027-10-21", "14:00", "15:00") }), 204);
-    expect(await mails()).toEqual([]);
+    // Ein Vorschlag geht an alle, die disponieren, auch ein zweiter anderer; derselbe noch einmal nicht
+    for (const [day, times] of [["2027-10-20", 1], ["2027-10-21", 1], ["2027-10-21", 0]] as const) {
+      ok(await answer(mara, { answer: "propose", ...slot(day, "14:00", "15:00") }), 204);
+      const sent = await mails();
+      expect(sent.filter((m) => m.recipient === "inhaber@nordlicht.example").map((m) => [m.template, m.subject.includes("Terminvorschlag"), m.body.includes("14:00")])).toEqual(Array(times).fill(["staff_visit", true, true]));
+      expect(sent.filter((m) => !m.recipient.endsWith("@nordlicht.example"))).toEqual([]);
+    }
     await put(a, slot("2027-10-21", "14:00", "15:00"));
     expect(brief(await mails())).toEqual(["customer_visit_confirmed mara@lindental.example", "staff_visit technik@nordlicht.example"]);
     const b = await book(await order(), slot("2027-10-22", "09:00", "10:00"));

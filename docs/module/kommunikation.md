@@ -9,7 +9,7 @@ E-Mail, Benachrichtigungen, Anhänge und Hintergrundaufgaben. Code: `apps/api/sr
 | Aufgaben | Warteschlange in PostgreSQL, läuft im API-Prozess (`WORKER=off` schaltet ab). Wiederholung nach 30 s bis 6 h, danach Fehlerablage mit „Erneut versuchen" und „Verwerfen". |
 | Benachrichtigungen | Glocke mit Zähler (Abfrage alle 30 s, nur bei sichtbarem Fenster, verlängert die Sitzung nicht), Seite mit Filter, Einstellung je Ereignis für App und E-Mail. |
 | Ereignisse an Kunden | Termin eingeplant, bestätigt, verschoben, abgesagt, Erinnerung davor; Kostenvoranschlag wartet, Gerät abholbereit, Gerät zurückgegeben. E-Mail nach Vorlage und Hinweis im Portal, je Ereignis unter „Ereignisse" abschaltbar. |
-| Ereignisse an das Team | Einsatz zugewiesen, geändert, abgesagt; Entscheidung zu Angebot, Voranschlag und Datenlöschung; Fristen im Inventar. Glocke und E-Mail nach eigener Einstellung. |
+| Ereignisse an das Team | Einsatz zugewiesen, geändert, abgesagt; anderer Terminvorschlag des Kunden (an alle, die disponieren); Entscheidung zu Angebot, Voranschlag und Datenlöschung; Fristen im Inventar. Glocke und E-Mail nach eigener Einstellung. |
 | Postausgang | SMTP mit vier Versandarten: aus (Vorgabe), nur aufzeichnen, alles umleiten, echt. Freigabeliste für Domains, Vorlagen in Deutsch und Englisch mit Vorschau. |
 | Eskalation | Stufen vor und nach `sla_clock.due_at`; je Stufe und Uhr genau eine Meldung. |
 | Posteingang | IMAP-Abruf, Zuordnung zu Tickets, Prüfablage für alles Zweifelhafte. |
@@ -62,7 +62,6 @@ SMTP und IMAP gegen lokale Testserver, S3 gegen versitygw, Virenprüfung gegen c
 
 ## Was fehlt
 
-- Schlägt der Kunde einen anderen Termin vor, wird das Team nicht benachrichtigt; der Vorschlag steht nur am Auftrag.
 - Als geändert gilt ein Einsatz nur bei neuer Zeit oder Besetzung, nicht bei geändertem Ort oder Betreff.
 - Hat ein Auftrag oder eine Reparatur keinen Ansprechpartner mit E-Mail-Adresse, geht keine Nachricht hinaus; die Oberfläche weist nicht darauf hin.
 - Microsoft 365 und Google verlangen OAuth 2; unterstützt ist nur Anmeldung mit Benutzer und Kennwort. Kein öffentlicher Mailanbieter wurde angebunden oder getestet.
