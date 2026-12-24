@@ -2,7 +2,7 @@
 
 ## Umfang
 `./nexora` (Verwaltung), `infra/compose.yaml` (gehärtet), Schema-Sperre, Versionsanzeige, Release-Workflow,
-Prüfskript `infra/test/e2e-install.sh`. Anleitung: [../installation.md](../installation.md).
+Prüfskripte `infra/test/e2e-install.sh` und `infra/test/offsite.sh`. Anleitung: [../installation.md](../installation.md).
 
 ## Datenmodell und Rechte
 Keine neuen Tabellen oder Migrationen. `GET /api/v1/version` nur angemeldet (alle Rollen, auch extern).
@@ -20,5 +20,5 @@ Keine neuen Tabellen oder Migrationen. `GET /api/v1/version` nur angemeldet (all
 ## Was fehlt
 - Kein veröffentlichtes Abbild; Release-Workflow ist nicht ausgeführt. arm64 nicht gebaut.
 - Öffentliches Zertifikat (Let's Encrypt) und echter Server nicht geprüft.
-- Keine automatische Auslagerung der Sicherungen, keine Alarmierung bei ausgefallener Sicherung (nur Healthcheck).
+- Auslagerung und Alarmierung: siehe [Betrieb](betrieb.md); nur gegen lokale Testserver geprüft.
 - Alte Abbilder werden nicht automatisch aufgeräumt.

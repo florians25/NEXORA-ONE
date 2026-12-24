@@ -6,6 +6,7 @@
 infra/.env*
 infra/secrets
 infra/backups
+infra/offsite
 infra/test
 test-results
 playwright-report

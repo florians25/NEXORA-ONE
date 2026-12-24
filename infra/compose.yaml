@@ -29,8 +29,10 @@ x-backup: &backup
     - ./backup-loop.sh:/scripts/backup-loop.sh:ro
     - ./restore.sh:/scripts/restore.sh:ro
     - ./restore-files.sh:/scripts/restore-files.sh:ro
+    - ./restore-erasures.sh:/scripts/restore-erasures.sh:ro
     - ${BACKUP_DIR:-./backups}:/backups
     - files:/data/files
+    - state:/state
   depends_on: { db: { condition: service_healthy } }
   networks: [internal]
 
@@ -42,6 +44,7 @@ x-backup-env: &backup-env
   KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
   BACKUP_UID: ${BACKUP_UID:-}
   BACKUP_GID: ${BACKUP_GID:-}
+  STATE_DIR: /state
   HOME: /tmp
 
 services:
@@ -146,8 +149,11 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:-}
       CLAMD_HOST: ${CLAMD_HOST:-}
       CLAMD_PORT: ${CLAMD_PORT:-3310}
+      # Zustand von Sicherung und Auslagerung, geschrieben von den Diensten backup, offsite und watch
+      STATE_DIR: /state
     volumes:
       - files:/data/files
+      - state:/state:ro
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/readyz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 5s
@@ -209,14 +215,93 @@ services:
       interval: 10m
       start_period: 5m
 
+  # Zweiter Ort für die verschlüsselten Sicherungen (OFFSITE_TYPE in infra/.env). Kennt weder Passphrase noch Datenbank.
+  offsite:
+    <<: *hardening
+    profiles: [offsite]
+    image: rclone/rclone:${RCLONE_VERSION:-1.71.2}
+    restart: unless-stopped
+    init: true
+    # Sicherungen gehören dem Benutzer, der installiert hat, und sind nur für ihn lesbar
+    cap_add: [DAC_READ_SEARCH]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 512m
+    pids_limit: 100
+    entrypoint: ["sh", "/scripts/offsite.sh"]
+    command: ["loop"]
+    environment:
+      BACKUP_DIR: /backups
+      STATE_DIR: /state
+      OFFSITE_TYPE: ${OFFSITE_TYPE:-}
+      OFFSITE_KEEP_DAYS: ${OFFSITE_KEEP_DAYS:-90}
+      OFFSITE_KEEP_MIN: ${OFFSITE_KEEP_MIN:-7}
+      OFFSITE_SFTP_HOST: ${OFFSITE_SFTP_HOST:-}
+      OFFSITE_SFTP_PORT: ${OFFSITE_SFTP_PORT:-22}
+      OFFSITE_SFTP_USER: ${OFFSITE_SFTP_USER:-}
+      OFFSITE_SFTP_PATH: ${OFFSITE_SFTP_PATH:-nexora}
+      OFFSITE_S3_ENDPOINT: ${OFFSITE_S3_ENDPOINT:-}
+      OFFSITE_S3_REGION: ${OFFSITE_S3_REGION:-}
+      OFFSITE_S3_BUCKET: ${OFFSITE_S3_BUCKET:-}
+      OFFSITE_S3_PREFIX: ${OFFSITE_S3_PREFIX:-nexora}
+      OFFSITE_S3_ACCESS_KEY: ${OFFSITE_S3_ACCESS_KEY:-}
+      OFFSITE_S3_SECRET_KEY: ${OFFSITE_S3_SECRET_KEY:-}
+    volumes:
+      - ./offsite.sh:/scripts/offsite.sh:ro
+      - ./offsite:/offsite:ro
+      - ${BACKUP_DIR:-./backups}:/backups:ro
+      - state:/state
+    networks: [egress]
+
+  # Betriebsüberwachung: eigener Prozess, meldet Störungen auch bei stehender Anwendung (ALERT_WEBHOOK_URL, ALERT_PING_URL)
+  watch:
+    <<: *hardening
+    image: ${NEXORA_IMAGE:-nexora-one}:${NEXORA_VERSION:-local}
+    restart: unless-stopped
+    init: true
+    # root ohne Sonderrechte: der gemeinsame Zustand gehört root, das Lesen der Sicherungsnamen braucht DAC_READ_SEARCH
+    user: "0:0"
+    cap_add: [DAC_READ_SEARCH]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    pids_limit: 100
+    entrypoint: ["node", "apps/api/src/cli/watch.ts"]
+    command: []
+    environment:
+      DATABASE_URL: postgres://nexora_app:${DB_APP_PASSWORD}@db:5432/nexora
+      PUBLIC_URL: ${PUBLIC_URL:-https://${DOMAIN:-localhost}}
+      STATE_DIR: /state
+      BACKUP_DIR: /backups
+      AUTOBACKUP: ${AUTOBACKUP:-0}
+      BACKUP_MAX_AGE_HOURS: ${BACKUP_MAX_AGE_HOURS:-26}
+      OFFSITE_TYPE: ${OFFSITE_TYPE:-}
+      ALERT_DISK_MIN_MB: ${ALERT_DISK_MIN_MB:-2048}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      ALERT_PING_URL: ${ALERT_PING_URL:-}
+      ALERT_PING_MINUTES: ${ALERT_PING_MINUTES:-5}
+      OUTBOUND_PRIVATE_HOSTS: ${OUTBOUND_PRIVATE_HOSTS:-}
+    volumes:
+      - state:/state
+      - ${BACKUP_DIR:-./backups}:/backups:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "const s=JSON.parse(require('fs').readFileSync('/state/watch.json'));process.exit(Date.now()-Date.parse(s.at)<300000?0:1)"]
+      interval: 1m
+      timeout: 5s
+      retries: 3
+      start_period: 2m
+    networks: [internal, egress]
+
 secrets:
   backup_passphrase: { environment: BACKUP_PASSPHRASE }
 networks:
   internal: { internal: true }
   edge:
+  egress:
 volumes:
   db:
     # Für einen PostgreSQL-Hauptversionswechsel: DB_VOLUME_SUFFIX setzt ein neues, leeres Volume ein
     name: ${COMPOSE_PROJECT_NAME:-nexora}_db${DB_VOLUME_SUFFIX:-}
   files:
+  state:
   caddy:

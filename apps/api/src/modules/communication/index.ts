@@ -21,6 +21,7 @@ import { itsmJobs } from "../itsm/jobs.ts";
 import { mobileJobs } from "../mobile/push.ts";
 import { assertVersion, notificationRoutes, settingsRoutes } from "./settings.ts";
 import { Stores } from "./storage.ts";
+import { retentionJobs } from "../operations/retention.ts";
 import { repairHandlers } from "../repair/index.ts";
 import { scanInvoiceFile } from "../supply/invoices.ts";
 import { workflowJobs } from "../workflow/engine.ts";
@@ -39,7 +40,7 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
     "contract.billing": billingJob, "contract.watch": { tx: watchContracts },
     "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile }, ...financeHandlers,
     ...repairHandlers,
-    "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...documentJobs, ...mobileJobs, ...workflowJobs(model),
+    "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...documentJobs, ...mobileJobs, ...workflowJobs(model), ...retentionJobs,
     "controlling.report": { tx: runScheduledReport }, ...noticeJobs,
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);

@@ -17,9 +17,11 @@ MIN_FREE_MB=${NEXORA_MIN_FREE_MB:-3000}
 ASSUME_YES=0
 
 # Gleichnamige Variablen aus der Shell würden die Werte in infra/.env überstimmen
+# shellcheck disable=SC2086
 unset DOMAIN PUBLIC_URL DB_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD APP_ENCRYPTION_KEY BACKUP_PASSPHRASE \
   NEXORA_IMAGE NEXORA_VERSION NEXORA_BUILD_VERSION NEXORA_COMMIT BACKUP_DIR HTTP_PORT HTTPS_PORT APP_PORT APP_BIND TRUST_PROXY \
-  PROXY_REPLICAS LOG_LEVEL DB_VOLUME_SUFFIX PG_MAJOR
+  PROXY_REPLICAS LOG_LEVEL DB_VOLUME_SUFFIX PG_MAJOR AUTOBACKUP BACKUP_MAX_AGE_HOURS OUTBOUND_PRIVATE_HOSTS \
+  ${!OFFSITE_@} ${!ALERT_@}
 
 say() { printf '%s\n' "$*"; }
 step() { printf '\n== %s\n' "$*"; }
@@ -72,6 +74,9 @@ public_url() {
   printf '%s' "${url:-https://$(env_get DOMAIN)}"
 }
 volume_name() { printf '%s_db%s' "$(project)" "$(env_get DB_VOLUME_SUFFIX)"; }
+offsite_type() { env_get OFFSITE_TYPE; }
+# Vor dem ersten Start anlegen, sonst gehört das Verzeichnis dem Docker-Daemon
+offsite_dir() { (umask 077; mkdir -p "$ROOT/infra/offsite"); }
 volume_exists() { docker volume inspect "$(volume_name)" >/dev/null 2>&1; }
 
 compose() {
@@ -84,6 +89,8 @@ compose() {
   fi
   docker compose "${args[@]}" "$@"
 }
+# Ansicht und Eingriffe über alle Dienste, auch die wahlweise eingeschalteten
+compose_all() { compose --profile autobackup --profile offsite "$@"; }
 psql_db() { compose exec -T db psql -v ON_ERROR_STOP=1 -q -At -U postgres "$@" </dev/null; }
 
 # ── Voraussetzungen ──────────────────────────────────────────────────────────
@@ -171,17 +178,22 @@ wait_healthy() { # <Dienst> [Sekunden]
   return 1
 }
 long_running() {
-  local services=(app)
+  local services=(app watch)
   [ "$(mode)" != domain ] || services+=(proxy)
   [ "$(env_get AUTOBACKUP)" != 1 ] || services+=(backup-auto)
+  if [ -n "$(offsite_type)" ]; then
+    services+=(offsite)
+    offsite_dir
+  fi
   printf '%s\n' "${services[@]}"
 }
 start_app() { # startet die Anwendung mit dem Abbild $1, ohne zu bauen und ohne Migration
   local services
   mapfile -t services < <(long_running)
   [ "$(mode)" = domain ] || compose rm -sf proxy >/dev/null 2>&1 || true
-  [ "$(env_get AUTOBACKUP)" = 1 ] || compose --profile autobackup rm -sf backup-auto >/dev/null 2>&1 || true
-  NEXORA_VERSION="$1" compose --profile autobackup up -d --no-build --no-deps "${services[@]}" </dev/null || return 1
+  [ "$(env_get AUTOBACKUP)" = 1 ] || compose_all rm -sf backup-auto >/dev/null 2>&1 || true
+  [ -n "$(offsite_type)" ] || compose_all rm -sf offsite >/dev/null 2>&1 || true
+  NEXORA_VERSION="$1" compose_all up -d --no-build --no-deps "${services[@]}" </dev/null || return 1
   wait_healthy app || return 1
   [ "$(mode)" != domain ] || wait_healthy proxy 60 || return 1
 }
@@ -191,6 +203,18 @@ start_db() {
 }
 
 # ── Sicherung und Rückspielen ────────────────────────────────────────────────
+offsite() { compose --profile offsite run --rm -T --no-deps offsite "$@" </dev/null; }
+# Wiederholt Personenlöschungen, die der eingespielte ältere Stand nicht kennt: merkt sie aus der neuesten Löschliste vor
+restore_erasures() { # <Dateiname der eingespielten Sicherung>
+  local list count
+  list=$(find "$(backup_dir)" -maxdepth 1 -name 'nexora-*.erasures.gpg' -printf '%f\n' | sort | tail -n 1)
+  [ -n "$list" ] && [[ $list > ${1%.dump.gpg} ]] || return 0
+  if ! count=$(compose --profile tools run --rm -T --no-deps backup restore-erasures.sh "/backups/$list" </dev/null | tail -n 1); then
+    warn "Die Löschliste $list ließ sich nicht übernehmen. Personenlöschungen seit dieser Sicherung bitte von Hand wiederholen (Datenschutz → Löschfristen)."
+  elif [ "$count" != 0 ]; then
+    warn "$count Personenlöschungen sind nach dieser Sicherung ausgeführt worden und müssen wiederholt werden: in der Anwendung unter Datenschutz → Löschfristen."
+  fi
+}
 has_schema() { [ "$(psql_db -d nexora -c "SELECT to_regclass('public.schema_migration') IS NOT NULL")" = t ]; }
 migration_count() { if has_schema; then psql_db -d nexora -c "SELECT count(*) FROM schema_migration"; else echo 0; fi; }
 BACKUP_FILE=""
@@ -261,7 +285,7 @@ deploy() {
 
   step "Datenbank starten"
   start_db
-  compose --profile autobackup stop app backup-auto >/dev/null 2>&1 || true
+  compose_all stop app backup-auto >/dev/null 2>&1 || true
   BACKUP_FILE=""
   if has_schema; then
     step "Automatische Sicherung"
@@ -353,7 +377,7 @@ cmd_install() {
   check_disk
   check_memory
   # Das Datenbankabbild liest diese Dateien als anderer Benutzer
-  chmod a+r "$ROOT"/infra/db-init.sh "$ROOT"/infra/db-roles.sql "$ROOT"/infra/Caddyfile "$ROOT"/infra/{backup,backup-loop,restore,restore-files}.sh
+  chmod a+r "$ROOT"/infra/db-init.sh "$ROOT"/infra/db-roles.sql "$ROOT"/infra/Caddyfile "$ROOT"/infra/{backup,backup-loop,restore,restore-files,restore-erasures,offsite}.sh
 
   if [ ! -f "$ENV_FILE" ]; then
     ! volume_exists || die "Das Datenbank-Volume $(volume_name) existiert, aber infra/.env fehlt. Bitte die alte infra/.env zurückkopieren; neue Passwörter würden nicht passen."
@@ -535,7 +559,68 @@ cmd_backup() {
   need_install
   start_db
   run_backup || die "Die Sicherung ist fehlgeschlagen."
-  say "Bitte zusätzlich auf einen anderen Rechner kopieren (Dateien *.dump.gpg und *.files.tar.gpg)."
+  if [ -n "$(offsite_type)" ]; then
+    offsite once || die "Die Sicherung liegt auf diesem Server, die Auslagerung ist fehlgeschlagen."
+  else
+    say "Bitte zusätzlich auf einen anderen Rechner kopieren (Dateien nexora-*.gpg) oder die Auslagerung einrichten (docs/installation.md)."
+  fi
+}
+
+# Legt Schlüssel und bekannten Hostschlüssel für SFTP an. Ohne Bestätigung des Fingerabdrucks wird nichts verwendet.
+offsite_setup() {
+  local dir host port scan
+  dir=$ROOT/infra/offsite
+  host=$(env_get OFFSITE_SFTP_HOST)
+  port=$(env_get OFFSITE_SFTP_PORT)
+  [ -n "$host" ] || die 2 "Zuerst OFFSITE_SFTP_HOST und OFFSITE_SFTP_USER in infra/.env eintragen."
+  command -v ssh-keygen >/dev/null 2>&1 && command -v ssh-keyscan >/dev/null 2>&1 || die 3 "ssh-keygen und ssh-keyscan fehlen (Paket openssh-client)."
+  [ -f "$dir/id_ed25519" ] || ssh-keygen -q -t ed25519 -N "" -C "nexora-sicherung" -f "$dir/id_ed25519"
+  if [ ! -s "$dir/known_hosts" ]; then
+    scan=$(ssh-keyscan -p "${port:-22}" "$host" 2>/dev/null) && [ -n "$scan" ] || die "Kein Hostschlüssel von $host:${port:-22} erhalten."
+    say "Fingerabdrücke von $host – bitte mit den Angaben des Anbieters vergleichen:"
+    ssh-keygen -lf - <<<"$scan"
+    [ "$ASSUME_YES" = 1 ] || confirm "Stimmen die Fingerabdrücke?" || die 2 "Abgebrochen. Es wurde kein Hostschlüssel übernommen."
+    printf '%s\n' "$scan" >"$dir/known_hosts"
+  fi
+  say "Diesen öffentlichen Schlüssel am Ziel hinterlegen (authorized_keys):"
+  cat "$dir/id_ed25519.pub"
+  say "Danach: ./nexora offsite test, dann ./nexora start"
+}
+# Holt eine Sicherung samt Anhängen und Löschliste zurück. Abgebrochene Übertragungen bleiben als .part liegen
+# und werden beim nächsten Versuch überschrieben; ./nexora restore beachtet sie nicht.
+offsite_fetch() { # <nexora-….dump.gpg>
+  local name=${1:-} dir part there
+  case $name in nexora-*.dump.gpg) ;; *) die 2 "Aufruf: ./nexora offsite fetch <nexora-….dump.gpg> (Namen: ./nexora offsite list)" ;; esac
+  dir=$(backup_dir)
+  mkdir -p "$dir"
+  there=$(offsite list) || die "Das Verzeichnis am zweiten Ort ist nicht lesbar."
+  while read -r part; do
+    case $part in "${name%.dump.gpg}".*) ;; *) continue ;; esac
+    if [ -e "$dir/$part" ]; then say "Schon vorhanden: $part"; continue; fi
+    (umask 077; offsite fetch "$part" >"$dir/$part.part") || die "Herunterladen von $part fehlgeschlagen. Unvollständig: $dir/$part.part"
+    mv "$dir/$part.part" "$dir/$part"
+    say "Geholt: $dir/$part"
+  done <<<"$there"
+  [ -f "$dir/$name" ] || die "Nicht gefunden: $name"
+}
+cmd_offsite() {
+  local action=${1:-}
+  [ $# -eq 0 ] || shift
+  need_docker
+  need_install
+  offsite_dir
+  if [ "$action" = setup ]; then
+    [ "${1:-}" != --yes ] || ASSUME_YES=1
+    offsite_setup
+    return
+  fi
+  [ -n "$(offsite_type)" ] || die 3 "Die Auslagerung ist nicht eingerichtet (OFFSITE_TYPE in infra/.env, docs/installation.md)."
+  case $action in
+    run) offsite once ;;
+    test | list) offsite "$action" ;;
+    fetch) offsite_fetch "$@" ;;
+    *) die 2 "Aufruf: ./nexora offsite setup | test | run | list | fetch <datei>" ;;
+  esac
 }
 
 cmd_restore() {
@@ -562,7 +647,8 @@ cmd_restore() {
   case $name in *.dump.gpg) ;; *) die 2 "Erwartet wird eine Datei *.dump.gpg" ;; esac
   if [ "$(readlink -f "$file")" != "$(readlink -f "$dir/$name")" ]; then
     local part
-    for part in "$file" "$file.sha256" "${file%.dump.gpg}.files.tar.gpg" "${file%.dump.gpg}.files.tar.gpg.sha256"; do
+    for part in "$file" "$file.sha256" "${file%.dump.gpg}.files.tar.gpg" "${file%.dump.gpg}.files.tar.gpg.sha256" \
+      "${file%.dump.gpg}.erasures.gpg" "${file%.dump.gpg}.erasures.gpg.sha256"; do
       [ ! -f "$part" ] || cp "$part" "$dir/"
     done
   fi
@@ -580,7 +666,7 @@ cmd_restore() {
   fi
 
   start_db
-  compose --profile autobackup stop app backup-auto >/dev/null 2>&1 || true
+  compose_all stop app backup-auto >/dev/null 2>&1 || true
   if has_schema && [ "$(tenant_count)" != 0 ]; then
     step "Heutigen Stand vorher sichern"
     run_backup || die "Der heutige Stand ließ sich nicht sichern; es wurde nichts verändert."
@@ -590,10 +676,20 @@ cmd_restore() {
   step "Schema anpassen und starten"
   NEXORA_VERSION="$version" compose run --rm -T --no-deps migrate </dev/null ||
     die 6 "Die Sicherung passt nicht zu Version $version (neuer als diese?). Erst auf die passende Version aktualisieren."
+  restore_erasures "$name"
   start_app "$version" || die 6 "Die Anwendung startet nicht. Siehe: ./nexora logs app"
   docker tag "$(image):$version" "$(image):$INSTALLED_TAG"
   env_set NEXORA_VERSION "$version"
   say "Wiederhergestellt. Der Stand davor liegt noch als Datenbank \"nexora_vorher\" bereit."
+}
+
+# Sicherung, zweiter Ort, Speicher und offene Störungen aus Sicht der Betriebsüberwachung
+watch_report() {
+  if [ -z "$(compose ps -q --status running watch 2>/dev/null)" ]; then
+    say "  FEHLER  Betriebsüberwachung (Dienst watch) läuft nicht"
+    return 1
+  fi
+  compose exec -T watch node apps/api/src/cli/watch.ts report </dev/null
 }
 
 cmd_status() {
@@ -601,10 +697,8 @@ cmd_status() {
   need_install
   say "Adresse:      $(public_url) (Betriebsart $(mode))"
   say "Version:      $(running_info)"
-  local last
-  last=$(find "$(backup_dir)" -maxdepth 1 -name 'nexora-*.dump.gpg' 2>/dev/null | sort | tail -n 1)
-  say "Letzte Sicherung: ${last:-keine}"
-  compose --profile autobackup ps
+  compose_all ps
+  watch_report || true
   local id
   id=$(app_container)
   [ -n "$id" ] && [ "$(docker inspect --format '{{.State.Health.Status}}' "$id")" = healthy ] || die "Die Anwendung ist nicht gesund."
@@ -646,13 +740,17 @@ cmd_doctor() {
     compose config -q 2>/dev/null && ok "Compose-Konfiguration gültig" || fail "Compose-Konfiguration ungültig"
     local service id health
     while read -r service; do
-      id=$(compose --profile autobackup ps -aq "$service" | head -n 1)
+      id=$(compose_all ps -aq "$service" | head -n 1)
       health=$([ -n "$id" ] && docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "$id" || echo fehlt)
       case $health in "running healthy" | "running starting") ok "Dienst $service: $health" ;; *) fail "Dienst $service: $health" ;; esac
     done < <(echo db; long_running)
     local dir
     dir=$(backup_dir)
     [ -n "$(find "$dir" -maxdepth 1 -name 'nexora-*.dump.gpg' -mmin -1560 2>/dev/null)" ] && ok "Sicherung jünger als 26 Stunden" || fail "keine aktuelle Sicherung in $dir"
+    watch_report || bad=1
+    if [ "$(offsite_type)" = sftp ]; then
+      [ -s "$ROOT/infra/offsite/known_hosts" ] && ok "Hostschlüssel für den zweiten Ort hinterlegt" || fail "infra/offsite/known_hosts fehlt (./nexora offsite setup)"
+    fi
     if [ "$(mode)" != local ]; then
       getent hosts "$(env_get DOMAIN)" >/dev/null 2>&1 && ok "Domain $(env_get DOMAIN) ist auflösbar" || fail "Domain $(env_get DOMAIN) ist nicht auflösbar (DNS)"
     fi
@@ -684,10 +782,10 @@ cmd_uninstall() {
   if [ "$delete" = 1 ]; then
     if [ -z "$word" ] && interactive; then word=$(ask "Datenbank, Anhänge und Zertifikate unwiderruflich löschen? Zum Bestätigen LOESCHEN eingeben"); fi
     [ "$word" = LOESCHEN ] || die 2 "Nicht gelöscht. Zum Löschen: ./nexora uninstall --delete-data --confirm LOESCHEN"
-    compose --profile tools --profile autobackup down --volumes --remove-orphans
+    compose_all --profile tools down --volumes --remove-orphans
     say "Dienste und Daten wurden gelöscht. infra/.env und die Sicherungen in $(backup_dir) sind noch da."
   else
-    compose --profile tools --profile autobackup down --remove-orphans
+    compose_all --profile tools down --remove-orphans
     say "Dienste entfernt. Daten, infra/.env und Sicherungen bleiben erhalten (erneut starten: ./nexora start)."
   fi
 }
@@ -700,8 +798,10 @@ Aufruf: ./nexora <Befehl>
               --local | --domain NAME | --behind-proxy NAME, --tenant-name, --owner-name, --owner-email, --yes)
   update      Neue Version holen, sichern, migrieren, starten  [version] [--restore-on-failure] [--no-fetch]
   backup      Sofort sichern (verschlüsselt)
+  offsite     Zweiter Ort für Sicherungen  setup | test | run | list | fetch <datei>
+  alarm-test  Testmeldung an Webhook und Totmannschalter
   restore     Sicherung zurückspielen  <datei.dump.gpg> [--version X] [--yes]
-  status      Läuft alles?
+  status      Läuft alles? Dienste, Sicherung, zweiter Ort, Störungen
   logs        Meldungen anzeigen  [dienst] [-f]
   start/stop  Dienste starten oder anhalten
   doctor      Selbsttest mit Hinweisen
@@ -718,11 +818,13 @@ main() {
     install) cmd_install "$@" ;;
     update) cmd_update "$@" ;;
     backup) cmd_backup ;;
+    offsite) cmd_offsite "$@" ;;
+    alarm-test) need_docker; need_install; compose run --rm -T --no-deps watch test </dev/null ;;
     restore) cmd_restore "$@" ;;
     status) cmd_status ;;
-    logs) need_docker; need_install; compose --profile autobackup logs --tail 200 "$@" ;;
+    logs) need_docker; need_install; compose_all logs --tail 200 "$@" ;;
     start) cmd_start ;;
-    stop) need_docker; need_install; lock; compose --profile autobackup stop ;;
+    stop) need_docker; need_install; lock; compose_all stop ;;
     doctor) cmd_doctor ;;
     version) cmd_version ;;
     admin) need_docker; need_install; NEXORA_VERSION=$(env_get NEXORA_VERSION) compose --profile tools run --rm --no-deps admin "$@" ;;

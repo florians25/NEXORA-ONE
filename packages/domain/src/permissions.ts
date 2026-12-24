@@ -77,6 +77,7 @@ export const PERMISSIONS = [
   "controlling.write", // Planwerte, Annahmen und wiederkehrende Kosten pflegen
   "controlling.rates", // interne Kostensätze und einzeln bewertete Zeiten sehen
   "controlling.people", // Auswertungen je Person sehen; Mitbestimmung und Datenschutz beachten
+  "system.read", // Systemzustand sehen und Störungsmeldungen erhalten
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

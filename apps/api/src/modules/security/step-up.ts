@@ -56,6 +56,8 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   // Endgültiges Löschen
   { method: "POST", url: "/api/v1/documents/deletion-runs/:id/approve", reason: "erase" },
   { method: "POST", url: "/api/v1/privacy/requests/:id/erase", reason: "erase" },
+  { method: "POST", url: "/api/v1/privacy/replays/:id/run", reason: "erase" },
+  { method: "PUT", url: "/api/v1/privacy/periods/:area", reason: "erase" },
   // Eigene Anmeldemittel
   { method: "POST", url: "/api/v1/me/passkeys/options", reason: "account" },
   { method: "DELETE", url: "/api/v1/me/passkeys/:id", reason: "account" },

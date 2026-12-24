@@ -40,6 +40,9 @@ export async function enqueue(c: Client, tenantId: string, kind: string, key: st
     [tenantId, kind, key, refId, JSON.stringify(payload), maxAttempts]);
 }
 
+/** Lebenszeichen für die Überwachung: der Hintergrunddienst arbeitet. */
+export const pulse = (db: Database) => db.pool.query("UPDATE worker_pulse SET at = now()");
+
 /** Verteilt Aufgaben aus PostgreSQL. Mehrere Prozesse dürfen gleichzeitig laufen (SKIP LOCKED). */
 export class Worker {
   private context: JobContext;
@@ -84,7 +87,8 @@ export class Worker {
     return rows.length;
   }
   private async plan() {
-    await this.context.db.pool.query("SELECT schedule_jobs(), schedule_contract_jobs(), schedule_sales_jobs(), schedule_itsm_jobs(), schedule_document_jobs(), schedule_repair_jobs(), schedule_controlling_jobs(), schedule_workflow_jobs(), schedule_notice_jobs()");
+    await this.context.db.pool.query("SELECT schedule_jobs(), schedule_contract_jobs(), schedule_sales_jobs(), schedule_itsm_jobs(), schedule_document_jobs(), schedule_repair_jobs(), schedule_controlling_jobs(), schedule_workflow_jobs(), schedule_notice_jobs(), schedule_operations_jobs()");
+    await pulse(this.context.db);
   }
   /** Plant fällige Daueraufgaben und arbeitet, bis nichts mehr ansteht. */
   async drain() {

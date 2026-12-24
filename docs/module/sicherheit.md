@@ -42,7 +42,7 @@ Die Anmeldung oder Bestätigung darf höchstens 15 Minuten alt sein. Die Liste s
 | Bank | Eigene Bankkonten und Bankverbindungen von Partnern anlegen und ändern, Zahlungsdatei erzeugen und abrufen |
 | Zugänge | Geschäftspartner zusammenführen; Zugang anlegen, ändern, einladen; zweiten Faktor zurücksetzen; Rollen; Anmelderegeln; Funktionsschalter; Firmenanmeldung samt neuer Domäne; Webhook-Ziele und Einrichtung der KI-Hilfe |
 | Export | Kunden, Geräte, Artikel, DATEV, Controlling-Berichte, Prüfungsexport, Prüfexport der Dokumente, Datenauskunft |
-| Löschen | Löschlauf freigeben, Personendaten löschen |
+| Löschen | Löschlauf freigeben, Personendaten löschen, Personenlöschung nach einem Restore wiederholen, Löschfristen setzen |
 | Eigenes Konto | Passkey hinzufügen und entfernen, zweiten Faktor abschalten, neue Wiederherstellungscodes, Firmenkonto verknüpfen, App verbinden |
 
 Die Zugangsverwaltung im Kundenportal steht bewusst nicht auf der Liste: Sie reicht nur bis zum eigenen Unternehmen.

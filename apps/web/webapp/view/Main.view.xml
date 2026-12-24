@@ -132,6 +132,7 @@
 						<tnt:NavigationListItem key="fieldservice" text="{i18n>fieldservice}" icon="sap-icon://settings" visible="{= !!${session>/can/schedule_write} || !!${session>/can/tenant_write} }"/>
 						<tnt:NavigationListItem key="salesSettings" text="{i18n>sal.settings}" icon="sap-icon://money-bills" visible="{= !!${session>/can/sales_read} }"/>
 						<tnt:NavigationListItem key="security" text="{i18n>sec.title}" icon="sap-icon://shield" visible="{= !!${session>/can/security_manage} || !!${session>/can/audit_read} }"/>
+						<tnt:NavigationListItem key="system" text="{i18n>ops.title}" icon="sap-icon://stethoscope" visible="{= !!${session>/can/system_read} }"/>
 						<tnt:NavigationListItem key="audit" text="{i18n>audit}" icon="sap-icon://history" visible="{= !!${session>/can/audit_read} }"/>
 					</tnt:NavigationListGroup>
 				</tnt:NavigationList>

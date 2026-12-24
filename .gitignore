@@ -6,10 +6,12 @@ test-results/
 playwright-report/
 .ui5/
 *.dump.gpg
+*.erasures.gpg
 .DS_Store
 infra/.env
 infra/secrets/
 infra/backups/
+infra/offsite/
 .claude/worktrees/
 infra/.nexora.lock
 infra/compose.override.yaml

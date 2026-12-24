@@ -71,14 +71,14 @@ Der amtliche Text (gesetze-im-internet.de, EUR-Lex) war in der Entwicklungsumgeb
 | Änderungsprotokoll | Bleibt unveränderlich und enthält damit weiter ältere personenbezogene Werte. Der Betrieb muss das rechtlich bewerten. |
 | Prüfexporte und Auskünfte | Datei nach sieben Tagen gelöscht, der Nachweis bleibt. |
 
-**Datensicherungen**: `infra/backup.sh` löscht verschlüsselte Sicherungen nach `KEEP_DAYS` Tagen (Vorgabe 30). Bis dahin enthalten sie gelöschte Daten. Kopien an anderen Orten erfasst das Skript nicht. Nach dem Einspielen einer Sicherung:
+**Datensicherungen**: `infra/backup.sh` löscht verschlüsselte Sicherungen nach `KEEP_DAYS` Tagen (Vorgabe 30). Bis dahin enthalten sie gelöschte Daten. Am zweiten Ort gilt `OFFSITE_KEEP_DAYS` (Vorgabe 90); selbst angelegte Kopien erfasst das Skript nicht. Nach dem Einspielen einer Sicherung:
 
 1. System noch nicht freigeben.
-2. Die Löschliste muss **außerhalb** der Sicherung vorliegen, denn die eingespielte Datenbank kennt spätere Löschungen nicht. Dazu die Liste (Datenschutzzentrale, „Löschliste“, oder `GET /api/v1/privacy/erasures?since=…`) regelmäßig getrennt ablegen. Sie enthält nur Kennungen.
-3. Löschungen seit dem Zeitpunkt der Sicherung erneut ausführen, Löschläufe erneut vorschlagen und freigeben.
+2. `./nexora restore` übernimmt die neueste Löschliste im Sicherungsverzeichnis (`*.erasures.gpg`) und nennt die Zahl der betroffenen Personen. Ist der Server verloren, die neueste Liste vom zweiten Ort mitkopieren.
+3. Datenschutzzentrale, „Löschfristen“: jede vorgemerkte Löschung ansehen und wiederholen. Löschläufe für Dokumente erneut vorschlagen und freigeben.
 4. Prüflauf starten und das Ergebnis festhalten.
 
-Schritt 3 ist Handarbeit; eine automatische Wiederanwendung gibt es nicht.
+Die Wiederholung läuft bewusst nicht von selbst. Einzelheiten: [Betrieb](betrieb.md).
 
 ## Entscheidungen
 

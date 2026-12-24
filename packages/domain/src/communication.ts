@@ -33,6 +33,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "visit", external: true, app: true, email: true, mailable: true },
   { key: "repair_update", external: true, app: true, email: true, mailable: true, customerOnly: true },
   { key: "inventory_due", external: false, app: true, email: true, mailable: true },
+  { key: "system_alert", external: false, app: true, email: true, mailable: true },
 ];
 /** Meldungen an Kunden, die der Mandant einzeln abschalten kann; je Meldung gibt es die Vorlage `customer_…`. */
 export const CUSTOMER_NOTICES = ["visit_planned", "visit_confirmed", "visit_moved", "visit_cancelled", "visit_reminder", "repair_estimate", "repair_ready", "repair_returned"] as const;
@@ -124,6 +125,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "staff_report", audience: "staff", placeholders: ["recipient.name", "company.name", "report.name", "report.date", "report.url"],
     de: { subject: "Bericht bereit: {{report.name}} ({{report.date}})", body: "Guten Tag {{recipient.name}},\n\nder Bericht „{{report.name}}“ vom {{report.date}} liegt für Sie bereit. Die Zahlen stehen aus Sicherheitsgründen nicht in dieser Nachricht:\n\n{{report.url}}\n\n{{company.name}}" },
     en: { subject: "Report ready: {{report.name}} ({{report.date}})", body: "Hello {{recipient.name}},\n\nthe report “{{report.name}}” dated {{report.date}} is ready for you. For security reasons the figures are not part of this message:\n\n{{report.url}}\n\n{{company.name}}" },
+  },
+  {
+    key: "staff_system", audience: "staff", placeholders: ["recipient.name", "company.name", "alert.title", "alert.text", "system.url"],
+    de: { subject: "{{alert.title}}", body: "Guten Tag {{recipient.name}},\n\n{{alert.text}}\n\nSystemzustand: {{system.url}}\n\n{{company.name}}" },
+    en: { subject: "{{alert.title}}", body: "Hello {{recipient.name}},\n\n{{alert.text}}\n\nSystem status: {{system.url}}\n\n{{company.name}}" },
   },
   {
     key: "account_link", audience: "staff", placeholders: ["recipient.name", "company.name", "account.url"],

@@ -25,6 +25,7 @@ import { itsmPlugin } from "./modules/itsm/index.ts";
 import { knowledgePlugin } from "./modules/knowledge.ts";
 import { mobilePlugin } from "./modules/mobile/index.ts";
 import { model } from "./modules/model.ts";
+import { operationsPlugin } from "./modules/operations/index.ts";
 import { ordersPlugin } from "./modules/orders.ts";
 import { portalPlugin } from "./modules/portal.ts";
 import { labelsPlugin } from "./modules/labels.ts";
@@ -137,7 +138,8 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(importPlugin, { db, model });
   await app.register(communicationPlugin, { db, config, model });
   await app.register(portalPlugin, { db, config });
-  await app.register(documentsPlugin, { db, stores: new Stores(storageOf(config)), storage: storageOf(config) });
+  await app.register(documentsPlugin, { db, stores: new Stores(storageOf(config)), storage: storageOf(config), config });
+  await app.register(operationsPlugin, { db, config });
   await app.register(mobilePlugin, { db, config, model });
 
   if (config.webDist) {

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { isEmail } from "@nexora/domain";
-import type { StorageConfig } from "../../config.ts";
+import type { Config, StorageConfig } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
@@ -15,6 +15,7 @@ import { EXPORT } from "./export.ts";
 import { notifyDocs } from "./notify.ts";
 import { fileGenerated, markdownToPdf } from "./pdf.ts";
 import { anonymiseAccount, erasePerson, erasurePlan, type Subject } from "./person.ts";
+import { emailKey } from "./replay.ts";
 
 const optionalDay = { ...day, type: ["string", "null"] } as const, optionalInstant = { ...instant, type: ["string", "null"] } as const, optionalUuid = { ...uuid, type: ["string", "null"] } as const;
 const required = (n: number) => ({ type: "string", minLength: 1, maxLength: n }) as const;
@@ -66,7 +67,7 @@ async function patch(c: Client, table: string, id: string, values: Record<string
 }
 const subjectOf = (r: { contact_id: string | null; user_id: string | null; person_partner_id: string | null; email: string }): Subject => ({ contactId: r.contact_id, userId: r.user_id, partnerId: r.person_partner_id, email: r.email });
 
-export function privacyRoutes(app: FastifyInstance, { db, stores, storage }: { db: Database; stores: Stores; storage: StorageConfig }) {
+export function privacyRoutes(app: FastifyInstance, { db, stores, storage, config: base }: { db: Database; stores: Stores; storage: StorageConfig; config: Config }) {
   const config = { permission: "privacy.manage" }, tags = ["privacy"];
 
   app.get("/api/v1/privacy/overview", { config, schema: { tags, summary: "Offene Fristen und Lücken der Datenschutzzentrale" } }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => ({
@@ -250,7 +251,7 @@ export function privacyRoutes(app: FastifyInstance, { db, stores, storage }: { d
       ready(row);
       if ((req.body as { confirm: string }).confirm.trim() !== row.number) throw validationError([{ field: "confirm", code: "INVALID_VALUE" }]);
       const done = await erasePerson(p, c, subjectOf(row));
-      await c.query("UPDATE doc_request SET erasure = $2, erased_at = now(), erased_by_name = (SELECT display_name FROM app_user WHERE id = current_actor()) WHERE id = $1", [row.id, JSON.stringify(done.lines)]);
+      await c.query("UPDATE doc_request SET erasure = $2, erased_at = now(), email_key = $3, erased_by_name = (SELECT display_name FROM app_user WHERE id = current_actor()) WHERE id = $1", [row.id, JSON.stringify(done.lines), emailKey(row.email, p.tenantId, base)]);
       await note(c, p, "request_id", row.id, "erasure", `Löschung ausgeführt: ${done.lines.filter((l) => l.treatment !== "keep").length} Bereiche bearbeitet, ${done.lines.filter((l) => l.treatment === "keep").length} aufbewahrt`);
       return { result: done, id: row.id as string };
     });
@@ -277,7 +278,7 @@ export function privacyRoutes(app: FastifyInstance, { db, stores, storage }: { d
   });
   app.get("/api/v1/privacy/erasures", { config, schema: { tags, summary: "Löschliste nur mit Kennungen: nach dem Einspielen einer Datensicherung erneut anzuwenden", querystring: { type: "object", additionalProperties: false, properties: { since: day } } } }, async (req) =>
     db.asPrincipal(requirePrincipal(req), async (c) => ({
-      persons: (await c.query(`SELECT number, contact_id AS "contactId", user_id AS "userId", person_partner_id AS "partnerId", erased_at AS "erasedAt" FROM doc_request WHERE erased_at >= coalesce($1::date, '-infinity') ORDER BY erased_at`, [(req.query as { since?: string }).since ?? null])).rows,
+      persons: (await c.query(`SELECT number, contact_id AS "contactId", user_id AS "userId", person_partner_id AS "partnerId", erased_at AS "erasedAt" FROM erasure_list WHERE erased_at >= coalesce($1::date, '-infinity') ORDER BY erased_at`, [(req.query as { since?: string }).since ?? null])).rows,
       documents: (await c.query(`SELECT i.source, i.source_id AS "sourceId", i.number, i.finished_at AS "erasedAt" FROM doc_deletion_item i WHERE i.result = 'deleted' AND i.finished_at >= coalesce($1::date, '-infinity') ORDER BY i.finished_at`, [(req.query as { since?: string }).since ?? null])).rows,
     })));
 

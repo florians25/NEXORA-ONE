@@ -1972,7 +1972,7 @@
                   "permissions": {
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": 77,
+                    "maxItems": 78,
                     "uniqueItems": true,
                     "items": {
                       "enum": [
@@ -2052,7 +2052,8 @@
                         "controlling.read",
                         "controlling.write",
                         "controlling.rates",
-                        "controlling.people"
+                        "controlling.people",
+                        "system.read"
                       ]
                     }
                   },
@@ -2104,7 +2105,7 @@
                   "permissions": {
                     "type": "array",
                     "minItems": 0,
-                    "maxItems": 77,
+                    "maxItems": 78,
                     "uniqueItems": true,
                     "items": {
                       "enum": [
@@ -2184,7 +2185,8 @@
                         "controlling.read",
                         "controlling.write",
                         "controlling.rates",
-                        "controlling.people"
+                        "controlling.people",
+                        "system.read"
                       ]
                     }
                   }
@@ -2238,7 +2240,7 @@
                   "permissions": {
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": 77,
+                    "maxItems": 78,
                     "uniqueItems": true,
                     "items": {
                       "enum": [
@@ -2318,7 +2320,8 @@
                         "controlling.read",
                         "controlling.write",
                         "controlling.rates",
-                        "controlling.people"
+                        "controlling.people",
+                        "system.read"
                       ]
                     }
                   }
@@ -32390,6 +32393,7 @@
                 "customer_quote_reminder",
                 "customer_order",
                 "staff_report",
+                "staff_system",
                 "account_link",
                 "security_notice",
                 "invoice_sent",
@@ -32455,6 +32459,7 @@
                 "customer_quote_reminder",
                 "customer_order",
                 "staff_report",
+                "staff_system",
                 "account_link",
                 "security_notice",
                 "invoice_sent",
@@ -32547,6 +32552,7 @@
                 "customer_quote_reminder",
                 "customer_order",
                 "staff_report",
+                "staff_system",
                 "account_link",
                 "security_notice",
                 "invoice_sent",
@@ -32818,7 +32824,8 @@
                 "doc_privacy",
                 "visit",
                 "repair_update",
-                "inventory_due"
+                "inventory_due",
+                "system_alert"
               ]
             },
             "in": "query",
@@ -32953,7 +32960,8 @@
                 "doc_privacy",
                 "visit",
                 "repair_update",
-                "inventory_due"
+                "inventory_due",
+                "system_alert"
               ]
             },
             "in": "path",
@@ -36483,6 +36491,67 @@
         }
       }
     },
+    "/api/v1/privacy/replays": {
+      "get": {
+        "summary": "Personenlöschungen, die nach dem Einspielen einer Sicherung zu wiederholen sind",
+        "tags": [
+          "privacy"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/privacy/replays/{id}/preview": {
+      "get": {
+        "summary": "Was die Wiederholung löscht, anonymisiert oder aufbewahrt",
+        "tags": [
+          "privacy"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/privacy/replays/{id}/run": {
+      "post": {
+        "summary": "Löschung wie in der Vorschau wiederholen; nicht umkehrbar. Verlangt If-Match",
+        "tags": [
+          "privacy"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/documents/procedure": {
       "get": {
         "summary": "Abschnitte der Verfahrensdokumentation, die der Betrieb ausfüllt",
@@ -36548,6 +36617,128 @@
             "name": "id",
             "required": true
           }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/privacy/periods": {
+      "get": {
+        "summary": "Löschfristen für E-Mails, Hinweise und Aufgaben mit den letzten Läufen; ohne Frist wird nichts gelöscht",
+        "tags": [
+          "privacy"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/privacy/periods/preview": {
+      "get": {
+        "summary": "Wie viele Einträge eine Frist heute löschen würde",
+        "tags": [
+          "privacy"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mail_outbound",
+                "mail_inbound",
+                "notification",
+                "job"
+              ]
+            },
+            "in": "query",
+            "name": "area",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d{0,3}$"
+            },
+            "in": "query",
+            "name": "days",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/privacy/periods/{area}": {
+      "put": {
+        "summary": "Frist setzen oder ausschalten; eine Frist verlangt die Anzahl aus der Vorschau. Verlangt If-Match",
+        "tags": [
+          "privacy"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "days"
+                ],
+                "properties": {
+                  "days": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 3650
+                  },
+                  "previewed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "description": "Anzahl aus der Vorschau"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mail_outbound",
+                "mail_inbound",
+                "notification",
+                "job"
+              ]
+            },
+            "in": "path",
+            "name": "area",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/system": {
+      "get": {
+        "summary": "Systemzustand: Sicherung, zweiter Ort, Speicher, Aufgaben, Version und Störungen",
+        "tags": [
+          "system"
         ],
         "responses": {
           "200": {
