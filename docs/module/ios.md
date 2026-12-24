@@ -7,13 +7,13 @@ Native App für den Außendienst mit SwiftUI, ohne WebView und ohne fremde Bibli
 | Teil | Stand |
 | --- | --- |
 | Schnittstelle `modules/mobile` | gebaut und getestet |
-| Kern `apps/ios/Core` (Anmeldung, Speicher, Warteschlange, Konflikte, Timer, Zustand der Oberfläche) | unter Linux mit Swift 6.2 gebaut und getestet, auch gegen das laufende API |
-| Oberfläche `apps/ios/NexoraOne` | **nicht kompiliert.** Nur Syntax (`swiftc -parse`), Projektdatei und Texte geprüft |
-| Unit- und UI-Tests der App, Workflow `ios.yml` | geschrieben, **nie gelaufen** |
+| Kern `apps/ios/Core` (Anmeldung, Speicher, Warteschlange, Konflikte, Timer, Zustand der Oberfläche) | unter Linux (Swift 6.2) und macOS getestet, unter Linux auch gegen das laufende API |
+| Oberfläche `apps/ios/NexoraOne` | mit Xcode auf einem GitHub-Mac gebaut, läuft im iPhone-Simulator |
+| Unit- und UI-Tests der App, Workflow `ios.yml` | bestanden am 24.12.2026 ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51588677370)) |
 | Signatur, Gerät, TestFlight, App Store | nicht begonnen; braucht Mac und Apple-Entwicklerkonto |
 | Mitteilungen über Apple | gegen einen eigenen HTTP/2-Server getestet, **nicht mit Apple** |
 
-Beim ersten Bau in Xcode ist mit Korrekturen an der Oberfläche zu rechnen.
+Auf einem echten Gerät lief die App noch nicht.
 
 ## Umfang
 
@@ -75,7 +75,8 @@ Voraussetzung: Mac mit Xcode 16 oder neuer, für Geräte ein Apple-Entwicklerkon
 
 2. `apps/ios/NexoraOne.xcodeproj` öffnen, Schema `NexoraOne`, Simulator wählen, starten. Als Server genügt `http://localhost:3000` des Entwicklungsrechners.
 3. Tests: `swift test --package-path apps/ios/Core` und in Xcode ⌘U. Integrationstest nur gegen eine Wegwerf-Datenbank mit Beispieldaten: `NEXORA_TEST_URL=http://localhost:3000 swift test --package-path apps/ios/Core`.
-4. Ohne Mac: `python3 apps/ios/scripts/check.py` prüft Projektdatei, Ressourcen und Texte.
+4. Ohne eigenen Mac: Ablauf „iOS“ in GitHub Actions von Hand starten. Er baut die App, startet den Server mit Beispieldaten, spielt den Einsatz durch und legt Bildschirmfotos als Datei „bilder“ ab (verkleinert auch im Protokoll). Nur Beispieldaten verwenden: Bei öffentlichem Repository sind sie öffentlich.
+5. Schnellprüfung ohne Mac: `python3 apps/ios/scripts/check.py` prüft Projektdatei, Ressourcen und Texte.
 
 **Mitteilungen:** Im Entwicklerkonto Push für die Bundle-ID einschalten und einen APNs-Schlüssel (`.p8`) erzeugen. Auf dem Server `APNS_KEY_FILE` (bei Docker `APNS_KEY` mit der Ausgabe von `base64 -w0 schluessel.p8` in `infra/.env`), `APNS_KEY_ID`, `APNS_TEAM_ID` und `APNS_TOPIC` (die Bundle-ID) setzen; in Docker die Schlüsseldatei über `infra/compose.override.yaml` einbinden. Ohne diese Angaben meldet die App, dass der Versand nicht eingerichtet ist.
 
@@ -93,13 +94,14 @@ Voraussetzung: Mac mit Xcode 16 oder neuer, für Geräte ein Apple-Entwicklerkon
 | --- | --- |
 | `apps/api/test/mobile.test.ts` | 13 Tests: Wiederholung und Gleichzeitigkeit, Konflikte, Rechte, Mandanten, Einsatz bis zur Unterschrift, Offline-Zeiten, Fotos, Mitteilungen mit Prüfung der Signatur |
 | `apps/ios/Core` unter Linux, Swift 6.2 | 40 Tests in 7 Gruppen, davon 4 gegen das laufende API mit Beispieldaten: ein Einsatz ohne Netz, bei dem jede Antwort einmal verloren geht, Konflikt zweier Geräte, gleichzeitige Erneuerung, Abrufe |
-| Oberfläche | Syntaxprüfung; zusätzlich Typprüfung gegen einen selbst geschriebenen Nachbau der benutzten Apple-Schnittstellen. Der Nachbau ist nicht das SDK und liegt nicht im Repository |
+| Oberfläche im Simulator | `JourneyUITests`: ein Einsatz gegen den echten Server mit Beispieldaten, von der Anmeldung über Timer, Checkliste und Abschluss bis zu Unterschrift und Abmeldung; dazu Anmeldeseite mit Apples Prüfung der Bedienungshilfen und 5 Tests der Plattform (Schlüsselbund, Fotos, Unterschrift) |
 | `scripts/check.py` | Projektdatei, Verweise, Schema, plist, Symbol, Begründungen, 376 Texte in beiden Sprachen |
 | Projektdatei | zusätzlich mit der Bibliothek `xcodeproj` geöffnet: drei Ziele, Paket und Konfigurationen aufgelöst |
 
 ## Offen
 
-- Bau in Xcode, Tests auf Simulator und Gerät, Dynamic Type und VoiceOver am Gerät
+- Test auf einem Gerät, VoiceOver; Dynamic Type nur auf der Anmeldeseite geprüft, auf „Mein Tag“ meldet Apples Prüfung eine Schrift, die sich nicht anpasst
+- Im Simulator nicht durchgespielt: Materialbuchung bis zum Ende, Fotos, Scannen, Konflikte, Schnellerfassung, iPad, dunkle Darstellung
 - Mitteilungen mit Apple; keine Mitteilungen über Termine, weil der Server dazu keine erzeugt
 - Übertragung nur bei geöffneter App; kein Hintergrundabgleich, keine Widgets
 - Kein Versand des Leistungsnachweises per E-Mail aus der App; nur Teilen als PDF

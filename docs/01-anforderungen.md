@@ -27,7 +27,7 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | X-02 | Assets | Seriennummern bis zum Kundengerät, IT-Inventar der Kunden mit Lebenszyklus, Übergabe und Inventur ✅; eigene Betriebsmittel offen (13.2) | S | 4/5 | 🟡 |
 | P-01 | Connect | Kundenportal mit eigenem Rollenmodell (17) | M | 2 | ✅ |
 | F-01 | Field | Serviceaufträge, Disposition, Zeiten, Material, Leistungsnachweis, Terminbenachrichtigung ✅; Fotos im Nachweis offen (8) | M | 3 | 🟡 |
-| F-02 | Field | Native iOS-App: Kern und Server getestet, Oberfläche nie in Xcode gebaut (9) | M | 3 | 🟡 |
+| F-02 | Field | Native iOS-App: Kern und Server getestet, Oberfläche im Simulator geprüft, nicht auf Geräten (9) | M | 3 | 🟡 |
 | R-01 | Maintenance | Reparatur, RMA, Wartung nach Kalender und Zähler ✅; zustandsbasierte Wartung und Offline-Erfassung offen (13.3) | S | 3–5 | 🟡 |
 | J-01 | Projekte | Plan, Meilensteine, Budget, Abnahme, Abrechnung (10) | S | 5 | ✅ |
 | E-01 | ERP | Artikel, Angebot, Auftrag, Lieferung, Belegfluss (11) | M | 4 | ✅ |

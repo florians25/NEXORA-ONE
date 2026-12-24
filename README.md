@@ -97,4 +97,4 @@ Der erste `npm run build` übersetzt auch OpenUI5 und dauert über eine Minute; 
 | `infra` | Docker Compose, TLS-Proxy, Datenbankrollen, Backup und Restore |
 | `docs` | Anforderungen, Architektur, Compliance, Betrieb, Module |
 
-`apps/ios` enthält die App für den Außendienst; ihre Oberfläche ist noch nie in Xcode gebaut worden (siehe [docs/module/ios.md](docs/module/ios.md)). Betrieb: [docs/12-betrieb.md](docs/12-betrieb.md).
+`apps/ios` enthält die App für den Außendienst; sie läuft im Simulator, noch nicht auf einem Gerät (siehe [docs/module/ios.md](docs/module/ios.md)). Betrieb: [docs/12-betrieb.md](docs/12-betrieb.md).

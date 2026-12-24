@@ -29,7 +29,7 @@ Nur Offenes, Reihenfolge = Priorität. Belege und Größen stehen im [Abgleich m
 
 ## Nur mit Hilfe von außen
 
-- Bau und Test der App: macOS, Xcode, Apple-Entwicklerkonto (F-02)
+- App auf echten Geräten und TestFlight: Apple-Entwicklerkonto (F-02)
 - Freigabe durch Steuerberatung, Rechtsprüfung für Verbraucher, Datenschutz und Arbeitsrecht
 - Probeimport bei DATEV und einer Bank, echtes Entra-Verzeichnis, echtes Überwachungssystem
 - Externer Sicherheitstest, manuelle Prüfung mit Vorleseprogramm, Fachabnahme

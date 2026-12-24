@@ -3,7 +3,7 @@
 ```mermaid
 flowchart LR
   B[Browser<br/>Anwendung und Portal<br/>OpenUI5] -->|HTTPS| P[Caddy<br/>TLS]
-  I[iOS-App<br/>Oberfläche ungebaut] -.->|OAuth mit PKCE| P
+  I[iOS-App<br/>nur im Simulator] -.->|OAuth mit PKCE| P
   P --> A[API · Fastify<br/>OData V4 + REST<br/>Oberflächen, Hintergrundaufträge]
   A -->|Rolle nexora_app<br/>Row Level Security| D[(PostgreSQL 17)]
   M[Migration und<br/>Betreiber-Konsole] -->|Rolle nexora_owner| D

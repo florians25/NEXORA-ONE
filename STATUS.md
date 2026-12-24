@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App mit Xcode übersetzt, noch nicht auf einem Gerät · noch kein Produktiveinsatz
+Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App läuft im Simulator, noch nicht auf einem Gerät · noch kein Produktiveinsatz
 
 ## Fertig und geprüft
 
@@ -59,7 +59,7 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 - S3-Speicher und ClamAV im Dauerbetrieb; zweiter Sicherungsort, Webhook und Totmannschalter bei einem echten Anbieter
 - Passwortwechsel, Firmendaten und Klickweg der Firmenanmeldung **im Browser** (serverseitig getestet)
 - Safari, Firefox, Screenreader, Lastverhalten
-- iOS-App: Kern unter Linux und macOS getestet, Oberfläche mit Xcode auf einem GitHub-Mac übersetzt; Durchlauf eines Einsatzes im Simulator **noch nicht bestanden**, nicht signiert, auf keinem Gerät; Mitteilungen nicht mit Apple ([Einzelheiten](docs/module/ios.md))
+- iOS-App: Kern unter Linux und macOS getestet, Oberfläche mit Xcode gebaut und ein Einsatz im iPhone-Simulator durchgespielt; nicht signiert, auf keinem Gerät; Mitteilungen nicht mit Apple ([Einzelheiten](docs/module/ios.md))
 
 ## Offen
 
