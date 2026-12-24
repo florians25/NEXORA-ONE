@@ -23,6 +23,7 @@ Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Dokumente und Datenschutz:** Ablage mit Fassungen und Prüfsummen, Aufbewahrung, Löschläufe, Prüfexport, Auskunft und Löschung zu Personen → [Modul](docs/module/dokumente.md)
 - **Controlling:** Kennzahlen mit Rückweg zum Beleg, Planung, Cashflow-Vorschau, wiederkehrender Umsatz, Berichte mit Zeitplan → [Modul](docs/module/controlling.md)
 - **Abläufe, eigene Felder, KI-Hilfe:** Regeln mit Bedingungen, Genehmigungsketten, Webhooks, zusätzliche Felder, Nummernkreise, Textbausteine; KI nur nach Einwilligung und ohne automatische Freigaben → [Modul](docs/module/ablaeufe.md)
+- **Suche über alle Bereiche** (Strg+K) nach eigenem Recht und **Zusammenführen doppelter Geschäftspartner** mit Vorschau; Festgeschriebenes bleibt unverändert → [Modul](docs/module/suche-und-zusammenfuehren.md)
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
 - **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
 
@@ -57,7 +58,7 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 
 ## Offen
 
-- **In Arbeit:** IT-Inventar der Kunden, Verknüpfungen zwischen Finanzen, Lager und Abläufen, Suche über alle Bereiche, Zusammenführen von Geschäftspartnern
+- **In Arbeit:** IT-Inventar der Kunden, Verknüpfungen zwischen Finanzen, Lager und Abläufen
 - **Danach:** [Backlog](docs/10-backlog.md), Lücken gegenüber den Anforderungen im [Abgleich](docs/13-abgleich-masterprompt.md)
 - **Lücken je Modul:** im Abschnitt „Offen“ oder „Was fehlt“ der jeweiligen Moduldokumentation
 
