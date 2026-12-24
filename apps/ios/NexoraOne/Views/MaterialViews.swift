@@ -106,17 +106,9 @@ struct MaterialView: View {
     private func scanned(_ code: ScannedCode) async {
         if case .number(let number) = code, choice?.tracking == .serial { addSerial(number); return }
         do {
-            let text: String
-            switch code {
-            case .number(let value), .serial(let value), .asset(let value): text = value
-            }
-            guard let hit = try await model.api.find(code: text).first(where: { $0.type == .serial || $0.type == .product }) else { model.notice = .key("scan.unknown"); return }
-            if hit.type == .serial, choice != nil { addSerial(hit.number); return }
-            // Der Treffer nennt den Artikel; Einheit und Art der Verfolgung stehen am Artikel selbst
-            let products = try await model.api.searchProducts(hit.type == .product ? hit.number : hit.name)
-            guard let product = products.first(where: { hit.type == .product ? $0.id == hit.id : $0.name == hit.name }) else { model.notice = .key("scan.unknown"); return }
-            select(Choice(productId: product.id, name: product.name, unit: product.unit, tracking: product.tracking))
-            if hit.type == .serial { addSerial(hit.number) }
+            guard let hit = try await model.api.material(code) else { model.notice = .key("scan.unknown"); return }
+            if choice == nil || hit.serial == nil { select(Choice(productId: hit.product.id, name: hit.product.name, unit: hit.product.unit, tracking: hit.product.tracking)) }
+            if let serial = hit.serial { addSerial(serial) }
         } catch { model.notice = Notice(error) }
     }
     private func addSerial(_ number: String) {

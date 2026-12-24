@@ -1,0 +1,154 @@
+import NexoraCore
+import PDFKit
+import SwiftUI
+import UIKit
+
+/// PDF vom Server zum Lesen, Teilen und Drucken
+struct DocumentView: View {
+    let title: String
+    let load: @MainActor () async throws -> Data
+
+    var body: some View {
+        RemoteView(load: load) { pdf, _ in
+            PDFPage(data: pdf).accessibilityLabel(title)
+                .toolbar { ToolbarItem(placement: .primaryAction) { ShareLink(item: PDFFile(name: title, data: pdf), preview: SharePreview(title)) } }
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Lädt beim Erscheinen und auf Zug nach unten. Bei einem Fehler bleibt der letzte Stand sichtbar.
+struct RemoteView<Value: Sendable, Content: View>: View {
+    @Environment(AppModel.self) private var model
+    @State private var value: Value?
+    @State private var failure: String?
+    let load: @MainActor () async throws -> Value
+    @ViewBuilder let content: (Value, _ reload: @escaping @MainActor () async -> Void) -> Content
+
+    var body: some View {
+        ZStack {
+            if let value { content(value, reload) }
+            else if let failure {
+                ContentUnavailableView { Label(L("state.notLoaded"), systemImage: "wifi.exclamationmark") } description: { Text(failure) } actions: { Button(L("action.retry")) { Task { await reload() } }.buttonStyle(.bordered) }
+            } else { ProgressView().accessibilityLabel(L("state.loading")).frame(maxWidth: .infinity, maxHeight: .infinity) }
+        }
+        .task { await reload() }
+        .refreshable { await reload() }
+    }
+    private func reload() async {
+        do {
+            value = try await load()
+            failure = nil
+        } catch is CancellationError {
+            return
+        } catch {
+            failure = Notice(error).text
+            if value != nil { model.notice = Notice(error) }
+        }
+    }
+}
+
+struct PDFPage: UIViewRepresentable {
+    let data: Data
+    final class Coordinator { var shown: Data? }
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.autoScales = true
+        return view
+    }
+    func updateUIView(_ view: PDFView, context: Context) {
+        guard context.coordinator.shown != data else { return }
+        context.coordinator.shown = data
+        view.document = PDFDocument(data: data)
+    }
+}
+
+struct PDFFile: Transferable {
+    let name: String
+    let data: Data
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation<PDFFile>(exportedContentType: .pdf) { file in file.data }.suggestedFileName { file in "\(file.name).pdf" }
+    }
+}
+
+struct Signature: Equatable {
+    var strokes: [[CGPoint]] = []
+    var size = CGSize.zero
+    var isSet: Bool { !strokes.isEmpty }
+    var png: Data? { strokes.isEmpty ? nil : SignatureImage.png(strokes, size: size) }
+}
+
+struct SignatureSection: View {
+    @Binding var signature: Signature
+    let hint: String
+    var body: some View {
+        Section {
+            SignaturePad(strokes: $signature.strokes, size: $signature.size).frame(height: 180)
+            if !signature.strokes.isEmpty { Button(L("report.clear")) { signature.strokes = [] } }
+        } header: { Text(L("report.signature")) } footer: { Text(hint) }
+    }
+}
+
+private struct SignaturePad: View {
+    @Binding var strokes: [[CGPoint]]
+    @Binding var size: CGSize
+    @State private var isDrawing = false
+
+    var body: some View {
+        GeometryReader { geometry in
+            Canvas { context, _ in context.stroke(SignatureImage.path(strokes), with: .color(.black), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)) }
+                .background(Color.white)
+                .overlay(alignment: .bottom) { Rectangle().fill(Color.gray.opacity(0.5)).frame(height: 1).padding(24).allowsHitTesting(false) }
+                .contentShape(Rectangle())
+                .highPriorityGesture(drawing)
+                .onAppear { size = geometry.size }
+                .onChange(of: geometry.size) { _, new in
+                    size = new
+                    strokes = []
+                }
+        }
+        .accessibilityElement()
+        .accessibilityIdentifier("signature")
+        .accessibilityLabel(L("report.signature"))
+        .accessibilityAddTraits(.allowsDirectInteraction)
+    }
+    private var drawing: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                if !isDrawing { strokes.append([]); isDrawing = true }
+                if !strokes.isEmpty { strokes[strokes.count - 1].append(value.location) }
+            }
+            .onEnded { _ in isDrawing = false }
+    }
+}
+
+private enum SignatureImage {
+    static func path(_ strokes: [[CGPoint]]) -> Path {
+        var path = Path()
+        for stroke in strokes {
+            guard let first = stroke.first else { continue }
+            path.move(to: first)
+            if stroke.count == 1 { path.addLine(to: CGPoint(x: first.x + 0.5, y: first.y)) }
+            for point in stroke.dropFirst() { path.addLine(to: point) }
+        }
+        return path
+    }
+    static func png(_ strokes: [[CGPoint]], size: CGSize) -> Data? {
+        guard size.width >= 1, size.height >= 1 else { return nil }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: format).pngData { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            UIColor.black.setStroke()
+            let line = UIBezierPath(cgPath: path(strokes).cgPath)
+            line.lineWidth = 2.5
+            line.lineCapStyle = .round
+            line.lineJoinStyle = .round
+            line.stroke()
+        }
+    }
+}

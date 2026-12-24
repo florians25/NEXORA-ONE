@@ -1,18 +1,25 @@
 import NexoraCore
 import SwiftUI
 
-enum Route: Hashable { case order(ObjectID), ticket(ObjectID) }
+enum Route: Hashable {
+    case order(ObjectID), ticket(ObjectID), repair(ObjectID), device(ObjectID), serial(ObjectID), product(ObjectID), count(ObjectID), stockCount(ObjectID)
+    /// Mit Lagerort: Vorschlag für eine neue Zählung
+    case stockCounts(ObjectID?)
+    case repairs, batch, counts, stock
+}
 
 struct RootView: View {
-    enum Tab: Hashable { case today, orders, tickets, more }
+    enum Tab: Hashable { case today, orders, scan, tickets, more }
     @Environment(AppModel.self) private var model
     @State private var tab = Tab.today
     @State private var ticketPath: [Route] = []
+    @State private var scanPath: [Route] = []
 
     var body: some View {
         TabView(selection: $tab) {
             Stack { TodayView() }.tabItem { Label(L("tab.today"), systemImage: "sun.max") }.tag(Tab.today)
             Stack { AppointmentsView() }.tabItem { Label(L("tab.orders"), systemImage: "calendar") }.tag(Tab.orders)
+            NavigationStack(path: $scanPath) { ScanHubView(path: $scanPath).destinations().noticeBanner() }.tabItem { Label(L("tab.scan"), systemImage: "qrcode.viewfinder") }.tag(Tab.scan)
             NavigationStack(path: $ticketPath) { TicketsView().destinations().noticeBanner() }.tabItem { Label(L("tab.tickets"), systemImage: "tray.full") }.tag(Tab.tickets)
             Stack { MoreView() }.tabItem { Label(L("tab.more"), systemImage: "ellipsis.circle") }.badge(model.state.decisions.count).tag(Tab.more)
         }
@@ -31,12 +38,26 @@ private struct Stack<Content: View>: View {
 }
 
 extension View {
-    fileprivate func destinations() -> some View {
-        navigationDestination(for: Route.self) { route in
-            switch route {
-            case .order(let id): OrderView(id: id)
-            case .ticket(let id): TicketView(id: id)
-            }
+    fileprivate func destinations() -> some View { navigationDestination(for: Route.self) { RouteView(route: $0) } }
+}
+
+struct RouteView: View {
+    let route: Route
+    var body: some View {
+        switch route {
+        case .order(let id): OrderView(id: id)
+        case .ticket(let id): TicketView(id: id)
+        case .repair(let id): RepairView(id: id)
+        case .device(let id): DeviceView(id: id)
+        case .serial(let id): SerialView(id: id)
+        case .product(let id): ProductView(id: id)
+        case .count(let id): CountView(id: id)
+        case .stockCount(let id): StockCountView(id: id)
+        case .stockCounts(let location): StockCountsView(location: location)
+        case .repairs: RepairsView()
+        case .batch: BatchView()
+        case .counts: CountsView()
+        case .stock: StockView()
         }
     }
 }

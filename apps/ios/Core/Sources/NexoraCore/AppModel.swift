@@ -171,6 +171,15 @@ public final class AppModel {
         return false
     }
 
+    /// Schritt, der eine Verbindung braucht. false und eine Meldung, wenn er scheitert.
+    public func attempt(_ work: @MainActor () async throws -> Void) async -> Bool {
+        do {
+            try await work()
+            notice = nil
+            return true
+        } catch is CancellationError { return false } catch { notice = Notice(error); return false }
+    }
+
     public func addPhoto(_ object: Photo.Object, id: ObjectID, title: String, jpeg: Data) async -> Bool {
         guard let engine else { return false }
         do {
@@ -210,6 +219,13 @@ public final class AppModel {
             await session.save(drafts: copy)
         }
     }
+    /// Zählt für die Inventur; Scans ohne Verbindung liegen bei den Entwürfen und überstehen einen Neustart.
+    public func countModel(_ id: ObjectID) -> CountModel {
+        let key = CountModel.draftKey(id)
+        return CountModel(id: id, api: api, saved: draft(key)) { [weak self] in self?.setDraft(key, $0) }
+    }
+    /// Inventur-Scans, die der Server noch nicht hat oder über die noch zu entscheiden ist
+    public var waitingScans: Int { drafts.filter { $0.key.hasPrefix(CountModel.draftKey("")) }.reduce(0) { $0 + CountModel.waiting(in: $1.value) } }
     /// Sofort sichern, bevor die App in den Hintergrund geht
     public func flushDrafts() async {
         draftSaver?.cancel()

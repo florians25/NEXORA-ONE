@@ -32,7 +32,10 @@ struct MoreView: View {
         .confirmationDialog(L("signOut.title"), isPresented: $asksForSignOut, titleVisibility: .visible) {
             Button(L("signOut.action"), role: .destructive) { Task { await model.signOut() } }
             Button(L("action.cancel"), role: .cancel) {}
-        } message: { Text(model.state.open.isEmpty ? L("signOut.text") : L("signOut.pending", model.state.open.count)) }
+        } message: {
+            let waiting = model.state.open.count + model.waitingScans
+            Text(waiting == 0 ? L("signOut.text") : L("signOut.pending", waiting))
+        }
     }
 }
 

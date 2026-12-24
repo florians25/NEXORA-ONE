@@ -153,6 +153,12 @@ public enum Quantity {
         return text
     }
 
+    /// Geldbetrag mit höchstens zwei Nachkommastellen
+    public static func amount(_ input: String) -> String? {
+        guard let text = normalized(input), (text.split(separator: ".").dropFirst().first?.count ?? 0) <= 2 else { return nil }
+        return text
+    }
+
     public static func decimal(_ text: String) -> Decimal? { Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) }
 
     /// Anzeige ohne überflüssige Nullen im Zahlenformat der Sprache.

@@ -41,7 +41,7 @@ private actor Unreliable: HTTPTransport {
 }
 
 @Suite(.serialized, .enabled(if: testURL != nil)) struct IntegrationTests {
-    private func signIn(_ email: String = "technik@nordlicht.example") async throws -> (Session, SyncEngine, Unreliable, MemoryCredentials) {
+    fileprivate func signIn(_ email: String = "technik@nordlicht.example") async throws -> (Session, SyncEngine, Unreliable, MemoryCredentials) {
         let http = Unreliable(), store = MemoryCredentials(), address = try ServerAddress(testURL!, allowsLocalHTTP: true)
         let session = try Session(transport: http, credentials: store, store: LocalStore(root: temporaryFolder()), language: "de")
         try await session.check(address)
@@ -170,5 +170,140 @@ private actor Unreliable: HTTPTransport {
         #expect(await engine.current().open.map(\.status) == [])
         let shown = await engine.current().workspace?.ticket(ticket)
         #expect(shown?.messages.map(\.body) == ["interne Notiz"])
+    }
+}
+
+/// Werkstatt, Inventur und Lager gegen den echten Server
+extension IntegrationTests {
+    private static let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")!
+
+    @Test func repairFromIntakeToHandover() async throws {
+        let (session, engine, _, _) = try await signIn(), api = session.api, user = try #require(await engine.current().workspace?.snapshot.user.id)
+        let partner = try #require(try await api.searchPartners("Lindental").first)
+        var form = RepairForm()
+        (form.deviceName, form.symptom, form.serialNumber, form.budgetLimit) = ("Testnotebook", "Lüfter laut", "IT-\(UUID().uuidString.prefix(8))", "250")
+        // Unvollständige Annahme lehnt der Server mit genannten Feldern ab
+        await #expect(throws: ServerError.self) { try await api.createRepair(partner: partner.id, asset: nil, ticket: nil, assignee: user, form: form, receive: true) }
+        (form.condition, form.accessories, form.backupDuty, form.accessDuty) = ("gut", "Netzteil", "customer", "not_needed")
+        #expect(form.missingForReceipt.isEmpty)
+        let id = try await api.createRepair(partner: partner.id, asset: nil, ticket: nil, assignee: user, form: form, receive: true)
+        var r = try await api.repair(id)
+        #expect(r.status == "received" && r.nextStep == Repair.Step(to: "diagnosis", issues: []))
+        #expect(try await api.resolve(.number(form.serialNumber), permissions: ["repair.read"]).map(\.id) == [id])
+        #expect(try await api.repairBoard(mine: true).value.flatMap(\.items).contains { $0.id == id })
+        #expect(try await api.repairPaper(id, "intake").starts(with: Data("%PDF".utf8)))
+
+        try await api.setStatus(of: r, to: "diagnosis")
+        await #expect(throws: ServerError.self) { try await api.setStatus(of: r, to: "diagnosis") } // veralteter Stand
+        r = try await api.repair(id)
+        #expect(r.nextStep?.issues == ["diagnosis"])
+        form = RepairForm(r)
+        (form.diagnosis, form.storagePlace) = ("Lager ausgeschlagen", "Regal B2")
+        try await api.updateRepair(r, form)
+        try await api.addLabor(to: id, kind: r.laborKind, minutes: 20, description: "Fehlersuche")
+        try await api.addCheck(to: r, title: "Temperatur", phase: "diagnosis", unit: "°C", min: "20", max: "70,5")
+        r = try await api.repair(id)
+        try await api.record(try #require(r.checks.first), result: nil, measured: "65,2", note: "")
+        r = try await api.repair(id)
+        #expect(r.checks.first?.result == "passed" && r.labor.first?.minutes == 20 && r.nextStep?.issues == [])
+        try await api.setStatus(of: r, to: "in_repair")
+
+        // Teil planen, aus dem Lager entnehmen; die Wiederholung bucht nicht doppelt
+        let product = try #require(try await api.searchProducts("Wärmeleitpaste").first)
+        try await api.planPart(for: id, product: product.id, quantity: "1")
+        r = try await api.repair(id)
+        let part = try #require(r.parts.first), source = try #require(try await api.sources(of: part.id).first), operation = UUID()
+        for _ in 0..<2 { try await api.issue(part, operation: operation, quantity: "1", location: source.locationId, serials: source.serial.map { [$0] } ?? [], batch: source.batch) }
+        try await api.upload(photo: Data([0xff, 0xd8, 0xff, 0xe0, 0, 16]) + Data("JFIF\0".utf8) + Data(UUID().uuidString.utf8) + Data([0xff, 0xd9]), title: "Lüfter/alt", to: r, visible: false)
+        r = try await api.repair(id)
+        #expect(r.parts.first?.open == 0 && r.files.first?.fileName == "Lüfteralt.jpg" && r.files.first?.phase == "work")
+        form = RepairForm(r)
+        form.workSummary = "Lüfter getauscht"
+        try await api.updateRepair(r, form)
+        try await api.setStatus(of: try await api.repair(id), to: "quality")
+        r = try await api.repair(id)
+        #expect(r.nextStep?.issues == ["REPAIR_QUALITY_MISSING"])
+        try await api.addCheck(to: r, title: "Dauerlauf", phase: "quality")
+        try await api.record(try #require(try await api.repair(id).checks.first { $0.phase == "quality" }), result: "passed", measured: "", note: "30 Minuten")
+        try await api.setStatus(of: try await api.repair(id), to: "ready")
+        r = try await api.repair(id)
+        #expect(r.isSettled && r.nextStep?.to == "handed_over")
+        try await api.handOver(r, way: "pickup", name: "Mara Lindental", accessories: "Netzteil", tracking: "", note: "", signature: Self.png, at: Date())
+        r = try await api.repair(id)
+        #expect(r.status == "handed_over" && r.handover?.signed == true && r.open.oldParts >= 0)
+        #expect(try await api.repairPaper(id, "report").starts(with: Data("%PDF".utf8)))
+    }
+
+    @MainActor @Test func inventoryAtTheCustomer() async throws {
+        let (session, engine, _, _) = try await signIn(), api = session.api
+        let partner = try #require(try await api.searchPartners("Kanzlei").first), sites = try await api.sites(ofPartner: partner.id)
+        for old in try await api.inventoryCounts() where old.status == "open" { try await api.cancel(try await api.inventoryCount(old.id), note: "Testlauf") }
+        let id = try await api.startInventory(partner: partner.id, site: nil, note: "Integrationstest")
+        #expect(try await api.inventoryCounts().first { $0.id == id }?.status == "open")
+        let model = CountModel(id: id, api: api, saved: "") { _ in }
+        try await model.load()
+        let known = try #require(model.count?.items.first { $0.serial == "NVPL-40112" }), total = try #require(model.count?.items.count)
+        let room = "Archiv \(UUID().uuidString.prefix(4))"
+        (model.siteId, model.room) = (sites.first?.id, room)
+        await model.scan("nvpl-40112")
+        await model.scan("https://nexora.example/#/assets/\(known.ciId!)")
+        await model.scan("KT3-NEU")
+        #expect(model.lines.map(\.outcome) == [.unknown, .repeated, .misplaced] && model.count?.counted == 1)
+        try await model.addDevice(name: "Beamer", type: "other", serial: "KT3-NEU", note: "", for: model.unclear.first)
+        #expect(model.unclear.isEmpty && model.count?.items.count == total + 1)
+        try await model.markRestMissing()
+        let missing = try #require(model.count?.items.first { $0.result == "missing" })
+        try await model.set(missing, "found", note: "im Schrank")
+        #expect(model.count?.counted == total + 1)
+        try await model.close(applying: [known.id])
+        #expect(model.count?.isOpen == false)
+        #expect(try await api.inventoryPDF(id).starts(with: Data("%PDF".utf8)))
+
+        // Gerätekarte: übernommener Raum, Rücknahme und Ausgabe mit Protokoll
+        var device = try await api.device(known.ciId!)
+        #expect(device.master.room == room && device.master.partner?.id == partner.id && !device.record.specKeys.isEmpty)
+        let person = try #require(try await api.contacts(ofPartner: partner.id).first { $0.lastName == "Demir" })
+        if device.record.contactId != nil {
+            _ = try await api.handOver(device, issue: false, contact: device.record.contactId!, signedName: person.name, condition: "gut", accessories: "", note: "", signature: Self.png, at: Date())
+            device = try await api.device(device.id)
+        }
+        let paper = try await api.handOver(device, issue: true, contact: person.id, signedName: person.name, condition: "gut", accessories: "Netzteil", note: "", signature: Self.png, at: Date())
+        #expect(try await api.protocolPDF(paper.id).starts(with: Data("%PDF".utf8)))
+        device = try await api.device(device.id)
+        #expect(device.record.contactId == person.id && device.master.contact?.lastName == "Demir" && device.record.holders.first?.until == nil)
+        try await api.setStatus(of: device, to: "lost", reason: "Test", carrier: nil, proof: "")
+        device = try await api.device(device.id)
+        #expect(!device.record.present && device.record.lifecycle.first?.to == "lost")
+        try await api.setStatus(of: device, to: "active", reason: "wieder da", carrier: nil, proof: "")
+        _ = try await (api.repairs(ofDevice: device.id), api.devices(ofPartner: partner.id))
+        _ = engine
+    }
+
+    @MainActor @Test func countAndTransferStock() async throws {
+        let (session, engine, _, _) = try await signIn(), api = session.api, locations = try #require(await engine.current().workspace?.snapshot.locations)
+        let van = try #require(locations.first { $0.own }), other = try #require(locations.first { $0.kind == "warehouse" && !$0.own })
+        let line = try #require(await engine.current().workspace?.snapshot.stock.first { $0.tracking == .none })
+        var product = try await api.stockProduct(line.productId)
+        let from = try #require(product.balances.first { $0.locationId == van.id && $0.state == "available" }), operation = UUID()
+        for _ in 0..<2 { try await api.transfer(product: product.id, operation: operation, from: from, to: other.id, quantity: "1", serials: [], reason: "Test") }
+        product = try await api.stockProduct(line.productId)
+        #expect(Quantity.decimal(product.balances.first { $0.locationId == van.id && $0.state == "available" }?.quantity ?? "0") == Quantity.decimal(from.quantity)! - 1)
+
+        let model = StockCountModel(id: try await api.startStockCount(location: van.id, blind: true), api: api)
+        try await model.load()
+        #expect(model.count?.items.allSatisfy { $0.expected == nil } == true)
+        await model.scan(product.number)
+        await model.scan(product.number)
+        let item = try #require(model.count?.items.first { $0.productId == product.id })
+        #expect(Quantity.decimal(item.counted ?? "") == 2 && item.expected != nil)
+        await model.scan("AX3-70012")
+        #expect([.extra, .counted].contains(model.lines.first?.outcome))
+        for row in model.count?.items ?? [] where row.counted == nil || row.differs { try await model.set(row, row.counted ?? "0", reason: "Zähltest") }
+        for row in model.count?.items ?? [] where row.differs { try await model.set(row, row.counted, reason: "Zähltest") }
+        #expect(model.count?.needsReason == 0)
+        try await api.cancel(try #require(model.count))
+        #expect(try await api.stockCounts().contains { $0.id == model.id && $0.status == "cancelled" })
+        let serial = try #require(try await api.find(code: "AX3-70012").first)
+        #expect(try await api.serial(serial.id).number == "AX3-70012")
     }
 }

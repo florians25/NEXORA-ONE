@@ -94,6 +94,16 @@ wanted |= {f"ticket.{kind}.{s}" for kind in ("status", "action") for s in "new a
 wanted |= {f"priority.{n}" for n in range(1, 5)} | {f"capture.{k}" for k in "ticket order partner asset".split()} | {f"field.{f}" for f in "State Result Status WorkSummary InternalNote".split()}
 wanted |= {f"wait.{w}" for w in "customer supplier appointment".split()} | {f"asset.type.{a}" for a in "workstation server network printer mobile other".split()} | {f"order.type.{o}" for o in "onsite remote installation maintenance project".split()}
 wanted |= {"material.kind.return", "material.kind.loss"}
+# Werkstatt, Inventur und Lager: Werte kommen vom Server, deshalb hier je Liste vollständig
+shop = {
+    "repair.status": "registered received diagnosis waiting_approval parts in_repair external quality ready handed_over closed cancelled", "repair.step": "received diagnosis waiting_approval parts in_repair external quality ready handed_over closed cancelled",
+    "repair.issue": "symptom condition accessories serialNumber backupDuty accessDuty diagnosis workSummary note " + " ".join(sorted(set(re.findall(r'"(REPAIR_\w+)"', (ROOT.parent.parent / "packages/domain/src/repair.ts").read_text().split("export function checkRepairChange")[1].split("export function repairProgress")[0])))),
+    "repair.outcome": "no_fault not_repairable declined", "repair.backup": "customer provider not_needed", "repair.access": "not_needed customer_present on_request vault", "repair.kind": "diagnosis repair quality", "repair.phase": "diagnosis quality",
+    "repair.filePhase": "intake work handover", "check": "passed failed not_applicable open", "handover.way": "pickup delivery shipping disposed", "device.status": "planned stock active in_repair lost retired disposed",
+    "device.carrier": "erased destroyed retained none", "device.spec": "os cpu ram storage hostname ip mac firmware phone imei url registrar nameserver issuer release", "count.set": "found missing open",
+    "stock.state": "available reserved blocked defective", "serial.status": "new in_stock delivered installed consumed lost scrapped returned_supplier voided", "hit": "repair ticket order asset serial product location", "scanned": "waiting found misplaced repeated new unknown ambiguous foreign rejected counted extra",
+}
+wanted |= {f"{family}.{value}" for family, values in shop.items() for value in values.split()}
 # Mitteilungen: Schlüssel kommen vom Server
 wanted |= {"push." + e for e in re.findall(r'"(ticket_\w+|sla_\w+)"', (ROOT.parent / "api/src/modules/mobile/push.ts").read_text())} | {"push.general"}
 check(wanted <= texts.keys(), f"Texte fehlen: {sorted(wanted - texts.keys())}")

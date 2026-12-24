@@ -292,9 +292,7 @@ public struct Workspace: Sendable, Equatable {
         try need("order.write")
         var data: [String: JSONValue] = ["name": .string(try text(name, "name")), "sha256": .string(report.sha256)]
         if let signature {
-            let encoded = signature.base64EncodedString()
-            guard encoded.count <= 400_000 else { throw InputError.tooLarge }
-            data["signature"] = .string(encoded)
+            data["signature"] = .string(try signature.signature())
         }
         if !note.isEmpty { data["note"] = .string(note) }
         return command(.confirmReport, target: report.id, data, at: now, context: try found(id).id)

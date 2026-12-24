@@ -44,12 +44,13 @@ struct TicketsView: View {
 
 struct TicketView: View {
     private enum Sheet: Identifiable, Hashable {
-        case photo, timer, status(String)
+        case photo, timer, repair, status(String)
         var id: Self { self }
     }
     @Environment(AppModel.self) private var model
     @State private var sheet: Sheet?
     @State private var isPublic = false
+    @State private var opened: Route?
     let id: ObjectID
 
     var body: some View {
@@ -62,12 +63,14 @@ struct TicketView: View {
                 actions(ticket)
             }
             .navigationTitle(ticket.number.isEmpty ? L("ticket.new") : ticket.number)
+            .navigationDestination(item: $opened) { RouteView(route: $0) }
             .navigationBarTitleDisplayMode(.inline)
             .refreshable { await model.sync() }
             .sheet(item: $sheet) { sheet in
                 switch sheet {
-                case .photo: PhotoCaptureView(object: .ticket, id: ticket.id)
+                case .photo: PhotoCaptureView { title, jpeg, _ in await model.addPhoto(.ticket, id: ticket.id, title: title, jpeg: jpeg) }
                 case .timer: StartTimerView(ticket: ticket.id)
+                case .repair: RepairIntakeView(ticket: ticket) { opened = .repair($0) }
                 case .status(let status): TicketStatusView(ticket: ticket.id, status: status)
                 }
             }
@@ -116,6 +119,7 @@ struct TicketView: View {
         Section(L("ticket.actions")) {
             if model.workspace?.snapshot.timer?.taskId != ticket.id { Button(L("timer.start"), systemImage: "play.fill") { sheet = .timer } }
             Button(L("photo.add"), systemImage: "camera") { sheet = .photo }
+            if model.workspace?.snapshot.may("repair.write") == true, !Reference.isPending(ticket.id) { Button(L("shop.takeIn"), systemImage: "stethoscope") { sheet = .repair } }
             ForEach(ticket.transitions, id: \.self) { status in Button(L("ticket.action.\(status)"), role: status == "cancelled" ? .destructive : nil) { sheet = .status(status) } }
         }
     }

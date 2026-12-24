@@ -1,7 +1,5 @@
 import NexoraCore
-import PDFKit
 import SwiftUI
-import UIKit
 
 /// Leistungsnachweis: Vorschau, Festschreiben und Bestätigung vor Ort. Das Dokument erzeugt allein der Server.
 struct ReportView: View {
@@ -68,116 +66,25 @@ struct ReportView: View {
     }
 }
 
-private struct PDFPage: UIViewRepresentable {
-    let data: Data
-    final class Coordinator { var shown: Data? }
-    func makeCoordinator() -> Coordinator { Coordinator() }
-    func makeUIView(context: Context) -> PDFView {
-        let view = PDFView()
-        view.autoScales = true
-        return view
-    }
-    func updateUIView(_ view: PDFView, context: Context) {
-        guard context.coordinator.shown != data else { return }
-        context.coordinator.shown = data
-        view.document = PDFDocument(data: data)
-    }
-}
-
-private struct PDFFile: Transferable {
-    let name: String
-    let data: Data
-    static var transferRepresentation: some TransferRepresentation {
-        DataRepresentation<PDFFile>(exportedContentType: .pdf) { file in file.data }.suggestedFileName { file in "\(file.name).pdf" }
-    }
-}
-
 private struct ConfirmView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
     @State private var note = ""
-    @State private var strokes: [[CGPoint]] = []
-    @State private var size = CGSize.zero
+    @State private var signature = Signature()
     let orderID: ObjectID
     let report: Report
 
     var body: some View {
         Form {
             Section { TextField(L("report.name"), text: $name).textContentType(.name) } footer: { Text(L("report.confirmText", report.number)) }
-            Section {
-                SignaturePad(strokes: $strokes, size: $size).frame(height: 180)
-                if !strokes.isEmpty { Button(L("report.clear")) { strokes = [] } }
-            } header: { Text(L("report.signature")) } footer: { Text(L("report.signatureOptional")) }
+            SignatureSection(signature: $signature, hint: L("report.signatureOptional"))
             Section { TextField(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
         }
         .sheetActions(L("report.signature"), confirm: L("report.confirm"), isValid: !name.trimmingCharacters(in: .whitespaces).isEmpty) {
             let (order, report, name, note) = (orderID, report, name, note)
-            let signature = strokes.isEmpty ? nil : SignatureImage.png(strokes, size: size)
+            let signature = signature.png
             if await model.perform({ w, now in try w.confirm(order: order, report: report, name: name, signature: signature, note: note, at: now) }) != nil { dismiss() }
-        }
-    }
-}
-
-private struct SignaturePad: View {
-    @Binding var strokes: [[CGPoint]]
-    @Binding var size: CGSize
-    @State private var isDrawing = false
-
-    var body: some View {
-        GeometryReader { geometry in
-            Canvas { context, _ in context.stroke(SignatureImage.path(strokes), with: .color(.black), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round)) }
-                .background(Color.white)
-                .overlay(alignment: .bottom) { Rectangle().fill(Color.gray.opacity(0.5)).frame(height: 1).padding(24).allowsHitTesting(false) }
-                .contentShape(Rectangle())
-                .highPriorityGesture(drawing)
-                .onAppear { size = geometry.size }
-                .onChange(of: geometry.size) { _, new in
-                    size = new
-                    strokes = []
-                }
-        }
-        .accessibilityElement()
-        .accessibilityIdentifier("signature")
-        .accessibilityLabel(L("report.signature"))
-        .accessibilityHint(L("report.signatureOptional"))
-        .accessibilityAddTraits(.allowsDirectInteraction)
-    }
-    private var drawing: some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { value in
-                if !isDrawing { strokes.append([]); isDrawing = true }
-                if !strokes.isEmpty { strokes[strokes.count - 1].append(value.location) }
-            }
-            .onEnded { _ in isDrawing = false }
-    }
-}
-
-enum SignatureImage {
-    static func path(_ strokes: [[CGPoint]]) -> Path {
-        var path = Path()
-        for stroke in strokes {
-            guard let first = stroke.first else { continue }
-            path.move(to: first)
-            if stroke.count == 1 { path.addLine(to: CGPoint(x: first.x + 0.5, y: first.y)) }
-            for point in stroke.dropFirst() { path.addLine(to: point) }
-        }
-        return path
-    }
-    static func png(_ strokes: [[CGPoint]], size: CGSize) -> Data? {
-        guard size.width >= 1, size.height >= 1 else { return nil }
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 2
-        format.opaque = true
-        return UIGraphicsImageRenderer(size: size, format: format).pngData { context in
-            UIColor.white.setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-            UIColor.black.setStroke()
-            let line = UIBezierPath(cgPath: path(strokes).cgPath)
-            line.lineWidth = 2.5
-            line.lineCapStyle = .round
-            line.lineJoinStyle = .round
-            line.stroke()
         }
     }
 }

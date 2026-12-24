@@ -167,5 +167,7 @@ enum Format {
         style.timeZone = .gmt
         return date.formatted(style)
     }
+    /// Betrag der Schnittstelle, ohne Umweg über Gleitkommazahlen
+    static func euro(_ text: String) -> String { Quantity.decimal(text).map { $0.formatted(.currency(code: "EUR")) } ?? text }
     static func ago(_ date: Date) -> String { date.formatted(.relative(presentation: .named)) }
 }

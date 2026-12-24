@@ -4,40 +4,65 @@ import SwiftUI
 import UIKit
 import VisionKit
 
-/// Liest QR- und Strichcodes. Ohne Kamera oder Freigabe bleibt die Eingabe von Hand.
+/// Liest einen Code und schließt sich wieder.
 struct ScannerView: View {
     @Environment(\.dismiss) private var dismiss
-    @State private var manual = ""
     let onCode: @MainActor (ScannedCode) -> Void
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                if DataScannerViewController.isSupported, DataScannerViewController.isAvailable {
-                    CodeScanner { finish($0) }.accessibilityLabel(L("scan.camera"))
-                } else { ContentUnavailableView(L("scan.unavailable"), systemImage: "camera.fill", description: Text(L("scan.unavailableText"))) }
-                HStack {
-                    TextField(L("scan.manual"), text: $manual).textFieldStyle(.roundedBorder).textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done).onSubmit { finish(manual) }
-                    Button(L("action.apply")) { finish(manual) }.disabled(manual.isEmpty)
-                }
-                .padding()
+            ScannerPanel { text in
+                guard let code = ScannedCode(text) else { return }
+                dismiss()
+                onCode(code)
             }
             .navigationTitle(L("scan.action"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("action.cancel")) { dismiss() } } }
         }
     }
-    private func finish(_ text: String) {
-        guard let code = ScannedCode(text) else { return }
-        dismiss()
-        onCode(code)
+}
+
+/// Kamera für QR- und Strichcodes. Ohne Kamera oder Freigabe bleibt die Eingabe von Hand.
+struct ScannerPanel: View {
+    @State private var manual = ""
+    /// Fortlaufend: derselbe Code zählt erst nach einer Pause erneut
+    var isContinuous = false
+    let onText: @MainActor (String) -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if DataScannerViewController.isSupported, DataScannerViewController.isAvailable {
+                CodeScanner(isContinuous: isContinuous, onText: onText).accessibilityLabel(L("scan.camera"))
+            } else if !isContinuous { ContentUnavailableView(L("scan.unavailable"), systemImage: "camera.fill", description: Text(L("scan.unavailableText"))) }
+            CodeField(text: $manual, onText: onText).padding()
+        }
+    }
+}
+
+/// Eingabe von Hand; Handscanner mit Bluetooth tippen hier hinein und senden mit der Eingabetaste.
+struct CodeField: View {
+    @Binding var text: String
+    let onText: @MainActor (String) -> Void
+    var body: some View {
+        HStack {
+            TextField(L("scan.manual"), text: $text).textFieldStyle(.roundedBorder).textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done).onSubmit(finish)
+            Button(L("action.apply"), action: finish).disabled(text.isEmpty)
+        }
+    }
+    private func finish() {
+        let code = text
+        guard !code.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        text = ""
+        onText(code)
     }
 }
 
 private struct CodeScanner: UIViewControllerRepresentable {
+    let isContinuous: Bool
     let onText: @MainActor (String) -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(onText) }
+    func makeCoordinator() -> Coordinator { Coordinator(isContinuous, onText) }
     func makeUIViewController(context: Context) -> DataScannerViewController {
         let scanner = DataScannerViewController(recognizedDataTypes: [.barcode()], qualityLevel: .balanced, recognizesMultipleItems: false, isHighlightingEnabled: true)
         scanner.delegate = context.coordinator
@@ -47,16 +72,72 @@ private struct CodeScanner: UIViewControllerRepresentable {
     static func dismantleUIViewController(_ scanner: DataScannerViewController, coordinator: Coordinator) { scanner.stopScanning() }
 
     @MainActor final class Coordinator: NSObject, DataScannerViewControllerDelegate {
+        private let isContinuous: Bool
         private let onText: @MainActor (String) -> Void
         private var isDone = false
-        init(_ onText: @escaping @MainActor (String) -> Void) { self.onText = onText }
+        private var last = (text: "", at: Date.distantPast)
+        init(_ isContinuous: Bool, _ onText: @escaping @MainActor (String) -> Void) { (self.isContinuous, self.onText) = (isContinuous, onText) }
 
         func dataScanner(_ dataScanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
             for item in addedItems {
                 guard !isDone, case .barcode(let code) = item, let text = code.payloadStringValue else { continue }
-                isDone = true
+                if isContinuous, last.text == text, Date().timeIntervalSince(last.at) < 3 { continue }
+                last = (text, Date())
+                isDone = !isContinuous
                 onText(text)
             }
+        }
+    }
+}
+
+/// Rückmeldung je Scan mit Zeichen und Text, neueste zuerst
+struct ScanLines: View {
+    let lines: [ScanLine]
+    var body: some View {
+        ForEach(lines.prefix(8)) { line in
+            VStack(alignment: .leading, spacing: 2) {
+                StatusLabel(L("scanned.\(line.outcome.rawValue)"), symbol: line.outcome.symbol, color: line.outcome.color)
+                Text(line.title)
+                if !line.detail.isEmpty { Text(line.detail).font(.caption).foregroundStyle(.secondary) }
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+private struct ScanFeedback: ViewModifier {
+    let line: ScanLine?
+    func body(content: Content) -> some View {
+        content.onChange(of: line?.id) {
+            guard let line else { return }
+            UINotificationFeedbackGenerator().notificationOccurred(line.outcome.isGood ? .success : line.outcome == .rejected ? .error : .warning)
+            UIAccessibility.post(notification: .announcement, argument: "\(L("scanned.\(line.outcome.rawValue)")): \(line.title)")
+        }
+    }
+}
+extension View {
+    /// Vibration und Ansage zu jedem Scan, damit niemand auf den Bildschirm schauen muss
+    func scanFeedback(_ lines: [ScanLine]) -> some View { modifier(ScanFeedback(line: lines.first)) }
+}
+
+extension ScanLine.Outcome {
+    var isGood: Bool { [.found, .counted, .repeated, .waiting].contains(self) }
+    var symbol: String {
+        switch self {
+        case .found, .counted: "checkmark.circle.fill"
+        case .repeated: "checkmark.circle"
+        case .waiting: "clock.arrow.circlepath"
+        case .misplaced: "arrow.left.arrow.right.circle"
+        case .new, .extra: "plus.circle"
+        case .unknown, .ambiguous: "questionmark.circle"
+        case .foreign, .rejected: "xmark.circle"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .found, .counted, .repeated: Theme.good
+        case .waiting, .misplaced, .new, .extra, .unknown, .ambiguous: Theme.wait
+        case .foreign, .rejected: Theme.bad
         }
     }
 }
@@ -68,8 +149,10 @@ struct PhotoCaptureView: View {
     @State private var selection: PhotosPickerItem?
     @State private var title = ""
     @State private var showsCamera = false
-    let object: Photo.Object
-    let id: ObjectID
+    @State private var isVisible = false
+    /// Bietet an, das Foto im Kundenportal zu zeigen
+    var asksForVisibility = false
+    let save: @MainActor (_ title: String, _ jpeg: Data, _ isVisible: Bool) async -> Bool
 
     var body: some View {
         Form {
@@ -78,7 +161,10 @@ struct PhotoCaptureView: View {
                 if UIImagePickerController.isSourceTypeAvailable(.camera) { Button(L("photo.camera"), systemImage: "camera") { showsCamera = true } }
                 PhotosPicker(selection: $selection, matching: .images) { Label(L("photo.library"), systemImage: "photo.on.rectangle") }
             } footer: { Text(L("photo.hint")) }
-            Section { TextField(L("photo.title"), text: $title) }
+            Section {
+                TextField(L("photo.title"), text: $title)
+                if asksForVisibility { Toggle(L("photo.visible"), isOn: $isVisible) }
+            }
         }
         .onChange(of: selection) { _, item in
             guard let item else { return }
@@ -87,7 +173,7 @@ struct PhotoCaptureView: View {
         .fullScreenCover(isPresented: $showsCamera) { CameraView { image = $0 }.ignoresSafeArea() }
         .sheetActions(L("photo.add"), isValid: image != nil) {
             guard let image, let jpeg = PhotoFile.jpeg(image) else { model.notice = .key("photo.unreadable"); return }
-            if await model.addPhoto(object, id: id, title: title, jpeg: jpeg) { dismiss() }
+            if await save(title, jpeg, isVisible) { dismiss() }
         }
     }
     private func load(_ item: PhotosPickerItem) async {

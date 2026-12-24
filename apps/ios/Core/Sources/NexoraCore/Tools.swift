@@ -2,16 +2,41 @@ import Foundation
 
 /// Inhalt eines gescannten Codes: eigene Etiketten enthalten die Adresse der Seite, Herstelleretiketten eine Nummer.
 public enum ScannedCode: Sendable, Equatable {
+    case repair(ObjectID)
     case asset(ObjectID)
     case serial(ObjectID)
+    case product(ObjectID)
     case number(String)
 
     public init?(_ raw: String) {
         let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, text.count <= 300 else { return nil }
-        if let match = text.firstMatch(of: /#\/(stock\/serials|assets)\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/) {
-            self = match.1 == "assets" ? .asset(String(match.2)) : .serial(String(match.2))
+        if let match = text.firstMatch(of: /#\/(workshop\/repairs|stock\/serials|stock\/products|assets)\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/) {
+            let id = String(match.2)
+            switch match.1 {
+            case "workshop/repairs": self = .repair(id)
+            case "stock/serials": self = .serial(id)
+            case "stock/products": self = .product(id)
+            default: self = .asset(id)
+            }
         } else { self = .number(text) }
+    }
+}
+
+/// Objekt zu einem gescannten Code. Mehrere Treffer sind möglich: Eine Seriennummer führt zum Gerät und zu seiner Reparatur.
+public struct ScanHit: Sendable, Equatable, Hashable, Identifiable {
+    public enum Kind: String, Sendable, CaseIterable { case repair, ticket, order, asset, serial, product, location }
+    public var kind: Kind; public var id: ObjectID; public var number: String; public var name: String
+    public init(kind: Kind, id: ObjectID, number: String = "", name: String = "") { (self.kind, self.id, self.number, self.name) = (kind, id, number, name) }
+}
+
+extension Workspace {
+    /// Eigene Tickets und Aufträge auch ohne Verbindung
+    public func hits(_ code: ScannedCode) -> [ScanHit] {
+        guard case .number(let text) = code else { return [] }
+        let same = { (number: String) in !number.isEmpty && number.caseInsensitiveCompare(text) == .orderedSame }
+        return snapshot.orders.filter { same($0.number) }.map { ScanHit(kind: .order, id: $0.id, number: $0.number, name: $0.title) }
+            + snapshot.tickets.filter { same($0.number) }.map { ScanHit(kind: .ticket, id: $0.id, number: $0.number, name: $0.title) }
     }
 }
 

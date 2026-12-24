@@ -115,6 +115,12 @@ enum Fixture {
     static func snapshotResponse(_ value: JSONValue = snapshot()) -> HTTPResponse { ok(value, headers: ["etag": "\"s1\"", "x-server-time": "2026-03-02T08:00:00.000Z"]) }
 }
 
+/// Angemeldete Anfragen gegen einen Testserver
+func client(_ fake: FakeServer) throws -> APIClient {
+    let store = MemoryCredentials(Credentials(server: server, accessToken: "a", refreshToken: "r", expiresAt: Date().addingTimeInterval(86_400)))
+    return APIClient(transport: fake, tokens: try TokenManager(store: store, client: OAuthClient(transport: fake, now: { Date() })), language: "de")
+}
+
 /// Angemeldeter Abgleich gegen einen Testserver mit geladenem Arbeitsstand
 struct Rig {
     let server: FakeServer, engine: SyncEngine, clock: Clock, root: URL, tokens: TokenManager
