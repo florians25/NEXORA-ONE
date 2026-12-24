@@ -114,6 +114,8 @@ async function onStep(c: Client, job: Job, { config }: JobContext, service: ODat
   await c.query("SELECT set_config('app.workflow_run', $1, true)", [run.id]);
   const publisher = await permissionsOf(c, run.published_by), starter = run.cause === "manual" && run.started_by ? await permissionsOf(c, run.started_by) : publisher;
   const permissions = publisher && starter ? intersect(publisher, starter) : null;
+  // Das Recht, Abläufe zu gestalten, bringt die veröffentlichte Fassung mit; Fachrechte braucht auch, wer startet
+  if (permissions && publisher!.has("workflow.write")) permissions.add("workflow.write");
   const fail = async (step: Pick<WfStep, "id" | "kind" | "name">, reason: string) => {
     await log(c, run.tenant_id, run.id, step, "failed", { error: reason });
     await c.query("UPDATE workflow_run SET status = 'failed', step_id = $2, wait_kind = NULL, due_at = NULL, error = $3, finished_at = now() WHERE id = $1", [run.id, step.id, reason.slice(0, 500)]);

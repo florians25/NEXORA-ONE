@@ -396,7 +396,7 @@ END $$;
 CREATE FUNCTION open_approval(p_policy uuid, p_object text, p_record uuid, p_title text, p_requester uuid, p_run uuid, p_step text, p_seq integer) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
 DECLARE
-  p approval_policy; r record; v numeric; req uuid; boss uuid; s record;
+  p approval_policy; r record; v numeric; req uuid; boss uuid; stage record;
 BEGIN
   IF current_partner() IS NOT NULL THEN RAISE EXCEPTION 'internal only' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO p FROM approval_policy WHERE id = p_policy AND tenant_id = current_tenant() AND active;
@@ -411,8 +411,8 @@ BEGIN
   INSERT INTO approval_request_stage (tenant_id, request_id, position, name, approver, user_id, role_id, due_hours, escalate_user_id)
     SELECT s.tenant_id, req, s.position, s.name, s.approver, CASE s.approver WHEN 'manager' THEN boss ELSE s.user_id END, s.role_id, s.due_hours, s.escalate_user_id
     FROM approval_stage s WHERE s.policy_id = p.id AND s.tenant_id = p.tenant_id AND (s.min_value IS NULL OR v IS NULL OR s.min_value <= v);
-  FOR s IN SELECT id, name FROM approval_request_stage WHERE request_id = req LOOP
-    IF NOT EXISTS (SELECT 1 FROM approval_deciders(s.id)) THEN RAISE EXCEPTION 'no approver for stage %', s.name USING ERRCODE = 'NX193'; END IF;
+  FOR stage IN SELECT x.id, x.name FROM approval_request_stage x WHERE x.request_id = req LOOP
+    IF NOT EXISTS (SELECT 1 FROM approval_deciders(stage.id)) THEN RAISE EXCEPTION 'no approver for stage %', stage.name USING ERRCODE = 'NX193'; END IF;
   END LOOP;
   IF NOT activate_approval_stage(req) THEN
     UPDATE approval_request SET status = 'approved', decided_at = now() WHERE id = req;

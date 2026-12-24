@@ -179,6 +179,8 @@ export const WF_ACTIONS: Record<Exclude<WfStepKind, "branch" | "wait" | "end">, 
 };
 export const permissionFor = (kind: WfStepKind, object: WfObject): string | null => {
   if (kind === "branch" || kind === "wait" || kind === "end") return null;
+  // Unbekannte Schrittarten meldet die Prüfung; ein Recht dafür hat niemand
+  if (!Object.hasOwn(WF_ACTIONS, kind)) return "unknown";
   const { permission } = WF_ACTIONS[kind];
   return typeof permission === "function" ? permission(object) : permission;
 };
