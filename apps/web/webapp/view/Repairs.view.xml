@@ -38,7 +38,7 @@
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>rep.repairs} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 				<columns>
 					<Column importance="High" app:key="device"><Text text="{i18n>rep.device}"/></Column><Column importance="High" app:key="partner"><Text text="{i18n>customer}"/></Column><Column importance="Medium" app:key="symptom"><Text text="{i18n>rep.symptom}"/></Column>
-					<Column importance="Medium" width="8rem" app:key="promised"><Text text="{i18n>rep.promisedOn}"/></Column><Column importance="Low" width="9rem" app:key="assignee"><Text text="{i18n>rep.assignee}"/></Column><Column importance="Low" width="8rem" app:key="billing"><Text text="{i18n>rep.billingLabel}"/></Column>
+					<Column importance="Medium" width="8rem" app:key="promised"><Text text="{i18n>rep.promisedOn}"/></Column><Column importance="Low" width="9rem" app:key="assignee"><Text text="{i18n>rep.assignee}"/></Column><Column importance="Low" width="8rem" app:key="billing" visible="false"><Text text="{i18n>rep.billingLabel}"/></Column>
 					<Column importance="Low" width="8rem" app:key="received" visible="false"><Text text="{i18n>rep.receivedAt}"/></Column><Column importance="High" width="11rem" app:key="status"><Text text="{i18n>status}"/></Column>
 				</columns>
 				<items><ColumnListItem type="Navigation" press=".onOpen">

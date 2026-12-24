@@ -58,13 +58,12 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
   const findings = dialog(page, "Befund");
   await findings.getByRole("textbox", { name: /^Diagnose/ }).fill("Druckkopf verschlissen");
   await findings.getByRole("textbox", { name: /^Ausgeführte Arbeiten/ }).fill("Druckkopf gereinigt und justiert");
-  await findings.getByRole("button", { name: "Speichern" }).click();
+  await findings.getByRole("button", { name: "Sichern" }).click();
   await expect(findings).toBeHidden();
 
   // Der nächste Schritt öffnet den Voranschlag
   await page.getByRole("button", { name: "Voranschlag senden" }).click();
   const estimate = dialog(page, /^Voranschlag erstellen/);
-  if (!(await estimate.getByRole("textbox", { name: /^Name/ }).count())) await estimate.getByRole("button", { name: "Position hinzufügen" }).click();
   await estimate.getByRole("textbox", { name: /^Name/ }).first().fill("Druckkopf instand setzen");
   await estimate.getByRole("textbox", { name: "Einzelpreis" }).first().fill("80");
   await estimate.getByRole("button", { name: "Voranschlag bereitstellen" }).click();
@@ -87,16 +86,16 @@ test("Annahme, Diagnose, Freigabe im Portal, Reparatur, Endprüfung und Übergab
 
   await page.reload();
   await expect(page.getByText("Freigabe liegt vor")).toBeVisible();
-  await page.getByRole("button", { name: "Reparatur beginnen" }).click();
+  // Die Zustimmung setzt die Reparatur von selbst fort
   await status(page, "In Reparatur");
   await page.getByRole("button", { name: "Zur Endprüfung" }).click();
   await status(page, "Endprüfung");
   await page.getByRole("button", { name: "Prüfungen hinzufügen" }).click();
   const checks = dialog(page, "Prüfungen hinzufügen");
   await checks.getByRole("textbox", { name: /^Prüfpunkt/ }).fill("Testdruck");
-  await checks.getByRole("button", { name: "Speichern" }).click();
-  await page.getByRole("button", { name: "Bestanden: Testdruck" }).click();
-  await expect(page.getByRole("button", { name: "Bestanden: Testdruck" })).toBeHidden();
+  await checks.getByRole("button", { name: "Sichern" }).click();
+  await page.getByRole("row", { name: /Testdruck/ }).getByRole("button", { name: "Bestanden" }).click();
+  await expect(page.getByRole("row", { name: /Testdruck/ }).getByRole("button", { name: "Bestanden" })).toBeHidden();
   await page.getByRole("button", { name: "Fertig melden" }).click();
   await status(page, "Abholbereit");
   await page.getByRole("button", { name: "Gerät übergeben" }).click();
@@ -121,19 +120,18 @@ test("Tafel, Liste und Rücksprung; Reparatur vom Gerät aus", async ({ page }) 
   await expect(page.getByRole("heading", { level: 1, name: /Kassenterminal K3/ })).toBeVisible();
   await expect(page.getByText("Eigene Kosten", { exact: true })).toHaveCount(0);
   await page.goto("/#/workshop/repairs?mode=table");
-  await page.getByRole("searchbox").fill("Kassenterminal");
-  await page.getByRole("searchbox").press("Enter");
+  await page.getByRole("searchbox", { name: "Suche", exact: true }).fill("Kassenterminal");
+  await page.getByRole("searchbox", { name: "Suche", exact: true }).press("Enter");
   await expect(page.getByRole("heading", { name: "Reparaturen (1)" })).toBeVisible();
   await expect(page).toHaveURL(/Kassenterminal/);
   const { ID } = await first(page, "ConfigurationItems", "SerialNumber ne ''");
   await page.goto(`/#/assets/${ID}`);
   await page.getByRole("button", { name: "Zählerstand erfassen" }).click();
-  const meter = dialog(page, /^Zählerstand erfassen/);
-  await meter.getByRole("textbox", { name: /^Einheit/ }).fill("Seiten");
+  const unit = `Seiten ${Date.now().toString(36).slice(-5)}`, meter = dialog(page, /^Zählerstand erfassen/);
+  await meter.getByRole("textbox", { name: /^Einheit/ }).fill(unit);
   await meter.getByRole("textbox", { name: /^Zählerstand/ }).fill("1200");
-  await meter.getByRole("checkbox", { name: /zurückgesetzt/ }).check({ force: true });
-  await meter.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("1.200 Seiten").first()).toBeVisible();
+  await meter.getByRole("button", { name: "Sichern" }).click();
+  await expect(page.getByText(`1.200 ${unit}`).first()).toBeVisible();
   await page.getByRole("button", { name: "Reparatur anlegen" }).click();
   await expect(dialog(page, "Reparatur anlegen").getByRole("textbox", { name: /^Gerätebezeichnung/ })).not.toHaveValue("");
   expectClean(page);
@@ -152,7 +150,7 @@ test("Wartungsplan anlegen, verschieben und Verlauf ansehen", async ({ page }) =
   await page.getByRole("option", { name: /Lindental/ }).first().click();
   await plan.getByRole("textbox", { name: /^Titel/ }).fill(title);
   await plan.getByRole("textbox", { name: /^Erste Fälligkeit/ }).fill("01.06.2027");
-  await plan.getByRole("button", { name: "Speichern" }).click();
+  await plan.getByRole("button", { name: "Sichern" }).click();
   await expect(plan).toBeHidden();
   await page.getByRole("option", { name: "Wartungspläne" }).click();
   await page.getByRole("button", { name: `Verschieben: ${title}` }).click();
@@ -172,9 +170,10 @@ for (const scheme of ["light", "dark"] as const)
     await page.emulateMedia({ colorScheme: scheme });
     await login(page, "inhaber@nordlicht.example");
     const { value } = await (await page.request.get("/odata/v4/Repairs?$filter=DeviceName eq 'Kassenterminal K3'")).json() as { value: { ID: string }[] };
-    for (const path of ["repairs", "repairs?mode=table", `repairs/${value[0]!.ID}`, "maintenance", "maintenance?mode=orders", "maintenance?mode=plans", "spare-parts", "analytics"]) {
+    for (const [path, shown] of [["repairs", "Kassenterminal K3"], ["repairs?mode=table", "Belegscanner DS-20"], [`repairs/${value[0]!.ID}`, "Hauptplatine Kassenterminal K3"], ["maintenance", "In diesem Monat fällig"], ["maintenance?mode=orders", /^Wartungsaufträge \(\d/], ["maintenance?mode=plans", "Quartalswartung Server"], ["spare-parts", "Fixiereinheit MX 450"], ["analytics", "Häufige Fehler"]] as const) {
       await page.goto(`/#/workshop/${path}`);
       await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toBeVisible();
+      await expect(page.getByText(shown).filter({ visible: true }).first()).toBeVisible();
       await accessible(page);
     }
     expectClean(page);

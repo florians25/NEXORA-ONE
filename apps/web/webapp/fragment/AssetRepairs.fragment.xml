@@ -16,6 +16,6 @@
 			<columns><Column importance="High" width="10rem"><Text text="{i18n>rep.when}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>rep.meterReading}"/></Column><Column importance="Medium"><Text text="{i18n>pur.remark}"/></Column></columns>
 			<items><ColumnListItem><Text text="{path: 'svc>readAt', formatter: '.formatter.dateTime'}"/><Text text="{parts: ['svc>value', 'svc>unit'], formatter: '.rf.measured'}"/><Text text="{svc>note}"/></ColumnListItem></items>
 		</Table>
-		<List id="spares" headerText="{i18n>rep.matching}" noDataText="{i18n>rep.noMatching}" items="{path: 'svc>/spareParts', templateShareable: false}"><StandardListItem title="{svc>name}" description="{svc>number}" info="{i18n>rep.available}: {path: 'svc>available', formatter: '.rf.quantity'}"/></List>
+		<List id="spares" headerText="{i18n>rep.matching}" headerLevel="H3" noDataText="{i18n>rep.noMatching}" items="{path: 'svc>/spareParts', templateShareable: false}"><StandardListItem title="{svc>name}" description="{svc>number}" info="{i18n>rep.available}: {path: 'svc>available', formatter: '.rf.quantity'}"/></List>
 	</VBox>
 </uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
