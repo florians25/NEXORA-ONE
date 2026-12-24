@@ -1,4 +1,4 @@
-import { add, addMonths, compare, CTL_METRICS, ctlChange, ctlCompareRange, isZero, monthEnd, subtract, sumOf, type CtlBasis, type CtlFigures, type CtlRange } from "@nexora/domain";
+import { add, addMonths, compare, CTL_METRICS, ctlChange, ctlCompareRange, isZero, monthEnd, monthsOf, subtract, sumOf, type CtlBasis, type CtlFigures, type CtlRange } from "@nexora/domain";
 import type { Client, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { alerts, marginRows, withMargin } from "../contracts/analytics.ts";
@@ -6,23 +6,29 @@ import { overview as financeOverview } from "../finance/overview.ts";
 import { projectBudget } from "../projects/budget.ts";
 import { PROJECT, type ProjectRow } from "../projects/store.ts";
 import { unbilled } from "./cash.ts";
-import { factGroups, factMonths, factTotal, labelsOf, type FactQuery } from "./facts.ts";
+import { factGroups, factPeriods, facts, factTotal, labelsOf, type FactQuery } from "./facts.ts";
 import { utilisation } from "./people.ts";
 import { planFigures } from "./plans.ts";
 import { recurring } from "./recurring.ts";
 
 export interface MetricQuery extends CtlRange { basis: CtlBasis; compare: "previous" | "year" }
 const changes = (now: CtlFigures, before: CtlFigures) => Object.fromEntries(CTL_METRICS.map((m) => [m.key, ctlChange(m.key, now[m.key], before[m.key])]));
-/** Kennzahlen des Zeitraums mit Vergleich und Plan. Der Plan gilt nur ohne Filter oder für eine Kostenstelle. */
-export async function headline(c: Client, q: FactQuery, mode: "previous" | "year") {
-  const range = ctlCompareRange(q, mode), current = await factTotal(c, q), before = await factTotal(c, { ...q, ...range });
+const monthRange = (month: string): CtlRange => ({ from: `${month}-01`, to: monthEnd(`${month}-01`) });
+type Period = Awaited<ReturnType<typeof factPeriods>>[number];
+/** Kennzahlen des Zeitraums mit Vergleich, Plan und zwölf Monaten Verlauf in einem Durchgang. Der Plan gilt nur ohne Filter oder für eine Kostenstelle. */
+export async function headline(c: Client, q: FactQuery, mode: "previous" | "year", group?: "partner") {
+  const range = ctlCompareRange(q, mode), end = monthEnd(q.to), months = monthsOf({ from: addMonths(`${end.slice(0, 7)}-01`, -11), to: end });
+  const [current, before, ...past] = await factPeriods(c, q, [q, range, ...months.map(monthRange)], group) as [Period, Period, ...Period[]];
   const filters = Object.keys(q.filters), plan = filters.every((f) => f === "costCenterId") ? await planFigures(c, q, q.filters.costCenterId) : null;
   return {
-    figures: current.figures, issues: current.issues, compared: { ...range, figures: before.figures, changes: changes(current.figures, before.figures) },
-    plan: plan && { figures: plan, changes: Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, ctlChange(k, current.figures[k as keyof CtlFigures], v)])) },
+    groups: { now: current.groups, before: before.groups },
+    head: {
+      figures: current.figures, issues: current.issues, compared: { ...range, figures: before.figures, changes: changes(current.figures, before.figures) },
+      plan: plan && { figures: plan, changes: Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, ctlChange(k, current.figures[k as keyof CtlFigures], v)])) },
+      months: months.map((month, i) => ({ month, ...past[i]!.figures })),
+    },
   };
 }
-const yearUpTo = (q: MetricQuery): CtlRange => { const to = monthEnd(q.to); return { from: addMonths(`${to.slice(0, 7)}-01`, -11), to }; };
 
 /** Laufende Projekte mit überschrittenem oder fast verbrauchtem Budget; Bewertung aus dem Projektmodul */
 async function riskyProjects(c: Client) {
@@ -36,9 +42,7 @@ async function riskyProjects(c: Client) {
 
 export interface Action { key: string; severity: "high" | "medium" | "low"; count: number; amount: string | null; route: string; query: Record<string, string> }
 export async function cockpit(c: Client, p: Principal, q: MetricQuery, today: string) {
-  const base: FactQuery = { ...q, filters: {} }, head = await headline(c, base, q.compare);
-  const before = new Map((await factGroups(c, { ...base, from: head.compared.from, to: head.compared.to }, ["partner"])).map((r) => [r.keys[0], r.figures]));
-  const now = new Map((await factGroups(c, base, ["partner"])).map((r) => [r.keys[0], r.figures]));
+  const base: FactQuery = { ...q, filters: {} }, { head, groups: { now, before } } = await headline(c, base, q.compare, "partner");
   const names = await labelsOf(c, "partner", [...now.keys(), ...before.keys()].map((k) => k ?? null));
   const partners = [...new Set([...now.keys(), ...before.keys()])].map((id) => {
     const [a, b] = [before.get(id)?.contribution ?? "0.00", now.get(id)?.contribution ?? "0.00"];
@@ -61,7 +65,7 @@ export async function cockpit(c: Client, p: Principal, q: MetricQuery, today: st
     { key: "plan_missing", severity: "low", count: (await c.query("SELECT 1 FROM ctl_plan WHERE status = 'active' AND year = $1", [Number(today.slice(0, 4))])).rowCount ? 0 : 1, amount: null, route: "ctlPlanning", query: {} },
   ];
   return {
-    today, range: { from: q.from, to: q.to }, basis: q.basis, ...head, months: await factMonths(c, { ...base, ...yearUpTo(q) }),
+    today, range: { from: q.from, to: q.to }, basis: q.basis, ...head,
     top: [...partners].filter((x) => !isZero(x.revenue) || !isZero(x.contribution)).sort((a, b) => compare(b.contribution, a.contribution)).slice(0, 8),
     deviations: partners.filter((x) => !isZero(x.difference)).sort((a, b) => compare(size(b.difference), size(a.difference))).slice(0, 6),
     utilisation: await utilisation(c, p, q, today, null), recurring: { mrr: mrr.mrr, arr: mrr.arr, change: subtract(mrr.months.at(-1)!.end, mrr.months.at(-1)!.start) },
@@ -79,7 +83,7 @@ export async function entity(c: Client, p: Principal, type: EntityType, id: stri
     const rows = await factGroups(c, base, [dimension]), names = await labelsOf(c, dimension, rows.map((r) => r.keys[0]!));
     return rows.map((r) => ({ id: r.keys[0], name: names.get(r.keys[0]!) ?? "", ...r.figures })).sort((a, b) => compare(b.contribution!, a.contribution!));
   };
-  const out = { today, type, id, name, partnerId: null as string | null, range: { from: q.from, to: q.to }, basis: q.basis, ...(await headline(c, base, q.compare)), months: await factMonths(c, { ...base, ...yearUpTo(q) }) };
+  const out = { today, type, id, name, partnerId: null as string | null, range: { from: q.from, to: q.to }, basis: q.basis, ...(await headline(c, base, q.compare)).head };
   if (type === "partner") {
     const open = (await unbilled(c, today)).billables.find((b) => b.partnerId === id), receivable = (await c.query("SELECT coalesce(sum(open_amount), 0)::numeric(14,2) AS open, coalesce(sum(open_amount) FILTER (WHERE due_on < $2), 0)::numeric(14,2) AS overdue FROM open_item WHERE side = 'receivable' AND partner_id = $1", [id, today])).rows[0];
     return { ...out, contracts: await groups("contract"), projects: await groups("project"), receivable, unbilled: open ?? null, mrr: (await recurring(c, today, 1, id)).mrr };
@@ -101,7 +105,7 @@ export async function entity(c: Client, p: Principal, type: EntityType, id: stri
 export interface Check { key: string; left: string; right: string; explained: string; difference: string; scope: "range" | "all"; available: boolean }
 /** Stellt die Kennzahlen den Zahlen der Fachmodule gegenüber. Jede Differenz ungleich null ist ein Fehler, keine Ermessensfrage. */
 export async function reconcile(c: Client, range: CtlRange): Promise<Check[]> {
-  const one = async (sql: string, values: unknown[] = [range.from, range.to]) => (await c.query(sql, values)).rows[0].v as string;
+  const one = async (sql: string, values: unknown[] = [range.from, range.to]) => (await facts<{ v: string }>(c, sql, values))[0]!.v;
   const check = (key: string, left: string, right: string, scope: Check["scope"] = "range", explained = "0.00", available = true): Check => ({ key, left, right, explained, difference: subtract(add(left, explained), right), scope, available });
   const booking = (await factTotal(c, { ...range, basis: "booking", filters: {} })).figures, start = (await c.query("SELECT ledger_from::text AS day FROM finance_settings")).rows[0]?.day as string | null;
   const out = [

@@ -27,7 +27,7 @@ afterAll(() => sys?.stop());
 
 const ok = async (call: Promise<{ status: number; body: any }>, status = 200) => { const r = await call; expect([r.status, r.status === status ? "" : r.body]).toEqual([status, ""]); return r.body; };
 const get = (url: string, who = owner) => ok(who.get(`${C}/${url}`));
-const checks = async (range = wide) => Object.fromEntries(((await get(`reconciliation?${range}`)).value as any[]).map((x) => [x.key, x]));
+const checks = async (range = wide): Promise<Record<string, any>> => Object.fromEntries(((await get(`reconciliation?${range}`)).value as any[]).map((x) => [x.key, x]));
 const clean = async () => { const all = await checks(); for (const x of Object.values(all)) if (x.available) expect([x.key, x.difference], JSON.stringify(x)).toEqual([x.key, "0.00"]); return all; };
 let n = 0;
 const billable = async (partnerId: string, more: Partial<Billable> = {}) => (await sys.db.asPrincipal(p, (c) => addBillable(c, p, {

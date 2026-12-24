@@ -16,7 +16,8 @@ const BASE = `phases AS (
   entries AS (
     SELECT e.*, coalesce(e.project_item_id, k.item, t.project_item_id) AS item FROM time_entry e LEFT JOIN linked k ON k.order_id = e.order_id
       LEFT JOIN project_link t ON t.project_id = $1 AND t.task_id = e.task_id
-    WHERE e.status <> 'rejected' AND (e.project_id = $1 OR k.order_id IS NOT NULL OR t.id IS NOT NULL))`;
+    WHERE e.status <> 'rejected' AND e.id IN (SELECT x.id FROM time_entry x WHERE x.project_id = $1 UNION ALL SELECT x.id FROM time_entry x JOIN linked y ON y.order_id = x.order_id
+      UNION ALL SELECT x.id FROM time_entry x JOIN project_link y ON y.task_id = x.task_id WHERE y.project_id = $1))`;
 const phaseOf = (column: string) => `(SELECT f.phase FROM phases f WHERE f.id = ${column})`;
 
 export interface BudgetRow extends BudgetFigures {
