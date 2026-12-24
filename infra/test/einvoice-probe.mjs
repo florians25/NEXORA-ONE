@@ -9,7 +9,7 @@ const xml = writeCii({
   buyer: { name: "Musteramt", street: "Amtsplatz 2", postalCode: "20095", city: "Hamburg", country: "DE", email: "eingang@example.org" },
   payment: { method: "transfer", iban: "DE89370400440532013000", bic: "", holder: "Testfirma GmbH" }, termsText: "Zahlbar bis 29.01.2026", discount: null, discountPercent: "0",
   lines: [{ name: "Wartung", quantity: "1", unitCode: "HUR", unitPrice: "100.00", discountPercent: "0", netAmount: "100.00", category: "S", rate: "19", serviceFrom: "2026-01-10", serviceTo: "2026-01-10" }],
-  exemptionReasons: {}, totals: { lineTotal: "100.00", discount: "0.00", net: "100.00", tax: "19.00", gross: "119.00", groups: [{ category: "S", rate: "19", net: "100.00", tax: "19.00" }] },
+  exemptionReasons: {}, totals: { lineTotal: "100.00", discount: "0.00", net: "100.00", tax: "19.00", gross: "119.00", groups: [{ category: "S", rate: "19", lineTotal: "100.00", discount: "0.00", base: "100.00", tax: "19.00" }] },
 });
 const tools = { directory: process.env.EINVOICE_TOOLS_DIR, java: process.env.EINVOICE_JAVA };
 const good = await checkXml(tools, Buffer.from(xml)), bad = await checkXml(tools, Buffer.from(xml.replace(/(<ram:GrandTotalAmount>)[^<]+/, "$1999.99")));
