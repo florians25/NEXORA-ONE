@@ -300,7 +300,7 @@ describe("Berichte", () => {
     expect((await owner.raw("GET", `${C}/report-files/${files[0].id}`)).statusCode).toBe(200);
     expect((await books.raw("GET", `${C}/report-files/${files[0].id}`)).statusCode).toBe(404);
     const note = (await sys.owner.query("SELECT data FROM notification WHERE event = 'report_ready'")).rows;
-    expect(note).toEqual([{ data: { title: "Kunden", fileId: files[0].id } }]);
+    expect(note).toEqual([{ data: { title: "Kunden", fileId: files[0].id, route: "controlling/reports" } }]);
     // Die Mail trägt nur Name, Termin und Link, nie Zahlen oder den Bericht selbst
     const mails = (await sys.owner.query("SELECT recipient, body, status FROM mail_outbound WHERE template = 'staff_report'")).rows;
     expect(mails).toEqual([{ recipient: "inhaber@nordlicht.example", status: "recorded", body: expect.stringContaining("/#/controlling/reports") }]);
