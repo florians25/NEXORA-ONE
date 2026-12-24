@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App geschrieben, aber nie in Xcode gebaut · noch kein Produktiveinsatz
+Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App mit Xcode übersetzt, noch nicht auf einem Gerät · noch kein Produktiveinsatz
 
 ## Fertig und geprüft
 
@@ -36,10 +36,10 @@ Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 773 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 167 bestanden, in einem Durchgang |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 839 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 173 von 174 bestanden; der Fehler (Gerätedialog mit altem Stand) ist behoben, die Inventar-Tests bestanden danach dreimal. Der volle Durchgang wurde nicht wiederholt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
-| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | 48 Prüfungen bestanden, zuletzt vor den Migrationen 0024 bis 0027: Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, Umzug, E-Rechnungsprüfung im Container |
+| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | 68 Prüfungen bestanden, mit allen Migrationen bis 0031: Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container |
 
 Der Installationstest lief in der Sandbox über ein Basis-Image mit deren Proxy-Zertifikat.
 
@@ -59,7 +59,7 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 - S3-Speicher und ClamAV im Dauerbetrieb; zweiter Sicherungsort, Webhook und Totmannschalter bei einem echten Anbieter
 - Passwortwechsel, Firmendaten und Klickweg der Firmenanmeldung **im Browser** (serverseitig getestet)
 - Safari, Firefox, Screenreader, Lastverhalten
-- iOS-App: Kern unter Linux gebaut und getestet, **Oberfläche nicht kompiliert**, nicht signiert, auf keinem Gerät; Mitteilungen nicht mit Apple ([Einzelheiten](docs/module/ios.md))
+- iOS-App: Kern unter Linux und macOS getestet, Oberfläche mit Xcode auf einem GitHub-Mac übersetzt; Durchlauf eines Einsatzes im Simulator **noch nicht bestanden**, nicht signiert, auf keinem Gerät; Mitteilungen nicht mit Apple ([Einzelheiten](docs/module/ios.md))
 
 ## Offen
 
