@@ -1,0 +1,32 @@
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" titleUppercase="false" title="{i18n>rep.outside}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<VBox renderType="Bare" class="nxStack">
+		<Table id="rmas" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noRmas}" items="{path: 'd>/rmas', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.rmas}" level="H3"/><ToolbarSpacer/><Button id="addRma" text="{i18n>rep.addRma}" type="Transparent" press=".onAddRma" visible="{= !!${d>/partsEditable} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>rep.item}"/></Column><Column importance="Medium"><Text text="{i18n>pur.supplier}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.rmaNumber}"/></Column><Column importance="Medium"><Text text="{i18n>rep.shipping}"/></Column><Column importance="Low"><Text text="{i18n>rep.reactionLabel}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="5.5rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem>
+				<ObjectIdentifier title="{d>itemName}" text="{d>serialNumber}"/>
+				<VBox renderType="Bare"><Text text="{d>supplierName}"/><Text class="nxMuted" text="{i18n>rep.advance}" visible="{= !!${d>advance} }"/></VBox>
+				<Text text="{= ${d>rmaNumber} || '–' }"/>
+				<VBox renderType="Bare"><Text text="{d>carrier} {d>trackingNumber}"/><Text class="nxMuted" text="{i18n>rep.expectedOn}: {path: 'd>expectedOn', formatter: '.of.day'}" visible="{= !!${d>expectedOn} }"/></VBox>
+				<VBox renderType="Bare"><Text text="{path: 'd>reaction', formatter: '.rf.reaction'}"/><Text class="nxMuted" text="{d>replacementSerial} {d>creditNumber}"/><Text class="nxMuted" text="{path: 'd>costBearer', formatter: '.rf.bearer'}"/></VBox>
+				<ObjectStatus text="{path: 'd>status', formatter: '.rf.rmaStatus'}" state="{path: 'd>status', formatter: '.rf.rmaState'}"/>
+				<Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {d>itemName}" press=".onEditRma" visible="{= !!${d>/write} &amp;&amp; ${d>status} !== 'closed' &amp;&amp; ${d>status} !== 'rejected' &amp;&amp; ${d>status} !== 'cancelled' }"/>
+			</ColumnListItem></items>
+		</Table>
+		<Table id="loans" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noLoans}" items="{path: 'd>/loans', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.loans}" level="H3"/><ToolbarSpacer/><Button id="addLoan" text="{i18n>rep.addLoan}" type="Transparent" press=".onAddLoan" visible="{= !!${d>/partsEditable} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.loanSince}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>rep.loanDue}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.returnedOn}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem>
+				<ObjectIdentifier title="{d>productName}" text="{d>serial}"/>
+				<Text text="{path: 'd>issuedOn', formatter: '.of.day'}"/>
+				<ObjectStatus text="{path: 'd>dueOn', formatter: '.of.day'}" state="{= ${d>overdue} ? 'Error' : 'None' }"/>
+				<Text text="{path: 'd>returnedOn', formatter: '.of.day'}"/>
+				<Button text="{i18n>rep.returnLoan}" type="Transparent" press=".onReturnLoan" visible="{= !!${d>/write} &amp;&amp; !${d>returnedOn} }" tooltip="{i18n>rep.returnLoan}: {d>serial}"/>
+			</ColumnListItem></items>
+		</Table>
+		<VBox renderType="Bare" class="nxStack" visible="{= !!${d>/exchange} || !!${d>/mayExchange} }"><Title text="{i18n>rep.exchange}" level="H3"/>
+			<FlexBox wrap="Wrap" class="nxTiles nxFacts" visible="{= !!${d>/exchange} }"><ObjectAttribute title="{i18n>rep.oldSerial}" text="{d>/exchange/oldSerial}"/><ObjectAttribute title="{i18n>rep.newSerial}" text="{d>/exchange/newSerial}"/><ObjectAttribute title="{i18n>rep.consentBy}" text="{d>/exchange/consentBy}"/><ObjectAttribute title="{i18n>pur.reason}" text="{d>/exchange/reason}"/></FlexBox>
+			<Button id="exchange" text="{i18n>rep.exchangeDo}" type="Default" press=".onExchange" visible="{= !!${d>/mayExchange} }"/>
+		</VBox>
+	</VBox>
+</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

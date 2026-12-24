@@ -25,6 +25,13 @@
 					</HBox>
 				</VBox>
 				<VBox renderType="Bare" class="porCard porStack" visible="{= !${m>/todo} &amp;&amp; !!${m>/Resolution} }"><Title text="{i18n>por.resolution}" level="H2" titleStyle="H4"/><Text text="{m>/Resolution}" renderWhitespace="true"/></VBox>
+				<VBox id="rate" renderType="Bare" class="porCard porStack" visible="{= !!${m>/possible} || !!${m>/rating} }">
+					<Title id="rateTitle" text="{= ${m>/rating} ? ${i18n>por.rate.thanks} : ${i18n>por.rate.title} }" level="H2" titleStyle="H4" wrapping="true"/>
+					<RatingIndicator maxValue="5" value="{m>/score}" editable="{= !!${m>/possible} }" iconSize="1.75rem" ariaLabelledBy="rateTitle"/>
+					<Text text="{m>/rating/comment}" renderWhitespace="true" visible="{= !!${m>/rating/comment} }"/>
+					<VBox renderType="Bare" class="porField" visible="{= !!${m>/possible} }"><Label text="{i18n>por.rate.comment}" labelFor="rateComment"/><TextArea id="rateComment" value="{m>/comment}" rows="2" width="100%" maxLength="2000"/></VBox>
+					<HBox renderType="Bare" class="porActions" visible="{= !!${m>/possible} }"><Button id="sendRating" text="{i18n>por.rate.send}" enabled="{= ${m>/score} > 0 }" press=".onRate"/></HBox>
+				</VBox>
 				<VBox renderType="Bare" class="porSplit">
 					<VBox renderType="Bare" class="porStack">
 						<VBox renderType="Bare" class="porCard porStack">

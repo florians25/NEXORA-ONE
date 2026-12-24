@@ -81,7 +81,7 @@ describe("Startseite", () => {
   });
   test("ohne Ticketrecht fehlen Anliegen, Geräte und Termine ganz", async () => {
     const res = await billing.get("/api/v1/portal/home");
-    expect([res.status, res.body]).toEqual([200, { waiting: [] }]);
+    expect([res.status, Object.keys(res.body).sort(), res.body.waiting]).toEqual([200, ["invoices", "waiting"], []]);
   });
   test("Rückfrage, Genehmigung und Lösung erscheinen als Aufgabe des Kunden", async () => {
     const report = async (type: string) => (await mara.call("POST", "/api/v1/portal/tickets", { type, title: `Vorgang ${type}`, description: "Bitte prüfen" })).body.id as string;
@@ -104,6 +104,37 @@ describe("Startseite", () => {
     await status(request, { status: "approval" });
     expect(await kinds(mara, request)).toEqual(["approval"]);
     expect(await kinds(jonas, request)).toEqual([]); // Ansprechpartner dürfen nicht genehmigen
+  });
+});
+
+describe("Angebote, Lieferungen, Rechnungen, Verträge", () => {
+  const P = "/api/v1/portal";
+  test("jede Rolle sieht nur ihre Bereiche, das Team keinen", async () => {
+    const [orderer, approver] = [(await joined(mara, ["customer_orderer"])).client, (await joined(mara, ["customer_approver"])).client];
+    const paths = ["quotes", "deliveries", "invoices", "open-items", "contracts"];
+    const seen = async (c: TestClient) => { const list = []; for (const x of paths) list.push((await c.get(`${P}/${x}`)).status === 200); return list; };
+    expect(await seen(mara)).toEqual([true, true, true, true, true]);
+    expect(await seen(billing)).toEqual([true, false, true, true, true]); // Rechnungsleser
+    expect(await seen(orderer)).toEqual([false, true, false, false, false]); // Besteller
+    expect(await seen(jonas)).toEqual([false, true, false, false, false]); // Ansprechpartner
+    expect(await seen(approver)).toEqual([true, true, false, false, true]); // Freigeber
+    expect(await seen(nord)).toEqual([false, false, false, false, false]);
+
+    // Offene Angebote warten nur auf Leute, die entscheiden dürfen
+    const quote = (await mara.get(`${P}/quotes`)).body.value.find((q: { status: string }) => q.status === "sent");
+    const waits = async (c: TestClient) => (await c.get(`${P}/home`)).body.waiting.filter((w: { kind: string }) => w.kind === "quote").map((w: { id: string }) => w.id);
+    for (const c of [mara, approver]) expect(await waits(c)).toContain(quote.id);
+    for (const c of [billing, orderer, jonas, voss]) expect(await waits(c)).not.toContain(quote.id);
+    expect((await approver.get(`${P}/quotes/${quote.id}`)).body.decidable).toBe(true);
+    const seenByBilling = (await billing.get(`${P}/quotes/${quote.id}`)).body;
+    expect(seenByBilling.decidable).toBe(false);
+    expect((await billing.call("POST", `${P}/quotes/${quote.id}/decision`, { decision: "accept", name: "X", sha256: seenByBilling.sha256 })).status).toBe(403);
+    // Beträge auf der Startseite nur mit Recht auf Rechnungen
+    for (const c of [orderer, jonas, approver]) expect((await c.get(`${P}/home`)).body).not.toHaveProperty("invoices");
+  });
+  test("offene Rechnungen auf der Startseite entsprechen den offenen Posten", async () => {
+    const [home, open] = [(await billing.get(`${P}/home`)).body, (await billing.get(`${P}/open-items`)).body];
+    expect(home.invoices).toMatchObject({ total: open.total, overdue: open.overdue, count: open.value.length });
   });
 });
 

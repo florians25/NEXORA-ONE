@@ -1,3 +1,4 @@
+import { controlling } from "./controlling/plans.ts";
 import { normalizeVatId, validateContact, validatePartner, validateSite } from "@nexora/domain";
 import type { Client } from "../db.ts";
 import type { Model, Row } from "../odata/edm.ts";
@@ -7,6 +8,8 @@ import { itsm } from "./itsm/model.ts";
 import { contracts } from "./contracts/entities.ts";
 import { finance } from "./finance/entities.ts";
 import { orders } from "./orders.ts";
+import { repairModel } from "./repair/index.ts";
+import { projects } from "./projects/entities.ts";
 import { salesModel } from "./sales/model.ts";
 import { supplyModel } from "./supply/index.ts";
 import { serviceDesk } from "./tickets.ts";
@@ -56,6 +59,7 @@ export const model: Model = {
       Contacts: { target: "Contacts", collection: true, local: "ID", remote: "PartnerID" },
       Tickets: { target: "Tickets", collection: true, local: "ID", remote: "PartnerID" },
       ServiceOrders: { target: "ServiceOrders", collection: true, local: "ID", remote: "PartnerID" },
+      Projects: { target: "Projects", collection: true, local: "ID", remote: "PartnerID" },
       SalesDocuments: { target: "SalesDocuments", collection: true, local: "ID", remote: "PartnerID" },
       Opportunities: { target: "Opportunities", collection: true, local: "ID", remote: "PartnerID" },
       Activities: { target: "Activities", collection: true, local: "ID", remote: "PartnerID" },
@@ -190,6 +194,9 @@ export const model: Model = {
   ...itsm,
   ...salesModel,
   ...contracts,
+  ...projects,
   ...finance,
   ...supplyModel,
+  ...controlling,
+  ...repairModel,
 };

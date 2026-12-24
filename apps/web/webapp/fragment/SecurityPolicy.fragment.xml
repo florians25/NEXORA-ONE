@@ -1,0 +1,24 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:nx="nexora.web.control">
+	<VBox renderType="Bare" class="nxStack">
+		<FlexBox id="kpis" class="nxKpis" renderType="Bare" items="{path: 's>/kpis', templateShareable: false}"><nx:Kpi label="{s>label}" value="{s>value}" hint="{s>hint}" state="{s>state}" press=".onKpi"/></FlexBox>
+		<VBox renderType="Bare" class="nxCard nxStack">
+			<Title text="{i18n>sec.policyTitle}" level="H2" titleStyle="H4"/>
+			<MessageStrip id="policyOff" text="{i18n>sec.policyOff}" type="Information" showIcon="true" visible="{= ${s>/policy/mfaScope} === 'off' }"/>
+			<HBox renderType="Bare" wrap="Wrap" alignItems="End" class="nxRow">
+				<VBox renderType="Bare"><Label text="{i18n>sec.policyScope}" labelFor="scope"/><Select id="scope" selectedKey="{s>/policy/mfaScope}"><core:Item key="off" text="{i18n>sec.scope.off}"/><core:Item key="roles" text="{i18n>sec.scope.roles}"/><core:Item key="internal" text="{i18n>sec.scope.internal}"/><core:Item key="all" text="{i18n>sec.scope.all}"/></Select></VBox>
+				<VBox renderType="Bare" visible="{= ${s>/policy/mfaScope} === 'roles' }"><Label text="{i18n>roles}" labelFor="scopeRoles" required="true"/><MultiComboBox id="scopeRoles" width="20rem" selectedKeys="{s>/policy/mfaRoles}" items="{path: 's>/roleOptions', templateShareable: false}"><core:Item key="{s>id}" text="{s>text}"/></MultiComboBox></VBox>
+				<VBox renderType="Bare" visible="{= ${s>/policy/mfaScope} !== 'off' }"><Label text="{i18n>sec.graceDays}" labelFor="grace"/><StepInput id="grace" value="{s>/policy/mfaGraceDays}" min="0" max="90" width="8rem"/></VBox>
+				<Button id="savePolicy" text="{i18n>save}" type="Emphasized" press=".onSavePolicy"/>
+			</HBox>
+			<Text text="{i18n>sec.policyHint}" class="nxMuted"/>
+		</VBox>
+		<Table id="people" class="nxCard" autoPopinMode="true" growing="true" growingThreshold="50" noDataText="{i18n>sec.noPeople}" ariaLabelledBy="peopleTitle" items="{path: 's>/people', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="peopleTitle" text="{i18n>sec.people} ({s>/people/length})" level="H2"/><ToolbarSpacer/><SearchField id="peopleSearch" value="{s>/q}" search=".onSearch" width="14rem" placeholder="{i18n>search}"/>
+				<Select id="peopleShow" selectedKey="{s>/show}" change=".onShow" ariaLabelledBy="peopleTitle"><core:Item key="all" text="{i18n>status.all}"/><core:Item key="missing" text="{i18n>sec.show.missing}"/><core:Item key="due" text="{i18n>sec.show.due}"/></Select></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="High" width="20rem"><Text text="{i18n>sec.secondFactor}"/></Column></columns>
+			<items><ColumnListItem><ObjectIdentifier title="{s>displayName}" text="{s>email}"/><Text text="{= ${s>partnerName} || ${i18n>userInternal} }"/><ObjectStatus text="{parts: ['s>factor', 's>deadline'], formatter: '.sf.factorText'}" state="{parts: ['s>factor', 's>deadline'], formatter: '.sf.factorState'}"/></ColumnListItem></items>
+		</Table>
+		<VBox renderType="Bare" class="nxCard"><Title id="stepUpTitle" text="{i18n>sec.stepUpTitle}" level="H2" titleStyle="H4"/><Text text="{i18n>sec.stepUpHint}" class="nxMuted"/>
+			<List id="reasons" ariaLabelledBy="stepUpTitle" showSeparators="Inner" items="{path: 's>/reasons', templateShareable: false}"><CustomListItem><Text text="{path: 's>reason', formatter: '.sf.reason'}" class="sapUiTinyMarginTopBottom"/></CustomListItem></List></VBox>
+	</VBox>
+</core:FragmentDefinition>

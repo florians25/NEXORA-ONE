@@ -5,6 +5,7 @@ import { ValueState } from "sap/ui/core/library";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import BaseController from "nexora/ui/controller/BaseController";
 import { ApiError } from "nexora/ui/service/Api";
+import erpFormatter from "../model/erpFormatter";
 import formatter from "../model/portalFormatter";
 
 export const O = "/odata/v4";
@@ -17,6 +18,7 @@ const UUID = /^[0-9a-f-]{36}$/i;
  */
 export default class PortalController extends BaseController {
 	fmt = formatter;
+	erp = erpFormatter;
 	protected fragments = "nexora.portal.fragment";
 	/** Kennung aus der Adresse und Zähler gegen überholte Antworten */
 	protected id = "";
@@ -60,6 +62,11 @@ export default class PortalController extends BaseController {
 	}
 	reload() { return this.retry(); }
 	onRetry() { this.json("m").setProperty("/state", "loading"); void this.retry(); }
+
+	/** PDF in neuem Tab */
+	protected open(url: string) { window.open(url, "_blank", "noopener"); }
+	/** Bitte an das Team als vorbereitetes Anliegen; der Kunde prüft und sendet es selbst. */
+	protected askFor(title: string) { this.router().navTo("ticketNew", { "?query": { type: "request", title: title.slice(0, 200) } }); }
 
 	/** Kurze Rückmeldung; bleibt länger stehen als üblich und wird vorgelesen */
 	protected announce(text: string) { MessageToast.show(text, { duration: 5000 }); }

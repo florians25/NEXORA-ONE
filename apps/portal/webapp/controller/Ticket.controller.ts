@@ -15,6 +15,7 @@ interface Message { CreatedAt: string; AuthorName: string; Body: string; FromCus
 interface TicketData { ID: string; Number: string; Title: string; Description: string; Status: string; WaitReason: string | null; Type: string; CreatedAt: string; CreatedByName: string; Messages: Message[]; Request: { Approval?: string } | null; "@odata.etag": string }
 interface TimelineEvent { at: string; actor: string; status: { old: string; new: string } | null; waitReason: string | null }
 interface Entry { at: string; actor: string; text: string; kind: "own" | "team" | "event" }
+interface Rating { possible: boolean; rating: { score: number; comment: string } | null }
 interface Extras { order: { approvalCustomer: boolean; answers: { label: string; display: string }[] } | null; articles: object[] }
 
 /**
@@ -34,12 +35,13 @@ export default class Ticket extends PortalController {
 		const { id } = this;
 		if (id !== this.shown) this.json("reply").setData({ Body: readDraft(this.session().id, id)?.Body ?? "" });
 		this.shown = id;
-		const [ticket, transitions, timeline, devices, extras, custom] = await Promise.all([
+		const [ticket, transitions, timeline, devices, extras, rating, custom] = await Promise.all([
 			request<TicketData>("GET", `${O}/Tickets(${id})?$expand=Site($select=Name),Messages,Request`),
 			request<{ value: string[] }>("GET", `/api/v1/tickets/${id}/transitions`),
 			request<{ value: TimelineEvent[] }>("GET", `/api/v1/tickets/${id}/timeline`),
 			this.may("ci.read") ? request<{ value: object[] }>("GET", `${O}/Tickets(${id})/Items?$expand=Ci($select=ID,Name)`) : { value: [] },
 			request<Extras>("GET", `/api/v1/tickets/${id}/catalog`),
+			request<Rating>("GET", `/api/v1/portal/tickets/${id}/rating`),
 			request<{ fields: { label: string; type: string; value: string }[] }>("GET", `/api/v1/custom-values/ticket/${id}`)
 		]);
 		const { Status: status } = ticket;
@@ -54,7 +56,7 @@ export default class Ticket extends PortalController {
 			if (handover.files.length) this.files.addNow(handover.files);
 		});
 		return {
-			...ticket, canReply, todo, canWithdraw: can("cancelled"), devices: devices.value, order: extras.order, answers: extras.order?.answers ?? [], custom: custom.fields.filter((f) => f.value).map((f) => ({ label: f.label, text: f.type === "boolean" ? this.text(f.value === "true" ? "wf.yes" : "wf.no") : f.type === "date" ? this.fmt.day(f.value) : f.type === "number" ? f.value.replace(".", ",") : f.value })), articles: extras.articles,
+			...ticket, ...rating, score: rating.rating?.score ?? 0, comment: "", canReply, todo, canWithdraw: can("cancelled"), devices: devices.value, order: extras.order, answers: extras.order?.answers ?? [], custom: custom.fields.filter((f) => f.value).map((f) => ({ label: f.label, text: f.type === "boolean" ? this.text(f.value === "true" ? "wf.yes" : "wf.no") : f.type === "date" ? this.fmt.day(f.value) : f.type === "number" ? f.value.replace(".", ",") : f.value })), articles: extras.articles,
 			todoTitle: todo ? this.text(`por.waiting.${todo}`) : "", todoText: todo ? this.text(`por.todo.${todo}`) : "",
 			entries: this.entries(ticket, timeline.value), ...this.progress(status, timeline.value)
 		};
@@ -96,6 +98,13 @@ export default class Ticket extends PortalController {
 		if (id !== this.id) return;
 		this.json("reply").setProperty("/Body", "");
 		this.announce(this.text("por.replySent"));
+		await this.reload();
+	}
+
+	// ── Bewerten ──
+	async onRate() {
+		const { score, comment } = this.json("m").getData() as { score: number; comment: string };
+		if (await this.run(() => request("POST", `/api/v1/portal/tickets/${this.id}/rating`, { score, comment }))) this.announce(this.text("por.rate.thanks"));
 		await this.reload();
 	}
 

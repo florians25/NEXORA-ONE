@@ -1,0 +1,17 @@
+# Nur von Hand: macOS-Minuten kosten Geld. Noch nie gelaufen; siehe docs/module/ios.md.
+name: iOS
+on:
+  workflow_dispatch:
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 apps/ios/scripts/check.py
+      - run: swift test --package-path apps/ios/Core
+      - name: App bauen und auf dem Simulator testen, ohne Signatur
+        run: |
+          device=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; print(next(d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"].startswith("iPhone")))')
+          xcodebuild test -project apps/ios/NexoraOne.xcodeproj -scheme NexoraOne -destination "id=$device" CODE_SIGNING_ALLOWED=NO

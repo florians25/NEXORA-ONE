@@ -30,7 +30,7 @@ async function loadItem(c: Client, id: string): Promise<CostItem> {
 }
 
 export interface SplitLine {
-  partnerId?: string | null; contractId?: string | null; contractItemId?: string | null; orderId?: string | null; ciId?: string | null; costCenterId?: string | null;
+  partnerId?: string | null; contractId?: string | null; contractItemId?: string | null; orderId?: string | null; ciId?: string | null; costCenterId?: string | null; projectId?: string | null; projectItemId?: string | null;
   weight?: string; amount?: string; serviceFrom?: string; serviceTo?: string; rechargeable?: boolean; note?: string;
 }
 export interface SplitInput { itemId: string; method: (typeof SPLIT_METHODS)[number]; amount?: string; basis?: string; templateId?: string | null; lines: SplitLine[] }
@@ -64,10 +64,10 @@ export async function draftAllocation(c: Client, p: Principal, x: SplitInput): P
     [p.tenantId, x.itemId, x.method, total, x.basis!.trim(), x.templateId ?? null]);
   for (const [i, l] of lines.entries())
     await c.query(
-      `INSERT INTO cost_allocation_line (tenant_id, allocation_id, position, partner_id, contract_id, contract_item_id, order_id, ci_id, cost_center_id, weight, amount, service_from, service_to, rechargeable, note)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+      `INSERT INTO cost_allocation_line (tenant_id, allocation_id, position, partner_id, contract_id, contract_item_id, order_id, ci_id, cost_center_id, weight, amount, service_from, service_to, rechargeable, note, project_id, project_item_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,
       [p.tenantId, rows[0].id, i + 1, l.partnerId ?? null, l.contractId ?? null, l.contractItemId ?? null, l.orderId ?? null, l.ciId ?? null, l.costCenterId ?? null, x.method === "manual" ? "1" : weights[i], amounts[i],
-        l.serviceFrom, l.serviceTo, l.rechargeable ?? false, l.note ?? ""]);
+        l.serviceFrom, l.serviceTo, l.rechargeable ?? false, l.note ?? "", l.projectId ?? null, l.projectItemId ?? null]);
   return rows[0].id;
 }
 
@@ -88,9 +88,10 @@ export async function approveAllocation(c: Client, p: Principal, id: string, ifM
   await c.query("UPDATE cost_allocation SET status = 'approved', deviation_note = $2, approved_by_name = $3, approved_at = now() WHERE id = $1", [id, note.trim(), await userName(c, p)]);
   const item = await loadItem(c, a.invoice_item_id);
   const from = { type: "supplier_invoice", id: item.invoiceId, itemId: item.id };
-  for (const l of (await c.query("SELECT DISTINCT contract_id, contract_item_id, order_id FROM cost_allocation_line WHERE allocation_id = $1", [id])).rows) {
+  for (const l of (await c.query("SELECT DISTINCT contract_id, contract_item_id, order_id, project_id FROM cost_allocation_line WHERE allocation_id = $1", [id])).rows) {
     if (l.contract_id) await linkDocuments(c, p, from, { type: "contract", id: l.contract_id, itemId: l.contract_item_id });
     if (l.order_id) await linkDocuments(c, p, from, { type: "service_order", id: l.order_id });
+    if (l.project_id) await linkDocuments(c, p, from, { type: "project", id: l.project_id });
   }
 }
 

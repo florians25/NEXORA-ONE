@@ -31,6 +31,7 @@ registerDocumentType({ ...sales, type: "quote", number: "t.number || CASE WHEN t
 registerDocumentType({ ...sales, type: "order", number: "t.number", where: "t.kind = 'order'", route: "sales-orders/{id}" });
 registerDocumentType({ type: "service_order", table: "service_order", permission: "order.read", number: "t.number", title: "t.title", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "orders/{id}" });
 registerDocumentType({ type: "ticket", table: "task", permission: "ticket.read", number: "t.number", title: "t.title", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "tickets/{id}" });
+registerDocumentType({ type: "repair", table: "repair_order", permission: "repair.read", number: "t.number", title: "t.device_name", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "workshop/repairs/{id}" });
 const erp = { title: "''", status: "t.status" };
 registerDocumentType({ ...erp, type: "delivery", table: "delivery", permission: "stock.read", number: "t.number", date: "t.delivered_on", route: "stock/deliveries/{id}" });
 registerDocumentType({ ...erp, type: "goods_receipt", table: "goods_receipt", permission: "stock.read", number: "t.number", status: "''", date: "t.delivered_on", route: "stock/receiving/{id}" });
@@ -39,6 +40,7 @@ registerDocumentType({ ...erp, type: "supplier_invoice", table: "supplier_invoic
 registerDocumentType({ ...erp, type: "einvoice_inbound", table: "einvoice_inbound", permission: "purchase.read", number: "t.number", title: "t.seller_name", date: "t.invoice_date", route: null });
 registerDocumentType({ ...erp, type: "invoice", table: "invoice", permission: "invoice.internal", number: "coalesce(t.number, '')", title: "t.title", date: "t.invoice_date", amount: { column: "t.net_total", permission: "invoice.internal" }, route: "finance/invoices/{id}" });
 registerDocumentType({ ...erp, type: "contract", table: "contract", permission: "contract.read", number: "t.number", title: "t.title", date: "t.start_date", route: "contracts/{id}" });
+registerDocumentType({ ...erp, type: "project", table: "project", permission: "project.read", number: "t.number", title: "t.title", date: "t.start_date", route: "projects/{id}" });
 
 export interface FlowNode { key: string; type: string; id: string | null; depth: number; number: string; title: string; status: string; date: string | null; amount: string | null; route: string | null; /** false: vorhanden, aber ohne Leserecht oder Modul */ readable: boolean }
 export interface FlowEdge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }

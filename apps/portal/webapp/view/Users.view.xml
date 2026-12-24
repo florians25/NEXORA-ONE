@@ -9,7 +9,7 @@
 					<List id="users" items="{path: 'm>/value', templateShareable: false}" ariaLabelledBy="listLabel" showSeparators="Inner">
 						<CustomListItem><HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="porRow">
 							<VBox renderType="Bare" class="porGrow"><Text text="{= ${m>self} ? ${m>displayName} + ' (' + ${i18n>por.you} + ')' : ${m>displayName} }" class="porStrong"/><Text text="{m>email}"/>
-								<HBox renderType="Bare" wrap="Wrap" class="porMeta"><Text text="{path: 'm>roles', formatter: '.fmt.roles'}" class="porMuted"/>
+								<HBox renderType="Bare" wrap="Wrap" class="porMeta"><Text text="{m>roleText}" class="porMuted"/>
 									<ObjectStatus text="{= !${m>active} ? ${i18n>por.user.locked} : ${m>pending} ? ${i18n>por.user.invited} : ${i18n>por.user.active} }" state="{= !${m>active} ? 'Error' : ${m>pending} ? 'Warning' : 'Success' }" inverted="true"/></HBox></VBox>
 							<HBox renderType="Bare" wrap="Wrap" class="porActions">
 								<Button text="{i18n>por.changeRoles}" press=".onRoles" ariaDescribedBy="listLabel"/>

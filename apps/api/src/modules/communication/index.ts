@@ -1,4 +1,6 @@
+import { runScheduledReport } from "../controlling/reports.ts";
 import type { FastifyBaseLogger, FastifyInstance } from "fastify";
+import { onProjectAcceptance } from "../projects/portal.ts";
 import { resolve } from "node:path";
 import type { Config, StorageConfig } from "../../config.ts";
 import type { Database } from "../../db.ts";
@@ -13,9 +15,12 @@ import { approve, fetchMail, type InboundContext } from "./inbound.ts";
 import { jobRoutes, Worker, type JobHandler } from "./jobs.ts";
 import { sendMail } from "./mail.ts";
 import { onTicketAssigned, onTicketCreated, onTicketFile, onTicketMessage, onTicketStatus, runEscalations } from "./notify.ts";
+import { documentJobs } from "../documents/jobs.ts";
 import { itsmJobs } from "../itsm/jobs.ts";
+import { mobileJobs } from "../mobile/push.ts";
 import { assertVersion, notificationRoutes, settingsRoutes } from "./settings.ts";
 import { Stores } from "./storage.ts";
+import { repairHandlers } from "../repair/index.ts";
 import { scanInvoiceFile } from "../supply/invoices.ts";
 import { workflowJobs } from "../workflow/engine.ts";
 import { onQuoteDecision, onSalesDue } from "../sales/reminders.ts";
@@ -29,10 +34,12 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
   const handlers: Record<string, JobHandler> = {
     "ticket.created": { tx: onTicketCreated }, "ticket.message": { tx: onTicketMessage }, "ticket.status": { tx: onTicketStatus }, "ticket.assigned": { tx: onTicketAssigned }, "ticket.file": { tx: onTicketFile },
     escalation: { tx: runEscalations }, "mail.send": { run: sendMail }, "mail.fetch": { run: (job, context) => fetchMail(job, { ...context, model }) },
-    "sales.due": { tx: onSalesDue }, "sales.decision": { tx: onQuoteDecision },
+    "sales.due": { tx: onSalesDue }, "sales.decision": { tx: onQuoteDecision }, "project.acceptance": { tx: onProjectAcceptance },
     "contract.billing": billingJob, "contract.watch": { tx: watchContracts },
     "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile }, ...financeHandlers,
-    "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...workflowJobs(model),
+    ...repairHandlers,
+    "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...documentJobs, ...mobileJobs, ...workflowJobs(model),
+    "controlling.report": { tx: runScheduledReport },
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);
 }

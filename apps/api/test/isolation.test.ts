@@ -127,6 +127,23 @@ test("ITSM: Vorgänge, Vorlagen und Protokolle bleiben im Mandanten und für Kun
   });
 });
 
+test("Dokumente und Datenschutz: fremde Mandanten und Kunden erreichen nichts, auch nicht über die Datenbank", async () => {
+  const own = (await sys.owner.query("SELECT id, tenant_id FROM business_partner WHERE name = 'Bäckerei Lindental GmbH'")).rows[0];
+  const doc = (await nord.call("POST", "/api/v1/documents", { title: "Netzplan", classKey: "technical", partnerId: own.id })).body.id as string;
+  expect((await sued.get(`/api/v1/documents/${doc}`)).status).toBe(404);
+  expect((await sued.call("POST", "/api/v1/documents", { title: "x", classKey: "general", partnerId: own.id })).status).toBe(409);
+  const tables = (await sys.owner.query("SELECT relname AS name FROM pg_class WHERE relkind = 'r' AND relname LIKE 'doc\\_%' ORDER BY 1")).rows.map((r) => r.name as string);
+  expect(tables.length).toBe(22);
+  const other = (await sys.owner.query("SELECT id FROM tenant WHERE id <> $1", [own.tenant_id])).rows[0].id as string;
+  await sys.db.asPrincipal({ tenantId: own.tenant_id, userId: "", membershipId: "", partnerId: own.id, permissions: new Set<string>() }, async (c) => {
+    for (const table of tables) expect([table, (await c.query(`SELECT 1 FROM ${table}`)).rowCount]).toEqual([table, 0]);
+  });
+  await sys.db.asPrincipal({ tenantId: other, userId: "", membershipId: "", partnerId: null, permissions: new Set<string>() }, async (c) => {
+    for (const table of tables) expect([table, (await c.query(`SELECT 1 FROM ${table} WHERE tenant_id <> $1`, [other])).rowCount]).toEqual([table, 0]);
+  });
+  await expect(sys.db.asPrincipal({ tenantId: other, userId: "", membershipId: "", partnerId: null, permissions: new Set<string>() }, (c) => c.query("SELECT seal_audit($1)", [own.tenant_id]))).rejects.toMatchObject({ code: "42501" });
+});
+
 test("Jede Tabelle mit Mandantenbezug ist geschützt: RLS, Trennung, zusammengesetzte Fremdschlüssel, Audit", async () => {
   const tables = (await sys.owner.query(
     `SELECT c.relname AS name, c.relrowsecurity AS rls,
@@ -157,4 +174,22 @@ test("Jede Tabelle mit Mandantenbezug ist geschützt: RLS, Trennung, zusammenges
      JOIN pg_attribute r ON r.attrelid = con.confrelid AND r.attname = 'tenant_id'
      WHERE con.contype = 'f' AND NOT s.attnum = ANY(con.conkey)`);
   expect(loose).toEqual([]);
+});
+
+test("Controlling: wiederkehrende Kosten, Pläne, Berichte und Fakten bleiben im Mandanten und für Kunden unerreichbar", async () => {
+  const [own] = (await nord.get(`${O}/RecurringCosts?$top=1`)).body.value;
+  expect((await sued.get(`${O}/RecurringCosts`)).body.value).toEqual([]);
+  expect((await sued.get(`${O}/RecurringCosts(${own.ID})`)).status).toBe(404);
+  expect((await mara.get(`${O}/RecurringCosts`)).status).toBe(403);
+  const C = "/api/v1/controlling", plan = (await nord.get(`${C}/plans`)).body.value[0], report = (await nord.get(`${C}/reports`)).body.value[0];
+  for (const url of ["plans", "reports"]) expect([url, (await sued.get(`${C}/${url}`)).body.value]).toEqual([url, []]);
+  expect((await sued.get(`${C}/plans/${plan.id}`)).status).toBe(404);
+  for (const [method, url] of [["DELETE", `plans/${plan.id}`], ["POST", `plans/${plan.id}/activate`], ["DELETE", `reports/${report.id}`]] as const) expect([url, (await sued.call(method, `${C}/${url}`, method === "POST" ? {} : undefined, { "if-match": "*" })).status]).toEqual([url, 404]);
+  // Jede Tabelle des Moduls ist auch ohne Anwendungsprüfung getrennt
+  const tables = (await sys.owner.query("SELECT relname FROM pg_class WHERE relkind = 'r' AND relname LIKE 'ctl\\_%'")).rows.map((r) => r.relname as string);
+  expect(tables.length).toBe(8);
+  const [a, b] = await Promise.all(["Nordlicht IT-Service", "Südwind Systemhaus"].map(async (name) => (await sys.owner.query("SELECT id FROM tenant WHERE name = $1", [name])).rows[0].id as string));
+  await sys.db.asPrincipal({ tenantId: b!, userId: report.id, membershipId: "", partnerId: null, permissions: new Set() }, async (c) => {
+    for (const t of [...tables, "ctl_fact", "internal_rate_span"]) expect([t, (await c.query(`SELECT 1 FROM ${t} WHERE tenant_id = $1`, [a])).rowCount]).toEqual([t, 0]);
+  });
 });

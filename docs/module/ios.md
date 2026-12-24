@@ -1,0 +1,109 @@
+# Modul iOS- und iPadOS-App
+
+Native App für den Außendienst mit SwiftUI, ohne WebView und ohne fremde Bibliotheken. Code: `apps/ios`, Schnittstelle `apps/api/src/modules/mobile/`, Migration `0023_mobile.sql`.
+
+## Stand
+
+| Teil | Stand |
+| --- | --- |
+| Schnittstelle `modules/mobile` | gebaut und getestet |
+| Kern `apps/ios/Core` (Anmeldung, Speicher, Warteschlange, Konflikte, Timer, Zustand der Oberfläche) | unter Linux mit Swift 6.2 gebaut und getestet, auch gegen das laufende API |
+| Oberfläche `apps/ios/NexoraOne` | **nicht kompiliert.** Nur Syntax (`swiftc -parse`), Projektdatei und Texte geprüft |
+| Unit- und UI-Tests der App, Workflow `ios.yml` | geschrieben, **nie gelaufen** |
+| Signatur, Gerät, TestFlight, App Store | nicht begonnen; braucht Mac und Apple-Entwicklerkonto |
+| Mitteilungen über Apple | gegen einen eigenen HTTP/2-Server getestet, **nicht mit Apple** |
+
+Beim ersten Bau in Xcode ist mit Korrekturen an der Oberfläche zu rechnen.
+
+## Umfang
+
+| Bereich | Was die App vorsieht |
+| --- | --- |
+| Mein Tag | laufender Timer, heutige Einsätze, offene Aufträge, dringende Tickets |
+| Einsätze | Kalender von gestern bis in 14 Tagen, alle eigenen Aufträge |
+| Auftrag | Checkliste, Arbeits- und Fahrtzeit, Zeit nachtragen, Material mit Charge und Seriennummer, Fotos, Notizen, Auslagen, Status, Route in Karten, Anruf |
+| Leistungsnachweis | Vorschau, Festschreiben, Bestätigung mit Name und freiwilliger Unterschrift, Teilen als PDF |
+| Tickets | eigene und freie Tickets, Nachricht intern oder an den Kunden, Status, Foto, Timer |
+| Schnellerfassung | Kunde, Ticket, Auftrag, Gerät |
+| Übertragung | Stand, wartende Vorgänge, Konflikte und Ablehnungen mit Entscheidung |
+| Einstellungen | App-Sperre, Mitteilungen, Abmelden |
+
+## Schnittstelle
+
+Zugriff nur mit Bearer-Token der App-Anmeldung (siehe [Sicherheit](sicherheit.md)) oder interner Sitzung, Recht `order.internal`, Funktionsschalter `mobile_app`.
+
+| Weg | Zweck |
+| --- | --- |
+| `GET /api/v1/mobile/snapshot` | Arbeitsstand zum Lesen ohne Verbindung; `ETag`/304; `x-server-time` |
+| `POST /api/v1/mobile/operations` | ein vorgemerkter Vorgang, genau einmal |
+| `POST /api/v1/mobile/photos` | Foto an Auftrag (internes Dokument) oder Ticket (Anhang, ohne Angabe intern) |
+| `PUT`, `DELETE /api/v1/mobile/push-device` | Gerät für Mitteilungen an- und abmelden |
+
+Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}/material`) trugen schon eine Vorgangs-UUID; die App nutzt sie unverändert.
+
+**Datenmodell:** `mobile_operation` (Vorgang, Prüfsumme des Inhalts, Kennungen des Ergebnisses; unveränderlich) und `push_device` (Adresse je verbundener App; verschwindet mit ihr). Beide mit `tenant_id`, Row Level Security auf die eigene Person, zusammengesetzten Fremdschlüsseln und Audit. Adresse und Inhalt stehen nicht im Protokoll.
+
+## Entscheidungen
+
+- **Jeder Vorgang ist wiederholbar.** Die UUID entsteht einmal auf dem Gerät. Gleicher Inhalt wirkt einmal, anderer Inhalt führt zu 409. Ein fehlgeschlagener Vorgang hinterlässt nichts.
+- **Kein stilles Überschreiben.** Jede Änderung nennt den gesehenen Stand; `*` lehnt der Server ab. Bei 412 vergleicht die App genau die geänderten Felder: Sind sie unverändert, geht der Vorgang mit neuem Stand hinaus. Sonst entscheidet die Person zwischen vorher, Server und eigener Eingabe. Notizen werden angehängt.
+- **Zeitpunkte bleiben roh.** Offline erfasste Timer behalten den Zeitpunkt des Geräts. Der Server lehnt Zukunft (über zwei Minuten), mehr als 31 Tage alte Zeiten und Überschneidungen ab. Die App warnt bei falscher Uhr, korrigiert aber nichts. Ein abgelehnter Timer lässt sich als manuelle Zeit nachtragen.
+- **Offline angelegte Objekte** lassen sich sofort bearbeiten; die Warteschlange setzt Kennung und Stand vor dem Senden ein. Wird ein Vorgang abgelehnt, warten nur die darauf aufbauenden.
+- **Die Erneuerung läuft einzeln.** Ein Erneuerungstoken gilt einmal; doppelte Vorlage trennt das Gerät.
+- **Leistungsnachweis braucht Verbindung.** Das Dokument entsteht nur auf dem Server, die Bestätigung bindet sich an dessen Prüfsumme.
+- **Mitteilungen ohne Inhalt.** Apple erhält Art des Ereignisses, Zahl der ungelesenen Mitteilungen und Ticketkennung, keine Namen, Nummern oder Texte.
+
+## Schutz auf dem Gerät
+
+- Zugang im Schlüsselbund, nur auf diesem Gerät und nur entsperrt lesbar.
+- Alle Dateien mit vollständigem Dateischutz, ohne Datensicherung, getrennt nach Betrieb und Person.
+- App-Sperre mit Face ID, Touch ID oder Gerätecode; Inhalte verdeckt, sobald die App nicht aktiv ist.
+- Abmelden löscht lokale Daten auch ohne Verbindung und warnt vor nicht übertragenen Vorgängen.
+- Fotos werden neu gezeichnet; Standort und Aufnahmedaten bleiben zurück.
+- Nur https; `http://localhost` ausschließlich im Debug-Bau.
+
+## Einrichten und Bauen
+
+Voraussetzung: Mac mit Xcode 16 oder neuer, für Geräte ein Apple-Entwicklerkonto.
+
+1. `apps/ios/Config/Local.xcconfig` anlegen (nicht im Repository):
+
+   ```
+   DEVELOPMENT_TEAM = ABCDE12345
+   NEXORA_BUNDLE_ID = de.ihrefirma.nexora
+   ```
+
+2. `apps/ios/NexoraOne.xcodeproj` öffnen, Schema `NexoraOne`, Simulator wählen, starten. Als Server genügt `http://localhost:3000` des Entwicklungsrechners.
+3. Tests: `swift test --package-path apps/ios/Core` und in Xcode ⌘U. Integrationstest nur gegen eine Wegwerf-Datenbank mit Beispieldaten: `NEXORA_TEST_URL=http://localhost:3000 swift test --package-path apps/ios/Core`.
+4. Ohne Mac: `python3 apps/ios/scripts/check.py` prüft Projektdatei, Ressourcen und Texte.
+
+**Mitteilungen:** Im Entwicklerkonto Push für die Bundle-ID einschalten und einen APNs-Schlüssel (`.p8`) erzeugen. Auf dem Server `APNS_KEY_FILE`, `APNS_KEY_ID`, `APNS_TEAM_ID` und `APNS_TOPIC` (die Bundle-ID) setzen; in Docker die Schlüsseldatei über `infra/compose.override.yaml` einbinden. Ohne diese Angaben meldet die App, dass der Versand nicht eingerichtet ist.
+
+**TestFlight:**
+
+1. App in App Store Connect mit derselben Bundle-ID anlegen.
+2. `CURRENT_PROJECT_VERSION` in `Config/Base.xcconfig` erhöhen.
+3. Ziel „Any iOS Device“, Product → Archive, im Organizer „Distribute App“ → TestFlight.
+4. Datenschutzangaben ausfüllen; Grundlage ist `PrivacyInfo.xcprivacy` (Benutzer- und Gerätekennung, Fotos, Eingaben; kein Tracking). Der Betreiber prüft sie, ebenso die Angabe zur Verschlüsselung (nur die des Systems).
+5. Für die Prüfung durch Apple einen erreichbaren Testserver mit Testzugang angeben.
+
+## Geprüft
+
+| Prüfung | Ergebnis |
+| --- | --- |
+| `apps/api/test/mobile.test.ts` | 13 Tests: Wiederholung und Gleichzeitigkeit, Konflikte, Rechte, Mandanten, Einsatz bis zur Unterschrift, Offline-Zeiten, Fotos, Mitteilungen mit Prüfung der Signatur |
+| `apps/ios/Core` unter Linux, Swift 6.2 | 40 Tests in 7 Gruppen, davon 4 gegen das laufende API mit Beispieldaten: ein Einsatz ohne Netz, bei dem jede Antwort einmal verloren geht, Konflikt zweier Geräte, gleichzeitige Erneuerung, Abrufe |
+| Oberfläche | Syntaxprüfung; zusätzlich Typprüfung gegen einen selbst geschriebenen Nachbau der benutzten Apple-Schnittstellen. Der Nachbau ist nicht das SDK und liegt nicht im Repository |
+| `scripts/check.py` | Projektdatei, Verweise, Schema, plist, Symbol, Begründungen, 376 Texte in beiden Sprachen |
+| Projektdatei | zusätzlich mit der Bibliothek `xcodeproj` geöffnet: drei Ziele, Paket und Konfigurationen aufgelöst |
+
+## Offen
+
+- Bau in Xcode, Tests auf Simulator und Gerät, Dynamic Type und VoiceOver am Gerät
+- Mitteilungen mit Apple; keine Mitteilungen über Termine, weil der Server dazu keine erzeugt
+- Übertragung nur bei geöffneter App; kein Hintergrundabgleich, keine Widgets
+- Kein Versand des Leistungsnachweises per E-Mail aus der App; nur Teilen als PDF
+- Neu erfasste Geräte werden nicht automatisch mit dem Auftrag verknüpft
+- Fotos lassen sich hinzufügen, aber nicht in der App durchblättern
+- iPad: nutzt dieselben Ansichten in größerer Breite, keine mehrspaltige Aufteilung
+- Bewusst ohne Mikrofon und Standort: Diktat über die Systemtastatur, Route über Karten. Deshalb gibt es dafür auch keine Begründung in `Info.plist`.

@@ -1,0 +1,7 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="porCard porEmpty" visible="{= !!${m>/empty} }">
+		<core:Icon src="{m>/empty/icon}" decorative="true" size="2.5rem"/>
+		<Title text="{m>/empty/title}" level="H2" titleStyle="H4" wrapping="true"/>
+		<Text text="{m>/empty/text}"/>
+	</VBox>
+</core:FragmentDefinition>

@@ -12,6 +12,7 @@
 					<Button id="toCompleted" text="{i18n>order.do.completed}" press=".onStatus" app:to="completed" visible="{= !!${o>/can/completed} }"/>
 					<Button id="toProgress" text="{= ${o>/reopen} ? ${i18n>order.do.reopen} : ${i18n>order.do.in_progress} }" press=".onStatus" app:to="in_progress" visible="{= !!${o>/can/in_progress} }"/>
 					<Button id="createReport" text="{i18n>report.create}" type="Emphasized" press=".onCreateReport" visible="{= !!${o>/mayReport} &amp;&amp; !${o>/Reports/0} }"/>
+					<Button id="protocol" text="{i18n>rep.protocol}" press=".onProtocol" visible="{= ${o>/Type} === 'maintenance' &amp;&amp; !!${session>/can/repair_write} &amp;&amp; (${o>/Status} === 'in_progress' || ${o>/Status} === 'completed' || ${o>/Status} === 'closed') }"/>
 					<Button id="toClosed" text="{i18n>order.do.closed}" press=".onStatus" app:to="closed" visible="{= !!${o>/can/closed} }"/>
 					<Button id="toHold" text="{i18n>order.do.on_hold}" press=".onStatus" app:to="on_hold" visible="{= !!${o>/can/on_hold} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${o>/editable} }"/>

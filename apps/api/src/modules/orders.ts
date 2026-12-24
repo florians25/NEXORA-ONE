@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import {
-  ABSENCE_KINDS, allowedOrderTransitions, isValidWeeklyHours, ITEM_STATES, ORDER_STATUSES, SETTLED_ORDER_STATUSES, validateOrder, validateOrderChange, validatePlan, validatePosition,
+  ABSENCE_KINDS, add, allowedOrderTransitions, isValidWeeklyHours, ITEM_STATES, ORDER_STATUSES, SETTLED_ORDER_STATUSES, validateMaintenancePlan, validateOrder, validateOrderChange, validatePlan, validatePosition,
   type Issue, type OrderChange, type OrderStatus,
 } from "@nexora/domain";
 import type { Client, Database, Principal } from "../db.ts";
@@ -9,6 +9,7 @@ import type { EntitySet, Model, Row } from "../odata/edm.ts";
 import { requirePrincipal } from "./auth.ts";
 import { reverseOrderPositions, settleOrderPositions } from "./contracts/settle.ts";
 import { defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
+import { generateMaintenance } from "./repair/maintenance.ts";
 import { assertVersion, idOf, idParams, uuid } from "./rest.ts";
 
 const computed = { computed: true };
@@ -200,12 +201,18 @@ export const orders: Model = {
       PartnerID: guid("partner_id", immutable), SiteID: guid("site_id", nullable), Title: text("title", 200), Description: text("description", 10_000),
       ChecklistTemplateID: guid("checklist_template_id", nullable), PlannedMinutes: int("planned_minutes"), IntervalUnit: text("interval_unit", 10), IntervalCount: int("interval_count"),
       FirstDue: date("first_due"), Occurrences: int("occurrences", computed), NextDue: date("next_due", computed), LeadDays: int("lead_days"), Active: flag("active"), ...stamps,
+      CiID: guid("ci_id", nullable), ContractID: guid("contract_id", nullable), Trigger: text("trigger_kind", 10), MeterUnit: text("meter_unit", 20), MeterInterval: prop("meter_interval", "Edm.Decimal", { scale: 3, nullable: true }), NextMeter: prop("next_meter", "Edm.Decimal", { scale: 3, nullable: true, computed: true }),
+      Priority: int("priority"), Automatic: flag("automatic"), EscalationDays: int("escalation_days"),
     },
-    navigations: { Partner: one("BusinessPartners", "PartnerID"), Site: one("Sites", "SiteID"), ChecklistTemplate: one("ChecklistTemplates", "ChecklistTemplateID"), Orders: many("ServiceOrders", "PlanID") },
-    prepare(_c, _p, next, before) {
-      defaults(next, { Active: true, LeadDays: 14, PlannedMinutes: 60, IntervalUnit: "month", IntervalCount: 1 });
-      const issues = validatePlan(next);
+    navigations: { Partner: one("BusinessPartners", "PartnerID"), Site: one("Sites", "SiteID"), ChecklistTemplate: one("ChecklistTemplates", "ChecklistTemplateID"), Orders: many("ServiceOrders", "PlanID"), Device: one("ConfigurationItems", "CiID") },
+    async prepare(c, _p, next, before) {
+      defaults(next, { Active: true, Trigger: "calendar", MeterUnit: "", Priority: 3, Automatic: false, EscalationDays: 3, LeadDays: 14, PlannedMinutes: 60, IntervalUnit: "month", IntervalCount: 1 });
+      const issues = [...validatePlan(next), ...validateMaintenancePlan(next)];
       if (issues.length) return issues;
+      if (next.Trigger === "meter" && (!before || ["Trigger", "CiID", "MeterUnit", "MeterInterval"].some((f) => String(next[f]) !== String(before[f])))) {
+        const last = (await c.query("SELECT value::text FROM asset_meter_reading WHERE ci_id = $1 AND unit = $2 ORDER BY read_at DESC LIMIT 1", [next.CiID, String(next.MeterUnit).trim()])).rows[0]?.value ?? "0";
+        next.NextMeter = add(last, String(next.MeterInterval));
+      }
       // Ein geänderter Rhythmus beginnt neu mit dem angegebenen Tag
       if (!before || ["FirstDue", "IntervalUnit", "IntervalCount"].some((f) => next[f] !== before[f])) {
         next.Occurrences = 0;
@@ -256,7 +263,7 @@ export const orders: Model = {
 };
 
 /** Legt die Punkte einer Vorlage hinten an; "!" am Zeilenanfang kennzeichnet Pflichtpunkte. */
-async function applyTemplate(c: Client, p: Principal, order: { id: string; partner_id: string }, templateId: string) {
+export async function applyTemplate(c: Client, p: Principal, order: { id: string; partner_id: string }, templateId: string) {
   const template = (await c.query("SELECT items FROM checklist_template WHERE id = $1", [templateId])).rows[0];
   if (!template) throw new AppError(409, "REFERENCE_INVALID");
   const lines = (template.items as string).split("\n").map((l) => l.trim()).filter((l) => l.replace(/^!/, "").trim());
@@ -271,6 +278,38 @@ export async function lockOrder(c: Client, orderId: string): Promise<Row & { id:
   const order = (await c.query("SELECT * FROM service_order WHERE id = $1 FOR UPDATE", [orderId])).rows[0];
   if (!order) throw new AppError(404, "NOT_FOUND");
   return order;
+}
+
+export const orderStatusBody = {
+  type: "object", required: ["status"], additionalProperties: false,
+  properties: {
+    status: { type: "string", enum: ORDER_STATUSES }, note: { type: "string", maxLength: 2000, description: "interne Begründung" },
+    workSummary: { type: "string", maxLength: 10_000, description: "ausgeführte Arbeiten, erscheint im Leistungsnachweis" },
+  },
+} as const;
+/** Statuswechsel mit allen Folgen: Termine, Zuständigkeit, Abrechnung. Auch der mobile Weg läuft hierüber. */
+export async function changeOrderStatus(c: Client, p: Principal, orderId: string, ifMatch: string | undefined, change: OrderChange) {
+  const order = await lockOrder(c, orderId);
+  assertVersion(ifMatch, order.version);
+  if (!allowedOrderTransitions(order.status, { external: p.partnerId !== null, permissions: p.permissions }).includes(change.status)) throw new AppError(409, "TRANSITION_INVALID");
+  const open = (await c.query("SELECT count(*)::int AS n FROM service_order_item WHERE order_id = $1 AND required AND state = 'open'", [order.id])).rows[0].n;
+  assertValid(validateOrderChange(order.status, change, open));
+  if (["completed", "cancelled"].includes(change.status)) {
+    if ((await c.query("SELECT 1 FROM time_entry WHERE order_id = $1 AND status IN ('running', 'paused')", [order.id])).rowCount) throw new AppError(409, "ORDER_TIMER_ACTIVE");
+    // Begonnene Termine gelten als wahrgenommen, künftige entfallen
+    await c.query(
+      `UPDATE appointment SET status = CASE WHEN $2 AND starts_at <= now() THEN 'done' ELSE 'cancelled' END,
+              cancel_reason = CASE WHEN $2 AND starts_at <= now() THEN '' WHEN $2 THEN 'Auftrag ist fertiggestellt' ELSE 'Auftrag wurde storniert' END
+       WHERE order_id = $1 AND status = 'planned'`, [order.id, change.status === "completed"]);
+  }
+  await c.query(
+    `UPDATE service_order SET status = $2, status_note = $3, work_summary = CASE WHEN $2 = 'completed' THEN $4 ELSE work_summary END,
+            lead_id = CASE WHEN $2 = 'in_progress' THEN coalesce(lead_id, $5) ELSE lead_id END,
+            completed_at = CASE WHEN $2 = 'completed' THEN now() WHEN $2 = 'closed' THEN completed_at END,
+            closed_at = CASE WHEN $2 IN ('closed', 'cancelled') THEN now() END
+     WHERE id = $1`, [order.id, change.status, change.note?.trim() ?? "", change.workSummary?.trim() ?? "", p.userId]);
+  if (change.status === "completed") await settleOrderPositions(c, p, order.id);
+  else if (order.status === "completed" && change.status === "in_progress") await reverseOrderPositions(c, p, order.id, change.note?.trim() ?? "");
 }
 
 export async function ordersPlugin(app: FastifyInstance, { db }: { db: Database }) {
@@ -289,40 +328,11 @@ export async function ordersPlugin(app: FastifyInstance, { db }: { db: Database 
     config: { permission: "order.write" },
     schema: {
       tags: ["orders"], summary: "Status wechseln; verlangt If-Match. Geplant wird ein Auftrag durch einen Termin.", params: idParams,
-      body: {
-        type: "object", required: ["status"], additionalProperties: false,
-        properties: {
-          status: { type: "string", enum: ORDER_STATUSES }, note: { type: "string", maxLength: 2000, description: "interne Begründung" },
-          workSummary: { type: "string", maxLength: 10_000, description: "ausgeführte Arbeiten, erscheint im Leistungsnachweis" },
-        },
-      },
+      body: orderStatusBody,
     },
   }, async (req, reply) => {
     const p = requirePrincipal(req);
-    const change = req.body as OrderChange;
-    await db.asPrincipal(p, async (c) => {
-      const order = await lockOrder(c, idOf(req));
-      assertVersion(req.headers["if-match"], order.version);
-      if (!allowedOrderTransitions(order.status, { external: p.partnerId !== null, permissions: p.permissions }).includes(change.status)) throw new AppError(409, "TRANSITION_INVALID");
-      const open = (await c.query("SELECT count(*)::int AS n FROM service_order_item WHERE order_id = $1 AND required AND state = 'open'", [order.id])).rows[0].n;
-      assertValid(validateOrderChange(order.status, change, open));
-      if (["completed", "cancelled"].includes(change.status)) {
-        if ((await c.query("SELECT 1 FROM time_entry WHERE order_id = $1 AND status IN ('running', 'paused')", [order.id])).rowCount) throw new AppError(409, "ORDER_TIMER_ACTIVE");
-        // Begonnene Termine gelten als wahrgenommen, künftige entfallen
-        await c.query(
-          `UPDATE appointment SET status = CASE WHEN $2 AND starts_at <= now() THEN 'done' ELSE 'cancelled' END,
-                  cancel_reason = CASE WHEN $2 AND starts_at <= now() THEN '' WHEN $2 THEN 'Auftrag ist fertiggestellt' ELSE 'Auftrag wurde storniert' END
-           WHERE order_id = $1 AND status = 'planned'`, [order.id, change.status === "completed"]);
-      }
-      await c.query(
-        `UPDATE service_order SET status = $2, status_note = $3, work_summary = CASE WHEN $2 = 'completed' THEN $4 ELSE work_summary END,
-                lead_id = CASE WHEN $2 = 'in_progress' THEN coalesce(lead_id, $5) ELSE lead_id END,
-                completed_at = CASE WHEN $2 = 'completed' THEN now() WHEN $2 = 'closed' THEN completed_at END,
-                closed_at = CASE WHEN $2 IN ('closed', 'cancelled') THEN now() END
-         WHERE id = $1`, [order.id, change.status, change.note?.trim() ?? "", change.workSummary?.trim() ?? "", p.userId]);
-      if (change.status === "completed") await settleOrderPositions(c, p, order.id);
-      else if (order.status === "completed" && change.status === "in_progress") await reverseOrderPositions(c, p, order.id, change.note?.trim() ?? "");
-    });
+    await db.asPrincipal(p, (c) => changeOrderStatus(c, p, idOf(req), req.headers["if-match"], req.body as OrderChange));
     return reply.code(204).send();
   });
 
@@ -353,26 +363,7 @@ export async function ordersPlugin(app: FastifyInstance, { db }: { db: Database 
   }, async (req) => {
     const p = requirePrincipal(req);
     return db.asPrincipal(p, async (c) => {
-      const today = (await c.query("SELECT (now() AT TIME ZONE time_zone)::date::text AS day FROM tenant WHERE id = $1", [p.tenantId])).rows[0].day as string;
-      const plans = (await c.query("SELECT *, next_due::text AS due FROM maintenance_plan WHERE active AND next_due - lead_days <= $1::date ORDER BY next_due, id FOR UPDATE", [today])).rows;
-      const created: string[] = [];
-      for (const plan of plans) {
-        // Lange nicht erzeugte Pläne holen höchstens zwölf Fälligkeiten je Lauf nach
-        for (let i = 0, due = plan.due as string; i < 12; i++) {
-          const { rows } = await c.query(
-            `INSERT INTO service_order (tenant_id, number, type, partner_id, site_id, title, description, planned_minutes, due_on, plan_id, plan_day)
-             VALUES ($1,$2,'maintenance',$3,$4,$5,$6,$7,$8,$9,$8) RETURNING id`,
-            [p.tenantId, await nextNumber(c, "service_order"), plan.partner_id, plan.site_id, plan.title, plan.description, plan.planned_minutes, due, plan.id]);
-          if (plan.checklist_template_id) await applyTemplate(c, p, { id: rows[0].id, partner_id: plan.partner_id }, plan.checklist_template_id);
-          created.push(rows[0].id);
-          const next = (await c.query(
-            `UPDATE maintenance_plan SET occurrences = occurrences + 1, next_due = (first_due + (occurrences + 1) * interval_count * ('1 ' || interval_unit)::interval)::date
-             WHERE id = $1 RETURNING next_due::text AS due, next_due - lead_days <= $2::date AS more`, [plan.id, today])).rows[0];
-          if (!next.more) break;
-          due = next.due;
-        }
-      }
-      return { created };
+      return { created: await generateMaintenance(c, p) };
     });
   });
 }

@@ -25,3 +25,6 @@ export * from "./supply.ts";
 export * from "./workflow.ts";
 export * from "./customfields.ts";
 export * from "./assistant.ts";
+export * from "./repair.ts";
+export * from "./projects.ts";
+export * from "./controlling.ts";

@@ -1,0 +1,25 @@
+<mvc:View controllerName="nexora.web.controller.CtlLines" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>ctl.title}" press=".onCockpit"/></Breadcrumbs></f:breadcrumbs><f:heading><Title text="{i18n>ctl.lines}: {path: 'd>/metric', formatter: '.cf.name'}" level="H1" wrapping="true"/></f:heading><f:expandedContent><Text text="{d>/rangeText}"/></f:expandedContent></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"><VBox><Label text="{i18n>ctl.metric}" labelFor="metric"/><Select id="metric" selectedKey="{d>/metric}" change=".onMetric" items="{path: 'd>/metrics', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox></FlexBox>
+			<core:Fragment fragmentName="nexora.web.fragment.CtlFilter" type="XML"/>
+		</f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow" visible="{= !!${d>/filterText} }"><Text text="{d>/filterText}"/><Button text="{i18n>ctl.removeFilter}" type="Transparent" press=".onRemoveFilters"/></HBox>
+			<VBox renderType="Bare" class="nxCard">
+				<Table id="lines" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>ctl.noData}" ariaLabelledBy="linesTitle" items="{path: 'd>/rows', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="linesTitle" text="{i18n>ctl.sum}: {d>/totalText}" level="H2"/><ToolbarSpacer/><Text text="{d>/shown}"/></Toolbar></headerToolbar>
+					<columns><Column importance="Medium" width="7.5rem"><Text text="{i18n>ctl.day}"/></Column><Column importance="High"><Text text="{i18n>ctl.document}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="Low"><Text text="{i18n>ctl.servicePeriod}"/></Column><Column importance="Medium" hAlign="End" width="6rem" visible="{= !!${d>/withHours} }"><Text text="{i18n>ctl.hours}"/></Column><Column importance="High" hAlign="End" width="8rem"><Text text="{i18n>ctl.amount}"/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{path: 'd>day', formatter: '.ff.day'}"/>
+						<VBox><Link text="{path: 'd>docType', formatter: '.cf.doc'} {d>number}" visible="{d>open}" press=".onOpen" wrapping="true"/><Text text="{path: 'd>docType', formatter: '.cf.doc'} {d>number}" visible="{= !${d>open} }"/><Text class="nxMuted" text="{d>label}" visible="{= !!${d>label} }"/><Text class="nxMuted" text="{d>person}" visible="{= !!${d>person} }"/><ObjectStatus text="{path: 'd>issue', formatter: '.cf.issue'}" state="Warning" visible="{= !!${d>issue} }"/></VBox>
+						<Text text="{path: 'd>partner', formatter: '.cf.unassigned'}"/><Text text="{parts: ['d>serviceFrom', 'd>serviceTo'], formatter: '.ff.period'}"/><Text textAlign="End" text="{= ${d>minutes} === null ? '' : ${path: 'd>minutes', formatter: '.cf.hours'} }"/><ObjectNumber number="{path: 'd>amount', formatter: '.ff.money'}" state="{path: 'd>amount', formatter: '.cf.amountState'}"/>
+					</ColumnListItem></items>
+				</Table>
+				<Button text="{i18n>ctl.more}" press=".onMore" visible="{d>/more}"/>
+				<Text class="nxMuted" text="{i18n>ctl.partialHint}" visible="{= !!${d>/partial} }"/>
+			</VBox>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

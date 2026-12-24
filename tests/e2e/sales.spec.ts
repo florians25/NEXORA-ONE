@@ -1,6 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectClean, heading, login, portalLogin, problems, unique, watch } from "./helpers.ts";
+import { expectClean, heading, login, openSection, portalLogin, problems, unique, watch } from "./helpers.ts";
 
 watch();
 
@@ -115,8 +115,8 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await page.goBack();
   await expect(page.getByText("0 von 2 Positionen")).toBeAttached();
   await page.getByRole("tab", { name: "Belegfluss" }).click();
-  await expect(page.getByRole("link", { name: /^Serviceauftrag SA-/ })).toBeVisible();
-  await page.getByRole("link", { name: /^Angebot AN-/ }).click();
+  await expect(page.getByRole("link", { name: /^SA-\d+, Serviceauftrag/ })).toBeVisible();
+  await page.getByRole("link", { name: /^AN-\d+, Angebot/ }).click();
   await expect(page).toHaveURL(/#\/quotes\//);
   expectClean(page);
 });
@@ -281,8 +281,7 @@ test("Alle Vertriebsseiten sind barrierefrei und fehlerfrei", async ({ page }) =
   await accessible(page);
   await page.goto("/#/partners");
   await page.getByRole("row").filter({ hasText: "Bäckerei Lindental GmbH" }).click();
-  await expect(page.getByRole("tab", { name: "Vertrieb" })).toBeVisible();
-  await page.getByRole("tab", { name: "Vertrieb" }).click();
+  await openSection(page, "Vertrieb");
   await expect(page.getByRole("heading", { name: "Kommunikationsverlauf" })).toBeVisible();
   await accessible(page);
   expectClean(page);

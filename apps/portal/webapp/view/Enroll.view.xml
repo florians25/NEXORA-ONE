@@ -1,0 +1,17 @@
+<mvc:View controllerName="nexora.portal.controller.Enroll" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc">
+	<Page showHeader="false" backgroundDesign="Transparent" class="porAuth">
+		<FlexBox height="100%" alignItems="Center" justifyContent="Center" renderType="Bare">
+			<VBox class="porAuthBox" renderType="Bare">
+				<HBox alignItems="Center" class="sapUiSmallMarginBottom">
+					<Image src="logo.svg" width="3rem" height="3rem" decorative="true" class="porAuthLogo sapUiSmallMarginEnd"/>
+					<Title text="{i18n>por.appTitle}" level="H1" titleStyle="H3"/>
+				</HBox>
+				<Title text="{i18n>sec.enrollTitle}" level="H2" titleStyle="H5"/>
+				<Text text="{i18n>sec.enrollHint}" class="sapUiSmallMarginBottom"/>
+				<Button id="mfaButton" text="{i18n>sec.totpSetup}" icon="sap-icon://iphone" type="Emphasized" width="100%" press=".onMfa" class="sapUiSmallMarginTop"/>
+				<Button id="addPasskey" text="{i18n>sec.passkeyAdd}" icon="sap-icon://key" width="100%" press=".onAddPasskey" visible="{sec>/supported}" class="sapUiSmallMarginTop"/>
+				<Button id="logout" text="{i18n>signOut}" type="Transparent" width="100%" press=".onLogout" class="sapUiSmallMarginTop"/>
+			</VBox>
+		</FlexBox>
+	</Page>
+</mvc:View>

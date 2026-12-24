@@ -1,0 +1,22 @@
+<mvc:View controllerName="nexora.web.controller.ProjectSettings" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>prj.nav}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs><f:heading><Title text="{i18n>prj.settings}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content><VBox renderType="Bare" class="nxStack">
+			<VBox renderType="Bare" class="nxCard" visible="{= !!${session>/can/controlling_rates} }">
+				<Table id="rates" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>prj.rate.none}" items="{path: 's>/rates', templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>prj.rate.title}" level="H2"/><ToolbarSpacer/><Button id="addRate" text="{i18n>prj.rate.add}" press=".onAddRate" visible="{= !!${session>/can/tenant_write} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>time.person}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>prj.rate.perHour}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>prj.rate.from}"/></Column></columns>
+					<items><ColumnListItem type="{= !!${session>/can/tenant_write} ? 'Navigation' : 'Inactive' }" press=".onRate"><Text text="{= ${s>User/DisplayName} || ${s>Qualification/Name} || ${i18n>prj.rate.all} }"/><Text textAlign="End" text="{path: 's>Rate', formatter: '.pf.money'}"/><Text text="{path: 's>ValidFrom', formatter: '.pf.day'}"/></ColumnListItem></items>
+				</Table>
+				<Text class="nxMuted" text="{i18n>prj.rate.hint}"/>
+			</VBox>
+			<VBox renderType="Bare" class="nxCard" visible="{= !!${session>/can/order_internal} }">
+				<Table id="centers" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>prj.center.none}" items="{path: 's>/centers', templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>prj.center.title}" level="H2"/><ToolbarSpacer/><Button id="addCenter" text="{i18n>prj.center.add}" press=".onAddCenter" visible="{= !!${session>/can/tenant_write} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="High" width="9rem"><Text text="{i18n>prj.center.code}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="{= !!${session>/can/tenant_write} ? 'Navigation' : 'Inactive' }" press=".onCenter"><Text text="{s>Code}"/><Text text="{s>Name}"/><ObjectStatus text="{= ${s>Active} ? ${i18n>prj.active} : ${i18n>prj.inactive} }" state="{= ${s>Active} ? 'Success' : 'None' }"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Prüft Projektdatei, Ressourcen und Texte der App ohne Xcode. Ersetzt keinen Bau."""
+import json
+import plistlib
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+errors: list[str] = []
+
+
+def check(ok, message):
+    if not ok:
+        errors.append(message)
+
+
+# ── Projektdatei: jede Kennung ist genau einmal definiert, jeder Verweis und jede Datei vorhanden ──
+project = (ROOT / "NexoraOne.xcodeproj/project.pbxproj").read_text()
+defined = re.findall(r"^\t\t([0-9A-F]{24})(?: /\*.*?\*/)? = \{", project, re.M)
+check(len(defined) == len(set(defined)), "Kennung mehrfach definiert")
+used = set(re.findall(r"\b[0-9A-F]{24}\b", project))
+check(used == set(defined), f"Verweise ohne Ziel: {used - set(defined)}")
+for opening, closing in ("{}", "()"):
+    check(project.count(opening) == project.count(closing), f"Klammern {opening}{closing} unausgeglichen")
+for name in ("Base.xcconfig", "Debug.xcconfig", "Release.xcconfig", "Info.plist", "NexoraOne.entitlements"):
+    check((ROOT / "Config" / name).is_file() and f"path = {name};" in project, f"Config/{name}")
+for folder in re.findall(r"isa = PBXFileSystemSynchronizedRootGroup;\n\t\t\tpath = (\w+);", project):
+    check(any((ROOT / folder).rglob("*.swift")), f"Ordner {folder} ohne Quelltext")
+for setting in ("INFOPLIST_FILE", "CODE_SIGN_ENTITLEMENTS"):
+    for path in re.findall(rf"\t{setting} = ([^;]+);", project):
+        check((ROOT / path).is_file(), f"{setting}: {path}")
+check((ROOT / re.search(r"relativePath = (\w+);", project)[1] / "Package.swift").is_file(), "Swift-Paket fehlt")
+scheme = ET.parse(ROOT / "NexoraOne.xcodeproj/xcshareddata/xcschemes/NexoraOne.xcscheme")
+for ref in scheme.iter("BuildableReference"):
+    check(re.search(rf"\t\t{ref.get('BlueprintIdentifier')} /\* {ref.get('BlueprintName')} \*/ = \{{\n\t\t\tisa = PBXNativeTarget;", project), f"Schema: {ref.attrib}")
+
+# ── xcconfig: eingebundene Dateien und verwendete Variablen ──
+for path in (ROOT / "Config").glob("*.xcconfig"):
+    for include in re.findall(r'^#include "(.+)"', path.read_text(), re.M):
+        check((path.parent / include).is_file(), f"{path.name}: {include}")
+
+# ── plist, Rechte, Datenschutz ──
+info = plistlib.loads((ROOT / "Config/Info.plist").read_bytes())
+plistlib.loads((ROOT / "Config/NexoraOne.entitlements").read_bytes())
+privacy = plistlib.loads((ROOT / "NexoraOne/Resources/PrivacyInfo.xcprivacy").read_bytes())
+check(privacy["NSPrivacyTracking"] is False, "Datenschutzangaben")
+sources = {p: p.read_text() for p in ROOT.glob("NexoraOne/**/*.swift")}
+code = "\n".join(sources.values())
+# Begründung genau für das, was die App benutzt
+for key, pattern in {"NSCameraUsageDescription": r"DataScannerViewController|\.camera", "NSFaceIDUsageDescription": "LAContext", "NSMicrophoneUsageDescription": "AVAudio|SFSpeech", "NSLocationWhenInUseUsageDescription": "CLLocation"}.items():
+    check((key in info) == bool(re.search(pattern, code)), f"{key} passt nicht zum Quelltext")
+check("WKWebView" not in code, "WebView ist nicht erlaubt")
+
+# ── Bilder ──
+for contents in (ROOT / "NexoraOne/Resources/Assets.xcassets").rglob("Contents.json"):
+    for image in json.loads(contents.read_text()).get("images", []):
+        data = (contents.parent / image["filename"]).read_bytes()
+        check(data[:8] == b"\x89PNG\r\n\x1a\n" and int.from_bytes(data[16:20]) == int.from_bytes(data[20:24]) == 1024 and data[25] == 2, f"{image['filename']}: 1024×1024 ohne Alphakanal erwartet")
+
+# ── Texte ──
+def catalog(name):
+    strings = json.loads((ROOT / "NexoraOne/Resources" / name).read_text())["strings"]
+    out = {}
+    for key, entry in strings.items():
+        values = {lang: entry.get("localizations", {}).get(lang, {}).get("stringUnit", {}).get("value", "") for lang in ("de", "en")}
+        check(all(values.values()), f"{name}: {key} unvollständig")
+        placeholders = [re.findall(r"%(?:lld|@)", v) for v in values.values()]
+        check(placeholders[0] == placeholders[1], f"{name}: {key} mit verschiedenen Platzhaltern")
+        out[key] = placeholders[0]
+    return out
+
+
+texts, info_texts = catalog("Localizable.xcstrings"), catalog("InfoPlist.xcstrings")
+check({k for k in info if k.endswith("UsageDescription")} <= info_texts.keys(), "Begründungen nicht übersetzt")
+swift = {p.name: p.read_text() for p in (ROOT / "Core/Sources/NexoraCore").glob("*.swift")}
+wanted = set(re.findall(r'"((?:error|signOut)\.\w+)"', swift["AppModel.swift"])) | set(re.findall(r'\.key\("([\w.]+)"\)', code))
+# L("…") sowie die Auswahl zwischen festen Schlüsseln in einem Aufruf
+for call in re.findall(r"\bL\(((?:[^()]|\([^()]*\))*)\)", code):
+    wanted |= {s for s in re.findall(r'"([a-z]\w*(?:\.\w+)+)"', call)}
+wanted |= set(re.findall(r'\bL\("([\w.]+)"[,)]', code))
+families = {
+    "order.status.": r"enum OrderStatus.*?\{\s*case (.*?)\n", "order.action.": r"enum OrderStatus.*?\{\s*case (.*?)\n",
+    "item.": r"enum ItemState.*?case (.*?) \}", "position.": r"enum PositionKind.*?case (.*?) \}",
+    "material.kind.": r"struct Withdrawal.*?enum Kind.*?case (.*?) \}", "condition.": r"enum Condition.*?case (.*?) \}", "op.timer.": r"struct TimerCommand.*?enum Action.*?case (.*?) \}",
+}
+core = "\n".join(swift.values())
+for prefix, pattern in families.items():
+    names = re.search(pattern, core, re.S)[1]
+    wanted |= {prefix + (raw or name) for name, raw in re.findall(r'`?(\w+)`?(?: = "(\w+)")?(?:,|$)', names)}
+wanted |= {"op." + raw for raw in re.findall(r'"([a-z]+\.[a-z]+)"', re.search(r"enum Action: String, Codable, Sendable \{\n(.*?)\n    \}", swift["Operation.swift"], re.S)[1])}
+wanted |= {f"ticket.{kind}.{s}" for kind in ("status", "action") for s in "new approval in_progress waiting resolved closed rejected cancelled".split()}
+wanted |= {f"priority.{n}" for n in range(1, 5)} | {f"capture.{k}" for k in "ticket order partner asset".split()} | {f"field.{f}" for f in "State Result Status WorkSummary InternalNote".split()}
+wanted |= {f"wait.{w}" for w in "customer supplier appointment".split()} | {f"asset.type.{a}" for a in "workstation server network printer mobile other".split()} | {f"order.type.{o}" for o in "onsite remote installation maintenance project".split()}
+wanted |= {"material.kind.return", "material.kind.loss"}
+# Mitteilungen: Schlüssel kommen vom Server
+wanted |= {"push." + e for e in re.findall(r'"(ticket_\w+|sla_\w+)"', (ROOT.parent / "api/src/modules/mobile/push.ts").read_text())} | {"push.general"}
+check(wanted <= texts.keys(), f"Texte fehlen: {sorted(wanted - texts.keys())}")
+check(texts.keys() <= wanted, f"Texte ungenutzt: {sorted(texts.keys() - wanted)}")
+
+if errors:
+    print("\n".join(errors))
+    sys.exit(1)
+print(f"{len(defined)} Projektobjekte, {len(sources)} Quelldateien, {len(texts)} Texte in zwei Sprachen: keine Befunde")

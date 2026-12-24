@@ -1,0 +1,453 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		4E584F000000000000000120 /* NexoraCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4E584F000000000000000121 /* NexoraCore */; };
+		4E584F000000000000000220 /* NexoraCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4E584F000000000000000221 /* NexoraCore */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4E584F000000000000000230 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4E584F000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4E584F000000000000000100;
+			remoteInfo = NexoraOne;
+		};
+		4E584F000000000000000330 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4E584F000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4E584F000000000000000100;
+			remoteInfo = NexoraOne;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		4E584F000000000000000002 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		4E584F000000000000000003 /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
+		4E584F000000000000000004 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
+		4E584F000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		4E584F000000000000000006 /* NexoraOne.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NexoraOne.entitlements; sourceTree = "<group>"; };
+		4E584F000000000000000101 /* NexoraOne.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NexoraOne.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4E584F000000000000000201 /* NexoraOneTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NexoraOneTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4E584F000000000000000301 /* NexoraOneUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NexoraOneUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		4E584F000000000000000102 /* NexoraOne */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = NexoraOne;
+			sourceTree = "<group>";
+		};
+		4E584F000000000000000202 /* NexoraOneTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = NexoraOneTests;
+			sourceTree = "<group>";
+		};
+		4E584F000000000000000302 /* NexoraOneUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = NexoraOneUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4E584F000000000000000103 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4E584F000000000000000120 /* NexoraCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4E584F000000000000000203 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4E584F000000000000000220 /* NexoraCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4E584F000000000000000303 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		4E584F000000000000000007 = {
+			isa = PBXGroup;
+			children = (
+				4E584F000000000000000102 /* NexoraOne */,
+				4E584F000000000000000202 /* NexoraOneTests */,
+				4E584F000000000000000302 /* NexoraOneUITests */,
+				4E584F000000000000000008 /* Config */,
+				4E584F000000000000000009 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		4E584F000000000000000008 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				4E584F000000000000000002 /* Base.xcconfig */,
+				4E584F000000000000000003 /* Debug.xcconfig */,
+				4E584F000000000000000004 /* Release.xcconfig */,
+				4E584F000000000000000005 /* Info.plist */,
+				4E584F000000000000000006 /* NexoraOne.entitlements */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		4E584F000000000000000009 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				4E584F000000000000000101 /* NexoraOne.app */,
+				4E584F000000000000000201 /* NexoraOneTests.xctest */,
+				4E584F000000000000000301 /* NexoraOneUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4E584F000000000000000100 /* NexoraOne */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4E584F000000000000000110 /* Build configuration list for PBXNativeTarget "NexoraOne" */;
+			buildPhases = (
+				4E584F000000000000000104 /* Sources */,
+				4E584F000000000000000103 /* Frameworks */,
+				4E584F000000000000000105 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4E584F000000000000000102 /* NexoraOne */,
+			);
+			name = NexoraOne;
+			packageProductDependencies = (
+				4E584F000000000000000121 /* NexoraCore */,
+			);
+			productName = NexoraOne;
+			productReference = 4E584F000000000000000101 /* NexoraOne.app */;
+			productType = "com.apple.product-type.application";
+		};
+		4E584F000000000000000200 /* NexoraOneTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4E584F000000000000000210 /* Build configuration list for PBXNativeTarget "NexoraOneTests" */;
+			buildPhases = (
+				4E584F000000000000000204 /* Sources */,
+				4E584F000000000000000203 /* Frameworks */,
+				4E584F000000000000000205 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4E584F000000000000000231 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				4E584F000000000000000202 /* NexoraOneTests */,
+			);
+			name = NexoraOneTests;
+			packageProductDependencies = (
+				4E584F000000000000000221 /* NexoraCore */,
+			);
+			productName = NexoraOneTests;
+			productReference = 4E584F000000000000000201 /* NexoraOneTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		4E584F000000000000000300 /* NexoraOneUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4E584F000000000000000310 /* Build configuration list for PBXNativeTarget "NexoraOneUITests" */;
+			buildPhases = (
+				4E584F000000000000000304 /* Sources */,
+				4E584F000000000000000303 /* Frameworks */,
+				4E584F000000000000000305 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4E584F000000000000000331 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				4E584F000000000000000302 /* NexoraOneUITests */,
+			);
+			name = NexoraOneUITests;
+			packageProductDependencies = (
+			);
+			productName = NexoraOneUITests;
+			productReference = 4E584F000000000000000301 /* NexoraOneUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		4E584F000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					4E584F000000000000000100 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					4E584F000000000000000200 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = 4E584F000000000000000100;
+					};
+					4E584F000000000000000300 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = 4E584F000000000000000100;
+					};
+				};
+			};
+			buildConfigurationList = 4E584F000000000000000010 /* Build configuration list for PBXProject "NexoraOne" */;
+			developmentRegion = de;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				de,
+			);
+			mainGroup = 4E584F000000000000000007;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				4E584F000000000000000020 /* XCLocalSwiftPackageReference "Core" */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 4E584F000000000000000009 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4E584F000000000000000100 /* NexoraOne */,
+				4E584F000000000000000200 /* NexoraOneTests */,
+				4E584F000000000000000300 /* NexoraOneUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		4E584F000000000000000105 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4E584F000000000000000205 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4E584F000000000000000305 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4E584F000000000000000104 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4E584F000000000000000204 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4E584F000000000000000304 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		4E584F000000000000000231 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4E584F000000000000000100 /* NexoraOne */;
+			targetProxy = 4E584F000000000000000230 /* PBXContainerItemProxy */;
+		};
+		4E584F000000000000000331 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4E584F000000000000000100 /* NexoraOne */;
+			targetProxy = 4E584F000000000000000330 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		4E584F000000000000000011 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 4E584F000000000000000003 /* Debug.xcconfig */;
+			buildSettings = {
+			};
+			name = Debug;
+		};
+		4E584F000000000000000012 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 4E584F000000000000000004 /* Release.xcconfig */;
+			buildSettings = {
+			};
+			name = Release;
+		};
+		4E584F000000000000000111 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/NexoraOne.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Config/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(NEXORA_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		4E584F000000000000000112 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/NexoraOne.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Config/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(NEXORA_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		4E584F000000000000000211 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(NEXORA_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/NexoraOne.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/NexoraOne";
+			};
+			name = Debug;
+		};
+		4E584F000000000000000212 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(NEXORA_BUNDLE_ID).tests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/NexoraOne.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/NexoraOne";
+			};
+			name = Release;
+		};
+		4E584F000000000000000311 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(NEXORA_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = NexoraOne;
+			};
+			name = Debug;
+		};
+		4E584F000000000000000312 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(NEXORA_BUNDLE_ID).uitests";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = NexoraOne;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4E584F000000000000000010 /* Build configuration list for PBXProject "NexoraOne" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4E584F000000000000000011 /* Debug */,
+				4E584F000000000000000012 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4E584F000000000000000110 /* Build configuration list for PBXNativeTarget "NexoraOne" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4E584F000000000000000111 /* Debug */,
+				4E584F000000000000000112 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4E584F000000000000000210 /* Build configuration list for PBXNativeTarget "NexoraOneTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4E584F000000000000000211 /* Debug */,
+				4E584F000000000000000212 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4E584F000000000000000310 /* Build configuration list for PBXNativeTarget "NexoraOneUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4E584F000000000000000311 /* Debug */,
+				4E584F000000000000000312 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		4E584F000000000000000020 /* XCLocalSwiftPackageReference "Core" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Core;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		4E584F000000000000000121 /* NexoraCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NexoraCore;
+		};
+		4E584F000000000000000221 /* NexoraCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = NexoraCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 4E584F000000000000000001 /* Project object */;
+}

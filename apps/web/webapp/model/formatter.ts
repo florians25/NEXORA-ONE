@@ -16,13 +16,17 @@ const duration = (minutes: number | null) => (minutes ? [Math.floor(minutes / 60
 function show(value: unknown, c: Controller): string {
 	if (value === null || value === undefined || value === "") return "–";
 	if (typeof value === "boolean") return lookup(c, "bool.", String(value));
-	return Array.isArray(value) ? value.join(", ") : String(value);
+	if (Array.isArray(value)) return value.map((v) => show(v, c)).join(", ") || "–";
+	// Zusammengesetzte Werte in einer Zeile; Feldnamen mit Bezeichnung, soweit es eine gibt
+	if (typeof value === "object") return Object.entries(value).map(([k, v]) => `${lookup(c, "col.", k)} ${show(v, c)}`).join("; ") || "–";
+	const text = String(value as string | number);
+	return /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(text) ? dateTime(text) : /^\d{4}-\d\d-\d\d$/.test(text) ? day(text) : text;
 }
 
 /** Spalten mit technischen Codes und die Textpräfixe, unter denen ihre Bedeutung steht. */
 const CODES: Record<string, string[]> = {
-	rollover_rule: ["con.rollover."], overdraft_rule: ["con.overdraft."], mode: ["con.coverage.", "con.priceMode."], method: ["con.method."], proration: ["con.proration."], timing: ["con.timing."],
-	settlement: ["con.settlement."], terminated_by: ["con.by."], status: ["status.", "ticketStatus.", "order.status.", "appt.status.", "time.status.", "con.status.", "con.run.", "con.booking.", "con.allocation.", "pur.po.", "pur.delivery.", "pur.invoice.", "pur.count.", "pur.request.", "pur.serial."], kind: ["kind.", "pos.kind.", "time.kind.", "fs.absence.", "con.kind.", "pur.kind.", "pur.deliveryKind.", "pur.receiptKind.", "pur.invoiceKind.", "pur.location."], type: ["con.entry.", "ticketType.", "ciType.", "order.type."], wait_reason: ["waitReason."],
+	rollover_rule: ["con.rollover."], overdraft_rule: ["con.overdraft."], mode: ["con.coverage.", "con.priceMode."], method: ["con.method.", "sec.method."], proration: ["con.proration."], timing: ["con.timing."],
+	settlement: ["con.settlement."], terminated_by: ["con.by."], status: ["status.", "ticketStatus.", "order.status.", "appt.status.", "time.status.", "con.status.", "con.run.", "con.booking.", "con.allocation.", "pur.po.", "pur.delivery.", "pur.invoice.", "pur.count.", "pur.request.", "pur.serial.", "sal.status.", "fin.status.", "prj.status.", "rep.status.", "doc.job."], kind: ["kind.", "pos.kind.", "time.kind.", "fs.absence.", "con.kind.", "pur.kind.", "pur.deliveryKind.", "pur.receiptKind.", "pur.invoiceKind.", "pur.location."], type: ["con.entry.", "ticketType.", "ciType.", "order.type."], wait_reason: ["waitReason."],
 	approval: ["approval."], customer_state: ["appt.customer."], state: ["item.state.", "pur.state."], interval_unit: ["fs.unit."], rounding_mode: ["fs.mode."], channel: ["report.channel."],
 	from_state: ["pur.state."], to_state: ["pur.state."], shipping: ["pur.shipping."], condition: ["pur.condition."], inspection: ["pur.inspection."], category: ["pur.category."],
 	approval_kind: ["pur.approval."],
@@ -38,7 +42,7 @@ export default {
 		return [customer && "customer", supplier && "supplier", prospect && "prospect"].filter(Boolean).map((r) => lookup(this, "partnerRole.", r as string)).join(", ");
 	},
 	roleName(this: Controller, key: string) { return lookup(this, "role.", key); },
-	roleNames(this: Controller, roles: { key: string }[] | null) { return (roles ?? []).map((r) => lookup(this, "role.", r.key)).join(", "); },
+	roleNames(this: Controller, roles: { key: string; name?: string }[] | null) { return (roles ?? []).map((r) => r.name || lookup(this, "role.", r.key)).join(", "); },
 	address,
 	siteUse(this: Controller, primary: boolean, billing: boolean, delivery: boolean) {
 		return [primary && "primary", billing && "billing", delivery && "delivery"].filter(Boolean).map((r) => lookup(this, "siteUse.", r as string)).join(", ");

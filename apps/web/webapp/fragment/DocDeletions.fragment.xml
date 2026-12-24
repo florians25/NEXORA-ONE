@@ -1,0 +1,10 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<IconTabFilter key="deletions" text="{i18n>doc.deletions}"><VBox renderType="Bare" class="nxStack docTab">
+		<MessageStrip type="Information" showIcon="true" text="{= ${d>/secondPerson} ? ${i18n>doc.deletionHint} : ${i18n>doc.deletionHintSole} }"/>
+		<Table id="runsTable" autoPopinMode="true" noDataText="{i18n>doc.noRuns}" ariaLabelledBy="runsTitle" items="{path: 'd>/runs', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="runsTitle" text="{i18n>doc.deletions}" level="H2"/><ToolbarSpacer/><Button text="{i18n>doc.propose}" press=".onPropose"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>doc.entries}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>doc.result.deleted}"/></Column><Column importance="Medium"><Text text="{i18n>doc.proposedBy}"/></Column><Column importance="Medium"><Text text="{i18n>doc.approvedBy}"/></Column></columns>
+			<items><ColumnListItem type="Navigation" press=".onRun"><ObjectIdentifier title="{d>number}" text="{d>reason}"/><ObjectStatus text="{path: 'd>status', formatter: '.df.run'}" state="{path: 'd>status', formatter: '.df.runState'}"/><Text text="{d>items}"/><Text text="{d>deleted}"/><Text text="{d>createdByName}, {path: 'd>createdAt', formatter: '.df.dateTime'}"/><Text text="{path: 'd>approvedByName', formatter: '.df.orDash'}"/></ColumnListItem></items>
+		</Table>
+	</VBox></IconTabFilter>
+</core:FragmentDefinition>

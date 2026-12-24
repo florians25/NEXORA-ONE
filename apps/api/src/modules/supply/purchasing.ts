@@ -24,7 +24,7 @@ export const purchasingModel: Model = {
   }),
   PurchaseRequests: listSet("PurchaseRequests", "PurchaseRequest", "purchase_request_list", "stock.read", ["Name", "ProductNumber", "SupplierName", "Reference", "Note"], "CreatedAt desc", {
     ProductID: guid("product_id"), ProductNumber: str("product_number", 20), Name: str("name"), Quantity: qty("quantity"), Unit: str("unit", 20), NeededOn: day("needed_on"), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"),
-    Source: str("source", 20), SalesDocumentID: guid("sales_document_id"), ServiceOrderID: guid("service_order_id"), Reference: str("reference", 20), Note: str("note", 2000), Status: str("status", 20), OrderID: guid("order_id"), OrderNumber: str("order_number", 20),
+    Source: str("source", 20), SalesDocumentID: guid("sales_document_id"), ServiceOrderID: guid("service_order_id"), RepairOrderID: guid("repair_order_id"), Reference: str("reference", 20), Note: str("note", 2000), Status: str("status", 20), OrderID: guid("order_id"), OrderNumber: str("order_number", 20),
     CreatedByName: str("created_by_name"), CreatedAt: at("created_at"),
   }),
   GoodsReceipts: listSet("GoodsReceipts", "GoodsReceipt", "goods_receipt_list", "stock.read", ["Number", "OrderNumber", "SupplierName", "SupplierNote"], "CreatedAt desc", {
@@ -322,7 +322,7 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
     const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query(
       `SELECT l.id AS "productId", l.number, l.name, l.unit, l.available::text, l.on_order::text AS "onOrder", l.minimum_stock::text AS "minimumStock", l.target_stock::text AS "targetStock", q.requested::text,
               (l.target_stock - l.available - l.on_order - q.requested)::text AS need, s.supplier_id AS "supplierId", b.name AS "supplierName", s.price::text, s.lead_days AS "leadDays", s.minimum_quantity::text AS minimum, s.pack_size::text AS pack
-       FROM stock_product_list l CROSS JOIN LATERAL (SELECT coalesce(sum(quantity), 0) AS requested FROM purchase_request r WHERE r.product_id = l.id AND r.status = 'open' AND r.sales_item_id IS NULL AND r.service_order_id IS NULL) q
+       FROM stock_product_list l CROSS JOIN LATERAL (SELECT coalesce(sum(quantity), 0) AS requested FROM purchase_request r WHERE r.product_id = l.id AND r.status = 'open' AND r.sales_item_id IS NULL AND r.service_order_id IS NULL AND r.repair_order_id IS NULL) q
        LEFT JOIN LATERAL (SELECT * FROM product_supplier s WHERE s.product_id = l.id ORDER BY preferred DESC, price LIMIT 1) s ON true LEFT JOIN business_partner b ON b.id = s.supplier_id
        WHERE l.active AND l.available + l.on_order + q.requested < l.minimum_stock ORDER BY lower(l.name)`));
     return { value: rows.map(({ minimum, pack, ...r }) => ({ ...r, quantity: orderQuantity(r.need, minimum ?? "0.001", pack ?? "0.001") })) };

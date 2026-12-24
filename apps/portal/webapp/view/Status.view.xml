@@ -1,0 +1,39 @@
+<mvc:View controllerName="nexora.portal.controller.Status" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core">
+	<Page showHeader="false" backgroundDesign="Transparent">
+		<VBox renderType="Bare" class="porPage">
+			<core:Fragment fragmentName="nexora.portal.fragment.States" type="XML"/>
+			<VBox renderType="Bare" class="porStack" visible="{= ${m>/state} === 'ready' }">
+				<HBox renderType="Bare" wrap="Wrap" class="porHead"><Title text="{i18n>por.title.status}" level="H1" titleStyle="H2"/><Button id="subscribe" icon="sap-icon://bell" text="{= ${m>/subscribed} ? ${i18n>por.status.subscribed} : ${i18n>por.status.subscribe} }" press=".onSubscribe"/></HBox>
+				<HBox renderType="Bare" alignItems="Center" class="porCard porRow">
+					<core:Icon src="{= ${m>/overall} === 'operational' ? 'sap-icon://sys-enter-2' : ${m>/overall} === 'maintenance' ? 'sap-icon://wrench' : 'sap-icon://alert' }" color="{= ${m>/overall} === 'operational' ? 'Positive' : ${m>/overall} === 'major' ? 'Negative' : 'Critical' }" size="1.75rem" decorative="true"/>
+					<Title id="overall" text="{m>/overallText}" level="H2" titleStyle="H4" wrapping="true"/>
+				</HBox>
+				<VBox renderType="Bare" class="porCard" visible="{= ${m>/components}.length > 0 }"><Title id="servicesTitle" text="{i18n>por.status.services}" level="H2" titleStyle="H4"/>
+					<List id="services" items="{path: 'm>/components', templateShareable: false}" ariaLabelledBy="servicesTitle" showSeparators="Inner"><CustomListItem><HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="porRow">
+						<VBox renderType="Bare" class="porGrow"><Text text="{m>name}" class="porStrong"/><Text text="{m>description}" class="porMuted" visible="{= !!${m>description} }"/></VBox>
+						<ObjectStatus text="{path: 'm>state', formatter: '.word'}" state="{path: 'm>state', formatter: '.state'}" inverted="true"/>
+					</HBox></CustomListItem></List>
+				</VBox>
+				<VBox id="groups" renderType="Bare" class="porStack" items="{path: 'm>/groups', templateShareable: false}">
+					<VBox renderType="Bare" class="porStack">
+						<Title text="{m>title}" level="H2" titleStyle="H4"/>
+						<VBox renderType="Bare" class="porStack" items="{path: 'm>events', templateShareable: false}">
+							<VBox renderType="Bare" class="porCard porStack porTight">
+								<Title text="{m>title}" level="H3" titleStyle="H5" wrapping="true"/>
+								<HBox renderType="Bare" wrap="Wrap" class="porMeta">
+									<ObjectStatus text="{path: 'm>state', formatter: '.word'}" state="{path: 'm>state', formatter: '.state'}" inverted="true"/>
+									<ObjectStatus text="{path: 'm>severity', formatter: '.word'}" state="{path: 'm>severity', formatter: '.state'}" visible="{= ${m>kind} === 'incident' &amp;&amp; !${m>final} }"/>
+									<Text text="{parts: ['m>startsAt', 'm>endsAt'], formatter: '.when'}" class="porMuted"/>
+								</HBox>
+								<Text text="{i18n>por.status.services}: {m>names}" class="porMuted" visible="{= !!${m>names} }"/>
+								<VBox renderType="Bare" class="porStack porTight" items="{path: 'm>updates', templateShareable: false}">
+									<VBox renderType="Bare"><HBox renderType="Bare" wrap="Wrap" class="porMeta"><Text text="{path: 'm>state', formatter: '.word'}" class="porStrong"/><Text text="{path: 'm>createdAt', formatter: '.fmt.dateTime'}" class="porMuted"/></HBox><Text text="{m>body}" renderWhitespace="true"/></VBox>
+								</VBox>
+							</VBox>
+						</VBox>
+					</VBox>
+				</VBox>
+			</VBox>
+		</VBox>
+	</Page>
+</mvc:View>

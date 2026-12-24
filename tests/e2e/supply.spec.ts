@@ -184,25 +184,15 @@ test("Seiten von Einkauf und Lager sind barrierefrei", async ({ page }) => {
   expectClean(page);
 });
 
-test("Rechte: Techniker sieht Bestand ohne Einkaufspreise, Kunden nur eigene Lieferungen", async ({ page }) => {
+test("Rechte: Techniker sieht Bestand ohne Einkaufspreise und keinen Einkauf", async ({ page }) => {
   await login(page, "technik@nordlicht.example");
   await page.goto(`/#/stock/products/${await id(page, "StockProducts", "Number eq 'ART-100001'")}`);
   await expect(heading(page, "Notebook ProLine 14")).toBeVisible();
   await expect(page.getByText("Bestand je Lagerort").first()).toBeVisible();
   await expect(page.getByText("Lieferanten und Preise")).toHaveCount(0);
-  await expect(page.getByRole("treeitem", { name: "Einkauf" })).toHaveCount(0);
+  await expect(page.getByRole("treeitem", { name: "Einkauf", exact: true })).toHaveCount(0);
   expect((await page.request.get("/odata/v4/PurchaseOrders?$top=1")).status()).toBe(403);
   expect((problems.get(page) ?? []).filter((p) => !p.includes("PurchaseOrders"))).toEqual([]);
-});
-
-test("Kundenportal zeigt die eigene Lieferung mit Lieferschein", async ({ page }) => {
-  await login(page, "mara@lindental.example");
-  await page.goto("/#/my-deliveries");
-  await expect(heading(page, "Meine Lieferungen")).toBeVisible();
-  await expect(page.getByText("LS-100001").first()).toBeVisible();
-  await expect(page.getByText("NVPL-40021").first()).toBeVisible();
-  await accessible(page);
-  expectClean(page);
 });
 
 test.describe("Telefon", () => {

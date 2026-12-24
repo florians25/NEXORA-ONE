@@ -1,0 +1,6 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare">
+		<Button id="passkey" text="{i18n>sec.usePasskey}" icon="sap-icon://key" press=".onPasskey" width="100%" class="sapUiSmallMarginTop" visible="{= ${form>/passkeys} &amp;&amp; (!${form>/needsCode} || ${form>/factorPasskey}) }"/>
+		<Button id="company" text="{i18n>sec.useCompany}" icon="sap-icon://building" press=".onCompany" width="100%" class="sapUiSmallMarginTop" visible="{= ${form>/sso} &amp;&amp; !${form>/needsCode} }"/>
+	</VBox>
+</core:FragmentDefinition>

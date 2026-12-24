@@ -1,0 +1,51 @@
+<mvc:View controllerName="nexora.web.controller.Maintenance" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:u="sap.ui.unified" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>rep.maintenance}" level="H1"/></f:heading>
+			<f:actions>
+				<Button id="createPlan" text="{i18n>rep.planCreate}" type="Emphasized" press=".onCreatePlan" visible="{= !!${session>/can/schedule_write} }"/>
+				<SegmentedButton id="mode" selectedKey="{filter>/mode}" selectionChange=".onMode" ariaLabelledBy="modeLabel"><items><SegmentedButtonItem key="calendar" icon="sap-icon://appointment-2" text="{i18n>rep.calendar}"/><SegmentedButtonItem key="orders" icon="sap-icon://list" text="{i18n>rep.maintenanceOrders}"/><SegmentedButtonItem key="plans" icon="sap-icon://repost" text="{i18n>rep.plans}"/></items></SegmentedButton>
+				<Button id="run" text="{i18n>rep.runNow}" press=".onRun" visible="{= !!${session>/can/schedule_write} }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false" visible="{= ${filter>/mode} === 'orders' }"><FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack">
+			<core:InvisibleText id="modeLabel" text="{i18n>rep.display}"/>
+			<VBox renderType="Bare" class="nxStack" visible="{= ${filter>/mode} === 'calendar' }" busy="{c>/loading}" busyIndicatorDelay="400">
+				<SinglePlanningCalendar id="calendar" title="{i18n>rep.calendar}" startDate="{path: 'c>/start', mode: 'OneWay'}" startDateChange=".onMonth" appointmentSelect=".onAppointment" appointments="{path: 'c>/items', templateShareable: false}">
+					<appointments><u:CalendarAppointment title="{c>title}" text="{c>partnerName}" startDate="{c>from}" endDate="{c>to}" type="{c>type}"/></appointments>
+				</SinglePlanningCalendar>
+				<Table id="agenda" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.nothingDue}" items="{path: 'c>/entries', templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{i18n>rep.dueThisMonth}" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High" width="8rem"><Text text="{i18n>order.dueOn}"/></Column><Column importance="High"><Text text="{i18n>order.title}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onEntry"><ObjectStatus text="{path: 'c>day', formatter: '.of.day'}" state="{= ${c>overdue} ? 'Error' : 'None' }"/><ObjectIdentifier title="{c>title}" text="{c>ciName}"/><Text text="{c>partnerName}"/><Text text="{parts: ['c>kind', 'c>status'], formatter: '.entryStatus'}"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+			<Table id="table" visible="{= ${filter>/mode} === 'orders' }" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noMaintenance}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/MaintenanceOrders', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>rep.maintenanceOrders} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<columns><Column importance="High" width="9rem" app:key="due"><Text text="{i18n>order.dueOn}"/></Column><Column importance="High" app:key="title"><Text text="{i18n>order.title}"/></Column><Column importance="Medium" app:key="partner"><Text text="{i18n>customer}"/></Column><Column importance="Medium" app:key="device"><Text text="{i18n>rep.device}"/></Column><Column importance="High" width="9rem" app:key="status"><Text text="{i18n>status}"/></Column><Column importance="High" width="15rem" hAlign="End" app:key="actions"><Text text="{i18n>actions}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onOpen">
+					<VBox renderType="Bare"><ObjectStatus text="{path: 'DueOn', targetType: 'any', formatter: '.of.day'}" state="{= ${path: 'Overdue', targetType: 'any'} ? 'Error' : 'None' }"/><Text class="nxMuted" text="{i18n>rep.escalated}" visible="{= !!${path: 'Escalated', targetType: 'any'} }"/></VBox>
+					<ObjectIdentifier title="{Title}" text="{Number}"/><Text text="{PartnerName}"/><Text text="{CiName}"/><ObjectStatus text="{path: 'Status', formatter: '.of.status'}" state="{path: 'Status', formatter: '.of.statusState'}"/>
+					<HBox renderType="Bare" wrap="Wrap" justifyContent="End" class="repActions">
+						<Button text="{= ${path: 'HasProtocol', targetType: 'any'} ? ${i18n>rep.protocolOpen} : ${i18n>rep.protocol} }" tooltip="{i18n>rep.protocol}: {Title}" press=".onProtocol" visible="{= ${path: 'HasProtocol', targetType: 'any'} || (!!${session>/can/repair_write} &amp;&amp; (${Status} === 'in_progress' || ${Status} === 'completed')) }"/>
+						<Button icon="sap-icon://appointment" type="Transparent" tooltip="{i18n>rep.postpone}: {Title}" press=".onPostponeOrder" visible="{= !!${session>/can/schedule_write} &amp;&amp; ${Status} !== 'completed' &amp;&amp; ${Status} !== 'closed' &amp;&amp; ${Status} !== 'cancelled' }"/>
+						<Button icon="sap-icon://media-forward" type="Transparent" tooltip="{i18n>rep.skip}: {Title}" press=".onSkipOrder" visible="{= !!${session>/can/schedule_write} &amp;&amp; (${Status} === 'new' || ${Status} === 'scheduled' || ${Status} === 'on_hold') }"/>
+					</HBox>
+				</ColumnListItem></items>
+			</Table>
+			<Table id="plans" visible="{= ${filter>/mode} === 'plans' }" autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="50" noDataText="{i18n>rep.noPlans}" items="{path: 'p>/plans', templateShareable: false}">
+				<headerToolbar><Toolbar><Title text="{i18n>rep.plans}" level="H2"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>order.title}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="Medium"><Text text="{i18n>rep.rhythm}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.nextDue}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>rep.automatic}"/></Column><Column importance="High" width="13rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+				<items><ColumnListItem>
+					<VBox renderType="Bare"><ObjectIdentifier title="{p>Title}" text="{p>Device/Name}"/><ObjectStatus text="{i18n>rep.inactive}" state="Warning" visible="{= !${p>Active} }"/></VBox><Text text="{p>Partner/Name}"/><Text text="{parts: ['p>Trigger', 'p>IntervalCount', 'p>IntervalUnit', 'p>MeterInterval', 'p>MeterUnit'], formatter: '.rf.rhythm'}"/><Text text="{parts: ['p>Trigger', 'p>NextDue', 'p>NextMeter', 'p>MeterUnit'], formatter: '.rf.nextDue'}"/><Text text="{= ${p>Automatic} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
+					<HBox renderType="Bare" wrap="Wrap" justifyContent="End" class="repActions">
+						<Button icon="sap-icon://history" type="Transparent" tooltip="{i18n>rep.planHistory}: {p>Title}" press=".onPlanHistory"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {p>Title}" press=".onEditPlan" visible="{= !!${session>/can/schedule_write} }"/>
+						<Button icon="sap-icon://appointment" type="Transparent" tooltip="{i18n>rep.postpone}: {p>Title}" press=".onPostponePlan" visible="{= !!${session>/can/schedule_write} &amp;&amp; !!${p>Active} &amp;&amp; ${p>Trigger} !== 'meter' }"/><Button icon="sap-icon://media-forward" type="Transparent" tooltip="{i18n>rep.skip}: {p>Title}" press=".onSkipPlan" visible="{= !!${session>/can/schedule_write} &amp;&amp; !!${p>Active} }"/>
+					</HBox>
+				</ColumnListItem></items>
+			</Table>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

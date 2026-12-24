@@ -8,6 +8,7 @@ const U = "/api/v1/portal/users";
 // Nicht als Platzhalter ${…} schreiben: der UI5-Build ersetzt „version“ darin durch die Paketversion
 const etag = (value: number) => `W/"${value}"`;
 interface User { id: string; email: string; displayName: string; roles: string[]; active: boolean; self: boolean; version: number }
+interface Custom { key: string; name: string; description: string }
 interface Link { inviteUrl: string; emailed: boolean }
 
 /**
@@ -15,15 +16,20 @@ interface Link { inviteUrl: string; emailed: boolean }
  * @namespace nexora.portal.controller
  */
 export default class Users extends PortalController {
+	private custom: Custom[] = [];
 	onInit() {
 		this.setJson("user", {});
 		this.setJson("link", {});
 		this.page("users", async () => {
-			const data = await request<{ roles: string[]; value: User[] }>("GET", U);
-			return { ...data, roleInfo: data.roles.map((key) => this.role(key)) };
+			const data = await request<{ roles: string[]; custom: Custom[]; value: User[] }>("GET", U);
+			this.custom = data.custom;
+			return { ...data, value: data.value.map((u) => ({ ...u, roleText: u.roles.map((key) => this.role(key).name).join(", ") })), roleInfo: data.roles.map((key) => this.role(key)) };
 		});
 	}
-	private role(key: string) { return { key, name: this.fmt.role.call(this, key), text: this.text(`por.role.${key}`) }; }
+	private role(key: string) {
+		const own = this.custom.find((r) => r.key === key);
+		return { key, name: own?.name ?? this.fmt.role.call(this, key), text: own ? own.description : this.text(`por.role.${key}`) };
+	}
 	private user(event: Button$PressEvent) { return event.getSource().getBindingContext("m")!.getObject() as User; }
 	private edit(title: string, user: Partial<User>) {
 		const own = user.roles ?? [];

@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.portal.controller.Login" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc">
+<mvc:View controllerName="nexora.portal.controller.Login" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core">
 	<Page showHeader="false" backgroundDesign="Transparent" class="porAuth">
 		<FlexBox height="100%" alignItems="Center" justifyContent="Center" renderType="Bare">
 			<VBox class="porAuthBox" renderType="Bare">
@@ -8,13 +8,15 @@
 				</HBox>
 				<MessageStrip text="{i18n>serviceUnavailable}" type="Error" visible="{login>/unavailable}" class="sapUiSmallMarginBottom"/>
 				<MessageStrip id="message" text="{login>/message}" type="Error" visible="{= !!${login>/message} }" class="sapUiSmallMarginBottom"/>
-				<Label text="{i18n>email}" labelFor="email" required="true"/>
-				<Input id="email" value="{form>/email}" type="Email" autocomplete="true" submit=".onLogin" enabled="{= !${form>/needsCode} }"/>
-				<Label text="{i18n>password}" labelFor="password" required="true" class="sapUiSmallMarginTop"/>
-				<Input id="password" value="{form>/password}" type="Password" submit=".onLogin" enabled="{= !${form>/needsCode} }"/>
+				<MessageStrip text="{i18n>sec.companyFactor}" type="Information" visible="{form>/company}" class="sapUiSmallMarginBottom"/>
+				<Label text="{i18n>email}" labelFor="email" required="true" visible="{= !${form>/company} }"/>
+				<Input id="email" value="{form>/email}" type="Email" autocomplete="true" submit=".onLogin" enabled="{= !${form>/needsCode} }" visible="{= !${form>/company} }"/>
+				<Label text="{i18n>password}" labelFor="password" required="true" visible="{= !${form>/company} }" class="sapUiSmallMarginTop"/>
+				<Input id="password" value="{form>/password}" type="Password" submit=".onLogin" enabled="{= !${form>/needsCode} }" visible="{= !${form>/company} }"/>
 				<Label text="{i18n>mfaCodeOrRecovery}" labelFor="code" required="true" visible="{form>/needsCode}" class="sapUiSmallMarginTop"/>
 				<Input id="code" value="{form>/code}" visible="{form>/needsCode}" submit=".onLogin" maxLength="20"/>
 				<Button id="login" text="{i18n>signIn}" type="Emphasized" width="100%" press=".onLogin" busy="{form>/busy}" class="sapUiMediumMarginTop"/>
+				<core:Fragment fragmentName="nexora.ui.fragment.LoginMethods" type="XML"/>
 				<Text text="{i18n>por.forgotHint}" class="sapUiSmallMarginTop"/>
 			</VBox>
 		</FlexBox>

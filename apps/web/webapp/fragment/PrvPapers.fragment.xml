@@ -1,0 +1,10 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<IconTabFilter key="papers" text="{i18n>doc.papers}"><VBox renderType="Bare" class="nxStack docTab">
+		<MessageStrip type="Warning" showIcon="true" text="{i18n>doc.papersHint}"/>
+		<Table id="papersTable" autoPopinMode="true" ariaLabelledBy="papersTitle" items="{path: 'd>/papers', templateShareable: false}">
+			<headerToolbar><Toolbar><Title id="papersTitle" text="{i18n>doc.papers}" level="H2"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>doc.title}"/></Column><Column importance="High" width="11rem"><Text text="{i18n>doc.gaps}"/></Column><Column importance="Medium"><Text text="{i18n>doc.changedBy}"/></Column><Column importance="Medium"><Text text="{i18n>doc.filed}"/></Column><Column importance="High" width="13rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle"><ObjectIdentifier title="{d>title}" text="{d>hint}"/><ObjectStatus text="{= ${d>gaps} > 0 ? ${d>gaps} + ' ' + ${i18n>doc.open} : ${i18n>doc.complete} }" state="{= ${d>gaps} > 0 ? 'Warning' : 'Success' }"/><Text text="{= ${d>edited} ? ${d>updatedByName} : '–' }"/><HBox><Link text="{d>documentNumber}" press=".onPaperDocument" visible="{= !!${d>documentId} }"/><Text text="–" visible="{= !${d>documentId} }"/></HBox><HBox><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {d>title}" press=".onPaper"/><Button text="{i18n>doc.filePaper}" type="Transparent" press=".onFilePaper"/></HBox></ColumnListItem></items>
+		</Table>
+	</VBox></IconTabFilter>
+</core:FragmentDefinition>

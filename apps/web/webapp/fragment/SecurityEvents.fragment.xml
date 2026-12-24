@@ -1,0 +1,16 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxStack">
+		<HBox renderType="Bare" wrap="Wrap" alignItems="End" class="nxRow">
+			<VBox renderType="Bare"><Label text="{i18n>sec.eventPerson}" labelFor="eventSearch"/><SearchField id="eventSearch" value="{s>/q}" search=".onSearch" width="16rem"/></VBox>
+			<VBox renderType="Bare"><Label text="{i18n>sec.eventGroup}" labelFor="eventGroup"/><Select id="eventGroup" selectedKey="{s>/group}" change=".onGroup"><core:Item key="" text="{i18n>status.all}"/><core:Item key="login" text="{i18n>sec.group.login}"/><core:Item key="factor" text="{i18n>sec.group.factor}"/><core:Item key="device" text="{i18n>sec.group.device}"/><core:Item key="access" text="{i18n>sec.group.access}"/><core:Item key="policy" text="{i18n>sec.group.policy}"/></Select></VBox>
+			<VBox renderType="Bare"><Label text="{i18n>sec.period}" labelFor="eventPeriod"/><DateRangeSelection id="eventPeriod" valueFormat="yyyy-MM-dd" displayFormat="medium" value="{parts: ['s>/from', 's>/to'], formatter: '.period'}" change=".onPeriod" width="17rem"/></VBox>
+			<Button text="{i18n>resetFilter}" type="Transparent" press=".onResetFilter"/>
+		</HBox>
+		<Table id="events" autoPopinMode="true" noDataText="{i18n>noHistory}" ariaLabelledBy="eventsTitle" items="{path: 's>/events', templateShareable: false}">
+			<headerToolbar><Toolbar><Title id="eventsTitle" text="{i18n>sec.events}" level="H2"/></Toolbar></headerToolbar>
+			<columns><Column importance="High" width="11rem"><Text text="{i18n>time}"/></Column><Column importance="High" width="17rem"><Text text="{i18n>event}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>sec.affected}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>sec.by}"/></Column><Column importance="Low"><Text text="{i18n>changes}"/></Column></columns>
+			<items><ColumnListItem><Text text="{path: 's>at', formatter: '.sf.dateTime'}"/><Text text="{parts: ['s>action', 's>entity'], formatter: '.sf.event'}"/><Text text="{= ${s>subject} || '–' }"/><Text text="{= ${s>actorName} || '–' }"/><Text text="{parts: ['s>action', 's>changes'], formatter: '.sf.changes'}" renderWhitespace="true"/></ColumnListItem></items>
+		</Table>
+		<Button id="moreEvents" text="{i18n>sec.more}" press=".onMore" visible="{= !!${s>/next} }"/>
+	</VBox>
+</core:FragmentDefinition>

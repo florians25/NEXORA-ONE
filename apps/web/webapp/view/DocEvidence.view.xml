@@ -1,0 +1,11 @@
+<mvc:View controllerName="nexora.web.controller.DocEvidence" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>doc.evidence}" level="H1"/></f:heading>
+			<f:snappedContent><Text text="{i18n>doc.evidenceHint}"/></f:snappedContent><f:expandedContent><Text text="{i18n>doc.evidenceHint}"/></f:expandedContent>
+		</f:DynamicPageTitle></f:title>
+		<f:content>
+			<IconTabBar id="tabs" selectedKey="{d>/tab}" select=".onTab" expandable="false" applyContentPadding="false" backgroundDesign="Transparent" headerBackgroundDesign="Transparent" busy="{d>/loading}" busyIndicatorDelay="400"/>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

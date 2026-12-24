@@ -33,14 +33,16 @@ html.sapUiTheme-sap_fiori_3 { --sapList_Hover_Background: #f5f5f5; }
 .porNavLink .porIcon { color: var(--sapContent_LabelColor); }
 .porNavLink:hover { background: var(--sapList_Hover_Background); }
 .porNavLink[aria-current] { font-weight: 700; color: var(--sapLinkColor); border-bottom-color: var(--sapLinkColor); }
+.porNavLink[aria-current]:hover { background: transparent; }
 .porNavLink[aria-current] .porIcon { color: inherit; }
 .porNavLink:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: -3px; }
 .porMore { position: relative; }
 .porMore > summary { list-style: none; }
 .porMore > summary::-webkit-details-marker { display: none; }
 .porMore > ul { position: absolute; z-index: 5; inset-inline-end: 0; top: 100%; min-width: 14rem; padding: 0.25rem; background: var(--sapTile_Background); border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.75rem; box-shadow: var(--sapContent_Shadow2); }
+.porMore li .porIcon { width: 1.5rem; text-align: center; }
 .porMore li .porNavLink { border-bottom: 0; border-radius: 0.5rem; }
-/* Grenzen wie in control/PortalFrame.ts: 8 Bereiche, ab 68rem abwärts 5, am Smartphone 4 */
+/* Grenzen wie in control/PortalFrame.ts: 9 Bereiche, ab 68rem abwärts 5, am Smartphone 4 */
 .porNever, .porFromDesktopNot, .porFromTabletNot, .porMorePhone, .porMoreTablet { display: none; }
 
 @media (max-width: 68rem) {
@@ -91,6 +93,7 @@ html.sapUiTheme-sap_fiori_3 { --sapList_Hover_Background: #f5f5f5; }
 .porHint { background: var(--sapInformationBackground); border: 1px solid var(--sapInformationBorderColor); border-radius: 1rem; padding: 1rem 1.25rem; }
 
 .porRow { gap: 1rem; padding: 0.75rem 0; width: 100%; }
+.porRepairLine > :last-child { flex-shrink: 0; }
 .porRowIcon { flex: none; width: 1.75rem; text-align: center; color: var(--sapLinkColor) !important; }
 .porRowText { padding: 0.75rem 0; display: flex; flex-direction: column; gap: 0.25rem; width: 100%; min-width: 0; }
 .porRowText.porStack { gap: 0.75rem; }
@@ -114,6 +117,31 @@ html.sapUiTheme-sap_fiori_3 { --sapList_Hover_Background: #f5f5f5; }
 .porCards .porCardMeta { margin-top: auto; color: var(--sapContent_LabelColor); font-size: 0.875rem; }
 .porCards .porCard:hover { border-color: var(--sapLinkColor); }
 .porCards .porCard:focus-visible { outline: 3px solid var(--sapContent_FocusColor); outline-offset: 2px; }
+
+/* ── Beträge, Belege, Verträge ── */
+.porAmount { flex: none; text-align: end; font-variant-numeric: tabular-nums; }
+.porAmount.sapMFlexBox { display: flex; flex-direction: column; align-items: flex-end; }
+.porAmount.sapMText, .porAmount .sapMText { text-align: end; }
+.porAmount.sapMText { white-space: nowrap; }
+.porFigure.sapMText { font-size: 1.5rem; line-height: 1.25; font-weight: 700; font-variant-numeric: tabular-nums; }
+.porBad.sapMText { color: var(--sapNegativeTextColor); }
+.porFactsTop { padding-top: 0.75rem; }
+.porTop, .porLine { align-items: flex-start; }
+.porLine { gap: 1rem; }
+.porStack.porTight { gap: 0.5rem; }
+.porSums { padding-top: 0.75rem; border-top: 1px solid var(--sapGroup_ContentBorderColor); }
+.porSum { justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.25rem 0; }
+.porSumTotal { margin-top: 0.25rem; padding-top: 0.5rem; }
+.porSums .porSumTotal, .porSticky .porSumTotal { border-top: 1px solid var(--sapGroup_ContentBorderColor); }
+.porSumTotal .sapMText { font-weight: 700; font-size: 1.125rem; }
+.porCode.sapMText { font-family: monospace; font-size: 0.8125rem; }
+.porOption.sapMCb { margin: -0.375rem 0 0 -0.625rem; }
+.porOption .sapMCbLabel { font-weight: 700; }
+.porEmpty { display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 3rem 1.25rem; text-align: center; }
+.porEmpty .sapUiIcon { color: var(--sapContent_LabelColor); }
+.porEmpty .sapMText { max-width: 32rem; text-align: center; }
+@media (min-width: 60rem) { .porSticky { position: sticky; top: 1rem; } }
+@media (max-width: 40rem) { .porMore > ul { max-height: 70vh; overflow-y: auto; } }
 
 /* ── Fortschritt ── */
 .porSteps { list-style: none; margin: 0.25rem 0; padding: 0; display: flex; }
@@ -158,3 +186,7 @@ html.sapUiTheme-sap_fiori_3 { --sapList_Hover_Background: #f5f5f5; }
 .porFaq .sapMPanelHdr { white-space: normal; height: auto; }
 /* Das Theme erreicht beim Überfahren der gewählten Schaltfläche nur 4,48:1 */
 html.sap-desktop .sapMSegB .sapMSegBBtn.sapMSegBBtnFocusable.sapMSegBBtnSel:hover .sapMSegBBtnInner { background: var(--sapButton_Selected_Background); }
+
+/* Reparaturen */
+.porRepairLine { gap: 1rem; padding: .5rem 0; width: 100%; }
+.porRepairLine > :last-child { flex-shrink: 0; }

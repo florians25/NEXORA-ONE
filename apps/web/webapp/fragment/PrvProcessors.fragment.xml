@@ -1,0 +1,12 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<IconTabFilter key="processors" text="{i18n>doc.processors}"><VBox renderType="Bare" class="nxStack docTab">
+		<Table id="processorsTable" autoPopinMode="true" noDataText="{i18n>doc.noProcessors}" ariaLabelledBy="processorsTitle" items="{path: 'd>/processors', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="processorsTitle" text="{i18n>doc.processorsTitle}" level="H2"/><ToolbarSpacer/><Button text="{i18n>create}" press=".onNewProcessor"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Low"><Text text="{i18n>doc.f.dataCategories}"/></Column><Column importance="High"><Text text="{i18n>doc.f.country}"/></Column><Column importance="Medium"><Text text="{i18n>doc.f.contractSignedOn}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" width="4rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle">
+				<ObjectIdentifier title="{d>name}" text="{d>service}"/><Text text="{d>dataCategories}"/><VBox><Text text="{d>country}"/><ObjectStatus text="{i18n>doc.f.thirdCountry}: {path: 'd>transferBasis', formatter: '.df.transfer'}" state="Warning" visible="{= !!${d>thirdCountry} }"/></VBox><Text text="{path: 'd>contractSignedOn', formatter: '.df.day'}"/>
+				<VBox><ObjectStatus text="{path: 'd>status', formatter: '.df.entry'}" state="{path: 'd>status', formatter: '.df.entryState'}"/><Text class="nxMuted" text="{i18n>doc.nextReview}: {path: 'd>nextReviewOn', formatter: '.df.day'}" visible="{= !!${d>nextReviewOn} }"/></VBox><HBox><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {d>name}" press=".onEditProcessor"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+	</VBox></IconTabFilter>
+</core:FragmentDefinition>

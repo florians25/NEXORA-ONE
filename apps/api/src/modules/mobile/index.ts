@@ -1,0 +1,23 @@
+import type { FastifyInstance } from "fastify";
+import type { Config } from "../../config.ts";
+import type { Database } from "../../db.ts";
+import type { Model } from "../../odata/edm.ts";
+import { ODataService } from "../../odata/service.ts";
+import { storageOf } from "../communication/index.ts";
+import { Stores } from "../communication/storage.ts";
+import { operationRoutes } from "./operations.ts";
+import { photoRoutes } from "./photos.ts";
+import { closePush, pushRoutes } from "./push.ts";
+import { snapshotRoutes } from "./snapshot.ts";
+
+/** Schnittstelle der App für iPhone und iPad: Arbeitsstand, wiederholbare Vorgänge, Fotos, Mitteilungen. */
+export async function mobilePlugin(app: FastifyInstance, { db, config, model }: { db: Database; config: Config; model: Model }) {
+  const storage = storageOf(config);
+  // Dateien laufen als Strom durch; nur diese Routen nehmen den Inhaltstyp an
+  app.addContentTypeParser("application/octet-stream", (_req, payload, done) => done(null, payload));
+  snapshotRoutes(app, { db });
+  operationRoutes(app, { db, odata: new ODataService(model, db) });
+  photoRoutes(app, { db, stores: new Stores(storage), storage });
+  pushRoutes(app, { db, config });
+  app.addHook("onClose", () => { closePush(config); });
+}

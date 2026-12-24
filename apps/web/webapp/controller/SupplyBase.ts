@@ -11,7 +11,7 @@ import OrderBase, { R } from "./OrderBase";
 export const PAGES: Record<string, { route: string; permission: string }> = {
 	purchase_order: { route: "purchaseOrder", permission: "purchase.read" }, goods_receipt: { route: "goodsReceipt", permission: "stock.read" }, delivery: { route: "delivery", permission: "stock.read" }, delivery_return: { route: "delivery", permission: "stock.read" },
 	service_order: { route: "order", permission: "order.read" }, stock_count: { route: "stockCount", permission: "stock.read" }, supplier_invoice: { route: "supplierInvoice", permission: "purchase.read" }, order: { route: "fulfilment", permission: "stock.read" },
-	sales_document: { route: "fulfilment", permission: "stock.read" }, product: { route: "stockProduct", permission: "stock.read" }, serial: { route: "stockSerial", permission: "stock.read" }, asset: { route: "asset", permission: "ci.read" }, configuration_item: { route: "asset", permission: "ci.read" }, partner: { route: "partner", permission: "partner.read" }
+	sales_document: { route: "fulfilment", permission: "stock.read" }, product: { route: "stockProduct", permission: "stock.read" }, serial: { route: "stockSerial", permission: "stock.read" }, asset: { route: "asset", permission: "ci.read" }, configuration_item: { route: "asset", permission: "ci.read" }, partner: { route: "partner", permission: "partner.read" }, repair: { route: "repair", permission: "repair.read" }
 };
 
 /**
@@ -58,10 +58,16 @@ export default abstract class SupplyBase extends OrderBase {
 	protected async change(action: () => Promise<unknown>) {
 		const ok = await this.run(action);
 		if (ok) this.toast();
-		await this.reload();
+		await this.refresh();
 		return ok;
 	}
-	protected async after(saved: Promise<unknown>) { if (await saved) await this.reload(); }
+	protected async after(saved: Promise<unknown>) { if (await saved) await this.refresh(); }
+	/** Nach einer Änderung ist die Seite bis zum neuen Stand gesperrt; der nächste Klick träfe sonst eine veraltete Fassung. */
+	private async refresh() {
+		const view = this.getView()!;
+		view.setBusyIndicatorDelay(0).setBusy(true);
+		try { await this.reload(); } finally { view.setBusy(false); }
+	}
 	protected post(path: string, body?: object, version?: number) { return request("POST", `${R}/${path}`, body, version === undefined ? {} : etag(version)); }
 	protected go(type: string, id: string | null | undefined) {
 		const page = PAGES[type];

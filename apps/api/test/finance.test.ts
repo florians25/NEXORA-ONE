@@ -261,6 +261,35 @@ describe("Kundenportal", () => {
   });
 });
 
+test("Kundenportal: Zahlungsstand, Bankverbindung und Folgebelege, aber keine Ausbuchung und kein Mahnvermerk", async () => {
+  const P = "/api/v1/portal/invoices", inv = await issued(bakery, ["100"]), item = inv.openItem.id;
+  const state = async (id = inv.id) => (await customer.get(P)).body.value.find((x: { id: string }) => x.id === id);
+  const pay = async (amount: string, more: object = {}) => { const r = await accounting.call("POST", `${F}/payments`, { partnerId: bakery, paidOn: today, amount, allocations: [{ openItemId: item, amount, ...more }] }); expect(r.status, JSON.stringify(r.body)).toBe(201); };
+  expect(await state()).toMatchObject({ state: "open", open: "119.00", hasPdf: true });
+  const first = (await customer.get(`${P}/${inv.id}`)).body;
+  expect(first).toMatchObject({ paymentMethod: "transfer", bank: { iban: expect.stringMatching(/^DE\d{20}$/) }, payments: [], corrections: [], corrects: null });
+  await sys.owner.query("UPDATE open_item SET due_on = $2 WHERE id = $1", [item, ago(3)]);
+  expect((await state()).state).toBe("overdue");
+  expect((await customer.get("/api/v1/portal/open-items")).body.value.find((x: { invoiceId: string }) => x.invoiceId === inv.id)).toMatchObject({ state: "overdue" });
+  await sys.owner.query("UPDATE open_item SET due_on = $2 WHERE id = $1", [item, addDays(today, 5)]);
+  await pay("50.00");
+  expect(await state()).toMatchObject({ state: "partial", open: "69.00" });
+  await pay("68.00", { writeOff: "1.00", note: "Kulanz nur intern" });
+  expect(await state()).toMatchObject({ state: "settled", open: "0.00" });
+  const paid = (await customer.get(`${P}/${inv.id}`)).body;
+  expect(paid.payments.map((x: { amount: string }) => x.amount)).toEqual(["50.00", "68.00"]);
+  expect(Object.keys(paid.payments[0]).sort()).toEqual(["amount", "discount", "kind", "paidOn"]);
+  expect(JSON.stringify(paid)).not.toMatch(/Kulanz|writeOff|dunning|reason/i);
+
+  const wrong = await issued(bakery, ["10"]);
+  const cancel = await accounting.call("POST", `/api/v1/invoices/${wrong.id}/cancel`, { reason: "Falscher Kunde" }, etag(wrong));
+  expect(cancel.status, JSON.stringify(cancel.body)).toBeLessThan(300);
+  const [follow] = (await customer.get(`${P}/${wrong.id}`)).body.corrections;
+  expect(follow.kind).toBe("cancellation");
+  expect((await customer.get(`${P}/${follow.id}`)).body).toMatchObject({ correctsId: wrong.id, corrects: wrong.number });
+  expect((await voss.get(`${P}/${follow.id}`)).status).toBe(404);
+});
+
 const camt = (entries: { amount: string; text: string; name?: string; e2e?: string }[], id = "A1") => {
   const total = entries.reduce((a, e) => a + Math.round(Number(e.amount) * 100), 100_000);
   const bal = (code: string, cents: number) => `<Bal><Tp><CdOrPrtry><Cd>${code}</Cd></CdOrPrtry></Tp><Amt Ccy="EUR">${(cents / 100).toFixed(2)}</Amt><CdtDbtInd>CRDT</CdtDbtInd></Bal>`;

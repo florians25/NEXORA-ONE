@@ -1,4 +1,7 @@
+import { createPrivateKey } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import type { ApnsConfig } from "./modules/mobile/apns.ts";
 
 /** Adresse im Portal für Kunden. Beide Oberflächen laufen unter derselben Herkunft und teilen die Sitzung. */
 export const portalUrl = (config: Pick<Config, "publicUrl">, route: string) => new URL(`/portal/#/${route}`, config.publicUrl).href;
@@ -26,7 +29,13 @@ export interface Config {
   outboundPrivateHosts?: Set<string>;
   /** Abweichende Adresse der Claude-API, z. B. ein eigenes Gateway */
   claudeUrl?: string | undefined;
+  /** Anbieter der Firmenanmeldung in privaten Netzen und ohne TLS zulassen; nur für Tests und eigene Netze */
+  ssoPrivateHosts?: boolean;
+  /** Nachschlagen von TXT-Einträgen; Tests setzen eine eigene Antwort ein */
+  resolveTxt?: (name: string) => Promise<string[][]>;
   storage?: StorageConfig;
+  /** Mitteilungen an die App über Apple; ohne Eintrag registriert der Server keine Geräte */
+  apns?: ApnsConfig | undefined;
   /** Prüfwerkzeuge für E-Rechnungen (infra/einvoice/fetch-validators.sh); ohne Eintrag bleibt jeder Beleg "nicht offiziell geprüft" */
   einvoiceTools?: { directory: string; java: string } | undefined;
 }
@@ -41,12 +50,36 @@ export interface StorageConfig {
   clamd?: { host: string; port: number } | undefined;
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const required = (name: string) => {
-    const value = env[name];
-    if (!value) throw new Error(`Umgebungsvariable ${name} fehlt (siehe .env.example)`);
-    return value;
+const requiredFrom = (env: NodeJS.ProcessEnv) => (name: string) => {
+  const value = env[name];
+  if (!value) throw new Error(`Umgebungsvariable ${name} fehlt (siehe .env.example)`);
+  return value;
+};
+
+/** Dateiablage; auch die Demodaten brauchen nur diesen Teil. */
+export function loadStorage(env: NodeJS.ProcessEnv = process.env): StorageConfig {
+  const required = requiredFrom(env);
+  return {
+    directory: resolve(REPO_ROOT, env.ATTACHMENT_DIR || "data/attachments"),
+    maxBytes: Number(env.ATTACHMENT_MAX_MB || 25) * 1024 * 1024,
+    s3: env.S3_ENDPOINT
+      ? { endpoint: new URL(env.S3_ENDPOINT), region: env.S3_REGION || "us-east-1", bucket: required("S3_BUCKET"), accessKey: required("S3_ACCESS_KEY"), secretKey: required("S3_SECRET_KEY") }
+      : undefined,
+    clamd: env.CLAMD_HOST ? { host: env.CLAMD_HOST, port: Number(env.CLAMD_PORT || 3310) } : undefined,
   };
+}
+
+/** Mitteilungen an die App: alle vier Angaben oder keine. Der Schlüssel (.p8) bleibt eine Datei und steht nie in einer Variablen. */
+function loadApns(env: NodeJS.ProcessEnv): ApnsConfig | undefined {
+  if (!env.APNS_KEY_FILE) return undefined;
+  const required = requiredFrom(env);
+  const key = createPrivateKey(readFileSync(resolve(REPO_ROOT, env.APNS_KEY_FILE)));
+  if (key.asymmetricKeyType !== "ec" || key.asymmetricKeyDetails?.namedCurve !== "prime256v1") throw new Error("APNS_KEY_FILE muss der Schlüssel (.p8) aus dem Apple-Entwicklerkonto sein");
+  return { key, keyId: required("APNS_KEY_ID"), teamId: required("APNS_TEAM_ID"), topic: required("APNS_TOPIC") };
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const required = requiredFrom(env);
   const encryptionKey = Buffer.from(required("APP_ENCRYPTION_KEY"), "base64");
   if (encryptionKey.length !== 32) throw new Error("APP_ENCRYPTION_KEY muss 32 Byte Base64 sein (openssl rand -base64 32)");
   const publicUrl = new URL(required("PUBLIC_URL"));
@@ -66,14 +99,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mailPrivateHosts: env.MAIL_PRIVATE_HOSTS === "true",
     outboundPrivateHosts: new Set((env.OUTBOUND_PRIVATE_HOSTS ?? "").split(",").map((h) => h.trim()).filter(Boolean)),
     claudeUrl: env.CLAUDE_API_URL || undefined,
+    ssoPrivateHosts: env.SSO_PRIVATE_HOSTS === "true",
     einvoiceTools: env.EINVOICE_TOOLS_DIR ? { directory: resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR), java: env.EINVOICE_JAVA || "java" } : undefined,
-    storage: {
-      directory: resolve(REPO_ROOT, env.ATTACHMENT_DIR || "data/attachments"),
-      maxBytes: Number(env.ATTACHMENT_MAX_MB || 25) * 1024 * 1024,
-      s3: env.S3_ENDPOINT
-        ? { endpoint: new URL(env.S3_ENDPOINT), region: env.S3_REGION || "us-east-1", bucket: required("S3_BUCKET"), accessKey: required("S3_ACCESS_KEY"), secretKey: required("S3_SECRET_KEY") }
-        : undefined,
-      clamd: env.CLAMD_HOST ? { host: env.CLAMD_HOST, port: Number(env.CLAMD_PORT || 3310) } : undefined,
-    },
+    storage: loadStorage(env),
+    apns: loadApns(env),
   };
 }

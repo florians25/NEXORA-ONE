@@ -18,17 +18,24 @@ const lookup = (c: Controller, prefix: string, key: string | null | undefined) =
 const NOTICE_ICONS: Record<string, string> = {
 	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
 	workflow_notice: "process", workflow_approval: "accept", workflow_failed: "error",
-	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", itsm_status: "status-in-process"
+	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield",
+	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", report_ready: "pdf-attachment"
 };
 
 function noticeText(this: Controller, event: string | null, data: Notice["data"] | null): string {
 	if (!event || !data) return "";
 	if (event.startsWith("workflow_")) return workflowNotice(this, event, data);
+	if (event.startsWith("doc_")) return lookup(this, "doc.notice.", data.reason);
+	if (event === "security") return bundle(this).getText(`comm.notice.security.${data.kind}`, [data.detail])!;
 	if (event.startsWith("itsm_")) return itsmNotice(this, event, data);
 	if (event === "sla_escalation") return bundle(this).getText(data.overdue ? "comm.notice.overdue" : "comm.notice.due", [lookup(this, "slaTarget.", data.target), formatter.dateTime(data.due)])!;
 	if (event === "contract_alert") return `${lookup(this, "con.alert.", data.alert)}: ${describeAlert(this, data.alert, data)}`;
 	if (event === "ticket_created") return bundle(this).getText(data.partner ? "comm.notice.ticket_created" : "comm.notice.ticket_created_own", [data.actor, data.partner])!;
 	if (event === "sales_decision") return bundle(this).getText(data.accepted ? "comm.notice.sales_accepted" : "comm.notice.sales_rejected", [data.partner])!;
+	if (event === "repair_decision") return bundle(this).getText(data.accepted ? "comm.notice.repair_accepted" : "comm.notice.repair_rejected", [data.partner, bundle(this).getText(`rep.decided.${data.subject}`)!])!;
+	if (event === "maintenance_overdue") return bundle(this).getText("comm.notice.maintenance_overdue", [data.partner])!;
+	if (event === "project_acceptance") return bundle(this).getText(`comm.notice.project_${data.result === "accepted" ? "accepted" : data.result === "rejected" ? "rejected" : "defects"}`, [data.partner])!;
+	if (event === "report_ready") return bundle(this).getText("comm.notice.report_ready")!;
 	if (event === "sales_followup") return bundle(this).getText("comm.notice.sales_followup")!;
 	return bundle(this).getText(`comm.notice.${event}`, [data.actor, data.status ? lookup(this, "ticketStatus.", data.status) : data.file])!;
 }

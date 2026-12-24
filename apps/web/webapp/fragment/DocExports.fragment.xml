@@ -1,0 +1,14 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<IconTabFilter key="exports" text="{i18n>doc.exports}"><VBox renderType="Bare" class="nxStack docTab">
+		<MessageStrip type="Information" showIcon="true" text="{i18n>doc.exportsHint}"/>
+		<Table id="exportsTable" autoPopinMode="true" noDataText="{i18n>doc.noExports}" ariaLabelledBy="exportsTitle" items="{path: 'd>/exports', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="exportsTitle" text="{i18n>doc.exports}" level="H2"/><ToolbarSpacer/><Button text="{i18n>doc.newExport}" press=".onExport" visible="{= !!${d>/mayExport} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>doc.range}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="Medium"><Text text="{i18n>doc.requestedBy}"/></Column><Column importance="Medium"><Text text="{i18n>doc.available}"/></Column><Column importance="Low"><Text text="{i18n>doc.checksum}"/></Column><Column importance="Medium" hAlign="End" width="6rem"><Text text="{i18n>doc.downloads}"/></Column><Column importance="High" width="4rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle">
+				<Text text="{path: 'd>dateFrom', formatter: '.df.day'} – {path: 'd>dateTo', formatter: '.df.day'}"/><VBox><ObjectStatus text="{path: 'd>status', formatter: '.df.job'}" state="{path: 'd>status', formatter: '.df.jobState'}"/><Text class="nxMuted" text="{path: 'd>size', formatter: '.df.size'}" visible="{= !!${d>size} }"/></VBox>
+				<Text text="{d>createdByName}, {path: 'd>createdAt', formatter: '.df.dateTime'}"/><Text text="{path: 'd>expiresAt', formatter: '.df.dateTime'}"/><Text class="nxHash" text="{d>sha256}"/><Text text="{d>downloads}"/>
+				<HBox><Button icon="sap-icon://download" type="Transparent" tooltip="{i18n>doc.download}: {d>fileName}" press=".onDownloadExport" visible="{= ${d>status} === 'ready' }"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+	</VBox></IconTabFilter>
+</core:FragmentDefinition>

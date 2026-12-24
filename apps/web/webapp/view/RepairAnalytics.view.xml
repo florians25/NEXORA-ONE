@@ -1,0 +1,21 @@
+<mvc:View controllerName="nexora.web.controller.RepairAnalytics" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>rep.analytics}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare"><Label text="{i18n>rep.finishedBetween}" labelFor="range"/><DateRangeSelection id="range" dateValue="{range>/from}" secondDateValue="{range>/to}" change=".onRange" width="17rem"/></VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack" visible="{= !!${a>/ready} }">
+			<HBox renderType="Bare" class="nxKpis">
+				<nx:Kpi label="{i18n>rep.finishedCount}" value="{a>/finished}"/><nx:Kpi label="{i18n>rep.leadTime}" value="{path: 'a>/averageDays', formatter: '.rf.days'}" hint="{i18n>rep.median}: {path: 'a>/medianDays', formatter: '.rf.days'}"/>
+				<nx:Kpi label="{i18n>rep.firstTime}" value="{a>/firstTimeShare}" hint="{a>/firstTimeOf}"/><nx:Kpi label="{i18n>rep.warrantyShare}" value="{a>/warrantyShare}" hint="{a>/warrantyOf}"/><nx:Kpi label="{i18n>rep.onTime}" value="{a>/onTimeShare}" hint="{a>/onTimeOf}"/>
+			</HBox>
+			<Text class="nxMuted" text="{i18n>rep.firstTimeHint}"/>
+			<HBox renderType="Bare" class="nxCockpit">
+				<VBox renderType="Bare" class="nxCard"><Title text="{i18n>rep.frequentFaults}" level="H2"/><nx:BarList rows="{a>/faults}" caption="{i18n>rep.frequentFaults}" rowHeader="{i18n>rep.faultCode}" endHeader="{i18n>rep.repairs}" visible="{= ${a>/faults/length} > 0 }"/><Text text="{i18n>rep.nothingFinished}" visible="{= !${a>/faults/length} }"/></VBox>
+				<VBox renderType="Bare" class="nxCard"><Title text="{i18n>rep.repeatDevices}" level="H2"/>
+					<List noDataText="{i18n>rep.noRepeat}" items="{path: 'a>/devices', templateShareable: false}"><StandardListItem type="Navigation" press=".onOpenDevice" title="{a>name}" description="{a>partnerName}" info="{a>count} ×"/></List></VBox>
+				<VBox renderType="Bare" class="nxCard"><Title text="{i18n>rep.partsDemand}" level="H2"/>
+					<List noDataText="{i18n>rep.nothingFinished}" items="{path: 'a>/parts', templateShareable: false}"><StandardListItem type="Navigation" press=".onOpenProduct" title="{a>name}" description="{a>number}" info="{path: 'a>quantity', formatter: '.sf.quantity'}"/></List></VBox>
+			</HBox>
+			<VBox id="rows" renderType="Bare"/>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

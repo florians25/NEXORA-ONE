@@ -1,16 +1,15 @@
 import { add, subtract } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
-import { elevated, type Client, type Database, type Principal } from "../../db.ts";
-import { AppError } from "../../errors.ts";
+import type { Client, Database } from "../../db.ts";
 import { requirePrincipal } from "../auth.ts";
-import { idOf, idParams } from "../rest.ts";
-import { loadBlob, sendBlob, today } from "./base.ts";
+import { today } from "./base.ts";
 import { smallBusinessState } from "./settings.ts";
 
-// Finanzübersicht und Kundenportal
+// Finanzübersicht
 
 const WEEKS = 12;
-async function overview(c: Client) {
+/** Auch vom Controlling genutzt, damit offene Posten und Umsatz nach Belegdatum nur einmal gerechnet werden */
+export async function overview(c: Client) {
   const now = today(), one = async (sql: string, values: unknown[] = []) => (await c.query(sql, values)).rows[0], list = async (sql: string, values: unknown[] = []) => (await c.query(sql, values)).rows;
   const buckets = await list(
     `SELECT side, CASE WHEN due_on >= $1::date THEN 'current' WHEN due_on >= $1::date - 30 THEN 'd30' WHEN due_on >= $1::date - 60 THEN 'd60' WHEN due_on >= $1::date - 90 THEN 'd90' ELSE 'older' END AS bucket, sum(open_amount)::text AS total, count(*)::int AS count
@@ -40,33 +39,6 @@ async function overview(c: Client) {
   };
 }
 
-const PORTAL = `SELECT i.id, i.number, i.kind, i.title, i.invoice_date::text AS date, i.due_on::text AS "dueOn", i.service_from::text AS "serviceFrom", i.service_to::text AS "serviceTo", i.net_total AS net, i.tax_total AS tax, i.gross_total AS gross, i.currency, i.format,
-  coalesce(o.open_amount, 0)::text AS open, i.xml_file_id IS NOT NULL AS "hasXml", (SELECT x.number FROM invoice x WHERE x.id = i.corrects_id) AS corrects FROM invoice i LEFT JOIN open_item o ON o.invoice_id = i.id`;
-
 export function overviewRoutes(app: FastifyInstance, { db }: { db: Database }) {
   app.get("/api/v1/finance/overview", { config: { permission: "finance.read" }, schema: { tags: ["finance"], summary: "Finanzübersicht: Fälligkeiten, Liquiditätsvorschau und Umsatz aus gebuchten Belegen" } }, async (req) => db.asPrincipal(requirePrincipal(req), overview));
-
-  // ── Kundenportal: nur eigene festgeschriebene Belege, feste Spalten ──
-  const config = { permission: "invoice.read" }, tags = ["portal"];
-  /** Die Tabellen sind für Kunden gesperrt. Jede Abfrage bindet deshalb den Kunden aus der Sitzung, nie einen Wert der Anfrage. */
-  const customer = <T>(p: Principal, fn: (c: Client, partnerId: string) => Promise<T>) => db.asPrincipal(p, async (c) => {
-    if (!p.partnerId) throw new AppError(403, "FORBIDDEN");
-    return elevated(c, p, () => fn(c, p.partnerId!));
-  });
-  app.get("/api/v1/portal/invoices", { config, schema: { tags, summary: "Eigene Rechnungen, neueste zuerst" } }, async (req) => customer(requirePrincipal(req), async (c, partner) => ({ value: (await c.query(`${PORTAL} WHERE i.partner_id = $1 AND i.status = 'issued' ORDER BY i.invoice_date DESC, i.number DESC LIMIT 500`, [partner])).rows })));
-  app.get("/api/v1/portal/invoices/:id", { config, schema: { tags, summary: "Eigene Rechnung mit Positionen und Zahlungen", params: idParams } }, async (req) => customer(requirePrincipal(req), async (c, partner) => {
-    const invoice = (await c.query(`${PORTAL} WHERE i.id = $1 AND i.partner_id = $2 AND i.status = 'issued'`, [idOf(req), partner])).rows[0];
-    if (!invoice) throw new AppError(404, "NOT_FOUND");
-    invoice.items = (await c.query(`SELECT position, name, description, quantity, unit, unit_price AS "unitPrice", discount_percent AS "discountPercent", net_amount AS net, tax_rate AS "taxRate", tax_note AS "taxNote", service_from::text AS "serviceFrom", service_to::text AS "serviceTo" FROM invoice_item WHERE invoice_id = $1 ORDER BY position`, [invoice.id])).rows;
-    invoice.taxes = (await c.query("SELECT rate, base, tax FROM invoice_tax WHERE invoice_id = $1 ORDER BY rate DESC, category", [invoice.id])).rows;
-    invoice.payments = (await c.query(`SELECT p.paid_on::text AS "paidOn", p.kind, a.amount, a.discount FROM payment_allocation a JOIN payment p ON p.id = a.payment_id JOIN open_item o ON o.id = a.open_item_id WHERE o.invoice_id = $1 ORDER BY a.created_at`, [invoice.id])).rows;
-    return invoice;
-  }));
-  for (const [kind, column] of [["pdf", "pdf_file_id"], ["xml", "xml_file_id"]] as const)
-    app.get(`/api/v1/portal/invoices/:id/${kind}`, { config, schema: { tags, summary: kind === "pdf" ? "Eigene Rechnung als PDF" : "Eigene E-Rechnung als XML", params: idParams } }, async (req, reply) =>
-      sendBlob(reply, await customer(requirePrincipal(req), async (c, partner) => loadBlob(c, (await c.query(`SELECT ${column} AS file FROM invoice WHERE id = $1 AND partner_id = $2 AND status = 'issued'`, [idOf(req), partner])).rows[0]?.file ?? null))));
-  app.get("/api/v1/portal/open-items", { config, schema: { tags, summary: "Eigene offene Posten; ohne Mahnvermerke und interne Hinweise" } }, async (req) => customer(requirePrincipal(req), async (c, partner) => {
-    const value = (await c.query(`SELECT o.id, o.number, o.invoice_id AS "invoiceId", o.document_date::text AS date, o.due_on::text AS "dueOn", o.discount_on::text AS "discountOn", o.discount_percent AS "discountPercent", o.amount, o.open_amount AS open FROM open_item o WHERE o.partner_id = $1 AND o.side = 'receivable' AND o.open_amount <> 0 ORDER BY o.due_on, o.number`, [partner])).rows;
-    return { total: add("0", ...value.map((v) => v.open)), value };
-  }));
 }
