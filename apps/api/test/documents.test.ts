@@ -122,7 +122,7 @@ describe("Ablage", () => {
     expect(sha(res.rawPayload)).toBe(invoices.value[0].sha256);
     expect((await owner.get(`/api/v1/documents?q=${invoices.value[0].number}`)).body.count).toBeGreaterThan(0);
     expect((await sys.owner.query("SELECT 1 FROM job WHERE kind LIKE 'doc.%' AND status = 'failed'")).rowCount).toBe(0);
-  });
+  }, 60_000);
   test("Vorschau: PDF nur in eigener Oberfläche, Text und Unbekanntes nie im Browser", async () => {
     const a = await make(owner, {}, "a.pdf", await pdf("x")), b = await make(owner, {}, "b.xml", "<html><script>alert(1)</script></html>");
     const show = await owner.raw("GET", `/api/v1/documents/${a.id}/versions/1/content?inline=true`);
@@ -291,11 +291,11 @@ describe("Prüfsummen und Export", () => {
       await seal(); await seal();
       expect(await sealed()).toBeLessThan(seq);
       await c.query("COMMIT");
-      await seal(); await seal();
-      expect(await sealed()).toBeGreaterThanOrEqual(seq);
+      // Laufende Transaktionen anderer Datenbanken desselben Servers verzögern das Siegel ebenfalls
+      await expect.poll(async () => { await seal(); return sealed(); }, { timeout: 60_000, interval: 500 }).toBeGreaterThanOrEqual(seq);
     } finally { c.release(); }
     expect((await verify()).status).toBe("ok");
-  });
+  }, 90_000);
   test("Manipulationen an Protokoll, Siegel und Datei lösen Alarm aus", async () => {
     const doc = await make(owner, {}, "original.txt", "Original");
     const { storage_key } = (await sys.owner.query("SELECT storage_key FROM doc_version WHERE document_id = $1", [doc.id])).rows[0], path = join(sys.files, storage_key), before = await readFile(path);
