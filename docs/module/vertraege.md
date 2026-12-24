@@ -8,6 +8,7 @@ Migration `0013_contracts.sql`, Domänenregeln `packages/domain/src/contracts.ts
 - **Positionen:** Menge, Mindestmenge, Preis, Rabatt, Rhythmus in Monaten, im Voraus oder nachträglich, Add-ons. Die Regel für angebrochene Perioden ist Pflicht und hat keine Vorgabe.
 - **Abrechnungslauf:** Vorschau, Freigabe, Ausführung als Job, Protokoll je Zeile, Fortsetzen nach Abbruch, Rücknahme einzelner Zeilen.
 - **Vertragskonto:** Geld oder Stunden, unveränderliches Journal, Reservierung, Übertrag, Verfall, Überziehung.
+- **Servicevereinbarung (SLA):** Die SLA des am Meldetag geltenden Vertrags bestimmt die Ticketfristen und geht der des Kunden und dem Standard vor. Ein Vertrag nur für bestimmte Geräte zählt, sobald eines davon am Ticket hängt, und geht dann vor. Gelten mehrere gleichrangig, zählt die kürzere Lösungszeit.
 - **Leistungen:** Stundensätze, Zuschläge, Deckung, Preise für Kilometer, Spesen und Fremdleistungen.
 - **Fremdkosten:** Aufteilung von Eingangsrechnungspositionen, Vorschlag aus der vorigen Aufteilung, Vergleich geplant und tatsächlich, Marge.
 - **Auswertung und Warnungen:** MRR, ARR, Vertragswert, Kündigungsquote, Marge, Fristen, niedriges Guthaben, Mehrverbrauch, fehlende Lieferantenrechnung.

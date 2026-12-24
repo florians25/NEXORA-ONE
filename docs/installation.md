@@ -5,7 +5,7 @@ Alles läuft über ein Programm im Projektverzeichnis: `./nexora`. `./nexora hel
 ## Voraussetzungen
 
 - Linux-Server mit [Docker Engine](https://docs.docker.com/engine/install/) und Compose ab 2.20, dazu `git`
-- mindestens 2 GB Arbeitsspeicher (zum Bauen besser 4 GB) und 5 GB freier Speicherplatz
+- mindestens 2 GB Arbeitsspeicher (zum Bauen und mit E-Rechnungsprüfung besser 4 GB) und 5 GB freier Speicherplatz
 - der Benutzer darf Docker verwenden (Gruppe `docker` oder `sudo`; immer denselben Weg nehmen)
 - für den Betrieb im Internet: eine Domain, die auf den Server zeigt, offene Ports 80 und 443
 - für personenbezogene Daten: Anbieter in der EU mit AV-Vertrag
@@ -156,6 +156,11 @@ Tägliche Sicherung dabei abschalten: `./nexora install --no-autobackup`.
 - **S3-Speicher** (optional): `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`. Diese Dateien
   sichert `./nexora backup` **nicht**; das übernimmt dann der Speicheranbieter.
 - **Virenprüfung** (optional): `CLAMD_HOST` und `CLAMD_PORT` eines eigenen clamd. Ohne sie gelten Dateien als ungeprüft.
+- **E-Rechnungsprüfung** mit KoSIT und veraPDF ist im Abbild enthalten. Beim ersten Bauen werden die Werkzeuge in festen
+  Versionen von GitHub und Maven geladen. Ohne sie bauen: `EINVOICE_CHECK=off`; die Oberfläche weist die fehlende Prüfung dann aus.
+- **Arbeitsspeicher der Anwendung:** `APP_MEMORY` (Standard `1536m`).
+- **Webhooks ins eigene Netz:** `OUTBOUND_PRIVATE_HOSTS`, Rechnernamen durch Komma getrennt. Sonst sind interne Ziele gesperrt.
+- **Mitteilungen an die iPhone-App:** `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC` → [iOS-App](module/ios.md)
 
 Alle Werte kommen in `infra/.env`, danach `./nexora start`.
 

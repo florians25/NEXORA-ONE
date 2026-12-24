@@ -1,4 +1,5 @@
 // Läuft im Anwendungscontainer: eine erfundene XRechnung muss die offizielle Prüfung bestehen, eine verfälschte nicht.
+import { Buffer } from "node:buffer";
 import { writeCii } from "/app/packages/domain/src/index.ts";
 import { checkXml } from "/app/apps/api/src/modules/finance/validator.ts";
 

@@ -33,8 +33,8 @@ Stand der Prüfung: Installation, Update, Rückkehr und Umzug liefen zuletzt am 
 |---|---|---|
 | Virenprüfung | `CLAMD_HOST` | nutzbar; ClamAV selbst bereitstellen |
 | S3-Speicher | `S3_*` | nutzbar |
-| E-Rechnungsprüfung | `EINVOICE_TOOLS_DIR`, `EINVOICE_JAVA` | **nicht nutzbar:** Abbild ohne Java, Variablen werden nicht durchgereicht |
-| Mitteilungen an die App | `APNS_*` | Variablen werden nicht durchgereicht, nur über eine eigene `infra/compose.override.yaml` |
+| E-Rechnungsprüfung | `EINVOICE_CHECK=off` baut ohne | im Abbild enthalten, vom Installationstest geprüft |
+| Mitteilungen an die App | `APNS_*` | wird durchgereicht; mit Apple nicht getestet |
 | Ziele im eigenen Netz für Webhooks | `OUTBOUND_PRIVATE_HOSTS` | wie zuvor |
 
 ## Überwachung

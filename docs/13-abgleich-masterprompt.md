@@ -64,7 +64,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Wissensbasis | teilweise | keine Bilder oder Anhänge in Artikeln, keine eigene FAQ-Ansicht |
 | E-Mail zu Ticket, Webhooks | teilweise | sicheres Threading und signierter Eingang getestet; OAuth 2 für Microsoft 365 und Google fehlt, Rückläufer werden nicht ausgewertet |
 | SLA mit Geschäftszeit, Feiertagen, Pausen, Eskalation, DST | erfüllt | `modules/sla.ts`, `packages/domain/test/tickets.test.ts` |
-| SLA mit Vertragsbezug | teilweise | **Die SLA am Vertrag wird gespeichert und angezeigt, wirkt aber nicht:** `modules/sla.ts:16` liest nur die SLA des Kunden oder den Standard. |
+| SLA mit Vertragsbezug | erfüllt | `modules/sla.ts`, Test „SLA aus dem Vertrag“ in `apps/api/test/contracts.test.ts` |
 | OLA | fehlt | kein Datenmodell |
 | Service Map, Statusseite, Ankündigungen, Zufriedenheit, Qualitätsberichte | teilweise | vorhanden und getestet; Statusseite nur mit Anmeldung, Meldungen nicht per E-Mail |
 
@@ -74,7 +74,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | CI-Arten, Beziehungen, Auswirkung, Vorlagen, Lizenzen, Ablaufwarnungen, Tresor-Verweis statt Passwort, CSV-Import | erfüllt | 0003, 0014; `cmdb.test.ts`, `itsm.test.ts`, `import.test.ts` |
 | Lebenszyklus, Besitzer, Zuständigkeit | teilweise | nur geplant, aktiv, in Reparatur, außer Betrieb; kein Eigentumsfeld, kein zuständiger Mitarbeiter am Gerät |
-| QR- und Barcode-Erfassung | teilweise | QR-Etiketten für Geräte und Seriennummern sowie Suche per Handscanner (`modules/supply/stock.ts`); Kamerascan nur in der ungebauten App, nicht im Web |
+| QR- und Barcode-Erfassung | teilweise | Etiketten mit QR- und Strichcode für Reparaturen, Geräte, Seriennummern und Artikel, Suche per Handscanner (`modules/labels.ts`); Kamerascan nur in der ungebauten App, nicht im Web |
 | Adapter RMM, MDM, Microsoft 365, Monitoring | fehlt | nur ein allgemeiner signierter Meldungseingang (`modules/itsm/events.ts`); konkrete Adapter brauchen Zugänge |
 
 ## 8 Serviceaufträge und Field Service
@@ -194,7 +194,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Erzeugung XRechnung (CII) und ZUGFeRD (PDF/A-3) | erfüllt | `packages/domain/src/einvoice.ts`; am 23.12.2026 13 eigene Fälle mit KoSIT und veraPDF geprüft, siehe [Finanzen](module/finanzen.md) |
 | UBL | teilweise | wird beim Empfang gelesen, nicht erzeugt und nicht mit KoSIT geprüft |
-| Offizielle Prüfung im Betrieb | teilweise | in der Docker-Installation nicht nutzbar: Abbild ohne Java, `infra/compose.yaml:116` reicht `EINVOICE_*` nicht durch |
+| Offizielle Prüfung im Betrieb | erfüllt | im Docker-Abbild enthalten; `infra/test/einvoice-probe.mjs` prüft das im Installationstest |
 | Empfang per Upload und E-Mail, Schutz gegen XXE, Dubletten, Übernahme | teilweise | getestet; aus dem Postfach nur nach Auswahl von Hand (`finance/inbound.ts`) |
 | Versand per E-Mail, Wiederholung, Archiv | erfüllt | `finance.test.ts`; Rückläufer nicht ausgewertet |
 | Peppol (optional) | fehlt | braucht zudem einen Zugangsanbieter |
@@ -276,9 +276,9 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 
 | Nr. | Lücke | Abschnitt | Größe |
 |---|---|---|---|
-| 1 | SLA des Vertrags in der Fristberechnung anwenden | 6, 12 | klein |
+| 1 | ~~SLA des Vertrags in der Fristberechnung anwenden~~ erledigt | 6, 12 | klein |
 | 2 | Bauleistungen nach § 13b fachlich klären, bis dahin zur Prüfung vorlegen | 14 | klein |
-| 3 | Offizielle E-Rechnungsprüfung in der Docker-Installation lauffähig machen | 15 | mittel |
+| 3 | ~~Offizielle E-Rechnungsprüfung in der Docker-Installation lauffähig machen~~ erledigt | 15 | mittel |
 | 4 | Zahlungseingang mit dem Vertragsguthaben verbinden | 12.1 | mittel |
 | 5 | Docker-Installation, Update und Restore mit allen Modulen erneut prüfen, CI in Betrieb nehmen | 3, 20 | mittel |
 | 6 | Alarmierung bei Ausfall, Fehlern und fehlender Sicherung; Sicherung automatisch auslagern | 20 | mittel |

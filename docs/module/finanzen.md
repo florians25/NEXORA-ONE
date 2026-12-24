@@ -67,7 +67,7 @@ Der Basiszinssatz ab 01.01.2027 ist nicht hinterlegt. Fehlt ein Satz, fordert di
 
 ## Prüfwerkzeuge für E-Rechnungen
 
-`infra/einvoice/fetch-validators.sh` beschafft die Werkzeuge in festen Versionen, `EINVOICE_TOOLS_DIR` schaltet sie ein. Ohne sie entstehen E-Rechnungen, aber die Oberfläche weist aus, dass keine externe Prüfung lief.
+`infra/einvoice/fetch-validators.sh` beschafft die Werkzeuge in festen Versionen, `EINVOICE_TOOLS_DIR` schaltet sie ein. Das Docker-Abbild enthält beides samt Java. Ohne sie entstehen E-Rechnungen, aber die Oberfläche weist aus, dass keine externe Prüfung lief.
 
 | Werkzeug | Version | Ausgeführt am 23.12.2026 |
 |---|---|---|

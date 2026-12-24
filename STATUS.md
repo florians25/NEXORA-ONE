@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente und Controlling umgesetzt · Abläufe mit KI-Hilfe und iOS-App in Arbeit · noch kein Produktiveinsatz
+Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling und Abläufe umgesetzt · iOS-App geschrieben, aber nie in Xcode gebaut · noch kein Produktiveinsatz
 
 ## Fertig und geprüft
 
@@ -15,13 +15,14 @@ Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Kundenportal:** eigene Oberfläche unter `/portal/` mit Anliegen, Leistungen, Terminen, Angeboten, Lieferungen, Rechnungen, Verträgen, Geräten, Statusseite und Benutzerverwaltung → [Modul](docs/module/kundenportal.md)
 - **Vertrieb:** Leads, Verkaufschancen, Artikel und Preislisten, Angebote mit Optionen und Annahme im Portal, Kundenaufträge → [Modul](docs/module/vertrieb.md)
 - **Einkauf und Lager:** Bestellungen, Wareneingang, Seriennummern, Lieferungen mit Übergabe, Rücknahme, Inventur, Eingangsrechnungen → [Modul](docs/module/einkauf-und-lager.md)
-- **Verträge:** Kontingente, Abrechnungsläufe, Preisanpassung, Kündigung, Kostenaufteilung → [Modul](docs/module/vertraege.md)
+- **Verträge:** Kontingente, Abrechnungsläufe, Preisanpassung, Kündigung, Kostenaufteilung; die SLA des Vertrags bestimmt die Ticketfristen → [Modul](docs/module/vertraege.md)
 - **Finanzen:** Rechnungen, E-Rechnung (Erzeugung mit KoSIT geprüft), Zahlungen, Mahnungen, offene Posten, Exporte → [Modul](docs/module/finanzen.md)
 - **Projekte:** Aufgaben, Meilensteine, Auslastung, Budget, Zeiten, Abnahme im Portal → [Modul](docs/module/projekte.md)
 - **Sicherheit und Anmeldung:** Passkeys, Pflicht zum zweiten Faktor mit Übergangsfrist, erneute Bestätigung vor heiklen Aktionen, eigene Rollen, Sitzungen und Geräte, Firmenanmeldung (OpenID Connect), Anmeldedienst für die App, Funktionsschalter, Sicherheitsprotokoll → [Modul](docs/module/sicherheit.md)
-- **Werkstatt und Wartung:** Annahme, Diagnose, Voranschlag mit Entscheidung im Portal, Teile, Herstellervorgänge, Rückgabe, Wartungspläne nach Kalender oder Zählerstand → [Modul](docs/module/werkstatt-und-wartung.md)
+- **Werkstatt und Wartung:** Annahme, Diagnose, Voranschlag mit Entscheidung im Portal, Teile, Herstellervorgänge, Rückgabe, Wartungspläne nach Kalender oder Zählerstand; **Etiketten** mit QR- und Strichcode für Reparaturen, Geräte, Seriennummern und Artikel → [Modul](docs/module/werkstatt-und-wartung.md)
 - **Dokumente und Datenschutz:** Ablage mit Fassungen und Prüfsummen, Aufbewahrung, Löschläufe, Prüfexport, Auskunft und Löschung zu Personen → [Modul](docs/module/dokumente.md)
 - **Controlling:** Kennzahlen mit Rückweg zum Beleg, Planung, Cashflow-Vorschau, wiederkehrender Umsatz, Berichte mit Zeitplan → [Modul](docs/module/controlling.md)
+- **Abläufe, eigene Felder, KI-Hilfe:** Regeln mit Bedingungen, Genehmigungsketten, Webhooks, zusätzliche Felder, Nummernkreise, Textbausteine; KI nur nach Einwilligung und ohne automatische Freigaben → [Modul](docs/module/ablaeufe.md)
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
 - **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
 
@@ -29,10 +30,10 @@ Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 679 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 141 bestanden; zwei davon erst nach Korrektur des Testablaufs in einem zweiten Lauf |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 736 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 151 bestanden; zwölf davon liefen unter Last zunächst in Zeitgrenzen und bestanden in der Wiederholung, zwei erst nach Teilung des Tests |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
-| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | am 23.12. 47 Prüfungen bestanden, **seither nicht wiederholt** (Portal, ERP-Module): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, Umzug |
+| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | 48 Prüfungen mit allen Modulen bestanden: Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, Umzug, E-Rechnungsprüfung im Container |
 
 Der Installationstest lief in der Sandbox über ein Basis-Image mit deren Proxy-Zertifikat.
 
@@ -42,8 +43,9 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 
 ## Noch nicht geprüft
 
-- Docker-Abbild mit Kundenportal und den neuen Modulen
 - Import in DATEV und bei einer Bank; es besteht keine Verbindung zu DATEV, ELSTER oder einer Bank
+- echter Etikettendrucker; die Codes liest ein unabhängiges Programm bei 203 dpi in allen fünf Größen
+- KI-Dienst und Webhooks gegen echte Gegenstellen (getestet nur gegen lokale Ersatzserver)
 - echtes Überwachungssystem am Meldungseingang
 - echtes Postfach (Microsoft 365, Google, Provider); getestet nur gegen lokale Testserver
 - öffentliches TLS-Zertifikat, realer Server, arm64, GitHub-Actions-Workflows, fertige Abbilder aus der Registry
@@ -55,8 +57,8 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 
 ## Offen
 
-- **In Arbeit:** Abläufe mit eigenen Feldern und KI-Hilfe, iOS-App (Oberfläche noch nie in Xcode gebaut)
-- **Danach:** Verknüpfungen zwischen den Modulen, Optimierung und Erweiterung
+- **In Arbeit:** IT-Inventar der Kunden, Verknüpfungen zwischen Finanzen, Lager und Abläufen, Suche über alle Bereiche, Zusammenführen von Geschäftspartnern
+- **Danach:** [Backlog](docs/10-backlog.md), Lücken gegenüber den Anforderungen im [Abgleich](docs/13-abgleich-masterprompt.md)
 - **Lücken je Modul:** im Abschnitt „Offen“ oder „Was fehlt“ der jeweiligen Moduldokumentation
 
 Reihenfolge: [Backlog](docs/10-backlog.md).
@@ -73,6 +75,5 @@ Reihenfolge: [Backlog](docs/10-backlog.md).
 
 ## Nächste Schritte
 
-1. Module aus „In Arbeit“ zusammenführen
-2. Docker-Installationstest mit allen Modulen
-3. Optimierung und Erweiterung
+1. Teile aus „In Arbeit“ zusammenführen und gemeinsam prüfen
+2. Backlog „Vor dem ersten produktiven Einsatz“

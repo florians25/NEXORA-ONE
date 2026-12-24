@@ -132,6 +132,11 @@ services:
       SSO_PRIVATE_HOSTS: ${SSO_PRIVATE_HOSTS:-false}
       # Interne Ziele, die Abläufe (Webhooks) erreichen dürfen, durch Komma getrennt
       OUTBOUND_PRIVATE_HOSTS: ${OUTBOUND_PRIVATE_HOSTS:-}
+      # Mitteilungen an die iPhone-App: Schlüssel (.p8) aus dem Apple-Entwicklerkonto, mit base64 -w0 in eine Zeile gebracht
+      APNS_KEY: ${APNS_KEY:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_TOPIC: ${APNS_TOPIC:-}
       CLAUDE_API_URL: ${CLAUDE_API_URL:-}
       # Optional: S3-kompatibler Speicher statt des Volumes (dann nicht Teil der Sicherung) und Virenprüfung über clamd
       S3_ENDPOINT: ${S3_ENDPOINT:-}

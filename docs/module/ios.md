@@ -77,7 +77,7 @@ Voraussetzung: Mac mit Xcode 16 oder neuer, für Geräte ein Apple-Entwicklerkon
 3. Tests: `swift test --package-path apps/ios/Core` und in Xcode ⌘U. Integrationstest nur gegen eine Wegwerf-Datenbank mit Beispieldaten: `NEXORA_TEST_URL=http://localhost:3000 swift test --package-path apps/ios/Core`.
 4. Ohne Mac: `python3 apps/ios/scripts/check.py` prüft Projektdatei, Ressourcen und Texte.
 
-**Mitteilungen:** Im Entwicklerkonto Push für die Bundle-ID einschalten und einen APNs-Schlüssel (`.p8`) erzeugen. Auf dem Server `APNS_KEY_FILE`, `APNS_KEY_ID`, `APNS_TEAM_ID` und `APNS_TOPIC` (die Bundle-ID) setzen; in Docker die Schlüsseldatei über `infra/compose.override.yaml` einbinden. Ohne diese Angaben meldet die App, dass der Versand nicht eingerichtet ist.
+**Mitteilungen:** Im Entwicklerkonto Push für die Bundle-ID einschalten und einen APNs-Schlüssel (`.p8`) erzeugen. Auf dem Server `APNS_KEY_FILE` (bei Docker `APNS_KEY` mit der Ausgabe von `base64 -w0 schluessel.p8` in `infra/.env`), `APNS_KEY_ID`, `APNS_TEAM_ID` und `APNS_TOPIC` (die Bundle-ID) setzen; in Docker die Schlüsseldatei über `infra/compose.override.yaml` einbinden. Ohne diese Angaben meldet die App, dass der Versand nicht eingerichtet ist.
 
 **TestFlight:**
 

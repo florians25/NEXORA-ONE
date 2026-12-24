@@ -19,7 +19,7 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | U-01 | UX | Navigation, Dunkelmodus ✅; Suche und Favoriten nur für Stammdaten und Tickets (4) | M | 1 | 🟡 |
 | U-02 | UX | Filter als Lesezeichen, benannte Ansichten, wählbare Spalten, Mehrfachaktionen für Tickets ✅; übrige Listen teilweise (4) | S | 2 | 🟡 |
 | U-03 | UX | Rollenarbeitsplätze, Board, Einsatzkalender ✅; Startseite nur ausblenden und umordnen (4) | S | 2–5 | 🟡 |
-| S-01 | Service | Tickets mit Warteschlangen, Schlagworten, Unter-Tickets, Prioritätsmatrix, Regeln ✅; SLA des Vertrags wirkt nicht, OLA fehlt (6) | M | 2 | 🟡 |
+| S-01 | Service | Tickets mit Warteschlangen, Schlagworten, Unter-Tickets, Prioritätsmatrix, Regeln, SLA aus dem Vertrag ✅; OLA fehlt (6) | M | 2 | 🟡 |
 | S-02 | Service | E-Mail-to-Ticket mit sicherem Threading ✅ gegen lokale Testserver; echtes Postfach, OAuth 2 und Rückläufer offen (6, 17) | M | 2 | 🟡 |
 | S-03 | Service | Wissensbasis, Servicekatalog, mehrstufige Genehmigung (6) | S | 2/5 | ✅ |
 | S-04 | Service | Problem, Change, Major Incident, Statusseite für angemeldete Kunden (6) | S | 5 | ✅ |
@@ -35,7 +35,7 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | B-01 | Billing | Verträge, Abos, idempotente Abrechnungsläufe (12) | M | 4 | ✅ |
 | B-02 | Billing | Vertragsguthaben und Fremdkosten ✅; Zahlungseingang lädt das Guthaben nicht (12.1) | M | 4 | 🟡 |
 | N-01 | Finance | Steuerentscheidung, Rechnungen, Korrekturen (14) ✅; Bauleistungen nach § 13b und fachliche Freigabe offen | M | 4 | 🟡 |
-| N-02 | Finance | E-Rechnung senden und empfangen ✅; offizielle Prüfung nicht in der Docker-Installation (15) | M | 4 | 🟡 |
+| N-02 | Finance | E-Rechnung senden und empfangen, offizielle Prüfung auch in der Docker-Installation (15) | M | 4 | ✅ |
 | N-03 | Finance | Offene Posten, Zahlungsabgleich, Mahnwesen, DATEV-Export (16) ✅; Import bei DATEV und Bank ungeprüft | M | 4 | 🟡 |
 | N-04 | Finance | Doppelte Buchführung, Kostenstellen, Controlling (16) ✅; Profitcenter, UStVA und Anlagen offen | K | 5 | 🟡 |
 | D-01 | Dokumente | Ablage, Fassungen, Aufbewahrung, Prüfexport, Datenschutz (18) ✅; Löschfrist für Protokoll und Mails offen | M | 2/4 | 🟡 |
