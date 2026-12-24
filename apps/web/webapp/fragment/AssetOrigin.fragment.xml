@@ -1,0 +1,13 @@
+<uxap:ObjectPageSection id="originSection" xmlns="sap.m" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" titleUppercase="false" showTitle="false" title="{i18n>pur.asset.origin}" visible="{= ${origin>/value/length} > 0 }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<Table id="origin" autoPopinMode="true" contextualWidth="Auto" items="{path: 'origin>/value', templateShareable: false}">
+		<headerToolbar><Toolbar><Title text="{i18n>pur.asset.origin}" level="H2"/></Toolbar></headerToolbar>
+		<columns><Column importance="High"><Text text="{i18n>pur.serial}"/></Column><Column importance="Medium"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>pur.asset.document}"/></Column><Column importance="Medium" width="14rem"><Text text="{i18n>pur.asset.linkedAt}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column></columns>
+		<items><ColumnListItem>
+			<Link text="{origin>number}" press=".onOpenOrigin" app:route="stockSerial" app:ref="{origin>id}"/>
+			<Text text="{origin>productName}"/>
+			<Link text="{= ${origin>documentNumber} || '–' }" enabled="{= !!${origin>documentId} &amp;&amp; (${origin>documentType} === 'delivery' || !!${session>/can/order_read}) }" press=".onOpenOrigin" app:route="{= ${origin>documentType} === 'delivery' ? 'delivery' : 'order' }" app:ref="{origin>documentId}"/>
+			<ObjectIdentifier title="{path: 'origin>linkedAt', formatter: '.formatter.dateTime'}" text="{origin>linkedBy}"/>
+			<ObjectStatus text="{= ${origin>endedAt} ? ${i18n>pur.asset.endedAt} : ${i18n>pur.asset.active} }" state="{= ${origin>endedAt} ? 'None' : 'Success' }"/>
+		</ColumnListItem></items>
+	</Table>
+</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

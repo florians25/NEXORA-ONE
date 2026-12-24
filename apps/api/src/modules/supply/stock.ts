@@ -135,6 +135,21 @@ const SERIAL_LINKS = `
     UNION ALL SELECT 'repair', o.id, o.number, o.device_name, o.created_at FROM stock_movement m JOIN repair_order o ON o.id = m.document_id WHERE m.serial_id = $1 AND m.document_type = 'repair'
     UNION ALL SELECT 'configuration_item', i.id, i.number, i.name, a.created_at FROM serial_asset a JOIN configuration_item i ON i.id = a.ci_id WHERE a.serial_id = $1) x ORDER BY x.type, x.id, x.at`;
 
+const SAME_SERIAL = "upper(regexp_replace(serial_number, '\\s', '', 'g'))";
+const ASSET_TYPES = ["workstation", "server", "vm", "network", "printer", "mobile", "cloud_service", "domain", "certificate", "software", "service", "other"] as const;
+/** Exemplare einer gebuchten Lieferung, die noch beim Kunden sind und kein Gerät haben, dazu dessen freie Geräte */
+async function openAssets(c: Client, deliveryId: string) {
+  const d = (await c.query("SELECT partner_id FROM delivery WHERE id = $1 AND kind = 'delivery' AND status = 'posted'", [deliveryId])).rows[0];
+  if (!d) throw new AppError(404, "NOT_FOUND");
+  const serials = (await c.query(
+    `SELECT s.id, s.number, i.name FROM delivery_item_serial x JOIN delivery_item i ON i.id = x.item_id JOIN stock_serial s ON s.id = x.serial_id
+     WHERE i.delivery_id = $1 AND s.partner_id = $2 AND s.owner_id IS NULL AND s.status IN ('delivered', 'installed') AND NOT EXISTS (SELECT 1 FROM serial_asset a WHERE a.serial_id = s.id AND a.ended_at IS NULL) ORDER BY i.position, s.number`, [deliveryId, d.partner_id])).rows;
+  const devices = serials.length ? (await c.query(
+    `SELECT id, number, name, serial_number AS "serialNumber" FROM configuration_item d WHERE partner_id = $1 AND status <> 'retired' AND NOT EXISTS (SELECT 1 FROM serial_asset a WHERE a.ci_id = d.id AND a.ended_at IS NULL)
+       AND (serial_number = '' OR ${SAME_SERIAL} = ANY($2)) ORDER BY lower(name), number LIMIT 1000`, [d.partner_id, serials.map((s) => serialKey(s.number))])).rows : [];
+  return { serials: serials.map((s) => ({ ...s, matchId: devices.find((x) => x.serialNumber && serialKey(x.serialNumber) === serialKey(s.number))?.id ?? null })), devices };
+}
+
 /** Legt aus einem ausgelieferten oder eingebauten Exemplar ein Gerät an oder verknüpft ein vorhandenes. */
 async function createAsset(c: Client, p: Principal, serialId: string, b: { ciId?: string; name?: string; type?: string; siteId?: string | null }) {
   const s = (await c.query(
@@ -144,8 +159,13 @@ async function createAsset(c: Client, p: Principal, serialId: string, b: { ciId?
   if ((await c.query("SELECT 1 FROM serial_asset WHERE serial_id = $1 AND ended_at IS NULL", [serialId])).rowCount) throw new AppError(409, "DUPLICATE");
   let ciId = b.ciId;
   if (ciId) {
+    const device = (await c.query(`SELECT serial_number, EXISTS (SELECT 1 FROM serial_asset a WHERE a.ci_id = d.id AND a.ended_at IS NULL) AS taken FROM configuration_item d WHERE d.id = $1 AND d.partner_id = $2 AND d.status <> 'retired' FOR UPDATE`, [ciId, s.partner_id])).rows[0];
+    if (!device) throw new AppError(409, "REFERENCE_INVALID");
+    if (device.taken || (device.serial_number && serialKey(device.serial_number) !== serialKey(s.number))) throw new AppError(409, "ASSET_OTHER_SERIAL");
     if (!(await c.query("UPDATE configuration_item SET serial_number = CASE WHEN serial_number = '' THEN $3 ELSE serial_number END, version = version + 1 WHERE id = $1 AND partner_id = $2", [ciId, s.partner_id, s.number])).rowCount) throw new AppError(409, "REFERENCE_INVALID");
   } else {
+    // Steht das Exemplar schon in der Geräteliste des Kunden, wird es verbunden und nicht ein zweites Mal angelegt
+    if ((await c.query(`SELECT 1 FROM configuration_item WHERE partner_id = $1 AND status <> 'retired' AND serial_number <> '' AND ${SAME_SERIAL} = $2 LIMIT 1`, [s.partner_id, serialKey(s.number)])).rowCount) throw new AppError(409, "ASSET_EXISTS");
     // Standort: Angabe, sonst Lieferort des letzten Belegs
     const site = b.siteId ?? (await c.query(
       `SELECT coalesce((SELECT d.site_id FROM delivery_item_serial x JOIN delivery_item i ON i.id = x.item_id JOIN delivery d ON d.id = i.delivery_id WHERE x.serial_id = $1 AND d.kind = 'delivery' AND d.partner_id = $2 ORDER BY d.created_at DESC LIMIT 1),
@@ -308,12 +328,43 @@ export async function stockPlugin(app: FastifyInstance, { db, publicUrl }: { db:
   app.post("/api/v1/stock/serials/:id/asset", {
     config: { permission: "ci.write" }, schema: meta("Aus einem ausgelieferten oder eingebauten Exemplar ein Gerät anlegen oder ein vorhandenes verknüpfen", {
       params: idParams, body: { type: "object", additionalProperties: false, properties: { ciId: uuid, name: { type: "string", maxLength: 200 }, siteId: nullableUuid,
-        type: { type: "string", enum: ["workstation", "server", "vm", "network", "printer", "mobile", "cloud_service", "domain", "certificate", "software", "service", "other"] } } },
+        type: { type: "string", enum: ASSET_TYPES } } },
     }),
   }, async (req, reply) => {
     const p = requirePrincipal(req);
     requirePermission(p, "stock.read");
     return reply.code(201).send(await db.asPrincipal(p, (c) => createAsset(c, p, idOf(req), req.body as object)));
+  });
+  app.get("/api/v1/deliveries/:id/assets", { config: { permission: "ci.write" }, schema: meta("Gelieferte Exemplare ohne Gerät mit Vorschlag gleicher Seriennummer", { params: idParams }) }, async (req) => {
+    const p = requirePrincipal(req);
+    requirePermission(p, "stock.read");
+    return db.asPrincipal(p, (c) => openAssets(c, idOf(req)));
+  });
+  app.post("/api/v1/deliveries/:id/assets", {
+    config: { permission: "ci.write" }, schema: meta("Geräte zu gelieferten Exemplaren anlegen oder verbinden; alle oder keines", {
+      params: idParams, body: { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", minItems: 1, maxItems: 300, items: { type: "object", additionalProperties: false, required: ["serialId"], properties: { serialId: uuid, ciId: uuid, name: { type: "string", maxLength: 200 }, type: { type: "string", enum: ASSET_TYPES } } } } } },
+    }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), { items } = req.body as { items: { serialId: string; ciId?: string; name?: string; type?: string }[] };
+    requirePermission(p, "stock.read");
+    return reply.code(201).send(await db.asPrincipal(p, async (c) => {
+      const open = new Set((await openAssets(c, idOf(req))).serials.map((s) => s.id)), value: { id: string }[] = [];
+      if (items.some((i) => !open.has(i.serialId))) throw new AppError(409, "DUPLICATE");
+      for (const { serialId, ...b } of items) value.push(await createAsset(c, p, serialId, b));
+      return { value };
+    }));
+  });
+  app.get("/api/v1/stock/assets/:id/origin", { config: read, schema: meta("Exemplare im Lager, aus denen das Gerät stammt, mit Lieferung oder Serviceauftrag", { params: idParams }) }, async (req) => {
+    const p = requirePrincipal(req);
+    requirePermission(p, "ci.read");
+    return db.asPrincipal(p, async (c) => ({
+      value: (await c.query(
+        `SELECT s.id, s.number, a.name AS "productName", s.product_id AS "productId", x.created_at AS "linkedAt", x.created_by_name AS "linkedBy", x.ended_at AS "endedAt", m.document_type AS "documentType", m.document_id AS "documentId", coalesce(d.number, o.number) AS "documentNumber"
+         FROM serial_asset x JOIN stock_serial s ON s.id = x.serial_id JOIN product a ON a.id = s.product_id
+         LEFT JOIN LATERAL (SELECT document_type, document_id FROM stock_movement m WHERE m.serial_id = s.id AND m.kind IN ('delivery', 'issue_service', 'issue_warranty') AND m.document_type IN ('delivery', 'service_order') AND m.created_at <= x.created_at ORDER BY m.seq DESC LIMIT 1) m ON true
+         LEFT JOIN delivery d ON m.document_type = 'delivery' AND d.id = m.document_id LEFT JOIN service_order o ON m.document_type = 'service_order' AND o.id = m.document_id
+         WHERE x.ci_id = $1 ORDER BY x.created_at DESC`, [idOf(req)])).rows,
+    }));
   });
 
   // ── Etiketten und Suche per Nummer oder Scanner ──

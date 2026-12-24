@@ -1,3 +1,4 @@
+import type Control from "sap/ui/core/Control";
 import type Button from "sap/m/Button";
 import type { Button$PressEvent } from "sap/m/Button";
 import type Dialog from "sap/m/Dialog";
@@ -56,9 +57,11 @@ export default class Asset extends AssetBase {
 		if (this.may("ticket.read")) page.addSection(await load("AssetTickets"));
 		if (this.mayService()) { this.setJson("svc", {}); page.addSection(await load("AssetRepairs")); }
 		if (this.may("ci.internal")) page.addSection(await load("AssetItsm"));
+		if (this.mayOrigin()) { this.setJson("origin", { value: [] }); page.addSection(await load("AssetOrigin")); }
 		await addDocumentSection(this);
 	}
 	private mayService() { return this.may("repair.read") && !this.session().external; }
+	private mayOrigin() { return this.may("stock.read") && !this.session().external; }
 	private context() { return this.getView()!.getBindingContext() as Context; }
 
 	private bind(id: string) {
@@ -81,6 +84,7 @@ export default class Asset extends AssetBase {
 		void this.loadImpact();
 		void (this.custom ??= new RecordExtras(this, "asset", "page", () => this.custom!.load(this.assetId))).load(id);
 		void this.loadService();
+		void this.loadOrigin();
 		void loadDocumentSection(this, "asset", id, () => (this.context()?.getProperty("PartnerID") as string | undefined) ?? null);
 		if (this.may("ci.internal")) void this.loadItsm();
 	}
@@ -93,6 +97,17 @@ export default class Asset extends AssetBase {
 			if (id === this.assetId) this.json("svc").setData(data);
 		} catch (e) { if ((e as { status?: number }).status !== 404) this.showError(e); }
 	}
+	/** Exemplare aus dem Lager, aus denen das Gerät stammt */
+	private async loadOrigin() {
+		if (!this.mayOrigin()) return;
+		const id = this.assetId;
+		this.json("origin").setData({ value: [] });
+		try {
+			const data = await request<object>("GET", `/api/v1/stock/assets/${id}/origin`);
+			if (id === this.assetId) this.json("origin").setData(data);
+		} catch (e) { this.showError(e); }
+	}
+	onOpenOrigin(event: { getSource(): Control }) { this.router().navTo(event.getSource().data("route") as string, { id: event.getSource().data("ref") as string }); }
 	onNewRepair() { this.router().navTo("repairs", { "?query": { newForDevice: this.assetId } }); }
 	onOpenRepair(event: ListItemBase$PressEvent) { this.router().navTo("repair", { id: event.getSource().data("ref") as string }); }
 	onOpenOrder(event: ListItemBase$PressEvent) { this.router().navTo("order", { id: event.getSource().data("ref") as string }); }

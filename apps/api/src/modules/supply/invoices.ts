@@ -7,6 +7,7 @@ import { AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { requirePrincipal } from "../auth.ts";
 import { storeFile } from "../communication/attachments.ts";
+import { dropDrafts, invoiceCosts } from "../contracts/costs.ts";
 import { enqueue, systemPrincipal, type Job, type JobContext } from "../communication/jobs.ts";
 import { scan, type Stores } from "../communication/storage.ts";
 import { createSupplierInvoice, linkDocuments, type SupplierInvoiceInput } from "../erp.ts";
@@ -131,6 +132,8 @@ export async function supplierInvoicesPlugin(app: FastifyInstance, { db, stores,
       const v = await lockInvoice(c, idOf(req), req.headers["if-match"]);
       if (!["received", "review"].includes(v.status)) throw new AppError(409, "DOCUMENT_FINAL");
       if (!(await c.query("SELECT 1 FROM business_partner WHERE id = $1 AND is_supplier", [b.supplierId])).rowCount) throw invalid("supplierId", "REFERENCE_INVALID");
+      // Neue Positionen haben neue Beträge; ein Entwurf der Kostenaufteilung verlöre seinen Bezug
+      if ((await invoiceCosts(c, v.id)).some((i) => i.drafts.length)) throw new AppError(409, "ALLOCATION_DRAFT");
       await c.query("DELETE FROM supplier_invoice_item WHERE invoice_id = $1", [v.id]);
       await c.query(
         `UPDATE supplier_invoice SET kind = $2, supplier_id = $3, supplier_number = $4, invoice_date = $5, received_on = $6, due_on = $7, service_from = $8, service_to = $9, net_total = $10, tax_total = $11, gross_total = $12, corrects_id = NULL WHERE id = $1`,
@@ -152,6 +155,7 @@ export async function supplierInvoicesPlugin(app: FastifyInstance, { db, stores,
       id: v.id, number: v.number, version: v.version, kind: v.kind, status: v.status, statusNote: v.status_note, channel: v.channel, supplierId: v.supplier_id, supplierName: v.supplier, supplierNumber: v.supplier_number, invoiceDate: v.invoiceDate, receivedOn: v.receivedOn, dueOn: v.dueOn,
       serviceFrom: v.serviceFrom, serviceTo: v.serviceTo, currency: v.currency, netTotal: v.net_total, taxTotal: v.tax_total, grossTotal: v.gross_total, correctsId: v.corrects_id, correctsNumber: v.corrects, createdBy: v.created_by_name, createdAt: v.created_at,
       approvedBy: v.approved_by_name, approvedAt: v.approved_at, approvalKind: v.approval_kind, items: m.items,
+      costs: ["rejected", "cancelled"].includes(v.status) ? [] : await invoiceCosts(c, v.id),
       // Nach der Entscheidung gilt der Stand, der ihr zugrunde lag
       deviations: decided ? v.deviations : allDeviations(m),
       files: (await c.query(`SELECT id, file_name AS "fileName", mime_type AS "mimeType", size_bytes::int AS size, sha256, scan_status AS "scanStatus", created_by_name AS "createdBy", created_at AS "createdAt" FROM supplier_invoice_file WHERE invoice_id = $1 ORDER BY created_at`, [v.id])).rows,
@@ -175,8 +179,9 @@ export async function supplierInvoicesPlugin(app: FastifyInstance, { db, stores,
   decide("review", write, "In Klärung geben", true, async (c, _p, v, note) => { await c.query("UPDATE supplier_invoice SET status = 'review', status_note = $2 WHERE id = $1", [v.id, note]); });
   decide("reject", approve, "Rechnung zurückweisen", true, async (c, p, v, note) => {
     await c.query("UPDATE supplier_invoice SET status = 'rejected', status_note = $2, approved_by_name = $3, approved_at = now(), deviations = $4 WHERE id = $1", [v.id, note, await actorName(c, p), JSON.stringify(allDeviations(await match(c, v)))]);
+    await dropDrafts(c, v.id);
   });
-  decide("cancel", write, "Fehlerfassung verwerfen", true, async (c, _p, v, note) => { await c.query("UPDATE supplier_invoice SET status = 'cancelled', status_note = $2 WHERE id = $1", [v.id, note]); });
+  decide("cancel", write, "Fehlerfassung verwerfen", true, async (c, _p, v, note) => { await c.query("UPDATE supplier_invoice SET status = 'cancelled', status_note = $2 WHERE id = $1", [v.id, note]); await dropDrafts(c, v.id); });
   // Übergabepunkt an die Finanzbuchhaltung: der Status "approved" macht die Rechnung zahlbar. Dieses Modul löst keine Zahlung aus.
   decide("approve", approve, "Rechnung sachlich und rechnerisch freigeben; Abweichungen verlangen eine Begründung", false, async (c, p, v, note) => {
     // Rechnungen derselben Bestellung nacheinander prüfen, sonst sähe jede nur sich selbst

@@ -1,9 +1,10 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import type FileUploader from "sap/ui/unified/FileUploader";
 import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
+import type Control from "sap/ui/core/Control";
 import MessageToast from "sap/m/MessageToast";
 import { toInput } from "../model/supplyFormatter";
-import type { InvoiceItem, SupplierInvoice as Invoice } from "../model/supplyTypes";
+import type { InvoiceCost, InvoiceItem, SupplierInvoice as Invoice } from "../model/supplyTypes";
 import { ApiError, upload } from "../service/Api";
 import { R } from "./OrderBase";
 import SupplyBase from "./SupplyBase";
@@ -29,8 +30,15 @@ export default class SupplierInvoice extends SupplyBase {
 	onEdit() { void this.after(this.supply.invoice(this.doc<Invoice>())); }
 	onApprove() {
 		const v = this.doc<Invoice & { createdBy: string }>(), found = v.deviations.map((d) => this.sf.deviation.call(this, d.code, d.position ?? null)), own = v.createdBy === this.session().displayName;
-		void this.after(this.supply.reason(this.text("pur.invoice.approve"), (note) => this.decide("approve", note), { required: found.length > 0, label: found.length ? "pur.deviationReason" : "pur.approvalNote", warning: [...found, ...(own ? [this.text("pur.selfApproval")] : [])].join("\n") || undefined }));
+		void this.after(this.supply.reason(this.text("pur.invoice.approve"), (note) => this.decide("approve", note), { required: found.length > 0, label: found.length ? "pur.deviationReason" : "pur.approvalNote", warning: [...found, ...(own ? [this.text("pur.selfApproval")] : [])].join("\n") || undefined })).then(() => this.offerDrafts());
 	}
+	/** Erst die freigegebene Rechnung macht Entwürfe der Kostenaufteilung freigabefähig */
+	private async offerDrafts() {
+		const v = this.doc<Invoice>(), drafts = v.costs.flatMap((x) => x.drafts);
+		if (v.status !== "approved" || !drafts.length || !(await this.confirm(this.text("pur.cost.approveDrafts", [String(drafts.length)]), this.text("pur.cost.approveDraftsAction")))) return;
+		await this.change(async () => { for (const d of drafts) await this.post(`cost-allocations/${d.id}/approve`, {}, d.version); });
+	}
+	onCost(event: { getSource(): Control }) { this.router().navTo("costAllocation", { id: this.row<InvoiceCost>(event.getSource()).itemId }); }
 	onReview() { void this.after(this.supply.reason(this.text("pur.invoice.toReview"), (note) => this.decide("review", note), { label: "pur.question" })); }
 	onReject() { void this.after(this.supply.reason(this.text("pur.invoice.reject"), (note) => this.decide("reject", note))); }
 	onCancel() { void this.after(this.supply.reason(this.text("pur.invoice.cancel"), (note) => this.decide("cancel", note))); }

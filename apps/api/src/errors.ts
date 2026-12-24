@@ -249,6 +249,8 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   SERIAL_ELSEWHERE: ["Ein Exemplar befindet sich nicht am gewählten Ort oder in einem anderen Zustand.", "A serial number is not at the selected location or is in a different state."],
   SERIAL_IN_STOCK: ["Dieses Exemplar ist bereits im Bestand.", "This serial number is already in stock."],
   SERIAL_DUPLICATE: ["Diese Seriennummer gibt es für den Artikel bereits.", "This serial number already exists for the product."],
+  ASSET_EXISTS: ["Der Kunde hat bereits ein Gerät mit dieser Seriennummer. Bitte verbinden Sie es, statt ein zweites anzulegen.", "The customer already has a device with this serial number. Please link it instead of creating a second one."],
+  ASSET_OTHER_SERIAL: ["Dieses Gerät gehört bereits zu einer anderen Seriennummer.", "This device already belongs to another serial number."],
   SERIAL_UNKNOWN: ["Diese Seriennummer ist für den Artikel nicht bekannt.", "This serial number is not known for the product."],
   SERIAL_COUNT: ["Die Zahl der Seriennummern muss der Menge entsprechen.", "The number of serial numbers must match the quantity."],
   SERIAL_REQUIRED: ["Für diesen Artikel ist eine Seriennummer oder Charge nötig.", "This product requires a serial or batch number."],
@@ -270,6 +272,8 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   // Verträge und Abrechnung
   ACCOUNT_OVERDRAWN: ["Das freie Guthaben reicht für diese Buchung nicht aus.", "The free balance is not sufficient for this entry."],
   ALLOCATION_MISMATCH: ["Die Aufteilung passt nicht zum offenen Betrag der freigegebenen Eingangsrechnung.", "The split does not match the open amount of the approved supplier invoice."],
+  ALLOCATION_STOCKED: ["Lagerware wird mit der Ausgabe aus dem Lager zu Kosten und lässt sich nicht zusätzlich aufteilen.", "Stocked goods become costs when they leave the warehouse and cannot be split in addition."],
+  ALLOCATION_DRAFT: ["Zu dieser Rechnung gibt es Entwürfe der Kostenaufteilung. Bitte verwerfen Sie diese vor der Änderung.", "There are draft cost splits for this invoice. Please discard them before changing it."],
   ALLOCATION_DEVIATES: ["Der Betrag weicht deutlich von der Vorlage ab. Bitte begründen Sie die Freigabe.", "The amount differs considerably from the template. Please give a reason for the approval."],
   NOT_RECHARGEABLE: ["Weiterberechnen ist nur für laufende Positionen nach Ist-Kosten möglich.", "Recharging is only possible for running cost-plus items."],
   CONTRACT_FINAL: ["Der Eintrag ist abgeschlossen und kann nicht mehr geändert werden.", "The entry is final and can no longer be changed."],
