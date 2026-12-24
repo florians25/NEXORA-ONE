@@ -54,6 +54,12 @@ jobs:
         run: |
           for _ in $(seq 300); do curl -sf localhost:3000/readyz && exit 0; sleep 2; done
           tail -100 "$RUNNER_TEMP/server.log"; exit 1
+      # Der erste Start der Browserkomponente dauert im frischen Simulator so lange, dass Abfragen der Tests ablaufen
+      - name: Browser im Simulator vorwärmen
+        run: |
+          xcrun simctl openurl "$DEVICE" http://localhost:3000/
+          sleep 45
+          xcrun simctl terminate "$DEVICE" com.apple.mobilesafari || true
       - name: Tests im Simulator
         env:
           TEST_RUNNER_NEXORA_SERVER: http://localhost:3000
