@@ -652,13 +652,18 @@ private struct IssuePartView: View {
         _serial = State(initialValue: serial)
         _quantity = State(initialValue: part.tracking == .serial ? "1" : "\(part.open)")
     }
+    private func describe(_ s: PartSource) -> String {
+        var words = [s.location, s.serial ?? s.batch ?? "", "\(Quantity.display(s.quantity)) \(part.unit)"]
+        if s.reserved { words.append(L("stock.state.reserved")) }
+        return words.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
     var body: some View {
         Form {
             LabeledContent(L("material.product"), value: part.name)
             if let sources {
                 if sources.isEmpty { Text(L("repair.noSource")).foregroundStyle(Color.secondary) } else {
                     Picker(L("material.location"), selection: $source) {
-                        ForEach(sources) { s in Text(([s.location, s.serial ?? s.batch ?? ""].filter { !$0.isEmpty } + ["\(Quantity.display(s.quantity)) \(part.unit)"] + (s.reserved ? [L("stock.state.reserved")] : [])).joined(separator: " · ")).tag(PartSource?.some(s)) }
+                        ForEach(sources) { s in Text(describe(s)).tag(PartSource?.some(s)) }
                     }
                     .pickerStyle(.inline)
                 }
