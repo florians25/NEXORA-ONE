@@ -40,6 +40,7 @@ export default class Asset extends AssetBase {
 	rf = repairFormatter;
 	itm = itsmFormatter;
 	inv = inventoryFormatter;
+	private inventoryLoad = Promise.resolve();
 	private assetId: string;
 
 	onInit() {
@@ -102,7 +103,8 @@ export default class Asset extends AssetBase {
 	// ── Inventar: technische Daten, Zustand, Besitzer ──
 	owned(ownership: string | null, until: string | null) { return ownership ? [this.text(`inv.own.${ownership}`), until && this.text("inv.untilDay", [this.formatter.day(until)])].filter(Boolean).join(" ") : ""; }
 	valueText(value: string | null | undefined) { return value ?? "–"; }
-	private async loadInventory() {
+	private loadInventory(): Promise<void> { return this.inventoryLoad = this.fetchInventory(); }
+	private async fetchInventory() {
 		if (!this.may("ci.internal")) return;
 		const id = this.assetId;
 		try {
@@ -118,12 +120,13 @@ export default class Asset extends AssetBase {
 		this.context().refresh();
 		await this.loadInventory();
 	}
-	private item() { return this.json("inv").getData() as InventoryItem; }
-	onIssue() { const d = this.item(); void this.inventoryChanged(openHandover(this, "issue", { partnerId: d.partnerId }, [d])); }
-	onReturn() { const d = this.item(); void this.inventoryChanged(openHandover(this, "return", { partnerId: d.partnerId, contactId: d.contactId! }, [d])); }
-	onChangeStatus() { const d = this.item(); void this.inventoryChanged(openStatus(this, d.status, (change) => sendStatus(d.id, d.version, change))); }
-	onEditSpecs() {
-		const d = this.item();
+	/** Beim Zurückkehren steht noch der frühere Stand da; Dialoge warten, bis der aktuelle geladen ist. */
+	private async item() { await this.inventoryLoad; return this.json("inv").getData() as InventoryItem; }
+	async onIssue() { const d = await this.item(); void this.inventoryChanged(openHandover(this, "issue", { partnerId: d.partnerId }, [d])); }
+	async onReturn() { const d = await this.item(); void this.inventoryChanged(openHandover(this, "return", { partnerId: d.partnerId, contactId: d.contactId! }, [d])); }
+	async onChangeStatus() { const d = await this.item(); void this.inventoryChanged(openStatus(this, d.status, (change) => sendStatus(d.id, d.version, change))); }
+	async onEditSpecs() {
+		const d = await this.item();
 		void this.inventoryChanged(openRecord(this, {
 			title: this.text("inv.specs"), data: Object.fromEntries(d.specKeys.map((k) => [`specs/${k}`, d.specs[k] ?? ""]).map(([k, v]) => [k.slice(6), v])),
 			fields: d.specKeys.map((name) => ({ name, label: `inv.spec.${name}`, maxLength: 200 })),
