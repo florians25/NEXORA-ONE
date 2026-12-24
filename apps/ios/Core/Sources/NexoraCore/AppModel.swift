@@ -64,6 +64,9 @@ public final class AppModel {
     @ObservationIgnored private var listener: Task<Void, Never>?
     @ObservationIgnored private var retry: Task<Void, Never>?
     @ObservationIgnored private var draftSaver: Task<Void, Never>?
+    /// Je Zählung nur ein Modell: Zwei nebeneinander schrieben sich gegenseitig die Warteschlange um.
+    @ObservationIgnored private var counts: [ObjectID: CountModel] = [:]
+    @ObservationIgnored private var stockCounts: [ObjectID: StockCountModel] = [:]
     @ObservationIgnored private var discardForeign = false
     @ObservationIgnored private let now: @Sendable () -> Date
     public var api: APIClient { session.api }
@@ -136,7 +139,7 @@ public final class AppModel {
             if !summary.revoked { notice = .key("signOut.notRevoked") }
         } catch { notice = Notice(error) }
         listener?.cancel()
-        (engine, state, drafts, openTicket) = (nil, SyncState(), [:], nil)
+        (engine, state, drafts, openTicket, counts, stockCounts) = (nil, SyncState(), [:], nil, [:], [:])
         phase = .signedOut
     }
 
@@ -146,7 +149,9 @@ public final class AppModel {
         await engine.sync()
         // Nicht erst mit der nächsten Meldung: Wer auf den Abgleich wartet, arbeitet gleich mit dem neuen Stand weiter
         let new = await engine.current()
-        if self.engine === engine { state = new }
+        guard self.engine === engine else { return }
+        state = new
+        if new.phase == .idle { await sendCounts() }
     }
 
     /// Merkt Vorgänge vor und überträgt sie im Hintergrund. nil und eine Meldung, wenn die Eingabe nicht passt.
@@ -297,13 +302,24 @@ public final class AppModel {
     }
     /// Zählt für die Inventur; Scans ohne Verbindung liegen bei den Entwürfen und überstehen einen Neustart.
     public func countModel(_ id: ObjectID) -> CountModel {
-        let key = CountModel.draftKey(id)
-        return CountModel(id: id, api: api, saved: draft(key)) { [weak self] in self?.setDraft(key, $0) }
+        if let open = counts[id] { return open }
+        let key = CountModel.draftKey(id), new = CountModel(id: id, api: api, saved: draft(key)) { [weak self] in self?.setDraft(key, $0) }
+        counts[id] = new
+        return new
     }
     /// Lagerzählung; einmal geöffnet, geht sie auch ohne Verbindung weiter.
     public func stockCountModel(_ id: ObjectID) -> StockCountModel {
+        if let open = stockCounts[id] { return open }
         let key = StockCountModel.draftKey(id)
-        return StockCountModel(id: id, api: api, saved: draft(key), lookup: { [weak self] in try await self?.material($0) }, save: { [weak self] in self?.setDraft(key, $0) })
+        let new = StockCountModel(id: id, api: api, saved: draft(key), lookup: { [weak self] in try await self?.material($0) }, save: { [weak self] in self?.setDraft(key, $0) })
+        stockCounts[id] = new
+        return new
+    }
+    /// Zählungen gehen mit hinaus, auch wenn ihre Ansicht gerade nicht offen ist.
+    private func sendCounts() async {
+        let ids = { (prefix: String, waits: (String) -> Bool) in self.drafts.filter { $0.key.hasPrefix(prefix) && waits($0.value) }.map { String($0.key.dropFirst(prefix.count)) } }
+        for id in ids(CountModel.draftKey(""), { CountModel.waiting(in: $0) > 0 }) { await countModel(id).send() }
+        for id in ids(StockCountModel.draftKey(""), { StockCountModel.waiting(in: $0) > 0 }) { await stockCountModel(id).send() }
     }
     /// Zähllisten, die auf dem Gerät liegen
     public var savedStockCounts: [StockCountRow] { drafts.filter { $0.key.hasPrefix(StockCountModel.draftKey("")) }.compactMap { StockCountModel.row(in: $0.value) }.sorted { $0.number > $1.number } }

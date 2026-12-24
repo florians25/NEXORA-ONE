@@ -73,7 +73,7 @@ struct SyncRow: View {
             }
         }
     }
-    private var pending: Int { model.state.open.count }
+    private var pending: Int { model.state.open.count + model.waitingScans }
     private var title: String {
         if !model.state.decisions.isEmpty { return L("sync.decisions", model.state.decisions.count) }
         switch model.state.phase {

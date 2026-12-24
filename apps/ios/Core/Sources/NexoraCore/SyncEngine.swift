@@ -233,6 +233,9 @@ public actor SyncEngine {
                 next.concurrency?.mine[name] = joined
                 if case .command(var command) = next.request { command.data[name] = joined; command.ifMatch = etag; next.request = .command(command) }
             }
+        } else if case .command(let command) = operation.request, command.action == .handOverRepair, value("status") != concurrency.baseline["status"] {
+            // Übergeben hat schon jemand anders: Die eigene Unterschrift soll nicht unbemerkt entfallen
+            try reject(operation, error.code, error.message)
         } else if !concurrency.mine.isEmpty, concurrency.mine.allSatisfy({ Self.same($0.key, value($0.key), $0.value) }) {
             try finish(operation, OperationResult(id: concurrency.id, etag: etag)) // dort steht bereits genau das
         } else if concurrency.baseline.allSatisfy({ Self.same($0.key, value($0.key), $0.value) }) {

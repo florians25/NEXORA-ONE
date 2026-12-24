@@ -244,7 +244,8 @@ public final class StockCountModel {
         // Buchen gilt genau für den Stand, den der Server hat und die Person sieht
         let seen = count, fresh = try await api.stockCount(id)
         base = fresh
-        guard seen?.items.map(\.counted) == fresh.items.map(\.counted) || Set(seen?.items.map { "\($0.id)|\(Quantity.decimal($0.counted ?? "-1") ?? -1)" } ?? []) == Set(fresh.items.map { "\($0.id)|\(Quantity.decimal($0.counted ?? "-1") ?? -1)" }) else { throw InputError.countChanged }
+        let amounts = { (c: StockCount?) in Set((c?.items ?? []).map { "\($0.id)|\($0.counted.flatMap(Quantity.decimal).map(Quantity.string) ?? "-")" }) }
+        guard amounts(seen) == amounts(fresh) else { throw InputError.countChanged }
         do { try await api.post(fresh) } catch {
             if error is ServerError { base = try? await api.stockCount(id) }
             throw error

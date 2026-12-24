@@ -116,6 +116,38 @@ private let id = "00000000-0000-4000-8000-0000000000a1", part = "00000000-0000-4
         #expect(sent.last?["action"] == "repair.status" && sent.last?["target"]?.stringValue == id && sent.last?["ifMatch"] == "W/\"1\"")
     }
 
+    @Test func foreignHandoverKeepsOwnSignatureVisible() async throws {
+        let ready = repairJSON(status: "ready", transitions: [["to": "handed_over", "issues": []]]), rig = try await rig(ready), now = rig.clock.now
+        let r = try #require(await rig.workspace().repair(id)), png = Data([0x89, 0x50, 0x4e, 0x47])
+        await rig.server.respond { q in
+            switch (q.method, q.url.path) {
+            case ("POST", _): failure(412, "CONFLICT_VERSION")
+            case (_, "/api/v1/repairs/\(id)"): ok(repairJSON(status: "handed_over", version: 9), headers: ["etag": "W/\"9\""])
+            default: Self.snapshot(ready)
+            }
+        }
+        _ = try await rig.engine.capture { [try $0.handOver(r, way: "pickup", name: "Mara Demir", accessories: "", note: "", signature: png, at: now)] }
+        await rig.engine.sync()
+        let left = try #require(await rig.engine.current().open.first)
+        #expect(left.status == .rejected(code: "CONFLICT_VERSION", message: "Meldung des Servers"))
+    }
+
+    @MainActor @Test func countsTravelWithTheSyncAndHaveOneModel() async throws {
+        let base = AppModelTests(), (model, fake) = try await base.signedIn(), handler = base.handler()
+        let item: JSONValue = ["id": .string(part), "productId": .string(Fixture.product), "productNumber": "K-1", "productName": "Kabel", "unit": "m", "tracking": "none", "state": "available", "ownerName": nil, "batch": nil, "serial": nil, "expected": nil, "counted": nil, "reason": ""]
+        let list: JSONValue = ["id": .string(id), "number": "ZL-1", "locationId": .string(shelf), "code": "L-01", "locationName": "Regal", "countDay": "2026-03-02", "blind": true, "status": "open", "version": 1, "items": [item]]
+        await fake.respond { r in r.url.path.hasPrefix("/api/v1/stock/counts") ? ok(list) : try await handler(r) }
+        let count = model.stockCountModel(id)
+        #expect(count === model.stockCountModel(id))
+        try await count.load()
+        await fake.respond(base.handler(offline: true))
+        await count.scan("K-1"); await count.send()
+        #expect(model.waitingScans == 1 && model.savedStockCounts.map(\.locationCode) == ["L-01"])
+        await fake.respond(handler)
+        await model.sync()
+        #expect(model.waitingScans == 0 && count.waiting == 0)
+    }
+
     @MainActor @Test func submitExplainsRefusalsAndScansStepsWithoutConnection() async throws {
         let base = AppModelTests(), (model, fake) = try await base.signedIn()
         await fake.setStock(Self.stock)
