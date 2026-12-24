@@ -20,7 +20,7 @@ Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Projekte:** Aufgaben, Meilensteine, Auslastung, Budget, Zeiten, Abnahme im Portal → [Modul](docs/module/projekte.md)
 - **Sicherheit und Anmeldung:** Passkeys, Pflicht zum zweiten Faktor mit Übergangsfrist, erneute Bestätigung vor heiklen Aktionen, eigene Rollen, Sitzungen und Geräte, Firmenanmeldung (OpenID Connect), Anmeldedienst für die App, Funktionsschalter, Sicherheitsprotokoll → [Modul](docs/module/sicherheit.md)
 - **Werkstatt und Wartung:** Annahme, Diagnose, Voranschlag mit Entscheidung im Portal, Teile, Herstellervorgänge, Rückgabe, Wartungspläne nach Kalender oder Zählerstand → [Modul](docs/module/werkstatt-und-wartung.md)
-- **Dokumente und Datenschutz:** Ablage mit Fassungen und Prüfsummen, Aufbewahrung, Löschläufe, Prüfexport, Auskunft und Löschung zu Personen → [Modul](docs/module/dokumente-und-datenschutz.md)
+- **Dokumente und Datenschutz:** Ablage mit Fassungen und Prüfsummen, Aufbewahrung, Löschläufe, Prüfexport, Auskunft und Löschung zu Personen → [Modul](docs/module/dokumente.md)
 - **Controlling:** Kennzahlen mit Rückweg zum Beleg, Planung, Cashflow-Vorschau, wiederkehrender Umsatz, Berichte mit Zeitplan → [Modul](docs/module/controlling.md)
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
 - **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
