@@ -14,16 +14,18 @@ struct StockView: View {
 struct ProductView: View {
     @Environment(AppModel.self) private var model
     @State private var moving: StockProduct.Balance?
+    @State private var reservations: [StockProduct.Reservation] = []
     let id: ObjectID
 
     var body: some View {
-        RemoteView { try await model.api.stockProduct(id) } content: { p, reload in
+        LocalView(local: model.workspace?.product(id)) { try await model.api.stockProduct(id) } content: { p in
             List {
                 Section {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(p.name).font(.title3.bold())
                         if !p.manufacturer.isEmpty { Text([p.manufacturer, p.manufacturerNumber].filter { !$0.isEmpty }.joined(separator: " · ")).foregroundStyle(Color.secondary) }
                     }
+                    if let waiting = model.workspace?.operations(for: id).count, waiting > 0 { Label(L("order.pending", waiting), systemImage: "arrow.triangle.2.circlepath").font(.subheadline).foregroundStyle(Theme.wait) }
                     LabeledContent(L("stock.available"), value: amount(p.available, p))
                     if p.reserved != "0" { LabeledContent(L("material.reserved"), value: amount(p.reserved, p)) }
                     if p.onOrder != "0" { LabeledContent(L("stock.onOrder"), value: amount(p.onOrder, p)) }
@@ -39,9 +41,9 @@ struct ProductView: View {
                         }
                     }
                 }
-                if !p.reservations.isEmpty {
+                if !reservations.isEmpty {
                     Section(L("material.reserved")) {
-                        ForEach(p.reservations) { r in
+                        ForEach(reservations) { r in
                             VStack(alignment: .leading, spacing: 2) { LabeledContent(r.partner, value: amount(r.quantity, p)); Text("\(r.document) · \(r.code)").font(.caption).foregroundStyle(Color.secondary) }.accessibilityElement(children: .combine)
                         }
                     }
@@ -49,7 +51,9 @@ struct ProductView: View {
             }
             .navigationTitle(p.number)
             .navigationBarTitleDisplayMode(.inline)
-            .sheet(item: $moving) { TransferView(product: p, from: $0, reload: reload) }
+            .sheet(item: $moving) { TransferView(product: p, from: $0) }
+            // Für wen etwas zurückliegt, weiß nur der Server
+            .task(id: p.reserved) { if let full = try? await model.api.stockProduct(id) { reservations = full.reservations } }
         }
     }
     private func amount(_ quantity: String, _ p: StockProduct) -> String { "\(Quantity.display(quantity)) \(p.unit)" }
@@ -63,11 +67,8 @@ private struct TransferView: View {
     @State private var serials: [String] = []
     @State private var isScanning = false
     @State private var reason = ""
-    /// Bleibt bei einem zweiten Versuch gleich; der Server bucht dann nur einmal.
-    @State private var operation = UUID()
     let product: StockProduct
     let from: StockProduct.Balance
-    let reload: @MainActor () async -> Void
 
     var body: some View {
         Form {
@@ -84,17 +85,15 @@ private struct TransferView: View {
             Field(L("material.reason"), text: $reason)
         }
         .sheet(isPresented: $isScanning) { ScannerView { code in Task { await scanned(code) } } }
-        .onChange(of: [target, quantity, reason] + serials) { operation = UUID() }
         .sheetActions(L("stock.move"), isValid: !target.isEmpty && (product.tracking != .serial || !numbers.isEmpty)) {
-            let done = await model.attempt { try await model.api.transfer(product: product.id, operation: operation, from: from, to: target, quantity: product.tracking == .serial ? "\(numbers.count)" : quantity, serials: product.tracking == .serial ? numbers : [], reason: reason) }
-            await reload()
-            if done { dismiss() }
+            let (p, from, to, quantity) = (product, from, target, quantity), (list, reason) = (numbers, reason)
+            if await model.submit({ w, now in try w.transfer(p, from: from, to: to, quantity: quantity, serials: list, reason: reason, at: now) }) != nil { dismiss() }
         }
     }
     private var numbers: [String] { serials.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty } }
     private func scanned(_ code: ScannedCode) async {
         _ = await model.attempt {
-            guard let hit = try await model.api.material(code), hit.product.id == product.id, let serial = hit.serial else { throw InputError.notFound }
+            guard let hit = try await model.material(code), hit.product.id == product.id, let serial = hit.serial else { throw InputError.notFound }
             guard !numbers.contains(serial) else { throw InputError.serialRepeated }
             serials.append(serial)
         }
@@ -105,7 +104,7 @@ struct SerialView: View {
     @Environment(AppModel.self) private var model
     let id: ObjectID
     var body: some View {
-        RemoteView { try await model.api.serial(id) } content: { s, _ in
+        LocalView(local: model.workspace?.serial(id), prefersServer: model.state.open.allSatisfy { !$0.movesStock }) { try await model.api.serial(id) } content: { s in
             List {
                 Section {
                     Text(s.productName).font(.title3.bold())
@@ -143,7 +142,7 @@ struct StockCountsView: View {
     let location: ObjectID?
 
     var body: some View {
-        RemoteView { try await model.api.stockCounts() } content: { rows, _ in
+        RemoteView { try await rows() } content: { rows, _ in
             List {
                 if model.workspace?.snapshot.may("stock.write") == true { Section { Button(L("stock.startCount"), systemImage: "plus") { isStarting = true } } }
                 if rows.isEmpty { ContentUnavailableView(L("inventory.none"), systemImage: "list.number") }
@@ -156,6 +155,10 @@ struct StockCountsView: View {
         .navigationTitle(L("stock.counts"))
         .navigationDestination(item: $opened) { RouteView(route: $0) }
         .sheet(isPresented: $isStarting) { StartStockCountView(location: location) { opened = .stockCount($0) } }
+    }
+    /// Ohne Verbindung die Listen, die schon einmal geöffnet waren
+    private func rows() async throws -> [StockCountRow] {
+        do { return try await model.api.stockCounts() } catch ClientError.offline where !model.savedStockCounts.isEmpty { return model.savedStockCounts }
     }
     private func row(_ count: StockCountRow) -> some View {
         NavigationLink(value: Route.stockCount(count.id)) {
@@ -201,7 +204,7 @@ struct StockCountView: View {
     let id: ObjectID
     var body: some View {
         ZStack { if let counting { StockCountContent(counting: counting) } else { ProgressView() } }
-            .onAppear { if counting == nil { counting = StockCountModel(id: id, api: model.api) } }
+            .onAppear { if counting == nil { counting = model.stockCountModel(id) } }
     }
 }
 
@@ -225,6 +228,8 @@ private struct StockCountContent: View {
                     }
                     if count.status == "posted" { StatusLabel(L("stock.posted"), symbol: "checkmark.seal", color: Theme.good) }
                 }
+                if counting.isOffline { Section { Label(L("count.offline"), systemImage: "wifi.slash").foregroundStyle(Theme.wait) } }
+                if counting.waiting > 0 { Section { Label(L("order.pending", counting.waiting), systemImage: "arrow.triangle.2.circlepath").foregroundStyle(Theme.wait) } }
                 if writes { Section { Button { sheet = .scan } label: { Label(L("stock.scan"), systemImage: "qrcode.viewfinder").labelStyle(.compact).frame(maxWidth: .infinity) }.prominent().controlSize(.large) } footer: { Text(L("stock.scanHint")) } }
                 Section(L("stock.items")) {
                     ForEach(count.items.filter { search.isEmpty || [$0.productName, $0.productNumber, $0.serial ?? "", $0.batch ?? ""].contains { $0.localizedStandardContains(search) } }) { item in if writes { Button { sheet = .item(item) } label: { StockCountRowView(item: item) } } else { StockCountRowView(item: item) } }
@@ -254,7 +259,7 @@ private struct StockCountContent: View {
             Button(L("action.cancel"), role: .cancel) {}
         } message: { Text(L("stock.postText")) }
         .confirmationDialog(L("count.cancel"), isPresented: $asksForCancel, titleVisibility: .visible) {
-            Button(L("count.cancelAction"), role: .destructive) { Task { _ = await model.attempt { if let count = counting.count { try await model.api.cancel(count); try await counting.load() } } } }
+            Button(L("count.cancelAction"), role: .destructive) { Task { _ = await model.attempt { try await counting.cancel() } } }
             Button(L("action.cancel"), role: .cancel) {}
         }
     }
@@ -288,10 +293,11 @@ private struct StockScanView: View {
                     if !counting.choice.isEmpty {
                         Section(L("stock.which")) {
                             ForEach(counting.choice) { item in
-                                Button { counting.choice = []; Task { await counting.add(item) } } label: { StockCountRowView(item: item) }
+                                Button { counting.choice = []; counting.add(item) } label: { StockCountRowView(item: item) }
                             }
                         }
                     }
+                    if counting.isOffline { Section { Label(L("count.offline"), systemImage: "wifi.slash").foregroundStyle(Theme.wait) } }
                     Section { if counting.lines.isEmpty { Text(L("stock.scanHint")).foregroundStyle(Color.secondary) }; ScanLines(lines: counting.lines) } header: { Text(L("scan.log")) }
                 }
             }
@@ -329,6 +335,6 @@ private struct StockItemView: View {
         .sheetActions(L("stock.count"), isValid: !quantity.isEmpty) { await save(quantity) }
     }
     private func save(_ quantity: String?) async {
-        if await model.attempt({ try await counting.set(item, quantity, reason: quantity == nil ? "" : reason) }) { dismiss() }
+        if await model.attempt({ try counting.set(item, quantity, reason: quantity == nil ? "" : reason) }) { dismiss() }
     }
 }

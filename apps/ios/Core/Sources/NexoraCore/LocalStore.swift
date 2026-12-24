@@ -15,6 +15,9 @@ public struct StoredSnapshot: Codable, Sendable, Equatable {
     public var clock: ClockCheck?
 }
 
+/// Letzter bekannter Lagerbestand
+public struct StoredStock: Codable, Sendable, Equatable { public var stock: StockCatalog; var etag: String }
+
 /// Dateien der App. Jede Datei entsteht vollständig oder gar nicht; ein Absturz mitten im Schreiben hinterlässt keinen halben Vorgang.
 /// Den Dateischutz des Systems (in der App: nur bei entsperrtem Gerät lesbar) geben die Schreiboptionen vor.
 public final class LocalStore: @unchecked Sendable {
@@ -56,6 +59,12 @@ public final class LocalStore: @unchecked Sendable {
     /// Ein unlesbarer Stand zählt als fehlend: Er lässt sich jederzeit neu laden.
     func snapshot(_ account: Account) -> StoredSnapshot? { (try? folder(account)).flatMap { try? read(StoredSnapshot.self, $0.appendingPathComponent("snapshot.json")) } }
     func save(_ snapshot: StoredSnapshot, _ account: Account) throws { try write(snapshot, to: folder(account).appendingPathComponent("snapshot.json")) }
+
+    func stock(_ account: Account) -> StoredStock? { (try? folder(account)).flatMap { try? read(StoredStock.self, $0.appendingPathComponent("stock.json")) } }
+    func save(_ stock: StoredStock?, _ account: Account) throws {
+        let url = try folder(account).appendingPathComponent("stock.json")
+        if let stock { try write(stock, to: url) } else if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
+    }
 
     // ── Warteschlange: je Vorgang eine Datei ──
     /// Unlesbare Vorgänge wandern beiseite und werden gemeldet, nie stillschweigend gelöscht.

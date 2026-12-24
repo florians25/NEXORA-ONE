@@ -29,6 +29,8 @@ public struct Command: Codable, Sendable, Equatable {
         case createPartner = "partner.create", createTicket = "ticket.create", messageTicket = "ticket.message", ticketStatus = "ticket.status", createAsset = "asset.create"
         case createOrder = "order.create", updateOrder = "order.update", orderStatus = "order.status", createItem = "item.create", updateItem = "item.update", createPosition = "position.create"
         case createReport = "report.create", confirmReport = "report.confirm"
+        case createRepair = "repair.create", updateRepair = "repair.update", repairStatus = "repair.status", addCheck = "repair.checks", recordCheck = "repair.check", addLabor = "repair.labor", planPart = "repair.part", handOverRepair = "repair.handover"
+        case countScan = "count.scan", countSet = "count.set"
     }
     public var action: Action
     public var target: ObjectID?
@@ -74,23 +76,58 @@ public struct MaterialReturn: Codable, Sendable, Equatable {
 }
 
 public struct Photo: Codable, Sendable, Equatable {
-    public enum Object: String, Codable, Sendable { case order = "service_order", ticket }
+    public enum Object: String, Codable, Sendable { case order = "service_order", ticket, repair }
     public var object: Object
     public var objectId: ObjectID
     public var title: String
     /// Datei im geschützten Ordner der App
     public var file: String
+    /// nur Reparatur: Abschnitt der Akte und Sichtbarkeit für den Kunden
+    public var phase: String?
+    public var visible: Bool?
+}
+
+/// Entnahme eines geplanten Teils für eine Reparatur
+public struct PartIssue: Codable, Sendable, Equatable {
+    public var repairId: ObjectID
+    public var partId: ObjectID
+    public var productId: ObjectID
+    public var quantity: String
+    public var locationId: ObjectID
+    public var serials: [String]
+    public var batch: String?
+    /// aus der eigenen Reservierung statt aus freiem Bestand
+    public var reserved: Bool
+    /// nur zur Anzeige
+    public var productName: String
+}
+
+/// Umlagerung zwischen zwei Orten; der Zustand bleibt gleich
+public struct StockTransfer: Codable, Sendable, Equatable {
+    public var productId: ObjectID
+    public var quantity: String
+    public var fromId: ObjectID
+    public var toId: ObjectID
+    public var state: String
+    public var ownerId: ObjectID?
+    public var serials: [String]
+    public var batch: String?
+    public var reason: String
+    /// nur zur Anzeige
+    public var productName: String
 }
 
 /// Was die Person gesehen hat, als sie änderte. Meldet der Server einen anderen Änderungsstand, vergleicht die App genau diese Felder:
 /// Sind sie unverändert, betraf die fremde Änderung etwas anderes und nichts geht verloren. Sonst entscheidet die Person.
 public struct Concurrency: Codable, Sendable, Equatable {
+    /// OData-Menge oder, mit „/“ beginnend, die Adresse einer REST-Ressource
     public var entitySet: String
     public var id: ObjectID
     public var baseline: [String: JSONValue]
     public var mine: [String: JSONValue]
     /// Text, der angehängt wird: Das geht auch an einen inzwischen geänderten Text, ohne ihn zu überschreiben.
     public var appended: String?
+    var path: String { entitySet.hasPrefix("/") ? "\(entitySet)/\(id)" : "/odata/v4/\(entitySet)(\(id))" }
 }
 
 public struct Conflict: Codable, Sendable, Equatable {
@@ -111,6 +148,8 @@ public struct PendingOperation: Codable, Sendable, Equatable, Identifiable {
         case giveBack(MaterialReturn)
         case command(Command)
         case photo(Photo)
+        case issue(PartIssue)
+        case transfer(StockTransfer)
     }
     public enum Status: Codable, Sendable, Equatable {
         case waiting
@@ -143,7 +182,10 @@ public struct PendingOperation: Codable, Sendable, Equatable, Identifiable {
     /// Kennung des Objekts, das dieser Vorgang anlegt
     public var createdID: ObjectID { result?.id ?? Reference.id(id) }
 
-    /// Auftrag oder Ticket, zu dem der Vorgang gehört
+    /// Bewegt Lagerbestand
+    var movesStock: Bool { switch request { case .withdraw, .giveBack, .issue, .transfer: true; default: false } }
+
+    /// Auftrag, Ticket oder Reparatur, zu dem der Vorgang gehört
     public var objectID: ObjectID? {
         switch request {
         case .timer(let c): c.orderId ?? c.taskId
@@ -151,18 +193,22 @@ public struct PendingOperation: Codable, Sendable, Equatable, Identifiable {
         case .withdraw(let w): w.orderId
         case .giveBack(let r): r.orderId
         case .photo(let p): p.objectId
+        case .issue(let i): i.repairId
+        case .transfer(let t): t.productId
         case .command(let c):
             switch c.action {
             case .createItem, .createPosition: c.data["OrderID"]?.stringValue
-            case .updateItem, .confirmReport: context
+            case .updateItem, .confirmReport, .recordCheck: context
             case .messageTicket: c.data["TicketID"]?.stringValue
-            case .createOrder, .createTicket, .createPartner, .createAsset: createdID
+            case .createOrder, .createTicket, .createPartner, .createAsset, .createRepair: createdID
             default: c.target
             }
         }
     }
     /// Auftrag, wenn das Ziel selbst nur ein Teil davon ist
     public var context: ObjectID?
+    /// Name des Kunden oder Artikels, falls der Arbeitsstand ihn nicht kennt; nur zur Anzeige
+    public var label: String?
 
     private var references: Set<String> {
         let all = (try? JSONValue.of(request)) ?? .null, more = concurrency.flatMap { try? JSONValue.of($0) } ?? .null
@@ -226,7 +272,21 @@ extension PendingOperation {
         case .photo(let p):
             var query = ["operationId": id, "object": p.object.rawValue, "id": p.objectId, "fileName": "foto-\(id.prefix(8)).jpg", "capturedAt": Wire.string(capturedAt)]
             if !p.title.isEmpty { query["title"] = p.title }
+            if let phase = p.phase { query["phase"] = phase }
+            if let visible = p.visible { query["visibility"] = visible ? "public" : "internal" }
+            // An der Reparatur ist der Dateiname die Beschriftung
+            if p.object == .repair, !p.title.isEmpty { query["title"] = nil; query["fileName"] = p.title.replacing(/[^\p{L}\p{N} _.-]/, with: "") + ".jpg" }
             return Call(path: "/api/v1/mobile/photos", query: query, file: p.file)
+        case .issue(let i):
+            var body = set([("operationId", id), ("quantity", i.quantity), ("locationId", i.locationId)])
+            if !i.serials.isEmpty { body["serials"] = .array(i.serials.map { .string($0) }) }
+            if let batch = i.batch { body["batch"] = ["number": .string(batch)] }
+            return Call(path: "/api/v1/repair-parts/\(i.partId)/issue", json: body)
+        case .transfer(let t):
+            var body = set([("operationId", id), ("kind", "transfer"), ("productId", t.productId), ("quantity", t.quantity), ("fromLocationId", t.fromId), ("toLocationId", t.toId), ("fromState", t.state), ("toState", t.state), ("ownerId", t.ownerId), ("reason", t.reason)])
+            if !t.serials.isEmpty { body["serials"] = .array(t.serials.map { .string($0) }) }
+            if let batch = t.batch { body["batch"] = ["number": .string(batch)] }
+            return Call(path: "/api/v1/stock/postings", json: body)
         }
     }
 
@@ -235,7 +295,7 @@ extension PendingOperation {
         case .timer:
             struct Answer: Decodable { var entryId: String? }
             return OperationResult(id: try JSONDecoder().decode(Answer.self, from: response.body).entryId)
-        case .withdraw, .giveBack: return OperationResult()
+        case .withdraw, .giveBack, .issue, .transfer: return OperationResult()
         case .manualTime, .command, .photo: return try JSONDecoder().decode(OperationResult.self, from: response.body)
         }
     }

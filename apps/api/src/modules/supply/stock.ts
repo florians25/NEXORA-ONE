@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { compare, FREE_STATES, isQuantity, LOCATION_KINDS, serialKey, subtract, type StockState } from "@nexora/domain";
+import { add, compare, FREE_STATES, isQuantity, LOCATION_KINDS, serialKey, subtract, type StockState } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
@@ -122,6 +122,59 @@ async function refreshCount(c: Client, p: Principal, count: { id: string; locati
      SELECT $3, $2, x.product_id, x.state, x.owner_id, x.batch_id, x.serial_id, x.quantity FROM (${COUNT_ROWS}) x WHERE NOT EXISTS (SELECT 1 FROM stock_count_item i WHERE i.count_id = $2 AND ${SAME})`,
     [count.location_id, count.id, p.tenantId]);
   return (changed.rowCount ?? 0) + (added.rowCount ?? 0);
+}
+
+interface Found { productId: string; quantity?: string; state?: StockState; serial?: string; batch?: BatchInput; reason?: string }
+async function writeCounted(c: Client, countId: string, x: { id: string; quantity: string | null; reason?: string }, name: string) {
+  const done = await c.query(
+    `UPDATE stock_count_item SET counted_quantity = $3, reason = coalesce($4, reason), counted_by_name = CASE WHEN $3::numeric IS NULL THEN '' ELSE $5 END WHERE id = $1 AND count_id = $2 AND ($3::numeric IS NULL OR serial_id IS NULL OR $3::numeric IN (0, 1))`,
+    [x.id, countId, x.quantity, x.reason?.trim() ?? null, name]);
+  if (!done.rowCount) throw invalid("counted");
+}
+/** Nimmt auf, was am Ort liegt, aber nicht auf der Liste stand. */
+async function addFound(c: Client, p: Principal, countId: string, found: Found, name: string): Promise<string> {
+  const product = await loadProduct(c, found.productId);
+  if (!product.stocked) throw new AppError(409, "PRODUCT_NOT_STOCKED");
+  const serial = product.tracking === "serial" ? (await c.query("SELECT id FROM stock_serial WHERE product_id = $1 AND upper(regexp_replace(number, '\\s', '', 'g')) = $2", [product.id, serialKey(found.serial ?? "")])).rows[0]?.id
+    ?? (await newSerials(c, p, product.id, [found.serial ?? ""], "1"))[0] : null;
+  const batch = product.tracking === "batch" ? await batchId(c, p, product.id, found.batch) : null;
+  const quantity = serial ? "1" : found.quantity;
+  if (!isQuantity(quantity)) throw invalid("quantity");
+  return (await c.query("INSERT INTO stock_count_item (tenant_id, count_id, product_id, state, batch_id, serial_id, expected_quantity, counted_quantity, reason, counted_by_name) VALUES ($1,$2,$3,$4,$5,$6,0,$7,$8,$9) RETURNING id",
+    [p.tenantId, countId, product.id, found.state ?? "available", batch, serial, quantity, found.reason?.trim() ?? "", name])).rows[0].id;
+}
+
+/** Ein Scan der App: ein Stück mehr, eine Seriennummer genau einmal. Ohne `itemId` stand der Posten nicht auf der Liste des Geräts. */
+export interface CountScan { itemId?: string; productId: string; serial?: string }
+export const COUNT_SCAN_BODY = { type: "object", additionalProperties: false, required: ["productId"], properties: { itemId: uuid, productId: uuid, serial: { type: "string", maxLength: 100 } } };
+export async function countScan(c: Client, p: Principal, countId: string, b: CountScan): Promise<string> {
+  const count = await lockCount(c, countId), name = await actorName(c, p);
+  if (count.status !== "open") throw new AppError(409, "DOCUMENT_FINAL");
+  // Zwei Personen können denselben unerwarteten Artikel finden; beide Scans zählen dann auf einen Posten
+  const items = (await c.query(
+    `SELECT i.id, i.serial_id, i.counted_quantity::text AS counted FROM stock_count_item i LEFT JOIN stock_serial s ON s.id = i.serial_id
+     WHERE i.count_id = $1 AND i.product_id = $2 AND ($3::uuid IS NULL OR i.id = $3) AND ($4 = '' OR upper(regexp_replace(s.number, '\\s', '', 'g')) = $4) AND ($3::uuid IS NOT NULL OR $4 <> '' OR (i.state = 'available' AND i.owner_id IS NULL AND i.batch_id IS NULL AND i.serial_id IS NULL))`,
+    [count.id, b.productId, b.itemId ?? null, serialKey(b.serial ?? "")])).rows;
+  if (b.itemId && !items[0]) throw invalid("itemId", "REFERENCE_INVALID");
+  if (items.length > 1) throw new AppError(409, "STATE_INVALID");
+  let id = items[0]?.id as string | undefined;
+  if (id) await writeCounted(c, count.id, { id, quantity: items[0].serial_id ? "1" : add(items[0].counted ?? "0", "1") }, name);
+  else id = await addFound(c, p, count.id, { productId: b.productId, quantity: "1", ...(b.serial ? { serial: b.serial } : {}) }, name);
+  await c.query("UPDATE stock_count SET updated_at = now() WHERE id = $1", [count.id]);
+  return id;
+}
+/** Von Hand gesetzte Menge. `seen` ist der Wert, den die Person vor sich hatte; weicht er ab, wird nichts überschrieben. */
+export interface CountSet { itemId: string; quantity: string | null; seen: string | null; reason?: string }
+export const COUNT_SET_BODY = { type: "object", additionalProperties: false, required: ["itemId", "quantity", "seen"], properties: { itemId: uuid, quantity: { anyOf: [quantitySchema, { type: "null" }] }, seen: { anyOf: [quantitySchema, { type: "null" }] }, reason: noteSchema } };
+export async function countSet(c: Client, p: Principal, countId: string, b: CountSet): Promise<string> {
+  const count = await lockCount(c, countId);
+  if (count.status !== "open") throw new AppError(409, "DOCUMENT_FINAL");
+  const item = (await c.query("SELECT counted_quantity::text AS counted FROM stock_count_item WHERE id = $1 AND count_id = $2", [b.itemId, count.id])).rows[0];
+  if (!item) throw new AppError(404, "NOT_FOUND");
+  if ((item.counted === null) !== (b.seen === null) || (b.seen !== null && compare(item.counted, b.seen) !== 0)) throw new AppError(412, "CONFLICT_VERSION");
+  await writeCounted(c, count.id, { id: b.itemId, quantity: b.quantity, ...(b.reason === undefined ? {} : { reason: b.reason }) }, await actorName(c, p));
+  await c.query("UPDATE stock_count SET updated_at = now() WHERE id = $1", [count.id]);
+  return b.itemId;
 }
 
 const SERIAL_LINKS = `
@@ -412,28 +465,13 @@ export async function stockPlugin(app: FastifyInstance, { db }: { db: Database }
     }),
   }, async (req) => {
     const p = requirePrincipal(req);
-    const b = req.body as { counted?: { id: string; quantity: string | null; reason?: string }[]; found?: { productId: string; quantity?: string; state?: StockState; serial?: string; batch?: BatchInput; reason?: string } };
+    const b = req.body as { counted?: { id: string; quantity: string | null; reason?: string }[]; found?: Found };
     return db.asPrincipal(p, async (c) => {
       const count = await lockCount(c, idOf(req));
       assertVersion(req.headers["if-match"], count.version);
       const name = await actorName(c, p);
-      for (const x of b.counted ?? []) {
-        const done = await c.query(
-          `UPDATE stock_count_item SET counted_quantity = $3, reason = coalesce($4, reason), counted_by_name = CASE WHEN $3::numeric IS NULL THEN '' ELSE $5 END WHERE id = $1 AND count_id = $2 AND ($3::numeric IS NULL OR serial_id IS NULL OR $3::numeric IN (0, 1))`,
-          [x.id, count.id, x.quantity, x.reason?.trim() ?? null, name]);
-        if (!done.rowCount) throw invalid("counted");
-      }
-      if (b.found) {
-        const product = await loadProduct(c, b.found.productId);
-        if (!product.stocked) throw new AppError(409, "PRODUCT_NOT_STOCKED");
-        const serial = product.tracking === "serial" ? (await c.query("SELECT id FROM stock_serial WHERE product_id = $1 AND upper(regexp_replace(number, '\\s', '', 'g')) = $2", [product.id, serialKey(b.found.serial ?? "")])).rows[0]?.id
-          ?? (await newSerials(c, p, product.id, [b.found.serial ?? ""], "1"))[0] : null;
-        const batch = product.tracking === "batch" ? await batchId(c, p, product.id, b.found.batch) : null;
-        const quantity = serial ? "1" : b.found.quantity;
-        if (!isQuantity(quantity)) throw invalid("quantity");
-        await c.query("INSERT INTO stock_count_item (tenant_id, count_id, product_id, state, batch_id, serial_id, expected_quantity, counted_quantity, reason, counted_by_name) VALUES ($1,$2,$3,$4,$5,$6,0,$7,$8,$9)",
-          [p.tenantId, count.id, product.id, b.found.state ?? "available", batch, serial, quantity, b.found.reason?.trim() ?? "", name]);
-      }
+      for (const x of b.counted ?? []) await writeCounted(c, count.id, x, name);
+      if (b.found) await addFound(c, p, count.id, b.found, name);
       return (await c.query("UPDATE stock_count SET updated_at = now() WHERE id = $1 RETURNING version", [count.id])).rows[0];
     });
   });

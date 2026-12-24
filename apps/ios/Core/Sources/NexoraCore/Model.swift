@@ -6,7 +6,7 @@ public typealias ObjectID = String
 /// Kompakter Arbeitsstand vom Server (`GET /api/v1/mobile/snapshot`).
 public struct Snapshot: Codable, Sendable, Equatable {
     public struct Person: Codable, Sendable, Equatable { public var id: ObjectID; public var name: String }
-    public struct Truncated: Codable, Sendable, Equatable { public var orders: Bool; public var tickets: Bool }
+    public struct Truncated: Codable, Sendable, Equatable { public var orders: Bool; public var tickets: Bool; public var repairs: Bool }
 
     public var today: String
     public var timeZone: String
@@ -21,6 +21,7 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var partners: [Partner]
     public var locations: [StockLocation]
     public var stock: [StockLine]
+    public var repairs: [Repair]
 
     public func order(_ id: ObjectID?) -> Order? { orders.first { $0.id == id } }
     public func ticket(_ id: ObjectID?) -> Ticket? { tickets.first { $0.id == id } }

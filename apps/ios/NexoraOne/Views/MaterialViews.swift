@@ -57,6 +57,7 @@ struct MaterialView: View {
 
     @ViewBuilder private var selection: some View {
         let stock = (model.workspace?.snapshot.stock ?? []).filter { (Quantity.decimal($0.quantity) ?? 0) > 0 }
+        let known = model.workspace?.products(matching: search) ?? [], others = found.filter { hit in !known.contains { $0.id == hit.id } }
         Section { Button(L("scan.action"), systemImage: "qrcode.viewfinder") { isScanning = true } }
         if !order.reservations.isEmpty {
             Section(L("material.reserved")) { ForEach(order.reservations) { r in Button("\(Quantity.display(r.quantity)) \(r.unit) \(r.productName)") { choose(r) } } }
@@ -68,8 +69,8 @@ struct MaterialView: View {
         Section {
             TextField(L("material.search"), text: $search).submitLabel(.search).onSubmit(find)
             if isSearching { ProgressView().accessibilityLabel(L("state.loading")) }
-            ForEach(found) { p in Button("\(p.number) \(p.name)") { select(Choice(productId: p.id, name: p.name, unit: p.unit, tracking: p.tracking)) } }
-        } header: { Text(L("material.search")) } footer: { Text(L("state.needsConnection")) }
+            ForEach(known + others) { p in Button("\(p.number) \(p.name)") { select(Choice(productId: p.id, name: p.name, unit: p.unit, tracking: p.tracking)) } }
+        } header: { Text(L("material.search")) } footer: { Text(L("material.searchHint")) }
     }
 
     private func save() async {
@@ -98,7 +99,7 @@ struct MaterialView: View {
         guard search.count >= 2 else { return }
         isSearching = true
         Task {
-            do { found = try await model.api.searchProducts(search) } catch { model.notice = Notice(error) }
+            do { found = try await model.api.searchProducts(search) } catch { if model.workspace?.products(matching: search).isEmpty != false { model.notice = Notice(error) } }
             isSearching = false
         }
     }
@@ -106,7 +107,7 @@ struct MaterialView: View {
     private func scanned(_ code: ScannedCode) async {
         if case .number(let number) = code, choice?.tracking == .serial { addSerial(number); return }
         do {
-            guard let hit = try await model.api.material(code) else { model.notice = .key("scan.unknown"); return }
+            guard let hit = try await model.material(code) else { model.notice = .key("scan.unknown"); return }
             if choice == nil || hit.serial == nil { select(Choice(productId: hit.product.id, name: hit.product.name, unit: hit.product.unit, tracking: hit.product.tracking)) }
             if let serial = hit.serial { addSerial(serial) }
         } catch { model.notice = Notice(error) }

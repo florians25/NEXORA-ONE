@@ -40,12 +40,13 @@ Zugriff nur mit Bearer-Token der App-Anmeldung (siehe [Sicherheit](sicherheit.md
 
 | Weg | Zweck |
 | --- | --- |
-| `GET /api/v1/mobile/snapshot` | Arbeitsstand zum Lesen ohne Verbindung; `ETag`/304; `x-server-time` |
+| `GET /api/v1/mobile/snapshot` | Arbeitsstand zum Lesen ohne Verbindung: eigene Aufträge und Tickets, bis zu 80 offene Reparaturen, Kunden (Kontaktdaten nur zu laufenden Vorgängen); `ETag`/304; `x-server-time` |
+| `GET /api/v1/mobile/stock` | Bestand zum Nachschlagen: Artikel, Mengen je Ort, Seriennummern; ohne Preise; Recht `stock.read` |
 | `POST /api/v1/mobile/operations` | ein vorgemerkter Vorgang, genau einmal |
-| `POST /api/v1/mobile/photos` | Foto an Auftrag (internes Dokument) oder Ticket (Anhang, ohne Angabe intern) |
+| `POST /api/v1/mobile/photos` | Foto an Auftrag (internes Dokument), Ticket oder Reparatur (ohne Angabe intern) |
 | `PUT`, `DELETE /api/v1/mobile/push-device` | Gerät für Mitteilungen an- und abmelden |
 
-Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}/material`) trugen schon eine Vorgangs-UUID; die App nutzt sie unverändert.
+Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}/material`), Teile einer Reparatur (`/repair-parts/{id}/issue`) und Umlagerungen (`/stock/postings`) trugen schon eine Vorgangs-UUID; die App nutzt sie unverändert.
 
 **Datenmodell:** `mobile_operation` (Vorgang, Prüfsumme des Inhalts, Kennungen des Ergebnisses; unveränderlich) und `push_device` (Adresse je verbundener App; verschwindet mit ihr). Beide mit `tenant_id`, Row Level Security auf die eigene Person, zusammengesetzten Fremdschlüsseln und Audit. Adresse und Inhalt stehen nicht im Protokoll.
 
@@ -57,7 +58,12 @@ Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}
 - **Offline angelegte Objekte** lassen sich sofort bearbeiten; die Warteschlange setzt Kennung und Stand vor dem Senden ein. Wird ein Vorgang abgelehnt, warten nur die darauf aufbauenden.
 - **Die Erneuerung läuft einzeln.** Ein Erneuerungstoken gilt einmal; doppelte Vorlage trennt das Gerät.
 - **Leistungsnachweis braucht Verbindung.** Das Dokument entsteht nur auf dem Server, die Bestätigung bindet sich an dessen Prüfsumme.
-- **Werkstatt und Lager brauchen Verbindung.** Freigabe, Bestand und Pflichtangaben prüft nur der Server. Die App nutzt dieselben Wege wie die Weboberfläche (`/repairs`, `/inventory`, `/stock` und OData), es gibt keine zweite Fachlogik.
+- **Werkstatt und Lager gehen auch ohne Verbindung.** Annahme, Befund, Prüfungen, Arbeitszeit, Teile, Fotos, Schritte, Übergabe und Umlagern laufen über dieselbe Warteschlange wie Einsätze. Der Server führt sie mit denselben Funktionen aus wie die Weboberfläche.
+- **Zwei Fassungen der Regeln, eine Prüfung.** Damit die App ohne Netz sagt, welcher Schritt geht und was fehlt, stehen die Statusregeln der Reparatur auch in `RepairRules.swift`. Beide Seiten prüfen gegen dieselbe Datei `Fixtures/repair-steps.json` (neu erzeugen mit `UPDATE_FIXTURES=1`). Verbindlich bleibt der Server: Er prüft beim Übertragen erneut, eine Ablehnung steht dann unter „Übertragung“.
+- **Freigabe und Bestand sind ohne Netz der letzte bekannte Stand.** Die App rechnet eigene Entnahmen ein, kennt aber weder fremde Buchungen noch die Kosten einzelner Positionen. Ob das Limit des Kunden reicht, entscheidet endgültig der Server.
+- **Übergabe ohne Netz:** Unterschrift und Zeitpunkt entstehen auf dem Gerät, der Reparaturbericht erst beim Übertragen auf dem Server. Der Kunde bestätigt damit die Rückgabe, nicht den Wortlaut des Berichts.
+- **Lagerinventur zählt ohne Netz weiter**, wenn die Liste vorher geöffnet war. Jede Zählung trägt eine eigene Kennung und wirkt genau einmal. Beginnen, Buchen und Abbrechen brauchen Verbindung.
+- **Nur mit Verbindung:** PDF-Belege, Voranschlag, Gerätekarte, Ausgabe und Rücknahme von Geräten, Lebenslauf einer Seriennummer, abgeschlossene Reparaturen.
 - **Inventur beim Kunden zählt auch ohne Netz weiter.** Scans liegen mit Dateischutz auf dem Gerät und gehen später in derselben Reihenfolge hinaus. Voraussetzung ist, dass die Inventur vorher geöffnet war. Abmelden warnt, weil es sie löscht.
 - **Ein Scan löst nichts Endgültiges aus.** Serien-Scans gehen höchstens einen Schritt weiter und nur, wenn nichts fehlt; Übergabe, Abschluss und Buchung verlangen eine eigene Bestätigung.
 - **Mitteilungen ohne Inhalt.** Apple erhält Art des Ereignisses, Zahl der ungelesenen Mitteilungen und Ticketkennung, keine Namen, Nummern oder Texte.

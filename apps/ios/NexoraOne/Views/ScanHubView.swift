@@ -81,8 +81,11 @@ struct ScanHubView: View {
         guard let workspace = model.workspace else { return }
         isWorking = true
         defer { isWorking = false }
-        hits = workspace.hits(code)
-        let done = await model.attempt { hits += try await model.api.resolve(code, permissions: workspace.snapshot.permissions) }
+        // Was das Gerät kennt, steht sofort da; der Server ergänzt den Rest
+        var found = workspace.hits(code)
+        let done = await model.attempt { found += try await model.api.resolve(code, permissions: workspace.snapshot.permissions).filter { hit in !found.contains { $0.id == hit.id } } }
+        if !found.isEmpty, !done { model.notice = nil }
+        hits = found
         if hits.count == 1 {
             path.append(hits[0].route)
             if !hits[0].number.isEmpty { recent = Array((hits + recent.filter { $0.id != hits[0].id }).prefix(8)) }
@@ -128,9 +131,11 @@ struct BatchView: View {
             if mode == .place, place.isEmpty { model.notice = .key("batch.needsPlace"); continue }
             let line: ScanLine
             do {
-                switch try await model.api.process(code, mode == .place ? .place(place) : .step) {
+                switch try await model.process(code, mode == .place ? .place(place) : .step) {
                 case .done(let device, let status): line = ScanLine(.counted, title: device, detail: mode == .place ? place : L("repair.status.\(status)"))
                 case .missing(let device, let issues): line = ScanLine(.rejected, title: device, detail: issues.isEmpty ? L("batch.byHand") : L("repair.missing", issues.map { L("repair.issue.\($0)") }.joined(separator: ", ")))
+                case .ambiguous(let device): line = ScanLine(.ambiguous, title: text, detail: device)
+                case .rejected(let device, let notice): line = ScanLine(.rejected, title: device, detail: notice.text)
                 case .unknown: line = ScanLine(.unknown, title: text)
                 }
             } catch { line = ScanLine(.rejected, title: text, detail: Notice(error).text) }

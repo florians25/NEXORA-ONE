@@ -24,30 +24,30 @@ struct RepairsView: View {
     @State private var search = ""
 
     var body: some View {
-        RemoteView { try await model.api.repairBoard(mine: isMine) } content: { board, reload in
-            let columns = board.value.map { ($0.status, $0.items.filter(matches)) }.filter { !$0.1.isEmpty }
-            List {
-                Section { Picker(L("shop.filter"), selection: $isMine) { Text(L("shop.all")).tag(false); Text(L("shop.mine")).tag(true) }.pickerStyle(.segmented) }
-                if columns.isEmpty { ContentUnavailableView(L("shop.none"), systemImage: "stethoscope") }
-                ForEach(columns, id: \.0) { status, cards in Section("\(L("repair.status.\(status)")) (\(cards.count))") { ForEach(cards) { row($0) } } }
-            }
-            .searchable(text: $search, prompt: Text(L("shop.search")))
-            .onChange(of: isMine) { Task { await reload() } }
+        let board = model.workspace?.repairBoard(mine: isMine, search: search) ?? []
+        List {
+            Section { Picker(L("shop.filter"), selection: $isMine) { Text(L("shop.all")).tag(false); Text(L("shop.mine")).tag(true) }.pickerStyle(.segmented) }
+            if board.isEmpty { ContentUnavailableView(L("shop.none"), systemImage: "stethoscope") }
+            ForEach(board, id: \.status) { column in Section("\(L("repair.status.\(column.status)")) (\(column.repairs.count))") { ForEach(column.repairs) { row($0) } } }
+            if model.workspace?.snapshot.truncated.repairs == true { Section {} footer: { Text(L("shop.truncated")) } }
         }
+        .searchable(text: $search, prompt: Text(L("shop.search")))
+        .refreshable { await model.sync() }
+        .task { await model.sync() }
         .navigationTitle(L("shop.repairs"))
     }
-    private func matches(_ card: RepairBoard.Card) -> Bool { search.isEmpty || [card.number, card.device, card.partnerName, card.storagePlace].contains { $0.localizedStandardContains(search) } }
-    private func row(_ card: RepairBoard.Card) -> some View {
-        NavigationLink(value: Route.repair(card.id)) {
+    private func row(_ r: Repair) -> some View {
+        NavigationLink(value: Route.repair(r.id)) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(card.device).font(.headline)
-                Text("\(card.number) · \(card.partnerName)").font(.subheadline).foregroundStyle(Color.secondary)
+                Text(r.deviceName).font(.headline)
+                Text([r.number, r.partnerName].filter { !$0.isEmpty }.joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.secondary)
                 HStack(spacing: 12) {
-                    PriorityLabel(priority: card.priority)
-                    if !card.storagePlace.isEmpty { Label(card.storagePlace, systemImage: "archivebox").labelStyle(.compact).font(.caption).foregroundStyle(Color.secondary) }
+                    PriorityLabel(priority: r.priority)
+                    if !r.storagePlace.isEmpty { Label(r.storagePlace, systemImage: "archivebox").labelStyle(.compact).font(.caption).foregroundStyle(Color.secondary) }
                 }
-                if card.overdue { StatusLabel(L("repair.overdue"), symbol: "clock.badge.exclamationmark", color: Theme.bad) }
-                if card.partsMissing { StatusLabel(L("repair.partsMissing"), symbol: "shippingbox", color: Theme.wait) }
+                if model.workspace?.isOverdue(r) == true { StatusLabel(L("repair.overdue"), symbol: "clock.badge.exclamationmark", color: Theme.bad) }
+                if r.missesParts { StatusLabel(L("repair.partsMissing"), symbol: "shippingbox", color: Theme.wait) }
+                if model.workspace?.operations(for: r.id).isEmpty == false { PendingLabel() }
             }
             .accessibilityElement(children: .combine)
         }
@@ -66,11 +66,12 @@ struct RepairView: View {
     let id: ObjectID
 
     var body: some View {
-        RemoteView { try await model.api.repair(id) } content: { r, reload in
+        let real = model.workspace?.resolve(id) ?? id
+        LocalView(local: model.workspace?.repair(id)) { try await model.api.repair(real) } content: { r in
             let writes = model.workspace?.snapshot.may("repair.write") == true, open = writes && !r.isSettled
             List {
                 header(r)
-                if writes { steps(r, reload) }
+                if writes { steps(r) }
                 findings(r, open)
                 checks(r, open)
                 parts(r, open)
@@ -80,26 +81,22 @@ struct RepairView: View {
                 papers(r)
                 history(r)
             }
-            .navigationTitle(r.number)
+            .navigationTitle(r.number.isEmpty ? L("hit.repair") : r.number)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { if open { ToolbarItem(placement: .primaryAction) { Button(L("scan.action"), systemImage: "qrcode.viewfinder") { isScanning = true } } } }
-            .sheet(isPresented: $isScanning) { ScannerView { code in Task { await scanned(code, r, reload) } } }
+            .sheet(isPresented: $isScanning) { ScannerView { code in Task { await scanned(code, r) } } }
             .sheet(item: $sheet) { sheet in
                 switch sheet {
-                case .intake: RepairFieldsView(repair: r, group: .intake, reload: reload)
-                case .findings: RepairFieldsView(repair: r, group: .findings, reload: reload)
-                case .check: NewCheckView(repair: r, reload: reload)
-                case .record(let check): RecordCheckView(check: check, reload: reload)
-                case .labor: LaborView(repair: r, reload: reload)
-                case .part(let product): PlanPartView(repair: r, product: product, reload: reload)
-                case .issue(let part, let serial): IssuePartView(part: part, serial: serial, reload: reload)
-                case .handover: RepairHandoverView(repair: r, reload: reload)
-                case .status(let step): RepairStepView(repair: r, step: step, reload: reload)
-                case .photo: PhotoCaptureView(asksForVisibility: true) { title, jpeg, visible in
-                    let done = await model.attempt { try await model.api.upload(photo: jpeg, title: title, to: r, visible: visible) }
-                    await reload()
-                    return done
-                }
+                case .intake: RepairFieldsView(repair: r, group: .intake)
+                case .findings: RepairFieldsView(repair: r, group: .findings)
+                case .check: NewCheckView(repair: r)
+                case .record(let check): RecordCheckView(repair: r, check: check)
+                case .labor: LaborView(repair: r)
+                case .part(let product): PlanPartView(repair: r, product: product)
+                case .issue(let part, let serial): IssuePartView(repair: r, part: part, serial: serial)
+                case .handover: RepairHandoverView(repair: r)
+                case .status(let step): RepairStepView(repair: r, step: step)
+                case .photo: PhotoCaptureView(asksForVisibility: true) { title, jpeg, visible in await model.addPhoto(of: r, title: title, jpeg: jpeg, visible: visible) }
                 }
             }
         }
@@ -115,6 +112,7 @@ struct RepairView: View {
                 Text(r.symptom).font(.subheadline).textSelection(.enabled)
                 ProgressView(value: Double(r.progress), total: 100).accessibilityLabel(L("repair.progress"))
             }
+            if let waiting = model.workspace?.operations(for: r.id).count, waiting > 0 { Label(L("order.pending", waiting), systemImage: "arrow.triangle.2.circlepath").font(.subheadline).foregroundStyle(Theme.wait) }
             if !r.storagePlace.isEmpty { LabeledContent(L("repair.storagePlace"), value: r.storagePlace) }
             if let day = r.promisedOn { LabeledContent(L("repair.promisedOn"), value: Format.day(iso: day)) }
             if let number = r.taskNumber { LabeledContent(L("ticket.title"), value: number) }
@@ -126,18 +124,18 @@ struct RepairView: View {
         }
     }
 
-    @ViewBuilder private func steps(_ r: Repair, _ reload: @escaping @MainActor () async -> Void) -> some View {
+    @ViewBuilder private func steps(_ r: Repair) -> some View {
         if !r.transitions.isEmpty {
             Section(L("repair.next")) {
                 if let step = r.nextStep {
-                    Button { go(r, step, reload) } label: { Text(L("repair.step.\(step.to)")).frame(maxWidth: .infinity) }.prominent().controlSize(.large).disabled(!step.issues.isEmpty || isWorking)
+                    Button { go(r, step) } label: { Text(L("repair.step.\(step.to)")).frame(maxWidth: .infinity) }.prominent().controlSize(.large).disabled(!step.issues.isEmpty || isWorking)
                     ForEach(step.issues, id: \.self) { issue in
                         if let target = target(of: issue, r) { Button(L("repair.missing", L("repair.issue.\(issue)")), systemImage: "exclamationmark.circle") { sheet = target } }
                         else { Label(L("repair.missing", L("repair.issue.\(issue)")), systemImage: "exclamationmark.circle").foregroundStyle(Color.secondary) }
                     }
                 }
                 if !r.otherSteps.isEmpty {
-                    Menu(L("repair.otherStep")) { ForEach(r.otherSteps) { step in Button(L(r.needsOutcome(step.to) ? "repair.withoutRepair" : "repair.step.\(step.to)")) { go(r, step, reload) } } }.disabled(isWorking)
+                    Menu(L("repair.otherStep")) { ForEach(r.otherSteps) { step in Button(L(r.needsOutcome(step.to) ? "repair.withoutRepair" : "repair.step.\(step.to)")) { go(r, step) } } }.disabled(isWorking)
                 }
             }
         }
@@ -154,13 +152,12 @@ struct RepairView: View {
         default: nil
         }
     }
-    private func go(_ r: Repair, _ step: Repair.Step, _ reload: @escaping @MainActor () async -> Void) {
+    private func go(_ r: Repair, _ step: Repair.Step) {
         if step.to == "handed_over" { sheet = .handover; return }
         if r.needsNote(step.to) || r.needsOutcome(step.to) { sheet = .status(step); return }
         isWorking = true
         Task {
-            _ = await model.attempt { try await model.api.setStatus(of: r, to: step.to) }
-            await reload()
+            await model.submit { w, now in try w.setStatus(r, to: step.to, at: now) }
             isWorking = false
         }
     }
@@ -225,6 +222,7 @@ struct RepairView: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+            ForEach((model.workspace?.operations(for: r.id) ?? []).filter(\.isPhoto)) { _ in PendingLabel() }
             if open { Button(L("photo.add"), systemImage: "camera") { sheet = .photo } }
         }
     }
@@ -242,11 +240,11 @@ struct RepairView: View {
         }
     }
 
-    private func papers(_ r: Repair) -> some View {
-        Section(L("repair.papers")) {
+    @ViewBuilder private func papers(_ r: Repair) -> some View {
+        if !Reference.isPending(r.id) { Section(L("repair.papers")) {
             NavigationLink { DocumentView(title: L("repair.intakePaper")) { try await model.api.repairPaper(r.id, "intake") } } label: { Label(L("repair.intakePaper"), systemImage: "doc.text") }
             NavigationLink { DocumentView(title: L("repair.reportPaper")) { try await model.api.repairPaper(r.id, "report") } } label: { Label(L("repair.reportPaper"), systemImage: "doc.text") }
-        }
+        } }
     }
 
     private func history(_ r: Repair) -> some View {
@@ -264,20 +262,21 @@ struct RepairView: View {
     }
 
     /// In der offenen Akte: ein Teil wird entnommen oder geplant, ein Lagerort wird zum Lagerplatz.
-    private func scanned(_ code: ScannedCode, _ r: Repair, _ reload: @escaping @MainActor () async -> Void) async {
-        var next: Sheet?
-        let done = await model.attempt {
-            if let hit = try await model.api.material(code) {
-                if let part = r.parts.first(where: { $0.productId == hit.product.id && $0.open > 0 }) { next = .issue(part, hit.serial ?? "") }
-                else { next = .part(Product(hit.product)) }
-            } else if case .number(let text) = code, let place = try await model.api.find(code: text).first(where: { $0.type == .location }) {
-                var form = RepairForm(r)
-                form.storagePlace = place.number
-                try await model.api.updateRepair(r, form)
-                await reload()
-            } else { model.notice = .key("repair.scanUnknown") }
-        }
-        if done { sheet = next }
+    private func scanned(_ code: ScannedCode, _ r: Repair) async {
+        var place = model.workspace?.stockLocation(code)?.code, hit: MaterialHit?
+        guard await model.attempt({
+            guard place == nil else { return }
+            hit = try await model.material(code)
+            if hit == nil, case .number(let text) = code { place = try await model.api.find(code: text).first { $0.type == .location }?.number }
+        }) else { return }
+        if let place {
+            var form = RepairForm(r)
+            form.storagePlace = place
+            let new = form
+            await model.submit { w, now in try w.update(r, new, at: now) }
+        } else if let hit {
+            if let part = r.parts.first(where: { $0.productId == hit.product.id && $0.open > 0 }) { sheet = .issue(part, hit.serial ?? "") } else { sheet = .part(Product(hit.product)) }
+        } else { model.notice = .key("repair.scanUnknown") }
     }
 }
 
@@ -352,10 +351,9 @@ private struct RepairFieldsView: View {
     @State private var original: Repair
     @State private var form: RepairForm
     private let group: Group
-    private let reload: @MainActor () async -> Void
 
-    init(repair: Repair, group: Group, reload: @escaping @MainActor () async -> Void) {
-        (self.group, self.reload) = (group, reload)
+    init(repair: Repair, group: Group) {
+        self.group = group
         _original = State(initialValue: repair)
         _form = State(initialValue: RepairForm(repair))
     }
@@ -372,11 +370,12 @@ private struct RepairFieldsView: View {
                 Section { Field(L("field.InternalNote"), text: $form.internalNote, axis: .vertical).lineLimit(2...8) }
             }
         }
-        .sheetActions(L(group == .intake ? "repair.intake" : "repair.findings")) {
-            let done = await model.attempt { try await model.api.updateRepair(original, form) }
-            await reload()
-            if done { dismiss() }
-        }
+        .sheetActions(L(group == .intake ? "repair.intake" : "repair.findings")) { await save() }
+    }
+    private func save() async {
+        let (original, form) = (original, form)
+        do { if try form.changes(from: RepairForm(original)).isEmpty { dismiss(); return } } catch { model.notice = Notice(error); return }
+        if await model.submit({ w, now in try w.update(original, form, at: now) }) != nil { dismiss() }
     }
 }
 
@@ -423,13 +422,16 @@ struct RepairIntakeView: View {
             (form.deviceName, form.serialNumber) = (chosen.name, chosen.serialNumber)
         }
         .sheetActions(L("shop.takeInTitle"), confirm: L("repair.takeIn"), isValid: (partner != nil || device != nil) && !form.deviceName.trimmingCharacters(in: .whitespaces).isEmpty && (!receives || form.missingForReceipt.isEmpty)) {
-            guard let partner = device?.record.partnerId ?? partner?.id else { return }
-            var made: ObjectID?
-            let ci = device?.id ?? (asset.isEmpty ? nil : asset)
-            if await model.attempt({ made = try await model.api.createRepair(partner: partner, asset: ci, ticket: ticket?.id, assignee: model.workspace?.snapshot.user.id, form: form, receive: receives) }), let made {
-                dismiss()
-                onDone(made)
-            }
+            await save()
+        }
+    }
+    private func save() async {
+        guard let owner = device?.record.partnerId ?? partner?.id else { return }
+        let ci = device?.id ?? (asset.isEmpty ? nil : asset), name = device?.master.partner?.name ?? partner?.name ?? ""
+        let (ticket, form, receives) = (ticket?.id, form, receives)
+        if let made = await model.submit({ w, now in try w.newRepair(partner: owner, partnerName: name, asset: ci, ticket: ticket, form: form, receive: receives, at: now) }) {
+            dismiss()
+            onDone(model.workspace?.resolve(made.createdID) ?? made.createdID)
         }
     }
     private func prepare() {
@@ -449,7 +451,6 @@ private struct RepairStepView: View {
     @State private var outcome = "no_fault"
     let repair: Repair
     let step: Repair.Step
-    let reload: @MainActor () async -> Void
 
     var body: some View {
         Form {
@@ -459,9 +460,8 @@ private struct RepairStepView: View {
             Section { Field(L("ticket.note"), text: $note, axis: .vertical).lineLimit(2...8) }
         }
         .sheetActions(L(repair.needsOutcome(step.to) ? "repair.withoutRepair" : "repair.step.\(step.to)"), isValid: !note.trimmingCharacters(in: .whitespaces).isEmpty) {
-            let done = await model.attempt { try await model.api.setStatus(of: repair, to: step.to, outcome: repair.needsOutcome(step.to) ? outcome : nil, note: note) }
-            await reload()
-            if done { dismiss() }
+            let (r, to, result, note) = (repair, step.to, repair.needsOutcome(step.to) ? outcome : nil, note)
+            if await model.submit({ w, now in try w.setStatus(r, to: to, outcome: result, note: note, at: now) }) != nil { dismiss() }
         }
     }
 }
@@ -476,10 +476,9 @@ private struct NewCheckView: View {
     @State private var low = ""
     @State private var high = ""
     private let repair: Repair
-    private let reload: @MainActor () async -> Void
 
-    init(repair: Repair, reload: @escaping @MainActor () async -> Void) {
-        (self.repair, self.reload) = (repair, reload)
+    init(repair: Repair) {
+        self.repair = repair
         _phase = State(initialValue: repair.status == "quality" ? "quality" : "diagnosis")
     }
     var body: some View {
@@ -498,9 +497,8 @@ private struct NewCheckView: View {
             } footer: { Text(L("check.measuredHint")) }
         }
         .sheetActions(L("repair.addCheck"), isValid: !title.trimmingCharacters(in: .whitespaces).isEmpty) {
-            let done = await model.attempt { try await model.api.addCheck(to: repair, title: title, phase: phase, unit: isMeasured ? unit : "", min: isMeasured ? low : "", max: isMeasured ? high : "") }
-            await reload()
-            if done { dismiss() }
+            let (r, title, phase) = (repair, title, phase), (unit, low, high) = isMeasured ? (unit, low, high) : ("", "", "")
+            if await model.submit({ w, now in try w.addCheck(to: r, title: title, phase: phase, unit: unit, min: low, max: high, at: now) }) != nil { dismiss() }
         }
     }
 }
@@ -511,11 +509,11 @@ private struct RecordCheckView: View {
     @State private var result: String
     @State private var measured: String
     @State private var note: String
+    private let repair: Repair
     private let check: Repair.Check
-    private let reload: @MainActor () async -> Void
 
-    init(check: Repair.Check, reload: @escaping @MainActor () async -> Void) {
-        (self.check, self.reload) = (check, reload)
+    init(repair: Repair, check: Repair.Check) {
+        (self.repair, self.check) = (repair, check)
         _result = State(initialValue: check.result == "open" ? "passed" : check.result)
         _measured = State(initialValue: check.measured ?? "")
         _note = State(initialValue: check.note)
@@ -535,9 +533,8 @@ private struct RecordCheckView: View {
             Section { Field(L("report.note"), text: $note, axis: .vertical).lineLimit(1...5) }
         }
         .sheetActions(L("repair.check")) {
-            let done = await model.attempt { try await model.api.record(check, result: hasLimits && !measured.isEmpty ? nil : result, measured: measured, note: note) }
-            await reload()
-            if done { dismiss() }
+            let (r, check, chosen) = (repair, check, hasLimits && !measured.isEmpty ? nil : result), (measured, note) = (measured, note)
+            if await model.submit({ w, now in try w.record(check, in: r, result: chosen, measured: measured, note: note, at: now) }) != nil { dismiss() }
         }
     }
 }
@@ -549,10 +546,9 @@ private struct LaborView: View {
     @State private var minutes = 15
     @State private var text = ""
     private let repair: Repair
-    private let reload: @MainActor () async -> Void
 
-    init(repair: Repair, reload: @escaping @MainActor () async -> Void) {
-        (self.repair, self.reload) = (repair, reload)
+    init(repair: Repair) {
+        self.repair = repair
         _kind = State(initialValue: repair.laborKind)
     }
     var body: some View {
@@ -562,9 +558,8 @@ private struct LaborView: View {
             Field(L("capture.description"), text: $text, axis: .vertical).lineLimit(1...6)
         }
         .sheetActions(L("repair.addLabor")) {
-            let done = await model.attempt { try await model.api.addLabor(to: repair.id, kind: kind, minutes: minutes, description: text) }
-            await reload()
-            if done { dismiss() }
+            let (r, kind, minutes, text) = (repair, kind, minutes, text)
+            if await model.submit({ w, now in try w.addLabor(to: r, kind: kind, minutes: minutes, description: text, at: now) }) != nil { dismiss() }
         }
     }
 }
@@ -579,25 +574,26 @@ struct ProductPicker: View {
     let onPick: @MainActor (Product) -> Void
 
     var body: some View {
+        let known = model.workspace?.products(matching: search) ?? [], others = found.filter { hit in !known.contains { $0.id == hit.id } }
         Section {
             Button(L("scan.action"), systemImage: "qrcode.viewfinder") { isScanning = true }
                 .sheet(isPresented: $isScanning) { ScannerView { code in Task { await scanned(code) } } }
             TextField(L("material.search"), text: $search).submitLabel(.search).onSubmit(find)
             if isSearching { ProgressView().accessibilityLabel(L("state.loading")) }
-            ForEach(found) { p in Button { onPick(p) } label: { VStack(alignment: .leading) { Text(p.name); Text(p.number).font(.caption).foregroundStyle(Color.secondary) } } }
-        } header: { Text(L("material.search")) } footer: { Text(L("state.needsConnection")) }
+            ForEach(known + others) { p in Button { onPick(p) } label: { VStack(alignment: .leading) { Text(p.name); Text(p.number).font(.caption).foregroundStyle(Color.secondary) } } }
+        } header: { Text(L("material.search")) } footer: { Text(L("material.searchHint")) }
     }
     private func find() {
         guard search.count >= 2 else { return }
         isSearching = true
         Task {
-            _ = await model.attempt { found = try await model.api.searchProducts(search) }
+            do { found = try await model.api.searchProducts(search) } catch { if model.workspace?.products(matching: search).isEmpty != false { model.notice = Notice(error) } }
             isSearching = false
         }
     }
     private func scanned(_ code: ScannedCode) async {
         _ = await model.attempt {
-            guard let hit = try await model.api.material(code) else { throw InputError.notFound }
+            guard let hit = try await model.material(code) else { throw InputError.notFound }
             onPick(Product(hit.product))
         }
     }
@@ -609,10 +605,9 @@ private struct PlanPartView: View {
     @State private var product: Product?
     @State private var quantity = "1"
     private let repair: Repair
-    private let reload: @MainActor () async -> Void
 
-    init(repair: Repair, product: Product?, reload: @escaping @MainActor () async -> Void) {
-        (self.repair, self.reload) = (repair, reload)
+    init(repair: Repair, product: Product?) {
+        self.repair = repair
         _product = State(initialValue: product)
     }
     var body: some View {
@@ -627,9 +622,8 @@ private struct PlanPartView: View {
         }
         .sheetActions(L("repair.addPart"), isValid: product != nil) {
             guard let product else { return }
-            let done = await model.attempt { try await model.api.planPart(for: repair.id, product: product.id, quantity: quantity) }
-            await reload()
-            if done { dismiss() }
+            let (r, quantity) = (repair, quantity)
+            if await model.submit({ w, now in try w.plan(product, quantity: quantity, for: r, at: now) }) != nil { dismiss() }
         }
     }
 }
@@ -642,13 +636,11 @@ private struct IssuePartView: View {
     @State private var quantity: String
     @State private var serial: String
     @State private var isScanning = false
-    /// Bleibt bei einem zweiten Versuch gleich; der Server bucht dann nur einmal.
-    @State private var operation = UUID()
+    private let repair: Repair
     private let part: Repair.Part
-    private let reload: @MainActor () async -> Void
 
-    init(part: Repair.Part, serial: String, reload: @escaping @MainActor () async -> Void) {
-        (self.part, self.reload) = (part, reload)
+    init(repair: Repair, part: Repair.Part, serial: String) {
+        (self.repair, self.part) = (repair, part)
         _serial = State(initialValue: serial)
         _quantity = State(initialValue: part.tracking == .serial ? "1" : "\(part.open)")
     }
@@ -674,20 +666,17 @@ private struct IssuePartView: View {
             } else { HStack { Text("\(L("material.quantity")) (\(part.unit))"); TextField(L("material.quantity"), text: $quantity).keyboardType(.decimalPad).multilineTextAlignment(.trailing) } }
         }
         .task {
-            _ = await model.attempt { sources = try await model.api.sources(of: part.id) }
+            if repair.sources != nil { sources = model.workspace?.sources(of: part, in: repair) ?? [] } else { _ = await model.attempt { sources = try await model.api.sources(of: part) } }
             source = sources?.first { !serial.isEmpty && $0.serial == serial } ?? sources?.first
             if serial.isEmpty { serial = source?.serial ?? "" }
         }
         .onChange(of: source) { _, new in if let number = new?.serial { serial = number } }
-        .sheet(isPresented: $isScanning) { ScannerView { code in Task { _ = await model.attempt { serial = try await model.api.material(code)?.serial ?? serial } } } }
+        .sheet(isPresented: $isScanning) { ScannerView { code in Task { _ = await model.attempt { serial = try await model.material(code)?.serial ?? serial } } } }
         .sheetActions(L("repair.issuePart"), isValid: source != nil && (part.tracking != .serial || !serial.isEmpty)) {
             guard let source else { return }
-            let done = await model.attempt { try await model.api.issue(part, operation: operation, quantity: quantity, location: source.locationId, serials: part.tracking == .serial ? [serial] : [], batch: source.batch) }
-            await reload()
-            if done { dismiss() }
+            let (r, part, quantity, serial) = (repair, part, quantity, serial)
+            if await model.submit({ w, now in try w.issue(part, in: r, from: source, quantity: quantity, serial: serial, at: now) }) != nil { dismiss() }
         }
-        // Andere Angaben sind ein anderer Vorgang
-        .onChange(of: [quantity, serial, source?.id ?? ""]) { operation = UUID() }
     }
 }
 
@@ -701,10 +690,9 @@ private struct RepairHandoverView: View {
     @State private var note = ""
     @State private var signature = Signature()
     private let repair: Repair
-    private let reload: @MainActor () async -> Void
 
-    init(repair: Repair, reload: @escaping @MainActor () async -> Void) {
-        (self.repair, self.reload) = (repair, reload)
+    init(repair: Repair) {
+        self.repair = repair
         _accessories = State(initialValue: repair.accessories)
     }
     var body: some View {
@@ -719,9 +707,8 @@ private struct RepairHandoverView: View {
             Section { Field(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
         }
         .sheetActions(L("handover.title"), confirm: L("handover.confirm"), isValid: !name.trimmingCharacters(in: .whitespaces).isEmpty && (!["pickup", "delivery"].contains(way) || signature.isSet || !note.trimmingCharacters(in: .whitespaces).isEmpty)) {
-            let done = await model.attempt { try await model.api.handOver(repair, way: way, name: name, accessories: accessories, tracking: way == "shipping" ? tracking : "", note: note, signature: signature.png, at: Date()) }
-            await reload()
-            if done { dismiss() }
+            let (r, way, name, accessories) = (repair, way, name, accessories), (note, png) = (note, signature.png), number = way == "shipping" ? tracking : ""
+            if await model.submit({ w, now in try w.handOver(r, way: way, name: name, accessories: accessories, tracking: number, note: note, signature: png, at: now) }) != nil { dismiss() }
         }
     }
 }

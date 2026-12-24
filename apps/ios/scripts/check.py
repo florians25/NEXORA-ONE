@@ -75,7 +75,7 @@ def catalog(name):
 texts, info_texts = catalog("Localizable.xcstrings"), catalog("InfoPlist.xcstrings")
 check({k for k in info if k.endswith("UsageDescription")} <= info_texts.keys(), "Begründungen nicht übersetzt")
 swift = {p.name: p.read_text() for p in (ROOT / "Core/Sources/NexoraCore").glob("*.swift")}
-wanted = set(re.findall(r'"((?:error|signOut)\.\w+)"', swift["AppModel.swift"])) | set(re.findall(r'\.key\("([\w.]+)"\)', code))
+wanted = set(re.findall(r'"((?:error|signOut|sync)\.\w+)"', swift["AppModel.swift"])) | set(re.findall(r'\.key\("([\w.]+)"\)', code))
 # L("…") sowie die Auswahl zwischen festen Schlüsseln in einem Aufruf
 for call in re.findall(r"\bL\(((?:[^()]|\([^()]*\))*)\)", code):
     wanted |= {s for s in re.findall(r'"([a-z]\w*(?:\.\w+)+)"', call)}
@@ -91,7 +91,7 @@ for prefix, pattern in families.items():
     wanted |= {prefix + (raw or name) for name, raw in re.findall(r'`?(\w+)`?(?: = "(\w+)")?(?:,|$)', names)}
 wanted |= {"op." + raw for raw in re.findall(r'"([a-z]+\.[a-z]+)"', re.search(r"enum Action: String, Codable, Sendable \{\n(.*?)\n    \}", swift["Operation.swift"], re.S)[1])}
 wanted |= {f"ticket.{kind}.{s}" for kind in ("status", "action") for s in "new approval in_progress waiting resolved closed rejected cancelled".split()}
-wanted |= {f"priority.{n}" for n in range(1, 5)} | {f"capture.{k}" for k in "ticket order partner asset".split()} | {f"field.{f}" for f in "State Result Status WorkSummary InternalNote".split()}
+wanted |= {f"priority.{n}" for n in range(1, 5)} | {f"capture.{k}" for k in "ticket order partner asset".split()} | {f"field.{f}" for f in ("State Result Status WorkSummary InternalNote status measured result note deviceName " + " ".join(re.findall(r'\("(\w+)", \\\.\w+\)', swift["WorkspaceShop.swift"])) + " backupDuty accessDuty priority budgetLimit").split()}
 wanted |= {f"wait.{w}" for w in "customer supplier appointment".split()} | {f"asset.type.{a}" for a in "workstation server network printer mobile other".split()} | {f"order.type.{o}" for o in "onsite remote installation maintenance project".split()}
 wanted |= {"material.kind.return", "material.kind.loss"}
 # Werkstatt, Inventur und Lager: Werte kommen vom Server, deshalb hier je Liste vollständig

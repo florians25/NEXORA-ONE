@@ -183,6 +183,7 @@ describe("Außeneinsatz von Anfang bis Unterschrift", () => {
 
 describe("Arbeitsstand", () => {
   test("enthält nur eigenes, antwortet unverändert mit 304 und nennt keine Kosten", async () => {
+    expect((await nord.call("POST", `${O}/BusinessPartners`, { Name: "Ohne Vorgang GmbH", IsCustomer: true, Phone: "030 555", Email: "ohne@example.com" })).status).toBe(201);
     const phone = await device(tech), first = await phone.call("GET", `${M}/snapshot`);
     expect(first.status).toBe(200);
     expect(first.body).toMatchObject({ timeZone: "Europe/Berlin", timer: null, truncated: { orders: false, tickets: false }, user: { name: "Alex Brandt" } });
@@ -193,6 +194,9 @@ describe("Arbeitsstand", () => {
     const foreign = first.body.appointments.filter((a: any) => !a.technicians.includes("Alex Brandt"));
     expect(foreign).toEqual([]);
     for (const o of first.body.orders) expect(first.body.partners.some((p: any) => p.id === o.partnerId)).toBe(true);
+    // Für die Annahme ohne Verbindung genügen Name und Nummer; Kontaktdaten nur zu laufenden Vorgängen
+    const running = new Set([...first.body.orders, ...first.body.tickets, ...first.body.repairs].map((r: any) => r.partnerId)), others = first.body.partners.filter((p: any) => !running.has(p.id));
+    expect(others).toContainEqual(expect.objectContaining({ name: "Ohne Vorgang GmbH", phone: "", email: "", blocked: false }));
     await newOrder(phone);
     expect(JSON.stringify((await sued.get(`${M}/snapshot`)).body)).not.toContain("Lindental");
   });
@@ -275,5 +279,107 @@ describe("Mitteilungen (gegen einen eigenen HTTP/2-Server, nicht mit Apple)", ()
 
   test("Nutzlast nennt nur die Art des Ereignisses", () => {
     expect(pushPayload("new_device", null, 3)).toEqual({ aps: { alert: { "loc-key": "push.general" }, sound: "default", badge: 3, "thread-id": "general" }, nexora: { event: "general" } });
+  });
+});
+
+describe("Werkstatt und Lager ohne Verbindung", () => {
+  const intake = { symptom: "startet nicht", condition: "Kratzer am Deckel", accessories: "Netzteil", serialNumber: "WS-1", backupDuty: "customer", accessDuty: "not_needed", budgetLimit: "300.00" };
+  const takeIn = async (d: Device, data: object = {}) => (await op(d, "repair.create", { partnerId: bakery, deviceName: "Kasse Theke", receive: true, ...intake, ...data })).body as { id: string; etag: string; number: string };
+  const mine = async (d: Device, id: string) => (await d.call("GET", `${M}/snapshot`)).body.repairs.find((r: any) => r.id === id);
+
+  test("Reparatur von der Annahme bis zur Unterschrift; jeder Schritt wirkt einmal, der Arbeitsstand nennt die nächsten Schritte", async () => {
+    const phone = await device(tech);
+    const twice = async (action: string, data: object, more: object = {}) => {
+      const body = { id: randomUUID(), action, data, ...more }, a = await phone.call("POST", `${M}/operations`, body), b = await phone.call("POST", `${M}/operations`, body);
+      expect([action, a.status, a.body.error?.code]).toEqual([action, 200, undefined]);
+      expect(b.body).toEqual({ ...a.body, replayed: true });
+      return a.body as { id: string; etag: string; number: string };
+    };
+    const repair = await twice("repair.create", { partnerId: bakery, deviceName: "Kasse Theke", receive: true, ...intake });
+    expect(repair.number).toMatch(/^RA-/);
+    let etag = (await twice("repair.status", { status: "diagnosis" }, { target: repair.id, ifMatch: repair.etag })).etag;
+    expect((await mine(phone, repair.id)).transitions.find((t: any) => t.to === "in_repair").issues).toEqual(["diagnosis"]);
+    etag = (await twice("repair.update", { diagnosis: "Netzteil defekt", workSummary: "Netzteil getauscht" }, { target: repair.id, ifMatch: etag })).etag;
+    await twice("repair.labor", { kind: "diagnosis", minutes: 20, description: "Fehlersuche" }, { target: repair.id });
+
+    // Teil planen und entnehmen; die Entnahme trägt ihre eigene Vorgangs-UUID
+    const catalog = (await phone.call("GET", `${M}/stock`)).body, usable = (b: any) => b.state === "available" && !b.ownerId && !b.batch;
+    const product = catalog.products.find((p: any) => p.tracking === "none" && p.balances.some(usable)), place = product.balances.find(usable);
+    const part = await twice("repair.part", { productId: product.id, quantity: "1" }, { target: repair.id });
+    const now = await mine(phone, repair.id);
+    expect(now).toMatchObject({ diagnosis: "Netzteil defekt", parts: [{ id: part.id, issued: "0.000" }], labor: [{ minutes: 20 }], sources: [{ productId: product.id, reserved: true }] });
+    // Zwischenzeitlich gebuchte Zeiten ändern die Fassung: ohne den aktuellen Stand keine Änderung
+    expect((await op(phone, "repair.status", { status: "in_repair" }, { target: repair.id, ifMatch: etag })).body.error.code).toBe("CONFLICT_VERSION");
+    await twice("repair.status", { status: "in_repair" }, { target: repair.id, ifMatch: `W/"${now.version}"` });
+    const issue = { operationId: randomUUID(), quantity: "1", locationId: now.sources[0].locationId ?? place.locationId };
+    for (let i = 0; i < 2; i++) expect((await phone.call("POST", `${R}/repair-parts/${part.id}/issue`, issue)).status).toBe(201);
+    expect((await mine(phone, repair.id)).parts[0].issued).toBe("1.000");
+
+    const check = await twice("repair.checks", { items: [{ title: "Spannung", phase: "quality", unit: "V", minValue: "11.5", maxValue: "12.5" }] }, { target: repair.id });
+    expect((await phone.call("GET", `${R}/repair-checks/${check.id}`)).body).toMatchObject({ id: check.id, result: "open", measured: null });
+    await twice("repair.status", { status: "quality" }, { target: repair.id, ifMatch: `W/"${(await mine(phone, repair.id)).version}"` });
+    await twice("repair.check", { measured: "12.1", note: "" }, { target: check.id, ifMatch: check.etag });
+    expect((await mine(phone, repair.id)).checks).toMatchObject([{ result: "passed" }]);
+    const photo = randomUUID(), send = () => phone.call("POST", `${M}/photos?${new URLSearchParams({ operationId: photo, object: "repair", id: repair.id, fileName: "Netzteil.jpg", phase: "work", visibility: "public" })}`, JPEG, { "content-type": "application/octet-stream" });
+    expect([(await send()).status, (await send()).status]).toEqual([201, 200]);
+    expect((await mine(phone, repair.id)).files).toMatchObject([{ customerVisible: true, phase: "work" }]);
+
+    etag = (await twice("repair.status", { status: "ready" }, { target: repair.id, ifMatch: `W/"${(await mine(phone, repair.id)).version}"` })).etag;
+    await twice("repair.handover", { way: "pickup", name: "Mara Lindental", handedOverAt: ago(5), signature: PNG.toString("base64") }, { target: repair.id, ifMatch: etag });
+    expect((await phone.call("GET", `${R}/repairs/${repair.id}`)).body).toMatchObject({ status: "handed_over", handover: { name: "Mara Lindental", signed: true } });
+    expect(await mine(phone, repair.id)).toBeUndefined();
+    expect(await count("repair_labor WHERE order_id = $1", repair.id)).toBe(1);
+  });
+
+  test("Rechte, Kennwörter im Text, fremde Mandanten und überholte Stände", async () => {
+    const phone = await device(tech), repair = await takeIn(phone);
+    expect((await op(phone, "repair.update", { diagnosis: "Passwort: geheim123" }, { target: repair.id, ifMatch: repair.etag })).body.error).toMatchObject({ code: "VALIDATION", details: [{ code: "SECRET_IN_TEXT" }] });
+    expect((await op(phone, "repair.update", { diagnosis: "x" }, { target: repair.id })).status).toBe(428);
+    expect((await op(phone, "repair.update", { erfunden: "x" }, { target: repair.id, ifMatch: repair.etag })).status).toBe(400);
+    expect((await op(books, "repair.update", { diagnosis: "x" }, { target: repair.id, ifMatch: repair.etag })).status).toBe(403);
+    expect((await op(sued, "repair.update", { diagnosis: "x" }, { target: repair.id, ifMatch: repair.etag })).status).toBe(404);
+    expect((await op(sued, "repair.labor", { minutes: 5 }, { target: repair.id })).status).toBe(404);
+    expect((await sued.call("GET", `${M}/snapshot`)).body.repairs.map((r: any) => r.id)).not.toContain(repair.id);
+    expect((await mara.get(`${M}/stock`)).status).toBe(403);
+    // Übergabe eines Geräts, das nicht abholbereit ist, bleibt ohne Wirkung
+    expect((await op(phone, "repair.handover", { way: "pickup", name: "x", handedOverAt: ago(1), note: "ohne" }, { target: repair.id, ifMatch: repair.etag })).body.error.code).toBe("TRANSITION_INVALID");
+    expect(await count("mobile_operation WHERE action = 'repair.handover' AND result->>'id' = $1", repair.id)).toBe(0);
+  });
+
+  test("Auf dem Gerät liegen weder Preise noch Kosten", async () => {
+    const phone = await device(tech), repair = await takeIn(phone), text = JSON.stringify([await mine(phone, repair.id), (await phone.call("GET", `${M}/stock`)).body]);
+    expect(text).not.toMatch(/unitPrice|unitCost|costAmount|"costs"|hourlyRate|salesPrice/);
+    const first = await phone.call("GET", `${M}/stock`);
+    expect((await phone.call("GET", `${M}/stock`, undefined, { "if-none-match": String(first.headers.etag) })).status).toBe(304);
+  });
+
+  test("Lagerzählung: Scans addieren sich genau einmal, gesetzte Mengen überschreiben nichts Ungesehenes", async () => {
+    const [phone, other] = await Promise.all([device(tech), device(nord)]), catalog = (await phone.call("GET", `${M}/stock`)).body;
+    const place = (p: any) => p.balances.find((b: any) => b.state === "available" && !b.ownerId && !b.batch && b.kind !== "transit");
+    const known = catalog.products.find((p: any) => p.tracking === "none" && place(p)), location = place(known).locationId as string;
+    const counting = (await phone.call("POST", `${R}/stock/counts`, { locationId: location, blind: true })).body.id as string;
+    const list = async () => (await phone.call("GET", `${R}/stock/counts/${counting}`)).body.items as any[];
+    const item = (await list()).find((i) => i.productId === known.id && i.state === "available");
+
+    const scan = { id: randomUUID(), action: "count.scan", target: counting, data: { itemId: item.id, productId: known.id } };
+    expect((await Promise.all([phone, phone].map((d) => d.call("POST", `${M}/operations`, scan)))).map((r) => r.status)).toEqual([200, 200]);
+    await op(other, "count.scan", { itemId: item.id, productId: known.id }, { target: counting });
+    expect((await list()).find((i) => i.id === item.id).counted).toBe("2.000");
+    expect((await op(phone, "count.set", { itemId: item.id, quantity: "7", seen: null }, { target: counting })).body.error.code).toBe("CONFLICT_VERSION");
+    expect((await op(phone, "count.set", { itemId: item.id, quantity: "7", seen: "2", reason: "Regal hinten" }, { target: counting })).status).toBe(200);
+
+    // Zwei Personen finden denselben unerwarteten Artikel
+    const extra = catalog.products.find((p: any) => p.tracking === "none" && !p.balances.some((b: any) => b.locationId === location));
+    for (const d of [phone, other]) expect((await op(d, "count.scan", { productId: extra.id }, { target: counting })).status).toBe(200);
+    expect((await list()).filter((i) => i.productId === extra.id)).toMatchObject([{ counted: "2.000", expected: "0.000" }]);
+    // Ein Exemplar zählt nie doppelt
+    const single = (await list()).find((i) => i.tracking === "serial" && i.state === "available");
+    if (single) for (let i = 0; i < 2; i++) await op(phone, "count.scan", { itemId: single.id, productId: single.productId, serial: single.serial }, { target: counting });
+    if (single) expect((await list()).find((i) => i.id === single.id).counted).toBe("1.000");
+
+    expect((await op(sued, "count.scan", { productId: known.id }, { target: counting })).status).toBe(404);
+    expect((await op(books, "count.scan", { productId: known.id }, { target: counting })).status).toBe(403);
+    await phone.call("POST", `${R}/stock/counts/${counting}/cancel`, undefined, { "if-match": `W/"${(await phone.call("GET", `${R}/stock/counts/${counting}`)).body.version}"` });
+    expect((await op(phone, "count.scan", { productId: known.id }, { target: counting })).body.error.code).toBe("DOCUMENT_FINAL");
   });
 });

@@ -5,13 +5,13 @@ import Testing
 private let id = "00000000-0000-4000-8000-0000000000a1", device = "00000000-0000-4000-8000-0000000000a2", partner = Fixture.partner
 
 private func repair(status: String, transitions: JSONValue) throws -> Repair { try Wire.decoder().decode(Repair.self, from: Wire.encoder().encode(repairJSON(status: status, transitions: transitions))) }
-private func repairJSON(status: String, transitions: JSONValue, version: Int = 4, diagnosis: String = "", place: String = "") -> JSONValue {
+func repairJSON(status: String, transitions: JSONValue = [], version: Int = 4, diagnosis: String = "", place: String = "", parts: JSONValue = [], sources: JSONValue = [], assignee: JSONValue = nil, budget: String = "150.00") -> JSONValue {
     [
-        "id": .string(id), "version": .int(version), "number": "REP-1", "status": .string(status), "outcome": nil, "progress": 40, "partnerId": .string(partner), "partnerName": "Kanzlei", "siteName": nil, "contactName": nil, "assigneeName": nil, "taskNumber": nil, "ciId": nil,
-        "deviceName": "Notebook", "manufacturer": "", "model": "", "serialNumber": "S1", "serialMissingReason": "", "symptom": "dunkel", "accessories": "Netzteil", "condition": "gut", "backupDuty": "customer", "accessDuty": nil, "vaultReference": "",
-        "priority": 3, "storagePlace": .string(place), "promisedOn": nil, "budgetLimit": "150.00", "diagnosis": .string(diagnosis), "workSummary": "", "internalNote": "", "transitions": transitions,
-        "open": ["material": 0, "checks": 1, "rma": 0, "loans": 0, "oldParts": 0, "erasures": 0, "estimate": false], "approval": ["limit": "150.00", "authorised": true, "overBudget": false, "source": "budget", "total": "0"],
-        "checks": [], "labor": [], "parts": [], "files": [], "events": [], "handover": nil, "etwasNeues": 1,
+        "id": .string(id), "version": .int(version), "number": "REP-1", "status": .string(status), "outcome": nil, "progress": 40, "partnerId": .string(partner), "partnerName": "Kanzlei", "siteName": nil, "contactName": nil, "assigneeId": assignee, "assigneeName": nil, "billing": "effort", "taskNumber": nil, "ciId": nil,
+        "deviceName": "Notebook", "manufacturer": "", "model": "", "serialNumber": "S1", "serialMissingReason": "", "symptom": "dunkel", "accessories": "Netzteil", "condition": "gut", "backupDuty": "customer", "accessDuty": "not_needed", "vaultReference": "",
+        "priority": 3, "storagePlace": .string(place), "promisedOn": nil, "budgetLimit": .string(budget), "diagnosis": .string(diagnosis), "workSummary": "", "internalNote": "", "transitions": transitions,
+        "open": ["material": 0, "checks": 0, "rma": 0, "loans": 0, "oldParts": 0, "erasures": 0, "estimate": false], "approval": ["limit": "150.00", "authorised": true, "overBudget": false, "source": "budget", "total": "0"],
+        "checks": [], "labor": [], "parts": parts, "sources": sources, "files": [], "events": [], "handover": nil, "etwasNeues": 1,
     ]
 }
 
@@ -44,44 +44,17 @@ private func repairJSON(status: String, transitions: JSONValue, version: Int = 4
         #expect(try repair(status: "quality", transitions: []).needsOutcome("ready") == false)
     }
 
-    @Test func onlyChangedFieldsTravel() async throws {
-        let r = try repair(status: "diagnosis", transitions: []), fake = FakeServer { _ in ok(["version": 5]) }, api = try client(fake)
+    @Test func formsReportOnlyChanges() throws {
+        let r = try repair(status: "diagnosis", transitions: [])
         var form = RepairForm(r)
-        try await api.updateRepair(r, form)
-        #expect(await fake.requests.isEmpty)
+        #expect(try form.changes(from: RepairForm(r)).isEmpty)
         form.diagnosis = " Kabel gebrochen "; form.budgetLimit = "99,5"; form.accessDuty = "vault"
-        try await api.updateRepair(r, form)
-        let request = try #require(await fake.requests.first)
-        #expect(request.json == ["diagnosis": "Kabel gebrochen", "budgetLimit": "99.5", "accessDuty": "vault"] && request.headers["if-match"] == "W/\"4\"")
+        #expect(try form.changes(from: RepairForm(r)) == ["diagnosis": "Kabel gebrochen", "budgetLimit": "99.5", "accessDuty": "vault"])
         form.budgetLimit = "1,234"
         #expect(throws: InputError.self) { try form.changes(from: RepairForm(r)) }
         #expect(RepairForm().missingForReceipt.count == 6)
     }
-
-    @Test func parallelEditsMergeUnlessTheyMeet() async throws {
-        let r = try repair(status: "diagnosis", transitions: []), fake = FakeServer { request in
-            request.method == "PATCH" ? (request.headers["if-match"] == "W/\"7\"" ? ok(["version": 8]) : failure(412, "CONFLICT_VERSION")) : ok(repairJSON(status: "diagnosis", transitions: [], version: 7, diagnosis: "aus dem Büro"))
-        }, api = try client(fake)
-        var form = RepairForm(r)
-        form.storagePlace = "B2"
-        try await api.updateRepair(r, form)
-        let sent = await fake.requests
-        #expect(sent.map(\.method) == ["PATCH", "GET", "PATCH"] && sent.last?.json == ["storagePlace": "B2"])
-        form.diagnosis = "von mir"
-        await #expect(throws: ServerError.self) { try await api.updateRepair(r, form) }
-    }
-
-    @Test func batchTakesOnlyStepsWithoutGaps() async throws {
-        let fake = FakeServer { request in
-            request.method == "GET" ? ok(repairJSON(status: request.url.path.hasSuffix("a1") ? "received" : "ready", transitions: request.url.path.hasSuffix("a1") ? [["to": "diagnosis", "issues": []]] : [["to": "handed_over", "issues": []]])) : ok(["version": 5])
-        }, api = try client(fake)
-        #expect(try await api.process(.repair(id), .step) == .done(device: "Notebook", status: "diagnosis"))
-        #expect(try await api.process(.repair(device), .step) == .missing(device: "Notebook", issues: []))
-        #expect(try await api.process(.asset(device), .step) == .unknown)
-        #expect(await fake.requests.filter { $0.method == "POST" }.count == 1)
-    }
 }
-
 @MainActor @Suite struct CountTests {
     private nonisolated static func item(_ result: String, name: String = "Notebook", version: Int = 1) -> JSONValue {
         ["id": .string(device), "version": .int(version), "ciId": .string(device), "expected": true, "number": "CI-1", "name": .string(name), "type": "workstation", "serial": "S1", "site": "Kanzlei", "room": "Büro", "result": .string(result), "foundSite": "", "foundRoom": "Lager", "note": "", "countedBy": ""]
@@ -147,19 +120,37 @@ private func repairJSON(status: String, transitions: JSONValue, version: Int = 4
         return ["id": .string(id), "number": "ZL-1", "locationId": .string(Fixture.van), "code": "FZG", "locationName": "Fahrzeug", "countDay": "2026-03-02", "blind": true, "status": "open", "version": .int(version), "items": double ? [item, item] : [item]]
     }
 
-    @Test func everyScanCountsOnePieceEvenAfterAConflict() async throws {
-        let fake = FakeServer { _ in ok(Self.stock(counted: nil, version: 1)) }
-        let model = StockCountModel(id: id, api: try client(fake))
-        try await model.load()
-        #expect(model.count?.items[0].expected == nil)
-        // Inzwischen hat jemand anders zwei gezählt: 412, dann auf dem neuen Stand
-        await fake.respond { request in
-            if request.method == "PUT" { return request.headers["if-match"] == "W/\"2\"" ? ok(["version": 3]) : failure(412, "CONFLICT_VERSION") }
-            return ok(Self.stock(counted: "2.000", version: 2))
-        }
-        await model.scan("k-1")
-        let sent = await fake.requests.filter { $0.method == "PUT" }.compactMap { r -> String? in if case .array(let a)? = r.json?["counted"] { a[0]["quantity"]?.stringValue } else { nil } }
-        #expect(sent == ["1", "3"] && model.lines.first?.outcome == .counted && model.count?.needsReason == 1)
+    @Test func stockCountContinuesWithoutConnection() async throws {
+        let fake = FakeServer { _ in ok(Self.stock(counted: nil, version: 1)) }, api = try client(fake)
+        var saved = ""
+        let first = StockCountModel(id: id, api: api, save: { saved = $0 })
+        try await first.load()
+        #expect(first.count?.items[0].expected == nil)
+        await fake.respond { _ in throw Lost() }
+        await first.scan("k-1"); await first.scan("K-1")
+        try first.set(try #require(first.count?.items.first), "5,5", reason: "Verschnitt")
+        await first.scan("k-1")
+        await first.send()
+        #expect(first.isOffline && first.waiting == 4 && first.count?.items[0].counted == "6.5" && first.lines.allSatisfy { $0.outcome == .counted })
+        // App beendet: Liste und Zählungen liegen auf dem Gerät und lassen sich ohne Netz öffnen
+        #expect(StockCountModel.waiting(in: saved) == 4 && StockCountModel.row(in: saved)?.counted == 1)
+        let second = StockCountModel(id: id, api: api, saved: saved, save: { saved = $0 })
+        try await second.load()
+        #expect(second.count?.items[0].counted == "6.5")
+        await #expect(throws: InputError.needsSync) { try await second.post() }
+        // Antwort geht verloren: dieselbe Kennung noch einmal, der Server bucht sie nur einmal
+        await fake.respond { r in if r.method == "POST" { throw Lost() }; return ok(Self.stock(counted: nil, version: 1)) }
+        await second.send()
+        await fake.respond { r in r.method == "POST" ? ok(["id": .string(device)]) : ok(Self.stock(counted: "6.500", version: 5)) }
+        await second.send()
+        let sent = await fake.bodies("/api/v1/mobile/operations"), last = sent.suffix(4)
+        #expect(last.compactMap { $0["action"]?.stringValue } == ["count.scan", "count.scan", "count.set", "count.scan"])
+        #expect(Set(sent.compactMap { $0["id"]?.stringValue }).count == 4 && last.dropFirst(2).first?["data"] == ["itemId": .string(device), "quantity": "5.5", "seen": "2", "reason": "Verschnitt"])
+        #expect(second.waiting == 0 && !second.isOffline && StockCountModel.waiting(in: saved) == 0)
+        // Eine Ablehnung betrifft nur die eine Zählung und zeigt den neuen Stand
+        await fake.respond { r in r.method == "POST" ? failure(409, "STOCK_COUNT_CLOSED") : ok(Self.stock(counted: "9.000", version: 9)) }
+        await second.scan("K-1"); await second.send()
+        #expect(second.waiting == 0 && second.lines.first?.outcome == .rejected && second.count?.items[0].counted == "9.000")
     }
 
     @Test func serialCountsOnceAndBatchesAsk() async throws {
@@ -176,5 +167,17 @@ private func repairJSON(status: String, transitions: JSONValue, version: Int = 4
         await fake.respond { _ in throw Lost() }
         await model.scan("unbekannt")
         #expect(model.lines.first?.outcome == .rejected)
+    }
+
+    @Test func foundPiecesJoinTheListAtOnce() async throws {
+        let fake = FakeServer { r in r.method == "POST" ? ok(["id": .string(device)]) : ok(Self.stock(counted: nil, version: 1)) }
+        let other = StockProduct(id: partner, number: "AP", name: "Access Point", unit: "Stück", tracking: .serial, manufacturer: "", manufacturerNumber: "", gtin: nil, available: "0", reserved: "0", onOrder: "0", minimumStock: "0", shortage: false, balances: [], reservations: [])
+        let model = StockCountModel(id: id, api: try client(fake), lookup: { $0 == .number("AX 7") ? MaterialHit(product: other, serial: "AX 7") : nil })
+        try await model.load()
+        await model.scan("AX 7"); await model.scan("ax7"); await model.scan("?")
+        #expect(model.lines.map(\.outcome) == [.unknown, .repeated, .extra] && model.count?.items.count == 2)
+        await model.send()
+        #expect(model.waiting == 0 && model.count?.items.last?.id == device)
+        #expect(await fake.bodies("/api/v1/mobile/operations").map { $0["data"] } == [["productId": .string(partner), "serial": "AX 7"]])
     }
 }

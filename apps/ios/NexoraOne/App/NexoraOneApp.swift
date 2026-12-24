@@ -35,11 +35,22 @@ final class Services {
             var target = url
             try target.setResourceValues(values)
         })
-        let session = try? Session(transport: URLSessionTransport(), credentials: KeychainStore(), store: store, language: L("language.code"))
+        var transport: any HTTPTransport = URLSessionTransport()
+        #if DEBUG
+        // Abläufe ohne Netz im Simulator: Start mit „-unplugged YES“
+        if UserDefaults.standard.bool(forKey: "unplugged") { transport = Unplugged() }
+        #endif
+        let session = try? Session(transport: transport, credentials: KeychainStore(), store: store, language: L("language.code"))
         model = session.map { AppModel(session: $0) }
         PushCenter.shared.model = model
     }
 }
+
+#if DEBUG
+private struct Unplugged: HTTPTransport {
+    func send(_ request: HTTPRequest) async throws -> HTTPResponse { throw URLError(.notConnectedToInternet) }
+}
+#endif
 
 private struct MainView: View {
     @Environment(AppModel.self) private var model

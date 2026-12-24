@@ -30,16 +30,6 @@ public struct ScanHit: Sendable, Equatable, Hashable, Identifiable {
     public init(kind: Kind, id: ObjectID, number: String = "", name: String = "") { (self.kind, self.id, self.number, self.name) = (kind, id, number, name) }
 }
 
-extension Workspace {
-    /// Eigene Tickets und Aufträge auch ohne Verbindung
-    public func hits(_ code: ScannedCode) -> [ScanHit] {
-        guard case .number(let text) = code else { return [] }
-        let same = { (number: String) in !number.isEmpty && number.caseInsensitiveCompare(text) == .orderedSame }
-        return snapshot.orders.filter { same($0.number) }.map { ScanHit(kind: .order, id: $0.id, number: $0.number, name: $0.title) }
-            + snapshot.tickets.filter { same($0.number) }.map { ScanHit(kind: .ticket, id: $0.id, number: $0.number, name: $0.title) }
-    }
-}
-
 /// Treffer aus `GET /api/v1/stock/find`
 public struct FoundObject: Codable, Sendable, Equatable, Identifiable {
     public enum Kind: String, Codable, Sendable { case serial, product, location, asset }

@@ -64,9 +64,13 @@ actor FakeServer: HTTPTransport {
     typealias Handler = @Sendable (HTTPRequest) async throws -> HTTPResponse
     private(set) var requests: [HTTPRequest] = []
     private var handler: Handler
+    /// Bestand zum Nachschlagen; beantwortet jeden Abruf und zählt nicht zu `requests`
+    var stock: JSONValue = ["truncated": false, "products": [], "serials": []]
+    func setStock(_ value: JSONValue) { stock = value }
     init(_ handler: @escaping Handler) { self.handler = handler }
     func respond(_ handler: @escaping Handler) { self.handler = handler }
     func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+        if request.url.path == "/api/v1/mobile/stock" { return ok(stock) }
         requests.append(request)
         return try await handler(request)
     }
@@ -94,11 +98,11 @@ enum Fixture {
     static let ticket = "00000000-0000-4000-8000-000000000013", product = "00000000-0000-4000-8000-000000000014", van = "00000000-0000-4000-8000-000000000015"
     static let account = Account(userId: user, userName: "Alex Brandt", email: "alex@example.com", tenantId: tenant, tenantName: "Nordlicht", server: server.origin)
 
-    static func snapshot(itemState: String = "open", timer: JSONValue = nil, status: String = "scheduled") -> JSONValue {
+    static func snapshot(itemState: String = "open", timer: JSONValue = nil, status: String = "scheduled", repairs: [JSONValue] = []) -> JSONValue {
         [
             "today": "2026-03-02", "timeZone": "Europe/Berlin", "user": ["id": .string(user), "name": "Alex Brandt"],
-            "permissions": ["order.write", "order.internal", "time.track", "stock.write", "stock.read", "ticket.create", "ticket.write", "ticket.internal", "partner.write", "ci.write"],
-            "truncated": ["orders": false, "tickets": false], "timer": timer, "activityTypes": [["id": .string(activity), "name": "Service vor Ort", "billable": true]],
+            "permissions": ["order.write", "order.internal", "time.track", "stock.write", "stock.read", "ticket.create", "ticket.write", "ticket.internal", "partner.write", "ci.write", "repair.read", "repair.write", "repair.release"],
+            "truncated": ["orders": false, "tickets": false, "repairs": false], "repairs": .array(repairs), "timer": timer, "activityTypes": [["id": .string(activity), "name": "Service vor Ort", "billable": true]],
             "appointments": [],
             "orders": [[
                 "id": .string(order), "version": 3, "number": "SA-1", "title": "Access Point tauschen", "type": "onsite", "status": .string(status), "priority": 2, "description": "", "internalNote": "Schlüssel beim Empfang", "dueOn": nil, "plannedMinutes": 90,

@@ -136,6 +136,15 @@ export function checkRepairChange(r: RepairFacts, change: RepairChange): Issue[]
   return issues.filter((x, i) => issues.findIndex((y) => y.field === x.field && y.code === x.code) === i);
 }
 
+export interface RepairStep { to: RepairStatus; issues: string[] }
+/**
+ * Mögliche Schritte samt dem, was je Ziel noch fehlt. Eine Notiz oder ein Sonderausgang wird erst beim Schritt selbst erfragt.
+ * Die App rechnet dasselbe ohne Verbindung (RepairRules.swift); test/repair-steps.test.ts hält beide Fassungen gleich.
+ */
+export function repairSteps(r: RepairFacts, permissions: ReadonlySet<string>): RepairStep[] {
+  return repairTransitions(r.status, permissions).map((to) => ({ to, issues: checkRepairChange(r, { status: to, ...(to === "ready" && r.status !== "quality" ? { outcome: "no_fault" as const } : {}), note: "-" }).map((i) => (i.code === "REQUIRED" ? i.field : i.code)) }));
+}
+
 /** Fortschritt in Prozent entlang des Regelablaufs; die Fremdreparatur zählt wie die eigene. */
 export function repairProgress(status: RepairStatus): number {
   if (status === "cancelled") return 0;

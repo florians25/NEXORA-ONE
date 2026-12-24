@@ -22139,6 +22139,28 @@
       }
     },
     "/api/v1/repair-checks/{id}": {
+      "get": {
+        "summary": "Einzelner Prüfschritt mit Änderungsstand",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
       "patch": {
         "summary": "Ergebnis und Messwert erfassen; ein Messwert mit Grenzen entscheidet selbst über bestanden oder nicht. Verlangt If-Match",
         "tags": [
@@ -36979,7 +37001,21 @@
         "tags": [
           "mobile"
         ],
-        "description": "Eigene Einsätze von gestern bis in 14 Tagen, eigene Aufträge, eigene und freie Tickets, Bestand am eigenen Lagerort. Mit If-None-Match antwortet der Server 304, wenn sich nichts geändert hat. x-server-time nennt die Uhrzeit des Servers.",
+        "description": "Eigene Einsätze von gestern bis in 14 Tagen, eigene Aufträge, eigene und freie Tickets, Bestand am eigenen Lagerort, offene Reparaturen. Mit If-None-Match antwortet der Server 304, wenn sich nichts geändert hat. x-server-time nennt die Uhrzeit des Servers.",
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/mobile/stock": {
+      "get": {
+        "summary": "Lagerbestand zum Nachschlagen ohne Verbindung",
+        "tags": [
+          "mobile"
+        ],
+        "description": "Höchstens 3000 Artikel und 10000 Exemplare am Lager, ohne Preise. Mit If-None-Match antwortet der Server 304, wenn sich nichts geändert hat.",
         "responses": {
           "200": {
             "description": "Default Response"
@@ -37026,7 +37062,17 @@
                       "item.update",
                       "position.create",
                       "report.create",
-                      "report.confirm"
+                      "report.confirm",
+                      "repair.create",
+                      "repair.update",
+                      "repair.status",
+                      "repair.checks",
+                      "repair.check",
+                      "repair.labor",
+                      "repair.part",
+                      "repair.handover",
+                      "count.scan",
+                      "count.set"
                     ]
                   },
                   "target": {
@@ -37061,11 +37107,11 @@
     },
     "/api/v1/mobile/photos": {
       "post": {
-        "summary": "Foto zu Auftrag oder Ticket genau einmal ablegen (application/octet-stream, Größe über Content-Length)",
+        "summary": "Foto zu Auftrag, Ticket oder Reparatur genau einmal ablegen (application/octet-stream, Größe über Content-Length)",
         "tags": [
           "mobile"
         ],
-        "description": "Am Auftrag entsteht ein internes Dokument mit Verknüpfung (Recht document.write), am Ticket ein Anhang (Recht ticket.create). operationId macht die Übertragung wiederholbar.",
+        "description": "Am Auftrag entsteht ein internes Dokument mit Verknüpfung (Recht document.write), am Ticket ein Anhang (Recht ticket.create), an der Reparatur eine Datei der Akte (Recht repair.write). operationId macht die Übertragung wiederholbar.",
         "parameters": [
           {
             "schema": {
@@ -37081,7 +37127,8 @@
               "type": "string",
               "enum": [
                 "service_order",
-                "ticket"
+                "ticket",
+                "repair"
               ]
             },
             "in": "query",
@@ -37127,7 +37174,21 @@
             "in": "query",
             "name": "visibility",
             "required": false,
-            "description": "nur Ticket; Vorgabe internal"
+            "description": "Ticket und Reparatur; Vorgabe internal"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "intake",
+                "work",
+                "handover"
+              ]
+            },
+            "in": "query",
+            "name": "phase",
+            "required": false,
+            "description": "nur Reparatur; Vorgabe work"
           },
           {
             "schema": {

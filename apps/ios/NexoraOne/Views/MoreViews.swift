@@ -86,6 +86,8 @@ extension PendingOperation {
         case .giveBack: L("op.giveBack")
         case .photo: L("op.photo")
         case .command(let c): L("op.\(c.action.rawValue)")
+        case .issue(let i): L("op.issue", i.productName)
+        case .transfer(let t): L("op.transfer", t.productName)
         }
     }
 }
@@ -108,7 +110,7 @@ private struct OperationRow: View {
     }
     private var subject: String? {
         guard let id = operation.objectID, let workspace = model.workspace else { return nil }
-        return workspace.order(id)?.title ?? workspace.ticket(id)?.title
+        return workspace.order(id)?.title ?? workspace.ticket(id)?.title ?? workspace.repair(id)?.deviceName
     }
 }
 
@@ -169,12 +171,18 @@ private struct DecisionView: View {
         } footer: { Text(L("conflict.hint")) }
     }
     private func text(_ operation: PendingOperation, _ field: String, _ value: JSONValue) -> String {
+        if let number = value.intValue { return field == "priority" ? L("priority.\(number)") : "\(number)" }
         guard let raw = value.stringValue, !raw.isEmpty else { return L("conflict.empty") }
         guard case .command(let command) = operation.request else { return raw }
         switch (command.action, field) {
         case (.updateItem, "State"): return L("item.\(raw)")
         case (.orderStatus, "Status"): return L("order.status.\(raw)")
         case (.ticketStatus, "Status"): return L("ticket.status.\(raw)")
+        case (.repairStatus, "status"), (.handOverRepair, "status"): return L("repair.status.\(raw)")
+        case (.recordCheck, "result"): return L("check.\(raw)")
+        case (.updateRepair, "backupDuty"): return L("repair.backup.\(raw)")
+        case (.updateRepair, "accessDuty"): return L("repair.access.\(raw)")
+        case (.updateRepair, "budgetLimit"): return Format.euro(raw)
         default: return raw
         }
     }

@@ -1,13 +1,19 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { TICKET_STATUSES, WAIT_REASONS, type OrderChange, type StatusChange } from "@nexora/domain";
+import { secretIssues, TICKET_STATUSES, WAIT_REASONS, type OrderChange, type RepairChange, type StatusChange } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
-import { AppError } from "../../errors.ts";
+import { AppError, validationError } from "../../errors.ts";
 import type { ODataService } from "../../odata/service.ts";
 import { requirePrincipal } from "../auth.ts";
 import { changeOrderStatus, orderStatusBody } from "../orders.ts";
+import { lockRepair, touch } from "../repair/core.ts";
+import { handOver, HANDOVER_BODY, type Handover } from "../repair/handover.ts";
+import { addChecks, addLabor, recordCheck, REPAIR_BODIES, setRepairStatus, takeIn, updateRepair, type RepairInput } from "../repair/orders.ts";
+import { planPart } from "../repair/parts.ts";
 import { confirmationBody, confirmReport, createReport, type Confirmation } from "../reports.ts";
 import { instant, uuid } from "../rest.ts";
 import { changeTicketStatus } from "../service-desk.ts";
+import { quantitySchema } from "../supply/core.ts";
+import { countScan, countSet, COUNT_SCAN_BODY, COUNT_SET_BODY, type CountScan, type CountSet } from "../supply/stock.ts";
 
 /** Kennungen und Änderungsstand; nie Inhalte, denn das Ergebnis bleibt für Wiederholungen gespeichert. */
 export interface OperationResult { id?: string; etag?: string; number?: string; sha256?: string; reportVersion?: number }
@@ -15,8 +21,10 @@ interface Command { target: string | undefined; ifMatch: string | undefined; dat
 interface Context { c: Client; p: Principal; odata: ODataService }
 interface Action {
   permission: string;
+  /** weiteres Recht neben `permission` */
+  also?: string;
   /** Vorgang bezieht sich auf ein vorhandenes Objekt */
-  target?: true;
+  target?: true | undefined;
   schema?: object;
   run: (x: Context, command: Command) => Promise<OperationResult>;
 }
@@ -44,9 +52,12 @@ const ticketStatusBody = {
   },
 } as const;
 
+/** Befehl der Werkstatt mit derselben Funktion und Eingangsprüfung wie die REST-Route. */
+const repair = (schema: object, run: Action["run"], more: Partial<Action> = {}): Action => ({ permission: "repair.write", target: true, schema, run, ...more });
+
 /**
- * Was die App ohne Verbindung vormerken kann. Zeiten und Material fehlen hier bewusst: /time/operations, /time-entries und
- * /service-orders/{id}/material tragen selbst eine Vorgangs-UUID.
+ * Was die App ohne Verbindung vormerken kann. Zeiten, Material und Umlagerungen fehlen hier bewusst: /time/operations, /time-entries,
+ * /service-orders/{id}/material, /repair-parts/{id}/issue und /stock/postings tragen selbst eine Vorgangs-UUID.
  */
 const ACTIONS: Record<string, Action> = {
   "partner.create": viaOData("POST", "BusinessPartners", "partner.write"),
@@ -86,6 +97,30 @@ const ACTIONS: Record<string, Action> = {
       return { id: target! };
     },
   },
+  // ── Werkstatt und Lager ──
+  "repair.create": repair(REPAIR_BODIES.create, async ({ c, p }, { data }) => {
+    const made = await takeIn(c, p, data as unknown as Parameters<typeof takeIn>[2]);
+    return { id: made.id, number: made.number, etag: etag(made.version) };
+  }, { target: undefined }),
+  "repair.update": repair(REPAIR_BODIES.update, async ({ c, p }, { target, ifMatch, data }) => ({ id: target!, etag: etag((await updateRepair(c, p, target!, ifMatch, data as RepairInput)).version) })),
+  "repair.status": repair(REPAIR_BODIES.status, async ({ c, p }, { target, ifMatch, data }) => ({ id: target!, etag: etag((await setRepairStatus(c, p, target!, ifMatch, data as unknown as RepairChange)).version) })),
+  "repair.checks": repair(REPAIR_BODIES.checks, async ({ c, p }, { target, data }) => {
+    await addChecks(c, p, target!, data);
+    // Nur ein einzelner neuer Prüfschritt hat eine Kennung, auf die spätere Vorgänge verweisen können
+    const { rows } = await c.query("SELECT id, version FROM repair_check WHERE order_id = $1 ORDER BY position DESC, created_at DESC LIMIT 1", [target]);
+    return { id: rows[0].id, etag: etag(rows[0].version) };
+  }),
+  "repair.check": repair(REPAIR_BODIES.check, async ({ c, p }, { target, ifMatch, data }) => ({ id: target!, etag: etag((await recordCheck(c, p, target!, ifMatch, data)).version) })),
+  "repair.labor": repair(REPAIR_BODIES.labor, async ({ c, p }, { target, data }) => ({ id: (await addLabor(c, p, target!, data)).id })),
+  "repair.part": repair({ type: "object", additionalProperties: false, required: ["productId", "quantity"], properties: { productId: uuid, quantity: quantitySchema } }, async ({ c, p }, { target, data }) => {
+    const order = await lockRepair(c, target!, null), part = await planPart(c, p, order, data as { productId: string; quantity: string });
+    await touch(c, order.id);
+    return { id: part.id };
+  }, { also: "stock.write" }),
+  "repair.handover": repair(HANDOVER_BODY, async ({ c, p }, { target, ifMatch, data }) => ({ id: target!, etag: etag(await handOver(c, p, await lockRepair(c, target!, ifMatch), data as unknown as Handover)) })),
+  // Zählen ist bewusst ohne ifMatch: Scans mehrerer Personen addieren sich, von Hand gesetzte Mengen vergleichen den gesehenen Wert
+  "count.scan": { permission: "stock.write", target: true, schema: COUNT_SCAN_BODY, run: async ({ c, p }, { target, data }) => ({ id: await countScan(c, p, target!, data as unknown as CountScan) }) },
+  "count.set": { permission: "stock.write", target: true, schema: COUNT_SET_BODY, run: async ({ c, p }, { target, data }) => ({ id: await countSet(c, p, target!, data as unknown as CountSet) }) },
 };
 export const MOBILE_ACTIONS = Object.keys(ACTIONS);
 
@@ -136,11 +171,14 @@ export function operationRoutes(app: FastifyInstance, { db, odata }: { db: Datab
     const p = requirePrincipal(req);
     const { id, action, target, ifMatch, capturedAt, data } = req.body as { id: string; action: string; target?: string; ifMatch?: string; capturedAt?: string; data: Record<string, unknown> };
     const definition = ACTIONS[action]!;
-    if (!p.permissions.has(definition.permission)) throw new AppError(403, "FORBIDDEN");
+    if (!p.permissions.has(definition.permission) || (definition.also && !p.permissions.has(definition.also))) throw new AppError(403, "FORBIDDEN");
     if (definition.target && !target) throw new AppError(400, "BAD_REQUEST", { hint: "target" });
     // „*“ hieße: überschreiben, was immer dort steht. Die App muss den gesehenen Stand nennen.
     if (ifMatch === "*") throw new AppError(428, "PRECONDITION_REQUIRED");
     if (definition.schema) assertData(req, definition.schema, data);
+    // Wie an den Routen der Werkstatt: Kennwörter und PINs gelangen in keinen Text der Reparaturakte
+    const secrets = action.startsWith("repair.") ? secretIssues(data) : [];
+    if (secrets.length) throw validationError(secrets);
     return db.asPrincipal(p, (c) => onceMobile(c, p, { id, action, payload: { target, ifMatch, data }, capturedAt }, () => definition.run({ c, p, odata }, { target, ifMatch, data })));
   });
 }

@@ -5,6 +5,8 @@ public struct SyncState: Sendable, Equatable {
     public var phase: Phase = .idle
     public var operations: [PendingOperation] = []
     public var stored: StoredSnapshot?
+    /// Lagerbestand zum Nachschlagen; fehlt ohne das Recht dazu
+    public var stock: StoredStock?
     public var damaged = 0
     public var nextAttemptAt: Date?
     /// Ergebnisse seit dem Start: Eine offene Ansicht findet ihr Objekt auch nach der Übertragung wieder.
@@ -12,7 +14,7 @@ public struct SyncState: Sendable, Equatable {
 
     /// Endgültige Kennung, sobald der Server sie vergeben hat
     public func resolve(_ id: ObjectID) -> ObjectID { Reference.operation(in: id).flatMap { results[$0]?.id } ?? id }
-    public var workspace: Workspace? { stored.map { Workspace($0.snapshot, state: self) } }
+    public var workspace: Workspace? { stored.map { Workspace($0.snapshot, stock: stock?.stock, state: self) } }
 
     public var open: [PendingOperation] { operations.filter { !$0.isDone } }
     public var decisions: [PendingOperation] { operations.filter(\.needsDecision) }
@@ -49,6 +51,7 @@ public actor SyncEngine {
         state.operations = loaded.readable
         state.damaged = loaded.damaged
         state.stored = store.snapshot(account)
+        state.stock = store.stock(account)
         for operation in loaded.readable { if let result = operation.result { state.results[operation.id] = result } }
         continuation.yield(state)
     }
@@ -217,8 +220,8 @@ public actor SyncEngine {
     /// Der Server kennt einen neueren Stand. Nur wenn die Felder dieses Vorgangs unverändert sind, geht er mit dem neuen Stand noch einmal hinaus.
     private func reconcile(_ operation: PendingOperation, _ error: ServerError) async throws {
         guard let concurrency = operation.concurrency else { try reject(operation, error.code, error.message); return }
-        let response = try await api.checked("GET", "/odata/v4/\(concurrency.entitySet)(\(concurrency.id))")
-        guard case .object(let theirs)? = try? Wire.decoder().decode(JSONValue.self, from: response.body), let etag = theirs["@odata.etag"]?.stringValue else { throw ClientError.invalidResponse }
+        let response = try await api.checked("GET", concurrency.path)
+        guard case .object(let theirs)? = try? Wire.decoder().decode(JSONValue.self, from: response.body), let etag = theirs["@odata.etag"]?.stringValue ?? response.headers["etag"] else { throw ClientError.invalidResponse }
         // Zweimal hintereinander derselbe Stand abgelehnt: nicht endlos kreisen
         if case .command(let command) = operation.request, command.ifMatch == etag { try postpone(operation, retryAfter: nil); return }
         let value = { (name: String) in theirs[name] ?? .null }
@@ -230,9 +233,9 @@ public actor SyncEngine {
                 next.concurrency?.mine[name] = joined
                 if case .command(var command) = next.request { command.data[name] = joined; command.ifMatch = etag; next.request = .command(command) }
             }
-        } else if !concurrency.mine.isEmpty, concurrency.mine.allSatisfy({ value($0.key) == $0.value }) {
+        } else if !concurrency.mine.isEmpty, concurrency.mine.allSatisfy({ Self.same($0.key, value($0.key), $0.value) }) {
             try finish(operation, OperationResult(id: concurrency.id, etag: etag)) // dort steht bereits genau das
-        } else if concurrency.baseline.allSatisfy({ value($0.key) == $0.value }) {
+        } else if concurrency.baseline.allSatisfy({ Self.same($0.key, value($0.key), $0.value) }) {
             try update(operation.id) { Self.rebase(&$0, etag: etag) }
         } else if concurrency.mine.isEmpty { try reject(operation, error.code, error.message) }
         else {
@@ -240,29 +243,42 @@ public actor SyncEngine {
             try update(operation.id) { $0.status = .conflict(Conflict(fields: fields, etag: etag)) }
         }
     }
+    /// Zahlen vergleicht die App als Zahl: Der Server schreibt „99.5“ als „99.50“.
+    private static func same(_ name: String, _ a: JSONValue, _ b: JSONValue) -> Bool {
+        if ["budgetLimit", "measured"].contains(name), let a = a.stringValue.flatMap(Quantity.decimal), let b = b.stringValue.flatMap(Quantity.decimal) { return a == b }
+        return a == b
+    }
     static func append(_ text: String, to old: String) -> String { old.isEmpty ? text : "\(old)\n\(text)" }
 
     private func reload() async throws {
         let settled = Set(state.operations.filter(\.isDone).map(\.id)) // was jetzt übertragen ist, enthält der neue Stand
-        let response = try await api.send("GET", "/api/v1/mobile/snapshot", headers: state.stored.map { ["if-none-match": $0.etag] } ?? [:])
+        let (snapshot, clock) = try await fetch(Snapshot.self, "/api/v1/mobile/snapshot", etag: state.stored?.etag)
+        guard var stored = snapshot.map({ StoredSnapshot(snapshot: $0.value, fetchedAt: now(), etag: $0.etag, clock: nil) }) ?? state.stored else { throw ClientError.invalidResponse }
+        (stored.fetchedAt, stored.clock) = (Wire.rounded(now()), clock)
+        // Beide Stände gehören zusammen: Erst wenn auch der Bestand da ist, entfallen die eingerechneten Vorgänge
+        var stock = state.stock
+        if stored.snapshot.may("stock.read") {
+            if let new = try await fetch(StockCatalog.self, "/api/v1/mobile/stock", etag: stock?.etag).new { stock = StoredStock(stock: new.value, etag: new.etag) }
+        } else { stock = nil }
         guard !closed else { return }
+        if stock != state.stock { try store.save(stock, account) }
+        try store.save(stored, account)
+        (state.stored, state.stock) = (stored, stock)
+        for operation in state.operations where settled.contains(operation.id) { try store.remove(operation, account) }
+        state.operations.removeAll { settled.contains($0.id) }
+    }
+    /// `new` fehlt, wenn sich seit dem genannten Stand nichts geändert hat.
+    private func fetch<T: Decodable>(_ type: T.Type, _ path: String, etag: String?) async throws -> (new: (value: T, etag: String)?, clock: ClockCheck?) {
+        let response = try await api.send("GET", path, headers: etag.map { ["if-none-match": $0] } ?? [:])
         let clock = response.headers["x-server-time"].flatMap(Wire.date).map { ClockCheck(server: $0, device: now()) }
         switch response.status {
-        case 304:
-            guard var stored = state.stored else { throw ClientError.invalidResponse }
-            (stored.fetchedAt, stored.clock) = (Wire.rounded(now()), clock)
-            try store.save(stored, account)
-            state.stored = stored
+        case 304: return (nil, clock)
         case 200:
-            guard let snapshot = try? Wire.decoder().decode(Snapshot.self, from: response.body) else { throw ClientError.invalidResponse }
-            let stored = StoredSnapshot(snapshot: snapshot, fetchedAt: Wire.rounded(now()), etag: response.headers["etag"] ?? "", clock: clock)
-            try store.save(stored, account)
-            state.stored = stored
+            guard let value = try? Wire.decoder().decode(type, from: response.body) else { throw ClientError.invalidResponse }
+            return ((value, response.headers["etag"] ?? ""), clock)
         case 401: throw ClientError.signedOut
         case 500..., 429: throw ClientError.offline
         default: throw ServerError(response)
         }
-        for operation in state.operations where settled.contains(operation.id) { try store.remove(operation, account) }
-        state.operations.removeAll { settled.contains($0.id) }
     }
 }

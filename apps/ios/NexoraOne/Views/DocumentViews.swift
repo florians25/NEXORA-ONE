@@ -49,6 +49,42 @@ struct RemoteView<Value: Sendable, Content: View>: View {
     }
 }
 
+/// Zeigt den Stand auf dem Gerät mit allem Vorgemerkten. Was dort fehlt, etwa ein abgeschlossener Vorgang, kommt vom Server.
+struct LocalView<Value: Sendable & Equatable, Content: View>: View {
+    @Environment(AppModel.self) private var model
+    @State private var remote: Value?
+    @State private var failure: String?
+    let local: Value?
+    /// Vollständigere Angaben vom Server vorziehen, sobald sie da sind
+    var prefersServer = false
+    let load: @MainActor () async throws -> Value
+    @ViewBuilder let content: (Value) -> Content
+
+    var body: some View {
+        let shown = prefersServer ? remote ?? local : local ?? remote
+        ZStack {
+            if let shown { content(shown) }
+            else if let failure {
+                ContentUnavailableView { Label(L("state.notLoaded"), systemImage: "wifi.exclamationmark") } description: { Text(failure) } actions: { Button(L("action.retry")) { Task { await fetch() } }.buttonStyle(.bordered) }
+            } else { ProgressView().accessibilityLabel(L("state.loading")).frame(maxWidth: .infinity, maxHeight: .infinity) }
+        }
+        // Verlässt der Vorgang den Arbeitsstand, bleibt der letzte Stand bis zur Antwort sichtbar
+        .onChange(of: local, initial: true) { _, new in if !prefersServer, let new { remote = new } }
+        .task(id: Trigger(isMissing: local == nil, loaded: model.state.stored?.fetchedAt)) { if local == nil || prefersServer { await fetch() } }
+        .refreshable {
+            await model.sync()
+            if local == nil || prefersServer { await fetch() }
+        }
+    }
+    private struct Trigger: Equatable { var isMissing: Bool; var loaded: Date? }
+    private func fetch() async {
+        do {
+            remote = try await load()
+            failure = nil
+        } catch is CancellationError { return } catch { failure = Notice(error).text }
+    }
+}
+
 struct PDFPage: UIViewRepresentable {
     let data: Data
     final class Coordinator { var shown: Data? }

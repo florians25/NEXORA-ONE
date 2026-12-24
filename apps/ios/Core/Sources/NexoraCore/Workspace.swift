@@ -10,17 +10,21 @@ public enum InputError: Error, Sendable, Equatable {
     case range, tooLarge
     /// Rückgabe oder Nachweis braucht erst die Übertragung
     case needsSync
+    /// Jemand anders hat inzwischen weitergezählt
+    case countChanged
 }
 
 /// Arbeitsstand mit eingerechneten vorgemerkten Vorgängen: So sieht die Person ihre Eingaben sofort, auch ohne Verbindung.
 /// Der gespeicherte Serverstand bleibt unverändert; abgelehnte Vorgänge und Konflikte fließen nicht ein.
 public struct Workspace: Sendable, Equatable {
-    public private(set) var snapshot: Snapshot
+    public internal(set) var snapshot: Snapshot
+    /// Lagerbestand zum Nachschlagen; nil ohne das Recht dazu
+    public internal(set) var stock: StockCatalog?
     private let operations: [PendingOperation]
     private let state: SyncState
 
-    init(_ base: Snapshot, state: SyncState) {
-        (snapshot, operations, self.state) = (base, state.operations, state)
+    init(_ base: Snapshot, stock: StockCatalog? = nil, state: SyncState) {
+        (snapshot, self.stock, operations, self.state) = (base, stock, state.operations, state)
         for operation in operations where !operation.needsDecision && !state.isBlocked(operation) { apply(operation) }
     }
 
@@ -61,15 +65,16 @@ public struct Workspace: Sendable, Equatable {
                 if w.serials.isEmpty { order.material.insert(row(o.createdID, w.quantity, nil), at: 0) }
                 else { for serial in w.serials { order.material.insert(row("\(o.createdID)|\(serial)", "1", serial), at: 0) } }
             }
-            if let i = snapshot.stock.firstIndex(where: { $0.productId == w.productId && $0.locationId == w.locationId }), let old = Quantity.decimal(snapshot.stock[i].quantity), let taken = Quantity.decimal(w.quantity) {
-                snapshot.stock[i].quantity = Quantity.string(max(0, old - taken))
-            }
+            if let taken = Quantity.decimal(w.quantity) { move(w.productId, taken, from: w.locationId, "available", to: nil, batch: w.batch, serials: w.serials) }
         case .giveBack(let r):
             edit(r.orderId) { order in
                 guard let i = order.material.firstIndex(where: { $0.id == r.movementId }), let quantity = Quantity.decimal(r.quantity) else { return }
                 order.material[i].returned = Quantity.string((Quantity.decimal(order.material[i].returned) ?? 0) + quantity)
             }
         case .photo: break
+        case .issue(let i): applyIssue(i)
+        case .transfer(let t):
+            if let amount = Quantity.decimal(t.quantity) { move(t.productId, amount, from: t.fromId, t.state, to: t.toId, owner: t.ownerId, batch: t.batch, serials: t.serials) }
         case .command(let c): apply(c, o)
         }
     }
@@ -122,7 +127,8 @@ public struct Workspace: Sendable, Equatable {
                 snapshot.tickets[i].waitReason = c.data["waitReason"]?.stringValue
                 snapshot.tickets[i].transitions = [] // die nächsten Schritte nennt wieder der Server
             }
-        case .createAsset, .createReport, .confirmReport: break
+        case .createAsset, .createReport, .confirmReport, .countScan, .countSet: break
+        case .createRepair, .updateRepair, .repairStatus, .addCheck, .recordCheck, .addLabor, .planPart, .handOverRepair: applyRepair(c, o)
         }
     }
 
@@ -135,26 +141,26 @@ public struct Workspace: Sendable, Equatable {
     }
 
     // ── Vorgänge erfassen ──
-    private func need(_ permission: String) throws { guard snapshot.may(permission) else { throw InputError.forbidden } }
+    func need(_ permission: String) throws { guard snapshot.may(permission) else { throw InputError.forbidden } }
     private func found(_ id: ObjectID) throws -> Order { guard let order = order(id) else { throw InputError.notFound }; return order }
-    private func text(_ value: String, _ field: String) throws -> String {
+    func text(_ value: String, _ field: String) throws -> String {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw InputError.required(field) }
         return trimmed
     }
-    private func command(_ action: Command.Action, target: ObjectID? = nil, ifMatch: String? = nil, _ data: [String: JSONValue], at now: Date, _ concurrency: Concurrency? = nil, context: ObjectID? = nil) -> PendingOperation {
+    func command(_ action: Command.Action, target: ObjectID? = nil, ifMatch: String? = nil, _ data: [String: JSONValue], at now: Date, _ concurrency: Concurrency? = nil, context: ObjectID? = nil) -> PendingOperation {
         var operation = PendingOperation(capturedAt: now, request: .command(Command(action: action, target: target, ifMatch: ifMatch, data: data)), concurrency: concurrency)
         operation.context = context
         return operation
     }
 
     /// Änderungsstand, auf dem die nächste Eingabe aufbaut: der des letzten vorgemerkten Vorgangs am selben Objekt, sonst der des Servers.
-    private func etag(_ id: ObjectID, version: Int) -> String {
+    func etag(_ id: ObjectID, version: Int) -> String {
         let last = operations.last { o in
             guard case .command(let c) = o.request else { return false }
-            if o.createdID == id, c.target == nil { return true }
+            if o.createdID == id, c.target == nil || c.action == .addCheck { return true }
             if case .rejected = o.status { return false }
-            return c.target == id && [.updateOrder, .orderStatus, .updateItem, .ticketStatus].contains(c.action)
+            return c.target == id && [.updateOrder, .orderStatus, .updateItem, .ticketStatus, .updateRepair, .repairStatus, .recordCheck, .handOverRepair].contains(c.action)
         }
         return last.map { $0.result?.etag ?? Reference.etag($0.id) } ?? "W/\"\(version)\""
     }

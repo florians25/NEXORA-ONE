@@ -9,6 +9,7 @@ import { operationRoutes } from "./operations.ts";
 import { photoRoutes } from "./photos.ts";
 import { closePush, pushRoutes } from "./push.ts";
 import { snapshotRoutes } from "./snapshot.ts";
+import { stockRoutes } from "./stock.ts";
 
 /** Schnittstelle der App für iPhone und iPad: Arbeitsstand, wiederholbare Vorgänge, Fotos, Mitteilungen. */
 export async function mobilePlugin(app: FastifyInstance, { db, config, model }: { db: Database; config: Config; model: Model }) {
@@ -16,6 +17,7 @@ export async function mobilePlugin(app: FastifyInstance, { db, config, model }: 
   // Dateien laufen als Strom durch; nur diese Routen nehmen den Inhaltstyp an
   app.addContentTypeParser("application/octet-stream", (_req, payload, done) => done(null, payload));
   snapshotRoutes(app, { db });
+  stockRoutes(app, { db });
   operationRoutes(app, { db, odata: new ODataService(model, db) });
   photoRoutes(app, { db, stores: new Stores(storage), storage });
   pushRoutes(app, { db, config });

@@ -30,6 +30,7 @@ public enum Notice: Sendable, Equatable {
         case InputError.range: self = .key("error.range")
         case InputError.tooLarge: self = .key("error.tooLarge")
         case InputError.needsSync: self = .key("error.needsSync")
+        case InputError.countChanged: self = .key("error.countChanged")
         case InputError.forbidden: self = .key("error.forbidden")
         case InputError.notFound, InputError.notLoaded: self = .key("error.notFound")
         default: self = .key("error.storage")
@@ -38,7 +39,7 @@ public enum Notice: Sendable, Equatable {
     /// Alle Schlüssel für die Prüfung der Übersetzungen
     public static let keys = [
         "error.server", "error.offline", "error.signedOut", "error.invalidResponse", "error.invalidServer", "error.unknownServer", "error.denied", "error.mismatch", "error.rejected", "error.foreignOperations", "error.required", "error.quantity",
-        "error.serialCount", "error.serialRepeated", "error.checklistOpen", "error.transition", "error.noTimer", "error.timerOrder", "error.range", "error.tooLarge", "error.needsSync", "error.forbidden", "error.notFound", "error.storage",
+        "error.serialCount", "error.serialRepeated", "error.checklistOpen", "error.transition", "error.noTimer", "error.timerOrder", "error.range", "error.tooLarge", "error.needsSync", "error.countChanged", "error.forbidden", "error.notFound", "error.storage",
     ]
 }
 
@@ -140,7 +141,13 @@ public final class AppModel {
     }
 
     // ── Abgleich ──
-    public func sync() async { await engine?.sync() }
+    public func sync() async {
+        guard let engine else { return }
+        await engine.sync()
+        // Nicht erst mit der nächsten Meldung: Wer auf den Abgleich wartet, arbeitet gleich mit dem neuen Stand weiter
+        let new = await engine.current()
+        if self.engine === engine { state = new }
+    }
 
     /// Merkt Vorgänge vor und überträgt sie im Hintergrund. nil und eine Meldung, wenn die Eingabe nicht passt.
     @discardableResult
@@ -171,6 +178,34 @@ public final class AppModel {
         return false
     }
 
+    /// Merkt vor und wartet kurz auf den Server. Mit Verbindung zeigt sich eine Ablehnung sofort und der Vorgang verschwindet wieder, damit die Person ihre
+    /// Eingabe berichtigt; ohne Verbindung geht es ohne Warten weiter. nil, wenn die Eingabe nicht angenommen ist.
+    @discardableResult
+    public func submit(patience: Duration = .seconds(4), _ build: @Sendable (Workspace, Date) throws -> PendingOperation?) async -> PendingOperation? {
+        // Steht schon etwas an, ist die Verbindung weg oder langsam: nicht auch noch darauf warten
+        let isBusy = state.operations.contains { $0.status == .waiting }
+        guard let new = await perform({ w, now in try build(w, now).map { [$0] } ?? [] }), let operation = new.first else { return nil }
+        if !isBusy, await finishes(within: patience), let engine { state = await engine.current() }
+        guard let left = state.operations.first(where: { $0.id == operation.id }), !left.isDone else { notice = nil; return operation }
+        switch left.status {
+        case .rejected(_, let message):
+            await discard(left)
+            notice = message.isEmpty ? .key("error.server") : .server(message)
+            return nil
+        case .conflict: notice = .key("sync.conflictHint")
+        default: notice = nil // vorgemerkt: Die Ansichten zeigen, was noch aussteht
+        }
+        return operation
+    }
+    private func finishes(within patience: Duration) async -> Bool {
+        let (first, done) = AsyncStream.makeStream(of: Bool.self)
+        Task { await sync(); done.yield(true) }
+        let limit = Task { if (try? await Task.sleep(for: patience)) != nil { done.yield(false) } }
+        defer { limit.cancel() }
+        for await finished in first { return finished }
+        return false
+    }
+
     /// Schritt, der eine Verbindung braucht. false und eine Meldung, wenn er scheitert.
     public func attempt(_ work: @MainActor () async throws -> Void) async -> Bool {
         do {
@@ -186,6 +221,47 @@ public final class AppModel {
             let file = try await engine.saveFile(jpeg)
             return await perform { w, now in try w.photo(object, id: id, title: title, file: file, at: now) } != nil
         } catch { notice = Notice(error); return false }
+    }
+
+    public func addPhoto(of repair: Repair, title: String, jpeg: Data, visible: Bool) async -> Bool {
+        guard let engine else { return false }
+        do {
+            let file = try await engine.saveFile(jpeg)
+            return await submit { w, now in try w.photo(of: repair, title: title, file: file, visible: visible, at: now) } != nil
+        } catch { notice = Notice(error); return false }
+    }
+
+    // ── Codes ──
+    /// Artikel zu einem Code: zuerst aus dem Bestand auf dem Gerät, sonst vom Server
+    public func material(_ code: ScannedCode) async throws -> MaterialHit? {
+        if let known = workspace?.material(code) { return known }
+        return try await api.material(code)
+    }
+    /// Ein Scan je Gerät: Lagerplatz setzen oder den üblichen nächsten Schritt auslösen
+    public func process(_ code: ScannedCode, _ action: BatchAction) async throws -> BatchResult {
+        var known = workspace?.repairs(code) ?? []
+        if known.isEmpty, let hit = try await api.resolve(code, permissions: ["repair.read"]).first(where: { $0.kind == .repair }) { known = [try await api.repair(hit.id)] }
+        guard let r = known.first else { return .unknown }
+        // Dieselbe Seriennummer an zwei offenen Reparaturen entscheidet nur eine Person
+        guard known.count == 1 else { return .ambiguous(device: r.deviceName) }
+        let step = r.nextStep
+        if action == .step {
+            // Übergabe braucht eine Person, der Abschluss eine Entscheidung
+            guard let step, step.issues.isEmpty, !["handed_over", "closed"].contains(step.to) else { return .missing(device: r.deviceName, issues: step?.issues ?? []) }
+        }
+        let made = await submit { w, now in
+            if case .place(let place) = action {
+                var form = RepairForm(r)
+                form.storagePlace = place
+                return try w.update(r, form, at: now)
+            }
+            return try w.setStatus(r, to: step!.to, at: now)
+        }
+        if made == nil, let notice {
+            defer { self.notice = nil }
+            return .rejected(device: r.deviceName, notice)
+        }
+        return .done(device: r.deviceName, status: action == .step ? step!.to : r.status)
     }
 
     // ── Entscheidungen ──
@@ -224,8 +300,16 @@ public final class AppModel {
         let key = CountModel.draftKey(id)
         return CountModel(id: id, api: api, saved: draft(key)) { [weak self] in self?.setDraft(key, $0) }
     }
+    /// Lagerzählung; einmal geöffnet, geht sie auch ohne Verbindung weiter.
+    public func stockCountModel(_ id: ObjectID) -> StockCountModel {
+        let key = StockCountModel.draftKey(id)
+        return StockCountModel(id: id, api: api, saved: draft(key), lookup: { [weak self] in try await self?.material($0) }, save: { [weak self] in self?.setDraft(key, $0) })
+    }
+    /// Zähllisten, die auf dem Gerät liegen
+    public var savedStockCounts: [StockCountRow] { drafts.filter { $0.key.hasPrefix(StockCountModel.draftKey("")) }.compactMap { StockCountModel.row(in: $0.value) }.sorted { $0.number > $1.number } }
     /// Inventur-Scans, die der Server noch nicht hat oder über die noch zu entscheiden ist
-    public var waitingScans: Int { drafts.filter { $0.key.hasPrefix(CountModel.draftKey("")) }.reduce(0) { $0 + CountModel.waiting(in: $1.value) } }
+    public var waitingScans: Int { drafts.filter { $0.key.hasPrefix(CountModel.draftKey("")) }.reduce(0) { $0 + CountModel.waiting(in: $1.value) }
+        + drafts.filter { $0.key.hasPrefix(StockCountModel.draftKey("")) }.reduce(0) { $0 + StockCountModel.waiting(in: $1.value) } }
     /// Sofort sichern, bevor die App in den Hintergrund geht
     public func flushDrafts() async {
         draftSaver?.cancel()

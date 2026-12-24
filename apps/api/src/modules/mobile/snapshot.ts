@@ -1,13 +1,14 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { createHash } from "node:crypto";
 import { addDays, allowedOrderTransitions, allowedTransitions, localDay, startOfDay } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
 import { requirePrincipal } from "../auth.ts";
+import { repairsForDevice } from "../repair/mobile.ts";
 import { loadTenant } from "../scheduling.ts";
 import { timerState } from "../time.ts";
 
 /** Zeitraum und Obergrenzen halten den Bestand auf dem Gerät klein: nur, was die Person für ihre Arbeit braucht. */
-const DAYS_BACK = 1, DAYS_AHEAD = 14, MAX_ORDERS = 60, MAX_TICKETS = 60, MESSAGES = 15, MAX_STOCK = 500;
+const DAYS_BACK = 1, DAYS_AHEAD = 14, MAX_ORDERS = 60, MAX_TICKETS = 60, MESSAGES = 15, MAX_STOCK = 500, MAX_PARTNERS = 1000;
 
 async function snapshot(c: Client, p: Principal) {
   const has = (permission: string) => p.permissions.has(permission);
@@ -69,9 +70,13 @@ async function snapshot(c: Client, p: Principal) {
        (SELECT task_id AS "ticketId", id, seq, visibility, left(body, 4000) AS body, from_customer AS "fromCustomer", author_name AS "authorName", created_at AS "createdAt", row_number() OVER (PARTITION BY task_id ORDER BY seq DESC) AS n
         FROM task_message WHERE task_id = ANY($1)) m WHERE m.n <= $2 ORDER BY m.seq`, tickets.map((t) => t.id), MESSAGES), "ticketId");
 
+  const { repairs, more: moreRepairs } = has("repair.read") ? await repairsForDevice(c, p) : { repairs: [], more: false };
+
+  // Kontaktdaten nur zu laufenden Vorgängen; sonst genügen Name und Nummer, um ohne Verbindung etwas für einen Kunden anzulegen
   const partners = await list(
-    `SELECT id, number, name, phone, email, status = 'blocked' AS blocked FROM business_partner WHERE id = ANY($1) ORDER BY lower(name), id`,
-    [...new Set([...orders, ...tickets].map((r) => r.partnerId as string))]);
+    `SELECT id, number, name, CASE WHEN id = ANY($1) THEN phone ELSE '' END AS phone, CASE WHEN id = ANY($1) THEN email ELSE '' END AS email, status = 'blocked' AS blocked FROM business_partner
+     WHERE id = ANY($1) OR $2 AND is_customer AND status = 'active' ORDER BY id = ANY($1) DESC, lower(name), id LIMIT $3`,
+    [...new Set([...orders, ...tickets, ...repairs].map((r) => r.partnerId as string))], has("partner.read"), MAX_PARTNERS);
 
   const locations = has("stock.read") ? await list(`SELECT id, code, name, kind, user_id = $1 IS TRUE AS own FROM stock_location WHERE active AND kind IN ('warehouse', 'bin', 'vehicle', 'workshop') ORDER BY user_id = $1 IS TRUE DESC, code`, p.userId) : [];
   const stock = has("stock.read") ? await list(
@@ -79,9 +84,10 @@ async function snapshot(c: Client, p: Principal) {
      FROM stock_balance b JOIN product p ON p.id = b.product_id JOIN stock_location l ON l.id = b.location_id
      WHERE l.user_id = $1 AND l.active AND b.state = 'available' AND b.quantity > 0 GROUP BY b.product_id, p.number, p.name, p.unit, p.tracking, b.location_id ORDER BY lower(p.name), b.product_id LIMIT $2`, p.userId, MAX_STOCK) : [];
 
+
   return {
     today, timeZone: tz, user: { id: p.userId, name: (await list("SELECT display_name AS name FROM app_user WHERE id = $1", p.userId))[0]!.name },
-    permissions: [...p.permissions].sort(), truncated: { orders: moreOrders, tickets: moreTickets }, timer,
+    permissions: [...p.permissions].sort(), truncated: { orders: moreOrders, tickets: moreTickets, repairs: moreRepairs }, timer,
     activityTypes: await list("SELECT id, name, billable FROM activity_type WHERE active ORDER BY lower(name), id"),
     appointments,
     orders: orders.map((o) => ({
@@ -90,8 +96,16 @@ async function snapshot(c: Client, p: Principal) {
       times: strip(times.get(o.id), "orderId"), material: strip(material.get(o.id), "orderId"), reservations: strip(reservations.get(o.id), "orderId"),
     })),
     tickets: tickets.map((t) => ({ ...t, transitions: allowedTransitions(t.type, t.status, { external: false, permissions: p.permissions }), messages: strip(messages.get(t.id), "ticketId") })),
-    partners, locations, stock,
+    partners, locations, stock, repairs,
   };
+}
+
+/** Liefert einen Stand mit Prüfsumme als ETag; unverändert genügt 304. */
+export function sendState(req: FastifyRequest, reply: FastifyReply, state: object) {
+  const body = JSON.stringify(state), tag = `"${createHash("sha256").update(body).digest("base64url")}"`;
+  reply.header("etag", tag).header("x-server-time", new Date().toISOString()).header("cache-control", "private, no-store");
+  if (req.headers["if-none-match"] === tag) return reply.code(304).send();
+  return reply.header("content-type", "application/json; charset=utf-8").send(body);
 }
 
 export function snapshotRoutes(app: FastifyInstance, { db }: { db: Database }) {
@@ -99,14 +113,10 @@ export function snapshotRoutes(app: FastifyInstance, { db }: { db: Database }) {
     config: { permission: "order.internal", feature: "mobile_app" },
     schema: {
       tags: ["mobile"], summary: "Kompakter Arbeitsstand der Person zum Lesen ohne Verbindung",
-      description: "Eigene Einsätze von gestern bis in 14 Tagen, eigene Aufträge, eigene und freie Tickets, Bestand am eigenen Lagerort. Mit If-None-Match antwortet der Server 304, wenn sich nichts geändert hat. x-server-time nennt die Uhrzeit des Servers.",
+      description: "Eigene Einsätze von gestern bis in 14 Tagen, eigene Aufträge, eigene und freie Tickets, Bestand am eigenen Lagerort, offene Reparaturen. Mit If-None-Match antwortet der Server 304, wenn sich nichts geändert hat. x-server-time nennt die Uhrzeit des Servers.",
     },
   }, async (req, reply) => {
     const p = requirePrincipal(req);
-    const body = JSON.stringify(await db.asPrincipal(p, (c) => snapshot(c, p)));
-    const tag = `"${createHash("sha256").update(body).digest("base64url")}"`;
-    reply.header("etag", tag).header("x-server-time", new Date().toISOString()).header("cache-control", "private, no-store");
-    if (req.headers["if-none-match"] === tag) return reply.code(304).send();
-    return reply.header("content-type", "application/json; charset=utf-8").send(body);
+    return sendState(req, reply, await db.asPrincipal(p, (c) => snapshot(c, p)));
   });
 }
