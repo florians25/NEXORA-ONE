@@ -100,7 +100,7 @@ export default class CatalogService extends BaseController {
 			try {
 				ticketId = (await request<{ ticketId: string }>("POST", `${C}/services/${this.id}/orders`, {
 					formVersion: this.service!.formVersion, answers: this.visibleAnswers(), note,
-					...(!this.session().external && partnerId ? { partnerId } : {})
+					...(partnerId ? { partnerId } : {})
 				})).ticketId;
 			} catch (e) {
 				// Feldfehler stehen im ersten Schritt

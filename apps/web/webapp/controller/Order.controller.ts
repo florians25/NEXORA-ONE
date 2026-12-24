@@ -46,7 +46,7 @@ export default class Order extends OrderBase {
 			await sections;
 			void this.load();
 			void loadDocumentSection(this, "service_order", id, () => (this.json("o").getProperty("/PartnerID") as string | undefined) ?? null);
-			if (!this.json("session").getProperty("/external")) void this.run(() => loadDocumentFlow(this, "service_order", id));
+			void this.run(() => loadDocumentFlow(this, "service_order", id));
 		});
 	}
 	private async addPermittedSections() {
@@ -55,7 +55,7 @@ export default class Order extends OrderBase {
 		for (const [permission, name] of [["order.internal", "OrderChecklist"], ["order.internal", "OrderTimes"], ["order.internal", "OrderPositions"], ["contract.read", "OrderCoverage"], ["stock.read", "OrderMaterial"], ["order.read", "OrderReports"], ["audit.read", "OrderHistory"]])
 			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
 		await addDocumentSection(this);
-		if (!this.json("session").getProperty("/external")) await addFlowSection(this);
+		await addFlowSection(this);
 	}
 
 	/** Lädt über JSON statt Bindung: welche Verknüpfungen erlaubt sind, hängt von den Rechten ab. */
@@ -86,9 +86,9 @@ export default class Order extends OrderBase {
 				workedSeconds: (times?.totals.workSeconds ?? 0) + (times?.totals.travelSeconds ?? 0),
 				Appointments: (order.Appointments ?? []).map((a) => ({
 					...a, people: a.Technicians?.map((t) => t.Name).join(", "), mayPlan: a.Status === "planned" && editable && this.may("schedule.write"),
-					mayAnswer: a.Status === "planned" && a.CustomerState !== "confirmed" && this.may(this.session().external ? "order.confirm" : "order.write")
+					mayAnswer: a.Status === "planned" && a.CustomerState !== "confirmed" && this.may("order.write")
 				})),
-				Reports: (order.Reports ?? []).map((r) => ({ ...r, outdated: r.ID !== latest, mayConfirm: r.ID === latest && !r.Confirmation && this.may(this.session().external ? "order.confirm" : "order.write") }))
+				Reports: (order.Reports ?? []).map((r) => ({ ...r, outdated: r.ID !== latest, mayConfirm: r.ID === latest && !r.Confirmation && this.may("order.write") }))
 			});
 			if (editable) void this.loadPickers(order);
 			void this.coverage.load("orderId", id);
@@ -194,21 +194,18 @@ export default class Order extends OrderBase {
 	onCalendar(event: Button$PressEvent) { window.location.assign(`${R}/appointments/${this.row<Appointment>(event.getSource()).ID}/calendar`); }
 	onConfirmAppointment(event: Button$PressEvent) {
 		const a = this.row<Appointment>(event.getSource());
-		const post = (body: object) => request("POST", `${R}/appointments/${a.ID}/response`, { answer: "confirm", ...body }, { "If-Match": a["@odata.etag"]! });
-		if (this.session().external) void this.change(() => post({}));
-		else void this.after(openRecord(this, { title: this.text("appt.recordAnswer"), data: { name: "", note: "" }, fields: [{ name: "name", label: "appt.answeredBy", required: true }, { name: "note", label: "order.note", type: "area" }], save: (v) => post(v) }));
+		void this.after(openRecord(this, { title: this.text("appt.recordAnswer"), data: { name: "", note: "" }, fields: [{ name: "name", label: "appt.answeredBy", required: true }, { name: "note", label: "order.note", type: "area" }], save: (v) => request("POST", `${R}/appointments/${a.ID}/response`, { answer: "confirm", ...v }, { "If-Match": a["@odata.etag"]! }) }));
 	}
 	onPropose(event: Button$PressEvent) {
 		const a = this.row<Appointment>(event.getSource());
-		const external = this.session().external;
 		void this.after(openRecord(this, {
-			title: this.text("appt.propose"), saveText: this.text("appt.propose"), data: { startsAt: toLocal(a.StartsAt), endsAt: toLocal(a.EndsAt), note: "", name: "", internal: !external },
+			title: this.text("appt.propose"), saveText: this.text("appt.propose"), data: { startsAt: toLocal(a.StartsAt), endsAt: toLocal(a.EndsAt), note: "", name: "" },
 			fields: [
-				{ name: "name", label: "appt.answeredBy", required: true, visible: "!!${r>/internal}" }, { name: "startsAt", label: "appt.start", type: "datetime", required: true },
+				{ name: "name", label: "appt.answeredBy", required: true }, { name: "startsAt", label: "appt.start", type: "datetime", required: true },
 				{ name: "endsAt", label: "appt.end", type: "datetime", required: true }, { name: "note", label: "order.note", type: "area" }
 			],
 			changed: (name, model) => { if (name === "startsAt") model.setProperty("/endsAt", toLocal(new Date(model.getProperty("/startsAt") as string).getTime() + new Date(a.EndsAt).getTime() - new Date(a.StartsAt).getTime())); },
-			save: (v) => request("POST", `${R}/appointments/${a.ID}/response`, { answer: "propose", startsAt: toInstant(v.startsAt), endsAt: toInstant(v.endsAt), note: v.note, ...(external ? {} : { name: v.name }) }, { "If-Match": a["@odata.etag"]! })
+			save: (v) => request("POST", `${R}/appointments/${a.ID}/response`, { answer: "propose", startsAt: toInstant(v.startsAt), endsAt: toInstant(v.endsAt), note: v.note, name: v.name }, { "If-Match": a["@odata.etag"]! })
 		}));
 	}
 
@@ -255,7 +252,7 @@ export default class Order extends OrderBase {
 		const pad = new SignaturePad();
 		pad.setProperty("label", this.text("report.signaturePad"));
 		void this.after(openRecord(this, {
-			title: `${this.text("report.confirm")}: ${report.Number}`, saveText: this.text("report.confirm"), data: { name: this.session().external ? this.session().displayName : "", note: "", hint: this.text("report.confirmHint") },
+			title: `${this.text("report.confirm")}: ${report.Number}`, saveText: this.text("report.confirm"), data: { name: "", note: "", hint: this.text("report.confirmHint") },
 			fields: [{ name: "hint", label: "report.meaning", type: "strip" }, { name: "name", label: "report.name", required: true }, { name: "note", label: "order.note", type: "area" }],
 			extra: [new Label({ text: this.text("report.signature") }), pad, new Button({ text: this.text("report.clear"), type: "Transparent", press: () => pad.clear() })],
 			save: (v) => { const signature = pad.image(); return request("POST", `${R}/service-reports/${report.ID}/confirmation`, { name: v.name, note: v.note, sha256: report.Sha256, ...(signature ? { signature } : {}) }); }

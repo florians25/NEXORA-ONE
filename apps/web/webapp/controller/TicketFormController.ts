@@ -30,10 +30,7 @@ export default abstract class TicketFormController extends BaseController {
 		};
 		const model = this.setJson("form", data);
 		await this.run(async () => {
-			if (this.session().external) {
-				const own = (await request<List>("GET", `${O}/BusinessPartners?$select=ID,Name`)).value[0];
-				model.setProperty("/PartnerID", own.ID);
-			} else if (partnerId && !ticket) model.setProperty("/partnerName", (await request<{ Name: string }>("GET", `${O}/BusinessPartners(${partnerId})?$select=Name`)).Name);
+			if (partnerId && !ticket) model.setProperty("/partnerName", (await request<{ Name: string }>("GET", `${O}/BusinessPartners(${partnerId})?$select=Name`)).Name);
 			if (internal) {
 				// Ausgeschiedene Einträge bleiben nur wählbar, wenn sie bereits eingetragen sind
 				const lists = await Promise.all(["TicketCategories?$select=ID,Name,Active", "Agents?$select=ID,DisplayName,Active"].map((u) => request<List>("GET", `${O}/${u}`)));

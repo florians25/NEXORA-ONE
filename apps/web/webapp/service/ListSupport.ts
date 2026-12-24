@@ -376,7 +376,7 @@ export default class ListSupport {
 	// ── Ansichten ──
 	private buildVariants() {
 		this.variants = new VariantManagement(this.owner.getView()!.createId("views"), {
-			supportFavorites: false, supportApplyAutomatically: false, supportPublic: !this.owner.session().external, defaultKey: STANDARD, selectedKey: STANDARD, level: "H2", titleStyle: "H5",
+			supportFavorites: false, supportApplyAutomatically: false, supportPublic: true, defaultKey: STANDARD, selectedKey: STANDARD, level: "H2", titleStyle: "H5",
 			select: (event) => this.openView(event.getParameter("key")!),
 			save: (event) => void this.saveView(event.getParameters()),
 			manage: (event) => void this.manageViews(event.getParameters())

@@ -4,8 +4,8 @@
 			<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="1" columnsM="1">
 				<Label text="{i18n>ticketType}" visible="{= !${form>/ID} }"/>
 				<SegmentedButton selectedKey="{form>/Type}" visible="{= !${form>/ID} }"><items><SegmentedButtonItem key="incident" text="{i18n>ticketTypeLong.incident}"/><SegmentedButtonItem key="request" text="{i18n>ticketTypeLong.request}"/></items></SegmentedButton>
-				<Label text="{i18n>customer}" required="true" visible="{= !${form>/ID} &amp;&amp; !${session>/external} }"/>
-				<Input visible="{= !${form>/ID} &amp;&amp; !${session>/external} }" app:field="PartnerID" value="{form>/partnerName}" selectedKey="{form>/PartnerID}" showSuggestion="true" startSuggestion="0" filterSuggests="false"
+				<Label text="{i18n>customer}" required="true" visible="{= !${form>/ID} }"/>
+				<Input visible="{= !${form>/ID} }" app:field="PartnerID" value="{form>/partnerName}" selectedKey="{form>/PartnerID}" showSuggestion="true" startSuggestion="0" filterSuggests="false"
 					suggest=".onSuggestPartner" change=".onPartnerChange" suggestionItems="{path: 'form>/partners', templateShareable: false}" placeholder="{i18n>searchCustomer}">
 					<suggestionItems><core:ListItem key="{form>ID}" text="{form>Name}" additionalText="{form>Number}"/></suggestionItems>
 				</Input>

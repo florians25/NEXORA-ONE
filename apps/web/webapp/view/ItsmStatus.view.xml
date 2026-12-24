@@ -4,7 +4,7 @@
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>itm.statusPage}" level="H1"/></f:heading>
 				<f:actions>
-					<Button id="createEvent" text="{i18n>itm.sp.create}" type="Emphasized" press=".onCreateEvent" visible="{= !!${session>/can/ticket_write} &amp;&amp; !${session>/external} }"/>
+					<Button id="createEvent" text="{i18n>itm.sp.create}" type="Emphasized" press=".onCreateEvent" visible="{= !!${session>/can/ticket_write} }"/>
 					<Button id="subscribe" text="{= ${s>/subscribed} ? ${i18n>itm.sp.subscribed} : ${i18n>itm.sp.subscribe} }" icon="sap-icon://bell" press=".onSubscribe" enabled="{= ${s>/state} === 'ready' }"/>
 				</f:actions>
 			</f:DynamicPageTitle>
