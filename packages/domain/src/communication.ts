@@ -30,6 +30,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "report_ready", external: false, app: true, email: true, mailable: true },
   { key: "doc_alarm", external: false, app: true, email: false, mailable: false },
   { key: "doc_privacy", external: false, app: true, email: false, mailable: false },
+  { key: "system_alert", external: false, app: true, email: true, mailable: true },
 ];
 
 export const ESCALATION_RECIPIENTS = ["assignee", "team", "owner"] as const;
@@ -110,6 +111,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "staff_report", audience: "staff", placeholders: ["recipient.name", "company.name", "report.name", "report.date", "report.url"],
     de: { subject: "Bericht bereit: {{report.name}} ({{report.date}})", body: "Guten Tag {{recipient.name}},\n\nder Bericht „{{report.name}}“ vom {{report.date}} liegt für Sie bereit. Die Zahlen stehen aus Sicherheitsgründen nicht in dieser Nachricht:\n\n{{report.url}}\n\n{{company.name}}" },
     en: { subject: "Report ready: {{report.name}} ({{report.date}})", body: "Hello {{recipient.name}},\n\nthe report “{{report.name}}” dated {{report.date}} is ready for you. For security reasons the figures are not part of this message:\n\n{{report.url}}\n\n{{company.name}}" },
+  },
+  {
+    key: "staff_system", audience: "staff", placeholders: ["recipient.name", "company.name", "alert.title", "alert.text", "system.url"],
+    de: { subject: "{{alert.title}}", body: "Guten Tag {{recipient.name}},\n\n{{alert.text}}\n\nSystemzustand: {{system.url}}\n\n{{company.name}}" },
+    en: { subject: "{{alert.title}}", body: "Hello {{recipient.name}},\n\n{{alert.text}}\n\nSystem status: {{system.url}}\n\n{{company.name}}" },
   },
   {
     key: "account_link", audience: "staff", placeholders: ["recipient.name", "company.name", "account.url"],
