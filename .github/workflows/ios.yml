@@ -1,17 +1,57 @@
-# Nur von Hand: macOS-Minuten kosten Geld. Noch nie gelaufen; siehe docs/module/ios.md.
+# Nur von Hand: macOS-Minuten kosten bei privaten Repositorys Geld. Siehe docs/module/ios.md.
 name: iOS
 on:
   workflow_dispatch:
 permissions: { contents: read }
 jobs:
-  build:
+  core:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - run: python3 apps/ios/scripts/check.py
       - run: swift test --package-path apps/ios/Core
-      - name: App bauen und auf dem Simulator testen, ohne Signatur
+  app:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      DATABASE_URL: postgres://nexora_app:app@127.0.0.1:5432/nexora
+      MIGRATION_DATABASE_URL: postgres://nexora_owner:owner@127.0.0.1:5432/nexora
+      PUBLIC_URL: http://localhost:3000
+      WEB_DIST: apps/web/dist
+      PORTAL_DIST: apps/portal/dist
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - name: Server mit Beispieldaten im Hintergrund starten
+        run: nohup apps/ios/scripts/demo-server.sh > "$RUNNER_TEMP/server.log" 2>&1 &
+      - name: Simulator auf Deutsch vorbereiten
         run: |
-          device=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; print(next(d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"].startswith("iPhone")))')
-          xcodebuild test -project apps/ios/NexoraOne.xcodeproj -scheme NexoraOne -destination "id=$device" CODE_SIGNING_ALLOWED=NO
+          device=$(xcrun simctl list devices available --json | python3 -c 'import json,sys; phones=[d for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"].startswith("iPhone")]; print(next((d for d in phones if d["name"]=="iPhone 16 Pro"), phones[0])["udid"])')
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device" && xcrun simctl bootstatus "$device"
+          xcrun simctl spawn "$device" defaults write -g AppleLanguages -array de-DE
+          xcrun simctl spawn "$device" defaults write -g AppleLocale de_DE
+          xcrun simctl shutdown "$device" && xcrun simctl boot "$device" && xcrun simctl bootstatus "$device"
+          xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100
+      # Ohne Team, nur örtlich signiert: Der Schlüsselbund verlangt auch im Simulator eine Kennung der App.
+      - name: App bauen
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -quiet -project apps/ios/NexoraOne.xcodeproj -scheme NexoraOne -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGN_IDENTITY=- 2>&1 | tail -150
+      - name: Auf den Server warten
+        run: |
+          for _ in $(seq 300); do curl -sf localhost:3000/readyz && exit 0; sleep 2; done
+          tail -100 "$RUNNER_TEMP/server.log"; exit 1
+      - name: Tests im Simulator
+        env:
+          TEST_RUNNER_NEXORA_SERVER: http://localhost:3000
+          TEST_RUNNER_NEXORA_SHOTS: ${{ github.workspace }}/shots
+        run: |
+          mkdir -p shots
+          set -o pipefail
+          xcodebuild test-without-building -project apps/ios/NexoraOne.xcodeproj -scheme NexoraOne -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO 2>&1 | grep -E "error:|Test [Cc]ase|Test .* (passed|failed)|Executed|TEST|✘|✔" | tail -200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: bilder, path: shots }
