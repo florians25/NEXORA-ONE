@@ -8,7 +8,8 @@ interface Node extends Point { step: GraphStep }
 interface Edge { from: Point; to: Point; label: string; arrow: boolean }
 
 const W = 200, H = 48, GAP_X = 28, GAP_Y = 40, PAD = 16;
-const short = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+/** Kürzt an der Wortgrenze: Ein halbes Wort käme im vorgelesenen Namen nicht vor */
+const short = (text: string, max: number) => (text.length > max ? `${text.slice(0, max).replace(/\s+\S*$/, "").slice(0, max - 1)}…` : text);
 const width = (steps: GraphStep[]): number => Math.max(W, ...steps.map((s) => (s.then ? width(s.then) + GAP_X + width(s.else ?? []) : W)));
 
 /**

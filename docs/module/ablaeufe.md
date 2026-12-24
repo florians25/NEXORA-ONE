@@ -66,7 +66,7 @@ Ohne eigenen Schlüssel oder eigene Adresse ist nichts angebunden. Es gibt zwei 
 
 ## Was fehlt
 
-- Projekte als Datensatzart; das Modul gibt es noch nicht.
+- Projekte als Datensatzart. Das Projektmodul entstand parallel und ist weder für Abläufe noch für eigene Felder angebunden.
 - Die Rabattgrenze misst den eingegebenen Rabatt, nicht den Abstand zum Listenpreis.
 - Wer genehmigt, sieht Nummer, Titel und Betrag auch ohne Leserecht am Beleg.
 - Filter nach eigenen Feldern gibt es nur in der Ticketliste.
