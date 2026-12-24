@@ -57,7 +57,7 @@ und offene Links; Anfragen begrenzt; alles im Audit.
 4. Seite in `tests/e2e/portal.spec.ts` in die Liste „alle Bereiche“ aufnehmen (axe, Breite, dunkel).
 
 ## Was fehlt
-- Störungsstatus, Ticketbewertung, Reparaturstatus und Wartung kommen aus anderen Modulen.
+- Reparaturstatus und Wartung kommen aus anderen Modulen.
 - Keine Online-Zahlung und kein Kontoauszug als Datei.
 - Listen enden bei 200 Angeboten, 200 Lieferungen und 500 Rechnungen, ohne Hinweis und ohne Nachladen.
 - In `apps/web` stehen noch Zweige für externe Benutzer (`session.external`). Sie sind unerreichbar, seit `Component.ts`
