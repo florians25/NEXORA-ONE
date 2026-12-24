@@ -26,7 +26,6 @@ export default class Repair extends PortalController {
 			};
 		}, (o) => `${o.number}: ${o.device}`);
 	}
-	private open(url: string) { window.open(url, "_blank", "noopener"); }
 	onEstimate() { this.open(`${R}/repair-estimates/${(this.json("m").getProperty("/estimate") as Estimate).id}/pdf`); }
 	onIntake() { this.open(`${R}/repairs/${this.id}/intake.pdf`); }
 	onReport() { this.open(`${R}/repairs/${this.id}/report.pdf`); }

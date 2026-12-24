@@ -31,7 +31,7 @@ export default class TicketNew extends PortalController {
 			]);
 			const device = devices.find((d) => d.ID === this.query.device);
 			return {
-				step: 0, steps: [this.text("por.new.step0"), this.text("por.new.step1"), this.text("por.new.step2")], type: this.query.type === "request" ? 1 : 0, title: "", description: "",
+				step: 0, steps: [this.text("por.new.step0"), this.text("por.new.step1"), this.text("por.new.step2")], type: this.query.type === "request" ? 1 : 0, title: (this.query.title ?? "").slice(0, 200), description: "",
 				siteId: "", deviceIds: device ? [device.ID] : [], impact: 0, urgency: 0, files: [], suggestions: [], review: [],
 				sites: sites.length ? [{ id: "", name: this.text("por.noChoice") }, ...sites.map((s) => ({ id: s.ID, name: s.Name }))] : [], devices
 			};

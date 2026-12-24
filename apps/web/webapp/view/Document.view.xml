@@ -1,0 +1,63 @@
+<mvc:View controllerName="nexora.web.controller.Document" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+	<f:DynamicPage id="page" visible="{= ${d>/state} !== 'missing' }">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{= ${d>/x/title} || ${i18n>doc.document} }" level="H1"/></f:heading>
+			<f:snappedContent><Text text="{d>/x/number}"/></f:snappedContent><f:expandedContent><HBox renderType="Bare" wrap="Wrap" class="nxRow"><Text text="{d>/x/number} · {d>/x/className}"/>
+				<ObjectStatus text="{= ${d>/x/visibility} === 'customer' ? ${i18n>doc.visibility.customer} : ${i18n>doc.visibility.internal} }" state="{= ${d>/x/visibility} === 'customer' ? 'Information' : 'None' }"/>
+				<ObjectStatus text="{parts: ['d>/x/retentionEnd', 'd>/x/years', 'd>/x/onHold'], formatter: '.df.retention'}" state="{parts: ['d>/x/retentionEnd', 'd>/x/onHold'], formatter: '.df.retentionState'}"/>
+			</HBox></f:expandedContent>
+			<f:actions>
+				<Button text="{i18n>doc.preview}" icon="sap-icon://show" type="Emphasized" press=".onPreview" visible="{parts: ['d>/current/mimeType', 'd>/current/scanStatus'], formatter: '.df.previewable'}"/>
+				<Button text="{i18n>doc.download}" icon="sap-icon://download" press=".onDownload" visible="{= !!${d>/current} }"/>
+				<Button id="version" text="{i18n>doc.newVersion}" press=".onVersion" visible="{= !!${session>/can/document_write} }"/>
+				<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/document_write} }"/>
+				<Button text="{i18n>doc.setHold}" press=".onHold" visible="{= !!${session>/can/document_admin} }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{= ${d>/state} === 'loading' }" busyIndicatorDelay="400">
+				<VBox renderType="Bare" class="nxTight" visible="{= ${d>/x/holds/length} > 0 }" items="{path: 'd>/x/holds', templateShareable: false}">
+					<MessageStrip type="Warning" showIcon="true" text="{path: 'd>kind', formatter: '.df.holdKind'}: {d>reason} ({d>createdByName}, {path: 'd>createdAt', formatter: '.df.dateTime'})"><link><Link text="{i18n>doc.manageHolds}" press=".onEvidence"/></link></MessageStrip>
+				</VBox>
+				<VBox renderType="Bare" class="nxCard">
+					<form:SimpleForm title="{i18n>details}" layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
+						<core:Title text="{i18n>doc.document}"/>
+						<Label text="{i18n>doc.class}"/><Text text="{d>/x/className}"/>
+						<Label text="{i18n>customer}"/><HBox><Link text="{d>/x/partnerName}" press=".onOpenPartner" app:id="{d>/x/partnerId}" visible="{= !!${d>/x/partnerId} }"/><Text text="–" visible="{= !${d>/x/partnerId} }"/></HBox>
+						<Label text="{i18n>doc.date}"/><Text text="{path: 'd>/x/documentDate', formatter: '.df.day'}"/>
+						<Label text="{i18n>doc.keywords}"/><Text text="{path: 'd>/x/keywords', formatter: '.df.list'}"/>
+						<Label text="{i18n>description}"/><Text text="{path: 'd>/x/description', formatter: '.df.orDash'}" renderWhitespace="true"/>
+						<Label text="{i18n>doc.createdBy}"/><Text text="{d>/x/createdByName}, {path: 'd>/x/createdAt', formatter: '.df.dateTime'}"/>
+						<core:Title text="{i18n>doc.retention}"/>
+						<Label text="{i18n>doc.period}"/><Text text="{path: 'd>/x/years', formatter: '.df.years'}"/>
+						<Label text="{i18n>doc.periodStart}"/><Text text="{path: 'd>/x/periodStart', formatter: '.df.period'}"/>
+						<Label text="{i18n>doc.retentionFrom}"/><Text text="{path: 'd>/x/retentionFrom', formatter: '.df.day'}"/>
+						<Label text="{i18n>doc.end}"/><Text text="{path: 'd>/x/retentionEnd', formatter: '.df.day'}"/>
+						<Label text="{i18n>doc.basis}"/><Text text="{d>/x/basis}"/>
+						<Label text="{i18n>doc.checked}"/><ObjectStatus text="{path: 'd>/x/verification', formatter: '.df.verification'}" state="{path: 'd>/x/verification', formatter: '.df.verificationState'}"/>
+					</form:SimpleForm>
+				</VBox>
+				<Table id="versions" autoPopinMode="true" noDataText="{i18n>doc.noVersions}" ariaLabelledBy="versionsTitle" items="{path: 'd>/x/versions', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="versionsTitle" text="{i18n>doc.versions} ({= ${d>/x/versions/length} || 0 })" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High" width="5rem"><Text text="{i18n>doc.version}"/></Column><Column importance="High"><Text text="{i18n>doc.file}"/></Column><Column importance="Medium"><Text text="{i18n>doc.createdBy}"/></Column><Column importance="Low"><Text text="{i18n>doc.checksum}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>doc.virusCheck}"/></Column><Column importance="High" width="7rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{d>versionNo}"/><VBox><Text text="{d>fileName}"/><Text class="nxMuted" text="{path: 'd>size', formatter: '.df.size'}{= ${d>note} ? ' · ' + ${d>note} : '' }"/></VBox><Text text="{d>createdByName}, {path: 'd>createdAt', formatter: '.df.dateTime'}"/>
+						<VBox><Text class="nxHash" text="{d>sha256}"/><Text class="nxMuted" text="{i18n>doc.seal} {d>sealNo}" visible="{= !!${d>sealNo} }"/></VBox><ObjectStatus text="{path: 'd>scanStatus', formatter: '.df.scan'}" state="{path: 'd>scanStatus', formatter: '.df.scanState'}"/>
+						<HBox><Button icon="sap-icon://show" type="Transparent" tooltip="{i18n>doc.preview}: {d>versionNo}" press=".onPreview" visible="{parts: ['d>mimeType', 'd>scanStatus'], formatter: '.df.previewable'}"/><Button icon="sap-icon://download" type="Transparent" tooltip="{i18n>doc.download}: {d>versionNo}" press=".onDownload" visible="{path: 'd>scanStatus', formatter: '.df.downloadable'}"/></HBox>
+					</ColumnListItem></items>
+				</Table>
+				<Table id="links" autoPopinMode="true" noDataText="{i18n>doc.noLinks}" ariaLabelledBy="linksTitle" items="{path: 'd>/x/links', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="linksTitle" text="{i18n>doc.links}" level="H2"/><ToolbarSpacer/><Button text="{i18n>doc.link}" type="Transparent" press=".onLink" visible="{= !!${session>/can/document_write} }"/></Toolbar></headerToolbar>
+					<columns><Column importance="Medium" width="12rem"><Text text="{i18n>doc.linkType}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High" width="4rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem><Text text="{path: 'd>type', formatter: '.df.object'}"/><HBox><Link text="{d>number} {d>title}" press=".onOpenLink" visible="{= !!${d>title} }"/><Text text="{i18n>flow.hidden}" visible="{= !${d>title} }"/></HBox><Button icon="sap-icon://disconnected" type="Transparent" tooltip="{i18n>doc.unlink}: {d>title}" press=".onUnlink" visible="{= !!${session>/can/document_write} }"/></ColumnListItem></items>
+				</Table>
+				<Table id="earlier" autoPopinMode="true" visible="{= ${d>/x/history/length} > 0 }" ariaLabelledBy="earlierTitle" items="{path: 'd>/x/history', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="earlierTitle" text="{i18n>doc.earlier}" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High" width="14rem"><Text text="{i18n>doc.changedBy}"/></Column><Column importance="High"><Text text="{i18n>doc.before}"/></Column></columns>
+					<items><ColumnListItem><Text text="{d>actorName}, {path: 'd>createdAt', formatter: '.df.dateTime'}"/><Text text="{path: 'd>changes', formatter: '.df.changes'}" renderWhitespace="true"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

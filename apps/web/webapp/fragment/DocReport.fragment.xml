@@ -1,0 +1,16 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+	<Dialog title="{i18n>doc.report}" contentWidth="52rem"><VBox renderType="Bare" class="nxStack sapUiSmallMargin">
+		<ObjectStatus text="{path: 'r>/status', formatter: '.df.job'}" state="{path: 'r>/status', formatter: '.df.jobState'}"/>
+		<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="5" labelSpanM="5" labelSpanS="12" columnsL="2" columnsM="1">
+			<Label text="{i18n>doc.started}"/><Text text="{path: 'r>/createdAt', formatter: '.df.dateTime'}"/><Label text="{i18n>doc.finished}"/><Text text="{path: 'r>/finishedAt', formatter: '.df.dateTime'}"/>
+			<Label text="{i18n>doc.chain.audit}"/><Text text="{path: 'r>/checked/audit', formatter: '.df.orDash'}"/><Label text="{i18n>doc.chain.document}"/><Text text="{path: 'r>/checked/document', formatter: '.df.orDash'}"/>
+			<Label text="{i18n>doc.area.invoice}"/><Text text="{path: 'r>/checked/invoice', formatter: '.df.orDash'}"/><Label text="{i18n>doc.area.file}"/><Text text="{path: 'r>/checked/file', formatter: '.df.orDash'}"/>
+		</form:SimpleForm>
+		<Table autoPopinMode="true" noDataText="{i18n>doc.noDeviations}" ariaLabelledBy="deviationsTitle" items="{path: 'r>/findings', templateShareable: false}">
+			<headerToolbar><Toolbar><Title id="deviationsTitle" text="{i18n>doc.deviations} ({r>/findingCount})" level="H2"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>doc.areaLabel}"/></Column><Column importance="High"><Text text="{i18n>doc.document}"/></Column><Column importance="High"><Text text="{i18n>doc.deviation}"/></Column></columns>
+			<items><ColumnListItem><Text text="{path: 'r>area', formatter: '.df.area'}"/><Text text="{r>label}"/><ObjectStatus text="{path: 'r>code', formatter: '.df.finding'}" state="Error"/></ColumnListItem></items>
+		</Table></VBox>
+		<beginButton><Button text="{i18n>close}" press=".onCloseDialog"/></beginButton>
+	</Dialog>
+</core:FragmentDefinition>

@@ -12,7 +12,7 @@ interface Node { key: string; type: string; id: string | null; depth: number; nu
 interface Edge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }
 
 /** Textpräfix der Statuswerte je Belegtyp. Die Bezeichnung des Typs steht unter `flow.<typ>`. Weitere Module melden sich hier an. */
-const STATUS: Record<string, string> = { quote: "sal.status.", order: "sal.status.", service_order: "order.status.", ticket: "ticketStatus.", delivery: "pur.delivery.", purchase_order: "pur.po.", supplier_invoice: "pur.invoice.", invoice: "fin.status.", contract: "con.status.", einvoice_inbound: "fin.inbound.", repair: "rep.status." };
+const STATUS: Record<string, string> = { project: "prj.status.", quote: "sal.status.", order: "sal.status.", service_order: "order.status.", ticket: "ticketStatus.", delivery: "pur.delivery.", purchase_order: "pur.po.", supplier_invoice: "pur.invoice.", invoice: "fin.status.", contract: "con.status.", einvoice_inbound: "fin.inbound.", repair: "rep.status." };
 export function registerFlowType(type: string, statusPrefix: string) { STATUS[type] = statusPrefix; }
 
 /**
@@ -32,8 +32,10 @@ export async function loadDocumentFlow(owner: BaseController, type: string, id: 
 		direction: owner.text(n.depth === 0 ? "flow.self" : n.depth < 0 ? "flow.before" : "flow.after")
 	}));
 	const nodes: MapNode[] = [self, ...flow.nodes.filter((n) => n !== self)].map((n) => {
-		const row = rows.find((r) => r.key === n.key)!;
-		return { id: n.key, name: n.readable ? `${row.typeText} ${n.number}` : row.typeText, detail: n.readable ? [row.statusText, n.date && orderFormatter.day(n.date)].filter(Boolean).join(" · ") : owner.text("flow.hidden"), depth: n.depth, css: n.readable ? "" : "nxMapOff", inert: !n.readable };
+		const row = rows.find((r) => r.key === n.key)!, long = `${row.typeText} · ${row.statusText}`;
+		return { id: n.key, name: n.readable && n.number ? n.number : row.typeText,
+			// Gekürzter Text stünde im Widerspruch zum vorgelesenen Namen; Status und Datum stehen vollständig in der Tabelle
+			detail: !n.readable ? owner.text("flow.hidden") : row.statusText && long.length <= 28 ? long : row.typeText, depth: n.depth, css: n.readable ? "" : "nxMapOff", inert: !n.readable };
 	});
 	const edges: MapEdge[] = flow.edges.map((e) => ({ source: e.from, target: e.to, directed: true, label: e.items.length ? owner.text("flow.items", [String(e.items.length)]) : "" }));
 	owner.setJson("flow", { rows, nodes, edges, truncated: flow.truncated, empty: flow.nodes.length < 2 });

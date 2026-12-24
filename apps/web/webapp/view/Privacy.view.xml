@@ -1,0 +1,19 @@
+<mvc:View controllerName="nexora.web.controller.Privacy" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>doc.privacy}" level="H1"/></f:heading>
+			<f:snappedContent><Text text="{i18n>doc.privacyHint}"/></f:snappedContent><f:expandedContent><Text text="{i18n>doc.privacyHint}"/></f:expandedContent>
+			<f:actions><Button id="newRequest" text="{i18n>doc.newRequest}" type="Emphasized" press=".onRequest"/><Button id="newIncident" text="{i18n>doc.newIncident}" press=".onIncident"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content><VBox renderType="Bare" class="nxStack">
+			<HBox renderType="Bare" class="nxKpis">
+				<nx:Kpi label="{i18n>doc.kpi.requests}" value="{d>/o/requests}" hint="{i18n>doc.kpi.late}: {d>/o/requestsLate}" state="{= ${d>/o/requestsLate} > 0 ? 'Error' : 'None' }" press=".onKpi" app:tab="requests"/>
+				<nx:Kpi label="{i18n>doc.kpi.incidents}" value="{d>/o/incidents}" hint="{parts: ['d>/o/nextDeadline', 'd>/open'], formatter: '.df.hours'}" state="{= ${d>/o/nextDeadline} ? 'Warning' : 'None' }" press=".onKpi" app:tab="incidents"/>
+				<nx:Kpi label="{i18n>doc.kpi.drafts}" value="{d>/o/processingDrafts}" hint="{i18n>doc.kpi.reviewsDue}: {d>/o/reviewsDue}" state="{= ${d>/o/processingDrafts} > 0 ? 'Warning' : 'None' }" press=".onKpi" app:tab="processing"/>
+				<nx:Kpi label="{i18n>doc.kpi.thirdCountry}" value="{d>/o/thirdCountry}" press=".onKpi" app:tab="processors"/>
+				<nx:Kpi label="{i18n>doc.kpi.papers}" value="{d>/o/papersOpen}" press=".onKpi" app:tab="papers"/>
+			</HBox>
+			<IconTabBar id="tabs" selectedKey="{d>/tab}" select=".onTab" expandable="false" applyContentPadding="false" backgroundDesign="Transparent" headerBackgroundDesign="Transparent" busy="{d>/loading}" busyIndicatorDelay="400"/>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

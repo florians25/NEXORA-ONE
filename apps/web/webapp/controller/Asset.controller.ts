@@ -13,10 +13,13 @@ import type Context from "sap/ui/model/odata/v4/Context";
 import type { ODataContextBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataContextBinding";
 import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
 import repairFormatter from "../model/repairFormatter";
+import itsmFormatter from "../model/itsmFormatter";
 import { request } from "../service/Api";
 import MaintenanceDialogs from "../service/MaintenanceDialogs";
 import type { MapEdge, MapNode } from "../control/ServiceMap";
 import AssetBase, { emptyAsset } from "./AssetBase";
+import { itsmRows } from "../service/itsmTools";
+import { addDocumentSection, loadDocumentSection } from "../service/documents";
 
 interface RawNode { id: string; name: string; type: string; status: string; depth: number }
 
@@ -25,12 +28,14 @@ interface RawNode { id: string; name: string; type: string; status: string; dept
  */
 export default class Asset extends AssetBase {
 	rf = repairFormatter;
+	itm = itsmFormatter;
 	private assetId: string;
 
 	onInit() {
 		this.setJson("ui", { found: true });
 		this.setJson("ci", emptyAsset());
 		this.setJson("impact", { value: [] });
+		this.setJson("itsm", { rows: [] });
 		this.setJson("map", { nodes: [], edges: [], rows: [], show: "map" });
 		this.setJson("relation", { Kind: "depends_on", TargetID: "", targets: [] });
 		const sections = this.addPermittedSections();
@@ -48,6 +53,8 @@ export default class Asset extends AssetBase {
 		if (this.may("ci.internal")) page.insertSection(await load("AssetInternal"), 1);
 		if (this.may("ticket.read")) page.addSection(await load("AssetTickets"));
 		if (this.mayService()) { this.setJson("svc", {}); page.addSection(await load("AssetRepairs")); }
+		if (this.may("ci.internal")) page.addSection(await load("AssetItsm"));
+		await addDocumentSection(this);
 	}
 	private mayService() { return this.may("repair.read") && !this.session().external; }
 	private context() { return this.getView()!.getBindingContext() as Context; }
@@ -71,6 +78,8 @@ export default class Asset extends AssetBase {
 		});
 		void this.loadImpact();
 		void this.loadService();
+		void loadDocumentSection(this, "asset", id, () => (this.context()?.getProperty("PartnerID") as string | undefined) ?? null);
+		if (this.may("ci.internal")) void this.loadItsm();
 	}
 	// ── Reparaturen und Wartung ──
 	private async loadService() {
@@ -112,6 +121,20 @@ export default class Asset extends AssetBase {
 		} catch (e) {
 			if ((e as { status?: number }).status !== 404) this.showError(e);
 		}
+	}
+
+	/** Problems, Changes, Major Incidents, Lizenzen und Meldungen zu diesem Gerät */
+	private async loadItsm() {
+		const id = this.assetId;
+		this.json("itsm").setData({ rows: [] });
+		try {
+			const rows = await itsmRows(this, id);
+			if (id === this.assetId) this.json("itsm").setData({ rows });
+		} catch (e) { if ((e as { status?: number }).status !== 404) this.showError(e); }
+	}
+	onOpenProcess(event: ListItemBase$PressEvent) {
+		const { route, id } = event.getSource().getBindingContext("itsm")!.getObject() as { route: string; id: string };
+		if (id) this.router().navTo(route, { id });
 	}
 
 	onNavBack() { this.router().navTo("assets"); }

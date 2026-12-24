@@ -1,0 +1,9 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control">
+	<uxap:ObjectPageSection titleUppercase="false" title="{i18n>prj.reports}" showTitle="false"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<Table id="reports" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>prj.reports.none}" items="{path: 'p>/reports', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>prj.reports}" level="H3"/><ToolbarSpacer/><Button id="portal" text="{i18n>prj.portal.edit}" press=".onPortal" visible="{= !!${p>/mayWrite} &amp;&amp; !!${p>/partnerId} }"/><Button id="addReport" text="{i18n>prj.report.create}" press=".onAddReport" visible="{= !!${p>/mayWrite} &amp;&amp; ${p>/status} !== 'draft' }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High" width="10rem"><Text text="{i18n>number}"/></Column><Column importance="High" width="7rem"><Text text="{i18n>prj.health}"/></Column><Column importance="Medium"><Text text="{i18n>prj.report.summary}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>prj.portal}"/></Column><Column importance="High" width="6rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle"><ObjectIdentifier title="{p>name}" text="{p>detail}"/><ObjectStatus text="{path: 'p>health', formatter: '.pf.health'}" state="{path: 'p>health', formatter: '.pf.healthState'}"/><Text text="{p>summary}"/><Text text="{= ${p>portalVisible} ? ${i18n>prj.portal.on} : ${i18n>prj.internalOnly} }"/><Button text="PDF" icon="sap-icon://pdf-attachment" type="Transparent" tooltip="PDF {p>name}" press=".onOpenReport"/></ColumnListItem></items>
+		</Table>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

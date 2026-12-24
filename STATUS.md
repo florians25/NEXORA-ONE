@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 23.12.2026 · Phase 1 fertig, Phase 2 (ITSM) bis auf die unten genannten Punkte umgesetzt, Teile der Phase 3 vorgezogen · noch kein Produktiveinsatz
+Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen und Projekte umgesetzt · Werkstatt, Sicherheit, Abläufe, Dokumente und Controlling in Arbeit · noch kein Produktiveinsatz
 
 ## Fertig und geprüft
 
@@ -11,17 +11,24 @@ Stand: 23.12.2026 · Phase 1 fertig, Phase 2 (ITSM) bis auf die unten genannten 
 - **Geräte (CMDB)** mit Beziehungen und Auswirkungsanalyse
 - **Wissen und Servicekatalog** mit Freigabe, Versionen, geführten Formularen und Erfüllungsaufgaben → [Modul](docs/module/wissen-und-katalog.md)
 - **Serviceaufträge:** Disposition mit Konfliktprüfung, Mein Tag, Timer, Zeitfreigabe, Leistungsnachweis als PDF, Wartungspläne → [Modul](docs/module/serviceauftraege.md)
+- **ITSM-Ausbau:** Probleme, Changes mit Genehmigung, größere Störungen, Warteschlangen mit Regeln, Schlagworte, Unter-Tickets, Statusseite, Bewertung, Lizenzen, Abläufe von Garantien und Zertifikaten, signierter Eingang für Überwachungssysteme → [Modul](docs/module/itsm.md)
+- **Kundenportal:** eigene Oberfläche unter `/portal/` mit Anliegen, Leistungen, Terminen, Angeboten, Lieferungen, Rechnungen, Verträgen, Geräten, Statusseite und Benutzerverwaltung → [Modul](docs/module/kundenportal.md)
+- **Vertrieb:** Leads, Verkaufschancen, Artikel und Preislisten, Angebote mit Optionen und Annahme im Portal, Kundenaufträge → [Modul](docs/module/vertrieb.md)
+- **Einkauf und Lager:** Bestellungen, Wareneingang, Seriennummern, Lieferungen mit Übergabe, Rücknahme, Inventur, Eingangsrechnungen → [Modul](docs/module/einkauf-und-lager.md)
+- **Verträge:** Kontingente, Abrechnungsläufe, Preisanpassung, Kündigung, Kostenaufteilung → [Modul](docs/module/vertraege.md)
+- **Finanzen:** Rechnungen, E-Rechnung (Erzeugung mit KoSIT geprüft), Zahlungen, Mahnungen, offene Posten, Exporte → [Modul](docs/module/finanzen.md)
+- **Projekte:** Aufgaben, Meilensteine, Auslastung, Budget, Zeiten, Abnahme im Portal → [Modul](docs/module/projekte.md)
+- **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
 - **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
 
-## Testnachweis (23.12.2026, Entwicklungsumgebung)
+## Testnachweis (24.12.2026, Entwicklungsumgebung)
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 205 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 45 von 45 in einem Durchlauf |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 547 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 106 von 107 in einem Durchlauf; der eine Fehlschlag (Zeiterfassung) ist behoben und danach einzeln bestätigt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
-| `npm audit --omit=dev` | ohne Befund |
-| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | 47 Prüfungen bestanden: Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, Umzug |
+| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | am 23.12. 47 Prüfungen bestanden, **seither nicht wiederholt** (Portal, ERP-Module): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, Umzug |
 
 Der Installationstest lief in der Sandbox über ein Basis-Image mit deren Proxy-Zertifikat.
 
@@ -31,6 +38,9 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 
 ## Noch nicht geprüft
 
+- Docker-Abbild mit Kundenportal und den neuen Modulen
+- Import in DATEV und bei einer Bank; es besteht keine Verbindung zu DATEV, ELSTER oder einer Bank
+- echtes Überwachungssystem am Meldungseingang
 - echtes Postfach (Microsoft 365, Google, Provider); getestet nur gegen lokale Testserver
 - öffentliches TLS-Zertifikat, realer Server, arm64, GitHub-Actions-Workflows, fertige Abbilder aus der Registry
 - S3-Speicher und ClamAV im Dauerbetrieb
@@ -39,9 +49,9 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 
 ## Offen
 
-- **Phase 2:** eigene Portal-App (Kunden nutzen dieselbe Oberfläche mit eingeschränkten Rechten), Pflicht zum zweiten Faktor, Passkeys, Microsoft Entra ID, OAuth 2 für Postfächer, eigene Rollen, Warteschlangen, Schlagworte, Unter-Tickets, einstellbare Prioritätsmatrix, automatisches Schließen, Lizenzen
-- **Phase 3:** iOS-App, Offline-Betrieb, Terminbenachrichtigung, Fotos, Stundensätze, Prüfung des Arbeitszeitrechts
-- **Phasen 4 bis 6:** ERP, Verträge, Rechnungen, Finanzen, Projekte, Problem und Change, KI: nicht begonnen
+- **In Arbeit:** Werkstatt mit RMA und Wartung, Sicherheit (Pflicht zum zweiten Faktor, Passkeys, OIDC, eigene Rollen), Abläufe mit eigenen Feldern und KI-Hilfe, Dokumente und Datenschutz, Controlling
+- **Danach:** iOS-App, Verknüpfungen zwischen den Modulen, Optimierung und Erweiterung
+- **Lücken je Modul:** im Abschnitt „Offen“ oder „Was fehlt“ der jeweiligen Moduldokumentation
 
 Reihenfolge: [Backlog](docs/10-backlog.md).
 
@@ -49,6 +59,7 @@ Reihenfolge: [Backlog](docs/10-backlog.md).
 
 | Thema | Benötigt |
 |---|---|
+| Annahme von Angeboten im Portal, Verbraucherregeln | Rechtliche Prüfung der Texte |
 | Steuerlogik, echte Rechnungen | Rechtsform, Besteuerungsart, § 19-Status und schriftliche Freigabe der Steuerberatung |
 | E-Mail und Microsoft Entra ID live | Testpostfach bzw. App-Registrierung |
 | iOS-App | macOS mit Xcode, Apple-Entwicklerkonto |
@@ -56,6 +67,6 @@ Reihenfolge: [Backlog](docs/10-backlog.md).
 
 ## Nächste Schritte
 
-1. Eigene Portal-App
-2. Pflicht zum zweiten Faktor, Passkeys, Entra ID
-3. Ticket-Ausbau und Terminbenachrichtigungen
+1. Module aus „In Arbeit“ zusammenführen
+2. Docker-Installationstest mit allen Modulen
+3. iOS-App, danach Optimierung und Erweiterung

@@ -5,7 +5,8 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import type { Session } from "./model/types";
 import { applyTheme } from "nexora/ui/service/theme";
-import { portalAddress, takeInvite } from "nexora/ui/service/entry";
+import { portalAddress, takeInvite, takeSso } from "nexora/ui/service/entry";
+import { installStepUp } from "nexora/ui/service/stepUp";
 import { ApiError, request } from "./service/Api";
 
 /**
@@ -41,7 +42,8 @@ export default class Component extends UIComponent {
 			return;
 		}
 		// Bequemlichkeit, keine Grenze: was Externe sehen dürfen, entscheidet der Server
-		if (session.external) { window.location.replace(portalAddress(window.location.hash)); return; }
+		if (session.external) { window.location.replace(portalAddress(window.location.hash).replace("/portal/", `/portal/${/^\?sso=\w+$/.exec(window.location.search)?.[0] ?? ""}`)); return; }
+		const returned = takeSso();
 		Localization.setLanguage(session.language);
 		document.documentElement.lang = session.language;
 		applyTheme(session.theme);
@@ -49,6 +51,12 @@ export default class Component extends UIComponent {
 			...session,
 			can: Object.fromEntries(session.permissions.map((p) => [p.replace(".", "_"), true]))
 		}), "session");
+		installStepUp(this, returned);
+		if (session.mfaEnroll) {
+			await this.rootControlLoaded();
+			void this.getTargets()!.display("enroll");
+			return;
+		}
 		// Erst nach der Anmeldung anlegen, damit keine Anfrage ohne Sitzung hinausgeht
 		this.setModel(new ODataModel({ serviceUrl: "/odata/v4/", operationMode: "Server", autoExpandSelect: true, earlyRequests: true }));
 		await this.rootControlLoaded();

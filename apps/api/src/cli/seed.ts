@@ -1,5 +1,7 @@
 import { pathToFileURL } from "node:url";
+import { loadStorage, type StorageConfig } from "../config.ts";
 import { hashPassword } from "../crypto.ts";
+import { seedItsm } from "./seed-itsm.ts";
 import { seedKnowledge } from "./seed-knowledge.ts";
 import { seedPortal } from "./seed-portal.ts";
 import { model } from "../modules/model.ts";
@@ -9,9 +11,11 @@ import { Database } from "../db.ts";
 import { ODataService } from "../odata/service.ts";
 import { asOwner } from "./owner.ts";
 import { seedContracts } from "./seed-contracts.ts";
+import { seedDocuments } from "./seed-documents.ts";
 import { seedFinance } from "./seed-finance.ts";
 import { seedOrders } from "./seed-orders.ts";
 import { seedRepair } from "./seed-repair.ts";
+import { seedProjects } from "./seed-projects.ts";
 import { seedSales } from "./seed-sales.ts";
 import { seedSupply } from "./seed-supply.ts";
 
@@ -34,7 +38,8 @@ const PARTNERS = [
 ];
 
 /** Zwei getrennte Mandanten mit erfundenen Daten. Bricht ab, sobald bereits ein Mandant existiert. */
-export async function seed(ownerUrl: string | undefined, appUrl: string): Promise<boolean> {
+/** Dateien entstehen nur mit Ablage; Tests legen ihre eigenen an. */
+export async function seed(ownerUrl: string | undefined, appUrl: string, storage?: StorageConfig): Promise<boolean> {
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const principals = await asOwner(ownerUrl, async (c) => {
     if ((await c.query("SELECT 1 FROM tenant LIMIT 1")).rowCount) return null;
@@ -74,7 +79,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
   const server = await ci({ Name: "Warenwirtschaftsserver", Type: "server", Manufacturer: "Dell", Model: "PowerEdge T150", SerialNumber: "DL-7Q2K9", Criticality: 1, WarrantyUntil: inDays(400), Notes: "Steht im Büro hinter der Backstube.", SecretReference: "Tresor: Lindental / Server / Administrator" });
   const vm = await ci({ Name: "Kassen-VM", Type: "vm", Criticality: 1 });
   const till = await ci({ Name: "Kasse Filiale Potsdam", Type: "workstation", InventoryNumber: "BL-0007" });
-  await ci({ Name: "Router Hauptsitz", Type: "network", Manufacturer: "AVM", Model: "FRITZ!Box 7590", Criticality: 1 });
+  const router = await ci({ Name: "Router Hauptsitz", Type: "network", Manufacturer: "AVM", Model: "FRITZ!Box 7590", Criticality: 1 });
   await ci({ Name: "lindental.example", Type: "domain", ExpiresOn: inDays(30) });
   const relate = (SourceID: string, TargetID: string, Kind: string) => create(principals.nord, { SourceID, TargetID, Kind }, "CiRelations");
   await relate(vm, server, "runs_on");
@@ -83,11 +88,14 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
   await create(principals.sued, { Type: "incident", PartnerID: other, Title: "WLAN in der Werkstatt fällt aus", Description: "Mehrmals täglich keine Verbindung." }, "Tickets");
   await db.asPrincipal(principals.nord, (c) => seedKnowledge(c, principals.nord, ids[0]!));
   await seedOrders(db, principals.nord, principals.technician, ids, cashRegister, create);
+  await seedItsm(db, principals.nord, principals.technician, { bakery: ids[0]!, ticketId: cashRegister, server, till, router }, create);
   await seedContracts(db, principals.nord, ids, create);
   await seedFinance(db, principals.nord, ids);
   await seedSupply(db, principals.nord, principals.technician, ids, create);
   await seedSales(db, principals.nord, ids, create);
   await seedRepair(db, principals.nord, principals.technician, ids, create);
+  if (storage) await seedDocuments(db, principals.nord, ids, storage);
+  await seedProjects(db, principals.nord, principals.technician, ids, create);
   await db.pool.end();
 
   // Externe Benutzer zweier Kunden desselben Mandanten
@@ -104,7 +112,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   if (process.env.NODE_ENV === "production") throw new Error("Demodaten sind in Produktion gesperrt (bekanntes Passwort).");
-  const created = await seed(process.env.MIGRATION_DATABASE_URL, process.env.DATABASE_URL ?? "");
+  const created = await seed(process.env.MIGRATION_DATABASE_URL, process.env.DATABASE_URL ?? "", loadStorage());
   console.log(created
     ? `Demodaten angelegt. Passwort für alle Konten: ${DEMO_PASSWORD}\n  inhaber@nordlicht.example (Inhaber)\n  technik@nordlicht.example (Technik)\n  buchhaltung@nordlicht.example (Buchhaltung)\n  vertrieb@nordlicht.example (Vertrieb)\n  inhaber@suedwind.example (anderer Mandant)\n  mara@lindental.example (Kundenportal, Kunden-Admin)\n  jonas@lindental.example (Kundenportal, Ansprechpartner)\n  rechnung@lindental.example (Kundenportal, Buchhaltung)`
     : "Es existiert bereits ein Mandant – nichts geändert.");

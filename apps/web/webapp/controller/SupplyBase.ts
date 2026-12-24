@@ -58,10 +58,16 @@ export default abstract class SupplyBase extends OrderBase {
 	protected async change(action: () => Promise<unknown>) {
 		const ok = await this.run(action);
 		if (ok) this.toast();
-		await this.reload();
+		await this.refresh();
 		return ok;
 	}
-	protected async after(saved: Promise<unknown>) { if (await saved) await this.reload(); }
+	protected async after(saved: Promise<unknown>) { if (await saved) await this.refresh(); }
+	/** Nach einer Änderung ist die Seite bis zum neuen Stand gesperrt; der nächste Klick träfe sonst eine veraltete Fassung. */
+	private async refresh() {
+		const view = this.getView()!;
+		view.setBusyIndicatorDelay(0).setBusy(true);
+		try { await this.reload(); } finally { view.setBusy(false); }
+	}
 	protected post(path: string, body?: object, version?: number) { return request("POST", `${R}/${path}`, body, version === undefined ? {} : etag(version)); }
 	protected go(type: string, id: string | null | undefined) {
 		const page = PAGES[type];

@@ -16,16 +16,20 @@ import { cockpitPlugin } from "./modules/cockpit.ts";
 import { communicationPlugin, storageOf } from "./modules/communication/index.ts";
 import { Stores } from "./modules/communication/storage.ts";
 import { financePlugin } from "./modules/finance/index.ts";
+import { documentsPlugin } from "./modules/documents/index.ts";
 import { documentFlowPlugin } from "./modules/document-flow.ts";
 import { importPlugin } from "./modules/import.ts";
+import { itsmPlugin } from "./modules/itsm/index.ts";
 import { knowledgePlugin } from "./modules/knowledge.ts";
 import { model } from "./modules/model.ts";
 import { ordersPlugin } from "./modules/orders.ts";
 import { portalPlugin } from "./modules/portal.ts";
 import { repairPlugin } from "./modules/repair/index.ts";
 import { reportsPlugin } from "./modules/reports.ts";
+import { projectsPlugin } from "./modules/projects/index.ts";
 import { salesPlugin } from "./modules/sales/index.ts";
 import { schedulingPlugin } from "./modules/scheduling.ts";
+import { securityPlugin } from "./modules/security/index.ts";
 import { serviceDeskPlugin } from "./modules/service-desk.ts";
 import { viewsPlugin } from "./modules/views.ts";
 import { supplyPlugin } from "./modules/supply/index.ts";
@@ -70,8 +74,8 @@ export async function buildApp(config: Config, db: Database) {
     openapi: {
       openapi: "3.1.0",
       info: { title: "Nexora One REST API", version: "1", description: "Anmeldung, Verwaltung und Arbeitsplatz. Fachdaten liefert der OData-V4-Dienst unter /odata/v4/." },
-      components: { securitySchemes: { session: { type: "apiKey", in: "cookie", name: "__Host-nexora" }, csrf: { type: "apiKey", in: "header", name: "X-CSRF-Token" } } },
-      security: [{ session: [], csrf: [] }],
+      components: { securitySchemes: { session: { type: "apiKey", in: "cookie", name: "__Host-nexora" }, csrf: { type: "apiKey", in: "header", name: "X-CSRF-Token" }, app: { type: "http", scheme: "bearer" } } },
+      security: [{ session: [], csrf: [] }, { app: [] }],
     },
   });
 
@@ -96,6 +100,7 @@ export async function buildApp(config: Config, db: Database) {
   app.get("/api/v1/version", { schema: { tags: ["me"], summary: "Version und Commit der laufenden Anwendung" } }, async () => buildInfo);
 
   await app.register(adminPlugin, { db, config });
+  await app.register(securityPlugin, { db, config });
   await app.register(workspacePlugin, { db });
   await app.register(cockpitPlugin, { db });
   await app.register(viewsPlugin, { db });
@@ -108,15 +113,18 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(timePlugin, { db });
   await app.register(contractsPlugin, { db });
   await app.register(reportsPlugin, { db });
+  await app.register(itsmPlugin, { db, model });
   await app.register(financePlugin, { db, config, stores: new Stores(storageOf(config)) });
   await app.register(supplyPlugin, { db, config });
   await app.register(repairPlugin, { db, config });
   await app.register(documentFlowPlugin, { db });
   await app.register(salesPlugin, { db, config, model });
+  await app.register(projectsPlugin, { db });
   await app.register(odataPlugin, { db, model });
   await app.register(importPlugin, { db, model });
   await app.register(communicationPlugin, { db, config, model });
   await app.register(portalPlugin, { db, config });
+  await app.register(documentsPlugin, { db, stores: new Stores(storageOf(config)), storage: storageOf(config) });
 
   if (config.webDist) {
     await app.register(staticFiles, { root: config.webDist, serve: false, cacheControl: false });

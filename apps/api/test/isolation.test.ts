@@ -106,6 +106,43 @@ test("CMDB: Geräte, Beziehungen und Vorgangsbezüge sind für andere Mandanten 
   }
 });
 
+test("ITSM: Vorgänge, Vorlagen und Protokolle bleiben im Mandanten und für Kunden unerreichbar", async () => {
+  const seeded = ["TicketQueues", "TicketQueueMembers", "TicketTags", "StepTemplates", "ReplyTemplates", "AssignmentRules", "Problems", "ChangeTemplates", "Changes", "MaintenanceWindows", "StatusComponents", "Licenses", "LicenseAssignments", "CiTemplates"];
+  for (const set of seeded) {
+    expect([set, (await sued.get(`${O}/${set}`)).body.value]).toEqual([set, []]);
+    const [own] = (await nord.get(`${O}/${set}?$top=1`)).body.value;
+    expect([set, (await sued.get(`${O}/${set}(${own.ID})`)).status]).toEqual([set, 404]);
+  }
+  for (const set of [...seeded, "TicketSteps", "AssignmentLogs", "MajorIncidents", "TicketRatings", "EventSources", "EventAlerts", "EventDeliveries"]) {
+    expect([set, (await sued.get(`${O}/${set}`)).body.value]).toEqual([set, []]);
+    expect([set, (await mara.get(`${O}/${set}`)).status]).toEqual([set, 403]);
+  }
+  // Auch ohne die Rechteprüfung der Anwendung gibt die Datenbank einem Kunden nichts Internes heraus
+  const own = (await sys.owner.query("SELECT id, tenant_id FROM business_partner WHERE name = 'Bäckerei Lindental GmbH'")).rows[0];
+  const internal = ["itsm_settings", "ticket_queue", "ticket_queue_member", "ticket_tag", "task_tag", "task_relation", "task_step", "step_template", "reply_template", "assignment_rule", "assignment_log", "problem", "change_template", "change_request", "maintenance_window",
+    "major_incident", "itsm_link", "itsm_journal", "license", "license_assignment", "ci_template", "event_source", "event_alert", "event_delivery"];
+  await sys.db.asPrincipal({ tenantId: own.tenant_id, userId: "", membershipId: "", partnerId: own.id, permissions: new Set<string>() }, async (c) => {
+    for (const table of internal) expect([table, (await c.query(`SELECT 1 FROM ${table}`)).rowCount]).toEqual([table, 0]);
+  });
+});
+
+test("Dokumente und Datenschutz: fremde Mandanten und Kunden erreichen nichts, auch nicht über die Datenbank", async () => {
+  const own = (await sys.owner.query("SELECT id, tenant_id FROM business_partner WHERE name = 'Bäckerei Lindental GmbH'")).rows[0];
+  const doc = (await nord.call("POST", "/api/v1/documents", { title: "Netzplan", classKey: "technical", partnerId: own.id })).body.id as string;
+  expect((await sued.get(`/api/v1/documents/${doc}`)).status).toBe(404);
+  expect((await sued.call("POST", "/api/v1/documents", { title: "x", classKey: "general", partnerId: own.id })).status).toBe(409);
+  const tables = (await sys.owner.query("SELECT relname AS name FROM pg_class WHERE relkind = 'r' AND relname LIKE 'doc\\_%' ORDER BY 1")).rows.map((r) => r.name as string);
+  expect(tables.length).toBe(22);
+  const other = (await sys.owner.query("SELECT id FROM tenant WHERE id <> $1", [own.tenant_id])).rows[0].id as string;
+  await sys.db.asPrincipal({ tenantId: own.tenant_id, userId: "", membershipId: "", partnerId: own.id, permissions: new Set<string>() }, async (c) => {
+    for (const table of tables) expect([table, (await c.query(`SELECT 1 FROM ${table}`)).rowCount]).toEqual([table, 0]);
+  });
+  await sys.db.asPrincipal({ tenantId: other, userId: "", membershipId: "", partnerId: null, permissions: new Set<string>() }, async (c) => {
+    for (const table of tables) expect([table, (await c.query(`SELECT 1 FROM ${table} WHERE tenant_id <> $1`, [other])).rowCount]).toEqual([table, 0]);
+  });
+  await expect(sys.db.asPrincipal({ tenantId: other, userId: "", membershipId: "", partnerId: null, permissions: new Set<string>() }, (c) => c.query("SELECT seal_audit($1)", [own.tenant_id]))).rejects.toMatchObject({ code: "42501" });
+});
+
 test("Jede Tabelle mit Mandantenbezug ist geschützt: RLS, Trennung, zusammengesetzte Fremdschlüssel, Audit", async () => {
   const tables = (await sys.owner.query(
     `SELECT c.relname AS name, c.relrowsecurity AS rls,

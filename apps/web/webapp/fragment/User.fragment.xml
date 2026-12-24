@@ -13,6 +13,7 @@
 				<Label text="{i18n>roles}" required="true"/><MultiComboBox id="roleSelect" selectedKeys="{edit>/roleIds}" items="{path: 'edit>/roles', templateShareable: false}"><core:Item key="{edit>id}" text="{edit>name}"/></MultiComboBox>
 				<Label text="{i18n>access}" visible="{= !${edit>/isNew} }"/><Switch state="{edit>/active}" visible="{= !${edit>/isNew} }" ariaLabelledBy="activeLabel"/>
 			</form:SimpleForm>
+			<Button id="mfaReset" text="{i18n>sec.mfaReset}" press=".onMfaReset" visible="{= !${edit>/isNew} &amp;&amp; !!${edit>/mfaEnabled} }" class="sapUiSmallMarginBegin sapUiSmallMarginBottom"/>
 			<core:InvisibleText id="activeLabel" text="{i18n>access}"/>
 		</content>
 		<buttons>

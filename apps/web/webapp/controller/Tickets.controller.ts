@@ -15,6 +15,7 @@ import FilterOperator from "sap/ui/model/FilterOperator";
 import type JSONModel from "sap/ui/model/json/JSONModel";
 import type Context from "sap/ui/model/odata/v4/Context";
 import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataListBinding";
+import itsmFormatter from "../model/itsmFormatter";
 import { request } from "../service/Api";
 import { runBulk } from "../service/bulk";
 import { berlinDay, berlinStart } from "../service/dates";
@@ -36,6 +37,9 @@ export default class Tickets extends TicketActions {
 	private board: TicketBoard | undefined;
 	private selectedId: string | undefined;
 	private narrowed = false;
+	/** Warteschlangen, in denen ich Mitglied bin; null, solange sie laden */
+	private myQueues: string[] | null = null;
+	private priorities: number[] = [];
 
 	onInit() {
 		this.internal = this.may("ticket.internal");
@@ -58,13 +62,17 @@ export default class Tickets extends TicketActions {
 			extra: { mode: "table" },
 			fields: [
 				{ key: "q", label: "search", kind: "search" },
-				{ key: "view", label: "tk.scope", kind: "select", initial: "open", options: this.options("ticketView.", ["open", ...(this.internal ? ["mine", "unassigned", "overdue", "dueToday", "unanswered"] : []), "waiting", "approval", "resolved", "all"]), filter: ([v]) => this.scope(v) },
+				{ key: "view", label: "tk.scope", kind: "select", initial: "open", options: this.options("ticketView.", ["open", ...(this.internal ? ["mine", "myQueues", "unassigned", "overdue", "dueToday", "unanswered"] : []), "waiting", "approval", "resolved", "all"]), filter: ([v]) => this.scope(v) },
 				{ key: "status", label: "status", kind: "multi", path: "Status", options: this.options("ticketStatus.", STATUSES) },
 				{ key: "prio", label: "priority", kind: "multi", path: "Priority", numeric: true, options: this.options("priority.", ["1", "2", "3", "4"]) },
 				...(this.internal ? [
 					{ key: "partner", label: "customer", kind: "partner" as const, path: "PartnerID" },
 					{ key: "category", label: "category", kind: "multi" as const, options: () => this.names("TicketCategories?$select=ID,Name,Active"), filter: (ids: string[]) => this.anyOf("CategoryID", ids) },
-					{ key: "assignee", label: "assignee", kind: "multi" as const, options: () => this.names("Agents?$select=ID,DisplayName,Active"), filter: (ids: string[]) => this.anyOf("AssigneeID", ids) }
+					{ key: "assignee", label: "assignee", kind: "multi" as const, options: () => this.names("Agents?$select=ID,DisplayName,Active"), filter: (ids: string[]) => this.anyOf("AssigneeID", ids) },
+					{ key: "queue", label: "itm.queue", kind: "multi" as const, options: () => this.names("TicketQueues?$select=ID,Name,Active"), filter: (ids: string[]) => this.anyOf("QueueID", ids) },
+					{ key: "tag", label: "itm.tag", kind: "multi" as const, options: async () => (await this.names("TicketTags?$select=ID,Name,Active")).slice(1).map((o) => ({ key: o.text, text: o.text })), filter: (names: string[]) => (names.length ? new Filter({ and: false, filters: names.map((n) => new Filter("Tags", FilterOperator.Contains, `|${n}|`)) }) : undefined) },
+					{ key: "quality", label: "itm.quality", kind: "select" as const, initial: "all", options: [{ key: "all", text: this.text("view.all") }, ...this.options("itm.qf.", ["unique", "responseMissed", "resolutionMissed", "firstTime", "reopened"])], filter: ([v]: string[]) => this.quality(v) },
+					{ key: "resolved", label: "itm.resolvedPeriod", kind: "period" as const, path: "ResolvedAt" }
 				] : []),
 				{ key: "type", label: "ticketType", kind: "select", initial: "all", path: "Type", options: [{ key: "all", text: this.text("view.all") }, ...this.options("ticketType.", ["incident", "request"])] },
 				{ key: "period", label: "tk.period", kind: "period", path: "CreatedAt" }
@@ -78,7 +86,7 @@ export default class Tickets extends TicketActions {
 				{ key: "status", label: "status", path: "Status", text: (r) => this.formatter.ticketStatus.call(this, r.getProperty("Status") as string, null) },
 				{ key: "prio", label: "priority", path: "Priority", text: (r) => this.formatter.priority.call(this, r.getProperty("Priority") as number) },
 				...(this.session().external ? [] : [{ key: "partner", label: "customer", path: "Partner/Name", text: (r: Context) => r.getProperty("Partner/Name") as string }]),
-				...(this.internal ? [{ key: "assignee", label: "assignee", path: "Assignee/DisplayName", text: (r: Context) => (r.getProperty("Assignee/DisplayName") as string | null) ?? this.text("unassigned") }] : [])
+				...(this.internal ? [{ key: "assignee", label: "assignee", path: "Assignee/DisplayName", text: (r: Context) => (r.getProperty("Assignee/DisplayName") as string | null) ?? this.text("unassigned") }, { key: "queue", label: "itm.queue", path: "Queue/Name", text: (r: Context) => (r.getProperty("Queue/Name") as string | null) ?? this.text("tk.none") }] : [])
 			],
 			onState: (state) => this.showMode(state), tableActive: (state) => state.mode !== "board"
 		});
@@ -94,6 +102,23 @@ export default class Tickets extends TicketActions {
 	private anyOf(path: string, ids: string[]) {
 		return ids.length ? new Filter({ and: false, filters: ids.map((id) => eq(path, id === "none" ? null : id)) }) : undefined;
 	}
+	/** Dieselben Bedingungen wie im Qualitätsbericht; Duplikate zählen dort nicht */
+	private quality(value: string): Filter[] {
+		if (value === "all") return [];
+		const zero = [eq("ReopenCount", 0), eq("HandoffCount", 0)];
+		return [eq("DuplicateOfID", null), ...({ responseMissed: [eq("ResponseMet", false)], resolutionMissed: [eq("ResolutionMet", false)], firstTime: zero, reopened: [new Filter("ReopenCount", FilterOperator.GT, 0)] }[value] ?? [])];
+	}
+	private async loadQueues() {
+		this.myQueues = (await request<{ value: { id: string; mine: boolean }[] }>("GET", "/api/v1/itsm/queues")).value.filter((q) => q.mine).map((q) => q.id);
+		if (this.list.state.view !== "myQueues") return;
+		if (this.list.state.mode === "board") this.showMode(this.list.state);
+		else this.list.load();
+	}
+	private inMyQueues() {
+		if (!this.myQueues) void this.loadQueues().catch((e: unknown) => this.showError(e));
+		// Ohne Mitgliedschaft bleibt die Liste leer
+		return this.anyOf("QueueID", this.myQueues?.length ? this.myQueues : ["00000000-0000-0000-0000-000000000000"])!;
+	}
 	private scope(view: string): Filter[] {
 		// Am Board bestimmen die Spalten den Status; „Gelöst“ soll dort nicht leer bleiben
 		const open = this.list.state.mode === "board" ? [] : FINAL.map((s) => new Filter("Status", FilterOperator.NE, s));
@@ -102,7 +127,7 @@ export default class Tickets extends TicketActions {
 		return ({
 			all: [], waiting: [eq("Status", "waiting")], approval: [eq("Status", "approval")], resolved: [eq("Status", "resolved")],
 			...(this.internal ? {
-				mine: [...open, eq("AssigneeID", this.session().id)], unassigned: [...open, eq("AssigneeID", null)], unanswered: [...open, eq("Unanswered", true)],
+				mine: [...open, eq("AssigneeID", this.session().id)], ...(view === "myQueues" ? { myQueues: [...open, this.inMyQueues()] } : {}), unassigned: [...open, eq("AssigneeID", null)], unanswered: [...open, eq("Unanswered", true)],
 				overdue: [new Filter("DueAt", FilterOperator.LT, new Date().toISOString())],
 				dueToday: [new Filter("DueAt", FilterOperator.GE, new Date().toISOString()), new Filter("DueAt", FilterOperator.LT, berlinStart(berlinDay(1)))]
 			} : {})
@@ -126,6 +151,8 @@ export default class Tickets extends TicketActions {
 		}));
 		add("assignee", "assignee", "8rem", new Text({ text: { path: "Assignee/DisplayName" } }));
 		add("category", "category", "9rem", new Text({ text: { path: "Category/Name" } }), false);
+		add("queue", "itm.queue", "8rem", new Text({ text: { path: "Queue/Name" } }), false);
+		add("tags", "itm.tags", "9rem", new Text({ text: { path: "Tags", formatter: itsmFormatter.tags } }), false);
 	}
 
 	// ── Darstellung: Tabelle, Board, zwei Spalten ──
@@ -190,24 +217,28 @@ export default class Tickets extends TicketActions {
 	async onBulk(event: Button$PressEvent) {
 		const kind = event.getSource().data("kind") as string;
 		await this.run(async () => {
-			const options = kind === "assign" ? await this.active("Agents?$select=ID,DisplayName,Active") : kind === "category" ? await this.active("TicketCategories?$select=ID,Name,Active") : [];
-			this.setJson("bulkForm", { kind, options, value: kind === "assign" ? this.session().id : "", Impact: "3", Urgency: "3", title: this.text(kind === "assign" ? "tk.assign" : kind === "category" ? "tk.setCategory" : "tk.setPriority"), count: this.json("filter").getProperty("/selected") as number });
+			const options = kind === "assign" ? await this.active("Agents?$select=ID,DisplayName,Active") : kind === "category" ? await this.active("TicketCategories?$select=ID,Name,Active") : kind === "queue" ? await this.active("TicketQueues?$select=ID,Name,Active") : kind === "tag" ? (await this.active("TicketTags?$select=ID,Name,Active")).slice(1) : [];
+			if (kind === "priority") this.priorities = (await request<{ priorityMatrix: number[] }>("GET", "/api/v1/itsm/settings")).priorityMatrix;
+			this.setJson("bulkForm", { kind, options, value: kind === "assign" ? this.session().id : kind === "tag" ? options[0]?.key ?? "" : "", remove: false, Impact: "3", Urgency: "3", title: this.text(kind === "assign" ? "tk.assign" : { category: "tk.setCategory", priority: "tk.setPriority", queue: "itm.setQueue", tag: "itm.setTag" }[kind]!), count: this.json("filter").getProperty("/selected") as number });
 			await this.openDialog("TicketBulk");
 		});
 	}
-	/** Vorschau; verbindlich rechnet der Server mit derselben Matrix */
-	priorityFrom(impact: string, urgency: string) { return impact && urgency ? this.formatter.priority.call(this, Math.min(4, Number(impact) + Number(urgency) - 1)) : ""; }
+	/** Vorschau; verbindlich rechnet der Server mit derselben, eingestellten Matrix */
+	priorityFrom(impact: string, urgency: string) { return impact && urgency ? this.formatter.priority.call(this, this.priorities[(Number(impact) - 1) * 3 + Number(urgency) - 1] ?? null) : ""; }
 	private async active(url: string) {
 		const { value } = await request<Named>("GET", `/odata/v4/${url}`);
 		return [{ key: "", text: "–" }, ...value.filter((x) => x.Active).map((x) => ({ key: x.ID, text: x.Name ?? x.DisplayName! }))];
 	}
 	async onRunBulk() {
-		const f = this.json("bulkForm").getData() as Record<string, string>;
-		const body = f.kind === "assign" ? { AssigneeID: f.value || null } : f.kind === "category" ? { CategoryID: f.value || null } : { Impact: Number(f.Impact), Urgency: Number(f.Urgency) };
+		const f = this.json("bulkForm").getData() as Record<string, string> & { remove: boolean };
+		if (f.kind === "tag" && !f.value) return;
+		const body = f.kind === "assign" ? { AssigneeID: f.value || null } : f.kind === "category" ? { CategoryID: f.value || null } : f.kind === "queue" ? { QueueID: f.value || null } : { Impact: Number(f.Impact), Urgency: Number(f.Urgency) };
 		const table = this.byId("table") as Table;
 		const items = (table.getSelectedContexts() as Context[]).map((c) => ({ id: c.getProperty("ID") as string, label: `${c.getProperty("Number") as string} ${c.getProperty("Title") as string}`, etag: c.getProperty("@odata.etag") as string }));
 		(this.byId("ticketBulk") as Dialog).close();
-		await runBulk(this, f.title, items, (item) => request("PATCH", `/odata/v4/Tickets(${item.id})`, body, { "If-Match": item.etag }));
+		await runBulk(this, f.title, items, (item) => (f.kind === "tag"
+			? request("POST", `/api/v1/tickets/${item.id}/tags`, { [f.remove ? "remove" : "add"]: [f.value] })
+			: request("PATCH", `/odata/v4/Tickets(${item.id})`, body, { "If-Match": item.etag })));
 		table.removeSelections(true);
 		this.onSelection();
 		this.list.refresh();

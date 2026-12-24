@@ -14,6 +14,34 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   FORBIDDEN: ["Ihnen fehlt die Berechtigung für diese Aktion.", "You do not have permission for this action."],
   NOT_FOUND: ["Der Eintrag wurde nicht gefunden.", "The entry was not found."],
   LINK_INVALID: ["Der Link ist ungültig oder abgelaufen.", "The link is invalid or has expired."],
+  MFA_NOT_ACTIVE: ["Es ist kein zweiter Faktor eingerichtet.", "No second factor is set up."],
+  MFA_MANDATORY: ["Ihr Unternehmen verlangt einen zweiten Faktor. Richten Sie zuerst einen anderen ein.", "Your company requires a second factor. Set up another one first."],
+  MFA_ENROLL_REQUIRED: ["Bitte richten Sie zuerst einen zweiten Faktor ein.", "Please set up a second factor first."],
+  MFA_RESET_SELF: ["Den eigenen zweiten Faktor ändern Sie in Ihrem Profil.", "You change your own second factor in your profile."],
+  STEP_UP_REQUIRED: ["Bitte bestätigen Sie zuerst, dass Sie es sind.", "Please confirm first that it is you."],
+  PASSKEY_EXPIRED: ["Die Aufforderung ist abgelaufen. Bitte versuchen Sie es erneut.", "The request has expired. Please try again."],
+  PASSKEY_INVALID: ["Der Passkey konnte nicht geprüft werden.", "The passkey could not be verified."],
+  PASSKEY_REJECTED: ["Der Passkey wurde nicht angenommen. Bitte verwenden Sie einen anderen Weg.", "The passkey was not accepted. Please use another way."],
+  PASSKEY_LIMIT: ["Es sind höchstens 20 Passkeys möglich.", "At most 20 passkeys are possible."],
+  FEATURE_OFF: ["Diese Funktion ist in Ihrem Unternehmen abgeschaltet.", "This feature is turned off for your company."],
+  SSO_UNKNOWN: ["Für diese E-Mail-Adresse ist keine Firmenanmeldung eingerichtet.", "No company sign-in is set up for this email address."],
+  SSO_UNREACHABLE: ["Der Anbieter der Firmenanmeldung ist nicht erreichbar oder falsch eingerichtet.", "The company sign-in provider cannot be reached or is set up incorrectly."],
+  SSO_REJECTED: ["Die Firmenanmeldung wurde nicht bestätigt.", "The company sign-in was not confirmed."],
+  SSO_EXPIRED: ["Die Firmenanmeldung ist abgelaufen. Bitte beginnen Sie neu.", "The company sign-in has expired. Please start again."],
+  SSO_NOT_LINKED: ["Dieses Firmenkonto ist mit keinem Zugang verknüpft. Melden Sie sich mit Ihrem Passwort an und verknüpfen Sie es im Profil.", "This company account is not linked. Sign in with your password and link it in your profile."],
+  SSO_ALREADY_LINKED: ["Dieses Firmenkonto gehört bereits zu einem anderen Zugang.", "This company account already belongs to another user."],
+  SSO_EMAIL_MISMATCH: ["Das Firmenkonto hat eine andere E-Mail-Adresse als die Einladung.", "The company account has a different email address than the invitation."],
+  SSO_OTHER_PERSON: ["Sie haben sich mit einem anderen Firmenkonto angemeldet.", "You signed in with a different company account."],
+  SSO_ACCOUNT_SHARED: ["Ihr Zugang gehört zu mehreren Unternehmen. Melden Sie sich dafür mit Ihrem Passwort oder Passkey an.", "Your account belongs to several companies. Sign in with your password or passkey for this."],
+  SSO_TENANT_BOUND: ["Die Firmenanmeldung gilt nur für dieses Unternehmen. Melden Sie sich zum Wechseln mit Passwort oder Passkey an.", "The company sign-in only applies to this company. Sign in with password or passkey to switch."],
+  SSO_ONLY_LOGIN: ["Ohne Passwort oder Passkey könnten Sie sich nicht mehr anmelden.", "Without a password or passkey you could no longer sign in."],
+  SSO_ISSUER: ["Bitte geben Sie eine öffentliche Adresse mit https:// an.", "Please enter a public address starting with https://."],
+  SSO_DOMAIN: ["Bitte geben Sie eine Domäne wie firma.de ein.", "Please enter a domain such as company.com."],
+  SSO_DOMAIN_UNCONFIRMED: ["Der TXT-Eintrag wurde nicht gefunden. Änderungen im DNS können einige Stunden dauern.", "The TXT record was not found. DNS changes can take several hours."],
+  ROLE_SYSTEM: ["Standardrollen lassen sich nicht ändern. Legen Sie eine Kopie an.", "Standard roles cannot be changed. Create a copy."],
+  ROLE_EXTERNAL_LIMIT: ["Kundenrollen dürfen keine internen Rechte enthalten.", "Customer roles must not contain internal permissions."],
+  OAUTH_CLIENT: ["Diese App oder ihre Rücksprungadresse ist nicht bekannt.", "This app or its redirect address is not known."],
+  OAUTH_EXPIRED: ["Die Anfrage der App ist abgelaufen. Bitte beginnen Sie in der App neu.", "The app's request has expired. Please start again in the app."],
   PASSWORD_WRONG: ["Das aktuelle Passwort ist falsch.", "The current password is incorrect."],
   PASSWORD_TOO_SHORT: ["Das Passwort muss mindestens 12 Zeichen lang sein.", "The password must have at least 12 characters."],
   PASSWORD_TOO_LONG: ["Das Passwort darf höchstens 256 Zeichen lang sein.", "The password must have at most 256 characters."],
@@ -91,6 +119,35 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   INVALID_TIME: ["Dieser Zeitpunkt ist nicht möglich.", "This time is not possible."],
   OPERATION_REUSED: ["Dieser Vorgang wurde bereits mit anderem Inhalt übertragen.", "This operation was already submitted with different content."],
   REPORT_OUTDATED: ["Es gibt eine neuere Version des Leistungsnachweises. Bitte diese ansehen und bestätigen.", "There is a newer version of the service report. Please review and confirm that one."],
+  // ITSM
+  CHILDREN_OPEN: ["Es gibt noch offene Unter-Tickets. Bitte zuerst lösen oder ablösen.", "There are still open child tickets. Please resolve or detach them first."],
+  TICKET_HIERARCHY: ["Diese Verknüpfung ist nicht möglich: Unter-Tickets haben keine eigenen Unter-Tickets, und ein Duplikat zeigt immer auf das führende Ticket.", "This link is not possible: child tickets cannot have children, and a duplicate always points to the leading ticket."],
+  TICKET_OTHER_PARTNER: ["Das geht nur mit Tickets desselben Kunden.", "This only works with tickets of the same customer."],
+  TICKET_IN_MAJOR: ["Ein ausgewähltes Ticket gehört bereits zu einem anderen Major Incident.", "A selected ticket already belongs to another major incident."],
+  ITSM_CLOSED: ["Der Vorgang ist abgeschlossen und lässt sich nicht mehr ändern.", "The record is closed and can no longer be changed."],
+  CHANGE_PLAN_FIXED: ["Plan, Zeitraum, Bewertung und Geräte lassen sich nur im Entwurf ändern. Bitte den Change zuerst zurückholen.", "Plan, schedule, assessment and devices can only be changed in draft. Please withdraw the change first."],
+  CHANGE_TEMPLATE_FIXED: ["Ein Standard-Change folgt immer der genehmigten Vorlage. Für Abweichungen bitte einen normalen Change anlegen.", "A standard change always follows its approved template. Please create a normal change for deviations."],
+  CHANGE_TEMPLATE_OUTDATED: ["Die Vorlage wurde seither geändert oder abgeschaltet. Bitte einen neuen Change aus der aktuellen Vorlage anlegen.", "The template has been changed or disabled since. Please create a new change from the current template."],
+  CHANGE_APPROVAL_PENDING: ["Die nachträgliche Genehmigung fehlt noch.", "The retrospective approval is still missing."],
+  CHANGE_SELF_APPROVAL: ["Den eigenen Change muss eine andere Person genehmigen.", "Your own change must be approved by another person."],
+  RULE_CONDITION: ["Bitte mindestens eine Bedingung angeben.", "Please enter at least one condition."],
+  RULE_ACTION: ["Bitte mindestens eine Wirkung angeben.", "Please enter at least one action."],
+  INVALID_MATRIX: ["Mehr Auswirkung oder Dringlichkeit darf keine niedrigere Priorität ergeben.", "Higher impact or urgency must not result in a lower priority."],
+  STATUS_NO_AUDIENCE: ["Veröffentlicht wäre die Meldung für niemanden sichtbar. Bitte allgemein freigeben oder Kunden auswählen.", "Once published, nobody could see this. Please make it visible to everyone or select customers."],
+  RATING_NOT_RESOLVED: ["Bewerten können Sie, sobald das Ticket gelöst ist.", "You can rate once the ticket is resolved."],
+  RATING_EXISTS: ["Diese Lösung wurde bereits bewertet.", "This resolution has already been rated."],
+  EVENT_REJECTED: ["Die Meldung wurde nicht angenommen.", "The event was not accepted."],
+  EVENT_REPLAYED: ["Diese Meldung wurde bereits verarbeitet.", "This event has already been processed."],
+  IMPORT_ITEM_COLUMNS: ["Die Datei braucht mindestens die Spalten „Kunde“ und „Name“.", "The file needs at least the columns “Customer” and “Name”."],
+  IMPORT_PARTNER_UNKNOWN: ["Diesen Kunden gibt es nicht.", "This customer does not exist."],
+  IMPORT_PARTNER_AMBIGUOUS: ["Mehrere Kunden heißen so. Bitte die Kundennummer verwenden.", "Several customers have this name. Please use the customer number."],
+  RISK_OWN: ["Eigene Einschätzung", "Own estimate"],
+  RISK_CRITICALITY: ["Betroffenes Gerät mit höherer Kritikalität", "Affected device with higher criticality"],
+  RISK_MANY_ITEMS: ["Zehn oder mehr Geräte betroffen", "Ten or more devices affected"],
+  RISK_MANY_PARTNERS: ["Mehrere Kunden betroffen", "Several customers affected"],
+  RISK_NOT_TESTED: ["Nicht vorab getestet", "Not tested beforehand"],
+  RISK_NOT_REVERSIBLE: ["Nicht vollständig rückgängig zu machen", "Not fully reversible"],
+  RISK_NOT_ROUTINE: ["Keine Routinearbeit", "Not routine work"],
   SALES_LOCKED: ["Der Beleg ist festgeschrieben. Änderungen am Inhalt sind nur in einer neuen Fassung oder nach dem Wiederöffnen möglich.", "The document is locked. Its content can only change in a new revision or after reopening."],
   SALES_QUANTITY: ["Es ist weniger offen, als Sie übernehmen möchten. Bitte laden Sie den aktuellen Stand.", "Less is open than you are trying to take over. Please load the current state."],
   SALES_STOCKED: ["Lagerartikel werden mit der Lieferung abgerechnet, nicht aus dem Auftrag.", "Stocked goods are billed on delivery, not from the order."],
@@ -224,6 +281,16 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   NOTICE_PERIOD: ["Das Enddatum liegt vor dem nächstmöglichen Vertragsende.", "The end date is before the earliest possible end of the contract."],
   NOT_A_CUSTOMER: ["Der Geschäftspartner ist kein Kunde.", "The business partner is not a customer."],
   ACCOUNT_UNIT: ["Bitte wählen Sie ein Geldkonto.", "Please choose a money account."],
+  PROJECT_CYCLE: ["Diese Abhängigkeit würde einen Kreis bilden. Bitte wählen Sie andere Vorgänge.", "This dependency would create a cycle. Please choose other items."],
+  PROJECT_STRUCTURE: ["Das passt nicht in den Strukturplan: Phasen enthalten Arbeitspakete, Aufgaben und Meilensteine; nur Aufgaben und Meilensteine haben Abhängigkeiten.", "This does not fit the work breakdown: phases contain packages, tasks and milestones; only tasks and milestones have dependencies."],
+  PROJECT_TIME: ["Auf dieses Projekt oder diesen Vorgang lässt sich keine Zeit buchen.", "Time cannot be booked on this project or item."],
+  PROJECT_CLOSED: ["Das Projekt ist abgeschlossen oder der Eintrag bereits entschieden.", "The project is closed or the entry has already been decided."],
+  PROJECT_OPEN_WORK: ["Es sind noch Aufgaben, Meilensteine oder laufende Zeiten offen.", "Tasks, milestones or running timers are still open."],
+  PROJECT_NOT_ACCEPTED: ["Die Abnahme durch den Kunden fehlt noch.", "The customer's acceptance is still missing."],
+  PROJECT_MILESTONE_OPEN: ["Der Meilenstein ist noch nicht erreicht.", "The milestone has not been reached yet."],
+  PROJECT_ORDER_MISSING: ["Zum Angebot gibt es noch keinen offenen Kundenauftrag. Bitte legen Sie zuerst den Auftrag an.", "There is no open sales order for this quote yet. Please create the order first."],
+  PROJECT_TIME_ITEM: ["Bitte wählen Sie die Auftragsposition in Stunden, gegen die der Aufwand zählt.", "Please choose the hourly order item the effort counts against."],
+  PROJECT_BILLED: ["Dafür ist bereits eine Rate übergeben. Bitte nehmen Sie zuerst die Übergabe zurück.", "An instalment has already been handed over for this. Please withdraw it first."],
   ALREADY_INVOICED: ["Die Leistung steht bereits auf einer Rechnung. Bitte korrigieren Sie zuerst die Rechnung.", "The service is already on an invoice. Please correct the invoice first."],
   REVERSE_AT_SOURCE: ["Diese Buchung nimmt ihr Ursprung zurück: Zeitfreigabe, Reservierung oder Abrechnungszeile.", "This entry is reversed at its source: time approval, reservation or billing line."],
   PRICE_MISSING: ["Es ist noch kein Preis hinterlegt. Bitte Preis pflegen und neu berechnen.", "No price is maintained yet. Please add a price and recalculate."],
@@ -259,6 +326,18 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   METER_BACKWARDS: ["Der Zählerstand liegt unter dem letzten Stand. Bei einem Zählertausch geben Sie den Grund an.", "The meter reading is below the last one. State the reason if the meter was replaced."],
   PLAN_DAY_INVALID: ["Der neue Termin muss nach heute und vor der nächsten Fälligkeit liegen.", "The new date must be after today and before the next due date."],
   SECRET_IN_TEXT: ["Der Text enthält offenbar ein Kennwort oder eine PIN. Hinterlegen Sie es im Passwort-Tresor und hier nur den Verweis.", "The text appears to contain a password or PIN. Store it in the password vault and only keep the reference here."],
+  // Dokumente und Datenschutz
+  DOC_IMMUTABLE: ["Dieser Nachweis lässt sich nicht mehr ändern.", "This record can no longer be changed."],
+  DOC_RETENTION: ["Das Löschen ist gesperrt: Die Aufbewahrungsfrist läuft noch, oder es fehlt ein freigegebener Löschlauf.", "Deletion is locked: the retention period is still running or there is no approved deletion run."],
+  DOC_RULE_SOURCE: ["Eine kürzere Frist braucht eine Fundstelle und eine Begründung.", "A shorter period needs a source and a reason."],
+  DOC_HOLD: ["Das Löschen ist gesperrt: Für diese Unterlagen gilt eine Löschsperre.", "Deletion is locked: a hold applies to these records."],
+  DOC_SECOND_PERSON: ["Diese Freigabe muss eine zweite berechtigte Person erteilen. Gibt es keine, ist eine Begründung nötig.", "A second authorised person must give this approval. If there is none, a reason is required."],
+  DOC_LINK_INVALID: ["Dokument und Vorgang gehören nicht zum selben Kunden, oder der Kunde lässt sich nicht mehr ändern.", "The document and the object do not belong to the same customer, or the customer can no longer be changed."],
+  DOC_CASE_CLOSED: ["Der Vorgang ist abgeschlossen.", "The case is closed."],
+  DOC_IDENTITY: ["Bitte dokumentieren Sie zuerst die Prüfung der Identität und ordnen Sie die Person zu.", "Please document the identity check and assign the person first."],
+  DOC_NOTHING_DUE: ["Es gibt derzeit nichts zu löschen.", "There is nothing to delete at the moment."],
+  DOC_EXPORT_GONE: ["Der Export ist nicht mehr oder noch nicht abrufbar.", "The export is no longer or not yet available."],
+  DOC_INCIDENT_OPEN: ["Abschließen erst, wenn Risiko, Meldung und Benachrichtigung entschieden und ausgeführt sind.", "Close only after risk, report and notification have been decided and carried out."],
 };
 
 export class AppError extends Error {
@@ -305,10 +384,18 @@ export function toAppError(error: unknown): AppError {
     case "22008": return new AppError(400, "BAD_REQUEST");
     // Trigger aus 0007_service_orders.sql
     case "NX005": return new AppError(409, "ORDER_CLOSED");
+    case "NX141": return new AppError(409, "ITSM_CLOSED");
+    case "NX142": return new AppError(409, "CHANGE_PLAN_FIXED");
+    case "NX143": return new AppError(409, "TICKET_HIERARCHY");
+    case "NX144": return new AppError(409, "CHANGE_TEMPLATE_FIXED");
     case "NX002": return new AppError(409, "APPOINTMENT_CONFLICT");
     case "NX003": return new AppError(409, "TIME_OVERLAP");
     case "NX004": return new AppError(409, "TIME_IMMUTABLE");
     // Trigger aus 0010_sales.sql
+    case "NX181": return new AppError(409, "PROJECT_CYCLE");
+    case "NX182": return new AppError(409, "PROJECT_STRUCTURE");
+    case "NX183": return new AppError(409, "PROJECT_TIME");
+    case "NX184": return new AppError(409, "PROJECT_CLOSED");
     case "NX101": return new AppError(409, "SALES_LOCKED");
     case "NX102": return new AppError(409, "SALES_QUANTITY");
     case "NX103": return new AppError(409, "TRANSITION_INVALID");
@@ -339,6 +426,13 @@ export function toAppError(error: unknown): AppError {
     case "NX172": return new AppError(409, "ESTIMATE_FINAL");
     case "NX173": return new AppError(409, "ERASURE_NOT_APPROVED");
     case "NX174": return new AppError(409, "METER_BACKWARDS");
+    // Trigger aus 0020_documents.sql
+    case "NX201": return new AppError(409, "DOC_IMMUTABLE");
+    case "NX202": return new AppError(409, "DOC_RETENTION");
+    case "NX203": return new AppError(409, "DOC_HOLD");
+    case "NX204": return new AppError(403, "DOC_SECOND_PERSON");
+    case "NX205": return new AppError(409, "DOC_LINK_INVALID");
+    case "NX206": return new AppError(409, "DOC_CASE_CLOSED");
     case "40P01": return new AppError(409, "BUSY");
     case "42501": return new AppError(403, "FORBIDDEN");
   }

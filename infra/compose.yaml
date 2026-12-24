@@ -125,6 +125,7 @@ services:
       # E-Mail, Eskalation und Postfachabruf; "off" schaltet die Hintergrundaufgaben ab
       WORKER: ${WORKER:-on}
       MAIL_PRIVATE_HOSTS: ${MAIL_PRIVATE_HOSTS:-false}
+      SSO_PRIVATE_HOSTS: ${SSO_PRIVATE_HOSTS:-false}
       # Optional: S3-kompatibler Speicher statt des Volumes (dann nicht Teil der Sicherung) und Virenprüfung über clamd
       S3_ENDPOINT: ${S3_ENDPOINT:-}
       S3_REGION: ${S3_REGION:-}

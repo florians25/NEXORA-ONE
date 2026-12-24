@@ -1,0 +1,10 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<IconTabFilter key="procedure" text="{i18n>doc.procedure}"><VBox renderType="Bare" class="nxStack docTab">
+		<MessageStrip type="Information" showIcon="true" text="{i18n>doc.procedureHint}"/>
+		<Table id="procedureTable" autoPopinMode="true" ariaLabelledBy="procedureTitle" items="{path: 'd>/papers', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="procedureTitle" text="{i18n>doc.sections}" level="H2"/><ToolbarSpacer/><Link text="{d>/document/number}, {i18n>doc.version} {d>/document/version}" press=".onProcedure" visible="{= !!${d>/document} }"/><Button text="{i18n>doc.generate}" press=".onGenerate" visible="{= !!${d>/mayWrite} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>doc.section}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>doc.gaps}"/></Column><Column importance="Low"><Text text="{i18n>doc.changedBy}"/></Column><Column importance="High" width="4rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle"><ObjectIdentifier title="{d>title}" text="{d>hint}"/><ObjectStatus text="{= ${d>gaps} > 0 ? ${d>gaps} + ' ' + ${i18n>doc.open} : ${i18n>doc.complete} }" state="{= ${d>gaps} > 0 ? 'Warning' : 'Success' }"/><Text text="{= ${d>edited} ? ${d>updatedByName} : '–' }"/><HBox><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {d>title}" press=".onPaper" visible="{= !!${d>/mayWrite} }"/></HBox></ColumnListItem></items>
+		</Table>
+	</VBox></IconTabFilter>
+</core:FragmentDefinition>

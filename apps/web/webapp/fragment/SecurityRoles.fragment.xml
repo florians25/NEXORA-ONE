@@ -1,0 +1,14 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Table id="roles" autoPopinMode="true" noDataText="{i18n>sec.noRoles}" ariaLabelledBy="rolesTitle" items="{path: 's>/roles', templateShareable: false}">
+		<headerToolbar><OverflowToolbar><Title id="rolesTitle" text="{i18n>roles} ({s>/roles/length})" level="H2"/><ToolbarSpacer/><SearchField id="rolesSearch" value="{s>/q}" search=".onSearch" width="14rem" placeholder="{i18n>search}"/>
+			<Select id="rolesShow" selectedKey="{s>/show}" change=".onShow" ariaLabelledBy="rolesTitle"><core:Item key="all" text="{i18n>status.all}"/><core:Item key="own" text="{i18n>sec.role.own}"/><core:Item key="internal" text="{i18n>userInternal}"/><core:Item key="external" text="{i18n>userExternal}"/></Select>
+			<Button id="addRole" text="{i18n>sec.roleAdd}" type="Emphasized" press=".onAddRole"/></OverflowToolbar></headerToolbar>
+		<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>sec.roleOrigin}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>userType}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>sec.members}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>sec.permissions}"/></Column><Column importance="High" width="4rem" hAlign="End" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>action}"/></Column></columns>
+		<items><ColumnListItem type="Navigation" vAlign="Middle" press=".onOpenRole">
+			<ObjectIdentifier title="{parts: ['s>key', 's>name'], formatter: '.sf.roleName'}" text="{s>description}"/>
+			<ObjectStatus text="{= ${s>system} ? ${i18n>sec.role.standard} : ${i18n>sec.role.own} }" state="{= ${s>system} ? 'None' : 'Information' }"/>
+			<Text text="{= ${s>external} ? ${i18n>userExternal} : ${i18n>userInternal} }"/><Text text="{s>members}"/><Text text="{s>permissions/length}"/>
+			<HBox renderType="Bare" justifyContent="End"><Button icon="sap-icon://copy" type="Transparent" tooltip="{i18n>sec.roleCopy}: {parts: ['s>key', 's>name'], formatter: '.sf.roleName'}" press=".onCopyRole"/></HBox>
+		</ColumnListItem></items>
+	</Table>
+</core:FragmentDefinition>

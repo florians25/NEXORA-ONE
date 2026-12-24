@@ -50,7 +50,7 @@
 					</VBox>
 				</VBox>
 				<List id="entries" headerLevel="H2" headerText="{i18n>day.entries}" noDataText="{i18n>time.none}" items="{path: 'd>/entries', templateShareable: false}">
-					<StandardListItem type="Navigation" press=".onTimes" title="{parts: ['d>orderNumber', 'd>orderTitle', 'd>ticketNumber', 'd>ticketTitle'], formatter: '.of.target'}" description="{d>activity} {d>description}" wrapping="true"
+					<StandardListItem type="Navigation" press=".onTimes" title="{parts: ['d>orderNumber', 'd>orderTitle', 'd>ticketNumber', 'd>ticketTitle', 'd>projectNumber', 'd>projectTitle', 'd>projectItemName', 'd>costCenterName'], formatter: '.of.target'}" description="{d>activity} {d>description}" wrapping="true"
 						info="{path: 'd>workSeconds', formatter: '.of.clock'}" infoState="{path: 'd>status', formatter: '.of.entryState'}"/>
 				</List>
 				<List id="openOrders" headerLevel="H2" headerText="{i18n>day.open}" noDataText="{i18n>order.none}" items="{path: 'd>/open', templateShareable: false}">

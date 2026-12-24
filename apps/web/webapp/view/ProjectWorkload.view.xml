@@ -1,0 +1,23 @@
+<mvc:View controllerName="nexora.web.controller.ProjectWorkload" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>prj.nav}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title text="{i18n>prj.load}" level="H1"/></f:heading>
+			<f:actions>
+				<Button icon="sap-icon://navigation-left-arrow" tooltip="{i18n>prj.load.earlier}" press=".onShift" app:by="-4"/><Button text="{i18n>time.thisWeek}" press=".onToday"/><Button icon="sap-icon://navigation-right-arrow" tooltip="{i18n>prj.load.later}" press=".onShift" app:by="4"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
+			<HBox renderType="Bare" class="nxKpis"><nx:Kpi label="{i18n>prj.load.over}" value="{w>/over}" state="{= ${w>/over} > 0 ? 'Error' : 'Success' }" hint="{i18n>prj.load.overHint}"/><nx:Kpi label="{i18n>prj.load.average}" value="{w>/average}"/><nx:Kpi label="{i18n>prj.load.free}" value="{path: 'w>/free', formatter: '.pf.hours'}"/></HBox>
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+				<VBox><Label text="{i18n>prj.load.weeks}" labelFor="weeks"/><Select id="weeks" selectedKey="{w>/weeks}" change=".onFilter"><core:Item key="4" text="4"/><core:Item key="8" text="8"/><core:Item key="12" text="12"/><core:Item key="26" text="26"/></Select></VBox>
+				<VBox><Label text="{i18n>prj.project}" labelFor="project"/><ComboBox id="project" width="20rem" selectedKey="{w>/project}" placeholder="{i18n>view.all}" change=".onFilter" items="{path: 'w>/projects', length: 500, templateShareable: false}"><core:Item key="{w>ID}" text="{w>Number} {w>Title}"/></ComboBox></VBox>
+			</FlexBox>
+		</VBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack">
+			<nx:LoadTable id="load" rows="{w>/rows}" weeks="{w>/heads}" caption="{i18n>prj.load}" rowHeader="{i18n>time.person}" cellPress=".onCell"/>
+			<IllustratedMessage visible="{= !!${w>/ready} &amp;&amp; ${w>/rows/length} === 0 }" illustrationType="sapIllus-NoData" illustrationSize="Small" title="{i18n>prj.load.none}" description="{i18n>prj.load.noneText}"/>
+			<Text class="nxMuted" text="{i18n>prj.load.hint}"/>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

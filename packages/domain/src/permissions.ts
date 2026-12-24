@@ -59,6 +59,16 @@ export const PERMISSIONS = [
   "repair.write", // annehmen, bearbeiten, Teile buchen, Wartungsprotokolle erstellen
   "repair.release", // Qualitätsprüfung freigeben
   "repair.accept", // als Kunde Voranschläge und Datenlöschung entscheiden
+  "document.read", // Dokumentenablage sehen; Kunden nur eigene, freigegebene
+  "document.write", // Dokumente ablegen, beschreiben, freigeben
+  "document.admin", // Aufbewahrungsregeln, Sperren und Löschläufe
+  "document.audit", // Prüfläufe, Prüfexporte und Verfahrensdokumentation
+  "privacy.manage", // Datenschutzzentrale: Betroffenenanfragen, Vorfälle, Verzeichnis
+  "security.manage", // Anmelderegeln, eigene Rollen, fremde Sitzungen, Firmenanmeldung und Funktionsschalter
+  "project.read", // Projekte sehen; Kunden nur eigene, freigegebene Angaben
+  "project.write", // Projekte planen, steuern und Raten abrechnen
+  "project.internal", // Budget, Kosten, interne Sätze und Erlöse sehen
+  "project.accept", // als Kunde Meilensteine und Projekte abnehmen
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -88,16 +98,19 @@ const orderWork = [...orderRead, "order.write", "time.track"] as const;
 /** Standardrollen, die jeder neue Mandant erhält. */
 export const ROLE_TEMPLATES: readonly RoleTemplate[] = [
   { key: "owner", external: false, permissions: PERMISSIONS },
-  { key: "service_desk", external: false, permissions: [...partnerWrite, ...ticketWork, ...ciWork, ...knowledgeLead, ...orderWork, "schedule.write", "product.read", "sales.read", "stock.read", "stock.write", "contract.read", "problem.read", "problem.write", "change.read", "change.write", "repair.read", "repair.write", "repair.release"] },
-  { key: "technician", external: false, permissions: ["partner.read", "tenant.read", ...ticketWork, ...ciWork, ...knowledgeWork, ...orderWork, "product.read", "stock.read", "stock.write", "contract.read", "problem.read", "problem.write", "change.read", "change.write", "repair.read", "repair.write", "repair.release"] },
-  { key: "dispatcher", external: false, permissions: [...partnerRead, ...ticketWork, ...ciWork, ...knowledgeWork, ...orderWork, "schedule.write", "time.read", "time.approve", "product.read", "sales.read", "stock.read", "stock.write", "contract.read", "problem.read", "change.read", "change.write", "repair.read", "repair.write", "repair.release"] },
-  { key: "sales", external: false, permissions: [...partnerWrite, ...ticketReport, ...ciRead, ...selfService, ...orderRead, "product.read", "product.write", "sales.read", "sales.internal", "sales.write", "stock.read", "contract.read", "contract.internal", "contract.write", "invoice.read", "invoice.internal", "repair.read"] },
-  { key: "purchasing", external: false, permissions: [...partnerWrite, ...ticketRead, ...ciRead, ...catalogRead, ...orderRead, "product.read", "product.write", "sales.read", "purchase.read", "purchase.write", "stock.read", "stock.write", "contract.read", "repair.read"] },
-  { key: "accounting", external: false, permissions: [...partnerWrite, ...ticketRead, ...ciRead, ...catalogRead, ...orderRead, "time.read", "product.read", "sales.read", "sales.internal", "purchase.read", "purchase.write", "purchase.approve", "stock.read", "contract.read", "contract.internal", "billing.run", "invoice.read", "invoice.internal", "invoice.write", "invoice.issue", "finance.read", "finance.write", "repair.read"] },
-  { key: "auditor", external: false, permissions: [...partnerRead, ...ticketRead, ...ciRead, "audit.read", ...catalogRead, ...orderRead, "time.read", "product.read", "sales.read", "sales.internal", "purchase.read", "stock.read", "contract.read", "contract.internal", "invoice.read", "invoice.internal", "finance.read", "problem.read", "change.read", "repair.read"] },
-  { key: "customer_admin", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ticket.approve", "ci.read", "knowledge.read", "catalog.read", "catalog.order", "order.read", "order.confirm", "sales.read", "sales.accept", "contract.read", "invoice.read", "repair.read", "repair.accept"] },
-  { key: "customer_contact", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ci.read", "knowledge.read", "catalog.read", "catalog.order", "order.read", "repair.read"] },
+  { key: "service_desk", external: false, permissions: [...partnerWrite, ...ticketWork, ...ciWork, ...knowledgeLead, ...orderWork, "schedule.write", "product.read", "sales.read", "stock.read", "stock.write", "contract.read", "problem.read", "problem.write", "change.read", "change.write", "repair.read", "repair.write", "repair.release", "document.read", "document.write", "project.read"] },
+  { key: "technician", external: false, permissions: ["partner.read", "tenant.read", ...ticketWork, ...ciWork, ...knowledgeWork, ...orderWork, "product.read", "stock.read", "stock.write", "contract.read", "problem.read", "problem.write", "change.read", "change.write", "repair.read", "repair.write", "repair.release", "document.read", "document.write", "project.read"] },
+  { key: "dispatcher", external: false, permissions: [...partnerRead, ...ticketWork, ...ciWork, ...knowledgeWork, ...orderWork, "schedule.write", "time.read", "time.approve", "product.read", "sales.read", "stock.read", "stock.write", "contract.read", "problem.read", "change.read", "change.write", "repair.read", "repair.write", "repair.release", "document.read", "document.write", "project.read", "project.write"] },
+  { key: "sales", external: false, permissions: [...partnerWrite, ...ticketReport, ...ciRead, ...selfService, ...orderRead, "product.read", "product.write", "sales.read", "sales.internal", "sales.write", "stock.read", "contract.read", "contract.internal", "contract.write", "invoice.read", "invoice.internal", "repair.read", "document.read", "document.write", "project.read", "project.write", "project.internal"] },
+  { key: "purchasing", external: false, permissions: [...partnerWrite, ...ticketRead, ...ciRead, ...catalogRead, ...orderRead, "product.read", "product.write", "sales.read", "purchase.read", "purchase.write", "stock.read", "stock.write", "contract.read", "repair.read", "document.read", "document.write", "project.read"] },
+  { key: "accounting", external: false, permissions: [...partnerWrite, ...ticketRead, ...ciRead, ...catalogRead, ...orderRead, "time.read", "product.read", "sales.read", "sales.internal", "purchase.read", "purchase.write", "purchase.approve", "stock.read", "contract.read", "contract.internal", "billing.run", "invoice.read", "invoice.internal", "invoice.write", "invoice.issue", "finance.read", "finance.write", "repair.read", "document.read", "document.write", "document.admin", "document.audit", "project.read", "project.internal"] },
+  { key: "auditor", external: false, permissions: [...partnerRead, ...ticketRead, ...ciRead, "audit.read", ...catalogRead, ...orderRead, "time.read", "product.read", "sales.read", "sales.internal", "purchase.read", "stock.read", "contract.read", "contract.internal", "invoice.read", "invoice.internal", "finance.read", "problem.read", "change.read", "repair.read", "document.read", "document.audit", "project.read", "project.internal"] },
+  { key: "customer_admin", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ticket.approve", "ci.read", "knowledge.read", "catalog.read", "catalog.order", "order.read", "order.confirm", "sales.read", "sales.accept", "contract.read", "invoice.read", "repair.read", "repair.accept", "document.read", "project.read", "project.accept"] },
+  { key: "customer_contact", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ci.read", "knowledge.read", "catalog.read", "catalog.order", "order.read", "repair.read", "project.read"] },
   { key: "customer_orderer", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ci.read", "knowledge.read", "catalog.read", "catalog.order", "order.read", "repair.read"] },
-  { key: "customer_approver", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ticket.approve", "ci.read", "knowledge.read", "catalog.read", "catalog.order", "order.read", "order.confirm", "sales.read", "sales.accept", "contract.read", "repair.read", "repair.accept"] },
-  { key: "customer_billing", external: true, permissions: ["partner.read", "knowledge.read", "sales.read", "contract.read", "invoice.read"] },
+  { key: "customer_approver", external: true, permissions: ["partner.read", "ticket.read", "ticket.create", "ticket.approve", "ci.read", "knowledge.read", "catalog.read", "catalog.order", "order.read", "order.confirm", "sales.read", "sales.accept", "contract.read", "repair.read", "repair.accept", "project.read", "project.accept"] },
+  { key: "customer_billing", external: true, permissions: ["partner.read", "knowledge.read", "sales.read", "contract.read", "invoice.read", "document.read"] },
 ];
+
+/** Was ein Kundenzugang höchstens darf: die Vereinigung der Kundenrollen. Eigene Kundenrollen bleiben in diesem Rahmen. */
+export const EXTERNAL_PERMISSIONS: readonly Permission[] = PERMISSIONS.filter((p) => ROLE_TEMPLATES.some((r) => r.external && r.permissions.includes(p)));

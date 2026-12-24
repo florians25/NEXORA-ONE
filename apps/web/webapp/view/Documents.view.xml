@@ -1,0 +1,49 @@
+<mvc:View controllerName="nexora.web.controller.Documents" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>doc.nav}" level="H1"/></f:heading>
+			<f:actions><Button id="new" text="{i18n>doc.new}" icon="sap-icon://upload" type="Emphasized" press=".onNew" visible="{= !!${session>/can/document_write} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+				<VBox><Label text="{i18n>search}" labelFor="q"/><SearchField id="q" width="18rem" value="{d>/filter/q}" placeholder="{i18n>doc.searchHint}" search=".onFilter"/></VBox>
+				<VBox><Label text="{i18n>doc.class}" labelFor="class"/><Select id="class" width="13rem" selectedKey="{d>/filter/class}" change=".onFilter" items="{path: 'd>/classes', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
+				<VBox><Label text="{i18n>doc.origin}" labelFor="source"/><Select id="source" width="12rem" selectedKey="{d>/filter/source}" change=".onFilter" items="{path: 'd>/sources', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
+				<VBox><Label text="{i18n>doc.visibility}" labelFor="visibility"/><Select id="visibility" width="10rem" selectedKey="{d>/filter/visibility}" change=".onFilter" items="{path: 'd>/visibilities', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
+				<VBox><Label text="{i18n>status}" labelFor="state"/><Select id="state" width="11rem" selectedKey="{d>/filter/state}" change=".onFilter" items="{path: 'd>/states', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
+				<VBox><Label text="{i18n>fin.from}" labelFor="from"/><DatePicker id="from" width="9rem" value="{d>/filter/from}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter"/></VBox>
+				<VBox><Label text="{i18n>fin.to}" labelFor="to"/><DatePicker id="to" width="9rem" value="{d>/filter/to}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter"/></VBox>
+				<VBox><Label text="{i18n>doc.sorting}" labelFor="sort"/><Select id="sort" width="11rem" selectedKey="{d>/filter/sort}" change=".onFilter" items="{path: 'd>/sorts', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
+				<Button text="{i18n>resetFilter}" type="Transparent" press=".onReset"/>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<HBox renderType="Bare" class="nxKpis">
+					<nx:Kpi label="{i18n>doc.kpi.files}" value="{d>/overview/files}" press=".onKpi" app:filter=""/>
+					<nx:Kpi label="{i18n>doc.kpi.shared}" value="{d>/overview/shared}" hint="{i18n>doc.kpi.sharedHint}" press=".onKpi" app:filter="visibility=customer"/>
+					<nx:Kpi label="{i18n>doc.kpi.expired}" value="{d>/overview/expired}" hint="{i18n>doc.kpi.expiredHint}" press=".onKpi" app:filter="state=expired"/>
+					<nx:Kpi label="{i18n>doc.kpi.held}" value="{d>/overview/held}" hint="{i18n>doc.kpi.heldHint}" press=".onKpi" app:filter="state=hold"/>
+					<nx:Kpi label="{i18n>doc.kpi.blocked}" value="{d>/overview/blocked}" hint="{i18n>doc.kpi.blockedHint}" state="{= ${d>/overview/blocked} > 0 ? 'Warning' : 'None' }" press=".onKpi" app:filter="state=blocked"/>
+				</HBox>
+				<MessageStrip type="Warning" showIcon="true" text="{i18n>doc.notScanned}" visible="{= ${d>/overview/scanning} === false }"/>
+				<MessageStrip type="Information" showIcon="true" text="{i18n>doc.narrowed}" visible="{= !!${d>/narrowed} }"><link><Link text="{i18n>doc.showAll}" press=".onReset"/></link></MessageStrip>
+				<Table id="table" autoPopinMode="true" sticky="ColumnHeaders" busy="{d>/loading}" busyIndicatorDelay="400" noDataText="{= ${d>/loading} ? ${i18n>doc.loading} : ${i18n>doc.none} }" ariaLabelledBy="tableTitle" items="{path: 'd>/value', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="tableTitle" text="{i18n>doc.hits} ({d>/count})" level="H2"/><ToolbarSpacer/><Text class="nxMuted" text="{i18n>doc.withoutText}: {d>/overview/withoutText}" visible="{= ${d>/overview/withoutText} > 0 }"/></OverflowToolbar></headerToolbar>
+					<columns>
+						<Column importance="High" autoPopinWidth="16rem"><Text text="{i18n>doc.document}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>doc.class}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>customer}"/></Column>
+						<Column importance="Medium" width="7.5rem"><Text text="{i18n>doc.date}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>doc.retention}"/></Column>
+						<Column importance="High" width="7rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column>
+					</columns>
+					<items><ColumnListItem type="Navigation" press=".onOpen" vAlign="Middle">
+						<HBox renderType="Bare" class="docName"><core:Icon src="{path: 'd>mimeType', formatter: '.df.icon'}" decorative="true"/><VBox renderType="Bare"><ObjectIdentifier title="{= ${d>title} || ${d>fileName} }" text="{d>number} · {path: 'd>source', formatter: '.df.source'} · {path: 'd>customerVisible', formatter: '.df.visibility'}"/><Text class="nxMuted" text="… {d>snippet} …" visible="{= !!${d>snippet} }"/><ObjectStatus text="{path: 'd>scanStatus', formatter: '.df.scan'}" state="{path: 'd>scanStatus', formatter: '.df.scanState'}" visible="{= ${d>scanStatus} === 'pending' || ${d>scanStatus} === 'infected' }"/></VBox></HBox>
+						<Text text="{d>className}"/><Text text="{path: 'd>partnerName', formatter: '.df.orDash'}"/><Text text="{path: 'd>documentDate', formatter: '.df.day'}" wrapping="false"/>
+						<ObjectStatus text="{parts: ['d>retentionEnd', 'd>years', 'd>onHold'], formatter: '.df.retention'}" state="{parts: ['d>retentionEnd', 'd>onHold'], formatter: '.df.retentionState'}"/>
+						<HBox><Button icon="sap-icon://show" type="Transparent" tooltip="{i18n>doc.preview}: {d>fileName}" press=".onPreview" visible="{parts: ['d>mimeType', 'd>scanStatus'], formatter: '.df.previewable'}"/><Button icon="sap-icon://download" type="Transparent" tooltip="{i18n>doc.download}: {d>fileName}" press=".onDownload" visible="{path: 'd>scanStatus', formatter: '.df.downloadable'}"/></HBox>
+					</ColumnListItem></items>
+				</Table>
+				<Button text="{i18n>doc.more}" press=".onMore" visible="{= !!${d>/more} }"/>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

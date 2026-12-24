@@ -1,0 +1,5 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" items="{path: 'form>/providers', templateShareable: false}">
+		<Button text="{i18n>sec.continueWith} {form>name}" icon="sap-icon://building" press=".onCompany" width="100%" class="sapUiSmallMarginTop"/>
+	</VBox>
+</core:FragmentDefinition>

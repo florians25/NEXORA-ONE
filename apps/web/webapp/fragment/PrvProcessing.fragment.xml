@@ -1,0 +1,15 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<IconTabFilter key="processing" text="{i18n>doc.processing}"><VBox renderType="Bare" class="nxStack docTab">
+		<MessageStrip type="Information" showIcon="true" text="{i18n>doc.processingHint}"/>
+		<Table id="processingTable" autoPopinMode="true" ariaLabelledBy="processingTitle" items="{path: 'd>/processing', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="processingTitle" text="{i18n>doc.processing}" level="H2"/><ToolbarSpacer/><Button text="{i18n>create}" press=".onNewProcessing"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>doc.f.purpose}"/></Column><Column importance="Low"><Text text="{i18n>doc.f.dataCategories}"/></Column><Column importance="Medium"><Text text="{i18n>doc.processors}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="9rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle">
+				<ObjectIdentifier title="{d>name}" text="{path: 'd>role', formatter: '.df.role'}"/><VBox><Text text="{d>purpose}"/><Text class="nxMuted" text="{d>legalBasis}"/></VBox><Text text="{d>dataCategories}"/>
+				<VBox renderType="Bare" items="{path: 'd>processors', templateShareable: false}"><Text text="{d>name}"/></VBox>
+				<VBox><ObjectStatus text="{path: 'd>status', formatter: '.df.entry'}" state="{path: 'd>status', formatter: '.df.entryState'}"/><Text class="nxMuted" text="{i18n>doc.nextReview}: {path: 'd>nextReviewOn', formatter: '.df.day'}" visible="{= !!${d>nextReviewOn} }"/></VBox>
+				<HBox><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {d>name}" press=".onEditProcessing"/><Button icon="sap-icon://supplier" type="Transparent" tooltip="{i18n>doc.processors}: {d>name}" press=".onAssign"/><Button icon="sap-icon://accept" type="Transparent" tooltip="{i18n>doc.review}: {d>name}" press=".onReview"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+	</VBox></IconTabFilter>
+</core:FragmentDefinition>

@@ -2,6 +2,7 @@ import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import { request } from "../service/Api";
 import FinanceBase, { F, match, total, type List, type Versioned } from "./FinanceBase";
+import { ensureConfirmed } from "nexora/ui/service/stepUp";
 
 interface Line { no: number; entryId: string; day: string; document: string; text: string; source: string; debit: string; credit: string; account: string; accountName: string; partner: string | null }
 interface Settings { settings: { version: number; ledgerChart: string | null; ledgerFrom: string | null }; accounts: { id: string; number: string; name: string; active: boolean }[] }
@@ -67,6 +68,7 @@ export default class FinLedger extends FinanceBase {
 		const p = this.row<Versioned & { status: string; month: string }>(event, "l"), close = p.status !== "closed", action = this.text(close ? "fin.closePeriod" : "fin.reopen");
 		if (await this.confirm(this.text(close ? "fin.closeConfirm" : "fin.reopenConfirm", [this.ff.month(p.month)]), action)) this.after(this.run(() => request("PUT", `${F}/ledger/periods/${p.id}`, { status: close ? "closed" : "open" }, match(p))));
 	}
-	async onDatev() { if (await this.confirm(this.text("fin.datevHint"), this.text("fin.exportDatev"))) await this.openFile(`${F}/exports/datev?${this.range()}`); }
-	onAudit() { void this.openFile(`${F}/exports/audit?${this.range()}`); }
+	async onDatev() { if (await this.confirm(this.text("fin.datevHint"), this.text("fin.exportDatev")) && await this.mayExport()) await this.openFile(`${F}/exports/datev?${this.range()}`); }
+	async onAudit() { if (await this.mayExport()) await this.openFile(`${F}/exports/audit?${this.range()}`); }
+	private async mayExport() { let ok = false; await this.run(async () => { ok = await ensureConfirmed(); }); return ok; }
 }

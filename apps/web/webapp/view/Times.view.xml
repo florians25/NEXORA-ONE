@@ -39,7 +39,7 @@
 						<columns><Column importance="High" width="8rem"><Text text="{i18n>time.day}"/></Column><Column importance="High"><Text text="{i18n>time.target}"/></Column><Column importance="Medium"><Text text="{i18n>time.activity}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>time.kind.work}"/></Column><Column importance="Low" width="6rem" hAlign="End"><Text text="{i18n>time.kind.travel}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>status}"/></Column></columns>
 						<items><ColumnListItem type="Navigation" press=".onOpenEntry">
 							<Text text="{path: 'w>day', formatter: '.of.day'}"/>
-							<ObjectIdentifier title="{parts: ['w>orderNumber', 'w>orderTitle', 'w>ticketNumber', 'w>ticketTitle'], formatter: '.of.target'}" text="{w>partner}"/>
+							<ObjectIdentifier title="{parts: ['w>orderNumber', 'w>orderTitle', 'w>ticketNumber', 'w>ticketTitle', 'w>projectNumber', 'w>projectTitle', 'w>projectItemName', 'w>costCenterName'], formatter: '.of.target'}" text="{w>partner}"/>
 							<ObjectIdentifier text="{w>activity}{= ${w>description} ? ': ' + ${w>description} : '' }"/>
 							<Text text="{path: 'w>workSeconds', formatter: '.of.clock'}"/><Text text="{path: 'w>travelSeconds', formatter: '.of.clock'}"/>
 							<VBox><ObjectStatus text="{path: 'w>status', formatter: '.of.entryStatus'}" state="{path: 'w>status', formatter: '.of.entryState'}"/><ObjectStatus state="Warning" text="{parts: ['w>corrected', 'w>late', 'w>implausible', 'w>source'], formatter: '.of.flags'}"/></VBox>
@@ -59,7 +59,7 @@
 						<columns><Column importance="High" width="10rem"><Text text="{i18n>time.person}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>time.day}"/></Column><Column importance="High"><Text text="{i18n>time.target}"/></Column><Column importance="Medium"><Text text="{i18n>time.activity}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>time.kind.work}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>time.kind.travel}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>time.notes}"/></Column></columns>
 						<items><ColumnListItem type="Navigation" press=".onOpenEntry">
 							<Text text="{w>userName}"/><Text text="{path: 'w>day', formatter: '.of.day'}"/>
-							<ObjectIdentifier title="{parts: ['w>orderNumber', 'w>orderTitle', 'w>ticketNumber', 'w>ticketTitle'], formatter: '.of.target'}" text="{w>partner}"/>
+							<ObjectIdentifier title="{parts: ['w>orderNumber', 'w>orderTitle', 'w>ticketNumber', 'w>ticketTitle', 'w>projectNumber', 'w>projectTitle', 'w>projectItemName', 'w>costCenterName'], formatter: '.of.target'}" text="{w>partner}"/>
 							<ObjectIdentifier text="{w>activity}{= ${w>description} ? ': ' + ${w>description} : '' }"/>
 							<Text text="{path: 'w>workSeconds', formatter: '.of.clock'}"/><Text text="{path: 'w>travelSeconds', formatter: '.of.clock'}"/>
 							<ObjectStatus state="Warning" text="{parts: ['w>corrected', 'w>late', 'w>implausible', 'w>source'], formatter: '.of.flags'}"/>

@@ -1,0 +1,15 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<IconTabFilter key="matrix" text="{i18n>doc.matrix}"><VBox renderType="Bare" class="nxStack docTab">
+		<MessageStrip type="Warning" showIcon="true" text="{i18n>doc.matrixHint}"/>
+		<Table id="matrixTable" autoPopinMode="true" sticky="ColumnHeaders" ariaLabelledBy="matrixTitle" items="{path: 'd>/classes', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="matrixTitle" text="{i18n>doc.matrix}" level="H2"/><ToolbarSpacer/><Button text="{i18n>doc.newClass}" press=".onClass" visible="{= !!${session>/can/document_admin} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>doc.class}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>doc.period}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>doc.periodStart}"/></Column><Column importance="Medium"><Text text="{i18n>doc.basis}"/></Column><Column importance="Low" width="7.5rem"><Text text="{i18n>doc.validFrom}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>doc.checked}"/></Column><Column importance="High" width="4rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle">
+				<ObjectIdentifier title="{d>name}" text="{d>description}"/><VBox><Text text="{path: 'd>years', formatter: '.df.years'}"/><Text class="nxMuted" text="{i18n>doc.changesOn} {d>upcoming}" visible="{= !!${d>upcoming} }"/></VBox><Text text="{path: 'd>periodStart', formatter: '.df.period'}"/>
+				<VBox><Text text="{d>basis}"/><Link text="{i18n>doc.source}" ariaLabelledBy="matrixTitle" href="{d>sourceUrl}" target="_blank" rel="noopener noreferrer" visible="{= !!${d>sourceUrl} }"/><Text class="nxMuted" text="{d>note}" visible="{= !!${d>note} }"/></VBox><Text text="{path: 'd>validFrom', formatter: '.df.day'}" wrapping="false"/>
+				<VBox><ObjectStatus text="{path: 'd>verification', formatter: '.df.verification'}" state="{path: 'd>verification', formatter: '.df.verificationState'}"/><Text class="nxMuted" text="{path: 'd>checkedOn', formatter: '.df.day'}" visible="{= !!${d>checkedOn} }"/></VBox>
+				<HBox><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>doc.newRule}: {d>name}" press=".onRule" visible="{= !!${session>/can/document_admin} }"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+	</VBox></IconTabFilter>
+</core:FragmentDefinition>

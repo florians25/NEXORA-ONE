@@ -17,6 +17,7 @@ import OrderBase, { O, R, type List } from "./OrderBase";
 import CoverageCard from "./CoverageCard";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { openRecord, toInstant, toLocal } from "./RecordDialog";
+import { addDocumentSection, loadDocumentSection } from "../service/documents";
 
 const SETTLED = ["completed", "closed", "cancelled"];
 const decimal = (v: unknown) => String(v ?? "").trim().replace(",", ".");
@@ -42,6 +43,7 @@ export default class Order extends OrderBase {
 			this.orderId = id;
 			await sections;
 			void this.load();
+			void loadDocumentSection(this, "service_order", id, () => (this.json("o").getProperty("/PartnerID") as string | undefined) ?? null);
 			if (!this.json("session").getProperty("/external")) void this.run(() => loadDocumentFlow(this, "service_order", id));
 		});
 	}
@@ -50,6 +52,7 @@ export default class Order extends OrderBase {
 		// Reihenfolge der Seite: Übersicht, Termine, dann nach Recht
 		for (const [permission, name] of [["order.internal", "OrderChecklist"], ["order.internal", "OrderTimes"], ["order.internal", "OrderPositions"], ["contract.read", "OrderCoverage"], ["stock.read", "OrderMaterial"], ["order.read", "OrderReports"], ["audit.read", "OrderHistory"]])
 			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
+		await addDocumentSection(this);
 		if (!this.json("session").getProperty("/external")) await addFlowSection(this);
 	}
 

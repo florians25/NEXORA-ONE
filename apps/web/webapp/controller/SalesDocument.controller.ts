@@ -235,6 +235,7 @@ export default class SalesDocument extends SalesObject {
 	// ── Sprünge ──
 	onPreview() { this.open(`${R}/sales/documents/${this.id}/preview`); }
 	onOpenFile(event: ListItemBase$PressEvent) { this.open(`${R}/sales/files/${this.rowOf<{ id: string }>(event).id}/pdf`); }
+	onCreateProject() { this.router().navTo("projects", { "?query": { newFor: `doc:${(this.json("o").getData() as { id: string }).id}` } }); }
 	onOpenRevision(event: ListItemBase$PressEvent) { this.router().navTo("quote", { id: this.rowOf<{ id: string }>(event).id }); }
 	onOpenPartner() { this.router().navTo("partner", { id: this.doc().partner.id }); }
 	onOpenOpportunity() { this.router().navTo("opportunity", { id: this.doc().opportunity!.id }); }

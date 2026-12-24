@@ -10,7 +10,7 @@
 					<ObjectAttribute title="{i18n>time.kind.break}" text="{path: 'e>/breakSeconds', formatter: '.of.clock'}"/>
 					<ObjectStatus title="{i18n>status}" text="{path: 'e>/status', formatter: '.of.entryStatus'}" state="{path: 'e>/status', formatter: '.of.entryState'}"/>
 				</VBox>
-				<Link press=".onOpenTarget" wrapping="true" enabled="{= !!${e>/partner} }" text="{parts: ['e>/orderNumber', 'e>/orderTitle', 'e>/ticketNumber', 'e>/ticketTitle'], formatter: '.of.target'}"/>
+				<Link press=".onOpenTarget" wrapping="true" enabled="{= !!${e>/partner} || !!${e>/projectId} }" text="{parts: ['e>/orderNumber', 'e>/orderTitle', 'e>/ticketNumber', 'e>/ticketTitle', 'e>/projectNumber', 'e>/projectTitle', 'e>/projectItemName', 'e>/costCenterName'], formatter: '.of.target'}"/>
 				<Text text="{e>/activity}{= ${e>/description} ? ': ' + ${e>/description} : '' }"/>
 				<ObjectAttribute title="{i18n>time.internalNote}" text="{e>/internalNote}" visible="{= !!${e>/internalNote} }"/>
 				<ObjectAttribute title="{i18n>time.billable}" text="{= ${e>/billable} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>

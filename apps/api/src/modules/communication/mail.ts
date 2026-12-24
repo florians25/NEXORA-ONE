@@ -60,7 +60,7 @@ const PRIVATE = new net.BlockList();
 for (const [address, bits] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 3]] as const)
   PRIVATE.addSubnet(address, bits, "ipv4");
 for (const [address, bits] of [["::", 128], ["::1", 128], ["64:ff9b::", 96], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]] as const) PRIVATE.addSubnet(address, bits, "ipv6");
-const isPrivate = (address: string) => {
+export const isPrivate = (address: string) => {
   const mapped = /^::ffff:([\d.]+)$/i.exec(address)?.[1];
   return mapped ? PRIVATE.check(mapped, "ipv4") : PRIVATE.check(address, net.isIPv6(address) ? "ipv6" : "ipv4");
 };

@@ -93,5 +93,4 @@ Zahlung, Leistungszeitraum, steuerlicher Zeitpunkt und Verbrauch sind getrennte 
 - Aufruf von `creditAccount` durch das Finanzmodul
 - Freigabe der Eingangsrechnung in der Oberfläche (Einkaufsmodul)
 - Auswahl eines Artikels an der Position: Datenmodell und API kennen `productId`, der Dialog noch nicht
-- Portalseiten; die Endpunkte sind vorhanden
 - Freigabe der Steuer- und Verbraucherregeln durch Fachleute

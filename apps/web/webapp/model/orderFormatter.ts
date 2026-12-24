@@ -40,8 +40,8 @@ export default {
 	dueState: (day: string | null, status: string | null) => (day && !["completed", "closed", "cancelled"].includes(status ?? "") && day < new Date().toISOString().slice(0, 10) ? ValueState.Error : ValueState.None),
 	names: (list: { Name: string }[] | null) => (list ?? []).map((x) => x.Name).join(", ") || "–",
 	/** Wofür eine Zeit gebucht ist */
-	target(this: Owner, order: string | null, orderTitle: string | null, ticket: string | null, ticketTitle: string | null) {
-		return order ? `${order} ${orderTitle}` : ticket ? `${ticket} ${ticketTitle}` : t(this, "time.internal");
+	target(this: Owner, order: string | null, orderTitle: string | null, ticket: string | null, ticketTitle: string | null, project?: string | null, projectTitle?: string | null, item?: string | null, center?: string | null) {
+		return order ? `${order} ${orderTitle}` : ticket ? `${ticket} ${ticketTitle}` : project ? `${project} ${projectTitle}${item ? ` › ${item}` : ""}` : center ? `${t(this, "time.internal")}: ${center}` : t(this, "time.internal");
 	},
 	flags(this: Owner, corrected: boolean, late: boolean, implausible: boolean, manual: string | null) {
 		return [implausible && "time.flag.implausible", corrected && "time.flag.corrected", manual === "manual" ? "time.flag.manual" : late && "time.flag.late"].filter(Boolean).map((k) => t(this, k as string)).join(" · ");

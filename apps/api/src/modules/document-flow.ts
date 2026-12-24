@@ -40,6 +40,7 @@ registerDocumentType({ ...erp, type: "supplier_invoice", table: "supplier_invoic
 registerDocumentType({ ...erp, type: "einvoice_inbound", table: "einvoice_inbound", permission: "purchase.read", number: "t.number", title: "t.seller_name", date: "t.invoice_date", route: null });
 registerDocumentType({ ...erp, type: "invoice", table: "invoice", permission: "invoice.internal", number: "coalesce(t.number, '')", title: "t.title", date: "t.invoice_date", amount: { column: "t.net_total", permission: "invoice.internal" }, route: "finance/invoices/{id}" });
 registerDocumentType({ ...erp, type: "contract", table: "contract", permission: "contract.read", number: "t.number", title: "t.title", date: "t.start_date", route: "contracts/{id}" });
+registerDocumentType({ ...erp, type: "project", table: "project", permission: "project.read", number: "t.number", title: "t.title", date: "t.start_date", route: "projects/{id}" });
 
 export interface FlowNode { key: string; type: string; id: string | null; depth: number; number: string; title: string; status: string; date: string | null; amount: string | null; route: string | null; /** false: vorhanden, aber ohne Leserecht oder Modul */ readable: boolean }
 export interface FlowEdge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }

@@ -1,0 +1,19 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog id="dialog" title="{i18n>sec.confirmTitle}" contentWidth="26rem" class="sapUiContentPadding" busy="{confirm>/busy}" busyIndicatorDelay="300">
+		<content>
+			<VBox renderType="Bare">
+				<Text text="{confirm>/hint}" class="sapUiSmallMarginBottom"/>
+				<MessageStrip text="{confirm>/message}" type="Error" visible="{= !!${confirm>/message} }" class="sapUiSmallMarginBottom"/>
+				<Button text="{i18n>sec.usePasskey}" icon="sap-icon://key" press=".onPasskey" visible="{confirm>/passkey}" width="100%" class="sapUiSmallMarginBottom"/>
+				<Label text="{i18n>password}" labelFor="password" required="true" visible="{confirm>/password}"/>
+				<Input id="password" type="Password" value="{confirm>/pass}" valueLiveUpdate="true" visible="{confirm>/password}" submit=".onConfirm"/>
+				<Label text="{i18n>mfaCodeOrRecovery}" labelFor="code" required="true" visible="{confirm>/code}" class="sapUiSmallMarginTop"/>
+				<Input id="code" value="{confirm>/value}" valueLiveUpdate="true" maxLength="20" visible="{confirm>/code}" submit=".onConfirm"/>
+				<VBox renderType="Bare" items="{path: 'confirm>/sso', templateShareable: false}"><Button text="{i18n>sec.continueWith} {confirm>name}" press=".onCompany" width="100%" class="sapUiSmallMarginTop"/></VBox>
+				<Text text="{i18n>sec.confirmReturn}" visible="{= ${confirm>/sso}.length > 0 }" class="sapUiSmallMarginTop"/>
+			</VBox>
+		</content>
+		<beginButton><Button id="ok" text="{i18n>sec.confirm}" type="Emphasized" press=".onConfirm" visible="{= ${confirm>/password} || ${confirm>/code} }"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCancel"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

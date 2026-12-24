@@ -1,0 +1,30 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<!-- Seitenspalte der Ticketseite, nur für das Team: Einordnung und verknüpfte Vorgänge -->
+	<VBox id="itmSide" renderType="Bare" class="nxStack">
+		<VBox renderType="Bare" class="nxCard nxStack">
+			<Title text="{i18n>itm.classification}" level="H2"/>
+			<Label text="{i18n>itm.queue}" labelFor="itmQueue"/>
+			<Select id="itmQueue" width="100%" selectedKey="{i>/queueId}" enabled="{= ${i>/may/write} &amp;&amp; ${i>/open} }" change=".onQueue" items="{path: 'i>/queues', templateShareable: false}"><core:Item key="{i>key}" text="{i>text}"/></Select>
+			<Label text="{i18n>itm.tags}" labelFor="itmTags"/>
+			<MultiComboBox id="itmTags" width="100%" selectedKeys="{i>/tagIds}" enabled="{i>/may/write}" selectionFinish=".onTags" items="{path: 'i>/tagOptions', templateShareable: false}"><core:Item key="{i>key}" text="{i>text}"/></MultiComboBox>
+			<Text class="nxMuted" text="{i>/counters}" visible="{= !!${i>/counters} }"/>
+		</VBox>
+		<VBox renderType="Bare" class="nxCard nxStack">
+			<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center"><Title id="itmLinksTitle" text="{i18n>itm.links}" level="H2"/><Button id="itmLink" icon="sap-icon://add" type="Transparent" tooltip="{i18n>itm.addLink}" ariaHasPopup="Menu" press=".onLinkMenu" visible="{i>/may/write}"/></HBox>
+			<List id="itmLinks" noDataText="{i18n>itm.nothingLinked}" showSeparators="Inner" ariaLabelledBy="itmLinksTitle" items="{path: 'i>/links', templateShareable: false}">
+				<CustomListItem type="Navigation" press=".onOpenLink"><HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center" class="nxRow">
+					<VBox class="nxGrow"><Label text="{i>relation}"/><Text text="{i>number} {i>title}"/><ObjectStatus text="{i>statusText}" state="{i>state}"/></VBox>
+					<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>itm.unlink}" press=".onUnlink" visible="{= !!${i>removable} &amp;&amp; ${i>/may/write} }"/>
+				</HBox></CustomListItem>
+			</List>
+		</VBox>
+		<VBox renderType="Bare" class="nxCard nxStack" visible="{= ${i>/automation/length} > 0 }">
+			<Title id="itmAutoTitle" text="{i18n>itm.automation}" level="H2"/>
+			<List showSeparators="Inner" ariaLabelledBy="itmAutoTitle" items="{path: 'i>/automation', templateShareable: false}"><CustomListItem><VBox renderType="Bare" class="sapUiTinyMarginTopBottom"><Label text="{i>head}" wrapping="true"/><Text text="{i>text}"/></VBox></CustomListItem></List>
+		</VBox>
+		<VBox renderType="Bare" class="nxCard nxStack" visible="{= ${i>/ratings/length} > 0 }">
+			<Title id="itmRatingTitle" text="{i18n>itm.customerRating}" level="H2"/>
+			<List showSeparators="Inner" ariaLabelledBy="itmRatingTitle" items="{path: 'i>/ratings', templateShareable: false}"><CustomListItem><VBox renderType="Bare" class="sapUiTinyMarginTopBottom"><RatingIndicator value="{i>score}" displayOnly="true" iconSize="1rem" tooltip="{i>scoreText}"/><Text text="{i>comment}" visible="{= !!${i>comment} }" renderWhitespace="true"/><Text class="nxMuted" text="{i>byName}, {path: 'i>createdAt', formatter: '.formatter.dateTime'}"/></VBox></CustomListItem></List>
+		</VBox>
+	</VBox>
+</core:FragmentDefinition>
