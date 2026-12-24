@@ -1,4 +1,4 @@
-import NexoraCore
+@testable import NexoraCore
 import Testing
 import ImageIO
 import UIKit
