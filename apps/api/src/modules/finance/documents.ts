@@ -50,13 +50,14 @@ export interface PdfTools {
 /** PDF/A-3b mit eingebetteten Schriften. Ob eine Datei die Norm erfüllt, sagt allein die protokollierte veraPDF-Prüfung. */
 export function createPdf(title: string, author: string, created: Date): PdfTools {
   const doc = new PDFDocument({
-    size: "A4", margins: { top: 56, bottom: 90, left: 56, right: 56 }, bufferPages: true, lang: "de-DE", displayTitle: true, pdfVersion: "1.7", subset: "PDF/A-3b", font: FONT,
+    size: "A4", margins: { top: 56, bottom: 90, left: 56, right: 56 }, bufferPages: true, lang: "de-DE", displayTitle: true, pdfVersion: "1.7", subset: "PDF/A-3b", font: null,
     info: { Title: title, Author: author, CreationDate: created, ModDate: created },
-  } as PDFKit.PDFDocumentOptions);
+  } as unknown as PDFKit.PDFDocumentOptions);
   const chunks: Buffer[] = [];
   doc.on("data", (chunk: Buffer) => chunks.push(chunk));
   const done = new Promise<Buffer>((resolve, reject) => { doc.on("end", () => resolve(Buffer.concat(chunks))); doc.on("error", reject); });
-  doc.registerFont("regular", FONT).registerFont("bold", BOLD);
+  // Ohne Startschrift unter eigenem Pfad: sonst liest pdfkit die Datei bei jedem Wechsel auf "regular" neu
+  doc.registerFont("regular", FONT).registerFont("bold", BOLD).font("regular");
   const width = doc.page.width - 112, ink = "#111827", muted = "#475569";
   const room = (height: number) => { if (doc.y + height > doc.page.height - 90) doc.addPage(); };
   const tools: PdfTools = {
