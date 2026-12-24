@@ -18,6 +18,7 @@ export const AREAS: Area[] = [
 	{ key: "catalog", icon: "cart", hash: "#/catalog", permission: "catalog.read", routes: ["catalog", "service"] },
 	{ key: "knowledge", icon: "sys-help", hash: "#/knowledge", permission: "knowledge.read", routes: ["knowledge", "article"] },
 	{ key: "visits", icon: "appointment-2", hash: "#/visits", permission: "order.read", routes: ["visits", "visit"] },
+	{ key: "repairs", icon: "wrench", hash: "#/repairs", permission: "repair.read", routes: ["repairs", "repair"] },
 	{ key: "projects", icon: "gantt-bars", hash: "#/projects", permission: "project.read", routes: ["projects", "project"] },
 	{ key: "invoices", icon: "receipt", hash: "#/invoices", permission: "invoice.read", routes: ["invoices", "invoice"] },
 	{ key: "quotes", icon: "sales-quote", hash: "#/quotes", permission: "sales.read", routes: ["quotes", "quote"] },
@@ -27,8 +28,7 @@ export const AREAS: Area[] = [
 	{ key: "devices", icon: "it-host", hash: "#/devices", permission: "ci.read", routes: ["devices", "device"] },
 	{ key: "status", icon: "status-in-process", hash: "#/status", permission: "partner.read", routes: ["status"] },
 	{ key: "company", icon: "building", hash: "#/company", permission: "partner.read", routes: ["company"] },
-	{ key: "users", icon: "group", hash: "#/users", role: "customer_admin", routes: ["users"] },
-	{ key: "repairs", icon: "wrench", hash: "#/repairs", permission: "repair.read", routes: ["repairs", "repair"] }
+	{ key: "users", icon: "group", hash: "#/users", role: "customer_admin", routes: ["users"] }
 ];
 
 /** Was auf den Kunden wartet: Symbol und Ziel je Art. Gegenstück zu WAITING in apps/api/src/modules/portal.ts; Text "por.waiting.<kind>". */
