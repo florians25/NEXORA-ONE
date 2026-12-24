@@ -42,7 +42,7 @@ export default class Component extends UIComponent {
 			return;
 		}
 		// Bequemlichkeit, keine Grenze: was Externe sehen dürfen, entscheidet der Server
-		if (session.external) { window.location.replace(portalAddress(window.location.hash).replace("/portal/", `/portal/${window.location.search}`)); return; }
+		if (session.external) { window.location.replace(portalAddress(window.location.hash).replace("/portal/", `/portal/${/^\?sso=\w+$/.exec(window.location.search)?.[0] ?? ""}`)); return; }
 		const returned = takeSso();
 		Localization.setLanguage(session.language);
 		document.documentElement.lang = session.language;

@@ -311,9 +311,7 @@ test("Konto: Passwort mit zweitem Faktor geschützt, Benachrichtigungen, Sprache
   await page.getByRole("button", { name: "Passwort ändern" }).click();
   await accessible(page);
   await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
-  await page.getByRole("button", { name: "Zwei-Faktor-Anmeldung einrichten" }).click();
-  await page.getByRole("dialog").getByRole("textbox", { name: "Passwort" }).fill("Demo-Zugang-2026!");
-  await page.getByRole("dialog").getByRole("button", { name: "Weiter" }).click();
+  await page.getByRole("button", { name: "Authenticator-App einrichten" }).click();
   await expect(page.getByRole("img", { name: "QR-Code für die Authenticator-App" })).toBeVisible();
   await accessible(page);
   await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();

@@ -89,6 +89,7 @@ Firmenanmeldung: Seite „Sicherheit", Reiter „Firmenanmeldung". Umleitungsadr
 ## Was fehlt
 
 - **Kein echter Entra-Mandant geprüft.** Entra ID ist nach Dokumentation umgesetzt und nur gegen den Testserver erprobt. Vor dem Einsatz mit einem echten Verzeichnis testen.
+- Der Umweg über den Anbieter ist nur auf Ebene der Schnittstelle getestet, nicht als Klickweg im Browser.
 - Passkeys auf echten Geräten (Windows Hello, Touch ID, Android, Sicherheitsschlüssel) sind nicht geprüft.
 - Die App gibt es noch nicht; ihre Anmeldung ist nur über Tests erprobt.
 - Keine automatische Anlage oder Sperrung von Zugängen durch den Anbieter (SCIM, Back-Channel Logout). Wer beim Anbieter gesperrt wird, behält eine laufende Sitzung bis zu deren Ende.
