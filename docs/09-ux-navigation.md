@@ -1,20 +1,20 @@
 # UX- und Navigationskonzept
 
-**Marke.** Dunkle Kopfleiste (`#111827`) mit hellblauem N, darunter das Quartz-Theme von OpenUI5 (`sap_fiori_3`) in Hell oder Dunkel. Technik- und Produktbegriffe bleiben im Hintergrund, Beschriftungen nennen die Aufgabe.
+**Marke.** Dunkle Kopfleiste (`#111827`) mit hellblauem N, darunter das Quartz-Theme von OpenUI5 in Hell (`sap_fiori_3`) oder Dunkel (`sap_fiori_3_dark`). Technik- und Produktbegriffe bleiben im Hintergrund, Beschriftungen nennen die Aufgabe.
 
-**Aufbau.** Kopfleiste mit globaler Suche und Benutzermenü, links die Module, unten links die Verwaltung. Auf schmalen Bildschirmen klappt die Navigation über den Inhalt.
+**Aufbau.** Kopfleiste mit globaler Suche, Benachrichtigungen und Benutzermenü. Links das Menü in Gruppen, die sich ein- und ausklappen lassen; sichtbar ist nur, was die eigenen Rechte erlauben. Auf schmalen Bildschirmen klappt das Menü über den Inhalt. Einzelheiten und Bausteine: [Oberfläche](module/oberflaeche.md).
 
-| Bereich | Adresse | Phase |
+| Gruppe | Inhalt | Adressen (Auswahl) |
 |---|---|---|
-| Startseite | `#/` | 1 |
-| Geschäftspartner, Kundenakte | `#/partners`, `#/partners/{id}` | 1 |
-| Benutzer, Firmendaten, Änderungsprotokoll | `#/users`, `#/company`, `#/audit` | 1 |
-| Tickets als Liste, Board oder geteilte Ansicht | `#/tickets`, `#/tickets/{id}` | 2 |
-| Geräte, Wissen, Katalog | `#/assets`, `#/knowledge`, `#/catalog` | 2 |
-| Kommunikation, Service-Einstellungen | `#/communication`, `#/service` | 2 |
-| Aufträge, Mein Tag, Disposition, Zeiten | `#/orders`, `#/my-day`, `#/dispatch`, `#/times` | 3 |
-| Verkauf, Einkauf, Lager, Verträge, Finanzen | | 4 |
-| Auswertungen, Projekte | | 5 |
+| oben, ohne Gruppe | Startseite, Mein Tag, Zu genehmigen | `#/`, `#/my-day`, `#/approvals` |
+| Service | Tickets, Service Management mit Problemen, Changes, größeren Störungen, Meldungen und Lizenzen, Statusseite, Geräte, Wissen, Katalog | `#/tickets`, `#/problems`, `#/changes`, `#/majors`, `#/status`, `#/assets`, `#/knowledge`, `#/catalog` |
+| Einsatz und Projekte | Aufträge, Disposition, Zeiten, Projekte, Werkstatt mit Wartung und Ersatzteilen | `#/orders`, `#/dispatch`, `#/times`, `#/projects`, `#/workshop/repairs` |
+| Kunden und Vertrieb | Geschäftspartner, Leads, Verkaufschancen, Wiedervorlagen, Angebote, Kundenaufträge, Artikel, Verträge, Abrechnungsläufe | `#/partners`, `#/leads`, `#/pipeline`, `#/quotes`, `#/sales-orders`, `#/products`, `#/contracts`, `#/billing-runs` |
+| Einkauf und Lager | Bedarf, Bestellungen, Eingangsrechnungen, Bestand, Wareneingang, Lieferungen, Seriennummern, Inventur, Fremdkosten | `#/purchase/orders`, `#/purchase/invoices`, `#/stock`, `#/stock/receiving`, `#/stock/deliveries`, `#/cost-allocations` |
+| Finanzen und Steuerung | Rechnungen, Fakturavorrat, offene Posten, Bank, Mahnwesen, E-Rechnungseingang, Buchführung, Controlling, Dokumente, Datenschutz | `#/finance`, `#/finance/invoices`, `#/controlling`, `#/documents`, `#/privacy` |
+| Verwaltung | Benutzer, Firmendaten, Einstellungen je Bereich, automatische Abläufe, eigene Felder, KI-Hilfe, Sicherheit, Änderungsprotokoll | `#/users`, `#/company`, `#/workflow-center`, `#/customizing`, `#/security`, `#/audit` |
+
+Das **Kundenportal** liegt unter `/portal/` mit eigenem, kürzerem Menü ([Kundenportal](module/kundenportal.md)). Kundenzugänge landen immer dort.
 
 Neue Bereiche erscheinen erst, wenn sie funktionieren. Es gibt keine ausgegrauten Platzhalter.
 

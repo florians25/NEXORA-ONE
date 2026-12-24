@@ -1,77 +1,199 @@
 # Datenmodell
 
-## Umgesetzt (Migration 0001)
+Alle Tabellen nach Bereichen, Stand Migration `0023`. Eine Nummer `0022` gibt es nicht. Fachtabellen tragen `tenant_id`, Row Level Security, zusammengesetzte Fremdschlüssel und Audit-Trigger; `isolation.test.ts` prüft das für jede Tabelle mit Mandantenbezug. Die Diagramme zeigen nur die tragenden Beziehungen, Einzelheiten stehen in den [Moduldokumenten](module/).
+
+## Überblick
+
+```mermaid
+flowchart LR
+  L[Lead und Chance] --> Q[Angebot] --> K[Kundenauftrag]
+  T[Ticket] --> O[Serviceauftrag]
+  K --> O
+  K --> P[Projekt]
+  K --> LI[Lieferung]
+  T --> R[Reparatur]
+  B[Bestellung] --> W[Wareneingang] --> LA[Lagerbewegung]
+  LA --> LI
+  LI --> G[Kundengerät]
+  O --> F[Fakturavorrat]
+  P --> F
+  LI --> F
+  R --> F
+  V[Vertrag] --> F
+  F --> RE[Rechnung] --> OP[Offener Posten] --> Z[Zahlung]
+  RE --> J[Journal]
+```
+
+## Stammdaten und Zugang (0001, 0016)
 
 ```mermaid
 erDiagram
   tenant ||--o{ business_partner : hat
-  tenant ||--o{ membership : hat
-  tenant ||--o{ role : hat
-  tenant ||--o{ number_range : hat
-  tenant ||--o{ payment_term : hat
-  tenant ||--o{ audit_event : protokolliert
-  payment_term |o--o{ business_partner : gilt_fuer
   business_partner ||--o{ site : hat
   business_partner ||--o{ contact : hat
-  site |o--o{ contact : sitzt_an
   app_user ||--o{ membership : gehoert_zu
+  tenant ||--o{ membership : hat
   business_partner |o--o{ membership : externer_Zugang
   membership ||--o{ membership_role : hat
   role ||--o{ membership_role : in
   app_user ||--o{ app_session : hat
-  app_user ||--o{ auth_token : Einmal_Link
-  app_user ||--o{ recovery_code : hat
-  app_user ||--o{ user_object : merkt
+  app_user ||--o{ passkey : hat
 ```
 
-- Ein Benutzerkonto gilt global und kann mehreren Mandanten angehören. `membership.partner_id` macht die Mitgliedschaft extern und bindet sie dauerhaft an genau einen Kunden.
-- Geschäftspartner werden archiviert, nicht gelöscht. Standorte und Kontakte sind löschbar, solange nichts auf sie verweist.
-- Nummernkreise: Partner `GP-100001` ff., Kunden 10001–69999, Lieferanten 70001–99999 (übliche Personenkonten-Aufteilung; mit der Steuerberatung bestätigen).
+- Stammdaten: `tenant`, `number_range`, `payment_term`, `business_partner`, `site`, `contact`, `user_object`, `audit_event`
+- Zugang: `app_user`, `membership`, `role`, `membership_role`, `app_session`, `auth_token`, `recovery_code`, `login_failure`
+- Sicherheit: `security_policy`, `mfa_role`, `tenant_feature`, `sso_provider`, `sso_domain`, `sso_flow`, `user_identity`, `passkey`, `auth_challenge`, `known_device`, `app_grant`, `app_refresh`, `oauth_request`
 
-## Phase 2 und Serviceaufträge (Migrationen 0002 bis 0008)
+Ein Benutzerkonto gilt global. `membership.partner_id` macht die Mitgliedschaft extern und bindet sie dauerhaft an genau einen Kunden. Geschäftspartner werden archiviert, nicht gelöscht.
+
+## Service und Geräte (0002, 0003, 0006, 0014)
 
 ```mermaid
 erDiagram
   business_partner ||--o{ task : meldet
-  sla_policy |o--o{ business_partner : gilt_fuer
   task ||--o| incident : ist
   task ||--o| service_request : ist
   task ||--o{ task_message : hat
   task ||--o{ sla_clock : misst
-  task ||--o{ attachment : hat
-  task ||--o{ task_article : verweist
-  business_partner ||--o{ configuration_item : besitzt
-  configuration_item ||--o{ ci_relation : haengt_ab_von
+  sla_policy ||--o{ sla_clock : bestimmt
   task ||--o{ task_ci : betrifft
-  kb_article ||--o{ kb_version : Versionen
-  kb_article ||--o| kb_publication : veroeffentlicht
+  configuration_item ||--o{ task_ci : in
+  configuration_item ||--o{ ci_relation : haengt_ab_von
   catalog_service ||--o{ catalog_order : bestellt
   catalog_order ||--|| task : fuehrt_zu
-  catalog_order ||--o{ fulfillment_task : Aufgaben
+  kb_article ||--o{ kb_version : Fassungen
+```
+
+- Tickets: `task`, `incident`, `service_request`, `ticket_category`, `task_message`, `sla_policy`, `sla_clock`, `ticket_queue`, `ticket_queue_member`, `ticket_tag`, `task_tag`, `task_relation`, `task_step`, `step_template`, `reply_template`, `assignment_rule`, `assignment_log`, `ticket_rating`
+- Probleme, Changes, Störungen: `itsm_settings`, `problem`, `change_template`, `change_request`, `maintenance_window`, `major_incident`, `itsm_link`, `itsm_journal`, `status_component`, `status_event`, `status_event_scope`, `status_event_update`, `status_subscription`
+- Geräte und Lizenzen: `configuration_item`, `ci_relation`, `task_ci`, `ci_template`, `license`, `license_assignment`, `event_source`, `event_alert`, `event_delivery`
+- Wissen und Katalog: `kb_category`, `kb_article`, `kb_version`, `kb_publication`, `kb_audience`, `kb_feedback`, `task_article`, `catalog_category`, `catalog_service`, `catalog_audience`, `catalog_order`, `fulfillment_task`
+
+## Kommunikation, Import, Oberfläche (0004, 0005, 0008, 0023)
+
+- `job`, `mail_settings`, `mail_cursor`, `mail_template`, `mail_outbound`, `mail_inbound`, `notification`, `notification_preference`, `escalation_step`, `escalation_event`, `attachment`
+- `import_run`, `import_row`, `saved_view`, `user_preference`
+- App: `mobile_operation`, `push_device`
+
+## Einsatz, Zeiten und Projekte (0007, 0018)
+
+```mermaid
+erDiagram
   task |o--o{ service_order : erzeugt
   maintenance_plan |o--o{ service_order : erzeugt
-  service_order ||--o{ service_order_item : Checkliste
   service_order ||--o{ service_order_position : Positionen
   service_order ||--o{ appointment : Termine
   appointment ||--o{ appointment_technician : Team
   service_order |o--o{ time_entry : enthaelt
   time_entry ||--o{ time_segment : Rohzeit
   service_order ||--o{ service_report : Nachweis
-  service_report ||--o| service_report_confirmation : bestaetigt
+  project ||--o{ project_item : Plan
+  project |o--o{ time_entry : enthaelt
+  project ||--o{ project_billing : Raten
 ```
 
-Weitere Tabellen: Postausgang und -eingang (`mail_*`), `job`, `notification`, `escalation_*`, `saved_view`, `user_preference`, `import_*`. Einzelheiten je Modul unter [module](module/).
+- Aufträge: `service_order`, `service_order_item`, `service_order_ci`, `service_order_qualification`, `service_order_position`, `checklist_template`, `maintenance_plan`, `appointment`, `appointment_technician`, `service_report`, `service_report_confirmation`
+- Personal und Zeiten: `qualification`, `user_qualification`, `work_schedule`, `absence`, `activity_type`, `time_settings`, `time_entry`, `time_segment`, `time_operation`
+- Projekte: `project`, `project_member`, `project_item`, `project_dependency`, `project_link`, `internal_rate`, `project_budget`, `project_cost`, `project_commitment`, `project_risk`, `project_issue`, `project_change`, `project_acceptance`, `project_report`, `project_billing`
 
-## Zielmodell der nächsten Phasen (Entwurf, nicht umgesetzt)
+## Vertrieb und gemeinsame Belege (0009, 0010)
 
 ```mermaid
 erDiagram
-  service_order ||--o{ stock_movement : verbraucht
-  business_partner ||--o{ contract : hat
-  contract ||--o{ contract_version : Versionen
-  contract ||--o{ contract_ledger_entry : Guthabenjournal
-  sales_document ||--o{ sales_item : hat
-  document_flow }o--|| sales_document : verknuepft
-  sales_document ||--o| invoice : fakturiert
-  invoice ||--o{ open_item : begruendet
+  sales_lead |o--o| opportunity : wird_zu
+  opportunity |o--o{ sales_document : fuehrt_zu
+  sales_document ||--o{ sales_item : Positionen
+  sales_document ||--o{ quote_decision : Entscheidung
+  sales_item ||--o{ sales_transfer : uebergeben
+  sales_transfer |o--o| billable_item : in_den_Vorrat
+  product ||--o{ sales_item : verkauft
+  product ||--o{ product_price : kostet
 ```
+
+- Gemeinsam: `cost_center`, `product_group`, `product`, `sales_document`, `sales_item`, `document_flow`, `billable_item`, `supplier_invoice`, `supplier_invoice_item`; Sicht `sales_item_progress` (0015)
+- Vertrieb: `product_component`, `product_import`, `price_list`, `product_price`, `customer_segment`, `partner_segment`, `partner_sales`, `pipeline_stage`, `opportunity`, `sales_lead`, `crm_activity`, `sales_file`, `quote_decision`, `sales_transfer`
+
+## Einkauf und Lager (0011)
+
+```mermaid
+erDiagram
+  purchase_request }o--o| purchase_order : deckt
+  purchase_order ||--o{ purchase_order_item : Positionen
+  purchase_order ||--o{ goods_receipt : geliefert
+  goods_receipt ||--o{ goods_receipt_item : Positionen
+  stock_location ||--o{ stock_movement : von_nach
+  stock_serial |o--o{ stock_movement : bewegt
+  sales_document ||--o{ delivery : beliefert
+  delivery ||--o{ delivery_item : Positionen
+  stock_serial ||--o{ serial_asset : wird
+  configuration_item ||--o{ serial_asset : ist
+```
+
+- Einkauf: `supply_settings`, `product_supplier`, `product_planning`, `purchase_request`, `purchase_order`, `purchase_order_item`, `goods_receipt`, `goods_receipt_item`, `supplier_invoice_file`, `supply_pdf`, `supply_operation`
+- Lager: `stock_location`, `stock_batch`, `stock_serial`, `stock_movement`, `stock_balance`, `stock_document`, `stock_reservation`, `stock_count`, `stock_count_item`, `serial_asset`
+- Lieferung: `delivery`, `delivery_item`, `delivery_item_serial`, `delivery_handover`
+
+## Verträge (0013)
+
+```mermaid
+erDiagram
+  business_partner ||--o{ contract : hat
+  contract ||--o{ contract_item : Positionen
+  contract_item ||--o{ contract_item_version : Stichtage
+  contract ||--o{ contract_account : Kontingente
+  contract_account ||--o{ contract_entry : Journal
+  contract ||--o{ contract_coverage : deckt
+  billing_run ||--o{ billing_run_line : Zeilen
+  contract ||--o{ billing_run_line : abgerechnet
+  supplier_invoice_item ||--o{ cost_allocation : aufgeteilt
+  cost_allocation ||--o{ cost_allocation_line : Ziele
+```
+
+`contract`, `contract_version`, `contract_pause`, `contract_item`, `contract_item_version`, `contract_ci`, `contract_coverage`, `contract_account`, `contract_entry`, `contract_booking`, `billing_run`, `billing_run_line`, `hourly_rate`, `surcharge_rule`, `position_price`, `service_settlement`, `cost_allocation`, `cost_allocation_line`
+
+## Finanzen (0012)
+
+```mermaid
+erDiagram
+  invoice ||--o{ invoice_item : Positionen
+  billable_item |o--o{ invoice_item : berechnet
+  invoice ||--o{ invoice_tax : Steuer
+  invoice ||--o| invoice_seal : Siegel
+  invoice ||--o| open_item : begruendet
+  supplier_invoice ||--o| open_item : begruendet
+  payment ||--o{ payment_allocation : verteilt
+  open_item ||--o{ payment_allocation : gleicht_aus
+  bank_statement ||--o{ bank_transaction : Umsaetze
+  journal_entry ||--o{ journal_line : Zeilen
+```
+
+- Einstellungen: `finance_settings`, `tax_period`, `finance_release`, `bank_account`, `base_rate`, `dunning_level`, `partner_finance`, `partner_bank_account`, `sepa_mandate`
+- Rechnung und E-Rechnung: `invoice`, `invoice_item`, `invoice_tax`, `invoice_deduction`, `invoice_seal`, `finance_file`, `einvoice_inbound`, `einvoice_check`, `mail_file`
+- Zahlung und Mahnung: `open_item`, `bank_statement`, `bank_transaction`, `payment`, `payment_allocation`, `payment_run`, `payment_run_item`, `dunning_run`, `dunning_notice`, `dunning_notice_item`
+- Buchführung: `ledger_account`, `posting_period`, `journal_entry`, `journal_line`
+
+## Werkstatt und Wartung (0017)
+
+```mermaid
+erDiagram
+  configuration_item |o--o{ repair_order : wird_repariert
+  repair_order ||--o{ repair_estimate : Voranschlag
+  repair_estimate ||--o| repair_estimate_decision : Entscheidung
+  repair_order ||--o{ repair_part : Teile
+  repair_order ||--o{ repair_check : Pruefung
+  repair_order ||--o{ repair_rma : Hersteller
+  repair_order ||--o{ repair_handover : Rueckgabe
+  maintenance_plan ||--o{ maintenance_event : Verlauf
+  service_order ||--o| maintenance_protocol : Protokoll
+```
+
+- Reparatur: `repair_settings`, `repair_fault_code`, `repair_order`, `repair_event`, `repair_check`, `repair_labor`, `repair_part`, `repair_old_part`, `repair_charge`, `repair_estimate`, `repair_estimate_item`, `repair_estimate_decision`, `repair_rma`, `repair_loan`, `repair_exchange`, `repair_erasure`, `repair_handover`, `repair_file`, `repair_paper`
+- Ersatzteile und Wartung: `spare_part`, `spare_part_model`, `spare_part_alternative`, `maintenance_plan_part`, `asset_meter_reading`, `maintenance_event`, `maintenance_protocol`
+
+## Abläufe, Dokumente, Controlling (0019, 0020, 0021)
+
+- Abläufe: `workflow`, `workflow_version`, `workflow_run`, `workflow_run_step`, `workflow_endpoint`, `workflow_delivery`, `approval_policy`, `approval_stage`, `approval_request`, `approval_request_stage`, `approval_decision`, `approval_delegate`, `staff_manager`
+- Eigene Felder und KI: `custom_field`, `custom_field_version`, `custom_value`, `ai_settings`, `ai_request`
+- Dokumente: `doc_class`, `doc_retention_rule`, `doc_record`, `doc_version`, `doc_history`, `doc_link`, `doc_index`, `doc_hold`, `doc_deletion_run`, `doc_deletion_item`, `doc_chain_state`, `doc_seal`, `doc_integrity_run`, `doc_export`
+- Datenschutz: `doc_processor`, `doc_processing`, `doc_processing_processor`, `doc_paper`, `doc_request`, `doc_incident`, `doc_case_event`, `doc_consent`
+- Controlling: `ctl_settings`, `ctl_recurring_cost`, `ctl_plan`, `ctl_plan_value`, `ctl_report`, `ctl_report_schedule`, `ctl_report_recipient`, `ctl_report_file`; Kennzahlen rechnet die Sicht `ctl_fact` aus den Belegen, sie speichert nichts
