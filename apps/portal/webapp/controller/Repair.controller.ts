@@ -5,8 +5,8 @@ import PortalController from "./PortalController";
 
 const R = "/api/v1/portal";
 /** Schritte aus Kundensicht; alles zwischen Freigabe und Fertigmeldung ist „in Reparatur“. */
-const STEPS = ["received", "diagnosis", "waiting_approval", "in_repair", "ready", "handed_over"];
-const AT: Record<string, number> = { registered: 0, parts: 3, external: 3, quality: 3, closed: STEPS.length };
+const STEPS = ["received", "diagnosis", "waiting_approval", "in_repair", "ready"];
+const AT: Record<string, number> = { registered: 0, parts: 3, external: 3, quality: 3, handed_over: STEPS.length, closed: STEPS.length };
 interface Estimate { id: string; sha256: string; revision: number; gross: string; status: string; validUntil: string; decidable: boolean; decidedBy: string | null; decidedAt: string | null }
 interface Detail { number: string; device: string; status: string; hasIntake: boolean; hasReport: boolean; estimate: Estimate | null; files: object[]; steps: object[]; erasures: { id: string; subject: string }[] }
 
@@ -20,7 +20,7 @@ export default class Repair extends PortalController {
 		this.page("repair", async () => {
 			const o = await request<Detail>("GET", `${R}/repairs/${this.id}`), e = o.estimate;
 			return {
-				...o, events: o.steps, steps: STEPS.map((s) => this.text(`por.repairStatus.${s}`)), step: AT[o.status] ?? STEPS.indexOf(o.status), showSteps: o.status !== "cancelled", hasPapers: o.hasIntake || o.hasReport || o.files.length > 0,
+				...o, events: o.steps, steps: STEPS.map((s) => this.text(`por.repairStep.${s}`)), step: AT[o.status] ?? STEPS.indexOf(o.status), showSteps: o.status !== "cancelled", hasPapers: o.hasIntake || o.hasReport || o.files.length > 0,
 				estimateText: !e ? "" : e.decidedBy ? this.text(`por.estimate.${e.status}By`, [e.decidedBy, this.fmt.dateTime(e.decidedAt)]) : this.text(e.status === "sent" && !e.decidable && this.may("repair.accept") ? "por.estimate.expired" : `por.estimate.${e.status}`, [this.fmt.day(e.validUntil)]),
 				estimateState: !e ? "None" : e.status === "accepted" ? "Success" : e.status === "sent" ? "Warning" : "None"
 			};

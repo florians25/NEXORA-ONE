@@ -45,7 +45,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Abrechnung** läuft mit der Fertigmeldung in den Fakturavorrat. Garantie, Vertrag und Kulanz bleiben ohne Berechnung. Ein Garantieersatz ist kein Umsatz.
 - **Keine doppelte Berechnung**: Verknüpfte Zeiten aus der Zeiterfassung rechnet allein die Zeiterfassung ab.
 - **Sonderausgänge** berechnen nur die Diagnosepauschale. Nebenkosten bleiben dann beim Betrieb.
-- **Wiedereröffnen** nimmt offene Positionen aus dem Fakturavorrat zurück. Bereits berechnete Positionen bleiben unverändert.
+- **Wiedereröffnen** nimmt offene Positionen aus dem Fakturavorrat zurück. Stehen sie schon auf einer Rechnung, lehnt der Server das Wiedereröffnen ab.
 - **Zustimmung im Portal** ist an die Prüfsumme des angezeigten PDF gebunden. Sie ist keine qualifizierte elektronische Signatur.
 - **Automatische Wartungsaufträge** erzeugt der Hintergrunddienst je Plan und Fälligkeit genau einmal. Pläne ohne diese Einstellung startet ein Mensch.
 - **Beim ersten Mal behoben** heißt: Dasselbe Gerät kam innerhalb von 90 Tagen nicht erneut in die Werkstatt.

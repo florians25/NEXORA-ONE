@@ -2,7 +2,7 @@
 	<VBox renderType="Bare" class="nxStack">
 		<Table id="labor" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noLabor}" items="{path: 'd>/labor', templateShareable: false}">
 			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.laborTitle}" level="H3"/><ToolbarSpacer/><Button id="addLabor" text="{i18n>rep.addLabor}" type="Transparent" press=".onAddLabor" visible="{= !!${d>/partsEditable} }"/></OverflowToolbar></headerToolbar>
-			<columns><Column importance="High" width="8rem"><Text text="{i18n>rep.workOn}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>time.person}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.kind}"/></Column><Column importance="High"><Text text="{i18n>description}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>rep.duration}"/></Column><Column importance="Low" width="7rem" hAlign="End"><Text text="{i18n>rep.rate}"/></Column><Column importance="High" width="4rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+			<columns><Column importance="High" width="8rem"><Text text="{i18n>rep.workOn}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>time.person}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.kind}"/></Column><Column importance="High"><Text text="{i18n>description}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>rep.duration}"/></Column><Column importance="Low" width="7rem" hAlign="End"><Text text="{i18n>rep.rate}"/></Column><Column importance="High" width="5.5rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
 			<items><ColumnListItem>
 				<Text text="{path: 'd>workOn', formatter: '.of.day'}"/>
 				<Text text="{d>userName}"/>
@@ -15,7 +15,7 @@
 		</Table>
 		<Table id="charges" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noCharges}" items="{path: 'd>/charges', templateShareable: false}">
 			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.charges}" level="H3"/><ToolbarSpacer/><Button id="addCharge" text="{i18n>rep.addCharge}" type="Transparent" press=".onAddCharge" visible="{= !!${d>/partsEditable} }"/></OverflowToolbar></headerToolbar>
-			<columns><Column importance="High" width="9rem"><Text text="{i18n>rep.kind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.when}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>rep.chargeAmount}"/></Column><Column importance="High" width="4rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+			<columns><Column importance="High" width="9rem"><Text text="{i18n>rep.kind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.when}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>rep.chargeAmount}"/></Column><Column importance="High" width="5.5rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
 			<items><ColumnListItem>
 				<Text text="{path: 'd>kind', formatter: '.rf.chargeKind'}"/>
 				<ObjectIdentifier title="{d>name}" text="{d>supplierName}"/>

@@ -6,7 +6,7 @@
 				<uxap:heading><Title id="title" text="{d>/number} · {d>/deviceName}" level="H1" wrapping="true"/></uxap:heading>
 				<uxap:content><ObjectStatus id="status" text="{path: 'd>/status', formatter: '.rf.status'}" state="{path: 'd>/status', formatter: '.rf.statusState'}"/></uxap:content>
 				<uxap:actions>
-					<Button id="next" text="{d>/nextText}" type="Emphasized" press=".onNext" visible="{= !!${d>/next} }"/>
+					<Button id="next" text="{d>/nextText}" type="Emphasized" press=".onNext" enabled="{= !!${d>/nextOpen} }" visible="{= !!${d>/next} }"/>
 					<Button id="more" text="{i18n>rep.moreSteps}" ariaHasPopup="Menu" press=".onMore" visible="{= !!${d>/moreSteps} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/editable} }"/>
 					<Button id="intakePdf" text="{i18n>rep.intakePdf}" icon="sap-icon://pdf-attachment" press=".onIntakePdf"/>
@@ -20,7 +20,7 @@
 				<VBox renderType="Bare" class="nxKpis">
 					<nx:Kpi label="{i18n>rep.toBill}" value="{path: 'd>/net', formatter: '.of.money'}" hint="{path: 'd>/billing', formatter: '.rf.billing'}"/>
 					<nx:Kpi label="{i18n>rep.approvedLimit}" value="{path: 'd>/approval/limit', formatter: '.of.money'}" hint="{= ${d>/approval/overBudget} ? ${i18n>rep.overBudget} : ${d>/approval/authorised} ? ${i18n>rep.authorised} : ${i18n>rep.notAuthorised} }" state="{= ${d>/approval/overBudget} ? 'Error' : ${d>/approval/authorised} ? 'Success' : 'Warning' }"/>
-					<nx:Kpi label="{i18n>rep.promisedOn}" value="{path: 'd>/promisedOn', formatter: '.of.day'}" hint="{= ${d>/overdue} ? ${i18n>pur.overdue} : '' }" state="{= ${d>/overdue} ? 'Error' : 'None' }"/>
+					<nx:Kpi label="{i18n>rep.promisedOn}" value="{path: 'd>/promisedOn', formatter: '.of.day'}" hint="{= ${d>/overdue} ? ${i18n>rep.overdue} : '' }" state="{= ${d>/overdue} ? 'Error' : 'None' }"/>
 				</VBox>
 				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
 					<ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onOpenPartner"/><ObjectAttribute title="{i18n>rep.device}" text="{d>/ciName}" active="true" press=".onOpenDevice" visible="{= !!${d>/ciId} }"/>

@@ -91,6 +91,7 @@ html.sapUiTheme-sap_fiori_3 .sapMLIBHoverable:not(.sapMLIBSelected):hover { back
 .porHint { background: var(--sapInformationBackground); border: 1px solid var(--sapInformationBorderColor); border-radius: 1rem; padding: 1rem 1.25rem; }
 
 .porRow { gap: 1rem; padding: 0.75rem 0; width: 100%; }
+.porRepairLine > :last-child { flex-shrink: 0; }
 .porRowIcon { flex: none; width: 1.75rem; text-align: center; color: var(--sapLinkColor) !important; }
 .porRowText { padding: 0.75rem 0; display: flex; flex-direction: column; gap: 0.25rem; width: 100%; min-width: 0; }
 .porRowText.porStack { gap: 0.75rem; }
@@ -161,3 +162,4 @@ html.sap-desktop .sapMSegB .sapMSegBBtn.sapMSegBBtnFocusable.sapMSegBBtnSel:hove
 
 /* Reparaturen */
 .porRepairLine { gap: 1rem; padding: .5rem 0; width: 100%; }
+.porRepairLine > :last-child { flex-shrink: 0; }

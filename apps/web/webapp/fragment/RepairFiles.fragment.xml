@@ -1,4 +1,4 @@
-<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" xmlns:u="sap.ui.unified" titleUppercase="false" title="{i18n>rep.files}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" xmlns:u="sap.ui.unified" titleUppercase="false" showTitle="false" title="{i18n>rep.files}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 	<VBox renderType="Bare" class="nxStack">
 		<FlexBox wrap="Wrap" alignItems="Center" class="nxChips nxRow" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'closed' &amp;&amp; ${d>/status} !== 'cancelled' }"><u:FileUploader id="upload" buttonOnly="true" sameFilenameAllowed="true" icon="sap-icon://camera" buttonText="{i18n>rep.addPhoto}" change=".onUpload" fileType="png,jpg,jpeg,webp,heic,pdf,txt"/><Text class="nxMuted" text="{i18n>rep.photoHint}"/></FlexBox>
 		<Table id="files" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noFiles}" items="{path: 'd>/files', templateShareable: false}">

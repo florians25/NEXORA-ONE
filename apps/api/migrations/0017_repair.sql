@@ -180,7 +180,7 @@ CREATE TABLE repair_event (
   to_status text,
   note text NOT NULL DEFAULT '',
   created_by_name text NOT NULL DEFAULT '',
-  created_at timestamptz NOT NULL DEFAULT now(),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   FOREIGN KEY (tenant_id, order_id) REFERENCES repair_order (tenant_id, id)
 );
 CREATE INDEX repair_event_order_idx ON repair_event (tenant_id, order_id, created_at);

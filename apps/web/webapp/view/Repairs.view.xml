@@ -12,7 +12,7 @@
 		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack">
 			<core:InvisibleText id="modeLabel" text="{i18n>rep.display}"/>
 			<VBox renderType="Bare" class="nxKpis" visible="{= ${filter>/mode} === 'board' }">
-				<nx:Kpi label="{i18n>rep.openRepairs}" value="{b>/open}" press=".onKpi" app:filter="open=1"/><nx:Kpi label="{i18n>pur.overdue}" value="{b>/overdue}" state="{= ${b>/overdue} > 0 ? 'Error' : 'None' }" press=".onKpi" app:filter="overdue=1"/>
+				<nx:Kpi label="{i18n>rep.openRepairs}" value="{b>/open}" press=".onKpi" app:filter="open=1"/><nx:Kpi label="{i18n>rep.overdue}" value="{b>/overdue}" state="{= ${b>/overdue} > 0 ? 'Error' : 'None' }" press=".onKpi" app:filter="overdue=1"/>
 				<nx:Kpi label="{i18n>rep.status.waiting_approval}" value="{b>/waiting}" press=".onKpi" app:filter="status=waiting_approval"/><nx:Kpi label="{i18n>rep.toCollect}" value="{b>/ready}" press=".onKpi" app:filter="status=ready"/>
 			</VBox>
 			<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar" visible="{= ${filter>/mode} !== 'board' }"/>

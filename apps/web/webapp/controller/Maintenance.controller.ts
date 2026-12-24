@@ -37,7 +37,7 @@ export default class Maintenance extends SupplyList {
 			list: "maintenance", route: "maintenance", extra: { mode: "calendar" }, tableActive: (s) => s.mode === "orders",
 			onState: (s) => { if (s.mode === "calendar") void this.loadCalendar(); else if (s.mode === "plans") void this.loadPlans(); },
 			fields: [this.search, { key: "status", label: "status", kind: "multi", path: "Status", options: this.options("order.status.", ["new", "scheduled", "in_progress", "on_hold", "completed", "closed", "cancelled"]) }, { key: "partner", label: "customer", kind: "partner", path: "PartnerID" },
-				{ key: "overdue", label: "pur.overdue", kind: "check", filter: ([v]) => (v === "1" ? new Filter("Overdue", FilterOperator.EQ, true) : undefined) }],
+				{ key: "overdue", label: "rep.overdue", kind: "check", filter: ([v]) => (v === "1" ? new Filter("Overdue", FilterOperator.EQ, true) : undefined) }],
 			sorts: [{ key: "DueOn", label: "order.dueOn" }, { key: "PartnerName", label: "customer" }, { key: "Priority", label: "priority" }], groups: [{ key: "status", label: "status", path: "Status", text: (r: Context) => this.text(`order.status.${r.getProperty("Status") as string}`) }]
 		}, "order");
 		this.onShown("maintenance", () => { if (this.list.state.mode === "orders") this.list.refresh(); return Promise.resolve(); });

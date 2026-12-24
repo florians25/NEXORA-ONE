@@ -32,7 +32,7 @@ export default class Repair extends RepairService {
 			const next = o.transitions.find((t) => t.to === this.following(o));
 			const settled = SETTLED.includes(o.status), write = this.may("repair.write");
 			return {
-				settled, write, editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextText: next ? this.text(`rep.do.${next.to}`) : "", moreSteps: write && o.transitions.length > 1,
+				settled, write, editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextOpen: !!next && (!next.issues.length || next.to === "waiting_approval"), nextText: next ? this.text(`rep.do.${next.to}`) : "", moreSteps: write && o.transitions.length > 1,
 				missing: next?.issues.length ? this.text("rep.missingFor", [this.rf.status.call(this, next.to), next.issues.map((i) => this.text(`rep.issue.${i}`)).join(" · ")]) : "",
 				mayExchange: write && !!o.ciId && !o.exchange && ["diagnosis", "parts", "in_repair", "external"].includes(o.status), overdue: !settled && !!o.promisedOn && o.promisedOn < new Date().toLocaleDateString("sv", { timeZone: "Europe/Berlin" })
 			};

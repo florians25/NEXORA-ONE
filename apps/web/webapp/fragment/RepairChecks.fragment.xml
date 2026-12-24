@@ -1,4 +1,4 @@
-<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" titleUppercase="false" title="{i18n>rep.checks}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" titleUppercase="false" showTitle="false" title="{i18n>rep.checks}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 	<VBox renderType="Bare" class="nxStack">
 		<Table id="checks" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noChecks}" items="{path: 'd>/checks', templateShareable: false}">
 			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.checks}" level="H2"/><ToolbarSpacer/><Button id="addChecks" text="{i18n>rep.addChecks}" type="Transparent" press=".onAddChecks" visible="{= !!${d>/editable} }"/></OverflowToolbar></headerToolbar>

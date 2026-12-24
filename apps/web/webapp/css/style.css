@@ -260,4 +260,3 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .repActions { gap: 0.25rem; }
 .repBoard > .nxBoardColumn { min-width: 15rem; }
 .repCard .nxCardBody { gap: 0.25rem; }
-@media (max-width: 800px) { .repCalendar.sapMSPC { display: none; } }

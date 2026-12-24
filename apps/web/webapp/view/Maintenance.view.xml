@@ -12,7 +12,7 @@
 		<f:content><VBox renderType="Bare" class="nxStack">
 			<core:InvisibleText id="modeLabel" text="{i18n>rep.display}"/>
 			<VBox renderType="Bare" class="nxStack" visible="{= ${filter>/mode} === 'calendar' }" busy="{c>/loading}" busyIndicatorDelay="400">
-				<SinglePlanningCalendar id="calendar" title="{i18n>rep.calendar}" startDate="{path: 'c>/start', mode: 'OneWay'}" startDateChange=".onMonth" appointmentSelect=".onAppointment" appointments="{path: 'c>/items', templateShareable: false}" class="repCalendar">
+				<SinglePlanningCalendar id="calendar" title="{i18n>rep.calendar}" startDate="{path: 'c>/start', mode: 'OneWay'}" startDateChange=".onMonth" appointmentSelect=".onAppointment" appointments="{path: 'c>/items', templateShareable: false}">
 					<appointments><u:CalendarAppointment title="{c>title}" text="{c>partnerName}" startDate="{c>from}" endDate="{c>to}" type="{c>type}"/></appointments>
 				</SinglePlanningCalendar>
 				<Table id="agenda" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.nothingDue}" items="{path: 'c>/entries', templateShareable: false}">
