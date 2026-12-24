@@ -2,10 +2,10 @@ import XCTest
 
 /// Ein Einsatz von der Anmeldung bis zur Unterschrift, gegen einen laufenden Server mit Beispieldaten.
 /// Nur mit NEXORA_SERVER; der Test verändert Daten. Mit NEXORA_SHOTS legt er Bildschirmfotos in diesem Ordner ab.
-final class JourneyUITests: XCTestCase {
+@MainActor final class JourneyUITests: XCTestCase {
     private let environment = ProcessInfo.processInfo.environment
 
-    @MainActor func testJobFromSignInToSignature() throws {
+    func testJobFromSignInToSignature() throws {
         guard let server = environment["NEXORA_SERVER"] else { throw XCTSkip("NEXORA_SERVER fehlt") }
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -103,15 +103,13 @@ final class JourneyUITests: XCTestCase {
 
     /// Bei einem Fehlschlag zeigen Bild und Elementbaum, woran es lag.
     override func tearDown() async throws {
-        await MainActor.run {
-            guard let folder = environment["NEXORA_SHOTS"], (testRun?.failureCount ?? 0) > 0 else { return }
-            shoot("99-fehler")
-            try? XCUIApplication().debugDescription.write(toFile: folder + "/99-fehler.txt", atomically: true, encoding: .utf8)
-        }
+        guard let folder = environment["NEXORA_SHOTS"], (testRun?.failureCount ?? 0) > 0 else { return }
+        shoot("99-fehler")
+        try? XCUIApplication().debugDescription.write(toFile: folder + "/99-fehler.txt", atomically: true, encoding: .utf8)
     }
 
     /// Die Tastatur verdeckt untere Felder: vor dem Antippen durch einen Tipp auf freie Fläche schließen.
-    @MainActor private func focus(_ field: XCUIElement, in web: XCUIElement) {
+    private func focus(_ field: XCUIElement, in web: XCUIElement) {
         let focused = NSPredicate(format: "hasKeyboardFocus == true")
         for _ in 0..<4 {
             field.tap()
@@ -123,20 +121,20 @@ final class JourneyUITests: XCTestCase {
     }
 
     /// Blättert, bis das Element antippbar ist: erst nach unten, dann nach oben.
-    @MainActor private func reach(_ element: XCUIElement, in app: XCUIApplication) {
+    private func reach(_ element: XCUIElement, in app: XCUIApplication) {
         _ = element.waitForExistence(timeout: 5)
         for step in 0..<16 where !(element.exists && element.isHittable) { step < 8 ? app.swipeUp(velocity: .slow) : app.swipeDown(velocity: .slow) }
         XCTAssertTrue(element.exists && element.isHittable, "Nicht erreichbar: \(element)")
     }
 
-    @MainActor private func write(_ text: String, into label: String, in app: XCUIApplication) {
+    private func write(_ text: String, into label: String, in app: XCUIApplication) {
         let field = app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (label == %@ OR placeholderValue == %@)", XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue, label, label)).firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), label)
         field.tap()
         field.typeText(text)
     }
 
-    @MainActor private func shoot(_ name: String) {
+    private func shoot(_ name: String) {
         RunLoop.current.run(until: Date().addingTimeInterval(0.8)) // Übergänge auslaufen lassen
         let data = XCUIScreen.main.screenshot().pngRepresentation
         if let folder = environment["NEXORA_SHOTS"] { XCTAssertNoThrow(try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))) }
