@@ -20,6 +20,7 @@ test("Annahmeetikett: Größe wählen, drucken, sofort drucken nach der nächste
     await form.getByRole("textbox", { name: /^Seriennummer/ }).fill(device.replaceAll(" ", "-"));
     await form.getByRole("textbox", { name: /^Fehlerbeschreibung/ }).fill("Lüfter schleift");
     await form.getByRole("textbox", { name: /^Zustand/ }).fill("gut");
+    await form.getByRole("textbox", { name: /^Zubehör/ }).fill("Netzteil");
     for (const [label, option] of [["Verantwortung für die Datensicherung", "Gerät ohne Daten"], ["Zugang zum Gerät", "Nicht erforderlich"]] as const) {
       await form.getByRole("combobox", { name: new RegExp(`^${label}`) }).press("F4"); // das Listenfeld liegt unter seiner Anzeige
       await page.getByRole("option", { name: option }).click();
