@@ -5,7 +5,7 @@ import { taxRateOn, type TaxClass } from "./tax.ts";
 // alles andere endet mit "review" und verlangt eine dokumentierte fachliche Entscheidung. Keine Steuerberatung.
 
 /** Bei jeder inhaltlichen Änderung erhöhen; der Stand wird mit jeder Entscheidung gespeichert. */
-export const TAX_RULES_VERSION = "2026-12.1";
+export const TAX_RULES_VERSION = "2026-12.2";
 
 export const TAX_TREATMENTS = ["standard", "reduced", "small_business", "reverse_charge_domestic", "eu_service", "eu_supply", "third_country_service", "export", "exempt", "not_taxable"] as const;
 export type TaxTreatment = (typeof TAX_TREATMENTS)[number];
@@ -48,8 +48,9 @@ const isEu = (country: string) => (EU_COUNTRIES as readonly string[]).includes(c
 /** Griechenland führt in der USt-IdNr. EL statt GR. */
 export const vatIdCountry = (vatId: string) => { const c = vatId.slice(0, 2); return c === "EL" ? "GR" : c; };
 
-/** electronic: auf elektronischem Weg erbrachte Leistung; goods_13b: Gegenstände nach § 13b Abs. 2 Nr. 10 UStG; onsite: Leistung an einem Grundstück oder vor Ort */
-export const SUPPLY_KINDS = ["service", "electronic", "onsite", "goods", "goods_13b"] as const;
+/** electronic: auf elektronischem Weg erbrachte Leistung; goods_13b: Gegenstände nach § 13b Abs. 2 Nr. 10 UStG; onsite: Leistung an einem Grundstück oder vor Ort;
+ *  construction: Bauleistung nach § 13b Abs. 2 Nr. 4 UStG, etwa fest verlegte Verkabelung */
+export const SUPPLY_KINDS = ["service", "electronic", "onsite", "construction", "goods", "goods_13b"] as const;
 export type SupplyKind = (typeof SUPPLY_KINDS)[number];
 export type VatIdStatus = "unchecked" | "confirmed" | "invalid";
 export type TaxScheme = "regular" | "small_business";
@@ -74,7 +75,7 @@ export interface TaxInput {
   goods13bTotal?: string;
 }
 /** Warum fachlich entschieden werden muss */
-export const REVIEW_REASONS = ["SCHEME_MISSING", "SCHEME_OLD", "SMALL_BUSINESS_ABROAD", "EXEMPT_BASIS", "VAT_ID_MISSING", "VAT_ID_UNCHECKED", "VAT_ID_COUNTRY", "ELECTRONIC_CONSUMER", "DISTANCE_SALE", "ONSITE_ABROAD", "NORTHERN_IRELAND", "EVIDENCE_MISSING", "THIRD_COUNTRY_CONSUMER", "SHIP_TO"] as const;
+export const REVIEW_REASONS = ["SCHEME_MISSING", "SCHEME_OLD", "SMALL_BUSINESS_ABROAD", "EXEMPT_BASIS", "VAT_ID_MISSING", "VAT_ID_UNCHECKED", "VAT_ID_COUNTRY", "ELECTRONIC_CONSUMER", "DISTANCE_SALE", "ONSITE_ABROAD", "CONSTRUCTION", "NORTHERN_IRELAND", "EVIDENCE_MISSING", "THIRD_COUNTRY_CONSUMER", "SHIP_TO"] as const;
 export type ReviewReason = (typeof REVIEW_REASONS)[number];
 export type TaxDecision =
   | { status: "decided"; treatment: TaxTreatment; category: TaxCategory; rate: string; note: string; ruleId: string; version: string }
@@ -97,10 +98,12 @@ export function decideTax(i: TaxInput): TaxDecision {
 
   if (place === "DE") {
     if (i.supply === "goods_13b" && i.business && compare(i.goods13bTotal ?? "0", "5000") >= 0) return decided("reverse_charge_domestic", "DE-13B-10");
+    // Ob der Kunde die Steuer schuldet, hängt an seiner eigenen Tätigkeit und an der Art der Arbeiten: das entscheidet ein Mensch
+    if (i.supply === "construction" && i.business) return review("CONSTRUCTION");
     return domestic();
   }
   if (goods && i.country !== place) return review("SHIP_TO");
-  if (i.supply === "onsite") return review("ONSITE_ABROAD");
+  if (i.supply === "onsite" || i.supply === "construction") return review("ONSITE_ABROAD");
   if (isEu(place)) {
     if (!i.business) return goods ? review("DISTANCE_SALE") : i.supply === "electronic" ? review("ELECTRONIC_CONSUMER") : domestic("EU-SERVICE-B2C");
     if (!i.vatId) return review("VAT_ID_MISSING");

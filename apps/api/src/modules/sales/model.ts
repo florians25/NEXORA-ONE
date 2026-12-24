@@ -49,14 +49,14 @@ export const salesModel: Model = {
       GroupID: guid("group_id", nullable), Unit: text("unit", 20), UnitCode: text("unit_code", 3), TaxClass: text("tax_class", 10),
       SalesPrice: decimal("sales_price", 4), PurchasePrice: decimal("purchase_price", 4, { ...nullable, ...cost }),
       Manufacturer: text("manufacturer", 100), ManufacturerNumber: text("manufacturer_number", 100), Gtin: text("gtin", 14, nullable),
-      Stocked: flag("stocked"), Tracking: text("tracking", 10), Active: flag("active"), ...stamps,
+      Stocked: flag("stocked"), Construction: flag("construction"), Tracking: text("tracking", 10), Active: flag("active"), ...stamps,
     },
     navigations: {
       Group: one("ProductGroups", "GroupID"), Components: many("ProductComponents", "BundleID"), Bundles: many("ProductComponents", "ProductID"),
       Prices: many("ProductPrices", "ProductID"), SalesItems: many("SalesItems", "ProductID"),
     },
     async prepare(c, _p, next, before) {
-      defaults(next, { Kind: "service", Unit: "Stück", UnitCode: "C62", TaxClass: "standard", SalesPrice: "0", Stocked: false, Tracking: "none", Active: true });
+      defaults(next, { Kind: "service", Unit: "Stück", UnitCode: "C62", TaxClass: "standard", SalesPrice: "0", Stocked: false, Construction: false, Tracking: "none", Active: true });
       const issues = validateProduct(next);
       if (!issues.length && !before) next.Number = await nextNumber(c, "product");
       return issues;

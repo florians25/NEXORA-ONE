@@ -202,6 +202,21 @@ describe("Rechnungen", () => {
     expect(storno.status, JSON.stringify(storno.body)).toBe(201);
     expect((await invoiceOf(inv.id)).openItem.open).toBe("0.00");
   });
+  test("Bauleistung am Artikel: Rechnung an ein Unternehmen wartet auf eine begründete Steuerentscheidung", async () => {
+    const product = async (body: object) => owner.call("POST", "/odata/v4/Products", { Name: "Netzwerkdose fest verlegt", ...body });
+    expect((await product({ Kind: "goods", Construction: true })).status).toBe(422);
+    const created = await product({ Kind: "service", Construction: true });
+    expect(created.status, JSON.stringify(created.body)).toBe(201);
+    let inv = await draft(bakery, [await billable(bakery, { productId: created.body.ID }), await billable(bakery)]);
+    const of = (x: typeof inv) => x.items.find((i: { supply: string }) => i.supply === "construction");
+    expect(of(inv)).toMatchObject({ treatment: null, taxReason: "CONSTRUCTION" });
+    expect(inv.items.filter((i: { treatment: string | null }) => i.treatment === "standard")).toHaveLength(1);
+    expect((await issue(inv)).status).not.toBe(200);
+    inv = (await accounting.call("PUT", `/api/v1/invoices/${inv.id}/items/${of(inv).id}/tax-decision`, { treatment: "reverse_charge_domestic", reason: "Nachweis USt 1 TG liegt vor" }, etag(inv))).body;
+    expect(of(inv)).toMatchObject({ treatment: "reverse_charge_domestic", rate: "0.00", taxManual: true });
+    expect(inv.totals).toMatchObject({ net: "200.00", tax: "19.00" });
+    expect((await accounting.call("DELETE", `/api/v1/invoices/${inv.id}`, undefined, etag(inv))).status).toBe(204);
+  });
   test("EU-Dienstleistung verlangt bestätigte USt-IdNr.; die Entscheidung steht mit Regel und Quelle am Beleg", async () => {
     let inv = await draft(austria, [await billable(austria)]);
     expect(inv.items[0]).toMatchObject({ treatment: null, taxReason: "VAT_ID_UNCHECKED" });

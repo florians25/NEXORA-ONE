@@ -24,6 +24,7 @@ export async function editProduct(owner: SalesBase, existing?: Row): Promise<str
 		{ name: "Kind", label: "sal.productKind", type: "select", options: PRODUCT_KINDS.map((key) => ({ key, text: owner.text(`sal.kind.${key}`) })) }, { name: "GroupID", label: "sal.group", type: "select", options: groups },
 		{ name: "UnitCode", label: "sal.unit", type: "select", options: UNITS.map(([key, text]) => ({ key, text })) }, { name: "TaxClass", label: "sal.taxClass", type: "select", options: ["standard", "reduced", "exempt"].map((key) => ({ key, text: owner.text(`sal.tax.${key}`) })) },
 		{ name: "SalesPrice", label: "sal.salesPrice", type: "number", required: true }, ...(costs ? [{ name: "PurchasePrice", label: "sal.purchasePrice", type: "number" as const, hint: "sal.unitCostHint" }] : []),
+		{ name: "Construction", label: "sal.construction", type: "check", hint: "sal.constructionHint", visible: "${r>/Kind} === 'service'" },
 		{ name: "Stocked", label: "sal.stocked", type: "check", hint: "sal.stockedHint", visible: "${r>/Kind} === 'goods'" }, { name: "Tracking", label: "sal.trackingLabel", type: "select", options: ["none", "serial", "batch"].map((key) => ({ key, text: owner.text(`sal.tracking.${key}`) })), visible: "${r>/Kind} === 'goods' && !!${r>/Stocked}" },
 		{ name: "Manufacturer", label: "sal.manufacturer", visible: "${r>/Kind} === 'goods' || ${r>/Kind} === 'license'" }, { name: "ManufacturerNumber", label: "sal.manufacturerNumber", visible: "${r>/Kind} === 'goods' || ${r>/Kind} === 'license'" }, { name: "Gtin", label: "sal.gtin", visible: "${r>/Kind} === 'goods'", maxLength: 14 },
 		...(costs ? [{ name: "InternalNote", label: "sal.internalNote", type: "area" as const, maxLength: 5000, hint: "sal.internalNoteHint" }] : []), ...(existing ? [{ name: "Active", label: "sal.active", type: "check" as const, hint: "sal.activeHint" }] : [])
@@ -32,14 +33,14 @@ export async function editProduct(owner: SalesBase, existing?: Row): Promise<str
 		title: owner.text(existing ? "sal.product.edit" : "sal.product.create"), saveText: owner.text(existing ? "save" : "create"), fields,
 		data: {
 			...Object.fromEntries(plain.map((k) => [k, existing?.[k] ?? ""])), Kind: existing?.Kind ?? "service", GroupID: existing?.GroupID ?? "", UnitCode: existing?.UnitCode ?? "C62", TaxClass: existing?.TaxClass ?? "standard", SalesPrice: showDecimal(existing?.SalesPrice as string, 2),
-			PurchasePrice: showDecimal(existing?.PurchasePrice as string, 2), Stocked: existing?.Stocked ?? false, Tracking: existing?.Tracking ?? "none", InternalNote: existing?.InternalNote ?? "", Active: existing?.Active ?? true
+			PurchasePrice: showDecimal(existing?.PurchasePrice as string, 2), Stocked: existing?.Stocked ?? false, Construction: existing?.Construction ?? false, Tracking: existing?.Tracking ?? "none", InternalNote: existing?.InternalNote ?? "", Active: existing?.Active ?? true
 		},
 		save: async (v) => {
 			const { SalesPrice, PurchasePrice } = owner.decimals(v, ["SalesPrice", ...(costs ? ["PurchasePrice"] : [])]);
 			const goods = v.Kind === "goods", stocked = goods && !!v.Stocked;
 			const body = {
 				...Object.fromEntries(plain.map((k) => [k, v[k]])), Gtin: goods ? v.Gtin || null : null, Kind: v.Kind, GroupID: v.GroupID || null, UnitCode: v.UnitCode, Unit: UNITS.find(([key]) => key === v.UnitCode)?.[1] ?? existing?.Unit, TaxClass: v.TaxClass, SalesPrice: SalesPrice ?? "0",
-				Stocked: stocked, Tracking: stocked ? v.Tracking : "none", ...(costs ? { PurchasePrice, InternalNote: v.InternalNote } : {}), ...(existing ? { Active: v.Active } : {})
+				Stocked: stocked, Construction: v.Kind === "service" && !!v.Construction, Tracking: stocked ? v.Tracking : "none", ...(costs ? { PurchasePrice, InternalNote: v.InternalNote } : {}), ...(existing ? { Active: v.Active } : {})
 			};
 			if (existing) await request("PATCH", `${O}/Products(${existing.ID})`, body, { "If-Match": existing["@odata.etag"] });
 			id = existing?.ID ?? (await request<Row>("POST", `${O}/Products`, body)).ID;

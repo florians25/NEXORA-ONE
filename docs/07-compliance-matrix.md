@@ -22,7 +22,7 @@ Regelstand `2026-12.1` in `packages/domain/src/tax-decision.ts`. Tests: `package
 | Kleinunternehmer mit Hinweistext | § 19 UStG, § 34a UStDV | 01.01.2025 | sekundär | getestet |
 | Grenzen 25.000 € und 100.000 € | § 19 UStG | 01.01.2025 | sekundär | nur Hinweis, keine automatische Umstellung; getestet |
 | Reverse Charge für Geräte ab 5.000 € | § 13b Abs. 2 Nr. 10 UStG | 01.10.2014 | sekundär | getestet |
-| Bauleistungen | § 13b Abs. 2 Nr. 4 UStG | – | ungeprüft | **nicht abgebildet und nicht zur Prüfung vorgelegt**; vor Echtbetrieb klären |
+| Bauleistungen | § 13b Abs. 2 Nr. 4 UStG | – | ungeprüft | **keine automatische Regel**: als Bauleistung gekennzeichnete Positionen an Unternehmen lassen sich erst nach begründeter Entscheidung festschreiben (getestet); nicht gekennzeichnete erkennt das System nicht |
 | Leistung an EU-Unternehmer | § 3a Abs. 2, § 14a Abs. 1 UStG | 01.01.2010 | sekundär | verlangt bestätigte USt-IdNr.; getestet |
 | Leistung an Nichtunternehmer | § 3a Abs. 1 UStG | 01.01.2010 | sekundär | elektronische Leistungen in der EU werden gesperrt; getestet |
 | Innergemeinschaftliche Lieferung | § 4 Nr. 1 b, § 6a UStG | 01.01.2020 | sekundär | verlangt Nachweis; getestet |

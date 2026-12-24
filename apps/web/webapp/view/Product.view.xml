@@ -24,6 +24,7 @@
 					<Label text="{i18n>sal.group}"/><Text text="{= ${o>/Group/Name} || '–' }"/>
 					<Label text="{i18n>sal.unit}"/><Text text="{o>/Unit}"/>
 					<Label text="{i18n>sal.taxClass}"/><Text text="{path: 'o>/TaxClass', formatter: '.sf.tax'}"/>
+					<Label text="{i18n>sal.construction}" visible="{= ${o>/Kind} === 'service' }"/><Text text="{= ${o>/Construction} ? ${i18n>bool.true} : ${i18n>bool.false} }" visible="{= ${o>/Kind} === 'service' }"/>
 					<core:Title text="{i18n>sal.logistics}"/>
 					<Label text="{i18n>sal.stocked}"/><Text text="{= ${o>/Stocked} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
 					<Label text="{i18n>sal.trackingLabel}" visible="{= !!${o>/Stocked} }"/><Text text="{path: 'o>/Tracking', formatter: '.sf.tracking'}" visible="{= !!${o>/Stocked} }"/>

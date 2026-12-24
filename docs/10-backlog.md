@@ -6,7 +6,7 @@ Nur Offenes, Reihenfolge = Priorität. Belege und Größen stehen im [Abgleich m
 
 | Nr. | Aufgabe | Fertig, wenn |
 |---|---|---|
-| 1 | Bauleistungen nach § 13b klären (N-01) | Entscheidung der Steuerberatung liegt vor; bis dahin meldet das System solche Fälle zur Prüfung |
+| 1 | Bauleistungen nach § 13b klären (N-01) | Entscheidung der Steuerberatung liegt vor; bis dahin legt das System gekennzeichnete Positionen zur Entscheidung vor |
 | 2 | CI-Workflows in Betrieb nehmen (Q-01) | alle GitHub-Workflows laufen grün |
 | 3 | Alarmierung und Auslagerung der Sicherung (Q-02) | Ausfall, Fehler und fehlende Sicherung lösen eine Nachricht aus; Sicherungen liegen automatisch an einem zweiten Ort |
 | 4 | Durchgehender Test vom Portal-Ticket bis zur Rechnung | ein Test deckt den ganzen Weg samt App-Vorgängen ab |

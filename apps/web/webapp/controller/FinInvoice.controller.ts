@@ -127,7 +127,7 @@ export default class FinInvoice extends FinanceBase {
 			fields: [
 				{ name: "name", label: "fin.service", required: true }, { name: "description", label: "fin.description", type: "area", maxLength: 4000 }, { name: "quantity", label: "fin.quantity", type: "number", required: true }, { name: "unit", label: "fin.unit", type: "select", options: units },
 				{ name: "unitPrice", label: "fin.unitPriceNet", type: "number", required: true }, { name: "discountPercent", label: "fin.discountPercent", type: "number" }, { name: "serviceFrom", label: "fin.serviceFrom", type: "date" }, { name: "serviceTo", label: "fin.serviceTo", type: "date" },
-				{ name: "taxClass", label: "fin.taxClass", type: "select", options: this.options("fin.class.", ["standard", "reduced", "exempt"]) }, { name: "supply", label: "fin.supply", type: "select", options: this.options("fin.supply.", ["service", "electronic", "onsite", "goods", "goods_13b"]) }
+				{ name: "taxClass", label: "fin.taxClass", type: "select", options: this.options("fin.class.", ["standard", "reduced", "exempt"]) }, { name: "supply", label: "fin.supply", type: "select", options: this.options("fin.supply.", ["service", "electronic", "onsite", "construction", "goods", "goods_13b"]) }
 			],
 			save: async (v) => {
 				// Nur Geändertes senden: Leistungsart und Tag verwerfen sonst eine fachliche Steuerentscheidung

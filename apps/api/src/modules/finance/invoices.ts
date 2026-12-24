@@ -309,8 +309,10 @@ async function takeBillables(c: Client, p: Principal, invoiceId: string, partner
     });
   await c.query("UPDATE billable_item SET status = 'drafted' WHERE id = ANY($1)", [wanted]);
 }
-const supplyOf = async (c: Client, productId: string | null): Promise<SupplyKind> =>
-  (productId && (await c.query("SELECT kind FROM product WHERE id = $1", [productId])).rows[0]?.kind === "goods" ? "goods" : "service");
+const supplyOf = async (c: Client, productId: string | null): Promise<SupplyKind> => {
+  const x = productId ? (await c.query("SELECT kind, construction FROM product WHERE id = $1", [productId])).rows[0] : undefined;
+  return x?.kind === "goods" ? "goods" : x?.construction ? "construction" : "service";
+};
 const nextPosition = async (c: Client, invoiceId: string): Promise<number> => (await c.query("SELECT coalesce(max(position), 0)::int + 1 AS n FROM invoice_item WHERE invoice_id = $1", [invoiceId])).rows[0].n;
 
 interface ItemInput {

@@ -197,6 +197,7 @@ export function validateProduct(v: Values): Issue[] {
     ...decimal(v, "SalesPrice", 4), ...decimal(v, "PurchasePrice", 4, { optional: true }),
     ...(v.Gtin && !isGtin(String(v.Gtin)) ? [{ field: "Gtin", code: "INVALID_VALUE" }] : []),
     ...(v.Stocked && v.Kind !== "goods" ? [{ field: "Stocked", code: "INVALID_VALUE" }] : []),
+    ...(v.Construction && v.Kind !== "service" ? [{ field: "Construction", code: "INVALID_VALUE" }] : []),
     ...(!v.Stocked && v.Tracking !== "none" ? [{ field: "Tracking", code: "INVALID_VALUE" }] : []),
   ];
 }

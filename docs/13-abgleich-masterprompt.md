@@ -184,7 +184,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Datierte Regeln, dokumentierte Entscheidung, Unklares sperrt | erfüllt | `packages/domain/src/tax-decision.ts`; `finance.test.ts` |
 | 19/7 %, § 19, EU, Drittland, Rundung, Rabatte, Schlussrechnung, lückenlose Nummern | erfüllt | `finance.test.ts` (API und Fachlogik) |
-| § 13b vollständig | teilweise | nur Nr. 10 (Geräte ab 5.000 €). Bauleistungen (Nr. 4) werden nicht erkannt: `decideTax` gibt bei Leistungen vor Ort im Inland immer den Regelsatz aus (Zeile 98 ff.), ohne Prüfhinweis. Fachlich klären. |
+| § 13b vollständig | teilweise | Nr. 10 (Geräte ab 5.000 €) als Regel; Bauleistungen (Nr. 4) am Artikel gekennzeichnet und zur Entscheidung vorgelegt. Übrige Fälle fehlen. |
 | OSS | fehlt | Fälle werden gesperrt statt berechnet; nur bei Bedarf nötig |
 | Freigabe, amtlicher Text geprüft | blockiert | Steuerberatung; Quellen bisher nur sekundär geprüft. Festschreiben ist bis zur eingetragenen Freigabe gesperrt. |
 
@@ -277,7 +277,7 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 | Nr. | Lücke | Abschnitt | Größe |
 |---|---|---|---|
 | 1 | ~~SLA des Vertrags in der Fristberechnung anwenden~~ erledigt | 6, 12 | klein |
-| 2 | Bauleistungen nach § 13b fachlich klären, bis dahin zur Prüfung vorlegen | 14 | klein |
+| 2 | ~~Bauleistungen nach § 13b zur Prüfung vorlegen~~ erledigt; Regel fachlich klären | 14 | klein |
 | 3 | ~~Offizielle E-Rechnungsprüfung in der Docker-Installation lauffähig machen~~ erledigt | 15 | mittel |
 | 4 | ~~Zahlungseingang mit dem Vertragsguthaben verbinden~~ erledigt | 12.1 | mittel |
 | 5 | Docker-Installation, Update und Restore mit allen Modulen erneut prüfen, CI in Betrieb nehmen | 3, 20 | mittel |

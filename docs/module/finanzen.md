@@ -42,7 +42,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 
 ## Regeln mit Quelle
 
-Steuerregeln: Stand `2026-12.1`, geprüft am 23.12.2026. Gesetzestexte wurden **nur über Suchtreffer** geprüft und gelten daher als Sekundärquelle. Tests: `packages/domain/test/finance.test.ts`, `apps/api/test/finance.test.ts`.
+Steuerregeln: Stand `2026-12.2`, geprüft am 23.12.2026. Gesetzestexte wurden **nur über Suchtreffer** geprüft und gelten daher als Sekundärquelle. Tests: `packages/domain/test/finance.test.ts`, `apps/api/test/finance.test.ts`.
 
 | Regel | Quelle | Gültig ab |
 |---|---|---|
@@ -50,6 +50,7 @@ Steuerregeln: Stand `2026-12.1`, geprüft am 23.12.2026. Gesetzestexte wurden **
 | Kleinunternehmer mit Hinweis auf der Rechnung | § 19 UStG, § 34a UStDV | 01.01.2025 |
 | Grenzen 25.000 € und 100.000 €, nur als Hinweis | § 19 UStG | 01.01.2025 |
 | Tablets, Mobilfunkgeräte u. a. ab 5.000 € an Unternehmer | § 13b Abs. 2 Nr. 10 UStG | 01.10.2014 |
+| Bauleistung an Unternehmer: **keine Regel, wird zur Entscheidung vorgelegt** (Kennzeichen am Artikel oder Leistungsart der Position) | § 13b Abs. 2 Nr. 4 UStG | – |
 | Leistung an EU-Unternehmer | § 3a Abs. 2, § 14a Abs. 1 UStG | 01.01.2010 |
 | Leistung an Nichtunternehmer | § 3a Abs. 1 UStG | 01.01.2010 |
 | Innergemeinschaftliche Lieferung | § 4 Nr. 1 b, § 6a UStG | 01.01.2020 |
