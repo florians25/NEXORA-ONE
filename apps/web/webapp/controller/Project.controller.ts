@@ -11,6 +11,7 @@ import SignaturePad from "../control/SignaturePad";
 import type { TimeEntry } from "../model/orderTypes";
 import type { Acceptance, Overview, Plan, PlanItem, ProjectHead, ProjectLink, Rate, Report } from "../model/projectTypes";
 import { ApiError, request } from "../service/Api";
+import { RecordExtras } from "../service/recordExtras";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { etag, NONE, O, R, read, type List } from "./ProjectBase";
@@ -25,6 +26,7 @@ const VIEWS = ["table", "board"], EMPTY = { members: [], risks: [], issues: [], 
  */
 export default class Project extends ProjectControlling {
 	private sections: Promise<void>;
+	private custom: RecordExtras | undefined;
 
 	onInit() {
 		this.setJson("p", { state: "loading" }); this.setJson("m", EMPTY); this.setJson("i", {}); this.setJson("ui", { item: "" }); this.setJson("g", { rows: [], lines: [], bars: [], total: {} });
@@ -40,6 +42,7 @@ export default class Project extends ProjectControlling {
 			this.projectId = args.id;
 			await this.load();
 			void loadDocumentSection(this, "project", args.id, () => (this.json("p").getProperty("/head/PartnerID") as string | undefined) ?? null);
+			if (this.json("p").getProperty("/state") === "ready" && !this.json("p").getProperty("/template")) void (this.custom ??= new RecordExtras(this, "project", "page", () => this.load())).load(args.id); else this.custom?.hide();
 			if (q.item) this.showItem(q.item);
 		});
 	}

@@ -32,7 +32,7 @@ interface Startable { id: string; name: string; description: string; applies: bo
 interface Doc { required: boolean; granted: boolean; canRequest: boolean; request: (Approval & ApprovalDetail) | null }
 
 /** Leserecht, das der Server für die Abläufe eines Datensatzes verlangt; Artikel haben keine Abläufe */
-const READ: Record<string, string> = { ticket: "ticket.internal", order: "order.internal", contract: "contract.read", quote: "sales.read", purchase_order: "purchase.read", supplier_invoice: "purchase.read", asset: "ci.internal", partner: "partner.internal" };
+const READ: Record<string, string> = { project: "project.read", ticket: "ticket.internal", order: "order.internal", contract: "contract.read", quote: "sales.read", purchase_order: "purchase.read", supplier_invoice: "purchase.read", asset: "ci.internal", partner: "partner.internal" };
 
 /** Eigene Felder, Genehmigungsstand und Abläufe an einem Datensatz. Fehlt alles davon, bleibt der Bereich unsichtbar. */
 export class RecordExtras {

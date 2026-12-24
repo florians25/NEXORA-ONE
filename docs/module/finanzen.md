@@ -85,6 +85,7 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - **Doppelte Abrechnung** verhindert die Datenbank. Nach einem Storno entsteht eine neue offene Vorratszeile, die alte bleibt berechnet.
 - **Teilübernahme** heißt: einzelne Zeilen des Vorrats wählen, nicht Teilmengen.
 - **Zahlungen** sind aus Sicht des Kontos vorzeichenbehaftet und unveränderlich. Eine Zuordnung wird durch Gegenbuchung aufgehoben.
+- **Guthaben am Vertragskonto** folgt der Zuordnung von Zahlungen, siehe [vertraege.md](vertraege.md#anschlüsse).
 - **Vorschläge** beim Zahlungsabgleich bucht nur ein Mensch.
 - **SEPA-Dateien** werden nicht übertragen. Der Posten bleibt offen, bis der Kontoumsatz zugeordnet ist.
 - **Mahnungen**: keine automatische Gebühr, keine Pauschale. Zinsen nur, wenn eingeschaltet.

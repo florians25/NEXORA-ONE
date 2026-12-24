@@ -57,6 +57,10 @@ Den Stand einer Aufgabe melden die zuständige Person und wer planen darf.
 - **Statusbericht** enthält keine Kosten. Die Fassung für den Kunden zeigt nur Freigegebenes.
 - **Balkenplan** ist ein eigenes Control auf Basis einer Tabelle: Vorlesehilfen lesen Name, Termine und Stand, alles geht mit der Tastatur; die Tabellenansicht ist gleichwertig.
 
+## Abläufe und eigene Felder
+
+Projekte sind eine Datensatzart in Abläufen: Anlage und Statuswechsel lösen aus, Status, Ampel, Leitung und Termine stehen für Bedingungen bereit. Eigene Felder pflegt die Projektseite. Vorlagen nehmen nicht teil.
+
 ## Was fehlt
 
 - Kein Export oder Import von Projektplänen, keine Basispläne zum Vergleich mehrerer Planstände.

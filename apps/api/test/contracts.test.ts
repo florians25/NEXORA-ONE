@@ -650,3 +650,95 @@ describe("SLA aus dem Vertrag", () => {
     expect(await target(await ticket(partner))).toBe(700);
   });
 });
+describe("Aufladung über das Finanzmodul", () => {
+  const F = `${R}/finance`, today = new Date().toLocaleDateString("sv", { timeZone: "Europe/Berlin" });
+  const topUp = async (accountId: string, body: object) => ok(await post(`contract-accounts/${accountId}/top-ups`, { operationId: randomUUID(), ...body })).billableId as string;
+  const version = (x: { version: number }) => ({ "if-match": `W/"${x.version}"` });
+  const bill2 = async (partnerId: string, billableItemIds: string[]) => {
+    const inv = ok(await books.call("POST", `${R}/invoices`, { partnerId, billableItemIds }));
+    ok(await books.call("POST", `${R}/invoices/${inv.id}/issue`, undefined, version(inv)), 200);
+    return ok(await books.get(`${R}/invoices/${inv.id}`), 200);
+  };
+  const pay = async (inv: any, amount: string, more: object = {}) => ok(await books.call("POST", `${F}/payments`, { partnerId: inv.partnerId, paidOn: today, amount, allocations: [{ openItemId: inv.openItem.id, amount, ...more }] })).id as string;
+  const setup = async (more: object = {}) => {
+    const partner = await customer("Aufladung"), k = await contract(partner), a = await account(k, more);
+    await sys.owner.query("INSERT INTO site (tenant_id, partner_id, name, street, postal_code, city, country, is_primary) VALUES ($1,$2,'Zentrale','Weg 1','26789','Leer','DE',true)", [owner.tenantId, partner]);
+    await item(k);
+    await activate(k);
+    return { partner, k, a };
+  };
+  beforeAll(async () => {
+    ok(await nord.call("POST", `${F}/release`, { advisorName: "Test-Steuerberatung", approvedOn: "2025-01-01", scope: "Testfreigabe für automatisierte Prüfungen", scheme: "regular", accounting: "accrual", treatments: ["standard"], confirmed: true }));
+  });
+
+  test("Teilzahlungen schreiben anteilig und genau einmal gut; Rücklastschrift nimmt nur ihren Teil zurück", async () => {
+    const { partner, k, a } = await setup();
+    const id = await topUp(a, { amount: "100" }), operationId = randomUUID();
+    const inv = await bill2(partner, [id]);
+    expect(inv.totals.gross).toBe("119.00");
+    expect(await entries(a)).toEqual([]); // Rechnung allein ist kein Guthaben
+    const first = await pay(inv, "39.67");
+    expect((await entries(a)).at(-1)).toMatchObject({ type: "payment", amount: "33.34", rule: "payment_received", document_type: "payment", document_id: first });
+    const second = await pay(inv, "39.67"), third = await pay(inv, "39.66");
+    expect(await balance(a)).toBe("100.00");
+    expect(await entries(a)).toHaveLength(3);
+    expect((await overview(k)).topUps).toMatchObject([{ status: "invoiced", invoiceNumber: inv.number, amount: "100.00", credited: "100.00" }]);
+    // Von Hand lässt sich die Buchung nicht zurücknehmen, sonst wäre die Zahlung weg
+    expect((await post(`contract-entries/${(await entries(a))[0]!.id}/reverse`, { reason: "x" })).body.error.code).toBe("REVERSE_AT_SOURCE");
+    ok(await books.call("POST", `${F}/payments/${second}/chargeback`, { returnedOn: today, reason: "Rücklastschrift" }));
+    expect((await entries(a)).at(-1)).toMatchObject({ type: "correction", amount: "-33.34", rule: "payment_returned", balance_after: "66.66" }); // Restcent: 79,33 von 119 €
+    expect((await books.call("POST", `${F}/payments/${second}/chargeback`, { returnedOn: today, reason: "Rücklastschrift" })).status).toBe(409);
+    ok(await books.call("POST", `${F}/payments/${third}/release`, { reason: "falsch zugeordnet" }), 204);
+    ok(await books.call("POST", `${F}/payments/${third}/allocations`, { allocations: [{ openItemId: inv.openItem.id, amount: "39.66" }] }), 204);
+    expect(await balance(a)).toBe("66.66");
+    // Wiederholung des Aufrufs legt nichts Zweites an
+    const again = [await post(`contract-accounts/${a}/top-ups`, { operationId, amount: "10" }), await post(`contract-accounts/${a}/top-ups`, { operationId, amount: "10" })];
+    expect(again.map((r) => r.status)).toEqual([201, 200]);
+    expect(again[0]!.body.billableId).toBe(again[1]!.body.billableId);
+  });
+
+  test("Storno nimmt das Guthaben zurück, die neue Rechnung lädt wieder auf; Korrektur mindert", async () => {
+    const { partner, k, a } = await setup();
+    const inv = await bill2(partner, [await topUp(a, { amount: "200" })]);
+    await pay(inv, "238");
+    expect(await balance(a)).toBe("200.00");
+    const cancel = ok(await books.call("POST", `${R}/invoices/${inv.id}/cancel`, { reason: "falscher Empfänger" }, version(inv)));
+    expect((await entries(a)).at(-1)).toMatchObject({ type: "reversal", amount: "-200.00", balance_after: "0.00" });
+    const next = (await sys.owner.query("SELECT id FROM billable_item WHERE partner_id = $1 AND source_type = 'invoice_cancellation'", [partner])).rows[0].id as string;
+    const second = await bill2(partner, [next]), credit = ok(await books.get(`${R}/invoices/${cancel.id}`), 200);
+    // Das Guthaben aus dem Storno begleicht die neue Rechnung
+    ok(await books.call("POST", `${F}/clearings`, { debitItemId: second.openItem.id, creditItemId: credit.openItem.id }));
+    expect(await balance(a)).toBe("200.00");
+    expect((await overview(k)).topUps.map((t: any) => [t.status, t.credited])).toEqual([["invoiced", "200.00"], ["cancelled", "0.00"]]);
+    const fix = ok(await books.call("POST", `${R}/invoices/${second.id}/correction`, { reason: "nur die Hälfte" }));
+    const half = ok(await books.call("PATCH", `${R}/invoices/${fix.id}/items/${fix.items[0].id}`, { quantity: "-0.5" }, version(fix)), 200);
+    ok(await books.call("POST", `${R}/invoices/${fix.id}/issue`, undefined, version(half)), 200);
+    expect((await entries(a)).at(-1)).toMatchObject({ type: "correction", amount: "-100.00", rule: "payment_returned", balance_after: "100.00" });
+  });
+
+  test("Stundenkonto erhält Minuten; Ausbuchung ist keine Zahlung; Rechte und Mandant", async () => {
+    const { partner, a } = await setup({ Unit: "time" });
+    expect((await post(`contract-accounts/${a}/top-ups`, { operationId: randomUUID(), amount: "10" })).body.error.details[0].target).toBe("unitPrice");
+    const inv = await bill2(partner, [await topUp(a, { amount: "10", unitPrice: "90" })]);
+    expect(inv.totals.net).toBe("900.00");
+    await pay(inv, "535.5", { writeOff: "535.5", note: "Vergleich" });
+    expect(await balance(a)).toBe("300.00");
+    const body = { operationId: randomUUID(), amount: "1", unitPrice: "1" };
+    expect((await post(`contract-accounts/${a}/top-ups`, body, tech)).status).toBe(403);
+    expect((await post(`contract-accounts/${a}/top-ups`, body, mara)).status).toBe(403);
+    expect((await post(`contract-accounts/${a}/top-ups`, body, sued)).status).toBe(404);
+  });
+});
+
+test("Artikel an der Position: Vorschlag aus Stamm und Preisliste, Preis bleibt änderbar, Artikelrecht und Mandant", async () => {
+  const partner = await customer(), k = await contract(partner);
+  const product = ok(await nord.call("POST", `${O}/Products`, { Name: "Firewall-Betreuung", Kind: "service", Unit: "Monat", UnitCode: "MON", SalesPrice: 49.9, TaxClass: "reduced" })).ID as string;
+  await sys.owner.query("INSERT INTO product_price (tenant_id, product_id, partner_id, min_quantity, unit_price) VALUES ($1,$2,$3,1,45)", [owner.tenantId, product, partner]);
+  const url = `${R}/contracts/${k}/products/${product}`;
+  expect(ok(await nord.get(`${url}?day=2025-03-01`), 200)).toMatchObject({ name: "Firewall-Betreuung", unit: "Monat", unitCode: "MON", taxClass: "reduced", unitPrice: expect.stringMatching(/^45(\.0+)?$/) });
+  const id = await item(k, { name: "Betreuung Kasse", productId: product, unitPrice: "47.5" });
+  expect((await overview(k)).items).toMatchObject([{ id, name: "Betreuung Kasse", productId: product, productNumber: expect.any(String), productName: "Firewall-Betreuung", unit: "Monat", unitPrice: "47.5000" }]);
+  expect((await tech.get(url)).status).toBe(403);
+  expect((await sued.get(url)).status).toBe(404);
+  expect((await sued.call("POST", `${R}/contracts/${k}/items`, { proration: "daily", productId: product }, any)).status).toBe(404);
+});

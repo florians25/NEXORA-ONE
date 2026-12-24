@@ -312,7 +312,8 @@ export async function projectsPlugin(app: FastifyInstance, { db }: { db: Databas
       orders: (await c.query(`SELECT i.id, h.number, i.name, i.net_amount AS amount, b.name AS supplier FROM purchase_order_item i JOIN purchase_order h ON h.id = i.order_id JOIN business_partner b ON b.id = h.supplier_id
         WHERE h.status <> 'cancelled' AND NOT EXISTS (SELECT 1 FROM project_commitment x WHERE x.order_item_id = i.id) ORDER BY h.order_date DESC, i.position LIMIT 200`)).rows,
       invoices: (await c.query(`SELECT * FROM (SELECT i.id, s.number, i.name, b.name AS supplier, s.invoice_date, (supplier_item_cost(s.kind, i.net_amount) - coalesce((SELECT sum(a.total) FROM cost_allocation a WHERE a.invoice_item_id = i.id AND a.status = 'approved'), 0))::numeric(14,2) AS amount
-        FROM supplier_invoice_item i JOIN supplier_invoice s ON s.id = i.invoice_id JOIN business_partner b ON b.id = s.supplier_id WHERE s.status = 'approved') x WHERE amount <> 0 ORDER BY invoice_date DESC LIMIT 200`)).rows,
+        FROM supplier_invoice_item i JOIN supplier_invoice s ON s.id = i.invoice_id JOIN business_partner b ON b.id = s.supplier_id LEFT JOIN product g ON g.id = i.product_id
+        WHERE s.status = 'approved' AND NOT (i.category = 'goods' AND coalesce(g.stocked, false))) x WHERE amount <> 0 ORDER BY invoice_date DESC LIMIT 200`)).rows,
     }));
   });
   app.post("/api/v1/projects/:id/commitments", { config: internal, schema: { tags, summary: "Bestellposition dem Projekt zuordnen: gebunden, bis die Rechnung zugeordnet ist", params: idParams, body: { type: "object", additionalProperties: false, required: ["orderItemId"], properties: { orderItemId: uuid, itemId: optionalId, kind: { type: "string", enum: ["material", "external"] } } } } }, async (req, reply) => {

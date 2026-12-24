@@ -27,6 +27,17 @@
 				<HBox renderType="Bare" class="nxActions" justifyContent="End"><Button text="{i18n>con.approve}" press=".onApproveBooking" visible="{= ${c>status} === 'pending' }"/><Button text="{i18n>con.reject}" type="Transparent" press=".onRejectBooking" visible="{= ${c>status} === 'pending' }"/></HBox>
 			</ColumnListItem></items>
 		</Table>
+		<Table id="topUps" contextualWidth="Auto" autoPopinMode="true" visible="{= ${c>/topUps/length} > 0 }" growing="true" growingThreshold="10" items="{path: 'c>/topUps', templateShareable: false}">
+			<headerToolbar><Toolbar><Title text="{i18n>con.topUps}" level="H3"/></Toolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>con.account}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>con.topUp.credited}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>con.topUp.invoice}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>status}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle">
+				<Text text="{c>accountName}"/>
+				<ObjectNumber number="{parts: ['c>amount', 'c>unit'], formatter: '.cf.amount'}" emphasized="false"/>
+				<ObjectNumber number="{parts: ['c>credited', 'c>unit'], formatter: '.cf.amount'}" emphasized="false"/>
+				<VBox renderType="Bare"><Link text="{= ${c>invoiceNumber} || ${i18n>con.topUp.draft} }" press=".onOpenTopUp" visible="{= !!${c>invoiceId} &amp;&amp; !!${c>/mayInvoice} }"/><Text text="{= ${c>invoiceNumber} || '–' }" visible="{= !${c>invoiceId} || !${c>/mayInvoice} }"/></VBox>
+				<ObjectStatus text="{path: 'c>status', formatter: '.cf.billable'}"/>
+			</ColumnListItem></items>
+		</Table>
 		<Table id="journal" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.journal.none}" visible="{= ${c>/accounts/length} > 0 }" growing="true" growingThreshold="15" items="{path: 'j>/value', templateShareable: false}">
 			<headerToolbar><OverflowToolbar><Title text="{i18n>con.journal}" level="H3"/><ToolbarSpacer/><Label text="{i18n>con.account}" labelFor="journalAccount"/><Select id="journalAccount" selectedKey="{j>/account}" change=".onJournal" items="{path: 'c>/accounts', templateShareable: false}"><core:Item key="{c>id}" text="{c>name}"/></Select></OverflowToolbar></headerToolbar>
 			<columns><Column importance="High" width="8rem"><Text text="{i18n>con.day}"/></Column><Column importance="High" autoPopinWidth="14"><Text text="{i18n>con.movement}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>con.document}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>con.amount}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>con.balance}"/></Column><Column popinDisplay="WithoutHeader" importance="Low" width="3.5rem" visible="{= !!${c>/mayBill} }"><core:InvisibleText text="{i18n>con.actions}"/></Column></columns>

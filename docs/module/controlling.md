@@ -72,7 +72,8 @@ Der Generator nimmt nur Gruppierungen, Kennzahlen und Filter aus dem Katalog an;
 ## Entscheidungen
 
 - **Live-Rechnung statt Monatsständen.** So stimmt die Kennzahl immer mit den Belegen überein. Gespeicherte Summen lohnen sich nach der Messung erst bei deutlich größeren Mengen.
-- **Lagerware** wird erst bei der Ausgabe zu Kosten. Die Eingangsrechnung über Lagerware zählt nicht noch einmal; der Abgleich weist sie als erklärte Differenz aus.
+- **Teilweise aufgeteilte Eingangsrechnungen** zählen je Position genau einmal: der freigegebene Teil beim Ziel, der Rest wie eine nicht aufgeteilte Position.
+- **Lagerware** wird erst bei der Ausgabe zu Kosten. Die Eingangsrechnung über Lagerware zählt nicht noch einmal, auch nicht über eine Aufteilung; der Abgleich weist sie als erklärte Differenz aus.
 - **Planfassungen** statt Überschreiben: Änderungen entstehen als Kopie.
 - **Sätze je Rolle** nutzen die vorhandenen Qualifikationen. Vorrang: Person, Rolle, allgemein.
 

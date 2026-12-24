@@ -7,7 +7,7 @@
 					<IconTabFilter key="fields" text="{i18n>wf.customFields}"><VBox id="fields-box" renderType="Bare" class="nxStack">
 						<Text class="nxMuted" text="{i18n>wf.customFieldsHint}"/>
 						<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
-							<VBox><Label text="{i18n>wf.object}" labelFor="object"/><Select id="object" selectedKey="{m>/object}" change=".onObject"><core:Item key="" text="{i18n>wf.all}"/><core:Item key="ticket" text="{i18n>wf.obj.ticket}"/><core:Item key="partner" text="{i18n>wf.obj.partner}"/><core:Item key="asset" text="{i18n>wf.obj.asset}"/><core:Item key="order" text="{i18n>wf.obj.order}"/><core:Item key="item" text="{i18n>wf.obj.item}"/><core:Item key="contract" text="{i18n>wf.obj.contract}"/></Select></VBox>
+							<VBox><Label text="{i18n>wf.object}" labelFor="object"/><Select id="object" selectedKey="{m>/object}" change=".onObject"><core:Item key="" text="{i18n>wf.all}"/><core:Item key="ticket" text="{i18n>wf.obj.ticket}"/><core:Item key="partner" text="{i18n>wf.obj.partner}"/><core:Item key="asset" text="{i18n>wf.obj.asset}"/><core:Item key="order" text="{i18n>wf.obj.order}"/><core:Item key="item" text="{i18n>wf.obj.item}"/><core:Item key="contract" text="{i18n>wf.obj.contract}"/><core:Item key="project" text="{i18n>wf.obj.project}"/></Select></VBox>
 							<u:FileUploader id="import" buttonOnly="true" buttonText="{i18n>wf.import}" icon="sap-icon://upload" fileType="json" change=".onImport" typeMissmatch=".onWrongType" tooltip="{i18n>wf.importHint}"/>
 							<Button id="export" text="{i18n>wf.export}" icon="sap-icon://download" type="Transparent" press=".onExport"/>
 						</FlexBox>

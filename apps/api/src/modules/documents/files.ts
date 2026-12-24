@@ -12,7 +12,7 @@ import { oneOf, string, today } from "../finance/base.ts";
 import { assertVersion, day, idOf, idParams, uuid } from "../rest.ts";
 import { FILE_COLUMNS, loadBlobRow, openStored, sendFile, type FileRow } from "./store.ts";
 
-export const LINK_TYPES = ["asset", "contract", "service_order", "sales_document", "ticket", "invoice", "project"] as const;
+export const LINK_TYPES = ["asset", "contract", "service_order", "sales_document", "ticket", "invoice", "project", "repair"] as const;
 export const SOURCES = ["document", "attachment", "service_report", "sales_file", "supply_pdf", "invoice", "dunning", "einvoice_inbound", "supplier_invoice_file", "bank_statement", "payment_run"] as const;
 const PAGE = 50;
 
@@ -300,6 +300,7 @@ export function fileRoutes(app: FastifyInstance, { db, stores, storage }: { db: 
 const OBJECTS: Record<string, { table: string; title: string; permission: string }> = {
   asset: { table: "configuration_item", title: "name", permission: "ci.read" }, contract: { table: "contract", title: "title", permission: "contract.read" }, service_order: { table: "service_order", title: "title", permission: "order.read" },
   sales_document: { table: "sales_document", title: "title", permission: "sales.read" }, project: { table: "project", title: "title", permission: "project.read" }, ticket: { table: "task", title: "title", permission: "ticket.read" }, invoice: { table: "invoice", title: "title", permission: "invoice.internal" },
+  repair: { table: "repair_order", title: "device_name", permission: "repair.read" },
 };
 async function describeObject(c: Client, p: Principal, type: string, id: string): Promise<{ number: string; title: string; kind?: string }> {
   const o = OBJECTS[type];

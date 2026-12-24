@@ -4,7 +4,7 @@ import type Controller from "sap/ui/core/mvc/Controller";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import orderFormatter from "./orderFormatter";
 
-const ROUTES: Record<string, string> = { ticket: "ticket", order: "order", contract: "contract", quote: "quote", purchase_order: "purchaseOrder", supplier_invoice: "supplierInvoice", asset: "asset", partner: "partner", item: "product", change: "change" };
+const ROUTES: Record<string, string> = { project: "project", ticket: "ticket", order: "order", contract: "contract", quote: "quote", purchase_order: "purchaseOrder", supplier_invoice: "supplierInvoice", asset: "asset", partner: "partner", item: "product", change: "change" };
 const STATES: Record<string, ValueState> = {
 	done: ValueState.Success, approved: ValueState.Success, yes: ValueState.Success, delivered: ValueState.Success, active: ValueState.Success, resumed: ValueState.Success,
 	failed: ValueState.Error, rejected: ValueState.Error, error: ValueState.Error, waiting: ValueState.Information, running: ValueState.Information, pending: ValueState.Information, queued: ValueState.Information, skipped: ValueState.Warning, warning: ValueState.Warning

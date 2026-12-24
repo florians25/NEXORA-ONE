@@ -17,16 +17,38 @@ const ITEM = `SELECT i.id, i.name, i.description, i.quantity, i.unit, i.product_
     s.id AS "invoiceId", s.number AS "invoiceNumber", s.supplier_number AS "supplierNumber", s.kind, s.status AS "invoiceStatus", s.invoice_date::text AS "invoiceDate", s.corrects_id AS "correctsId",
     s.supplier_id AS "supplierId", b.name AS "supplierName",
     coalesce((SELECT sum(a.total) FROM cost_allocation a WHERE a.invoice_item_id = i.id AND a.status = 'approved'), 0)::numeric(14,2) AS allocated,
-    coalesce((SELECT sum(a.total) FROM cost_allocation a WHERE a.invoice_item_id = i.id AND a.status = 'draft'), 0)::numeric(14,2) AS drafted
+    coalesce((SELECT sum(a.total) FROM cost_allocation a WHERE a.invoice_item_id = i.id AND a.status = 'draft'), 0)::numeric(14,2) AS drafted,
+    -- Lagerware wird erst mit der Ausgabe zu Kosten; eine Aufteilung zählte sie ein zweites Mal
+    i.category = 'goods' AND coalesce((SELECT g.stocked FROM product g WHERE g.id = i.product_id), false) AS stocked
   FROM supplier_invoice_item i JOIN supplier_invoice s ON s.id = i.invoice_id JOIN business_partner b ON b.id = s.supplier_id`;
 interface CostItem {
   id: string; name: string; cost: string; allocated: string; drafted: string; serviceFrom: string; serviceTo: string; invoiceId: string; invoiceNumber: string; supplierNumber: string; kind: string; invoiceStatus: string;
-  supplierId: string; productId: string | null; correctsId: string | null;
+  supplierId: string; productId: string | null; correctsId: string | null; stocked: boolean;
 }
 async function loadItem(c: Client, id: string): Promise<CostItem> {
   const item = (await c.query(`${ITEM} WHERE i.id = $1`, [id])).rows[0];
   if (!item) throw new AppError(404, "NOT_FOUND");
   return item;
+}
+
+/** Stand der Aufteilung je Position einer Rechnung; Entwürfe mit Fassung, damit die Rechnung sie zur Freigabe anbieten kann */
+export async function invoiceCosts(c: Client, invoiceId: string) {
+  const drafts = (await c.query(
+    `SELECT a.id, a.invoice_item_id AS "itemId", a.total, a.version FROM cost_allocation a JOIN supplier_invoice_item i ON i.id = a.invoice_item_id WHERE i.invoice_id = $1 AND a.status = 'draft' ORDER BY a.created_at`, [invoiceId])).rows;
+  return (await c.query(`${ITEM} WHERE s.id = $1 ORDER BY i.position`, [invoiceId])).rows.map((i: CostItem) => {
+    const open = subtract(i.cost, i.allocated);
+    return {
+      itemId: i.id, name: i.name, cost: i.cost, allocated: i.allocated, drafted: i.drafted, open,
+      state: i.stocked ? "stock" : isZero(open) ? "done" : !isZero(i.allocated) ? "partial" : drafts.some((d) => d.itemId === i.id) ? "draft" : "none",
+      drafts: drafts.filter((d) => d.itemId === i.id).map((d) => ({ id: d.id, total: d.total, version: d.version })),
+    };
+  });
+}
+/** Eine zurückgewiesene oder verworfene Rechnung hat keine Kosten; ihre Entwürfe entfallen */
+export async function dropDrafts(c: Client, invoiceId: string) {
+  const ids = (await c.query("SELECT a.id FROM cost_allocation a JOIN supplier_invoice_item i ON i.id = a.invoice_item_id WHERE i.invoice_id = $1 AND a.status = 'draft'", [invoiceId])).rows.map((r) => r.id);
+  await c.query("DELETE FROM cost_allocation_line WHERE allocation_id = ANY($1)", [ids]);
+  await c.query("DELETE FROM cost_allocation WHERE id = ANY($1)", [ids]);
 }
 
 export interface SplitLine {
@@ -39,6 +61,7 @@ export interface SplitInput { itemId: string; method: (typeof SPLIT_METHODS)[num
 export async function draftAllocation(c: Client, p: Principal, x: SplitInput): Promise<string> {
   const item = await loadItem(c, x.itemId);
   if (["rejected", "cancelled"].includes(item.invoiceStatus)) throw new AppError(409, "REFERENCE_INVALID");
+  if (item.stocked) throw new AppError(409, "ALLOCATION_STOCKED");
   const open = subtract(item.cost, item.allocated);
   const total = x.amount ?? open;
   if (isZero(total)) throw new AppError(409, "ALLOCATION_MISMATCH");
@@ -83,6 +106,7 @@ export async function approveAllocation(c: Client, p: Principal, id: string, ifM
   if (!a) throw new AppError(404, "NOT_FOUND");
   if (ifMatch !== null) assertVersion(ifMatch, a.version);
   if (a.status !== "draft") throw new AppError(409, "TRANSITION_INVALID");
+  if ((await loadItem(c, a.invoice_item_id)).stocked) throw new AppError(409, "ALLOCATION_STOCKED");
   const change = await deviation(c, a.template_id, a.total);
   if (change && compare(change.replace("-", ""), DEVIATION_PERCENT) > 0 && !note.trim()) throw new AppError(422, "ALLOCATION_DEVIATES", { issues: [{ field: "deviationNote", code: "REQUIRED" }] });
   await c.query("UPDATE cost_allocation SET status = 'approved', deviation_note = $2, approved_by_name = $3, approved_at = now() WHERE id = $1", [id, note.trim(), await userName(c, p)]);
@@ -134,7 +158,7 @@ export function costRoutes(app: FastifyInstance, db: Database) {
     const p = internalPrincipal(req), q = req.query as { open?: string; q?: string };
     return db.asPrincipal(p, async (c) => ({
       value: (await c.query(
-        `SELECT * FROM (${ITEM}) x WHERE x."invoiceStatus" NOT IN ('rejected', 'cancelled') AND ($1::boolean IS NULL OR (x.cost <> x.allocated) = $1)
+        `SELECT * FROM (${ITEM}) x WHERE x."invoiceStatus" NOT IN ('rejected', 'cancelled') AND NOT x.stocked AND ($1::boolean IS NULL OR (x.cost <> x.allocated) = $1)
            AND ($2 = '' OR lower(x.name || ' ' || x."supplierName" || ' ' || x."invoiceNumber" || ' ' || x."supplierNumber") LIKE '%' || lower($2) || '%') ORDER BY x."invoiceDate" DESC, x."invoiceNumber", x.name LIMIT 300`,
         [q.open === undefined ? null : q.open === "true", (q.q ?? "").replace(/[\\%_]/g, "\\$&")])).rows.map((r) => ({ ...r, open: subtract(r.cost, r.allocated) })),
     }));
@@ -161,11 +185,12 @@ export function costRoutes(app: FastifyInstance, db: Database) {
                 created_by_name AS "createdByName", created_at AS "createdAt", version, template_id AS "templateId" FROM cost_allocation WHERE invoice_item_id = $1 ORDER BY created_at DESC`, [item.id])).rows;
       const lines = (await c.query(
         `SELECT l.allocation_id AS "allocationId", l.id, l.partner_id AS "partnerId", l.contract_id AS "contractId", l.order_id AS "orderId", l.ci_id AS "ciId", l.weight, l.amount, l.service_from::text AS "serviceFrom", l.service_to::text AS "serviceTo",
-                l.rechargeable, l.note, b.name AS "partnerName", k.number AS "contractNumber", x.name AS "contractItemName", o.number AS "orderNumber", d.name AS "deviceName", t.name AS "costCenterName"
-         FROM cost_allocation_line l LEFT JOIN business_partner b ON b.id = l.partner_id LEFT JOIN contract k ON k.id = l.contract_id LEFT JOIN contract_item x ON x.id = l.contract_item_id
+                l.rechargeable, l.note, b.name AS "partnerName", k.number AS "contractNumber", x.name AS "contractItemName", o.number AS "orderNumber", d.name AS "deviceName", t.name AS "costCenterName",
+                l.project_id AS "projectId", j.number AS "projectNumber"
+         FROM cost_allocation_line l LEFT JOIN business_partner b ON b.id = l.partner_id LEFT JOIN contract k ON k.id = l.contract_id LEFT JOIN contract_item x ON x.id = l.contract_item_id LEFT JOIN project j ON j.id = l.project_id
          LEFT JOIN service_order o ON o.id = l.order_id LEFT JOIN configuration_item d ON d.id = l.ci_id LEFT JOIN cost_center t ON t.id = l.cost_center_id
          WHERE l.allocation_id = ANY($1) ORDER BY l.position`, [allocations.map((a) => a.id)])).rows;
-      return { ...item, open: subtract(item.cost, item.allocated), allocations: allocations.map((a) => ({ ...a, etag: `W/"${a.version}"`, lines: lines.filter((l) => l.allocationId === a.id) })), suggestion: await suggest(c, item.id) };
+      return { ...item, open: subtract(item.cost, item.allocated), allocations: allocations.map((a) => ({ ...a, etag: `W/"${a.version}"`, lines: lines.filter((l) => l.allocationId === a.id) })), suggestion: item.stocked ? { template: null, lines: [], deviationPercent: null } : await suggest(c, item.id) };
     });
   });
 

@@ -52,6 +52,8 @@ export default {
 	countState: states({ open: Information, posted: Success }),
 	invoiceStatus: code("pur.invoice."),
 	invoiceState: states({ received: Information, review: Warning, approved: Success, rejected: Bad }),
+	costState: code("pur.cost.state."),
+	costColor: states({ draft: Information, partial: Warning, done: Success }),
 	invoiceKind: code("pur.invoiceKind."),
 	category: code("pur.category."),
 	approval: code("pur.approval."),

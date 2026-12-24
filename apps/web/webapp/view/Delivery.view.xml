@@ -12,6 +12,7 @@
 					<Button id="handover" text="{i18n>pur.dl.handover}" type="Emphasized" press=".onHandover" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/status} === 'posted' &amp;&amp; ${d>/kind} === 'delivery' &amp;&amp; !${d>/receiver} }"/>
 					<Button id="pdf" text="{i18n>pur.deliveryNote}" icon="sap-icon://pdf-attachment" press=".onPdf"/>
 					<Button id="shipping" text="{i18n>pur.dl.shipping}" press=".onShipping" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/kind} === 'delivery' &amp;&amp; ${d>/status} !== 'cancelled' }"/>
+					<Button id="assets" text="{i18n>pur.asset.fromDelivery}" press=".onAssets" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${d>/missingAssets} }"/>
 					<Button id="back" text="{i18n>pur.dl.return}" press=".onReturn" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/mayReturn} }"/>
 					<Button id="cancelDelivery" text="{i18n>pur.dl.cancel}" type="Transparent" press=".onCancel" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"/>
 				</uxap:actions>
@@ -30,7 +31,7 @@
 						<Link text="{d>name}" press=".onLink" app:type="product" app:id="{d>productId}"/>
 						<ObjectNumber number="{path: 'd>quantity', formatter: '.sf.quantity'}" unit="{d>unit}" emphasized="false"/>
 						<Text text="{= ${d>location} || '–' }"/>
-						<VBox class="purLinks" items="{path: 'd>serials', templateShareable: false}"><Link text="{d>number}" press=".onLink" app:type="serial" app:id="{d>id}"/></VBox>
+						<VBox class="purLinks" items="{path: 'd>serials', templateShareable: false}"><HBox renderType="Bare" wrap="Wrap" class="nxChips"><Link text="{d>number}" press=".onLink" app:type="serial" app:id="{d>id}"/><Link text="{d>ciNumber}" tooltip="{i18n>pur.asset}: {d>ciNumber}" press=".onLink" app:type="asset" app:id="{d>ciId}" visible="{= !!${d>ciId} &amp;&amp; !!${session>/can/ci_read} }"/></HBox></VBox>
 						<Text text="{= ${d>batch} || '–' }"/>
 						<Text text="{path: 'd>returned', formatter: '.sf.quantity'}"/>
 					</ColumnListItem></items>

@@ -9,6 +9,7 @@ import type ObjectPageSection from "sap/uxap/ObjectPageSection";
 import type { Repair as Doc, Transition } from "../model/repairTypes";
 import { toDecimal } from "../model/supplyFormatter";
 import { request } from "../service/Api";
+import { addDocumentSection, loadDocumentSection } from "../service/documents";
 import RepairDialogs from "../service/RepairDialogs";
 import { etag, NONE } from "../service/SupplyDialogs";
 import { R } from "./OrderBase";
@@ -38,6 +39,8 @@ export default class Repair extends RepairService {
 				mayExchange: write && !!o.ciId && !o.exchange && ["diagnosis", "parts", "in_repair", "external"].includes(o.status), overdue: !settled && !!o.promisedOn && o.promisedOn < new Date().toLocaleDateString("sv", { timeZone: "Europe/Berlin" })
 			};
 		}, "repair");
+		const load = this.reload;
+		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") void loadDocumentSection(this, "repair", this.key, () => this.repair().partnerId); };
 	}
 	/** Üblicher nächster Schritt; alle anderen stehen im Menü */
 	private following(o: Doc) {
@@ -48,6 +51,7 @@ export default class Repair extends RepairService {
 	private async addSections() {
 		const page = this.byId("page") as ObjectPageLayout;
 		for (const [i, name] of SECTIONS.entries()) page.insertSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection, i);
+		await addDocumentSection(this);
 		// Kosten und Ergebnis nur mit Recht laden und binden
 		if (this.may("sales.internal")) (this.byId("costs") as VBox).addItem(await this.loadFragment({ name: "nexora.web.fragment.RepairCosts", addToDependents: false }) as Control);
 	}

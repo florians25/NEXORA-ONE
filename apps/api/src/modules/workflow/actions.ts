@@ -88,10 +88,12 @@ export async function runAction(x: StepContext, step: WfStep): Promise<StepOutco
            SELECT $1, $2, $3, coalesce(max(position), 0) + 1, $4, $5, ($6::timestamptz AT TIME ZONE (SELECT time_zone FROM tenant WHERE id = $1))::date FROM task_step WHERE task_id = $3 RETURNING id`, [x.tenantId, r.partnerId, r.id, title, assignee, due]);
         return done({ ...detail, created: rows[0].id });
       }
+      if (!r.partnerId) throw new StepError("Interner Vorgang ohne Kunden: eine Aufgabe braucht einen Kunden");
       const created = await odata(x, "POST", "Activities", { Kind: "task", Subject: title, Body: `${r.number} ${r.title}`.slice(0, 1000), PartnerID: r.partnerId, OwnerID: assignee, DueAt: due?.toISOString() ?? null });
       return done({ ...detail, created: created.ID });
     }
     case "ticket": {
+      if (!r.partnerId) throw new StepError("Interner Vorgang ohne Kunden: ein Ticket braucht einen Kunden");
       const body = {
         Type: str(step, "type"), PartnerID: r.partnerId, Title: text("title", 200), Description: text("description"), Impact: Number(step.config.impact), Urgency: Number(step.config.urgency),
         ...(optional(step, "categoryId") ? { CategoryID: str(step, "categoryId") } : {}), ...(optional(step, "queueId") ? { QueueID: str(step, "queueId") } : {}), ...(optional(step, "userId") ? { AssigneeID: str(step, "userId") } : {}),
@@ -164,4 +166,4 @@ export async function runAction(x: StepContext, step: WfStep): Promise<StepOutco
   throw new StepError(`Unbekannter Schritt ${step.kind}`);
 }
 /** Adressen der Oberfläche; Schlüssel wie im Manifest */
-export const ROUTES: Record<WfObject, string> = { ticket: "tickets", order: "orders", contract: "contracts", quote: "quotes", purchase_order: "purchase/orders", supplier_invoice: "purchase/invoices", asset: "assets", partner: "partners" };
+export const ROUTES: Record<WfObject, string> = { ticket: "tickets", order: "orders", contract: "contracts", quote: "quotes", purchase_order: "purchase/orders", supplier_invoice: "purchase/invoices", asset: "assets", partner: "partners", project: "projects" };
