@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge und Finanzen umgesetzt · Projekte, Werkstatt, Sicherheit, Abläufe, Dokumente und Controlling in Arbeit · noch kein Produktiveinsatz
+Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen und Projekte umgesetzt · Werkstatt, Sicherheit, Abläufe, Dokumente und Controlling in Arbeit · noch kein Produktiveinsatz
 
 ## Fertig und geprüft
 
@@ -17,6 +17,7 @@ Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Einkauf und Lager:** Bestellungen, Wareneingang, Seriennummern, Lieferungen mit Übergabe, Rücknahme, Inventur, Eingangsrechnungen → [Modul](docs/module/einkauf-und-lager.md)
 - **Verträge:** Kontingente, Abrechnungsläufe, Preisanpassung, Kündigung, Kostenaufteilung → [Modul](docs/module/vertraege.md)
 - **Finanzen:** Rechnungen, E-Rechnung (Erzeugung mit KoSIT geprüft), Zahlungen, Mahnungen, offene Posten, Exporte → [Modul](docs/module/finanzen.md)
+- **Projekte:** Aufgaben, Meilensteine, Auslastung, Budget, Zeiten, Abnahme im Portal → [Modul](docs/module/projekte.md)
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
 - **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
 
@@ -24,8 +25,8 @@ Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 520 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 99 von 99 in einem Durchlauf |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 547 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 106 von 107 in einem Durchlauf; der eine Fehlschlag (Zeiterfassung) ist behoben und danach einzeln bestätigt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
 | `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | am 23.12. 47 Prüfungen bestanden, **seither nicht wiederholt** (Portal, ERP-Module): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, Umzug |
 
@@ -48,7 +49,7 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 
 ## Offen
 
-- **In Arbeit:** Projekte, Werkstatt mit RMA und Wartung, Sicherheit (Pflicht zum zweiten Faktor, Passkeys, OIDC, eigene Rollen), Abläufe mit eigenen Feldern und KI-Hilfe, Dokumente und Datenschutz, Controlling
+- **In Arbeit:** Werkstatt mit RMA und Wartung, Sicherheit (Pflicht zum zweiten Faktor, Passkeys, OIDC, eigene Rollen), Abläufe mit eigenen Feldern und KI-Hilfe, Dokumente und Datenschutz, Controlling
 - **Danach:** iOS-App, Verknüpfungen zwischen den Modulen, Optimierung und Erweiterung
 - **Lücken je Modul:** im Abschnitt „Offen“ oder „Was fehlt“ der jeweiligen Moduldokumentation
 
