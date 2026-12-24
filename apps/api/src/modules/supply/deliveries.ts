@@ -459,13 +459,22 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
   // ── Kundenportal: feste Spalten, nur gebuchte Belege des eigenen Unternehmens ──
   const portal = { permission: "order.read" };
   const own = (p: Principal) => { if (!p.partnerId) throw new AppError(403, "FORBIDDEN"); return p.partnerId; };
-  app.get("/api/v1/portal/deliveries", { config: portal, schema: { tags: ["portal"], summary: "Eigene Lieferungen und Rücknahmen des angemeldeten Kunden" } }, async (req) => {
+  app.get("/api/v1/portal/deliveries", { config: portal, schema: { tags: ["portal"], summary: "Eigene Lieferungen und Rücknahmen des angemeldeten Kunden; outstanding nennt bestätigte, noch nicht vollständig gelieferte Aufträge" } }, async (req) => {
     const p = requirePrincipal(req), partnerId = own(p);
-    const rows = await db.asPrincipal(p, (c) => elevated(c, p, async () => (await c.query(
-      `SELECT d.id, d.number, d.kind, d.delivered_on::text AS "deliveredOn", o.number AS "orderNumber", o.customer_reference AS "customerReference", d.shipping, d.carrier, d.tracking_number AS "trackingNumber", h.name AS receiver, h.handed_over_at AS "handedOverAt",
-              ARRAY(SELECT json_build_object('position', i.position, 'name', i.name, 'quantity', i.quantity::text, 'unit', i.unit, 'serials', ARRAY(SELECT s.number FROM delivery_item_serial x JOIN stock_serial s ON s.id = x.serial_id WHERE x.item_id = i.id ORDER BY s.number)) FROM delivery_item i WHERE i.delivery_id = d.id ORDER BY i.position) AS items
-       FROM delivery d LEFT JOIN sales_document o ON o.id = d.sales_document_id LEFT JOIN delivery_handover h ON h.delivery_id = d.id WHERE d.partner_id = $1 AND d.status = 'posted' ORDER BY d.delivered_on DESC, d.number DESC LIMIT 200`, [partnerId])).rows));
-    return { value: rows };
+    return db.asPrincipal(p, (c) => elevated(c, p, async () => {
+      const value = (await c.query(
+        `SELECT d.id, d.number, d.kind, d.delivered_on::text AS "deliveredOn", o.number AS "orderNumber", o.customer_reference AS "customerReference", d.shipping, d.carrier, d.tracking_number AS "trackingNumber", h.name AS receiver, h.handed_over_at AS "handedOverAt",
+                ARRAY(SELECT json_build_object('position', i.position, 'name', i.name, 'quantity', i.quantity::text, 'unit', i.unit, 'serials', ARRAY(SELECT s.number FROM delivery_item_serial x JOIN stock_serial s ON s.id = x.serial_id WHERE x.item_id = i.id ORDER BY s.number)) FROM delivery_item i WHERE i.delivery_id = d.id ORDER BY i.position) AS items
+         FROM delivery d LEFT JOIN sales_document o ON o.id = d.sales_document_id LEFT JOIN delivery_handover h ON h.delivery_id = d.id WHERE d.partner_id = $1 AND d.status = 'posted' ORDER BY d.delivered_on DESC, d.number DESC LIMIT 200`, [partnerId])).rows;
+      // Erst wenn der Kunde den Auftrag kennt: bestätigt oder schon teilweise geliefert. Bestand und Bestellungen beim Lieferanten bleiben intern
+      const outstanding = (await c.query(
+        `SELECT o.id, o.number, o.title, o.customer_reference AS "customerReference", o.document_date::text AS "orderedOn", o.delivery_date::text AS "expectedOn",
+                json_agg(json_build_object('name', i.name, 'unit', i.unit, 'ordered', s.ordered::text, 'open', s.open::text) ORDER BY i.position) AS items
+         FROM sales_document o JOIN sales_item_supply s ON s.document_id = o.id AND s.open > 0 JOIN sales_item i ON i.id = s.id
+         WHERE o.kind = 'order' AND o.partner_id = $1 AND o.status = 'open' AND (o.sent_at IS NOT NULL OR EXISTS (SELECT 1 FROM delivery x WHERE x.sales_document_id = o.id AND x.status = 'posted'))
+         GROUP BY o.id ORDER BY o.delivery_date NULLS LAST, o.number LIMIT 100`, [partnerId])).rows;
+      return { value, outstanding };
+    }));
   });
   app.get("/api/v1/portal/deliveries/:id/pdf", { config: portal, schema: { tags: ["portal"], summary: "Lieferschein des angemeldeten Kunden", params: idParams } }, async (req, reply) => {
     const p = requirePrincipal(req), partnerId = own(p);

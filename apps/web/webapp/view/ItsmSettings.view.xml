@@ -1,0 +1,30 @@
+<mvc:View controllerName="nexora.web.controller.ItsmSettings" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>itm.settings}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content>
+			<IconTabBar id="tabs" expandable="false" backgroundDesign="Transparent" selectedKey="{m>/tab}" select=".onTab">
+				<items>
+					<IconTabFilter key="queues" text="{i18n>itm.queuesAndTags}"><VBox id="queues-box" renderType="Bare" class="nxStack"/></IconTabFilter>
+					<IconTabFilter key="rules" text="{i18n>itm.rules}"><VBox id="rules-box" renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>itm.rulesHint}"/></VBox></IconTabFilter>
+					<IconTabFilter key="priority" text="{i18n>itm.priorityAndAutomation}">
+						<VBox renderType="Bare" class="nxStack">
+							<VBox renderType="Bare" class="nxCard nxStack">
+								<Title text="{i18n>itm.priorityMatrix}" level="H2"/><Text class="nxMuted" text="{i18n>itm.priorityMatrixHint}"/>
+								<FlexBox id="matrix" renderType="Bare" class="itmPriority"/>
+							</VBox>
+							<VBox renderType="Bare" class="nxCard nxStack nxNarrow">
+								<Title text="{i18n>itm.automation}" level="H2"/>
+								<CheckBox id="autoClose" text="{i18n>itm.autoClose}" selected="{m>/autoClose}" enabled="{m>/admin}" wrapping="true"/>
+								<Label text="{i18n>itm.autoCloseDays}" labelFor="closeDays" visible="{m>/autoClose}"/><StepInput id="closeDays" value="{m>/closeDays}" min="1" max="365" width="9rem" visible="{m>/autoClose}" enabled="{m>/admin}"/>
+								<Label text="{i18n>itm.expiryDays}" labelFor="expiryDays"/><Input id="expiryDays" value="{m>/expiryDays}" width="16rem" enabled="{m>/admin}" valueState="{m>/expiryState}" valueStateText="{i18n>itm.expiryDaysHint}"/><Text class="nxMuted" text="{i18n>itm.expiryDaysHint}"/>
+							</VBox>
+							<Button id="saveSettings" text="{i18n>save}" type="Emphasized" press=".onSaveSettings" visible="{m>/admin}"/>
+						</VBox>
+					</IconTabFilter>
+					<IconTabFilter key="templates" text="{i18n>itm.templates}"><VBox id="templates-box" renderType="Bare" class="nxStack"/></IconTabFilter>
+					<IconTabFilter key="events" text="{i18n>itm.eventIntake}" visible="{m>/admin}"><VBox id="events-box" renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>itm.eventIntakeHint}"/></VBox></IconTabFilter>
+				</items>
+			</IconTabBar>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

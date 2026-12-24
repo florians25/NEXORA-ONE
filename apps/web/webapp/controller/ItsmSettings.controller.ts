@@ -1,0 +1,267 @@
+import Button from "sap/m/Button";
+import Column from "sap/m/Column";
+import ColumnListItem from "sap/m/ColumnListItem";
+import Dialog from "sap/m/Dialog";
+import type FlexBox from "sap/m/FlexBox";
+import Input from "sap/m/Input";
+import Label from "sap/m/Label";
+import MessageBox from "sap/m/MessageBox";
+import MessageStrip from "sap/m/MessageStrip";
+import ObjectIdentifier from "sap/m/ObjectIdentifier";
+import ObjectStatus from "sap/m/ObjectStatus";
+import Select from "sap/m/Select";
+import Table from "sap/m/Table";
+import Text from "sap/m/Text";
+import Title from "sap/m/Title";
+import Toolbar from "sap/m/Toolbar";
+import VBox from "sap/m/VBox";
+import InvisibleText from "sap/ui/core/InvisibleText";
+import Item from "sap/ui/core/Item";
+import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
+import { request } from "../service/Api";
+import { choices, enumOptions, etag, orNull, plain } from "../service/itsmTools";
+import { SetupTable, type SetupConfig } from "../service/setupTable";
+import ItsmBase from "./ItsmBase";
+import { openRecord, type Values } from "./RecordDialog";
+
+const O = "/odata/v4", I = "/api/v1/itsm", TABS = ["queues", "rules", "priority", "templates", "events"];
+const CI_TYPES = ["workstation", "server", "vm", "network", "printer", "mobile", "cloud_service", "domain", "certificate", "software", "service", "other"];
+type Named = { Name?: string; DisplayName?: string } | null;
+interface Settings { version: number; priorityMatrix: number[]; autoCloseDays: number | null; expiryDays: number[] }
+interface TestResult { rules: { name: string; matches: boolean; applied: boolean; met: string[]; failed: string[] }[]; result: { queue: string | null; assignee: string | null; priority: number | null; tags: string[] } }
+
+/**
+ * Einstellungen des ITSM-Ausbaus: Warteschlangen, Tags, Regeln, Prioritäten, Vorlagen und Ereigniseingang.
+ * @namespace nexora.web.controller
+ */
+export default class ItsmSettings extends ItsmBase {
+	private tables: Record<string, SetupTable[]> = {};
+	private matrix: Select[] = [];
+	private deliveries: Table | undefined;
+	private version = 0;
+
+	onInit() {
+		const admin = this.may("tenant.write");
+		this.setJson("m", { tab: "queues", admin, autoClose: false, closeDays: 7, expiryDays: "", expiryState: "None" });
+		const setup = (tab: string, config: Omit<SetupConfig, "write">) => {
+			const table = new SetupTable(this, { ...config, write: admin });
+			(this.tables[tab] ??= []).push(table);
+			(this.byId(`${tab}-box`) as VBox).addItem(table.table);
+		};
+		this.queues(setup);
+		this.rules(setup);
+		this.templates(setup);
+		if (admin) this.events(setup);
+		this.buildMatrix(admin);
+		this.router().getRoute("itsmSettings")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
+			const { tab } = event.getParameter("arguments") as { tab?: string };
+			this.json("m").setProperty("/tab", TABS.includes(tab ?? "") && (tab !== "events" || admin) ? tab : "queues");
+			void this.load();
+		});
+	}
+	onTab() { this.router().navTo("itsmSettings", { tab: this.json("m").getProperty("/tab") as string }, true); }
+	private async load() {
+		const tab = this.json("m").getProperty("/tab") as string;
+		await this.run(async () => {
+			await Promise.all((this.tables[tab] ?? []).map((t) => t.load()));
+			if (tab === "priority") this.showSettings(await request<Settings>("GET", `${I}/settings`));
+			if (tab === "events") await this.loadDeliveries();
+		});
+	}
+	private name(value: unknown) { const v = value as Named; return v?.Name ?? v?.DisplayName ?? ""; }
+
+	// ── Warteschlangen und Tags ──
+	private queues(setup: (tab: string, config: Omit<SetupConfig, "write">) => void) {
+		type Member = { UserID: string; Agent: { DisplayName: string } };
+		setup("queues", {
+			id: "queueTable", set: "TicketQueues", query: "$expand=Members($expand=Agent($select=DisplayName))&$orderby=Name", title: "itm.queues", add: "itm.queue.add",
+			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => r.Description as string }, { label: "itm.members", text: (r) => (r.Members as Member[]).map((m) => m.Agent.DisplayName).sort().join(", ") }],
+			empty: { Name: "", Description: "", memberIds: [] },
+			fields: async (row) => {
+				row.memberIds = ((row.Members as Member[] | undefined) ?? []).map((m) => m.UserID);
+				return [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Description", label: "description", maxLength: 1000 }, { name: "memberIds", label: "itm.members", type: "multi", options: await choices("Agents", false) }];
+			},
+			body: () => ({}),
+			save: async (d, row) => {
+				const body = { Name: d.Name, Description: d.Description, Active: d.Active };
+				const { ID } = await (row ? request<{ ID: string }>("PATCH", `${O}/TicketQueues(${row.ID})`, body, { "If-Match": row["@odata.etag"] }) : request<{ ID: string }>("POST", `${O}/TicketQueues`, body));
+				await request("PUT", `${I}/queues/${ID}/members`, { userIds: d.memberIds });
+			}
+		});
+		setup("queues", {
+			id: "categoryQueues", set: "TicketCategories", query: "$expand=DefaultQueue($select=Name)&$orderby=Name", title: "itm.defaultQueues", add: "addCategory",
+			columns: [{ label: "category", text: (r) => r.Name as string }, { label: "itm.defaultQueue", text: (r) => this.name(r.DefaultQueue) }], empty: { Name: "", DefaultQueueID: "" },
+			fields: async (row) => [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "DefaultQueueID", label: "itm.defaultQueue", type: "select", options: await choices("TicketQueues", true, row.DefaultQueueID) }],
+			body: (d) => ({ Name: d.Name, DefaultQueueID: orNull(d.DefaultQueueID) })
+		});
+		setup("queues", { id: "tagTable", set: "TicketTags", title: "itm.tags", add: "itm.tag.add", columns: [{ label: "name", text: (r) => r.Name as string }], empty: { Name: "" }, fields: () => [{ name: "Name", label: "name", required: true, maxLength: 40 }], body: (d) => ({ Name: d.Name }) });
+	}
+
+	// ── Zuordnungsregeln ──
+	private rules(setup: (tab: string, config: Omit<SetupConfig, "write">) => void) {
+		setup("rules", {
+			id: "ruleTable", set: "AssignmentRules", query: "$expand=Category($select=Name),Partner($select=Name),Queue($select=Name),Assignee($select=DisplayName),Tag($select=Name)&$orderby=Position,Name", title: "itm.rules", add: "itm.rule.add", remove: true,
+			buttons: () => [new Button(this.createId("testRules"), { text: this.text("itm.rule.test"), type: "Transparent", icon: "sap-icon://lab", press: () => void this.testRules() }), new Button(this.createId("testRecent"), { text: this.text("itm.rule.testRecent"), type: "Transparent", press: () => void this.testRecent() })],
+			columns: [
+				{ label: "name", text: (r) => `${r.Position as number}. ${r.Name as string}`, sub: (r) => (r.Stop ? this.text("itm.rule.stops") : "") },
+				{ label: "itm.rule.when", text: (r) => [r.Category && `${this.text("category")}: ${this.name(r.Category)}`, r.Partner && `${this.text("customer")}: ${this.name(r.Partner)}`, r.Sender && `${this.text("itm.rule.sender")}: ${r.Sender as string}`, r.Keywords && `${this.text("itm.rule.keywords")}: ${r.Keywords as string}`].filter(Boolean).join("\n") },
+				{ label: "itm.rule.then", text: (r) => [r.Queue && `${this.text("itm.queue")}: ${this.name(r.Queue)}`, r.Assignee && `${this.text("assignee")}: ${this.name(r.Assignee)}`, r.SetPriority && `${this.text("priority")}: ${this.text(`priority.${r.SetPriority as number}`)}`, r.Tag && `${this.text("itm.tag")}: ${this.name(r.Tag)}`].filter(Boolean).join("\n") }
+			],
+			empty: { Position: "10", Name: "", Stop: false, CategoryID: "", PartnerID: "", Sender: "", Keywords: "", SetQueueID: "", SetAssigneeID: "", SetPriority: "", SetTagID: "" },
+			fields: async (row) => {
+				const [categories, partners, queues, agents, tags] = await Promise.all([choices("TicketCategories", true, row.CategoryID), this.partnerChoices([row.PartnerID as string]), choices("TicketQueues", true, row.SetQueueID), choices("Agents", true, row.SetAssigneeID), choices("TicketTags", true, row.SetTagID)]);
+				const none = { key: "", text: "–" };
+				return [
+					{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Position", label: "itm.position", type: "number" },
+					{ name: "CategoryID", label: "category", type: "select", options: categories }, { name: "PartnerID", label: "customer", type: "select", options: [none, ...partners] }, { name: "Sender", label: "itm.rule.sender", hint: "itm.rule.senderHint", maxLength: 500 }, { name: "Keywords", label: "itm.rule.keywords", hint: "itm.rule.keywordsHint", maxLength: 1000 },
+					{ name: "SetQueueID", label: "itm.rule.setQueue", type: "select", options: queues }, { name: "SetAssigneeID", label: "itm.rule.setAssignee", type: "select", options: agents }, { name: "SetPriority", label: "itm.rule.setPriority", type: "select", options: [none, ...enumOptions(this, "priority.", [1, 2, 3, 4])] }, { name: "SetTagID", label: "itm.rule.setTag", type: "select", options: tags },
+					{ name: "Stop", label: "itm.rule.order", type: "check", hint: "itm.rule.stop" }
+				];
+			},
+			body: (d) => ({
+				Position: Number(d.Position), Name: d.Name, Stop: d.Stop, CategoryID: orNull(d.CategoryID), PartnerID: orNull(d.PartnerID), Sender: d.Sender, Keywords: d.Keywords, SetQueueID: orNull(d.SetQueueID), SetAssigneeID: orNull(d.SetAssigneeID), SetPriority: d.SetPriority ? Number(d.SetPriority) : null, SetTagID: orNull(d.SetTagID)
+			})
+		});
+	}
+	private async testRules() {
+		let categories: Awaited<ReturnType<typeof choices>> = [], partners: Awaited<ReturnType<typeof choices>> = [], test: TestResult | undefined;
+		if (!(await this.run(async () => { [categories, partners] = await Promise.all([choices("TicketCategories"), this.partnerChoices()]); }))) return;
+		if (!(await openRecord(this, {
+			title: this.text("itm.rule.test"), saveText: this.text("itm.rule.run"),
+			fields: [{ name: "title", label: "ticketTitle", maxLength: 200 }, { name: "description", label: "description", type: "area", maxLength: 10_000 }, { name: "partnerId", label: "customer", type: "select", options: [{ key: "", text: "–" }, ...partners] }, { name: "categoryId", label: "category", type: "select", options: categories }, { name: "sender", label: "itm.rule.sender", maxLength: 254 }],
+			data: { title: "", description: "", partnerId: "", categoryId: "", sender: "" },
+			save: async (d: Values) => { test = await request<TestResult>("POST", `${I}/rules/test`, { title: d.title, description: d.description, sender: d.sender, partnerId: orNull(d.partnerId), categoryId: orNull(d.categoryId) }); }
+		})) || !test) return;
+		const { result, rules } = test, t = (key: string) => this.text(key), conditions = (list: string[]) => list.map((c) => t(`itm.condition.${c}`)).join(", ");
+		const table = new Table({
+			autoPopinMode: true, noDataText: t("itm.nothingYet"),
+			columns: [new Column({ header: new Text({ text: t("name") }) }), new Column({ width: "9rem", header: new Text({ text: t("import.result") }) }), new Column({ header: new Text({ text: t("itm.rule.why") }) })],
+			items: rules.map((r) => new ColumnListItem({ cells: [
+				new ObjectIdentifier().setTitle(r.name), new ObjectStatus({ text: t(r.applied ? "itm.rule.applied" : r.matches ? "itm.rule.skipped" : "itm.rule.noMatch"), state: r.applied ? "Success" : "None" }),
+				plain([r.met.length ? this.text("itm.rule.met", [conditions(r.met)]) : "", r.failed.length ? this.text("itm.rule.failed", [conditions(r.failed)]) : ""].filter(Boolean).join(" · "))
+			] }))
+		});
+		const line = [[t("itm.queue"), result.queue], [t("assignee"), result.assignee], [t("priority"), result.priority && t(`priority.${result.priority}`)], [t("itm.tags"), result.tags.join(", ")]].map(([k, v]) => `${k}: ${v || "–"}`).join("\n");
+		this.show(t("itm.rule.result"), [new Title({ text: t("itm.rule.then"), level: "H2" }), plain(line), table, plain(t("itm.rule.testHint"), "nxMuted")]);
+	}
+	private async testRecent() {
+		let test: { tickets: { id: string; number: string; title: string; rules: string[] }[]; matched: number } | undefined;
+		if (!(await this.run(async () => { test = await request("POST", `${I}/rules/test`, { recent: 50 }); }))) return;
+		const table = new Table({
+			autoPopinMode: true, noDataText: this.text("itm.nothingYet"), columns: [new Column({ header: new Text({ text: this.text("ticket") }) }), new Column({ header: new Text({ text: this.text("itm.rules") }) })],
+			items: test!.tickets.map((x) => new ColumnListItem({ cells: [new ObjectIdentifier().setTitle(x.title).setText(x.number), plain(x.rules.join(", ") || "–")] }))
+		});
+		this.show(this.text("itm.rule.testRecent"), [plain(this.text("itm.rule.matched", [String(test!.matched), String(test!.tickets.length)])), table, plain(this.text("itm.rule.testHint"), "nxMuted")]);
+	}
+	private show(title: string, content: (Title | Text | Table | MessageStrip | Label | Input | Button)[]) {
+		const dialog = new Dialog({ title, contentWidth: "44rem", content: [new VBox({ renderType: "Bare", items: content }).addStyleClass("nxStack sapUiSmallMargin")], endButton: new Button({ text: this.text("close"), press: () => dialog.close() }), afterClose: () => dialog.destroy() });
+		this.getView()!.addDependent(dialog);
+		dialog.open();
+	}
+
+	// ── Prioritätsmatrix und Automatik ──
+	private buildMatrix(admin: boolean) {
+		const box = this.byId("matrix") as FlexBox, t = (key: string) => this.text(key), items = () => [1, 2, 3, 4].map((p) => new Item({ key: String(p), text: t(`priority.${p}`) }));
+		const table = new Table(this.createId("matrixTable"), {
+			autoPopinMode: false, ariaLabelledBy: [new InvisibleText({ text: t("itm.priorityMatrix") }).toStatic()],
+			columns: [new Column({ width: "26%", header: new Text({ text: `${t("impact")} / ${t("urgency")}` }) }), ...[1, 2, 3].map((u) => new Column({ header: new Text({ text: t(`urgency.${u}`) }) }))],
+			items: [1, 2, 3].map((i) => new ColumnListItem({ vAlign: "Middle", cells: [new Text({ text: t(`impact.${i}`) }), ...[1, 2, 3].map((u) => {
+				const select = new Select(this.createId(`matrix-${i}-${u}`), { width: "100%", enabled: admin, items: items(), ariaLabelledBy: [new InvisibleText({ text: `${t(`impact.${i}`)}, ${t(`urgency.${u}`)}` }).toStatic()], change: () => this.checkMatrix() });
+				this.matrix.push(select);
+				return select;
+			})] }))
+		});
+		box.addItem(table);
+	}
+	/** Mehr Auswirkung oder Dringlichkeit darf nie eine niedrigere Priorität ergeben; verbindlich prüft der Server. */
+	private checkMatrix() {
+		const v = this.matrix.map((s) => Number(s.getSelectedKey()));
+		let ok = true;
+		this.matrix.forEach((s, i) => {
+			const wrong = (i % 3 > 0 && v[i] < v[i - 1]) || (i > 2 && v[i] < v[i - 3]);
+			s.setValueState(wrong ? "Error" : "None").setValueStateText(wrong ? this.text("itm.matrixOrder") : "");
+			ok &&= !wrong;
+		});
+		return ok;
+	}
+	private showSettings(s: Settings) {
+		this.version = s.version;
+		this.matrix.forEach((select, i) => select.setSelectedKey(String(s.priorityMatrix[i])));
+		this.checkMatrix();
+		this.patch(this.json("m"), { autoClose: s.autoCloseDays !== null, closeDays: s.autoCloseDays ?? 7, expiryDays: s.expiryDays.join(", "), expiryState: "None" });
+	}
+	async onSaveSettings() {
+		const m = this.json("m").getData() as { autoClose: boolean; closeDays: number; expiryDays: string };
+		const days = [...new Set(m.expiryDays.split(/[,; ]+/).filter(Boolean).map(Number))], valid = days.length > 0 && days.length <= 10 && days.every((d) => Number.isInteger(d) && d >= 0 && d <= 365);
+		this.json("m").setProperty("/expiryState", valid ? "None" : "Error");
+		if (!valid || !this.checkMatrix()) return;
+		if (await this.run(async () => this.showSettings(await request<Settings>("PUT", `${I}/settings`, { priorityMatrix: this.matrix.map((s) => Number(s.getSelectedKey())), autoCloseDays: m.autoClose ? m.closeDays : null, expiryDays: days }, etag(this.version))))) this.toast();
+	}
+
+	// ── Vorlagen ──
+	private templates(setup: (tab: string, config: Omit<SetupConfig, "write">) => void) {
+		setup("templates", {
+			id: "replyTable", set: "ReplyTemplates", query: "$expand=Category($select=Name)&$orderby=Name", title: "itm.replyTemplates", add: "itm.replyTemplate.add", remove: true,
+			columns: [{ label: "name", width: "16rem", text: (r) => r.Name as string, sub: (r) => this.name(r.Category) || this.text("itm.allCategories") }, { label: "itm.templateText", text: (r) => (r.Body as string).slice(0, 200) }], empty: { Name: "", Body: "", CategoryID: "" },
+			fields: async (row) => [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "CategoryID", label: "itm.onlyCategory", type: "select", options: await choices("TicketCategories", true, row.CategoryID) }, { name: "Body", label: "itm.templateText", type: "area", required: true, maxLength: 10_000, hint: "itm.placeholders" }],
+			body: (d) => ({ Name: d.Name, Body: d.Body, CategoryID: orNull(d.CategoryID) })
+		});
+		setup("templates", {
+			id: "stepTable", set: "StepTemplates", title: "itm.stepTemplates", add: "itm.stepTemplate.add", remove: true, columns: [{ label: "name", width: "16rem", text: (r) => r.Name as string }, { label: "itm.steps", text: (r) => r.Items as string }], empty: { Name: "", Items: "" },
+			fields: () => [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Items", label: "itm.stepsPerLine", type: "area", required: true, maxLength: 5000 }], body: (d) => ({ Name: d.Name, Items: d.Items })
+		});
+		if (this.may("ci.internal")) setup("templates", {
+			id: "ciTemplateTable", set: "CiTemplates", title: "itm.ciTemplates", add: "itm.ciTemplate.add", remove: true,
+			columns: [{ label: "name", text: (r) => r.Name as string }, { label: "assetType", width: "10rem", text: (r) => this.text(`ciType.${r.Type as string}`) }, { label: "assetModel", text: (r) => [r.Manufacturer, r.Model].filter(Boolean).join(" ") }, { label: "itm.warrantyMonths", width: "9rem", low: true, text: (r) => String((r.WarrantyMonths as number | null) ?? "–") }],
+			empty: { Name: "", Type: "workstation", Manufacturer: "", Model: "", Criticality: "2", WarrantyMonths: "", Notes: "" },
+			fields: () => [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Type", label: "assetType", type: "select", options: enumOptions(this, "ciType.", CI_TYPES) }, { name: "Manufacturer", label: "manufacturer", maxLength: 100 }, { name: "Model", label: "assetModel", maxLength: 100 },
+				{ name: "Criticality", label: "criticality", type: "select", options: enumOptions(this, "criticality.", [1, 2, 3]) }, { name: "WarrantyMonths", label: "itm.warrantyMonths", type: "number" }, { name: "Notes", label: "assetNotes", type: "area", maxLength: 5000 }],
+			body: (d) => ({ Name: d.Name, Type: d.Type, Manufacturer: d.Manufacturer, Model: d.Model, Criticality: Number(d.Criticality), WarrantyMonths: d.WarrantyMonths ? Number(d.WarrantyMonths) : null, Notes: d.Notes })
+		});
+	}
+
+	// ── Ereigniseingang ──
+	private events(setup: (tab: string, config: Omit<SetupConfig, "write">) => void) {
+		const url = (id: string) => `${window.location.origin}/api/v1/events/${id}`;
+		setup("events", {
+			id: "sourceTable", set: "EventSources", query: "$expand=Partner($select=Name),Queue($select=Name)&$orderby=Name", title: "itm.alert.sources", add: "itm.source.add",
+			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => url(r.ID) }, { label: "customer", width: "12rem", text: (r) => this.name(r.Partner) || this.text("itm.source.byDevice") }, { label: "itm.source.ticketFrom", width: "9rem", text: (r) => this.text(`itm.severity.${r.TicketSeverity as number}`) }],
+			empty: { Name: "", PartnerID: "", QueueID: "", TicketSeverity: "3", AutoResolve: true, renew: false },
+			fields: async (row) => [
+				{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "PartnerID", label: "itm.source.partner", type: "select", options: [{ key: "", text: this.text("itm.source.byDevice") }, ...await this.partnerChoices([row.PartnerID as string])] }, { name: "QueueID", label: "itm.queue", type: "select", options: await choices("TicketQueues", true, row.QueueID) },
+				{ name: "TicketSeverity", label: "itm.source.ticketFrom", type: "select", options: enumOptions(this, "itm.severity.", [1, 2, 3, 4]) }, { name: "AutoResolve", label: "itm.source.recovery", type: "check", hint: "itm.source.autoResolve" }, ...(row.ID ? [{ name: "renew", label: "itm.source.key", type: "check" as const, hint: "itm.source.renew" }] : [])
+			],
+			body: () => ({}),
+			save: async (d, row) => {
+				let issued: { id: string; key: string } | undefined;
+				if (!row) issued = await request("POST", `${I}/event-sources`, { name: d.Name, partnerId: orNull(d.PartnerID), queueId: orNull(d.QueueID), ticketSeverity: Number(d.TicketSeverity), autoResolve: d.AutoResolve });
+				else {
+					const saved = await request<{ "@odata.etag": string }>("PATCH", `${O}/EventSources(${row.ID})`, { Name: d.Name, PartnerID: orNull(d.PartnerID), QueueID: orNull(d.QueueID), TicketSeverity: Number(d.TicketSeverity), AutoResolve: d.AutoResolve, Active: d.Active }, { "If-Match": row["@odata.etag"] });
+					if (d.renew) issued = await request("POST", `${I}/event-sources/${row.ID}/key`, undefined, { "If-Match": saved["@odata.etag"] });
+				}
+				if (issued) setTimeout(() => this.showKey(url(issued!.id), issued!.key), 300);
+			}
+		});
+		const title = new Title({ text: this.text("itm.deliveries"), level: "H2" });
+		this.deliveries = new Table(this.createId("deliveries"), {
+			autoPopinMode: true, growing: true, growingThreshold: 20, noDataText: this.text("itm.nothingYet"), ariaLabelledBy: [title], headerToolbar: new Toolbar({ content: [title] }),
+			columns: [new Column({ width: "11rem", header: new Text({ text: this.text("itm.receivedAt") }) }), new Column({ header: new Text({ text: this.text("itm.alert.source") }) }), new Column({ width: "10rem", header: new Text({ text: this.text("import.result") }) }), new Column({ header: new Text({ text: this.text("import.notes") }) })]
+		});
+		(this.byId("events-box") as VBox).addItem(this.deliveries);
+	}
+	private async loadDeliveries() {
+		if (!this.deliveries) return;
+		const { value } = await request<{ value: { CreatedAt: string; Result: string; Reason: string; Source: { Name: string }; Alert: { Title: string } | null }[] }>("GET", `${O}/EventDeliveries?$expand=Source($select=Name),Alert($select=Title)&$orderby=CreatedAt desc&$top=100`);
+		this.deliveries.destroyItems();
+		const reason = (r: string) => (r ? this.itm.text.call(this, "itm.reason.", r) : "").replace(/^itm\.reason\./, "");
+		for (const d of value) this.deliveries.addItem(new ColumnListItem({ cells: [new Text({ text: this.formatter.dateTime(d.CreatedAt) }), plain(d.Source.Name), new ObjectStatus({ text: this.text(`itm.delivery.${d.Result}`), state: this.itm.state(d.Result) }), plain([d.Alert?.Title, reason(d.Reason)].filter(Boolean).join(" · ") || "–")] }));
+	}
+	private showKey(url: string, key: string) {
+		const field = (label: string, value: string) => { const input = new Input({ editable: false, width: "100%" }).setValue(value); return [new Label({ text: this.text(label), labelFor: input }), input]; };
+		this.show(this.text("itm.source.key"), [
+			new MessageStrip({ type: "Warning", showIcon: true, text: this.text("itm.source.keyOnce") }), ...field("itm.source.url", url), ...field("itm.source.key", key),
+			new Button({ text: this.text("itm.source.copy"), icon: "sap-icon://copy", press: () => { navigator.clipboard.writeText(key).then(() => this.toast("itm.source.copied"), () => MessageBox.information(this.text("itm.source.copyFailed"))); } }),
+			plain(this.text("itm.source.howTo"), "nxMuted")
+		]);
+	}
+}

@@ -1,0 +1,21 @@
+<mvc:View controllerName="nexora.web.controller.ItsmExpiring" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>itm.licenses}" press=".onNavBack"/></Breadcrumbs></f:breadcrumbs><f:heading><Title text="{i18n>itm.expiring}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+			<VBox><Label text="{i18n>search}" labelFor="search"/><SearchField id="search" value="{e>/q}" liveChange=".onFilter" width="14rem"/></VBox>
+			<VBox><Label text="{i18n>itm.horizon}" labelFor="days"/><Select id="days" selectedKey="{e>/days}" change=".onDays"><core:Item key="0" text="{i18n>itm.onlyExpired}"/><core:Item key="30" text="{i18n>itm.in30}"/><core:Item key="90" text="{i18n>itm.in90}"/><core:Item key="365" text="{i18n>itm.in365}"/></Select></VBox>
+			<VBox><Label text="{i18n>itm.kindOf}" labelFor="type"/><Select id="type" selectedKey="{e>/type}" change=".onFilter" items="{path: 'e>/types', templateShareable: false}"><core:Item key="{e>key}" text="{e>text}"/></Select></VBox>
+		</FlexBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<Table id="table" autoPopinMode="true" growing="true" growingThreshold="50" noDataText="{i18n>itm.noExpiring}" ariaLabelledBy="tableTitle" busy="{e>/busy}" items="{path: 'e>/rows', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="tableTitle" text="{i18n>itm.expiring} ({e>/rows/length})" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>itm.kindOf}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="High" width="8.5rem"><Text text="{i18n>expiresOn}"/></Column><Column importance="High" width="13rem"><Text text="{i18n>itm.remaining}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpen"><ObjectIdentifier title="{e>name}" text="{e>number}"/><Text text="{e>typeText}"/><Text text="{e>partnerName}"/><Text text="{path: 'e>expiresOn', formatter: '.formatter.day'}"/>
+						<ObjectStatus text="{= ${e>renews} ? ${i18n>itm.renewsItself} : ${e>daysText} }" state="{= ${e>renews} ? 'None' : ${e>daysState} }"/></ColumnListItem></items>
+				</Table>
+				<Text class="nxMuted" text="{i18n>itm.expiringHint}"/>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

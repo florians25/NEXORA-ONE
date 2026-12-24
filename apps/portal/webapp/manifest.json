@@ -164,6 +164,46 @@
           "name": "notifications",
           "pattern": "notifications:?query:",
           "target": "notifications"
+        },
+        {
+          "name": "quotes",
+          "pattern": "quotes",
+          "target": "quotes"
+        },
+        {
+          "name": "quote",
+          "pattern": "quotes/{id}",
+          "target": "quote"
+        },
+        {
+          "name": "status",
+          "pattern": "status",
+          "target": "status"
+        },
+        {
+          "name": "deliveries",
+          "pattern": "deliveries",
+          "target": "deliveries"
+        },
+        {
+          "name": "invoices",
+          "pattern": "invoices:?query:",
+          "target": "invoices"
+        },
+        {
+          "name": "invoice",
+          "pattern": "invoices/{id}",
+          "target": "invoice"
+        },
+        {
+          "name": "contracts",
+          "pattern": "contracts",
+          "target": "contracts"
+        },
+        {
+          "name": "contract",
+          "pattern": "contracts/{id}",
+          "target": "contract"
         }
       ],
       "targets": {
@@ -287,6 +327,54 @@
         "notifications": {
           "id": "notifications",
           "name": "Notifications",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "quotes": {
+          "id": "quotes",
+          "name": "Quotes",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "quote": {
+          "id": "quote",
+          "name": "Quote",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "status": {
+          "id": "status",
+          "name": "Status",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "deliveries": {
+          "id": "deliveries",
+          "name": "Deliveries",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "invoices": {
+          "id": "invoices",
+          "name": "Invoices",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "invoice": {
+          "id": "invoice",
+          "name": "Invoice",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "contracts": {
+          "id": "contracts",
+          "name": "Contracts",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "contract": {
+          "id": "contract",
+          "name": "Contract",
           "parent": "main",
           "controlId": "pages"
         },

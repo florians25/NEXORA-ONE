@@ -54,6 +54,13 @@ const PARENT: Record<string, string> = {
 	projectTasks: "projects",
 	projectWorkload: "projects",
 	projectSettings: "projects",
+	problem: "problems",
+	change: "changes",
+	changePlanning: "changes",
+	major: "majors",
+	ratings: "quality",
+	license: "licenses",
+	expiring: "licenses",
 	profile: ""
 };
 

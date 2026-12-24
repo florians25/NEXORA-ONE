@@ -25,7 +25,7 @@
 :root { --nx-1: #257de0; --nx-2: #00b894; --nx-p1: #0e3d7e; --nx-p2: #1b64be; --nx-p3: #338ced; --nx-p4: #84b9f3; --nx-good: #0aac23; --nx-bad: #c93535; --nx-wait: #fbb315; --nx-ink: #0b1220; --nx-ink-p1: #fff; --nx-ink-p2: #fff; --nx-ink-p4: #0b1220; --nx-ink-bad: #fff; }
 html.sapUiTheme-sap_fiori_3_dark { --sapLinkColor: #5eb1f5; }
 /* Quartz unterschreitet unter dem Zeiger den Mindestkontrast grauer Texte (4,44:1) */
-html.sapUiTheme-sap_fiori_3 .sapMLIBHoverable:not(.sapMLIBSelected):hover { background: #f5f5f5; }
+html.sapUiTheme-sap_fiori_3 { --sapList_Hover_Background: #f5f5f5; }
 .sapUiTheme-sap_fiori_3_dark { --nx-1: #338ced; --nx-2: #00a888; --nx-p1: #cce3fd; --nx-p2: #84b9f3; --nx-p3: #338ced; --nx-p4: #1757ac; --nx-bad: #ef6262; --nx-ink-p1: #0b1220; --nx-ink-p2: #0b1220; --nx-ink-p4: #fff; --nx-ink-bad: #0b1220; }
 .nxFill1 { background: var(--nx-1); fill: var(--nx-1); color: var(--nx-ink); }
 .nxFill2 { background: var(--nx-2); fill: var(--nx-2); color: var(--nx-ink); }
@@ -186,6 +186,16 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .nxPlan .sapMPlanCal:is(.sapMSize0, .sapMSize1) .sapMPlanCalHead { display: none; }
 .nxPlan .sapMPlanCal:is(.sapMSize0, .sapMSize1) .sapUiCalTimesRow { width: 100%; }
 
+/* ── ITSM-Ausbau ── */
+.itmMatrix { border-collapse: separate; border-spacing: 3px; color: var(--sapTextColor); font-size: var(--sapFontSmallSize); }
+.itmMatrix th { font-weight: normal; text-align: start; padding: 0.25rem 0.5rem; }
+.itmMatrix td { width: 5.5rem; height: 2.5rem; text-align: center; border-radius: 4px; border: 2px solid transparent; }
+.itmMatrix td.itmHere { border-color: var(--sapTextColor); font-weight: 700; }
+.itmMatrixBox { max-width: 100%; overflow-x: auto; }
+.itmOverall { gap: 0.75rem; }
+.itmPriority { max-width: 52rem; overflow-x: auto; }
+.itmStepInfo { padding-inline-start: 2.75rem; }
+@media (forced-colors: active) { .itmMatrix td { border-color: GrayText; } .itmMatrix td.itmHere { border: 3px solid Highlight; } }
 /* Vertrieb */
 .salKpis .nxKpiValue { font-size: 1.375rem; white-space: nowrap; }
 .salHeader { gap: 0.75rem; }

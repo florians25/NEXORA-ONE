@@ -24,6 +24,7 @@ export default class Home extends PortalController {
 	}
 	onTicket(event: ListItemBase$PressEvent) { this.router().navTo("ticket", { id: this.row(event).id }); }
 	onVisit(event: ListItemBase$PressEvent) { this.router().navTo("visit", { id: this.row(event).id }); }
+	onInvoice(event: ListItemBase$PressEvent) { this.router().navTo("invoice", { id: (this.row(event) as unknown as { invoiceId: string }).invoiceId }); }
 	onReport() { this.router().navTo("ticketNew"); }
 	onOrder() { this.router().navTo("catalog"); }
 	onHelp() { this.router().navTo("knowledge"); }

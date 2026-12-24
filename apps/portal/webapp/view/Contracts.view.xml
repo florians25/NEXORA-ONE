@@ -1,0 +1,19 @@
+<mvc:View controllerName="nexora.portal.controller.Contracts" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core">
+	<Page showHeader="false" backgroundDesign="Transparent">
+		<VBox renderType="Bare" class="porPage">
+			<core:Fragment fragmentName="nexora.portal.fragment.States" type="XML"/>
+			<VBox renderType="Bare" class="porStack" visible="{= ${m>/state} === 'ready' }">
+				<Title text="{i18n>por.title.contracts}" level="H1" titleStyle="H2"/>
+				<core:Fragment fragmentName="nexora.portal.fragment.Empty" type="XML"/>
+				<VBox renderType="Bare" class="porCard" visible="{= !${m>/empty} }">
+					<List id="contracts" items="{path: 'm>/value', templateShareable: false}" ariaLabelledBy="listLabel" showSeparators="Inner"><CustomListItem type="Navigation" press=".onOpen"><VBox renderType="Bare" class="porRowText">
+						<Text text="{m>title}" class="porStrong"/>
+						<HBox renderType="Bare" wrap="Wrap" class="porMeta"><ObjectStatus text="{path: 'm>status', formatter: '.erp.contractStatus'}" state="{path: 'm>status', formatter: '.erp.contractState'}" inverted="true"/><Text text="{path: 'm>kind', formatter: '.erp.contractKind'}" class="porMuted"/><Text text="{m>number}" class="porMuted"/><Text text="{m>term}" class="porMuted"/></HBox>
+						<HBox renderType="Bare" wrap="Wrap" class="porFactsRow porFactsTop" items="{path: 'm>accounts', templateShareable: false}"><VBox renderType="Bare"><Text text="{m>name}" class="porMuted"/><Text text="{parts: ['m>free', 'm>unit'], formatter: '.erp.amount'} {i18n>por.available}"/></VBox></HBox>
+					</VBox></CustomListItem></List>
+					<core:InvisibleText id="listLabel" text="{i18n>por.title.contracts}"/>
+				</VBox>
+			</VBox>
+		</VBox>
+	</Page>
+</mvc:View>

@@ -18,6 +18,7 @@ import { Stores } from "./modules/communication/storage.ts";
 import { financePlugin } from "./modules/finance/index.ts";
 import { documentFlowPlugin } from "./modules/document-flow.ts";
 import { importPlugin } from "./modules/import.ts";
+import { itsmPlugin } from "./modules/itsm/index.ts";
 import { knowledgePlugin } from "./modules/knowledge.ts";
 import { model } from "./modules/model.ts";
 import { ordersPlugin } from "./modules/orders.ts";
@@ -108,6 +109,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(timePlugin, { db });
   await app.register(contractsPlugin, { db });
   await app.register(reportsPlugin, { db });
+  await app.register(itsmPlugin, { db, model });
   await app.register(financePlugin, { db, config, stores: new Stores(storageOf(config)) });
   await app.register(supplyPlugin, { db, config });
   await app.register(documentFlowPlugin, { db });

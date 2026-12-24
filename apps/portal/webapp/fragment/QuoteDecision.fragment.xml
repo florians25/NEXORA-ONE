@@ -1,0 +1,16 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="decisionDialog" title="{decide>/title}" contentWidth="32rem" class="sapUiContentPadding">
+		<content><VBox renderType="Bare" class="porStack">
+			<Text text="{decide>/text}"/>
+			<VBox renderType="Bare" class="porHint porStack" visible="{= ${decide>/decision} === 'accept' }">
+				<HBox renderType="Bare" class="porSum porSumTotal"><Text text="{i18n>por.gross}"/><Text id="decisionGross" text="{path: 'decide>/gross', formatter: '.erp.money'}" class="porAmount"/></HBox>
+				<Text text="{decide>/chosen}" visible="{= !!${decide>/chosen} }"/>
+			</VBox>
+			<VBox renderType="Bare" class="porField"><Label text="{i18n>por.name}" labelFor="decisionName" required="true"/><Input id="decisionName" value="{decide>/name}" maxLength="200" app:field="name"/></VBox>
+			<VBox renderType="Bare" class="porField"><Label text="{decide>/noteLabel}" labelFor="decisionNote" wrapping="true"/><TextArea id="decisionNote" value="{decide>/note}" rows="3" width="100%" maxLength="2000" app:field="note"/></VBox>
+			<VBox renderType="Bare"><Text text="{i18n>por.checksum}" class="porMuted"/><Text id="checksum" text="{decide>/sha256}" class="porCode"/></VBox>
+		</VBox></content>
+		<beginButton><Button id="sendDecision" text="{decide>/title}" type="Emphasized" press=".onSendDecision"/></beginButton>
+		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

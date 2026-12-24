@@ -38,7 +38,6 @@ export default class Visit extends PortalController {
 		}, (o) => `${o.Number}: ${o.Title}`);
 	}
 	private row<T>(event: Button$PressEvent) { return event.getSource().getBindingContext("m")!.getObject() as T; }
-	private open(url: string) { window.open(url, "_blank", "noopener"); }
 
 	// ── Termin ──
 	private answer(appointment: Appointment, body: object, dialog?: Dialog) {

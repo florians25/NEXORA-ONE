@@ -32,6 +32,10 @@ export default {
 	event(this: Owner, key: string | null) { return lookup(this, "comm.event.", key); },
 	waitingIcon: (kind: string | null) => `sap-icon://${WAITING[kind ?? ""]?.icon ?? "bell"}`,
 	waiting(this: Owner, kind: string | null) { return lookup(this, "por.waiting.", kind); },
+	/** Zweite Zeile: Termin, Frist oder nur die Nummer */
+	waitingMeta(this: Owner, number: string | null, startsAt: string | null, until: string | null) {
+		return startsAt ? dateTime(startsAt) : until ? `${number} · ${bundle(this).getText("por.validUntil", [day(until)])!}` : number ?? "";
+	},
 	visitStatus(this: Owner, status: string | null) { return lookup(this, "por.visitStatus.", status); },
 	projectStatus(this: Owner, status: string | null) { return lookup(this, "por.prj.status.", status); },
 	projectState: (status: string | null) => (status === "completed" ? ValueState.Success : status === "on_hold" ? ValueState.Warning : ValueState.Information),
@@ -50,7 +54,7 @@ export default {
 	notice(this: Owner, event: string | null, data: Record<string, string> | null, createdAt: string | null) {
 		if (!event || !data) return "";
 		const key = event === "ticket_created" ? "comm.notice.ticket_created_own" : `comm.notice.${event}`;
-		return [bundle(this).getText(key, [data.actor ?? "", data.status ? lookup(this, "por.status.", data.status) : data.file ?? ""])!, createdAt && relative(createdAt)].filter(Boolean).join(" · ");
+		return [bundle(this).getText(key, [data.actor ?? "", data.status ? lookup(this, "por.status.", data.status) : event === "itsm_status" ? lookup(this, "por.status.service.", data.state) : data.file ?? ""])!, createdAt && relative(createdAt)].filter(Boolean).join(" · ");
 	},
 	noticeTitle: (data: Record<string, string> | null) => [data?.number, data?.title].filter(Boolean).join(" · ")
 };

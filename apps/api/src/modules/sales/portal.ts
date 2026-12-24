@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
-import { countsInTotal, salesTotals } from "@nexora/domain";
+import { countsInTotal, salesTotals, type SalesTotals } from "@nexora/domain";
 import { elevated, type Client, type Database, type Principal } from "../../db.ts";
-import { AppError } from "../../errors.ts";
+import { AppError, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { enqueue } from "../communication/jobs.ts";
 import { idOf, idParams, uuid } from "../rest.ts";
@@ -16,12 +16,18 @@ const summary = {
   net: amount, tax: amount, gross: amount, currency: str, decidable: { type: "boolean", description: "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)" },
 } as const;
 const listSchema = { type: "object", properties: { value: { type: "array", items: { type: "object", properties: summary } } } } as const;
+const totalsShape = {
+  subtotal: amount, discount: amount, net: amount, tax: amount, gross: amount, optionalNet: { ...amount, description: "Summe nicht gewählter optionaler Positionen" },
+  taxes: { type: "array", items: { type: "object", properties: { rate: str, net: amount, tax: amount } } },
+} as const;
+const selection = { type: "array", maxItems: 200, uniqueItems: true, items: uuid } as const;
+/** Ohne Kosten und Marge, die salesTotals mitrechnet */
+const openTotals = (t: SalesTotals) => ({ subtotal: t.subtotal, discount: t.discount, net: t.net, tax: t.tax, gross: t.gross, optionalNet: t.optional, taxes: t.taxes.map(({ rate, net, tax }) => ({ rate, net, tax })) });
 const detailSchema = {
   type: "object", properties: {
     ...summary, intro: str, closing: str, customerReference: str, deliveryDate: nullableText, contact: str,
     sha256: { type: "string", description: "Prüfsumme des PDF; für die Entscheidung unverändert zurücksenden" },
-    subtotal: amount, discountPercent: amount, discount: amount, optionalNet: { ...amount, description: "Summe nicht gewählter optionaler Positionen" },
-    taxes: { type: "array", items: { type: "object", properties: { rate: str, net: amount, tax: amount } } },
+    ...totalsShape, discountPercent: amount,
     items: {
       type: "array", items: {
         type: "object", properties: {
@@ -84,13 +90,30 @@ export function portalQuoteRoutes(app: FastifyInstance, { db }: { db: Database }
       const contact = d.contact_id ? (await c.query("SELECT trim(first_name || ' ' || last_name) AS name FROM contact WHERE id = $1", [d.contact_id])).rows[0].name : "";
       return {
         ...open, intro: d.intro, closing: d.closing, customerReference: d.customer_reference, deliveryDate: d.delivery_date, contact, sha256: file.sha256,
-        subtotal: totals.subtotal, discountPercent: d.discount_percent, discount: totals.discount, optionalNet: totals.optional, taxes: totals.taxes.map(({ rate, net, tax }) => ({ rate, net, tax })),
+        ...openTotals(totals), discountPercent: d.discount_percent,
         items: items.map((i) => ({
           id: i.id, kind: i.kind, bundle: i.bundle_name, name: i.name, description: i.description, quantity: i.quantity, unit: i.unit, unitPrice: i.unit_price, discountPercent: i.discount_percent, net: i.net_amount, optional: i.optional,
           selected: i.optional && countsInTotal(toLine(i)),
         })),
         decision: (await c.query(`SELECT decision, name, note, created_at AS at FROM quote_decision WHERE document_id = $1`, [d.id])).rows[0] ?? null,
       };
+    }));
+  });
+
+  app.post("/api/v1/portal/quotes/:id/totals", {
+    config: { permission: "sales.read" },
+    schema: {
+      tags: ["portal"], summary: "Summen des eigenen Angebots mit den gewählten optionalen Positionen; ändert nichts",
+      description: "Rechnet mit derselben Regel wie die Annahme, damit die Anzeige vor der Entscheidung auf den Cent stimmt.", params: idParams,
+      body: { type: "object", additionalProperties: false, required: ["selectedItemIds"], properties: { selectedItemIds: selection } },
+      response: { 200: { type: "object", properties: totalsShape } },
+    },
+  }, async (req) => {
+    const p = requirePrincipal(req), partnerId = requireCustomer(p), selected = (req.body as { selectedItemIds: string[] }).selectedItemIds;
+    return db.asPrincipal(p, (c) => elevated(c, p, async () => {
+      const d = await ownQuote(c, partnerId, idOf(req)), items = await loadItems(c, d.id);
+      if (selected.some((id) => !items.some((i) => i.id === id && i.optional && i.kind === "item"))) throw validationError([{ field: "selectedItemIds", code: "INVALID_VALUE" }]);
+      return openTotals(salesTotals(items.map((i) => ({ ...toLine(i), selected: selected.includes(i.id) })), d.discount_percent, d.delivery_date ?? d.document_date));
     }));
   });
 
@@ -114,7 +137,7 @@ export function portalQuoteRoutes(app: FastifyInstance, { db }: { db: Database }
       body: {
         type: "object", additionalProperties: false, required: ["decision", "name", "sha256"],
         properties: {
-          decision: { type: "string", enum: ["accept", "reject"] }, name: { type: "string", maxLength: 200 }, note: { type: "string", maxLength: 2000 }, selectedItemIds: { type: "array", maxItems: 200, uniqueItems: true, items: uuid },
+          decision: { type: "string", enum: ["accept", "reject"] }, name: { type: "string", maxLength: 200 }, note: { type: "string", maxLength: 2000 }, selectedItemIds: selection,
           sha256: { type: "string", pattern: "^[0-9a-f]{64}$" },
         },
       },
