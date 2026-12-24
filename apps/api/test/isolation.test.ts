@@ -126,6 +126,23 @@ test("ITSM: Vorgänge, Vorlagen und Protokolle bleiben im Mandanten und für Kun
   });
 });
 
+test("Dokumente und Datenschutz: fremde Mandanten und Kunden erreichen nichts, auch nicht über die Datenbank", async () => {
+  const own = (await sys.owner.query("SELECT id, tenant_id FROM business_partner WHERE name = 'Bäckerei Lindental GmbH'")).rows[0];
+  const doc = (await nord.call("POST", "/api/v1/documents", { title: "Netzplan", classKey: "technical", partnerId: own.id })).body.id as string;
+  expect((await sued.get(`/api/v1/documents/${doc}`)).status).toBe(404);
+  expect((await sued.call("POST", "/api/v1/documents", { title: "x", classKey: "general", partnerId: own.id })).status).toBe(409);
+  const tables = (await sys.owner.query("SELECT relname AS name FROM pg_class WHERE relkind = 'r' AND relname LIKE 'doc\\_%' ORDER BY 1")).rows.map((r) => r.name as string);
+  expect(tables.length).toBe(22);
+  const other = (await sys.owner.query("SELECT id FROM tenant WHERE id <> $1", [own.tenant_id])).rows[0].id as string;
+  await sys.db.asPrincipal({ tenantId: own.tenant_id, userId: "", membershipId: "", partnerId: own.id, permissions: new Set<string>() }, async (c) => {
+    for (const table of tables) expect([table, (await c.query(`SELECT 1 FROM ${table}`)).rowCount]).toEqual([table, 0]);
+  });
+  await sys.db.asPrincipal({ tenantId: other, userId: "", membershipId: "", partnerId: null, permissions: new Set<string>() }, async (c) => {
+    for (const table of tables) expect([table, (await c.query(`SELECT 1 FROM ${table} WHERE tenant_id <> $1`, [other])).rowCount]).toEqual([table, 0]);
+  });
+  await expect(sys.db.asPrincipal({ tenantId: other, userId: "", membershipId: "", partnerId: null, permissions: new Set<string>() }, (c) => c.query("SELECT seal_audit($1)", [own.tenant_id]))).rejects.toMatchObject({ code: "42501" });
+});
+
 test("Jede Tabelle mit Mandantenbezug ist geschützt: RLS, Trennung, zusammengesetzte Fremdschlüssel, Audit", async () => {
   const tables = (await sys.owner.query(
     `SELECT c.relname AS name, c.relrowsecurity AS rls,

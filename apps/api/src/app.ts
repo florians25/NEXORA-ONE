@@ -16,6 +16,7 @@ import { cockpitPlugin } from "./modules/cockpit.ts";
 import { communicationPlugin, storageOf } from "./modules/communication/index.ts";
 import { Stores } from "./modules/communication/storage.ts";
 import { financePlugin } from "./modules/finance/index.ts";
+import { documentsPlugin } from "./modules/documents/index.ts";
 import { documentFlowPlugin } from "./modules/document-flow.ts";
 import { importPlugin } from "./modules/import.ts";
 import { itsmPlugin } from "./modules/itsm/index.ts";
@@ -117,6 +118,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(importPlugin, { db, model });
   await app.register(communicationPlugin, { db, config, model });
   await app.register(portalPlugin, { db, config });
+  await app.register(documentsPlugin, { db, stores: new Stores(storageOf(config)), storage: storageOf(config) });
 
   if (config.webDist) {
     await app.register(staticFiles, { root: config.webDist, serve: false, cacheControl: false });

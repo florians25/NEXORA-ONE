@@ -13,6 +13,7 @@ import { approve, fetchMail, type InboundContext } from "./inbound.ts";
 import { jobRoutes, Worker, type JobHandler } from "./jobs.ts";
 import { sendMail } from "./mail.ts";
 import { onTicketAssigned, onTicketCreated, onTicketFile, onTicketMessage, onTicketStatus, runEscalations } from "./notify.ts";
+import { documentJobs } from "../documents/jobs.ts";
 import { itsmJobs } from "../itsm/jobs.ts";
 import { assertVersion, notificationRoutes, settingsRoutes } from "./settings.ts";
 import { Stores } from "./storage.ts";
@@ -31,7 +32,7 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
     "sales.due": { tx: onSalesDue }, "sales.decision": { tx: onQuoteDecision },
     "contract.billing": billingJob, "contract.watch": { tx: watchContracts },
     "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile }, ...financeHandlers,
-    "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs,
+    "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...documentJobs,
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);
 }

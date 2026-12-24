@@ -262,6 +262,18 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   CONSUMER_TERM: ["Die Erstlaufzeit übersteigt zwei Jahre (§ 309 Nr. 9 BGB).", "The initial term exceeds two years (section 309 no. 9 BGB)."],
   CONSUMER_RENEWAL: ["Eine feste Verlängerung wird nicht angewandt; der Vertrag läuft unbefristet mit höchstens einem Monat Frist weiter (§ 309 Nr. 9 BGB).", "A fixed renewal is not applied; the contract continues indefinitely with at most one month's notice (section 309 no. 9 BGB)."],
   CONSUMER_NOTICE: ["Die Kündigungsfrist übersteigt einen Monat; angewandt wird ein Monat (§ 309 Nr. 9 BGB).", "The notice period exceeds one month; one month is applied (section 309 no. 9 BGB)."],
+  // Dokumente und Datenschutz
+  DOC_IMMUTABLE: ["Dieser Nachweis lässt sich nicht mehr ändern.", "This record can no longer be changed."],
+  DOC_RETENTION: ["Das Löschen ist gesperrt: Die Aufbewahrungsfrist läuft noch, oder es fehlt ein freigegebener Löschlauf.", "Deletion is locked: the retention period is still running or there is no approved deletion run."],
+  DOC_RULE_SOURCE: ["Eine kürzere Frist braucht eine Fundstelle und eine Begründung.", "A shorter period needs a source and a reason."],
+  DOC_HOLD: ["Das Löschen ist gesperrt: Für diese Unterlagen gilt eine Löschsperre.", "Deletion is locked: a hold applies to these records."],
+  DOC_SECOND_PERSON: ["Diese Freigabe muss eine zweite berechtigte Person erteilen. Gibt es keine, ist eine Begründung nötig.", "A second authorised person must give this approval. If there is none, a reason is required."],
+  DOC_LINK_INVALID: ["Dokument und Vorgang gehören nicht zum selben Kunden, oder der Kunde lässt sich nicht mehr ändern.", "The document and the object do not belong to the same customer, or the customer can no longer be changed."],
+  DOC_CASE_CLOSED: ["Der Vorgang ist abgeschlossen.", "The case is closed."],
+  DOC_IDENTITY: ["Bitte dokumentieren Sie zuerst die Prüfung der Identität und ordnen Sie die Person zu.", "Please document the identity check and assign the person first."],
+  DOC_NOTHING_DUE: ["Es gibt derzeit nichts zu löschen.", "There is nothing to delete at the moment."],
+  DOC_EXPORT_GONE: ["Der Export ist nicht mehr oder noch nicht abrufbar.", "The export is no longer or not yet available."],
+  DOC_INCIDENT_OPEN: ["Abschließen erst, wenn Risiko, Meldung und Benachrichtigung entschieden und ausgeführt sind.", "Close only after risk, report and notification have been decided and carried out."],
 };
 
 export class AppError extends Error {
@@ -341,6 +353,13 @@ export function toAppError(error: unknown): AppError {
     case "NX114": return new AppError(409, "DOCUMENT_FINAL");
     case "NX115": return new AppError(422, "SERIAL_REQUIRED");
     case "NX116": return new AppError(409, "PRODUCT_HAS_STOCK");
+    // Trigger aus 0020_documents.sql
+    case "NX201": return new AppError(409, "DOC_IMMUTABLE");
+    case "NX202": return new AppError(409, "DOC_RETENTION");
+    case "NX203": return new AppError(409, "DOC_HOLD");
+    case "NX204": return new AppError(403, "DOC_SECOND_PERSON");
+    case "NX205": return new AppError(409, "DOC_LINK_INVALID");
+    case "NX206": return new AppError(409, "DOC_CASE_CLOSED");
     case "40P01": return new AppError(409, "BUSY");
     case "42501": return new AppError(403, "FORBIDDEN");
   }
