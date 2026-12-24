@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen und Projekte umgesetzt · Werkstatt, Sicherheit, Abläufe, Dokumente und Controlling in Arbeit · noch kein Produktiveinsatz
+Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte und Sicherheit umgesetzt · Werkstatt, Abläufe, Dokumente und Controlling in Arbeit · noch kein Produktiveinsatz
 
 ## Fertig und geprüft
 
@@ -18,6 +18,7 @@ Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Verträge:** Kontingente, Abrechnungsläufe, Preisanpassung, Kündigung, Kostenaufteilung → [Modul](docs/module/vertraege.md)
 - **Finanzen:** Rechnungen, E-Rechnung (Erzeugung mit KoSIT geprüft), Zahlungen, Mahnungen, offene Posten, Exporte → [Modul](docs/module/finanzen.md)
 - **Projekte:** Aufgaben, Meilensteine, Auslastung, Budget, Zeiten, Abnahme im Portal → [Modul](docs/module/projekte.md)
+- **Sicherheit und Anmeldung:** Passkeys, Pflicht zum zweiten Faktor mit Übergangsfrist, erneute Bestätigung vor heiklen Aktionen, eigene Rollen, Sitzungen und Geräte, Firmenanmeldung (OpenID Connect), Anmeldedienst für die App, Funktionsschalter, Sicherheitsprotokoll → [Modul](docs/module/sicherheit.md)
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
 - **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
 
@@ -25,8 +26,8 @@ Stand: 24.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 547 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 106 von 107 in einem Durchlauf; der eine Fehlschlag (Zeiterfassung) ist behoben und danach einzeln bestätigt |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 573 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 116 von 116 in einem Durchlauf |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
 | `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | am 23.12. 47 Prüfungen bestanden, **seither nicht wiederholt** (Portal, ERP-Module): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, Umzug |
 
@@ -43,14 +44,15 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 - echtes Überwachungssystem am Meldungseingang
 - echtes Postfach (Microsoft 365, Google, Provider); getestet nur gegen lokale Testserver
 - öffentliches TLS-Zertifikat, realer Server, arm64, GitHub-Actions-Workflows, fertige Abbilder aus der Registry
+- Firmenanmeldung mit echtem Microsoft-Entra-Verzeichnis (getestet nur gegen einen lokalen Anbieter), Passkeys auf echten Geräten (getestet mit nachgebildetem Schlüssel)
 - S3-Speicher und ClamAV im Dauerbetrieb
-- Zwei-Faktor-Einrichtung, Passwortwechsel und Firmendaten **im Browser** (serverseitig getestet)
+- Passwortwechsel, Firmendaten und Klickweg der Firmenanmeldung **im Browser** (serverseitig getestet)
 - Safari, Firefox, Screenreader, Lastverhalten
 
 ## Offen
 
-- **In Arbeit:** Werkstatt mit RMA und Wartung, Sicherheit (Pflicht zum zweiten Faktor, Passkeys, OIDC, eigene Rollen), Abläufe mit eigenen Feldern und KI-Hilfe, Dokumente und Datenschutz, Controlling
-- **Danach:** iOS-App, Verknüpfungen zwischen den Modulen, Optimierung und Erweiterung
+- **In Arbeit:** Werkstatt mit RMA und Wartung, Abläufe mit eigenen Feldern und KI-Hilfe, Dokumente und Datenschutz, Controlling, iOS-App
+- **Danach:** Verknüpfungen zwischen den Modulen, Optimierung und Erweiterung
 - **Lücken je Modul:** im Abschnitt „Offen“ oder „Was fehlt“ der jeweiligen Moduldokumentation
 
 Reihenfolge: [Backlog](docs/10-backlog.md).
@@ -69,4 +71,4 @@ Reihenfolge: [Backlog](docs/10-backlog.md).
 
 1. Module aus „In Arbeit“ zusammenführen
 2. Docker-Installationstest mit allen Modulen
-3. iOS-App, danach Optimierung und Erweiterung
+3. Optimierung und Erweiterung
