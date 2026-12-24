@@ -23,6 +23,7 @@ export const AREAS: Area[] = [
 	{ key: "contracts", icon: "document-text", hash: "#/contracts", permission: "contract.read", routes: ["contracts", "contract"] },
 	{ key: "deliveries", icon: "shipping-status", hash: "#/deliveries", permission: "order.read", routes: ["deliveries"] },
 	{ key: "devices", icon: "it-host", hash: "#/devices", permission: "ci.read", routes: ["devices", "device"] },
+	{ key: "status", icon: "status-in-process", hash: "#/status", permission: "partner.read", routes: ["status"] },
 	{ key: "company", icon: "building", hash: "#/company", permission: "partner.read", routes: ["company"] },
 	{ key: "users", icon: "group", hash: "#/users", role: "customer_admin", routes: ["users"] }
 ];

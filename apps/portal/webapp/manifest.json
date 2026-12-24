@@ -166,6 +166,11 @@
           "target": "quote"
         },
         {
+          "name": "status",
+          "pattern": "status",
+          "target": "status"
+        },
+        {
           "name": "deliveries",
           "pattern": "deliveries",
           "target": "deliveries"
@@ -312,6 +317,12 @@
         "quote": {
           "id": "quote",
           "name": "Quote",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "status": {
+          "id": "status",
+          "name": "Status",
           "parent": "main",
           "controlId": "pages"
         },

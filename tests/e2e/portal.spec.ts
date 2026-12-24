@@ -511,7 +511,7 @@ for (const mode of ["dunkel", "Smartphone"] as const) test.describe(mode, () => 
       await expect(heading(page, "Termine und Nachweise")).toBeVisible();
       await expect(nav(page).getByRole("link", { name: "Geräte" })).toBeHidden();
     }
-    for (const path of ["", "tickets", "tickets/new", `tickets/${ticket}`, "catalog", "knowledge", "visits", `visits/${visit}`, "quotes", `quotes/${quote}`, "deliveries", "invoices", `invoices/${invoice}`, "contracts", `contracts/${contract}`, "devices", "company", "users", "notifications", "account"]) {
+    for (const path of ["", "tickets", "tickets/new", `tickets/${ticket}`, "catalog", "knowledge", "visits", `visits/${visit}`, "quotes", `quotes/${quote}`, "deliveries", "invoices", `invoices/${invoice}`, "contracts", `contracts/${contract}`, "devices", "status", "company", "users", "notifications", "account"]) {
       await page.goto(`/portal/#/${path}`);
       await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
