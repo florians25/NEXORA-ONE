@@ -41,6 +41,43 @@ async function collect(c: Client, p: Principal, orderId: string): Promise<Omit<R
   };
 }
 
+/** Schreibt den Nachweis als neue Version fest. */
+export async function createReport(c: Client, p: Principal, orderId: string, ifMatch: string | undefined) {
+  const order = await lockOrder(c, orderId);
+  assertVersion(ifMatch, order.version);
+  if (!["completed", "closed"].includes(order.status)) throw new AppError(409, "ORDER_NOT_COMPLETED");
+  const version = (await c.query("SELECT coalesce(max(report_version), 0)::int + 1 AS n FROM service_report WHERE order_id = $1", [order.id])).rows[0].n as number;
+  const createdBy = (await c.query("SELECT display_name FROM app_user WHERE id = $1", [p.userId])).rows[0].display_name as string;
+  const content = await collect(c, p, order.id);
+  const file = await renderReport({ ...content, version, createdAt: new Date(), createdBy });
+  const sha256 = createHash("sha256").update(file).digest("hex");
+  const { rows } = await c.query("INSERT INTO service_report (tenant_id, partner_id, order_id, number, report_version, file, size, sha256) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
+    [p.tenantId, order.partner_id, order.id, `${content.order.number}-LN${version}`, version, file, file.length, sha256]);
+  return { id: rows[0].id, version, sha256 };
+}
+
+export const confirmationBody = {
+  type: "object", additionalProperties: false, required: ["name", "sha256"],
+  properties: { name: { type: "string", maxLength: 200 }, sha256: { type: "string", pattern: "^[0-9a-f]{64}$" }, note: { type: "string", maxLength: 2000 }, signature: { type: "string", maxLength: 400_000, description: "optional: PNG, Base64" } },
+} as const;
+export interface Confirmation { name: string; sha256: string; note?: string; signature?: string }
+/** Bestätigt genau die angesehene Fassung; die Unterschrift ist freiwillig. */
+export async function confirmReport(c: Client, p: Principal, reportId: string, body: Confirmation) {
+  if (!p.permissions.has(p.partnerId ? "order.confirm" : "order.write")) throw new AppError(403, "FORBIDDEN");
+  if (!body.name.trim()) throw validationError([{ field: "name", code: "REQUIRED" }]);
+  const signature = body.signature ? Buffer.from(body.signature, "base64") : null;
+  if (signature && !signature.subarray(0, 8).equals(PNG)) throw validationError([{ field: "signature", code: "INVALID_VALUE" }]);
+  const report = (await c.query("SELECT id, partner_id, order_id, report_version, sha256 FROM service_report WHERE id = $1", [reportId])).rows[0];
+  if (!report) throw new AppError(404, "NOT_FOUND");
+  await elevated(c, p, async () => {
+    await lockOrder(c, report.order_id);
+    const latest = (await c.query("SELECT max(report_version)::int AS n FROM service_report WHERE order_id = $1", [report.order_id])).rows[0].n;
+    if (report.sha256 !== body.sha256 || latest !== report.report_version) throw new AppError(409, "REPORT_OUTDATED");
+    await c.query("INSERT INTO service_report_confirmation (tenant_id, partner_id, report_id, sha256, name, channel, note, signature) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
+      [p.tenantId, report.partner_id, report.id, report.sha256, body.name.trim(), p.partnerId ? "portal" : "on_site", body.note?.trim() ?? "", signature]);
+  });
+}
+
 export async function reportsPlugin(app: FastifyInstance, { db }: { db: Database }) {
   const pdf = (reply: import("fastify").FastifyReply, name: string, file: Buffer) =>
     reply.header("content-type", "application/pdf").header("content-disposition", `inline; filename="${name}.pdf"`).header("x-content-type-options", "nosniff").send(file);
@@ -58,19 +95,7 @@ export async function reportsPlugin(app: FastifyInstance, { db }: { db: Database
     schema: { tags: ["reports"], summary: "Leistungsnachweis festschreiben; verlangt If-Match und einen fertiggestellten Auftrag. Jeder weitere Aufruf erzeugt eine neue Version.", params: idParams },
   }, async (req, reply) => {
     const p = requirePrincipal(req);
-    const created = await db.asPrincipal(p, async (c) => {
-      const order = await lockOrder(c, idOf(req));
-      assertVersion(req.headers["if-match"], order.version);
-      if (!["completed", "closed"].includes(order.status)) throw new AppError(409, "ORDER_NOT_COMPLETED");
-      const version = (await c.query("SELECT coalesce(max(report_version), 0)::int + 1 AS n FROM service_report WHERE order_id = $1", [order.id])).rows[0].n as number;
-      const createdBy = (await c.query("SELECT display_name FROM app_user WHERE id = $1", [p.userId])).rows[0].display_name as string;
-      const content = await collect(c, p, order.id);
-      const file = await renderReport({ ...content, version, createdAt: new Date(), createdBy });
-      const sha256 = createHash("sha256").update(file).digest("hex");
-      const { rows } = await c.query("INSERT INTO service_report (tenant_id, partner_id, order_id, number, report_version, file, size, sha256) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
-        [p.tenantId, order.partner_id, order.id, `${content.order.number}-LN${version}`, version, file, file.length, sha256]);
-      return { id: rows[0].id, version, sha256 };
-    });
+    const created = await db.asPrincipal(p, (c) => createReport(c, p, idOf(req), req.headers["if-match"]));
     return reply.code(201).send(created);
   });
 
@@ -95,29 +120,11 @@ export async function reportsPlugin(app: FastifyInstance, { db }: { db: Database
     schema: {
       tags: ["reports"], summary: "Leistungsnachweis bestätigen",
       description: "Hält Name, Zeitpunkt und Belegversion fest. sha256 bindet die Bestätigung an genau das angesehene Dokument und ersetzt If-Match. Das ist keine qualifizierte elektronische Signatur.", params: idParams,
-      body: {
-        type: "object", additionalProperties: false, required: ["name", "sha256"],
-        properties: { name: { type: "string", maxLength: 200 }, sha256: { type: "string", pattern: "^[0-9a-f]{64}$" }, note: { type: "string", maxLength: 2000 }, signature: { type: "string", maxLength: 400_000, description: "optional: PNG, Base64" } },
-      },
+      body: confirmationBody,
     },
   }, async (req, reply) => {
     const p = requirePrincipal(req);
-    if (!p.permissions.has(p.partnerId ? "order.confirm" : "order.write")) throw new AppError(403, "FORBIDDEN");
-    const body = req.body as { name: string; sha256: string; note?: string; signature?: string };
-    if (!body.name.trim()) throw validationError([{ field: "name", code: "REQUIRED" }]);
-    const signature = body.signature ? Buffer.from(body.signature, "base64") : null;
-    if (signature && !signature.subarray(0, 8).equals(PNG)) throw validationError([{ field: "signature", code: "INVALID_VALUE" }]);
-    await db.asPrincipal(p, async (c) => {
-      const report = (await c.query("SELECT id, partner_id, order_id, report_version, sha256 FROM service_report WHERE id = $1", [idOf(req)])).rows[0];
-      if (!report) throw new AppError(404, "NOT_FOUND");
-      await elevated(c, p, async () => {
-        await lockOrder(c, report.order_id);
-        const latest = (await c.query("SELECT max(report_version)::int AS n FROM service_report WHERE order_id = $1", [report.order_id])).rows[0].n;
-        if (report.sha256 !== body.sha256 || latest !== report.report_version) throw new AppError(409, "REPORT_OUTDATED");
-        await c.query("INSERT INTO service_report_confirmation (tenant_id, partner_id, report_id, sha256, name, channel, note, signature) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
-          [p.tenantId, report.partner_id, report.id, report.sha256, body.name.trim(), p.partnerId ? "portal" : "on_site", body.note?.trim() ?? "", signature]);
-      });
-    });
+    await db.asPrincipal(p, (c) => confirmReport(c, p, idOf(req), req.body as Confirmation));
     return reply.code(204).send();
   });
 }

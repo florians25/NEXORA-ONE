@@ -273,6 +273,38 @@ export async function lockOrder(c: Client, orderId: string): Promise<Row & { id:
   return order;
 }
 
+export const orderStatusBody = {
+  type: "object", required: ["status"], additionalProperties: false,
+  properties: {
+    status: { type: "string", enum: ORDER_STATUSES }, note: { type: "string", maxLength: 2000, description: "interne Begründung" },
+    workSummary: { type: "string", maxLength: 10_000, description: "ausgeführte Arbeiten, erscheint im Leistungsnachweis" },
+  },
+} as const;
+/** Statuswechsel mit allen Folgen: Termine, Zuständigkeit, Abrechnung. Auch der mobile Weg läuft hierüber. */
+export async function changeOrderStatus(c: Client, p: Principal, orderId: string, ifMatch: string | undefined, change: OrderChange) {
+  const order = await lockOrder(c, orderId);
+  assertVersion(ifMatch, order.version);
+  if (!allowedOrderTransitions(order.status, { external: p.partnerId !== null, permissions: p.permissions }).includes(change.status)) throw new AppError(409, "TRANSITION_INVALID");
+  const open = (await c.query("SELECT count(*)::int AS n FROM service_order_item WHERE order_id = $1 AND required AND state = 'open'", [order.id])).rows[0].n;
+  assertValid(validateOrderChange(order.status, change, open));
+  if (["completed", "cancelled"].includes(change.status)) {
+    if ((await c.query("SELECT 1 FROM time_entry WHERE order_id = $1 AND status IN ('running', 'paused')", [order.id])).rowCount) throw new AppError(409, "ORDER_TIMER_ACTIVE");
+    // Begonnene Termine gelten als wahrgenommen, künftige entfallen
+    await c.query(
+      `UPDATE appointment SET status = CASE WHEN $2 AND starts_at <= now() THEN 'done' ELSE 'cancelled' END,
+              cancel_reason = CASE WHEN $2 AND starts_at <= now() THEN '' WHEN $2 THEN 'Auftrag ist fertiggestellt' ELSE 'Auftrag wurde storniert' END
+       WHERE order_id = $1 AND status = 'planned'`, [order.id, change.status === "completed"]);
+  }
+  await c.query(
+    `UPDATE service_order SET status = $2, status_note = $3, work_summary = CASE WHEN $2 = 'completed' THEN $4 ELSE work_summary END,
+            lead_id = CASE WHEN $2 = 'in_progress' THEN coalesce(lead_id, $5) ELSE lead_id END,
+            completed_at = CASE WHEN $2 = 'completed' THEN now() WHEN $2 = 'closed' THEN completed_at END,
+            closed_at = CASE WHEN $2 IN ('closed', 'cancelled') THEN now() END
+     WHERE id = $1`, [order.id, change.status, change.note?.trim() ?? "", change.workSummary?.trim() ?? "", p.userId]);
+  if (change.status === "completed") await settleOrderPositions(c, p, order.id);
+  else if (order.status === "completed" && change.status === "in_progress") await reverseOrderPositions(c, p, order.id, change.note?.trim() ?? "");
+}
+
 export async function ordersPlugin(app: FastifyInstance, { db }: { db: Database }) {
   const read = { permission: "order.read" };
 
@@ -289,40 +321,11 @@ export async function ordersPlugin(app: FastifyInstance, { db }: { db: Database 
     config: { permission: "order.write" },
     schema: {
       tags: ["orders"], summary: "Status wechseln; verlangt If-Match. Geplant wird ein Auftrag durch einen Termin.", params: idParams,
-      body: {
-        type: "object", required: ["status"], additionalProperties: false,
-        properties: {
-          status: { type: "string", enum: ORDER_STATUSES }, note: { type: "string", maxLength: 2000, description: "interne Begründung" },
-          workSummary: { type: "string", maxLength: 10_000, description: "ausgeführte Arbeiten, erscheint im Leistungsnachweis" },
-        },
-      },
+      body: orderStatusBody,
     },
   }, async (req, reply) => {
     const p = requirePrincipal(req);
-    const change = req.body as OrderChange;
-    await db.asPrincipal(p, async (c) => {
-      const order = await lockOrder(c, idOf(req));
-      assertVersion(req.headers["if-match"], order.version);
-      if (!allowedOrderTransitions(order.status, { external: p.partnerId !== null, permissions: p.permissions }).includes(change.status)) throw new AppError(409, "TRANSITION_INVALID");
-      const open = (await c.query("SELECT count(*)::int AS n FROM service_order_item WHERE order_id = $1 AND required AND state = 'open'", [order.id])).rows[0].n;
-      assertValid(validateOrderChange(order.status, change, open));
-      if (["completed", "cancelled"].includes(change.status)) {
-        if ((await c.query("SELECT 1 FROM time_entry WHERE order_id = $1 AND status IN ('running', 'paused')", [order.id])).rowCount) throw new AppError(409, "ORDER_TIMER_ACTIVE");
-        // Begonnene Termine gelten als wahrgenommen, künftige entfallen
-        await c.query(
-          `UPDATE appointment SET status = CASE WHEN $2 AND starts_at <= now() THEN 'done' ELSE 'cancelled' END,
-                  cancel_reason = CASE WHEN $2 AND starts_at <= now() THEN '' WHEN $2 THEN 'Auftrag ist fertiggestellt' ELSE 'Auftrag wurde storniert' END
-           WHERE order_id = $1 AND status = 'planned'`, [order.id, change.status === "completed"]);
-      }
-      await c.query(
-        `UPDATE service_order SET status = $2, status_note = $3, work_summary = CASE WHEN $2 = 'completed' THEN $4 ELSE work_summary END,
-                lead_id = CASE WHEN $2 = 'in_progress' THEN coalesce(lead_id, $5) ELSE lead_id END,
-                completed_at = CASE WHEN $2 = 'completed' THEN now() WHEN $2 = 'closed' THEN completed_at END,
-                closed_at = CASE WHEN $2 IN ('closed', 'cancelled') THEN now() END
-         WHERE id = $1`, [order.id, change.status, change.note?.trim() ?? "", change.workSummary?.trim() ?? "", p.userId]);
-      if (change.status === "completed") await settleOrderPositions(c, p, order.id);
-      else if (order.status === "completed" && change.status === "in_progress") await reverseOrderPositions(c, p, order.id, change.note?.trim() ?? "");
-    });
+    await db.asPrincipal(p, (c) => changeOrderStatus(c, p, idOf(req), req.headers["if-match"], req.body as OrderChange));
     return reply.code(204).send();
   });
 

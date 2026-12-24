@@ -1,0 +1,67 @@
+import type { FastifyInstance } from "fastify";
+import type { Readable } from "node:stream";
+import { FINAL_STATUSES, type TicketStatus } from "@nexora/domain";
+import type { StorageConfig } from "../../config.ts";
+import type { Client, Database, Principal } from "../../db.ts";
+import { AppError } from "../../errors.ts";
+import { requirePrincipal } from "../auth.ts";
+import { insertAttachment, storeFile } from "../communication/attachments.ts";
+import type { Stores } from "../communication/storage.ts";
+import { addVersion, createRecord } from "../documents/files.ts";
+import { instant, uuid } from "../rest.ts";
+import { onceMobile } from "./operations.ts";
+
+const PHOTO = /^image\/(jpeg|png|heic|heif|webp)$/;
+interface Query { operationId: string; object: "service_order" | "ticket"; id: string; fileName: string; title?: string; visibility?: "public" | "internal"; capturedAt?: string }
+
+/** Rechte und Zustand des Vorgangs; vor der Übertragung und noch einmal beim Eintragen. */
+async function target(c: Client, q: Query): Promise<{ partnerId: string; number: string }> {
+  const row = (await c.query(q.object === "ticket" ? "SELECT partner_id, number, status FROM task WHERE id = $1" : "SELECT partner_id, number, status FROM service_order WHERE id = $1", [q.id])).rows[0];
+  if (!row) throw new AppError(404, "NOT_FOUND");
+  if (q.object === "ticket" && FINAL_STATUSES.includes(row.status as TicketStatus)) throw new AppError(409, "TICKET_CLOSED");
+  if (q.object === "service_order" && ["closed", "cancelled"].includes(row.status)) throw new AppError(409, "ORDER_CLOSED");
+  return { partnerId: row.partner_id, number: row.number };
+}
+
+export function photoRoutes(app: FastifyInstance, { db, stores, storage }: { db: Database; stores: Stores; storage: StorageConfig }) {
+  app.post("/api/v1/mobile/photos", {
+    bodyLimit: Number.MAX_SAFE_INTEGER, // die Grenze setzt storeFile mit verständlicher Meldung
+    config: { permission: "order.internal", feature: "mobile_app", rateLimit: { max: 120, timeWindow: "1 minute" } },
+    schema: {
+      tags: ["mobile"], summary: "Foto zu Auftrag oder Ticket genau einmal ablegen (application/octet-stream, Größe über Content-Length)",
+      description: "Am Auftrag entsteht ein internes Dokument mit Verknüpfung (Recht document.write), am Ticket ein Anhang (Recht ticket.create). operationId macht die Übertragung wiederholbar.",
+      querystring: {
+        type: "object", additionalProperties: false, required: ["operationId", "object", "id", "fileName"],
+        properties: {
+          operationId: uuid, object: { type: "string", enum: ["service_order", "ticket"] }, id: uuid, fileName: { type: "string", minLength: 1, maxLength: 200 }, title: { type: "string", maxLength: 200 },
+          visibility: { type: "string", enum: ["public", "internal"], description: "nur Ticket; Vorgabe internal" }, capturedAt: instant,
+        },
+      },
+    },
+  }, async (req, reply) => {
+    const p: Principal = requirePrincipal(req), q = req.query as Query;
+    if (!p.permissions.has(q.object === "ticket" ? "ticket.create" : "document.write")) throw new AppError(403, "FORBIDDEN");
+    const size = Number(req.headers["content-length"]);
+    if (req.headers["content-type"] !== "application/octet-stream" || !Number.isSafeInteger(size)) throw new AppError(415, "BAD_REQUEST", { hint: "application/octet-stream" });
+    // Eine Wiederholung darf auch dann ihr Ergebnis abholen, wenn der Vorgang inzwischen abgeschlossen ist
+    await db.asPrincipal(p, async (c) => { if (!(await c.query("SELECT 1 FROM mobile_operation WHERE id = $1", [q.operationId])).rowCount) await target(c, q); });
+    const file = await storeFile(stores, storage, p.tenantId, q.fileName, req.body as Readable, size);
+    const discard = () => stores.at(file.storage).remove(file.key).catch(() => {});
+    try {
+      if (!PHOTO.test(file.mimeType)) throw new AppError(415, "FILE_TYPE");
+      const result = await db.asPrincipal(p, (c) => onceMobile(c, p, { id: q.operationId, action: `photo.${q.object}`, payload: { id: q.id, sha256: file.sha256, visibility: q.visibility }, capturedAt: q.capturedAt }, async () => {
+        const at = await target(c, q);
+        if (q.object === "ticket") return { id: await insertAttachment(c, p, storage, file, { partnerId: at.partnerId, taskId: q.id, messageId: null, visibility: q.visibility ?? "internal" }) };
+        const record = await createRecord(c, p, { title: q.title?.trim() || `Foto zu ${at.number}`, classKey: "general", partnerId: at.partnerId, keywords: ["Foto"] });
+        await c.query("INSERT INTO doc_link (tenant_id, document_id, object_type, object_id) VALUES ($1,$2,'service_order',$3)", [p.tenantId, record.id, q.id]);
+        await addVersion(c, p, storage, record.id, file);
+        return { id: record.id, number: record.number };
+      }));
+      if (result.replayed) await discard();
+      return await reply.code(result.replayed ? 200 : 201).send(result);
+    } catch (e) {
+      await discard(); // ohne Eintrag bleibt keine Datei zurück
+      throw e;
+    }
+  });
+}

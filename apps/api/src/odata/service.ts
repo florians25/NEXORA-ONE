@@ -88,7 +88,8 @@ export class ODataService {
     return { status: error.status, headers: { "content-type": PLAIN_JSON_TYPE, "odata-version": "4.0" }, body: JSON.stringify(errorBody(error, lang)) };
   }
 
-  private async execute(req: ODataRequest, p: Principal, c: Client): Promise<ODataResponse> {
+  /** Wie `handle`, wirft Fehler aber, damit eine umgebende Transaktion abbricht. */
+  async execute(req: ODataRequest, p: Principal, c: Client): Promise<ODataResponse> {
     const [rawPath = "", ...queryParts] = req.url.split("?");
     let segments: string[];
     const options = new Map<string, string>();

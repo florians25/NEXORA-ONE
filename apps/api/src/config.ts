@@ -1,4 +1,7 @@
+import { createPrivateKey } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import type { ApnsConfig } from "./modules/mobile/apns.ts";
 
 /** Adresse im Portal für Kunden. Beide Oberflächen laufen unter derselben Herkunft und teilen die Sitzung. */
 export const portalUrl = (config: Pick<Config, "publicUrl">, route: string) => new URL(`/portal/#/${route}`, config.publicUrl).href;
@@ -27,6 +30,8 @@ export interface Config {
   /** Nachschlagen von TXT-Einträgen; Tests setzen eine eigene Antwort ein */
   resolveTxt?: (name: string) => Promise<string[][]>;
   storage?: StorageConfig;
+  /** Mitteilungen an die App über Apple; ohne Eintrag registriert der Server keine Geräte */
+  apns?: ApnsConfig | undefined;
   /** Prüfwerkzeuge für E-Rechnungen (infra/einvoice/fetch-validators.sh); ohne Eintrag bleibt jeder Beleg "nicht offiziell geprüft" */
   einvoiceTools?: { directory: string; java: string } | undefined;
 }
@@ -60,6 +65,15 @@ export function loadStorage(env: NodeJS.ProcessEnv = process.env): StorageConfig
   };
 }
 
+/** Mitteilungen an die App: alle vier Angaben oder keine. Der Schlüssel (.p8) bleibt eine Datei und steht nie in einer Variablen. */
+function loadApns(env: NodeJS.ProcessEnv): ApnsConfig | undefined {
+  if (!env.APNS_KEY_FILE) return undefined;
+  const required = requiredFrom(env);
+  const key = createPrivateKey(readFileSync(resolve(REPO_ROOT, env.APNS_KEY_FILE)));
+  if (key.asymmetricKeyType !== "ec" || key.asymmetricKeyDetails?.namedCurve !== "prime256v1") throw new Error("APNS_KEY_FILE muss der Schlüssel (.p8) aus dem Apple-Entwicklerkonto sein");
+  return { key, keyId: required("APNS_KEY_ID"), teamId: required("APNS_TEAM_ID"), topic: required("APNS_TOPIC") };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const required = requiredFrom(env);
   const encryptionKey = Buffer.from(required("APP_ENCRYPTION_KEY"), "base64");
@@ -82,5 +96,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     ssoPrivateHosts: env.SSO_PRIVATE_HOSTS === "true",
     einvoiceTools: env.EINVOICE_TOOLS_DIR ? { directory: resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR), java: env.EINVOICE_JAVA || "java" } : undefined,
     storage: loadStorage(env),
+    apns: loadApns(env),
   };
 }

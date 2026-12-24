@@ -21,6 +21,7 @@ import { documentFlowPlugin } from "./modules/document-flow.ts";
 import { importPlugin } from "./modules/import.ts";
 import { itsmPlugin } from "./modules/itsm/index.ts";
 import { knowledgePlugin } from "./modules/knowledge.ts";
+import { mobilePlugin } from "./modules/mobile/index.ts";
 import { model } from "./modules/model.ts";
 import { ordersPlugin } from "./modules/orders.ts";
 import { portalPlugin } from "./modules/portal.ts";
@@ -123,6 +124,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(communicationPlugin, { db, config, model });
   await app.register(portalPlugin, { db, config });
   await app.register(documentsPlugin, { db, stores: new Stores(storageOf(config)), storage: storageOf(config) });
+  await app.register(mobilePlugin, { db, config, model });
 
   if (config.webDist) {
     await app.register(staticFiles, { root: config.webDist, serve: false, cacheControl: false });

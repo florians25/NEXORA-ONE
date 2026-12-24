@@ -100,7 +100,7 @@ const ENTRY = `SELECT e.id, e.version, e.user_id AS "userId", e.order_id AS "ord
 /** Zum Projekt zählen auch Zeiten verknüpfter Aufträge und Tickets; $7 ist das Projekt. */
 const PROJECT_TIME = `(e.project_id = $7 OR EXISTS (SELECT 1 FROM project_link l LEFT JOIN service_order so ON so.id = e.order_id WHERE l.project_id = $7 AND (l.order_id = e.order_id OR l.task_id = coalesce(e.task_id, so.task_id))))`;
 
-async function timerState(c: Client, p: Principal) {
+export async function timerState(c: Client, p: Principal) {
   const settings = (await c.query("SELECT forgotten_after_minutes AS n FROM time_settings")).rows[0];
   const active = (await c.query("SELECT entry_id, kind, started_at FROM time_segment WHERE user_id = $1 AND ended_at IS NULL", [p.userId])).rows[0];
   const now = new Date();

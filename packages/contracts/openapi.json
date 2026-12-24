@@ -26774,6 +26774,231 @@
           }
         }
       }
+    },
+    "/api/v1/mobile/snapshot": {
+      "get": {
+        "summary": "Kompakter Arbeitsstand der Person zum Lesen ohne Verbindung",
+        "tags": [
+          "mobile"
+        ],
+        "description": "Eigene Einsätze von gestern bis in 14 Tagen, eigene Aufträge, eigene und freie Tickets, Bestand am eigenen Lagerort. Mit If-None-Match antwortet der Server 304, wenn sich nichts geändert hat. x-server-time nennt die Uhrzeit des Servers.",
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/mobile/operations": {
+      "post": {
+        "summary": "Vorgemerkten Vorgang der App genau einmal ausführen",
+        "tags": [
+          "mobile"
+        ],
+        "description": "id ist die vom Gerät erzeugte Vorgangs-UUID: gleicher Inhalt wirkt einmal, anderer Inhalt führt zu 409. Änderungen verlangen ifMatch mit dem gesehenen Stand; weicht er ab, folgt 412 und nichts wird überschrieben. data entspricht den Feldern der jeweiligen OData-Entität bzw. des Befehls.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "action",
+                  "data"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "partner.create",
+                      "ticket.create",
+                      "ticket.message",
+                      "ticket.status",
+                      "asset.create",
+                      "order.create",
+                      "order.update",
+                      "order.status",
+                      "item.create",
+                      "item.update",
+                      "position.create",
+                      "report.create",
+                      "report.confirm"
+                    ]
+                  },
+                  "target": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "betroffenes Objekt bei Änderungen und Befehlen"
+                  },
+                  "ifMatch": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "capturedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Zeitpunkt der Eingabe auf dem Gerät"
+                  },
+                  "data": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/mobile/photos": {
+      "post": {
+        "summary": "Foto zu Auftrag oder Ticket genau einmal ablegen (application/octet-stream, Größe über Content-Length)",
+        "tags": [
+          "mobile"
+        ],
+        "description": "Am Auftrag entsteht ein internes Dokument mit Verknüpfung (Recht document.write), am Ticket ein Anhang (Recht ticket.create). operationId macht die Übertragung wiederholbar.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "operationId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "service_order",
+                "ticket"
+              ]
+            },
+            "in": "query",
+            "name": "object",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "title",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "public",
+                "internal"
+              ]
+            },
+            "in": "query",
+            "name": "visibility",
+            "required": false,
+            "description": "nur Ticket; Vorgabe internal"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "in": "query",
+            "name": "capturedAt",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/mobile/push-device": {
+      "put": {
+        "summary": "Dieses Gerät für Mitteilungen anmelden; enabled=false, wenn der Betreiber keinen Versand eingerichtet hat",
+        "tags": [
+          "mobile"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token",
+                  "environment"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64,200}$"
+                  },
+                  "environment": {
+                    "type": "string",
+                    "enum": [
+                      "sandbox",
+                      "production"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Mitteilungen auf diesem Gerät abschalten",
+        "tags": [
+          "mobile"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
     }
   },
   "security": [
