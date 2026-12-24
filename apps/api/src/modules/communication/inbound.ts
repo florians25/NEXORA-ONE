@@ -12,6 +12,7 @@ import { insertAttachment, storeFile, type StoredFile } from "./attachments.ts";
 import { PermanentError, systemPrincipal, type Job, type JobContext } from "./jobs.ts";
 import { connection, isBound, loadSettings, readToken, type MailSettings } from "./mail.ts";
 import { notifyReview } from "./notify.ts";
+import { accessFor, dropAccess, type MailAccess } from "./oauth.ts";
 import type { Stores } from "./storage.ts";
 
 const MAX_MESSAGE = 25 * 1024 * 1024;
@@ -230,8 +231,8 @@ export async function approve(ctx: InboundContext, p: Principal, id: string, ver
   } catch (e) { await dropFiles(ctx, files); throw e; }
 }
 
-export async function imapClient(s: MailSettings, config: Config) {
-  const { security, auth, ...options } = await connection("imap", s, config);
+export async function imapClient(s: MailSettings, config: Config, access?: MailAccess) {
+  const { security, auth, ...options } = await connection("imap", s, config, access);
   const client = new ImapFlow({
     ...options, ...(auth ? { auth } : {}), doSTARTTLS: security === "starttls" ? true : security === "none" ? false : undefined,
     logger: false, disableAutoIdle: true, connectionTimeout: 15_000, greetingTimeout: 15_000, socketTimeout: 60_000,
@@ -248,10 +249,14 @@ export async function fetchMail(job: Job, base: JobContext & { model: Model }) {
   if (!settings.inbound_enabled) return;
   if (!isBound(settings, config)) throw new PermanentError("Der Posteingang gehört zu einer anderen Installation");
   const ctx: InboundContext = { db, config, stores, storage: config.storage!, model: base.model };
-  const mailbox = `${settings.imap_user}@${settings.imap_host}/${settings.imap_folder}`;
-  const client = await imapClient(settings, config);
+  const access = await accessFor(db, settings, config), host = access?.imap.host ?? settings.imap_host;
+  const mailbox = `${access?.user ?? settings.imap_user}@${host}/${settings.imap_folder}`;
+  const client = await imapClient(settings, config, access);
   try {
-    await client.connect();
+    try { await client.connect(); } catch (e) {
+      if (access && (e as { authenticationFailed?: boolean }).authenticationFailed) await dropAccess(db, job.tenant_id);
+      throw e;
+    }
     const lock = await client.getMailboxLock(settings.imap_folder);
     try {
       const box = client.mailbox;
@@ -273,7 +278,7 @@ export async function fetchMail(job: Job, base: JobContext & { model: Model }) {
         const size = info.size ?? 0;
         const envelope = info.envelope;
         const bare: Incoming = {
-          messageRef: envelope?.messageId || `<uid.${validity}.${uid}@${settings.imap_host}>`, from: (envelope?.from?.[0]?.address ?? "").toLowerCase().slice(0, 254), fromName: singleLine(envelope?.from?.[0]?.name ?? ""),
+          messageRef: envelope?.messageId || `<uid.${validity}.${uid}@${host}>`, from: (envelope?.from?.[0]?.address ?? "").toLowerCase().slice(0, 254), fromName: singleLine(envelope?.from?.[0]?.name ?? ""),
           subject: singleLine(envelope?.subject ?? ""), body: "", full: "", size, receivedAt: new Date(), email: null, files: [],
         };
         if (size > MAX_MESSAGE) { await receive(ctx, job.tenant_id, bare, null, advance(uid), { status: "review", reason: "too_large" }); continue; }

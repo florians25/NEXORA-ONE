@@ -2,10 +2,11 @@ import type { FastifyInstance } from "fastify";
 import { ESCALATION_RECIPIENTS, isEmail, MAIL_TEMPLATES, NOTIFICATION_EVENTS, renderTemplate, singleLine, validateTemplate, type Issue, type MailLanguage } from "@nexora/domain";
 import type { Config } from "../../config.ts";
 import { audit, type Client, type Database, type Principal } from "../../db.ts";
-import { AppError, assertValid } from "../../errors.ts";
+import { AppError, assertValid, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { imapClient } from "./inbound.ts";
 import { describe } from "./jobs.ts";
+import { accessFor, oauthRoutes, type MailAccess } from "./oauth.ts";
 import { isBound, loadSettings, seal, smtpTransport, type MailSettings } from "./mail.ts";
 
 const uuid = { type: "string", format: "uuid" } as const;
@@ -20,7 +21,7 @@ export function assertVersion(ifMatch: string | undefined, version: number) {
 }
 
 const FIELDS = {
-  mode: "mode", redirectTo: "redirect_to", allowedDomains: "allowed_domains", language: "language", fromName: "from_name", fromAddress: "from_address",
+  mode: "mode", authMethod: "auth_method", redirectTo: "redirect_to", allowedDomains: "allowed_domains", language: "language", fromName: "from_name", fromAddress: "from_address",
   smtpHost: "smtp_host", smtpPort: "smtp_port", smtpSecurity: "smtp_security", smtpUser: "smtp_user",
   inboundEnabled: "inbound_enabled", inboundAddress: "inbound_address", plusAddressing: "plus_addressing", autoCreate: "auto_create", trustedAuthserv: "trusted_authserv",
   imapHost: "imap_host", imapPort: "imap_port", imapSecurity: "imap_security", imapUser: "imap_user", imapFolder: "imap_folder", pollMinutes: "poll_minutes",
@@ -30,7 +31,7 @@ type SettingsBody = Record<Field, string | number | boolean | string[]> & { smtp
 const settingsBody = {
   type: "object", additionalProperties: false, required: Object.keys(FIELDS),
   properties: {
-    mode: { type: "string", enum: ["off", "record", "redirect", "live"] }, redirectTo: text(254), allowedDomains: { type: "array", maxItems: 200, items: text(253) }, language: { type: "string", enum: ["de", "en"] },
+    mode: { type: "string", enum: ["off", "record", "redirect", "live"] }, authMethod: { type: "string", enum: ["password", "oauth"], description: "Anmeldung an SMTP und IMAP" }, redirectTo: text(254), allowedDomains: { type: "array", maxItems: 200, items: text(253) }, language: { type: "string", enum: ["de", "en"] },
     fromName: text(200), fromAddress: text(254), smtpHost: text(253), smtpPort: port, smtpSecurity: security, smtpUser: text(254), smtpPassword: { ...text(500), description: "Fehlt = unverändert, leer = entfernen. Wird nie ausgeliefert." },
     inboundEnabled: { type: "boolean" }, inboundAddress: text(254), plusAddressing: { type: "boolean" }, autoCreate: { type: "boolean" }, trustedAuthserv: text(253),
     imapHost: text(253), imapPort: port, imapSecurity: security, imapUser: text(254), imapPassword: text(500), imapFolder: text(200), pollMinutes: { type: "integer", minimum: 1, maximum: 60 },
@@ -42,9 +43,11 @@ function validateSettings(b: SettingsBody, before: MailSettings): Issue[] {
   const need = (field: Field, when: boolean) => { if (when && !b[field]) issues.push({ field, code: "REQUIRED" }); };
   const mail = (field: Field) => { if (b[field] && !isEmail(String(b[field]))) issues.push({ field, code: "INVALID_EMAIL" }); };
   need("fromAddress", b.mode !== "off");
-  need("smtpHost", b.mode === "redirect" || b.mode === "live");
+  const oauth = b.authMethod === "oauth"; // Server und Benutzer stehen dann durch den Anbieter fest
+  need("smtpHost", !oauth && (b.mode === "redirect" || b.mode === "live"));
   need("redirectTo", b.mode === "redirect");
-  for (const field of ["inboundAddress", "imapHost", "imapUser", "imapFolder"] as const) need(field, b.inboundEnabled === true);
+  for (const field of ["inboundAddress", "imapFolder"] as const) need(field, b.inboundEnabled === true);
+  for (const field of ["imapHost", "imapUser"] as const) need(field, b.inboundEnabled === true && !oauth);
   for (const field of ["fromAddress", "redirectTo", "inboundAddress"] as const) mail(field);
   if ((b.allowedDomains as string[]).some((d) => !/^([a-z0-9-]+\.)+[a-z0-9-]{2,}$/.test(d))) issues.push({ field: "allowedDomains", code: "INVALID_DOMAIN" });
   // Ein gespeichertes Kennwort geht nur an den Server, für den es eingegeben wurde
@@ -74,6 +77,18 @@ const SAMPLE: Record<string, [de: string, en: string]> = {
 
 export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
   const manage = { permission: "tenant.write" };
+  /** Meldet sich an und öffnet den Ordner; liefert die Zahl der Nachrichten. */
+  const openMailbox = async (s: MailSettings, access?: MailAccess) => {
+    const client = await imapClient(s, config, access);
+    try {
+      await client.connect();
+      const status = await client.status(s.imap_folder, { messages: true });
+      return status ? (status.messages ?? null) : null;
+    } finally { await client.logout().catch(() => client.close()); }
+  };
+  oauthRoutes(app, { db, config, tests: {
+    smtp: async (s, access) => { const transport = await smtpTransport(s, config, access); try { await transport.verify(); } finally { transport.close(); } }, imap: openMailbox,
+  } });
 
   app.get("/api/v1/communication/settings", { config: manage, schema: { tags: ["communication"], summary: "E-Mail-Einstellungen, ohne Kennwörter" } }, async (req) =>
     db.asPrincipal(requirePrincipal(req), async (c) => {
@@ -90,6 +105,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
       const before = (await c.query<MailSettings>("SELECT * FROM mail_settings FOR UPDATE")).rows[0]!;
       assertVersion(req.headers["if-match"], before.version);
       assertValid(validateSettings(b, before));
+      if (b.authMethod === "oauth" && !(await c.query("SELECT 1 FROM mail_oauth")).rowCount) throw validationError([{ field: "authMethod", code: "MAIL_OAUTH_MISSING" }]);
       const passwords = (["smtp", "imap"] as const).filter((k) => b[`${k}Password`] !== undefined);
       const values: Record<string, unknown> = {
         ...Object.fromEntries(Object.entries(FIELDS).map(([k, column]) => [column, b[k as Field]])), bound_origin: config.publicUrl.origin,
@@ -110,7 +126,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
     const p = requirePrincipal(req);
     const { settings, me } = await db.asPrincipal(p, async (c) => ({ settings: await loadSettings(c), me: (await c.query("SELECT email, display_name FROM app_user WHERE id = $1", [p.userId])).rows[0] }));
     try {
-      const transport = await smtpTransport(settings, config);
+      const transport = await smtpTransport(settings, config, await accessFor(db, settings, config));
       try {
         await transport.verify();
         if ((req.body as { send?: boolean }).send)
@@ -125,12 +141,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
   app.post("/api/v1/communication/test-imap", { config: strict, schema: { tags: ["communication"], summary: "Gesicherte IMAP-Verbindung prüfen" } }, async (req) => {
     const settings = await db.asPrincipal(requirePrincipal(req), loadSettings);
     try {
-      const client = await imapClient(settings, config);
-      try {
-        await client.connect();
-        const status = await client.status(settings.imap_folder, { messages: true });
-        return { ok: true, detail: "", messages: status ? status.messages : null };
-      } finally { await client.logout().catch(() => client.close()); }
+      return { ok: true, detail: "", messages: await openMailbox(settings, await accessFor(db, settings, config)) };
     } catch (e) { return { ok: false, detail: describe(e) }; }
   });
 

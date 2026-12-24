@@ -40,6 +40,8 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: "PUT", url: "/api/v1/workflow-endpoints/:id", reason: "access" },
   { method: "POST", url: "/api/v1/workflow-endpoints/:id/secret", reason: "access" },
   { method: "PUT", url: "/api/v1/ai/settings", reason: "access" },
+  { method: "PUT", url: "/api/v1/communication/oauth", reason: "access" },
+  { method: "POST", url: "/api/v1/communication/oauth/start", reason: "access" },
   // Massenexporte
   { method: "GET", url: "/api/v1/exports/partners", reason: "export", feature: "bulk_export" },
   { method: "GET", url: "/api/v1/exports/items", reason: "export", feature: "bulk_export" },

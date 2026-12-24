@@ -1,0 +1,42 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<VBox renderType="Bare" class="nxStack sapUiSmallMarginTop">
+		<MessageStrip type="Information" showIcon="true" text="{i18n>mbx.intro}"/>
+		<VBox renderType="Bare" class="nxCard nxStack" visible="{= !!${oa>/status} &amp;&amp; ${oa>/status} !== 'none' }">
+			<HBox renderType="Bare" wrap="Wrap" justifyContent="SpaceBetween" alignItems="Center" class="nxRow">
+				<Title text="{i18n>mbx.connection}" level="H2"/>
+				<ObjectStatus id="accountStatus" text="{parts: ['oa>/status', 'oa>/smtpVerifiedAt', 'oa>/imapVerifiedAt'], formatter: '.comm.accountStatus'}" state="{parts: ['oa>/status', 'oa>/smtpVerifiedAt', 'oa>/imapVerifiedAt'], formatter: '.comm.accountState'}"/>
+			</HBox>
+			<MessageStrip type="Warning" showIcon="true" text="{path: 'oa>/error', formatter: '.comm.accountError'}" visible="{= ${oa>/status} === 'reauth' }"/>
+			<MessageStrip type="Warning" showIcon="true" text="{i18n>mbx.suspended}" visible="{= ${oa>/status} === 'suspended' }"/>
+			<MessageStrip type="Warning" showIcon="true" text="{i18n>mbx.unverified}" visible="{= ${oa>/status} === 'connected' &amp;&amp; (!${oa>/smtpVerifiedAt} || !${oa>/imapVerifiedAt}) }"/>
+			<form:SimpleForm editable="false" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="connectionLabel">
+				<Label text="{i18n>mbx.account}"/><Text text="{oa>/account}"/>
+				<Label text="{i18n>mbx.connectedAt}"/><Text text="{= ${oa>/connectedAt} ? ${path: 'oa>/connectedAt', formatter: '.formatter.dateTime'} + (${oa>/connectedBy} ? ' · ' + ${oa>/connectedBy} : '') : '–' }"/>
+				<Label text="{i18n>mbx.smtp}"/><ObjectStatus text="{parts: ['oa>/smtpServer', 'oa>/smtpVerifiedAt'], formatter: '.comm.verified'}" state="{= ${oa>/smtpVerifiedAt} ? 'Success' : 'None' }"/>
+				<Label text="{i18n>mbx.imap}"/><ObjectStatus text="{parts: ['oa>/imapServer', 'oa>/imapVerifiedAt'], formatter: '.comm.verified'}" state="{= ${oa>/imapVerifiedAt} ? 'Success' : 'None' }"/>
+			</form:SimpleForm>
+			<FlexBox wrap="Wrap" class="nxFormActions">
+				<Button id="connectAccount" text="{= ${oa>/status} === 'disconnected' ? ${i18n>mbx.connect} : ${i18n>mbx.reconnect} }" type="{= ${oa>/status} === 'connected' ? 'Default' : 'Emphasized' }" enabled="{= !${oa>/dirty} }" press=".onConnectAccount"/>
+				<Button id="testAccount" text="{i18n>mbx.test}" type="{= ${oa>/status} === 'connected' &amp;&amp; (!${oa>/smtpVerifiedAt} || !${oa>/imapVerifiedAt}) ? 'Emphasized' : 'Default' }" visible="{= ${oa>/status} === 'connected' }" press=".onTestAccount"/>
+				<Button id="disconnectAccount" text="{i18n>mbx.disconnect}" visible="{= ${oa>/status} === 'connected' || ${oa>/status} === 'reauth' || ${oa>/status} === 'suspended' }" press=".onDisconnectAccount"/>
+				<Button id="useAccount" text="{i18n>mbx.use}" type="Transparent" visible="{= !!${oa>/smtpVerifiedAt} || !!${oa>/imapVerifiedAt} }" press=".onUseAccount"/>
+			</FlexBox>
+		</VBox>
+		<form:SimpleForm id="accountForm" editable="true" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2">
+			<core:Title text="{i18n>mbx.registration}"/>
+			<Label text="{i18n>col.provider}"/><Select id="accountProvider" selectedKey="{oa>/provider}"><core:Item key="microsoft" text="Microsoft 365"/><core:Item key="google" text="Google"/></Select>
+			<Label id="directoryLabel" text="{i18n>mbx.directory}" required="true" visible="{= ${oa>/provider} === 'microsoft' }"/><VBox visible="{= ${oa>/provider} === 'microsoft' }"><Input ariaLabelledBy="directoryLabel" ariaDescribedBy="directoryHint" value="{oa>/directory}" maxLength="253" app:field="directory" placeholder="firma.de"/><Text id="directoryHint" text="{i18n>mbx.directoryHint}" class="nxMuted"/></VBox>
+			<Label text="{i18n>mbx.clientId}" required="true"/><Input value="{oa>/clientId}" maxLength="300" app:field="clientId" autocomplete="false"/>
+			<Label text="{i18n>mbx.clientSecret}" required="{= !${oa>/clientSecretSet} }"/><Input type="Password" value="{oa>/clientSecret}" maxLength="500" app:field="clientSecret" autocomplete="false" placeholder="{= ${oa>/clientSecretSet} ? ${i18n>comm.passwordSet} : '' }"/>
+			<Label text="{i18n>mbx.account}" required="true"/><Input type="Email" value="{oa>/account}" maxLength="254" app:field="account" placeholder="support@firma.de"/>
+			<core:Title text="{i18n>mbx.steps}"/>
+			<Label id="redirectLabel" text="{i18n>mbx.redirect}"/><HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow"><Text text="{oa>/redirectUri}"/><Button icon="sap-icon://copy" type="Transparent" tooltip="{i18n>mbx.copyRedirect}" press=".onCopyRedirect"/></HBox>
+			<Label text="{i18n>mbx.setup}"/><Text renderWhitespace="true" text="{= ${oa>/provider} === 'google' ? ${i18n>mbx.setupGoogle} : ${i18n>mbx.setupMicrosoft} }"/>
+		</form:SimpleForm>
+		<FlexBox wrap="Wrap" class="nxFormActions">
+			<Button id="saveAccount" text="{i18n>save}" type="{= ${oa>/dirty} ? 'Emphasized' : 'Default' }" enabled="{= !!${oa>/dirty} }" press=".onSaveAccount"/>
+			<Button id="revertAccount" text="{i18n>comm.revert}" enabled="{= !!${oa>/dirty} }" press=".onRevertAccount"/>
+		</FlexBox>
+		<core:InvisibleText id="connectionLabel" text="{i18n>mbx.connection}"/>
+	</VBox>
+</core:FragmentDefinition>

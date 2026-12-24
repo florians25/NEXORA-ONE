@@ -1,6 +1,6 @@
 # Modul Kommunikation
 
-E-Mail, Benachrichtigungen, Anhänge und Hintergrundaufgaben. Code: `apps/api/src/modules/communication/`, Regeln ohne Datenbank: `packages/domain/src/communication.ts`, Migration `0005_communication.sql`.
+E-Mail, Benachrichtigungen, Anhänge und Hintergrundaufgaben. Code: `apps/api/src/modules/communication/`, Regeln ohne Datenbank: `packages/domain/src/communication.ts`, Migrationen `0005_communication.sql` und `0031_mailbox.sql`.
 
 ## Umfang
 
@@ -11,11 +11,12 @@ E-Mail, Benachrichtigungen, Anhänge und Hintergrundaufgaben. Code: `apps/api/sr
 | Postausgang | SMTP mit vier Versandarten: aus (Vorgabe), nur aufzeichnen, alles umleiten, echt. Freigabeliste für Domains, Vorlagen in Deutsch und Englisch mit Vorschau. |
 | Eskalation | Stufen vor und nach `sla_clock.due_at`; je Stufe und Uhr genau eine Meldung. |
 | Posteingang | IMAP-Abruf, Zuordnung zu Tickets, Prüfablage für alles Zweifelhafte. |
+| Postfach verbinden | Anmeldung an Microsoft 365 oder Google mit OAuth 2 statt Benutzer und Kennwort, siehe unten. |
 | Anhänge | Am Ticket oder an einer Nachricht, intern oder öffentlich, lokal oder S3-kompatibel, optional mit clamd. |
 
 ## Datenmodell
 
-`job` · `mail_settings` (eine Zeile je Mandant) · `mail_cursor` (Lesestand) · `mail_template` (nur Abweichungen vom Standard) · `mail_outbound` · `mail_inbound` · `notification` · `notification_preference` · `escalation_step` · `escalation_event` · `attachment`.
+`job` · `mail_settings` (eine Zeile je Mandant) · `mail_oauth` (eigene Anwendung beim Anbieter) · `mail_oauth_token` (Verbindung und verschlüsselte Token) · `mail_cursor` (Lesestand) · `mail_template` (nur Abweichungen vom Standard) · `mail_outbound` · `mail_inbound` · `notification` · `notification_preference` · `escalation_step` · `escalation_event` · `attachment`.
 
 Trigger an `task`, `task_message` und `attachment` legen Aufgaben in derselben Transaktion an. Eine zurückgerollte Änderung erzeugt daher keine Nachricht.
 
@@ -23,10 +24,39 @@ Trigger an `task`, `task_message` und `attachment` legen Aufgaben in derselben T
 
 | Aktion | Recht |
 | --- | --- |
-| Einstellungen, Vorlagen, Eskalation, ausgehende E-Mails, Aufgaben | `tenant.write` |
+| Einstellungen, Postfach verbinden, Vorlagen, Eskalation, ausgehende E-Mails, Aufgaben | `tenant.write` |
 | Prüfablage | `ticket.write`; Ansprechpartner anlegen zusätzlich `partner.write` |
 | Anhang lesen / hochladen / löschen | `ticket.read` / `ticket.create` / `ticket.write` |
 | Benachrichtigungen | jeder für sich; die Datenbank gibt nur eigene Zeilen heraus |
+
+## Postfach mit OAuth 2
+
+Die Firma registriert eine eigene Anwendung beim Anbieter und trägt Client-Kennung, Client-Geheimnis und Postfach unter „Postfach verbinden" ein. Danach meldet sie sich beim Anbieter an, testet die Verbindung und wählt in Postausgang und Posteingang die Anmeldung „Microsoft 365 oder Google (OAuth 2)". Code: `communication/oauth.ts`.
+
+- **Ablauf:** Autorisierungscode mit PKCE (S256). Der Rückweg gilt nur einmal, für kurze Zeit und nur in dem Browser, der ihn begonnen hat. Eingeleitet werden kann er nur nach erneuter Bestätigung.
+- **Geheimnisse:** Client-Geheimnis, Zugriffs- und Aktualisierungstoken sind wie das Kennwort verschlüsselt und an Mandant und Zweck gebunden. Keine Schnittstelle gibt sie heraus, Protokoll und Audit enthalten sie nicht.
+- **Erneuerung:** Eine Zeilensperre sorgt dafür, dass gleichzeitige Aufgaben das Token nur einmal erneuern. Liefert der Anbieter ein neues Aktualisierungstoken, ersetzt es das alte.
+- **Zustände:** nicht verbunden · Zugriff erteilt, noch nicht vollständig geprüft · verbunden und geprüft · neu anmelden nötig · ruht (kopierte Datenbank). „Verbunden" steht erst da, wenn der Verbindungstest an SMTP und IMAP gelungen ist. Nimmt der Anbieter das Token nicht mehr an, warten Versand und Empfang, und alle mit `tenant.write` bekommen einen Hinweis.
+- **Trennen** löscht die Token. Bei Google wird zusätzlich widerrufen; bei Microsoft muss die Firma die Zustimmung im eigenen Verzeichnis entfernen.
+- **Netz:** Alle Aufrufe laufen über `outbound.ts`; Server und Anschlüsse stehen fest und sind nicht einstellbar.
+
+| | Microsoft 365 | Google |
+| --- | --- | --- |
+| Anmeldung | `login.microsoftonline.com/<Verzeichnis>/oauth2/v2.0/authorize` und `/token` [1][2] | `accounts.google.com/o/oauth2/v2/auth`, `oauth2.googleapis.com/token` und `/revoke` [6] |
+| Berechtigungen | `https://outlook.office.com/SMTP.Send`, `https://outlook.office.com/IMAP.AccessAsUser.All`, `offline_access` [1] | `https://mail.google.com/`, `access_type=offline`, `prompt=consent` [5][6] |
+| SMTP | `smtp.office365.com:587`, STARTTLS [3] | `smtp.gmail.com:587`, STARTTLS [5] |
+| IMAP | `outlook.office365.com:993`, TLS [4] | `imap.gmail.com:993`, TLS [5] |
+| Zu beachten | Authentifiziertes SMTP kann für Firma oder Postfach abgeschaltet sein [3] | Aktualisierungstoken enden nach 7 Tagen, solange die Anwendung im Status „Test" ist, nach 6 Monaten ohne Nutzung und bei Kennwortänderung [7] |
+
+Quellen, nachgeschlagen im Dezember 2026 über Suchauszüge; die Seiten selbst waren aus der Entwicklungsumgebung nicht abrufbar und sind vor der ersten echten Anbindung im Volltext zu prüfen:
+
+1. https://learn.microsoft.com/en-us/exchange/client-developer/legacy-protocols/how-to-authenticate-an-imap-pop-smtp-application-by-using-oauth
+2. https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow
+3. https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/authenticated-client-smtp-submission (der Servername `smtp.office365.com` stammt aus Antworten in Microsoft Q&A)
+4. https://support.microsoft.com/en-us/outlook/pop-imap-and-smtp-settings-for-outlook-com
+5. https://developers.google.com/workspace/gmail/imap/xoauth2-protocol und https://developers.google.com/workspace/gmail/imap/imap-smtp
+6. https://developers.google.com/identity/protocols/oauth2/web-server
+7. https://developers.google.com/identity/protocols/oauth2
 
 ## Entscheidungen
 
@@ -44,16 +74,16 @@ Trigger an `task`, `task_message` und `attachment` legen Aufgaben in derselben T
 
 - Variablen: `WORKER`, `MAIL_PRIVATE_HOSTS`, `ATTACHMENT_DIR`, `ATTACHMENT_MAX_MB`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `CLAMD_HOST`, `CLAMD_PORT` (siehe `.env.example`).
 - `ATTACHMENT_DIR` braucht ein beschreibbares, gesichertes Volume. Datenbank und Dateien gehören in dieselbe Sicherung.
-- Der Dienst braucht ausgehende Verbindungen zu SMTP (465, 587) und IMAP (993, 143).
+- Der Dienst braucht ausgehende Verbindungen zu SMTP (465, 587) und IMAP (993, 143), mit OAuth 2 zusätzlich HTTPS zum Anbieter.
 - Ein vorgeschalteter Proxy muss Uploads bis `ATTACHMENT_MAX_MB` durchlassen.
 
 ## Geprüft
 
-SMTP und IMAP gegen lokale Testserver, S3 gegen versitygw, Virenprüfung gegen clamd 1.5.5 mit eigener Testsignatur. Die Prüfung mit S3 läuft nur, wenn `TEST_S3_ENDPOINT`, `TEST_S3_ACCESS_KEY` und `TEST_S3_SECRET_KEY` gesetzt sind; clamd wurde einmalig von Hand geprüft.
+SMTP und IMAP gegen lokale Testserver, S3 gegen versitygw, Virenprüfung gegen clamd 1.5.5 mit eigener Testsignatur. Die Prüfung mit S3 läuft nur, wenn `TEST_S3_ENDPOINT`, `TEST_S3_ACCESS_KEY` und `TEST_S3_SECRET_KEY` gesetzt sind; clamd wurde einmalig von Hand geprüft. OAuth 2 mit Ersatzservern für Autorisierung, SMTP und IMAP (`apps/api/test/mailbox.test.ts`).
 
 ## Was fehlt
 
-- Microsoft 365 und Google verlangen OAuth 2; unterstützt ist nur Anmeldung mit Benutzer und Kennwort. Kein öffentlicher Mailanbieter wurde angebunden oder getestet.
+- Kein öffentlicher Mailanbieter wurde angebunden oder getestet, auch Microsoft 365 und Google nicht. Eigene Anwendungen mit Dienstkonto oder Zertifikat statt Geheimnis werden nicht unterstützt.
 - Unzustellbare Nachrichten (Rückläufer) werden nicht ausgewertet.
 - Keine Frist, nach der Nachrichten in Postausgang und Prüfablage gelöscht werden; das Löschkonzept steht aus.
 - Anhänge erscheinen gesammelt im Dateibereich, nicht unter der einzelnen Nachricht.

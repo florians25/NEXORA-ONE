@@ -204,3 +204,66 @@ test("Smartphone: Kommunikation, Benachrichtigungen und Dateien ohne waagerechte
   }
   expectClean(page);
 });
+
+test("Postfach verbinden: Angaben sichern, Rückkehr vom Anbieter, erst der Verbindungstest gilt als verbunden", async ({ page }) => {
+  // Statt des Anbieters antwortet eine Ersatzseite; die Person bricht dort ab, daher spricht auch der Server mit niemandem
+  await page.context().route("https://login.microsoftonline.com/**", (route) => {
+    const url = new URL(route.request().url()), target = new URL(url.searchParams.get("redirect_uri")!);
+    expect(url.pathname).toBe("/firma.example/oauth2/v2.0/authorize");
+    expect(url.searchParams.get("code_challenge_method")).toBe("S256");
+    target.search = new URLSearchParams({ state: url.searchParams.get("state")!, error: "access_denied" }).toString();
+    return route.fulfill({ contentType: "text/html", body: `<a href="${target.href.replaceAll("&", "&amp;")}">Abbrechen</a>` });
+  });
+  const main = page.locator("[id$=tabs-content]");
+  const save = async (secret: string) => {
+    await main.getByRole("textbox", { name: "Client-Kennung" }).fill(unique("kennung"));
+    if (secret) await main.locator("input[type=password]").fill(secret);
+    await main.getByRole("button", { name: "Sichern" }).click();
+  };
+  await login(page, "inhaber@suedwind.example");
+  await page.goto("/#/communication/account");
+  await expect(main.getByText("Verbunden ist das Postfach erst")).toBeVisible();
+  await main.getByRole("textbox", { name: "Verzeichnis" }).fill("firma.example");
+  await main.getByRole("textbox", { name: "Postfach" }).fill("service@suedwind.example");
+  await save("");
+  await expect(main.locator("input[type=password]")).toHaveAttribute("aria-invalid", "true");
+  await save("nur-ein-test");
+  await expect(main.getByText("Nicht verbunden")).toBeVisible();
+  await expect(main.locator("input[type=password]")).toHaveValue("");
+  await main.getByRole("button", { name: "Beim Anbieter anmelden" }).click();
+  await page.getByRole("link", { name: "Abbrechen" }).click();
+  await expect(page.getByRole("alertdialog").getByText("beim Anbieter abgebrochen")).toBeVisible();
+  await expect(page).toHaveURL(/communication\/account$/);
+  await page.getByRole("alertdialog").getByRole("button").first().click();
+  await expect(main.getByText("Nicht verbunden")).toBeVisible();
+  // Mit OAuth 2 stehen Server und Kennwort fest und verschwinden samt Beschriftung
+  await page.goto("/#/communication/outgoing");
+  await expect(main.getByText("Port", { exact: false }).first()).toBeVisible();
+  await main.getByRole("combobox", { name: "Anmeldung" }).click();
+  await page.getByRole("option", { name: "Microsoft 365 oder Google" }).click();
+  await expect(main.getByRole("link", { name: "Anmeldung verwalten" })).toBeVisible();
+  await expect(main.locator("label:visible").filter({ hasText: /^(Server|Port|Kennwort)/ })).toHaveCount(0);
+  await main.getByRole("button", { name: "Verwerfen" }).click();
+  await page.goto("/#/communication/account");
+  await expect(main.getByText("Nicht verbunden")).toBeVisible();
+
+  // Darstellung der übrigen Zustände mit vorgegebener Antwort
+  const show = async (state: object) => {
+    await page.route("**/api/v1/communication/oauth", async (route) => { const res = await route.fetch(); await route.fulfill({ json: { ...(await res.json()), ...state } }); });
+    await page.reload();
+  };
+  await show({ status: "connected", connectedAt: "2026-07-01T08:00:00Z", connectedBy: "Kim" });
+  await expect(main.getByText("Zugriff erteilt, noch nicht vollständig geprüft")).toBeVisible();
+  await expect(main.getByText("zeigt erst der Verbindungstest")).toBeVisible();
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.waitForLoadState("networkidle");
+    const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    expect(violations.map((v) => `${v.id} ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await show({ status: "reauth", error: "invalid_client" });
+  await expect(main.getByText("Neu anmelden nötig")).toBeVisible();
+  await expect(main.getByText("lehnt das Client-Geheimnis ab")).toBeVisible();
+});

@@ -32083,6 +32083,137 @@
         }
       }
     },
+    "/api/v1/communication/oauth": {
+      "get": {
+        "summary": "Anmeldung des Postfachs beim Mailanbieter, ohne Geheimnis und Token",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Eigene Client-Kennung für Microsoft 365 oder Google sichern; verlangt If-Match (W/\"0\" beim ersten Mal). Geänderte Angaben trennen die Verbindung",
+        "tags": [
+          "communication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "provider",
+                  "directory",
+                  "clientId",
+                  "account"
+                ],
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "enum": [
+                      "microsoft",
+                      "google"
+                    ]
+                  },
+                  "directory": {
+                    "type": "string",
+                    "maxLength": 253
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "clientSecret": {
+                    "type": "string",
+                    "maxLength": 500,
+                    "description": "Fehlt = unverändert. Wird nie ausgeliefert."
+                  },
+                  "account": {
+                    "type": "string",
+                    "maxLength": 254
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/oauth/start": {
+      "post": {
+        "summary": "Anmeldung beim Mailanbieter beginnen; liefert die Adresse, die der Browser öffnet",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/oauth/callback": {
+      "get": {
+        "summary": "Rücksprung vom Mailanbieter",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": "object",
+            "in": "query",
+            "name": "type"
+          },
+          {
+            "schema": true,
+            "in": "query",
+            "name": "additionalProperties"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/oauth/test": {
+      "post": {
+        "summary": "Mit dem Zugriffstoken bei SMTP und IMAP anmelden; sendet nichts",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/oauth/disconnect": {
+      "post": {
+        "summary": "Verbindung trennen: Token löschen und, wo der Anbieter das vorsieht, widerrufen",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/communication/settings": {
       "get": {
         "summary": "E-Mail-Einstellungen, ohne Kennwörter",
@@ -32109,6 +32240,7 @@
                 "additionalProperties": false,
                 "required": [
                   "mode",
+                  "authMethod",
                   "redirectTo",
                   "allowedDomains",
                   "language",
@@ -32139,6 +32271,14 @@
                       "redirect",
                       "live"
                     ]
+                  },
+                  "authMethod": {
+                    "type": "string",
+                    "enum": [
+                      "password",
+                      "oauth"
+                    ],
+                    "description": "Anmeldung an SMTP und IMAP"
                   },
                   "redirectTo": {
                     "type": "string",
@@ -32766,6 +32906,8 @@
                 "ticket_note",
                 "ticket_file",
                 "mail_review",
+                "mail_bounce",
+                "mail_reauth",
                 "itsm_change",
                 "itsm_major",
                 "itsm_alert",
@@ -32898,6 +33040,8 @@
                 "ticket_note",
                 "ticket_file",
                 "mail_review",
+                "mail_bounce",
+                "mail_reauth",
                 "itsm_change",
                 "itsm_major",
                 "itsm_alert",
