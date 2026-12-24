@@ -175,6 +175,9 @@ check "Geheimnisse sind stark und verschieden" test "$(grep -E '^(DB_.*PASSWORD|
 dc "$APP" exec -T app sh -c 'echo anhang > /data/files/probe.txt' </dev/null
 check "Anwendungscontainer ist schreibgeschützt" test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$(dc "$APP" ps -q app)")" = true
 
+# EINVOICE_CHECK=off baut ohne Prüfwerkzeuge
+[ "${EINVOICE_CHECK:-on}" = off ] || check "Offizielle E-Rechnungsprüfung läuft im Container" dc "$APP" exec -T app node --input-type=module - <"$SRC/infra/test/einvoice-probe.mjs"
+
 step "Installation ein zweites Mal"
 sum=$(sha256sum "$APP/infra/.env")
 "$APP/nexora" install --local --port "$PORT" --yes
