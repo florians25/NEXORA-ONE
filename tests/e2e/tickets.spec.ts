@@ -88,7 +88,7 @@ test("Service Desk: Ticket für Kunden anlegen, filtern, warten, veralteten Stan
   await expect(page.getByRole("row", { name: new RegExp(title) })).toBeVisible();
   await page.goto("/#/tickets?view=unassigned");
   await expect(page.getByRole("row", { name: new RegExp(title) })).toHaveCount(0);
-  await page.getByRole("searchbox", { name: "Kunden, Kontakte" }).fill(title);
+  await page.getByRole("searchbox", { name: "Alles durchsuchen" }).fill(title);
   await page.getByRole("option", { name: new RegExp(title) }).click();
   await expect(heading(page, title)).toBeVisible();
 });

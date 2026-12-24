@@ -4,7 +4,7 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>partners}" level="H1"/></f:heading>
-				<f:actions><Button id="import" text="{i18n>import.action}" press=".onImport" visible="{= !!${session>/can/partner_write} }"/><Button id="export" text="{i18n>export.action}" press=".onExport" visible="{= !!${session>/can/partner_read} &amp;&amp; !${session>/external} }"/><Button id="create" text="{i18n>createPartner}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/partner_write} }"/></f:actions>
+				<f:actions><Button id="duplicates" text="{i18n>mrg.duplicates}" press=".onDuplicates" visible="{= !!${session>/can/partner_merge} }"/><Button id="import" text="{i18n>import.action}" press=".onImport" visible="{= !!${session>/can/partner_write} }"/><Button id="export" text="{i18n>export.action}" press=".onExport" visible="{= !!${session>/can/partner_read} }"/><Button id="create" text="{i18n>createPartner}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/partner_write} }"/></f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:header>

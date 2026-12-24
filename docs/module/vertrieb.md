@@ -47,6 +47,4 @@ Externe erreichen Angebote ausschließlich über `/api/v1/portal/quotes…` mit 
 
 ## Nicht enthalten
 
-- Geschäftspartner zusammenführen (C-02): unveränderliche Nachweise und Belege verweisen auf den Partner; ein sicheres Zusammenführen braucht eine modulübergreifende Regel.
-- Artikel und Belege in der globalen Suche.
 - Fremdwährungen, Provisionen, Kampagnen, qualifizierte elektronische Signatur.

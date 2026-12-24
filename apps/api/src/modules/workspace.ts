@@ -4,9 +4,7 @@ import type { Database } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
 
-const like = (q: string) => `%${q.toLowerCase().replace(/[\\%_]/g, "\\$&")}%`;
-
-/** Arbeitsplatz: Startseite, globale Suche, Favoriten, zuletzt geöffnet, Dublettenhinweis. */
+/** Arbeitsplatz: Startseite, Favoriten, zuletzt geöffnet, Dublettenhinweis. */
 export async function workspacePlugin(app: FastifyInstance, { db }: { db: Database }) {
   const read = { permission: "partner.read" };
 
@@ -22,27 +20,6 @@ export async function workspacePlugin(app: FastifyInstance, { db }: { db: Databa
          WHERE o.user_id = current_actor() AND ${where} LIMIT 10`)).rows;
       return { counts, favorites: await objects("o.favorite ORDER BY lower(b.name)"), recent: await objects("true ORDER BY o.opened_at DESC") };
     }));
-
-  app.get("/api/v1/search", {
-    config: read,
-    schema: { tags: ["workspace"], summary: "Globale Suche", querystring: { type: "object", required: ["q"], properties: { q: { type: "string", minLength: 2, maxLength: 100 } } } },
-  }, async (req) => {
-    const p = requirePrincipal(req);
-    const pattern = like((req.query as { q: string }).q.trim());
-    const { rows } = await db.asPrincipal(p, (c) => c.query(
-      `(SELECT 'partner' AS type, id AS "partnerId", NULL::uuid AS "ticketId", name AS title, number || coalesce(' · ' || customer_number, '') AS subtitle FROM business_partner
-         WHERE lower(name) LIKE $1 OR lower(number) LIKE $1 OR customer_number LIKE $1 OR supplier_number LIKE $1 OR lower(email) LIKE $1 ORDER BY lower(name) LIMIT 10)
-       UNION ALL
-       (SELECT 'contact', k.partner_id, NULL, trim(k.first_name || ' ' || k.last_name), b.name FROM contact k JOIN business_partner b ON b.id = k.partner_id
-         WHERE lower(k.first_name || ' ' || k.last_name) LIKE $1 OR lower(k.email) LIKE $1 ORDER BY lower(k.last_name) LIMIT 10)
-       UNION ALL
-       (SELECT 'site', s.partner_id, NULL, s.name, b.name || ' · ' || s.city FROM site s JOIN business_partner b ON b.id = s.partner_id
-         WHERE lower(s.name) LIKE $1 OR lower(s.city) LIKE $1 OR lower(s.street) LIKE $1 ORDER BY lower(s.name) LIMIT 10)
-       UNION ALL
-       (SELECT 'ticket', t.partner_id, t.id, t.title, t.number || ' · ' || b.name FROM task t JOIN business_partner b ON b.id = t.partner_id
-         WHERE $2 AND (lower(t.number) LIKE $1 OR lower(t.title) LIKE $1) ORDER BY t.created_at DESC LIMIT 10)`, [pattern, p.permissions.has("ticket.read")]));
-    return { value: rows };
-  });
 
   app.get("/api/v1/partners/duplicates", {
     config: { permission: "partner.write" },
