@@ -30,7 +30,7 @@ export default class CtlCockpit extends CtlBase {
 		await this.run(async () => {
 			const { from, to } = this.current(), [d, quality] = await Promise.all([request<Cockpit>("GET", `${C}/cockpit?${wanted}`), this.may("ticket.internal") ? request<Quality>("GET", `/api/v1/itsm/quality?${new URLSearchParams({ from, to, group: "month" })}`) : null]);
 			if (wanted !== this.search()) return;
-			this.patch(model, { ...d, ...this.headlineView(d), kpis: this.kpis(d), peopleRows: d.utilisation.people ?? [], quality: quality && this.quality(quality.total), hasPeople: !!d.utilisation.people, unavailable: d.utilisation.hidden });
+			this.patch(model, { ...d, ...this.headlineView(d), kpis: this.kpis(d), planHint: !d.plan, peopleRows: d.utilisation.people ?? [], quality: quality && this.quality(quality.total), hasPeople: !!d.utilisation.people, unavailable: d.utilisation.hidden });
 		});
 		model.setProperty("/loading", false);
 	}

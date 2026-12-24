@@ -325,3 +325,4 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 .ctlZero { stroke: var(--sapContent_LabelColor); stroke-width: 1; }
 .ctlDot { stroke: var(--sapTile_Background); stroke-width: 2; }
 .ctlSum.sapMText { font-weight: 700; }
+@media (max-width: 30rem) { .nxKpis .nxKpiValue { font-size: 1.375rem; } }

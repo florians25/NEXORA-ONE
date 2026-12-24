@@ -38,7 +38,7 @@ export default class CtlLines extends CtlBase {
 			const rows = [...before, ...page.value], hours = this.metric.startsWith("hours"), { from, to, basis } = this.current();
 			const active = Object.entries(this.filters).map(([k, id]) => `${this.text(`ctl.f.${k}`)}: ${id === "none" ? this.text("ctl.unassigned") : options?.[FILTERS[k]]?.find((o) => o.id === id)?.name ?? "…"}`);
 			this.patch(model, {
-				rows, metric: this.metric, more: rows.length < page.count, totalText: hours ? this.cf.hours(page.minutes) : this.ff.money(page.total), shown: this.text("ctl.shown", [String(rows.length), String(page.count)]), hours,
+				rows, metric: this.metric, more: rows.length < page.count, totalText: hours ? this.cf.hours(page.minutes) : this.ff.money(page.total), shown: this.text("ctl.shown", [String(rows.length), String(page.count)]), hours, withHours: hours || this.metric.startsWith("labour"),
 				filterText: active.join(" · "), rangeText: `${this.ff.period(from, to)} · ${this.text(`ctl.basis.${basis}`)}`, partial: rows.some((r) => r.amount.replace("-", "") !== r.fullAmount.replace("-", ""))
 			});
 		});

@@ -20,7 +20,7 @@ export class CtlReportStore {
 		let id = own?.id;
 		const saved = await openRecord(this.owner, {
 			title: this.text("ctl.saveReport"), data: { name: current?.name ?? "", description: current?.description ?? "", shared: own?.shared ?? false, copy: false },
-			fields: [{ name: "name", label: "name", required: true, maxLength: 100 }, { name: "description", label: "ctl.description", type: "area", maxLength: 500 }, { name: "shared", label: "ctl.share", type: "check", hint: "ctl.shareHint" }, ...(own ? [{ name: "copy", label: "ctl.asCopy", type: "check" as const, hint: "ctl.asCopyHint" }] : [])],
+			fields: [{ name: "name", label: "name", required: true, maxLength: 100 }, { name: "description", label: "ctl.description", type: "area", maxLength: 500 }, { name: "shared", label: "ctl.shareReport", type: "check", hint: "ctl.shareHint" }, ...(own ? [{ name: "copy", label: "ctl.asCopy", type: "check" as const, hint: "ctl.asCopyHint" }] : [])],
 			save: async (v) => {
 				const body = { name: v.name, description: v.description, kind: "table", definition, shared: v.shared };
 				if (own && !v.copy) await request("PUT", `${C}/reports/${own.id}`, body, { "If-Match": own.etag });
@@ -33,7 +33,7 @@ export class CtlReportStore {
 	}
 	async addMonthly() {
 		if (await openRecord(this.owner, {
-			title: this.text("ctl.monthlyReport"), data: { name: this.text("ctl.monthly"), shared: false }, fields: [{ name: "name", label: "name", required: true, maxLength: 100 }, { name: "shared", label: "ctl.share", type: "check", hint: "ctl.shareHint" }],
+			title: this.text("ctl.monthlyReport"), data: { name: this.text("ctl.monthly"), shared: false }, fields: [{ name: "name", label: "name", required: true, maxLength: 100 }, { name: "shared", label: "ctl.shareReport", type: "check", hint: "ctl.shareHint" }],
 			save: (v) => request("POST", `${C}/reports`, { name: v.name, kind: "monthly", shared: v.shared })
 		})) await this.owner.refresh();
 	}

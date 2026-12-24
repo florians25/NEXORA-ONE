@@ -120,7 +120,7 @@ export async function runScheduledReport(c: Client, job: Job, { config }: JobCon
     const { rows } = await c.query("INSERT INTO ctl_report_file (tenant_id, report_id, user_id, run_on, report_name, name, mime, content) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING id", [job.tenant_id, s.report_id, userId, due, s.name, file.name, file.mime, file.content]);
     if (!rows[0]) continue;
     const wants = (await c.query("SELECT in_app, email FROM notification_preference WHERE event = 'report_ready' AND user_id = $1", [userId])).rows[0], key = `report:${s.report_id}:${due}`;
-    if (wants?.in_app ?? event.app) await c.query("INSERT INTO notification (tenant_id, user_id, event, event_key, data) VALUES ($1,$2,'report_ready',$3,$4) ON CONFLICT (tenant_id, user_id, event_key) DO NOTHING", [job.tenant_id, userId, key, JSON.stringify({ title: s.name, fileId: rows[0].id })]);
+    if (wants?.in_app ?? event.app) await c.query("INSERT INTO notification (tenant_id, user_id, event, event_key, data) VALUES ($1,$2,'report_ready',$3,$4) ON CONFLICT (tenant_id, user_id, event_key) DO NOTHING", [job.tenant_id, userId, key, JSON.stringify({ title: s.name, fileId: rows[0].id, route: "controlling/reports" })]);
     if (settings && (wants?.email ?? event.email)) await queueMail(c, settings, config, {
       template: "staff_report", eventKey: key, recipient: { address: email, name, language }, values: { "company.name": company, "report.name": s.name, "report.date": dayDe(due), "report.url": new URL("/#/controlling/reports", config.publicUrl).href },
     });
