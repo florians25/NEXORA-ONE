@@ -18,10 +18,11 @@ import XCTest
         let web = app.webViews.firstMatch, mail = web.textFields.firstMatch
         XCTAssertTrue(mail.waitForExistence(timeout: 60))
         shoot("02-anmeldung-server")
-        focus(mail, in: web)
+        focus(mail)
         mail.typeText("technik@nordlicht.example")
         let password = web.secureTextFields.firstMatch
-        focus(password, in: web)
+        app.toolbars.buttons["Weiter"].firstMatch.tap() // die Tastatur verdeckt das Passwortfeld
+        XCTAssertTrue(hasFocus(password))
         password.typeText("Demo-Zugang-2026!\n")
         let allow = web.buttons["Zugriff erlauben"]
         XCTAssertTrue(allow.waitForExistence(timeout: 60))
@@ -108,16 +109,13 @@ import XCTest
         try? XCUIApplication().debugDescription.write(toFile: folder + "/99-fehler.txt", atomically: true, encoding: .utf8)
     }
 
-    /// Die Tastatur verdeckt untere Felder: vor dem Antippen durch einen Tipp auf freie Fläche schließen.
-    private func focus(_ field: XCUIElement, in web: XCUIElement) {
-        let focused = NSPredicate(format: "hasKeyboardFocus == true")
-        for _ in 0..<4 {
-            field.tap()
-            if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: focused, object: field)], timeout: 4) == .completed { return }
-            web.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
-            RunLoop.current.run(until: Date().addingTimeInterval(1))
-        }
-        XCTFail("Kein Tastaturfokus: \(field)")
+    private func hasFocus(_ field: XCUIElement) -> Bool {
+        XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)], timeout: 5) == .completed
+    }
+    private func focus(_ field: XCUIElement) {
+        field.tap()
+        if !hasFocus(field) { field.tap() }
+        XCTAssertTrue(hasFocus(field), "Kein Tastaturfokus: \(field)")
     }
 
     /// Blättert, bis das Element antippbar ist: erst nach unten, dann nach oben.

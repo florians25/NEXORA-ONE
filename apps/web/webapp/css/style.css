@@ -366,3 +366,8 @@ button.nxKpi:focus-visible, .nxLink:focus-visible, .nxDays summary:focus-visible
 
 /* Etikettendruck: der Rahmen muss vorhanden sein, darf aber weder stören noch den Druckinhalt verkleinern */
 .nxPrintFrame { position: fixed; inset-inline-start: -200vw; width: 100vw; height: 100vh; border: 0; }
+
+/* iPhone und iPad zoomen beim Antippen in Eingaben unter 16 px und schneiden die Seite ab. Nur dort größer. */
+@supports (-webkit-touch-callout: none) {
+	.sapMInputBaseInner, .sapMTextAreaInner { font-size: 1rem !important; }
+}
