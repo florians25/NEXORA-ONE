@@ -14,6 +14,7 @@ const OBJECTS: Record<CustomObject, { table: string; read: string; internal: str
   ticket: { table: "task", read: "ticket.read", internal: "ticket.internal", write: "ticket.write", label: "title" }, partner: { table: "business_partner", read: "partner.read", internal: "partner.internal", write: "partner.write", label: "name" },
   asset: { table: "configuration_item", read: "ci.read", internal: "ci.internal", write: "ci.write", label: "name" }, order: { table: "service_order", read: "order.read", internal: "order.internal", write: "order.write", label: "title" },
   item: { table: "product", read: "product.read", internal: "product.read", write: "product.write", label: "name" }, contract: { table: "contract", read: "contract.read", internal: "contract.internal", write: "contract.write", label: "title" },
+  project: { table: "project", read: "project.read", internal: "project.read", write: "project.write", label: "title" },
 };
 const fieldProperties = {
   object: { type: "string", enum: CUSTOM_OBJECTS }, key: { type: "string", maxLength: 40 }, type: { type: "string", enum: CUSTOM_TYPES }, labelDe: { type: "string", maxLength: 100 }, labelEn: { type: "string", maxLength: 100 }, help: { type: "string", maxLength: 300 }, required: { type: "boolean" },

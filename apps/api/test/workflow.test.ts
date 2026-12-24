@@ -348,6 +348,33 @@ describe("Eigene Felder und Nummernkreise", () => {
     expect((await one("SELECT body FROM task_message WHERE task_id = $1 ORDER BY seq DESC LIMIT 1", [t.ID])).body).toBe("OG");
     await off(w);
   });
+  test("Projekte: eigene Felder, Anlage und Statuswechsel starten Abläufe, Vorlagen und Kunden nicht", async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    expect((await post("custom-fields", { object: "project", key: "extern", type: "text", labelDe: "Extern", customerVisible: true })).body.error.details[0].target).toBe("customerVisible");
+    await ok(post("custom-fields", { object: "project", key: "gebaeude", type: "select", labelDe: "Gebäude", options: ["Nord", "Süd"] }), 201);
+    const user = [{ type: "user", id: id.owner }];
+    const created = await workflow("Projektstart", { object: "project", trigger: { kind: "event", event: "project.created" }, condition: { all: [{ field: "type", op: "in", value: ["fixed"] }] }, steps: [step("notify", { text: "{{number}} {{type}}", recipients: user })] });
+    const status = await workflow("Projektstatus", { object: "project", trigger: { kind: "event", event: "project.status" }, condition: { all: [{ field: "custom.gebaeude", op: "in", value: ["Nord"] }, { field: "status", op: "in", value: ["active"] }] }, steps: [step("task", { title: "Kick-off {{title}} {{custom.gebaeude}}", assign: "none" })] });
+    const create = (body: object) => ok(post("projects", { title: "Umzug", billingType: "fixed", partnerId: id.lindental, startDate: day, ...body }), 201);
+    const j = await create({}); await create({ billingType: "internal", partnerId: null, title: "Intern" }); await sys.worker.drain();
+    expect((await get(`${R}/workflow-runs?workflow=${created}`)).value.map((r: Json) => [r.number, r.status])).toEqual([[(await one("SELECT number FROM project WHERE id = $1", [j.id])).number, "done"]]);
+    const template = (await one("INSERT INTO project (tenant_id, number, title, template, billing_type, start_date) VALUES ($1, 'PV-TEST', 'Vorlage', true, 'fixed', current_date) RETURNING id", [id.tenant])).id; await sys.worker.drain();
+    expect((await get(`${R}/workflow-runs?workflow=${created}`)).value).toHaveLength(1);
+    expect((await get(`${R}/workflows/records?object=project&search=PV-TEST`)).value).toEqual([]);
+
+    const url = `${R}/custom-values/project/${j.id}`, values = (await get(url));
+    expect(values).toMatchObject({ editable: true, fields: [{ key: "gebaeude", value: "" }] });
+    await ok(owner.call("PUT", url, { values: { gebaeude: "Nord" } }, etag(values)));
+    expect((await one("SELECT entity FROM audit_event WHERE entity_id = $1 AND changes ? 'custom.gebaeude'", [j.id])).entity).toBe("project");
+    expect((await owner.call("PUT", `${R}/custom-values/project/${template}`, { values: { gebaeude: "Nord" } }, any)).status).toBeGreaterThanOrEqual(400);
+    expect((await sued.get(url)).status).toBe(404); expect([403, 404]).toContain((await mara.get(url)).status);
+    expect((await mara.get(`${R}/workflows/for/project/${j.id}`)).status).toBe(403);
+
+    await ok(post(`projects/${j.id}/status`, { status: "active" }), 204); await sys.worker.drain();
+    expect((await get(`${R}/workflow-runs?workflow=${status}`)).value.map((r: Json) => [r.status, r.error])).toEqual([["done", ""]]);
+    expect((await one("SELECT count(*)::int AS n FROM crm_activity WHERE subject = 'Kick-off Umzug Nord' AND partner_id = $1", [id.lindental])).n).toBe(1);
+    await off(created); await off(status);
+  });
   test("Ausfuhr und Einfuhr mit Vorschau, alles oder nichts", async () => {
     const file = await get(`${R}/custom-fields/export`), extra = { ...file.fields[0], key: "neu_feld", labelDe: "Neu" };
     const plan = await ok(post("custom-fields/import", { ...file, fields: [...file.fields, extra], dryRun: true }));

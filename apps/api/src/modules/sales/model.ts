@@ -201,7 +201,7 @@ export const salesModel: Model = {
       const issues = required(next, "Subject");
       if (!ACTIVITY_KINDS.includes(next.Kind as never)) issues.push({ field: "Kind", code: "INVALID_VALUE" });
       if (!next.PartnerID && !next.LeadID) issues.push({ field: "PartnerID", code: "REQUIRED" });
-      if (!before) defaults(next, { OwnerID: p.userId, ...(next.Kind === "note" && !next.DueAt ? { DoneAt: new Date() } : {}) });
+      if (!before) defaults(next, { OwnerID: p.userId || null, ...(next.Kind === "note" && !next.DueAt ? { DoneAt: new Date() } : {}) });
       return issues;
     },
     async after(c, _p, activityId, next, before) {

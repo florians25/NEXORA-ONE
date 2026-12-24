@@ -17,7 +17,7 @@ import WfBase, { R } from "./WfBase";
 interface CustomField { id: string; version: number; object: string; key: string; type: string; labelDe: string; labelEn: string; help: string; required: boolean; options: string[]; format: string | null; minValue: string | null; maxValue: string | null; maxLength: number | null; position: number; customerVisible: boolean; active: boolean; used: number }
 interface Range { object: string; prefix: string; nextValue: string; free: string; locked: boolean; preview: string; version: string }
 interface Imported { value: { object: string; key: string; label: string; action: string }[]; issues: { field: string; code: string }[] }
-const TABS = ["fields", "numbers", "texts"], OBJECTS = ["ticket", "partner", "asset", "order", "item", "contract"], TYPES = ["text", "area", "number", "boolean", "date", "select"];
+const TABS = ["fields", "numbers", "texts"], OBJECTS = ["ticket", "partner", "asset", "order", "item", "contract", "project"], TYPES = ["text", "area", "number", "boolean", "date", "select"];
 
 /** Feldname der Schnittstelle zum Spaltennamen, unter dem die Bezeichnung steht */
 const snake = (name: string) => name.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);

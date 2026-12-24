@@ -6565,6 +6565,70 @@
         }
       }
     },
+    "/api/v1/contract-accounts/{id}/top-ups": {
+      "post": {
+        "summary": "Guthaben berechnen: legt eine Position in den Fakturavorrat. Gutgeschrieben wird erst, wenn die Rechnung bezahlt ist.",
+        "tags": [
+          "contracts"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "amount"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Schlüssel des Aufrufs; eine Wiederholung legt nichts Zweites an"
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^\\d{1,9}(\\.\\d{1,2})?$",
+                    "description": "Geldkonto: netto in Euro. Stundenkonto: Stunden"
+                  },
+                  "unitPrice": {
+                    "type": "string",
+                    "pattern": "^\\d{1,9}(\\.\\d{1,4})?$",
+                    "description": "Stundenkonto: Preis je Stunde, Pflicht"
+                  },
+                  "taxClass": {
+                    "type": "string",
+                    "enum": [
+                      "standard",
+                      "reduced",
+                      "exempt"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/portal/contracts": {
       "get": {
         "summary": "Eigene Verträge mit Laufzeit und Guthaben; nur für Kunden, ohne Kosten und interne Angaben",
@@ -6657,6 +6721,57 @@
             },
             "in": "path",
             "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/contracts/{id}/products/{productId}": {
+      "get": {
+        "summary": "Artikel als Vorschlag für eine Position: Bezeichnung, Einheit, Steuerklasse und Preis des Kunden am Stichtag",
+        "tags": [
+          "contracts"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,9}(\\.\\d{1,3})?$"
+            },
+            "in": "query",
+            "name": "quantity",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "day",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "productId",
             "required": true
           }
         ],
@@ -10705,7 +10820,8 @@
                           "purchase_order",
                           "supplier_invoice",
                           "asset",
-                          "partner"
+                          "partner",
+                          "project"
                         ]
                       },
                       "trigger": {
@@ -10815,7 +10931,8 @@
                           "purchase_order",
                           "supplier_invoice",
                           "asset",
-                          "partner"
+                          "partner",
+                          "project"
                         ]
                       },
                       "trigger": {
@@ -10994,7 +11111,8 @@
                           "purchase_order",
                           "supplier_invoice",
                           "asset",
-                          "partner"
+                          "partner",
+                          "project"
                         ]
                       },
                       "trigger": {
@@ -11070,7 +11188,8 @@
                 "purchase_order",
                 "supplier_invoice",
                 "asset",
-                "partner"
+                "partner",
+                "project"
               ]
             },
             "in": "query",
@@ -11112,7 +11231,8 @@
                 "purchase_order",
                 "supplier_invoice",
                 "asset",
-                "partner"
+                "partner",
+                "project"
               ]
             },
             "in": "path",
@@ -11165,7 +11285,8 @@
                       "purchase_order",
                       "supplier_invoice",
                       "asset",
-                      "partner"
+                      "partner",
+                      "project"
                     ]
                   },
                   "recordId": {
@@ -12120,7 +12241,8 @@
                 "asset",
                 "order",
                 "item",
-                "contract"
+                "contract",
+                "project"
               ]
             },
             "in": "query",
@@ -12161,7 +12283,8 @@
                       "asset",
                       "order",
                       "item",
-                      "contract"
+                      "contract",
+                      "project"
                     ]
                   },
                   "key": {
@@ -12312,7 +12435,8 @@
                       "asset",
                       "order",
                       "item",
-                      "contract"
+                      "contract",
+                      "project"
                     ]
                   },
                   "key": {
@@ -12492,7 +12616,8 @@
                             "asset",
                             "order",
                             "item",
-                            "contract"
+                            "contract",
+                            "project"
                           ]
                         },
                         "key": {
@@ -12610,7 +12735,8 @@
                 "asset",
                 "order",
                 "item",
-                "contract"
+                "contract",
+                "project"
               ]
             },
             "in": "path",
@@ -12685,7 +12811,8 @@
                 "asset",
                 "order",
                 "item",
-                "contract"
+                "contract",
+                "project"
               ]
             },
             "in": "path",
@@ -12725,7 +12852,8 @@
                 "asset",
                 "order",
                 "item",
-                "contract"
+                "contract",
+                "project"
               ]
             },
             "in": "path",
@@ -17389,6 +17517,135 @@
             }
           }
         },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/deliveries/{id}/assets": {
+      "get": {
+        "summary": "Gelieferte Exemplare ohne Gerät mit Vorschlag gleicher Seriennummer",
+        "tags": [
+          "stock"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Geräte zu gelieferten Exemplaren anlegen oder verbinden; alle oder keines",
+        "tags": [
+          "stock"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 300,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "serialId"
+                      ],
+                      "properties": {
+                        "serialId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "ciId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "workstation",
+                            "server",
+                            "vm",
+                            "network",
+                            "printer",
+                            "mobile",
+                            "cloud_service",
+                            "domain",
+                            "certificate",
+                            "software",
+                            "service",
+                            "other"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/stock/assets/{id}/origin": {
+      "get": {
+        "summary": "Exemplare im Lager, aus denen das Gerät stammt, mit Lieferung oder Serviceauftrag",
+        "tags": [
+          "stock"
+        ],
         "parameters": [
           {
             "schema": {
@@ -31636,7 +31893,8 @@
                           "sales_document",
                           "ticket",
                           "invoice",
-                          "project"
+                          "project",
+                          "repair"
                         ]
                       },
                       "id": {
@@ -31969,7 +32227,8 @@
                       "sales_document",
                       "ticket",
                       "invoice",
-                      "project"
+                      "project",
+                      "repair"
                     ]
                   },
                   "id": {
@@ -32049,7 +32308,8 @@
                 "sales_document",
                 "ticket",
                 "invoice",
-                "project"
+                "project",
+                "repair"
               ]
             },
             "in": "query",

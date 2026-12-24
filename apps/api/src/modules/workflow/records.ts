@@ -22,6 +22,9 @@ const SOURCES: Record<WfObject, string> = {
   asset: `SELECT x.id, x.version, jsonb_build_object('number', x.number, 'title', x.name, 'partner', jsonb_build_array(x.partner_id, b.name), 'type', x.type, 'status', x.status, 'criticality', x.criticality, 'warrantyUntil', x.warranty_until, 'expiresOn', x.expires_on, 'createdAt', x.created_at) AS data
     FROM configuration_item x JOIN business_partner b ON b.id = x.partner_id`,
   partner: `SELECT x.id, x.version, jsonb_build_object('number', x.number, 'title', x.name, 'partner', jsonb_build_array(x.id, x.name), 'status', x.status, 'customer', x.is_customer, 'supplier', x.is_supplier, 'prospect', x.is_prospect, 'createdAt', x.created_at) AS data FROM business_partner x`,
+  // Vorlagen stehen in derselben Tabelle und nehmen an keinem Ablauf teil
+  project: `SELECT x.id, x.version, jsonb_build_object('number', x.number, 'title', x.title, 'description', x.description, 'partner', CASE WHEN x.partner_id IS NOT NULL THEN jsonb_build_array(x.partner_id, b.name) END, 'type', x.billing_type, 'status', x.status,
+      'health', x.health, 'progress', x.progress, 'assignee', ${user("x.lead_id")}, 'startDate', x.start_date, 'dueDate', x.due_date, 'plannedEnd', x.planned_end, 'createdAt', x.created_at) AS data FROM project x LEFT JOIN business_partner b ON b.id = x.partner_id WHERE NOT x.template`,
 };
 
 export interface LoadedRecord {

@@ -111,6 +111,31 @@ describe("Ablage", () => {
     expect((await owner.call("PATCH", `/api/v1/documents/${doc.id}`, { partnerId: null }, match(v.version))).body.error.code).toBe("DOC_LINK_INVALID");
     expect((await owner.call("DELETE", `/api/v1/documents/${doc.id}/links/${v.links[0].id}`)).status).toBe(204);
   });
+  test("Reparatur als Vorgang: suchen, verknüpfen, in ihrer Akte zeigen; nur mit Leserecht und eigenem Kunden", async () => {
+    const repair = async (partnerId: string) => {
+      const r = await owner.call("POST", "/api/v1/repairs", { partnerId, deviceName: "Kassenrechner", serialNumber: `DOC-${partnerId.slice(0, 4)}`, symptom: "startet nicht", accessories: "Netzteil", condition: "gut", backupDuty: "customer", accessDuty: "customer_present" });
+      expect(r.status, JSON.stringify(r.body)).toBe(201);
+      return r.body as { id: string; number: string };
+    };
+    const strangerId = (await sys.owner.query("SELECT id FROM business_partner WHERE tenant_id = $1 AND is_customer AND id <> $2 LIMIT 1", [tenant, lindental])).rows[0].id;
+    const own = await repair(lindental), strange = await repair(strangerId);
+    const found = (await owner.get(`/api/v1/documents/objects?type=repair&partnerId=${lindental}`)).body.value as { id: string }[];
+    expect(found.map((x) => x.id)).toContain(own.id);
+    expect(found.map((x) => x.id)).not.toContain(strange.id);
+    const doc = await make(owner, { title: "Kaufbeleg", partnerId: lindental, link: { type: "repair", id: own.id } });
+    expect((await owner.get(`/api/v1/documents?objectId=${own.id}`)).body.value.map((x: { number: string }) => x.number)).toEqual([doc.number]);
+    expect((await owner.get(`/api/v1/documents/${doc.id}`)).body.links).toMatchObject([{ type: "repair", id: expect.any(String), number: own.number, title: "Kassenrechner" }]);
+    expect((await owner.call("POST", `/api/v1/documents/${doc.id}/links`, { type: "repair", id: strange.id })).body.error.code).toBe("DOC_LINK_INVALID");
+    // Ohne Leserecht für Reparaturen bleibt der Bezug leer
+    const rights = async () => (await sys.owner.query("SELECT permissions FROM role WHERE tenant_id = $1 AND key = 'accounting'", [tenant])).rows[0].permissions as string[], before = await rights();
+    const set = (permissions: string[]) => sys.owner.query("UPDATE role SET permissions = $2 WHERE tenant_id = $1 AND key = 'accounting'", [tenant, permissions]);
+    await set(before.filter((x) => x !== "repair.read"));
+    const seen = await (await sys.login("buchhaltung@nordlicht.example")).get(`/api/v1/documents/${doc.id}`);
+    expect(seen.status).toBe(200);
+    expect(seen.body.links).toMatchObject([{ number: "", title: "" }]);
+    await set(before);
+    expect((await foreign.get(`/api/v1/documents?objectId=${own.id}`)).body.value).toEqual([]);
+  });
   test("abgebrochener Upload lässt sich entfernen, ein Dokument mit Datei nicht", async () => {
     const { body } = await owner.call("POST", "/api/v1/documents", { title: "Leer", classKey: "general" });
     expect((await upload(owner, body.id, "virus.exe", "MZ")).statusCode).toBe(415);
