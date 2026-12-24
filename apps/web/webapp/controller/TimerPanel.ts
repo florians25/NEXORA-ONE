@@ -58,8 +58,7 @@ export default class TimerPanel {
 		const kind = event.getSource().data("kind") as "work" | "travel";
 		this.act(() => this.timer.start({ ...targetOf(f.orderId), activityTypeId: f.activityTypeId, kind, description: f.description }), true);
 	}
-	onPause() { this.act(() => this.timer.pause()); }
-	onResume() { this.act(() => this.timer.resume()); }
+	onPause() { this.act(() => (this.timer.active()?.paused ? this.timer.resume() : this.timer.pause())); }
 	onStop() { this.act(() => this.timer.stop({ description: this.form().getProperty("/description") as string }), true); }
 	onStopAt() { this.act(() => this.timer.stop({ occurredAt: toInstant(this.form().getProperty("/end")), description: this.form().getProperty("/description") as string }), true); }
 	/** Anfahrt ↔ Arbeit am selben Auftrag */
