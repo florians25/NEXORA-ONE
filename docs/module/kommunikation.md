@@ -55,6 +55,6 @@ SMTP und IMAP gegen lokale Testserver, S3 gegen versitygw, Virenprüfung gegen c
 
 - Microsoft 365 und Google verlangen OAuth 2; unterstützt ist nur Anmeldung mit Benutzer und Kennwort. Kein öffentlicher Mailanbieter wurde angebunden oder getestet.
 - Unzustellbare Nachrichten (Rückläufer) werden nicht ausgewertet.
-- Keine Frist, nach der Nachrichten in Postausgang und Prüfablage gelöscht werden; das Löschkonzept steht aus.
+- Fristen für Postausgang und Prüfablage sind einstellbar ([Betrieb](betrieb.md)); ohne Einstellung wird nichts gelöscht. Welche Frist zulässig ist, klärt der Betrieb.
 - Anhänge erscheinen gesammelt im Dateibereich, nicht unter der einzelnen Nachricht.
 - Kein Push-Kanal: Neues erscheint nach höchstens 30 Sekunden.

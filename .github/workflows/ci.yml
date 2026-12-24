@@ -71,4 +71,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: shellcheck nexora infra/*.sh infra/test/*.sh
+      - run: infra/test/offsite.sh
       - run: infra/test/e2e-install.sh

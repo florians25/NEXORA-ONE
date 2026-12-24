@@ -121,22 +121,47 @@ Zum normalen Ablauf zurück später mit `git checkout main` und `./nexora update
 ./nexora restore infra/backups/nexora-20270101T023000Z.dump.gpg
 ```
 
-Je Sicherung entstehen zwei mit AES-256 verschlüsselte Dateien (Datenbank `*.dump.gpg`, Anhänge
-`*.files.tar.gpg`) mit Prüfsummen. Bei der Installation ist die **tägliche Sicherung** eingeschaltet
+Je Sicherung entstehen drei mit AES-256 verschlüsselte Dateien (Datenbank `*.dump.gpg`, Anhänge
+`*.files.tar.gpg`, Löschliste `*.erasures.gpg`) mit Prüfsummen. Bei der Installation ist die **tägliche Sicherung** eingeschaltet
 (`AUTOBACKUP=1`, `BACKUP_TIME=02:30` in UTC, Aufbewahrung `BACKUP_KEEP_DAYS=30`).
 
-**Sicherungen auf dem Server allein genügen nicht.** Regelmäßig woanders ablegen, zum Beispiel per Cron:
+**Sicherungen auf dem Server allein genügen nicht.** Einen zweiten Ort einrichten:
+
+**SFTP** (Server oder Speicher mit SSH-Zugang). In `infra/.env`:
+
+```
+OFFSITE_TYPE=sftp
+OFFSITE_SFTP_HOST=anderer-server.example
+OFFSITE_SFTP_USER=sicherung
+OFFSITE_SFTP_PATH=nexora
+```
+
+Dann `./nexora offsite setup`: legt einen Schlüssel an und zeigt den Fingerabdruck des Zielservers. Mit den Angaben
+des Anbieters vergleichen und den angezeigten öffentlichen Schlüssel dort hinterlegen. Ohne bestätigten Hostschlüssel
+wird nichts übertragen.
+
+**S3-kompatibler Speicher:** `OFFSITE_TYPE=s3`, dazu `OFFSITE_S3_ENDPOINT`, `OFFSITE_S3_REGION`, `OFFSITE_S3_BUCKET`,
+`OFFSITE_S3_ACCESS_KEY` und `OFFSITE_S3_SECRET_KEY`. Der Bucket muss vorhanden sein.
+
+Danach prüfen und einschalten:
 
 ```bash
-30 4 * * * rsync -a /opt/nexora-one/infra/backups/ sicherung@anderer-server:nexora/
+./nexora offsite test
+./nexora start
 ```
+
+Ab jetzt folgt jeder neuen Sicherung eine Kopie. Dort bleiben Sicherungen `OFFSITE_KEEP_DAYS=90` Tage (0 = immer), die
+neuesten 7 in jedem Fall. Zurückholen: `./nexora offsite list`, dann `./nexora offsite fetch <nexora-….dump.gpg>`.
+Bricht das ab, bleibt eine Datei `*.part` liegen; ein neuer Aufruf überschreibt sie.
+
+Nach dem Zurückspielen nennt `restore`, wie viele **Personenlöschungen** zu wiederholen sind (Datenschutzzentrale → Löschfristen).
 
 Restore mindestens vierteljährlich auf einem Testrechner üben (wie beim Umzug).
 
 ## Umzug auf einen neuen Server
 
 1. Auf dem alten Server: `./nexora backup`, dann `./nexora stop`.
-2. Auf dem neuen Server das Projekt in **derselben Version** holen, `infra/.env` und die beiden Sicherungsdateien kopieren.
+2. Auf dem neuen Server das Projekt in **derselben Version** holen, `infra/.env` und alle Dateien der Sicherung kopieren.
 3. In der kopierten `infra/.env` die Zeile `NEXORA_VERSION=…` löschen.
 4. `./nexora install --no-tenant`, dann `./nexora restore /pfad/zur/datei.dump.gpg`.
 5. Anmelden, Stichprobe prüfen, DNS umstellen.
@@ -159,7 +184,7 @@ Tägliche Sicherung dabei abschalten: `./nexora install --no-autobackup`.
 - **E-Rechnungsprüfung** mit KoSIT und veraPDF ist im Abbild enthalten. Beim ersten Bauen werden die Werkzeuge in festen
   Versionen von GitHub und Maven geladen. Ohne sie bauen: `EINVOICE_CHECK=off`; die Oberfläche weist die fehlende Prüfung dann aus.
 - **Arbeitsspeicher der Anwendung:** `APP_MEMORY` (Standard `1536m`).
-- **Webhooks ins eigene Netz:** `OUTBOUND_PRIVATE_HOSTS`, Rechnernamen durch Komma getrennt. Sonst sind interne Ziele gesperrt.
+- **Webhooks ins eigene Netz:** `OUTBOUND_PRIVATE_HOSTS`, `name:port` durch Komma getrennt. Sonst sind interne Ziele gesperrt.
 - **Mitteilungen an die iPhone-App:** `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC` → [iOS-App](module/ios.md)
 
 Alle Werte kommen in `infra/.env`, danach `./nexora start`.
@@ -205,6 +230,16 @@ Zuerst `./nexora doctor`, dann `./nexora status` und `./nexora logs app`.
 `./nexora uninstall --delete-data --confirm LOESCHEN` (Sicherungen und `infra/.env` bleiben liegen).
 
 ## Überwachung
+
+Störungen (Sicherung, zweiter Ort, Aufgaben, Speicher, E-Mail) erscheinen in der Glocke und per E-Mail, der Stand unter
+Verwaltung → „Systemzustand“ und in `./nexora status`. Damit eine Meldung auch bei stehender Anwendung ankommt, in `infra/.env`:
+
+```
+ALERT_WEBHOOK_URL=https://…   # erhält je Störung und Entwarnung ein JSON, auch für Slack und Mattermost lesbar
+ALERT_PING_URL=https://…      # Totmannschalter: bleibt der regelmäßige Aufruf aus, meldet sich der gewählte Dienst
+```
+
+Danach `./nexora start` und `./nexora alarm-test`. Ziele im eigenen Netz zusätzlich in `OUTBOUND_PRIVATE_HOSTS` eintragen (`name:port`).
 
 `/healthz` (Prozess läuft) und `/readyz` (Datenbank erreichbar und migriert) von außen überwachen. Die installierte
 Version steht in `./nexora version` und angemeldet unter Benutzermenü → „Über Nexora One“. Die Anwendung fragt
