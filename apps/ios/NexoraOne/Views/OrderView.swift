@@ -93,7 +93,7 @@ struct OrderView: View {
             ForEach(order.times) { entry in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("time.summary", TimeText.clock(TimeInterval(entry.workSeconds)), TimeText.clock(TimeInterval(entry.travelSeconds)))).monospacedDigit()
-                    Text([entry.day, entry.userName, entry.activity].joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                    Text([Format.day(iso: entry.day), entry.userName, entry.activity].joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                     if !entry.description.isEmpty { Text(entry.description).font(.subheadline) }
                 }
                 .accessibilityElement(children: .combine)
@@ -175,7 +175,7 @@ struct OrderView: View {
             ForEach(order.positions) { p in
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(Quantity.display(p.quantity)) \(p.unit) \(p.description)")
-                    Text("\(L("position.\(p.kind.rawValue)")) · \(p.incurredOn)").font(.caption).foregroundStyle(.secondary)
+                    Text("\(L("position.\(p.kind.rawValue)")) · \(Format.day(iso: p.incurredOn))").font(.caption).foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
             }

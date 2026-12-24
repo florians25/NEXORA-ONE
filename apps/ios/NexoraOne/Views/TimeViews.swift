@@ -15,6 +15,7 @@ struct TimerCard: View {
                 Button { act(timer.paused ? .resume : .pause) } label: { Label(L(timer.paused ? "timer.resume" : "timer.doPause"), systemImage: timer.paused ? "play.fill" : "pause.fill").frame(maxWidth: .infinity) }.buttonStyle(.bordered)
                 Button { isStopping = true } label: { Label(L("timer.stop"), systemImage: "stop.fill").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
             }
+            .labelStyle(.compact)
             .controlSize(.large)
         }
         .padding(.vertical, 4)

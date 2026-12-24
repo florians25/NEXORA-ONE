@@ -10,6 +10,7 @@ import XCTest
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments += ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-server", server]
+        app.launchEnvironment["TZ"] = "Europe/Berlin"
         app.launch()
 
         XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))
@@ -92,14 +93,23 @@ import XCTest
         shoot("14-leistungsnachweis")
         app.buttons["Bestätigen lassen"].tap()
         write("Mara Lindental", into: "Name der bestätigenden Person", in: app)
-        let pad = app.descendants(matching: .any)["Unterschrift"].firstMatch
+        let pad = app.descendants(matching: .any)["signature"].firstMatch
         XCTAssertTrue(pad.waitForExistence(timeout: 10))
         let path = [(0.15, 0.6), (0.3, 0.25), (0.4, 0.7), (0.55, 0.3), (0.65, 0.65), (0.85, 0.4)].map { pad.coordinate(withNormalizedOffset: CGVector(dx: $0.0, dy: $0.1)) }
         for (from, to) in zip(path, path.dropFirst()) { from.press(forDuration: 0.05, thenDragTo: to) }
+        XCTAssertTrue(app.buttons["Unterschrift löschen"].waitForExistence(timeout: 5), "Es wurde nichts gezeichnet")
         shoot("15-unterschrift")
         app.navigationBars.buttons["Bestätigen lassen"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Bestätigt von Mara Lindental'")).firstMatch.waitForExistence(timeout: 30))
         shoot("16-bestaetigt")
+
+        app.tabBars.buttons["Mehr"].tap()
+        XCTAssertTrue(app.navigationBars["Mehr"].waitForExistence(timeout: 10))
+        shoot("17-mehr")
+        reach(app.buttons["Abmelden"], in: app)
+        app.buttons["Abmelden"].tap()
+        app.sheets.buttons["Abmelden"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))
     }
 
     /// Bei einem Fehlschlag zeigen Bild und Elementbaum, woran es lag.

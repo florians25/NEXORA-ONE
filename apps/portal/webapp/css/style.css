@@ -190,8 +190,3 @@ html.sap-desktop .sapMSegB .sapMSegBBtn.sapMSegBBtnFocusable.sapMSegBBtnSel:hove
 /* Reparaturen */
 .porRepairLine { gap: 1rem; padding: .5rem 0; width: 100%; }
 .porRepairLine > :last-child { flex-shrink: 0; }
-
-/* iPhone und iPad zoomen beim Antippen in Eingaben unter 16 px und schneiden die Seite ab. Nur dort größer. */
-@supports (-webkit-touch-callout: none) {
-	.sapMInputBaseInner, .sapMTextAreaInner { font-size: 1rem !important; }
-}

@@ -111,7 +111,7 @@ private struct ConfirmView: View {
             } header: { Text(L("report.signature")) } footer: { Text(L("report.signatureOptional")) }
             Section { TextField(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
         }
-        .sheetActions(L("report.confirm"), confirm: L("report.confirm"), isValid: !name.trimmingCharacters(in: .whitespaces).isEmpty) {
+        .sheetActions(L("report.title"), confirm: L("report.confirm"), isValid: !name.trimmingCharacters(in: .whitespaces).isEmpty) {
             let (order, report, name, note) = (orderID, report, name, note)
             let signature = strokes.isEmpty ? nil : SignatureImage.png(strokes, size: size)
             if await model.perform({ w, now in try w.confirm(order: order, report: report, name: name, signature: signature, note: note, at: now) }) != nil { dismiss() }
@@ -138,6 +138,7 @@ private struct SignaturePad: View {
                 }
         }
         .accessibilityElement()
+        .accessibilityIdentifier("signature")
         .accessibilityLabel(L("report.signature"))
         .accessibilityHint(L("report.signatureOptional"))
         .accessibilityAddTraits(.allowsDirectInteraction)

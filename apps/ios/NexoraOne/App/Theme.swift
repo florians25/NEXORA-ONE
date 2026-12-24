@@ -48,6 +48,12 @@ private struct LogoShape: Shape {
     }
 }
 
+/// In Listen rückt das System Symbole in eine breite Spalte und färbt sie um, auch in Knöpfen. Hier stehen Symbol und Text beieinander.
+struct CompactLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View { HStack(spacing: 5) { configuration.icon.accessibilityHidden(true); configuration.title } }
+}
+extension LabelStyle where Self == CompactLabelStyle { static var compact: CompactLabelStyle { CompactLabelStyle() } }
+
 /// Status immer als Symbol und Text, nie allein über Farbe
 struct StatusLabel: View {
     let text: String
@@ -67,14 +73,14 @@ struct StatusLabel: View {
         }
     }
 
-    var body: some View { Label(text, systemImage: symbol).font(.caption.weight(.semibold)).foregroundStyle(color) }
+    var body: some View { Label(text, systemImage: symbol).labelStyle(.compact).font(.caption.weight(.semibold)).foregroundStyle(color) }
 }
 
 struct PriorityLabel: View {
     let priority: Int
     var body: some View {
         Label(L("priority.\(min(max(priority, 1), 4))"), systemImage: priority <= 1 ? "exclamationmark.2" : priority == 2 ? "exclamationmark" : "minus")
-            .font(.caption).foregroundStyle(priority <= 1 ? Theme.bad : .secondary)
+            .labelStyle(.compact).font(.caption).foregroundStyle(priority <= 1 ? Theme.bad : .secondary)
     }
 }
 
@@ -151,5 +157,15 @@ enum Format {
     static func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
     static func dateTime(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .shortened) }
     static func day(_ date: Date) -> String { date.formatted(.dateTime.weekday(.wide).day().month(.wide)) }
+    /// Kalendertag des Servers (JJJJ-MM-TT) ohne Umrechnung in eine Zeitzone
+    static func day(iso: String) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        let parts = iso.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3, let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) else { return iso }
+        var style = Date.FormatStyle(date: .numeric, time: .omitted)
+        style.timeZone = .gmt
+        return date.formatted(style)
+    }
     static func ago(_ date: Date) -> String { date.formatted(.relative(presentation: .named)) }
 }
