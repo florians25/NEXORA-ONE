@@ -12,11 +12,12 @@ E-Mail, Benachrichtigungen, Anhänge und Hintergrundaufgaben. Code: `apps/api/sr
 | Eskalation | Stufen vor und nach `sla_clock.due_at`; je Stufe und Uhr genau eine Meldung. |
 | Posteingang | IMAP-Abruf, Zuordnung zu Tickets, Prüfablage für alles Zweifelhafte. |
 | Postfach verbinden | Anmeldung an Microsoft 365 oder Google mit OAuth 2 statt Benutzer und Kennwort, siehe unten. |
+| Rückläufer | Unzustellbarkeitsnachrichten im Posteingang werden der gesendeten Nachricht zugeordnet, siehe unten. |
 | Anhänge | Am Ticket oder an einer Nachricht, intern oder öffentlich, lokal oder S3-kompatibel, optional mit clamd. |
 
 ## Datenmodell
 
-`job` · `mail_settings` (eine Zeile je Mandant) · `mail_oauth` (eigene Anwendung beim Anbieter) · `mail_oauth_token` (Verbindung und verschlüsselte Token) · `mail_cursor` (Lesestand) · `mail_template` (nur Abweichungen vom Standard) · `mail_outbound` · `mail_inbound` · `notification` · `notification_preference` · `escalation_step` · `escalation_event` · `attachment`.
+`job` · `mail_settings` (eine Zeile je Mandant) · `mail_oauth` (eigene Anwendung beim Anbieter) · `mail_oauth_token` (Verbindung und verschlüsselte Token) · `mail_cursor` (Lesestand) · `mail_template` (nur Abweichungen vom Standard) · `mail_outbound` (mit Rückläufer) · `mail_undeliverable` (unzustellbare Adressen) · `mail_inbound` · `notification` · `notification_preference` · `escalation_step` · `escalation_event` · `attachment`.
 
 Trigger an `task`, `task_message` und `attachment` legen Aufgaben in derselben Transaktion an. Eine zurückgerollte Änderung erzeugt daher keine Nachricht.
 
@@ -27,6 +28,8 @@ Trigger an `task`, `task_message` und `attachment` legen Aufgaben in derselben T
 | Einstellungen, Postfach verbinden, Vorlagen, Eskalation, ausgehende E-Mails, Aufgaben | `tenant.write` |
 | Prüfablage | `ticket.write`; Ansprechpartner anlegen zusätzlich `partner.write` |
 | Anhang lesen / hochladen / löschen | `ticket.read` / `ticket.create` / `ticket.write` |
+| Rückläufer am Ticket | `ticket.internal` |
+| Unzustellbare Adressen sehen / Kennzeichnung aufheben | `partner.read` / `partner.write`, nur intern |
 | Benachrichtigungen | jeder für sich; die Datenbank gibt nur eigene Zeilen heraus |
 
 ## Postfach mit OAuth 2
@@ -58,6 +61,17 @@ Quellen, nachgeschlagen im Dezember 2026 über Suchauszüge; die Seiten selbst w
 6. https://developers.google.com/identity/protocols/oauth2/web-server
 7. https://developers.google.com/identity/protocols/oauth2
 
+## Rückläufer
+
+Voraussetzung ist ein eingeschalteter Posteingang, in dem die Meldungen ankommen: Sie gehen an die Absenderadresse. Code: `communication/bounce.ts`.
+
+- **Erkennung:** nur `multipart/report` mit `message/delivery-status` nach RFC 3464. Frei formulierte Meldungen ohne diesen Teil werden wie bisher als automatische Nachricht übergangen.
+- **Zuordnung:** Message-ID und Empfänger müssen zu derselben Nachricht passen, die wirklich hinausging. Die Message-ID enthält 96 Bit Zufall. Alles andere löst nichts aus und steht als „Rückläufer ohne passende eigene Nachricht" im Eingang.
+- **Folgen:** Kennzeichen im Postausgang, an der Rechnung und als Hinweis am Ticket. Benachrichtigt wird die zuständige Person des Tickets, sonst wer den Versand ausgelöst hat, sonst wer solche Belege versenden darf. Verzögerungen werden nur angezeigt.
+- **Unzustellbare Adresse:** nur bei endgültigen Codes, die sagen, dass es die Adresse nicht gibt (RFC 3463: 5.1.1, 5.1.2, 5.1.3, 5.1.6, 5.2.1; RFC 7505: 5.1.10). Ein volles Postfach oder ein Spamfilter kennzeichnet nicht. Im Testmodus zählt der Rückläufer der Umleitungsadresse nicht für den Kunden.
+- **Warnung:** Rechnung, Angebot, Nachfassen und Auftragsbestätigung verlangen bei einer gekennzeichneten Adresse eine Bestätigung (`409 MAIL_UNDELIVERABLE`, dann `confirmUndeliverable`). Automatische Nachrichten zu Tickets gehen weiter hinaus; das Ticket zeigt den Hinweis schon vor dem Antworten.
+- **Aufheben:** am Ansprechpartner. Eine berichtigte Adresse ist von selbst nicht mehr betroffen.
+
 ## Entscheidungen
 
 - **Interne Notizen** erzeugen nur einen Hinweis in der Anwendung, ohne Text. Zusätzlich weist ein Datenbank-Trigger jede Kundenmail ab, die sich auf eine interne Nachricht bezieht.
@@ -79,12 +93,13 @@ Quellen, nachgeschlagen im Dezember 2026 über Suchauszüge; die Seiten selbst w
 
 ## Geprüft
 
-SMTP und IMAP gegen lokale Testserver, S3 gegen versitygw, Virenprüfung gegen clamd 1.5.5 mit eigener Testsignatur. Die Prüfung mit S3 läuft nur, wenn `TEST_S3_ENDPOINT`, `TEST_S3_ACCESS_KEY` und `TEST_S3_SECRET_KEY` gesetzt sind; clamd wurde einmalig von Hand geprüft. OAuth 2 mit Ersatzservern für Autorisierung, SMTP und IMAP (`apps/api/test/mailbox.test.ts`).
+SMTP und IMAP gegen lokale Testserver, S3 gegen versitygw, Virenprüfung gegen clamd 1.5.5 mit eigener Testsignatur. Die Prüfung mit S3 läuft nur, wenn `TEST_S3_ENDPOINT`, `TEST_S3_ACCESS_KEY` und `TEST_S3_SECRET_KEY` gesetzt sind; clamd wurde einmalig von Hand geprüft. OAuth 2 mit Ersatzservern für Autorisierung, SMTP und IMAP, Rückläufer mit selbst erzeugten Meldungen (beides `apps/api/test/mailbox.test.ts`).
 
 ## Was fehlt
 
 - Kein öffentlicher Mailanbieter wurde angebunden oder getestet, auch Microsoft 365 und Google nicht. Eigene Anwendungen mit Dienstkonto oder Zertifikat statt Geheimnis werden nicht unterstützt.
-- Unzustellbare Nachrichten (Rückläufer) werden nicht ausgewertet.
+- Rückläufer ohne maschinenlesbaren Teil werden nicht ausgewertet. Der Mahnlauf warnt nicht vor unzustellbaren Adressen; der Rückläufer erscheint erst danach.
+- Eine Kennzeichnung läuft nicht von selbst ab, auch nicht nach einer erfolgreichen Zustellung.
 - Keine Frist, nach der Nachrichten in Postausgang und Prüfablage gelöscht werden; das Löschkonzept steht aus.
 - Anhänge erscheinen gesammelt im Dateibereich, nicht unter der einzelnen Nachricht.
 - Kein Push-Kanal: Neues erscheint nach höchstens 30 Sekunden.

@@ -36,7 +36,7 @@ async function owners(c: Client): Promise<Person[]> {
 async function user(c: Client, id: string | null): Promise<Person[]> {
   return id ? (await c.query(`${PEOPLE} AND m.partner_id IS NULL AND u.id = $1`, [id])).rows : [];
 }
-const responsible = async (c: Client, t: Ticket) => { const own = await user(c, t.assignee_id); return own.length ? own : team(c); };
+export const responsible = async (c: Client, t: Ticket) => { const own = await user(c, t.assignee_id); return own.length ? own : team(c); };
 
 /** Kundenseite: Ansprechpartner des Tickets, Ersteller und alle Kundenbenutzer, die dort öffentlich geschrieben haben. */
 export async function customers(c: Client, t: Ticket): Promise<Person[]> {

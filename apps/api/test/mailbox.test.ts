@@ -271,6 +271,124 @@ describe("Anmeldung am Postfach mit OAuth 2", () => {
   });
 });
 
+describe("Rückläufer (RFC 3464)", () => {
+  let n = 0;
+  interface Parts { ref: string; recipient: string; action?: string; code?: string; diagnostic?: string; original?: string | null; from?: string; headers?: string; type?: string; subject?: string }
+  const dsn = (o: Parts) => {
+    const original = o.original === undefined ? `Content-Type: text/rfc822-headers\r\n\r\nFrom: ${ACCOUNT}\r\nMessage-ID:\r\n ${o.ref}\r\nSubject: Original\r\n` : o.original;
+    return [`Message-ID: <dsn-${++n}@mx.example>`, `From: ${o.from ?? "Mail Delivery System <MAILER-DAEMON@mx.example>"}`, `To: ${ACCOUNT}`, `Subject: ${o.subject ?? `Undelivered ${n}`}`, "Auto-Submitted: auto-replied", ...(o.headers ? [o.headers] : []), "MIME-Version: 1.0",
+      `Content-Type: ${o.type ?? "multipart/report; report-type=delivery-status"}; boundary="b"`, "", "--b", "Content-Type: text/plain", "", "Ihre Nachricht konnte nicht zugestellt werden.", "", "--b", "Content-Type: message/delivery-status", "",
+      "Reporting-MTA: dns; mx.example", "", `Final-Recipient: rfc822; ${o.recipient}`, `Action: ${o.action ?? "failed"}`, `Status: ${o.code ?? "5.1.1"}`, `Diagnostic-Code: smtp; ${o.diagnostic ?? "550 5.1.1 User unknown"}`, "", ...(original ? ["--b", original] : []), "--b--", ""].join("\r\n");
+  };
+  const put = async (raw: string) => {
+    imap.appendMessage("INBOX", [], false, raw);
+    await poll();
+    return (await sys.owner.query("SELECT status, reason, body FROM mail_inbound WHERE message_ref = $1", [/^Message-ID: (.*)$/m.exec(raw)![1]!.trim()])).rows[0] as { status: string; reason: string; body: string };
+  };
+  const mails = async (ticket: string) => (await sys.owner.query("SELECT * FROM mail_outbound WHERE task_id = $1 AND audience = 'customer' ORDER BY created_at DESC, recipient", [ticket])).rows;
+  const flagged = async () => (await sys.owner.query("SELECT address FROM mail_undeliverable ORDER BY address")).rows.map((r) => r.address as string);
+  const contact = async (email: string) => {
+    const c = (await nord.call("POST", `${O}/BusinessPartners(${bakery})/Contacts`, { FirstName: "Ida", LastName: "Weg", Email: email })).body.ID as string;
+    const ticket = (await nord.call("POST", `${O}/Tickets`, { Type: "incident", PartnerID: bakery, ContactID: c, Title: "Rückläufer", Description: "x", AssigneeID: null })).body.ID as string;
+    await sys.worker.drain();
+    const mail = (await mails(ticket)).find((m) => m.recipient === email);
+    expect(mail).toMatchObject({ status: "sent" });
+    return { contact: c, ticket, mail };
+  };
+  const before = async () => (await notes(tech, "mail_bounce")).length;
+
+  test("Unbekannte Adresse: Vorgang, Postausgang, zuständige Person und Ansprechpartner; dieselbe Meldung wirkt einmal", async () => {
+    const x = await contact("ida@weg.example"), start = await before(), tickets = (await nord.get(`${O}/Tickets/$count`)).body;
+    expect(await put(dsn({ ref: x.mail.message_ref, recipient: "Ida@Weg.example" }))).toEqual({ status: "ignored", reason: "bounce", body: "" });
+    expect((await mails(x.ticket))[0]).toMatchObject({ status: "sent", bounce: "address", bounce_code: "5.1.1", bounce_text: "550 5.1.1 User unknown" });
+    expect((await nord.get(`${C}/outbound?status=bounced`)).body.value[0]).toMatchObject({ id: x.mail.id, bounce: "address", bounceCode: "5.1.1", recipient: "ida@weg.example" });
+    expect((await tech.get(`/api/v1/tickets/${x.ticket}/mail-problems`)).body).toMatchObject({ undeliverable: ["ida@weg.example"], bounces: [{ recipient: "ida@weg.example", kind: "address", code: "5.1.1" }] });
+    const list = (await nord.get(`${C}/undeliverable?partnerId=${bakery}`)).body.value;
+    expect(list).toMatchObject([{ address: "ida@weg.example", code: "5.1.1" }]);
+    expect((await notes(tech, "mail_bounce"))[0]).toMatchObject({ ticketId: x.ticket, data: { actor: "ida@weg.example", title: "Rückläufer" } });
+    await put(dsn({ ref: x.mail.message_ref, recipient: "ida@weg.example" }));
+    expect(await before()).toBe(start + 1);
+    expect((await nord.get(`${O}/Tickets/$count`)).body).toBe(tickets); // eine Meldung ist kein Anliegen
+    // Fremde und Kunden erfahren nichts und ändern nichts
+    expect((await mara.get(`/api/v1/tickets/${x.ticket}/mail-problems`)).status).toBe(403);
+    expect((await sued.get(`/api/v1/tickets/${x.ticket}/mail-problems`)).status).toBe(404);
+    expect((await mara.get(`${C}/undeliverable?partnerId=${bakery}`)).body.value ?? []).toEqual([]);
+    expect((await sued.get(`${C}/undeliverable?partnerId=${bakery}`)).body.value).toEqual([]);
+    expect((await sued.call("DELETE", `${C}/undeliverable/${list[0].id}`)).status).toBe(404);
+    expect((await nord.call("DELETE", `${C}/undeliverable/${list[0].id}`)).status).toBe(204);
+    expect(await flagged()).toEqual([]);
+  });
+
+  test("Gefälschte Rückläufer lösen nichts aus", async () => {
+    const x = await contact("echt@weg.example"), other = await contact("anders@weg.example"), start = await before();
+    const ref = x.mail.message_ref as string, unknown = { status: "ignored", reason: "bounce_unknown", body: "" };
+    for (const forged of [
+      { ref: "<frei-erfunden@nordlicht.example>", recipient: "echt@weg.example" }, // fremde Message-ID
+      { ref, recipient: "anders@weg.example" }, // echte Message-ID, falscher Empfänger
+      { ref: other.mail.message_ref, recipient: "echt@weg.example" }, // Message-ID einer anderen eigenen Nachricht
+      { ref: ref.slice(1, -1), recipient: "echt@weg.example" }, // keine Message-ID
+      { ref: "<x@y.example>", recipient: "echt@weg.example", headers: `References: ${ref}` }, // widerspricht der beigelegten Nachricht
+      { ref, recipient: "%", code: "5.1.1" },
+    ]) expect([forged, await put(dsn(forged))]).toEqual([forged, unknown]);
+    // Ohne den maschinenlesbaren Teil bleibt es eine gewöhnliche automatische Nachricht
+    expect((await put(dsn({ ref, recipient: "echt@weg.example", type: "multipart/mixed" }))).reason).toBe("auto_submitted");
+    expect((await put(dsn({ ref, recipient: "echt@weg.example", action: "delivered", code: "2.0.0" }))).reason).toBe("bounce_unknown");
+    // Eine nie versendete Nachricht kann nicht zurückkommen
+    await sys.owner.query("UPDATE mail_outbound SET status = 'recorded' WHERE id = $1", [x.mail.id]);
+    expect((await put(dsn({ ref, recipient: "echt@weg.example" }))).reason).toBe("bounce_unknown");
+    await sys.owner.query("UPDATE mail_outbound SET status = 'sent' WHERE id = $1", [x.mail.id]);
+    expect((await mails(x.ticket))[0].bounce).toBe("");
+    expect([await flagged(), await before()]).toEqual([[], start]);
+  });
+
+  test("Volles Postfach, Filter und Verzögerung kennzeichnen die Adresse nicht; Endgültiges bleibt endgültig", async () => {
+    const x = await contact("voll@weg.example"), ref = x.mail.message_ref as string, start = await before(), state = async () => (await mails(x.ticket))[0].bounce as string;
+    await put(dsn({ ref, recipient: "voll@weg.example", action: "delayed", code: "4.2.2" }));
+    expect([await state(), await before()]).toEqual(["delayed", start]);
+    await put(dsn({ ref, recipient: "voll@weg.example", code: "5.2.2", diagnostic: "552 5.2.2 Mailbox full" }));
+    expect([await state(), await before(), await flagged()]).toEqual(["failed", start + 1, []]);
+    await put(dsn({ ref, recipient: "voll@weg.example", action: "delayed", code: "4.2.2" }));
+    expect(await state()).toBe("failed");
+    // Allgemeiner Code mit genauem Grund der Gegenstelle; Kennung im Kopf, weil die Nachricht fehlt
+    await put(dsn({ ref, recipient: "voll@weg.example", code: "5.0.0", original: null, headers: `In-Reply-To: ${ref}` }));
+    expect([await state(), await flagged(), await before()]).toEqual(["address", ["voll@weg.example"], start + 1]);
+  });
+
+  test("Testmodus: der Rückläufer der Umleitungsadresse kennzeichnet nicht den Kunden", async () => {
+    await settings({ mode: "redirect", redirectTo: "test@nordlicht.example" });
+    const x = await contact("kunde@weg.example");
+    expect((await put(dsn({ ref: x.mail.message_ref, recipient: "test@nordlicht.example" }))).reason).toBe("bounce");
+    expect((await mails(x.ticket))[0].bounce).toBe("failed");
+    expect(await flagged()).not.toContain("kunde@weg.example");
+    await settings({ mode: "live" });
+  });
+
+  test("Angebot: vor dem nächsten Versand kommt eine Rückfrage, die auslösende Person wird benachrichtigt", async () => {
+    const quote = (await nord.get(`${O}/SalesDocuments?$filter=Kind eq 'quote' and Status eq 'draft'`)).body.value[0];
+    expect(quote).toBeDefined();
+    const c = (await nord.call("POST", `${O}/BusinessPartners(${quote.PartnerID})/Contacts`, { FirstName: "Ole", LastName: "Fort", Email: "ole@weg.example" })).body.ID;
+    await sys.owner.query("UPDATE sales_document SET contact_id = $2 WHERE id = $1", [quote.ID, c]);
+    const url = `/api/v1/sales/documents/${quote.ID}`;
+    const version = async () => ({ "if-match": `W/"${(await sys.owner.query("SELECT version FROM sales_document WHERE id = $1", [quote.ID])).rows[0].version}"` });
+    const first = await nord.call("POST", `${url}/send`, { mail: true }, await version());
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    await sys.worker.drain();
+    const mail = (await sys.owner.query("SELECT * FROM mail_outbound WHERE recipient = 'ole@weg.example'")).rows[0];
+    await put(dsn({ ref: mail.message_ref, recipient: "ole@weg.example" }));
+    expect((await notes(nord, "mail_bounce"))[0]).toMatchObject({ ticketId: null, data: { actor: "ole@weg.example", route: `quotes/${quote.ID}` } });
+    const refused = await nord.call("POST", `${url}/remind`, {}, await version());
+    expect([refused.status, refused.body.error.code]).toEqual([409, "MAIL_UNDELIVERABLE"]);
+    expect((await nord.call("POST", `${url}/remind`, { confirmUndeliverable: true }, await version())).body.mailed).toBe(true);
+    // Dieselbe Rückfrage beim Rechnungsversand; andere Adressen gehen ohne Rückfrage
+    const invoice = (await sys.owner.query("SELECT i.id FROM invoice i JOIN tenant t ON t.id = i.tenant_id WHERE i.status = 'issued' AND i.pdf_file_id IS NOT NULL AND t.name LIKE 'Nordlicht%' LIMIT 1")).rows[0]?.id as string | undefined;
+    expect(invoice).toBeDefined();
+    const mailInvoice = (body: object) => nord.call("POST", `/api/v1/invoices/${invoice}/send`, body);
+    expect((await mailInvoice({ recipient: "Ole@Weg.example" })).body.error.code).toBe("MAIL_UNDELIVERABLE");
+    expect((await mailInvoice({ recipient: "Ole@Weg.example", confirmUndeliverable: true })).status).toBe(200);
+    expect((await mailInvoice({ recipient: "neu@weg.example" })).status).toBe(200);
+  });
+});
+
 /** Ruft das Postfach ab. */
 async function poll() {
   allowToken();

@@ -8,6 +8,7 @@ import FilterOperator from "sap/ui/model/FilterOperator";
 import type Context from "sap/ui/model/Context";
 import type ListBinding from "sap/ui/model/ListBinding";
 import { ApiError, request } from "../service/Api";
+import { sendAnyway } from "../service/undeliverable";
 import FinanceBase, { F, I, decimal, input, match, type List, type OpenItem } from "./FinanceBase";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import type { Field, Option, Values } from "./RecordDialog";
@@ -21,7 +22,7 @@ interface Invoice {
 	netDays: number; discountDays: number; termsDiscountPercent: string; discountPercent: string; paymentMethod: string; bankAccountId: string | null; mandateId: string | null; intro: string; closing: string; internalNote: string; correctsId: string | null; correctionReason: string;
 	items: Item[]; notes: string[]; issues: object[]; released: boolean; totals: { gross: string }; openItem: { id: string; open: string; dueOn: string } | null; hasXml: boolean;
 	related: { id: string; number: string | null; kind: string; status: string; gross: string; date: string | null }[];
-	payments: { kind: string; paidOn: string; reference: string; amount: string; discount: string; writeOff: string; note: string }[]; mails: { recipient: string; status: string; detail: string; createdAt: string }[];
+	payments: { kind: string; paidOn: string; reference: string; amount: string; discount: string; writeOff: string; note: string }[]; mails: { recipient: string; status: string; detail: string; bounce: string; bounceCode: string; createdAt: string }[];
 }
 interface PickRow { id: string; title: string; text: string; info: string }
 const UNITS = ["HUR", "C62", "LS", "DAY", "MON", "MTR", "KGM"];
@@ -61,7 +62,7 @@ export default class FinInvoice extends FinanceBase {
 				...inv.related.map((r) => ({ title: `${t(`fin.kind.${r.kind}`)} ${r.number ?? ""}`, text: `${t(`fin.status.${r.status}`)}, ${this.ff.day(r.date)}`, info: this.ff.money(r.gross), open: true, route: "finInvoice", id: r.id }))
 			],
 			paymentRows: inv.payments.map((p) => ({ title: `${t(`fin.payment.${p.kind}`)}, ${this.ff.day(p.paidOn)}`, info: this.ff.money(p.amount), text: [p.reference, p.discount !== "0.00" && `${t("fin.discountTaken")} ${this.ff.money(p.discount)}`, p.writeOff !== "0.00" && `${t("fin.writeOff")} ${this.ff.money(p.writeOff)}`, p.note].filter(Boolean).join(" · ") })),
-			mailRows: inv.mails.map((m) => ({ title: m.recipient, text: `${this.ff.dateTime(m.createdAt)} · ${t(`fin.mail.${m.status}`)}${m.detail ? ` · ${m.detail}` : ""}` }))
+			mailRows: inv.mails.map((m) => ({ title: m.recipient, text: `${this.ff.dateTime(m.createdAt)} · ${t(`fin.mail.${m.status}`)}${m.detail ? ` · ${m.detail}` : ""}`, info: m.bounce ? `${t(`mbx.bounce.${m.bounce}`)}${m.bounceCode ? ` (${m.bounceCode})` : ""}` : "", infoState: m.bounce === "delayed" ? "Warning" : "Error" }))
 		});
 	}
 	/** Jede Änderung liefert den neu gerechneten Beleg zurück; bei einem Konflikt wird der Stand neu geladen. */
@@ -221,7 +222,7 @@ export default class FinInvoice extends FinanceBase {
 		let result = { status: "", recipient: "" };
 		void this.ask({
 			title: this.text("fin.send"), saveText: this.text("fin.send"), data: { hint: this.text("fin.sendHint"), recipient: "" }, fields: [{ name: "hint", label: "fin.important", type: "strip" }, { name: "recipient", label: "fin.recipient", hint: "fin.recipientHint" }],
-			save: async (v) => { result = await request<typeof result>("POST", `${I}/${inv.id}/send`, v.recipient ? { recipient: v.recipient } : {}); }
+			save: async (v) => { result = await sendAnyway(this, (confirm) => request<typeof result>("POST", `${I}/${inv.id}/send`, { ...(v.recipient ? { recipient: v.recipient } : {}), ...confirm })); }
 		}).then((ok) => { if (ok) { this.toast(result.status === "recorded" ? "fin.mailRecorded" : "fin.mailQueued"); void this.load(); } });
 	}
 	onPay() {

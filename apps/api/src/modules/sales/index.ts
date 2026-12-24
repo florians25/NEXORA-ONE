@@ -6,6 +6,7 @@ import { AppError, assertValid } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { ODataService } from "../../odata/service.ts";
 import { requirePrincipal } from "../auth.ts";
+import { assertDeliverable } from "../communication/bounce.ts";
 import { loadSettings, queueMail } from "../communication/mail.ts";
 import { linkDocuments } from "../erp.ts";
 import { day, idOf, idParams, uuid } from "../rest.ts";
@@ -48,11 +49,12 @@ export async function salesPlugin(app: FastifyInstance, { db, config, model }: {
     });
   };
   /** Stellt die Nachricht über das Kommunikationsmodul ein. Ob sie hinausgeht, entscheiden dessen Einstellungen. */
-  async function mailDocument(c: Client, d: DocumentRow, fileId: string, template: "customer_quote" | "customer_quote_reminder" | "customer_order", key: string) {
+  async function mailDocument(c: Client, d: DocumentRow, fileId: string, template: "customer_quote" | "customer_quote_reminder" | "customer_order", key: string, confirmed?: boolean) {
     const to = (await c.query(
       `SELECT coalesce(nullif(k.email, ''), b.email) AS address, CASE WHEN k.email <> '' THEN trim(k.first_name || ' ' || k.last_name) ELSE b.name END AS name, b.name AS customer, t.name AS company
        FROM business_partner b JOIN tenant t ON t.id = b.tenant_id LEFT JOIN contact k ON k.id = $2 WHERE b.id = $1`, [d.partner_id, d.contact_id])).rows[0];
     if (!to.address) throw new AppError(409, "RECIPIENT_MISSING");
+    await assertDeliverable(c, to.address, confirmed);
     const totals = (await documentView(c, { permissions: new Set<string>() } as unknown as Principal, d.id)).totals;
     return queueMail(c, await loadSettings(c), config, {
       template, eventKey: key, recipient: { address: to.address, name: to.name, language: null }, sales: { partnerId: d.partner_id, fileId },
@@ -135,17 +137,18 @@ export async function salesPlugin(app: FastifyInstance, { db, config, model }: {
   });
 
   // ── Angebot ──
-  const mailBody = { type: "object", additionalProperties: false, properties: { mail: { type: "boolean", description: "zusätzlich per E-Mail an den Ansprechpartner; sonst nur festschreiben" } } } as const;
+  const confirmUndeliverable = { type: "boolean", description: "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit 409 MAIL_UNDELIVERABLE" } as const;
+  const mailBody = { type: "object", additionalProperties: false, properties: { mail: { type: "boolean", description: "zusätzlich per E-Mail an den Ansprechpartner; sonst nur festschreiben" }, confirmUndeliverable } } as const;
   app.post("/api/v1/sales/documents/:id/send", { config: write, schema: { tags, summary: "Angebot festschreiben und als versendet führen; löst frühere Fassungen ab. Verlangt If-Match.", params: idParams, body: mailBody } },
-    command("quote", async (c, p, d, body: { mail?: boolean }) => {
+    command("quote", async (c, p, d, body: { mail?: boolean; confirmUndeliverable?: boolean }) => {
       const file = await sendQuote(c, p, d);
-      return { fileId: file.id, sha256: file.sha256, mailed: body.mail ? await mailDocument(c, d, file.id, "customer_quote", `quote:${file.id}`) : false };
+      return { fileId: file.id, sha256: file.sha256, mailed: body.mail ? await mailDocument(c, d, file.id, "customer_quote", `quote:${file.id}`, body.confirmUndeliverable) : false };
     }));
-  app.post("/api/v1/sales/documents/:id/remind", { config: write, schema: { tags, summary: "Beim Kunden per E-Mail nachfassen; höchstens einmal je Tag. Verlangt If-Match.", params: idParams } },
-    command("quote", async (c, _p, d) => {
+  app.post("/api/v1/sales/documents/:id/remind", { config: write, schema: { tags, summary: "Beim Kunden per E-Mail nachfassen; höchstens einmal je Tag. Verlangt If-Match.", params: idParams, body: { type: "object", additionalProperties: false, properties: { confirmUndeliverable } } } },
+    command("quote", async (c, _p, d, body: { confirmUndeliverable?: boolean }) => {
       if (d.status !== "sent") throw new AppError(409, "STATE_INVALID");
       const file = (await c.query("SELECT id FROM sales_file WHERE document_id = $1 AND kind = 'quote' ORDER BY sequence DESC LIMIT 1", [d.id])).rows[0];
-      return { mailed: await mailDocument(c, d, file.id, "customer_quote_reminder", `quote-reminder:${file.id}:${today()}`) };
+      return { mailed: await mailDocument(c, d, file.id, "customer_quote_reminder", `quote-reminder:${file.id}:${today()}`, body.confirmUndeliverable) };
     }));
   app.post("/api/v1/sales/documents/:id/revisions", { config: write, schema: { tags, summary: "Neue Fassung als Entwurf; die bisherige gilt bis zum Versand der neuen. Verlangt If-Match.", params: idParams } },
     command("quote", async (c, _p, d) => ({ id: await reviseQuote(c, d) })));
@@ -177,9 +180,9 @@ export async function salesPlugin(app: FastifyInstance, { db, config, model }: {
 
   // ── Kundenauftrag ──
   app.post("/api/v1/sales/documents/:id/confirmation", { config: write, schema: { tags, summary: "Auftragsbestätigung festschreiben; jeder Aufruf erzeugt eine neue. Verlangt If-Match.", params: idParams, body: mailBody } },
-    command("order", async (c, p, d, body: { mail?: boolean }) => {
+    command("order", async (c, p, d, body: { mail?: boolean; confirmUndeliverable?: boolean }) => {
       const file = await confirmOrder(c, p, d);
-      return { fileId: file.id, mailed: body.mail ? await mailDocument(c, d, file.id, "customer_order", `order-confirmation:${file.id}`) : false };
+      return { fileId: file.id, mailed: body.mail ? await mailDocument(c, d, file.id, "customer_order", `order-confirmation:${file.id}`, body.confirmUndeliverable) : false };
     }));
   app.post("/api/v1/sales/documents/:id/status", {
     config: write,

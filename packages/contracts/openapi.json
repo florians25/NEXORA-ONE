@@ -15526,6 +15526,10 @@
                   "recipient": {
                     "type": "string",
                     "maxLength": 254
+                  },
+                  "confirmUndeliverable": {
+                    "type": "boolean",
+                    "description": "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit 409 MAIL_UNDELIVERABLE"
                   }
                 }
               }
@@ -27531,6 +27535,10 @@
                   "mail": {
                     "type": "boolean",
                     "description": "zusätzlich per E-Mail an den Ansprechpartner; sonst nur festschreiben"
+                  },
+                  "confirmUndeliverable": {
+                    "type": "boolean",
+                    "description": "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit 409 MAIL_UNDELIVERABLE"
                   }
                 }
               }
@@ -27561,6 +27569,23 @@
         "tags": [
           "sales"
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "confirmUndeliverable": {
+                    "type": "boolean",
+                    "description": "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit 409 MAIL_UNDELIVERABLE"
+                  }
+                }
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {
@@ -27791,6 +27816,10 @@
                   "mail": {
                     "type": "boolean",
                     "description": "zusätzlich per E-Mail an den Ansprechpartner; sonst nur festschreiben"
+                  },
+                  "confirmUndeliverable": {
+                    "type": "boolean",
+                    "description": "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit 409 MAIL_UNDELIVERABLE"
                   }
                 }
               }
@@ -32440,7 +32469,7 @@
     },
     "/api/v1/communication/outbound": {
       "get": {
-        "summary": "Ausgehende E-Mails, neueste zuerst",
+        "summary": "Ausgehende E-Mails, neueste zuerst; bounced liefert zurückgekommene",
         "tags": [
           "communication"
         ],
@@ -32453,7 +32482,8 @@
                 "sent",
                 "recorded",
                 "suppressed",
-                "failed"
+                "failed",
+                "bounced"
               ]
             },
             "in": "query",
@@ -32842,6 +32872,78 @@
       },
       "delete": {
         "summary": "Eskalationsstufe löschen; verlangt If-Match",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/mail-problems": {
+      "get": {
+        "summary": "Unzustellbare Nachrichten zu einem Ticket und Beteiligte, deren Adresse es nicht mehr gibt",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/undeliverable": {
+      "get": {
+        "summary": "Unzustellbare Adressen eines Geschäftspartners: seine eigene, die der Ansprechpartner und der Portalzugänge",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/undeliverable/{id}": {
+      "delete": {
+        "summary": "Kennzeichnung aufheben, weil die Adresse wieder erreichbar ist",
         "tags": [
           "communication"
         ],

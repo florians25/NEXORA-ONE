@@ -401,6 +401,8 @@ describe("Datenschutz", () => {
     const contact = (await q("INSERT INTO contact (tenant_id, partner_id, first_name, last_name, email, phone) VALUES ($1,$2,'Petra','Muster','petra.muster@example.org','040 1') RETURNING id", [tenant, lindental])).rows[0].id;
     await q("INSERT INTO crm_activity (tenant_id, kind, subject, partner_id, contact_id) VALUES ($1,'call','Rückruf Petra',$2,$3)", [tenant, lindental, contact]);
     await q("INSERT INTO mail_inbound (tenant_id, message_ref, from_address, from_name, subject, body, size_bytes, received_at, status) VALUES ($1,'<1@x>','petra.muster@example.org','Petra Muster','Anliegen','Privater Text',10,now(),'ignored')", [tenant]);
+    const sent = (await q("INSERT INTO mail_outbound (tenant_id, template, event_key, audience, recipient, recipient_name, sent_to, subject, body, status, message_ref, bounce, bounce_text) VALUES ($1,'customer_reply','petra','customer','petra.muster@example.org','Petra','petra.muster@example.org','Hallo Petra','Text','sent','<petra@x>','address','petra.muster unknown') RETURNING id", [tenant])).rows[0].id;
+    await q("INSERT INTO mail_undeliverable (tenant_id, address, code, outbound_id) VALUES ($1,'petra.muster@example.org','5.1.1',$2)", [tenant, sent]);
     await q("INSERT INTO sales_lead (tenant_id, number, company, last_name, email, source) VALUES ($1,'LE-1','Firma','Muster','Petra.Muster@example.org','email')", [tenant]);
     const consent = (await owner.call("POST", "/api/v1/privacy/consents", { personName: "Petra Muster", email: "petra.muster@example.org", purpose: "Rundschreiben", wording: "Ich stimme zu.", channel: "web", grantedOn: today })).body;
     const r = await request({ email: "petra.muster@example.org" });
@@ -422,7 +424,7 @@ describe("Datenschutz", () => {
     expect(done.status, JSON.stringify(done.body)).toBe(200);
     expect(done.body.value).toEqual(plan);
     expect((await q("SELECT 1 FROM contact WHERE id = $1", [contact])).rowCount).toBe(0);
-    for (const t of ["contact", "crm_activity", "mail_inbound", "sales_lead"]) expect((await q(`SELECT 1 FROM ${t} x WHERE to_jsonb(x)::text ILIKE '%petra%'`, [])).rowCount, t).toBe(0);
+    for (const t of ["contact", "crm_activity", "mail_inbound", "mail_undeliverable", "sales_lead"]) expect((await q(`SELECT 1 FROM ${t} x WHERE to_jsonb(x)::text ILIKE '%petra%'`, [])).rowCount, t).toBe(0);
     expect((await q("SELECT 1 FROM doc_consent WHERE id = $1", [consent.id])).rowCount).toBe(1);
     expect((await act(r.id, "erase", { confirm: r.number })).status).toBe(409);
     expect((await owner.get("/api/v1/privacy/erasures")).body.persons).toEqual([expect.objectContaining({ number: r.number, contactId: contact })]);

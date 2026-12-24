@@ -107,7 +107,7 @@
 					<VBox renderType="Bare" class="nxCard"><Title id="paymentsTitle" text="{i18n>fin.payments}" level="H3"/>
 						<List ariaLabelledBy="paymentsTitle" noDataText="{i18n>fin.noPayments}" items="{path: 'v>/paymentRows', templateShareable: false}"><StandardListItem title="{v>title}" description="{v>text}" info="{v>info}" wrapping="true"/></List></VBox>
 					<VBox renderType="Bare" class="nxCard"><Title id="mailsTitle" text="{i18n>fin.mails}" level="H3"/>
-						<List ariaLabelledBy="mailsTitle" noDataText="{i18n>fin.noMails}" items="{path: 'v>/mailRows', templateShareable: false}"><StandardListItem title="{v>title}" description="{v>text}" wrapping="true"/></List></VBox>
+						<List ariaLabelledBy="mailsTitle" noDataText="{i18n>fin.noMails}" items="{path: 'v>/mailRows', templateShareable: false}"><StandardListItem title="{v>title}" description="{v>text}" info="{v>info}" infoState="{v>infoState}" wrapping="true"/></List></VBox>
 				</VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>fin.proof}" visible="{= ${v>/status} !== 'draft' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>

@@ -6,6 +6,9 @@
 				<Label text="{i18n>col.sent_to}" visible="{= !!${mail>/sentTo} &amp;&amp; ${mail>/sentTo} !== ${mail>/recipient} }"/><Text text="{mail>/sentTo}" visible="{= !!${mail>/sentTo} &amp;&amp; ${mail>/sentTo} !== ${mail>/recipient} }"/>
 				<Label text="{i18n>status}"/><ObjectStatus text="{parts: ['mail>/status', 'mail>/detail'], formatter: '.comm.mailStatus'}" state="{path: 'mail>/status', formatter: '.comm.mailState'}"/>
 				<Label text="{i18n>col.last_error}" visible="{= !!${mail>/lastError} }"/><Text text="{mail>/lastError}" visible="{= !!${mail>/lastError} }"/>
+				<Label text="{i18n>col.bounce}" visible="{= !!${mail>/bounce} }"/><ObjectStatus text="{path: 'mail>/bounce', formatter: '.comm.bounce'}" state="{= ${mail>/bounce} === 'delayed' ? 'Warning' : 'Error' }" visible="{= !!${mail>/bounce} }"/>
+				<Label text="{i18n>col.bounced_at}" visible="{= !!${mail>/bounce} }"/><Text text="{path: 'mail>/bouncedAt', formatter: '.formatter.dateTime'}" visible="{= !!${mail>/bounce} }"/>
+				<Label text="{i18n>mbx.bounceText}" visible="{= !!${mail>/bounce} }"/><Text text="{= [${mail>/bounceCode}, ${mail>/bounceText}].join(' · ') }" visible="{= !!${mail>/bounce} }"/>
 				<Label text="{i18n>time}"/><Text text="{path: 'mail>/createdAt', formatter: '.formatter.dateTime'}"/>
 			</form:SimpleForm>
 			<VBox renderType="Bare" class="nxMailPreview sapUiSmallMargin"><Text text="{= ${mail>/body} || ${i18n>comm.bodyWithheld} }" renderWhitespace="true"/></VBox>

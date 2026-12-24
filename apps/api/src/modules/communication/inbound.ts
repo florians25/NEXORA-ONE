@@ -8,6 +8,7 @@ import { elevated, type Client, type Database, type Principal } from "../../db.t
 import { AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { ODataService } from "../../odata/service.ts";
+import { applyReport, readReport, type DeliveryReport } from "./bounce.ts";
 import { insertAttachment, storeFile, type StoredFile } from "./attachments.ts";
 import { PermanentError, systemPrincipal, type Job, type JobContext } from "./jobs.ts";
 import { connection, isBound, loadSettings, readToken, type MailSettings } from "./mail.ts";
@@ -22,7 +23,7 @@ const MAX_PER_HOUR = 20;
 const PER_RUN = 50;
 
 export interface InboundContext { db: Database; config: Config; stores: Stores; storage: StorageConfig; model: Model }
-export interface Incoming { messageRef: string; from: string; fromName: string; subject: string; body: string; full: string; size: number; receivedAt: Date; email: Email | null; files: { name: string; content: Buffer }[] }
+export interface Incoming { messageRef: string; from: string; fromName: string; subject: string; body: string; full: string; size: number; receivedAt: Date; email: Email | null; files: { name: string; content: Buffer }[]; report?: DeliveryReport | null }
 interface Decision { status: "accepted" | "review" | "ignored"; reason: string; partnerId?: string; taskId?: string; suggestedTaskId?: string }
 
 const bytes = (content: ArrayBuffer | Uint8Array | string) => (typeof content === "string" ? Buffer.from(content) : content instanceof Uint8Array ? Buffer.from(content) : Buffer.from(content));
@@ -38,7 +39,7 @@ export async function parseMail(raw: Buffer): Promise<Incoming> {
     messageRef: email.messageId?.trim().slice(0, 500) || `<sha256.${createHash("sha256").update(raw).digest("hex")}>`,
     from: from.slice(0, 254), fromName: singleLine(email.from?.name ?? "", 200), subject: singleLine(email.subject ?? ""), full,
     body: own.length > MAX_BODY ? `${own.slice(0, MAX_BODY - 60)}\n\n[Gekürzt, vollständiger Text im Anhang]` : own,
-    size: raw.length, receivedAt: Number.isNaN(date.getTime()) || date.getTime() > Date.now() ? new Date() : date, email,
+    report: await readReport(raw), size: raw.length, receivedAt: Number.isNaN(date.getTime()) || date.getTime() > Date.now() ? new Date() : date, email,
     // Kleine eingebettete Bilder sind fast immer Signaturen
     files: email.attachments.map((a) => ({ name: a.filename ?? "", content: bytes(a.content), related: a.related })).filter((a) => a.name && a.content.length && !(a.related && a.content.length < 10_240)).slice(0, MAX_FILES),
   };
@@ -66,6 +67,7 @@ export function isAuthenticated(mail: Incoming, authserv: string): boolean {
 
 /** Zuordnung über Token und Absender. Der Betreff ist höchstens ein Vorschlag für die Prüfung. */
 async function decide(c: Client, s: MailSettings, config: Config, mail: Incoming): Promise<Decision> {
+  if (mail.report) return { status: "ignored", reason: "bounce" }; // wirkt erst in receive, zusammen mit dem Eintrag
   const loop = loopReason(mail, s);
   if (loop) return { status: "ignored", reason: loop };
   if (!isEmail(mail.from)) return { status: "review", reason: "unknown_sender" };
@@ -177,7 +179,12 @@ export async function receive(ctx: InboundContext, tenantId: string, mail: Incom
     kept = { storage: ctx.stores.current, key: ctx.stores.newKey(tenantId) };
     await ctx.stores.at(kept.storage).put(kept.key, Readable.from([raw]), raw.length);
   }
-  const saved = await ctx.db.asPrincipal(system, async (c) => { const first = await record(c, tenantId, mail, decision, { raw: kept }); await after(c); return first; });
+  const saved = await ctx.db.asPrincipal(system, async (c) => {
+    if (mail.report && decision.reason === "bounce") decision.reason = await applyReport(c, tenantId, mail.report);
+    const first = await record(c, tenantId, mail, decision, { raw: kept });
+    await after(c);
+    return first;
+  });
   if (!saved && kept) await ctx.stores.at(kept.storage).remove(kept.key);
   return decision.status;
 }

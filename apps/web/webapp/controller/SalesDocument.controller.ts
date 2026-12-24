@@ -5,6 +5,7 @@ import MessageToast from "sap/m/MessageToast";
 import { showDecimal } from "../model/salesFormatter";
 import { request } from "../service/Api";
 import { berlinDay } from "../service/dates";
+import { isUndeliverable, sendAnyway } from "../service/undeliverable";
 import { loadDocumentFlow } from "../service/documentFlow";
 import { R } from "./OrderBase";
 import { openRecord, type Values } from "./RecordDialog";
@@ -111,7 +112,7 @@ export default class SalesDocument extends SalesObject {
 		const saved = await openRecord(this, {
 			title: this.text(title), saveText: this.text(title), data: { mail: !!to, info: this.text(hint), to: to || this.text("sal.noAddress") },
 			fields: [{ name: "info", label: "sal.effect", type: "strip" }, { name: "mail", label: "sal.byMail", type: "check", hint: "sal.byMailHint" }, { name: "to", label: "sal.recipient", type: "strip", visible: "!!${r>/mail}" }],
-			save: async (v) => { asked = v.mail as boolean; result = await this.command(action, { mail: asked }); }
+			save: async (v) => { asked = v.mail as boolean; result = await sendAnyway(this, (confirm) => this.command(action, { mail: asked, ...confirm })); }
 		});
 		if (!saved) return;
 		this.mailResult(asked, result.mailed);
@@ -122,8 +123,8 @@ export default class SalesDocument extends SalesObject {
 	onRemind() {
 		void this.confirm(this.text("sal.remindConfirm", [this.receiver() || this.text("sal.noAddress")]), this.text("sal.remind")).then(async (ok) => {
 			if (!ok) return;
-			let mailed: boolean | undefined;
-			if (await this.run(async () => { ({ mailed } = await this.command("remind")); })) this.mailResult(true, mailed);
+			try { this.mailResult(true, (await sendAnyway(this, (confirm) => this.command("remind", confirm))).mailed); }
+			catch (e) { if (!isUndeliverable(e)) this.showError(e); } // abgelehnte Rückfrage
 			await this.load();
 		});
 	}

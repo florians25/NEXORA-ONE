@@ -52,13 +52,15 @@ export default {
 
 	...fileFormatter,
 
+	bounce(this: Controller, bounce: string | null) { return lookup(this, "mbx.bounce.", bounce); },
 	jobKind(this: Controller, kind: string | null) { return lookup(this, "comm.job.", kind); },
 	jobStatus(this: Controller, status: string | null) { return lookup(this, "comm.jobStatus.", status); },
 	jobState: (status: string | null) => (status === "failed" ? ValueState.Error : status === "done" ? ValueState.Success : status === "running" ? ValueState.Information : ValueState.None),
-	mailStatus(this: Controller, status: string | null, detail: string | null) {
+	mailStatus(this: Controller, status: string | null, detail: string | null, bounce?: string | null) {
+		if (bounce) return lookup(this, "mbx.bounce.", bounce);
 		return [lookup(this, "comm.mailStatus.", status), detail && lookup(this, "comm.mailDetail.", detail)].filter(Boolean).join(": ");
 	},
-	mailState: (status: string | null) => (status === "failed" ? ValueState.Error : status === "sent" ? ValueState.Success : status === "suppressed" ? ValueState.Warning : status === "recorded" ? ValueState.Information : ValueState.None),
+	mailState: (status: string | null, bounce?: string | null) => (bounce === "delayed" ? ValueState.Warning : bounce || status === "failed" ? ValueState.Error : status === "sent" ? ValueState.Success : status === "suppressed" ? ValueState.Warning : status === "recorded" ? ValueState.Information : ValueState.None),
 	accountStatus(this: Controller, status: string | null, smtp: string | null, imap: string | null) {
 		return status ? bundle(this).getText(`mbx.status.${status === "connected" ? (smtp && imap ? "verified" : "unverified") : status}`)! : "";
 	},

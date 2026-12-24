@@ -147,12 +147,12 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
 
   app.get("/api/v1/communication/outbound", {
     config: manage,
-    schema: { tags: ["communication"], summary: "Ausgehende E-Mails, neueste zuerst", querystring: { type: "object", additionalProperties: false, properties: { status: { type: "string", enum: ["queued", "sent", "recorded", "suppressed", "failed"] } } } },
+    schema: { tags: ["communication"], summary: "Ausgehende E-Mails, neueste zuerst; bounced liefert zurückgekommene", querystring: { type: "object", additionalProperties: false, properties: { status: { type: "string", enum: ["queued", "sent", "recorded", "suppressed", "failed", "bounced"] } } } },
   }, async (req) => ({
     value: (await db.asPrincipal(requirePrincipal(req), (c) => c.query(
-      `SELECT m.id, m.template, m.audience, m.recipient, m.sent_to AS "sentTo", m.subject, m.body, m.status, m.detail, m.sent_at AS "sentAt", m.created_at AS "createdAt", m.task_id AS "ticketId", t.number AS "ticketNumber",
+      `SELECT m.id, m.template, m.audience, m.recipient, m.sent_to AS "sentTo", m.subject, m.body, m.status, m.detail, m.sent_at AS "sentAt", m.created_at AS "createdAt", m.task_id AS "ticketId", t.number AS "ticketNumber", m.bounce, m.bounce_code AS "bounceCode", m.bounce_text AS "bounceText", m.bounced_at AS "bouncedAt",
               (SELECT last_error FROM job j WHERE j.key = 'mail.send:' || m.id) AS "lastError"
-       FROM mail_outbound m LEFT JOIN task t ON t.id = m.task_id WHERE $1::text IS NULL OR m.status = $1 ORDER BY m.created_at DESC, m.id LIMIT 200`, [(req.query as { status?: string }).status ?? null]))).rows,
+       FROM mail_outbound m LEFT JOIN task t ON t.id = m.task_id WHERE $1::text IS NULL OR m.status = $1 OR ($1 = 'bounced' AND m.bounce <> '') ORDER BY m.created_at DESC, m.id LIMIT 200`, [(req.query as { status?: string }).status ?? null]))).rows,
   }));
 
   // ── Vorlagen ──

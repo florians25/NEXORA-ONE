@@ -27,13 +27,13 @@
 		<Table id="outbound" items="{path: 'c>/outbound', templateShareable: false}" growing="true" growingThreshold="25" autoPopinMode="true" noDataText="{i18n>comm.noMail}" ariaLabelledBy="outboundTitle">
 			<headerToolbar><OverflowToolbar><Title id="outboundTitle" text="{i18n>comm.outbound} ({= ${c>/outbound}.length })" level="H2"/><ToolbarSpacer/>
 				<SearchField id="outboundSearch" width="14rem" value="{c>/q}" search=".onSearch" placeholder="{i18n>search}"><customData><core:CustomData key="table" value="outbound"/></customData></SearchField>
-				<Select id="outboundStatus" selectedKey="{c>/status}" change=".onStatus" ariaLabelledBy="outboundStatusLabel"><core:Item key="" text="{i18n>comm.allStatus}"/><core:Item key="queued" text="{i18n>comm.mailStatus.queued}"/><core:Item key="sent" text="{i18n>comm.mailStatus.sent}"/><core:Item key="recorded" text="{i18n>comm.mailStatus.recorded}"/><core:Item key="suppressed" text="{i18n>comm.mailStatus.suppressed}"/><core:Item key="failed" text="{i18n>comm.mailStatus.failed}"/></Select>
+				<Select id="outboundStatus" selectedKey="{c>/status}" change=".onStatus" ariaLabelledBy="outboundStatusLabel"><core:Item key="" text="{i18n>comm.allStatus}"/><core:Item key="queued" text="{i18n>comm.mailStatus.queued}"/><core:Item key="sent" text="{i18n>comm.mailStatus.sent}"/><core:Item key="recorded" text="{i18n>comm.mailStatus.recorded}"/><core:Item key="suppressed" text="{i18n>comm.mailStatus.suppressed}"/><core:Item key="failed" text="{i18n>comm.mailStatus.failed}"/><core:Item key="bounced" text="{i18n>mbx.bounced}"/></Select>
 				<Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>comm.refresh}" press=".onRefresh"/></OverflowToolbar></headerToolbar>
 			<columns><Column importance="High"><Text text="{i18n>col.recipient}"/></Column><Column importance="Medium"><Text text="{i18n>col.subject}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>status}"/></Column><Column importance="Low" width="11rem"><Text text="{i18n>time}"/></Column></columns>
 			<items><ColumnListItem type="Navigation" press=".onOpenMail">
 				<ObjectIdentifier title="{c>recipient}" text="{path: 'c>template', formatter: '.comm.template'}"/>
 				<Text text="{c>subject}" maxLines="2"/>
-				<ObjectStatus text="{parts: ['c>status', 'c>detail'], formatter: '.comm.mailStatus'}" state="{path: 'c>status', formatter: '.comm.mailState'}"/>
+				<ObjectStatus text="{parts: ['c>status', 'c>detail', 'c>bounce'], formatter: '.comm.mailStatus'}" state="{parts: ['c>status', 'c>bounce'], formatter: '.comm.mailState'}"/>
 				<Text text="{path: 'c>createdAt', formatter: '.formatter.dateTime'}"/>
 			</ColumnListItem></items>
 		</Table>
