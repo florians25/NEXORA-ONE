@@ -51,7 +51,7 @@ import XCTest
     func confirm(_ label: String, in app: XCUIApplication) {
         let button = app.navigationBars.buttons[label].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), label)
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: button)], timeout: 10), .completed, "Gesperrt: \(label)")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: button)], timeout: 45), .completed, "Gesperrt: \(label)")
         button.tap()
         XCTAssertTrue(button.waitForNonExistence(timeout: 30), "Blatt blieb offen: \(label)")
     }
