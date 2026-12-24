@@ -1,0 +1,12 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" core:require="{docs: 'nexora/web/service/documents', df: 'nexora/web/model/docFormatter'}">
+	<uxap:ObjectPageSection id="documentSection" titleUppercase="false" title="{i18n>doc.nav}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<Table id="documentTable" contextualWidth="Auto" autoPopinMode="true" busy="{docs>/loading}" busyIndicatorDelay="400" noDataText="{i18n>doc.none}" ariaLabelledBy="documentTableTitle" items="{path: 'docs>/value', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="documentTableTitle" text="{i18n>doc.nav} ({docs>/count})" level="H3"/><ToolbarSpacer/><Button text="{i18n>doc.showAll}" type="Transparent" press="docs.onSectionAll($controller)" visible="{= ${docs>/count} > 0 }"/><Button id="addDocument" text="{i18n>doc.new}" type="Transparent" press="docs.onSectionAdd($controller)" visible="{= !!${session>/can/document_write} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>doc.document}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>doc.class}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>doc.date}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>doc.visibility}"/></Column><Column importance="High" width="7rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem type="Navigation" press="docs.onSectionOpen($event)">
+				<ObjectIdentifier title="{= ${docs>title} || ${docs>fileName} }" text="{docs>number}"/><Text text="{docs>className}"/><Text text="{path: 'docs>documentDate', formatter: 'df.day'}"/><Text text="{= ${docs>customerVisible} ? ${i18n>doc.visibility.customer} : ${i18n>doc.visibility.internal} }"/>
+				<HBox><Button icon="sap-icon://show" type="Transparent" tooltip="{i18n>doc.preview}: {docs>fileName}" press="docs.onSectionPreview($controller, $event)" visible="{parts: ['docs>mimeType', 'docs>scanStatus'], formatter: 'df.previewable'}"/><Button icon="sap-icon://download" type="Transparent" tooltip="{i18n>doc.download}: {docs>fileName}" press="docs.onSectionDownload($event)" visible="{path: 'docs>scanStatus', formatter: 'df.downloadable'}"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

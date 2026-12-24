@@ -3,7 +3,8 @@ import UIComponent from "sap/ui/core/UIComponent";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type { Session } from "nexora/ui/model/types";
 import { ApiError, request } from "nexora/ui/service/Api";
-import { takeInvite } from "nexora/ui/service/entry";
+import { takeInvite, takeSso } from "nexora/ui/service/entry";
+import { installStepUp } from "nexora/ui/service/stepUp";
 import { applyTheme } from "nexora/ui/service/theme";
 
 /**
@@ -43,10 +44,13 @@ export default class Component extends UIComponent {
 		}
 		// Interne arbeiten in der Hauptanwendung. Nur unter /portal/ umleiten: sonst entstünde im Entwicklungsserver eine Schleife
 		if (!session.external && window.location.pathname.startsWith("/portal/")) { window.location.replace("/"); return; }
+		const returned = takeSso();
 		Localization.setLanguage(session.language);
 		document.documentElement.lang = session.language;
 		applyTheme(session.theme);
 		this.setModel(new JSONModel({ ...session, can: Object.fromEntries(session.permissions.map((p) => [p.replace(".", "_"), true])) }), "session");
+		installStepUp(this, returned);
+		if (session.mfaEnroll) return this.show("enroll");
 		await this.rootControlLoaded();
 		await this.getTargets()!.display("main");
 		this.getRouter().attachBypassed(() => void this.getTargets()!.display("notFound"));

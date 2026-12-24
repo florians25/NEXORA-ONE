@@ -131,6 +131,16 @@
           "target": "company"
         },
         {
+          "name": "repairs",
+          "pattern": "repairs",
+          "target": "repairs"
+        },
+        {
+          "name": "repair",
+          "pattern": "repairs/{id}",
+          "target": "repair"
+        },
+        {
           "name": "projects",
           "pattern": "projects",
           "target": "projects"
@@ -176,6 +186,11 @@
           "target": "quote"
         },
         {
+          "name": "documents",
+          "pattern": "documents:?query:",
+          "target": "documents"
+          },
+          {
           "name": "status",
           "pattern": "status",
           "target": "status"
@@ -210,6 +225,11 @@
         "login": {
           "id": "login",
           "name": "Login",
+          "controlId": "root"
+        },
+        "enroll": {
+          "id": "enroll",
+          "name": "Enroll",
           "controlId": "root"
         },
         "invite": {
@@ -288,6 +308,18 @@
           "parent": "main",
           "controlId": "pages"
         },
+        "repairs": {
+          "id": "repairs",
+          "name": "Repairs",
+          "parent": "main",
+          "controlId": "pages"
+        },
+        "repair": {
+          "id": "repair",
+          "name": "Repair",
+          "parent": "main",
+          "controlId": "pages"
+        },
         "projects": {
           "id": "projects",
           "name": "Projects",
@@ -342,6 +374,12 @@
           "parent": "main",
           "controlId": "pages"
         },
+        "documents": {
+          "id": "documents",
+          "name": "Documents",
+            "parent": "main",
+            "controlId": "pages"
+          },
         "status": {
           "id": "status",
           "name": "Status",

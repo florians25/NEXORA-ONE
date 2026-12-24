@@ -1,0 +1,31 @@
+<mvc:View controllerName="nexora.web.controller.PrivacyIncident" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control">
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+	<f:DynamicPage id="page" visible="{= ${d>/state} !== 'missing' }">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{= ${d>/x/title} || ${i18n>doc.incident} }" level="H1"/></f:heading>
+			<f:snappedContent><Text text="{d>/x/number}"/></f:snappedContent><f:expandedContent><HBox renderType="Bare" wrap="Wrap" class="nxRow"><Text text="{d>/x/number}"/>
+				<ObjectStatus title="{i18n>doc.riskLabel}" text="{path: 'd>/x/risk', formatter: '.df.risk'}" state="{path: 'd>/x/risk', formatter: '.df.riskState'}"/>
+				<ObjectStatus title="{i18n>doc.decisionLabel}" text="{path: 'd>/x/decision', formatter: '.df.decision'}" state="{path: 'd>/x/decision', formatter: '.df.decisionState'}"/>
+				<ObjectStatus title="{i18n>status}" text="{= ${d>/x/status} === 'closed' ? ${i18n>doc.closed} : ${i18n>doc.requestStatus.open} }"/>
+			</HBox></f:expandedContent>
+			<f:actions><Button id="decide" text="{i18n>doc.decide}" type="Emphasized" press=".onDecide" visible="{= !!${d>/mayDecide} }"/><Button text="{i18n>doc.reported.authority}" press=".onReported" visible="{= !!${d>/mayReport} }"/><Button text="{i18n>doc.reported.subjects}" press=".onNotified" visible="{= !!${d>/mayNotify} }"/><Button text="{i18n>doc.closeCase}" press=".onClose" visible="{= !!${d>/mayClose} }"/><Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/open} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content><VBox renderType="Bare" class="nxStack" busy="{= ${d>/state} === 'loading' }" busyIndicatorDelay="400">
+			<VBox renderType="Bare" class="nxCard nxStack">
+				<HBox renderType="Bare" class="nxClocks"><nx:Countdown label="{i18n>doc.reportUntil}" started="{d>/x/knownAt}" due="{d>/x/deadlineAt}" stopped="{d>/stopped}"/></HBox>
+				<Text class="nxMuted" text="{i18n>doc.clockHint}"/>
+			</VBox>
+			<MessageStrip type="Warning" showIcon="true" text="{i18n>doc.needsRisk}" visible="{= !!${d>/needsRisk} }"/>
+			<VBox renderType="Bare" class="nxCard"><form:SimpleForm title="{i18n>details}" layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
+				<core:Title text="{i18n>doc.incident}"/>
+				<Label text="{i18n>description}"/><Text text="{path: 'd>/x/description', formatter: '.df.orDash'}" renderWhitespace="true"/><Label text="{i18n>doc.roleLabel}"/><Text text="{path: 'd>/x/role', formatter: '.df.role'}"/><Label text="{i18n>doc.occurredAt}"/><Text text="{path: 'd>/x/occurredAt', formatter: '.df.dateTime'}"/><Label text="{i18n>doc.knownAt}"/><Text text="{path: 'd>/x/knownAt', formatter: '.df.dateTime'}"/>
+				<Label text="{i18n>doc.breachLabel}"/><Text text="{path: 'd>/x/categories', formatter: '.df.categories'}"/><Label text="{i18n>doc.f.affectedGroups}"/><Text text="{path: 'd>/x/affectedGroups', formatter: '.df.orDash'}"/><Label text="{i18n>doc.f.affectedCount}"/><Text text="{path: 'd>/x/affectedCount', formatter: '.df.orDash'}"/><Label text="{i18n>doc.f.dataCategories}"/><Text text="{path: 'd>/x/dataCategories', formatter: '.df.orDash'}"/><Label text="{i18n>assignee}"/><Text text="{path: 'd>/x/assigneeName', formatter: '.df.orDash'}"/>
+				<core:Title text="{i18n>doc.assessment}"/>
+				<Label text="{i18n>doc.f.consequences}"/><Text text="{path: 'd>/x/consequences', formatter: '.df.orDash'}" renderWhitespace="true"/><Label text="{i18n>doc.f.measures}"/><Text text="{path: 'd>/x/measures', formatter: '.df.orDash'}" renderWhitespace="true"/><Label text="{i18n>doc.decisionLabel}"/><Text text="{path: 'd>/x/decision', formatter: '.df.decision'}{= ${d>/x/decisionReason} ? ': ' + ${d>/x/decisionReason} : '' }"/>
+				<Label text="{i18n>doc.reportedAt}"/><Text text="{path: 'd>/x/reportedAt', formatter: '.df.dateTime'} {d>/x/reportReference}"/><Label text="{i18n>doc.lateReason}" visible="{= !!${d>/x/lateReason} }"/><Text text="{d>/x/lateReason}" visible="{= !!${d>/x/lateReason} }"/>
+				<Label text="{i18n>doc.notifyLabel}"/><Text text="{path: 'd>/x/notifySubjects', formatter: '.df.notify'}{= ${d>/x/subjectsReason} ? ': ' + ${d>/x/subjectsReason} : '' }"/><Label text="{i18n>doc.notifiedAt}"/><Text text="{path: 'd>/x/subjectsNotifiedAt', formatter: '.df.dateTime'}"/>
+			</form:SimpleForm></VBox>
+			<core:Fragment fragmentName="nexora.web.fragment.PrvEvents" type="XML"/>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -4,6 +4,7 @@ import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
 import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataListBinding";
 import { berlinDay } from "../service/dates";
+import { ensureConfirmed } from "nexora/ui/service/stepUp";
 import ListSupport from "../service/ListSupport";
 import AssetBase, { emptyAsset } from "./AssetBase";
 import AssetImport from "./AssetImport";
@@ -56,7 +57,7 @@ export default class Assets extends AssetBase {
 	updateCount() { this.list.updateCount(); }
 	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("asset", { id: event.getSource().getBindingContext()!.getProperty("ID") as string }); }
 	onImport() { void this.importer.open(); }
-	onExport() { URLHelper.redirect("/api/v1/exports/items"); }
+	onExport() { void this.run(async () => { if (await ensureConfirmed()) URLHelper.redirect("/api/v1/exports/items"); }); }
 	onCreate() { void this.openAssetForm(emptyAsset()); }
 	protected assetSaved(id: string) {
 		this.list.refresh();

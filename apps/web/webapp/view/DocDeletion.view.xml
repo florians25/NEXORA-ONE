@@ -1,0 +1,28 @@
+<mvc:View controllerName="nexora.web.controller.DocDeletion" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+	<f:DynamicPage id="page" visible="{= ${d>/state} !== 'missing' }">
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>doc.deletionRun} {d>/x/number}" level="H1"/></f:heading>
+			<f:content><ObjectStatus text="{path: 'd>/x/status', formatter: '.df.run'}" state="{path: 'd>/x/status', formatter: '.df.runState'}"/></f:content>
+			<f:actions><Button id="approve" text="{i18n>doc.approve}" type="Emphasized" press=".onApprove" visible="{= !!${d>/mayApprove} }"/><Button text="{i18n>doc.discard}" press=".onDiscard" visible="{= !!${d>/open} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content><VBox renderType="Bare" class="nxStack" busy="{= ${d>/state} === 'loading' }" busyIndicatorDelay="400">
+			<MessageStrip type="Information" showIcon="true" text="{i18n>doc.waitSecond}" visible="{= !!${d>/open} &amp;&amp; !${d>/mayApprove} }"/>
+			<FlexBox wrap="Wrap" class="nxFacts">
+				<VBox><Label text="{i18n>doc.proposedBy}"/><Text text="{d>/x/createdByName}, {path: 'd>/x/createdAt', formatter: '.df.dateTime'}"/></VBox>
+				<VBox visible="{= !!${d>/x/approvedAt} }"><Label text="{i18n>doc.approvedBy}"/><Text text="{d>/x/approvedByName}, {path: 'd>/x/approvedAt', formatter: '.df.dateTime'}"/></VBox>
+				<VBox visible="{= !!${d>/x/soleReason} }"><Label text="{i18n>doc.soleReason}"/><Text text="{d>/x/soleReason}"/></VBox>
+				<VBox visible="{= !!${d>/x/reason} }"><Label text="{i18n>fin.note}"/><Text text="{d>/x/reason}"/></VBox>
+			</FlexBox>
+			<Table id="entries" autoPopinMode="true" growing="true" growingThreshold="100" sticky="ColumnHeaders" ariaLabelledBy="entriesTitle" items="{path: 'd>/x/entries', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="entriesTitle" text="{i18n>doc.entries} ({d>/x/items})" level="H2"/></Toolbar></headerToolbar>
+				<columns><Column importance="High" width="5rem"><Text text="{i18n>doc.include}"/></Column><Column importance="High"><Text text="{i18n>doc.document}"/></Column><Column importance="Medium"><Text text="{i18n>doc.class}"/></Column><Column importance="Medium"><Text text="{i18n>doc.basis}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>doc.end}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>doc.resultLabel}"/></Column></columns>
+				<items><ColumnListItem vAlign="Middle">
+					<CheckBox selected="{path: 'd>selected', mode: 'OneWay'}" editable="{= !!${d>/open} }" select=".onSelect" ariaLabelledBy="entriesTitle" tooltip="{i18n>doc.include}: {d>number}"/>
+					<VBox><Link text="{d>number} {d>title}" press=".onOpenEntry" visible="{= ${d>source} === 'document' &amp;&amp; !!${d>title} }"/><Text text="{d>number} {d>title}" visible="{= ${d>source} !== 'document' || !${d>title} }"/><Text class="nxMuted" text="{i18n>doc.documentYear}: {d>documentYear}"/></VBox>
+					<Text text="{d>className}"/><Text text="{d>basis}"/><Text text="{path: 'd>retentionEnd', formatter: '.df.day'}"/><VBox><ObjectStatus text="{path: 'd>result', formatter: '.df.result'}" state="{path: 'd>result', formatter: '.df.resultState'}"/><Text class="nxMuted" text="{path: 'd>detail', formatter: '.df.finding'}" visible="{= !!${d>detail} }"/></VBox>
+				</ColumnListItem></items>
+			</Table>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

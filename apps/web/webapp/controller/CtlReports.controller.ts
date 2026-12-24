@@ -7,6 +7,7 @@ import type Table from "sap/m/Table";
 import Text from "sap/m/Text";
 import type Control from "sap/ui/core/Control";
 import type { Change } from "../model/ctlFormatter";
+import { ensureConfirmed } from "nexora/ui/service/stepUp";
 import { request } from "../service/Api";
 import CtlBase, { C, presetRange, type Figures, type Options } from "./CtlBase";
 import { CtlReportStore, type Definition, type Report } from "./CtlReportStore";
@@ -90,7 +91,9 @@ export default class CtlReports extends CtlBase {
 	}
 	onExport(event: MenuItem$PressEvent) {
 		const name = (this.json("d").getProperty("/report/name") as string | undefined) ?? this.text("ctl.report");
-		void this.openFile(`${C}/reports/export?${new URLSearchParams({ format: String(event.getSource().data("format")), name, definition: JSON.stringify(this.definition()) })}`);
+		const url = `${C}/reports/export?${new URLSearchParams({ format: String(event.getSource().data("format")), name, definition: JSON.stringify(this.definition()) })}`;
+		let ok = false;
+		void this.run(async () => { ok = await ensureConfirmed(); }).then(() => ok ? this.openFile(url) : undefined);
 	}
 	onSave() { void this.store.save(this.definition()); }
 	onNew() { this.json("d").setProperty("/report", null); this.json("q").setData({ ...START, filters: {} }); this.onPreset(); }

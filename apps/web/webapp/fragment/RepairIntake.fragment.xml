@@ -1,0 +1,13 @@
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" titleUppercase="false" title="{i18n>rep.intakeFindings}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<VBox renderType="Bare" class="nxStack">
+		<FlexBox wrap="Wrap" class="nxChips nxRow"><Button id="findings" text="{i18n>rep.findings}" type="Default" press=".onFindings" visible="{= !!${d>/write} &amp;&amp; ${d>/status} !== 'registered' &amp;&amp; !${d>/settled} }"/></FlexBox>
+		<form:SimpleForm class="nxForm" editable="false" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2" singleContainerFullSize="false">
+			<core:Title text="{i18n>rep.intake}"/>
+			<Label text="{i18n>rep.symptom}"/><Text text="{= ${d>/symptom} || '–' }" renderWhitespace="true"/><Label text="{i18n>rep.condition}"/><Text text="{= ${d>/condition} || '–' }" renderWhitespace="true"/><Label text="{i18n>rep.accessories}"/><Text text="{= ${d>/accessories} || '–' }"/>
+			<Label text="{i18n>rep.receivedAt}"/><Text text="{path: 'd>/receivedAt', formatter: '.formatter.dateTime'}"/><Label text="{i18n>rep.backupDuty}"/><Text text="{path: 'd>/backupDuty', formatter: '.rf.backup'}"/><Label text="{i18n>rep.accessDuty}"/><Text text="{path: 'd>/accessDuty', formatter: '.rf.access'} {d>/vaultReference}"/>
+			<Label text="{i18n>contact}"/><Text text="{= ${d>/contactName} || '–' }"/><Label text="{i18n>site}"/><Text text="{= ${d>/siteName} || '–' }"/>
+			<core:Title text="{i18n>rep.findings}"/>
+			<Label text="{i18n>rep.faultCode}"/><Text text="{= ${d>/faultCode} || '–' }"/><Label text="{i18n>rep.diagnosis}"/><Text text="{= ${d>/diagnosis} || '–' }" renderWhitespace="true"/><Label text="{i18n>rep.workSummary}"/><Text text="{= ${d>/workSummary} || '–' }" renderWhitespace="true"/><Label text="{i18n>rep.releasedBy}"/><Text text="{= ${d>/releasedBy} || '–' }"/><Label text="{i18n>rep.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/>
+		</form:SimpleForm>
+	</VBox>
+</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

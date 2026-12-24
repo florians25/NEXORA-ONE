@@ -22,6 +22,7 @@ import type { Contact, Site } from "../model/types";
 import { request } from "../service/Api";
 import BaseController from "./BaseController";
 import PartnerSales from "./PartnerSales";
+import { addDocumentSection, loadDocumentSection } from "../service/documents";
 
 const EDIT_GROUP = "partnerEdit";
 const newSite = (): Site => ({
@@ -60,6 +61,7 @@ export default class Partner extends BaseController {
 		for (const [permission, name] of [["ticket.read", "PartnerTickets"], ["order.read", "PartnerOrders"], ["contract.read", "PartnerContracts"], ["project.read", "PartnerProjects"], ["ci.read", "PartnerAssets"], ["partner.internal", "PartnerInternal"], ["audit.read", "PartnerHistory"]])
 			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
 		if (this.sales) page.insertSection(await this.loadFragment({ name: "nexora.web.fragment.PartnerSales", addToDependents: false }) as ObjectPageSection, page.getSections().length - (this.may("audit.read") ? 1 : 0));
+		await addDocumentSection(this, this.may("audit.read") ? 1 : 0); // vor der Historie
 	}
 	private odata() { return this.getOwnerComponent()!.getModel() as ODataModel; }
 	private context() { return this.getView()!.getBindingContext() as Context; }
@@ -82,6 +84,7 @@ export default class Partner extends BaseController {
 		});
 		void this.loadSummary(id);
 		void this.sales?.load(id);
+		void loadDocumentSection(this, "partner", id, () => id);
 		if (this.may("audit.read")) {
 			const history = (this.byId("history") as Table).getBinding("items") as ODataListBinding;
 			history.filter(new Filter("PartnerID", FilterOperator.EQ, id));

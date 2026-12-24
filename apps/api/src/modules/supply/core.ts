@@ -143,10 +143,10 @@ export async function batchId(c: Client, p: Principal, productId: string, batch:
 }
 
 // ── Reservierung und Entnahme ──
-export interface Demand { salesItemId?: string | null; serviceOrderId?: string | null }
+export interface Demand { salesItemId?: string | null; serviceOrderId?: string | null; repairOrderId?: string | null }
 export interface Pick { locationId: string; batchId: string | null; serialId: string | null; quantity: string }
-const demandFilter = (d: Demand) => [d.salesItemId ?? null, d.serviceOrderId ?? null];
-const OPEN_FOR = "open_quantity > 0 AND (sales_item_id = $1 OR service_order_id = $2)";
+const demandFilter = (d: Demand) => [d.salesItemId ?? null, d.serviceOrderId ?? null, d.repairOrderId ?? null];
+const OPEN_FOR = "open_quantity > 0 AND (sales_item_id = $1 OR service_order_id = $2 OR repair_order_id = $3)";
 
 /** Vorschlag, woher verfügbarer eigener Bestand kommt: erst der Standardort, dann Lager vor Fahrzeug, ältere Chargen und Exemplare zuerst. */
 export async function suggestPicks(c: Client, product: StockProduct, quantity: string, locationId?: string | null): Promise<Pick[]> {
@@ -169,12 +169,12 @@ export async function suggestPicks(c: Client, product: StockProduct, quantity: s
   return picks;
 }
 
-/** Reserviert verfügbaren Bestand für eine Auftragsposition oder einen Serviceauftrag und liefert die reservierte Menge. */
+/** Reserviert verfügbaren Bestand für eine Auftragsposition, einen Serviceauftrag oder eine Reparatur und liefert die reservierte Menge. */
 export async function reserveStock(c: Client, p: Principal, product: StockProduct, quantity: string, demand: Demand, partnerId: string, document: DocumentRef, picks?: Pick[]): Promise<string> {
   let reserved = "0";
   for (const pick of picks ?? (await suggestPicks(c, product, quantity))) {
     const { rows } = await c.query(
-      `INSERT INTO stock_reservation (tenant_id, partner_id, product_id, location_id, serial_id, batch_id, quantity, open_quantity, sales_item_id, service_order_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9) RETURNING id`,
+      `INSERT INTO stock_reservation (tenant_id, partner_id, product_id, location_id, serial_id, batch_id, quantity, open_quantity, sales_item_id, service_order_id, repair_order_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,$10) RETURNING id`,
       [p.tenantId, partnerId, product.id, pick.locationId, pick.serialId, pick.batchId, pick.quantity, ...demandFilter(demand)]);
     await book(c, p, [{
       kind: "reserve", productId: product.id, quantity: pick.quantity, from: { locationId: pick.locationId, state: "available" }, to: { locationId: pick.locationId, state: "reserved" }, serialId: pick.serialId, batchId: pick.batchId,
@@ -185,10 +185,10 @@ export async function reserveStock(c: Client, p: Principal, product: StockProduc
   return reserved;
 }
 
-interface Reservation { id: string; product_id: string; partner_id: string; location_id: string; batch_id: string | null; serial_id: string | null; open: string; version: number; sales_item_id: string | null; service_order_id: string | null }
-const RESERVATION = "SELECT id, product_id, partner_id, location_id, batch_id, serial_id, open_quantity::text AS open, version, sales_item_id, service_order_id FROM stock_reservation";
+interface Reservation { id: string; product_id: string; partner_id: string; location_id: string; batch_id: string | null; serial_id: string | null; open: string; version: number; sales_item_id: string | null; service_order_id: string | null; repair_order_id: string | null }
+const RESERVATION = "SELECT id, product_id, partner_id, location_id, batch_id, serial_id, open_quantity::text AS open, version, sales_item_id, service_order_id, repair_order_id FROM stock_reservation";
 export async function openReservations(c: Client, demand: Demand, productId?: string): Promise<Reservation[]> {
-  return (await c.query(`${RESERVATION} WHERE ${OPEN_FOR} AND ($3::uuid IS NULL OR product_id = $3) ORDER BY created_at, id FOR UPDATE`, [...demandFilter(demand), productId ?? null])).rows;
+  return (await c.query(`${RESERVATION} WHERE ${OPEN_FOR} AND ($4::uuid IS NULL OR product_id = $4) ORDER BY created_at, id FOR UPDATE`, [...demandFilter(demand), productId ?? null])).rows;
 }
 export async function lockReservation(c: Client, reservationId: string): Promise<Reservation> {
   const { rows } = await c.query(`${RESERVATION} WHERE id = $1 FOR UPDATE`, [reservationId]);
@@ -197,6 +197,7 @@ export async function lockReservation(c: Client, reservationId: string): Promise
 }
 const documentOf = async (c: Client, r: Reservation): Promise<DocumentRef> => (r.service_order_id
   ? { type: "service_order", id: r.service_order_id }
+  : r.repair_order_id ? { type: "repair", id: r.repair_order_id }
   : { type: "order", id: (await c.query("SELECT document_id FROM sales_item WHERE id = $1", [r.sales_item_id])).rows[0].document_id, itemId: r.sales_item_id });
 /** Gibt reservierten Bestand wieder frei. */
 export async function releaseReservation(c: Client, p: Principal, r: Reservation, quantity = r.open): Promise<void> {
@@ -221,7 +222,7 @@ export async function takeStock(c: Client, p: Principal, take: {
     kind: take.kind, productId: product.id, quantity, from: { locationId: take.locationId, state }, serialId, batchId: take.batchId ?? null, partnerId: take.partnerId, document: take.document, reason: take.reason ?? "", key: `${take.key}:${key}`,
   });
   const consume = (r: Reservation, quantity: string) => c.query("UPDATE stock_reservation SET open_quantity = open_quantity - $2 WHERE id = $1", [r.id, quantity]);
-  let own = demand.salesItemId || demand.serviceOrderId ? await openReservations(c, demand, product.id) : [];
+  let own = demand.salesItemId || demand.serviceOrderId || demand.repairOrderId ? await openReservations(c, demand, product.id) : [];
   if (product.tracking === "serial") {
     const serials = take.serialIds ?? [];
     if (compare(take.quantity, String(serials.length)) !== 0) throw invalid("serials", "SERIAL_COUNT");

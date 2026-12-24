@@ -1,0 +1,7 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Table id="events" autoPopinMode="true" ariaLabelledBy="eventsTitle" items="{path: 'd>/x/events', templateShareable: false}">
+		<headerToolbar><OverflowToolbar><Title id="eventsTitle" text="{i18n>doc.course}" level="H2"/><ToolbarSpacer/><Button text="{i18n>doc.addNote}" press=".onNote"/></OverflowToolbar></headerToolbar>
+		<columns><Column importance="High" width="13rem"><Text text="{i18n>doc.at}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>doc.eventKind}"/></Column><Column importance="High"><Text text="{i18n>doc.text}"/></Column></columns>
+		<items><ColumnListItem><VBox><Text text="{path: 'd>createdAt', formatter: '.df.dateTime'}"/><Text class="nxMuted" text="{d>actorName}"/></VBox><Text text="{path: 'd>kind', formatter: '.df.event'}"/><Text text="{d>body}" renderWhitespace="true"/></ColumnListItem></items>
+	</Table>
+</core:FragmentDefinition>

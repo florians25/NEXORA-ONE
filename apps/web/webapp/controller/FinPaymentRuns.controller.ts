@@ -1,5 +1,6 @@
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import { request } from "../service/Api";
+import { ensureConfirmed } from "nexora/ui/service/stepUp";
 import FinanceBase, { F, match, type List, type Versioned } from "./FinanceBase";
 
 interface Run extends Versioned { number: string; kind: string; scheme: string | null; status: string; total: string }
@@ -31,6 +32,9 @@ export default class FinPaymentRuns extends FinanceBase {
 		if (await this.run(() => request("POST", `${F}/payment-runs/${run.id}/export`, undefined, match(run)))) this.onDownload();
 		await this.load();
 	}
-	onDownload() { void this.openFile(`${F}/payment-runs/${this.current().id}/file`); }
+	onDownload() {
+		let ok = false;
+		void this.run(async () => { ok = await ensureConfirmed(); }).then(() => ok ? this.openFile(`${F}/payment-runs/${this.current().id}/file`) : undefined);
+	}
 	onCancel() { const run = this.current(); void this.reason(this.text("fin.cancelRun"), (reason) => request("POST", `${F}/payment-runs/${run.id}/cancel`, { reason }, match(run))).then((ok) => { if (ok) void this.load(); }); }
 }

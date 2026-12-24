@@ -213,9 +213,8 @@ export function zipFiles(files: { name: string; content: Buffer }[], at: Date): 
 }
 
 const MAX_EXPORT_BYTES = 200 * 1024 * 1024;
-async function auditExport(c: Client, p: Principal, from: string, to: string): Promise<Buffer> {
-  const size = (await c.query("SELECT coalesce(sum(f.size), 0)::float8 AS n FROM invoice i JOIN finance_file f ON f.id IN (i.pdf_file_id, i.xml_file_id) WHERE i.status = 'issued' AND i.invoice_date BETWEEN $1 AND $2", [from, to])).rows[0].n as number;
-  if (size > MAX_EXPORT_BYTES) throw new AppError(422, "EXPORT_TOO_LARGE");
+/** Tabellen des Prüfexports: Rechnungen, Positionen, Zahlungen, Journal, Salden. Auch Teil des Prüfexports der Dokumentenablage. */
+export async function auditTables(c: Client, from: string, to: string): Promise<{ name: string; content: Buffer }[]> {
   const files: { name: string; content: Buffer }[] = [];
   const table = async (name: string, sql: string, header: string[], numbers: string[] = []) => {
     const { rows, fields } = await c.query(sql, [from, to]);
@@ -234,6 +233,12 @@ async function auditExport(c: Client, p: Principal, from: string, to: string): P
   files.push({ name: "journal.csv", content: csv([["Nr.", "Buchungstag", "Beleg", "Text", "Konto", "Bezeichnung", "Personenkonto", "Partner", "Kostenstelle", "Soll", "Haben", "Erfasst am", "Erfasst durch"],
     ...journal.map((l) => [String(l.no), l.day, l.document, l.text, l.account, l.accountName, l.partnerAccount, l.partner ?? "", l.costCenter, de(l.debit), de(l.credit), l.createdAt.toISOString(), l.createdBy])]) });
   files.push({ name: "summen-salden.csv", content: csv([["Konto", "Bezeichnung", "Anfangssaldo", "Soll", "Haben", "Endsaldo"], ...(await balances(c, from, to)).map((b) => [b.number, b.name, de(b.opening), de(b.debit), de(b.credit), de(b.closing)])]) });
+  return files;
+}
+async function auditExport(c: Client, p: Principal, from: string, to: string): Promise<Buffer> {
+  const size = (await c.query("SELECT coalesce(sum(f.size), 0)::float8 AS n FROM invoice i JOIN finance_file f ON f.id IN (i.pdf_file_id, i.xml_file_id) WHERE i.status = 'issued' AND i.invoice_date BETWEEN $1 AND $2", [from, to])).rows[0].n as number;
+  if (size > MAX_EXPORT_BYTES) throw new AppError(422, "EXPORT_TOO_LARGE");
+  const files = await auditTables(c, from, to);
   for (const f of (await c.query("SELECT f.name, f.content, f.mime FROM invoice i JOIN finance_file f ON f.id IN (i.pdf_file_id, i.xml_file_id) WHERE i.status = 'issued' AND i.invoice_date BETWEEN $1 AND $2 ORDER BY i.number, f.mime", [from, to])).rows)
     files.push({ name: `belege/${f.name.replace(/[^\p{L}\p{N}. _-]/gu, "_")}`, content: f.content });
   const tenant = await loadTenant(c, p);

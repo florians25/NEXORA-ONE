@@ -6,15 +6,16 @@ import { AppError, assertValid } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
 import { queueAccountLink } from "./communication/mail.ts";
 import { addMembership, issueInvite } from "./provisioning.ts";
+import { notifyPerson } from "./security/notice.ts";
 
 const uuid = { type: "string", format: "uuid" } as const;
 const idParams = { type: "object", required: ["id"], properties: { id: uuid } } as const;
 const roleIds = { type: "array", items: uuid, minItems: 1, maxItems: 20, uniqueItems: true } as const;
 
 const USERS = `
-  SELECT m.id, u.id AS "userId", u.email, u.display_name AS "displayName", u.totp_enabled AS "mfaEnabled",
+  SELECT m.id, u.id AS "userId", u.email, u.display_name AS "displayName", has_second_factor(u.id) AS "mfaEnabled", mfa_deadline(m.id) AS "mfaDeadline",
          u.password_hash IS NULL AS pending, m.active, m.version, m.partner_id AS "partnerId", bp.name AS "partnerName",
-         (SELECT coalesce(json_agg(json_build_object('id', r.id, 'key', r.key) ORDER BY r.key), '[]')
+         (SELECT coalesce(json_agg(json_build_object('id', r.id, 'key', r.key, 'name', r.name) ORDER BY r.key), '[]')
             FROM membership_role mr JOIN role r ON r.id = mr.role_id WHERE mr.membership_id = m.id) AS roles
   FROM membership m JOIN app_user u ON u.id = m.user_id LEFT JOIN business_partner bp ON bp.id = m.partner_id
   WHERE m.tenant_id = current_tenant()`;
@@ -40,11 +41,6 @@ export async function adminPlugin(app: FastifyInstance, { db, config }: { db: Da
   }
 
   const manage = { permission: "user.manage" };
-
-  app.get("/api/v1/roles", { config: manage, schema: { tags: ["users"], summary: "Rollen des Mandanten" } }, async (req) => {
-    const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query("SELECT id, key, external, permissions FROM role ORDER BY external, key"));
-    return { value: rows };
-  });
 
   app.get("/api/v1/users", { config: manage, schema: { tags: ["users"], summary: "Benutzer des Mandanten" } }, async (req) => {
     const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query(`${USERS} ORDER BY lower(u.display_name), m.id`));
@@ -125,6 +121,24 @@ export async function adminPlugin(app: FastifyInstance, { db, config }: { db: Da
       const url = inviteUrl(await issueInvite(c, member.user_id, p.tenantId), member.partner_id !== null);
       return { inviteUrl: url, emailed: await queueAccountLink(c, config, p.tenantId, member.user_id, url) };
     }, p);
+  });
+
+  app.post("/api/v1/users/:id/mfa-reset", {
+    config: manage, schema: { tags: ["users"], summary: "Zweiten Faktor eines Zugangs zurücksetzen; beendet seine Sitzungen und wird protokolliert", params: idParams },
+  }, async (req) => {
+    const p = requirePrincipal(req);
+    await db.asAuth(async (c) => {
+      const member = await loadMember(c, p, (req.params as { id: string }).id);
+      // Den eigenen Faktor ändert man im Profil; dort verlangt die Bestätigung den vorhandenen Faktor
+      if (member.id === p.membershipId) throw new AppError(409, "MFA_RESET_SELF");
+      if ((await c.query("SELECT 1 FROM membership WHERE user_id = $1 AND tenant_id <> $2", [member.user_id, p.tenantId])).rowCount) throw new AppError(409, "USER_SHARED");
+      if (!(await c.query("SELECT has_second_factor($1) AS x", [member.user_id])).rows[0].x) throw new AppError(409, "MFA_NOT_ACTIVE");
+      await c.query("UPDATE app_user SET totp_enabled = false, totp_secret = NULL WHERE id = $1", [member.user_id]);
+      for (const table of ["passkey", "recovery_code", "app_grant", "app_session"]) await c.query(`DELETE FROM ${table} WHERE user_id = $1`, [member.user_id]);
+      await audit(c, p.tenantId, p.userId, "mfa_reset", "app_user", member.user_id);
+      await notifyPerson(c, config, { tenantId: p.tenantId, userId: member.user_id }, "mfa_reset");
+    }, p);
+    return { ok: true };
   });
 
   // ── Mandant ──

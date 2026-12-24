@@ -1,0 +1,35 @@
+<mvc:View controllerName="nexora.web.controller.SecurityRole" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page" busy="{r>/loading}" busyIndicatorDelay="400">
+		<f:title><f:DynamicPageTitle>
+			<f:breadcrumbs><Breadcrumbs><Link text="{i18n>sec.title}: {i18n>sec.tab.roles}" press=".onBack"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title text="{= ${r>/isNew} ? ${i18n>sec.roleAdd} : ${r>/role/name} }" level="H1"/></f:heading>
+			<f:actions>
+				<Button id="saveRole" text="{= ${r>/isNew} ? ${i18n>sec.roleCreate} : ${i18n>sec.roleCheck} }" type="Emphasized" press=".onSave" visible="{r>/editable}"/>
+				<Button id="copyRole" text="{i18n>sec.roleCopy}" press=".onCopy" visible="{= !${r>/isNew} }"/>
+				<Button id="deleteRole" text="{i18n>delete}" type="Transparent" press=".onDelete" visible="{= ${r>/editable} &amp;&amp; !${r>/isNew} }" enabled="{= !${r>/role/members} }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content><VBox renderType="Bare" class="nxStack">
+			<MessageStrip text="{i18n>sec.roleSystem}" type="Information" showIcon="true" visible="{= !!${r>/role/system} }"/>
+			<MessageStrip text="{i18n>sec.roleTooMuch}" type="Information" showIcon="true" visible="{= !${r>/editable} &amp;&amp; !${r>/role/system} &amp;&amp; !${r>/loading} }"/>
+			<HBox renderType="Bare" wrap="Wrap" alignItems="End" class="nxCard nxRow">
+				<VBox renderType="Bare" class="secField"><Label text="{i18n>name}" labelFor="roleName" required="true"/><Input id="roleName" value="{r>/role/name}" maxLength="100" width="18rem" editable="{r>/editable}"/></VBox>
+				<VBox renderType="Bare" class="secField"><Label text="{i18n>sec.description}" labelFor="roleText"/><Input id="roleText" value="{r>/role/description}" maxLength="500" width="24rem" editable="{r>/editable}"/></VBox>
+				<VBox renderType="Bare"><Label text="{i18n>userType}" labelFor="audience"/><Select id="audience" selectedKey="{= ${r>/role/external} ? 'x' : 'i' }" editable="{r>/isNew}" change=".onAudience"><core:Item key="i" text="{i18n>userInternal}"/><core:Item key="x" text="{i18n>userExternal}"/></Select></VBox>
+				<ObjectStatus title="{i18n>sec.members}" text="{r>/role/members}" visible="{= !${r>/isNew} }"/>
+			</HBox>
+			<HBox renderType="Bare" wrap="Wrap" alignItems="End" class="nxRow">
+				<VBox renderType="Bare"><Label text="{i18n>sec.compareWith}" labelFor="compare"/><Select id="compare" selectedKey="{r>/compare}" change=".onChanged" items="{path: 'r>/options', templateShareable: false}"><core:Item key="{r>id}" text="{r>text}"/></Select></VBox>
+				<CheckBox id="differences" text="{i18n>sec.onlyDifferences}" selected="{r>/differences}" select=".onChanged" enabled="{= !!${r>/compare} }"/>
+			</HBox>
+			<Text text="{i18n>sec.noDifferences}" visible="{= ${r>/areas}.length === 0 &amp;&amp; !${r>/loading} }"/>
+			<FlexBox id="matrix" renderType="Bare" class="nxCards" items="{path: 'r>/areas', templateShareable: false}">
+				<Table class="nxCard" fixedLayout="true" items="{path: 'r>lines', templateShareable: false}">
+					<headerToolbar><Toolbar><Title text="{path: 'r>area', formatter: '.sf.area'}" level="H2" titleStyle="H5"/><ToolbarSpacer/><Text text="{r>count}" class="nxMuted"/></Toolbar></headerToolbar>
+					<columns><Column><Text text="{i18n>sec.permission}"/></Column><Column width="4.5rem" hAlign="Center"><Text text="{i18n>sec.allowed}"/></Column><Column width="5.5rem" hAlign="Center" visible="{= !!${r>/compare} }"><Text text="{i18n>sec.compared}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle"><Text id="line" text="{path: 'r>key', formatter: '.sf.permission'}"/><CheckBox selected="{r>on}" select=".onChanged" editable="{= ${r>/editable} &amp;&amp; (${r>grantable} || ${r>on}) }" ariaLabelledBy="line"/><Text text="{= ${r>compared} ? ${i18n>bool.true} : ${i18n>bool.false} }"/></ColumnListItem></items>
+				</Table>
+			</FlexBox>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

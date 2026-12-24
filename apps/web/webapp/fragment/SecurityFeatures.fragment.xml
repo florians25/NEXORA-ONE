@@ -1,0 +1,10 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<VBox renderType="Bare" class="nxCard">
+		<Title id="featuresTitle" text="{i18n>sec.tab.features}" level="H2" titleStyle="H4"/>
+		<Text text="{i18n>sec.featuresHint}" class="nxMuted"/>
+		<List id="features" ariaLabelledBy="featuresTitle" items="{path: 's>/features', templateShareable: false}"><CustomListItem><HBox renderType="Bare" alignItems="Center" justifyContent="SpaceBetween" class="nxRow sapUiTinyMarginTopBottom">
+			<VBox renderType="Bare"><Label text="{path: 's>key', formatter: '.sf.feature'}" labelFor="feature" design="Bold"/><Text text="{path: 's>key', formatter: '.sf.featureHint'}" class="nxMuted"/></VBox>
+			<Switch id="feature" state="{s>enabled}" change=".onFeature"/>
+		</HBox></CustomListItem></List>
+	</VBox>
+</core:FragmentDefinition>

@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { loadStorage, type StorageConfig } from "../config.ts";
 import { hashPassword } from "../crypto.ts";
 import { seedItsm } from "./seed-itsm.ts";
 import { seedKnowledge } from "./seed-knowledge.ts";
@@ -11,8 +12,10 @@ import { ODataService } from "../odata/service.ts";
 import { asOwner } from "./owner.ts";
 import { seedControlling } from "./seed-controlling.ts";
 import { seedContracts } from "./seed-contracts.ts";
+import { seedDocuments } from "./seed-documents.ts";
 import { seedFinance } from "./seed-finance.ts";
 import { seedOrders } from "./seed-orders.ts";
+import { seedRepair } from "./seed-repair.ts";
 import { seedProjects } from "./seed-projects.ts";
 import { seedSales } from "./seed-sales.ts";
 import { seedSupply } from "./seed-supply.ts";
@@ -36,7 +39,8 @@ const PARTNERS = [
 ];
 
 /** Zwei getrennte Mandanten mit erfundenen Daten. Bricht ab, sobald bereits ein Mandant existiert. */
-export async function seed(ownerUrl: string | undefined, appUrl: string): Promise<boolean> {
+/** Dateien entstehen nur mit Ablage; Tests legen ihre eigenen an. */
+export async function seed(ownerUrl: string | undefined, appUrl: string, storage?: StorageConfig): Promise<boolean> {
   const passwordHash = await hashPassword(DEMO_PASSWORD);
   const principals = await asOwner(ownerUrl, async (c) => {
     if ((await c.query("SELECT 1 FROM tenant LIMIT 1")).rowCount) return null;
@@ -90,6 +94,8 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
   await seedFinance(db, principals.nord, ids);
   await seedSupply(db, principals.nord, principals.technician, ids, create);
   await seedSales(db, principals.nord, ids, create);
+  await seedRepair(db, principals.nord, principals.technician, ids, create);
+  if (storage) await seedDocuments(db, principals.nord, ids, storage);
   await seedProjects(db, principals.nord, principals.technician, ids, create);
   await seedControlling(db, principals.nord, create);
   await db.pool.end();
@@ -108,7 +114,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string): Promis
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   if (process.env.NODE_ENV === "production") throw new Error("Demodaten sind in Produktion gesperrt (bekanntes Passwort).");
-  const created = await seed(process.env.MIGRATION_DATABASE_URL, process.env.DATABASE_URL ?? "");
+  const created = await seed(process.env.MIGRATION_DATABASE_URL, process.env.DATABASE_URL ?? "", loadStorage());
   console.log(created
     ? `Demodaten angelegt. Passwort für alle Konten: ${DEMO_PASSWORD}\n  inhaber@nordlicht.example (Inhaber)\n  technik@nordlicht.example (Technik)\n  buchhaltung@nordlicht.example (Buchhaltung)\n  vertrieb@nordlicht.example (Vertrieb)\n  inhaber@suedwind.example (anderer Mandant)\n  mara@lindental.example (Kundenportal, Kunden-Admin)\n  jonas@lindental.example (Kundenportal, Ansprechpartner)\n  rechnung@lindental.example (Kundenportal, Buchhaltung)`
     : "Es existiert bereits ein Mandant – nichts geändert.");

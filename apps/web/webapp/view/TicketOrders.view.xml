@@ -1,6 +1,6 @@
 <mvc:View controllerName="nexora.web.controller.TicketWork" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core">
 	<Table id="ticketOrders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>order.none}" items="{path: 'work>/orders', templateShareable: false}">
-		<headerToolbar><Toolbar><Title text="{i18n>orders}" level="H3"/><ToolbarSpacer/><Button id="addOrder" text="{i18n>order.create}" type="Transparent" press=".onAddOrder" visible="{= !!${work>/mayCreate} }"/></Toolbar></headerToolbar>
+		<headerToolbar><Toolbar><Title text="{i18n>orders}" level="H3"/><ToolbarSpacer/><Button id="addOrder" text="{i18n>order.create}" type="Transparent" press=".onAddOrder" visible="{= !!${work>/mayCreate} }"/><Button id="addRepair" text="{i18n>rep.create}" type="Transparent" press=".onAddRepair" visible="{= !!${session>/can/repair_write} }"/></Toolbar></headerToolbar>
 		<columns><Column importance="High"><Text text="{i18n>order.title}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="Medium"><Text text="{i18n>order.type}"/></Column></columns>
 		<items><ColumnListItem type="Navigation" press=".onOpenOrder">
 			<ObjectIdentifier title="{work>Title}" text="{work>Number}"/>

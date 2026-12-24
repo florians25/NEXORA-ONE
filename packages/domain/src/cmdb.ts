@@ -2,7 +2,7 @@ import type { Issue } from "./validation.ts";
 
 export const CI_TYPES = ["workstation", "server", "vm", "network", "printer", "mobile", "cloud_service", "domain", "certificate", "software", "service", "other"] as const;
 export const CI_STATUSES = ["planned", "active", "in_repair", "retired"] as const;
-export const CI_RELATION_KINDS = ["depends_on", "runs_on", "connected_to"] as const;
+export const CI_RELATION_KINDS = ["depends_on", "runs_on", "connected_to", "replaces"] as const;
 
 /** Kalendertag YYYY-MM-DD, der wirklich existiert (kein 30. Februar). */
 export function isIsoDate(value: unknown): value is string {

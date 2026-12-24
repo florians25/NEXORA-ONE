@@ -1,0 +1,40 @@
+<mvc:View controllerName="nexora.portal.controller.Repair" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:por="nexora.portal.control">
+	<Page showHeader="false" backgroundDesign="Transparent">
+		<VBox renderType="Bare" class="porPage porNarrow">
+			<core:Fragment fragmentName="nexora.portal.fragment.States" type="XML"/>
+			<VBox renderType="Bare" class="porStack" visible="{= ${m>/state} === 'ready' }">
+				<Link text="{i18n>por.backToRepairs}" href="#/repairs" class="porBack"/>
+				<VBox renderType="Bare"><Title text="{m>/device}" level="H1" titleStyle="H2" wrapping="true"/>
+					<HBox renderType="Bare" wrap="Wrap" class="porMeta"><ObjectStatus id="status" text="{path: 'm>/status', formatter: '.fmt.repairStatus'}" state="{path: 'm>/status', formatter: '.fmt.repairState'}" inverted="true"/><Text text="{m>/number}" class="porMuted"/><Text text="{path: 'm>/outcome', formatter: '.fmt.repairOutcome'}" visible="{= !!${m>/outcome} }"/></HBox></VBox>
+				<por:Steps steps="{m>/steps}" current="{m>/step}" label="{i18n>por.progress}" doneText="{i18n>por.stepDone}" visible="{= !!${m>/showSteps} }"/>
+				<VBox id="estimate" renderType="Bare" class="porCard porStack" visible="{= !!${m>/estimate} }">
+					<Title text="{i18n>por.estimate}" level="H2" titleStyle="H4"/>
+					<ObjectStatus text="{m>/estimateText}" state="{m>/estimateState}"/>
+					<List items="{path: 'm>/estimate/items', templateShareable: false}" showSeparators="Inner"><CustomListItem><HBox renderType="Bare" justifyContent="SpaceBetween" class="porRepairLine"><Text text="{path: 'm>quantity', formatter: '.fmt.quantity'} {m>unit} {m>name}"/><Text text="{path: 'm>net', formatter: '.fmt.money'}" wrapping="false"/></HBox></CustomListItem></List>
+					<HBox renderType="Bare" wrap="Wrap" class="porFactsRow"><VBox renderType="Bare"><Text text="{i18n>por.estimate.net}" class="porMuted"/><Text text="{path: 'm>/estimate/net', formatter: '.fmt.money'}"/></VBox><VBox renderType="Bare"><Text text="{i18n>por.estimate.tax}" class="porMuted"/><Text text="{path: 'm>/estimate/tax', formatter: '.fmt.money'}"/></VBox><VBox renderType="Bare"><Text text="{i18n>por.estimate.gross}" class="porMuted"/><Text text="{path: 'm>/estimate/gross', formatter: '.fmt.money'}" class="porStrong"/></VBox></HBox>
+					<Text text="{m>/estimate/note}" renderWhitespace="true" visible="{= !!${m>/estimate/note} }"/>
+					<HBox renderType="Bare" wrap="Wrap" class="porActions">
+						<Button id="accept" text="{i18n>por.do.repair.accept}" icon="sap-icon://accept" type="Emphasized" press=".onAccept" visible="{= !!${m>/estimate/decidable} }"/><Button id="reject" text="{i18n>por.do.repair.reject}" press=".onReject" visible="{= !!${m>/estimate/decidable} }"/>
+						<Button text="{i18n>por.estimate.pdf}" icon="sap-icon://pdf-attachment" type="Transparent" press=".onEstimate"/>
+					</HBox>
+				</VBox>
+				<VBox renderType="Bare" class="porCard porStack" visible="{= ${m>/erasures}.length > 0 }"><Title id="erasuresTitle" text="{i18n>por.erasures}" level="H2" titleStyle="H4"/>
+					<List id="erasures" items="{path: 'm>/erasures', templateShareable: false}" ariaLabelledBy="erasuresTitle" showSeparators="Inner"><CustomListItem><VBox renderType="Bare" class="porRowText porStack">
+						<VBox renderType="Bare"><Text text="{path: 'm>action', formatter: '.fmt.erasure'}: {m>subject}" class="porStrong"/><Text text="{m>method}" class="porMuted" visible="{= !!${m>method} }"/><ObjectStatus text="{path: 'm>status', formatter: '.fmt.erasureStatus'}" state="{= ${m>status} === 'requested' ? 'Warning' : ${m>status} === 'done' ? 'Success' : 'None' }" inverted="true"/></VBox>
+						<HBox renderType="Bare" wrap="Wrap" class="porActions" visible="{= !!${m>decidable} }"><Button text="{i18n>por.do.repair.accept}" type="Emphasized" press=".onAcceptErasure"/><Button text="{i18n>por.do.repair.reject}" press=".onRejectErasure"/></HBox>
+					</VBox></CustomListItem></List></VBox>
+				<VBox renderType="Bare" class="porCard porStack"><Title text="{i18n>por.repair.details}" level="H2" titleStyle="H4"/>
+					<VBox renderType="Bare" visible="{= !!${m>/symptom} }"><Text text="{i18n>por.repair.symptom}" class="porMuted"/><Text text="{m>/symptom}" renderWhitespace="true"/></VBox><VBox renderType="Bare" visible="{= !!${m>/diagnosis} }"><Text text="{i18n>por.repair.diagnosis}" class="porMuted"/><Text text="{m>/diagnosis}" renderWhitespace="true"/></VBox><VBox renderType="Bare" visible="{= !!${m>/workSummary} }"><Text text="{i18n>por.workDone}" class="porMuted"/><Text text="{m>/workSummary}" renderWhitespace="true"/></VBox><VBox renderType="Bare" visible="{= !!${m>/serialNumber} }"><Text text="{i18n>por.repair.serial}" class="porMuted"/><Text text="{m>/serialNumber}" renderWhitespace="true"/></VBox><VBox renderType="Bare" visible="{= !!${m>/accessories} }"><Text text="{i18n>por.repair.accessories}" class="porMuted"/><Text text="{m>/accessories}" renderWhitespace="true"/></VBox><VBox renderType="Bare" visible="{= !!${m>/condition} }"><Text text="{i18n>por.repair.condition}" class="porMuted"/><Text text="{m>/condition}" renderWhitespace="true"/></VBox>
+					<VBox renderType="Bare" visible="{= !!${m>/promisedOn} }"><Text text="{i18n>por.repair.promised}" class="porMuted"/><Text text="{path: 'm>/promisedOn', formatter: '.fmt.day'}"/></VBox>
+					<VBox renderType="Bare" visible="{= !!${m>/backupDuty} }"><Text text="{i18n>por.repair.backup}" class="porMuted"/><Text text="{path: 'm>/backupDuty', formatter: '.fmt.repairBackup'}"/></VBox>
+					<VBox renderType="Bare" visible="{= !!${m>/loan} }"><Text text="{i18n>por.repair.loan}" class="porMuted"/><Text text="{m>/loan/product} ({m>/loan/serial}), {i18n>por.repair.loanDue} {path: 'm>/loan/dueOn', formatter: '.fmt.day'}"/></VBox>
+				</VBox>
+				<VBox renderType="Bare" class="porCard porStack" visible="{= !!${m>/hasPapers} }"><Title id="papersTitle" text="{i18n>por.repair.papers}" level="H2" titleStyle="H4"/>
+					<HBox renderType="Bare" wrap="Wrap" class="porActions"><Button text="{i18n>por.repair.intake}" icon="sap-icon://pdf-attachment" press=".onIntake" visible="{= !!${m>/hasIntake} }"/><Button text="{i18n>por.repair.report}" icon="sap-icon://pdf-attachment" press=".onReport" visible="{= !!${m>/hasReport} }"/></HBox>
+					<List items="{path: 'm>/files', templateShareable: false}" ariaLabelledBy="papersTitle" showNoData="false" showSeparators="Inner"><CustomListItem><Link text="{m>fileName}" press=".onFile" wrapping="true"/></CustomListItem></List></VBox>
+				<VBox renderType="Bare" class="porCard porStack"><Title id="stepsTitle" text="{i18n>por.repair.history}" level="H2" titleStyle="H4"/>
+					<List items="{path: 'm>/events', templateShareable: false}" ariaLabelledBy="stepsTitle" noDataText="–" showSeparators="Inner"><StandardListItem title="{path: 'm>status', formatter: '.fmt.repairStatus'}" info="{path: 'm>at', formatter: '.fmt.dateTime'}" wrapping="true"/></List></VBox>
+			</VBox>
+		</VBox>
+	</Page>
+</mvc:View>

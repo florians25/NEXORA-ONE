@@ -23,10 +23,12 @@ export const AREAS: Area[] = [
 	{ key: "quotes", icon: "sales-quote", hash: "#/quotes", permission: "sales.read", routes: ["quotes", "quote"] },
 	{ key: "contracts", icon: "document-text", hash: "#/contracts", permission: "contract.read", routes: ["contracts", "contract"] },
 	{ key: "deliveries", icon: "shipping-status", hash: "#/deliveries", permission: "order.read", routes: ["deliveries"] },
+	{ key: "documents", icon: "documents", hash: "#/documents", permission: "document.read", routes: ["documents"] },
 	{ key: "devices", icon: "it-host", hash: "#/devices", permission: "ci.read", routes: ["devices", "device"] },
 	{ key: "status", icon: "status-in-process", hash: "#/status", permission: "partner.read", routes: ["status"] },
 	{ key: "company", icon: "building", hash: "#/company", permission: "partner.read", routes: ["company"] },
-	{ key: "users", icon: "group", hash: "#/users", role: "customer_admin", routes: ["users"] }
+	{ key: "users", icon: "group", hash: "#/users", role: "customer_admin", routes: ["users"] },
+	{ key: "repairs", icon: "wrench", hash: "#/repairs", permission: "repair.read", routes: ["repairs", "repair"] }
 ];
 
 /** Was auf den Kunden wartet: Symbol und Ziel je Art. Gegenstück zu WAITING in apps/api/src/modules/portal.ts; Text "por.waiting.<kind>". */
@@ -36,5 +38,6 @@ export const WAITING: Record<string, { icon: string; route: string }> = {
 	confirm: { icon: "accept", route: "ticket" },
 	appointment: { icon: "appointment-2", route: "visit" },
 	report: { icon: "signature", route: "visit" },
+	repair: { icon: "wrench", route: "repair" },
 	quote: { icon: "sales-quote", route: "quote" }
 };

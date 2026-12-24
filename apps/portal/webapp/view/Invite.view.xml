@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.portal.controller.Invite" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc">
+<mvc:View controllerName="nexora.portal.controller.Invite" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core">
 	<Page showHeader="false" backgroundDesign="Transparent" class="porAuth">
 		<FlexBox height="100%" alignItems="Center" justifyContent="Center" renderType="Bare">
 			<VBox class="porAuthBox" renderType="Bare">
@@ -14,6 +14,7 @@
 				<Label text="{i18n>repeatPassword}" labelFor="repeat" required="true" class="sapUiSmallMarginTop"/>
 				<Input id="repeat" value="{form>/repeat}" type="Password" submit=".onSubmit"/>
 				<Button id="submit" text="{i18n>setPassword}" type="Emphasized" width="100%" press=".onSubmit" busy="{form>/busy}" class="sapUiMediumMarginTop"/>
+				<core:Fragment fragmentName="nexora.ui.fragment.InviteMethods" type="XML"/>
 			</VBox>
 		</FlexBox>
 	</Page>

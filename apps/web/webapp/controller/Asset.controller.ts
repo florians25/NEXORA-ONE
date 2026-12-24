@@ -12,11 +12,14 @@ import type Event from "sap/ui/base/Event";
 import type Context from "sap/ui/model/odata/v4/Context";
 import type { ODataContextBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataContextBinding";
 import type ODataListBinding from "sap/ui/model/odata/v4/ODataListBinding";
+import repairFormatter from "../model/repairFormatter";
 import itsmFormatter from "../model/itsmFormatter";
 import { request } from "../service/Api";
+import MaintenanceDialogs from "../service/MaintenanceDialogs";
 import type { MapEdge, MapNode } from "../control/ServiceMap";
 import AssetBase, { emptyAsset } from "./AssetBase";
 import { itsmRows } from "../service/itsmTools";
+import { addDocumentSection, loadDocumentSection } from "../service/documents";
 
 interface RawNode { id: string; name: string; type: string; status: string; depth: number }
 
@@ -24,6 +27,7 @@ interface RawNode { id: string; name: string; type: string; status: string; dept
  * @namespace nexora.web.controller
  */
 export default class Asset extends AssetBase {
+	rf = repairFormatter;
 	itm = itsmFormatter;
 	private assetId: string;
 
@@ -48,8 +52,11 @@ export default class Asset extends AssetBase {
 		const load = async (name: string) => await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection;
 		if (this.may("ci.internal")) page.insertSection(await load("AssetInternal"), 1);
 		if (this.may("ticket.read")) page.addSection(await load("AssetTickets"));
+		if (this.mayService()) { this.setJson("svc", {}); page.addSection(await load("AssetRepairs")); }
 		if (this.may("ci.internal")) page.addSection(await load("AssetItsm"));
+		await addDocumentSection(this);
 	}
+	private mayService() { return this.may("repair.read") && !this.session().external; }
 	private context() { return this.getView()!.getBindingContext() as Context; }
 
 	private bind(id: string) {
@@ -70,7 +77,25 @@ export default class Asset extends AssetBase {
 			}
 		});
 		void this.loadImpact();
+		void this.loadService();
+		void loadDocumentSection(this, "asset", id, () => (this.context()?.getProperty("PartnerID") as string | undefined) ?? null);
 		if (this.may("ci.internal")) void this.loadItsm();
+	}
+	// ── Reparaturen und Wartung ──
+	private async loadService() {
+		if (!this.mayService()) return;
+		const id = this.assetId;
+		try {
+			const data = await request<object>("GET", `/api/v1/configuration-items/${id}/service-history`);
+			if (id === this.assetId) this.json("svc").setData(data);
+		} catch (e) { if ((e as { status?: number }).status !== 404) this.showError(e); }
+	}
+	onNewRepair() { this.router().navTo("repairs", { "?query": { newForDevice: this.assetId } }); }
+	onOpenRepair(event: ListItemBase$PressEvent) { this.router().navTo("repair", { id: event.getSource().data("ref") as string }); }
+	onOpenOrder(event: ListItemBase$PressEvent) { this.router().navTo("order", { id: event.getSource().data("ref") as string }); }
+	async onMeter() {
+		const unit = (this.json("svc").getProperty("/readings/0/unit") as string | undefined) ?? "";
+		if (await new MaintenanceDialogs(this).meter(this.assetId, this.context().getProperty("Name") as string, unit)) { MessageToast.show(this.text("saved")); await this.loadService(); }
 	}
 	private async loadMap() {
 		const id = this.assetId;

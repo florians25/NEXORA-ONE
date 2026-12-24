@@ -159,7 +159,8 @@ test("Genehmigen, ablehnen, widersprechen und zurückziehen", async ({ page, bas
 test("Kunde sieht nur eigene Geräte, ohne interne Angaben und ohne abgelehnte Anfragen", async ({ page }) => {
   await portalLogin(page, "h.voss@voss-partner.example");
   await page.goto("/portal/#/devices");
-  await expect(page.getByText("Keine Geräte gefunden.")).toBeVisible();
+  await expect(main(page).getByText("Notebook Empfang")).toBeVisible();
+  await expect(main(page).getByText("Router Hauptsitz")).toHaveCount(0);
   expectClean(page);
 
   await page.context().clearCookies();
@@ -291,7 +292,7 @@ test("Portalbenutzer: einladen, anmelden, Aufgaben ändern, sperren", async ({ p
 
 test("Buchhaltung sieht nur ihre Bereiche", async ({ page }) => {
   await portalLogin(page, "rechnung@lindental.example");
-  await expect(nav(page).getByRole("link").filter({ visible: true })).toHaveText(["Start", "Hilfe", "Rechnungen", "Angebote", "Verträge", "Status", "Unternehmen"].map((t) => new RegExp(`${t}$`)));
+  await expect(nav(page).getByRole("link").filter({ visible: true })).toHaveText(["Start", "Hilfe", "Rechnungen", "Angebote", "Verträge", "Dokumente", "Unternehmen", "Status"].map((t) => new RegExp(`${t}$`)));
   await expect(page.getByRole("button", { name: "Anliegen melden" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /Offene Anliegen/ })).toHaveCount(0);
   await page.goto("/portal/#/knowledge");
@@ -454,9 +455,7 @@ test("Konto: Passwort mit zweitem Faktor geschützt, Benachrichtigungen, Sprache
   await page.getByRole("button", { name: "Passwort ändern" }).click();
   await accessible(page);
   await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
-  await page.getByRole("button", { name: "Zwei-Faktor-Anmeldung einrichten" }).click();
-  await page.getByRole("dialog").getByRole("textbox", { name: "Passwort" }).fill("Demo-Zugang-2026!");
-  await page.getByRole("dialog").getByRole("button", { name: "Weiter" }).click();
+  await page.getByRole("button", { name: "Authenticator-App einrichten" }).click();
   await expect(page.getByRole("img", { name: "QR-Code für die Authenticator-App" })).toBeVisible();
   await accessible(page);
   await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
@@ -512,7 +511,7 @@ for (const mode of ["dunkel", "Smartphone"] as const) test.describe(mode, () => 
       await expect(heading(page, "Termine und Nachweise")).toBeVisible();
       await expect(nav(page).getByRole("link", { name: "Geräte" })).toBeHidden();
     }
-    for (const path of ["", "tickets", "tickets/new", `tickets/${ticket}`, "catalog", "knowledge", "visits", `visits/${visit}`, "quotes", `quotes/${quote}`, "deliveries", "invoices", `invoices/${invoice}`, "contracts", `contracts/${contract}`, "devices", "status", "company", "users", "notifications", "account"]) {
+    for (const path of ["", "tickets", "tickets/new", `tickets/${ticket}`, "catalog", "knowledge", "visits", `visits/${visit}`, "repairs", "devices", "company", "users", "notifications", "account", "quotes", `quotes/${quote}`, "deliveries", "documents", "invoices", `invoices/${invoice}`, "contracts", `contracts/${contract}`, "status"]) {
       await page.goto(`/portal/#/${path}`);
       await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

@@ -28,7 +28,7 @@ export default {
 	ciStatus(this: Owner, status: string | null) { return lookup(this, "por.ciStatus.", status); },
 	ciIcon: (type: string | null) => `sap-icon://${CI_ICONS[type ?? ""] ?? "product"}`,
 	role(this: Owner, key: string | null) { return lookup(this, "role.", key); },
-	roles(this: Owner, keys: string[] | null) { return (keys ?? []).map((k) => lookup(this, "role.", k)).join(", "); },
+	roles(this: Owner, keys: string[] | null, names?: Record<string, string> | null) { return (keys ?? []).map((k) => names?.[k] ?? lookup(this, "role.", k)).join(", "); },
 	event(this: Owner, key: string | null) { return lookup(this, "comm.event.", key); },
 	waitingIcon: (kind: string | null) => `sap-icon://${WAITING[kind ?? ""]?.icon ?? "bell"}`,
 	waiting(this: Owner, kind: string | null) { return lookup(this, "por.waiting.", kind); },
@@ -45,6 +45,14 @@ export default {
 	},
 	appointmentState: (status: string | null, customerState: string | null) =>
 		(status !== "planned" ? ValueState.None : customerState === "confirmed" ? ValueState.Success : customerState === "proposed" ? ValueState.Information : ValueState.Warning),
+	repairStatus(this: Owner, status: string | null) { return lookup(this, "por.repairStatus.", status); },
+	repairState: (status: string | null) => (status === "waiting_approval" ? ValueState.Warning : status === "ready" || status === "handed_over" || status === "closed" ? ValueState.Success : status === "cancelled" ? ValueState.None : ValueState.Information),
+	repairOutcome(this: Owner, outcome: string | null) { return lookup(this, "por.repairOutcome.", outcome); },
+	repairBackup(this: Owner, duty: string | null) { return lookup(this, "por.repairBackup.", duty); },
+	erasure(this: Owner, action: string | null) { return lookup(this, "por.erasure.", action); },
+	erasureStatus(this: Owner, status: string | null) { return lookup(this, "por.erasureStatus.", status); },
+	money: (amount: string | null) => (amount ? `${NumberFormat.getFloatInstance({ minFractionDigits: 2, maxFractionDigits: 2 }).format(amount as unknown as number)} €` : ""),
+	quantity: (amount: string | null) => (amount ? NumberFormat.getFloatInstance({ maxFractionDigits: 3 }).format(amount as unknown as number) : ""),
 	/** Preis und Hinweis; der Betrag kommt als Zeichenkette und wird nur dargestellt */
 	price(this: Owner, price: string | null, note: string | null) {
 		const amount = price ? NumberFormat.getCurrencyInstance({ currencyCode: false } as object).format(price as unknown as number, "EUR") : "";
@@ -53,6 +61,7 @@ export default {
 	duration(this: Owner, days: number | null) { return days ? bundle(this).getText(days === 1 ? "por.oneDay" : "por.days", [days])! : ""; },
 	notice(this: Owner, event: string | null, data: Record<string, string> | null, createdAt: string | null) {
 		if (!event || !data) return "";
+		if (event === "security") return [bundle(this).getText(`comm.notice.security.${data.kind}`, [data.detail ?? ""])!, createdAt && relative(createdAt)].filter(Boolean).join(" · ");
 		const key = event === "ticket_created" ? "comm.notice.ticket_created_own" : `comm.notice.${event}`;
 		return [bundle(this).getText(key, [data.actor ?? "", data.status ? lookup(this, "por.status.", data.status) : event === "itsm_status" ? lookup(this, "por.status.service.", data.state) : data.file ?? ""])!, createdAt && relative(createdAt)].filter(Boolean).join(" · ");
 	},

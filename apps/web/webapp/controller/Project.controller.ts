@@ -11,6 +11,7 @@ import SignaturePad from "../control/SignaturePad";
 import type { TimeEntry } from "../model/orderTypes";
 import type { Acceptance, Overview, Plan, PlanItem, ProjectHead, ProjectLink, Rate, Report } from "../model/projectTypes";
 import { ApiError, request } from "../service/Api";
+import { addDocumentSection, loadDocumentSection } from "../service/documents";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { etag, NONE, O, R, read, type List } from "./ProjectBase";
 import ProjectBoard from "./ProjectBoard";
@@ -38,12 +39,14 @@ export default class Project extends ProjectControlling {
 			if (other) this.json("p").setData({ state: "loading" });
 			this.projectId = args.id;
 			await this.load();
+			void loadDocumentSection(this, "project", args.id, () => (this.json("p").getProperty("/head/PartnerID") as string | undefined) ?? null);
 			if (q.item) this.showItem(q.item);
 		});
 	}
 	private async addSections() {
 		const page = this.byId("page") as ObjectPageLayout;
 		for (const name of ["Plan", "Milestones", ...(this.may("project.internal") ? ["Budget"] : []), "Control", "Work", "Reports"]) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.Project${name}`, addToDependents: false }) as ObjectPageSection);
+		await addDocumentSection(this);
 		await addFlowSection(this);
 		this.board = new ProjectBoard(this, this.byId("planBoard") as HBox, { open: (c) => this.showItem(c.id), changed: () => this.load(), showProject: false, timer: this.may("time.track") });
 	}

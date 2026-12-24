@@ -35,6 +35,12 @@ export default class BaseController extends Controller {
 	/** Setzt einzelne Werte; Listen werden ersetzt (setData mit Zusammenführen mischt sie elementweise). */
 	patch(model: JSONModel, values: object) { model.setData({ ...(model.getData() as object), ...values }); }
 
+	/** Meldung zu einem Fehler für Seiten ohne Meldungsfenster (Anmeldung, Einladung) */
+	message(error: unknown): string {
+		if (!(error instanceof ApiError)) return this.text("networkError");
+		return error.code === "PASSKEY_ABORTED" ? this.text("sec.passkeyAborted") : error.details[0]?.message ?? error.message;
+	}
+
 	/** Meldet Fehler verständlich; bei abgelaufener Sitzung geht es zur Anmeldung. */
 	showError(error: unknown) {
 		const e = error as { status?: number; message?: string; canceled?: boolean; name?: string };
@@ -43,6 +49,7 @@ export default class BaseController extends Controller {
 			MessageBox.information(this.text("sessionExpired"), { onClose: () => window.location.reload() });
 			return;
 		}
+		if (error instanceof ApiError && error.code === "PASSKEY_ABORTED") { MessageBox.information(this.message(error)); return; }
 		const details = error instanceof ApiError ? error.details.map((d) => d.message) : [];
 		const message = error instanceof ApiError || e.status ? e.message! : this.text("networkError");
 		MessageBox.error([message, ...new Set(details)].join("\n"));

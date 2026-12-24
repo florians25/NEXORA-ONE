@@ -12,6 +12,7 @@ import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/O
 import { request } from "../service/Api";
 import ListSupport from "../service/ListSupport";
 import BaseController from "./BaseController";
+import { ensureConfirmed } from "nexora/ui/service/stepUp";
 
 const VIEWS: Record<string, string> = { customers: "IsCustomer", suppliers: "IsSupplier", prospects: "IsProspect" };
 const emptyForm = () => ({
@@ -92,7 +93,7 @@ export default class Partners extends BaseController {
 
 	private importFile: File | undefined;
 
-	onExport() { URLHelper.redirect("/api/v1/exports/partners"); }
+	onExport() { void this.run(async () => { if (await ensureConfirmed()) URLHelper.redirect("/api/v1/exports/partners"); }); }
 
 	async onImport() {
 		this.importFile = undefined;

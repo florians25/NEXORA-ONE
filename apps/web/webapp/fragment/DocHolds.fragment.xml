@@ -1,0 +1,15 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<IconTabFilter key="holds" text="{i18n>doc.holds}"><VBox renderType="Bare" class="nxStack docTab">
+		<Table id="holdsTable" autoPopinMode="true" noDataText="{i18n>doc.noHolds}" ariaLabelledBy="holdsTitle" items="{path: 'd>/holds', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="holdsTitle" text="{i18n>doc.holds}" level="H2"/><ToolbarSpacer/><Button text="{i18n>doc.setHold}" press=".onHold" visible="{= !!${session>/can/document_admin} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High" width="12rem"><Text text="{i18n>doc.holdKind}"/></Column><Column importance="High"><Text text="{i18n>doc.holdScope}"/></Column><Column importance="Medium"><Text text="{i18n>fin.reason}"/></Column><Column importance="Medium" width="13rem"><Text text="{i18n>doc.createdBy}"/></Column><Column importance="High" width="13rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="8rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>actions}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle">
+				<Text text="{path: 'd>kind', formatter: '.df.holdKind'}"/>
+				<VBox><Text text="{path: 'd>scope', formatter: '.df.holdScope'}" visible="{= ${d>scope} === 'all' }"/><Text text="{d>partnerName}{d>className}" visible="{= ${d>scope} === 'partner' || ${d>scope} === 'class' }"/><Link text="{d>documentNumber} {d>documentTitle}" wrapping="true" press=".onHoldDocument" visible="{= ${d>scope} === 'document' }"/></VBox>
+				<Text text="{d>reason}"/><Text text="{d>createdByName}, {path: 'd>createdAt', formatter: '.df.dateTime'}"/>
+				<VBox><ObjectStatus text="{= ${d>active} ? ${i18n>doc.active} : ${d>releasedAt} ? ${i18n>doc.released} : ${i18n>doc.elapsed} }" state="{= ${d>active} ? 'Warning' : 'None' }"/><Text class="nxMuted" text="{i18n>doc.holdUntil}: {path: 'd>until', formatter: '.df.day'}" visible="{= !!${d>until} }"/><Text class="nxMuted" text="{d>releasedByName}: {d>releaseReason}" visible="{= !!${d>releasedAt} }"/></VBox>
+				<HBox><Button text="{i18n>doc.release}" type="Transparent" press=".onRelease" visible="{= !${d>releasedAt} &amp;&amp; !!${session>/can/document_admin} }"/></HBox>
+			</ColumnListItem></items>
+		</Table>
+	</VBox></IconTabFilter>
+</core:FragmentDefinition>

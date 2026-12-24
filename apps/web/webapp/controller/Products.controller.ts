@@ -10,6 +10,8 @@ import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
 import { ApiError, request } from "../service/Api";
 import { editProduct, PRODUCT_KINDS } from "./ProductForm";
 import SalesList from "./SalesList";
+import { ensureConfirmed } from "nexora/ui/service/stepUp";
+import { URLHelper } from "sap/m/library";
 
 interface ImportRow { line: number; status: string; number: string; name: string; messages: { column: string; message: string }[] }
 interface Report { created: number; updated: number; unchanged: number; errors: number; total: number; unknownColumns: string[]; rows: ImportRow[] }
@@ -37,7 +39,7 @@ export default class Products extends SalesList {
 	}
 	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("product", { id: this.rowId(event) }); }
 	onCreate() { if (this.may("product.write")) void editProduct(this).then((id) => { if (id) this.router().navTo("product", { id }); }); }
-	onExport() { this.open("/api/v1/exports/products"); }
+	onExport() { void this.run(async () => { if (await ensureConfirmed()) URLHelper.redirect("/api/v1/exports/products"); }); }
 
 	// ── CSV ──
 	async onImport() {

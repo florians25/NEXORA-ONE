@@ -1,0 +1,24 @@
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1" titleUppercase="false" title="{i18n>history}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<VBox renderType="Bare" class="nxStack">
+		<Table id="events" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noEvents}" items="{path: 'd>/events', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.eventsTitle}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High" width="10rem"><Text text="{i18n>rep.when}"/></Column><Column importance="High" width="14rem"><Text text="{i18n>rep.what}"/></Column><Column importance="Medium"><Text text="{i18n>pur.remark}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>pur.by}"/></Column></columns>
+			<items><ColumnListItem>
+				<Text text="{path: 'd>createdAt', formatter: '.formatter.dateTime'}"/>
+				<Text text="{parts: ['d>kind', 'd>to'], formatter: '.rf.event'}"/>
+				<Text text="{d>note}"/>
+				<Text text="{d>createdBy}"/>
+			</ColumnListItem></items>
+		</Table>
+		<Table id="history" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noHistory}" items="{path: 'd>/history', templateShareable: false}" visible="{= !!${d>/ciId} }">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.deviceHistory}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High" width="8rem"><Text text="{i18n>number}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>rep.when}"/></Column><Column importance="High"><Text text="{i18n>rep.symptom}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column></columns>
+			<items><ColumnListItem>
+				<Link text="{d>number}" press=".onOpenRepair" app:id="{d>id}"/>
+				<Text text="{path: 'd>createdAt', formatter: '.formatter.dateTime'}"/>
+				<Text text="{d>symptom}" maxLines="2"/>
+				<ObjectStatus text="{path: 'd>status', formatter: '.rf.status'}" state="{path: 'd>status', formatter: '.rf.statusState'}"/>
+			</ColumnListItem></items>
+		</Table>
+	</VBox>
+</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

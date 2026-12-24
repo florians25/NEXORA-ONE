@@ -14,6 +14,34 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   FORBIDDEN: ["Ihnen fehlt die Berechtigung für diese Aktion.", "You do not have permission for this action."],
   NOT_FOUND: ["Der Eintrag wurde nicht gefunden.", "The entry was not found."],
   LINK_INVALID: ["Der Link ist ungültig oder abgelaufen.", "The link is invalid or has expired."],
+  MFA_NOT_ACTIVE: ["Es ist kein zweiter Faktor eingerichtet.", "No second factor is set up."],
+  MFA_MANDATORY: ["Ihr Unternehmen verlangt einen zweiten Faktor. Richten Sie zuerst einen anderen ein.", "Your company requires a second factor. Set up another one first."],
+  MFA_ENROLL_REQUIRED: ["Bitte richten Sie zuerst einen zweiten Faktor ein.", "Please set up a second factor first."],
+  MFA_RESET_SELF: ["Den eigenen zweiten Faktor ändern Sie in Ihrem Profil.", "You change your own second factor in your profile."],
+  STEP_UP_REQUIRED: ["Bitte bestätigen Sie zuerst, dass Sie es sind.", "Please confirm first that it is you."],
+  PASSKEY_EXPIRED: ["Die Aufforderung ist abgelaufen. Bitte versuchen Sie es erneut.", "The request has expired. Please try again."],
+  PASSKEY_INVALID: ["Der Passkey konnte nicht geprüft werden.", "The passkey could not be verified."],
+  PASSKEY_REJECTED: ["Der Passkey wurde nicht angenommen. Bitte verwenden Sie einen anderen Weg.", "The passkey was not accepted. Please use another way."],
+  PASSKEY_LIMIT: ["Es sind höchstens 20 Passkeys möglich.", "At most 20 passkeys are possible."],
+  FEATURE_OFF: ["Diese Funktion ist in Ihrem Unternehmen abgeschaltet.", "This feature is turned off for your company."],
+  SSO_UNKNOWN: ["Für diese E-Mail-Adresse ist keine Firmenanmeldung eingerichtet.", "No company sign-in is set up for this email address."],
+  SSO_UNREACHABLE: ["Der Anbieter der Firmenanmeldung ist nicht erreichbar oder falsch eingerichtet.", "The company sign-in provider cannot be reached or is set up incorrectly."],
+  SSO_REJECTED: ["Die Firmenanmeldung wurde nicht bestätigt.", "The company sign-in was not confirmed."],
+  SSO_EXPIRED: ["Die Firmenanmeldung ist abgelaufen. Bitte beginnen Sie neu.", "The company sign-in has expired. Please start again."],
+  SSO_NOT_LINKED: ["Dieses Firmenkonto ist mit keinem Zugang verknüpft. Melden Sie sich mit Ihrem Passwort an und verknüpfen Sie es im Profil.", "This company account is not linked. Sign in with your password and link it in your profile."],
+  SSO_ALREADY_LINKED: ["Dieses Firmenkonto gehört bereits zu einem anderen Zugang.", "This company account already belongs to another user."],
+  SSO_EMAIL_MISMATCH: ["Das Firmenkonto hat eine andere E-Mail-Adresse als die Einladung.", "The company account has a different email address than the invitation."],
+  SSO_OTHER_PERSON: ["Sie haben sich mit einem anderen Firmenkonto angemeldet.", "You signed in with a different company account."],
+  SSO_ACCOUNT_SHARED: ["Ihr Zugang gehört zu mehreren Unternehmen. Melden Sie sich dafür mit Ihrem Passwort oder Passkey an.", "Your account belongs to several companies. Sign in with your password or passkey for this."],
+  SSO_TENANT_BOUND: ["Die Firmenanmeldung gilt nur für dieses Unternehmen. Melden Sie sich zum Wechseln mit Passwort oder Passkey an.", "The company sign-in only applies to this company. Sign in with password or passkey to switch."],
+  SSO_ONLY_LOGIN: ["Ohne Passwort oder Passkey könnten Sie sich nicht mehr anmelden.", "Without a password or passkey you could no longer sign in."],
+  SSO_ISSUER: ["Bitte geben Sie eine öffentliche Adresse mit https:// an.", "Please enter a public address starting with https://."],
+  SSO_DOMAIN: ["Bitte geben Sie eine Domäne wie firma.de ein.", "Please enter a domain such as company.com."],
+  SSO_DOMAIN_UNCONFIRMED: ["Der TXT-Eintrag wurde nicht gefunden. Änderungen im DNS können einige Stunden dauern.", "The TXT record was not found. DNS changes can take several hours."],
+  ROLE_SYSTEM: ["Standardrollen lassen sich nicht ändern. Legen Sie eine Kopie an.", "Standard roles cannot be changed. Create a copy."],
+  ROLE_EXTERNAL_LIMIT: ["Kundenrollen dürfen keine internen Rechte enthalten.", "Customer roles must not contain internal permissions."],
+  OAUTH_CLIENT: ["Diese App oder ihre Rücksprungadresse ist nicht bekannt.", "This app or its redirect address is not known."],
+  OAUTH_EXPIRED: ["Die Anfrage der App ist abgelaufen. Bitte beginnen Sie in der App neu.", "The app's request has expired. Please start again in the app."],
   PASSWORD_WRONG: ["Das aktuelle Passwort ist falsch.", "The current password is incorrect."],
   PASSWORD_TOO_SHORT: ["Das Passwort muss mindestens 12 Zeichen lang sein.", "The password must have at least 12 characters."],
   PASSWORD_TOO_LONG: ["Das Passwort darf höchstens 256 Zeichen lang sein.", "The password must have at most 256 characters."],
@@ -275,6 +303,44 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   CONSUMER_TERM: ["Die Erstlaufzeit übersteigt zwei Jahre (§ 309 Nr. 9 BGB).", "The initial term exceeds two years (section 309 no. 9 BGB)."],
   CONSUMER_RENEWAL: ["Eine feste Verlängerung wird nicht angewandt; der Vertrag läuft unbefristet mit höchstens einem Monat Frist weiter (§ 309 Nr. 9 BGB).", "A fixed renewal is not applied; the contract continues indefinitely with at most one month's notice (section 309 no. 9 BGB)."],
   CONSUMER_NOTICE: ["Die Kündigungsfrist übersteigt einen Monat; angewandt wird ein Monat (§ 309 Nr. 9 BGB).", "The notice period exceeds one month; one month is applied (section 309 no. 9 BGB)."],
+  // Werkstatt und Wartung
+  REPAIR_SETTLED: ["Die Reparatur ist abgeschlossen. Öffnen Sie sie zuerst wieder.", "The repair is completed. Reopen it first."],
+  REPAIR_ACTIVE: ["Für dieses Gerät läuft bereits eine Reparatur.", "A repair for this device is already in progress."],
+  REPAIR_NOT_AUTHORISED: ["Es fehlt die Freigabe des Kunden: ein angenommener Voranschlag oder ein Freigabelimit.", "Customer approval is missing: an accepted estimate or an approved limit."],
+  REPAIR_BUDGET: ["Die Kosten liegen über dem freigegebenen Betrag. Bitte senden Sie einen neuen Voranschlag.", "The cost exceeds the approved amount. Please send a new estimate."],
+  REPAIR_ESTIMATE_MISSING: ["Es gibt keinen offenen Voranschlag.", "There is no pending estimate."],
+  REPAIR_ESTIMATE_EMPTY: ["Der Voranschlag enthält keine Positionen.", "The estimate has no items."],
+  REPAIR_MATERIAL_OPEN: ["Material ist noch offen: Teile entnehmen oder aus der Planung nehmen.", "Material is still open: issue the parts or remove them from the plan."],
+  REPAIR_MATERIAL_ISSUED: ["Entnommenes Material muss zuerst zurückgegeben werden.", "Issued material must be returned first."],
+  REPAIR_CHECKS_OPEN: ["Pflichtprüfungen sind noch offen.", "Mandatory checks are still open."],
+  REPAIR_CHECKS_FAILED: ["Mindestens eine Pflichtprüfung ist nicht bestanden.", "At least one mandatory check failed."],
+  REPAIR_QUALITY_MISSING: ["Es fehlt eine Qualitätsprüfung.", "A quality check is missing."],
+  REPAIR_RMA_OPEN: ["Eine Herstellerabwicklung ist noch offen.", "A manufacturer return is still open."],
+  REPAIR_LOAN_OPEN: ["Ein Leihgerät ist noch nicht zurück.", "A loan device has not been returned."],
+  REPAIR_OLD_PART_OPEN: ["Der Verbleib eines Altteils ist noch offen.", "The whereabouts of an old part are still open."],
+  REPAIR_ERASURE_OPEN: ["Eine Datenlöschung oder Entsorgung ist noch offen.", "A data erasure or disposal is still open."],
+  REPAIR_OUTCOME_REQUIRED: ["Ohne Reparatur ist ein Ergebnis nötig, z. B. kein Fehler gefunden.", "Without a repair an outcome is required, e.g. no fault found."],
+  REPAIR_TIME_BILLED: ["Diese Zeit wird bereits gesondert berechnet.", "This time is already billed separately."],
+  ESTIMATE_FINAL: ["Diese Fassung des Voranschlags ist entschieden oder ersetzt.", "This version of the estimate is decided or superseded."],
+  ESTIMATE_EXPIRED: ["Der Voranschlag ist abgelaufen.", "The estimate has expired."],
+  ESTIMATE_OUTDATED: ["Der Voranschlag wurde geändert. Bitte laden Sie die Seite neu.", "The estimate has changed. Please reload the page."],
+  ERASURE_NOT_APPROVED: ["Datenlöschung und Entsorgung brauchen vorher eine protokollierte Freigabe.", "Data erasure and disposal require a recorded approval first."],
+  MEASUREMENT_OUT_OF_RANGE: ["Ein Messwert liegt außerhalb der Grenzen. Wählen Sie ein Ergebnis mit Mängeln.", "A measurement is out of range. Choose a result with defects."],
+  METER_BACKWARDS: ["Der Zählerstand liegt unter dem letzten Stand. Bei einem Zählertausch geben Sie den Grund an.", "The meter reading is below the last one. State the reason if the meter was replaced."],
+  PLAN_DAY_INVALID: ["Der neue Termin muss nach heute und vor der nächsten Fälligkeit liegen.", "The new date must be after today and before the next due date."],
+  SECRET_IN_TEXT: ["Der Text enthält offenbar ein Kennwort oder eine PIN. Hinterlegen Sie es im Passwort-Tresor und hier nur den Verweis.", "The text appears to contain a password or PIN. Store it in the password vault and only keep the reference here."],
+  // Dokumente und Datenschutz
+  DOC_IMMUTABLE: ["Dieser Nachweis lässt sich nicht mehr ändern.", "This record can no longer be changed."],
+  DOC_RETENTION: ["Das Löschen ist gesperrt: Die Aufbewahrungsfrist läuft noch, oder es fehlt ein freigegebener Löschlauf.", "Deletion is locked: the retention period is still running or there is no approved deletion run."],
+  DOC_RULE_SOURCE: ["Eine kürzere Frist braucht eine Fundstelle und eine Begründung.", "A shorter period needs a source and a reason."],
+  DOC_HOLD: ["Das Löschen ist gesperrt: Für diese Unterlagen gilt eine Löschsperre.", "Deletion is locked: a hold applies to these records."],
+  DOC_SECOND_PERSON: ["Diese Freigabe muss eine zweite berechtigte Person erteilen. Gibt es keine, ist eine Begründung nötig.", "A second authorised person must give this approval. If there is none, a reason is required."],
+  DOC_LINK_INVALID: ["Dokument und Vorgang gehören nicht zum selben Kunden, oder der Kunde lässt sich nicht mehr ändern.", "The document and the object do not belong to the same customer, or the customer can no longer be changed."],
+  DOC_CASE_CLOSED: ["Der Vorgang ist abgeschlossen.", "The case is closed."],
+  DOC_IDENTITY: ["Bitte dokumentieren Sie zuerst die Prüfung der Identität und ordnen Sie die Person zu.", "Please document the identity check and assign the person first."],
+  DOC_NOTHING_DUE: ["Es gibt derzeit nichts zu löschen.", "There is nothing to delete at the moment."],
+  DOC_EXPORT_GONE: ["Der Export ist nicht mehr oder noch nicht abrufbar.", "The export is no longer or not yet available."],
+  DOC_INCIDENT_OPEN: ["Abschließen erst, wenn Risiko, Meldung und Benachrichtigung entschieden und ausgeführt sind.", "Close only after risk, report and notification have been decided and carried out."],
 };
 
 export class AppError extends Error {
@@ -360,6 +426,18 @@ export function toAppError(error: unknown): AppError {
     case "NX114": return new AppError(409, "DOCUMENT_FINAL");
     case "NX115": return new AppError(422, "SERIAL_REQUIRED");
     case "NX116": return new AppError(409, "PRODUCT_HAS_STOCK");
+    // Trigger aus 0017_repair.sql
+    case "NX171": return new AppError(409, "REPAIR_SETTLED");
+    case "NX172": return new AppError(409, "ESTIMATE_FINAL");
+    case "NX173": return new AppError(409, "ERASURE_NOT_APPROVED");
+    case "NX174": return new AppError(409, "METER_BACKWARDS");
+    // Trigger aus 0020_documents.sql
+    case "NX201": return new AppError(409, "DOC_IMMUTABLE");
+    case "NX202": return new AppError(409, "DOC_RETENTION");
+    case "NX203": return new AppError(409, "DOC_HOLD");
+    case "NX204": return new AppError(403, "DOC_SECOND_PERSON");
+    case "NX205": return new AppError(409, "DOC_LINK_INVALID");
+    case "NX206": return new AppError(409, "DOC_CASE_CLOSED");
     case "40P01": return new AppError(409, "BUSY");
     case "42501": return new AppError(403, "FORBIDDEN");
   }

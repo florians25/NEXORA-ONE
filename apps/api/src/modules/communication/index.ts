@@ -15,9 +15,11 @@ import { approve, fetchMail, type InboundContext } from "./inbound.ts";
 import { jobRoutes, Worker, type JobHandler } from "./jobs.ts";
 import { sendMail } from "./mail.ts";
 import { onTicketAssigned, onTicketCreated, onTicketFile, onTicketMessage, onTicketStatus, runEscalations } from "./notify.ts";
+import { documentJobs } from "../documents/jobs.ts";
 import { itsmJobs } from "../itsm/jobs.ts";
 import { assertVersion, notificationRoutes, settingsRoutes } from "./settings.ts";
 import { Stores } from "./storage.ts";
+import { repairHandlers } from "../repair/index.ts";
 import { scanInvoiceFile } from "../supply/invoices.ts";
 import { onQuoteDecision, onSalesDue } from "../sales/reminders.ts";
 
@@ -33,7 +35,9 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
     "sales.due": { tx: onSalesDue }, "sales.decision": { tx: onQuoteDecision }, "project.acceptance": { tx: onProjectAcceptance },
     "contract.billing": billingJob, "contract.watch": { tx: watchContracts },
     "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile }, ...financeHandlers,
-    "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, "controlling.report": { tx: runScheduledReport },
+    ...repairHandlers,
+    "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...documentJobs,
+    "controlling.report": { tx: runScheduledReport },
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);
 }

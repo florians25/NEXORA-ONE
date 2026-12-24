@@ -1,0 +1,271 @@
+import type { FastifyInstance } from "fastify";
+import {
+  ACCESS_DUTIES, BACKUP_DUTIES, checkRepairChange, isMeasurement, isPrice, REPAIR_BILLING, REPAIR_CHARGE_KINDS, REPAIR_OUTCOMES, REPAIR_STATUSES, repairProgress, repairTransitions, withinLimits,
+  type CheckResult, type RepairChange, type RepairOutcome,
+} from "@nexora/domain";
+import type { Client, Database, Principal } from "../../db.ts";
+import { AppError } from "../../errors.ts";
+import { requirePrincipal } from "../auth.ts";
+import { linkDocuments } from "../erp.ts";
+import { nextNumber } from "../fields.ts";
+import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
+import { actorName, amountSchema, invalid, noteSchema, nullableDay, nullableUuid, today } from "../supply/core.ts";
+import { changeStatus, costLines, facts, laborRate, loadRepair, lockRepair, logEvent, netOf, ownCosts, requireOpen, touch, type RepairRow } from "./core.ts";
+import { intakePaper, readPaper, reportPaper, savePaper, sendPdf } from "./papers.ts";
+import { renderPaper } from "../supply/pdf.ts";
+
+const line = (max: number) => ({ type: "string", maxLength: max }) as const;
+const nullableAmount = { type: ["string", "null"], pattern: "^\\d{1,12}(\\.\\d{1,2})?$" } as const;
+/** Felder von Annahme und Bearbeitung mit ihrer Spalte */
+const FIELDS = {
+  siteId: ["site_id", nullableUuid], contactId: ["contact_id", nullableUuid], taskId: ["task_id", nullableUuid], ciId: ["ci_id", nullableUuid], contractId: ["contract_id", nullableUuid],
+  deviceName: ["device_name", line(200)], manufacturer: ["manufacturer", line(100)], model: ["model", line(100)], serialNumber: ["serial_number", line(100)], serialMissingReason: ["serial_missing_reason", line(300)], ownerName: ["owner_name", line(200)],
+  symptom: ["symptom", line(5000)], accessories: ["accessories", line(2000)], condition: ["condition", line(5000)], backupDuty: ["backup_duty", { enum: [...BACKUP_DUTIES, null] }], accessDuty: ["access_duty", { enum: [...ACCESS_DUTIES, null] }],
+  vaultReference: ["vault_reference", line(300)], internalNote: ["internal_note", line(5000)], priority: ["priority", { type: "integer", minimum: 1, maximum: 4 }], assigneeId: ["assignee_id", nullableUuid], storagePlace: ["storage_place", line(100)],
+  desiredOn: ["desired_on", nullableDay], promisedOn: ["promised_on", nullableDay], faultCodeId: ["fault_code_id", nullableUuid], diagnosis: ["diagnosis", line(10_000)], workSummary: ["work_summary", line(10_000)],
+  billing: ["billing", { type: "string", enum: REPAIR_BILLING }], billingReason: ["billing_reason", line(1000)], flatPrice: ["flat_price", nullableAmount], diagnosisFee: ["diagnosis_fee", amountSchema], feeCredited: ["fee_credited", { type: "boolean" }], budgetLimit: ["budget_limit", nullableAmount],
+} as const satisfies Record<string, readonly [string, object]>;
+type Field = keyof typeof FIELDS;
+export type RepairInput = Partial<Record<Field, string | number | boolean | null>>;
+const properties = Object.fromEntries(Object.entries(FIELDS).map(([k, [, schema]]) => [k, schema]));
+const checkTerms = (o: RepairInput) => {
+  if (o.billing === "flat" && !o.flatPrice) throw invalid("flatPrice", "REQUIRED");
+  if (o.billing === "contract" && !o.contractId) throw invalid("contractId", "REQUIRED");
+  if (o.billing === "goodwill" && !String(o.billingReason ?? "").trim()) throw invalid("billingReason", "REASON_REQUIRED");
+};
+async function checkDevice(c: Client, ciId: string | null | undefined, except: string | null) {
+  if (!ciId) return;
+  if ((await c.query("SELECT 1 FROM configuration_item WHERE id = $1 AND status = 'retired'", [ciId])).rowCount) throw new AppError(409, "STATE_INVALID");
+  if ((await c.query("SELECT 1 FROM repair_order WHERE ci_id = $1 AND status NOT IN ('handed_over', 'closed', 'cancelled') AND id IS DISTINCT FROM $2", [ciId, except])).rowCount) throw new AppError(409, "REPAIR_ACTIVE");
+}
+/** Zugewiesen werden nur interne, aktive Personen des Mandanten. */
+async function checkAssignee(c: Client, userId: string | null | undefined) {
+  if (userId && !(await c.query("SELECT 1 FROM membership WHERE user_id = $1 AND active AND partner_id IS NULL", [userId])).rowCount) throw invalid("assigneeId", "REFERENCE_INVALID");
+}
+
+export async function createRepair(c: Client, p: Principal, input: RepairInput & { partnerId: string; serviceOrderId?: string | null }): Promise<{ id: string; number: string; version: number }> {
+  const { partnerId, serviceOrderId, ...b } = input, row: RepairInput = { ...b };
+  if (row.ciId) {
+    const ci = (await c.query("SELECT name, manufacturer, model, serial_number, site_id, contact_id FROM configuration_item WHERE id = $1 AND partner_id = $2", [row.ciId, partnerId])).rows[0];
+    if (!ci) throw invalid("ciId", "REFERENCE_INVALID");
+    row.deviceName ||= ci.name; row.manufacturer ||= ci.manufacturer; row.model ||= ci.model; row.serialNumber ||= ci.serial_number; row.siteId ??= ci.site_id; row.contactId ??= ci.contact_id;
+  }
+  if (!String(row.deviceName ?? "").trim()) throw invalid("deviceName", "REQUIRED");
+  row.diagnosisFee ??= (await c.query("SELECT diagnosis_fee::text AS fee FROM repair_settings")).rows[0].fee;
+  checkTerms(row); await checkDevice(c, row.ciId as string | null, null); await checkAssignee(c, row.assigneeId as string | null);
+  const number = await nextNumber(c, "repair"), used = (Object.keys(FIELDS) as Field[]).filter((k) => row[k] !== undefined);
+  const { rows } = await c.query(
+    `INSERT INTO repair_order (tenant_id, number, partner_id, service_order_id, ${used.map((k) => FIELDS[k][0]).join(", ")}) VALUES ($1,$2,$3,$4${used.map((_, i) => `,$${i + 5}`).join("")}) RETURNING id, version`,
+    [p.tenantId, number, partnerId, serviceOrderId ?? null, ...used.map((k) => row[k])]);
+  const id = rows[0].id as string;
+  await logEvent(c, p, id, "status", "", null, "registered");
+  if (row.taskId) await linkDocuments(c, p, { type: "ticket", id: row.taskId as string }, { type: "repair", id });
+  if (serviceOrderId) await linkDocuments(c, p, { type: "service_order", id: serviceOrderId }, { type: "repair", id });
+  return { id, number, version: rows[0].version };
+}
+export async function receiveRepair(c: Client, p: Principal, id: string): Promise<number> {
+  const version = await changeStatus(c, p, await lockRepair(c, id, null), { status: "received" });
+  await savePaper(c, p, "intake", id, { orderId: id }, await intakePaper(c, p, id));
+  return version;
+}
+
+/** Alles für die Objektseite in einem Abruf; Kosten und Ergebnis nur mit dem Recht auf interne Verkaufswerte. */
+async function detail(c: Client, p: Principal, o: RepairRow) {
+  const q = async (sql: string) => (await c.query(sql, [o.id])).rows, may = (x: string) => p.permissions.has(x);
+  const f = await facts(c, o), lines = await costLines(c, o, o.outcome);
+  const [names] = await q(
+    `SELECT b.name AS "partnerName", s.name AS "siteName", trim(k.first_name || ' ' || k.last_name) AS "contactName", t.number AS "taskNumber", i.name AS "ciName", v.number AS "contractNumber", u.display_name AS "assigneeName", f.code || ' · ' || f.name AS "faultCode", w.number AS "serviceOrderNumber"
+     FROM repair_order o JOIN business_partner b ON b.id = o.partner_id LEFT JOIN site s ON s.id = o.site_id LEFT JOIN contact k ON k.id = o.contact_id LEFT JOIN task t ON t.id = o.task_id LEFT JOIN configuration_item i ON i.id = o.ci_id
+     LEFT JOIN contract v ON v.id = o.contract_id LEFT JOIN app_user u ON u.id = o.assignee_id LEFT JOIN repair_fault_code f ON f.id = o.fault_code_id LEFT JOIN service_order w ON w.id = o.service_order_id WHERE o.id = $1`);
+  const costs = may("sales.internal") ? await ownCosts(c, o.id) : undefined;
+  // Was je Ziel noch fehlt, damit die Oberfläche es vor dem Klick zeigen kann
+  const transitions = repairTransitions(o.status, p.permissions).map((to) => ({ to, issues: checkRepairChange(f, { status: to, ...(to === "ready" && o.status !== "quality" ? { outcome: "no_fault" as const } : {}), note: "-" }).map((i) => (i.code === "REQUIRED" ? i.field : i.code)) }));
+  return {
+    id: o.id, version: o.version, number: o.number, status: o.status, outcome: o.outcome, partnerId: o.partner_id, serviceOrderId: o.service_order_id, ...Object.fromEntries((Object.entries(FIELDS) as [Field, readonly [keyof RepairRow, object]][]).map(([k, [column]]) => [k, o[column]])),
+    ...names, receivedAt: o.received_at, finishedAt: o.finished_at, closedAt: o.closed_at, releasedBy: o.released_by_name, releasedAt: o.released_at, createdBy: o.created_by_name, createdAt: o.created_at, progress: repairProgress(o.status), transitions,
+    open: { material: f.openMaterial, checks: f.openChecks.diagnosis + f.openChecks.quality, rma: f.openRma, loans: f.openLoans, oldParts: f.openOldParts, erasures: f.openErasures, estimate: f.estimateOpen },
+    approval: f.approval, net: netOf(lines), costLines: lines.map(({ cost: _cost, source: _source, ...l }) => l), ...(costs ? { costs } : {}),
+    checks: await q(`SELECT id, version, phase, position, title, required, unit, min_value::text AS "minValue", max_value::text AS "maxValue", measured::text, result, note, done_by_name AS "doneBy", done_at AS "doneAt" FROM repair_check WHERE order_id = $1 ORDER BY phase, position, created_at, id`),
+    labor: await q(`SELECT l.id, l.version, l.user_id AS "userId", u.display_name AS "userName", l.kind, l.description, l.work_on::text AS "workOn", l.minutes, l.hourly_rate::text AS "hourlyRate", l.time_entry_id AS "timeEntryId" FROM repair_labor l JOIN app_user u ON u.id = l.user_id WHERE l.order_id = $1 ORDER BY l.work_on, l.created_at`),
+    charges: await q(`SELECT x.id, x.version, x.kind, x.name, x.charge_on::text AS "chargeOn", x.amount::text, ${may("sales.internal") ? "x.cost_amount::text" : "NULL"} AS "costAmount", x.supplier_id AS "supplierId", b.name AS "supplierName" FROM repair_charge x LEFT JOIN business_partner b ON b.id = x.supplier_id WHERE x.order_id = $1 ORDER BY x.charge_on, x.created_at`),
+    parts: await q(`SELECT id, version, product_id AS "productId", product_number AS "productNumber", tracking, name, unit, quantity::text, unit_price::text AS "unitPrice", reserved::text, issued::text, requested::text, greatest(quantity - issued - reserved, 0)::text AS missing FROM repair_part_state WHERE order_id = $1 ORDER BY name, id`),
+    movements: await q(`SELECT m.id, m.kind, m.product_id AS "productId", m.product_name AS "productName", m.quantity::text, m.unit, coalesce(m.from_code, m.to_code) AS location, coalesce(m.from_location_id, m.to_location_id) AS "locationId", m.serial_id AS "serialId", m.serial_number AS serial, m.batch_number AS batch, m.created_by_name AS "createdBy", m.created_at AS "createdAt",
+        (SELECT coalesce(sum(x.quantity), 0)::text FROM stock_movement x WHERE x.origin_id = m.id) AS returned FROM stock_movement_list m WHERE m.document_type = 'repair' AND m.document_id = $1 AND m.kind IN ('issue_service', 'issue_warranty', 'issue_return') ORDER BY m.seq DESC`),
+    oldParts: await q(`SELECT id, version, part_id AS "partId", name, serial_number AS "serialNumber", condition, has_data AS "hasData", disposition, return_due_on::text AS "returnDueOn", deposit_amount::text AS "depositAmount", settled_at AS "settledAt", settled_by_name AS "settledBy", settled_note AS "settledNote" FROM repair_old_part WHERE order_id = $1 ORDER BY created_at`),
+    estimates: await q(`SELECT e.id, e.revision, e.status, e.note, e.valid_until::text AS "validUntil", e.net_total::text AS net, e.tax_total::text AS tax, e.gross_total::text AS gross, e.created_by_name AS "createdBy", e.created_at AS "createdAt", d.decision, d.name AS "decidedBy", d.note AS "decisionNote", d.channel, d.created_at AS "decidedAt",
+        (SELECT r.sha256 FROM repair_paper r WHERE r.kind = 'estimate' AND r.document_id = e.id) AS sha256, ARRAY(SELECT json_build_object('kind', i.kind, 'name', i.name, 'quantity', i.quantity::text, 'unit', i.unit, 'unitPrice', i.unit_price::text, 'net', i.net_amount::text) FROM repair_estimate_item i WHERE i.estimate_id = e.id ORDER BY i.position) AS items
+        FROM repair_estimate e LEFT JOIN repair_estimate_decision d ON d.estimate_id = e.id WHERE e.order_id = $1 ORDER BY e.revision DESC`),
+    rmas: await q(`SELECT r.id, r.version, r.supplier_id AS "supplierId", b.name AS "supplierName", r.rma_number AS "rmaNumber", r.item_name AS "itemName", r.serial_number AS "serialNumber", r.reason, r.status, r.advance, r.return_due_on::text AS "returnDueOn", r.carrier, r.tracking_number AS "trackingNumber", r.shipped_on::text AS "shippedOn", r.expected_on::text AS "expectedOn",
+        r.received_on::text AS "receivedOn", r.reaction, r.replacement_serial AS "replacementSerial", r.credit_invoice_id AS "creditInvoiceId", v.number AS "creditNumber", r.cost_bearer AS "costBearer", ${may("sales.internal") ? "r.cost_amount::text" : "NULL"} AS "costAmount", r.cost_note AS "costNote"
+        FROM repair_rma r JOIN business_partner b ON b.id = r.supplier_id LEFT JOIN supplier_invoice v ON v.id = r.credit_invoice_id WHERE r.order_id = $1 ORDER BY r.created_at DESC`),
+    loans: await q(`SELECT l.id, l.version, s.number AS serial, p.name AS "productName", l.condition_out AS "conditionOut", l.accessories, l.issued_on::text AS "issuedOn", l.due_on::text AS "dueOn", l.returned_on::text AS "returnedOn", l.condition_in AS "conditionIn", l.returned_on IS NULL AND l.due_on < (now() AT TIME ZONE 'Europe/Berlin')::date AS overdue FROM repair_loan l JOIN stock_serial s ON s.id = l.serial_id JOIN product p ON p.id = s.product_id WHERE l.order_id = $1 ORDER BY l.created_at DESC`),
+    erasures: await q(`SELECT id, version, old_part_id AS "oldPartId", action, subject, method, status, decided_by AS "decidedBy", decided_channel AS channel, decided_note AS "decidedNote", decided_at AS "decidedAt", executed_by_name AS "executedBy", executed_at AS "executedAt", executed_note AS "executedNote" FROM repair_erasure WHERE order_id = $1 ORDER BY created_at DESC`),
+    files: await q(`SELECT id, phase, customer_visible AS "customerVisible", file_name AS "fileName", mime_type AS "mimeType", size_bytes::int AS size, scan_status AS "scanStatus", created_by_name AS "createdBy", created_at AS "createdAt" FROM repair_file WHERE order_id = $1 ORDER BY created_at DESC`),
+    events: await q(`SELECT id, kind, from_status AS "from", to_status AS "to", note, created_by_name AS "createdBy", created_at AS "createdAt" FROM repair_event WHERE order_id = $1 ORDER BY created_at DESC, id`),
+    exchange: (await q(`SELECT e.old_ci_id AS "oldCiId", e.new_ci_id AS "newCiId", i.name AS "newCiName", e.old_serial AS "oldSerial", e.new_serial AS "newSerial", e.reason, e.consent_by AS "consentBy", e.data_migrated AS "dataMigrated", e.contracts_moved AS "contractsMoved", e.created_at AS "createdAt" FROM repair_exchange e JOIN configuration_item i ON i.id = e.new_ci_id WHERE e.order_id = $1`))[0] ?? null,
+    handover: (await q(`SELECT way, name, handed_over_at AS "handedOverAt", accessories, tracking_number AS "trackingNumber", note, signature IS NOT NULL AS signed FROM repair_handover WHERE order_id = $1`))[0] ?? null,
+    billables: may("invoice.internal") || may("sales.read") ? await q(`SELECT id, name, quantity::text, unit, net_amount::text AS net, status, block_reason AS "blockReason" FROM billable_item WHERE reference_type = 'repair' AND reference_id = $1 ORDER BY created_at, id`) : undefined,
+    history: await q(`SELECT o.id, o.number, o.status, o.outcome, o.symptom, o.created_at AS "createdAt" FROM repair_order o JOIN repair_order x ON x.id = $1 AND x.ci_id = o.ci_id WHERE o.id <> x.id ORDER BY o.created_at DESC LIMIT 20`),
+    papers: await q(`SELECT DISTINCT ON (kind) kind, number, revision, created_at AS "createdAt" FROM repair_paper WHERE order_id = $1 AND kind IN ('intake', 'report') ORDER BY kind, revision DESC`),
+  };
+}
+
+const checkBody = { phase: { type: "string", enum: ["diagnosis", "quality"] }, title: { type: "string", minLength: 1, maxLength: 300 }, required: { type: "boolean" }, unit: line(20), minValue: { type: ["string", "null"], maxLength: 20 }, maxValue: { type: ["string", "null"], maxLength: 20 } } as const;
+interface CheckInput { phase?: string; title: string; required?: boolean; unit?: string; minValue?: string | null; maxValue?: string | null }
+
+export async function repairOrderRoutes(app: FastifyInstance, { db }: { db: Database }) {
+  const read = { permission: "repair.read" }, write = { permission: "repair.write" };
+  const meta = (summary: string, more: object = {}) => ({ tags: ["repair"], summary, ...more });
+  const object = (props: object, required: string[] = []) => ({ type: "object", additionalProperties: false, required, properties: props });
+
+  app.post("/api/v1/repairs", {
+    config: write, schema: meta("Reparatur anlegen: aus Ticket, Gerät oder am Tresen. `receive` nimmt das Gerät sofort an und erzeugt den Annahmebeleg. Kennwörter im Freitext werden abgelehnt (SECRET_IN_TEXT)", { body: object({ partnerId: uuid, receive: { type: "boolean" }, ...properties }, ["partnerId", "deviceName"]) }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), { receive, ...b } = req.body as RepairInput & { partnerId: string; receive?: boolean };
+    return reply.code(201).send(await db.asPrincipal(p, async (c) => {
+      const made = await createRepair(c, p, b);
+      return receive ? { ...made, version: await receiveRepair(c, p, made.id) } : made;
+    }));
+  });
+  app.get("/api/v1/repairs/:id", { config: read, schema: meta("Reparatur mit Prüfungen, Teilen, Voranschlägen, RMA, Verlauf und offenen Punkten", { params: idParams }) }, async (req, reply) => {
+    const p = requirePrincipal(req);
+    const body = await db.asPrincipal(p, async (c) => detail(c, p, await loadRepair(c, idOf(req))));
+    return reply.header("etag", `W/"${body.version}"`).send(body);
+  });
+  app.patch("/api/v1/repairs/:id", { config: write, schema: meta("Angaben ändern; verlangt If-Match", { params: idParams, body: { ...object(properties), minProperties: 1 } }) }, async (req) => {
+    const p = requirePrincipal(req), b = req.body as RepairInput;
+    return db.asPrincipal(p, async (c) => {
+      const o = await lockRepair(c, idOf(req), req.headers["if-match"]), keys = Object.keys(b) as Field[];
+      const after = Object.fromEntries((["billing", "flatPrice", "contractId", "billingReason"] as Field[]).map((k) => [k, k in b ? b[k] : (o as unknown as Record<string, unknown>)[FIELDS[k][0]]])) as RepairInput;
+      if ("deviceName" in b && !String(b.deviceName).trim()) throw invalid("deviceName", "REQUIRED");
+      checkTerms(after); await checkAssignee(c, b.assigneeId as string | null);
+      if (b.ciId && b.ciId !== o.ci_id) await checkDevice(c, b.ciId as string, o.id);
+      // Das Gerät steht mit der Annahme fest: Beleg und Gerätestatus beziehen sich darauf
+      if ("ciId" in b && b.ciId !== o.ci_id && o.status !== "registered") throw new AppError(409, "STATE_INVALID");
+      const { rows } = await c.query(`UPDATE repair_order SET ${keys.map((k, i) => `${FIELDS[k][0]} = $${i + 2}`).join(", ")} WHERE id = $1 RETURNING version`, [o.id, ...keys.map((k) => b[k])]);
+      if (b.taskId) await linkDocuments(c, p, { type: "ticket", id: b.taskId as string }, { type: "repair", id: o.id });
+      return rows[0];
+    });
+  });
+  app.post("/api/v1/repairs/:id/status", {
+    config: write, schema: meta("Status ändern; der Server prüft Pflichtangaben, Freigaben und offene Punkte. Verlangt If-Match", { params: idParams, body: object({ status: { type: "string", enum: REPAIR_STATUSES }, outcome: { type: "string", enum: REPAIR_OUTCOMES }, note: noteSchema }, ["status"]) }),
+  }, async (req) => {
+    const p = requirePrincipal(req), b = req.body as { status: RepairChange["status"]; outcome?: RepairOutcome; note?: string };
+    return db.asPrincipal(p, async (c) => {
+      const o = await lockRepair(c, idOf(req), req.headers["if-match"]);
+      const version = await changeStatus(c, p, o, b);
+      if (b.status === "received") await savePaper(c, p, "intake", o.id, { orderId: o.id }, await intakePaper(c, p, o.id));
+      return { version, status: b.status };
+    });
+  });
+  for (const [kind, build] of [["intake", intakePaper], ["report", reportPaper]] as const)
+    app.get(`/api/v1/repairs/:id/${kind}.pdf`, { config: read, schema: meta(kind === "intake" ? "Annahmebeleg, vor der Annahme als Entwurf" : "Reparaturbericht, bis zur Übergabe als Entwurf", { params: idParams }) }, async (req, reply) => {
+      const p = requirePrincipal(req);
+      const file = await db.asPrincipal(p, async (c) => {
+        const o = await loadRepair(c, idOf(req)), stored = await readPaper(c, kind, o.id);
+        return stored ?? { number: `${o.number}-Entwurf`, file: await renderPaper({ ...(await build(c, p, o.id)), draft: true }) };
+      });
+      return sendPdf(reply, file.number, file.file);
+    });
+
+  // ── Prüfungen ──
+  app.post("/api/v1/repairs/:id/checks", {
+    config: write, schema: meta("Prüfschritte ergänzen, einzeln oder aus einer Checklistenvorlage", { params: idParams, body: object({ templateId: uuid, phase: checkBody.phase, items: { type: "array", minItems: 1, maxItems: 100, items: object(checkBody, ["title"]) } }) }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), b = req.body as { templateId?: string; phase?: string; items?: CheckInput[] };
+    return reply.code(201).send(await db.asPrincipal(p, async (c) => {
+      const o = await lockRepair(c, idOf(req), null);
+      requireOpen(o);
+      let items = b.items ?? [];
+      if (b.templateId) {
+        const t = (await c.query("SELECT items FROM checklist_template WHERE id = $1 AND active", [b.templateId])).rows[0];
+        if (!t) throw invalid("templateId", "REFERENCE_INVALID");
+        items = [...items, ...(t.items as string).split("\n").map((x) => x.trim()).filter(Boolean).map((x) => ({ title: x.replace(/^!\s*/, ""), required: x.startsWith("!") }))];
+      }
+      if (!items.length) throw invalid("items", "REQUIRED");
+      const at = (await c.query("SELECT coalesce(max(position), 0)::int AS n FROM repair_check WHERE order_id = $1", [o.id])).rows[0].n as number;
+      for (const [i, x] of items.entries()) {
+        for (const k of ["minValue", "maxValue"] as const) if (x[k] && !isMeasurement(x[k])) throw invalid(`items/${i}/${k}`);
+        await c.query("INSERT INTO repair_check (tenant_id, order_id, phase, position, title, required, unit, min_value, max_value) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+          [p.tenantId, o.id, x.phase ?? b.phase ?? (o.status === "quality" ? "quality" : "diagnosis"), at + i + 1, x.title.trim(), x.required ?? true, x.unit?.trim() ?? "", x.minValue || null, x.maxValue || null]);
+      }
+      return { version: await touch(c, o.id) };
+    }));
+  });
+  app.patch("/api/v1/repair-checks/:id", {
+    config: write, schema: meta("Ergebnis und Messwert erfassen; ein Messwert mit Grenzen entscheidet selbst über bestanden oder nicht. Verlangt If-Match", { params: idParams, body: object({ result: { type: "string", enum: ["open", "passed", "failed", "not_applicable"] }, measured: { type: ["string", "null"], maxLength: 20 }, note: noteSchema }) }),
+  }, async (req) => {
+    const p = requirePrincipal(req), b = req.body as { result?: CheckResult; measured?: string | null; note?: string };
+    if (b.measured && !isMeasurement(b.measured)) throw invalid("measured");
+    return db.asPrincipal(p, async (c) => {
+      const x = (await c.query("SELECT id, order_id, version, min_value::text AS min, max_value::text AS max, measured::text, result, note FROM repair_check WHERE id = $1 FOR UPDATE", [idOf(req)])).rows[0];
+      if (!x) throw new AppError(404, "NOT_FOUND");
+      assertVersion(req.headers["if-match"], x.version);
+      const value = b.measured === undefined ? (x.measured as string | null) : b.measured || null;
+      let result = b.result ?? (x.result as CheckResult);
+      const within = value === null || result === "not_applicable" ? null : withinLimits(value, x.min, x.max);
+      if (within !== null) result = within ? "passed" : "failed";
+      else if ((x.min !== null || x.max !== null) && result === "passed") throw invalid("measured", "REQUIRED");
+      if (result === "not_applicable" && !(b.note ?? x.note).trim()) throw invalid("note", "REASON_REQUIRED");
+      const { rows } = await c.query("UPDATE repair_check SET result = $2, measured = $3, note = $4, done_at = CASE WHEN $2 = 'open' THEN NULL ELSE now() END, done_by_name = CASE WHEN $2 = 'open' THEN '' ELSE $5 END WHERE id = $1 RETURNING version, result",
+        [x.id, result, value, b.note?.trim() ?? x.note, await actorName(c, p)]);
+      return { ...rows[0], orderVersion: await touch(c, x.order_id) };
+    });
+  });
+
+  // ── Zeiten und sonstige Kosten ──
+  app.post("/api/v1/repairs/:id/labor", {
+    config: write, schema: meta("Arbeitszeit erfassen. Mit timeEntryId wird eine freigegebene Buchung der Zeiterfassung zugeordnet; sie ist dort abgerechnet und wird hier nicht erneut berechnet", { params: idParams, body: object({
+      kind: { type: "string", enum: ["diagnosis", "repair", "quality"] }, description: noteSchema, workOn: nullableDay, minutes: { type: "integer", minimum: 1, maximum: 1440 }, userId: uuid, timeEntryId: uuid, hourlyRate: { type: "string", maxLength: 20 } }) }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), b = req.body as { kind?: string; description?: string; workOn?: string | null; minutes?: number; userId?: string; timeEntryId?: string; hourlyRate?: string };
+    return reply.code(201).send(await db.asPrincipal(p, async (c) => {
+      const o = await lockRepair(c, idOf(req), null);
+      requireOpen(o);
+      let row = { userId: b.userId ?? p.userId, day: b.workOn ?? (await today(c)), minutes: b.minutes ?? 0, description: b.description ?? "" };
+      if (b.timeEntryId) {
+        const t = (await c.query("SELECT user_id, day::text AS day, round((work_seconds + travel_seconds) / 60.0)::int AS minutes, description, status FROM time_entry WHERE id = $1 AND partner_id = $2", [b.timeEntryId, o.partner_id])).rows[0];
+        if (!t) throw invalid("timeEntryId", "REFERENCE_INVALID");
+        if (t.status !== "released") throw new AppError(409, "STATE_INVALID");
+        row = { userId: t.user_id, day: t.day, minutes: Math.min(Math.max(t.minutes, 1), 1440), description: b.description || t.description };
+      } else if (!b.minutes) throw invalid("minutes", "REQUIRED");
+      else if (row.day > (await today(c))) throw invalid("workOn");
+      await checkAssignee(c, row.userId);
+      const { rate, cost } = await laborRate(c, o, row.userId, row.day);
+      if (b.hourlyRate !== undefined) { if (!p.permissions.has("sales.write")) throw new AppError(403, "FORBIDDEN"); if (!isPrice(b.hourlyRate)) throw invalid("hourlyRate"); }
+      const { rows } = await c.query("INSERT INTO repair_labor (tenant_id, partner_id, order_id, user_id, kind, description, work_on, minutes, hourly_rate, cost_rate, time_entry_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id",
+        [p.tenantId, o.partner_id, o.id, row.userId, b.kind ?? (o.status === "diagnosis" ? "diagnosis" : "repair"), row.description.trim(), row.day, row.minutes, b.hourlyRate ?? rate, cost, b.timeEntryId ?? null]);
+      return { id: rows[0].id, version: await touch(c, o.id) };
+    }));
+  });
+  app.post("/api/v1/repairs/:id/charges", {
+    config: write, schema: meta("Versand, Fremdleistung oder sonstige Kosten ergänzen", { params: idParams, body: object({ kind: { type: "string", enum: REPAIR_CHARGE_KINDS }, name: { type: "string", minLength: 1, maxLength: 200 }, amount: amountSchema, costAmount: nullableAmount, supplierId: nullableUuid, chargeOn: nullableDay }, ["kind", "name", "amount"]) }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), b = req.body as { kind: string; name: string; amount: string; costAmount?: string | null; supplierId?: string | null; chargeOn?: string | null };
+    return reply.code(201).send(await db.asPrincipal(p, async (c) => {
+      const o = await lockRepair(c, idOf(req), null);
+      requireOpen(o);
+      const { rows } = await c.query("INSERT INTO repair_charge (tenant_id, order_id, kind, name, amount, cost_amount, supplier_id, charge_on) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
+        [p.tenantId, o.id, b.kind, b.name.trim(), b.amount, b.costAmount || null, b.supplierId ?? null, b.chargeOn ?? (await today(c))]);
+      return { id: rows[0].id, version: await touch(c, o.id) };
+    }));
+  });
+  for (const [path, table] of [["repair-checks", "repair_check"], ["repair-labor", "repair_labor"], ["repair-charges", "repair_charge"]] as const)
+    app.delete(`/api/v1/${path}/:id`, { config: write, schema: meta("Eintrag vor dem Abschluss entfernen; verlangt If-Match", { params: idParams }) }, async (req, reply) => {
+      await db.asPrincipal(requirePrincipal(req), async (c) => {
+        const x = (await c.query(`SELECT order_id, version FROM ${table} WHERE id = $1 FOR UPDATE`, [idOf(req)])).rows[0];
+        if (!x) throw new AppError(404, "NOT_FOUND");
+        assertVersion(req.headers["if-match"], x.version);
+        await c.query(`DELETE FROM ${table} WHERE id = $1`, [idOf(req)]);
+        await touch(c, x.order_id);
+      });
+      return reply.code(204).send();
+    });
+  // Auswahl für die Zuordnung: freigegebene, noch nicht verwendete Zeiten desselben Kunden
+  app.get("/api/v1/repairs/:id/time-entries", { config: write, schema: meta("Freigegebene Zeiten des Kunden, die noch keiner Reparatur zugeordnet sind", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
+    const o = await loadRepair(c, idOf(req));
+    return { value: (await c.query(
+      `SELECT t.id, t.day::text AS day, u.display_name AS "userName", round((t.work_seconds + t.travel_seconds) / 60.0)::int AS minutes, t.description, coalesce(s.number, k.number) AS reference FROM time_entry t JOIN app_user u ON u.id = t.user_id LEFT JOIN service_order s ON s.id = t.order_id LEFT JOIN task k ON k.id = t.task_id
+       WHERE t.partner_id = $1 AND t.status = 'released' AND t.day >= $2::date - 60 AND NOT EXISTS (SELECT 1 FROM repair_labor l WHERE l.time_entry_id = t.id) ORDER BY t.day DESC LIMIT 100`, [o.partner_id, o.created_at])).rows };
+  }));
+}

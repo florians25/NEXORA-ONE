@@ -52,6 +52,9 @@ const PARENT: Record<string, string> = {
 	delivery: "deliveries",
 	purchaseOrder: "purchaseOrders",
 	supplierInvoice: "supplierInvoices",
+	repair: "repairs",
+	securityRole: "security",
+	authorize: "",
 	project: "projects",
 	projectTasks: "projects",
 	projectWorkload: "projects",
@@ -63,6 +66,10 @@ const PARENT: Record<string, string> = {
 	ratings: "quality",
 	license: "licenses",
 	expiring: "licenses",
+	document: "documents",
+	docDeletion: "docEvidence",
+	privacyRequest: "privacy",
+	privacyIncident: "privacy",
 	profile: ""
 };
 

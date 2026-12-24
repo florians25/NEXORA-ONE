@@ -1,0 +1,15 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<IconTabFilter key="integrity" text="{i18n>doc.integrity}"><VBox renderType="Bare" class="nxStack docTab">
+		<MessageStrip type="Information" showIcon="true" text="{i18n>doc.integrityHint}"/>
+		<Table id="chainsTable" autoPopinMode="true" noDataText="{i18n>doc.noSeals}" ariaLabelledBy="chainsTitle" items="{path: 'd>/chains', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="chainsTitle" text="{i18n>doc.chains}" level="H2"/><ToolbarSpacer/><Text class="nxMuted" text="{i18n>doc.unsealed}: {d>/unsealed}"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>doc.chain}"/></Column><Column importance="High" hAlign="End" width="7rem"><Text text="{i18n>doc.seals}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>doc.lastSeal}"/></Column><Column importance="Low"><Text text="{i18n>doc.head}"/></Column></columns>
+			<items><ColumnListItem><Text text="{path: 'd>chain', formatter: '.df.chain'}"/><Text text="{d>count}"/><Text text="{path: 'd>sealedAt', formatter: '.df.dateTime'}"/><Text class="nxHash" text="{d>head}"/></ColumnListItem></items>
+		</Table>
+		<Table id="checksTable" autoPopinMode="true" noDataText="{i18n>doc.noChecks}" ariaLabelledBy="checksTitle" items="{path: 'd>/checks', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="checksTitle" text="{i18n>doc.checks}" level="H2"/><ToolbarSpacer/><Button text="{i18n>doc.check}" press=".onCheck"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>doc.started}"/></Column><Column importance="Medium"><Text text="{i18n>doc.triggerLabel}"/></Column><Column importance="High"><Text text="{i18n>doc.resultLabel}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>doc.deviations}"/></Column></columns>
+			<items><ColumnListItem type="Navigation" press=".onReport"><Text text="{path: 'd>createdAt', formatter: '.df.dateTime'}"/><Text text="{path: 'd>trigger', formatter: '.df.trigger'}"/><ObjectStatus text="{path: 'd>status', formatter: '.df.job'}" state="{path: 'd>status', formatter: '.df.jobState'}"/><Text text="{d>findingCount}"/></ColumnListItem></items>
+		</Table>
+	</VBox></IconTabFilter>
+</core:FragmentDefinition>

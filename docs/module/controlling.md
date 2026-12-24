@@ -67,7 +67,7 @@ Die Inhaberrolle hat alle vier, die Buchhaltung alle außer `controlling.people`
 
 ## Berichte und Versand
 
-Der Generator nimmt nur Gruppierungen, Kennzahlen und Filter aus dem Katalog an; freies SQL gibt es nicht. Geplante Berichte rechnet die Hintergrundverarbeitung ab 6 Uhr je Empfänger mit dessen aktuellen Rechten. Wer kein Recht mehr hat, erhält nichts. Die E-Mail enthält nur einen Link, keine Zahlen; der Versand folgt den Einstellungen der Kommunikation. Die Datei liegt für den Empfänger in „Berichte“ bereit.
+Der Generator nimmt nur Gruppierungen, Kennzahlen und Filter aus dem Katalog an; freies SQL gibt es nicht. Geplante Berichte rechnet die Hintergrundverarbeitung ab 6 Uhr je Empfänger mit dessen aktuellen Rechten. Wer kein Recht mehr hat, erhält nichts. Die E-Mail enthält nur einen Link, keine Zahlen; der Versand folgt den Einstellungen der Kommunikation. Die Datei liegt für den Empfänger in „Berichte“ bereit. Der Export aus dem Generator verlangt eine frische Bestätigung und folgt dem Schalter für Massenexporte.
 
 ## Entscheidungen
 

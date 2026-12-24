@@ -1,0 +1,101 @@
+import type JSONModel from "sap/ui/model/json/JSONModel";
+import type BaseController from "../controller/BaseController";
+import { openRecord, type Field, type Option, type Values } from "../controller/RecordDialog";
+import { toDecimal, toInput } from "../model/supplyFormatter";
+import type { Repair } from "../model/repairTypes";
+import { request } from "./Api";
+import { etag, NONE } from "./SupplyDialogs";
+
+const O = "/odata/v4", R = "/api/v1";
+type Rows = { value: Record<string, string | null>[] };
+const orNull = (v: unknown) => (v === "" || v === undefined ? null : v);
+const amount = (v: unknown) => (v ? toDecimal(v) : null);
+
+export interface IntakePreset { partnerId?: string; ciId?: string; taskId?: string }
+
+/** Annahme und Bearbeitung einer Reparatur; auch vom Ticket und vom Gerät aus. */
+export default class RepairDialogs {
+	private readonly owner: BaseController;
+	constructor(owner: BaseController) { this.owner = owner; }
+
+	private text(key: string) { return this.owner.text(key); }
+	private may(permission: string) { return this.owner.session().permissions.includes(permission); }
+	private options(prefix: string, keys: string[]): Option[] { return keys.map((key) => ({ key, text: this.text(prefix + key) })); }
+	private async pick(path: string, name: (row: Record<string, string | null>) => string): Promise<Option[]> { return [NONE, ...(await request<Rows>("GET", `${O}/${path}`)).value.map((r) => ({ key: r.ID!, text: name(r) }))]; }
+	/** Geräte, Ansprechpartner, Standorte und Verträge des Kunden */
+	private async partner(id: string): Promise<Record<string, Option[]>> {
+		if (!id) return { ciId: [NONE], contactId: [NONE], siteId: [NONE], contractId: [NONE] };
+		const own = encodeURIComponent(`PartnerID eq ${id}`);
+		const [ciId, contactId, siteId, contractId] = await Promise.all([
+			this.may("ci.read") ? this.pick(`ConfigurationItems?$select=ID,Name,SerialNumber&$filter=${encodeURIComponent(`PartnerID eq ${id} and Status ne 'retired'`)}&$orderby=Name&$top=500`, (r) => [r.Name, r.SerialNumber].filter(Boolean).join(" · ")) : [NONE],
+			this.pick(`BusinessPartners(${id})/Contacts?$select=ID,FirstName,LastName`, (r) => [r.FirstName, r.LastName].filter(Boolean).join(" ")), this.pick(`BusinessPartners(${id})/Sites?$select=ID,Name,City`, (r) => [r.Name, r.City].filter(Boolean).join(", ")),
+			this.may("contract.read") ? this.pick(`Contracts?$select=ID,Number,Title&$filter=${own}`, (r) => `${r.Number} · ${r.Title}`) : [NONE]
+		]);
+		return { ciId, contactId, siteId, contractId };
+	}
+	people() { return this.pick("Agents?$select=ID,DisplayName&$filter=Active%20eq%20true", (r) => r.DisplayName!); }
+	faults() { return this.pick("RepairFaultCodes?$filter=Active%20eq%20true", (r) => `${r.Code} · ${r.Name}`); }
+
+	private intakeFields(isNew: boolean): Field[] {
+		const billing = (kind: string) => "${r>/billing} === '" + kind + "'";
+		return [
+			{ name: "hint", label: "rep.note", type: "strip" },
+			{ name: "partnerId", label: "customer", type: "partner", required: true, visible: "!!${r>/free}" }, { name: "ciId", label: "rep.device", type: "select", visible: "!!${r>/deviceFree}" },
+			{ name: "deviceName", label: "rep.deviceName", required: true }, { name: "manufacturer", label: "manufacturer", maxLength: 100 }, { name: "model", label: "assetModel", maxLength: 100 }, { name: "serialNumber", label: "serialNumber", maxLength: 100 },
+			{ name: "serialMissingReason", label: "rep.serialMissing", maxLength: 300, visible: "!${r>/serialNumber}" }, { name: "symptom", label: "rep.symptom", type: "area", required: true, maxLength: 5000 }, { name: "condition", label: "rep.condition", type: "area", maxLength: 5000 },
+			{ name: "accessories", label: "rep.accessories", maxLength: 2000, hint: "rep.accessoriesHint" }, { name: "backupDuty", label: "rep.backupDuty", type: "select", options: [NONE, ...this.options("rep.backup.", ["customer", "provider", "not_needed"])] },
+			{ name: "accessDuty", label: "rep.accessDuty", type: "select", options: [NONE, ...this.options("rep.access.", ["not_needed", "customer_present", "on_request", "vault"])] }, { name: "vaultReference", label: "rep.vaultReference", maxLength: 300, hint: "rep.vaultHint", visible: "${r>/accessDuty} === 'vault'" },
+			{ name: "contactId", label: "contact", type: "select" }, { name: "siteId", label: "site", type: "select" }, { name: "ownerName", label: "rep.ownerName", hint: "rep.ownerHint" }, { name: "priority", label: "priority", type: "select", options: this.options("priority.", ["1", "2", "3", "4"]) },
+			{ name: "assigneeId", label: "rep.assignee", type: "select" }, { name: "storagePlace", label: "rep.storagePlace", maxLength: 100 }, { name: "desiredOn", label: "rep.desiredOn", type: "date" }, { name: "promisedOn", label: "rep.promisedOn", type: "date" },
+			{ name: "billing", label: "rep.billingLabel", type: "select", options: this.options("rep.billing.", ["effort", "flat", "warranty", "contract", "goodwill"]) }, { name: "contractId", label: "rep.contract", type: "select", visible: billing("contract") }, { name: "flatPrice", label: "rep.flatPrice", type: "number", required: true, visible: billing("flat") },
+			{ name: "billingReason", label: "rep.billingReason", required: true, visible: billing("goodwill") }, { name: "budgetLimit", label: "rep.budgetLimit", type: "number", hint: "rep.budgetHint" },
+			...(isNew ? [{ name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" } satisfies Field] : [{ name: "diagnosisFee", label: "rep.diagnosisFee", type: "number" } satisfies Field, { name: "feeCredited", label: "rep.feeCredited", type: "check", hint: "rep.feeCreditedHint" } satisfies Field]),
+			{ name: "internalNote", label: "rep.internalNote", type: "area", maxLength: 5000 }
+		];
+	}
+	private body(v: Values): Values {
+		const texts = ["deviceName", "manufacturer", "model", "serialNumber", "serialMissingReason", "ownerName", "symptom", "accessories", "condition", "vaultReference", "internalNote", "storagePlace", "billing", "billingReason"];
+		const refs = ["siteId", "contactId", "contractId", "assigneeId", "desiredOn", "promisedOn", "backupDuty", "accessDuty"];
+		return { ...Object.fromEntries(texts.map((k) => [k, v[k] ?? ""])), ...Object.fromEntries(refs.map((k) => [k, orNull(v[k])])), priority: Number(v.priority), flatPrice: v.billing === "flat" ? amount(v.flatPrice) : null, budgetLimit: amount(v.budgetLimit) };
+	}
+	/** Legt eine Reparatur an und liefert ihre Kennung */
+	async create(preset: IntakePreset = {}): Promise<string | undefined> {
+		let id = "", options: Record<string, Option[]> = {}, data: Values = {};
+		const takeDevice = async (ciId: string) => {
+			const ci = await request<Record<string, string | null>>("GET", `${O}/ConfigurationItems(${ciId})?$select=Name,Manufacturer,Model,SerialNumber,SiteID,ContactID,PartnerID`);
+			return { deviceName: ci.Name, manufacturer: ci.Manufacturer, model: ci.Model, serialNumber: ci.SerialNumber, siteId: ci.SiteID ?? "", contactId: ci.ContactID ?? "", partnerId: ci.PartnerID! };
+		};
+		const loaded = await this.owner.run(async () => {
+			let found: Values = {}, partnerId = preset.partnerId ?? "";
+			if (preset.ciId) { found = await takeDevice(preset.ciId); partnerId = found.partnerId as string; }
+			if (preset.taskId) { const t = await request<{ PartnerID: string; Description?: string; Title: string }>("GET", `${O}/Tickets(${preset.taskId})?$select=PartnerID,Title`); partnerId = t.PartnerID; found = { symptom: t.Title }; }
+			const [lists, assigneeId] = await Promise.all([this.partner(partnerId), this.people()]);
+			options = { ...lists, assigneeId };
+			data = {
+				partnerId, partnerName: "", ciId: preset.ciId ?? "", contactId: "", siteId: "", contractId: "", deviceName: "", manufacturer: "", model: "", serialNumber: "", serialMissingReason: "", ownerName: "", symptom: "", condition: "", accessories: "", backupDuty: "", accessDuty: "", vaultReference: "", priority: "3",
+				assigneeId: "", storagePlace: "", desiredOn: "", promisedOn: "", billing: "effort", flatPrice: "", billingReason: "", budgetLimit: "", internalNote: "", receive: true, hint: this.text("rep.noSecrets"), ...found, free: !partnerId, deviceFree: !preset.ciId
+			};
+		});
+		if (!loaded) return undefined;
+		const saved = await openRecord(this.owner, {
+			title: this.text("rep.create"), saveText: this.text("create"), wide: true, fields: this.intakeFields(true), data: { ...data, options },
+			changed: async (name, model: JSONModel) => {
+				if (name === "partnerId") {
+					for (const [k, list] of Object.entries(await this.partner(model.getProperty("/partnerId") as string))) { model.setProperty(`/${k}`, ""); model.setProperty(`/options/${k}`, list); }
+				} else if (name === "ciId" && model.getProperty("/ciId")) for (const [k, v] of Object.entries(await takeDevice(model.getProperty("/ciId") as string))) if (k !== "partnerId") model.setProperty(`/${k}`, v ?? "");
+			},
+			save: async (v) => { id = (await request<{ id: string }>("POST", `${R}/repairs`, { partnerId: v.partnerId, ciId: orNull(v.ciId), ...(preset.taskId ? { taskId: preset.taskId } : {}), ...this.body(v), receive: v.receive })).id; }
+		});
+		return saved ? id : undefined;
+	}
+	async edit(o: Repair): Promise<boolean> {
+		let options: Record<string, Option[]> = {};
+		if (!(await this.owner.run(async () => { const [lists, assigneeId] = await Promise.all([this.partner(o.partnerId), this.people()]); options = { ...lists, assigneeId }; }))) return false;
+		const blank = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v ?? ""]));
+		return openRecord(this.owner, {
+			title: `${this.text("edit")}: ${o.number}`, wide: true, fields: this.intakeFields(false),
+			data: { ...blank, options, hint: this.text("rep.noSecrets"), free: false, deviceFree: o.status === "registered", priority: String(o.priority), flatPrice: toInput(o.flatPrice, 2), budgetLimit: toInput(o.budgetLimit, 2), diagnosisFee: toInput(o.diagnosisFee, 2) },
+			save: (v) => request("PATCH", `${R}/repairs/${o.id}`, { ...this.body(v), ...(o.status === "registered" ? { ciId: orNull(v.ciId) } : {}), diagnosisFee: toDecimal(v.diagnosisFee) || "0", feeCredited: v.feeCredited }, etag(o.version))
+		});
+	}
+}
