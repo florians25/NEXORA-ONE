@@ -33,6 +33,7 @@ html.sapUiTheme-sap_fiori_3 .sapMLIBHoverable:not(.sapMLIBSelected):hover { back
 .porNavLink .porIcon { color: var(--sapContent_LabelColor); }
 .porNavLink:hover { background: var(--sapList_Hover_Background); }
 .porNavLink[aria-current] { font-weight: 700; color: var(--sapLinkColor); border-bottom-color: var(--sapLinkColor); }
+.porNavLink[aria-current]:hover { background: transparent; }
 .porNavLink[aria-current] .porIcon { color: inherit; }
 .porNavLink:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: -3px; }
 .porMore { position: relative; }
@@ -40,7 +41,7 @@ html.sapUiTheme-sap_fiori_3 .sapMLIBHoverable:not(.sapMLIBSelected):hover { back
 .porMore > summary::-webkit-details-marker { display: none; }
 .porMore > ul { position: absolute; z-index: 5; inset-inline-end: 0; top: 100%; min-width: 14rem; padding: 0.25rem; background: var(--sapTile_Background); border: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0.75rem; box-shadow: var(--sapContent_Shadow2); }
 .porMore li .porNavLink { border-bottom: 0; border-radius: 0.5rem; }
-/* Grenzen wie in control/PortalFrame.ts: 8 Bereiche, ab 68rem abwärts 5, am Smartphone 4 */
+/* Grenzen wie in control/PortalFrame.ts: 9 Bereiche, ab 68rem abwärts 5, am Smartphone 4 */
 .porNever, .porFromDesktopNot, .porFromTabletNot, .porMorePhone, .porMoreTablet { display: none; }
 
 @media (max-width: 68rem) {
