@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { deflateRawSync } from "node:zlib";
 import PDFDocument from "pdfkit";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { extractText } from "../src/modules/documents/extract.ts";
+import { Extractor, extractText } from "../src/modules/documents/extract.ts";
 import { readZipEntry } from "../src/modules/documents/extract-worker.ts";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
@@ -67,6 +67,11 @@ describe("Textauszug", () => {
     expect(() => readZipEntry(zip({ "word/document.xml": "0".repeat(25 * 1024 * 1024) }), "word/document.xml")).toThrow();
     expect((await extractText(Buffer.from("%PDF-1.7 kaputt"), "application/pdf", "a.pdf")).state).toBe("failed");
     expect((await extractText(await pdf("x"), "application/pdf", "a.pdf", 1)).state).toBe("failed");
+    // Ein Thread für viele Dateien; nach einem Fehler geht es mit der nächsten weiter
+    const extractor = new Extractor(), states: string[] = [];
+    for (const [content, mime] of [[await pdf("eins"), "application/pdf"], [await pdf("zwei"), "application/pdf"], [Buffer.from(evil), "application/xml"], [Buffer.from("drei"), "text/plain"]] as const) states.push((await extractor.read(content, mime, "a")).text || "–");
+    await extractor.close();
+    expect(states).toEqual(["eins", "zwei", "–", "drei"]);
   });
 });
 

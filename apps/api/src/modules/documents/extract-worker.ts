@@ -79,6 +79,8 @@ export async function extract(content: Buffer, mime: string, fileName: string): 
 }
 
 if (parentPort && workerData?.nexoraExtract) {
-  const { content, mime, fileName } = workerData as { content: Uint8Array; mime: string; fileName: string };
-  extract(Buffer.from(content), mime, fileName).catch((): Extracted => ({ state: "failed", text: "", truncated: false })).then((r) => parentPort!.postMessage(r));
+  const port = parentPort;
+  port.on("message", ({ content, mime, fileName }: { content: Uint8Array; mime: string; fileName: string }) => {
+    void extract(Buffer.from(content), mime, fileName).catch((): Extracted => ({ state: "failed", text: "", truncated: false })).then((r) => port.postMessage(r));
+  });
 }

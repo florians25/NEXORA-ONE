@@ -1,6 +1,6 @@
 import { systemPrincipal, type Job, type JobContext, type JobHandler } from "../communication/jobs.ts";
 import { expireExports, runExport } from "./export.ts";
-import { extractText, readable } from "./extract.ts";
+import { Extractor, readable } from "./extract.ts";
 import { scanVersion } from "./files.ts";
 import { sealAudit, verifyIntegrity } from "./integrity.ts";
 import { lease } from "./lease.ts";
@@ -8,32 +8,35 @@ import { remindPrivacy } from "./privacy.ts";
 import { runDeletion } from "./retention.ts";
 import { FILE_COLUMNS, loadBlobRow, openStored, toBuffer, type FileRow } from "./store.ts";
 
-const BATCH = 200, MAX_INPUT = 30 * 1024 * 1024;
+const BATCH = 200, MAX_INPUT = 30 * 1024 * 1024, TIME_BUDGET = 15_000;
 
-/** Liest Text neuer Dateien. Ein nicht erreichbarer Speicher lässt die Aufgabe scheitern und später wiederholen; eine unlesbare Datei nicht. */
+/** Liest Text neuer Dateien. Nach der Zeitvorgabe endet der Lauf, damit andere Aufgaben nicht warten; der Zeitplan setzt den Rest fort. Ein nicht erreichbarer Speicher lässt die Aufgabe scheitern und später wiederholen; eine unlesbare Datei nicht. */
 async function indexFiles(job: Job, { db, stores }: JobContext) {
   const system = systemPrincipal(job.tenant_id), alive = lease(db, job);
   // Eine nicht erreichbare Datei hält die übrigen nicht auf; die Aufgabe gilt dennoch als gescheitert
-  const skipped: string[] = [];
+  const skipped: string[] = [], extractor = new Extractor(), start = Date.now();
   let problem: unknown;
-  for (;;) {
-    const rows = (await db.asPrincipal(system, (c) => c.query<FileRow & { source: string }>(
-      `SELECT source, ${FILE_COLUMNS} FROM doc_file f WHERE f.scan_status IN ('clean', 'unscanned') AND NOT EXISTS (SELECT 1 FROM doc_index i WHERE i.tenant_id = f.tenant_id AND i.source = f.source AND i.source_id = f.file_id) AND f.file_id <> ALL($1) LIMIT ${BATCH}`, [skipped]))).rows;
-    for (const f of rows) {
-      await alive();
-      let result = { state: "unsupported", text: "", truncated: false };
-      if (readable(f.mime_type)) {
-        if (Number(f.size_bytes) > MAX_INPUT) result = { state: "failed", text: "", truncated: false };
-        else {
-          let content: Buffer;
-          try { content = await db.asPrincipal(system, (c) => loadBlobRow(c, f)) ?? await toBuffer(await openStored(stores, f), MAX_INPUT); } catch (e) { problem = e; skipped.push(f.file_id); continue; }
-          result = await extractText(content, f.mime_type, f.file_name);
+  try {
+    for (;;) {
+      const rows = (await db.asPrincipal(system, (c) => c.query<FileRow & { source: string }>(
+        `SELECT source, ${FILE_COLUMNS} FROM doc_file f WHERE f.scan_status IN ('clean', 'unscanned') AND NOT EXISTS (SELECT 1 FROM doc_index i WHERE i.tenant_id = f.tenant_id AND i.source = f.source AND i.source_id = f.file_id) AND f.file_id <> ALL($1) LIMIT ${BATCH}`, [skipped]))).rows;
+      for (const f of rows) {
+        if (Date.now() - start > TIME_BUDGET) return;
+        await alive();
+        let result = { state: "unsupported", text: "", truncated: false };
+        if (readable(f.mime_type)) {
+          if (Number(f.size_bytes) > MAX_INPUT) result = { state: "failed", text: "", truncated: false };
+          else {
+            let content: Buffer;
+            try { content = await db.asPrincipal(system, (c) => loadBlobRow(c, f)) ?? await toBuffer(await openStored(stores, f), MAX_INPUT); } catch (e) { problem = e; skipped.push(f.file_id); continue; }
+            result = await extractor.read(content, f.mime_type, f.file_name);
+          }
         }
+        await db.asPrincipal(system, (c) => c.query("INSERT INTO doc_index (tenant_id, source, source_id, state, truncated, content) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING", [job.tenant_id, f.source, f.file_id, result.state, result.truncated, result.text]));
       }
-      await db.asPrincipal(system, (c) => c.query("INSERT INTO doc_index (tenant_id, source, source_id, state, truncated, content) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING", [job.tenant_id, f.source, f.file_id, result.state, result.truncated, result.text]));
+      if (rows.length < BATCH) break;
     }
-    if (rows.length < BATCH) break;
-  }
+  } finally { await extractor.close(); }
   if (problem) throw problem;
 }
 
