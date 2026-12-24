@@ -1,6 +1,7 @@
 import { globSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { PERMISSIONS } from "../src/permissions.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const text = (file: string) => readFileSync(root + file, "utf8");
@@ -47,4 +48,10 @@ test("Quelltexte: keine Platzhalter, die der UI5-Build ersetzt", () => {
   const files = globSync("{apps/{web,portal}/webapp,packages/ui/src}/**/*.{ts,xml}", { cwd: root }).filter((f) => !f.endsWith("nexora/ui/library.ts"));
   expect(files.length).toBeGreaterThan(100);
   expect(files.filter((f) => /\$\{(version|copyright|buildtime|project\.version)\}/.test(text(f)))).toEqual([]);
+});
+
+// Neue Rechte erscheinen sofort in der Berechtigungsmatrix (Sicherheit → Rollen)
+test("Texte: jedes Recht und jeder Bereich hat eine Bezeichnung", () => {
+  const de = read("web", "i18n.properties");
+  expect([...PERMISSIONS.map((p) => `sec.perm.${p}`), ...new Set(PERMISSIONS.map((p) => `sec.area.${p.split(".")[0]!}`))].filter((k) => !de.includes(k))).toEqual([]);
 });
