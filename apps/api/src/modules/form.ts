@@ -238,7 +238,7 @@ export function createForm(o: { title: string; number?: string; issuer: Issuer; 
         doc.y = last ? y + tall : Math.max(end, doc.y) + 1.5;
         if (last) { rule(doc.y, 0.5, INK, x, right); rule(doc.y + 1.8, 0.5, INK, x, right); }
       });
-      gap(12);
+      gap(9);
     },
     terms(heading, rows, keep = 0) {
       const list = rows.filter(([, v]) => v), label = width * 0.24;

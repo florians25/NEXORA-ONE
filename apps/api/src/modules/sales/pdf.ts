@@ -44,7 +44,7 @@ export function renderSalesDocument(d: SalesPdf): Promise<Buffer> {
     ...(isZero(t.discount) ? [] : [["Zwischensumme", money(t.subtotal)], [`Rabatt ${germanNumber(d.discountPercent)} %`, `-${money(t.discount)}`]] as [string, string][]),
     ["Nettobetrag", money(t.net)], ...t.taxes.map((x): [string, string] => [x.taxClass === "exempt" ? "ohne Umsatzsteuer" : `USt. ${x.rate} % auf ${money(x.net)}`, money(x.tax)]), [d.estimate ? "Voraussichtlich gesamt" : "Gesamtbetrag", money(t.gross)],
   ]);
-  if (d.closing) { form.room(30); form.paragraph(d.closing); form.gap(8); }
+  if (d.closing) { form.room(30); form.paragraph(d.closing); form.gap(6); }
   const valid = d.validUntil && !d.draft ? germanDate(d.validUntil) : "", tax = "maßgeblich ist die steuerliche Behandlung zum Zeitpunkt der Leistung.";
   const sign = d.kind === "quote" && !d.draft && d.tenant.style.signatureFields;
   form.terms("Bedingungen", [

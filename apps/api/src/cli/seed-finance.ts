@@ -13,7 +13,7 @@ export async function seedFinance(db: Database, p: Principal, partnerIds: string
   const today = localDay(Date.now(), "Europe/Berlin"), ago = (days: number) => addDays(today, -days);
   const account = await db.asPrincipal(p, async (c) => {
     await c.query("UPDATE tenant SET legal_name = 'Nordlicht IT-Service GmbH', tax_number = '48/000/00000', phone = '+49 40 5550100' WHERE id = $1", [p.tenantId]);
-    await c.query(`UPDATE finance_settings SET contact_name = 'Robin Sommer', contact_phone = '+49 40 5550102', contact_email = 'rechnung@nordlicht.example', legal_footer = 'Demodaten, frei erfunden', invoice_intro = 'vielen Dank für Ihren Auftrag. Wir berechnen Ihnen folgende Leistungen:', prior_turnover = 184000`);
+    await c.query(`UPDATE finance_settings SET contact_name = 'Robin Sommer', contact_phone = '+49 40 5550102', contact_email = 'rechnung@nordlicht.example', legal_footer = 'Demodaten, frei erfunden', invoice_intro = 'Vielen Dank für Ihren Auftrag. Wir berechnen Ihnen folgende Leistungen:', prior_turnover = 184000`);
     await c.query("INSERT INTO tax_period (tenant_id, valid_from, scheme, accounting, note) VALUES ($1, '2025-01-01', 'regular', 'accrual', 'Demodaten')", [p.tenantId]);
     await c.query("INSERT INTO partner_bank_account (tenant_id, partner_id, holder, iban, verified_note) VALUES ($1,$2,'Serverwerk Hosting GmbH','DE89370400440532013000','Demodaten')", [p.tenantId, hoster]);
     // Übliche Test-IBAN, kein echtes Konto
