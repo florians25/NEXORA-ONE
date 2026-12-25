@@ -1,0 +1,25 @@
+<mvc:View controllerName="nexora.web.controller.CtlResult" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:l="sap.ui.layout" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>ctl.title}" press=".onCockpit"/></Breadcrumbs></f:breadcrumbs><f:heading><Title text="{i18n>ctl.resultPage}" level="H1" wrapping="true"/></f:heading><f:expandedContent><Text text="{d>/rangeText} · {d>/comparedText}"/></f:expandedContent>
+			<f:actions><MenuButton id="export" text="{i18n>export.action}"><menu><Menu><MenuItem text="{i18n>ctl.format.xlsx}" press=".onExport" app:format="xlsx"/><MenuItem text="{i18n>ctl.format.csv}" press=".onExport" app:format="csv"/></Menu></menu></MenuButton></f:actions></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<core:Fragment fragmentName="nexora.web.fragment.CtlFilter" type="XML"/>
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+				<VBox><Label text="{i18n>ctl.columns}" labelFor="column"/><Select id="column" selectedKey="{q>/column}" change=".onPeriod" items="{path: 'd>/columnOptions', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
+				<VBox><Label text="{i18n>ctl.showAs}" labelFor="show"/><Select id="show" selectedKey="{q>/show}" change=".onShow" items="{path: 'd>/shown', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
+				<VBox visible="{= !!${d>/spreadable} }"><Label text="{i18n>ctl.spread}" labelFor="spread"/><Select id="spread" selectedKey="{q>/spread}" change=".onPeriod" items="{path: 'd>/spreads', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+			<FlexBox class="nxKpis" renderType="Bare" items="{path: 'd>/kpis', templateShareable: false}"><nx:Kpi label="{d>label}" value="{d>value}" hint="{d>hint}" state="{d>state}"/></FlexBox>
+			<MessageStrip type="Warning" showIcon="true" visible="{= ${d>/issues/unrated} > 0 }" text="{i18n>ctl.unratedHint}: {d>/issues/unrated}"/>
+			<MessageStrip type="Warning" showIcon="true" visible="{= ${d>/issues/uncosted} > 0 }" text="{i18n>ctl.uncostedHint}: {d>/issues/uncosted}"/>
+			<VBox renderType="Bare" class="nxCard">
+				<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>ctl.contributionSteps}" level="H2" wrapping="true"/><Link text="{i18n>ctl.explain}" press=".onFinanceNav" app:to="ctlMetrics"/></HBox>
+				<nx:Matrix id="matrix" columns="{d>/columns}" rows="{d>/rows}" caption="{i18n>ctl.contributionSteps}" rowHeader="{i18n>ctl.position}" noDataText="{i18n>ctl.noData}" cellPress=".onCell" columnPress=".onColumn"/>
+				<Text class="nxMuted" text="{i18n>ctl.resultHint}"/><Text class="nxMuted" text="{i18n>ctl.spreadHint}" visible="{= !!${d>/spreadable} }"/><Text class="nxMuted" text="{d>/runsText}" visible="{= !!${d>/runsText} }"/><Text class="nxMuted" text="{i18n>ctl.noPlan}" visible="{= !${d>/hasPlan} }"/>
+			</VBox>
+			<VBox renderType="Bare" class="nxCard" visible="{= !!${d>/trendVisible} }"><HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>ctl.resultTrend}" level="H2" wrapping="true"/></HBox><nx:TrendLines labels="{d>/trendLabels}" series="{d>/trendSeries}" caption="{i18n>ctl.resultTrend}" rowHeader="{i18n>fin.month}" tableText="{i18n>hm.asTable}"/></VBox>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

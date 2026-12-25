@@ -1,0 +1,27 @@
+<mvc:View controllerName="nexora.web.controller.CtlAbc" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:l="sap.ui.layout" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>ctl.title}" press=".onCockpit"/></Breadcrumbs></f:breadcrumbs><f:heading><Title text="{i18n>ctl.abc}" level="H1" wrapping="true"/></f:heading><f:expandedContent><Text text="{d>/rangeText}"/></f:expandedContent><f:actions><MenuButton id="export" text="{i18n>export.action}"><menu><Menu><MenuItem text="{i18n>ctl.format.xlsx}" press=".onExport" app:format="xlsx"/><MenuItem text="{i18n>ctl.format.csv}" press=".onExport" app:format="csv"/></Menu></menu></MenuButton></f:actions></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<core:Fragment fragmentName="nexora.web.fragment.CtlFilter" type="XML"/>
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+				<VBox><Label text="{i18n>ctl.abc.by}" labelFor="by"/><Select id="by" selectedKey="{q>/by}" change=".onPeriod" items="{path: 'd>/byOptions', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
+				<VBox><Label text="{i18n>ctl.metric}" labelFor="metric"/><Select id="metric" selectedKey="{q>/metric}" change=".onPeriod" items="{path: 'd>/metrics', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
+				<VBox><Label text="{i18n>ctl.abc.limitA}" labelFor="limitA"/><Input id="limitA" value="{q>/a}" textAlign="End" width="6rem" change=".onPeriod" valueState="{= ${d>/limitError} ? 'Error' : 'None' }" valueStateText="{i18n>fin.number}"/></VBox>
+				<VBox><Label text="{i18n>ctl.abc.limitB}" labelFor="limitB"/><Input id="limitB" value="{q>/b}" textAlign="End" width="6rem" change=".onPeriod" valueState="{= ${d>/limitError} ? 'Error' : 'None' }" valueStateText="{i18n>fin.number}"/></VBox>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+			<FlexBox class="nxKpis" renderType="Bare" items="{path: 'd>/kpis', templateShareable: false}"><nx:Kpi label="{d>label}" value="{d>value}" hint="{d>hint}" state="{d>state}"/></FlexBox>
+			<VBox renderType="Bare" class="nxCard"><Table id="classes" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>ctl.noData}" ariaLabelledBy="classesTitle" items="{path: 'd>/classes', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="classesTitle" text="{i18n>ctl.abc.classes}" level="H2" wrapping="true"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>ctl.abc.class}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>ctl.abc.count}"/></Column><Column importance="High" hAlign="End"><Text text="{d>/metricText}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>ctl.share}"/></Column></columns>
+				<items><ColumnListItem><Text text="{d>name}"/><Text textAlign="End" text="{d>count}"/><Text textAlign="End" text="{path: 'd>amount', formatter: '.ff.money'}"/><ObjectNumber number="{path: 'd>share', formatter: '.cf.percent'}"/></ColumnListItem></items>
+			</Table></VBox>
+			<VBox renderType="Bare" class="nxCard"><Table id="rows" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" growing="true" growingThreshold="50" noDataText="{i18n>ctl.noData}" ariaLabelledBy="rowsTitle" items="{path: 'd>/rows', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="rowsTitle" text="{i18n>ctl.abc.ranking}" level="H2" wrapping="true"/></Toolbar></headerToolbar>
+				<columns><Column importance="Medium" width="4rem" hAlign="End"><Text text="{i18n>ctl.abc.rank}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High" width="5rem"><Text text="{i18n>ctl.abc.class}"/></Column><Column importance="High" hAlign="End"><Text text="{d>/metricText}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>ctl.share}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>ctl.abc.cumulated}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onRow"><Text textAlign="End" text="{d>rank}"/><Text text="{d>name}"/><Text class="ctlSum" text="{d>class}"/><ObjectNumber number="{path: 'd>amount', formatter: '.ff.money'}" state="{path: 'd>amount', formatter: '.cf.amountState'}"/><Text textAlign="End" text="{path: 'd>share', formatter: '.cf.percent'}"/><Text textAlign="End" text="{path: 'd>cumulated', formatter: '.cf.percent'}"/></ColumnListItem></items>
+			</Table><Text class="nxMuted" text="{i18n>ctl.abc.hint}"/><Text class="nxMuted" text="{d>/without}" visible="{= !!${d>/without} }"/></VBox>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

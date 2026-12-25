@@ -7,7 +7,7 @@ import type { Option } from "./RecordDialog";
 interface Plan { id: string; etag: string; year: number; revision: number; name: string; status: string; activatedBy: string | null }
 interface Value { month: number; metric: string; costCenterId: string | null; costCenter?: string; amount: string }
 interface Row { metric: string; costCenterId: string | null; costCenter: string; months: string[]; year: string }
-const METRICS = ["revenue", "material", "external", "labour", "overhead"], MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
+const METRICS = ["revenue", "material", "external", "labour", "overhead", "labour_internal"], MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 /**
  * Planwerte je Monat, Kennzahl und Kostenstelle mit Fassungen.

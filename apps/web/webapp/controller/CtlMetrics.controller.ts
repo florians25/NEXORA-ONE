@@ -2,7 +2,7 @@ import { request } from "../service/Api";
 import CtlBase, { C } from "./CtlBase";
 
 interface Check { key: string; left: string; right: string; explained: string; difference: string; scope: string; available: boolean }
-const METRICS = ["revenue", "advance", "material", "external", "gross_profit", "labour", "contribution", "contribution_percent", "overhead", "labour_internal", "hours", "projectMargin", "contractMargin", "utilisation", "unbilled", "receivable", "mrr", "cashflow", "plan"];
+const METRICS = ["revenue", "advance", "material", "external", "gross_profit", "labour", "contribution", "contribution_percent", "overhead", "labour_internal", "hours", "projectMargin", "contractMargin", "utilisation", "unbilled", "receivable", "mrr", "cashflow", "plan", "db1", "db2", "allocation", "db3", "planCosts", "forecast", "abc", "concentration", "rate"];
 
 /**
  * Erklärung jeder Kennzahl und Abgleich mit den Fachmodulen.

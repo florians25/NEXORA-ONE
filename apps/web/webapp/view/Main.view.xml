@@ -109,10 +109,16 @@
 						</tnt:NavigationListItem>
 						<tnt:NavigationListItem text="{i18n>ctl.title}" icon="sap-icon://business-objects-experience" selectable="false" expanded="false" visible="{= !!${session>/can/controlling_read} }">
 							<tnt:NavigationListItem key="controlling" text="{i18n>ctl.cockpit}"/>
+							<tnt:NavigationListItem key="ctlResult" text="{i18n>ctl.resultPage}"/>
+							<tnt:NavigationListItem key="ctlForecast" text="{i18n>ctl.forecastPage}"/>
+							<tnt:NavigationListItem key="ctlAbc" text="{i18n>ctl.abc}"/>
 							<tnt:NavigationListItem key="ctlUnbilled" text="{i18n>ctl.unbilled}"/>
 							<tnt:NavigationListItem key="ctlCashflow" text="{i18n>ctl.cashflow}"/>
 							<tnt:NavigationListItem key="ctlRecurring" text="{i18n>ctl.recurring}"/>
 							<tnt:NavigationListItem key="ctlPlanning" text="{i18n>ctl.planning}"/>
+							<tnt:NavigationListItem key="ctlCenters" text="{i18n>ctl.centers}"/>
+							<tnt:NavigationListItem key="ctlAllocations" text="{i18n>ctl.allocations}"/>
+							<tnt:NavigationListItem key="ctlRates" text="{i18n>ctl.rates}" visible="{= !!${session>/can/controlling_rates} }"/>
 							<tnt:NavigationListItem key="ctlReports" text="{i18n>ctl.reports}"/>
 							<tnt:NavigationListItem key="ctlMetrics" text="{i18n>ctl.definitions}"/>
 						</tnt:NavigationListItem>

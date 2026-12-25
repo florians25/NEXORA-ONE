@@ -54,6 +54,7 @@ const PARENT: Record<string, string> = {
 	finInvoice: "finInvoices",
 	ctlLines: "controlling",
 	ctlDetail: "controlling",
+	ctlCenter: "ctlCenters",
 	finPartner: "finOpenItems",
 	stockProduct: "stock",
 	stockSerial: "stockSerials",
