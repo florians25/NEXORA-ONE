@@ -160,7 +160,7 @@ struct PhotoCaptureView: View {
                 if let image { Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 320).frame(maxWidth: .infinity).accessibilityLabel(L("photo.preview")) }
                 if UIImagePickerController.isSourceTypeAvailable(.camera) { Button(L("photo.camera"), systemImage: "camera") { showsCamera = true } }
                 PhotosPicker(selection: $selection, matching: .images) { Label(L("photo.library"), systemImage: "photo.on.rectangle") }
-            } footer: { Text(L("photo.hint")) }
+            } footer: { Text(L(asksForVisibility ? "photo.hintVisible" : "photo.hint")) }
             Section {
                 Field(L("photo.title"), text: $title)
                 if asksForVisibility { Toggle(L("photo.visible"), isOn: $isVisible) }

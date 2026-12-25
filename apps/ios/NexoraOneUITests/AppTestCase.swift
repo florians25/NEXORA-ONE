@@ -15,7 +15,7 @@ import XCTest
         return app
     }
 
-    func signIn(_ app: XCUIApplication, showing: Bool = false) {
+    func signIn(_ app: XCUIApplication, as person: String = "technik", showing: Bool = false) {
         // Ein früherer Ablauf kann die Anmeldung hinterlassen haben
         if !app.buttons["signIn"].waitForExistence(timeout: 20), app.navigationBars["Mein Tag"].exists { return }
         if showing { shoot("01-anmeldung") }
@@ -27,7 +27,7 @@ import XCTest
         XCTAssertTrue(mail.waitForExistence(timeout: 60))
         if showing { shoot("02-anmeldung-server") }
         focus(mail)
-        mail.typeText("technik@nordlicht.example")
+        mail.typeText("\(person)@nordlicht.example")
         let password = web.secureTextFields.firstMatch, next = app.toolbars.buttons["Weiter"].firstMatch
         if next.waitForExistence(timeout: 3) { next.tap() } else { focus(password) } // auf dem iPhone verdeckt die Tastatur das Passwortfeld
         XCTAssertTrue(hasFocus(password))
@@ -36,6 +36,16 @@ import XCTest
         if showing { shoot("03-app-verbinden") }
         allow.tap()
         XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 30))
+    }
+
+    func signOut() throws {
+        guard environment["NEXORA_SERVER"] != nil else { return }
+        let app = try launch()
+        if app.buttons["signIn"].waitForExistence(timeout: 10) { return }
+        open(tab: "Mehr", in: app)
+        press("Abmelden", in: app)
+        app.sheets.buttons["Abmelden"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))
     }
 
     /// Reiter; auf dem iPad liegen sie oben und nicht immer in einer Reiterleiste.
@@ -57,6 +67,21 @@ import XCTest
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: button)], timeout: 45), .completed, "Gesperrt: \(label)")
         button.tap()
         XCTAssertTrue(button.waitForNonExistence(timeout: 30), "Blatt blieb offen: \(label)")
+    }
+    func choose(_ value: String, for label: String, in app: XCUIApplication) {
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+        reach(picker, in: app)
+        picker.tap()
+        let option = app.buttons[value].firstMatch
+        XCTAssertTrue(option.waitForExistence(timeout: 10), value)
+        option.tap()
+    }
+    func pickPhoto(in app: XCUIApplication) {
+        app.buttons["Aus Fotos wählen"].firstMatch.tap()
+        let photo = app.images.matching(NSPredicate(format: "identifier BEGINSWITH 'PXGGridLayout'")).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 120))
+        photo.tap()
+        XCTAssertTrue(app.images["Ausgewähltes Foto"].firstMatch.waitForExistence(timeout: 30))
     }
     /// Die Kamera gibt es im Simulator nicht: Der Code wird wie von einem Handscanner eingetippt.
     func scan(_ code: String, in app: XCUIApplication) { write(code + "\n", into: "Nummer eingeben", in: app) }

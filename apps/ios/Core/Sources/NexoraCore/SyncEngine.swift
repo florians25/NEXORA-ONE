@@ -113,16 +113,21 @@ public actor SyncEngine {
             operation.nextAttemptAt = nil
         }
     }
-    /// Fremden Stand übernehmen; nur die eigene Eingabe entfällt, spätere Vorgänge bauen auf dem fremden Stand auf.
+    /// Fremden Stand übernehmen; nur die eigene Eingabe entfällt. Betrifft ein späterer Vorgang dieselbe Angabe, fragt die App auch dort.
     public func keepTheirs(_ id: String) throws {
-        guard let operation = state.operations.first(where: { $0.id == id }), case .conflict(let conflict) = operation.status else { return }
-        try finish(operation, OperationResult(id: operation.concurrency?.id, etag: conflict.etag))
+        guard let operation = state.operations.first(where: { $0.id == id }), case .conflict = operation.status else { return }
+        try finish(operation, OperationResult(id: operation.concurrency?.id, etag: Self.seen(operation)))
     }
 
     private static func rebase(_ operation: inout PendingOperation, etag: String) {
         guard case .command(var command) = operation.request else { return }
+        operation.seenEtag = operation.seenEtag ?? command.ifMatch
         command.ifMatch = etag
         operation.request = .command(command)
+    }
+    /// Der Server kennt fremde Änderungen, die hier noch niemand gesehen hat: Folgevorgänge behalten den alten Stand und werden selbst verglichen.
+    private static func seen(_ operation: PendingOperation) -> String? {
+        if case .command(let command) = operation.request { operation.seenEtag ?? command.ifMatch } else { nil }
     }
     private func update(_ id: String, _ change: (inout PendingOperation) -> Void) throws {
         guard let index = state.operations.firstIndex(where: { $0.id == id }) else { return }
@@ -133,7 +138,9 @@ public actor SyncEngine {
         publish()
     }
     /// Reihenfolge zählt: erst die Folgevorgänge, dann der Vermerk. Bricht es dazwischen ab, liefert die Wiederholung dasselbe Ergebnis.
-    private func finish(_ operation: PendingOperation, _ result: OperationResult) throws {
+    private func finish(_ operation: PendingOperation, _ received: OperationResult) throws {
+        var result = received
+        if let seen = operation.seenEtag { result.etag = seen }
         for other in state.operations where other.id != operation.id && other.depends(on: operation.id) {
             let next = other.resolving(operation.id, with: result)
             try update(other.id) { $0 = next }
@@ -231,13 +238,14 @@ public actor SyncEngine {
                 let joined = JSONValue.string(Self.append(text, to: value(name).stringValue ?? ""))
                 next.concurrency?.baseline[name] = value(name)
                 next.concurrency?.mine[name] = joined
-                if case .command(var command) = next.request { command.data[name] = joined; command.ifMatch = etag; next.request = .command(command) }
+                if case .command(var command) = next.request { command.data[name] = joined; next.request = .command(command) }
+                Self.rebase(&next, etag: etag)
             }
         } else if case .command(let command) = operation.request, command.action == .handOverRepair, value("status") != concurrency.baseline["status"] {
             // Übergeben hat schon jemand anders: Die eigene Unterschrift soll nicht unbemerkt entfallen
             try reject(operation, error.code, error.message)
         } else if !concurrency.mine.isEmpty, concurrency.mine.allSatisfy({ Self.same($0.key, value($0.key), $0.value) }) {
-            try finish(operation, OperationResult(id: concurrency.id, etag: etag)) // dort steht bereits genau das
+            try finish(operation, OperationResult(id: concurrency.id, etag: Self.seen(operation))) // dort steht bereits genau das
         } else if concurrency.baseline.allSatisfy({ Self.same($0.key, value($0.key), $0.value) }) {
             try update(operation.id) { Self.rebase(&$0, etag: etag) }
         } else if concurrency.mine.isEmpty { try reject(operation, error.code, error.message) }

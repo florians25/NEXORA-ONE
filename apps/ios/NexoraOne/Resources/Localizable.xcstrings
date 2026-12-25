@@ -2072,6 +2072,23 @@
         }
       }
     },
+    "device.noPersons" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zu diesem Kunden ist noch keine Person angelegt. Bitte zuerst im Büro einen Ansprechpartner erfassen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No person has been recorded for this customer yet. Please have the office add a contact first."
+          }
+        }
+      }
+    },
     "device.paper" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6424,6 +6441,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Photos are stored internally and sent without location data."
+          }
+        }
+      }
+    },
+    "photo.hintVisible" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos werden ohne Standortdaten übertragen. Im Kundenportal erscheinen nur Fotos, die Sie dafür freigeben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos are sent without location data. Only photos you release appear in the customer portal."
           }
         }
       }

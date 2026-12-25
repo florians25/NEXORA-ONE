@@ -94,21 +94,6 @@ import XCTest
     /// Die Anmeldetests danach erwarten ein abgemeldetes Gerät, auch wenn dieser Ablauf scheitert.
     override func tearDown() async throws {
         try await super.tearDown()
-        guard environment["NEXORA_SERVER"] != nil else { return }
-        let app = try launch()
-        if app.buttons["signIn"].waitForExistence(timeout: 10) { return }
-        open(tab: "Mehr", in: app)
-        press("Abmelden", in: app)
-        app.sheets.buttons["Abmelden"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))
-    }
-
-    private func choose(_ value: String, for label: String, in app: XCUIApplication) {
-        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
-        reach(picker, in: app)
-        picker.tap()
-        let option = app.buttons[value].firstMatch
-        XCTAssertTrue(option.waitForExistence(timeout: 10), value)
-        option.tap()
+        try signOut()
     }
 }

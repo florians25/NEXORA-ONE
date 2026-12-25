@@ -41,6 +41,39 @@ private let id = "00000000-0000-4000-8000-0000000000a1", part = "00000000-0000-4
         return rig
     }
 
+    /// Zwei eigene Änderungen nacheinander: Die zweite darf eine fremde Änderung nicht überschreiben, nur weil die erste schon verglichen ist.
+    @Test(arguments: [true, false]) func laterInputDoesNotHideForeignChanges(keepsMine: Bool) async throws {
+        let rig = try await rig(repairJSON(status: "diagnosis")), now = rig.clock.now
+        func edit(_ change: @escaping @Sendable (inout RepairForm) -> Void) async throws -> String {
+            try await rig.engine.capture { w in
+                let r = w.repair(id)!
+                var form = RepairForm(r)
+                change(&form)
+                return [try w.update(r, form, at: now)!]
+            }[0].id
+        }
+        let first = try await edit { $0.storagePlace = "Regal 1" }, second = try await edit { $0.internalNote = "meins" }
+        // Im Büro hat inzwischen jemand beides geändert
+        let store = FakeRepair(fields: ["storagePlace": "Regal 9", "internalNote": "fremd"])
+        await rig.server.respond { r in
+            if r.url.path == "/api/v1/mobile/operations" { return await store.write(r.json!) }
+            return r.url.path == "/api/v1/repairs/\(id)" ? ok(await store.read()) : Self.snapshot(repairJSON(status: "diagnosis"))
+        }
+        await rig.engine.sync()
+        #expect(await rig.engine.current().decisions.map(\.id) == [first])
+        if keepsMine { try await rig.engine.keepMine(first) } else { try await rig.engine.keepTheirs(first) }
+        await rig.engine.sync()
+        let open = await rig.engine.current().decisions
+        #expect(open.map(\.id) == [second])
+        guard case .conflict(let found)? = open.first?.status else { Issue.record("kein Konflikt"); return }
+        #expect(found.fields == [.init(name: "internalNote", before: "", mine: "meins", theirs: "fremd")])
+        #expect(await store.fields == ["storagePlace": keepsMine ? "Regal 1" : "Regal 9", "internalNote": "fremd"])
+        try await rig.engine.keepMine(second)
+        await rig.engine.sync()
+        #expect(await store.fields["internalNote"] == "meins")
+        #expect(await rig.engine.current().open.isEmpty)
+    }
+
     @Test func partsNeedTheCustomersApproval() async throws {
         let rig = try await rig(repairJSON(status: "diagnosis", transitions: [], diagnosis: "Kabel gebrochen", parts: Self.planned)), now = rig.clock.now
         await rig.server.respond { _ in throw Lost() }
@@ -191,5 +224,20 @@ private let id = "00000000-0000-4000-8000-0000000000a1", part = "00000000-0000-4
         #expect(try await model.process(.number("S1"), .place("B2")) == .done(device: "Notebook", status: "diagnosis"))
         #expect(model.workspace?.repair(id)?.storagePlace == "B2" && model.state.open.count == 2 && model.notice == nil)
         await #expect(throws: (any Error).self) { try await model.process(.number("fremd"), .step) }
+    }
+}
+
+/// Eine Reparatur auf dem Server, die sich nur mit dem aktuellen Änderungsstand ändern lässt
+private actor FakeRepair {
+    private var version = 7
+    private(set) var fields: [String: JSONValue]
+    init(fields: [String: JSONValue]) { self.fields = fields }
+    private var etag: JSONValue { .string("W/\"\(version)\"") }
+    func read() -> JSONValue { .object(fields.merging(["@odata.etag": etag]) { a, _ in a }) }
+    func write(_ body: JSONValue) -> HTTPResponse {
+        guard body["ifMatch"] == etag, case .object(let data)? = body["data"] else { return failure(412, "CONFLICT_VERSION") }
+        fields.merge(data) { _, new in new }
+        version += 1
+        return ok(["id": .string(id), "etag": etag])
     }
 }

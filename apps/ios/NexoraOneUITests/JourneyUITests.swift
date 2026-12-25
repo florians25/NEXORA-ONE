@@ -55,11 +55,7 @@ import XCTest
 
         reach(app.buttons["Foto hinzufügen"], in: app)
         app.buttons["Foto hinzufügen"].tap()
-        app.buttons["Aus Fotos wählen"].firstMatch.tap()
-        let photo = app.images.matching(NSPredicate(format: "identifier BEGINSWITH 'PXGGridLayout'")).firstMatch
-        XCTAssertTrue(photo.waitForExistence(timeout: 120))
-        photo.tap()
-        XCTAssertTrue(app.images["Ausgewähltes Foto"].firstMatch.waitForExistence(timeout: 30))
+        pickPhoto(in: app)
         shoot("12b-foto")
         confirm("Sichern", in: app)
 

@@ -129,6 +129,38 @@ private actor Unreliable: HTTPTransport {
         #expect(shown.items[0].result == "vor Ort" && shown.internalNote == "Büro\nvor Ort")
     }
 
+    /// Zwei Änderungen ohne Netz an derselben Reparatur, im Büro inzwischen beide Angaben geändert: Beide Male entscheidet die Person.
+    @Test func everyForeignChangeOfARepairIsShown() async throws {
+        let (_, van, _, _) = try await signIn(), (_, desk, _, _) = try await signIn(), now = Date()
+        let known = try #require(await van.current().workspace?.snapshot.repairs.first { $0.deviceName == "Belegscanner DS-20" }), id = known.id
+        func edit(_ engine: SyncEngine, _ change: @escaping @Sendable (inout RepairForm) -> Void) async throws {
+            try await engine.capture { w in
+                let r = w.repair(id)!
+                var form = RepairForm(r)
+                change(&form)
+                return [try w.update(r, form, at: now)].compactMap { $0 }
+            }
+        }
+        let run = UUID().uuidString.prefix(6)
+        try await edit(van) { $0.storagePlace = "Wagen \(run)" }
+        try await edit(van) { $0.internalNote = "vor Ort \(run)" }
+        try await edit(desk) { $0.storagePlace = "Büro \(run)"; $0.internalNote = "Büro \(run)" }
+        await desk.sync()
+        #expect(await desk.current().open.isEmpty)
+        await van.sync()
+        let first = try #require(await van.current().decisions.first)
+        #expect(await van.current().decisions.count == 1)
+        try await van.keepMine(first.id)
+        await van.sync()
+        let second = try #require(await van.current().decisions.first)
+        #expect(second.id != first.id)
+        try await van.keepTheirs(second.id)
+        await van.sync()
+        let shown = try #require(await van.current().workspace?.repair(id))
+        #expect(shown.storagePlace == "Wagen \(run)" && shown.internalNote == "Büro \(run)")
+        #expect(await van.current().open.isEmpty)
+    }
+
     @Test func parallelRenewalKeepsTheDeviceConnected() async throws {
         let (session, engine, http, store) = try await signIn()
         for _ in 0..<3 {

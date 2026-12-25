@@ -92,7 +92,8 @@ struct QuickCaptureView: View {
     private func save() async {
         let (kind, partner, title, text, type) = (kind, partner?.id ?? "", title, text, type)
         let (isCompany, firstName, email, phone, serial) = (isCompany, firstName, email, phone, serial)
-        let saved = await model.perform { (w: Workspace, now: Date) throws -> PendingOperation in
+        // Lehnt der Server etwas ab, bleibt das Blatt mit allen Eingaben offen
+        let saved = await model.submit { (w: Workspace, now: Date) throws -> PendingOperation? in
             switch kind {
             case .partner: return try w.newPartner(company: isCompany, name: title, firstName: firstName, email: email, phone: phone, at: now)
             case .asset: return try w.newAsset(partner: partner, type: type, name: title, serialNumber: serial, at: now)

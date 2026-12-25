@@ -169,6 +169,9 @@ public struct PendingOperation: Codable, Sendable, Equatable, Identifiable {
     public var status: Status
     public var attempts: Int
     public var nextAttemptAt: Date?
+    /// Änderungsstand, auf dem die Person ihre Eingabe machte, sobald der Vorgang auf einen fremden Stand gesetzt wurde.
+    /// Folgevorgänge bauen darauf auf und nicht auf dem neuen Stand: Sonst nähme der Server sie an, obwohl niemand die fremde Änderung gesehen hat.
+    var seenEtag: String?
 
     init(id: String = PendingOperation.newID(), capturedAt: Date, request: Request, dependsOn: Set<String> = [], concurrency: Concurrency? = nil) {
         (self.id, self.sequence, self.capturedAt, self.request, self.dependsOn, self.concurrency) = (id, 0, Wire.rounded(capturedAt), request, dependsOn, concurrency)

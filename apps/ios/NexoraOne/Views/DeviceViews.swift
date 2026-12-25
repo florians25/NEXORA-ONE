@@ -132,7 +132,7 @@ private struct DeviceStatusView: View {
 private struct DeviceHandoverView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var contacts: [ContactName] = []
+    @State private var contacts: [ContactName]?
     @State private var contact = ""
     @State private var name = ""
     @State private var condition = ""
@@ -146,7 +146,8 @@ private struct DeviceHandoverView: View {
         let isIssue = device.record.contactId == nil
         Form {
             Section {
-                if isIssue { Picker(L("device.person"), selection: $contact) { Text(L("capture.choose")).tag(""); ForEach(contacts) { Text($0.name).tag($0.id) } } }
+                if isIssue { Picker(L("device.person"), selection: $contact) { Text(L("capture.choose")).tag(""); ForEach(contacts ?? []) { Text($0.name).tag($0.id) } } }
+                if contacts?.isEmpty == true { Label(L("device.noPersons"), systemImage: "person.crop.circle.badge.questionmark").foregroundStyle(Theme.wait) }
                 Field(L("handover.name"), text: $name).textContentType(.name)
             } footer: { Text(L(isIssue ? "device.issueHint" : "device.returnHint")) }
             Section {
@@ -160,7 +161,7 @@ private struct DeviceHandoverView: View {
             if isIssue { _ = await model.attempt { contacts = try await model.api.contacts(ofPartner: device.record.partnerId) } }
             else if name.isEmpty, let c = device.master.contact { name = "\(c.firstName) \(c.lastName)".trimmingCharacters(in: .whitespaces) }
         }
-        .onChange(of: contact) { _, id in name = contacts.first { $0.id == id }?.name ?? name }
+        .onChange(of: contact) { _, id in name = contacts?.first { $0.id == id }?.name ?? name }
         .sheetActions(L(isIssue ? "device.issue" : "device.return"), confirm: L("device.confirm"), isValid: (!isIssue || !contact.isEmpty) && !name.trimmingCharacters(in: .whitespaces).isEmpty && (signature.isSet || !note.trimmingCharacters(in: .whitespaces).isEmpty)) {
             var paper: HandoverPaper?
             let person = device.record.contactId ?? contact
