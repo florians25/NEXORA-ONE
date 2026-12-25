@@ -104,7 +104,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string, storage
   await seedInventory(db, principals.nord, ids, create);
   if (storage) await seedDocuments(db, principals.nord, ids, storage);
   await seedProjects(db, principals.nord, principals.technician, ids, create);
-  await seedControlling(db, principals.nord, create);
+  await seedControlling(db, principals.nord, principals.technician, ids, create);
   await seedWorkflow(db, principals.nord, principals.technician, cashRegister);
   await db.pool.end();
 

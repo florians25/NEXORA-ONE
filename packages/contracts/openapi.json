@@ -32366,6 +32366,25 @@
             "in": "query",
             "name": "productId",
             "required": false
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "none"
+                  ]
+                }
+              ]
+            },
+            "in": "query",
+            "name": "productGroupId",
+            "required": false
           }
         ],
         "responses": {
@@ -32530,6 +32549,1689 @@
         }
       }
     },
+    "/api/v1/controlling/result": {
+      "get": {
+        "summary": "Mehrstufige Deckungsbeitragsrechnung als Matrix mit Vergleich und Plan",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "service",
+                "booking"
+              ]
+            },
+            "in": "query",
+            "name": "basis",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "previous",
+                "year"
+              ]
+            },
+            "in": "query",
+            "name": "compare",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "month",
+                "partner",
+                "contract",
+                "project",
+                "cost_center",
+                "product_group",
+                "product"
+              ]
+            },
+            "in": "query",
+            "name": "column",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "revenue",
+                "hours",
+                "direct"
+              ]
+            },
+            "in": "query",
+            "name": "spread",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9]\\d?$"
+            },
+            "in": "query",
+            "name": "top",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/result/export": {
+      "get": {
+        "summary": "Ergebnisrechnung als CSV oder XLSX mit allen Spalten",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "service",
+                "booking"
+              ]
+            },
+            "in": "query",
+            "name": "basis",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "previous",
+                "year"
+              ]
+            },
+            "in": "query",
+            "name": "compare",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "month",
+                "partner",
+                "contract",
+                "project",
+                "cost_center",
+                "product_group",
+                "product"
+              ]
+            },
+            "in": "query",
+            "name": "column",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "revenue",
+                "hours",
+                "direct"
+              ]
+            },
+            "in": "query",
+            "name": "spread",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv",
+                "xlsx"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/cost-centers": {
+      "get": {
+        "summary": "Kostenstellen in ihrer Hierarchie mit Kosten, Umlage und Plan des Monats",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$"
+            },
+            "in": "query",
+            "name": "month",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Kostenstelle anlegen",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "code",
+                  "name",
+                  "kind",
+                  "parentId",
+                  "responsibleId",
+                  "validFrom",
+                  "validTo",
+                  "active",
+                  "note"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "main",
+                      "auxiliary"
+                    ]
+                  },
+                  "parentId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "responsibleId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "validFrom": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "validTo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/cost-centers/{id}": {
+      "get": {
+        "summary": "Kostenstellenblatt: Ist, Plan und Abweichung für Monat und Jahr",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$"
+            },
+            "in": "query",
+            "name": "month",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "children",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Kostenstelle ändern; ein Kreis in der Hierarchie wird abgelehnt",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "code",
+                  "name",
+                  "kind",
+                  "parentId",
+                  "responsibleId",
+                  "validFrom",
+                  "validTo",
+                  "active",
+                  "note"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "main",
+                      "auxiliary"
+                    ]
+                  },
+                  "parentId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "responsibleId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "validFrom": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "validTo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/allocations": {
+      "get": {
+        "summary": "Betriebsabrechnungsbogen eines Monats: festgeschriebener Lauf oder Vorschau",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$"
+            },
+            "in": "query",
+            "name": "month",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/allocations/export": {
+      "get": {
+        "summary": "Betriebsabrechnungsbogen als CSV oder XLSX",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$"
+            },
+            "in": "query",
+            "name": "month",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv",
+                "xlsx"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/allocations/runs": {
+      "get": {
+        "summary": "Umlageläufe, neueste zuerst, einschließlich stornierter",
+        "tags": [
+          "controlling"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Umlage eines abgeschlossenen Monats festschreiben, genau wie in der Vorschau gezeigt",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "month",
+                  "fingerprint"
+                ],
+                "properties": {
+                  "month": {
+                    "type": "string",
+                    "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$"
+                  },
+                  "fingerprint": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/allocations/runs/{id}": {
+      "get": {
+        "summary": "Ein Lauf mit seinem Betriebsabrechnungsbogen, auch storniert",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/allocations/runs/{id}/reverse": {
+      "post": {
+        "summary": "Lauf stornieren; er bleibt mit Grund erhalten, der Monat kann neu umgelegt werden",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/allocations/cycles": {
+      "get": {
+        "summary": "Umlagezyklen in Rechenreihenfolge und statistische Kennzahlen",
+        "tags": [
+          "controlling"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Umlagezyklus anlegen",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "position",
+                  "senderId",
+                  "percent",
+                  "basis",
+                  "statisticId",
+                  "validFrom",
+                  "validTo",
+                  "active",
+                  "note",
+                  "receivers"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 999
+                  },
+                  "senderId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "percent": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "basis": {
+                    "type": "string",
+                    "enum": [
+                      "percent",
+                      "revenue",
+                      "hours",
+                      "statistic"
+                    ]
+                  },
+                  "statisticId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "validFrom": {
+                    "type": "string",
+                    "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$"
+                  },
+                  "validTo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "receivers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "costCenterId",
+                        "percent"
+                      ],
+                      "properties": {
+                        "costCenterId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "percent": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/allocations/cycles/{id}": {
+      "put": {
+        "summary": "Umlagezyklus ändern; festgeschriebene Läufe bleiben unberührt",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "position",
+                  "senderId",
+                  "percent",
+                  "basis",
+                  "statisticId",
+                  "validFrom",
+                  "validTo",
+                  "active",
+                  "note",
+                  "receivers"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 999
+                  },
+                  "senderId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "percent": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "basis": {
+                    "type": "string",
+                    "enum": [
+                      "percent",
+                      "revenue",
+                      "hours",
+                      "statistic"
+                    ]
+                  },
+                  "statisticId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "validFrom": {
+                    "type": "string",
+                    "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$"
+                  },
+                  "validTo": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "receivers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "costCenterId",
+                        "percent"
+                      ],
+                      "properties": {
+                        "costCenterId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "percent": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Umlagezyklus löschen, solange kein Lauf ihn verwendet hat",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/statistics": {
+      "post": {
+        "summary": "Statistische Kennzahl je Kostenstelle anlegen",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "unit",
+                  "values"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "unit": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "values": {
+                    "type": "array",
+                    "maxItems": 2000,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "costCenterId",
+                        "validFrom",
+                        "value"
+                      ],
+                      "properties": {
+                        "costCenterId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "validFrom": {
+                          "type": "string",
+                          "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$"
+                        },
+                        "value": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,3})?$"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/statistics/{id}": {
+      "put": {
+        "summary": "Statistische Kennzahl samt Werten ersetzen",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "unit",
+                  "values"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "unit": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "values": {
+                    "type": "array",
+                    "maxItems": 2000,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "costCenterId",
+                        "validFrom",
+                        "value"
+                      ],
+                      "properties": {
+                        "costCenterId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "validFrom": {
+                          "type": "string",
+                          "pattern": "^20\\d\\d-(0[1-9]|1[0-2])$"
+                        },
+                        "value": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,3})?$"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Statistische Kennzahl löschen, solange kein Zyklus sie verwendet",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/forecast": {
+      "get": {
+        "summary": "Umsatzprognose des Jahres: gebucht, vereinbart und angenommen je Monat gegen Plan",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d$"
+            },
+            "in": "query",
+            "name": "year",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cautious",
+                "expected",
+                "optimistic"
+              ]
+            },
+            "in": "query",
+            "name": "scenario",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/forecast/scenarios/{key}": {
+      "put": {
+        "summary": "Gewichtung eines Szenarios",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "billable",
+                  "contract",
+                  "backlog",
+                  "pipeline",
+                  "minProbability"
+                ],
+                "properties": {
+                  "billable": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "contract": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "backlog": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "pipeline": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "minProbability": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "cautious",
+                "expected",
+                "optimistic"
+              ]
+            },
+            "in": "path",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/abc": {
+      "get": {
+        "summary": "ABC-Analyse mit Konzentration auf größten Kunden und Top 5",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "service",
+                "booking"
+              ]
+            },
+            "in": "query",
+            "name": "basis",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "partner",
+                "product"
+              ]
+            },
+            "in": "query",
+            "name": "by",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "revenue",
+                "gross_profit",
+                "contribution"
+              ]
+            },
+            "in": "query",
+            "name": "metric",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+            },
+            "in": "query",
+            "name": "a",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+            },
+            "in": "query",
+            "name": "b",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/abc/export": {
+      "get": {
+        "summary": "ABC-Analyse als CSV oder XLSX",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "service",
+                "booking"
+              ]
+            },
+            "in": "query",
+            "name": "basis",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "partner",
+                "product"
+              ]
+            },
+            "in": "query",
+            "name": "by",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "revenue",
+                "gross_profit",
+                "contribution"
+              ]
+            },
+            "in": "query",
+            "name": "metric",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+            },
+            "in": "query",
+            "name": "a",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+            },
+            "in": "query",
+            "name": "b",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv",
+                "xlsx"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/rate-schemes": {
+      "get": {
+        "summary": "Kalkulationsschemata mit Rechenweg und Vergleich zum hinterlegten internen Satz",
+        "tags": [
+          "controlling"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Kalkulationsschema speichern",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "qualificationId",
+                  "note",
+                  "salary",
+                  "social",
+                  "workdays",
+                  "vacation",
+                  "sick",
+                  "holidays",
+                  "hoursPerDay",
+                  "productive",
+                  "overhead",
+                  "profit"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "qualificationId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "salary": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "social": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "workdays": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d)?$"
+                  },
+                  "vacation": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d)?$"
+                  },
+                  "sick": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d)?$"
+                  },
+                  "holidays": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d)?$"
+                  },
+                  "hoursPerDay": {
+                    "type": "string",
+                    "pattern": "^\\d{1,2}(\\.\\d{1,2})?$"
+                  },
+                  "productive": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "overhead": {
+                    "type": "string",
+                    "pattern": "^\\d{1,4}(\\.\\d{1,2})?$"
+                  },
+                  "profit": {
+                    "type": "string",
+                    "pattern": "^\\d{1,4}(\\.\\d{1,2})?$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/rate-schemes/calculate": {
+      "post": {
+        "summary": "Stundensatz rechnen, ohne zu speichern",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "salary",
+                  "social",
+                  "workdays",
+                  "vacation",
+                  "sick",
+                  "holidays",
+                  "hoursPerDay",
+                  "productive",
+                  "overhead",
+                  "profit"
+                ],
+                "properties": {
+                  "salary": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "social": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "workdays": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d)?$"
+                  },
+                  "vacation": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d)?$"
+                  },
+                  "sick": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d)?$"
+                  },
+                  "holidays": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d)?$"
+                  },
+                  "hoursPerDay": {
+                    "type": "string",
+                    "pattern": "^\\d{1,2}(\\.\\d{1,2})?$"
+                  },
+                  "productive": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "overhead": {
+                    "type": "string",
+                    "pattern": "^\\d{1,4}(\\.\\d{1,2})?$"
+                  },
+                  "profit": {
+                    "type": "string",
+                    "pattern": "^\\d{1,4}(\\.\\d{1,2})?$"
+                  },
+                  "qualificationId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/rate-schemes/{id}": {
+      "put": {
+        "summary": "Kalkulationsschema ändern",
+        "tags": [
+          "controlling"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "qualificationId",
+                  "note",
+                  "salary",
+                  "social",
+                  "workdays",
+                  "vacation",
+                  "sick",
+                  "holidays",
+                  "hoursPerDay",
+                  "productive",
+                  "overhead",
+                  "profit"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "qualificationId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "salary": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "social": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "workdays": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d)?$"
+                  },
+                  "vacation": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d)?$"
+                  },
+                  "sick": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d)?$"
+                  },
+                  "holidays": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d)?$"
+                  },
+                  "hoursPerDay": {
+                    "type": "string",
+                    "pattern": "^\\d{1,2}(\\.\\d{1,2})?$"
+                  },
+                  "productive": {
+                    "type": "string",
+                    "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                  },
+                  "overhead": {
+                    "type": "string",
+                    "pattern": "^\\d{1,4}(\\.\\d{1,2})?$"
+                  },
+                  "profit": {
+                    "type": "string",
+                    "pattern": "^\\d{1,4}(\\.\\d{1,2})?$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Kalkulationsschema löschen",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/controlling/plans": {
       "get": {
         "summary": "Planfassungen, neueste zuerst",
@@ -32655,7 +34357,8 @@
                             "material",
                             "external",
                             "labour",
-                            "overhead"
+                            "overhead",
+                            "labour_internal"
                           ]
                         },
                         "costCenterId": {

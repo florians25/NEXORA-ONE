@@ -4,7 +4,7 @@ import type { Client, Principal } from "../../db.ts";
 // Einziger Zugang zur Faktensicht ctl_fact: Summen, Gruppen und Belegzeilen nutzen dieselben Bedingungen und denselben Betrag.
 
 export interface FactQuery extends CtlRange { basis: CtlBasis; filters: Partial<Record<CtlFilter, string>> }
-const FILTERS: Record<CtlFilter, string> = { partnerId: "partner_id", contractId: "contract_id", projectId: "project_id", userId: "user_id", costCenterId: "cost_center_id", productId: "product_id" };
+const FILTERS: Record<Exclude<CtlFilter, "productGroupId">, string> = { partnerId: "partner_id", contractId: "contract_id", projectId: "project_id", userId: "user_id", costCenterId: "cost_center_id", productId: "product_id" };
 const COLUMNS: Record<Exclude<CtlDimension, "month">, string> = { partner: "partner_id", contract: "contract_id", project: "project_id", cost_center: "cost_center_id", user: "user_id", product: "product_id" };
 export const FILTER_OF: Record<Exclude<CtlDimension, "month">, CtlFilter> = { partner: "partnerId", contract: "contractId", project: "projectId", cost_center: "costCenterId", user: "userId", product: "productId" };
 
@@ -22,10 +22,17 @@ export async function facts<T extends object>(c: Client, sql: string, values: un
 /** $1 = von, $2 = bis; Betrag nach Leistungszeitraum taggenau anteilig, nach Belegdatum in voller Höhe */
 function source(q: FactQuery) {
   const values: unknown[] = [q.from, q.to];
-  const where = Object.entries(q.filters).map(([key, value]) => {
-    if (value === "none") return `f.${FILTERS[key as CtlFilter]} IS NULL`;
+  const where = Object.entries(q.filters).map(([name, value]) => {
+    const key = name as CtlFilter;
+    // Die Gruppe steht am Artikel, nicht in der Belegzeile
+    if (key === "productGroupId") {
+      if (value === "none") return "(f.product_id IS NULL OR f.product_id IN (SELECT id FROM product WHERE group_id IS NULL))";
+      values.push(value);
+      return `f.product_id IN (SELECT id FROM product WHERE group_id = $${values.length})`;
+    }
+    if (value === "none") return `f.${FILTERS[key]} IS NULL`;
     values.push(value);
-    return `f.${FILTERS[key as CtlFilter]} = $${values.length}`;
+    return `f.${FILTERS[key]} = $${values.length}`;
   });
   where.unshift(q.basis === "service" ? "f.service_from <= $2::date AND f.service_to >= $1::date AND f.measure <> 'advance'" : "f.day BETWEEN $1::date AND $2::date");
   return { values, where: where.join(" AND "), amount: q.basis === "service" ? "(ctl_accrued(f.amount, f.service_from, f.service_to, $2::date) - ctl_accrued(f.amount, f.service_from, f.service_to, $1::date - 1))" : "f.amount" };

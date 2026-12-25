@@ -187,7 +187,7 @@ test("Controlling: wiederkehrende Kosten, Pläne, Berichte und Fakten bleiben im
   for (const [method, url] of [["DELETE", `plans/${plan.id}`], ["POST", `plans/${plan.id}/activate`], ["DELETE", `reports/${report.id}`]] as const) expect([url, (await sued.call(method, `${C}/${url}`, method === "POST" ? {} : undefined, { "if-match": "*" })).status]).toEqual([url, 404]);
   // Jede Tabelle des Moduls ist auch ohne Anwendungsprüfung getrennt
   const tables = (await sys.owner.query("SELECT relname FROM pg_class WHERE relkind = 'r' AND relname LIKE 'ctl\\_%'")).rows.map((r) => r.relname as string);
-  expect(tables.length).toBe(8);
+  expect(tables.length).toBe(17);
   const [a, b] = await Promise.all(["Nordlicht IT-Service", "Südwind Systemhaus"].map(async (name) => (await sys.owner.query("SELECT id FROM tenant WHERE name = $1", [name])).rows[0].id as string));
   await sys.db.asPrincipal({ tenantId: b!, userId: report.id, membershipId: "", partnerId: null, permissions: new Set() }, async (c) => {
     for (const t of [...tables, "ctl_fact", "internal_rate_span"]) expect([t, (await c.query(`SELECT 1 FROM ${t} WHERE tenant_id = $1`, [a])).rowCount]).toEqual([t, 0]);

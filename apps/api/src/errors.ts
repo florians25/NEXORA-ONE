@@ -305,6 +305,15 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   PROJECT_ORDER_MISSING: ["Zum Angebot gibt es noch keinen offenen Kundenauftrag. Bitte legen Sie zuerst den Auftrag an.", "There is no open sales order for this quote yet. Please create the order first."],
   PROJECT_TIME_ITEM: ["Bitte wählen Sie die Auftragsposition in Stunden, gegen die der Aufwand zählt.", "Please choose the hourly order item the effort counts against."],
   CTL_PLAN_FINAL: ["Diese Planfassung ist freigegeben und bleibt unverändert. Bitte legen Sie eine neue Fassung an.", "This plan revision has been released and stays unchanged. Please create a new revision."],
+  CTL_CENTER_CYCLE: ["Eine Kostenstelle kann nicht sich selbst oder einer eigenen Unterstelle unterstellt sein.", "A cost centre cannot report to itself or to one of its own sub-centres."],
+  CTL_ALLOC_FINAL: ["Dieser Umlagelauf ist festgeschrieben oder bereits storniert. Bitte stornieren Sie ihn und legen Sie den Monat neu um.", "This allocation run is final or already reversed. Please reverse it and allocate the month again."],
+  CTL_ALLOC_MONTH: ["Umlagen lassen sich erst nach Ablauf des Monats festschreiben.", "Allocations can only be posted once the month has ended."],
+  CTL_ALLOC_POSTED: ["Für diesen Monat ist bereits ein Lauf festgeschrieben. Bitte stornieren Sie ihn zuerst.", "A run has already been posted for this month. Please reverse it first."],
+  CTL_ALLOC_EMPTY: ["In diesem Monat gibt es nichts umzulegen. Bitte prüfen Sie Zyklen und Kosten.", "There is nothing to allocate in this month. Please check cycles and costs."],
+  CTL_ALLOC_CENTER: ["Eine beteiligte Kostenstelle ist in diesem Monat nicht aktiv oder nicht gültig.", "A cost centre involved is not active or not valid in this month."],
+  CTL_ALLOC_CHANGED: ["Kosten oder Zyklen haben sich seit der Vorschau geändert. Bitte prüfen Sie die neue Vorschau.", "Costs or cycles have changed since the preview. Please check the new preview."],
+  CTL_ALLOC_USED: ["Der Eintrag wird bereits verwendet und kann nicht gelöscht werden. Einen Zyklus können Sie stattdessen beenden.", "The entry is already in use and cannot be deleted. You can end a cycle instead."],
+  CTL_ALLOC_PERCENT: ["Feste Prozente müssen zusammen genau 100 ergeben.", "Fixed percentages must add up to exactly 100."],
   CTL_RECIPIENT: ["Mindestens eine Person darf diesen Bericht nicht sehen. Bitte Empfänger oder Rechte prüfen.", "At least one person may not see this report. Please check recipients or permissions."],
   CTL_SCHEDULE_SHARED: ["Der Bericht geht regelmäßig an andere Personen und muss deshalb geteilt bleiben.", "The report is sent to other people on a schedule and therefore has to stay shared."],
   PROJECT_BILLED: ["Dafür ist bereits eine Rate übergeben. Bitte nehmen Sie zuerst die Übergabe zurück.", "An instalment has already been handed over for this. Please withdraw it first."],
@@ -475,6 +484,8 @@ export function toAppError(error: unknown): AppError {
     // Trigger aus 0025_search_merge.sql
     case "NX221": return new AppError(409, "PARTNER_MERGED");
     case "NX211": return new AppError(409, "CTL_PLAN_FINAL");
+    case "NX212": return new AppError(409, "CTL_CENTER_CYCLE");
+    case "NX213": return new AppError(409, "CTL_ALLOC_FINAL");
     case "NX182": return new AppError(409, "PROJECT_STRUCTURE");
     case "NX183": return new AppError(409, "PROJECT_TIME");
     case "NX184": return new AppError(409, "PROJECT_CLOSED");

@@ -225,7 +225,7 @@ describe("Pläne", () => {
     expect((await get("cockpit?from=2024-03-01&to=2024-03-31")).plan).toBeNull();
     plan = await get(`plans/${id}`);
     await ok(books.call("POST", `${C}/plans/${id}/activate`, {}, { "if-match": plan.etag }), 204);
-    expect((await get("cockpit?from=2024-03-01&to=2024-03-31")).plan.figures).toEqual({ revenue: "1000.00", material: "200.50", external: "0.00", labour: "300.00", overhead: "80.00", gross_profit: "799.50", contribution: "499.50" });
+    expect((await get("cockpit?from=2024-03-01&to=2024-03-31")).plan.figures).toEqual({ revenue: "1000.00", material: "200.50", external: "0.00", labour: "300.00", overhead: "80.00", labour_internal: "0.00", gross_profit: "799.50", contribution: "499.50" });
     expect((await get("cockpit?from=2024-03-01&to=2024-03-30")).plan).toBeNull();
     plan = await get(`plans/${id}`);
     expect((await books.call("PUT", `${C}/plans/${id}`, body, { "if-match": plan.etag })).body.error.code).toBe("CTL_PLAN_FINAL");
