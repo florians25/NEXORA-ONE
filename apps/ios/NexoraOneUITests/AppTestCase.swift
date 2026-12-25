@@ -19,30 +19,45 @@ import XCTest
         // Ein früherer Ablauf kann die Anmeldung hinterlassen haben
         if !app.buttons["signIn"].waitForExistence(timeout: 20), app.navigationBars["Mein Tag"].exists { return }
         if showing { shoot("01-anmeldung") }
+        // Auf langsamen Rechnern öffnet sich das Anmeldefenster manchmal nicht oder die Seite bleibt stehen: dann ein zweiter Anlauf
+        if !enterCredentials(app, person, showing: showing) {
+            print("Anmeldung: zweiter Anlauf nötig")
+            let cancel = app.buttons["Abbrechen"].firstMatch
+            if cancel.exists && cancel.isHittable { cancel.tap(); pause(2) }
+            if !app.buttons["signIn"].waitForExistence(timeout: 10) || !app.buttons["signIn"].isHittable { app.terminate(); app.launch() }
+            XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))
+            XCTAssertTrue(enterCredentials(app, person, showing: showing), "Anmeldung kam auch im zweiten Anlauf nicht zustande")
+        }
+        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 30))
+    }
+    /// Füllt die Anmeldeseite des Servers aus; false, wenn sie nicht erscheint oder nicht weiterführt.
+    private func enterCredentials(_ app: XCUIApplication, _ person: String, showing: Bool) -> Bool {
         app.buttons["signIn"].tap()
         let web = app.webViews.firstMatch, mail = web.textFields.firstMatch, allow = web.buttons["Zugriff erlauben"]
-        // Solange die Seite noch aufbaut, beantwortet sie auf langsamen Rechnern keine Abfragen
-        XCTAssertTrue(web.waitForExistence(timeout: 60))
-        pause(8)
-        XCTAssertTrue(mail.waitForExistence(timeout: 60))
-        if showing { shoot("02-anmeldung-server") }
-        focus(mail)
-        mail.typeText("\(person)@nordlicht.example")
-        let password = web.secureTextFields.firstMatch, next = app.toolbars.buttons["Weiter"].firstMatch
-        if next.waitForExistence(timeout: 3) { next.tap() } // auf dem iPhone kann die Tastatur das Passwortfeld verdecken
-        if !hasFocus(password) { focus(password) }
-        password.typeText("Demo-Zugang-2026!\n")
+        guard web.waitForExistence(timeout: 60) else { return false }
+        pause(8) // Solange die Seite noch aufbaut, beantwortet sie auf langsamen Rechnern keine Abfragen
+        for _ in 0..<30 where !mail.exists && !allow.exists { pause(2) }
+        if !allow.exists {
+            guard mail.exists else { return false }
+            if showing { shoot("02-anmeldung-server") }
+            focus(mail)
+            mail.typeText("\(person)@nordlicht.example")
+            let password = web.secureTextFields.firstMatch, next = app.toolbars.buttons["Weiter"].firstMatch
+            if next.waitForExistence(timeout: 3) { next.tap() } // auf dem iPhone kann die Tastatur das Passwortfeld verdecken
+            if !hasFocus(password) { focus(password) }
+            password.typeText("Demo-Zugang-2026!\n")
+        }
         // Ab iOS 26 fragt das System manchmal vorher, ob es das Passwort sichern soll
         let later = app.alerts.buttons["Später"].firstMatch
         for _ in 0..<20 {
             if later.waitForExistence(timeout: 2) { later.tap(); pause(1); break }
             if allow.exists { break }
         }
-        XCTAssertTrue(allow.waitForExistence(timeout: 60))
+        guard allow.waitForExistence(timeout: 60) else { return false }
         if later.exists { later.tap(); pause(1) }
         if showing { shoot("03-app-verbinden") }
         allow.tap()
-        XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 30))
+        return true
     }
 
     func signOut() throws {
@@ -84,13 +99,15 @@ import XCTest
         XCTAssertTrue(button.waitForNonExistence(timeout: 30), "Blatt blieb offen: \(label)")
         pause(1) // Solange das Blatt noch wegfährt, verschluckt iOS das Öffnen des nächsten
     }
-    /// Schließt ein Scan-Blatt. Ein verschluckter Tipper wird einmal wiederholt.
+    /// Schließt ein Scan-Blatt. Verschluckte Tipper werden wiederholt.
     func finishScan(in app: XCUIApplication) {
         let button = app.navigationBars.buttons["Fertig"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10))
-        button.tap()
-        if !button.waitForNonExistence(timeout: 5) { print("Fertig: zweiter Tipper nötig"); button.tap() }
-        XCTAssertTrue(button.waitForNonExistence(timeout: 10), "Scan-Blatt blieb offen")
+        for _ in 0..<4 {
+            if button.exists && button.isHittable { button.tap() }
+            if button.waitForNonExistence(timeout: 6) { break }
+        }
+        XCTAssertFalse(button.exists, "Scan-Blatt blieb offen")
         pause(1)
     }
     /// Beantwortet eine Rückfrage, die nach einem Knopf erscheint
