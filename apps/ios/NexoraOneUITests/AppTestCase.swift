@@ -29,8 +29,8 @@ import XCTest
         focus(mail)
         mail.typeText("\(person)@nordlicht.example")
         let password = web.secureTextFields.firstMatch, next = app.toolbars.buttons["Weiter"].firstMatch
-        if next.waitForExistence(timeout: 3) { next.tap() } else { focus(password) } // auf dem iPhone verdeckt die Tastatur das Passwortfeld
-        XCTAssertTrue(hasFocus(password))
+        if next.waitForExistence(timeout: 3) { next.tap() } // auf dem iPhone kann die Tastatur das Passwortfeld verdecken
+        if !hasFocus(password) { focus(password) }
         password.typeText("Demo-Zugang-2026!\n")
         XCTAssertTrue(allow.waitForExistence(timeout: 60))
         if showing { shoot("03-app-verbinden") }

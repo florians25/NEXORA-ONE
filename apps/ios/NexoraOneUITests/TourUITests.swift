@@ -26,9 +26,5 @@ import XCTest
         XCUIDevice.shared.press(.home)
         pause(2)
         shoot("66-startbildschirm")
-        // Neue Apps liegen auf der letzten Seite
-        XCUIApplication(bundleIdentifier: "com.apple.springboard").swipeLeft()
-        pause(2)
-        shoot("67-symbol")
     }
 }
