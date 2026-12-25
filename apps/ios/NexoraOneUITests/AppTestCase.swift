@@ -154,13 +154,16 @@ import XCTest
             step < 8 ? app.swipeUp(velocity: .slow) : app.swipeDown(velocity: .slow)
             pause(0.6) // Ein Tipper in die auslaufende Bewegung hält sie nur an
         }
+        // Die Reiterleiste klappt beim Blättern ein und wieder aus: erst danach steht fest, was unter ihr liegt
+        pause(0.4)
+        if element.exists, isBehindTabs(element, in: app) { app.swipeUp(velocity: .slow); pause(0.6) }
         XCTAssertTrue(element.exists && element.isHittable, "Nicht erreichbar: \(element)")
     }
 
     /// Unter der durchscheinenden Reiterleiste gilt ein Element als antippbar, der Tipper trifft aber den Reiter.
     private func isBehindTabs(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
         let bar = app.tabBars.firstMatch
-        return bar.exists && bar.isHittable && element.frame.midY > bar.frame.minY - 8 && element.frame.midY < bar.frame.maxY
+        return bar.exists && (bar.isHittable || bar.buttons.allElementsBoundByIndex.contains { $0.isHittable }) && element.frame.midY > bar.frame.minY - 8 && element.frame.midY < bar.frame.maxY
     }
 
     func write(_ text: String, into label: String, in app: XCUIApplication) {

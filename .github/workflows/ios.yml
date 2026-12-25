@@ -55,7 +55,9 @@ jobs:
       - name: App bauen
         run: |
           set -o pipefail
-          xcodebuild build-for-testing -quiet -project apps/ios/NexoraOne.xcodeproj -scheme NexoraOne -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGN_IDENTITY=- 2>&1 | tail -150
+          build() { xcodebuild build-for-testing -quiet -project apps/ios/NexoraOne.xcodeproj -scheme NexoraOne -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/build" CODE_SIGN_IDENTITY=- 2>&1 | tail -150; }
+          # Der frische Mac findet den Simulator manchmal noch nicht oder bricht beim Signieren ohne Fehler ab; ein echter Fehler bleibt beim zweiten Mal
+          build || { sleep 20; xcrun simctl bootstatus "$DEVICE" -b; build; }
       - name: Auf den Server warten
         run: |
           for _ in $(seq 300); do curl -sf localhost:3000/readyz && exit 0; sleep 2; done
