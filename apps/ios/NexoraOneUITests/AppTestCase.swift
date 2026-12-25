@@ -167,14 +167,22 @@ import XCTest
     /// Blättert, bis das Element antippbar ist: erst nach unten, dann nach oben.
     func reach(_ element: XCUIElement, in app: XCUIApplication) {
         _ = element.waitForExistence(timeout: 5)
-        for step in 0..<16 where !(element.exists && element.isHittable && !isBehindTabs(element, in: app)) {
+        for step in 0..<16 where !(element.exists && element.isHittable && !isBehindTabs(element, in: app) && !isBehindFloatingAction(element, in: app)) {
             step < 8 ? app.swipeUp(velocity: .slow) : app.swipeDown(velocity: .slow)
             pause(0.6) // Ein Tipper in die auslaufende Bewegung hält sie nur an
         }
         // Die Reiterleiste klappt beim Blättern ein und wieder aus: erst danach steht fest, was unter ihr liegt
         pause(0.4)
         if element.exists, isBehindTabs(element, in: app) { app.swipeUp(velocity: .slow); pause(0.6) }
-        XCTAssertTrue(element.exists && element.isHittable, "Nicht erreichbar: \(element)")
+        let isFree = element.exists && element.isHittable && !isBehindFloatingAction(element, in: app)
+        // Asynchrone Tests laufen nach einem Fehlschlag weiter; das Bild vom Ende zeigt dann schon etwas anderes
+        if !isFree { shoot("98-nicht-erreichbar") }
+        XCTAssertTrue(isFree, "Nicht erreichbar: \(element)")
+    }
+    /// Gleiches gilt für den schwebenden Scan-Knopf: Der Tipper würde das Scan-Blatt öffnen statt die Zeile darunter.
+    private func isBehindFloatingAction(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        let action = app.buttons["floatingAction"].firstMatch
+        return action.exists && action.isHittable && element.identifier != "floatingAction" && action.frame.insetBy(dx: 0, dy: -8).contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
     }
 
     /// Unter der durchscheinenden Reiterleiste gilt ein Element als antippbar, der Tipper trifft aber den Reiter.

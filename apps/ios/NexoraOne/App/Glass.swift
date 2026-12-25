@@ -34,6 +34,7 @@ extension View {
             if isShown {
                 Button(action: action) { Label(title, systemImage: systemImage).labelStyle(.compact).frame(maxWidth: .infinity) }
                     .modifier(FloatingButton())
+                    .accessibilityIdentifier("floatingAction")
             }
         }
     }
