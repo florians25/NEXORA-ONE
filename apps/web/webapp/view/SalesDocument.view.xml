@@ -49,10 +49,11 @@
 			</VBox>
 		</uxap:headerContent>
 		<uxap:sections>
-			<uxap:ObjectPageSection id="itemSection" titleUppercase="false" title="{i18n>sal.items}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+			<uxap:ObjectPageSection id="itemSection" titleUppercase="false" showTitle="false" title="{i18n>sal.items}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<VBox renderType="Bare" class="nxStack">
 					<MessageStrip type="Information" showIcon="true" text="{i18n>sal.restored}" visible="{= !!${l>/restored} }"/>
 					<MessageStrip type="Success" showIcon="true" visible="{= !!${o>/decision} }" text="{path: 'o>/decision', formatter: '.decisionText'}"/>
+					<Title id="linesTitle" text="{i18n>sal.items} ({= ${l>/rows/length} || 0 })" level="H2" titleStyle="H4"/>
 					<FlexBox renderType="Bare" visible="{= !!${l>/editable} }" class="salEditBar">
 						<Input id="product" width="22rem" placeholder="{i18n>sal.addProduct}" ariaLabelledBy="productLabel" value="{l>/term}" showSuggestion="true" startSuggestion="0" filterSuggests="false" suggest=".onLineSuggest" suggestionItemSelected=".onLineProduct" suggestionItems="{path: 'l>/products', templateShareable: false}">
 							<suggestionItems><core:ListItem key="{l>ID}" text="{l>Name}" additionalText="{l>Number}"/></suggestionItems>
@@ -62,40 +63,39 @@
 						<Button class="salEnd" text="{i18n>sal.reprice}" icon="sap-icon://refresh" type="Transparent" press=".onLineReprice" enabled="{= ${l>/rows/length} > 0 }"/>
 					</FlexBox>
 					<Table id="lines" class="nxForm salLines" noDataText="{i18n>sal.noItems}" ariaLabelledBy="linesTitle" items="{path: 'l>/rows', templateShareable: false}">
-						<headerToolbar><Toolbar><Title id="linesTitle" text="{i18n>sal.items} ({= ${l>/rows/length} || 0 })" level="H3"/></Toolbar></headerToolbar>
 						<dragDropConfig><dnd:DragInfo sourceAggregation="items" enabled="{= !!${l>/editable} }" groupName="line"/><dnd:DropInfo targetAggregation="items" dropPosition="Between" groupName="line" enabled="{= !!${l>/editable} }" drop=".onLineDrop"/></dragDropConfig>
 						<columns>
+							<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column>
 							<Column><Text text="{i18n>sal.item}"/></Column>
-							<Column width="6.5rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>sal.quantity}"/></Column>
-							<Column width="5.5rem" minScreenWidth="Desktop" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>sal.unit}"/></Column>
-							<Column width="8rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>sal.unitPrice}"/></Column>
-							<Column width="5.5rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>sal.discount}"/></Column>
-							<Column width="8rem" hAlign="End" minScreenWidth="Tablet" demandPopin="true" popinDisplay="Inline"><Text text="{i18n>sal.net}"/></Column>
-							<Column width="6.5rem" hAlign="End" visible="{= !!${l>/editable} }"><core:InvisibleText text="{i18n>action}"/></Column>
+							<Column width="5.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.quantity}"/></Column>
+							<Column width="5rem" minScreenWidth="Desktop"><Text text="{i18n>sal.unit}"/></Column>
+							<Column width="7rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.unitPrice}"/></Column>
+							<Column width="5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.discount}"/></Column>
+							<Column width="7rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column>
+							<Column width="3rem" hAlign="End" visible="{= !!${l>/editable} }"><core:InvisibleText text="{i18n>action}"/></Column>
 						</columns>
-						<items><ColumnListItem vAlign="Middle">
+						<items><ColumnListItem vAlign="Middle" type="Navigation" press=".onLineDetail" highlight="{= ${l>problem} ? 'Error' : 'None' }">
+							<Text class="salNo" text="{l>no}"/>
 							<VBox renderType="Bare" class="salLine">
-								<Text class="nxMuted" text="{l>bundleName}" visible="{= !!${l>bundleName} }"/>
-								<Text class="salStrong" text="{l>name}"/>
-								<ObjectStatus state="Error" text="{= ${l>errors/name} || ${l>errors/description} || '' }" visible="{= !!${l>errors/name} || !!${l>errors/description} }"/>
-								<Text text="{l>description}" maxLines="3" renderWhitespace="true" visible="{= !!${l>description} }"/>
-								<HBox renderType="Bare" class="nxActions" wrap="Wrap" visible="{= ${l>kind} === 'item' }">
-									<Text class="nxMuted" text="{l>productNumber}" visible="{= !!${l>productNumber} }"/>
-									<Text class="nxMuted" text="{path: 'l>priceSource', formatter: '.sf.priceSource'}" visible="{= !!${l>priceSource} }"/>
+								<HBox renderType="Bare" class="salLineTop">
+									<Text class="salStrong" text="{l>name}" wrapping="false"/>
 									<ObjectStatus text="{= ${l>selected} ? ${i18n>sal.optionalSelected} : ${i18n>sal.optional} }" state="{= ${l>selected} ? 'Success' : 'Information' }" visible="{= !!${l>optional} }"/>
+									<Text class="nxMuted" text="{l>info}" wrapping="false" visible="{= !!${l>info} }"/>
 								</HBox>
+								<Text class="nxMuted salLineSum" text="{l>summary}" visible="{= ${l>kind} === 'item' }"/>
+								<ObjectStatus state="Error" text="{l>problem}" visible="{= !!${l>problem} }"/>
 							</VBox>
 							<Input value="{l>qty}" textAlign="End" editable="{= !!${l>/editable} }" change=".onLineChange" ariaLabelledBy="labelQty" visible="{= ${l>kind} === 'item' }" valueState="{= ${l>errors/quantity} ? 'Error' : 'None' }" valueStateText="{l>errors/quantity}"/>
-							<Text text="{= ${l>kind} === 'item' ? ${l>unit} : '' }"/>
+							<Text text="{= ${l>kind} === 'item' ? ${l>unit} : '' }" wrapping="false"/>
 							<Input value="{l>price}" textAlign="End" editable="{= !!${l>/editable} }" change=".onLinePrice" ariaLabelledBy="labelPrice" visible="{= ${l>kind} === 'item' }" valueState="{= ${l>errors/unitPrice} ? 'Error' : 'None' }" valueStateText="{l>errors/unitPrice}"/>
 							<Input value="{l>discount}" textAlign="End" editable="{= !!${l>/editable} }" change=".onLineChange" ariaLabelledBy="labelDiscount" visible="{= ${l>kind} === 'item' }" valueState="{= ${l>errors/discountPercent} ? 'Error' : 'None' }" valueStateText="{l>errors/discountPercent}"/>
-							<Text text="{path: 'l>net', formatter: '.sf.money'}" visible="{= ${l>kind} === 'item' }" class="salStrong"/>
-							<HBox renderType="Bare" class="salRowActions" justifyContent="End"><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>sal.editLine}: {l>name}" press=".onLineDetail"/><Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>sal.moreActions}: {l>name}" ariaHasPopup="Menu" press=".onLineMenu"/></HBox>
+							<Text text="{path: 'l>net', formatter: '.sf.money'}" visible="{= ${l>kind} === 'item' }" wrapping="false" class="salStrong"/>
+							<Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>sal.moreActions}: {l>name}" ariaHasPopup="Menu" press=".onLineMenu"/>
 						</ColumnListItem></items>
 					</Table>
 					<core:InvisibleText id="labelQty" text="{i18n>sal.quantity}"/><core:InvisibleText id="labelPrice" text="{i18n>sal.unitPrice}"/><core:InvisibleText id="labelDiscount" text="{i18n>sal.discount}"/>
 					<FlexBox renderType="Bare" class="salSummary">
-						<VBox renderType="Bare" class="nxCard salTotals" visible="{= !!${o>/internal} }">
+						<VBox renderType="Bare" class="salTotals" visible="{= !!${o>/internal} }">
 							<Title text="{i18n>sal.calculation}" level="H3" titleStyle="H6"/>
 							<HBox renderType="Bare" class="salTotal"><Text text="{i18n>sal.cost}"/><Text text="{path: 'l>/totals/cost', formatter: '.sf.money'}"/></HBox>
 							<HBox renderType="Bare" class="salTotal"><Text text="{i18n>sal.margin}"/><ObjectStatus text="{path: 'l>/totals/margin', formatter: '.sf.money'}" state="{path: 'l>/totals/margin', formatter: '.sf.marginState'}"/></HBox>
@@ -103,7 +103,7 @@
 							<Text class="nxMuted" text="{i18n>sal.withoutCost}: {l>/totals/withoutCost}" visible="{= ${l>/totals/withoutCost} > 0 }"/>
 							<Text class="nxMuted" text="{i18n>sal.internalOnly}"/>
 						</VBox>
-						<VBox renderType="Bare" class="nxCard salTotals">
+						<VBox renderType="Bare" class="salTotals">
 							<Title text="{i18n>sal.sum}" level="H3" titleStyle="H6"/>
 							<HBox renderType="Bare" class="salTotal"><Text text="{i18n>sal.subtotal}"/><Text text="{path: 'l>/totals/subtotal', formatter: '.sf.money'}"/></HBox>
 							<HBox renderType="Bare" class="salTotal" visible="{= ${l>/totals/discount} !== '0.00' }"><Text text="{i18n>sal.documentDiscount} ({path: 'o>/discountPercent', formatter: '.sf.percent'})"/><Text text="−{path: 'l>/totals/discount', formatter: '.sf.money'}"/></HBox>

@@ -1,5 +1,9 @@
+import type Button from "sap/m/Button";
+import type { Button$PressEvent } from "sap/m/Button";
 import type Dialog from "sap/m/Dialog";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
+import Menu from "sap/m/Menu";
+import MenuItem from "sap/m/MenuItem";
 import type SelectDialog from "sap/m/SelectDialog";
 import type { SelectDialog$ConfirmEvent } from "sap/m/SelectDialog";
 import type Event from "sap/ui/base/Event";
@@ -58,6 +62,7 @@ export default class FinInvoice extends FinanceBase {
 			...inv, state: "ready", heading: inv.number ? `${kind} ${inv.number}` : `${kind} (${t("fin.status.draft")})`, draft, mayIssue: draft && this.may("invoice.issue"), late: !!inv.openItem && inv.openItem.dueOn < this.today(),
 			mayPay: !!open && open !== "0.00" && this.may("finance.write"), mayCorrect: inv.status === "issued" && !inv.correctsId && this.may("invoice.issue"),
 			formatText: t(`fin.format.${inv.format}`), methodText: t(`fin.method.${inv.paymentMethod}`), discountText: inv.discountDays ? t("fin.cashDiscountText", [this.ff.percent(inv.termsDiscountPercent), String(inv.discountDays)]) : "–", noteRows: inv.notes.map((text) => ({ text })),
+			items: inv.items.map((x) => ({ ...x, info: [x.kind !== "deduction" && this.ff.period(x.serviceFrom, x.serviceTo), x.description.split("\n")[0]].filter(Boolean).join(" · ") })),
 			chain: [
 				...inv.related.map((r) => ({ title: `${t(`fin.kind.${r.kind}`)} ${r.number ?? ""}`, text: `${t(`fin.status.${r.status}`)}, ${this.ff.day(r.date)}`, info: this.ff.money(r.gross), open: true, route: "finInvoice", id: r.id }))
 			],
@@ -140,9 +145,27 @@ export default class FinInvoice extends FinanceBase {
 		});
 	}
 	onAddItem() { this.itemDialog(); }
-	onEditItem(event: Event) { this.itemDialog(this.item(event as never)); }
-	onRemoveItem(event: Event) { const item = this.item(event as never); void this.act(() => this.change("DELETE", `/items/${item.id}`)); }
-	onMoveUp(event: Event) { const item = this.item(event as never); void this.act(() => this.change("PATCH", `/items/${item.id}`, { position: item.position - 1 })); }
+	private editable(item: Item) { return (this.json("v").getProperty("/draft") as boolean) && item.kind !== "deduction"; }
+	/** Im Entwurf lässt sich die Position bearbeiten, sonst zeigt sie ihre steuerliche Einordnung. */
+	onItemDetail(event: ListItemBase$PressEvent) {
+		const item = this.item(event);
+		if (this.editable(item)) this.itemDialog(item); else this.showTax(item);
+	}
+	onItemMenu(event: Button$PressEvent) {
+		const source: Button = event.getSource(), item = this.item(event), draft = this.json("v").getProperty("/draft") as boolean, free = this.editable(item), last = this.inv().items.filter((x) => x.kind !== "deduction").length;
+		const entry = (key: string, icon: string, press: () => void, enabled = true) => new MenuItem({ text: this.text(key), icon: `sap-icon://${icon}`, enabled, press });
+		const move = (by: number) => void this.act(() => this.change("PATCH", `/items/${item.id}`, { position: item.position + by }));
+		const menu = new Menu({
+			items: [
+				...(free ? [entry("edit", "edit", () => this.itemDialog(item))] : []), entry("fin.taxDetails", "sys-help-2", () => this.showTax(item)),
+				...(free ? [entry("fin.moveUp", "navigation-up-arrow", () => move(-1), item.position > 1), entry("sal.moveDown", "navigation-down-arrow", () => move(1), item.position < last)] : []),
+				...(draft ? [entry("fin.removeItem", "delete", () => void this.act(() => this.change("DELETE", `/items/${item.id}`)))] : [])
+			],
+			closed: () => setTimeout(() => menu.destroy())
+		});
+		source.addDependent(menu);
+		menu.openBy(source);
+	}
 
 	private async pick(title: string, empty: string, rows: PickRow[], done: (ids: string[]) => Promise<unknown>) {
 		this.picked = done;
@@ -174,8 +197,8 @@ export default class FinInvoice extends FinanceBase {
 	}
 
 	// ── Steuer ──
-	onTax(event: Event) {
-		const item = this.item(event as never), inv = this.inv();
+	private showTax(item: Item) {
+		const inv = this.inv();
 		this.json("t").setData({ ...item, supplyText: `${this.text(`fin.supply.${item.supply}`)}, ${this.text(`fin.class.${item.taxClass}`)}`, mayDecide: inv.status === "draft" && !inv.correctsId && item.kind !== "deduction" && this.may("invoice.issue") });
 		void this.openDialog("FinTax");
 	}

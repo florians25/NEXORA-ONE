@@ -257,7 +257,8 @@ test("Zahllauf vorbereiten, SEPA-Datei erzeugen und abbrechen", async ({ page })
 test("Finanzangaben des Partners pflegen und Steuerfall dokumentiert entscheiden", async ({ page }) => {
   await login(page, "buchhaltung@nordlicht.example");
   await createInvoice(page, unique("Steuerfall"));
-  await press(page, /^Steuer der Position/);
+  await page.getByRole("button", { name: /Aktion/, description: /^Weitere Aktionen: / }).filter({ visible: true }).first().click();
+  await page.getByRole("menuitem", { name: "Steuer der Position" }).click();
   const tax = dialog(page, /^Steuer der Position/);
   await expect(tax.getByText(/§ 12/)).toBeVisible();
   await accessible(page);
@@ -266,7 +267,8 @@ test("Finanzangaben des Partners pflegen und Steuerfall dokumentiert entscheiden
   await fill(decide, "Begründung und Grundlage", "Erfundener Testfall");
   await press(decide, "Sichern");
   await expect(decide).toBeHidden();
-  await press(page, /^Steuer der Position/);
+  await page.getByRole("button", { name: /Aktion/, description: /^Weitere Aktionen: / }).filter({ visible: true }).first().click();
+  await page.getByRole("menuitem", { name: "Steuer der Position" }).click();
   await expect(tax.getByText("Von Hand entschieden")).toBeVisible();
   await press(tax, "Entscheidung zurücknehmen");
   await expect(tax).toBeHidden();

@@ -11,18 +11,21 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import { parseDecimal, showDecimal } from "../model/salesFormatter";
 import { ApiError, request } from "../service/Api";
 import { O, R, type List } from "./OrderBase";
-import { openRecord, type Option } from "./RecordDialog";
-import { UNITS } from "./SalesBase";
+import { openRecord } from "./RecordDialog";
 import type SalesDocument from "./SalesDocument.controller";
+import SalesLineDialog from "./SalesLineDialog";
 
 export interface Line {
 	id?: string; kind: "item" | "text"; productId: string | null; productNumber: string | null; stocked: boolean; name: string; description: string; quantity: string; unit: string; unitCode: string; unitPrice: string; discountPercent: string; taxClass: string;
 	unitCost?: string | null; optional: boolean; selected?: boolean; priceSource?: string; bundleName: string; netAmount?: string;
 }
 /** Zeile im Editor: Zahlen in Schreibweise der Oberfläche, Fehler je Feld */
-interface EditLine extends Line { qty: string; price: string; discount: string; net: string; errors: Record<string, string> }
+export interface EditLine extends Line {
+	qty: string; price: string; discount: string; net: string; errors: Record<string, string>;
+	/** Anzeige der Zeile: laufende Nummer, Zusatz neben der Bezeichnung, Kurzfassung für das Telefon, Fehler ohne eigenes Feld */
+	no?: string; info?: string; summary?: string; problem?: string;
+}
 interface Draft { version: number; rows: EditLine[] }
-const TAXES = ["standard", "reduced", "exempt"];
 
 /**
  * Positionseditor eines Belegs. Alle Beträge rechnet der Server; ungesicherte Zeilen bleiben beim Wechsel zu anderen Seiten erhalten.
@@ -43,7 +46,21 @@ export default class SalesLines {
 		host.getView()!.setModel(this.model, "l");
 		window.addEventListener("beforeunload", (event) => { if (this.drafts.size) event.preventDefault(); });
 	}
-	private rows() { return this.model.getProperty("/rows") as EditLine[]; }
+	rows() { return this.model.getProperty("/rows") as EditLine[]; }
+	/** Eine Zeile zeigt alles Wichtige; der Rest steht in den Details. */
+	private describe(rows: EditLine[]) {
+		let no = 0;
+		for (const x of rows) {
+			const item = x.kind === "item";
+			x.no = item ? String(++no) : "";
+			x.info = [x.bundleName, x.productNumber, x.priceSource && this.host.sf.priceSource.call(this.host, x.priceSource), x.description.split("\n")[0]].filter(Boolean).join(" · ");
+			x.summary = item ? `${x.qty} ${x.unit} × ${x.price} €${x.discount ? ` − ${x.discount} %` : ""}` : "";
+			// Auf dem Telefon fehlen die Eingabespalten, dort nennt die Zeile auch deren Fehler
+			x.problem = [x.errors.name, x.errors.description, x.errors.unitCost, x.errors.taxClass, ...(window.innerWidth < 600 ? [x.errors.quantity, x.errors.unitPrice, x.errors.discountPercent] : [])].filter(Boolean).join(" ");
+		}
+		return rows;
+	}
+	private refresh() { this.describe(this.rows()); this.model.refresh(); }
 	private edit = (x: Line): EditLine => ({
 		...x, unitCost: x.unitCost ?? null, qty: x.kind === "text" ? "" : showDecimal(x.quantity), price: x.kind === "text" ? "" : showDecimal(x.unitPrice, 2), discount: /[1-9]/.test(x.discountPercent) ? showDecimal(x.discountPercent) : "", net: x.netAmount ?? "0", errors: {}
 	});
@@ -56,14 +73,14 @@ export default class SalesLines {
 		const draft = this.drafts.get(doc.id);
 		const keep = editable && draft?.version === doc.version;
 		if (draft && !keep) { this.drafts.delete(doc.id); if (editable) MessageToast.show(this.host.text("sal.draftOutdated"), { duration: 6000 }); }
-		const rows = keep ? draft.rows : doc.items.map(this.edit);
+		const rows = this.describe(keep ? draft.rows : doc.items.map(this.edit));
 		this.model.setData({ ...(this.model.getData() as object), rows, totals: doc.totals, editable, dirty: keep, restored: keep, products: [], term: "" });
 		if (keep) this.calculate();
 	}
 	isDirty() { return this.model.getProperty("/dirty") as boolean; }
 
 	// ── Berechnen und sichern ──
-	private body(x: EditLine) {
+	body(x: EditLine) {
 		return {
 			...(x.id ? { id: x.id } : {}), kind: x.kind, name: x.name, description: x.description,
 			...(x.kind === "text" ? {} : {
@@ -83,7 +100,7 @@ export default class SalesLines {
 				if (value === null || value.startsWith("-") || (value.split(".")[1]?.length ?? 0) > 6) { x.errors[field] = this.host.text("sal.invalidNumber"); ok = false; }
 			}
 		}
-		this.model.refresh();
+		this.refresh();
 		return ok;
 	}
 	/** Ordnet Meldungen wie items/2/quantity der Zeile zu. */
@@ -97,10 +114,10 @@ export default class SalesLines {
 			row.errors[field === "productId" ? "name" : field] = d.message;
 			found++;
 		}
-		this.model.refresh();
+		this.refresh();
 		return found === error.details.length;
 	}
-	private touched() {
+	touched() {
 		this.model.setProperty("/dirty", true);
 		this.drafts.set(this.id, { version: this.version, rows: this.rows() });
 		this.calculate();
@@ -116,7 +133,7 @@ export default class SalesLines {
 				if (turn !== this.turn) return;
 				this.rows().forEach((x, i) => { x.net = nets[i]; });
 				this.model.setProperty("/totals", totals);
-				this.model.refresh();
+				this.refresh();
 			} catch (e) { if (turn === this.turn && !this.mark(e)) this.host.showError(e); }
 		}, 250);
 	}
@@ -156,7 +173,7 @@ export default class SalesLines {
 
 	// ── Zeilen ──
 	private row(event: { getSource(): unknown }) { return (event.getSource() as Control).getBindingContext("l")!.getObject() as EditLine; }
-	private setRows(rows: EditLine[]) { this.model.setProperty("/rows", rows); this.touched(); }
+	setRows(rows: EditLine[]) { this.model.setProperty("/rows", rows); this.touched(); }
 	private move(from: number, to: number) {
 		const rows = [...this.rows()];
 		if (to < 0 || to >= rows.length || from === to) return;
@@ -185,40 +202,16 @@ export default class SalesLines {
 		source.addDependent(menu);
 		menu.openBy(source);
 	};
-	private blank(kind: "item" | "text"): Line {
+	blank(kind: "item" | "text"): Line {
 		return {
 			kind, productId: null, productNumber: null, stocked: false, name: "", description: "", quantity: "1", unit: "Stück", unitCode: "C62", unitPrice: "0", discountPercent: "0", taxClass: "standard", unitCost: null, optional: false, priceSource: "", bundleName: ""
 		};
 	}
-	onAddFree = () => this.detail(this.edit(this.blank("item")), true);
-	onAddText = () => this.detail(this.edit(this.blank("text")), true);
-	onDetail = (event: Button$PressEvent) => this.detail(this.row(event), false);
-	private detail(row: EditLine, isNew: boolean) {
-		const { host } = this, item = row.kind === "item", internal = host.internal();
-		void openRecord(host, {
-			title: host.text(isNew ? (item ? "sal.addFree" : "sal.addText") : "sal.editLine"), saveText: host.text("sal.apply"),
-			data: { name: row.name, description: row.description, qty: row.qty, unitCode: row.unitCode, price: row.price, discount: row.discount, taxClass: row.taxClass, cost: showDecimal(row.unitCost, 2), optional: row.optional },
-			fields: [
-				{ name: "name", label: item ? "sal.item" : "sal.textTitle", required: true }, { name: "description", label: "description", type: "area", maxLength: 5000 },
-				...(item ? [
-					{ name: "qty", label: "sal.quantity", type: "number" as const, required: true }, { name: "unitCode", label: "sal.unit", type: "select" as const, options: UNITS.map(([key, text]) => ({ key, text })) },
-					{ name: "price", label: "sal.unitPrice", type: "number" as const, required: true }, { name: "discount", label: "sal.discount", type: "number" as const }, { name: "taxClass", label: "sal.taxClass", type: "select" as const, options: this.taxes() },
-					...(internal ? [{ name: "cost", label: "sal.unitCost", type: "number" as const, hint: "sal.unitCostHint" }] : []), ...(host.isQuote() ? [{ name: "optional", label: "sal.optional", type: "check" as const, hint: "sal.optionalHint" }] : [])
-				] : [])
-			],
-			save: (v) => {
-				host.require(v, item ? ["name", "qty"] : ["name"], item ? ["qty", "price", "discount", "cost"] : []);
-				if (item && row.price !== v.price && internal) row.priceSource = "manual";
-				Object.assign(row, { name: v.name, description: v.description });
-				if (item) Object.assign(row, {
-					qty: v.qty, price: v.price, discount: v.discount, taxClass: v.taxClass, optional: v.optional, unitCode: v.unitCode, unit: UNITS.find(([key]) => key === v.unitCode)?.[1] ?? row.unit, ...(internal ? { unitCost: parseDecimal(v.cost) || null } : {})
-				});
-				if (isNew) this.setRows([...this.rows(), row]); else this.touched();
-				return Promise.resolve();
-			}
-		});
-	}
-	private taxes(): Option[] { return TAXES.map((key) => ({ key, text: this.host.text(`sal.tax.${key}`) })); }
+	private readonly dialog = new SalesLineDialog(this);
+	fresh(kind: "item" | "text") { return this.edit(this.blank(kind)); }
+	onAddFree = () => this.dialog.open(this.host, this.fresh("item"), true);
+	onAddText = () => this.dialog.open(this.host, this.fresh("text"), true);
+	onDetail = (event: { getSource(): unknown }) => this.dialog.open(this.host, this.row(event), false);
 
 	// ── Artikel ──
 	onSuggest = (event: Input$SuggestEvent) => {

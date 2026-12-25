@@ -1,0 +1,44 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+	<Dialog id="dialog" title="{p>/title}" contentWidth="52rem" class="nxForm" initialFocus="name" escapeHandler=".onEscape" afterClose=".onClosed">
+		<subHeader><Toolbar visible="{= !${p>/isNew} }">
+			<Button icon="sap-icon://navigation-left-arrow" type="Transparent" tooltip="{i18n>sal.previousLine}" enabled="{= ${p>/at} > 0 }" press=".onPrevious"/>
+			<Text text="{p>/place}"/>
+			<Button icon="sap-icon://navigation-right-arrow" type="Transparent" tooltip="{i18n>sal.nextLine}" enabled="{= ${p>/at} &lt; ${p>/last} }" press=".onNext"/>
+		</Toolbar></subHeader>
+		<form:SimpleForm id="form" editable="true" layout="ResponsiveGridLayout" labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2">
+			<core:Title text="{i18n>sal.group.service}"/>
+			<Label text="{= ${p>/item} ? ${i18n>sal.item} : ${i18n>sal.textTitle} }" required="{p>/editable}" labelFor="name"/>
+			<Input id="name" value="{p>/name}" maxLength="200" editable="{p>/editable}" valueState="{= ${p>/errors/name} ? 'Error' : 'None' }" valueStateText="{p>/errors/name}"/>
+			<Label text="{i18n>description}" labelFor="description"/>
+			<TextArea id="description" value="{p>/description}" rows="6" width="100%" maxLength="5000" editable="{p>/editable}" valueState="{= ${p>/errors/description} ? 'Error' : 'None' }" valueStateText="{p>/errors/description}"/>
+			<core:Title text="{i18n>sal.group.price}" visible="{p>/item}"/>
+			<Label text="{i18n>sal.quantity}" required="{p>/editable}" labelFor="qty" visible="{p>/item}"/>
+			<Input id="qty" value="{p>/qty}" textAlign="End" editable="{p>/editable}" visible="{p>/item}" change=".onChange" valueState="{= ${p>/errors/quantity} ? 'Error' : 'None' }" valueStateText="{p>/errors/quantity}"/>
+			<Label text="{i18n>sal.unit}" labelFor="unit" visible="{p>/item}"/>
+			<Select id="unit" selectedKey="{p>/unitCode}" editable="{p>/editable}" visible="{p>/item}" width="100%" forceSelection="false" items="{path: 'p>/units', templateShareable: false}"><core:Item key="{p>key}" text="{p>text}"/></Select>
+			<Label text="{i18n>sal.unitPrice}" required="{p>/editable}" labelFor="price" visible="{p>/item}"/>
+			<Input id="price" value="{p>/price}" textAlign="End" editable="{p>/editable}" visible="{p>/item}" change=".onPrice" valueState="{= ${p>/errors/unitPrice} ? 'Error' : 'None' }" valueStateText="{p>/errors/unitPrice}"/>
+			<Label text="{i18n>sal.discount}" labelFor="discount" visible="{p>/item}"/>
+			<Input id="discount" value="{p>/discount}" textAlign="End" editable="{p>/editable}" visible="{p>/item}" change=".onChange" valueState="{= ${p>/errors/discountPercent} ? 'Error' : 'None' }" valueStateText="{p>/errors/discountPercent}"/>
+			<Label text="{i18n>sal.lineNet}" visible="{p>/item}"/>
+			<Text class="salStrong" text="{path: 'p>/net', formatter: '.money'}" visible="{p>/item}"/>
+			<core:Title text="{i18n>sal.group.more}" visible="{p>/item}"/>
+			<Label text="{i18n>sal.taxClass}" labelFor="tax" visible="{p>/item}"/>
+			<Select id="tax" selectedKey="{p>/taxClass}" editable="{p>/editable}" visible="{p>/item}" width="100%" items="{path: 'p>/taxes', templateShareable: false}"><core:Item key="{p>key}" text="{p>text}"/></Select>
+			<Label text="{i18n>sal.optional}" visible="{= ${p>/item} &amp;&amp; ${p>/quote} }"/>
+			<CheckBox id="optional" selected="{p>/optional}" editable="{p>/editable}" text="{i18n>sal.optionalHint}" wrapping="true" visible="{= ${p>/item} &amp;&amp; ${p>/quote} }"/>
+			<core:Title text="{i18n>sal.group.internal}" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"/>
+			<Label text="{i18n>sal.unitCost}" labelFor="cost" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"/>
+			<Input id="cost" value="{p>/cost}" textAlign="End" editable="{p>/editable}" change=".onChange" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }" valueState="{= ${p>/errors/unitCost} ? 'Error' : 'None' }" valueStateText="{p>/errors/unitCost}"/>
+			<Label text="{i18n>sal.margin}" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"/>
+			<Text text="{p>/marginText}" visible="{= ${p>/item} &amp;&amp; ${p>/internal} }"/>
+			<Label text="{i18n>sal.priceFrom}" visible="{= ${p>/item} &amp;&amp; !!${p>/priceFrom} }"/>
+			<Text text="{p>/priceFrom}" visible="{= ${p>/item} &amp;&amp; !!${p>/priceFrom} }"/>
+		</form:SimpleForm>
+		<buttons>
+			<Button text="{i18n>sal.apply}" type="Emphasized" press=".onApply" visible="{p>/editable}"/>
+			<Button text="{i18n>sal.applyMore}" press=".onApplyMore" visible="{= ${p>/editable} &amp;&amp; ${p>/isNew} }"/>
+			<Button text="{= ${p>/editable} ? ${i18n>cancel} : ${i18n>close} }" press=".onCancel"/>
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

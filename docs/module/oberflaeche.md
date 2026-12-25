@@ -8,6 +8,12 @@
 - **Kundenakte** mit Kennzahlen im Kopf und Geräteliste, **Gerät** mit Service-Map und gleichwertiger Liste.
 - **Listenbaustein** für Filterleiste, gespeicherte Ansichten, Spalten, Sortierung und Gruppierung; genutzt von Tickets, Geschäftspartnern und Geräten.
 
+## Gestaltung von Kennzahlen und Positionen
+
+- **Kennzahlen** (`nx:Kpi` in einem Behälter mit `nxKpis`) stehen flach nebeneinander, getrennt durch feine Linien: ohne Kasten, farbigen Rand oder Schatten. Den Zustand zeigt nur die Farbe des Werts. Führt eine Kennzahl weiter, hat ihre Beschriftung die Linkfarbe.
+- **Bereiche** (`nxCard`) haben eine feine Linie und kleine Ecken, keinen Schatten.
+- **Belegpositionen** (`salLines`) belegen eine Zeile. Die Zeile führt in die Details, seltene Aktionen stehen im Menü der Zeile. Auf dem Telefon steht die Kurzfassung unter der Bezeichnung. Genutzt in Angeboten, Kostenvoranschlägen, Kundenaufträgen und Rechnungen.
+
 ## Datenmodell (Migration 0008)
 
 | Tabelle | Inhalt |

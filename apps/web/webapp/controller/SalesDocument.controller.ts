@@ -86,7 +86,7 @@ export default class SalesDocument extends SalesObject {
 	onLineDrop(event: Parameters<SalesLines["onDrop"]>[0]) { void this.lines.onDrop(event); }
 	onLineChange() { void this.lines.onChange(); }
 	onLinePrice(event: Parameters<SalesLines["onPrice"]>[0]) { void this.lines.onPrice(event); }
-	onLineDetail(event: Parameters<SalesLines["onDetail"]>[0]) { void this.lines.onDetail(event); }
+	onLineDetail(event: ListItemBase$PressEvent) { void this.lines.onDetail(event); }
 	onLineMenu(event: Parameters<SalesLines["onMenu"]>[0]) { void this.lines.onMenu(event); }
 	onLineSave() { void this.lines.onSave(); }
 	onLineDiscard() { void this.lines.onDiscard(); }

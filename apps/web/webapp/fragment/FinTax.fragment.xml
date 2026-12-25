@@ -2,6 +2,8 @@
 	<Dialog id="taxDialog" title="{i18n>fin.taxDetails}" contentWidth="40rem">
 		<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsL="1" columnsM="1">
 			<Label text="{i18n>fin.service}"/><Text text="{t>/name}"/>
+			<Label text="{i18n>fin.description}" visible="{= !!${t>/description} }"/><Text text="{t>/description}" renderWhitespace="true" visible="{= !!${t>/description} }"/>
+			<Label text="{i18n>fin.servicePeriod}" visible="{= ${t>/kind} !== 'deduction' }"/><Text text="{parts: ['t>/serviceFrom', 't>/serviceTo'], formatter: '.ff.period'}" visible="{= ${t>/kind} !== 'deduction' }"/>
 			<Label text="{i18n>fin.taxTreatment}"/><ObjectStatus text="{= ${t>/treatment} ? ${path: 't>/treatment', formatter: '.ff.treatment'} : ${i18n>fin.taxOpenShort} }" state="{= ${t>/treatment} ? 'Success' : 'Error' }"/>
 			<Label text="{i18n>fin.whyOpen}" visible="{= !${t>/treatment} }"/><Text text="{path: 't>/taxReason', formatter: '.ff.review'}" visible="{= !${t>/treatment} }"/>
 			<Label text="{i18n>fin.taxRate}" visible="{= !!${t>/treatment} }"/><Text text="{path: 't>/rate', formatter: '.ff.percent'} ({i18n>fin.category} {t>/category})" visible="{= !!${t>/treatment} }"/>

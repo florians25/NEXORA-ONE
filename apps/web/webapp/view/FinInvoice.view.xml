@@ -43,26 +43,27 @@
 					<MessageStrip type="Warning" showIcon="true" visible="{= ${v>/status} === 'test' }" text="{i18n>fin.testHint}"/>
 					<MessageStrip type="Information" showIcon="true" visible="{= !!${v>/correctionReason} }" text="{i18n>fin.reason}: {v>/correctionReason}"/>
 					<core:Fragment fragmentName="nexora.web.fragment.FinIssues" type="XML"/>
-					<Table id="items" autoPopinMode="true" noDataText="{i18n>fin.noItems}" ariaLabelledBy="itemsTitle" items="{path: 'v>/items', templateShareable: false}">
+					<Table id="items" class="salLines" noDataText="{i18n>fin.noItems}" ariaLabelledBy="itemsTitle" items="{path: 'v>/items', templateShareable: false}">
 						<headerToolbar><OverflowToolbar><Title id="itemsTitle" text="{i18n>fin.items} ({v>/items/length})" level="H3"/><ToolbarSpacer/>
 							<Button id="addBillables" text="{i18n>fin.fromBillables}" press=".onAddBillables" visible="{= !!${v>/draft} &amp;&amp; !${v>/correctsId} }"/>
 							<Button id="addItem" text="{i18n>fin.addItem}" press=".onAddItem" visible="{= !!${v>/draft} &amp;&amp; !${v>/correctsId} }"/></OverflowToolbar></headerToolbar>
 						<columns>
-							<Column importance="High"><Text text="{i18n>fin.service}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>fin.quantity}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>fin.unitPrice}"/></Column>
-							<Column importance="High" width="12rem"><Text text="{i18n>fin.taxTreatment}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column importance="High" width="{= ${v>/draft} ? '11rem' : '5rem' }" hAlign="End"><core:InvisibleText text="{i18n>fin.actions}"/></Column>
+							<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column><Column><Text text="{i18n>fin.service}"/></Column><Column width="7rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>fin.quantity}"/></Column><Column width="7rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>fin.unitPrice}"/></Column>
+							<Column width="5rem" hAlign="End" minScreenWidth="Desktop"><Text text="{i18n>sal.discount}"/></Column><Column width="10rem" minScreenWidth="Tablet"><Text text="{i18n>fin.taxTreatment}"/></Column><Column width="7rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column width="3rem" hAlign="End"><core:InvisibleText text="{i18n>fin.actions}"/></Column>
 						</columns>
-						<items><ColumnListItem>
-							<VBox><Text text="{v>name}" class="nxFinStrong"/><Text text="{v>description}" class="nxMuted" visible="{= !!${v>description} }" renderWhitespace="true"/><Text class="nxMuted" text="{parts: ['v>serviceFrom', 'v>serviceTo'], formatter: '.ff.period'}" visible="{= ${v>kind} !== 'deduction' }"/></VBox>
+						<items><ColumnListItem vAlign="Middle" type="Navigation" press=".onItemDetail" highlight="{= ${v>treatment} ? 'None' : 'Error' }">
+							<Text class="salNo" text="{v>position}"/>
+							<VBox renderType="Bare" class="salLine">
+								<HBox renderType="Bare" class="salLineTop"><Text text="{v>name}" class="salStrong" wrapping="false"/><Text class="nxMuted" wrapping="false" text="{v>info}" visible="{= !!${v>info} }"/></HBox>
+								<Text class="nxMuted salLineSum" text="{path: 'v>quantity', formatter: '.ff.quantity'} {v>unit} × {path: 'v>unitPrice', formatter: '.ff.price'}"/>
+								<ObjectStatus class="salLineSum" state="Error" text="{i18n>fin.taxOpenShort}" visible="{= !${v>treatment} }"/>
+							</VBox>
 							<Text text="{path: 'v>quantity', formatter: '.ff.quantity'} {v>unit}" wrapping="false"/>
-							<VBox alignItems="End"><Text text="{path: 'v>unitPrice', formatter: '.ff.price'}" wrapping="false"/><Text class="nxMuted" visible="{= ${v>discountPercent} !== '0.00' }" text="− {path: 'v>discountPercent', formatter: '.ff.percent'}"/></VBox>
-							<VBox><ObjectStatus text="{= ${v>treatment} ? ${path: 'v>treatment', formatter: '.ff.treatment'} : ${i18n>fin.taxOpenShort} }" state="{= ${v>treatment} ? 'None' : 'Error' }"/><Text class="nxMuted" visible="{= !!${v>treatment} }" text="{path: 'v>rate', formatter: '.ff.percent'}{= ${v>taxManual} ? ' · ' + ${i18n>fin.taxManual} : '' }"/><Text class="nxMuted" visible="{= !${v>treatment} }" text="{path: 'v>taxReason', formatter: '.ff.review'}"/></VBox>
-							<Text text="{path: 'v>netAmount', formatter: '.ff.money'}" wrapping="false"/>
-							<HBox justifyContent="End" wrap="Wrap">
-								<Button icon="sap-icon://sys-help-2" type="Transparent" tooltip="{i18n>fin.taxDetails}: {v>name}" press=".onTax"/>
-								<Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {v>name}" press=".onEditItem" visible="{= !!${v>/draft} &amp;&amp; ${v>kind} !== 'deduction' }"/>
-								<Button icon="sap-icon://slim-arrow-up" type="Transparent" tooltip="{i18n>fin.moveUp}: {v>name}" press=".onMoveUp" visible="{= !!${v>/draft} &amp;&amp; ${v>position} > 1 &amp;&amp; ${v>kind} !== 'deduction' }"/>
-								<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>fin.removeItem}: {v>name}" press=".onRemoveItem" visible="{= !!${v>/draft} }"/>
-							</HBox>
+							<Text text="{path: 'v>unitPrice', formatter: '.ff.price'}" wrapping="false"/>
+							<Text visible="{= ${v>discountPercent} !== '0.00' }" text="{path: 'v>discountPercent', formatter: '.ff.percent'}" wrapping="false"/>
+							<ObjectStatus tooltip="{path: 'v>taxReason', formatter: '.ff.review'}" text="{= ${v>treatment} ? ${path: 'v>treatment', formatter: '.ff.treatment'} + ' · ' + ${path: 'v>rate', formatter: '.ff.percent'} : ${i18n>fin.taxOpenShort} }" state="{= ${v>treatment} ? 'None' : 'Error' }"/>
+							<Text class="salStrong" text="{path: 'v>netAmount', formatter: '.ff.money'}" wrapping="false"/>
+							<Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>sal.moreActions}: {v>name}" ariaHasPopup="Menu" press=".onItemMenu"/>
 						</ColumnListItem></items>
 					</Table>
 					<core:Fragment fragmentName="nexora.web.fragment.FinTotals" type="XML"/>

@@ -184,6 +184,49 @@ test("Neue Fassung löst die versendete ab, ungespeicherte Positionen bleiben er
   expectClean(page);
 });
 
+test("Positionen: kompakte Zeilen, Details mit Blättern und fortlaufendes Erfassen", async ({ page }) => {
+  test.setTimeout(90_000);
+  await login(page, "inhaber@nordlicht.example");
+  await createQuote(page, unique("Erfassung"));
+  await press(page, "Freie Position");
+  const free = dialog(page, "Freie Position");
+  await ready(free);
+  await press(free, "Übernehmen");
+  await expect(free.getByRole("textbox", { name: /^Position/ })).toHaveAttribute("aria-invalid", "true");
+  for (const [name, price] of [["Verkabelung", "300"], ["Abnahme", "80"]]) {
+    await fill(free, "Position", name);
+    await fill(free, "Einzelpreis", price);
+    await press(free, name === "Abnahme" ? "Übernehmen" : "Übernehmen und weitere");
+    if (name !== "Abnahme") await expect(free.getByRole("textbox", { name: /^Position/ })).toHaveValue("");
+  }
+  await expect(free).toBeHidden();
+
+  // Die Zeile öffnet die Details, Blättern übernimmt die Eingabe
+  await page.locator("[id$='--lines']").getByText("Verkabelung", { exact: true }).click();
+  const first = dialog(page, "Verkabelung");
+  await expect(first.getByText("Position 1 von 2")).toBeVisible();
+  await fill(first, "Kosten je Einheit", "200");
+  await fill(first, "Menge", "2");
+  await first.getByRole("textbox", { name: /^Menge/ }).press("Tab");
+  await expect(first.getByText("600,00 €")).toBeVisible();
+  await expect(first.getByText("200,00 € · 33,3 %")).toBeVisible();
+  await accessible(page);
+  await press(first, "Nächste Position");
+  const second = dialog(page, "Abnahme");
+  await expect(second.getByText("Position 2 von 2")).toBeVisible();
+  await expect(second.getByRole("button", { name: "Nächste Position" })).toBeDisabled();
+  // Abbrechen verwirft nur die offene Position
+  await fill(second, "Menge", "9");
+  await press(second, "Abbrechen");
+  const amounts = page.locator("[id$='--lines']").getByRole("textbox", { name: "Menge" });
+  await expect(amounts.nth(0)).toHaveValue("2");
+  await expect(amounts.nth(1)).toHaveValue("1");
+  await press(page, "Positionen speichern");
+  await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
+  await expect(page.getByText("809,20 €").filter({ visible: true }).first()).toBeVisible();
+  expectClean(page);
+});
+
 test("Lead umwandeln, Chance auf dem Board verschieben und verlieren", async ({ page }) => {
   test.setTimeout(90_000);
   await login(page, "vertrieb@nordlicht.example");
