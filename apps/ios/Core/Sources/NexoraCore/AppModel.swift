@@ -65,6 +65,7 @@ public final class AppModel {
     @ObservationIgnored private var engine: SyncEngine?
     @ObservationIgnored private var listener: Task<Void, Never>?
     @ObservationIgnored private var retry: Task<Void, Never>?
+    @ObservationIgnored private var starting: Task<Void, Never>?
     @ObservationIgnored private var draftSaver: Task<Void, Never>?
     /// Je Zählung nur ein Modell: Zwei nebeneinander schrieben sich gegenseitig die Warteschlange um.
     @ObservationIgnored private var counts: [ObjectID: CountModel] = [:]
@@ -75,8 +76,15 @@ public final class AppModel {
 
     public init(session: Session, now: @escaping @Sendable () -> Date = { Date() }) { (self.session, self.now) = (session, now) }
 
+    /// Ansicht und Szenenwechsel rufen dies beim Öffnen gleichzeitig auf. Es läuft nur einmal: Ein zweiter Zuhörer beendete die Meldungen des Abgleichs.
     public func start() async {
         guard phase == .loading else { return }
+        let task = starting ?? Task { await restore() }
+        starting = task
+        await task.value
+        starting = nil
+    }
+    private func restore() async {
         notice = nil
         do {
             if let (account, engine) = try await session.restore() { await attach(account, engine) } else { phase = .signedOut }
@@ -276,7 +284,7 @@ public final class AppModel {
         guard let engine else { return }
         do { try await action(engine) } catch { notice = Notice(error) }
         state = await engine.current()
-        await engine.sync()
+        await sync()
     }
     public func keepMine(_ operation: PendingOperation) async { await decide { try await $0.keepMine(operation.id) } }
     public func keepTheirs(_ operation: PendingOperation) async { await decide { try await $0.keepTheirs(operation.id) } }

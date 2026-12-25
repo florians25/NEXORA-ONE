@@ -79,7 +79,7 @@ import XCTest
         press("An Person ausgeben", in: app)
         choose("Tarek Demir", for: "Person", in: app)
         write("Neuwertig", into: "Zustand", in: app)
-        write("Netzteil, Tasche", into: "Zubehör", in: app)
+        write("Netzteil, Tasche\n", into: "Zubehör", in: app)
         sign(in: app)
         shoot("98-ausgabe")
         confirm("Bestätigen", in: app)
@@ -150,9 +150,15 @@ import XCTest
     }
 
     private func capture(_ kind: String, in app: XCUIApplication) {
-        app.buttons["Schnell erfassen"].firstMatch.tap()
-        let item = app.buttons[kind].firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 10), kind)
+        let plus = app.buttons["Schnell erfassen"].firstMatch, item = app.buttons[kind].firstMatch
+        XCTAssertTrue(plus.waitForExistence(timeout: 10))
+        // Menüs in der Leiste lassen sich gleich nach einem Blatt nicht immer über das Element antippen
+        for _ in 0..<3 where !item.exists {
+            pause(1)
+            plus.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+            _ = item.waitForExistence(timeout: 5)
+        }
+        XCTAssertTrue(item.exists, kind)
         item.tap()
         XCTAssertTrue(app.navigationBars[kind].waitForExistence(timeout: 10), kind)
     }

@@ -98,8 +98,9 @@ import XCTest
     /// Bei einem Fehlschlag zeigen Bild und Elementbaum, woran es lag.
     override func tearDown() async throws {
         guard let folder = environment["NEXORA_SHOTS"], (testRun?.failureCount ?? 0) > 0 else { return }
-        shoot("99-fehler")
-        try? XCUIApplication().debugDescription.write(toFile: folder + "/99-fehler.txt", atomically: true, encoding: .utf8)
+        let title = "99-fehler-" + name.filter { $0.isLetter || $0.isNumber }
+        shoot(title)
+        try? XCUIApplication().debugDescription.write(toFile: folder + "/\(title).txt", atomically: true, encoding: .utf8)
     }
 
     func hasFocus(_ field: XCUIElement) -> Bool {

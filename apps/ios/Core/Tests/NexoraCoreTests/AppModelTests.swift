@@ -59,6 +59,22 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: root.path))
     }
 
+    /// Beim Öffnen rufen Ansicht und Szenenwechsel `start` gleichzeitig auf. Danach muss die Oberfläche trotzdem jeden neuen Stand erhalten.
+    @Test func startingTwiceKeepsTheUpdates() async throws {
+        let (root, store) = (temporaryFolder(), MemoryCredentials()), (_, fake) = try await signedIn(root: root, store: store)
+        for _ in 0..<5 {
+            let next = AppModel(session: try Session(transport: fake, credentials: store, store: LocalStore(root: root), language: "de"))
+            async let first: Void = next.start()
+            async let second: Void = next.start()
+            _ = await (first, second)
+            #expect(next.phase != .loading)
+            await next.sync()
+            #expect(await next.perform { w, now in try w.addItem(order: Fixture.order, title: "x", at: now) } != nil)
+            for _ in 0..<100 where !next.state.open.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+            #expect(next.state.open.isEmpty)
+        }
+    }
+
     @Test func everyErrorHasAText() {
         let errors: [any Error] = [ServerError(status: 500, code: "X"), ClientError.offline, ClientError.signedOut, ClientError.invalidResponse, SignInError.invalidServer, SignInError.foreignOperations(2), InputError.checklistOpen(1), InputError.required("x"), Lost()]
         for error in errors {
