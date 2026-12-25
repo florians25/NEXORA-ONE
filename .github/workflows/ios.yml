@@ -57,7 +57,8 @@ jobs:
       # Der erste Start der Browserkomponente dauert im frischen Simulator so lange, dass Abfragen der Tests ablaufen
       - name: Browser im Simulator vorwärmen
         run: |
-          xcrun simctl openurl "$DEVICE" http://localhost:3000/
+          # simctl gibt nach wenigen Sekunden auf, der Browser startet dabei weiter
+          for _ in $(seq 8); do xcrun simctl openurl "$DEVICE" http://localhost:3000/ && break; sleep 10; done
           sleep 45
           xcrun simctl terminate "$DEVICE" com.apple.mobilesafari || true
       - name: Tests im Simulator
@@ -73,6 +74,7 @@ jobs:
         if: always()
         run: |
           for f in shots/*.png; do
+            [ -f "$f" ] || continue
             sips -s format jpeg -s formatOptions 75 --resampleWidth 780 "$f" --out "$RUNNER_TEMP/bild.jpg" > /dev/null
             echo "BILD $(basename "$f" .png)"; base64 -b 4000 -i "$RUNNER_TEMP/bild.jpg"; echo "ENDE"
           done
