@@ -91,9 +91,7 @@ import XCTest
         open(tab: "Mehr", in: app)
         XCTAssertTrue(app.navigationBars["Mehr"].waitForExistence(timeout: 10))
         shoot("17-mehr")
-        reach(app.buttons["Abmelden"], in: app)
-        app.buttons["Abmelden"].tap()
-        app.sheets.buttons["Abmelden"].firstMatch.tap()
+        press("Abmelden", thenConfirm: "Abmelden", in: app)
         XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))
     }
 }

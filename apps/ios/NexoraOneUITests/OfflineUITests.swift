@@ -69,7 +69,7 @@ import XCTest
         press("Artikel scannen", in: app)
         scan("AX3-70012", in: app)
         XCTAssertTrue(text("Übernommen", in: app).waitForExistence(timeout: 20))
-        app.navigationBars.buttons["Fertig"].tap()
+        finishScan(in: app)
         XCTAssertTrue(text("Keine Verbindung", in: app).waitForExistence(timeout: 10))
         shoot("83-ohne-netz-zaehlung")
         app.terminate()

@@ -19,7 +19,7 @@ import XCTest
         scan("NV-AX300", in: app)
         XCTAssertTrue(text("Gehört nicht zu dieser Lieferung", in: app).waitForExistence(timeout: 20))
         shoot("a1-scannen")
-        app.navigationBars.buttons["Fertig"].tap()
+        finishScan(in: app)
 
         // Den Rest von Hand
         let line = app.buttons.matching(NSPredicate(format: "label CONTAINS 'SSD 1 TB'")).firstMatch
@@ -28,8 +28,7 @@ import XCTest
         replace("2", into: "Menge", in: app)
         shoot("a2-menge")
         confirm("Sichern", in: app)
-        press("Zusammengestellt melden", in: app)
-        app.sheets.buttons["Zusammengestellt melden"].firstMatch.tap()
+        press("Zusammengestellt melden", thenConfirm: "Zusammengestellt melden", in: app)
         XCTAssertTrue(app.buttons["An Kunden übergeben"].waitForExistence(timeout: 30))
         shoot("a3-steht-bereit")
         press("An Kunden übergeben", in: app)
@@ -61,9 +60,8 @@ import XCTest
         press("Ware scannen", in: app)
         scan("NVPL-40023", in: app)
         XCTAssertTrue(text("Übernommen", in: app).waitForExistence(timeout: 20))
-        app.navigationBars.buttons["Fertig"].tap()
-        press("Zusammengestellt melden", in: app)
-        app.sheets.buttons["Zusammengestellt melden"].firstMatch.tap()
+        finishScan(in: app)
+        press("Zusammengestellt melden", thenConfirm: "Zusammengestellt melden", in: app)
         XCTAssertTrue(text("1 Vorgang noch nicht übertragen", in: app).waitForExistence(timeout: 20))
         shoot("a7-ohne-netz")
         app.terminate()

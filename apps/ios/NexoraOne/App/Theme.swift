@@ -168,7 +168,7 @@ private struct SheetActions: ViewModifier {
                             isRunning = true
                             Task { await action(); isRunning = false }
                         }
-                        .disabled(isRunning || isBusy || !isValid).confirmTint()
+                        .disabled(isRunning || isBusy || !isValid).confirmStyle()
                     }
                 }
                 .noticeBanner()

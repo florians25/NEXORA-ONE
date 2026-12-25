@@ -32,7 +32,14 @@ import XCTest
         if next.waitForExistence(timeout: 3) { next.tap() } // auf dem iPhone kann die Tastatur das Passwortfeld verdecken
         if !hasFocus(password) { focus(password) }
         password.typeText("Demo-Zugang-2026!\n")
+        // Ab iOS 26 fragt das System manchmal vorher, ob es das Passwort sichern soll
+        let later = app.alerts.buttons["Später"].firstMatch
+        for _ in 0..<20 {
+            if later.waitForExistence(timeout: 2) { later.tap(); pause(1); break }
+            if allow.exists { break }
+        }
         XCTAssertTrue(allow.waitForExistence(timeout: 60))
+        if later.exists { later.tap(); pause(1) }
         if showing { shoot("03-app-verbinden") }
         allow.tap()
         XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 30))
@@ -43,8 +50,7 @@ import XCTest
         let app = try launch()
         if app.buttons["signIn"].waitForExistence(timeout: 10) { return }
         open(tab: "Mehr", in: app)
-        press("Abmelden", in: app)
-        app.sheets.buttons["Abmelden"].firstMatch.tap()
+        press("Abmelden", thenConfirm: "Abmelden", in: app)
         XCTAssertTrue(app.buttons["signIn"].waitForExistence(timeout: 20))
     }
 
@@ -78,6 +84,23 @@ import XCTest
         XCTAssertTrue(button.waitForNonExistence(timeout: 30), "Blatt blieb offen: \(label)")
         pause(1) // Solange das Blatt noch wegfährt, verschluckt iOS das Öffnen des nächsten
     }
+    /// Schließt ein Scan-Blatt. Ein verschluckter Tipper wird einmal wiederholt.
+    func finishScan(in app: XCUIApplication) {
+        let button = app.navigationBars.buttons["Fertig"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10))
+        button.tap()
+        if !button.waitForNonExistence(timeout: 5) { print("Fertig: zweiter Tipper nötig"); button.tap() }
+        XCTAssertTrue(button.waitForNonExistence(timeout: 10), "Scan-Blatt blieb offen")
+        pause(1)
+    }
+    /// Beantwortet eine Rückfrage, die nach einem Knopf erscheint
+    func press(_ label: String, thenConfirm answer: String, in app: XCUIApplication) {
+        press(label, in: app)
+        let button = app.sheets.buttons[answer].firstMatch
+        if !button.waitForExistence(timeout: 5) { print("\(label): zweiter Tipper nötig"); press(label, in: app) }
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "Rückfrage fehlt: \(answer)")
+        button.tap()
+    }
     func choose(_ value: String, for label: String, in app: XCUIApplication) {
         let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
         reach(picker, in: app)
@@ -90,7 +113,8 @@ import XCTest
         app.buttons["Aus Fotos wählen"].firstMatch.tap()
         let photo = app.images.matching(NSPredicate(format: "identifier BEGINSWITH 'PXGGridLayout'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 120))
-        photo.tap()
+        pause(2) // Die Auswahl fährt noch ein
+        photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(app.images["Ausgewähltes Foto"].firstMatch.waitForExistence(timeout: 30))
     }
     /// Die Kamera gibt es im Simulator nicht: Der Code wird wie von einem Handscanner eingetippt.

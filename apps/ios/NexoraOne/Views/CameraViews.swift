@@ -37,6 +37,8 @@ struct ScannerPanel: View {
             } else if !isContinuous { ContentUnavailableView(L("scan.unavailable"), systemImage: "camera.fill", description: Text(L("scan.unavailableText"))) }
             CodeField(text: $manual, onText: onText).padding()
         }
+        // Gleicher Grund wie die Liste darunter, sonst steht das Feld auf einem weißen Streifen
+        .background(Color(.systemGroupedBackground))
     }
 }
 

@@ -235,7 +235,7 @@ private struct CountScanView: View {
             }
             .navigationTitle(counting.count.map { L("count.progress", $0.counted, $0.items.count) } ?? L("count.scan"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("action.done")) { dismiss() }.confirmTint() } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("action.done")) { dismiss() }.confirmStyle() } }
             .noticeBanner()
             .scanFeedback(counting.lines)
             .sheet(item: $adding) { NewCountItemView(counting: counting, entry: $0) }

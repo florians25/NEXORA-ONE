@@ -8,9 +8,9 @@ extension View {
         if #available(iOS 26, *) { self } else { toolbarBackground(.visible, for: .tabBar) }
     }
 
-    /// Bestätigen in der Kopfzeile ist ab iOS 26 eine gefüllte Fläche mit weißer Schrift und braucht auch dunkel den dunklen Ton.
-    @ViewBuilder func confirmTint() -> some View {
-        if #available(iOS 26, *) { tint(Theme.fill) } else { self }
+    /// Bestätigen in der Kopfzeile: ab iOS 26 gefüllt mit weißer Schrift, in beiden Darstellungen gleich gut lesbar
+    @ViewBuilder func confirmStyle() -> some View {
+        if #available(iOS 26, *) { buttonStyle(.glassProminent).tint(Theme.fill) } else { self }
     }
 
     /// Seiten eines PDF laufen unter den Leisten durch; PDFKit hält Anfang und Ende selbst frei.

@@ -234,7 +234,7 @@ private struct PickingScanView: View {
             }
             .navigationTitle(L("pick.progress", picking.complete, picking.delivery?.items.count ?? 0))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("action.done")) { dismiss() }.confirmTint() } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("action.done")) { dismiss() }.confirmStyle() } }
             .noticeBanner()
             .scanFeedback(picking.lines)
         }

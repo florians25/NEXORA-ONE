@@ -107,13 +107,12 @@ import XCTest
         for code in ["NVPL-40112", "KV-882190", "NEU-4711"] { scan(code, in: app) }
         XCTAssertTrue(text("Zu klären", in: app).waitForExistence(timeout: 20))
         shoot("40-inventur-scannen")
-        app.navigationBars.buttons["Fertig"].tap()
+        finishScan(in: app)
         shoot("41-inventur")
         press("Gerät aufnehmen", in: app)
         write("Beamer Besprechung", into: "Bezeichnung", in: app)
         confirm("Sichern", in: app)
-        press("Übrige als fehlend melden", in: app)
-        app.sheets.buttons["Übrige als fehlend melden"].firstMatch.tap()
+        press("Übrige als fehlend melden", thenConfirm: "Übrige als fehlend melden", in: app)
         press("Inventur abschließen", in: app)
         shoot("42-abschluss")
         confirm("Abschließen", in: app)
@@ -142,7 +141,7 @@ import XCTest
         press("Artikel scannen", in: app)
         scan("AX3-70012", in: app)
         XCTAssertTrue(text("Übernommen", in: app).waitForExistence(timeout: 20))
-        app.navigationBars.buttons["Fertig"].tap()
+        finishScan(in: app)
         let cable = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Patchkabel'")).firstMatch
         reach(cable, in: app)
         cable.tap()
@@ -152,8 +151,7 @@ import XCTest
         confirm("Sichern", in: app)
         XCTAssertTrue(text("erwartet", in: app).waitForExistence(timeout: 20))
         shoot("53-lagerinventur")
-        press("Inventur buchen", in: app)
-        app.sheets.buttons["Inventur buchen"].firstMatch.tap()
+        press("Inventur buchen", thenConfirm: "Inventur buchen", in: app)
         XCTAssertTrue(text("Gebucht", in: app).waitForExistence(timeout: 20))
         while !app.navigationBars["Scannen"].exists { app.navigationBars.buttons.firstMatch.tap(); _ = app.navigationBars["Scannen"].waitForExistence(timeout: 2) }
 
