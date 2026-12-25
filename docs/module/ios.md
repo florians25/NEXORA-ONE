@@ -81,7 +81,7 @@ Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}
 
 ## Einrichten und Bauen
 
-Voraussetzung: Mac mit Xcode 16 oder neuer, für Geräte ein Apple-Entwicklerkonto.
+Voraussetzung: Mac mit Xcode 26.1 oder neuer (App-Symbol und Liquid Glass brauchen das SDK von iOS 26), die App selbst läuft ab iOS 17, für Geräte ein Apple-Entwicklerkonto.
 
 1. `apps/ios/Config/Local.xcconfig` anlegen (nicht im Repository):
 
@@ -92,7 +92,7 @@ Voraussetzung: Mac mit Xcode 16 oder neuer, für Geräte ein Apple-Entwicklerkon
 
 2. `apps/ios/NexoraOne.xcodeproj` öffnen, Schema `NexoraOne`, Simulator wählen, starten. Als Server genügt `http://localhost:3000` des Entwicklungsrechners.
 3. Tests: `swift test --package-path apps/ios/Core` und in Xcode ⌘U. Integrationstest nur gegen eine Wegwerf-Datenbank mit Beispieldaten: `NEXORA_TEST_URL=http://localhost:3000 swift test --package-path apps/ios/Core`.
-4. Ohne eigenen Mac: Ablauf „iOS“ in GitHub Actions von Hand starten. Er baut die App, startet den Server mit Beispieldaten, spielt Einsatz, Werkstatt und iPad-Rundgang nebeneinander durch und legt Bildschirmfotos als Dateien „bilder-…“ ab (verkleinert auch im Protokoll). Nur Beispieldaten verwenden: Bei öffentlichem Repository sind sie öffentlich.
+4. Ohne eigenen Mac: Ablauf „iOS“ in GitHub Actions von Hand starten. Er baut die App, startet den Server mit Beispieldaten, spielt Einsatz, Werkstatt, Erfassung und iPad-Rundgang auf iOS 26 sowie Rundgang und Kommissionierung auf iOS 18 nebeneinander durch und legt Bildschirmfotos als Dateien „bilder-…“ ab (verkleinert auch im Protokoll). Nur Beispieldaten verwenden: Bei öffentlichem Repository sind sie öffentlich.
 5. Schnellprüfung ohne Mac: `python3 apps/ios/scripts/check.py` prüft Projektdatei, Ressourcen und Texte.
 
 **Mitteilungen:** Im Entwicklerkonto Push für die Bundle-ID einschalten und einen APNs-Schlüssel (`.p8`) erzeugen. Auf dem Server `APNS_KEY_FILE` (bei Docker `APNS_KEY` mit der Ausgabe von `base64 -w0 schluessel.p8` in `infra/.env`), `APNS_KEY_ID`, `APNS_TEAM_ID` und `APNS_TOPIC` (die Bundle-ID) setzen; in Docker die Schlüsseldatei über `infra/compose.override.yaml` einbinden. Ohne diese Angaben meldet die App, dass der Versand nicht eingerichtet ist.
@@ -104,6 +104,15 @@ Voraussetzung: Mac mit Xcode 16 oder neuer, für Geräte ein Apple-Entwicklerkon
 3. Ziel „Any iOS Device“, Product → Archive, im Organizer „Distribute App“ → TestFlight.
 4. Datenschutzangaben ausfüllen; Grundlage ist `PrivacyInfo.xcprivacy` (Benutzer- und Gerätekennung, Fotos, Eingaben; kein Tracking). Der Betreiber prüft sie, ebenso die Angabe zur Verschlüsselung (nur die des Systems).
 5. Für die Prüfung durch Apple einen erreichbaren Testserver mit Testzugang angeben.
+
+## Darstellung ab iOS 26
+
+Alle Fallunterscheidungen stehen in `NexoraOne/App/Glass.swift`; `scripts/check.py` lehnt eigene Flächen hinter Leisten an anderer Stelle ab.
+
+- Glas bekommt nur, was über dem Inhalt schwebt: Leisten, Meldungen, Scan-Knopf der Zähl- und Kommissionierlisten, Leiste des Leistungsnachweises. Listen und Formulare bleiben deckend und lesbar.
+- Der laufende Timer schwebt auf allen Reitern außer „Mein Tag" über der Reiterleiste, mit Pause und Beenden (ab iOS 26.1). Beim Blättern schrumpft die Reiterleiste.
+- Das App-Symbol liegt in Schichten als `AppIcon.icon` vor; Xcode erzeugt daraus auch die Bilder für ältere Systeme.
+- Transparenz und Kontrast richten sich nach den Bedienungshilfen des Geräts. iOS 17 und 18 behalten deckende Leisten.
 
 ## Geprüft
 
