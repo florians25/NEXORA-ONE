@@ -31,6 +31,8 @@ export default class Opportunity extends SalesObject {
 		source.addDependent(menu);
 		menu.openBy(source);
 	}
-	onCreateQuote() { void this.editDocument("quote", undefined, { OpportunityID: this.id }).then((id) => { if (id) this.router().navTo("quote", { id }); }); }
+	onCreateQuote() { this.createDocument(false); }
+	onCreateEstimate() { this.createDocument(true); }
+	private createDocument(Estimate: boolean) { void this.editDocument("quote", undefined, { OpportunityID: this.id, Estimate }).then((id) => { if (id) this.router().navTo("quote", { id }); }); }
 	onOpenPartner() { this.router().navTo("partner", { id: this.data().PartnerID as string }); }
 }

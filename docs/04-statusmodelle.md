@@ -57,7 +57,7 @@ Tickets lassen sich vor der Lösung stornieren. Lösung, Wartegrund und Ablehnun
 | Objekt | Ablauf |
 |---|---|
 | Lead | neu, kontaktiert, qualifiziert, übernommen, verloren |
-| Angebot | Entwurf → versendet → angenommen, abgelehnt, abgelaufen oder durch neue Fassung ersetzt |
+| Angebot, Kostenvoranschlag | Entwurf → versendet → angenommen, abgelehnt, abgelaufen oder durch neue Fassung ersetzt |
 | Kundenauftrag | offen ↔ abgeschlossen; Storno |
 | Vertrag | Entwurf → aktiv ↔ pausiert → gekündigt → beendet; verworfen |
 | Abrechnungslauf | Vorschau → freigegeben → läuft → fertig oder fehlgeschlagen (fortsetzbar); Zeile: geplant, erledigt, übersprungen, fehlgeschlagen |

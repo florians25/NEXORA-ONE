@@ -6,7 +6,7 @@
 			<uxap:heading><Title id="title" text="{o>/Title}" level="H1" wrapping="true"/></uxap:heading>
 			<uxap:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{o>/Number}"/><ObjectStatus id="status" inverted="true" text="{o>/Stage/Name}" state="{= ${o>/Stage/Kind} === 'won' ? 'Success' : ${o>/Stage/Kind} === 'lost' ? 'Error' : 'Information' }"/></HBox></uxap:content>
 			<uxap:actions>
-				<Button id="move" text="{i18n>sal.changeStage}" type="Emphasized" ariaHasPopup="Menu" press=".onMove" visible="{= !!${o>/editable} }"/><Button id="createQuote" text="{i18n>sal.quote.create}" press=".onCreateQuote" visible="{= !!${o>/editable} &amp;&amp; !!${o>/open} }"/><Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${o>/editable} }"/>
+				<Button id="move" text="{i18n>sal.changeStage}" type="Emphasized" ariaHasPopup="Menu" press=".onMove" visible="{= !!${o>/editable} }"/><Button id="createQuote" text="{i18n>sal.quote.create}" press=".onCreateQuote" visible="{= !!${o>/editable} &amp;&amp; !!${o>/open} }"/><Button id="createEstimate" text="{i18n>sal.estimate.create}" press=".onCreateEstimate" visible="{= !!${o>/editable} &amp;&amp; !!${o>/open} }"/><Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${o>/editable} }"/>
 			</uxap:actions>
 		</uxap:ObjectPageDynamicHeaderTitle></uxap:headerTitle>
 		<uxap:headerContent><VBox renderType="Bare" class="nxStack salHeader">

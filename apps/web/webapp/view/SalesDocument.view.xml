@@ -3,9 +3,9 @@
 		<uxap:dependents><core:CommandExecution command="Edit" execute=".onEditHeader"/></uxap:dependents>
 		<uxap:headerTitle>
 			<uxap:ObjectPageDynamicHeaderTitle>
-				<uxap:breadcrumbs><Breadcrumbs><Link text="{= ${o>/isQuote} ? ${i18n>sal.quotes} : ${i18n>sal.orders} }" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{= ${o>/isQuote} ? ${i18n>sal.quotesAndEstimates} : ${i18n>sal.orders} }" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 				<uxap:heading><Title id="title" text="{o>/title}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{parts: ['o>/number', 'o>/revision'], formatter: '.sf.number'}"/><ObjectStatus id="status" text="{path: 'o>/status', formatter: '.sf.status'}" state="{path: 'o>/status', formatter: '.sf.statusState'}" inverted="true"/></HBox></uxap:content>
+				<uxap:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{parts: ['o>/number', 'o>/revision'], formatter: '.sf.number'}"/><ObjectStatus id="form" text="{i18n>sal.form.estimate}" visible="{= !!${o>/estimate} }" state="Information"/><ObjectStatus id="status" text="{path: 'o>/status', formatter: '.sf.status'}" state="{path: 'o>/status', formatter: '.sf.statusState'}" inverted="true"/></HBox></uxap:content>
 				<uxap:actions>
 					<Button id="send" text="{i18n>sal.send}" type="Emphasized" press=".onSend" visible="{= !!${o>/may/send} }"/>
 					<Button id="createOrder" text="{i18n>sal.createOrder}" type="Emphasized" press=".onCreateOrder" visible="{= !!${o>/may/order} }"/>
@@ -20,6 +20,7 @@
 					<Button id="preview" text="{i18n>sal.preview}" icon="sap-icon://pdf-attachment" press=".onPreview"/>
 					<Button id="toCompleted" text="{i18n>sal.do.completed}" press=".onStatus" app:to="completed" visible="{= !!${o>/may/complete} }"/>
 					<Button id="toOpen" text="{i18n>sal.do.open}" press=".onStatus" app:to="open" visible="{= !!${o>/may/reopen} }"/>
+					<Button id="convert" text="{= ${o>/estimate} ? ${i18n>sal.toQuote} : ${i18n>sal.toEstimate} }" press=".onConvert" visible="{= !!${o>/may/convert} }"/>
 					<Button id="copy" text="{i18n>sal.copy}" type="Transparent" press=".onCopy" visible="{= !!${o>/may/copy} }"/>
 					<Button id="toCancelled" text="{i18n>sal.do.cancelled}" type="Transparent" press=".onStatus" app:to="cancelled" visible="{= !!${o>/may/cancel} }"/>
 					<Button id="delete" text="{i18n>delete}" type="Transparent" press=".onDelete" visible="{= !!${o>/may/remove} }"/>
@@ -41,7 +42,7 @@
 					<ObjectAttribute title="{i18n>contact}" text="{= ${o>/contact/name} || '–' }"/>
 					<ObjectAttribute title="{i18n>sal.owner}" text="{= ${o>/owner/name} || '–' }"/>
 					<ObjectAttribute title="{i18n>sal.opportunity}" text="{o>/opportunity/number}" visible="{= !!${o>/opportunity} }" active="true" press=".onOpenOpportunity"/>
-					<ObjectAttribute title="{i18n>sal.fromQuote}" text="{parts: ['o>/quote/number', 'o>/quote/revision'], formatter: '.sf.number'}" visible="{= !!${o>/quote} }" active="true" press=".onOpenQuote"/>
+					<ObjectAttribute title="{= ${o>/quote/estimate} ? ${i18n>sal.fromEstimate} : ${i18n>sal.fromQuote} }" text="{parts: ['o>/quote/number', 'o>/quote/revision'], formatter: '.sf.number'}" visible="{= !!${o>/quote} }" active="true" press=".onOpenQuote"/>
 				</FlexBox>
 				<MessageStrip text="{o>/next}" showIcon="true" visible="{= !!${o>/next} }" type="{= ${o>/status} === 'expired' || ${o>/expired} ? 'Warning' : 'Information' }"/>
 				<MessageStrip text="{path: 'o>/status', formatter: '.sf.status'}: {o>/statusNote}" type="Warning" showIcon="true" visible="{= !!${o>/statusNote} }"/>

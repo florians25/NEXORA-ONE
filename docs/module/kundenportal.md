@@ -5,7 +5,7 @@ Eigene Anwendung `apps/portal` mit React und IBM Carbon ([ADR 0008](../adr/0008-
 Kunden wartet; Anliegen melden (drei Schritte, passende Hilfeartikel vor dem Absenden, Standort, Geräte, Dateien),
 verfolgen, beantworten, zurückziehen, Lösung bestätigen oder ablehnen, genehmigen; Leistungen bestellen; Hilfe mit Suche
 und Rückmeldung; Termine bestätigen oder anders vorschlagen, Kalenderdatei; Leistungsnachweise ansehen und mit Unterschrift
-bestätigen; Angebote mit optionalen Positionen ansehen, annehmen oder ablehnen; Lieferungen mit Lieferschein,
+bestätigen; Angebote und Kostenvoranschläge mit optionalen Positionen ansehen, annehmen oder ablehnen; Lieferungen mit Lieferschein,
 Seriennummern und noch Offenem; Rechnungen mit Zahlungsstand, Zahlungsweg, PDF und E-Rechnung (XML); Verträge mit
 Laufzeit, Kündigungstag, Guthaben und Kontingenten samt Verlauf; Geräte mit freigegebenen Inventarangaben und „Änderung melden“, Unternehmen, Konto, Benachrichtigungen; Portalbenutzer für Kunden-Admins.
 

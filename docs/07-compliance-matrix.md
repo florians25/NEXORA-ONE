@@ -58,6 +58,7 @@ UBL wird beim Empfang gelesen, aber nicht mit KoSIT geprüft. In der Docker-Inst
 | Basiszins 1,52 % / 1,27 % | Bundesbank | 01.07.2026 / 01.07.2025 | Suchtreffer der Bundesbank | ebenda; ab 01.01.2027 **nicht hinterlegt**, dann keine Zinsen |
 | Basiszins 2,27 % | Sekundärquelle | 01.01.2025 | sekundär | ebenda |
 | Laufzeit, Verlängerung, Frist bei Verbrauchern | § 309 Nr. 9 a–c BGB | Verträge ab 01.03.2022 | ungeprüft | `packages/domain/test/contracts.test.ts` |
+| Kostenvoranschlag ohne Gewähr, Anzeige einer wesentlichen Überschreitung | § 649 BGB | Verträge ab 01.01.2018, zuvor § 650 BGB | ungeprüft | Hinweis im PDF, `apps/api/test/sales.test.ts`; **keine** automatische Warnung bei Überschreitung, Wortlaut rechtlich prüfen |
 | Kündigungsschaltfläche | § 312k BGB | – | ungeprüft | nur Hinweis; es gibt keinen Onlineabschluss |
 
 Mahngebühren setzt das System nie automatisch an.

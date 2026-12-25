@@ -18,7 +18,7 @@ import { RecordExtras } from "../service/recordExtras";
 interface Ref { id: string; name: string }
 export interface Item extends Line { id: string; ordered: string; scheduled: string; delivered: string; billedQuantity: string; billedPercent: string; billedAmount: string; openBilling: string; openOrder: string; openSchedule: string; netAmount: string }
 export interface Doc {
-	id: string; version: number; kind: "quote" | "order"; number: string; revision: number; status: string; title: string; documentDate: string; validUntil: string | null; followUpOn: string | null; discountPercent: string; netTotal: string; expired: boolean;
+	id: string; version: number; kind: "quote" | "order"; estimate: boolean; number: string; revision: number; status: string; title: string; documentDate: string; validUntil: string | null; followUpOn: string | null; discountPercent: string; netTotal: string; expired: boolean;
 	partner: Ref & { number: string; email: string; status: string }; contact: (Ref & { email: string }) | null; opportunity: (Ref & { number: string; title: string }) | null; items: Item[]; totals: { net: string; gross: string; margin?: string };
 	files: { id: string }[]; orders: { id: string }[]; quote: Ref | null; transfers: { withdrawnAt: string | null }[]; revisions: { id: string; status: string }[];
 }
@@ -50,7 +50,7 @@ export default class SalesDocument extends SalesObject {
 		const sum = (list: string[]) => list.filter(has).length;
 		const may = {
 			edit: write && status === (quote ? "draft" : "open"), send: quote && write && status === "draft" && items.length > 0, decide: quote && write && status === "sent" && !doc.expired, remind: quote && write && status === "sent" && !doc.expired,
-			revise: quote && write && ["sent", "rejected", "expired"].includes(status) && !doc.revisions.some((r) => r.status === "draft"), remove: quote && write && status === "draft", follow: quote && write && status === "sent",
+			revise: quote && write && ["sent", "rejected", "expired"].includes(status) && !doc.revisions.some((r) => r.status === "draft"), remove: quote && write && status === "draft", convert: quote && write && !["draft", "superseded"].includes(status), follow: quote && write && status === "sent",
 			order: quote && write && status === "accepted" && counted.some((i) => has(i.openOrder)), copy: write,
 			confirm: !quote && write && status === "open" && items.length > 0, service: !quote && this.may("order.write") && status === "open" && items.some((i) => has(i.openSchedule)),
 			transfer: !quote && status === "open" && (write || this.may("billing.run")) && items.some((i) => has(i.openBilling)), withdraw: status === "open" && (write || this.may("billing.run")),
@@ -66,7 +66,8 @@ export default class SalesDocument extends SalesObject {
 	/** Der nächste sinnvolle Schritt als Satz */
 	private hint(d: Doc): string {
 		if (d.kind === "order") return "";
-		if (d.expired || d.status === "expired") return this.text("sal.hint.expired");
+		if (d.expired || d.status === "expired") return this.text(d.estimate ? "sal.hint.expired_estimate" : "sal.hint.expired");
+		if (d.estimate && d.status === "sent") return this.text("sal.hint.sent_estimate");
 		return ["draft", "sent", "accepted", "superseded"].includes(d.status) ? this.text(`sal.hint.${d.status}${d.status === "accepted" && d.orders.length ? "_ordered" : ""}`) : "";
 	}
 	protected shown() {
@@ -118,7 +119,7 @@ export default class SalesDocument extends SalesObject {
 		this.mailResult(asked, result.mailed);
 		await this.load();
 	}
-	onSend() { void this.mailDialog("sal.send", "send", "sal.sendHint"); }
+	onSend() { void this.mailDialog("sal.send", "send", this.doc().estimate ? "sal.sendHint_estimate" : "sal.sendHint"); }
 	onConfirmation() { void this.mailDialog("sal.confirmation", "confirmation", "sal.confirmationHint"); }
 	onRemind() {
 		void this.confirm(this.text("sal.remindConfirm", [this.receiver() || this.text("sal.noAddress")]), this.text("sal.remind")).then(async (ok) => {
@@ -135,13 +136,18 @@ export default class SalesDocument extends SalesObject {
 			save: (v) => this.write("SalesDocuments", { FollowUpOn: v.FollowUpOn || null }, { ID: d.id, "@odata.etag": `W/"${d.version}"` } as Row)
 		}));
 	}
-	private async create(action: string, question: string, label: string) {
+	private async create(action: string, question: string, label: string, body?: object) {
 		if (!(await this.settled()) || !(await this.confirm(this.text(question), this.text(label)))) return;
 		let id: string | undefined;
-		if (await this.run(async () => { ({ id } = await this.command(action)); })) this.router().navTo("quote", { id });
+		if (await this.run(async () => { ({ id } = await this.command(action, body)); })) this.router().navTo("quote", { id });
 	}
 	onRevise() { void this.create("revisions", "sal.reviseConfirm", "sal.revise"); }
-	onCopy() { void this.create("copy", "sal.copyConfirm", "sal.copy"); }
+	onCopy() { void this.create("copy", this.doc().estimate ? "sal.copyConfirm_estimate" : "sal.copyConfirm", "sal.copy"); }
+	/** Gleiche Positionen in der anderen Form: aus dem Voranschlag ein Angebot zum Festpreis oder umgekehrt */
+	onConvert() {
+		const { estimate } = this.doc();
+		void this.create("copy", estimate ? "sal.toQuoteConfirm" : "sal.toEstimateConfirm", estimate ? "sal.toQuote" : "sal.toEstimate", { estimate: !estimate });
+	}
 	onDelete() {
 		void this.confirm(this.text("sal.deleteConfirm"), this.text("delete")).then(async (ok) => {
 			const d = this.doc();

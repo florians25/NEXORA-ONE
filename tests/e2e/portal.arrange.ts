@@ -38,8 +38,8 @@ export class Desk {
   note(ticketId: string, body: string) { return this.send("POST", `${O}/Tickets(${ticketId})/Messages`, { Body: body, Visibility: "internal" }); }
 
   /** Versendetes Angebot mit einer festen und zwei optionalen Positionen: 100,00 netto fest, 19,99 und 50,05 zur Wahl */
-  async quote(title: string, partner = "Bäckerei") {
-    const { ID } = await this.send("POST", `${O}/SalesDocuments`, { PartnerID: await this.partner(partner), Title: title, InternalNote: "GEHEIM-Kalkulation" });
+  async quote(title: string, partner = "Bäckerei", Estimate = false) {
+    const { ID } = await this.send("POST", `${O}/SalesDocuments`, { PartnerID: await this.partner(partner), Title: title, Estimate, InternalNote: "GEHEIM-Kalkulation" });
     const item = (name: string, unitPrice: string, optional = false) => ({ kind: "item", name, quantity: "1", unitPrice, unitCost: "42.42", optional });
     await this.send("PUT", `${R}/sales/documents/${ID}/items`, { items: [item("Einrichtung", "100"), item("Schulung", "19.99", true), item("Ersatzgerät", "50.05", true)] });
     await this.send("POST", `${R}/sales/documents/${ID}/send`, {});

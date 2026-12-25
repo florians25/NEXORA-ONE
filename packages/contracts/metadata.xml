@@ -1072,6 +1072,8 @@
         <Property Name="Number" Type="Edm.String" Nullable="false" MaxLength="20"/>
         <Property Name="Revision" Type="Edm.Int32" Nullable="false"/>
         <Property Name="RootID" Type="Edm.Guid"/>
+        <Property Name="Estimate" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="SourceID" Type="Edm.Guid"/>
         <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="ContactID" Type="Edm.Guid"/>
         <Property Name="SiteID" Type="Edm.Guid"/>
@@ -2357,6 +2359,8 @@
       <Annotations Target="nexora.SalesDocument/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.SalesDocument/Revision"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.SalesDocument/RootID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.SalesDocument/Estimate"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.SalesDocument/SourceID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.SalesDocument/PartnerID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
       <Annotations Target="nexora.SalesDocument/Status"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.SalesDocument/StatusNote"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

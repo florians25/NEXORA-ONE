@@ -32,7 +32,7 @@ function noticeText(this: Controller, event: string | null, data: Notice["data"]
 	if (event === "sla_escalation") return bundle(this).getText(data.overdue ? "comm.notice.overdue" : "comm.notice.due", [lookup(this, "slaTarget.", data.target), formatter.dateTime(data.due)])!;
 	if (event === "contract_alert") return `${lookup(this, "con.alert.", data.alert)}: ${describeAlert(this, data.alert, data)}`;
 	if (event === "ticket_created") return bundle(this).getText(data.partner ? "comm.notice.ticket_created" : "comm.notice.ticket_created_own", [data.actor, data.partner])!;
-	if (event === "sales_decision") return bundle(this).getText(data.accepted ? "comm.notice.sales_accepted" : "comm.notice.sales_rejected", [data.partner])!;
+	if (event === "sales_decision") return bundle(this).getText(`comm.notice.${data.subject === "cost_estimate" ? "estimate" : "sales"}_${data.accepted ? "accepted" : "rejected"}`, [data.partner])!;
 	if (event === "repair_decision") return bundle(this).getText(data.accepted ? "comm.notice.repair_accepted" : "comm.notice.repair_rejected", [data.partner, bundle(this).getText(`rep.decided.${data.subject}`)!])!;
 	if (event === "visit") return bundle(this).getText(`comm.notice.visit.${data.kind}`, [data.partner, berlinSpan(data.startsAt, data.endsAt)])!;
 	if (event === "inventory_due") return ["replace", "lease", "warranty"].filter((k) => data[k]).map((k) => bundle(this).getText(`ntf.due.${k}`, [data[k]])!).join(", ");

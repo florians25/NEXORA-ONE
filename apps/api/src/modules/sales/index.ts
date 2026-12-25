@@ -49,7 +49,7 @@ export async function salesPlugin(app: FastifyInstance, { db, config, model }: {
     });
   };
   /** Stellt die Nachricht über das Kommunikationsmodul ein. Ob sie hinausgeht, entscheiden dessen Einstellungen. */
-  async function mailDocument(c: Client, d: DocumentRow, fileId: string, template: "customer_quote" | "customer_quote_reminder" | "customer_order", key: string, confirmed?: boolean) {
+  async function mailDocument(c: Client, d: DocumentRow, fileId: string, template: "customer_quote" | "customer_quote_reminder" | "customer_estimate" | "customer_estimate_reminder" | "customer_order", key: string, confirmed?: boolean) {
     const to = (await c.query(
       `SELECT coalesce(nullif(k.email, ''), b.email) AS address, CASE WHEN k.email <> '' THEN trim(k.first_name || ' ' || k.last_name) ELSE b.name END AS name, b.name AS customer, t.name AS company
        FROM business_partner b JOIN tenant t ON t.id = b.tenant_id LEFT JOIN contact k ON k.id = $2 WHERE b.id = $1`, [d.partner_id, d.contact_id])).rows[0];
@@ -107,7 +107,7 @@ export async function salesPlugin(app: FastifyInstance, { db, config, model }: {
   });
 
   // ── Belege ──
-  app.get("/api/v1/sales/documents/:id", { config: read, schema: { tags, summary: "Angebot oder Kundenauftrag mit Positionen, Summen, Fortschritt, Fassungen, Dokumenten und Übergaben", params: idParams } }, async (req, reply) => {
+  app.get("/api/v1/sales/documents/:id", { config: read, schema: { tags, summary: "Angebot, Kostenvoranschlag oder Kundenauftrag mit Positionen, Summen, Fortschritt, Fassungen, Dokumenten und Übergaben", params: idParams } }, async (req, reply) => {
     const p = requirePrincipal(req);
     requireInternal(p);
     const view = await db.asPrincipal(p, (c) => documentView(c, p, idOf(req)));
@@ -142,18 +142,19 @@ export async function salesPlugin(app: FastifyInstance, { db, config, model }: {
   app.post("/api/v1/sales/documents/:id/send", { config: write, schema: { tags, summary: "Angebot festschreiben und als versendet führen; löst frühere Fassungen ab. Verlangt If-Match.", params: idParams, body: mailBody } },
     command("quote", async (c, p, d, body: { mail?: boolean; confirmUndeliverable?: boolean }) => {
       const file = await sendQuote(c, p, d);
-      return { fileId: file.id, sha256: file.sha256, mailed: body.mail ? await mailDocument(c, d, file.id, "customer_quote", `quote:${file.id}`, body.confirmUndeliverable) : false };
+      return { fileId: file.id, sha256: file.sha256, mailed: body.mail ? await mailDocument(c, d, file.id, d.estimate ? "customer_estimate" : "customer_quote", `quote:${file.id}`, body.confirmUndeliverable) : false };
     }));
   app.post("/api/v1/sales/documents/:id/remind", { config: write, schema: { tags, summary: "Beim Kunden per E-Mail nachfassen; höchstens einmal je Tag. Verlangt If-Match.", params: idParams, body: { type: "object", additionalProperties: false, properties: { confirmUndeliverable } } } },
     command("quote", async (c, _p, d, body: { confirmUndeliverable?: boolean }) => {
       if (d.status !== "sent") throw new AppError(409, "STATE_INVALID");
       const file = (await c.query("SELECT id FROM sales_file WHERE document_id = $1 AND kind = 'quote' ORDER BY sequence DESC LIMIT 1", [d.id])).rows[0];
-      return { mailed: await mailDocument(c, d, file.id, "customer_quote_reminder", `quote-reminder:${file.id}:${today()}`, body.confirmUndeliverable) };
+      return { mailed: await mailDocument(c, d, file.id, d.estimate ? "customer_estimate_reminder" : "customer_quote_reminder", `quote-reminder:${file.id}:${today()}`, body.confirmUndeliverable) };
     }));
   app.post("/api/v1/sales/documents/:id/revisions", { config: write, schema: { tags, summary: "Neue Fassung als Entwurf; die bisherige gilt bis zum Versand der neuen. Verlangt If-Match.", params: idParams } },
     command("quote", async (c, _p, d) => ({ id: await reviseQuote(c, d) })));
-  app.post("/api/v1/sales/documents/:id/copy", { config: write, schema: { tags, summary: "Neues Angebot mit denselben Positionen; verlangt If-Match", params: idParams } },
-    command(undefined, async (c, _p, d) => ({ id: await copyToQuote(c, d) })));
+  app.post("/api/v1/sales/documents/:id/copy", { config: write, schema: { tags, summary: "Neues Angebot oder neuer Kostenvoranschlag mit denselben Positionen; verlangt If-Match", params: idParams,
+    body: { type: ["object", "null"], additionalProperties: false, properties: { estimate: { type: "boolean", description: "true: Kostenvoranschlag, false: Angebot; ohne Angabe wie die Vorlage" } } } } },
+    command(undefined, async (c, _p, d, body: { estimate?: boolean }) => ({ id: await copyToQuote(c, d, body.estimate) })));
   app.delete("/api/v1/sales/documents/:id", { config: write, schema: { tags, summary: "Nie versendeten Angebotsentwurf löschen; verlangt If-Match", params: idParams } }, async (req, reply) => {
     const p = requirePrincipal(req);
     requireInternal(p);

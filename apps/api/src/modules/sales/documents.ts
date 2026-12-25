@@ -14,7 +14,7 @@ import { loadProduct, today, unitCost } from "./pricing.ts";
 
 /** Zeile aus sales_document; Datumsangaben als Text. */
 export interface DocumentRow {
-  id: string; tenant_id: string; kind: "quote" | "order"; number: string; revision: number; root_id: string | null; partner_id: string; contact_id: string | null; site_id: string | null; status: string; status_note: string; title: string;
+  id: string; tenant_id: string; kind: "quote" | "order"; /** Kostenvoranschlag statt Angebot */ estimate: boolean; source_id: string | null; number: string; revision: number; root_id: string | null; partner_id: string; contact_id: string | null; site_id: string | null; status: string; status_note: string; title: string;
   intro: string; closing: string; internal_note: string; customer_reference: string; document_date: string; valid_until: string | null; delivery_date: string | null; payment_term_id: string | null; owner_id: string | null; opportunity_id: string | null;
   currency: string; discount_percent: string; net_total: string; sent_at: Date | null; decided_at: Date | null; follow_up_on: string | null; created_by_name: string; created_at: Date; version: number;
 }
@@ -76,7 +76,7 @@ export async function documentView(c: Client, p: Principal, id: string) {
   const root = d.root_id ?? d.id;
   const files = await list("SELECT id, kind, number, sequence, size, sha256, created_by_name AS \"createdBy\", created_at AS \"createdAt\" FROM sales_file WHERE document_id = $1 ORDER BY created_at DESC, sequence DESC", id);
   return {
-    id: d.id, version: d.version, kind: d.kind, number: d.number, revision: d.revision, status: d.status, title: d.title, intro: d.intro, closing: d.closing, customerReference: d.customer_reference, documentDate: d.document_date,
+    id: d.id, version: d.version, kind: d.kind, estimate: d.estimate, number: d.number, revision: d.revision, status: d.status, title: d.title, intro: d.intro, closing: d.closing, customerReference: d.customer_reference, documentDate: d.document_date,
     validUntil: d.valid_until, deliveryDate: d.delivery_date, currency: d.currency, discountPercent: d.discount_percent, netTotal: d.net_total, sentAt: d.sent_at, decidedAt: d.decided_at, followUpOn: d.follow_up_on, createdBy: d.created_by_name, createdAt: d.created_at,
     partner: { id: d.partner_id, name: d.partner_name, number: d.partner_number, email: d.partner_email, status: d.partner_status },
     contact: d.contact_id && { id: d.contact_id, name: d.contact_name, email: d.contact_email }, site: d.site_id && { id: d.site_id, name: d.site_name, city: d.site_city },
@@ -97,7 +97,7 @@ export async function documentView(c: Client, p: Principal, id: string) {
       `SELECT d.id, d.number, d.title, d.status, d.net_total AS "netTotal", d.document_date::text AS "documentDate" FROM sales_document d
        WHERE d.id IN (SELECT to_id FROM document_flow WHERE from_type = 'quote' AND from_id = $1 AND to_type = 'order') ORDER BY d.created_at`, id) : [],
     quote: d.kind === "order" ? (await list(
-      `SELECT d.id, d.number, d.revision, d.title FROM sales_document d WHERE d.id IN (SELECT from_id FROM document_flow WHERE to_type = 'order' AND to_id = $1 AND from_type = 'quote') LIMIT 1`, id))[0] ?? null : null,
+      `SELECT d.id, d.number, d.revision, d.title, d.estimate FROM sales_document d WHERE d.id IN (SELECT from_id FROM document_flow WHERE to_type = 'order' AND to_id = $1 AND from_type = 'quote') LIMIT 1`, id))[0] ?? null : null,
     transfers: d.kind === "order" ? await list(
       `SELECT t.id, t.item_id AS "itemId", i.name, i.unit, t.quantity, t.percent, t.net_amount AS "netAmount", t.service_from::text AS "serviceFrom", t.service_to::text AS "serviceTo", t.created_by_name AS "createdBy", t.created_at AS "createdAt",
               t.withdrawn_at AS "withdrawnAt", t.withdrawn_by_name AS "withdrawnBy", b.status AS "billableStatus"
@@ -156,7 +156,7 @@ const insertItem = async (c: Client, d: Pick<DocumentRow, "id" | "tenant_id" | "
 const copyItem = (c: Client, to: Pick<DocumentRow, "id" | "tenant_id" | "partner_id">, i: ItemRow, position: number, quantity: string, optional: boolean) =>
   insertItem(c, to, [position, i.kind, i.product_id, i.name, i.description, quantity, i.unit, i.unit_code, i.unit_price, i.discount_percent, lineNet({ ...toLine(i), quantity }), i.tax_class, i.unit_cost, optional, i.price_source, i.bundle_name]);
 
-const HEADER = "tenant_id, kind, partner_id, contact_id, site_id, title, intro, closing, internal_note, customer_reference, payment_term_id, owner_id, opportunity_id, currency, discount_percent";
+const HEADER = "tenant_id, kind, estimate, partner_id, contact_id, site_id, title, intro, closing, internal_note, customer_reference, payment_term_id, owner_id, opportunity_id, currency, discount_percent";
 async function insertDocument(c: Client, from: DocumentRow, more: Record<string, unknown>): Promise<DocumentRow> {
   const row: Record<string, unknown> = { ...Object.fromEntries(HEADER.split(", ").map((k) => [k, (from as unknown as Record<string, unknown>)[k]])), ...more };
   const names = Object.keys(row);
@@ -176,7 +176,7 @@ export async function pdfContent(c: Client, p: Principal, d: DocumentRow, number
   const items = await loadItems(c, d.id);
   const { cost: _cost, margin: _margin, marginPercent: _percent, withoutCost: _without, ...totals } = totalsOf(d, items);
   return {
-    kind: d.kind, number, draft: version === null, createdAt: new Date(), title: d.title, intro: d.intro, closing: d.closing, customerReference: d.customer_reference, documentDate: d.document_date, validUntil: d.valid_until, deliveryDate: d.delivery_date,
+    kind: d.kind, estimate: d.estimate, number, draft: version === null, createdAt: new Date(), title: d.title, intro: d.intro, closing: d.closing, customerReference: d.customer_reference, documentDate: d.document_date, validUntil: d.valid_until, deliveryDate: d.delivery_date,
     paymentTerm: x.term ?? "", owner: x.owner ?? "", discountPercent: d.discount_percent, totals,
     tenant: { name: tenant.legal_name || tenant.name!, address: [tenant.street, `${tenant.postal_code} ${tenant.city}`.trim()].filter(Boolean).join(", "), phone: tenant.phone!, email: tenant.email!, vatId: tenant.vat_id ?? "", timeZone: tenant.time_zone! },
     partner: {
@@ -235,10 +235,11 @@ export async function reviseQuote(c: Client, d: DocumentRow): Promise<string> {
   await updateTotal(c, copy.id);
   return copy.id;
 }
-/** Eigenständiges neues Angebot mit denselben Positionen, z. B. für einen ähnlichen Bedarf. */
-export async function copyToQuote(c: Client, d: DocumentRow): Promise<string> {
+export const quoteRange = (estimate: boolean) => (estimate ? "estimate" : "quote");
+/** Eigenständiger neuer Beleg mit denselben Positionen. Wechselt dabei die Form, z. B. vom Voranschlag zum Angebot, hält der Belegfluss die Herkunft fest. */
+export async function copyToQuote(c: Client, d: DocumentRow, estimate = d.estimate): Promise<string> {
   const day = today();
-  const copy = await insertDocument(c, d, { kind: "quote", number: await nextNumber(c, "quote"), status: "draft", document_date: day, valid_until: addDays(day, 30), customer_reference: "" });
+  const copy = await insertDocument(c, d, { kind: "quote", estimate, source_id: d.kind === "quote" && d.estimate !== estimate ? d.id : null, number: await nextNumber(c, quoteRange(estimate)), status: "draft", document_date: day, valid_until: addDays(day, 30), customer_reference: "" });
   for (const i of await loadItems(c, d.id)) await copyItem(c, copy, i, i.position, i.quantity, i.optional);
   await updateTotal(c, copy.id);
   return copy.id;
@@ -288,7 +289,7 @@ export async function orderFromQuote(c: Client, p: Principal, d: DocumentRow, in
     if (compare(quantity, open.get(id)!) > 0) throw new AppError(409, "SALES_QUANTITY");
   }
   const order = await insertDocument(c, d, {
-    kind: "order", number: await nextNumber(c, "sales_order"), status: "open", document_date: today(), delivery_date: input.deliveryDate ?? d.delivery_date, closing: "", intro: "", ...(input.customerReference ? { customer_reference: input.customerReference.trim() } : {}),
+    kind: "order", estimate: false, number: await nextNumber(c, "sales_order"), status: "open", document_date: today(), delivery_date: input.deliveryDate ?? d.delivery_date, closing: "", intro: "", ...(input.customerReference ? { customer_reference: input.customerReference.trim() } : {}),
   });
   let position = 0;
   for (const i of items) {

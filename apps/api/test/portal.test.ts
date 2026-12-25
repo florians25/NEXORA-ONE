@@ -123,10 +123,11 @@ describe("Angebote, Lieferungen, Rechnungen, Verträge", () => {
     expect(await seen(nord)).toEqual([false, false, false, false, false]);
 
     // Offene Angebote warten nur auf Leute, die entscheiden dürfen
-    const quote = (await mara.get(`${P}/quotes`)).body.value.find((q: { status: string }) => q.status === "sent");
-    const waits = async (c: TestClient) => (await c.get(`${P}/home`)).body.waiting.filter((w: { kind: string }) => w.kind === "quote").map((w: { id: string }) => w.id);
-    for (const c of [mara, approver]) expect(await waits(c)).toContain(quote.id);
-    for (const c of [billing, orderer, jonas, voss]) expect(await waits(c)).not.toContain(quote.id);
+    const open = (await mara.get(`${P}/quotes`)).body.value.filter((q: { status: string }) => q.status === "sent") as { id: string; estimate: boolean }[], quote = open.find((q) => !q.estimate)!;
+    expect(open.some((q) => q.estimate)).toBe(true);
+    const waits = async (c: TestClient) => (await c.get(`${P}/home`)).body.waiting.filter((w: { kind: string }) => ["quote", "cost_estimate"].includes(w.kind)).map((w: { id: string }) => w.id);
+    for (const c of [mara, approver]) expect((await waits(c)).sort()).toEqual(open.map((q) => q.id).sort());
+    for (const c of [billing, orderer, jonas, voss]) expect((await waits(c)).filter((id: string) => open.some((q) => q.id === id))).toEqual([]);
     expect((await approver.get(`${P}/quotes/${quote.id}`)).body.decidable).toBe(true);
     const seenByBilling = (await billing.get(`${P}/quotes/${quote.id}`)).body;
     expect(seenByBilling.decidable).toBe(false);

@@ -19,6 +19,8 @@ export interface DocumentType {
   amount?: { column: string; permission: string };
   /** zusätzliche Bedingung, wenn sich Typen eine Tabelle teilen */
   where?: string;
+  /** Unterart mit eigener Bezeichnung `flow.<variant>`, sonst NULL */
+  variant?: string;
   /** Ziel in der Oberfläche; {id} wird ersetzt */
   route: string | null;
 }
@@ -27,7 +29,7 @@ const types = new Map<string, DocumentType>();
 export function registerDocumentType(type: DocumentType) { types.set(type.type, type); }
 
 const sales = { table: "sales_document", permission: "sales.read", title: "t.title", status: "t.status", date: "t.document_date", amount: { column: "t.net_total", permission: "sales.read" } };
-registerDocumentType({ ...sales, type: "quote", number: "t.number || CASE WHEN t.revision > 1 THEN '-F' || t.revision ELSE '' END", where: "t.kind = 'quote'", route: "quotes/{id}" });
+registerDocumentType({ ...sales, type: "quote", number: "t.number || CASE WHEN t.revision > 1 THEN '-F' || t.revision ELSE '' END", where: "t.kind = 'quote'", variant: "CASE WHEN t.estimate THEN 'estimate' END", route: "quotes/{id}" });
 registerDocumentType({ ...sales, type: "order", number: "t.number", where: "t.kind = 'order'", route: "sales-orders/{id}" });
 registerDocumentType({ type: "service_order", table: "service_order", permission: "order.read", number: "t.number", title: "t.title", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "orders/{id}" });
 registerDocumentType({ type: "ticket", table: "task", permission: "ticket.read", number: "t.number", title: "t.title", status: "t.status", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "tickets/{id}" });
@@ -46,16 +48,17 @@ registerDocumentType({ ...erp, type: "payment", table: "payment", permission: "f
 
 /**
  * Alle Verknüpfungen. Was die Fachtabelle selbst festhält, wird dort gelesen statt ein zweites Mal gespeichert:
- * das Ticket am Serviceauftrag und die Zuordnung von Zahlungen. Verrechnungen zweier Belege bewegen kein Geld und sind keine Zahlung.
+ * das Ticket am Serviceauftrag, die Vorlage eines Angebots und die Zuordnung von Zahlungen. Verrechnungen zweier Belege bewegen kein Geld und sind keine Zahlung.
  */
 const LINKS = `(SELECT from_type, from_id, from_item_id, to_type, to_id, to_item_id, quantity, created_at, id FROM document_flow
   UNION ALL SELECT 'ticket', task_id, NULL, 'service_order', id, NULL, NULL, created_at, id FROM service_order WHERE task_id IS NOT NULL
+  UNION ALL SELECT 'quote', source_id, NULL, 'quote', id, NULL, NULL, created_at, id FROM sales_document WHERE source_id IS NOT NULL
   UNION ALL SELECT 'invoice', o.invoice_id, NULL, 'payment', a.payment_id, NULL, NULL, a.created_at, a.id FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id JOIN payment p ON p.id = a.payment_id
     WHERE o.invoice_id IS NOT NULL AND p.kind <> 'clearing' AND (a.amount <> 0 OR a.discount <> 0)
   UNION ALL SELECT 'supplier_invoice', o.supplier_invoice_id, NULL, 'payment', a.payment_id, NULL, NULL, a.created_at, a.id FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id JOIN payment p ON p.id = a.payment_id
     WHERE o.supplier_invoice_id IS NOT NULL AND p.kind <> 'clearing' AND (a.amount <> 0 OR a.discount <> 0))`;
 
-export interface FlowNode { key: string; type: string; id: string | null; depth: number; number: string; title: string; status: string; date: string | null; amount: string | null; route: string | null; /** false: vorhanden, aber ohne Leserecht oder Modul */ readable: boolean }
+export interface FlowNode { key: string; type: string; variant: string | null; id: string | null; depth: number; number: string; title: string; status: string; date: string | null; amount: string | null; route: string | null; /** false: vorhanden, aber ohne Leserecht oder Modul */ readable: boolean }
 export interface FlowEdge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }
 const MAX_NODES = 200, MAX_DEPTH = 8;
 
@@ -85,7 +88,7 @@ export async function documentFlow(c: Client, p: Principal, type: string, id: st
     if (!t || !p.permissions.has(t.permission)) continue;
     const amount = t.amount && p.permissions.has(t.amount.permission) ? `${t.amount.column}::text` : "NULL";
     const { rows } = await c.query(
-      `SELECT t.id, ${t.number} AS number, ${t.title} AS title, ${t.status} AS status, (${t.date})::text AS date, ${amount} AS amount FROM ${t.table} t WHERE t.id = ANY($1) AND ${t.where ?? "true"}`, [group.map((x) => x.id)]);
+      `SELECT t.id, ${t.number} AS number, ${t.title} AS title, ${t.status} AS status, ${t.variant ?? "NULL"} AS variant, (${t.date})::text AS date, ${amount} AS amount FROM ${t.table} t WHERE t.id = ANY($1) AND ${t.where ?? "true"}`, [group.map((x) => x.id)]);
     for (const row of rows) details.set(`${name}:${row.id}`, row);
   }
   // Ohne Leserecht bleibt auch die Kennung verborgen; ein laufender Schlüssel genügt für die Kanten
@@ -93,7 +96,7 @@ export async function documentFlow(c: Client, p: Principal, type: string, id: st
   const nodes = [...found].map(([k, x]): FlowNode => {
     const d = details.get(k);
     return {
-      key: keys.get(k)!, type: x.type, id: d ? x.id : null, depth: x.depth, number: d?.number ?? "", title: d?.title ?? "", status: d?.status ?? "", date: d?.date ?? null, amount: d?.amount ?? null,
+      key: keys.get(k)!, type: x.type, variant: d?.variant ?? null, id: d ? x.id : null, depth: x.depth, number: d?.number ?? "", title: d?.title ?? "", status: d?.status ?? "", date: d?.date ?? null, amount: d?.amount ?? null,
       route: d ? types.get(x.type)!.route?.replace("{id}", x.id) ?? null : null, readable: Boolean(d),
     };
   }).sort((a, b) => a.depth - b.depth || (a.date ?? "").localeCompare(b.date ?? "") || a.number.localeCompare(b.number));
@@ -120,7 +123,7 @@ export async function documentFlowPlugin(app: FastifyInstance, { db }: { db: Dat
       response: {
         200: {
           type: "object", properties: {
-            nodes: { type: "array", items: { type: "object", properties: { key: str, type: str, id: nullableText, depth: { type: "integer", description: "0 = dieser Beleg, negativ = Vorgänger" }, number: str, title: str, status: str, date: nullableText, amount: nullableText, route: nullableText, readable: { type: "boolean" } } } },
+            nodes: { type: "array", items: { type: "object", properties: { key: str, type: str, variant: nullableText, id: nullableText, depth: { type: "integer", description: "0 = dieser Beleg, negativ = Vorgänger" }, number: str, title: str, status: str, date: nullableText, amount: nullableText, route: nullableText, readable: { type: "boolean" } } } },
             edges: { type: "array", items: { type: "object", properties: { from: str, to: str, items: { type: "array", items: { type: "object", properties: { fromItemId: nullableText, toItemId: nullableText, quantity: nullableText } } } } } },
             truncated: { type: "boolean" },
           },

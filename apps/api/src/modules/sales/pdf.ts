@@ -4,7 +4,7 @@ import { germanNumber, isZero, type SalesTotals } from "@nexora/domain";
 
 /** Inhalt des Belegs für den Kunden. Kosten, Marge, Notizen und Preisherkunft haben hier keinen Platz. */
 export interface SalesPdf {
-  kind: "quote" | "order"; number: string; draft: boolean; createdAt: Date; title: string; intro: string; closing: string; customerReference: string; documentDate: string; validUntil: string | null; deliveryDate: string | null;
+  kind: "quote" | "order"; estimate: boolean; number: string; draft: boolean; createdAt: Date; title: string; intro: string; closing: string; customerReference: string; documentDate: string; validUntil: string | null; deliveryDate: string | null;
   paymentTerm: string; owner: string; discountPercent: string; totals: Omit<SalesTotals, "cost" | "margin" | "marginPercent" | "withoutCost">;
   tenant: { name: string; address: string; phone: string; email: string; vatId: string; timeZone: string };
   partner: { name: string; addition: string; contact: string; customerNumber: string | null; address: string[]; site: string };
@@ -16,12 +16,15 @@ const FONT = require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans.ttf");
 const BOLD = require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf");
 const LEFT = 56, BOTTOM = 76, INK = "#111827", MUTED = "#475569", RULE = "#cbd5e1";
 
+/** Kostenanschlag ohne Gewähr nach § 649 BGB: keine Festpreiszusage, aber Anzeige einer wesentlichen Überschreitung. */
+export const ESTIMATE_NOTE = "Dieser Kostenvoranschlag nennt die voraussichtlichen Kosten nach heutigem Kenntnisstand. Er ist kein Festpreis; eine Gewähr für seine Richtigkeit übernehmen wir nicht. Ist eine wesentliche Überschreitung zu erwarten, zeigen wir Ihnen das unverzüglich an (§ 649 BGB).";
+
 const date = (day: string) => day.split("-").reverse().join(".");
 const money = (value: string) => `${germanNumber(value, 2)} €`;
 
-/** Angebot oder Auftragsbestätigung als PDF (A4, eingebettete Schrift, Titel und Sprache gesetzt). */
+/** Angebot, Kostenvoranschlag oder Auftragsbestätigung als PDF (A4, eingebettete Schrift, Titel und Sprache gesetzt). */
 export function renderSalesDocument(d: SalesPdf): Promise<Buffer> {
-  const name = d.kind === "quote" ? "Angebot" : "Auftragsbestätigung", heading = d.draft ? `${name} – Entwurf` : name;
+  const name = d.estimate ? "Kostenvoranschlag" : d.kind === "quote" ? "Angebot" : "Auftragsbestätigung", heading = d.draft ? `${name} – Entwurf` : name;
   const doc = new PDFDocument({ size: "A4", margins: { top: 56, bottom: BOTTOM, left: LEFT, right: LEFT }, bufferPages: true, lang: "de-DE", displayTitle: true, info: { Title: `${heading} ${d.number}`, Author: d.tenant.name, CreationDate: d.createdAt } });
   const chunks: Buffer[] = [];
   doc.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -103,7 +106,7 @@ export function renderSalesDocument(d: SalesPdf): Promise<Buffer> {
   const t = d.totals;
   const sums: [string, string, boolean][] = [
     ...(isZero(t.discount) ? [] : [["Zwischensumme", money(t.subtotal), false], [`Rabatt ${germanNumber(d.discountPercent)} %`, `-${money(t.discount)}`, false]] as [string, string, boolean][]),
-    ["Nettobetrag", money(t.net), false], ...t.taxes.map((x): [string, string, boolean] => [x.taxClass === "exempt" ? "ohne Umsatzsteuer" : `USt. ${x.rate} % auf ${money(x.net)}`, money(x.tax), false]), ["Gesamtbetrag", money(t.gross), true],
+    ["Nettobetrag", money(t.net), false], ...t.taxes.map((x): [string, string, boolean] => [x.taxClass === "exempt" ? "ohne Umsatzsteuer" : `USt. ${x.rate} % auf ${money(x.net)}`, money(x.tax), false]), [d.estimate ? "Voraussichtlich gesamt" : "Gesamtbetrag", money(t.gross), true],
   ];
   room(sums.length * 15 + 30);
   doc.y += 4;
@@ -118,6 +121,7 @@ export function renderSalesDocument(d: SalesPdf): Promise<Buffer> {
   if (d.closing) { room(40); paragraph(d.closing); }
   room(40);
   doc.font("regular").fontSize(7.5).fillColor(MUTED).text(d.draft ? "Entwurf. Nicht verbindlich und nicht zur Annahme bestimmt."
+    : d.estimate ? `${ESTIMATE_NOTE} Er ist bis zum ${date(d.validUntil!)} gültig. Die ausgewiesene Umsatzsteuer entspricht den Regelsätzen; maßgeblich ist die steuerliche Behandlung zum Zeitpunkt der Leistung.`
     : d.kind === "quote" ? `Dieses Angebot ist bis zum ${date(d.validUntil!)} gültig. Die ausgewiesene Umsatzsteuer entspricht den Regelsätzen; maßgeblich ist die steuerliche Behandlung zum Zeitpunkt der Leistung.`
       : "Diese Auftragsbestätigung ist keine Rechnung. Maßgeblich ist die steuerliche Behandlung zum Zeitpunkt der Leistung.", LEFT, doc.y, { width });
 

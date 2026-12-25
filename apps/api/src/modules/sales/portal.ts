@@ -12,7 +12,7 @@ import { today } from "./pricing.ts";
 const VISIBLE = ["sent", "accepted", "rejected", "expired", "superseded"];
 const str = { type: "string" } as const, nullableText = { type: ["string", "null"] } as const, amount = { type: "string", description: "Dezimalzahl als Zeichenkette" } as const;
 const summary = {
-  id: str, number: { type: "string", description: "mit Fassung, z. B. AN-100001-F2" }, revision: { type: "integer" }, title: str, status: { type: "string", enum: VISIBLE }, documentDate: str, validUntil: str, sentAt: str, decidedAt: nullableText,
+  id: str, number: { type: "string", description: "mit Fassung, z. B. AN-100001-F2" }, revision: { type: "integer" }, estimate: { type: "boolean", description: "Kostenvoranschlag: geschätzte Kosten statt Festpreis" }, title: str, status: { type: "string", enum: VISIBLE }, documentDate: str, validUntil: str, sentAt: str, decidedAt: nullableText,
   net: amount, tax: amount, gross: amount, currency: str, decidable: { type: "boolean", description: "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)" },
 } as const;
 const listSchema = { type: "object", properties: { value: { type: "array", items: { type: "object", properties: summary } } } } as const;
@@ -59,7 +59,7 @@ async function head(c: Client, p: Principal, d: DocumentRow) {
   const lapsed = d.status === "sent" && d.valid_until! < today();
   return {
     items, totals, open: {
-      id: d.id, number: documentNumber(d), revision: d.revision, title: d.title, status: lapsed ? "expired" : d.status, documentDate: d.document_date, validUntil: d.valid_until, sentAt: d.sent_at, decidedAt: d.decided_at,
+      id: d.id, number: documentNumber(d), revision: d.revision, estimate: d.estimate, title: d.title, status: lapsed ? "expired" : d.status, documentDate: d.document_date, validUntil: d.valid_until, sentAt: d.sent_at, decidedAt: d.decided_at,
       net: totals.net, tax: totals.tax, gross: totals.gross, currency: d.currency, decidable: d.status === "sent" && !lapsed && p.permissions.has("sales.accept"),
     },
   };
@@ -67,7 +67,7 @@ async function head(c: Client, p: Principal, d: DocumentRow) {
 
 export function portalQuoteRoutes(app: FastifyInstance, { db }: { db: Database }) {
   app.get("/api/v1/portal/quotes", {
-    config: { permission: "sales.read" }, schema: { tags: ["portal"], summary: "Eigene versendete Angebote, neueste zuerst; abgelöste Fassungen eingeschlossen", response: { 200: listSchema } },
+    config: { permission: "sales.read" }, schema: { tags: ["portal"], summary: "Eigene versendete Angebote und Kostenvoranschläge, neueste zuerst; abgelöste Fassungen eingeschlossen", response: { 200: listSchema } },
   }, async (req) => {
     const p = requirePrincipal(req), partnerId = requireCustomer(p);
     return db.asPrincipal(p, (c) => elevated(c, p, async () => {

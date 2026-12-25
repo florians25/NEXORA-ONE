@@ -5,7 +5,7 @@ import type { Client } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { EdmType, Model, Property, Row } from "../../odata/edm.ts";
 import { defaults, flag, id, nextNumber, prop, stamps, text } from "../fields.ts";
-import { updateTotal } from "./documents.ts";
+import { quoteRange, updateTotal } from "./documents.ts";
 import { today } from "./pricing.ts";
 
 const computed = { computed: true }, immutable = { immutable: true }, nullable = { nullable: true };
@@ -212,7 +212,7 @@ export const salesModel: Model = {
   SalesDocuments: {
     name: "SalesDocuments", type: "SalesDocument", table: "sales_document", versioned: true, permissions: sales, search: ["Number", "Title", "CustomerReference"], defaultOrder: "DocumentDate desc,Number desc",
     properties: {
-      ...id, Kind: text("kind", 10, immutable), Number: text("number", 20, computed), Revision: int("revision", computed), RootID: guid("root_id", { ...nullable, ...computed }), PartnerID: guid("partner_id", immutable),
+      ...id, Kind: text("kind", 10, immutable), Number: text("number", 20, computed), Revision: int("revision", computed), RootID: guid("root_id", { ...nullable, ...computed }), Estimate: prop("estimate", "Edm.Boolean", immutable), SourceID: guid("source_id", { ...nullable, ...computed }), PartnerID: guid("partner_id", immutable),
       ContactID: guid("contact_id", nullable), SiteID: guid("site_id", nullable), Status: text("status", 20, computed), StatusNote: text("status_note", 2000, { ...computed, ...internal }), Title: text("title", 200), Intro: text("intro", 5000),
       Closing: text("closing", 5000), InternalNote: text("internal_note", 5000, internal), CustomerReference: text("customer_reference", 200), DocumentDate: date("document_date"), ValidUntil: date("valid_until", nullable),
       DeliveryDate: date("delivery_date", nullable), PaymentTermID: guid("payment_term_id", nullable), OwnerID: guid("owner_id", nullable), OpportunityID: guid("opportunity_id", nullable), Currency: text("currency", 3, immutable),
@@ -225,8 +225,9 @@ export const salesModel: Model = {
     },
     async prepare(c, p, next, before) {
       if (!before) {
-        defaults(next, { Kind: "quote", DocumentDate: today(), DiscountPercent: "0", Currency: "EUR", OwnerID: p.userId });
+        defaults(next, { Kind: "quote", Estimate: false, DocumentDate: today(), DiscountPercent: "0", Currency: "EUR", OwnerID: p.userId });
         if (!["quote", "order"].includes(next.Kind as string)) return [{ field: "Kind", code: "INVALID_VALUE" }];
+        if (next.Estimate && next.Kind !== "quote") return [{ field: "Estimate", code: "INVALID_VALUE" }];
         if (next.Kind === "quote") defaults(next, { ValidUntil: addDays(String(next.DocumentDate), 30) });
         else next.ValidUntil = null;
       }
@@ -237,7 +238,7 @@ export const salesModel: Model = {
         "SELECT b.payment_term_id, (SELECT id FROM contact k WHERE k.partner_id = b.id AND k.is_primary) AS contact_id FROM business_partner b WHERE b.id = $1", [next.PartnerID])).rows[0];
       defaults(next, { PaymentTermID: base.payment_term_id, ContactID: base.contact_id });
       next.Status = next.Kind === "quote" ? "draft" : "open";
-      next.Number = await nextNumber(c, next.Kind === "quote" ? "quote" : "sales_order");
+      next.Number = await nextNumber(c, next.Kind === "quote" ? quoteRange(Boolean(next.Estimate)) : "sales_order");
       return [];
     },
     async after(c, _p, documentId, next, before) {

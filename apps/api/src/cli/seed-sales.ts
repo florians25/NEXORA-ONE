@@ -83,6 +83,11 @@ export async function seedSales(db: Database, p: Principal, partners: string[], 
     ]);
     await sendQuote(c, p, await lockDocument(c, waiting));
   });
+  const estimate = await quote({ PartnerID: bakery, Estimate: true, Title: "Umzug der Telefonanlage", Intro: "Den Aufwand schätzen wir nach der Begehung wie folgt ein." });
+  await db.asPrincipal(p, async (c) => {
+    await saveItems(c, p, await lockDocument(c, estimate), [...await line(c, consulting, bakery, "2"), ...await line(c, technician, bakery, "6"), { kind: "item", name: "Kleinmaterial", description: "Geschätzt, Abrechnung nach Verbrauch.", quantity: "1", unit: "pauschal", unitCode: "LS", unitPrice: "120", unitCost: "70" }]);
+    await sendQuote(c, p, await lockDocument(c, estimate));
+  });
   const draft = await quote({ PartnerID: office, Title: "Digitale Aktenablage", OpportunityID: archive });
   await db.asPrincipal(p, async (c) => saveItems(c, p, await lockDocument(c, draft), [...await line(c, consulting, office, "10"), ...await line(c, backup, office, "12")]));
 }

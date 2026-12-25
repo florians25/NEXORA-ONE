@@ -120,6 +120,16 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     en: { subject: "Reminder: quote {{document.number}}", body: "Hello {{recipient.name}},\n\nwe have not yet received a reply to our quote {{document.number}} “{{document.title}}”. It is valid until {{document.valid}}.\n\nPlease contact us with any questions. View and accept: {{portal.url}}\n\n{{company.name}}" },
   },
   {
+    key: "customer_estimate", audience: "customer", placeholders: [...SALES_DOCUMENT, "document.valid"], ...letter(
+      { subject: "Kostenvoranschlag {{document.number}}: {{document.title}}", body: "anbei erhalten Sie unseren Kostenvoranschlag {{document.number}} „{{document.title}}“ über voraussichtlich {{document.total}}, gültig bis {{document.valid}}.\n\nIn Ihrem Kundenportal können Sie ihn ansehen und annehmen: {{portal.url}}" },
+      { subject: "Cost estimate {{document.number}}: {{document.title}}", body: "please find attached our cost estimate {{document.number}} “{{document.title}}” for an expected {{document.total}}, valid until {{document.valid}}.\n\nYou can view and accept it in your customer portal: {{portal.url}}" }),
+  },
+  {
+    key: "customer_estimate_reminder", audience: "customer", placeholders: [...SALES_DOCUMENT, "document.valid"], ...letter(
+      { subject: "Erinnerung: Kostenvoranschlag {{document.number}}", body: "zu unserem Kostenvoranschlag {{document.number}} „{{document.title}}“ haben wir noch keine Antwort erhalten. Er gilt bis {{document.valid}}.\n\nBei Fragen melden Sie sich gerne. Ansehen und annehmen: {{portal.url}}" },
+      { subject: "Reminder: cost estimate {{document.number}}", body: "we have not yet received a reply to our cost estimate {{document.number}} “{{document.title}}”. It is valid until {{document.valid}}.\n\nPlease contact us with any questions. View and accept: {{portal.url}}" }),
+  },
+  {
     key: "customer_order", audience: "customer", placeholders: SALES_DOCUMENT,
     de: { subject: "Auftragsbestätigung {{document.number}}: {{document.title}}", body: "Guten Tag {{recipient.name}},\n\nvielen Dank für Ihren Auftrag. Anbei erhalten Sie unsere Auftragsbestätigung {{document.number}} „{{document.title}}“ über {{document.total}}.\n\n{{company.name}}" },
     en: { subject: "Order confirmation {{document.number}}: {{document.title}}", body: "Hello {{recipient.name}},\n\nthank you for your order. Please find attached our order confirmation {{document.number}} “{{document.title}}” for {{document.total}}.\n\n{{company.name}}" },

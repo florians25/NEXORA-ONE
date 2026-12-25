@@ -165,11 +165,12 @@ const repairNotice = (kind: Extract<CustomerNotice, `repair_${string}`>): JobHan
 
 // ── Entscheidungen des Kunden ──
 const DECISION: Record<string, [string, string]> = {
-  "quote.true": ["Angebot angenommen", "Quote accepted"], "quote.false": ["Angebot abgelehnt", "Quote rejected"], "estimate.true": ["Voranschlag freigegeben", "Estimate approved"], "estimate.false": ["Voranschlag abgelehnt", "Estimate rejected"],
+  "quote.true": ["Angebot angenommen", "Quote accepted"], "quote.false": ["Angebot abgelehnt", "Quote rejected"], "cost_estimate.true": ["Kostenvoranschlag angenommen", "Cost estimate accepted"], "cost_estimate.false": ["Kostenvoranschlag abgelehnt", "Cost estimate rejected"],
+  "estimate.true": ["Voranschlag freigegeben", "Estimate approved"], "estimate.false": ["Voranschlag abgelehnt", "Estimate rejected"],
   "erasure.true": ["Datenlöschung freigegeben", "Data erasure approved"], "erasure.false": ["Datenlöschung abgelehnt", "Data erasure rejected"],
 };
 /** Meldet die Antwort des Kunden der zuständigen Person, sonst allen mit dem Recht. */
-export async function notifyDecision(c: Client, config: Config, d: { tenantId: string; partnerId: string; event: "sales_decision" | "repair_decision"; key: string; subject: "quote" | "estimate" | "erasure"; accepted: boolean; ownerId: string | null; permission: string; number: string; title: string; partner: string; route: string }) {
+export async function notifyDecision(c: Client, config: Config, d: { tenantId: string; partnerId: string; event: "sales_decision" | "repair_decision"; key: string; subject: "quote" | "cost_estimate" | "estimate" | "erasure"; accepted: boolean; ownerId: string | null; permission: string; number: string; title: string; partner: string; route: string }) {
   const owner = await user(c, d.ownerId), { company } = await loadNotices(c);
   await notify(c, {
     event: d.event, key: d.key, tenantId: d.tenantId, settings: await loadSettings(c), config, template: "staff_decision", partnerId: d.partnerId, people: owner.length ? owner : await withPermission(c, d.permission),

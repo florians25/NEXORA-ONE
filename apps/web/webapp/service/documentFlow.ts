@@ -8,7 +8,7 @@ import type { MapEdge, MapNode } from "../control/ServiceMap";
 import orderFormatter from "../model/orderFormatter";
 import { request } from "./Api";
 
-interface Node { key: string; type: string; id: string | null; depth: number; number: string; title: string; status: string; date: string | null; amount: string | null; route: string | null; readable: boolean }
+interface Node { key: string; type: string; variant: string | null; id: string | null; depth: number; number: string; title: string; status: string; date: string | null; amount: string | null; route: string | null; readable: boolean }
 interface Edge { from: string; to: string; items: { fromItemId: string | null; toItemId: string | null; quantity: string | null }[] }
 
 /** Textpräfix der Statuswerte je Belegtyp. Die Bezeichnung des Typs steht unter `flow.<typ>`. Weitere Module melden sich hier an. */
@@ -23,7 +23,7 @@ export async function loadDocumentFlow(owner: BaseController, type: string, id: 
 	const bundle = (owner.getOwnerComponent()!.getModel("i18n") as ResourceModel).getResourceBundle() as ResourceBundle;
 	const text = (key: string, fallback: string) => (bundle.hasText(key) ? bundle.getText(key)! : fallback);
 	const flow = await request<{ nodes: Node[]; edges: Edge[]; truncated: boolean }>("GET", `/api/v1/document-flow/${type}/${id}`);
-	const label = (n: Node) => text(`flow.${n.type}`, n.type);
+	const label = (n: Node) => text(`flow.${n.variant ?? n.type}`, n.type);
 	const self = flow.nodes.find((n) => n.depth === 0)!;
 	const quantities = (n: Node) => flow.edges.filter((e) => (e.from === self.key && e.to === n.key) || (e.to === self.key && e.from === n.key)).flatMap((e) => e.items)
 		.map((i) => ({ name: names[i.fromItemId ?? ""] ?? names[i.toItemId ?? ""], quantity: i.quantity })).filter((x) => x.name && x.quantity).map((x) => `${orderFormatter.quantity(x.quantity)} × ${x.name}`).join("\n");

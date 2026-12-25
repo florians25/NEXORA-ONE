@@ -65,6 +65,10 @@ export default {
 	},
 	range(this: Owner, from: string | null, to: string | null) { return from || to ? `${from ? orderFormatter.day(from) : "…"} – ${to ? orderFormatter.day(to) : "…"}` : bundle(this).getText("sal.unlimited")!; },
 	number: (number: string | null, revision: number | null) => (number ? `${number}${(revision ?? 1) > 1 ? `-F${revision}` : ""}` : ""),
+	/** Kostenvoranschläge stehen in derselben Liste wie Angebote und werden benannt */
+	quoteNumber(this: Owner, number: string | null, revision: number | null, estimate: boolean | null) {
+		return number ? `${number}${(revision ?? 1) > 1 ? `-F${revision}` : ""}${estimate ? ` · ${bundle(this).getText("sal.form.estimate")}` : ""}` : "";
+	},
 	/** Überschrittene Tage hervorheben, solange der Beleg offen ist */
 	dayState: (day: string | null, open: boolean | null) => (open && day && day < berlinDay() ? ValueState.Error : open && day && day <= berlinDay(7) ? ValueState.Warning : ValueState.None),
 	validState: (day: string | null, status: string | null) => (status !== "sent" || !day ? ValueState.None : day < berlinDay() ? ValueState.Error : day <= berlinDay(7) ? ValueState.Warning : ValueState.None),

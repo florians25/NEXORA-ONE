@@ -1,6 +1,6 @@
 # Modul Vertrieb
 
-Migration `0010_sales.sql`, API unter `apps/api/src/modules/sales/`, Rechenregeln in `packages/domain/src/sales.ts`, Oberfläche unter `apps/web/webapp` (Controller `Sales*`, `Product*`, `Lead*`, `Pipeline`, `Opportunity`, `Quotes`, `PriceList`).
+Migrationen `0010_sales.sql` und `0034_cost_estimates.sql`, API unter `apps/api/src/modules/sales/`, Rechenregeln in `packages/domain/src/sales.ts`, Oberfläche unter `apps/web/webapp` (Controller `Sales*`, `Product*`, `Lead*`, `Pipeline`, `Opportunity`, `Quotes`, `PriceList`).
 
 ## Umfang
 
@@ -8,6 +8,7 @@ Migration `0010_sales.sql`, API unter `apps/api/src/modules/sales/`, Rechenregel
 - **Preisfindung:** Kundenpreis vor Preisliste des Kunden vor Standardpreisliste vor Artikelpreis; Staffeln, Gültigkeit, Kundenrabatt. Der Rechner am Artikel zeigt jeden geprüften Preis und warum er zählt oder nicht. Belegpositionen merken sich die Preisherkunft.
 - **CRM:** Leads mit Umwandlung und Dublettenhinweis, Verkaufschancen als Board (Ziehen oder Menü) und Liste, Phasen, Verlustgründe, Aktivitäten mit Wiedervorlage, Segmente, Konditionen und Kommunikationsverlauf in der Kundenakte.
 - **Angebot:** Positionseditor (Artikel, freie Position, Text, optional, Rabatt, Reihenfolge), Steuervorschau je Klasse, Kosten und Marge intern, Fassungen, Ablauf, PDF, Versand über das Kommunikationsmodul, Nachfassen, Annahme durch Kunden oder erfasst durch Mitarbeiter.
+- **Kostenvoranschlag:** zweite Form desselben Belegs (`sales_document.estimate`) mit eigenem Nummernkreis `KV-`, eigenem PDF und eigenen E-Mail-Vorlagen. Er nennt geschätzte Kosten und ist kein Festpreis. Fassungen, Versand, Annahme, Portal und Auftrag laufen wie beim Angebot. „Als Angebot übernehmen" legt einen neuen Beleg mit denselben Positionen an, auch umgekehrt; die Herkunft steht im Belegfluss. Kostenvoranschläge zu Reparaturen entstehen weiterhin in der [Werkstatt](werkstatt-und-wartung.md).
 - **Kundenauftrag:** aus Angebot (auch Teilmengen) oder direkt, Auftragsbestätigung als PDF, Serviceaufträge aus Positionen, Übergabe an den Fakturavorrat nach Menge oder Prozent, Rücknahme, Storno, Abschluss.
 - **Belegfluss:** `GET /api/v1/document-flow/:type/:id`, Fragment `DocumentFlow` mit `service/documentFlow.ts`.
 - **Startseite:** Kennzahlen, Wiedervorlagen, Angebote ohne Antwort und Chancen je Phase.
@@ -34,6 +35,7 @@ Externe erreichen Angebote ausschließlich über `/api/v1/portal/quotes…` mit 
 
 - Eine Position wird entweder nach Menge oder nach Prozent abgerechnet. Der letzte Schritt übergibt den Rest, damit keine Rundungsdifferenz bleibt.
 - Lagerartikel übergibt der Vertrieb nie an die Abrechnung, das folgt aus der Lieferung. Pakete mit Lagerartikeln werden deshalb beim Einfügen aufgelöst.
+- Die Form steht mit der Nummer fest. Kennzahlen, Freigaberegeln und Abläufe behandeln Kostenvoranschläge wie Angebote.
 - Mit dem Versand ist eine Fassung fest. Die Annahme hält Name, Zeitpunkt, Fassung, gewählte Optionen und SHA-256 des PDF fest; stimmt die Prüfsumme nicht, wird sie abgelehnt.
 - Die Annahme setzt die verknüpfte Verkaufschance auf gewonnen.
 - Steuerbeträge in Angebot und Auftrag sind eine Vorschau. Maßgeblich ist die Rechnung; fachliche Prüfung und Freigabe durch die Steuerberatung stehen aus.
@@ -49,4 +51,5 @@ Externe erreichen Angebote ausschließlich über `/api/v1/portal/quotes…` mit 
 
 ## Nicht enthalten
 
+- Warnung, wenn Aufwand oder Auftrag den angenommenen Kostenvoranschlag wesentlich überschreiten. Die Anzeige beim Kunden (§ 649 BGB) bleibt Aufgabe des Teams.
 - Fremdwährungen, Provisionen, Kampagnen, qualifizierte elektronische Signatur.

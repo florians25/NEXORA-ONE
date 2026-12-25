@@ -121,6 +121,42 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   expectClean(page);
 });
 
+test("Kostenvoranschlag: anlegen, PDF-Vorschau, versenden und als Angebot übernehmen", async ({ page }) => {
+  test.setTimeout(90_000);
+  await login(page, "vertrieb@nordlicht.example");
+  await page.goto("/#/quotes");
+  await action(page, "Kostenvoranschlag anlegen");
+  const form = dialog(page, "Kostenvoranschlag anlegen"), title = unique("Umzug");
+  await expect(form.getByRole("combobox", { name: "Art" })).toContainText("Kostenvoranschlag");
+  await partner(page, form, "Kanzlei Voss");
+  await fill(form, "Betreff", title);
+  await press(form, "Anlegen");
+  await expect(heading(page, title)).toBeVisible();
+  await expect(page.getByText(/^KV-\d+/).filter({ visible: true }).first()).toBeVisible();
+  await press(page, "Freie Position");
+  const free = dialog(page, "Freie Position");
+  await fill(free, "Position", "Verkabelung");
+  await fill(free, "Menge", "1");
+  await fill(free, "Einzelpreis", "300");
+  await press(free, "Übernehmen");
+  await press(page, "Positionen speichern");
+  await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
+  const [preview] = await Promise.all([page.waitForEvent("popup"), action(page, "PDF-Vorschau")]);
+  await preview.close();
+  await action(page, "Versenden");
+  const send = dialog(page, "Versenden"), byMail = send.getByRole("checkbox");
+  if (await byMail.isChecked()) await byMail.click();
+  await press(send, "Versenden");
+  await expect(page.getByText("Der Kostenvoranschlag wartet auf die Antwort des Kunden.")).toBeVisible();
+  await accessible(page);
+  await action(page, "Als Angebot übernehmen");
+  await press(page.getByRole("alertdialog").or(page.getByRole("dialog")).filter({ hasText: "Die Preise gelten darin als fest" }), "Als Angebot übernehmen");
+  await expect(page.getByText(/^AN-\d+/).filter({ visible: true }).first()).toBeVisible();
+  await page.getByRole("tab", { name: "Belegfluss" }).click();
+  await expect(page.getByRole("link", { name: /^KV-\d+, Kostenvoranschlag/ })).toBeVisible();
+  expectClean(page);
+});
+
 test("Neue Fassung löst die versendete ab, ungespeicherte Positionen bleiben erhalten", async ({ page }) => {
   test.setTimeout(90_000);
   await login(page, "vertrieb@nordlicht.example");
@@ -262,7 +298,7 @@ test("Ohne Vertriebsrechte kein Zugang, ohne interne Rechte keine Kosten", async
 test("Alle Vertriebsseiten sind barrierefrei und fehlerfrei", async ({ page }) => {
   test.setTimeout(120_000);
   await login(page, "vertrieb@nordlicht.example");
-  for (const [route, title] of [["leads", "Leads"], ["pipeline?mode=table", "Verkaufschancen"], ["sales-activities", "Wiedervorlagen"], ["quotes", "Angebote"], ["sales-orders", "Kundenaufträge"], ["products", "Artikel"], ["sales-settings/prices", "Vertrieb einrichten"], ["sales-settings/stages", "Vertrieb einrichten"]]) {
+  for (const [route, title] of [["leads", "Leads"], ["pipeline?mode=table", "Verkaufschancen"], ["sales-activities", "Wiedervorlagen"], ["quotes", "Angebote und Kostenvoranschläge"], ["sales-orders", "Kundenaufträge"], ["products", "Artikel"], ["sales-settings/prices", "Vertrieb einrichten"], ["sales-settings/stages", "Vertrieb einrichten"]]) {
     await page.goto(`/#/${route}`);
     await expect(heading(page, title)).toBeVisible();
     await accessible(page);

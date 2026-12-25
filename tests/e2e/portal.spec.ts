@@ -307,6 +307,25 @@ test("Buchhaltung sieht nur ihre Bereiche", async ({ page }) => {
   }
 });
 
+test("Kostenvoranschlag: als Schätzung gekennzeichnet, PDF und Annahme", async ({ page, baseURL }) => {
+  const title = unique("Schätzung"), id = await arranged(baseURL, (d) => d.quote(title, "Bäckerei", true));
+  await portalLogin(page, "mara@lindental.example");
+  const waiting = page.getByRole("list", { name: "Das wartet auf Sie" }).getByRole("listitem").filter({ hasText: title });
+  await expect(waiting).toContainText("Kostenvoranschlag wartet auf Ihre Entscheidung");
+  await waiting.click();
+  await expect(page).toHaveURL(new RegExp(`quotes/${id}`));
+  await expect(page.getByText("Die Beträge sind geschätzt und kein Festpreis.")).toBeVisible();
+  await expect(page.getByText("Voraussichtlich gesamt")).toBeVisible();
+  const [pdf] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Kostenvoranschlag als PDF" }).click()]);
+  await pdf.close();
+  await page.getByRole("button", { name: "Kostenvoranschlag annehmen" }).click();
+  const form = page.getByRole("dialog", { name: "Kostenvoranschlag annehmen" });
+  await expect(form).toContainText("auf Grundlage des Kostenvoranschlags KV-");
+  await form.getByRole("button", { name: "Kostenvoranschlag annehmen" }).click();
+  await expect(page.getByText(/Angenommen von/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Kostenvoranschlag annehmen" })).toHaveCount(0);
+});
+
 test("Angebot: optionale Positionen mit Summe vom Server, Annahme mit Name und Prüfsumme", async ({ page, browser, baseURL }) => {
   test.setTimeout(90_000);
   const title = unique("Filialnetz"), other = unique("Absage");

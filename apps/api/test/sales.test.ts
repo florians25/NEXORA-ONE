@@ -1,9 +1,16 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { add, addDays, localDay } from "@nexora/domain";
 import { parseAmount } from "../src/modules/sales/product-import.ts";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
 const O = "/odata/v4", R = "/api/v1", today = localDay(Date.now(), "Europe/Berlin");
+/** Der Text des PDF lässt sich nur mit poppler-utils prüfen. */
+const hasPdftotext = spawnSync("pdftotext", ["-v"]).status === 0;
 let sys: TestSystem;
 let owner: TestClient, sales: TestClient, technician: TestClient, accounting: TestClient, mara: TestClient, voss: TestClient, sued: TestClient;
 let bakery: string, office: string, hourId: string, notebookId: string, bundleId: string;
@@ -156,6 +163,65 @@ describe("Angebot", () => {
     await sys.owner.query("ALTER TABLE sales_document ENABLE TRIGGER sales_document_guard");
     await sys.worker.drain();
     expect((await view(d.id)).status).toBe("expired");
+  });
+});
+
+describe("Kostenvoranschlag", () => {
+  const pdf = async (url: string, by = sales) => {
+    const { rawPayload, statusCode } = await by.raw("GET", url);
+    expect(statusCode).toBe(200);
+    const file = join(tmpdir(), `kv-${randomUUID()}.pdf`);
+    writeFileSync(file, rawPayload);
+    try { return execFileSync("pdftotext", ["-layout", file, "-"], { encoding: "utf8" }).replace(/\s+/g, " "); } finally { rmSync(file); }
+  };
+  test("eigene Nummer, eigenes PDF ohne Festpreiszusage, Form fest", async () => {
+    const d = await draft([item("Umzug")], { Estimate: true });
+    expect(d).toMatchObject({ estimate: true, status: "draft" });
+    expect(d.number).toMatch(/^KV-\d{6}$/);
+    expect((await draft([item("Umzug")])).number).toMatch(/^AN-/);
+    expect((await sales.call("PATCH", `${O}/SalesDocuments(${d.id})`, { Estimate: false }, tag(d))).status).toBe(400);
+    await expect(sys.owner.query("UPDATE sales_document SET estimate = false WHERE id = $1", [d.id])).rejects.toMatchObject({ code: "NX101" });
+    const wrong = await sales.call("POST", `${O}/SalesDocuments`, { PartnerID: bakery, Title: "X", Kind: "order", Estimate: true });
+    expect([wrong.status, wrong.body.error.details[0].target]).toEqual([422, "Estimate"]);
+    if (hasPdftotext) expect(await pdf(`${R}/sales/documents/${d.id}/preview`)).toMatch(/Kostenvoranschlag – Entwurf .*Voraussichtlich gesamt 119,00 €.*Nicht verbindlich/);
+    const now = (await post(d, "send")).body.document as Doc;
+    expect(now).toMatchObject({ status: "sent", files: [{ kind: "quote", number: d.number }] });
+    if (!hasPdftotext) return;
+    const text = await pdf(`${R}/sales/files/${now.files[0].id}/pdf`);
+    expect(text).toMatch(/kein Festpreis.*wesentliche Überschreitung.*§ 649 BGB/);
+    expect(text).not.toMatch(/Dieses Angebot|Gesamtbetrag/);
+    const other = await sent([item("Fest")]);
+    expect(await pdf(`${R}/sales/files/${other.files[0].id}/pdf`)).not.toMatch(/Kostenvoranschlag|649/);
+  });
+  test("Fassung behält die Form, Übernahme als Angebot steht im Belegfluss", async () => {
+    const d = await sent([item("A"), item("Wahl", { optional: true })], { Estimate: true });
+    const revision = await view((await post(d, "revisions")).body.id);
+    expect(revision).toMatchObject({ estimate: true, number: d.number, revision: 2 });
+    expect(await view((await post(d, "copy", {})).body.id)).toMatchObject({ estimate: true });
+    const fixed = await view((await post(d, "copy", { estimate: false })).body.id);
+    expect(fixed).toMatchObject({ estimate: false, status: "draft", netTotal: "100.00", items: [{ name: "A" }, { name: "Wahl", optional: true }] });
+    expect(fixed.number).toMatch(/^AN-/);
+    expect((await view(d.id)).status).toBe("sent");
+    const flow = (await sales.get(`${R}/document-flow/quote/${fixed.id}`)).body;
+    expect(flow.nodes).toMatchObject([{ depth: -1, number: d.number, variant: "estimate" }, { depth: 0, number: fixed.number, variant: null }]);
+    // Der Entwurf bleibt löschbar und hinterlässt keinen Eintrag
+    expect((await sales.call("DELETE", `${R}/sales/documents/${fixed.id}`, undefined, tag(fixed))).status).toBe(204);
+    expect((await sales.get(`${R}/document-flow/quote/${d.id}`)).body.nodes).toHaveLength(1);
+  });
+  test("Kunde sieht die Art, nimmt an und der Vertrieb legt daraus den Auftrag an", async () => {
+    const d = await sent([item("Umzug", { unitCost: "42.42" })], { Estimate: true });
+    const waiting = (await mara.get(`${R}/portal/home`)).body.waiting as { id: string; kind: string }[];
+    expect(waiting.find((w) => w.id === d.id)).toMatchObject({ kind: "cost_estimate" });
+    const seen = (await mara.get(`${R}/portal/quotes/${d.id}`)).body;
+    expect(seen).toMatchObject({ estimate: true, decidable: true, gross: "119.00" });
+    expect(JSON.stringify(seen)).not.toContain("42.42");
+    expect((await voss.get(`${R}/portal/quotes/${d.id}`)).status).toBe(404);
+    expect((await mara.call("POST", `${R}/portal/quotes/${d.id}/decision`, { decision: "accept", name: "Mara Lindental", sha256: seen.sha256 })).status).toBe(200);
+    await sys.worker.drain();
+    expect((await sales.get(`${R}/notifications`)).body.value).toContainEqual(expect.objectContaining({ event: "sales_decision", data: expect.objectContaining({ route: `quotes/${d.id}`, subject: "cost_estimate", accepted: true }) }));
+    const made = await post(await view(d.id), "order");
+    expect(made.status, JSON.stringify(made.body)).toBe(200);
+    expect(await view(made.body.id)).toMatchObject({ kind: "order", estimate: false, quote: { id: d.id, estimate: true } });
   });
 });
 

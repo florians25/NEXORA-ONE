@@ -73,7 +73,7 @@ export default abstract class SalesBase extends OrderBase {
 	protected remove(set: string, row: Row) { return request("DELETE", `${O}/${set}(${row.ID})`, undefined, { "If-Match": row["@odata.etag"] }); }
 
 	// ── Belegkopf ──
-	protected async editDocument(kind: "quote" | "order", existing?: Row, preset: { PartnerID?: string; OpportunityID?: string } = {}): Promise<string | undefined> {
+	protected async editDocument(kind: "quote" | "order", existing?: Row, preset: { PartnerID?: string; OpportunityID?: string; Estimate?: boolean } = {}): Promise<string | undefined> {
 		let id: string | undefined, lists: Record<string, Option[]> = {}, data: Values = {};
 		const quote = kind === "quote", internal = this.may("sales.internal");
 		if (!(await this.run(async () => {
@@ -90,12 +90,13 @@ export default abstract class SalesBase extends OrderBase {
 			const chance = existing?.Opportunity as Row | null | undefined;
 			if (chance && !lists.OpportunityID.some((x) => x.key === chance.ID)) lists.OpportunityID.push({ key: chance.ID, text: `${chance.Number as string} · ${chance.Title as string}` });
 			data = {
-				PartnerID: partnerId, partnerName: partner?.Name ?? "", isNew: !existing, free: !existing && !preset.OpportunityID, Title: title, ContactID: contact, SiteID: existing?.SiteID ?? "", OpportunityID: existing?.OpportunityID ?? preset.OpportunityID ?? "",
+				PartnerID: partnerId, partnerName: partner?.Name ?? "", isNew: !existing, free: !existing && !preset.OpportunityID, form: preset.Estimate ? "estimate" : "quote", Title: title, ContactID: contact, SiteID: existing?.SiteID ?? "", OpportunityID: existing?.OpportunityID ?? preset.OpportunityID ?? "",
 				OwnerID: existing?.OwnerID ?? this.session().id, PaymentTermID: existing?.PaymentTermID ?? "", DocumentDate: existing?.DocumentDate ?? "", ValidUntil: existing?.ValidUntil ?? "", DeliveryDate: existing?.DeliveryDate ?? "",
 				CustomerReference: existing?.CustomerReference ?? "", DiscountPercent: showDecimal(existing?.DiscountPercent as string), Intro: existing?.Intro ?? "", Closing: existing?.Closing ?? "", InternalNote: existing?.InternalNote ?? ""
 			};
 		}))) return undefined;
 		const fields: Field[] = [
+			...(quote && !existing ? [{ name: "form", label: "sal.form", type: "select" as const, options: this.options("sal.form.", ["quote", "estimate"]), hint: "sal.formHint" }] : []),
 			{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/free}" }, { name: "Title", label: "sal.subject", required: true },
 			{ name: "ContactID", label: "contact", type: "select", options: lists.ContactID, visible: "!!${r>/PartnerID}" }, { name: "SiteID", label: "sal.deliverySite", type: "select", options: lists.SiteID, visible: "!!${r>/PartnerID}" },
 			{ name: "OpportunityID", label: "sal.opportunity", type: "select", options: lists.OpportunityID, visible: "!!${r>/PartnerID}" }, { name: "OwnerID", label: "sal.owner", type: "select", options: lists.OwnerID },
@@ -108,7 +109,7 @@ export default abstract class SalesBase extends OrderBase {
 			...(internal ? [{ name: "InternalNote", label: "sal.internalNote", type: "area" as const, maxLength: 5000, hint: "sal.internalNoteHint" }] : [])
 		];
 		const saved = await openRecord(this, {
-			title: this.text(existing ? "sal.editHeader" : quote ? "sal.quote.create" : "sal.order.create"), data, fields, saveText: this.text(existing ? "save" : "create"), changed: this.follow(["ContactID", "SiteID", "OpportunityID"]),
+			title: this.text(existing ? "sal.editHeader" : quote ? (preset.Estimate ? "sal.estimate.create" : "sal.quote.create") : "sal.order.create"), data, fields, saveText: this.text(existing ? "save" : "create"), changed: this.follow(["ContactID", "SiteID", "OpportunityID"]),
 			save: async (v) => {
 				this.needed(v, "PartnerID", "Title");
 				const ref = (name: string) => (v[name] as string) || null;
@@ -117,7 +118,7 @@ export default abstract class SalesBase extends OrderBase {
 					Title: v.Title, SiteID: ref("SiteID"), OpportunityID: ref("OpportunityID"), OwnerID: ref("OwnerID"), CustomerReference: v.CustomerReference, Intro: v.Intro, Closing: v.Closing, ...(internal ? { InternalNote: v.InternalNote } : {}),
 					// Ohne Auswahl ergänzt der Server beim Anlegen Hauptansprechpartner, Datum und Gültigkeit
 					...(existing || v.ContactID ? { ContactID: ref("ContactID") } : {}), ...(quote ? (existing || v.ValidUntil ? { ValidUntil: ref("ValidUntil") } : {}) : { DeliveryDate: ref("DeliveryDate") }),
-					...(existing ? { DocumentDate: ref("DocumentDate"), PaymentTermID: ref("PaymentTermID"), DiscountPercent: DiscountPercent ?? "0" } : { Kind: kind, PartnerID: v.PartnerID })
+					...(existing ? { DocumentDate: ref("DocumentDate"), PaymentTermID: ref("PaymentTermID"), DiscountPercent: DiscountPercent ?? "0" } : { Kind: kind, PartnerID: v.PartnerID, ...(quote ? { Estimate: v.form === "estimate" } : {}) })
 				}, existing);
 			}
 		});

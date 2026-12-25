@@ -24,10 +24,10 @@ export async function onSalesDue(c: Client, job: Job) {
 /** Der Kunde hat im Portal entschieden: Hinweis an die zuständige Person, sonst an den Vertrieb. */
 export async function onQuoteDecision(c: Client, job: Job, { config }: JobContext) {
   const d = (await c.query(
-    `SELECT d.id, d.tenant_id, d.partner_id, d.owner_id, d.title, d.number || CASE WHEN d.revision > 1 THEN '-F' || d.revision ELSE '' END AS number, b.name AS partner, x.decision FROM quote_decision x
+    `SELECT d.id, d.tenant_id, d.partner_id, d.owner_id, d.title, d.estimate, d.number || CASE WHEN d.revision > 1 THEN '-F' || d.revision ELSE '' END AS number, b.name AS partner, x.decision FROM quote_decision x
      JOIN sales_document d ON d.id = x.document_id JOIN business_partner b ON b.id = d.partner_id WHERE d.id = $1`, [job.ref_id])).rows[0];
   if (d) await notifyDecision(c, config, {
-    tenantId: d.tenant_id, partnerId: d.partner_id, event: "sales_decision", key: `sales-decision:${d.id}`, subject: "quote", accepted: d.decision === "accept", ownerId: d.owner_id, permission: "sales.write",
+    tenantId: d.tenant_id, partnerId: d.partner_id, event: "sales_decision", key: `sales-decision:${d.id}`, subject: d.estimate ? "cost_estimate" : "quote", accepted: d.decision === "accept", ownerId: d.owner_id, permission: "sales.write",
     number: d.number, title: d.title, partner: d.partner, route: `quotes/${d.id}`,
   });
 }

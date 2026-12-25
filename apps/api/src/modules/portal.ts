@@ -45,7 +45,9 @@ export const WAITING: { kind: string; permission: string; sql: string; locked?: 
       WHERE r.report_version = (SELECT max(x.report_version) FROM service_report x WHERE x.order_id = r.order_id)
         AND NOT EXISTS (SELECT 1 FROM service_report_confirmation k WHERE k.report_id = r.id) ORDER BY r.created_at DESC` },
   { kind: "quote", permission: "sales.accept", locked: true, sql: `SELECT d.id, d.number || CASE WHEN d.revision > 1 THEN '-F' || d.revision ELSE '' END AS number, d.title, d.sent_at AS at, d.valid_until::text AS until FROM sales_document d
-      WHERE d.kind = 'quote' AND d.partner_id = $1 AND d.status = 'sent' AND d.sent_at IS NOT NULL AND d.valid_until >= (now() AT TIME ZONE 'Europe/Berlin')::date ORDER BY d.valid_until, d.sent_at` },
+      WHERE d.kind = 'quote' AND NOT d.estimate AND d.partner_id = $1 AND d.status = 'sent' AND d.sent_at IS NOT NULL AND d.valid_until >= (now() AT TIME ZONE 'Europe/Berlin')::date ORDER BY d.valid_until, d.sent_at` },
+  { kind: "cost_estimate", permission: "sales.accept", locked: true, sql: `SELECT d.id, d.number || CASE WHEN d.revision > 1 THEN '-F' || d.revision ELSE '' END AS number, d.title, d.sent_at AS at, d.valid_until::text AS until FROM sales_document d
+      WHERE d.estimate AND d.partner_id = $1 AND d.status = 'sent' AND d.sent_at IS NOT NULL AND d.valid_until >= (now() AT TIME ZONE 'Europe/Berlin')::date ORDER BY d.valid_until, d.sent_at` },
 ];
 
 const MEMBERS = `

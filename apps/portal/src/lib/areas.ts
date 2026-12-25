@@ -36,5 +36,5 @@ export const AREAS: Area[] = [
 /** Was auf den Kunden wartet: Symbol und Ziel je Art. Gegenstück zu WAITING in apps/api/src/modules/portal.ts; Text "por.waiting.<kind>". */
 export const WAITING: Record<string, { icon: CarbonIconType; path: string }> = {
   answer: { icon: Chat, path: "tickets" }, approval: { icon: TaskApproved, path: "tickets" }, confirm: { icon: CheckmarkOutline, path: "tickets" },
-  appointment: { icon: Calendar, path: "visits" }, report: { icon: Pen, path: "visits" }, repair: { icon: Tools, path: "repairs" }, quote: { icon: RequestQuote, path: "quotes" },
+  appointment: { icon: Calendar, path: "visits" }, report: { icon: Pen, path: "visits" }, repair: { icon: Tools, path: "repairs" }, quote: { icon: RequestQuote, path: "quotes" }, cost_estimate: { icon: RequestQuote, path: "quotes" },
 };

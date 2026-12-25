@@ -5,7 +5,7 @@
 				<headerToolbar><Toolbar><Title id="filesTitle" text="{i18n>sal.files}" level="H3"/></Toolbar></headerToolbar>
 				<columns><Column importance="High" width="16rem"><Text text="{i18n>sal.document}"/></Column><Column importance="Medium" width="16rem"><Text text="{i18n>sal.createdBy}"/></Column><Column importance="Low"><Text text="{i18n>sal.checksum}"/></Column></columns>
 				<items><ColumnListItem type="Navigation" press=".onOpenFile">
-					<ObjectIdentifier title="{= ${o>kind} === 'quote' ? ${i18n>sal.quote} : ${i18n>sal.confirmationDocument} }" text="{o>number}"/>
+					<ObjectIdentifier title="{= ${o>kind} === 'quote' ? (${o>/estimate} ? ${i18n>sal.form.estimate} : ${i18n>sal.quote}) : ${i18n>sal.confirmationDocument} }" text="{o>number}"/>
 					<Text text="{parts: ['o>createdBy', {path: 'o>createdAt', formatter: '.formatter.dateTime'}], formatter: '.sf.facts'}"/><Text text="{o>sha256}" class="nxHash"/>
 				</ColumnListItem></items>
 			</Table>

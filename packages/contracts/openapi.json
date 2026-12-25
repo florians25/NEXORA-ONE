@@ -28089,6 +28089,12 @@
                           "type": {
                             "type": "string"
                           },
+                          "variant": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
                           "id": {
                             "type": [
                               "string",
@@ -28428,7 +28434,7 @@
     },
     "/api/v1/sales/documents/{id}": {
       "get": {
-        "summary": "Angebot oder Kundenauftrag mit Positionen, Summen, Fortschritt, Fassungen, Dokumenten und Übergaben",
+        "summary": "Angebot, Kostenvoranschlag oder Kundenauftrag mit Positionen, Summen, Fortschritt, Fassungen, Dokumenten und Übergaben",
         "tags": [
           "sales"
         ],
@@ -28761,10 +28767,30 @@
     },
     "/api/v1/sales/documents/{id}/copy": {
       "post": {
-        "summary": "Neues Angebot mit denselben Positionen; verlangt If-Match",
+        "summary": "Neues Angebot oder neuer Kostenvoranschlag mit denselben Positionen; verlangt If-Match",
         "tags": [
           "sales"
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "estimate": {
+                    "type": "boolean",
+                    "description": "true: Kostenvoranschlag, false: Angebot; ohne Angabe wie die Vorlage"
+                  }
+                }
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {
@@ -29371,7 +29397,7 @@
     },
     "/api/v1/portal/quotes": {
       "get": {
-        "summary": "Eigene versendete Angebote, neueste zuerst; abgelöste Fassungen eingeschlossen",
+        "summary": "Eigene versendete Angebote und Kostenvoranschläge, neueste zuerst; abgelöste Fassungen eingeschlossen",
         "tags": [
           "portal"
         ],
@@ -29397,6 +29423,10 @@
                           },
                           "revision": {
                             "type": "integer"
+                          },
+                          "estimate": {
+                            "type": "boolean",
+                            "description": "Kostenvoranschlag: geschätzte Kosten statt Festpreis"
                           },
                           "title": {
                             "type": "string"
@@ -29490,6 +29520,10 @@
                     },
                     "revision": {
                       "type": "integer"
+                    },
+                    "estimate": {
+                      "type": "boolean",
+                      "description": "Kostenvoranschlag: geschätzte Kosten statt Festpreis"
                     },
                     "title": {
                       "type": "string"
@@ -33689,6 +33723,8 @@
                 "staff_escalation",
                 "customer_quote",
                 "customer_quote_reminder",
+                "customer_estimate",
+                "customer_estimate_reminder",
                 "customer_order",
                 "staff_report",
                 "staff_system",
@@ -33755,6 +33791,8 @@
                 "staff_escalation",
                 "customer_quote",
                 "customer_quote_reminder",
+                "customer_estimate",
+                "customer_estimate_reminder",
                 "customer_order",
                 "staff_report",
                 "staff_system",
@@ -33848,6 +33886,8 @@
                 "staff_escalation",
                 "customer_quote",
                 "customer_quote_reminder",
+                "customer_estimate",
+                "customer_estimate_reminder",
                 "customer_order",
                 "staff_report",
                 "staff_system",
