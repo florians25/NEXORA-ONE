@@ -42,7 +42,7 @@ Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 |---|---|
 | `npm test` (Fachlogik und API gegen PostgreSQL 16) | 869 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
 | `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 184 von 184 bestanden, in drei Teilen gelaufen |
-| iOS-Oberfläche im Simulator | 15 von 16 Abläufen bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51801818962)); „Reparatur vom Scan bis zur Übergabe" brach ab, weil sich ein Blatt nach dem Tipper nicht öffnete. Testhilfe angepasst, Wiederholung steht aus |
+| iOS-Oberfläche im Simulator | 16 von 16 Abläufen bestanden am 25.12.2026 ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51810869865)) |
 | Belegformulare | 15 Beispiele aus 13 Belegarten mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
 | Docker-Abbild mit neuem Portal | gebaut (ohne E-Rechnungsprüfung); der Installationstest darunter lief noch mit dem früheren Portal |
