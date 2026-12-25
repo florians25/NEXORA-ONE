@@ -34,7 +34,7 @@ export default abstract class TicketActions extends TicketFormController {
 	}
 
 	/** Wechselt den Status und fragt vorher ab, was dafür nötig ist. */
-	protected startStatus(ticket: TicketRef, to: string) {
+	protected startStatus(ticket: TicketRef, to: string, resolution = "") {
 		this.changing = ticket;
 		const from = ticket.Status;
 		const title = this.actionLabel(from, to);
@@ -44,7 +44,7 @@ export default abstract class TicketActions extends TicketFormController {
 			else go();
 			return;
 		}
-		this.setJson("change", { status: to, title, waitReason: "customer", note: "", resolution: "", cause: "", incident: ticket.Type === "incident" && this.may("ticket.internal"), noteRequired: to !== "waiting" });
+		this.setJson("change", { status: to, title, waitReason: "customer", note: "", resolution, cause: "", incident: ticket.Type === "incident" && this.may("ticket.internal"), noteRequired: to !== "waiting" });
 		void this.openDialog("TicketStatus");
 	}
 	async onSaveStatus() {

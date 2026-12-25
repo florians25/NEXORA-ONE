@@ -174,6 +174,23 @@ private let id = "00000000-0000-4000-8000-0000000000a1", part = "00000000-0000-4
         #expect(sent.last?["action"] == "repair.status" && sent.last?["target"]?.stringValue == id && sent.last?["ifMatch"] == "W/\"1\"")
     }
 
+    @Test func walkInTravelsWithTheRepair() async throws {
+        let rig = try await Rig.start(), now = rig.clock.now
+        await rig.server.respond { _ in throw Lost() }
+        var form = RepairForm(), who = WalkIn()
+        (form.deviceName, form.symptom) = ("Tablet", "Glas gesprungen")
+        #expect(who.missing == ["name", "contact"])
+        (who.firstName, who.lastName, who.phone, who.street) = ("Jule", " Hansen ", "0461 55", " ")
+        let intake = form, customer = who
+        let made = try #require(try await rig.engine.capture { [try $0.newRepair(walkIn: customer, deviceType: "mobile", opensTicket: true, form: intake, receive: false, at: now)] }.first)
+        let r = try #require(await rig.workspace().repair(made.createdID))
+        #expect(r.partnerName == "Jule Hansen" && r.status == "registered")
+        await rig.server.respond { q in q.method == "GET" ? Fixture.snapshotResponse() : ok(["id": .string(id), "etag": "W/\"1\"", "number": "RA-1"]) }
+        await rig.engine.sync()
+        let data = try #require(await rig.server.bodies("/api/v1/mobile/operations").last?["data"])
+        #expect(data["customer"] == ["kind": "person", "firstName": "Jule", "lastName": "Hansen", "phone": "0461 55"] && data["device"] == ["type": "mobile"] && data["openTicket"] == true && data["partnerId"] == nil)
+    }
+
     @Test func foreignHandoverKeepsOwnSignatureVisible() async throws {
         let ready = repairJSON(status: "ready", transitions: [["to": "handed_over", "issues": []]]), rig = try await rig(ready), now = rig.clock.now
         let r = try #require(await rig.workspace().repair(id)), png = Data([0x89, 0x50, 0x4e, 0x47])

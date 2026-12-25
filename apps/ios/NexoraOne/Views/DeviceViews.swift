@@ -14,10 +14,47 @@ extension StatusLabel {
     }
 }
 
+/// Alle Vorgänge des Geräts; Reparaturen und Tickets lassen sich öffnen
+private struct HistorySections: View {
+    @Environment(AppModel.self) private var model
+    let history: DeviceHistory
+    var body: some View {
+        Section(L("device.history")) {
+            if history.entries.isEmpty { Text(L("device.noHistory")).foregroundStyle(Color.secondary) }
+            ForEach(history.entries.prefix(50)) { entry in
+                switch entry.kind {
+                case "repair": NavigationLink(value: Route.repair(entry.id)) { row(entry) }
+                // Fremde und geschlossene Tickets liegen nicht im Arbeitsstand
+                case "ticket" where model.workspace?.ticket(entry.id) != nil: NavigationLink(value: Route.ticket(entry.id)) { row(entry) }
+                default: row(entry)
+                }
+            }
+        }
+        if !history.elsewhere.isEmpty {
+            Section {
+                ForEach(history.elsewhere) { other in
+                    if let route = other.ciId.map(Route.device) ?? other.repairId.map(Route.repair) {
+                        NavigationLink(value: route) { VStack(alignment: .leading) { Text(other.name); Text("\(other.partnerName) · \(other.number)").font(.caption).foregroundStyle(Color.secondary) } }
+                    }
+                }
+            } header: { Text(L("device.elsewhere")) }
+        }
+    }
+    private func row(_ e: DeviceHistory.Entry) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text([L("device.kind.\(e.kind)"), e.number, Format.dateTime(e.at)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(Color.secondary)
+            if !e.title.isEmpty { Text(e.title).lineLimit(2) }
+            if e.kind == "repair" { StatusLabel(repair: e.status) } else if e.kind == "status" { StatusLabel(device: e.status) }
+            if !e.note.isEmpty { Text(e.note).font(.footnote).lineLimit(3) }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// Gerätekarte: wer es hat, wo es steht, was damit war – und die Handgriffe dazu
 struct DeviceView: View {
     fileprivate enum Sheet: Identifiable, Hashable { case repair, handover, status; var id: Self { self } }
-    private struct Content: Sendable { let device: Device; let repairs: [DeviceRepair] }
+    private struct Content: Sendable { let device: Device; let history: DeviceHistory }
     @Environment(AppModel.self) private var model
     @State private var sheet: Sheet?
     @State private var opened: Route?
@@ -27,8 +64,8 @@ struct DeviceView: View {
     var body: some View {
         let may = { (p: String) in model.workspace?.snapshot.may(p) == true }
         RemoteView {
-            async let repairs = may("repair.read") ? model.api.repairs(ofDevice: id) : []
-            return try await Content(device: model.api.device(id), repairs: repairs)
+            async let history = model.api.history(ofDevice: id)
+            return try await Content(device: model.api.device(id), history: history)
         } content: { content, reload in
             let d = content.device, r = d.record
             List {
@@ -37,13 +74,14 @@ struct DeviceView: View {
                         Text(r.name).font(.title3.bold())
                         StatusLabel(device: r.status)
                         if let partner = d.master.partner { Text(partner.name) }
+                        if !content.history.managed { Label(L("device.foreign"), systemImage: "person.fill.questionmark").font(.subheadline).foregroundStyle(Color.secondary) }
                     }
                     row(L("device.holder"), d.master.contact.map { "\($0.firstName) \($0.lastName)".trimmingCharacters(in: .whitespaces) })
                     row(L("device.place"), [d.master.site?.name ?? "", d.master.room].filter { !$0.isEmpty }.joined(separator: ", "))
                 }
                 if may("ci.write") || may("repair.write") {
                     Section(L("ticket.actions")) {
-                        if may("repair.write"), r.present { Button(L("shop.takeIn"), systemImage: "stethoscope") { sheet = .repair } }
+                        if may("repair.write"), r.present || (!content.history.managed && !["lost", "retired", "disposed"].contains(r.status)) { Button(L("shop.takeIn"), systemImage: "stethoscope") { sheet = .repair } }
                         if may("ci.write") {
                             if r.contactId != nil || (r.present && r.status != "in_repair") { Button(L(r.contactId == nil ? "device.issue" : "device.return"), systemImage: "person.crop.rectangle") { sheet = .handover } }
                             Button(L("device.setStatus"), systemImage: "arrow.triangle.2.circlepath") { sheet = .status }
@@ -61,13 +99,7 @@ struct DeviceView: View {
                     row(L("device.replace"), d.master.replaceOn.map { Format.day(iso: $0) })
                     ForEach(r.specKeys, id: \.self) { key in row(L("device.spec.\(key)"), r.specs[key]) }
                 }
-                if !content.repairs.isEmpty {
-                    Section(L("shop.repairs")) {
-                        ForEach(content.repairs) { repair in
-                            NavigationLink(value: Route.repair(repair.id)) { VStack(alignment: .leading, spacing: 4) { Text("\(repair.number) · \(Format.dateTime(repair.createdAt))"); StatusLabel(repair: repair.status) } }
-                        }
-                    }
-                }
+                HistorySections(history: content.history)
                 Section {
                     if !r.holders.isEmpty {
                         DisclosureGroup(L("device.holders")) {

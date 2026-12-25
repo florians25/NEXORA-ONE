@@ -388,6 +388,12 @@ struct RepairIntakeView: View {
     @State private var assets: [Asset] = []
     @State private var form = RepairForm()
     @State private var receives = true
+    @State private var isNew = false
+    @State private var walkIn = WalkIn()
+    @State private var known: [Partner] = []
+    @State private var keepsRecord = true
+    @State private var deviceType = "workstation"
+    @State private var opensTicket = true
     var ticket: Ticket?
     var device: Device?
     let onDone: @MainActor (ObjectID) -> Void
@@ -397,17 +403,26 @@ struct RepairIntakeView: View {
             Section {
                 if let device { LabeledContent(L("capture.choosePartner"), value: device.master.partner?.name ?? "") }
                 else if ticket != nil { LabeledContent(L("capture.choosePartner"), value: partner?.name ?? "") }
-                else { NavigationLink { PartnerPicker(selection: $partner) } label: { LabeledContent(L("capture.choosePartner"), value: partner?.name ?? L("capture.choose")) } }
+                else {
+                    if mayCreate { Picker(L("intake.who"), selection: $isNew) { Text(L("intake.known")).tag(false); Text(L("intake.new")).tag(true) }.pickerStyle(.segmented) }
+                    if !isNew { NavigationLink { PartnerPicker(selection: $partner) } label: { LabeledContent(L("capture.choosePartner"), value: partner?.name ?? L("capture.choose")) } }
+                }
                 if let ticket { LabeledContent(L("ticket.title"), value: ticket.number) }
             }
+            if isWalkIn { WalkInFields(walkIn: $walkIn, known: known) { partner = $0; isNew = false } }
             Section(L("repair.device")) {
-                if device == nil, !assets.isEmpty {
+                if device == nil, !isWalkIn, !assets.isEmpty {
                     Picker(L("repair.knownDevice"), selection: $asset) { Text(L("repair.otherDevice")).tag(""); ForEach(assets) { Text([$0.name, $0.serialNumber].filter { !$0.isEmpty }.joined(separator: " · ")).tag($0.id) } }
                 }
                 Field(L("asset.name"), text: $form.deviceName)
                 SerialFields(form: $form)
+                if canRecord {
+                    Toggle(L("intake.record"), isOn: $keepsRecord)
+                    if keepsRecord { Picker(L("asset.type"), selection: $deviceType) { ForEach(Workspace.foreignTypes, id: \.self) { Text(L("asset.type.\($0)")).tag($0) } } }
+                }
             }
             IntakeFields(form: $form)
+            if ticket == nil, may("ticket.create") { Section { Toggle(L("intake.openTicket"), isOn: $opensTicket) } footer: { Text(L("intake.ticketHint")) } }
             Section { Toggle(L("repair.receiveNow"), isOn: $receives) } footer: {
                 Text(receives && !form.missingForReceipt.isEmpty ? L("repair.missing", form.missingForReceipt.map { L("repair.issue.\($0)") }.joined(separator: ", ")) : L("repair.receiveHint"))
             }
@@ -417,22 +432,41 @@ struct RepairIntakeView: View {
             guard device == nil, let partner else { return }
             assets = (try? await model.api.devices(ofPartner: partner.id)) ?? []
         }
+        .task(id: walkIn.searchKeys) {
+            // Erst nach einer Tipppause fragen; ohne Verbindung prüft der Server bei der Übertragung
+            guard isWalkIn, (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+            var found: [Partner] = []
+            for key in walkIn.searchKeys where key.count >= 6 { found += ((try? await model.api.intakeLookup(key))?.customers ?? []).map(\.partner).filter { hit in !found.contains { $0.id == hit.id } } }
+            if !Task.isCancelled { known = found }
+        }
         .onChange(of: asset) { _, id in
             guard let chosen = assets.first(where: { $0.id == id }) else { return }
             (form.deviceName, form.serialNumber) = (chosen.name, chosen.serialNumber)
         }
-        .sheetActions(L("shop.takeInTitle"), confirm: L("repair.takeIn"), isValid: (partner != nil || device != nil) && !form.deviceName.trimmingCharacters(in: .whitespaces).isEmpty && (!receives || form.missingForReceipt.isEmpty)) {
+        .sheetActions(L("shop.takeInTitle"), confirm: L("repair.takeIn"), isValid: (isWalkIn ? walkIn.missing.isEmpty && (known.isEmpty || walkIn.isSeparate) : partner != nil || device != nil) && !form.deviceName.trimmingCharacters(in: .whitespaces).isEmpty && (!receives || form.missingForReceipt.isEmpty)) {
             await save()
         }
     }
+    private func may(_ permission: String) -> Bool { model.workspace?.snapshot.may(permission) == true }
+    private var mayCreate: Bool { may("partner.walkin") || may("partner.write") }
+    private var isWalkIn: Bool { isNew && ticket == nil && device == nil }
+    private var canRecord: Bool { device == nil && (isWalkIn || asset.isEmpty) && may("ci.write") }
     private func save() async {
+        let type = canRecord && keepsRecord ? deviceType : nil, opens = opensTicket
+        if isWalkIn {
+            let (customer, form, receives) = (walkIn, form, receives)
+            await finish(await model.submit({ w, now in try w.newRepair(walkIn: customer, deviceType: type, opensTicket: opens, form: form, receive: receives, at: now) }))
+            return
+        }
         guard let owner = device?.record.partnerId ?? partner?.id else { return }
         let ci = device?.id ?? (asset.isEmpty ? nil : asset), name = device?.master.partner?.name ?? partner?.name ?? ""
         let (ticket, form, receives) = (ticket?.id, form, receives)
-        if let made = await model.submit({ w, now in try w.newRepair(partner: owner, partnerName: name, asset: ci, ticket: ticket, form: form, receive: receives, at: now) }) {
-            dismiss()
-            onDone(model.workspace?.resolve(made.createdID) ?? made.createdID)
-        }
+        await finish(await model.submit({ w, now in try w.newRepair(partner: owner, partnerName: name, asset: ci, ticket: ticket, deviceType: type, opensTicket: opens, form: form, receive: receives, at: now) }))
+    }
+    private func finish(_ made: PendingOperation?) async {
+        guard let made else { return }
+        dismiss()
+        onDone(model.workspace?.resolve(made.createdID) ?? made.createdID)
     }
     private func prepare() {
         guard partner == nil, form == RepairForm() else { return }
@@ -441,6 +475,33 @@ struct RepairIntakeView: View {
             (form.symptom, form.priority) = (ticket.description.isEmpty ? ticket.title : ticket.description, min(max(ticket.priority, 1), 4))
         }
         if let device { (form.deviceName, form.serialNumber) = (device.record.name, device.record.serial) }
+    }
+}
+
+private struct WalkInFields: View {
+    @Binding var walkIn: WalkIn
+    let known: [Partner]
+    let choose: @MainActor (Partner) -> Void
+    var body: some View {
+        Section {
+            Toggle(L("intake.company"), isOn: $walkIn.isCompany)
+            if walkIn.isCompany { Field(L("intake.companyName"), text: $walkIn.name).textContentType(.organizationName) }
+            Field(L("intake.firstName"), text: $walkIn.firstName).textContentType(.givenName)
+            Field(L("intake.lastName"), text: $walkIn.lastName).textContentType(.familyName)
+            Field(L("intake.phone"), text: $walkIn.phone).keyboardType(.phonePad).textContentType(.telephoneNumber)
+            Field(L("intake.email"), text: $walkIn.email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+        } header: { Text(L("intake.new")) } footer: { Text(L("intake.contactHint")) }
+        if !known.isEmpty {
+            Section {
+                ForEach(known) { partner in Button { choose(partner) } label: { VStack(alignment: .leading) { Text(partner.name); Text(partner.number).font(.caption).foregroundStyle(Color.secondary) } } }
+                Toggle(L("intake.separate"), isOn: $walkIn.isSeparate)
+            } header: { Text(L("intake.alreadyKnown")) } footer: { Text(L("intake.separateHint")) }
+        }
+        Section(L("intake.address")) {
+            Field(L("intake.street"), text: $walkIn.street).textContentType(.streetAddressLine1)
+            Field(L("intake.postalCode"), text: $walkIn.postalCode).keyboardType(.numberPad).textContentType(.postalCode)
+            Field(L("intake.city"), text: $walkIn.city).textContentType(.addressCity)
+        }
     }
 }
 

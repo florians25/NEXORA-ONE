@@ -19,6 +19,7 @@ import type JSONModel from "sap/ui/model/json/JSONModel";
 import type VBox from "sap/m/VBox";
 import type { Ticket as TicketData } from "../model/types";
 import { ApiError, request } from "../service/Api";
+import { historyRow, type HistoryEntry, type HistoryRow } from "../service/deviceHistory";
 import { type Draft, readDraft, writeDraft } from "../service/drafts";
 import TicketActions from "./TicketActions";
 import TicketAttachments from "./TicketAttachments";
@@ -105,10 +106,11 @@ export default class Ticket extends TicketActions {
 				...ticket, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable, assignable: editable && internal && ticket.AssigneeID !== this.session().id,
 				can: Object.fromEntries(transitions.value.map((s) => [s, true])),
 				labels: Object.fromEntries(transitions.value.map((s) => [s, this.actionLabel(ticket.Status, s)])),
-				devices: devices.value, others: others.value, all, events: [], show
+				devices: devices.value.map((x) => ({ ...x, text: (x as { Ci: { Number: string } }).Ci.Number })), others: others.value, all, events: [], show
 			});
 			this.onShow();
 			void this.extras.load(id);
+			if (internal) void this.loadDevices(id);
 			if (internal) void this.loadMailProblems(id, (ticket as { Contact?: { Email: string } | null }).Contact?.Email);
 			void this.coverage.load("ticketId", id);
 			void this.itsm.load(id);
@@ -121,6 +123,26 @@ export default class Ticket extends TicketActions {
 			else this.showError(e);
 		}
 	}
+	/** Vorgeschichte der Geräte und Reparaturen zum Ticket */
+	private async loadDevices(id: string) {
+		interface DeviceInfo { id: string; managed: boolean; previous: number; last: HistoryEntry | null }
+		interface RepairInfo { id: string; number: string; status: string; deviceName: string; promisedOn: string | null }
+		try {
+			const d = await request<{ devices: DeviceInfo[]; repairs: RepairInfo[]; resolvable: boolean; suggestion: string }>("GET", `/api/v1/tickets/${id}/devices`);
+			if (id !== this.ticketId) return;
+			const t = this.json("t"), info = new Map(d.devices.map((x) => [x.id, x]));
+			t.setProperty("/devices", (t.getProperty("/devices") as { CiID: string; Ci: { Number: string } }[]).map((x) => {
+				const i = info.get(x.CiID);
+				return { ...x, text: [x.Ci.Number, i?.managed === false ? this.text("fd.foreign") : "", i ? this.text(i.previous ? "fd.previous" : "fd.first", [String(i.previous)]) : ""].filter(Boolean).join(" · ") };
+			}));
+			t.setProperty("/earlier", d.devices.flatMap((x) => (x.last ? [historyRow(this, x.last)] : [])).map((x) => ({ ...x, text: [x.what, x.number, this.formatter.dateTime(x.at)].join(" · ") })));
+			t.setProperty("/repairs", d.repairs.map((r) => { const row = historyRow(this, { ...r, kind: "repair", title: r.deviceName, note: "", at: "", endedAt: null }); return { ...row, text: [r.number, r.promisedOn ? this.text("fd.promised", [this.formatter.day(r.promisedOn)]) : ""].filter(Boolean).join(" · ") }; }));
+			t.setProperty("/resolvable", d.resolvable && !!(t.getProperty("/can/resolved") as boolean | undefined));
+			t.setProperty("/suggestion", d.suggestion);
+		} catch (e) { this.showError(e); }
+	}
+	onResolveAfterRepair() { this.startStatus(this.ticket(), "resolved", this.json("t").getProperty("/suggestion") as string); }
+	onOpenEntry(event: ListItemBase$PressEvent) { const e = event.getSource().getBindingContext("t")!.getObject() as HistoryRow; if (e.route) this.router().navTo(e.route, { id: e.id }); }
 	/** Rückläufer zu diesem Ticket und Beteiligte, die per E-Mail nicht mehr erreichbar sind */
 	private async loadMailProblems(id: string, contact: string | undefined) {
 		try {

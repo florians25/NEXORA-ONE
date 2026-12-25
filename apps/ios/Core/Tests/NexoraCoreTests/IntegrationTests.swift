@@ -209,6 +209,31 @@ private actor Unreliable: HTTPTransport {
 extension IntegrationTests {
     private static let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")!
 
+    /// Fremdgerät eines neuen Kunden: Akte, Ticket und Verlauf entstehen in einem Schritt, der zweite Besuch wird erkannt.
+    @Test func walkInWithForeignDevice() async throws {
+        let (session, engine, _, _) = try await signIn(), api = session.api, now = Date(), tag = String(UUID().uuidString.prefix(8))
+        var form = RepairForm(), who = WalkIn()
+        (form.deviceName, form.symptom, form.serialNumber, form.condition, form.accessories, form.backupDuty, form.accessDuty) = ("Tablet privat", "Glas gesprungen", "FT-\(tag)", "gut", "keins", "not_needed", "not_needed")
+        (who.firstName, who.lastName, who.email) = ("Jule", "Test \(tag)", "jule-\(tag.lowercased())@example.invalid")
+        let intake = form, customer = who
+        func accept() async throws -> PendingOperation { try #require(try await engine.capture { [try $0.newRepair(walkIn: customer, deviceType: "mobile", opensTicket: true, form: intake, receive: true, at: now)] }.first) }
+        let first = try await accept()
+        await engine.sync()
+        #expect(await engine.current().open.isEmpty)
+        let id = try #require(await engine.current().workspace?.resolve(first.createdID)), r = try await api.repair(id), device = try #require(r.ciId)
+        #expect(r.taskNumber != nil && r.partnerName == "Jule Test \(tag)")
+        let history = try await api.history(ofDevice: device)
+        #expect(!history.managed && Set(history.entries.map(\.kind)).isSuperset(of: ["ticket", "repair"]))
+        let found = try await api.intakeLookup("FT-\(tag)")
+        #expect(found.devices.first?.open?.id == id && found.devices.first?.repairs == 1)
+        #expect(try await api.intakeLookup(customer.email).customers.count == 1)
+        // Ohne Bestätigung entsteht derselbe Kunde nicht zweimal
+        _ = try await accept()
+        await engine.sync()
+        guard case .rejected(let code, _)? = await engine.current().open.first?.status else { Issue.record("nicht abgelehnt"); return }
+        #expect(code == "CUSTOMER_KNOWN")
+    }
+
     /// Eine ganze Reparatur ohne Netz, mit verlorenen Antworten; der Server rechnet am Ende dasselbe wie die App.
     @Test func repairOfflineFromIntakeToHandover() async throws {
         let (session, engine, http, _) = try await signIn(), api = session.api, now = Date()

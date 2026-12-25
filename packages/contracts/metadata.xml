@@ -25,6 +25,7 @@
         <Property Name="BuyerReference" Type="Edm.String" MaxLength="100"/>
         <Property Name="PaymentTermID" Type="Edm.Guid"/>
         <Property Name="Status" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="WalkIn" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="SlaPolicyID" Type="Edm.Guid"/>
         <Property Name="InternalNote" Type="Edm.String" Nullable="false" MaxLength="5000"/>
         <Property Name="MergedIntoID" Type="Edm.Guid"/>
@@ -225,6 +226,7 @@
         <Property Name="Notes" Type="Edm.String" Nullable="false" MaxLength="5000"/>
         <Property Name="SecretReference" Type="Edm.String" Nullable="false" MaxLength="300"/>
         <Property Name="Present" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Managed" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Room" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="Ownership" Type="Edm.String" Nullable="false" MaxLength="20"/>
         <Property Name="OwnershipUntil" Type="Edm.Date"/>

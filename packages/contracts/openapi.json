@@ -1972,12 +1972,13 @@
                   "permissions": {
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": 78,
+                    "maxItems": 79,
                     "uniqueItems": true,
                     "items": {
                       "enum": [
                         "partner.read",
                         "partner.write",
+                        "partner.walkin",
                         "partner.internal",
                         "partner.merge",
                         "tenant.read",
@@ -2105,12 +2106,13 @@
                   "permissions": {
                     "type": "array",
                     "minItems": 0,
-                    "maxItems": 78,
+                    "maxItems": 79,
                     "uniqueItems": true,
                     "items": {
                       "enum": [
                         "partner.read",
                         "partner.write",
+                        "partner.walkin",
                         "partner.internal",
                         "partner.merge",
                         "tenant.read",
@@ -2240,12 +2242,13 @@
                   "permissions": {
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": 78,
+                    "maxItems": 79,
                     "uniqueItems": true,
                     "items": {
                       "enum": [
                         "partner.read",
                         "partner.write",
+                        "partner.walkin",
                         "partner.internal",
                         "partner.merge",
                         "tenant.read",
@@ -21480,13 +21483,96 @@
                 "type": "object",
                 "additionalProperties": false,
                 "required": [
-                  "partnerId",
                   "deviceName"
                 ],
                 "properties": {
                   "partnerId": {
                     "type": "string",
                     "format": "uuid"
+                  },
+                  "customer": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind"
+                    ],
+                    "description": "Laufkundschaft: legt Kunde, Ansprechpartner und bei Angaben die Anschrift an. `separate` bestätigt, dass ein ähnlicher Kunde nicht gemeint ist",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "company"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "firstName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "lastName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 254
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 50
+                      },
+                      "street": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "postalCode": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "city": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "country": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z]{2}$"
+                      },
+                      "separate": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "device": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "type"
+                    ],
+                    "description": "Legt eine Geräteakte an oder findet die vorhandene über die Seriennummer. `managed: false` ist ein Fremdgerät, das nicht zum Inventar zählt",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "workstation",
+                          "server",
+                          "network",
+                          "printer",
+                          "mobile",
+                          "other"
+                        ]
+                      },
+                      "managed": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "openTicket": {
+                    "type": "boolean",
+                    "description": "Legt ein Ticket zur Reparatur an"
                   },
                   "receive": {
                     "type": "boolean"
@@ -21673,6 +21759,62 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/device": {
+      "post": {
+        "summary": "Geräteakte aus den Angaben der Reparatur anlegen oder über die Seriennummer verbinden; verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type"
+                ],
+                "description": "Legt eine Geräteakte an oder findet die vorhandene über die Seriennummer. `managed: false` ist ein Fremdgerät, das nicht zum Inventar zählt",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "workstation",
+                      "server",
+                      "network",
+                      "printer",
+                      "mobile",
+                      "other"
+                    ]
+                  },
+                  "managed": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          },
+          "description": "Legt eine Geräteakte an oder findet die vorhandene über die Seriennummer. `managed: false` ist ein Fremdgerät, das nicht zum Inventar zählt"
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response"
@@ -22467,6 +22609,79 @@
         "summary": "Freigegebene Zeiten des Kunden, die noch keiner Reparatur zugeordnet sind",
         "tags": [
           "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-intake/lookup": {
+      "get": {
+        "summary": "Bekannte Geräte und Kunden zu Seriennummer, Geräte- oder Inventarnummer, Name, E-Mail-Adresse oder Telefonnummer; mit früheren Reparaturen",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "q",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/configuration-items/{id}/history": {
+      "get": {
+        "summary": "Alle Vorgänge eines Geräts, neueste zuerst: Tickets, Reparaturen, Aufträge, Lieferung, Übergaben und Statuswechsel; dazu Treffer mit gleicher Seriennummer",
+        "tags": [
+          "cmdb"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/devices": {
+      "get": {
+        "summary": "Geräte des Tickets mit ihren früheren Vorgängen und die Reparaturen zum Ticket",
+        "tags": [
+          "tickets"
         ],
         "parameters": [
           {

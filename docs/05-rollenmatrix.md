@@ -10,6 +10,7 @@ Quelle im Code: `packages/domain/src/permissions.ts` (76 Rechte, 13 Rollenvorlag
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | Geschäftspartner ansehen `partner.read` | ● | ● | ● | ● | ● | ● | ● | ● |
 | Geschäftspartner bearbeiten `partner.write` | ● | ● |  |  | ● | ● | ● |  |
+| Laufkundschaft bei der Geräteannahme anlegen `partner.walkin` | ● | ● | ● | ● |  |  |  |  |
 | Interne Notizen, Steuernummern und Zahlungsbedingungen sehen `partner.internal` | ● | ● |  | ● | ● | ● | ● | ● |
 | Firmendaten ansehen `tenant.read` | ● | ● | ● | ● | ● | ● | ● | ● |
 | Firmendaten und Service-Einstellungen ändern `tenant.write` | ● |  |  |  |  |  |  |  |

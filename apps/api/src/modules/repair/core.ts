@@ -1,3 +1,4 @@
+import { changeTicketStatus } from "../service-desk.ts";
 import {
   add, checkRepairChange, compare, FREE_BILLING, isZero, pickRate, priceMinutes, repairTransitions, lineAmount,
   type RepairBilling, type RepairChange, type RepairFacts, type RepairOutcome, type RepairStatus, type TaxClass,
@@ -143,8 +144,8 @@ async function settle(c: Client, p: Principal, o: RepairRow, outcome: RepairOutc
       serviceFrom: l.day, serviceTo: l.day, quantity: l.quantity, unit: l.unit, unitCode: l.unitCode, unitPrice: l.unitPrice, taxClass: l.taxClass, costAmount: l.cost, ...(l.blocked ? { blockReason: l.blocked } : {}),
     });
 }
-async function deviceStatus(c: Client, o: RepairRow, to: string) {
-  if (o.ci_id) await withCiReason(c, { reason: `Reparatur ${o.number}` }, () => c.query("UPDATE configuration_item SET status = $2 WHERE id = $1 AND present AND status <> $2", [o.ci_id, to]));
+export async function deviceStatus(c: Client, o: RepairRow, to: string) {
+  if (o.ci_id) await withCiReason(c, { reason: `Reparatur ${o.number}` }, () => c.query("UPDATE configuration_item SET status = $2 WHERE id = $1 AND status NOT IN ('lost', 'retired', 'disposed') AND status <> $2", [o.ci_id, to]));
 }
 
 /** Führt einen Statuswechsel aus. Prüfung, Folgen und Verlauf stehen nur hier; `internal` überspringt allein die Liste der erlaubten Ziele für die Übergabe. */
@@ -175,6 +176,9 @@ export async function changeStatus(c: Client, p: Principal, o: RepairRow, change
             closed_at = CASE WHEN $2 IN ('closed', 'cancelled') THEN now() END, billing_generation = billing_generation + CASE WHEN status = 'ready' AND $2 = 'in_repair' THEN 1 ELSE 0 END
      WHERE id = $1 RETURNING version`, [o.id, change.status, outcome, p.partnerId ? null : p.userId || null, released]);
   await logEvent(c, p, o.id, "status", note, o.status, change.status);
+  // Mit der Arbeit am Gerät beginnt auch die Arbeit am Ticket; danach entscheidet der Service Desk
+  if (["diagnosis", "in_repair"].includes(change.status) && o.task_id && !p.partnerId && p.permissions.has("ticket.write")
+    && (await c.query("SELECT 1 FROM task WHERE id = $1 AND status = 'new'", [o.task_id])).rowCount) await changeTicketStatus(c, p, o.task_id, "*", { status: "in_progress" });
   return rows[0].version;
 }
 

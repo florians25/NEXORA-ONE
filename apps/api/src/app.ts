@@ -1,3 +1,4 @@
+import { ODataService } from "./odata/service.ts";
 import cookie from "@fastify/cookie";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
@@ -127,7 +128,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(workflowPlugin, { db, config, model });
   await app.register(financePlugin, { db, config, stores: new Stores(storageOf(config)) });
   await app.register(supplyPlugin, { db, config });
-  await app.register(repairPlugin, { db, config });
+  await app.register(repairPlugin, { db, config, odata: new ODataService(model, db) });
   await app.register(inventoryPlugin, { db });
   await app.register(labelsPlugin, { db, config });
   await app.register(documentFlowPlugin, { db });

@@ -20,6 +20,7 @@ Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Projekte:** Aufgaben, Meilensteine, Auslastung, Budget, Zeiten, Abnahme im Portal → [Modul](docs/module/projekte.md)
 - **Sicherheit und Anmeldung:** Passkeys, Pflicht zum zweiten Faktor mit Übergangsfrist, erneute Bestätigung vor heiklen Aktionen, eigene Rollen, Sitzungen und Geräte, Firmenanmeldung (OpenID Connect), Anmeldedienst für die App, Funktionsschalter, Sicherheitsprotokoll → [Modul](docs/module/sicherheit.md)
 - **Werkstatt und Wartung:** Annahme, Diagnose, Voranschlag mit Entscheidung im Portal, Teile, Herstellervorgänge, Rückgabe, Wartungspläne nach Kalender oder Zählerstand; **Etiketten** mit QR- und Strichcode für Reparaturen, Geräte, Seriennummern und Artikel → [Modul](docs/module/werkstatt-und-wartung.md)
+- **Fremdgeräte und Laufkundschaft:** Schnellannahme in Web und App, Geräteakte ohne Bestand, Verlauf je Gerät, frühere Vorgänge und Reparaturen am Ticket → [Modul](docs/module/werkstatt-und-wartung.md)
 - **Dokumente und Datenschutz:** Ablage mit Fassungen und Prüfsummen, Aufbewahrung, Löschläufe, Prüfexport, Auskunft und Löschung zu Personen → [Modul](docs/module/dokumente.md)
 - **Controlling:** Kennzahlen mit Rückweg zum Beleg, Planung, Cashflow-Vorschau, wiederkehrender Umsatz, Berichte mit Zeitplan → [Modul](docs/module/controlling.md)
 - **Abläufe, eigene Felder, KI-Hilfe:** Regeln mit Bedingungen, Genehmigungsketten, Webhooks, zusätzliche Felder, Nummernkreise, Textbausteine; KI nur nach Einwilligung und ohne automatische Freigaben → [Modul](docs/module/ablaeufe.md)
@@ -37,8 +38,8 @@ Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 839 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 173 von 174 bestanden; der Fehler (Gerätedialog mit altem Stand) ist behoben, die Inventar-Tests bestanden danach dreimal. Der volle Durchgang wurde nicht wiederholt |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 851 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | letzter voller Durchgang: 173 von 174, der eine Fehler ist behoben. Nach den Fremdgeräten liefen Werkstatt, Geräte, Inventar, Tickets, ITSM und Stammdaten erneut: 34 von 34 bestanden |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
 | `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | 68 Prüfungen bestanden, mit allen Migrationen bis 0031: Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container |
 

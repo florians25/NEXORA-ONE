@@ -3,7 +3,8 @@
 		<f:title><f:DynamicPageTitle>
 			<f:heading><Title text="{i18n>rep.repairs}" level="H1"/></f:heading>
 			<f:actions>
-				<Button id="create" text="{i18n>rep.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/repair_write} }"/>
+				<Button id="quickIntake" text="{i18n>fd.quick}" type="Emphasized" press=".onQuickIntake" visible="{= !!${session>/can/repair_write} }"/>
+				<Button id="create" text="{i18n>rep.create}" press=".onCreate" visible="{= !!${session>/can/repair_write} }"/>
 				<SegmentedButton id="mode" selectedKey="{filter>/mode}" selectionChange=".onMode" ariaLabelledBy="modeLabel"><items><SegmentedButtonItem key="board" icon="sap-icon://screen-split-three" text="{i18n>rep.board}"/><SegmentedButtonItem key="table" icon="sap-icon://list" text="{i18n>rep.list}"/></items></SegmentedButton>
 				<Button id="faultCodes" text="{i18n>rep.faultCodes}" press=".onFaultCodes" visible="{= !!${session>/can/repair_release} }"/>
 				<Button id="settings" text="{i18n>rep.settings}" press=".onSettings" visible="{= !!${session>/can/tenant_write} }"/>

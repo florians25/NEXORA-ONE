@@ -1,0 +1,21 @@
+<uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" id="historySection" titleUppercase="false" title="{i18n>fd.history}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+	<VBox renderType="Bare" class="nxStack">
+		<Table id="deviceHistory" autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="20" noDataText="{i18n>fd.noHistory}" items="{path: 'hist>/rows', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>fd.all}" level="H3"/><ToolbarSpacer/>
+				<Select id="historyKind" selectedKey="{hist>/kind}" change=".onHistoryKind" ariaLabelledBy="historyKindLabel" items="{path: 'hist>/kinds', templateShareable: false}"><core:Item xmlns:core="sap.ui.core" key="{hist>key}" text="{hist>text}"/></Select>
+				<core:InvisibleText xmlns:core="sap.ui.core" id="historyKindLabel" text="{i18n>fd.what}"/>
+			</OverflowToolbar></headerToolbar>
+			<columns><Column importance="High" width="9rem"><Text text="{i18n>rep.when}"/></Column><Column importance="High" width="11rem"><Text text="{i18n>fd.what}"/></Column><Column importance="High"><Text text="{i18n>fd.subject}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>status}"/></Column></columns>
+			<items><ColumnListItem type="{= ${hist>route} ? 'Navigation' : 'Inactive' }" press=".onOpenHistory">
+				<Text text="{path: 'hist>at', formatter: '.formatter.dateTime'}"/>
+				<ObjectStatus icon="{hist>icon}" text="{hist>what}"/>
+				<VBox renderType="Bare"><Text text="{hist>heading}" maxLines="2"/><Text class="nxMuted" text="{hist>number}" visible="{= !!${hist>number} }"/><Text class="nxMuted" text="{hist>note}" maxLines="3" visible="{= !!${hist>note} }"/></VBox>
+				<ObjectStatus text="{hist>statusText}" state="{hist>state}"/>
+			</ColumnListItem></items>
+		</Table>
+		<MessageStrip type="Information" showIcon="true" text="{i18n>fd.truncated}" visible="{= !!${hist>/truncated} }"/>
+		<List id="elsewhere" headerText="{i18n>fd.elsewhere}" headerLevel="H3" visible="{= !!${hist>/elsewhere} &amp;&amp; ${hist>/elsewhere}.length > 0 }" items="{path: 'hist>/elsewhere', templateShareable: false}">
+			<StandardListItem type="Navigation" press=".onOpenElsewhere" title="{hist>name}" description="{hist>text}" info="{hist>info}" wrapping="true"/>
+		</List>
+	</VBox>
+</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

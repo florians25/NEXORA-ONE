@@ -49,6 +49,7 @@ export default class Assets extends AssetBase {
 				{ key: "partner", label: "partner", kind: "partner" as const, filter: ([v]: string[]) => (v ? this.scope(v) : undefined) },
 				{ key: "type", label: "assetType", kind: "select", initial: "all", path: "Type", options: options("ciType.", TYPES) },
 				{ key: "status", label: "status", kind: "select", initial: "all", filter: ([v]) => (v === "all" ? undefined : v === "present" ? new Filter("Present", FilterOperator.EQ, true) : new Filter("Status", FilterOperator.EQ, v)), options: [...options("status.", ["present", ...STATUSES])] },
+				{ key: "managed", label: "fd.care", kind: "select", initial: "managed", filter: ([v]) => (v === "all" ? undefined : new Filter("Managed", FilterOperator.EQ, v === "managed")), options: [{ key: "managed", text: this.text("fd.managed") }, { key: "foreign", text: this.text("fd.foreignPlural") }, { key: "all", text: this.text("status.all") }] },
 				{ key: "gap", label: "inv.gap", kind: "select" as const, initial: "all", filter: ([v]: string[]) => this.gap(v), options: options("inv.gap.", GAPS) },
 				{ key: "expiring", label: "expiringSoon", kind: "check", filter: ([v]) => (v === "1" ? this.expiring() : undefined) }
 			],

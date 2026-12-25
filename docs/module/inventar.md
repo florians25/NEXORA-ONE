@@ -10,6 +10,8 @@ IT-Inventar der Kunden: was sie haben, wo es steht, wer es benutzt und was damit
 - **Ausgabe und Rücknahme** an Mitarbeitende des Kunden mit Zustand, Zubehör, Unterschrift und PDF-Protokoll. Seite je Person mit allen Geräten und Lizenzen, gesammelte Rücknahme beim Austritt.
 - **Inventur beim Kunden** je Standort oder für alle: eingefrorene Sollliste, Handscanner oder Handarbeit, mehrere Personen zugleich, Abschluss mit PDF-Protokoll.
 - **Übersicht je Kunde**: Bestand, Wert, Lücken, Garantie, Ersatz und Vertragsende im wählbaren Zeitraum, Art und Alter; Filter nach Standort, Raum und Person; Sammeländerungen; Bericht als PDF und CSV.
+- **Verlauf je Gerät**: Tickets, Reparaturen, Serviceaufträge, Lieferung, Übergaben und Statuswechsel in einer Liste, jede Art nur mit dem eigenen Leserecht; Hinweis, wenn dieselbe Seriennummer an anderer Stelle vorkommt.
+- **Fremdgeräte**: Akte ohne Bestand, siehe [Werkstatt](werkstatt-und-wartung.md). Die Geräteliste zeigt sie über den Filter „Betreuung“.
 - **Kundenportal**: eigenes Inventar mit freigegebenen Angaben, Protokolle, Änderung melden (wird ein Ticket).
 
 ## Datenmodell (Migration `0026_inventory.sql`)

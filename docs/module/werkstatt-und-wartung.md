@@ -3,6 +3,7 @@
 ## Umfang
 
 - **Reparaturen** aus Ticket, Gerät oder Werkstattannahme: Annahmebeleg, Zubehör, Zustand, Fotos, Verantwortung für Datensicherung und Zugang.
+- **Schnellannahme für Laufkundschaft und Fremdgeräte**: Suche nach Seriennummer, Name, Telefon oder E-Mail; ist nichts bekannt, entstehen Kunde, Ansprechpartner, Geräteakte, Ticket und Reparatur in einem Schritt. Gleiche Telefonnummer oder E-Mail-Adresse meldet der Server, statt den Kunden doppelt anzulegen.
 - **Statusmodell** von „Angemeldet“ bis „Abgeschlossen“ mit Pflichtangaben und Freigaben je Status. Sonderausgänge: ohne Fehler, nicht reparierbar, abgelehnt, storniert, beim Hersteller.
 - **Diagnose** mit Fehlercodes, Prüfpunkten und Messwerten. Der Server bewertet Messwerte gegen ihre Grenzen.
 - **Kostenvoranschlag** in unveränderlichen Fassungen als PDF. Der Kunde nimmt im Portal an oder lehnt ab; eine Entscheidung am Telefon oder vor Ort lässt sich erfassen. Mehrkosten über der Freigabe verlangen eine neue Freigabe.
@@ -50,6 +51,10 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Zustimmung im Portal** ist an die Prüfsumme des angezeigten PDF gebunden. Sie ist keine qualifizierte elektronische Signatur.
 - **Automatische Wartungsaufträge** erzeugt der Hintergrunddienst je Plan und Fälligkeit genau einmal. Pläne ohne diese Einstellung startet ein Mensch.
 - **Beim ersten Mal behoben** heißt: Dasselbe Gerät kam innerhalb von 90 Tagen nicht erneut in die Werkstatt.
+
+- **Fremdgeräte** (`configuration_item.managed = false`, Migration `0032_foreign_devices.sql`) haben eine Akte mit allen Vorgängen, zählen aber weder zum Bestand noch zu Inventur, Berichten, Verträgen und Erinnerungen. „Ins Inventar übernehmen“ macht daraus ein betreutes Gerät. Kunden sehen im Portal nur betreute Geräte.
+- **Laufkundschaft anlegen** verlangt nur `partner.walkin`. Das Recht öffnet die übrigen Stammdaten nicht.
+- **Ticket und Reparatur** laufen zusammen: Mit Diagnose oder Reparaturbeginn geht ein neues Ticket in Bearbeitung. Sind alle Reparaturen übergeben, schlägt das Ticket die ausgeführten Arbeiten als Lösung vor; gelöst wird es immer von Hand.
 
 ## Offen
 

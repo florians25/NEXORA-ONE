@@ -132,10 +132,10 @@ export default abstract class RepairService extends RepairParts {
 	onWithdrawErasure(event: Button$PressEvent) { const x = this.row<Erasure>(event.getSource()); void this.change(() => this.post(`repair-erasures/${x.id}/withdraw`, undefined, x.version)); }
 
 	// ── Übergabe ──
-	protected handover() {
+	protected handover(): Promise<unknown> {
 		const o = this.repair(), pad = new SignaturePad();
 		pad.setProperty("label", this.text("pur.signaturePad"));
-		void this.after(openRecord(this, {
+		return this.after(openRecord(this, {
 			title: `${this.text("rep.handover")}: ${o.number}`, saveText: this.text("rep.handover"), data: { way: "pickup", name: "", handedOverAt: toLocal(new Date()), accessories: o.accessories, trackingNumber: "", note: "" },
 			fields: [{ name: "way", label: "rep.wayLabel", type: "select", options: this.options("rep.way.", ["pickup", "delivery", "shipping", "disposed"]) }, { name: "name", label: "pur.receivedBy", required: true }, { name: "handedOverAt", label: "pur.handedOverAt", type: "datetime", required: true }, { name: "accessories", label: "rep.accessories" }, { name: "trackingNumber", label: "pur.trackingNumber", maxLength: 100, visible: "${r>/way} === 'shipping'" }, { name: "note", label: "pur.remark", type: "area", hint: "rep.unsignedHint" }],
 			extra: [new Label({ text: this.text("pur.signature") }), pad, new Button({ text: this.text("pur.signatureClear"), type: "Transparent", press: () => pad.clear() })],

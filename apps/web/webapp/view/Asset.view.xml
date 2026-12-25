@@ -8,15 +8,16 @@
 				<uxap:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/ci_write} }"/>
 					<Button id="issue" text="{i18n>inv.issue}" press=".onIssue" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/present} &amp;&amp; !${inv>/contactId} &amp;&amp; ${inv>/status} !== 'in_repair' }"/>
 					<Button id="return" text="{i18n>inv.return}" press=".onReturn" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/contactId} }"/>
-					<Button id="changeStatus" text="{i18n>inv.changeStatus}" press=".onChangeStatus" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/id} }"/><Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel" visible="{= !!${session>/can/ci_internal} }"/></uxap:actions>
+					<Button id="changeStatus" text="{i18n>inv.changeStatus}" press=".onChangeStatus" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/id} }"/><Button id="managed" text="{= %{Managed} ? ${i18n>fd.release} : ${i18n>fd.manage} }" press=".onManaged" visible="{= !!${session>/can/ci_write} }"/><Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel" visible="{= !!${session>/can/ci_internal} }"/></uxap:actions>
 			</uxap:ObjectPageDynamicHeaderTitle>
 		</uxap:headerTitle>
 		<uxap:headerContent>
-			<FlexBox wrap="Wrap" class="nxTiles">
+			<VBox renderType="Bare" class="nxStack"><FlexBox wrap="Wrap" class="nxTiles">
 				<ObjectAttribute title="{i18n>number}" text="{Number}"/>
 				<ObjectAttribute title="{i18n>partner}" text="{Partner/Name}"/>
 				<ObjectStatus title="{i18n>status}" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.ciState'}"/>
 			</FlexBox>
+			<MessageStrip id="foreign" type="Information" showIcon="true" text="{i18n>fd.foreignText}" visible="{= %{Managed} === false }"/></VBox>
 		</uxap:headerContent>
 		<uxap:sections>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>masterData}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>

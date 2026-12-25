@@ -12,6 +12,7 @@ import repairFormatter from "../model/repairFormatter";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import { request } from "../service/Api";
 import linesEditor, { type LineField } from "../service/LinesEditor";
+import QuickIntake from "../service/QuickIntake";
 import RepairDialogs from "../service/RepairDialogs";
 import { etag } from "../service/SupplyDialogs";
 import { O, R, type List } from "./OrderBase";
@@ -74,6 +75,13 @@ export default class Repairs extends SupplyList {
 	}
 	onOpenCard(event: Event) { this.router().navTo("repair", { id: ((event.getSource() as Control).getBindingContext("b")!.getObject() as Card).id }); }
 	onKpi(event: Event) { this.list.set({ mode: "table", open: "1", ...Object.fromEntries([((event.getSource() as Control).data("filter") as string).split("=")]) }); }
+	async onQuickIntake() {
+		const done = await new QuickIntake(this).open();
+		if (!done) return;
+		this.router().navTo("repair", { id: done.id });
+		if (done.isNew) await printAfterIntake(this, done.id);
+		else MessageToast.show(this.text("fd.alreadyHere"));
+	}
 	onCreate() { void this.create(); }
 	private async create(preset?: { taskId?: string; ciId?: string }) { const id = await this.forms.create(preset); if (!id) return; this.router().navTo("repair", { id }); await printAfterIntake(this, id); }
 	/** Handscanner tippen den Code und schließen mit der Eingabetaste ab. */

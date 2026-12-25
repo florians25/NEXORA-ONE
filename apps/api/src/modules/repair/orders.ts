@@ -10,7 +10,10 @@ import { linkDocuments } from "../erp.ts";
 import { nextNumber } from "../fields.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, amountSchema, invalid, noteSchema, nullableDay, nullableUuid, today } from "../supply/core.ts";
-import { changeStatus, costLines, facts, laborRate, loadRepair, lockRepair, logEvent, netOf, ownCosts, requireOpen, touch, type RepairRow } from "./core.ts";
+import { changeStatus, costLines, deviceStatus, facts, laborRate, loadRepair, lockRepair, logEvent, netOf, ownCosts, requireOpen, touch, type RepairRow } from "./core.ts";
+import { createWalkIn, CUSTOMER_BODY, DEVICE_BODY, openTicket, registerDevice, type NewCustomer, type NewDevice } from "./intake.ts";
+import type { ODataService } from "../../odata/service.ts";
+import { refreshSla } from "../sla.ts";
 import { intakePaper, readPaper, reportPaper, savePaper, sendPdf } from "./papers.ts";
 import { renderPaper } from "../supply/pdf.ts";
 
@@ -35,7 +38,7 @@ const checkTerms = (o: RepairInput) => {
 };
 async function checkDevice(c: Client, ciId: string | null | undefined, except: string | null) {
   if (!ciId) return;
-  if ((await c.query("SELECT 1 FROM configuration_item WHERE id = $1 AND NOT present", [ciId])).rowCount) throw new AppError(409, "STATE_INVALID");
+  if ((await c.query("SELECT 1 FROM configuration_item WHERE id = $1 AND status IN ('lost', 'retired', 'disposed')", [ciId])).rowCount) throw new AppError(409, "STATE_INVALID");
   if ((await c.query("SELECT 1 FROM repair_order WHERE ci_id = $1 AND status NOT IN ('handed_over', 'closed', 'cancelled') AND id IS DISTINCT FROM $2", [ciId, except])).rowCount) throw new AppError(409, "REPAIR_ACTIVE");
 }
 /** Zugewiesen werden nur interne, aktive Personen des Mandanten. */
@@ -60,8 +63,15 @@ export async function createRepair(c: Client, p: Principal, input: RepairInput &
   const id = rows[0].id as string;
   await logEvent(c, p, id, "status", "", null, "registered");
   if (row.taskId) await linkDocuments(c, p, { type: "ticket", id: row.taskId as string }, { type: "repair", id });
+  await linkDevice(c, p, id);
   if (serviceOrderId) await linkDocuments(c, p, { type: "service_order", id: serviceOrderId }, { type: "repair", id });
   return { id, number, version: rows[0].version };
+}
+/** Das Ticket zur Reparatur nennt auch das Gerät: So steht es in der Historie des Geräts, und Fristen eines Gerätevertrags gelten. */
+async function linkDevice(c: Client, p: Principal, id: string) {
+  const { rows } = await c.query(
+    `INSERT INTO task_ci (tenant_id, partner_id, task_id, ci_id) SELECT tenant_id, partner_id, task_id, ci_id FROM repair_order WHERE id = $1 AND task_id IS NOT NULL AND ci_id IS NOT NULL ON CONFLICT (tenant_id, task_id, ci_id) DO NOTHING RETURNING task_id`, [id]);
+  if (rows[0]) await refreshSla(c, p, rows[0].task_id);
 }
 export async function receiveRepair(c: Client, p: Principal, id: string): Promise<number> {
   const version = await changeStatus(c, p, await lockRepair(c, id, null), { status: "received" });
@@ -79,7 +89,7 @@ async function detail(c: Client, p: Principal, o: RepairRow) {
   const q = async (sql: string) => (await c.query(sql, [o.id])).rows, may = (x: string) => p.permissions.has(x);
   const f = await facts(c, o), lines = await costLines(c, o, o.outcome);
   const [names] = await q(
-    `SELECT b.name AS "partnerName", s.name AS "siteName", trim(k.first_name || ' ' || k.last_name) AS "contactName", t.number AS "taskNumber", i.name AS "ciName", v.number AS "contractNumber", u.display_name AS "assigneeName", f.code || ' · ' || f.name AS "faultCode", w.number AS "serviceOrderNumber"
+    `SELECT b.name AS "partnerName", s.name AS "siteName", trim(k.first_name || ' ' || k.last_name) AS "contactName", t.number AS "taskNumber", i.name AS "ciName", i.managed AS "ciManaged", b.walk_in AS "walkIn", t.status AS "taskStatus", v.number AS "contractNumber", u.display_name AS "assigneeName", f.code || ' · ' || f.name AS "faultCode", w.number AS "serviceOrderNumber"
      FROM repair_order o JOIN business_partner b ON b.id = o.partner_id LEFT JOIN site s ON s.id = o.site_id LEFT JOIN contact k ON k.id = o.contact_id LEFT JOIN task t ON t.id = o.task_id LEFT JOIN configuration_item i ON i.id = o.ci_id
      LEFT JOIN contract v ON v.id = o.contract_id LEFT JOIN app_user u ON u.id = o.assignee_id LEFT JOIN repair_fault_code f ON f.id = o.fault_code_id LEFT JOIN service_order w ON w.id = o.service_order_id WHERE o.id = $1`);
   const costs = may("sales.internal") ? await ownCosts(c, o.id) : undefined;
@@ -107,7 +117,7 @@ async function detail(c: Client, p: Principal, o: RepairRow) {
     exchange: (await q(`SELECT e.old_ci_id AS "oldCiId", e.new_ci_id AS "newCiId", i.name AS "newCiName", e.old_serial AS "oldSerial", e.new_serial AS "newSerial", e.reason, e.consent_by AS "consentBy", e.data_migrated AS "dataMigrated", e.contracts_moved AS "contractsMoved", e.created_at AS "createdAt" FROM repair_exchange e JOIN configuration_item i ON i.id = e.new_ci_id WHERE e.order_id = $1`))[0] ?? null,
     handover: (await q(`SELECT way, name, handed_over_at AS "handedOverAt", accessories, tracking_number AS "trackingNumber", note, signature IS NOT NULL AS signed FROM repair_handover WHERE order_id = $1`))[0] ?? null,
     billables: may("invoice.internal") || may("sales.read") ? await q(`SELECT id, name, quantity::text, unit, net_amount::text AS net, status, block_reason AS "blockReason" FROM billable_item WHERE reference_type = 'repair' AND reference_id = $1 ORDER BY created_at, id`) : undefined,
-    history: await q(`SELECT o.id, o.number, o.status, o.outcome, o.symptom, o.created_at AS "createdAt" FROM repair_order o JOIN repair_order x ON x.id = $1 AND x.ci_id = o.ci_id WHERE o.id <> x.id ORDER BY o.created_at DESC LIMIT 20`),
+    history: await q(`SELECT o.id, o.number, o.status, o.outcome, o.symptom, o.created_at AS "createdAt" FROM repair_order o JOIN repair_order x ON x.id = $1 AND (x.ci_id = o.ci_id OR (length(x.serial_number) > 3 AND o.serial_number <> '' AND upper(regexp_replace(x.serial_number, '\\s', '', 'g')) = upper(regexp_replace(o.serial_number, '\\s', '', 'g')))) WHERE o.id <> x.id ORDER BY o.created_at DESC LIMIT 20`),
     papers: await q(`SELECT DISTINCT ON (kind) kind, number, revision, created_at AS "createdAt" FROM repair_paper WHERE order_id = $1 AND kind IN ('intake', 'report') ORDER BY kind, revision DESC`),
   };
 }
@@ -118,7 +128,7 @@ interface CheckInput { phase?: string; title: string; required?: boolean; unit?:
 
 /** Eingaben der Befehle; Weboberfläche und App (mobile/operations.ts) prüfen gegen dieselben. */
 export const REPAIR_BODIES = {
-  create: object({ partnerId: uuid, receive: { type: "boolean" }, ...properties }, ["partnerId", "deviceName"]),
+  create: object({ partnerId: uuid, customer: CUSTOMER_BODY, device: DEVICE_BODY, openTicket: { type: "boolean", description: "Legt ein Ticket zur Reparatur an" }, receive: { type: "boolean" }, ...properties }, ["deviceName"]),
   update: { ...object(properties), minProperties: 1 },
   status: object({ status: { type: "string", enum: REPAIR_STATUSES }, outcome: { type: "string", enum: REPAIR_OUTCOMES }, note: noteSchema }, ["status"]),
   checks: object({ templateId: uuid, phase: checkBody.phase, items: { type: "array", minItems: 1, maxItems: 100, items: object(checkBody, ["title"]) } }),
@@ -126,9 +136,20 @@ export const REPAIR_BODIES = {
   labor: object({ kind: { type: "string", enum: ["diagnosis", "repair", "quality"] }, description: noteSchema, workOn: nullableDay, minutes: { type: "integer", minimum: 1, maximum: 1440 }, userId: uuid, timeEntryId: uuid, hourlyRate: { type: "string", maxLength: 20 } }),
 };
 
-type TakeIn = RepairInput & { partnerId: string; receive?: boolean };
-export async function takeIn(c: Client, p: Principal, { receive, ...b }: TakeIn) {
-  const made = await createRepair(c, p, b);
+export type TakeIn = RepairInput & { partnerId?: string; customer?: NewCustomer; device?: NewDevice; openTicket?: boolean; receive?: boolean };
+/** Annahme in einem Zug: Laufkundschaft, Geräteakte, Ticket und Reparatur entstehen gemeinsam oder gar nicht. */
+export async function takeIn(odata: ODataService, c: Client, p: Principal, { receive, customer, device, openTicket: withTicket, partnerId, ...b }: TakeIn) {
+  if (!partnerId === !customer) throw invalid("partnerId", "REQUIRED");
+  const row = { ...b, partnerId: partnerId ?? "" };
+  if (customer) {
+    if (b.ciId || b.taskId || b.contractId || b.siteId || b.contactId) throw invalid("customer");
+    Object.assign(row, await createWalkIn(odata, c, p, customer));
+  }
+  const place = { partnerId: row.partnerId, siteId: (row.siteId as string) ?? null, contactId: (row.contactId as string) ?? null }, name = String(row.deviceName ?? "").trim();
+  if (!name && !row.ciId) throw invalid("deviceName", "REQUIRED");
+  if (device && !row.ciId) row.ciId = await registerDevice(odata, c, p, { ...place, name, manufacturer: String(row.manufacturer ?? ""), model: String(row.model ?? ""), serial: String(row.serialNumber ?? "") }, device);
+  if (withTicket && !row.taskId) row.taskId = await openTicket(odata, c, p, { ...place, name, symptom: String(row.symptom ?? "") });
+  const made = { ...await createRepair(c, p, row), partnerId: row.partnerId, ciId: row.ciId ?? null, taskId: row.taskId ?? null };
   return receive ? { ...made, version: await receiveRepair(c, p, made.id) } : made;
 }
 export async function updateRepair(c: Client, p: Principal, id: string, ifMatch: string | undefined, b: RepairInput): Promise<{ version: number }> {
@@ -141,7 +162,21 @@ export async function updateRepair(c: Client, p: Principal, id: string, ifMatch:
   if ("ciId" in b && b.ciId !== o.ci_id && o.status !== "registered") throw new AppError(409, "STATE_INVALID");
   const { rows } = await c.query(`UPDATE repair_order SET ${keys.map((k, i) => `${FIELDS[k][0]} = $${i + 2}`).join(", ")} WHERE id = $1 RETURNING version`, [o.id, ...keys.map((k) => b[k])]);
   if (b.taskId) await linkDocuments(c, p, { type: "ticket", id: b.taskId as string }, { type: "repair", id: o.id });
+  if (b.taskId || b.ciId) await linkDevice(c, p, o.id);
   return rows[0];
+}
+/** Macht aus den Angaben einer Reparatur ohne Geräteakte nachträglich eine Akte und verbindet beide. */
+async function recordDevice(odata: ODataService, c: Client, p: Principal, id: string, ifMatch: string | undefined, b: NewDevice) {
+  const o = await lockRepair(c, id, ifMatch);
+  requireOpen(o);
+  if (o.ci_id) throw new AppError(409, "STATE_INVALID");
+  const ciId = await registerDevice(odata, c, p, { partnerId: o.partner_id, siteId: o.site_id, contactId: o.contact_id, name: o.device_name, manufacturer: o.manufacturer, model: o.model, serial: o.serial_number }, b);
+  await checkDevice(c, ciId, o.id);
+  // Liegt das Gerät schon in der Werkstatt, gilt das auch für die Akte
+  const { rows } = await c.query("UPDATE repair_order SET ci_id = $2, ci_status_before = CASE WHEN status = 'registered' THEN '' ELSE (SELECT status FROM configuration_item WHERE id = $2) END WHERE id = $1 RETURNING version", [o.id, ciId]);
+  if (o.status !== "registered") await deviceStatus(c, { ...o, ci_id: ciId }, "in_repair");
+  await linkDevice(c, p, o.id);
+  return { ciId, version: rows[0].version as number };
 }
 export async function setRepairStatus(c: Client, p: Principal, id: string, ifMatch: string | undefined, b: RepairChange) {
   const o = await lockRepair(c, id, ifMatch);
@@ -204,7 +239,7 @@ export async function addLabor(c: Client, p: Principal, id: string, b: LaborInpu
   return { id: rows[0].id, version: await touch(c, o.id) };
 }
 
-export async function repairOrderRoutes(app: FastifyInstance, { db }: { db: Database }) {
+export async function repairOrderRoutes(app: FastifyInstance, { db, odata }: { db: Database; odata: ODataService }) {
   const read = { permission: "repair.read" }, write = { permission: "repair.write" };
   const meta = (summary: string, more: object = {}) => ({ tags: ["repair"], summary, ...more });
 
@@ -212,7 +247,11 @@ export async function repairOrderRoutes(app: FastifyInstance, { db }: { db: Data
     config: write, schema: meta("Reparatur anlegen: aus Ticket, Gerät oder am Tresen. `receive` nimmt das Gerät sofort an und erzeugt den Annahmebeleg. Kennwörter im Freitext werden abgelehnt (SECRET_IN_TEXT)", { body: REPAIR_BODIES.create }),
   }, async (req, reply) => {
     const p = requirePrincipal(req);
-    return reply.code(201).send(await db.asPrincipal(p, (c) => takeIn(c, p, req.body as TakeIn)));
+    return reply.code(201).send(await db.asPrincipal(p, (c) => takeIn(odata, c, p, req.body as TakeIn)));
+  });
+  app.post("/api/v1/repairs/:id/device", { config: write, schema: meta("Geräteakte aus den Angaben der Reparatur anlegen oder über die Seriennummer verbinden; verlangt If-Match", { params: idParams, body: DEVICE_BODY }) }, async (req, reply) => {
+    const p = requirePrincipal(req);
+    return reply.code(201).send(await db.asPrincipal(p, (c) => recordDevice(odata, c, p, idOf(req), req.headers["if-match"], req.body as NewDevice)));
   });
   app.get("/api/v1/repairs/find", {
     config: read, schema: meta("Reparatur zu einem gescannten Etikett, einer Auftrags-, Ticket- oder Seriennummer finden; offene zuerst", { querystring: object({ code: { type: "string", minLength: 1, maxLength: 300 } }, ["code"]) }),

@@ -7,7 +7,7 @@ import { requirePrincipal } from "../auth.ts";
 import { changeOrderStatus, orderStatusBody } from "../orders.ts";
 import { lockRepair, touch } from "../repair/core.ts";
 import { handOver, HANDOVER_BODY, type Handover } from "../repair/handover.ts";
-import { addChecks, addLabor, recordCheck, REPAIR_BODIES, setRepairStatus, takeIn, updateRepair, type RepairInput } from "../repair/orders.ts";
+import { addChecks, addLabor, recordCheck, REPAIR_BODIES, setRepairStatus, takeIn, updateRepair, type RepairInput, type TakeIn } from "../repair/orders.ts";
 import { planPart } from "../repair/parts.ts";
 import { confirmationBody, confirmReport, createReport, type Confirmation } from "../reports.ts";
 import { instant, uuid } from "../rest.ts";
@@ -99,8 +99,8 @@ const ACTIONS: Record<string, Action> = {
     },
   },
   // ── Werkstatt und Lager ──
-  "repair.create": repair(REPAIR_BODIES.create, async ({ c, p }, { data }) => {
-    const made = await takeIn(c, p, data as unknown as Parameters<typeof takeIn>[2]);
+  "repair.create": repair(REPAIR_BODIES.create, async ({ c, p, odata }, { data }) => {
+    const made = await takeIn(odata, c, p, data as TakeIn);
     return { id: made.id, number: made.number, etag: etag(made.version) };
   }, { target: undefined }),
   "repair.update": repair(REPAIR_BODIES.update, async ({ c, p }, { target, ifMatch, data }) => ({ id: target!, etag: etag((await updateRepair(c, p, target!, ifMatch, data as RepairInput)).version) })),

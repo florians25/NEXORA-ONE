@@ -46,6 +46,7 @@
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<MessageStrip type="Success" showIcon="true" visible="{= !!${t>/Resolution} &amp;&amp; (${t>/Status} === 'resolved' || ${t>/Status} === 'closed') }" text="{i18n>resolution}: {t>/Resolution}"/>
+					<MessageStrip id="repairDone" type="Success" showIcon="true" visible="{= !!${t>/resolvable} }" text="{i18n>fd.repairDone}"><link><Link id="resolveAfterRepair" text="{i18n>fd.resolveNow}" press=".onResolveAfterRepair"/></link></MessageStrip>
 					<MessageStrip id="mailProblems" type="Warning" showIcon="true" visible="{= !!${t>/mailProblem} }" text="{t>/mailProblem}"/>
 					<VBox visible="{= !!${t>/canReply} }" renderType="Bare" class="nxStack nxCard" id="composer">
 						<core:InvisibleText id="visibilityLabel" text="{i18n>col.visibility}"/>
@@ -102,7 +103,13 @@
 					<VBox renderType="Bare" class="nxCard" visible="{= !!${session>/can/ci_read} }">
 						<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center"><Title text="{i18n>assets}" level="H2"/><Button id="addDevice" icon="sap-icon://add" type="Transparent" tooltip="{i18n>tk.addDevice}" press=".onAddDevice" visible="{= !!${t>/editable} &amp;&amp; !!${session>/can/ci_write} }"/></HBox>
 						<List id="devices" items="{path: 't>/devices', templateShareable: false}" noDataText="{i18n>tk.noDevices}" showSeparators="Inner" mode="{= !!${t>/editable} &amp;&amp; !!${session>/can/ci_write} ? 'Delete' : 'None' }" delete=".onRemoveDevice" ariaLabelledBy="title">
-							<StandardListItem title="{t>Ci/Name}" description="{t>Ci/Number}" info="{path: 't>Ci/Type', formatter: '.formatter.ciType'}" type="Navigation" press=".onOpenDevice" wrapping="true"/>
+							<StandardListItem title="{t>Ci/Name}" description="{t>text}" info="{path: 't>Ci/Type', formatter: '.formatter.ciType'}" type="Navigation" press=".onOpenDevice" wrapping="true"/>
+						</List>
+						<List id="earlier" headerText="{i18n>fd.lastTime}" headerLevel="H3" visible="{= !!${t>/earlier} &amp;&amp; ${t>/earlier}.length > 0 }" items="{path: 't>/earlier', templateShareable: false}" showSeparators="Inner">
+							<StandardListItem title="{t>heading}" description="{t>text}" info="{t>statusText}" infoState="{t>state}" type="Navigation" press=".onOpenEntry" wrapping="true"/>
+						</List>
+						<List id="ticketRepairs" headerText="{i18n>rep.repairs}" headerLevel="H3" visible="{= !!${t>/repairs} &amp;&amp; ${t>/repairs}.length > 0 }" items="{path: 't>/repairs', templateShareable: false}" showSeparators="Inner">
+							<StandardListItem title="{t>heading}" description="{t>text}" info="{t>statusText}" infoState="{t>state}" type="Navigation" press=".onOpenEntry" wrapping="true"/>
 						</List>
 					</VBox>
 					<VBox renderType="Bare" class="nxCard">

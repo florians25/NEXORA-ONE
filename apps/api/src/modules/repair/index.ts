@@ -4,6 +4,7 @@ import type { Config } from "../../config.ts";
 import type { Database } from "../../db.ts";
 import { validationError } from "../../errors.ts";
 import type { EntitySet, Model } from "../../odata/edm.ts";
+import type { ODataService } from "../../odata/service.ts";
 import type { JobHandler } from "../communication/jobs.ts";
 import { storageOf } from "../communication/index.ts";
 import { Stores } from "../communication/storage.ts";
@@ -13,6 +14,8 @@ import { repairAnalyticsRoutes } from "./analytics.ts";
 import { repairEstimateRoutes } from "./estimates.ts";
 import { repairHandoverRoutes, scanRepairFile } from "./handover.ts";
 import { maintenanceRoutes, onMaintenanceRun, onRepairDecision } from "./maintenance.ts";
+import { deviceHistoryRoutes } from "./history.ts";
+import { repairIntakeRoutes } from "./intake.ts";
 import { repairOrderRoutes } from "./orders.ts";
 import { repairPartRoutes } from "./parts.ts";
 import { portalRepairRoutes } from "./portal.ts";
@@ -48,7 +51,7 @@ export const repairModel: Model = {
 export const repairHandlers: Record<string, JobHandler> = { "maintenance.run": { tx: onMaintenanceRun }, "repair.decision": { tx: onRepairDecision }, "repair_file.scan": { run: scanRepairFile } };
 
 /** Werkstatt und Wartung */
-export async function repairPlugin(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
+export async function repairPlugin(app: FastifyInstance, { db, config, odata }: { db: Database; config: Config; odata: ODataService }) {
   const storage = storageOf(config), stores = new Stores(storage);
   // Kennwörter und PINs gelangen in keinen Text der Reparaturakte; die Meldung nennt nur das Feld, nie den Inhalt
   app.addHook("preHandler", async (req) => {
@@ -57,7 +60,9 @@ export async function repairPlugin(app: FastifyInstance, { db, config }: { db: D
     if (issues.length) throw validationError(issues);
   });
   await app.register(repairAnalyticsRoutes, { db });
-  await app.register(repairOrderRoutes, { db });
+  await app.register(repairOrderRoutes, { db, odata });
+  await app.register(repairIntakeRoutes, { db });
+  await app.register(deviceHistoryRoutes, { db });
   await app.register(repairPartRoutes, { db });
   await app.register(repairEstimateRoutes, { db });
   await app.register(repairRmaRoutes, { db });

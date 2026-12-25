@@ -52,6 +52,7 @@ export const model: Model = {
       BuyerReference: text("buyer_reference", 100, { nullable: true }),
       PaymentTermID: prop("payment_term_id", "Edm.Guid", { nullable: true, permission: "partner.internal" }),
       Status: text("status", 10),
+      WalkIn: prop("walk_in", "Edm.Boolean", { permission: "partner.internal" }),
       SlaPolicyID: prop("sla_policy_id", "Edm.Guid", { nullable: true, permission: "partner.internal" }),
       InternalNote: text("internal_note", 5000, { permission: "partner.internal" }),
       MergedIntoID: prop("merged_into_id", "Edm.Guid", { nullable: true, computed: true }),
@@ -74,7 +75,7 @@ export const model: Model = {
     },
     async prepare(c, _p, next, before) {
       if (before?.MergedIntoID) throw new AppError(409, "PARTNER_MERGED");
-      defaults(next, { Kind: "company", Status: "active", IsCustomer: false, IsSupplier: false, IsProspect: false, Name: "" });
+      defaults(next, { Kind: "company", Status: "active", IsCustomer: false, IsSupplier: false, IsProspect: false, WalkIn: false, Name: "" });
       if (typeof next.VatID === "string") next.VatID = normalizeVatId(next.VatID);
       if (next.Kind === "person") next.Name = [next.FirstName, next.LastName].filter(Boolean).join(" ");
       const issues = validatePartner(next);

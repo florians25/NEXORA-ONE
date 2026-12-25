@@ -219,7 +219,7 @@ extension APIClient {
         return try await Device(master: master, record: record)
     }
     public func repairs(ofDevice id: ObjectID) async throws -> [DeviceRepair] { try await list(DeviceRepair.self, "Repairs", ["$filter": "CiID eq \(id)", "$select": "ID,Number,Status,CreatedAt", "$orderby": "CreatedAt desc", "$top": "10"]) }
-    public func devices(ofPartner id: ObjectID) async throws -> [Asset] { try await list(Asset.self, "ConfigurationItems", ["$filter": "PartnerID eq \(id) and Present eq true", "$select": "ID,Number,Name,Type,SerialNumber", "$orderby": "Name", "$top": "200"]) }
+    public func devices(ofPartner id: ObjectID) async throws -> [Asset] { try await list(Asset.self, "ConfigurationItems", ["$filter": "PartnerID eq \(id) and (Present eq true or Managed eq false)", "$select": "ID,Number,Name,Type,SerialNumber", "$orderby": "Name", "$top": "200"]) }
     public func sites(ofPartner id: ObjectID) async throws -> [SiteName] { try await list(SiteName.self, "Sites", ["$filter": "PartnerID eq \(id)", "$select": "ID,Name", "$orderby": "Name", "$top": "200"]) }
     public func contacts(ofPartner id: ObjectID) async throws -> [ContactName] { try await list(ContactName.self, "Contacts", ["$filter": "PartnerID eq \(id)", "$select": "ID,FirstName,LastName", "$orderby": "LastName,FirstName", "$top": "200"]) }
 

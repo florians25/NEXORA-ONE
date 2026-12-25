@@ -9,6 +9,7 @@
 					<Button id="next" text="{d>/nextText}" type="Emphasized" press=".onNext" enabled="{= !!${d>/nextOpen} }" visible="{= !!${d>/next} }"/>
 					<Button id="more" text="{i18n>rep.moreSteps}" ariaHasPopup="Menu" press=".onMore" visible="{= !!${d>/moreSteps} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/editable} }"/>
+					<Button id="recordDevice" text="{i18n>fd.record}" press=".onRecordDevice" visible="{= !!${d>/editable} &amp;&amp; !${d>/ciId} &amp;&amp; !!${session>/can/ci_write} }"/>
 					<Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel"/>
 					<Button id="intakePdf" text="{i18n>rep.intakePdf}" icon="sap-icon://pdf-attachment" press=".onIntakePdf"/>
 					<Button id="reportPdf" text="{i18n>rep.reportPdf}" icon="sap-icon://pdf-attachment" press=".onReportPdf" visible="{= ${d>/status} !== 'registered' &amp;&amp; ${d>/status} !== 'received' }"/>
@@ -24,7 +25,7 @@
 					<nx:Kpi label="{i18n>rep.promisedOn}" value="{path: 'd>/promisedOn', formatter: '.of.day'}" hint="{= ${d>/overdue} ? ${i18n>rep.overdue} : '' }" state="{= ${d>/overdue} ? 'Error' : 'None' }"/>
 				</VBox>
 				<FlexBox wrap="Wrap" class="nxTiles nxFacts">
-					<ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onOpenPartner"/><ObjectAttribute title="{i18n>rep.device}" text="{d>/ciName}" active="true" press=".onOpenDevice" visible="{= !!${d>/ciId} }"/>
+					<ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onOpenPartner"/><ObjectStatus title="{i18n>fd.care}" text="{= [${d>/walkIn} ? ${i18n>fd.walkIn} : '', ${d>/ciManaged} === false ? ${i18n>fd.foreign} : ''].filter(Boolean).join(' · ') }" state="Information" visible="{= !!${d>/walkIn} || ${d>/ciManaged} === false }"/><ObjectAttribute title="{i18n>rep.device}" text="{d>/ciName}" active="true" press=".onOpenDevice" visible="{= !!${d>/ciId} }"/>
 					<ObjectAttribute title="{i18n>serialNumber}" text="{= ${d>/serialNumber} || ${d>/serialMissingReason} || '–' }"/><ObjectAttribute title="{i18n>order.ticket}" text="{d>/taskNumber}" active="true" press=".onOpenTicket" visible="{= !!${d>/taskNumber} }"/>
 					<ObjectAttribute title="{i18n>rep.assignee}" text="{= ${d>/assigneeName} || '–' }"/><ObjectAttribute title="{i18n>rep.storagePlace}" text="{d>/storagePlace}" visible="{= !!${d>/storagePlace} }"/><ObjectAttribute title="{i18n>rep.contract}" text="{d>/contractNumber}" visible="{= !!${d>/contractNumber} }"/>
 					<ObjectStatus title="{i18n>rep.outcomeLabel}" text="{path: 'd>/outcome', formatter: '.rf.outcome'}" state="{path: 'd>/outcome', formatter: '.rf.outcomeState'}" visible="{= !!${d>/outcome} }"/>

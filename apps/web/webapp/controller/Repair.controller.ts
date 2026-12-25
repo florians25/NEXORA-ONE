@@ -2,6 +2,7 @@ import { printLabels } from "../service/labels";
 import type { Button$PressEvent } from "sap/m/Button";
 import Menu from "sap/m/Menu";
 import MenuItem from "sap/m/MenuItem";
+import MessageBox from "sap/m/MessageBox";
 import type Control from "sap/ui/core/Control";
 import type VBox from "sap/m/VBox";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
@@ -57,6 +58,21 @@ export default class Repair extends RepairService {
 	}
 	onNavBack() { this.router().navTo("repairs"); }
 	onEdit() { void this.after(this.forms.edit(this.repair())); }
+	onRecordDevice() {
+		const o = this.repair();
+		void this.after(openRecord(this, {
+			title: this.text("fd.record"), saveText: this.text("create"), data: { type: "workstation", managed: false },
+			fields: [{ name: "type", label: "assetType", type: "select", options: this.options("ciType.", ["workstation", "mobile", "printer", "network", "server", "other"]) }, { name: "managed", label: "fd.care", type: "check", hint: "fd.managedHint" }],
+			save: (v) => this.post(`repairs/${o.id}/device`, { type: v.type, managed: v.managed }, o.version)
+		}));
+	}
+	/** Nach der Rückgabe wartet oft noch das Ticket des Kunden */
+	private offerTicket() {
+		const o = this.repair();
+		if (o.status !== "handed_over" || !o.taskId || !this.may("ticket.write") || ["resolved", "closed", "rejected", "cancelled"].includes(o.taskStatus ?? "")) return;
+		const open = this.text("fd.openTicket");
+		MessageBox.information(this.text("fd.ticketOpen", [o.taskNumber ?? ""]), { title: this.text("order.ticket"), actions: [open, MessageBox.Action.CLOSE], emphasizedAction: open, onClose: (a: string | null) => { if (a === open) this.onOpenTicket(); } });
+	}
 	onLabel() { void printLabels(this, "repairs", [this.key]); }
 	onIntakePdf() { this.open(`${R}/repairs/${this.key}/intake.pdf`); }
 	onReportPdf() { this.open(`${R}/repairs/${this.key}/report.pdf`); }
@@ -75,7 +91,7 @@ export default class Repair extends RepairService {
 	}
 	private async step(to: string) {
 		const o = this.repair(), back = to === "in_repair" && ["ready", "quality"].includes(o.status);
-		if (to === "handed_over") { this.handover(); return; }
+		if (to === "handed_over") { await this.handover(); this.offerTicket(); return; }
 		if (to === "waiting_approval" && !o.estimates.some((e) => e.status === "sent")) { await this.onEstimate(); return; }
 		const move = (body: object = {}) => this.post(`repairs/${o.id}/status`, { status: to, ...body }, o.version);
 		if (to === "ready" && o.status !== "quality") {

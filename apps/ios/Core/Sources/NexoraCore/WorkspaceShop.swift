@@ -162,18 +162,23 @@ extension Workspace {
     private func open(_ id: ObjectID) -> [PendingOperation] { operations(for: id).filter { !$0.needsDecision } }
 
     /// Nimmt ein Gerät an. `partner` darf auch gerade erst ohne Verbindung angelegt sein.
-    public func newRepair(partner: ObjectID, partnerName: String = "", asset: ObjectID? = nil, ticket: ObjectID? = nil, form: RepairForm, receive: Bool, at now: Date) throws -> PendingOperation {
+    public func newRepair(partner: ObjectID, partnerName: String = "", asset: ObjectID? = nil, ticket: ObjectID? = nil, deviceType: String? = nil, opensTicket: Bool = false, form: RepairForm, receive: Bool, at now: Date) throws -> PendingOperation {
+        var start: [String: JSONValue] = ["partnerId": .string(try text(resolve(partner), "partner"))]
+        if let asset { start["ciId"] = .string(asset) }
+        if let ticket { start["taskId"] = .string(resolve(ticket)) }
+        return try repair(start, name: partnerName, deviceType: asset == nil ? deviceType : nil, opensTicket: ticket == nil && opensTicket, form: form, receive: receive, at: now)
+    }
+    func repair(_ start: [String: JSONValue], name: String, deviceType: String?, opensTicket: Bool, form: RepairForm, receive: Bool, at now: Date) throws -> PendingOperation {
         try need("repair.write")
-        var data = try form.changes(from: RepairForm())
-        data["partnerId"] = .string(try text(resolve(partner), "partner"))
+        var data = try form.changes(from: RepairForm()).merging(start) { _, given in given }
         data["deviceName"] = .string(try text(form.deviceName, "deviceName"))
         if receive, let missing = form.missingForReceipt.first { throw InputError.required(missing) }
         data["receive"] = .bool(receive)
         data["assigneeId"] = .string(snapshot.user.id)
-        if let asset { data["ciId"] = .string(asset) }
-        if let ticket { data["taskId"] = .string(resolve(ticket)) }
+        if let deviceType, snapshot.may("ci.write") { data["device"] = ["type": .string(deviceType)] }
+        if opensTicket, snapshot.may("ticket.create") { data["openTicket"] = true }
         var operation = command(.createRepair, data, at: now)
-        operation.label = partnerName.isEmpty ? nil : partnerName
+        operation.label = name.isEmpty ? nil : name
         return operation
     }
     /// Nur die eigenen Änderungen gegenüber dem Stand beim Öffnen; nil, wenn sich nichts geändert hat.

@@ -30,7 +30,7 @@ export async function portalInventoryRoutes(app: FastifyInstance, { db }: { db: 
   };
 
   app.get("/api/v1/portal/inventory", { config: read, schema: { tags, summary: "Eigenes Inventar mit den freigegebenen Angaben", response: { 200: { type: "object", properties: { value: { type: "array", items: { type: "object", properties: itemSchema } } } } } } }, async (req) =>
-    ({ value: (await db.asPrincipal(requireCustomer(req), (c) => c.query(`${ITEM} ORDER BY lower(i.name), i.id LIMIT 5000`))).rows }));
+    ({ value: (await db.asPrincipal(requireCustomer(req), (c) => c.query(`${ITEM} WHERE i.managed ORDER BY lower(i.name), i.id LIMIT 5000`))).rows }));
 
   app.get("/api/v1/portal/inventory/:id", {
     config: read, schema: { tags, summary: "Eigenes Gerät mit technischen Daten und, für Benutzer mit Zugriff auf Dokumente, Übergabeprotokollen", params: idParams, response: { 200: { type: "object", properties: {

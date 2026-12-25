@@ -4,7 +4,7 @@ import { CI_GONE, containsSecret, validateCi } from "@nexora/domain";
 import { elevated, type Client, type Database } from "../db.ts";
 import { AppError } from "../errors.ts";
 import type { Model, Row } from "../odata/edm.ts";
-import { defaults, id, nextNumber, prop, stamps, text } from "./fields.ts";
+import { defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
 import { requirePrincipal } from "./auth.ts";
 
 const computed = { computed: true };
@@ -58,6 +58,8 @@ export const cmdb: Model = {
       Notes: text("notes", 5000, internal),
       SecretReference: text("secret_reference", 300, internal),
       Present: prop("present", "Edm.Boolean", computed),
+      // false = Fremdgerät: nur eine Akte mit Vorgängen, zählt nicht zum Inventar
+      Managed: flag("managed"),
       Room: text("room", 100),
       Ownership: text("ownership", 20),
       OwnershipUntil: prop("ownership_until", "Edm.Date", { nullable: true }),
@@ -80,7 +82,7 @@ export const cmdb: Model = {
       TicketLinks: { target: "TicketItems", collection: true, local: "ID", remote: "CiID" },
     },
     async prepare(c, p, next, before) {
-      defaults(next, { Name: "", Type: "other", Status: "active", Criticality: 2, Ownership: "customer", ValueVisible: false });
+      defaults(next, { Name: "", Type: "other", Status: "active", Criticality: 2, Ownership: "customer", ValueVisible: false, Managed: true });
       const issues = validateCi(next);
       // Begründungspflichtige Wechsel laufen über POST …/status, damit der Verlauf vollständig bleibt
       if (before && next.Status !== before.Status && (CI_GONE.includes(String(next.Status)) || CI_GONE.includes(String(before.Status)))) issues.push({ field: "Status", code: "CI_STATUS_COMMAND" });

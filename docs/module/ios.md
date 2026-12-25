@@ -26,10 +26,11 @@ Auf einem echten Gerät lief die App noch nicht.
 | Tickets | eigene und freie Tickets, Nachricht intern oder an den Kunden, Status, Foto, Timer |
 | Schnellerfassung | Kunde, Ticket, Auftrag, Gerät |
 | Scannen | Etikett, Seriennummer, Ticket-, Auftrags- oder Artikelnummer und Lagerort öffnen das passende Objekt; Eingabe von Hand oder mit Handscanner |
+| Fremdgeräte | Annahme mit neuem Kunden, Geräteakte und Ticket in einem Schritt, auch ohne Verbindung; Hinweis auf bekannte Kunden, sobald Telefon oder E-Mail eingegeben ist |
 | Werkstatt | Übersicht nach Status, Annahme am Tresen, zu einem Gerät oder aus einem Ticket; Befund, Prüfungen mit Messwert, Arbeitszeit, Teile planen und entnehmen, Fotos, nächster Schritt mit fehlenden Angaben, Übergabe mit Unterschrift, Belege als PDF |
 | Serien-Scan | Lagerplatz setzen oder nächster Schritt für viele Geräte, ein Scan je Gerät |
 | Inventur beim Kunden | Stichtagsliste je Kunde oder Standort, fortlaufend scannen, unbekannte Geräte aufnehmen, Abweichungen gezielt übernehmen, Protokoll als PDF |
-| Gerätekarte | Person, Ort, Garantie, technische Angaben, Reparaturen, Verlauf; Zustand ändern, ausgeben und zurücknehmen mit Unterschrift |
+| Gerätekarte | Person, Ort, Garantie, technische Angaben, Verlauf mit allen Vorgängen; Zustand ändern, ausgeben und zurücknehmen mit Unterschrift |
 | Lager | Bestand und Reservierungen, Umlagern, Seriennummer mit Bewegungen, Lagerinventur auf Wunsch ohne Sollmengen |
 | Übertragung | Stand, wartende Vorgänge, Konflikte und Ablehnungen mit Entscheidung |
 | Einstellungen | App-Sperre, Mitteilungen, Abmelden |
