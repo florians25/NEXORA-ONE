@@ -83,7 +83,21 @@ export default abstract class FinanceBase extends BaseController {
 			}
 		});
 	}
-	/** Begründung abfragen und ausführen */
+	/** Kontoauszug auswählen und einlesen; true, wenn eine Datei übergeben wurde */
+	protected async importStatement(): Promise<boolean> {
+		let accounts: Option[] = [];
+		if (!(await this.run(async () => { accounts = await this.bankAccounts(); }))) return false;
+		if (!accounts.length) { MessageBox.information(this.text("fin.noBankAccount")); return false; }
+		let accountId = accounts[0].key;
+		if (accounts.length > 1 && !(await this.ask({ title: this.text("fin.importStatement"), saveText: this.text("fin.chooseFile"), data: { accountId }, fields: [{ name: "accountId", label: "fin.bankAccount", type: "select", options: accounts }], save: (v) => { accountId = v.accountId as string; return Promise.resolve(); } }))) return false;
+		const file = await this.pickFile(".xml,.csv,.camt,.txt");
+		if (!file) return false;
+		await this.run(async () => {
+			const r = await request<{ entries: number; booked: number; created: number; skipped: number; similar: number }>("POST", `${F}/bank-accounts/${accountId}/statements?fileName=${encodeURIComponent(file.name)}`, file, { "Content-Type": "application/octet-stream" });
+			MessageBox.success([this.text("fin.importResult", [String(r.created), String(r.skipped)]), r.booked ? this.text("qb.importBooked", [String(r.booked)]) : "", r.similar ? this.text("fin.importSimilar", [String(r.similar)]) : ""].filter(Boolean).join("\n"));
+		});
+		return true;
+	}	/** Begründung abfragen und ausführen */
 	protected reason(title: string, save: (reason: string) => Promise<unknown>, label = "fin.reason") {
 		return this.ask({ title, saveText: title, fields: [{ name: "reason", label, type: "area", required: true, maxLength: 1000 }], data: { reason: "" }, save: (v) => save(v.reason as string) });
 	}

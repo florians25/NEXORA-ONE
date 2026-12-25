@@ -57,11 +57,7 @@
 						<MessageStrip type="Information" showIcon="true" visible="{= !${s>/settings/ledgerChart} }" text="{i18n>fin.ledgerOffHint}"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="3" labelSpanM="4" labelSpanS="12" columnsL="1" columnsM="1"><core:Title text="{i18n>fin.ledger}"/><Label text="{i18n>fin.chart}"/><Text text="{= ${s>/settings/ledgerChart} || '–' }"/><Label text="{i18n>fin.ledgerFrom}"/><Text text="{path: 's>/settings/ledgerFrom', formatter: '.ff.day'}"/><Label text="{i18n>fin.datevNumbers}"/><Text text="{= ${s>/settings/consultantNumber} || '–' } / {= ${s>/settings/clientNumber} || '–' }"/></form:SimpleForm>
 						<Button text="{i18n>fin.editDatev}" press=".onEditDatev" visible="{= !!${session>/can/finance_write} }"/>
-						<Table visible="{= !!${s>/settings/ledgerChart} }" autoPopinMode="true" ariaLabelledBy="chartTitle" items="{path: 's>/accounts', templateShareable: false}">
-							<headerToolbar><OverflowToolbar><Title id="chartTitle" text="{i18n>fin.accounts}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fin.addLedgerAccount}" press=".onAddLedgerAccount" visible="{= !!${session>/can/finance_write} }"/></OverflowToolbar></headerToolbar>
-							<columns><Column importance="High" width="6rem"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>fin.accountType}"/></Column><Column popinDisplay="WithoutHeader" importance="High" width="4rem"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
-							<items><ColumnListItem><Text text="{s>number}"/><Text text="{s>name}"/><Text text="{s>typeText}"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {s>name}" press=".onEditLedgerAccount" visible="{= !!${session>/can/finance_write} }"/></ColumnListItem></items>
-						</Table>
+						<Button text="{i18n>acc.chart}" press=".onFinanceNav" app:to="finAccounts" visible="{= !!${s>/settings/ledgerChart} }"/>
 					</VBox>
 				</IconTabFilter>
 				<IconTabFilter key="rules" text="{i18n>fin.tab.rules}">

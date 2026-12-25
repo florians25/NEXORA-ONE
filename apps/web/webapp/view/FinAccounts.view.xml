@@ -1,0 +1,27 @@
+<mvc:View controllerName="nexora.web.controller.FinAccounts" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>fin.ledger}" press=".onLedger"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="heading" text="{i18n>acc.chart}" level="H1" wrapping="true"/></f:heading>
+			<f:actions><Button text="{i18n>acc.newAccount}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/finance_write} &amp;&amp; !!${d>/active} }"/><Button text="{i18n>acc.suggestions}" press=".onSuggestions" visible="{= !!${session>/can/finance_write} &amp;&amp; !!${d>/active} }"/><Button text="{i18n>acc.defaults}" press=".onDefaults" visible="{= !!${d>/active} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+				<VBox><Label text="{i18n>search}" labelFor="search"/><SearchField id="search" width="16rem" value="{d>/q}" liveChange=".onSearch"/></VBox>
+				<VBox><Label text="{i18n>fin.accountType}" labelFor="type"/><Select id="type" selectedKey="{d>/type}" change=".onSearch" items="{path: 'd>/types', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
+				<VBox><Label text="{i18n>acc.show}" labelFor="show"/><Select id="show" selectedKey="{d>/show}" change=".onSearch"><core:Item key="used" text="{i18n>acc.show.used}"/><core:Item key="all" text="{i18n>acc.show.all}"/><core:Item key="inactive" text="{i18n>acc.show.inactive}"/></Select></VBox>
+				<VBox><Label text="{i18n>fin.from}" labelFor="from"/><DatePicker id="from" value="{d>/from}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
+				<VBox><Label text="{i18n>fin.to}" labelFor="to"/><DatePicker id="to" value="{d>/to}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+				<MessageStrip type="Information" showIcon="true" visible="{= ${d>/active} === false }" text="{i18n>acc.off}"><link><Link text="{i18n>fin.ledger}" press=".onLedger"/></link></MessageStrip><Text class="nxMuted" text="{i18n>acc.chartHint}" visible="{= !!${d>/active} }"/>
+				<Table id="accounts" hiddenInPopin="Low" visible="{= !!${d>/active} }" autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="200" sticky="ColumnHeaders" noDataText="{i18n>acc.noAccounts}" ariaLabelledBy="accountsTitle" items="{path: 'd>/rows', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="accountsTitle" text="{i18n>acc.chart} {d>/chart} ({d>/rows/length})" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="5rem"><Text text="{i18n>fin.account}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>acc.line}"/></Column><Column importance="Low" width="8rem" hAlign="End"><Text text="{i18n>fin.opening}"/></Column><Column importance="Low" width="8rem" hAlign="End"><Text text="{i18n>fin.debit}"/></Column><Column importance="Low" width="8rem" hAlign="End"><Text text="{i18n>fin.credit}"/></Column><Column importance="High" width="8.5rem" hAlign="End"><Text text="{i18n>fin.balance}"/></Column><Column importance="High" width="3.5rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpen"><Text text="{d>number}"/><VBox><Text text="{d>name}"/><ObjectStatus text="{i18n>acc.inactive}" state="Warning" visible="{= !${d>active} }"/></VBox><ObjectIdentifier title="{d>groupText}" text="{d>typeText}"/><Text text="{path: 'd>opening', formatter: '.ff.moneyOrEmpty'}" wrapping="false"/><Text text="{path: 'd>debit', formatter: '.ff.moneyOrEmpty'}" wrapping="false"/><Text text="{path: 'd>credit', formatter: '.ff.moneyOrEmpty'}" wrapping="false"/><ObjectNumber number="{path: 'd>closing', formatter: '.ff.money'}"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {d>number} {d>name}" press=".onEdit" visible="{= !!${session>/can/finance_write} }"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

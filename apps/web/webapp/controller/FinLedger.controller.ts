@@ -1,8 +1,8 @@
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import { request } from "../service/Api";
-import FinanceBase, { F, match, total, type List, type Versioned } from "./FinanceBase";
-import { ensureConfirmed } from "nexora/ui/service/stepUp";
+import AccountingBase from "./AccountingBase";
+import { F, match, total, type List } from "./FinanceBase";
 
 interface Line { no: number; entryId: string; day: string; document: string; text: string; source: string; debit: string; credit: string; account: string; accountName: string; partner: string | null }
 interface Settings { settings: { version: number; ledgerChart: string | null; ledgerFrom: string | null }; accounts: { id: string; number: string; name: string; active: boolean }[] }
@@ -10,7 +10,7 @@ interface Settings { settings: { version: number; ledgerChart: string | null; le
 /**
  * @namespace nexora.web.controller
  */
-export default class FinLedger extends FinanceBase {
+export default class FinLedger extends AccountingBase {
 	private settings: Settings;
 
 	onInit() {
@@ -52,23 +52,12 @@ export default class FinLedger extends FinanceBase {
 			save: (v) => request("POST", `${F}/ledger/activate`, { chart: v.chart, from: v.from }, match(this.settings.settings))
 		}));
 	}
-	onPost() {
-		const accounts = this.settings.accounts.filter((a) => a.active).map((a) => ({ key: a.id, text: `${a.number} ${a.name}` }));
-		this.after(this.ask({
-			title: this.text("fin.postManual"), saveText: this.text("fin.book"), numbers: ["amount"], data: { postedOn: this.today(), text: "", document: "", debit: accounts[0]?.key, credit: accounts[1]?.key, amount: "" },
-			fields: [{ name: "postedOn", label: "fin.day", type: "date", required: true }, { name: "text", label: "fin.postingText", required: true }, { name: "document", label: "fin.document", maxLength: 100 }, { name: "debit", label: "fin.debitAccount", type: "select", options: accounts }, { name: "credit", label: "fin.creditAccount", type: "select", options: accounts }, { name: "amount", label: "fin.amount", type: "number", required: true }],
-			save: (v) => request("POST", `${F}/ledger/journal`, { postedOn: v.postedOn, text: v.text, document: v.document, lines: [{ accountId: v.debit, debit: v.amount, credit: "0" }, { accountId: v.credit, debit: "0", credit: v.amount }] })
-		}));
-	}
-	onReverse(event: Event<object, Control>) {
-		const l = this.row<Line>(event, "l");
-		this.after(this.ask({ title: this.text("fin.reverseEntry"), saveText: this.text("fin.reverseEntry"), data: { postedOn: this.today(), reason: "" }, fields: [{ name: "postedOn", label: "fin.day", type: "date", required: true }, { name: "reason", label: "fin.reason", required: true, maxLength: 120 }], save: (v) => request("POST", `${F}/ledger/journal/${l.entryId}/reverse`, { postedOn: v.postedOn, reason: v.reason }) }));
-	}
-	async onPeriod(event: Event<object, Control>) {
-		const p = this.row<Versioned & { status: string; month: string }>(event, "l"), close = p.status !== "closed", action = this.text(close ? "fin.closePeriod" : "fin.reopen");
-		if (await this.confirm(this.text(close ? "fin.closeConfirm" : "fin.reopenConfirm", [this.ff.month(p.month)]), action)) this.after(this.run(() => request("PUT", `${F}/ledger/periods/${p.id}`, { status: close ? "closed" : "open" }, match(p))));
-	}
-	async onDatev() { if (await this.confirm(this.text("fin.datevHint"), this.text("fin.exportDatev")) && await this.mayExport()) await this.openFile(`${F}/exports/datev?${this.range()}`); }
-	async onAudit() { if (await this.mayExport()) await this.openFile(`${F}/exports/audit?${this.range()}`); }
-	private async mayExport() { let ok = false; await this.run(async () => { ok = await ensureConfirmed(); }); return ok; }
+	protected reload() { void this.load(); }
+	onPost() { this.router().navTo("finPosting"); }
+	onReverse(event: Event<object, Control>) { this.after(this.askReversal(this.row<Line>(event, "l").entryId)); }
+	onEntry(event: Event<object, Control>) { void this.showEntry(this.row<Line>(event, "l").entryId); }
+	onBalance(event: Event<object, Control>) { const { from, to } = this.state(); this.router().navTo("finAccount", { id: this.row<{ id: string }>(event, "l").id, "?query": { from, to } }); }
+	onPeriod(event: Event<object, Control>) { this.router().navTo("finClosing", { id: this.row<{ id: string }>(event, "l").id }); }
+	async onDatev() { if (await this.confirm(this.text("fin.datevHint"), this.text("fin.exportDatev"))) await this.download(`${F}/exports/datev?${this.range()}`); }
+	onAudit() { void this.download(`${F}/exports/audit?${this.range()}`); }
 }

@@ -138,7 +138,7 @@ export function allowedDiscount(item: Pick<OpenItemInfo, "amount" | "open" | "di
   if (!item.discountOn || day > item.discountOn || compare(item.amount, item.open) !== 0) return "0.00";
   return percentOf(item.amount, item.discountPercent);
 }
-/** Vorschläge, beste zuerst. Zugeordnet wird immer erst nach Bestätigung durch eine Person. */
+/** Vorschläge, beste zuerst. Selbsttätig zugeordnet wird nur, was `sureMatch` als eindeutig erkennt und der Mandant dafür freigibt. */
 export function suggestMatches(e: BankEntry, items: readonly OpenItemInfo[]): MatchSuggestion[] {
   const text = tight(`${e.purpose} ${e.endToEndId}`), name = words(e.counterparty);
   // Eine Forderung sinkt durch Zahlungseingang, eine Verbindlichkeit durch Zahlungsausgang

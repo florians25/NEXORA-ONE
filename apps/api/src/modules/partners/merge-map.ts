@@ -102,7 +102,7 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
   payment: { refs: P, fixed: true, open: "x.kind <> 'clearing' AND x.allocated_amount <> x.amount" },
   payment_run_item: { refs: P, fixed: true, open: "EXISTS (SELECT 1 FROM payment_run e WHERE e.id = x.run_id AND e.status = 'draft')" },
   dunning_notice: { refs: P, fixed: true, open: "EXISTS (SELECT 1 FROM dunning_run e WHERE e.id = x.run_id AND e.status = 'proposed')" },
-  journal_line: EVIDENCE,
+  journal_line: EVIDENCE, posting_template_line: PART,
   // Ein Lastschriftmandat hat der Kunde für genau diese Angaben erteilt
   sepa_mandate: { refs: P, fixed: true, open: "x.status = 'active'" },
 

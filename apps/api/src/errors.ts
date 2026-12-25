@@ -234,7 +234,25 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   JOURNAL_UNBALANCED: ["Soll und Haben gehen nicht auf.", "Debits and credits do not balance."],
   JOURNAL_SOURCE: ["Diese Buchung folgt einem Beleg oder einer Zahlung. Bitte dort korrigieren.", "This entry follows a document or payment. Please correct it there."],
   PERIOD_CLOSED: ["Der Buchungsmonat ist abgeschlossen.", "The posting period is closed."],
+  BOOKING_RULE_CONDITION: ["Bitte mindestens Gegenseite, Verwendungszweck oder IBAN angeben.", "Please enter at least a counterparty, purpose or IBAN."],
   LEDGER_OFF: ["Die Buchführung ist nicht eingeschaltet oder beginnt später.", "Bookkeeping is not enabled or starts later."],
+  ACCOUNT_INACTIVE: ["Dieses Konto ist gesperrt.", "This account is blocked."],
+  ACCOUNT_IN_USE: ["Auf dem Konto wurde bereits gebucht oder es wird verwendet.", "The account already has postings or is in use."],
+  PARTNER_REQUIRED: ["Dieses Konto verlangt einen Geschäftspartner.", "This account requires a business partner."],
+  COST_CENTER_REQUIRED: ["Dieses Konto verlangt eine Kostenstelle.", "This account requires a cost centre."],
+  TAX_KEY_ACCOUNT: ["Auf diesem Konto bucht das System die Steuer selbst. Bitte ohne Steuerschlüssel buchen.", "The system posts tax for this account itself. Please post without a tax key."],
+  TAX_KEY_SMALL_BUSINESS: ["Für Kleinunternehmer gibt es keine Steuerschlüssel.", "Tax keys do not apply to small businesses."],
+  REPORT_GROUP_INVALID: ["Diese Auswertungszeile passt nicht zur Kontenart.", "This report line does not fit the account type."],
+  POSTING_NOT_DUE: ["Diese wiederkehrende Buchung ist noch nicht fällig.", "This recurring entry is not due yet."],
+  POSTING_ENDED: ["Diese wiederkehrende Buchung ist beendet oder gesperrt.", "This recurring entry has ended or is blocked."],
+  CLOSE_REASON: ["Es gibt offene Punkte. Bitte begründen, warum der Monat trotzdem abgeschlossen wird.", "There are open points. Please explain why the month is closed anyway."],
+  ASSET_DISPOSED: ["Die Anlage ist abgegangen und lässt sich nicht mehr ändern.", "The asset has been disposed of and can no longer be changed."],
+  ASSET_DEPRECIATED: ["Für die Anlage wurde bereits abgeschrieben. Kosten, Dauer und Konto stehen fest.", "The asset has already been depreciated. Cost, useful life and account are fixed."],
+  ASSET_ACCOUNTS: ["Mindestens einer Anlage fehlt das Anlage- oder Abschreibungskonto.", "At least one asset has no asset or depreciation account."],
+  DEPRECIATION_NOTHING: ["Bis zu diesem Monat ist nichts abzuschreiben.", "There is nothing to depreciate up to this month."],
+  DEPRECIATION_ORDER: ["Für diesen oder einen späteren Monat wurde bereits abgeschrieben.", "This or a later month has already been depreciated."],
+  DEPRECIATION_LATEST: ["Nur der jüngste Abschreibungslauf lässt sich zurücknehmen.", "Only the latest depreciation run can be reversed."],
+  VAT_SMALL_BUSINESS: ["Als Kleinunternehmer gibt es keine Umsatzsteuer auszuwerten.", "Small businesses have no VAT to evaluate."],
   LEDGER_ACCOUNT_MISSING: ["Für diese Buchung fehlt ein Konto.", "An account is missing for this entry."],
   DATEV_NUMBERS: ["Bitte zuerst Berater- und Mandantennummer in den Einstellungen eintragen.", "Please enter consultant and client number in the settings first."],
   EXPORT_TOO_LARGE: ["Der Zeitraum enthält zu viele Belege. Bitte verkleinern.", "The period contains too many documents. Please choose a shorter one."],
@@ -495,6 +513,8 @@ export function toAppError(error: unknown): AppError {
     case "NX123": return new AppError(409, "ALLOCATION_INVALID");
     case "NX124": return new AppError(409, "JOURNAL_UNBALANCED");
     case "NX125": return new AppError(409, "PERIOD_CLOSED");
+    case "NX127": return new AppError(409, "ASSET_DISPOSED");
+    case "NX128": return new AppError(409, "ASSET_DEPRECIATED");
     case "NX126": return new AppError(409, "DOCUMENT_IN_USE");
     // Trigger aus 0011_supply.sql
     case "NX111": return new AppError(409, "STOCK_INSUFFICIENT");

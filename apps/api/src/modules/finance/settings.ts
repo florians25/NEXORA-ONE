@@ -1,5 +1,5 @@
 import {
-  BASE_RATES, INVOICE_FORMATS, INVOICE_KINDS, isBic, isCreditorId, isEmail, isIban, normalizeIban, normalizeVatId, REVIEW_REASONS, SMALL_BUSINESS_LIMITS, smallBusinessWatch, SUPPLY_KINDS, TAX_RULES, TAX_RULES_VERSION, TAX_TREATMENTS, INTEREST_MARGIN, type Issue,
+  BASE_RATES, INVOICE_FORMATS, INVOICE_KINDS, isBic, isCreditorId, isEmail, isIban, normalizeIban, normalizeVatId, REVIEW_REASONS, groupsFor, TAX_KEYS, SMALL_BUSINESS_LIMITS, smallBusinessWatch, SUPPLY_KINDS, TAX_RULES, TAX_RULES_VERSION, TAX_TREATMENTS, INTEREST_MARGIN, type AccountType, type Issue,
 } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Config } from "../../config.ts";
@@ -37,7 +37,7 @@ async function view(c: Client, config: Config) {
     releases: await list(`SELECT id, advisor_name AS "advisorName", approved_on::text AS "approvedOn", scope, scheme, accounting, treatments, rules_version AS "rulesVersion", entered_by_name AS "enteredBy", created_at AS "createdAt", revoked_at AS "revokedAt", revoked_by_name AS "revokedBy", revoke_reason AS "revokeReason" FROM finance_release ORDER BY created_at DESC`),
     bankAccounts: await list(`SELECT id, version, name, holder, iban, bic, bank_name AS "bankName", is_default AS "isDefault", active FROM bank_account ORDER BY is_default DESC, name`),
     baseRates: await list(`SELECT id, valid_from::text AS "validFrom", rate, source FROM base_rate ORDER BY valid_from DESC`), dunningLevels: await list(`SELECT id, version, level, name, days_after_due AS "daysAfterDue", payment_days AS "paymentDays", text FROM dunning_level ORDER BY level`),
-    accounts: s.ledgerChart ? await list(`SELECT id, version, role, number, name, type, active FROM ledger_account ORDER BY number`) : [],
+    accounts: s.ledgerChart ? await list(`SELECT id, version, role, number, name, type, active, tax_key AS "taxKey", cost_center_required AS "costCenterRequired", report_group AS "reportGroup" FROM ledger_account ORDER BY number`) : [],
     rules: { version: TAX_RULES_VERSION, list: TAX_RULES, interest: INTEREST_MARGIN, knownBaseRates: BASE_RATES }, treatments: TAX_TREATMENTS, supplyKinds: SUPPLY_KINDS, reviewReasons: REVIEW_REASONS, invoiceKinds: INVOICE_KINDS,
     smallBusiness: await smallBusinessState(c), tools,
   };
@@ -178,15 +178,24 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
     });
     return reply.code(204).send();
   });
-  app.post("/api/v1/finance/ledger/accounts", { config: write, schema: { tags, summary: "Eigenes Sachkonto anlegen", body: { type: "object", additionalProperties: false, required: ["number", "name", "type"], properties: { number: { type: "string", pattern: "^\\d{4}$" }, name: { type: "string", minLength: 1, maxLength: 100 }, type: oneOf(["asset", "liability", "revenue", "expense"]) } } } }, async (req, reply) => {
-    const p = requirePrincipal(req), b = req.body as { number: string; name: string; type: string };
-    return reply.code(201).send({ id: (await db.asPrincipal(p, (c) => c.query("INSERT INTO ledger_account (tenant_id, number, name, type) VALUES ($1,$2,$3,$4) RETURNING id", [p.tenantId, b.number, b.name.trim(), b.type]))).rows[0].id });
+  const accountFields = { number: { type: "string", pattern: "^\\d{4}$" }, name: { type: "string", minLength: 1, maxLength: 100 }, reportGroup: string(40), note: string(500), taxKey: oneOf(["", ...TAX_KEYS]), costCenterRequired: { type: "boolean" } } as const;
+  interface AccountInput { number?: string; name?: string; type?: AccountType; reportGroup?: string; note?: string; taxKey?: string; costCenterRequired?: boolean; active?: boolean }
+  const checkGroup = (type: AccountType, group: string | undefined) => { if (group && !groupsFor(type).includes(group)) throw validationError([{ field: "reportGroup", code: "REPORT_GROUP_INVALID" }]); };
+  app.post("/api/v1/finance/ledger/accounts", { config: write, schema: { tags, summary: "Eigenes Sachkonto anlegen", body: { type: "object", additionalProperties: false, required: ["number", "name", "type"], properties: { ...accountFields, type: oneOf(["asset", "liability", "equity", "revenue", "expense"]) } } } }, async (req, reply) => {
+    const p = requirePrincipal(req), b = req.body as AccountInput;
+    checkGroup(b.type!, b.reportGroup);
+    return reply.code(201).send({ id: (await db.asPrincipal(p, (c) => c.query("INSERT INTO ledger_account (tenant_id, number, name, type, report_group, note, tax_key, cost_center_required) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id", [p.tenantId, b.number, b.name!.trim(), b.type, b.reportGroup ?? "", b.note ?? "", b.taxKey ?? "", b.costCenterRequired ?? false]))).rows[0].id });
   });
-  app.patch("/api/v1/finance/ledger/accounts/:id", { config: write, schema: { tags, summary: "Kontonummer oder Bezeichnung anpassen; die Nummer nur, solange nichts gebucht ist. Verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, minProperties: 1, properties: { number: { type: "string", pattern: "^\\d{4}$" }, name: { type: "string", minLength: 1, maxLength: 100 }, active: { type: "boolean" } } } } }, async (req, reply) => {
-    const b = req.body as { number?: string };
+  app.patch("/api/v1/finance/ledger/accounts/:id", { config: write, schema: { tags, summary: "Konto anpassen; die Nummer nur, solange nichts gebucht ist. Verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, minProperties: 1, properties: { ...accountFields, active: { type: "boolean" } } } } }, async (req, reply) => {
+    const b = req.body as AccountInput;
     await db.asPrincipal(requirePrincipal(req), async (c) => {
-      if (b.number && (await c.query("SELECT 1 FROM journal_line WHERE account_id = $1 LIMIT 1", [idOf(req)])).rowCount) throw new AppError(409, "IN_USE");
-      await patch(c, "ledger_account", idOf(req), req.headers["if-match"], { number: "number", name: "name", active: "active" }, b as Record<string, unknown>);
+      const a = (await c.query("SELECT type, role, number FROM ledger_account WHERE id = $1", [idOf(req)])).rows[0];
+      if (!a) throw new AppError(404, "NOT_FOUND");
+      checkGroup(a.type, b.reportGroup);
+      if (b.number && b.number !== a.number && (await c.query("SELECT 1 FROM journal_line WHERE account_id = $1 LIMIT 1", [idOf(req)])).rowCount) throw new AppError(409, "IN_USE");
+      // Konten des Buchungsschemas braucht jede automatische Buchung
+      if (b.active === false && a.role) throw new AppError(409, "ACCOUNT_IN_USE");
+      await patch(c, "ledger_account", idOf(req), req.headers["if-match"], { number: "number", name: "name", active: "active", reportGroup: "report_group", note: "note", taxKey: "tax_key", costCenterRequired: "cost_center_required" }, b as Record<string, unknown>);
     });
     return reply.code(204).send();
   });

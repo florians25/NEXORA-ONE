@@ -25,6 +25,7 @@ export default class SupplierInvoice extends SupplyBase {
 	}
 	private decide(path: string, note?: string) { const v = this.doc<Invoice>(); return this.post(`supplier-invoices/${v.id}/${path}`, { ...(note ? { note } : {}) }, v.version); }
 	onNavBack() { this.router().navTo("supplierInvoices"); }
+	onCoding() { this.router().navTo("finCoding", { "?query": { invoice: this.doc<Invoice>().id } }); }
 	onSupplier() { this.go("partner", this.doc<Invoice>().supplierId); }
 	onCorrected() { this.go("supplier_invoice", this.doc<Invoice>().correctsId); }
 	onEdit() { void this.after(this.supply.invoice(this.doc<Invoice>())); }

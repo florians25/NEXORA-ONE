@@ -382,3 +382,11 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxDense .sapUiFormContainerTitle > .sapUiFormTitle { display: none; }
 .nxDense .sapUiForm { margin: -1rem -1rem -0.5rem; }
 .nxLinks { gap: 0.5rem; }
+
+/* ── Buchhaltung ── */
+.accLines .sapMListTblCell { vertical-align: middle; }
+.accReport .accSum .sapMText, .accReport .accHeading .sapMText { font-weight: 700; }
+.accReport .accSum { border-top: 1px solid var(--sapGroup_ContentBorderColor); background: var(--sapList_FooterBackground); }
+.accReport .accHeading { background: var(--sapList_HeaderBackground); }
+.accReport .sapMText { font-variant-numeric: tabular-nums; }
+.accReport .accIndent { padding-left: 1.5rem; }

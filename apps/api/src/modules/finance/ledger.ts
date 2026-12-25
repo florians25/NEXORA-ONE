@@ -1,6 +1,6 @@
 import { crc32 } from "node:zlib";
 import {
-  ACCOUNT_TEMPLATES, add, allocate, CHARTS, compare, credit, debit, encodeWindows1252, isBalanced, isZero, multiply, negate, pairLines, postInvoice, proportion, significant, subtract, toCsv, writeExtf,
+  ACCOUNT_SUGGESTIONS, ACCOUNT_TEMPLATES, add, allocate, CHARTS, compare, credit, debit, encodeWindows1252, expandTax, isBalanced, isZero, multiply, negate, pairLines, postInvoice, proportion, significant, subtract, TAX_KEYS, templateGroup, toCsv, writeExtf,
   type Chart, type InvoiceKind, type InvoicePostingLine, type JournalLine, type TaxTreatment,
 } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
@@ -17,24 +17,24 @@ import { taxPeriodOn } from "./invoices.ts";
 
 // Optionale doppelte Buchführung: nur anfügen, je Buchung ausgeglichen. Ohne Aktivierung entsteht kein Journal.
 
-type Line = JournalLine & { accountId?: string };
-interface Posting { day: string; source: "invoice" | "supplier_invoice" | "payment" | "manual" | "reversal"; sourceId?: string | null; sourceKey?: string; document: string; text: string; reversesId?: string; lines: Line[] }
+export type Line = JournalLine & { accountId?: string; taxKey?: string };
+export interface Posting { day: string; documentDate?: string | null; note?: string; source: "invoice" | "supplier_invoice" | "payment" | "manual" | "reversal" | "depreciation" | "bank"; sourceId?: string | null; sourceKey?: string; document: string; text: string; reversesId?: string; lines: Line[] }
 
-const ledgerStart = async (c: Client): Promise<string | null> => (await c.query(`SELECT ledger_from::text AS "from" FROM finance_settings`)).rows[0]?.from ?? null;
+export const ledgerStart = async (c: Client): Promise<string | null> => (await c.query(`SELECT ledger_from::text AS "from" FROM finance_settings`)).rows[0]?.from ?? null;
 
 /** Schreibt eine Buchung. Vorgänge vor Beginn der Buchführung gehören in die Eröffnungswerte und werden übergangen. */
-async function post(c: Client, p: Principal, x: Posting): Promise<string | null> {
+export async function post(c: Client, p: Principal, x: Posting): Promise<string | null> {
   const start = await ledgerStart(c), lines = significant(x.lines) as Line[];
   if (!start || x.day < start || !lines.length) return null;
   if (!isBalanced(lines)) throw new AppError(409, "JOURNAL_UNBALANCED");
   const accounts = new Map((await c.query("SELECT id, role FROM ledger_account WHERE role <> ''")).rows.map((r) => [r.role as string, r.id as string]));
   const id = (await c.query(
-    `INSERT INTO journal_entry (tenant_id, entry_no, posted_on, source_type, source_id, source_key, document, text, reverses_id, created_by_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id`,
-    [p.tenantId, await nextNumber(c, "journal"), x.day, x.source, x.sourceId ?? null, x.sourceKey ?? "", x.document, x.text.slice(0, 200), x.reversesId ?? null, await actorName(c, p)])).rows[0].id as string;
+    `INSERT INTO journal_entry (tenant_id, entry_no, posted_on, source_type, source_id, source_key, document, text, reverses_id, created_by_name, document_date, note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+    [p.tenantId, await nextNumber(c, "journal"), x.day, x.source, x.sourceId ?? null, x.sourceKey ?? "", x.document, x.text.slice(0, 200), x.reversesId ?? null, await actorName(c, p), x.documentDate ?? null, x.note ?? ""])).rows[0].id as string;
   for (const [i, l] of lines.entries()) {
     const account = l.accountId ?? accounts.get(l.role);
     if (!account) throw new AppError(409, "LEDGER_ACCOUNT_MISSING");
-    await c.query("INSERT INTO journal_line (tenant_id, entry_id, position, account_id, partner_id, cost_center_id, debit, credit) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)", [p.tenantId, id, i + 1, account, l.partnerId ?? null, l.costCenterId ?? null, l.debit, l.credit]);
+    await c.query("INSERT INTO journal_line (tenant_id, entry_id, position, account_id, partner_id, cost_center_id, debit, credit, tax_key) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)", [p.tenantId, id, i + 1, account, l.partnerId ?? null, l.costCenterId ?? null, l.debit, l.credit, l.taxKey ?? ""]);
   }
   return id;
 }
@@ -69,15 +69,20 @@ export async function postInvoiceEntry(c: Client, p: Principal, inv: InvoicePost
 async function supplierLines(c: Client, invoiceId: string) {
   const s = (await c.query("SELECT *, invoice_date::text AS day FROM supplier_invoice WHERE id = $1", [invoiceId])).rows[0];
   const sign = s.kind === "credit_note" ? (v: string) => negate(v.replace("-", "")) : (v: string) => v;
-  const items = (await c.query("SELECT net_amount, tax_rate, cost_center_id FROM supplier_invoice_item WHERE invoice_id = $1 ORDER BY position", [invoiceId])).rows;
+  // Konto: eigene Angabe der Position, sonst Artikelgruppe, sonst Lieferant; ohne alles das Sammelkonto
+  const items = (await c.query(
+    `SELECT i.net_amount, i.tax_rate, i.cost_center_id, coalesce(x.account_id, g.expense_account_id, f.expense_account_id) AS account_id FROM supplier_invoice_item i LEFT JOIN supplier_invoice_account x ON x.invoice_item_id = i.id
+     LEFT JOIN product a ON a.id = i.product_id LEFT JOIN product_group g ON g.id = a.group_id LEFT JOIN partner_finance f ON f.partner_id = $2 WHERE i.invoice_id = $1 ORDER BY i.position`, [invoiceId, s.supplier_id])).rows;
   const deductible = (await taxPeriodOn(c, s.day))?.scheme !== "small_business";
   const taxShares = share(s.tax_total, items.map((i) => multiply([i.net_amount, i.tax_rate])));
   const taxes = new Map<string, string>();
   for (const [n, i] of items.entries()) if (deductible && /^(19|7)(\.0+)?$/.test(i.tax_rate)) { const role = rateRole("input", i.tax_rate, ""); taxes.set(role, add(taxes.get(role) ?? "0", taxShares[n]!)); }
   const gross = sign(s.gross_total), signed = [...taxes].map(([role, tax]) => ({ role, tax: sign(tax) }));
   const cost = subtract(gross, add("0", ...signed.map((t) => t.tax))), costs = items.length ? share(cost, items.map((i) => i.net_amount)) : [cost];
-  return { s, gross, taxes: signed, costs: costs.map((amount, n) => ({ amount, costCenterId: (items[n]?.cost_center_id ?? null) as string | null })) };
+  return { s, gross, taxes: signed, costs: costs.map((amount, n) => ({ amount, costCenterId: (items[n]?.cost_center_id ?? null) as string | null, accountId: (items[n]?.account_id ?? null) as string | null })) };
 }
+const supplierPosting = (costs: { amount: string; costCenterId: string | null; accountId: string | null }[], taxes: { role: string; tax: string }[], gross: string, partnerId: string): Line[] => [
+  ...costs.map((x) => ({ ...debit("purchase", x.amount, { costCenterId: x.costCenterId }), ...(x.accountId ? { accountId: x.accountId } : {}) })), ...taxes.map((t) => debit(t.role, t.tax)), credit("payable", gross, { partnerId })];
 export async function postSupplierInvoice(c: Client, p: Principal, id: string) {
   if (!(await ledgerStart(c))) return;
   const status = (await c.query("SELECT status, version FROM supplier_invoice WHERE id = $1 FOR UPDATE", [id])).rows[0];
@@ -87,12 +92,25 @@ export async function postSupplierInvoice(c: Client, p: Principal, id: string) {
     const { s, gross, taxes, costs } = await supplierLines(c, id);
     await post(c, p, {
       day: await openDay(c, s.day), source: "supplier_invoice", sourceId: id, sourceKey: String(status.version), document: s.supplier_number, text: `Eingangsrechnung ${s.number}`,
-      lines: [...costs.map((x) => debit("purchase", x.amount, { costCenterId: x.costCenterId })), ...taxes.map((t) => debit(t.role, t.tax)), credit("payable", gross, { partnerId: s.supplier_id })],
+      lines: supplierPosting(costs, taxes, gross, s.supplier_id),
     });
   } else if (status.status !== "approved" && active) await reverseEntry(c, p, active.id, await openDay(c, today()), "Freigabe der Eingangsrechnung zurückgenommen");
 }
+/** Nach geänderter Kontierung: bisherige Buchung aufheben und neu buchen. Ohne Buchung bleibt es bei der Zuordnung. */
+export async function repostSupplierInvoice(c: Client, p: Principal, id: string): Promise<boolean> {
+  const { rows } = await c.query("SELECT e.id, e.posted_on::text AS day FROM journal_entry e WHERE e.source_type = 'supplier_invoice' AND e.source_id = $1 ORDER BY e.entry_no", [id]);
+  const active = (await c.query("SELECT e.id FROM journal_entry e WHERE e.id = ANY($1) AND NOT EXISTS (SELECT 1 FROM journal_entry r WHERE r.reverses_id = e.id)", [rows.map((r) => r.id)])).rows[0];
+  if (!active) return false;
+  await reverseEntry(c, p, active.id, await openDay(c, rows.find((r) => r.id === active.id)!.day), "Kontierung geändert");
+  const { s, gross, taxes, costs } = await supplierLines(c, id);
+  await post(c, p, {
+    day: await openDay(c, s.day), source: "supplier_invoice", sourceId: id, sourceKey: `${s.version}/${rows.length}`, document: s.supplier_number, text: `Eingangsrechnung ${s.number}`,
+    lines: supplierPosting(costs, taxes, gross, s.supplier_id),
+  });
+  return true;
+}
 /** Belege aus abgeschlossenen Monaten laufen in den ersten offenen Monat. */
-async function openDay(c: Client, day: string): Promise<string> {
+export async function openDay(c: Client, day: string): Promise<string> {
   return (await c.query(
     `SELECT CASE WHEN EXISTS (SELECT 1 FROM posting_period WHERE month = date_trunc('month', $1::date) AND status = 'closed')
        THEN (SELECT min(m)::date FROM generate_series(date_trunc('month', $1::date), date_trunc('month', $1::date) + interval '10 years', interval '1 month') m WHERE NOT EXISTS (SELECT 1 FROM posting_period x WHERE x.month = m::date AND x.status = 'closed')) ELSE $1::date END::text AS day`, [day])).rows[0].day;
@@ -149,12 +167,12 @@ function merge(lines: readonly Line[]): Line[] {
   return [...sums.values()];
 }
 
-async function reverseEntry(c: Client, p: Principal, id: string, day: string, text: string): Promise<string> {
+export async function reverseEntry(c: Client, p: Principal, id: string, day: string, text: string): Promise<string> {
   const entry = (await c.query("SELECT * FROM journal_entry WHERE id = $1", [id])).rows[0];
   if (!entry) throw new AppError(404, "NOT_FOUND");
   if (entry.source_type === "reversal" || (await c.query("SELECT 1 FROM journal_entry WHERE reverses_id = $1", [id])).rowCount) throw new AppError(409, "STATE_INVALID");
-  const lines = (await c.query("SELECT account_id, partner_id, cost_center_id, debit, credit FROM journal_line WHERE entry_id = $1 ORDER BY position", [id])).rows;
-  const result = await post(c, p, { day, source: "reversal", sourceId: id, document: entry.document, text: `Storno Nr. ${entry.entry_no}: ${text}`, reversesId: id, lines: lines.map((l) => ({ role: "", accountId: l.account_id, partnerId: l.partner_id, costCenterId: l.cost_center_id, debit: l.credit, credit: l.debit })) });
+  const lines = (await c.query("SELECT account_id, partner_id, cost_center_id, debit, credit, tax_key FROM journal_line WHERE entry_id = $1 ORDER BY position", [id])).rows;
+  const result = await post(c, p, { day, source: "reversal", sourceId: id, document: entry.document, text: `Storno Nr. ${entry.entry_no}: ${text}`, reversesId: id, lines: lines.map((l) => ({ role: "", accountId: l.account_id, partnerId: l.partner_id, costCenterId: l.cost_center_id, debit: l.credit, credit: l.debit, taxKey: l.tax_key })) });
   if (!result) throw new AppError(409, "LEDGER_OFF");
   return result;
 }
@@ -162,7 +180,8 @@ async function reverseEntry(c: Client, p: Principal, id: string, day: string, te
 /** Schaltet die Buchführung ein: Konten anlegen und vorhandene Vorgänge ab dem Beginn nachbuchen. */
 async function activate(c: Client, p: Principal, chart: Chart, from: string) {
   await c.query("UPDATE finance_settings SET ledger_chart = $1, ledger_from = $2", [chart, from]);
-  for (const a of ACCOUNT_TEMPLATES) await c.query("INSERT INTO ledger_account (tenant_id, role, number, name, type) VALUES ($1,$2,$3,$4,$5)", [p.tenantId, a.role, a[chart], a.name, a.type]);
+  for (const a of ACCOUNT_TEMPLATES) await c.query("INSERT INTO ledger_account (tenant_id, role, number, name, type, report_group) VALUES ($1,$2,$3,$4,$5,$6)", [p.tenantId, a.role, a[chart], a.name, a.type, templateGroup(a)]);
+  for (const a of ACCOUNT_SUGGESTIONS) await c.query("INSERT INTO ledger_account (tenant_id, number, name, type, report_group, tax_key) VALUES ($1,$2,$3,$4,$5,$6)", [p.tenantId, a[chart], a.name, a.type, a.group, a.taxKey ?? ""]);
   const invoices = (await c.query("SELECT id, number, invoice_date::text AS date, partner_id, kind, gross_total, accounting FROM invoice WHERE status = 'issued' AND invoice_date >= $1 ORDER BY invoice_date, number", [from])).rows;
   for (const i of invoices) await postInvoiceEntry(c, p, { id: i.id, number: i.number, date: i.date, partnerId: i.partner_id, kind: i.kind, gross: i.gross_total, cash: i.accounting === "cash" });
   for (const s of (await c.query("SELECT id FROM supplier_invoice WHERE status = 'approved' AND invoice_date >= $1 ORDER BY invoice_date, number", [from])).rows) await postSupplierInvoice(c, p, s.id);
@@ -179,11 +198,11 @@ async function activate(c: Client, p: Principal, chart: Chart, from: string) {
 
 // ── Auswertung und Dateien ──
 
-const JOURNAL = `SELECT e.entry_no AS no, e.posted_on::text AS day, e.document, e.text, e.source_type AS source, e.created_at AS "createdAt", e.created_by_name AS "createdBy", l.debit, l.credit, a.number AS account, a.name AS "accountName", a.role,
+const JOURNAL = `SELECT e.entry_no AS no, e.posted_on::text AS day, e.document, e.text, e.source_type AS source, e.document_date::text AS "documentDate", l.tax_key AS "taxKey", e.created_at AS "createdAt", e.created_by_name AS "createdBy", l.debit, l.credit, a.number AS account, a.name AS "accountName", a.role,
   b.name AS partner, coalesce(CASE a.role WHEN 'receivable' THEN b.customer_number WHEN 'payable' THEN b.supplier_number END, '') AS "partnerAccount", coalesce(k.code, '') AS "costCenter", e.id AS "entryId"
   FROM journal_line l JOIN journal_entry e ON e.id = l.entry_id JOIN ledger_account a ON a.id = l.account_id LEFT JOIN business_partner b ON b.id = l.partner_id LEFT JOIN cost_center k ON k.id = l.cost_center_id
   WHERE e.posted_on BETWEEN $1 AND $2 ORDER BY e.entry_no, l.position`;
-const balances = async (c: Client, from: string, to: string) => (await c.query(
+export const balances = async (c: Client, from: string, to: string) => (await c.query(
   `SELECT a.id, a.number, a.name, a.type, coalesce(sum(l.debit - l.credit) FILTER (WHERE e.posted_on < $1), 0)::text AS opening, coalesce(sum(l.debit) FILTER (WHERE e.posted_on >= $1), 0)::text AS debit,
           coalesce(sum(l.credit) FILTER (WHERE e.posted_on >= $1), 0)::text AS credit, coalesce(sum(l.debit - l.credit), 0)::text AS closing
    FROM ledger_account a JOIN journal_line l ON l.account_id = a.id JOIN journal_entry e ON e.id = l.entry_id WHERE e.posted_on <= $2 GROUP BY a.id ORDER BY a.number`, [from, to])).rows as { number: string; name: string; type: string; opening: string; debit: string; credit: string; closing: string }[];
@@ -247,6 +266,38 @@ async function auditExport(c: Client, p: Principal, from: string, to: string): P
   return zipFiles(files, new Date());
 }
 
+export interface EntryInput { postedOn: string; documentDate?: string | null; document?: string; text: string; note?: string; lines: { accountId: string; debit: string; credit: string; partnerId?: string | null; costCenterId?: string | null; taxKey?: string }[] }
+const nullableId = { ...uuid, type: ["string", "null"] } as const;
+export const entryLines = (min: number) => ({ type: "array", minItems: min, maxItems: 200, items: { type: "object", additionalProperties: false, required: ["accountId", "debit", "credit"], properties: { accountId: uuid, debit: exactNumber(2), credit: exactNumber(2), partnerId: nullableId, costCenterId: nullableId, taxKey: oneOf(["", ...TAX_KEYS]) } } });
+const entryBody = {
+  type: "object", additionalProperties: false, required: ["postedOn", "text", "lines"], properties: { postedOn: dayType, documentDate: { ...dayType, type: ["string", "null"] }, document: string(100), text: { type: "string", minLength: 1, maxLength: 200 }, note: string(1000), lines: entryLines(1) },
+};
+/** Prüft die Zeilen einer manuellen Buchung und löst Steuerschlüssel auf. */
+export async function manualLines(c: Client, b: EntryInput): Promise<Line[]> {
+  const accounts = new Map((await c.query("SELECT id, role, active, cost_center_required FROM ledger_account")).rows.map((a) => [a.id as string, a as { id: string; role: string; active: boolean; cost_center_required: boolean }]));
+  const issues: { field: string; code: string }[] = [], small = (await taxPeriodOn(c, b.postedOn))?.scheme === "small_business";
+  for (const [i, l] of b.lines.entries()) {
+    const a = accounts.get(l.accountId), at = (field: string) => `lines/${i}/${field}`;
+    if (!a) issues.push({ field: at("accountId"), code: "REFERENCE_INVALID" });
+    else if (!a.active) issues.push({ field: at("accountId"), code: "ACCOUNT_INACTIVE" });
+    else {
+      // Ohne Partner ließe sich das Sammelkonto nicht mehr mit den offenen Posten abstimmen
+      if (["receivable", "payable"].includes(a.role) && !l.partnerId) issues.push({ field: at("partnerId"), code: "PARTNER_REQUIRED" });
+      if (a.cost_center_required && !l.costCenterId) issues.push({ field: at("costCenterId"), code: "COST_CENTER_REQUIRED" });
+      if (l.taxKey && a.role) issues.push({ field: at("taxKey"), code: "TAX_KEY_ACCOUNT" });
+    }
+    if (l.taxKey && small) issues.push({ field: at("taxKey"), code: "TAX_KEY_SMALL_BUSINESS" });
+    if (l.debit.startsWith("-") || l.credit.startsWith("-") || isZero(l.debit) === isZero(l.credit)) issues.push({ field: at("debit"), code: "INVALID_VALUE" });
+  }
+  if (issues.length) throw validationError(issues);
+  const byRole = new Map([...accounts.values()].filter((a) => a.role).map((a) => [a.role, a.id]));
+  return expandTax(b.lines).map(({ role, accountId, ...l }) => {
+    const id = accountId ?? byRole.get(role);
+    if (!id) throw new AppError(409, "LEDGER_ACCOUNT_MISSING");
+    return { ...l, role: "", accountId: id };
+  });
+}
+
 const range = { type: "object", additionalProperties: false, required: ["from", "to"], properties: { from: dayType, to: dayType } } as const;
 export function ledgerRoutes(app: FastifyInstance, { db }: { db: Database }) {
   const read = { permission: "finance.read" }, write = { permission: "finance.write" }, tags = ["finance"];
@@ -270,21 +321,19 @@ export function ledgerRoutes(app: FastifyInstance, { db }: { db: Database }) {
     const { from, to } = span(req);
     return db.asPrincipal(requirePrincipal(req), async (c) => { const { rows } = await c.query(`${JOURNAL} LIMIT 2001`, [from, to]); return { more: rows.length > 2000, value: rows.slice(0, 2000) }; });
   });
-  app.post("/api/v1/finance/ledger/journal", {
-    config: write, schema: {
-      tags, summary: "Manuelle Buchung; Soll und Haben müssen aufgehen", body: {
-        type: "object", additionalProperties: false, required: ["postedOn", "text", "lines"], properties: {
-          postedOn: dayType, document: string(100), text: { type: "string", minLength: 1, maxLength: 200 },
-          lines: { type: "array", minItems: 2, maxItems: 50, items: { type: "object", additionalProperties: false, required: ["accountId", "debit", "credit"], properties: { accountId: uuid, debit: exactNumber(2), credit: exactNumber(2), partnerId: { ...uuid, type: ["string", "null"] }, costCenterId: { ...uuid, type: ["string", "null"] } } } },
-        },
-      },
-    },
-  }, async (req, reply) => {
-    const p = requirePrincipal(req), b = req.body as { postedOn: string; document?: string; text: string; lines: { accountId: string; debit: string; credit: string; partnerId?: string; costCenterId?: string }[] };
-    if (b.lines.some((l) => l.debit.startsWith("-") || l.credit.startsWith("-") || isZero(l.debit) === isZero(l.credit))) throw validationError([{ field: "lines", code: "INVALID_VALUE" }]);
-    const id = await db.asPrincipal(p, (c) => post(c, p, { day: b.postedOn, source: "manual", document: b.document ?? "", text: b.text, lines: b.lines.map((l) => ({ role: "", ...l })) }));
+  app.post("/api/v1/finance/ledger/journal", { config: write, schema: { tags, summary: "Manuelle Buchung; Soll und Haben müssen aufgehen, Zeilen mit Steuerschlüssel sind brutto", body: entryBody } }, async (req, reply) => {
+    const p = requirePrincipal(req), b = req.body as EntryInput;
+    const id = await db.asPrincipal(p, async (c) => post(c, p, { day: b.postedOn, documentDate: b.documentDate ?? null, note: b.note ?? "", source: "manual", document: b.document ?? "", text: b.text, lines: await manualLines(c, b) }));
     if (!id) throw new AppError(409, "LEDGER_OFF");
     return reply.code(201).send({ id });
+  });
+  app.post("/api/v1/finance/ledger/journal/preview", { config: read, schema: { tags, summary: "Zeigt, welche Zeilen eine manuelle Buchung ergibt; bucht nichts", body: entryBody } }, async (req) => {
+    const b = req.body as EntryInput;
+    return db.asPrincipal(requirePrincipal(req), async (c) => {
+      const lines = await manualLines(c, b), names = new Map((await c.query("SELECT id, number, name FROM ledger_account")).rows.map((a) => [a.id as string, a as { number: string; name: string }]));
+      const debits = add("0", ...lines.map((l) => l.debit)), credits = add("0", ...lines.map((l) => l.credit));
+      return { lines: lines.map((l) => ({ ...l, number: names.get(l.accountId!)?.number ?? "", name: names.get(l.accountId!)?.name ?? "" })), debit: debits, credit: credits, difference: subtract(debits, credits) };
+    });
   });
   app.post("/api/v1/finance/ledger/journal/:id/reverse", { config: write, schema: { tags, summary: "Buchung durch eine Gegenbuchung aufheben", params: idParams, body: { type: "object", additionalProperties: false, required: ["postedOn", "reason"], properties: { postedOn: dayType, reason: { type: "string", minLength: 3, maxLength: 120 } } } } }, async (req, reply) => {
     const p = requirePrincipal(req), b = req.body as { postedOn: string; reason: string };
@@ -293,21 +342,6 @@ export function ledgerRoutes(app: FastifyInstance, { db }: { db: Database }) {
       if ((await c.query("SELECT source_type FROM journal_entry WHERE id = $1", [idOf(req)])).rows[0]?.source_type !== "manual") throw new AppError(409, "JOURNAL_SOURCE");
       return reverseEntry(c, p, idOf(req), b.postedOn, b.reason);
     }) });
-  });
-
-  app.get("/api/v1/finance/ledger/periods", { config: read, schema: { tags, summary: "Buchungsmonate mit Stand" } }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => ({
-    value: (await c.query(`SELECT p.id, p.month::text, p.status, p.closed_by_name AS "closedBy", p.closed_at AS "closedAt", p.version, (SELECT count(*)::int FROM journal_entry e WHERE date_trunc('month', e.posted_on) = p.month) AS entries FROM posting_period p ORDER BY p.month DESC`)).rows,
-  })));
-  app.put("/api/v1/finance/ledger/periods/:id", { config: write, schema: { tags, summary: "Buchungsmonat abschließen oder wieder öffnen; verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["status"], properties: { status: oneOf(["open", "closed"]) } } } }, async (req, reply) => {
-    const p = requirePrincipal(req), { status } = req.body as { status: string };
-    await db.asPrincipal(p, async (c) => {
-      const x = (await c.query("SELECT version, month::text FROM posting_period WHERE id = $1 FOR UPDATE", [idOf(req)])).rows[0];
-      if (!x) throw new AppError(404, "NOT_FOUND");
-      assertVersion(req.headers["if-match"], x.version);
-      if (status === "closed" && x.month.slice(0, 7) > today().slice(0, 7)) throw new AppError(409, "STATE_INVALID");
-      await c.query("UPDATE posting_period SET status = $2, closed_by_name = CASE WHEN $2 = 'closed' THEN $3 ELSE '' END, closed_at = CASE WHEN $2 = 'closed' THEN now() END WHERE id = $1", [idOf(req), status, await actorName(c, p)]);
-    });
-    return reply.code(204).send();
   });
 
   app.get("/api/v1/finance/exports/datev", { config: read, schema: { tags, summary: "Buchungsstapel als EXTF-Datei nach öffentlich beschriebenem Aufbau; der Import in DATEV ist nicht geprüft", querystring: range } }, async (req, reply) => {

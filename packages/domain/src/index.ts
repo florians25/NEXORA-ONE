@@ -21,6 +21,8 @@ export * from "./einvoice.ts";
 export * from "./banking.ts";
 export * from "./dunning.ts";
 export * from "./ledger.ts";
+export * from "./accounting.ts";
+export * from "./quickbooking.ts";
 export * from "./supply.ts";
 export * from "./workflow.ts";
 export * from "./customfields.ts";

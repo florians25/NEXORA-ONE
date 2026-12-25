@@ -3,7 +3,6 @@ import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import { ApiError, request } from "../service/Api";
 import FinanceBase, { F, input, match, negate, type List, type OpenItem, type Versioned } from "./FinanceBase";
-import type { Option } from "./RecordDialog";
 
 interface Suggestion { itemId: string; amount: string; discount: string; number: string; partnerName: string; open: string; best?: boolean }
 interface Transaction extends Versioned { amount: string; status: string; purpose: string; suggestions: Suggestion[]; bookedOn: string }
@@ -14,8 +13,6 @@ const TABS = ["open", "done", "payments", "statements"];
  * @namespace nexora.web.controller
  */
 export default class FinBank extends FinanceBase {
-	private accounts: Option[] = [];
-
 	onInit() {
 		this.setJson("b", { tab: "open", open: [], done: [], payments: [], statements: [], loading: true });
 		this.onRoute("finBank", (_a, q) => { this.json("b").setProperty("/tab", TABS.includes(q.tab) ? q.tab : "open"); void this.load(); });
@@ -25,7 +22,6 @@ export default class FinBank extends FinanceBase {
 		const b = this.json("b"), tab = b.getProperty("/tab") as string;
 		b.setProperty("/loading", true);
 		await this.run(async () => {
-			this.accounts = await this.bankAccounts();
 			if (tab === "open") b.setProperty("/open", (await request<List<Transaction>>("GET", `${F}/bank-transactions?status=open`)).value.map((t) => ({ ...t, suggestions: t.suggestions.map((s, i) => ({ ...s, best: i === 0 })) })));
 			else if (tab === "done") b.setProperty("/done", (await request<List<Transaction>>("GET", `${F}/bank-transactions`)).value.filter((t) => t.status !== "open"));
 			else if (tab === "payments") b.setProperty("/payments", (await request<List<Payment>>("GET", `${F}/payments`)).value.map((p) => ({ ...p, documents: [...new Set(p.allocations.map((a) => a.number))].join(", "), changeable: this.may("finance.write") && !p.returnedBy && ["payment", "refund"].includes(p.kind) })));
@@ -36,19 +32,8 @@ export default class FinBank extends FinanceBase {
 	private after(saved: Promise<boolean>) { void saved.then((ok) => { if (ok) this.toast(); void this.load(); }); }
 
 	// ── Kontoauszug ──
-	async onImport() {
-		if (!this.accounts.length && !(await this.run(async () => { this.accounts = await this.bankAccounts(); }))) return;
-		if (!this.accounts.length) { MessageBox.information(this.text("fin.noBankAccount")); return; }
-		let accountId = this.accounts[0].key;
-		if (this.accounts.length > 1 && !(await this.ask({ title: this.text("fin.importStatement"), saveText: this.text("fin.chooseFile"), data: { accountId }, fields: [{ name: "accountId", label: "fin.bankAccount", type: "select", options: this.accounts }], save: (v) => { accountId = v.accountId as string; return Promise.resolve(); } }))) return;
-		const file = await this.pickFile(".xml,.csv,.camt,.txt");
-		if (!file) return;
-		await this.run(async () => {
-			const r = await request<{ entries: number; created: number; skipped: number; similar: number }>("POST", `${F}/bank-accounts/${accountId}/statements?fileName=${encodeURIComponent(file.name)}`, file, { "Content-Type": "application/octet-stream" });
-			MessageBox.success([this.text("fin.importResult", [String(r.created), String(r.skipped)]), r.similar ? this.text("fin.importSimilar", [String(r.similar)]) : ""].filter(Boolean).join("\n"));
-		});
-		await this.load();
-	}
+	async onImport() { if (await this.importStatement()) await this.load(); }
+
 
 	// ── Zuordnen ──
 	private transaction(event: Event<object, Control>): Transaction {

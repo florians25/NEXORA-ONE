@@ -15011,11 +15011,33 @@
                     "minLength": 1,
                     "maxLength": 100
                   },
+                  "reportGroup": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "taxKey": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "input_19",
+                      "input_7",
+                      "output_19",
+                      "output_7"
+                    ]
+                  },
+                  "costCenterRequired": {
+                    "type": "boolean"
+                  },
                   "type": {
                     "type": "string",
                     "enum": [
                       "asset",
                       "liability",
+                      "equity",
                       "revenue",
                       "expense"
                     ]
@@ -15030,11 +15052,42 @@
             "description": "Default Response"
           }
         }
+      },
+      "get": {
+        "summary": "Kontenplan mit Salden eines Zeitraums",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
       }
     },
     "/api/v1/finance/ledger/accounts/{id}": {
       "patch": {
-        "summary": "Kontonummer oder Bezeichnung anpassen; die Nummer nur, solange nichts gebucht ist. Verlangt If-Match",
+        "summary": "Konto anpassen; die Nummer nur, solange nichts gebucht ist. Verlangt If-Match",
         "tags": [
           "finance"
         ],
@@ -15055,6 +15108,27 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
+                  },
+                  "reportGroup": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "taxKey": {
+                    "type": "string",
+                    "enum": [
+                      "",
+                      "input_19",
+                      "input_7",
+                      "output_19",
+                      "output_7"
+                    ]
+                  },
+                  "costCenterRequired": {
+                    "type": "boolean"
                   },
                   "active": {
                     "type": "boolean"
@@ -17712,7 +17786,7 @@
         }
       },
       "post": {
-        "summary": "Manuelle Buchung; Soll und Haben müssen aufgehen",
+        "summary": "Manuelle Buchung; Soll und Haben müssen aufgehen, Zeilen mit Steuerschlüssel sind brutto",
         "tags": [
           "finance"
         ],
@@ -17733,6 +17807,13 @@
                     "type": "string",
                     "format": "date"
                   },
+                  "documentDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
                   "document": {
                     "type": "string",
                     "maxLength": 100
@@ -17742,10 +17823,14 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
                   "lines": {
                     "type": "array",
-                    "minItems": 2,
-                    "maxItems": 50,
+                    "minItems": 1,
+                    "maxItems": 200,
                     "items": {
                       "type": "object",
                       "additionalProperties": false,
@@ -17780,6 +17865,123 @@
                             "null"
                           ],
                           "format": "uuid"
+                        },
+                        "taxKey": {
+                          "type": "string",
+                          "enum": [
+                            "",
+                            "input_19",
+                            "input_7",
+                            "output_19",
+                            "output_7"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/journal/preview": {
+      "post": {
+        "summary": "Zeigt, welche Zeilen eine manuelle Buchung ergibt; bucht nichts",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "postedOn",
+                  "text",
+                  "lines"
+                ],
+                "properties": {
+                  "postedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "documentDate": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "document": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "lines": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "accountId",
+                        "debit",
+                        "credit"
+                      ],
+                      "properties": {
+                        "accountId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "debit": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "partnerId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "costCenterId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "taxKey": {
+                          "type": "string",
+                          "enum": [
+                            "",
+                            "input_19",
+                            "input_7",
+                            "output_19",
+                            "output_7"
+                          ]
                         }
                       }
                     }
@@ -17822,66 +18024,6 @@
                     "type": "string",
                     "minLength": 3,
                     "maxLength": 120
-                  }
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response"
-          }
-        }
-      }
-    },
-    "/api/v1/finance/ledger/periods": {
-      "get": {
-        "summary": "Buchungsmonate mit Stand",
-        "tags": [
-          "finance"
-        ],
-        "responses": {
-          "200": {
-            "description": "Default Response"
-          }
-        }
-      }
-    },
-    "/api/v1/finance/ledger/periods/{id}": {
-      "put": {
-        "summary": "Buchungsmonat abschließen oder wieder öffnen; verlangt If-Match",
-        "tags": [
-          "finance"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "status"
-                ],
-                "properties": {
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "open",
-                      "closed"
-                    ]
                   }
                 }
               }
@@ -17963,6 +18105,1408 @@
             "in": "query",
             "name": "to",
             "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/accounts/suggestions": {
+      "get": {
+        "summary": "Häufige Konten, die im Kontenplan noch fehlen; Nummern sind ein ungeprüfter Vorschlag",
+        "tags": [
+          "finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Vorgeschlagene Konten übernehmen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "numbers"
+                ],
+                "properties": {
+                  "numbers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "items": {
+                      "type": "string",
+                      "pattern": "^\\d{4}$"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/accounts/{id}/statement": {
+      "get": {
+        "summary": "Kontoblatt mit laufendem Saldo, höchstens 5000 Zeilen; mit partnerId als Personenkonto",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv",
+                "xlsx"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/journal/{id}": {
+      "get": {
+        "summary": "Buchung mit allen Zeilen, Herkunft und Storno",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/choices": {
+      "get": {
+        "summary": "Auswahl für Buchungsmasken: aktive Konten, Kostenstellen, Steuerschlüssel",
+        "tags": [
+          "finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/templates": {
+      "get": {
+        "summary": "Buchungsvorlagen und wiederkehrende Buchungen mit nächstem Termin",
+        "tags": [
+          "finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Buchungsvorlage anlegen; gebucht wird nie von selbst",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "text",
+                  "lines"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "document": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "intervalMonths": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "enum": [
+                      1,
+                      3,
+                      6,
+                      12,
+                      null
+                    ]
+                  },
+                  "startOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "endsOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "accountId",
+                        "debit",
+                        "credit"
+                      ],
+                      "properties": {
+                        "accountId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "debit": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "partnerId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "costCenterId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "taxKey": {
+                          "type": "string",
+                          "enum": [
+                            "",
+                            "input_19",
+                            "input_7",
+                            "output_19",
+                            "output_7"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/templates/{id}": {
+      "put": {
+        "summary": "Buchungsvorlage ändern; verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "text",
+                  "lines"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "document": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "intervalMonths": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "enum": [
+                      1,
+                      3,
+                      6,
+                      12,
+                      null
+                    ]
+                  },
+                  "startOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "endsOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "accountId",
+                        "debit",
+                        "credit"
+                      ],
+                      "properties": {
+                        "accountId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "debit": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "credit": {
+                          "type": "string",
+                          "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
+                        },
+                        "partnerId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "costCenterId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "taxKey": {
+                          "type": "string",
+                          "enum": [
+                            "",
+                            "input_19",
+                            "input_7",
+                            "output_19",
+                            "output_7"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Buchungsvorlage löschen; gebuchte Vorgänge bleiben. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/templates/{id}/post": {
+      "post": {
+        "summary": "Fälligen Termin einer wiederkehrenden Buchung buchen; jeder Termin nur einmal. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/supplier-invoices/{id}/accounts": {
+      "get": {
+        "summary": "Konten der Positionen einer Eingangsrechnung und ihre Buchungen",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Positionen kontieren; nach der Freigabe wird storniert und neu gebucht. Verlangt If-Match der Kontierung",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 300,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "accountId"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "accountId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/defaults": {
+      "get": {
+        "summary": "Vorgabekonten je Artikelgruppe und Lieferant",
+        "tags": [
+          "finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/defaults/{kind}/{id}": {
+      "put": {
+        "summary": "Vorgabekonto setzen oder entfernen; gilt für künftige Buchungen. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "accountId"
+                ],
+                "properties": {
+                  "accountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "group",
+                "supplier"
+              ]
+            },
+            "in": "path",
+            "name": "kind",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/reports/result": {
+      "get": {
+        "summary": "Ergebnisrechnung aus dem Journal mit Vergleich oder je Monat (höchstens 24)",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "none",
+                "previous",
+                "year",
+                "months"
+              ]
+            },
+            "in": "query",
+            "name": "compare",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv",
+                "xlsx"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/reports/balance": {
+      "get": {
+        "summary": "Vermögensübersicht zum Stichtag mit Vergleich zum Jahresbeginn; kein Jahresabschluss",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "day",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv",
+                "xlsx"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/vat": {
+      "get": {
+        "summary": "Zahlen zur Umsatzsteuer-Voranmeldung aus den Steuerkonten; Vorbereitung ohne Übermittlung",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/vat/returns": {
+      "post": {
+        "summary": "Festhalten, dass eine Voranmeldung außerhalb dieser Anwendung abgegeben wurde",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "from",
+                  "to",
+                  "submittedOn",
+                  "payable"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "submittedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "payable": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "reference": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/fixed-assets": {
+      "get": {
+        "summary": "Anlagenverzeichnis mit Restbuchwerten, Läufen und Rechnungspositionen auf Anlagekonten ohne Anlage",
+        "tags": [
+          "finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Anlage anlegen",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "purchasedOn",
+                  "inServiceOn",
+                  "cost",
+                  "method"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "serialNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "location": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "purchasedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "inServiceOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "cost": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "residual": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "linear",
+                      "immediate",
+                      "none"
+                    ]
+                  },
+                  "months": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                  },
+                  "assetAccountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "expenseAccountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "costCenterId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "invoiceItemId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/fixed-assets/plan": {
+      "post": {
+        "summary": "Abschreibungsplan berechnen, ohne etwas zu speichern",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "inServiceOn",
+                  "cost",
+                  "method"
+                ],
+                "properties": {
+                  "inServiceOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "cost": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "residual": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "linear",
+                      "immediate",
+                      "none"
+                    ]
+                  },
+                  "months": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/fixed-assets/{id}": {
+      "get": {
+        "summary": "Anlage mit Plan und gebuchten Abschreibungen",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Anlage ändern; nach der ersten Abschreibung stehen Kosten, Dauer und Anlagekonto fest. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "serialNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "location": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "purchasedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "inServiceOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "cost": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "residual": {
+                    "type": "string",
+                    "pattern": "^-?\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": [
+                      "linear",
+                      "immediate",
+                      "none"
+                    ]
+                  },
+                  "months": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 600
+                  },
+                  "assetAccountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "expenseAccountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "costCenterId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "invoiceItemId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/fixed-assets/{id}/dispose": {
+      "post": {
+        "summary": "Abgang erfassen; schreibt bis zum Abgangsmonat ab und bucht den Restbuchwert aus. Den Verkaufserlös bucht die Rechnung. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "disposedOn",
+                  "reason"
+                ],
+                "properties": {
+                  "disposedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  },
+                  "residualAccountId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/fixed-assets/depreciation": {
+      "get": {
+        "summary": "Vorschau: Abschreibung bis zu einem Monat",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "in": "query",
+            "name": "month",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Abschreibung bis einschließlich eines Monats buchen; holt ausgelassene Monate nach",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "month"
+                ],
+                "properties": {
+                  "month": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/fixed-assets/depreciation/{id}/reverse": {
+      "post": {
+        "summary": "Jüngsten Abschreibungslauf zurücknehmen; storniert auch die Buchung. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 120
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/periods": {
+      "get": {
+        "summary": "Buchungsmonate mit Stand",
+        "tags": [
+          "finance"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/periods/{id}": {
+      "get": {
+        "summary": "Buchungsmonat mit Prüfliste zum Abschluss",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Buchungsmonat abschließen oder wieder öffnen; offene Fehler verlangen eine Begründung. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "closed"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/coding": {
+      "get": {
+        "summary": "Eingangsrechnungen, die noch auf dem Sammelkonto stehen, höchstens 500",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": false
           }
         ],
         "responses": {

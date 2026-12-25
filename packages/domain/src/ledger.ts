@@ -6,7 +6,7 @@ import type { TaxTreatment } from "./tax-decision.ts";
 
 export const CHARTS = ["SKR03", "SKR04"] as const;
 export type Chart = (typeof CHARTS)[number];
-export type AccountType = "asset" | "liability" | "revenue" | "expense";
+export type AccountType = "asset" | "liability" | "equity" | "revenue" | "expense";
 export interface AccountTemplate { role: string; type: AccountType; SKR03: string; SKR04: string; name: string }
 const a = (role: string, type: AccountType, SKR03: string, SKR04: string, name: string): AccountTemplate => ({ role, type, SKR03, SKR04, name });
 export const ACCOUNT_TEMPLATES: readonly AccountTemplate[] = [

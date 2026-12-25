@@ -112,19 +112,6 @@ export default class FinSettings extends FinanceBase {
 		const { settings: s } = this.data();
 		this.after(this.ask({ title: this.text("fin.editDatev"), data: { consultantNumber: s.consultantNumber, clientNumber: s.clientNumber }, fields: [{ name: "consultantNumber", label: "fin.consultantNumber", maxLength: 7 }, { name: "clientNumber", label: "fin.clientNumber", maxLength: 5 }], save: (v) => this.save({ consultantNumber: v.consultantNumber, clientNumber: v.clientNumber }) }));
 	}
-	onAddLedgerAccount() {
-		this.after(this.ask({
-			title: this.text("fin.addLedgerAccount"), data: { number: "", name: "", type: "expense" }, fields: [{ name: "number", label: "number", required: true, maxLength: 4 }, { name: "name", label: "name", required: true, maxLength: 100 }, { name: "type", label: "fin.accountType", type: "select", options: this.options("fin.account.", ["asset", "liability", "revenue", "expense"]) }],
-			save: (v) => request("POST", `${F}/ledger/accounts`, { number: v.number, name: v.name, type: v.type })
-		}));
-	}
-	onEditLedgerAccount(event: Event<object, Control>) {
-		const a = this.row<Versioned & Values>(event, "s");
-		this.after(this.ask({
-			title: this.text("fin.account"), data: { number: a.number, name: a.name, active: a.active }, fields: [{ name: "number", label: "number", required: true, maxLength: 4 }, { name: "name", label: "name", required: true, maxLength: 100 }, { name: "active", label: "status", type: "check", hint: "fin.active" }],
-			save: (v) => request("PATCH", `${F}/ledger/accounts/${a.id}`, { ...(v.number === a.number ? {} : { number: v.number }), name: v.name, active: v.active }, match(a))
-		}));
-	}
 	onCheckSeals() {
 		void this.run(async () => {
 			const r = await request<{ ok: boolean; count: number; findings: { code: string; number?: string }[] }>("GET", `${F}/seals`);

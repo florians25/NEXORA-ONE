@@ -1,0 +1,22 @@
+<mvc:View controllerName="nexora.web.controller.FinCoding" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>fin.ledger}" press=".onLedger"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="heading" text="{i18n>acc.coding}" level="H1" wrapping="true"/></f:heading>
+			<f:actions><Button text="{i18n>acc.defaults}" press=".onDefaults"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"><VBox><Label text="{i18n>fin.from}" labelFor="from"/><DatePicker id="from" value="{d>/from}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
+				<VBox><Label text="{i18n>fin.to}" labelFor="to"/><DatePicker id="to" value="{d>/to}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox></FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+				<MessageStrip type="Information" showIcon="true" visible="{= ${d>/active} === false }" text="{i18n>acc.off}"><link><Link text="{i18n>fin.ledger}" press=".onLedger"/></link></MessageStrip><Text class="nxMuted" text="{i18n>acc.codingHint}"/>
+				<Table id="coding" hiddenInPopin="Low" autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="100" noDataText="{i18n>acc.codingDone}" ariaLabelledBy="codingTitle" items="{path: 'd>/value', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="codingTitle" text="{i18n>acc.codingOpen} ({d>/value/length})" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="8rem"><Text text="{i18n>number}"/></Column><Column importance="High"><Text text="{i18n>acc.supplier}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>fin.day}"/></Column><Column importance="Medium"><Text text="{i18n>acc.firstItem}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>acc.openLines}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpen"><ObjectIdentifier title="{d>number}" text="{d>supplierNumber}"/><Text text="{d>supplier}"/><Text text="{path: 'd>invoiceDate', formatter: '.ff.day'}"/><Text text="{d>firstItem}"/><Text text="{d>open}"/><Text text="{path: 'd>netTotal', formatter: '.ff.money'}" wrapping="false"/><ObjectStatus text="{d>statusText}" state="{= ${d>status} === 'approved' ? 'Success' : 'Information' }"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

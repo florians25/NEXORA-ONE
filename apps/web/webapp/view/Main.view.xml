@@ -104,8 +104,17 @@
 							<tnt:NavigationListItem key="finPaymentRuns" text="{i18n>fin.paymentRuns}" visible="{= !!${session>/can/finance_read} }"/>
 							<tnt:NavigationListItem key="finDunning" text="{i18n>fin.dunning}" visible="{= !!${session>/can/finance_read} }"/>
 							<tnt:NavigationListItem key="finInbound" text="{i18n>fin.inboundTitle}" visible="{= !!${session>/can/purchase_read} }"/>
-							<tnt:NavigationListItem key="finLedger" text="{i18n>fin.ledger}" visible="{= !!${session>/can/finance_read} }"/>
 							<tnt:NavigationListItem key="finSettings" text="{i18n>fin.settings}" visible="{= !!${session>/can/finance_read} }"/>
+						</tnt:NavigationListItem>
+						<tnt:NavigationListItem text="{i18n>acc.title}" icon="sap-icon://course-book" selectable="false" expanded="false" visible="{= !!${session>/can/finance_read} }">
+							<tnt:NavigationListItem key="finQuick" text="{i18n>qb.title}" visible="{= !!${session>/can/finance_read} }"/>
+							<tnt:NavigationListItem key="finLedger" text="{i18n>fin.ledger}" visible="{= !!${session>/can/finance_read} }"/>
+							<tnt:NavigationListItem key="finPosting" text="{i18n>acc.post}" visible="{= !!${session>/can/finance_read} }"/>
+							<tnt:NavigationListItem key="finAccounts" text="{i18n>acc.chart}" visible="{= !!${session>/can/finance_read} }"/>
+							<tnt:NavigationListItem key="finTemplates" text="{i18n>acc.templates}" visible="{= !!${session>/can/finance_read} }"/>
+							<tnt:NavigationListItem key="finCoding" text="{i18n>acc.coding}" visible="{= !!${session>/can/finance_read} }"/>
+							<tnt:NavigationListItem key="finAssets" text="{i18n>acc.assets}" visible="{= !!${session>/can/finance_read} }"/>
+							<tnt:NavigationListItem key="finReports" text="{i18n>acc.reports}" visible="{= !!${session>/can/finance_read} }"/>
 						</tnt:NavigationListItem>
 						<tnt:NavigationListItem text="{i18n>ctl.title}" icon="sap-icon://business-objects-experience" selectable="false" expanded="false" visible="{= !!${session>/can/controlling_read} }">
 							<tnt:NavigationListItem key="controlling" text="{i18n>ctl.cockpit}"/>

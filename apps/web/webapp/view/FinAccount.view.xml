@@ -1,0 +1,26 @@
+<mvc:View controllerName="nexora.web.controller.FinAccount" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>fin.ledger}" press=".onLedger"/><Link text="{i18n>acc.chart}" press=".onChart"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="heading" text="{= ${d>/account} ? ${d>/account/number} + ' ' + ${d>/account/name} : ${i18n>acc.statement} }" level="H1" wrapping="true"/></f:heading>
+			<f:actions><MenuButton text="{i18n>acc.export}" visible="{= !!${d>/account} }"><menu><Menu><items><MenuItem text="CSV" press=".onExport" app:format="csv"/><MenuItem text="Excel" press=".onExport" app:format="xlsx"/></items></Menu></menu></MenuButton></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+				<VBox><Label text="{i18n>fin.from}" labelFor="from"/><DatePicker id="from" value="{d>/from}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
+				<VBox><Label text="{i18n>fin.to}" labelFor="to"/><DatePicker id="to" value="{d>/to}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
+				<VBox visible="{= ${d>/partners/length} > 0 || !!${d>/partnerId} }"><Label text="{i18n>acc.personal}" labelFor="partner"/><ComboBox id="partner" selectedKey="{d>/partnerId}" change=".onFilter" width="18rem" items="{path: 'd>/partnerList', templateShareable: false, length: 1000}"><core:Item key="{d>key}" text="{d>text}"/></ComboBox></VBox>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+				<VBox renderType="Bare" class="nxKpis"><nx:Kpi label="{i18n>fin.opening}" value="{path: 'd>/opening', formatter: '.ff.money'}"/><nx:Kpi label="{i18n>fin.debit}" value="{path: 'd>/debit', formatter: '.ff.money'}"/><nx:Kpi label="{i18n>fin.credit}" value="{path: 'd>/credit', formatter: '.ff.money'}"/><nx:Kpi label="{i18n>fin.balance}" value="{path: 'd>/closing', formatter: '.ff.money'}" hint="{d>/lineText}"/></VBox>
+				<MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/more} }" text="{i18n>acc.statementMore}"/>
+				<Table id="statement" hiddenInPopin="Low" autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="100" sticky="ColumnHeaders" noDataText="{i18n>fin.noEntries}" ariaLabelledBy="statementTitle" items="{path: 'd>/value', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="statementTitle" text="{i18n>acc.statement} ({d>/value/length})" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="7rem"><Text text="{i18n>fin.day}"/></Column><Column importance="Low" width="4.5rem"><Text text="{i18n>acc.no}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>fin.document}"/></Column><Column importance="High"><Text text="{i18n>fin.postingText}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>acc.counter}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.debit}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.credit}"/></Column><Column importance="High" width="8.5rem" hAlign="End"><Text text="{i18n>fin.balance}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onEntry"><Text text="{path: 'd>day', formatter: '.ff.day'}"/><Text text="{d>no}"/><Text text="{d>document}"/><VBox><Text text="{d>text}"/><Text class="nxMuted" text="{d>sub}" visible="{= !!${d>sub} }"/></VBox><Text text="{d>counter}"/><Text text="{path: 'd>debit', formatter: '.ff.moneyOrEmpty'}" wrapping="false"/><Text text="{path: 'd>credit', formatter: '.ff.moneyOrEmpty'}" wrapping="false"/><Text text="{path: 'd>balance', formatter: '.ff.money'}" wrapping="false"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

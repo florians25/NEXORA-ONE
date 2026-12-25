@@ -12,6 +12,7 @@ import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts"
 import { actorName, bodyBuffer, exactNumber, hash, loadBlob, oneOf, sendBlob, storeBlob, string, today } from "./base.ts";
 import { day } from "./documents.ts";
 import { postPaymentEntry, type PostedAllocation } from "./ledger.ts";
+import { autoBooking, bookSure } from "./quickbooking.ts";
 
 // Offene Posten, Zahlungen, Kontoauszüge und SEPA-Dateien. Offene Beträge ändert allein apply_allocation in der Datenbank.
 
@@ -108,7 +109,7 @@ const PAYMENT = `SELECT p.id, p.kind, p.partner_id AS "partnerId", b.name AS "pa
   coalesce((SELECT json_agg(json_build_object('openItemId', o.id, 'number', o.number, 'invoiceId', o.invoice_id, 'amount', a.amount::text, 'discount', a.discount::text, 'writeOff', a.write_off::text, 'note', a.note) ORDER BY a.created_at, a.id) FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id WHERE a.payment_id = p.id), '[]') AS allocations
   FROM payment p LEFT JOIN business_partner b ON b.id = p.partner_id`;
 
-async function openItems(c: Client): Promise<OpenItemInfo[]> {
+export async function openItems(c: Client): Promise<OpenItemInfo[]> {
   return (await c.query(
     `SELECT o.id, o.side, o.number, coalesce(s.supplier_number, '') AS "externalNumber", b.name AS "partnerName", o.partner_id AS "partnerId", o.open_amount AS open, o.amount, o.discount_on::text AS "discountOn", o.discount_percent AS "discountPercent",
             ARRAY(SELECT iban FROM partner_bank_account x WHERE x.partner_id = o.partner_id AND x.active UNION SELECT iban FROM sepa_mandate m WHERE m.partner_id = o.partner_id) AS ibans,
@@ -117,7 +118,7 @@ async function openItems(c: Client): Promise<OpenItemInfo[]> {
 }
 
 /** Liest einen Kontoauszug ein. Bekannte Umsätze werden übergangen, das Original bleibt unverändert abgelegt. */
-export async function importStatement(c: Client, p: Principal, accountId: string, name: string, content: Buffer): Promise<{ entries: number; created: number; skipped: number; similar: number }> {
+export async function importStatement(c: Client, p: Principal, accountId: string, name: string, content: Buffer): Promise<{ entries: number; created: number; skipped: number; similar: number; booked: number }> {
   const account = (await c.query("SELECT iban FROM bank_account WHERE id = $1 FOR UPDATE", [accountId])).rows[0];
   if (!account) throw new AppError(404, "NOT_FOUND");
   const xml = /^\s*(\ufeff|\xef\xbb\xbf|\xff\xfe|\xfe\xff)?\s*</.test(content.subarray(0, 100).toString("latin1"));
@@ -129,7 +130,7 @@ export async function importStatement(c: Client, p: Principal, accountId: string
   } else statements = [{ statementId: "", opening: null, closing: null, entries: readBankCsv(decodeCsv(content).text) }];
   if (statements.some((s) => s.entries.some((e) => e.currency !== "EUR"))) throw new AppError(422, "BANK_CURRENCY");
   const file = await storeBlob(c, p, name, xml ? "application/xml" : "text/csv", content), who = await actorName(c, p);
-  const result = { entries: 0, created: 0, skipped: 0, similar: 0 };
+  const result = { entries: 0, created: 0, skipped: 0, similar: 0, booked: 0 }, added: string[] = [];
   // Schlüssel über alle Auszüge der Datei, damit gleiche Umsätze eine eigene Nummer erhalten
   const all = statements.flatMap((s) => s.entries), keys = entryKeys(all).map(hash);
   const known = new Set((await c.query("SELECT fingerprint FROM bank_transaction WHERE bank_account_id = $1 AND fingerprint = ANY($2)", [accountId, keys])).rows.map((r) => r.fingerprint));
@@ -147,13 +148,33 @@ export async function importStatement(c: Client, p: Principal, accountId: string
       const similar = (await c.query(
         `SELECT 1 FROM bank_transaction t JOIN bank_statement s ON s.id = t.statement_id WHERE t.bank_account_id = $1 AND t.booked_on = $2 AND t.amount = $3 AND s.format <> $4 LIMIT 1`, [accountId, e.bookedOn, e.amount, xml ? "camt.053" : "csv"])).rowCount;
       if (similar) result.similar++;
-      await c.query(
-        `INSERT INTO bank_transaction (tenant_id, bank_account_id, statement_id, fingerprint, booked_on, value_on, amount, counterparty, iban, purpose, end_to_end_id, bank_reference, status_note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
-        [p.tenantId, accountId, statement, key, e.bookedOn, e.valueOn, e.amount, e.counterparty, e.iban, e.purpose, e.endToEndId, e.bankReference, similar ? "SIMILAR" : ""]);
+      added.push((await c.query(
+        `INSERT INTO bank_transaction (tenant_id, bank_account_id, statement_id, fingerprint, booked_on, value_on, amount, counterparty, iban, purpose, end_to_end_id, bank_reference, status_note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+        [p.tenantId, accountId, statement, key, e.bookedOn, e.valueOn, e.amount, e.counterparty, e.iban, e.purpose, e.endToEndId, e.bankReference, similar ? "SIMILAR" : ""])).rows[0].id);
       result.created++;
     }
   }
+  if (added.length && await autoBooking(c)) { const run = await bookSure(c, p, added); result.booked = run.assigned + run.booked; }
   return result;
+}
+
+export interface BankRow { id: string; bank_account_id: string; amount: string; counterparty: string; purpose: string; bank_reference: string; booked: string; value_day: string }
+/** Sperrt einen Umsatz im erwarteten Zustand. Ohne `ifMatch` nur aus dem selbsttätigen Buchen, das denselben Stand eben gelesen hat. */
+export async function lockTransaction(c: Client, id: string, ifMatch: string | undefined | null, status = "open"): Promise<BankRow> {
+  const t = (await c.query("SELECT *, booked_on::text AS booked, value_on::text AS value_day FROM bank_transaction WHERE id = $1 FOR UPDATE", [id])).rows[0];
+  if (!t) throw new AppError(404, "NOT_FOUND");
+  if (ifMatch !== null) assertVersion(ifMatch, t.version);
+  if (t.status !== status) throw new AppError(409, "BANK_TRANSACTION_DONE");
+  return t;
+}
+/** Übernimmt einen gesperrten Umsatz als Zahlung und ordnet Posten zu. */
+export async function assignTransaction(c: Client, p: Principal, t: BankRow, b: { partnerId?: string | null; allocations: AllocationInput[]; onAccount?: boolean }, auto = false): Promise<string> {
+  const first = b.allocations[0] && (await c.query("SELECT partner_id, side FROM open_item WHERE id = $1", [b.allocations[0].openItemId])).rows[0];
+  const partnerId = b.partnerId ?? first?.partner_id ?? null;
+  if (!partnerId) throw validationError([{ field: "partnerId", code: "REQUIRED" }]);
+  const refund = first && (first.side === "receivable") === t.amount.startsWith("-");
+  await c.query("UPDATE bank_transaction SET status = 'assigned', status_note = '', booked_auto = $2 WHERE id = $1", [t.id, auto]);
+  return recordPayment(c, p, { kind: refund ? "refund" : "payment", partnerId, bankAccountId: t.bank_account_id, bankTransactionId: t.id, paidOn: t.value_day > today() ? t.booked : t.value_day, amount: t.amount, reference: t.purpose.slice(0, 500), allocations: b.allocations, ...(b.onAccount ? { onAccount: true } : {}) });
 }
 
 // ── Zahlläufe ──
@@ -322,26 +343,11 @@ export function paymentRoutes(app: FastifyInstance, { db }: { db: Database }) {
     for (const r of rows) r.suggestions = r.status !== "open" ? [] : suggestMatches({ ...r, currency: "EUR" }, items).map((s) => { const i = byId.get(s.itemId)!; return { ...s, number: i.number, partnerId: i.partnerId, partnerName: i.partnerName, open: i.open, side: i.side }; });
     return { value: rows };
   }));
-  const lockTransaction = async (c: Client, id: string, ifMatch: string | undefined, status = "open") => {
-    const t = (await c.query("SELECT *, booked_on::text AS booked, value_on::text AS value_day FROM bank_transaction WHERE id = $1 FOR UPDATE", [id])).rows[0];
-    if (!t) throw new AppError(404, "NOT_FOUND");
-    assertVersion(ifMatch, t.version);
-    if (t.status !== status) throw new AppError(409, "BANK_TRANSACTION_DONE");
-    return t;
-  };
   app.post("/api/v1/finance/bank-transactions/:id/assign", {
     config: write, schema: { tags, summary: "Umsatz als Zahlung übernehmen und Posten zuordnen; verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["allocations"], properties: { partnerId: nullableId, allocations, onAccount: { type: "boolean" } } } },
   }, async (req, reply) => {
     const p = requirePrincipal(req), b = req.body as { partnerId?: string | null; allocations: AllocationInput[]; onAccount?: boolean };
-    return reply.code(201).send({ id: await db.asPrincipal(p, async (c) => {
-      const t = await lockTransaction(c, idOf(req), req.headers["if-match"]);
-      const first = b.allocations[0] && (await c.query("SELECT partner_id, side FROM open_item WHERE id = $1", [b.allocations[0].openItemId])).rows[0];
-      const partnerId = b.partnerId ?? first?.partner_id ?? null;
-      if (!partnerId) throw validationError([{ field: "partnerId", code: "REQUIRED" }]);
-      const refund = first && (first.side === "receivable") === t.amount.startsWith("-");
-      await c.query("UPDATE bank_transaction SET status = 'assigned', status_note = '' WHERE id = $1", [t.id]);
-      return recordPayment(c, p, { kind: refund ? "refund" : "payment", partnerId, bankAccountId: t.bank_account_id, bankTransactionId: t.id, paidOn: t.value_day > today() ? t.booked : t.value_day, amount: t.amount, reference: t.purpose.slice(0, 500), allocations: b.allocations, ...(b.onAccount ? { onAccount: true } : {}) });
-    }) });
+    return reply.code(201).send({ id: await db.asPrincipal(p, async (c) => assignTransaction(c, p, await lockTransaction(c, idOf(req), req.headers["if-match"]), b)) });
   });
   app.post("/api/v1/finance/bank-transactions/:id/ignore", { config: write, schema: { tags, summary: "Umsatz ohne Bezug zu offenen Posten kennzeichnen (z. B. Gehalt, Steuer) oder mit leerer Begründung zurückholen; verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["reason"], properties: { reason: string(500) } } } }, async (req, reply) => {
     const note = (req.body as { reason: string }).reason.trim();

@@ -1,0 +1,35 @@
+<mvc:View controllerName="nexora.web.controller.FinReports" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>fin.ledger}" press=".onLedger"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="heading" text="{i18n>acc.reports}" level="H1" wrapping="true"/></f:heading>
+			<f:actions><Button text="{i18n>acc.vatRecord}" type="Emphasized" press=".onRecord" visible="{= !!${session>/can/finance_write} &amp;&amp; ${d>/tab} === 'vat' &amp;&amp; !!${d>/vat} }"/><MenuButton text="{i18n>acc.export}" visible="{= !!${d>/active} &amp;&amp; ${d>/tab} !== 'vat' }"><menu><Menu><items><MenuItem text="CSV" press=".onExport" app:format="csv"/><MenuItem text="Excel" press=".onExport" app:format="xlsx"/></items></Menu></menu></MenuButton></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"><core:InvisibleText id="tabLabel" text="{i18n>fin.view}"/>
+				<SegmentedButton id="tab" ariaLabelledBy="tabLabel" selectedKey="{d>/tab}" selectionChange=".onTab"><items><SegmentedButtonItem key="result" width="8rem" text="{i18n>acc.result}"/><SegmentedButtonItem key="balance" width="8rem" text="{i18n>acc.balance}"/><SegmentedButtonItem key="vat" width="8rem" text="{i18n>acc.vat}"/></items></SegmentedButton>
+				<VBox><Label text="{i18n>acc.period}" labelFor="preset"/><Select id="preset" selectedKey="{d>/preset}" change=".onPreset" items="{path: 'd>/presets', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select></VBox>
+				<VBox><Label text="{i18n>fin.from}" labelFor="from"/><DatePicker id="from" value="{d>/from}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
+				<VBox><Label text="{i18n>fin.to}" labelFor="to"/><DatePicker id="to" value="{d>/to}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onFilter" width="10rem"/></VBox>
+				<VBox visible="{= ${d>/tab} === 'result' }"><Label text="{i18n>acc.compare}" labelFor="compare"/><Select id="compare" selectedKey="{d>/compare}" change=".onFilter"><core:Item key="none" text="{i18n>acc.compare.none}"/><core:Item key="previous" text="{i18n>acc.compare.previous}"/><core:Item key="year" text="{i18n>acc.compare.year}"/><core:Item key="months" text="{i18n>acc.compare.months}"/></Select></VBox>
+				<CheckBox id="details" selected="{d>/details}" text="{i18n>acc.showAccounts}" select=".onDetails" visible="{= ${d>/tab} !== 'vat' }"/>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+				<MessageStrip type="Information" showIcon="true" visible="{= ${d>/active} === false }" text="{i18n>acc.off}"><link><Link text="{i18n>fin.ledger}" press=".onLedger"/></link></MessageStrip>
+				<Text class="nxMuted" text="{= ${d>/tab} === 'result' ? ${i18n>acc.resultHint} : ${d>/tab} === 'balance' ? ${i18n>acc.balanceHint} : ${i18n>acc.vatHint} }"/>
+				<ScrollContainer horizontal="true" vertical="false" focusable="true" visible="{= !!${d>/active} &amp;&amp; ${d>/tab} !== 'vat' }"><Table id="report" fixedLayout="false" class="accReport" ariaLabelledBy="reportTitle" noDataText="{i18n>fin.noEntries}"><headerToolbar><Toolbar><Title id="reportTitle" text="{= ${d>/tab} === 'balance' ? ${i18n>acc.balance} : ${i18n>acc.result} }" level="H2"/></Toolbar></headerToolbar></Table></ScrollContainer>
+				<VBox renderType="Bare" class="nxStack" visible="{= ${d>/tab} === 'vat' &amp;&amp; !!${d>/vat} }">
+					<VBox renderType="Bare" class="nxKpis"><nx:Kpi label="{i18n>acc.vatDue}" value="{path: 'd>/vat/due', formatter: '.ff.money'}"/><nx:Kpi label="{i18n>acc.vatInput}" value="{path: 'd>/vat/deductible', formatter: '.ff.money'}"/><nx:Kpi id="payable" label="{= ${d>/refund} ? ${i18n>acc.vatRefund} : ${i18n>acc.vatPayable} }" value="{path: 'd>/payable', formatter: '.ff.money'}" hint="{path: 'd>/vat/accounting', formatter: '.ff.accounting'}"/><nx:Kpi label="{i18n>acc.vatPending}" value="{path: 'd>/vat/pending', formatter: '.ff.money'}" visible="{= ${d>/vat/accounting} === 'cash' }"/></VBox>
+					<MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/changed} }" text="{d>/changedText}"/>
+					<Table id="vatRows" autoPopinMode="true" contextualWidth="Auto" ariaLabelledBy="vatRowsTitle" items="{path: 'd>/vatRows', templateShareable: false}"><headerToolbar><Toolbar><Title id="vatRowsTitle" text="{i18n>acc.vatRows}" level="H2"/></Toolbar></headerToolbar>
+						<columns><Column importance="High"><Text text="{i18n>acc.position}"/></Column><Column importance="High" width="12rem" hAlign="End"><Text text="{i18n>acc.base}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>acc.tax}"/></Column><Column importance="Low" width="11rem" hAlign="End"><Text text="{i18n>acc.accountBase}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>acc.difference}"/></Column></columns>
+						<items><ColumnListItem><Text text="{d>text}"/><Text text="{path: 'd>base', formatter: '.ff.moneyOrEmpty'}" wrapping="false"/><Text text="{path: 'd>tax', formatter: '.ff.moneyOrEmpty'}" wrapping="false"/><Text text="{path: 'd>accountBase', formatter: '.ff.moneyOrEmpty'}" wrapping="false"/><ObjectStatus text="{path: 'd>difference', formatter: '.ff.moneyOrEmpty'}" state="{= ${d>odd} ? 'Warning' : 'None' }"/></ColumnListItem></items></Table>
+					<Table id="returns" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>acc.noReturns}" ariaLabelledBy="returnsTitle" items="{path: 'd>/vat/returns', templateShareable: false}"><headerToolbar><Toolbar><Title id="returnsTitle" text="{i18n>acc.returns}" level="H2"/></Toolbar></headerToolbar>
+						<columns><Column importance="High" width="9rem"><Text text="{i18n>acc.submittedOn}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>acc.vatPayable}"/></Column><Column importance="High"><Text text="{i18n>acc.reference}"/></Column><Column importance="Medium"><Text text="{i18n>acc.recordedBy}"/></Column></columns>
+						<items><ColumnListItem><Text text="{path: 'd>submittedOn', formatter: '.ff.day'}"/><Text text="{path: 'd>payable', formatter: '.ff.money'}" wrapping="false"/><ObjectIdentifier title="{= ${d>reference} || '–' }" text="{d>note}"/><Text text="{d>createdBy}, {path: 'd>createdAt', formatter: '.ff.dateTime'}"/></ColumnListItem></items></Table>
+				</VBox>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

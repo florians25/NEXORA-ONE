@@ -1,0 +1,18 @@
+<mvc:View controllerName="nexora.web.controller.FinTemplates" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>fin.ledger}" press=".onLedger"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="heading" text="{i18n>acc.templates}" level="H1" wrapping="true"/></f:heading>
+			<f:actions><Button text="{i18n>acc.templateNew}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/finance_write} &amp;&amp; !!${d>/active} }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+				<MessageStrip type="Information" showIcon="true" visible="{= ${d>/active} === false }" text="{i18n>acc.off}"><link><Link text="{i18n>fin.ledger}" press=".onLedger"/></link></MessageStrip><Text class="nxMuted" text="{i18n>acc.templatesHint}"/>
+				<Table id="templates" hiddenInPopin="Low" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>acc.noTemplates}" ariaLabelledBy="templatesTitle" items="{path: 'd>/value', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="templatesTitle" text="{i18n>acc.templates} ({d>/value/length})" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>acc.interval}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>acc.nextOn}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>acc.lastOn}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.amount}"/></Column><Column importance="High" width="12rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpen"><ObjectIdentifier title="{d>name}" text="{d>text}"/><Text text="{d>intervalText}"/><ObjectStatus text="{path: 'd>nextOn', formatter: '.ff.day'}" state="{= ${d>due} ? 'Warning' : 'None' }"/><Text text="{path: 'd>lastPostedOn', formatter: '.ff.day'}"/><Text text="{path: 'd>amount', formatter: '.ff.money'}" wrapping="false"/><HBox justifyContent="End"><Button text="{= ${d>due} ? ${i18n>acc.postDue} : ${i18n>acc.use} }" press=".onUse" visible="{= !!${session>/can/finance_write} }"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>acc.removeTemplate}: {d>name}" press=".onDelete" visible="{= !!${session>/can/finance_write} }"/></HBox></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

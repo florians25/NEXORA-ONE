@@ -1,0 +1,17 @@
+<mvc:View controllerName="nexora.web.controller.FinClosing" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>fin.ledger}" press=".onLedger"/><Link text="{i18n>fin.periods}" press=".onPeriods"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="heading" text="{i18n>acc.closing} {path: 'd>/month', formatter: '.ff.month'}" level="H1" wrapping="true"/></f:heading>
+			<f:actions><Button id="close" text="{= ${d>/status} === 'closed' ? ${i18n>fin.reopen} : ${i18n>fin.closePeriod} }" type="Emphasized" press=".onClose" visible="{= !!${session>/can/finance_write} &amp;&amp; !!${d>/id} }"/><Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>hm.refresh}" press=".onRefresh"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+				<MessageStrip type="Success" showIcon="true" visible="{= ${d>/status} === 'closed' }" text="{d>/closedText}"/>
+				<VBox renderType="Bare" class="nxKpis"><nx:Kpi label="{i18n>acc.errors}" value="{= '' + ${d>/errorCount} }" state="{= ${d>/errorCount} > 0 ? 'Error' : 'Success' }"/><nx:Kpi label="{i18n>acc.warnings}" value="{= '' + ${d>/warningCount} }" state="{= ${d>/warningCount} > 0 ? 'Warning' : 'Success' }"/><nx:Kpi label="{i18n>acc.passed}" value="{= '' + ${d>/passed} }"/></VBox>
+				<Table id="checks" autoPopinMode="true" contextualWidth="Auto" ariaLabelledBy="checksTitle" items="{path: 'd>/checks', templateShareable: false}"><headerToolbar><OverflowToolbar><Title id="checksTitle" text="{i18n>acc.checks}" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="9rem"><Text text="{i18n>acc.result.state}"/></Column><Column importance="High"><Text text="{i18n>acc.check}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>acc.finding}"/></Column><Column importance="High" width="8rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+					<items><ColumnListItem><ObjectStatus text="{d>stateText}" state="{d>state}" icon="{d>icon}"/><ObjectIdentifier title="{d>title}" text="{d>hint}"/><Text text="{d>finding}"/><Link text="{i18n>acc.goto}" press=".onGoto" visible="{= ${d>count} > 0 }" ariaLabelledBy="goto"/></ColumnListItem></items></Table><core:InvisibleText id="goto" text="{i18n>acc.goto}"/>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -7,7 +7,7 @@
 				<uxap:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.invoiceStatus'}" state="{path: 'd>/status', formatter: '.sf.invoiceState'}"/></uxap:content>
 				<uxap:actions>
 					<Button id="approve" text="{i18n>pur.invoice.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/purchase_approve} &amp;&amp; !!${d>/open} }"/>
-					<Button id="review" text="{i18n>pur.invoice.toReview}" press=".onReview" visible="{= !!${session>/can/purchase_write} &amp;&amp; ${d>/status} === 'received' }"/>
+					<Button id="coding" text="{i18n>acc.coding}" press=".onCoding" visible="{= !!${session>/can/finance_read} &amp;&amp; ${d>/status} !== 'rejected' &amp;&amp; ${d>/status} !== 'cancelled' }"/><Button id="review" text="{i18n>pur.invoice.toReview}" press=".onReview" visible="{= !!${session>/can/purchase_write} &amp;&amp; ${d>/status} === 'received' }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/purchase_write} &amp;&amp; !!${d>/open} }"/>
 					<Button id="reject" text="{i18n>pur.invoice.reject}" press=".onReject" visible="{= !!${session>/can/purchase_approve} &amp;&amp; !!${d>/open} }"/>
 					<Button id="credit" text="{i18n>pur.invoice.credit}" press=".onCredit" visible="{= !!${session>/can/purchase_write} &amp;&amp; ${d>/kind} === 'invoice' &amp;&amp; ${d>/status} !== 'cancelled' }"/>

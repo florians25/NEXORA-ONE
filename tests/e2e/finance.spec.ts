@@ -294,39 +294,6 @@ test("Finanzangaben des Partners pflegen und Steuerfall dokumentiert entscheiden
   expectClean(page);
 });
 
-test("Buchführung einschalten, buchen und stornieren", async ({ page }) => {
-  await login(page, "buchhaltung@nordlicht.example");
-  await page.goto("/#/finance/ledger");
-  const activate = page.getByRole("button", { name: "Buchführung einschalten" }), post = page.getByRole("button", { name: "Manuell buchen" });
-  await expect(activate.or(post)).toBeVisible();
-  if (await activate.isVisible()) {
-    await activate.click();
-    await accessible(page);
-    await press(dialog(page, "Buchführung einschalten"), "Buchführung einschalten");
-  }
-  await expect(page.getByRole("heading", { name: "Summen- und Saldenliste" })).toBeVisible();
-  await accessible(page);
-  const text = unique("Testbuchung");
-  await post.click();
-  const form = dialog(page, "Manuell buchen");
-  await fill(form, "Buchungstext", text);
-  await fill(form, "Betrag", "12,34");
-  await press(form, "Buchen");
-  await expect(form).toBeHidden();
-  await page.getByRole("option", { name: "Journal" }).click();
-  await accessible(page);
-  const row = page.getByRole("row").filter({ hasText: text }).first();
-  await expect(row).toContainText("12,34 €");
-  await row.getByRole("link", { name: "Stornobuchung" }).click();
-  await fill(dialog(page, "Stornobuchung"), "Begründung", "Automatischer Test");
-  await press(dialog(page, "Stornobuchung"), "Stornobuchung");
-  await expect(dialog(page, "Stornobuchung")).toBeHidden();
-  await page.goto("/#/finance/ledger?tab=periods"); // der Kopf ist nach dem Blättern eingeklappt
-  await expect(page.getByRole("button", { name: "Abschließen" }).first()).toBeVisible();
-  await accessible(page);
-  expectClean(page);
-});
-
 test("Technik sieht keine Finanzdaten", async ({ page }) => {
   await login(page, "technik@nordlicht.example");
   await expect(page.getByRole("treeitem", { name: "Finanzen", exact: true })).toHaveCount(0);

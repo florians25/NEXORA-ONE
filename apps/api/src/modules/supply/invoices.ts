@@ -134,6 +134,8 @@ export async function supplierInvoicesPlugin(app: FastifyInstance, { db, stores,
       if (!(await c.query("SELECT 1 FROM business_partner WHERE id = $1 AND is_supplier", [b.supplierId])).rowCount) throw invalid("supplierId", "REFERENCE_INVALID");
       // Neue Positionen haben neue Beträge; ein Entwurf der Kostenaufteilung verlöre seinen Bezug
       if ((await invoiceCosts(c, v.id)).some((i) => i.drafts.length)) throw new AppError(409, "ALLOCATION_DRAFT");
+      // Kontierung der Buchhaltung behalten, wo die Position dieselbe blieb
+      const accounts = (await c.query("SELECT i.position, i.name, x.account_id FROM supplier_invoice_account x JOIN supplier_invoice_item i ON i.id = x.invoice_item_id WHERE i.invoice_id = $1", [v.id])).rows;
       await c.query("DELETE FROM supplier_invoice_item WHERE invoice_id = $1", [v.id]);
       await c.query(
         `UPDATE supplier_invoice SET kind = $2, supplier_id = $3, supplier_number = $4, invoice_date = $5, received_on = $6, due_on = $7, service_from = $8, service_to = $9, net_total = $10, tax_total = $11, gross_total = $12, corrects_id = NULL WHERE id = $1`,
@@ -141,6 +143,7 @@ export async function supplierInvoicesPlugin(app: FastifyInstance, { db, stores,
       for (const [index, x] of b.items.entries()) await c.query(
         `INSERT INTO supplier_invoice_item (tenant_id, invoice_id, position, product_id, cost_center_id, name, description, quantity, unit, unit_price, net_amount, tax_rate, service_from, service_to, category, order_item_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
         [p.tenantId, v.id, index + 1, x.productId ?? null, x.costCenterId ?? null, x.name, x.description ?? "", x.quantity, x.unit ?? "Stück", x.unitPrice, x.netAmount, x.taxRate, x.serviceFrom ?? null, x.serviceTo ?? null, x.category ?? "service", x.orderItemId ?? null]);
+      for (const a of accounts) await c.query("INSERT INTO supplier_invoice_account (tenant_id, invoice_item_id, account_id) SELECT $1, id, $5 FROM supplier_invoice_item WHERE invoice_id = $2 AND position = $3 AND name = $4", [p.tenantId, v.id, a.position, a.name, a.account_id]);
       await afterWrite(c, p, v.id, b.correctsId);
       return (await c.query("SELECT version FROM supplier_invoice WHERE id = $1", [v.id])).rows[0];
     });

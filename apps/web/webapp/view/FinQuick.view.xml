@@ -1,0 +1,74 @@
+<mvc:View controllerName="nexora.web.controller.FinQuick" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>fin.ledger}" press=".onLedger"/></Breadcrumbs></f:breadcrumbs>
+			<f:heading><Title id="heading" text="{i18n>qb.title}" level="H1" wrapping="true"/></f:heading>
+			<f:actions><Button id="import" text="{i18n>fin.importStatement}" icon="sap-icon://upload" press=".onImport" visible="{= !!${session>/can/finance_write} &amp;&amp; ${d>/tab} === 'bank' }"/><Button id="run" text="{i18n>qb.run} ({d>/sure})" type="Emphasized" enabled="{= ${d>/sure} > 0 }" press=".onRun" visible="{= !!${session>/can/finance_write} &amp;&amp; ${d>/tab} === 'bank' }"/><Button text="{i18n>qb.ruleNew}" type="Emphasized" press=".onRuleNew" visible="{= !!${session>/can/finance_write} &amp;&amp; !!${d>/active} &amp;&amp; ${d>/tab} === 'rules' }"/></f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<FlexBox wrap="Wrap" alignItems="End" class="nxTiles"><core:InvisibleText id="tabLabel" text="{i18n>fin.view}"/>
+				<SegmentedButton id="tab" ariaLabelledBy="tabLabel" selectedKey="{d>/tab}" selectionChange=".onTab"><items><SegmentedButtonItem key="bank" width="8.5rem" text="{i18n>qb.bank}"/><SegmentedButtonItem key="entry" width="10rem" text="{i18n>qb.entry}"/><SegmentedButtonItem key="rules" width="6rem" text="{i18n>qb.rules}"/><SegmentedButtonItem key="recent" width="9rem" text="{i18n>qb.recent}"/></items></SegmentedButton>
+				<HBox alignItems="Center" visible="{= ${d>/tab} === 'bank' || ${d>/tab} === 'rules' }"><Switch id="auto" state="{path: 'd>/auto', mode: 'OneWay'}" change=".onAuto" enabled="{= !!${session>/can/finance_write} }" ariaLabelledBy="autoLabel" customTextOn=" " customTextOff=" "/><Label id="autoLabel" class="sapUiTinyMarginBegin" text="{i18n>qb.auto}" labelFor="auto" wrapping="true"/></HBox>
+			</FlexBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+				<MessageStrip type="Information" showIcon="true" visible="{= ${d>/active} === false }" text="{i18n>qb.off}"><link><Link text="{i18n>fin.ledger}" press=".onLedger"/></link></MessageStrip>
+				<core:InvisibleText id="lCategory" text="{i18n>qb.category}"/><core:InvisibleText id="lTax" text="{i18n>acc.taxKey}"/>
+
+				<VBox renderType="Bare" class="nxStack" visible="{= ${d>/tab} === 'bank' }"><Text class="nxMuted" text="{i18n>qb.bankHint}"/>
+				<Table id="bank" class="accLines" hiddenInPopin="Low" autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="50" noDataText="{i18n>qb.bankEmpty}" ariaLabelledBy="bankTitle" items="{path: 'd>/value', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="bankTitle" text="{i18n>qb.bankOpen} ({d>/value/length})" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="Medium" width="6.5rem"><Text text="{i18n>fin.day}"/></Column><Column importance="High"><Text text="{i18n>fin.counterparty}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>fin.amount}"/></Column><Column importance="High" width="15rem"><Text text="{i18n>qb.bookAs}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>acc.taxKey}"/></Column><Column importance="High" width="9rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle">
+						<Text text="{path: 'd>bookedOn', formatter: '.ff.day'}"/>
+						<VBox><ObjectIdentifier title="{= ${d>counterparty} || ${i18n>fin.unknownParty} }" text="{d>purpose}"/><ObjectStatus text="{i18n>qb.similar}" state="Warning" visible="{d>similar}"/></VBox>
+						<ObjectNumber number="{path: 'd>amount', formatter: '.ff.money'}" state="{path: 'd>amount', formatter: '.ff.amountState'}"/>
+						<VBox>
+							<ComboBox selectedKey="{d>accountId}" width="100%" showSecondaryValues="true" filterSecondaryValues="true" placeholder="{i18n>qb.chooseCategory}" ariaLabelledBy="lCategory" change=".onAccount" visible="{= !${d>item} &amp;&amp; !!${d>/active} }" editable="{= !!${session>/can/finance_write} }" valueState="{= ${d>error} ? 'Error' : 'None' }" valueStateText="{d>error}" items="{path: 'd>/accounts', templateShareable: false, length: 2000}"><core:ListItem key="{d>id}" text="{d>text}" additionalText="{d>number}"/></ComboBox>
+							<ObjectStatus text="{d>hint}" state="{d>state}" icon="{= ${d>proposal/sure} ? 'sap-icon://accept' : 'sap-icon://lightbulb' }" visible="{= !!${d>hint} }"/>
+						</VBox>
+						<VBox><Select selectedKey="{d>taxKey}" width="100%" ariaLabelledBy="lTax" visible="{= !${d>item} &amp;&amp; !!${d>/active} }" editable="{= !!${session>/can/finance_write} }" items="{path: 'd>/taxKeys', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select><Text text="{i18n>qb.fromDocument}" class="nxMuted" visible="{d>item}"/></VBox>
+						<HBox justifyContent="End" visible="{= !!${session>/can/finance_write} }"><Button text="{i18n>fin.book}" type="{= ${d>proposal} ? 'Emphasized' : 'Default' }" press=".onBook" enabled="{= !!${d>item} || !!${d>/active} }"/>
+							<MenuButton class="sapUiTinyMarginBegin" icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>fin.actions}: {d>counterparty}"><menu><Menu><items><MenuItem text="{i18n>qb.other}" press=".onOther" visible="{= !!${d>item} &amp;&amp; !!${d>/active} }"/><MenuItem text="{i18n>qb.ruleFrom}" press=".onRuleFrom" visible="{= !!${d>/active} }"/><MenuItem text="{i18n>fin.assignManual}" press=".onAssign"/><MenuItem text="{i18n>fin.ignore}" press=".onIgnore"/></items></Menu></menu></MenuButton></HBox>
+					</ColumnListItem></items>
+				</Table></VBox>
+
+				<VBox renderType="Bare" class="nxStack" visible="{= ${d>/tab} === 'entry' &amp;&amp; !!${d>/active} }">
+				<VBox renderType="Bare" class="nxCard accHead" visible="{= !!${session>/can/finance_write} }"><form:SimpleForm id="entryForm" editable="true" layout="ResponsiveGridLayout" labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2">
+					<core:Title text="{i18n>qb.what}"/>
+					<Label text="{i18n>qb.direction}" labelFor="out"/><SegmentedButton id="out" selectedKey="{= ${d>/entry/out} ? 'out' : 'in' }" selectionChange=".onDirection"><items><SegmentedButtonItem key="out" text="{i18n>qb.out}"/><SegmentedButtonItem key="in" text="{i18n>qb.in}"/></items></SegmentedButton>
+					<Label text="{i18n>qb.gross}" required="true" labelFor="amount"/><Input id="amount" app:field="amount" value="{d>/entry/amount}" textAlign="End" change=".onEntryAmount" submit=".onEntrySave" valueState="{= ${d>/entry/errors/amount} ? 'Error' : 'None' }" valueStateText="{d>/entry/errors/amount}"/>
+					<Label text="{i18n>qb.category}" required="true" labelFor="category"/><ComboBox id="category" app:field="accountId" selectedKey="{d>/entry/accountId}" width="100%" showSecondaryValues="true" filterSecondaryValues="true" placeholder="{i18n>qb.chooseCategory}" change=".onEntryAccountChange" valueState="{= ${d>/entry/errors/accountId} ? 'Error' : 'None' }" valueStateText="{d>/entry/errors/accountId}" items="{path: 'd>/accounts', templateShareable: false, length: 2000}"><core:ListItem key="{d>id}" text="{d>text}" additionalText="{d>number}"/></ComboBox>
+					<core:Title text="{i18n>qb.how}"/>
+					<Label text="{i18n>qb.paid}" required="true" labelFor="paid"/><Select id="paid" app:field="paidId" selectedKey="{d>/entry/paidId}" width="100%" change=".onEntry" valueState="{= ${d>/entry/errors/paidId} ? 'Error' : 'None' }" valueStateText="{d>/entry/errors/paidId}" items="{path: 'd>/paid', templateShareable: false}"><core:Item key="{d>id}" text="{d>text}"/></Select>
+					<Label text="{i18n>acc.taxKey}" labelFor="tax"/><Select id="tax" app:field="taxKey" selectedKey="{d>/entry/taxKey}" width="100%" change=".onEntry" valueState="{= ${d>/entry/errors/taxKey} ? 'Error' : 'None' }" valueStateText="{d>/entry/errors/taxKey}" items="{path: 'd>/taxKeys', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select>
+					<Label text="{i18n>fin.day}" required="true" labelFor="postedOn"/><DatePicker id="postedOn" app:field="postedOn" value="{d>/entry/postedOn}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onEntry" valueState="{= ${d>/entry/errors/postedOn} ? 'Error' : 'None' }" valueStateText="{d>/entry/errors/postedOn}"/>
+					<core:Title text="{i18n>qb.details}"/>
+					<Label text="{i18n>fin.postingText}" labelFor="text"/><Input id="text" value="{d>/entry/text}" maxLength="200" submit=".onEntrySave"/>
+					<Label text="{i18n>acc.documentNo}" labelFor="document"/><Input id="document" value="{d>/entry/document}" maxLength="100" submit=".onEntrySave"/>
+					<Label text="{i18n>acc.costCenter}" labelFor="center"/><Select id="center" app:field="costCenterId" selectedKey="{d>/entry/costCenterId}" width="100%" change=".onEntry" valueState="{= ${d>/entry/errors/costCenterId} ? 'Error' : 'None' }" valueStateText="{d>/entry/errors/costCenterId}" items="{path: 'd>/centers', templateShareable: false, length: 1000}"><core:Item key="{d>key}" text="{d>text}"/></Select>
+				</form:SimpleForm>
+				<HBox wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxActions"><Text id="split" text="{i18n>fin.net} {path: 'd>/entry/net', formatter: '.ff.money'} · {i18n>qb.taxPart} {path: 'd>/entry/tax', formatter: '.ff.money'}"/><Button id="entrySave" text="{i18n>acc.bookNext}" type="Emphasized" press=".onEntrySave"/></HBox></VBox>
+				<Text class="nxMuted" text="{i18n>qb.entryHint}"/>
+				<Table id="posted" hiddenInPopin="Low" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>qb.postedEmpty}" ariaLabelledBy="postedTitle" items="{path: 'd>/posted', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="postedTitle" text="{i18n>qb.posted} ({d>/posted/length})" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="8rem"><Text text="{i18n>fin.day}"/></Column><Column importance="High"><Text text="{i18n>fin.postingText}"/></Column><Column importance="Medium"><Text text="{i18n>qb.category}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.amount}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onPostedOpen"><Text text="{path: 'd>day', formatter: '.ff.day'}"/><Text text="{d>text}"/><Text text="{d>account}"/><Text text="{path: 'd>amount', formatter: '.ff.money'}" wrapping="false"/></ColumnListItem></items>
+				</Table></VBox>
+
+				<VBox renderType="Bare" class="nxStack" visible="{= ${d>/tab} === 'rules' }"><Text class="nxMuted" text="{i18n>qb.rulesHint}"/>
+				<Table id="rules" hiddenInPopin="Low" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>qb.rulesEmpty}" ariaLabelledBy="rulesTitle" items="{path: 'd>/rules', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="rulesTitle" text="{i18n>qb.rules} ({d>/rules/length})" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>qb.bookAs}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>qb.mode}"/></Column><Column importance="Low" width="7rem" hAlign="End"><Text text="{i18n>qb.uses}"/></Column><Column importance="High" width="4rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+					<items><ColumnListItem type="{= !!${session>/can/finance_write} ? 'Navigation' : 'Inactive' }" press=".onRuleEdit" vAlign="Middle"><ObjectIdentifier title="{d>name}" text="{d>conditions}"/><Text text="{d>booking}"/><ObjectStatus text="{= !${d>active} ? ${i18n>qb.paused} : ${d>auto} ? ${i18n>qb.automatic} : ${i18n>qb.suggests} }" state="{= !${d>active} ? 'None' : ${d>auto} ? 'Success' : 'Information' }"/><Text text="{d>uses}"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>qb.ruleDelete}: {d>name}" press=".onRuleDelete" visible="{= !!${session>/can/finance_write} }"/></ColumnListItem></items>
+				</Table></VBox>
+
+				<Table id="recent" hiddenInPopin="Low" autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="50" noDataText="{i18n>qb.recentEmpty}" ariaLabelledBy="recentTitle" visible="{= ${d>/tab} === 'recent' }" items="{path: 'd>/recent', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="recentTitle" text="{i18n>qb.recent}" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="Medium" width="7rem"><Text text="{i18n>fin.day}"/></Column><Column importance="High"><Text text="{i18n>fin.counterparty}"/></Column><Column importance="High"><Text text="{i18n>qb.bookedAs}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>qb.mode}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>fin.amount}"/></Column><Column importance="High" width="8rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onRecentOpen" vAlign="Middle"><Text text="{path: 'd>bookedOn', formatter: '.ff.day'}"/><ObjectIdentifier title="{= ${d>counterparty} || ${i18n>fin.unknownParty} }" text="{d>purpose}"/><Text text="{d>target}"/><ObjectStatus text="{= ${d>auto} ? ${i18n>qb.automatic} : ${i18n>qb.byHand} }{= ${d>ruleName} ? ' · ' + ${d>ruleName} : '' }" state="{= ${d>auto} ? 'Success' : 'None' }"/><Text text="{path: 'd>amount', formatter: '.ff.money'}" wrapping="false"/><Button text="{i18n>qb.undo}" type="Transparent" press=".onUndo" visible="{= !!${d>entryId} &amp;&amp; !!${session>/can/finance_write} }"/></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>
