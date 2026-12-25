@@ -60,6 +60,7 @@ struct ScanHubView: View {
             if may("stock.read") {
                 Section(L("stock.title")) {
                     NavigationLink(value: Route.stock) { Label(L("stock.search"), systemImage: "shippingbox") }
+                    if may("stock.write") { NavigationLink(value: Route.pickings) { Label(L("pick.title"), systemImage: "cart") } }
                     NavigationLink(value: Route.stockCounts(nil)) { Label(L("stock.counts"), systemImage: "list.number") }
                 }
             }

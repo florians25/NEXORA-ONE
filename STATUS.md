@@ -29,6 +29,7 @@ Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Mitteilungen** an Kunden und Team zu Terminen, Werkstatt, Entscheidungen und Fristen im Inventar, je Ereignis abschaltbar → [Modul](docs/module/kommunikation.md)
 - **Postfach mit OAuth 2** für Microsoft 365 und Google (nur gegen Ersatzserver geprüft) und Auswertung unzustellbarer E-Mails
 - **Betrieb:** Sicherungen am zweiten Ort, Störungsmeldungen auch bei stehender Anwendung, Seite „Systemzustand“, Löschfristen → [Modul](docs/module/betrieb.md)
+- **Kommissionierung** mit mehreren Entnahmeorten, Grund bei Fehlmengen und App-Ablauf per Scan bis zur Unterschrift, auch ohne Verbindung (Kern gegen das laufende API getestet; Bedienung im Simulator steht aus)
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
 - **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
 

@@ -17,8 +17,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: einsatz, device: iPhone 16 Pro, appearance: light, tests: "-skip-testing:NexoraOneUITests/ShopUITests -skip-testing:NexoraOneUITests/TourUITests -skip-testing:NexoraOneUITests/CaptureUITests" }
-          - { id: werkstatt, device: iPhone 16 Pro, appearance: light, tests: "-only-testing:NexoraOneUITests/ShopUITests" }
+          - { id: einsatz, device: iPhone 16 Pro, appearance: light, tests: "-skip-testing:NexoraOneUITests/ShopUITests -skip-testing:NexoraOneUITests/TourUITests -skip-testing:NexoraOneUITests/CaptureUITests -skip-testing:NexoraOneUITests/PickingUITests" }
+          - { id: werkstatt, device: iPhone 16 Pro, appearance: light, tests: "-only-testing:NexoraOneUITests/ShopUITests -only-testing:NexoraOneUITests/PickingUITests" }
           - { id: erfassung, device: iPhone 16 Pro, appearance: light, tests: "-only-testing:NexoraOneUITests/CaptureUITests" }
           - { id: ipad-dunkel, device: iPad Pro 11-inch (M4), appearance: dark, tests: "-only-testing:NexoraOneUITests/TourUITests" }
     runs-on: macos-15

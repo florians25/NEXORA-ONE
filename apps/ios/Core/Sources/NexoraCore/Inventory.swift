@@ -69,7 +69,7 @@ public struct ScanAnswer: Decodable, Sendable, Equatable {
 
 /// Zeile im Protokoll des Scanners
 public struct ScanLine: Sendable, Equatable, Identifiable {
-    public enum Outcome: String, Sendable, CaseIterable { case waiting, found, misplaced, repeated, new, unknown, ambiguous, foreign, rejected, counted, extra }
+    public enum Outcome: String, Sendable, CaseIterable { case waiting, found, misplaced, repeated, new, unknown, ambiguous, foreign, rejected, counted, extra, place, complete, notListed }
     public var id = UUID(); public var outcome: Outcome; public var title: String; public var detail: String
     public init(_ outcome: Outcome, title: String, detail: String = "") { (self.outcome, self.title, self.detail) = (outcome, title, detail) }
 }

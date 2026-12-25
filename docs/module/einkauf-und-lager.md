@@ -46,6 +46,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Gleichzeitige Entnahmen** laufen über gesperrte Bestandszeilen; der Bestand kann nicht negativ werden. Wiederholte Buchungen erkennt der Server an der Vorgangsnummer.
 - **Direktlieferung**: Der Eingang bucht nach Transit und zugleich die Lieferung an den Kunden.
 - **Ware für einen Kundenauftrag** wird beim Eingang automatisch reserviert.
+- **Kommissionierung** nimmt je Position auch mehrere Entnahmeorte und andere Exemplare als geplant an. Weniger als geplant verlangt einen Grund; er steht in der internen Notiz, der Rest bleibt am Auftrag offen. Oberfläche und App nutzen dieselben Funktionen.
 - **Lieferungen** setzen einen Kundenauftrag voraus. Rabatte des Auftrags sind im abrechenbaren Einzelpreis enthalten.
 - **Rücknahme** nimmt die Berechnung zurück, liefert Ersatz oder lässt sie bestehen. Ein vorhandenes Gerät zur Seriennummer wird ausgemustert.
 - **Geräte aus Lieferungen**: Nach dem Buchen fragt die Lieferung, ob die Exemplare in die Geräteliste des Kunden sollen: anlegen, verbinden oder auslassen. Gibt es dort schon ein Gerät mit gleicher Seriennummer, wird es verbunden, nie doppelt angelegt. Lieferung, Exemplar und Gerät verweisen aufeinander.
@@ -57,7 +58,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 ## Offen
 
 - **Versand der Bestellung**: Das PDF geht außerhalb der Anwendung an den Lieferanten.
-- **Kein Kamerascanner** in der Oberfläche. Handscanner arbeiten wie eine Tastatur; der QR-Code auf dem Etikett öffnet die Seite über die Kamera des Telefons.
+- **Kein Kamerascanner** in der Weboberfläche; die iOS-App scannt mit der Kamera. Handscanner arbeiten wie eine Tastatur; der QR-Code auf dem Etikett öffnet die Seite über die Kamera des Telefons.
 - Keine Anbindung an Versanddienste, keine Paketmarken, keine Sendungsverfolgung.
 - Keine Übernahme von Rechnungsdaten aus E-Rechnungen; das Original wird nur aufbewahrt.
 - Keine Bestandsbewertung, keine Lieferung ohne Kundenauftrag, keine Reparaturabwicklung.

@@ -14,6 +14,8 @@ public enum InputError: Error, Sendable, Equatable {
     case needsSync
     /// Jemand anders hat inzwischen weitergezählt
     case countChanged
+    /// Kommissionierung: noch nichts zusammengestellt
+    case nothingPicked
 }
 
 /// Arbeitsstand mit eingerechneten vorgemerkten Vorgängen: So sieht die Person ihre Eingaben sofort, auch ohne Verbindung.
@@ -129,7 +131,7 @@ public struct Workspace: Sendable, Equatable {
                 snapshot.tickets[i].waitReason = c.data["waitReason"]?.stringValue
                 snapshot.tickets[i].transitions = [] // die nächsten Schritte nennt wieder der Server
             }
-        case .createAsset, .createReport, .confirmReport, .countScan, .countSet: break
+        case .createAsset, .createReport, .confirmReport, .countScan, .countSet, .pick, .postDelivery, .handOverDelivery: break
         case .createRepair, .updateRepair, .repairStatus, .addCheck, .recordCheck, .addLabor, .planPart, .handOverRepair: applyRepair(c, o)
         }
     }

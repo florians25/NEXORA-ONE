@@ -381,4 +381,30 @@ extension IntegrationTests {
         let serial = try #require(try await api.find(code: "AX3-70012").first)
         #expect(try await api.serial(serial.id).number == "AX3-70012")
     }
+
+    /// Vom vollständigen Auftrag bis zur Unterschrift; jede erste Antwort geht verloren
+    @MainActor @Test func pickAndHandOverADelivery() async throws {
+        let (session, engine, http, _) = try await signIn(), api = session.api, workspace = try #require(await engine.current().workspace)
+        let order = try #require(try await api.readyOrders().first { $0.title == "SSD-Aufrüstung" })
+        let id = try await api.startDelivery(order: order.id)
+        #expect(try await api.openDeliveries().contains { $0.id == id && $0.salesDocumentId == order.id && $0.status == "draft" })
+        let model = PickingModel(id: id, api: api, lookup: { try await api.material($0) }, place: { workspace.stockLocation($0) })
+        try await model.load()
+        let item = try #require(model.delivery?.items.first)
+        #expect(workspace.sources(of: item).first?.locationId == item.locationId)
+        await model.scan(item.productNumber)
+        await model.scan("DF-S1T")
+        #expect(model.lines.allSatisfy { $0.outcome == .counted } && model.complete == 1)
+        await http.lose(true)
+        try model.confirm()
+        await model.send()
+        #expect(model.waiting == 1 && model.isOffline)
+        let png = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="))
+        try model.handOver(to: "Hanna Voss", note: "", signature: png)
+        await http.lose(false)
+        await model.send()
+        #expect(model.refused == nil && model.waiting == 0, "\(model.refused?.error ?? "")")
+        #expect(model.delivery?.status == "posted" && model.delivery?.receiver == "Hanna Voss" && model.delivery?.signed == true)
+        #expect(try await api.deliveryNote(id).starts(with: Data("%PDF".utf8)))
+    }
 }

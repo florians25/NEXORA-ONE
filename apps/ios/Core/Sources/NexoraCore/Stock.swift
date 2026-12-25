@@ -284,7 +284,11 @@ extension StockCountModel.Entry {
 }
 
 /// Artikel zu einem Code, bei einem Exemplar mit seiner Seriennummer
-public struct MaterialHit: Sendable, Equatable { public var product: StockProduct; public var serial: String? }
+public struct MaterialHit: Sendable, Equatable {
+    public var product: StockProduct; public var serial: String?
+    /// Wo das Exemplar laut Bestand liegt; nil, wenn es nicht am Lager ist
+    public var locationId: ObjectID?
+}
 
 extension APIClient {
     public func material(_ code: ScannedCode) async throws -> MaterialHit? {
@@ -293,7 +297,7 @@ extension APIClient {
         case .product(let id): return MaterialHit(product: try await stockProduct(id), serial: nil)
         case .serial(let id):
             let serial = try await serial(id)
-            return MaterialHit(product: try await stockProduct(serial.productId), serial: serial.number)
+            return MaterialHit(product: try await stockProduct(serial.productId), serial: serial.number, locationId: serial.locationId)
         case .number(let text):
             guard let hit = try await find(code: text).first(where: { $0.type == .serial || $0.type == .product }) else { return nil }
             return try await material(hit.type == .serial ? .serial(hit.id) : .product(hit.id))

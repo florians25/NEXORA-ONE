@@ -33,6 +33,7 @@ public enum Notice: Sendable, Equatable {
         case InputError.notAuthorised: self = .key("error.notAuthorised")
         case InputError.overBudget: self = .key("error.overBudget")
         case InputError.countChanged: self = .key("error.countChanged")
+        case InputError.nothingPicked: self = .key("error.nothingPicked")
         case InputError.forbidden: self = .key("error.forbidden")
         case InputError.notFound, InputError.notLoaded: self = .key("error.notFound")
         default: self = .key("error.storage")
@@ -41,7 +42,7 @@ public enum Notice: Sendable, Equatable {
     /// Alle Schlüssel für die Prüfung der Übersetzungen
     public static let keys = [
         "error.server", "error.offline", "error.signedOut", "error.invalidResponse", "error.invalidServer", "error.unknownServer", "error.denied", "error.mismatch", "error.rejected", "error.foreignOperations", "error.required", "error.quantity",
-        "error.serialCount", "error.serialRepeated", "error.checklistOpen", "error.transition", "error.noTimer", "error.timerOrder", "error.range", "error.tooLarge", "error.needsSync", "error.countChanged", "error.notAuthorised", "error.overBudget", "error.forbidden", "error.notFound", "error.storage",
+        "error.serialCount", "error.serialRepeated", "error.checklistOpen", "error.transition", "error.noTimer", "error.timerOrder", "error.range", "error.tooLarge", "error.needsSync", "error.countChanged", "error.nothingPicked", "error.notAuthorised", "error.overBudget", "error.forbidden", "error.notFound", "error.storage",
     ]
 }
 
@@ -70,6 +71,7 @@ public final class AppModel {
     /// Je Zählung nur ein Modell: Zwei nebeneinander schrieben sich gegenseitig die Warteschlange um.
     @ObservationIgnored private var counts: [ObjectID: CountModel] = [:]
     @ObservationIgnored private var stockCounts: [ObjectID: StockCountModel] = [:]
+    @ObservationIgnored private var pickings: [ObjectID: PickingModel] = [:]
     @ObservationIgnored private var discardForeign = false
     @ObservationIgnored private let now: @Sendable () -> Date
     public var api: APIClient { session.api }
@@ -149,7 +151,7 @@ public final class AppModel {
             if !summary.revoked { notice = .key("signOut.notRevoked") }
         } catch { notice = Notice(error) }
         listener?.cancel()
-        (engine, state, drafts, openTicket, counts, stockCounts) = (nil, SyncState(), [:], nil, [:], [:])
+        (engine, state, drafts, openTicket, counts, stockCounts, pickings) = (nil, SyncState(), [:], nil, [:], [:], [:])
         phase = .signedOut
     }
 
@@ -325,17 +327,29 @@ public final class AppModel {
         stockCounts[id] = new
         return new
     }
+    /// Kommissionierung; einmal geöffnet, geht sie auch ohne Verbindung weiter.
+    public func pickingModel(_ id: ObjectID) -> PickingModel {
+        if let open = pickings[id] { return open }
+        let key = PickingModel.draftKey(id)
+        let new = PickingModel(id: id, api: api, saved: draft(key), now: now, lookup: { [weak self] in try await self?.material($0) }, place: { [weak self] in self?.workspace?.stockLocation($0) }, save: { [weak self] in self?.setDraft(key, $0) })
+        pickings[id] = new
+        return new
+    }
+    /// Lieferungen, die auf dem Gerät liegen
+    public var savedPickings: [DeliveryRow] { drafts.filter { $0.key.hasPrefix(PickingModel.draftKey("")) }.compactMap { PickingModel.row(in: $0.value) }.sorted { $0.number < $1.number } }
     /// Zählungen gehen mit hinaus, auch wenn ihre Ansicht gerade nicht offen ist.
     private func sendCounts() async {
         let ids = { (prefix: String, waits: (String) -> Bool) in self.drafts.filter { $0.key.hasPrefix(prefix) && waits($0.value) }.map { String($0.key.dropFirst(prefix.count)) } }
         for id in ids(CountModel.draftKey(""), { CountModel.waiting(in: $0) > 0 }) { await countModel(id).send() }
         for id in ids(StockCountModel.draftKey(""), { StockCountModel.waiting(in: $0) > 0 }) { await stockCountModel(id).send() }
+        for id in ids(PickingModel.draftKey(""), { PickingModel.waiting(in: $0) > 0 }) { await pickingModel(id).send() }
     }
     /// Zähllisten, die auf dem Gerät liegen
     public var savedStockCounts: [StockCountRow] { drafts.filter { $0.key.hasPrefix(StockCountModel.draftKey("")) }.compactMap { StockCountModel.row(in: $0.value) }.sorted { $0.number > $1.number } }
     /// Inventur-Scans, die der Server noch nicht hat oder über die noch zu entscheiden ist
     public var waitingScans: Int { drafts.filter { $0.key.hasPrefix(CountModel.draftKey("")) }.reduce(0) { $0 + CountModel.waiting(in: $1.value) }
-        + drafts.filter { $0.key.hasPrefix(StockCountModel.draftKey("")) }.reduce(0) { $0 + StockCountModel.waiting(in: $1.value) } }
+        + drafts.filter { $0.key.hasPrefix(StockCountModel.draftKey("")) }.reduce(0) { $0 + StockCountModel.waiting(in: $1.value) }
+        + drafts.filter { $0.key.hasPrefix(PickingModel.draftKey("")) }.reduce(0) { $0 + PickingModel.waiting(in: $1.value) } }
     /// Sofort sichern, bevor die App in den Hintergrund geht
     public func flushDrafts() async {
         draftSaver?.cancel()

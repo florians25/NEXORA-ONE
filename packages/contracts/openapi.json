@@ -20039,7 +20039,7 @@
     },
     "/api/v1/deliveries/{id}/pick": {
       "post": {
-        "summary": "Kommissionierung bestätigen, wahlweise mit gescannten Serien je Position; verlangt If-Match",
+        "summary": "Kommissionierung bestätigen, wahlweise mit tatsächlicher Menge, Entnahmeort und Serien je Position; eine Fehlmenge verlangt einen Grund und bleibt am Auftrag offen. Verlangt If-Match",
         "tags": [
           "deliveries"
         ],
@@ -20058,13 +20058,28 @@
                       "type": "object",
                       "additionalProperties": false,
                       "required": [
-                        "id",
-                        "serials"
+                        "id"
                       ],
                       "properties": {
                         "id": {
                           "type": "string",
                           "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "locationId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "batch": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 100
                         },
                         "serials": {
                           "type": "array",
@@ -20073,6 +20088,10 @@
                             "type": "string",
                             "maxLength": 100
                           }
+                        },
+                        "reason": {
+                          "type": "string",
+                          "maxLength": 500
                         }
                       }
                     }
@@ -37072,7 +37091,10 @@
                       "repair.part",
                       "repair.handover",
                       "count.scan",
-                      "count.set"
+                      "count.set",
+                      "delivery.pick",
+                      "delivery.post",
+                      "delivery.handover"
                     ]
                   },
                   "target": {

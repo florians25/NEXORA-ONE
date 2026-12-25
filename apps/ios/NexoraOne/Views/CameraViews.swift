@@ -110,7 +110,7 @@ private struct ScanFeedback: ViewModifier {
     func body(content: Content) -> some View {
         content.onChange(of: line?.id) {
             guard let line else { return }
-            UINotificationFeedbackGenerator().notificationOccurred(line.outcome.isGood ? .success : line.outcome == .rejected ? .error : .warning)
+            UINotificationFeedbackGenerator().notificationOccurred(line.outcome.isGood ? .success : [.rejected, .notListed, .foreign].contains(line.outcome) ? .error : .warning)
             UIAccessibility.post(notification: .announcement, argument: "\(L("scanned.\(line.outcome.rawValue)")): \(line.title)")
         }
     }
@@ -121,23 +121,25 @@ extension View {
 }
 
 extension ScanLine.Outcome {
-    var isGood: Bool { [.found, .counted, .repeated, .waiting].contains(self) }
+    var isGood: Bool { [.found, .counted, .repeated, .waiting, .place].contains(self) }
     var symbol: String {
         switch self {
         case .found, .counted: "checkmark.circle.fill"
         case .repeated: "checkmark.circle"
+        case .place: "mappin.circle"
+        case .complete: "exclamationmark.circle"
         case .waiting: "clock.arrow.circlepath"
         case .misplaced: "arrow.left.arrow.right.circle"
         case .new, .extra: "plus.circle"
         case .unknown, .ambiguous: "questionmark.circle"
-        case .foreign, .rejected: "xmark.circle"
+        case .foreign, .notListed, .rejected: "xmark.circle"
         }
     }
     var color: Color {
         switch self {
-        case .found, .counted, .repeated: Theme.good
-        case .waiting, .misplaced, .new, .extra, .unknown, .ambiguous: Theme.wait
-        case .foreign, .rejected: Theme.bad
+        case .found, .counted, .repeated, .place: Theme.good
+        case .waiting, .misplaced, .new, .extra, .unknown, .ambiguous, .complete: Theme.wait
+        case .foreign, .notListed, .rejected: Theme.bad
         }
     }
 }

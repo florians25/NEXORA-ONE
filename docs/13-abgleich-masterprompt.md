@@ -94,7 +94,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Fachkern: Warteschlange, Idempotenz, ETags, Konflikte, Timer, verschlüsselte Ablage | erfüllt | `apps/ios/Core`, unter Linux getestet; Serverseite `mobile.test.ts` |
 | Oberfläche: Mein Tag, Timer, Material, Scan, Fotos, Unterschrift | teilweise | mit Xcode gebaut und im Simulator durchgespielt; auf keinem Gerät gelaufen, Kamera-Scan ungeprüft |
-| Reparatur und Kommissionierung in der App | teilweise | Reparatur, Inventur und Lager umgesetzt, auch ohne Verbindung (`WorkshopTests.swift`, `mobile.test.ts`); keine Pickliste |
+| Reparatur und Kommissionierung in der App | erfüllt | auch ohne Verbindung (`WorkshopTests.swift`, `PickingTests.swift`, `mobile.test.ts`, `supply.test.ts`); Kamera nicht mit echtem Gerät geprüft |
 | Push | teilweise | Server getestet mit nachgestellter Gegenstelle; mit Apple ungeprüft, keine Termin-Mitteilung |
 | Versandbestätigung des Leistungsnachweises | teilweise | Vorschau und Teilen als PDF, kein Mailversand |
 | Signierung, TestFlight | blockiert | macOS, Xcode und Apple-Entwicklerkonto nötig |
@@ -293,7 +293,7 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 | 15 | ~~Geschäftspartner zusammenführen~~ erledigt | 5 | groß |
 | 16 | Eigene Betriebsmittel ohne Kunden; Lebenszyklus und Erinnerungen beim Kunden erledigt | 13.2 | mittel |
 | 17 | Lieferantenanfrage und Angebotsvergleich; Bestellung per E-Mail | 13 | mittel |
-| 18 | Reparatur und Kommissionierung in App und Warteschlange, Kamerascan im Web | 9, 13.3 | groß |
+| 18 | Kamerascan im Web; ~~Reparatur und Kommissionierung in App und Warteschlange~~ erledigt | 9, 13.3 | groß |
 | 19 | Konkrete Adapter für RMM, Monitoring und Microsoft 365, danach zustandsbasierte Wartung | 7, 13.3 | groß |
 | 20 | Lasttest, Tracing und Betriebskennzahlen | 20 | mittel |
 

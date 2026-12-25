@@ -106,7 +106,7 @@ shop = {
     "repair.outcome": "no_fault not_repairable declined", "repair.backup": "customer provider not_needed", "repair.access": "not_needed customer_present on_request vault", "repair.kind": "diagnosis repair quality", "repair.phase": "diagnosis quality",
     "repair.filePhase": "intake work handover", "check": "passed failed not_applicable open", "handover.way": "pickup delivery shipping disposed", "device.status": "planned stock active in_repair lost retired disposed",
     "device.carrier": "erased destroyed retained none", "device.spec": "os cpu ram storage hostname ip mac firmware phone imei url registrar nameserver issuer release", "count.set": "found missing open",
-    "stock.state": "available reserved blocked defective", "serial.status": "new in_stock delivered installed consumed lost scrapped returned_supplier voided", "hit": "repair ticket order asset serial product location", "scanned": "waiting found misplaced repeated new unknown ambiguous foreign rejected counted extra",
+    "pick": "open done waiting", "pick.refused": "pick post handover", "pick.shipping": "carrier own pickup", "stock.state": "available reserved blocked defective", "serial.status": "new in_stock delivered installed consumed lost scrapped returned_supplier voided", "hit": "repair ticket order asset serial product location", "scanned": "waiting found misplaced repeated new unknown ambiguous foreign rejected counted extra place complete notListed",
 }
 wanted |= {f"{family}.{value}" for family, values in shop.items() for value in values.split()}
 # Mitteilungen: Schlüssel kommen vom Server

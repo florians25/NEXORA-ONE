@@ -31,6 +31,7 @@ public struct Command: Codable, Sendable, Equatable {
         case createReport = "report.create", confirmReport = "report.confirm"
         case createRepair = "repair.create", updateRepair = "repair.update", repairStatus = "repair.status", addCheck = "repair.checks", recordCheck = "repair.check", addLabor = "repair.labor", planPart = "repair.part", handOverRepair = "repair.handover"
         case countScan = "count.scan", countSet = "count.set"
+        case pick = "delivery.pick", postDelivery = "delivery.post", handOverDelivery = "delivery.handover"
     }
     public var action: Action
     public var target: ObjectID?

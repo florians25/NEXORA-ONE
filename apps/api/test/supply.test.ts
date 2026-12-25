@@ -520,3 +520,58 @@ test("Rechte und Mandanten: fremde und externe Benutzer erreichen keine Bestands
   expect((await tech.get(`${O}/PurchaseOrders`)).status).toBe(403);
   expect((await tech.get(`${O}/StockSerials(${serial})`)).body).not.toHaveProperty("UnitCost");
 });
+
+describe("Kommissionierung mit Abweichungen", () => {
+  const op = (who: TestClient, action: string, target: string, version: number, data: object, id = randomUUID()) => who.call("POST", `${R}/mobile/operations`, { id, action, target, ifMatch: `W/"${version}"`, data });
+  const picking = async () => {
+    const plain = await product(), serial = await product("serial"), batch = await product("batch"), key = count;
+    await ok(opening(plain, "3")); await ok(opening(plain, "4", { toLocationId: van }));
+    await ok(opening(serial, "3", { serials: [`K${key}-1`, `K${key}-2`, `K${key}-3`] })); await ok(opening(batch, "5", { batch: { number: `CH-${key}` } }));
+    const s = await sale(bakery, [{ product: plain, quantity: "5" }, { product: serial, quantity: "2" }, { product: batch, quantity: "2" }]);
+    const d = await ok(act(nord, "deliveries", { salesDocumentId: s.doc, items: [{ salesItemId: s.items[0], quantity: "5", locationId: main }, { salesItemId: s.items[1], quantity: "2", locationId: main }, { salesItemId: s.items[2], quantity: "2", locationId: main, batch: `CH-${key}` }] }));
+    return { ...s, plain, serial, batch, id: d.id as string, sn: (n: number) => `K${key}-${n}`, view: () => ok(nord.get(`${R}/deliveries/${d.id}`), 200) };
+  };
+
+  test("Zwei Entnahmeorte, Fehlmenge mit Grund, Exemplare und Charge; der Rest bleibt am Auftrag offen", async () => {
+    const x = await picking(), d = await x.view(), [a, b, c] = d.items.map((i: Row) => i.id) as [string, string, string], pick = (items: object[]) => op(tech, "delivery.pick", x.id, d.version, { items });
+    expect(await code(pick([{ id: a, quantity: "5" }, { id: b, serials: [x.sn(1), x.sn(3)] }]))).toEqual([409, "STOCK_INSUFFICIENT"]); // im Lager liegen nur drei
+    expect((await pick([{ id: a, quantity: "4" }])).body.error).toMatchObject({ code: "VALIDATION", details: [{ code: "REASON_REQUIRED" }] });
+    expect((await pick([{ id: a, quantity: "3" }, { id: a, quantity: "3", locationId: van }])).body.error.details).toMatchObject([{ code: "QUANTITY_EXCEEDED" }]);
+    expect(await code(pick([{ id: a, quantity: "3" , reason: "x" }, { id: b, serials: [x.sn(1), x.sn(3)], locationId: van }]))).toEqual([409, "SERIAL_ELSEWHERE"]);
+    expect((await pick(d.items.map((i: Row) => ({ id: i.id, quantity: "0", reason: "nichts da" })))).body.error.code).toBe("VALIDATION");
+    expect(await code(pick([{ id: randomUUID() }]))).toEqual([422, "VALIDATION"]);
+    expect((await x.view()).status).toBe("draft");
+
+    const items = [{ id: a, quantity: "3" }, { id: a, quantity: "2", locationId: van }, { id: b, quantity: "2", serials: [x.sn(1), x.sn(3)] }, { id: c, quantity: "1", reason: "Verpackung beschädigt" }], id = randomUUID();
+    const first = await op(tech, "delivery.pick", x.id, d.version, { items }, id), again = await op(tech, "delivery.pick", x.id, d.version, { items }, id);
+    expect(first).toMatchObject({ status: 200, body: { id: x.id, replayed: false } });
+    expect(again.body).toEqual({ ...first.body, replayed: true });
+    const picked = await x.view();
+    expect(picked).toMatchObject({ status: "picked", internalNote: "Fehlmenge Position: 1 statt 2 Stück – Verpackung beschädigt" });
+    expect(picked.items.map((i: { quantity: string; locationId: string; serials: Row[] }) => [three(i.quantity), i.locationId, i.serials.map((s) => s.number)])).toEqual([["3.000", main, []], ["2.000", van, []], ["2.000", main, [x.sn(1), x.sn(3)]], ["1.000", main, []]]);
+    // Ein überholter Stand überschreibt nichts
+    expect(await code(op(tech, "delivery.pick", x.id, d.version, {}))).toEqual([412, "CONFLICT_VERSION"]);
+    expect(await code(op(books, "delivery.pick", x.id, picked.version, {}))).toEqual([403, "FORBIDDEN"]);
+    expect(await code(op(sued, "delivery.pick", x.id, picked.version, {}))).toEqual([404, "NOT_FOUND"]);
+
+    // Übergabe beim Kunden bucht und hält den Empfang fest, auch bei verlorener Antwort nur einmal
+    const handover = { name: "Mara Lindental", handedOverAt: new Date(Date.now() - 60_000).toISOString() }, done = randomUUID();
+    expect(await code(op(tech, "delivery.handover", x.id, picked.version, { ...handover, handedOverAt: new Date(Date.now() + 3_600_000).toISOString() }))).toEqual([422, "VALIDATION"]);
+    for (const replayed of [false, true]) expect((await op(tech, "delivery.handover", x.id, picked.version, handover, done)).body).toMatchObject({ replayed });
+    expect(await x.view()).toMatchObject({ status: "posted", receiver: "Mara Lindental", signed: false });
+    expect(await stock(x.plain)).toMatchObject({ available: "2.000" });
+    expect((await ok(nord.get(`${R}/fulfilment/${x.doc}`), 200)).items.map((i: { open: string }) => three(i.open))).toEqual(["0.000", "0.000", "1.000"]);
+  });
+
+  test("Zurückgelegtes eines anderen Auftrags bleibt liegen; Buchen mit Versandangaben", async () => {
+    const x = await picking(), other = await sale(office, [{ product: x.serial, quantity: "3" }]);
+    await ok(act(nord, `fulfilment/${other.doc}/reserve`, { operationId: randomUUID() }), 200);
+    const d = await x.view(), items = d.items as Row[];
+    expect(await code(op(tech, "delivery.pick", x.id, d.version, { items: [{ id: items[0]!.id, quantity: "3", reason: "Rest fehlt" }, { id: items[1]!.id, serials: [x.sn(1), x.sn(2)] }] }))).toEqual([409, "SERIAL_ELSEWHERE"]);
+    const made = await op(tech, "delivery.pick", x.id, d.version, { items: [{ id: items[0]!.id, quantity: "3", reason: "Rest fehlt" }, { id: items[1]!.id, quantity: "0", reason: "vergeben" }] });
+    expect(made.status).toBe(200);
+    expect((await x.view()).items).toHaveLength(2);
+    expect((await op(tech, "delivery.post", x.id, Number(/\d+/.exec(made.body.etag)![0]), { shipping: "carrier", carrier: "Paketdienst", trackingNumber: " 4711 ", packages: 2 })).status).toBe(200);
+    expect(await x.view()).toMatchObject({ status: "posted", shipping: "carrier", carrier: "Paketdienst", trackingNumber: "4711", packages: 2 });
+  });
+});

@@ -288,11 +288,11 @@ extension Workspace {
         guard let stock else { return nil }
         switch code {
         case .product(let id): return stock.product(id).map { MaterialHit(product: $0, serial: nil) }
-        case .serial(let id): return stock.serials.first { $0.id == id }.flatMap { s in stock.product(s.productId).map { MaterialHit(product: $0, serial: s.number) } }
+        case .serial(let id): return stock.serials.first { $0.id == id }.flatMap { s in stock.product(s.productId).map { MaterialHit(product: $0, serial: s.number, locationId: s.locationId) } }
         case .number(let text):
             let key = StockCatalog.key(text), serials = stock.serials.filter { StockCatalog.key($0.number) == key }
             // Dieselbe Nummer bei zwei Artikeln entscheidet nur eine Person
-            if serials.count == 1, let product = stock.product(serials[0].productId) { return MaterialHit(product: product, serial: serials[0].number) }
+            if serials.count == 1, let product = stock.product(serials[0].productId) { return MaterialHit(product: product, serial: serials[0].number, locationId: serials[0].locationId) }
             let products = serials.isEmpty ? stock.products.filter { p in [p.number, p.gtin ?? "", p.manufacturerNumber].contains { !$0.isEmpty && StockCatalog.key($0) == key } } : []
             return products.count == 1 ? MaterialHit(product: products[0], serial: nil) : nil
         default: return nil

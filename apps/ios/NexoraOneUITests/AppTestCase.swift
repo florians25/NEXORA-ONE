@@ -134,3 +134,47 @@ import XCTest
         if let folder = environment["NEXORA_SHOTS"] { XCTAssertNoThrow(try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))) }
     }
 }
+
+/// Eine zweite Person an der Weboberfläche: dieselben Anfragen mit Anmeldung, CSRF-Token und If-Match
+@MainActor final class Office {
+    private struct Refused: Error { let status: Int; let body: String }
+    private let server: String, session = URLSession(configuration: .ephemeral)
+    private var token = ""
+
+    init(_ server: String) async throws {
+        self.server = server
+        _ = try await call("POST", "/api/v1/auth/login", ["email": "inhaber@nordlicht.example", "password": "Demo-Zugang-2026!"])
+        token = "fetch"
+        token = try await call("GET", "/api/v1/me").response.value(forHTTPHeaderField: "x-csrf-token") ?? ""
+    }
+    func repair(_ code: String) async throws -> String {
+        let hits = try await call("GET", "/api/v1/repairs/find?code=\(code)").json["value"] as? [[String: Any]]
+        return try XCTUnwrap(hits?.first?["id"] as? String)
+    }
+    /// Lieferung aus der zurückgelegten Ware eines Auftrags
+    func delivery(ofOrder title: String) async throws -> String {
+        let query = "$filter=Title eq '\(title)'".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
+        let order = try await (call("GET", "/odata/v4/Fulfilments?\(query)").json["value"] as? [[String: Any]])?.first?["ID"] as? String
+        return try XCTUnwrap(try await call("POST", "/api/v1/deliveries", ["salesDocumentId": try XCTUnwrap(order)]).json["id"] as? String)
+    }
+    func deliveryStatus(_ id: String) async throws -> String? { try await call("GET", "/api/v1/deliveries/\(id)").json["status"] as? String }
+    func read(_ id: String) async throws -> [String: Any] { try await call("GET", "/api/v1/repairs/\(id)").json }
+    func change(_ id: String, _ fields: [String: String]) async throws {
+        let seen = try await call("GET", "/api/v1/repairs/\(id)").response
+        let etag = try XCTUnwrap(seen.value(forHTTPHeaderField: "etag"))
+        _ = try await call("PATCH", "/api/v1/repairs/\(id)", fields, ["if-match": etag])
+    }
+    private func call(_ method: String, _ path: String, _ body: [String: String]? = nil, _ headers: [String: String] = [:]) async throws -> (json: [String: Any], response: HTTPURLResponse) {
+        var request = URLRequest(url: URL(string: server + path)!)
+        request.httpMethod = method
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        if !token.isEmpty { request.setValue(token, forHTTPHeaderField: "x-csrf-token") }
+        if let body {
+            request.setValue("application/json", forHTTPHeaderField: "content-type")
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+        }
+        let (data, answer) = try await session.data(for: request), response = answer as! HTTPURLResponse
+        guard response.statusCode < 300 else { throw Refused(status: response.statusCode, body: String(decoding: data, as: UTF8.self)) }
+        return (try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:], response)
+    }
+}

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { add, compare, isPrice, isQuantity, netUnitPrice, round, subtract, type StockState } from "@nexora/domain";
+import { add, compare, isPrice, isQuantity, localDay, netUnitPrice, round, subtract, type StockState } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
 import { elevated } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -240,6 +240,113 @@ const headProperties = { siteId: nullableUuid, contactId: nullableUuid, note: no
 interface Head { siteId?: string | null; contactId?: string | null; note?: string; internalNote?: string; shipping?: string; carrier?: string; trackingNumber?: string; packages?: number | null }
 const headValues = (b: Head) => [b.siteId ?? null, b.contactId ?? null, b.note ?? "", b.internalNote ?? "", b.shipping ?? "own", b.carrier?.trim() ?? "", b.trackingNumber?.trim() ?? "", b.packages ?? null];
 
+// ── Kommissionierung und Übergabe; dieselben Funktionen hinter REST-Route und App-Vorgang ──
+export interface PickEntry { id: string; quantity?: string; locationId?: string; batch?: string | null; serials?: string[]; reason?: string }
+const pickEntry = { type: "object", additionalProperties: false, required: ["id"], properties: { id: uuid, quantity: quantitySchema, locationId: uuid, batch: { type: ["string", "null"], maxLength: 100 }, serials: serialsSchema, reason: { type: "string", maxLength: 500 } } } as const;
+export const PICK_BODY = { type: "object", additionalProperties: false, properties: { items: { type: "array", maxItems: 300, items: pickEntry } } } as const;
+/**
+ * Bestätigt, was tatsächlich zusammengestellt wurde. Nicht genannte Positionen gelten wie geplant; mehrere Einträge je Position stehen für mehrere Entnahmeorte.
+ * Weniger als geplant verlangt einen Grund: Die Fehlmenge bleibt am Auftrag offen und steht in der internen Notiz. Geprüft wird sofort, ob die Ware dort liegt.
+ */
+export async function pickDelivery(c: Client, p: Principal, deliveryId: string, ifMatch: string | undefined, given: PickEntry[]): Promise<{ version: number; status: string }> {
+  const d = await lockDelivery(c, deliveryId, ifMatch);
+  if (!["draft", "picked"].includes(d.status) || !d.sales_document_id) throw new AppError(409, "DOCUMENT_FINAL");
+  const order = await lockSales(c, d.sales_document_id);
+  const items = (await c.query(
+    `SELECT i.id, i.sales_item_id, i.product_id, i.name, i.unit, i.quantity::text, i.location_id, i.batch_id, ARRAY(SELECT serial_id FROM delivery_item_serial s WHERE s.item_id = i.id) AS serials FROM delivery_item i WHERE i.delivery_id = $1 ORDER BY i.position`, [d.id])).rows;
+  const unknown = given.findIndex((g) => !items.some((i) => i.id === g.id));
+  if (unknown >= 0) throw invalid(`items/${unknown}/id`, "REFERENCE_INVALID");
+  const lines: Line[] = [], short: string[] = [];
+  for (const i of items) {
+    const product = await loadProduct(c, i.product_id), entries = given.map((g, index) => ({ ...g, index })).filter((g) => g.id === i.id);
+    const line = { salesItemId: i.sales_item_id as string, product };
+    if (!entries.length) {
+      if (product.tracking === "serial" && compare(i.quantity, String(i.serials.length)) !== 0) throw invalid("serials", "SERIAL_COUNT");
+      lines.push({ ...line, quantity: i.quantity, locationId: i.location_id, batchId: i.batch_id, serialIds: i.serials });
+      continue;
+    }
+    const sum = entries.reduce((total, e) => add(total, e.quantity ?? i.quantity), "0"), first = entries[0]!.index;
+    if (compare(sum, i.quantity) > 0) throw invalid(`items/${first}/quantity`, "QUANTITY_EXCEEDED");
+    if (compare(sum, i.quantity) < 0) {
+      const reason = entries.map((e) => e.reason?.trim()).find(Boolean);
+      if (!reason) throw invalid(`items/${first}/reason`, "REASON_REQUIRED");
+      short.push(`Fehlmenge ${i.name}: ${germanNumber(sum)} statt ${germanNumber(i.quantity)} ${i.unit} – ${reason}`);
+    }
+    for (const e of entries) {
+      const quantity = e.quantity ?? (i.quantity as string);
+      if (compare(quantity, "0") === 0) continue;
+      const batch = product.tracking !== "batch" ? null : e.batch ? await batchId(c, p, product.id, { number: e.batch }) : i.batch_id;
+      const serialIds = product.tracking !== "serial" ? [] : e.serials ? await findSerials(c, product.id, e.serials, quantity) : i.serials;
+      if (product.tracking === "serial" && compare(quantity, String(serialIds.length)) !== 0) throw invalid(`items/${e.index}/serials`, "SERIAL_COUNT");
+      lines.push({ ...line, quantity, locationId: e.locationId ?? i.location_id, batchId: batch, serialIds });
+    }
+  }
+  if (!lines.length) throw invalid("items", "REQUIRED");
+  const used = lines.flatMap((x) => x.serialIds);
+  if (new Set(used).size !== used.length) throw invalid("serials", "SERIAL_DUPLICATE");
+  for (const x of lines) {
+    if (x.serialIds.length) {
+      // Am genannten Ort, eigen, frei oder für genau diesen Auftrag zurückgelegt
+      const { n } = (await c.query(
+        `SELECT count(*)::int AS n FROM stock_serial s WHERE s.id = ANY($1::uuid[]) AND s.location_id = $2 AND s.owner_id IS NULL AND (s.state = 'available' OR s.state = 'reserved' AND EXISTS (
+           SELECT 1 FROM stock_reservation r JOIN sales_item i ON i.id = r.sales_item_id WHERE r.serial_id = s.id AND r.open_quantity > 0 AND i.document_id = $3))`, [x.serialIds, x.locationId, order.id])).rows[0];
+      if (n !== x.serialIds.length) throw new AppError(409, "SERIAL_ELSEWHERE");
+      continue;
+    }
+    const wanted = lines.filter((o) => o.product.id === x.product.id && o.locationId === x.locationId && o.batchId === x.batchId).reduce((total, o) => add(total, o.quantity), "0");
+    const { there } = (await c.query(
+      `SELECT (coalesce((SELECT sum(quantity) FROM stock_balance WHERE product_id = $1 AND location_id = $2 AND batch_id IS NOT DISTINCT FROM $3 AND state = 'available' AND owner_id IS NULL), 0)
+         + coalesce((SELECT sum(r.open_quantity) FROM stock_reservation r JOIN sales_item i ON i.id = r.sales_item_id WHERE r.product_id = $1 AND r.location_id = $2 AND r.batch_id IS NOT DISTINCT FROM $3 AND i.document_id = $4), 0))::text AS there`,
+      [x.product.id, x.locationId, x.batchId, order.id])).rows[0];
+    if (compare(wanted, there) > 0) throw new AppError(409, "STOCK_INSUFFICIENT", { hint: x.product.name });
+  }
+  if (given.length) {
+    await c.query("DELETE FROM delivery_item_serial WHERE item_id IN (SELECT id FROM delivery_item WHERE delivery_id = $1)", [d.id]);
+    await c.query("DELETE FROM delivery_item WHERE delivery_id = $1", [d.id]);
+    await writeLines(c, p, d, lines);
+  }
+  return (await c.query("UPDATE delivery SET status = 'picked', internal_note = concat_ws(E'\\n', nullif(internal_note, ''), $2::text) WHERE id = $1 RETURNING version, status", [d.id, short.length ? short.join("\n") : null])).rows[0];
+}
+
+export const DELIVERY_HANDOVER_BODY = { type: "object", additionalProperties: false, required: ["name", "handedOverAt"], properties: { name: { type: "string", minLength: 1, maxLength: 200 }, handedOverAt: instant, note: noteSchema, signature: { type: "string", maxLength: 400000 } } } as const;
+export const DELIVERY_POST_BODY = { type: "object", additionalProperties: false, properties: { deliveredOn: { type: "string", format: "date" }, shipping: headProperties.shipping, carrier: headProperties.carrier, trackingNumber: headProperties.trackingNumber, packages: headProperties.packages } } as const;
+export interface PostInput { deliveredOn?: string; shipping?: string; carrier?: string; trackingNumber?: string; packages?: number | null }
+/** Bucht eine kommissionierte Lieferung, wahlweise mit den Versandangaben vom Packtisch. */
+export async function postDelivery(c: Client, p: Principal, deliveryId: string, ifMatch: string | undefined, b: PostInput): Promise<{ version: number; status: string }> {
+  const d = await lockDelivery(c, deliveryId, ifMatch), now = await today(c), on = b.deliveredOn ?? now;
+  if (!["draft", "picked"].includes(d.status)) throw new AppError(409, "DOCUMENT_FINAL");
+  if (on > now) throw invalid("deliveredOn");
+  if (b.shipping !== undefined)
+    await c.query("UPDATE delivery SET shipping = $2, carrier = $3, tracking_number = $4, packages = $5 WHERE id = $1", [d.id, b.shipping, b.carrier?.trim() ?? "", b.trackingNumber?.trim() ?? "", b.packages ?? null]);
+  await post(c, p, d.id, on);
+  return (await c.query("SELECT version, status FROM delivery WHERE id = $1", [d.id])).rows[0];
+}
+
+export interface DeliveryHandover { name: string; handedOverAt: string; note?: string; signature?: string }
+/** Einfacher Übergabenachweis; der Lieferschein erhält eine neue Fassung. */
+export async function handOverDelivery(c: Client, p: Principal, deliveryId: string, b: DeliveryHandover): Promise<void> {
+  const image = b.signature ? Buffer.from(b.signature.replace(/^data:image\/png;base64,/, ""), "base64") : null;
+  if (image && !image.subarray(0, 8).equals(PNG)) throw invalid("signature");
+  if (new Date(b.handedOverAt).getTime() > Date.now() + 5 * 60_000) throw invalid("handedOverAt");
+  if (!b.name.trim()) throw invalid("name", "REQUIRED");
+  const d = (await c.query("SELECT partner_id, kind, status FROM delivery WHERE id = $1 FOR UPDATE", [deliveryId])).rows[0];
+  if (!d) throw new AppError(404, "NOT_FOUND");
+  if (d.status !== "posted" || d.kind !== "delivery") throw new AppError(409, "STATE_INVALID");
+  await c.query("INSERT INTO delivery_handover (tenant_id, partner_id, delivery_id, name, handed_over_at, note, signature) VALUES ($1,$2,$3,$4,$5,$6,$7)", [p.tenantId, d.partner_id, deliveryId, b.name.trim(), b.handedOverAt, b.note?.trim() ?? "", image]);
+  try { await storePaper(c, p, "delivery", deliveryId, 2, await paper(c, p, deliveryId, false)); }
+  catch (e) { if (image && !(e as { code?: string }).code) throw invalid("signature"); throw e; } // beschädigtes Bild
+}
+/** Übergabe beim Kunden: bucht die Lieferung, falls sie noch nicht gebucht ist, und hält den Empfang fest. */
+export async function deliverAndHandOver(c: Client, p: Principal, deliveryId: string, ifMatch: string | undefined, b: DeliveryHandover): Promise<number> {
+  const d = await lockDelivery(c, deliveryId, ifMatch);
+  if (new Date(b.handedOverAt).getTime() > Date.now() + 5 * 60_000) throw invalid("handedOverAt");
+  // Geliefert ist die Ware am Tag der Übergabe, auch wenn das Gerät erst später Verbindung hatte
+  const now = await today(c), day = localDay(new Date(b.handedOverAt).getTime(), "Europe/Berlin");
+  if (d.status !== "posted") await postDelivery(c, p, d.id, ifMatch, { deliveredOn: day > now ? now : day });
+  await handOverDelivery(c, p, d.id, b);
+  return (await c.query("SELECT version FROM delivery WHERE id = $1", [d.id])).rows[0].version;
+}
+
 export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Database }) {
   const read = { permission: "stock.read" }, write = { permission: "stock.write" };
   const meta = (summary: string, more: object = {}) => ({ tags: ["deliveries"], summary, ...more });
@@ -369,37 +476,16 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
     };
   }));
   app.post("/api/v1/deliveries/:id/pick", {
-    config: write, schema: meta("Kommissionierung bestätigen, wahlweise mit gescannten Serien je Position; verlangt If-Match", { params: idParams, body: {
-      type: "object", additionalProperties: false, properties: { items: { type: "array", maxItems: 300, items: { type: "object", additionalProperties: false, required: ["id", "serials"], properties: { id: uuid, serials: serialsSchema } } } } } }),
+    config: write, schema: meta("Kommissionierung bestätigen, wahlweise mit tatsächlicher Menge, Entnahmeort und Serien je Position; eine Fehlmenge verlangt einen Grund und bleibt am Auftrag offen. Verlangt If-Match", { params: idParams, body: PICK_BODY }),
   }, async (req) => {
-    const p = requirePrincipal(req), given = new Map(((req.body as { items?: { id: string; serials: string[] }[] }).items ?? []).map((i) => [i.id, i.serials]));
-    return db.asPrincipal(p, async (c) => {
-      const d = await lockDelivery(c, idOf(req), req.headers["if-match"]);
-      if (!["draft", "picked"].includes(d.status)) throw new AppError(409, "DOCUMENT_FINAL");
-      const items = (await c.query("SELECT i.id, i.product_id, i.quantity::text, i.location_id, p.tracking, (SELECT count(*)::int FROM delivery_item_serial s WHERE s.item_id = i.id) AS serials FROM delivery_item i JOIN product p ON p.id = i.product_id WHERE i.delivery_id = $1 ORDER BY i.position", [d.id])).rows;
-      for (const i of items.filter((x) => x.tracking === "serial")) {
-        const numbers = given.get(i.id);
-        if (numbers) {
-          const ids = await findSerials(c, i.product_id, numbers, i.quantity);
-          if ((await c.query("SELECT count(*)::int AS n FROM stock_serial WHERE id = ANY($1::uuid[]) AND location_id = $2 AND state IN ('available', 'reserved')", [ids, i.location_id])).rows[0].n !== ids.length) throw new AppError(409, "SERIAL_ELSEWHERE");
-          await c.query("DELETE FROM delivery_item_serial WHERE item_id = $1", [i.id]);
-          for (const serialId of ids) await c.query("INSERT INTO delivery_item_serial (tenant_id, partner_id, item_id, serial_id) VALUES ($1,$2,$3,$4)", [p.tenantId, d.partner_id, i.id, serialId]);
-        } else if (compare(i.quantity, String(i.serials)) !== 0) throw invalid("serials", "SERIAL_COUNT");
-      }
-      return (await c.query("UPDATE delivery SET status = 'picked' WHERE id = $1 RETURNING version, status", [d.id])).rows[0];
-    });
+    const p = requirePrincipal(req);
+    return db.asPrincipal(p, (c) => pickDelivery(c, p, idOf(req), req.headers["if-match"], (req.body as { items?: PickEntry[] }).items ?? []));
   });
   app.post("/api/v1/deliveries/:id/post", {
     config: write, schema: meta("Lieferung buchen: Bestand, Fakturavorrat und Lieferschein; verlangt If-Match", { params: idParams, body: { type: "object", additionalProperties: false, properties: { deliveredOn: { type: "string", format: "date" } } } }),
   }, async (req) => {
     const p = requirePrincipal(req);
-    return db.asPrincipal(p, async (c) => {
-      const d = await lockDelivery(c, idOf(req), req.headers["if-match"]), on = (req.body as { deliveredOn?: string } | null)?.deliveredOn ?? (await today(c));
-      if (!["draft", "picked"].includes(d.status)) throw new AppError(409, "DOCUMENT_FINAL");
-      if (on > (await today(c))) throw invalid("deliveredOn");
-      await post(c, p, d.id, on);
-      return (await c.query("SELECT version, status FROM delivery WHERE id = $1", [d.id])).rows[0];
-    });
+    return db.asPrincipal(p, (c) => postDelivery(c, p, idOf(req), req.headers["if-match"], (req.body as PostInput | null) ?? {}));
   });
   app.post("/api/v1/deliveries/:id/cancel", { config: write, schema: meta("Entwurf verwerfen; Reservierungen bleiben. Verlangt If-Match", { params: idParams }) }, async (req, reply) => {
     await db.asPrincipal(requirePrincipal(req), async (c) => {
@@ -420,21 +506,10 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
     });
   });
   app.post("/api/v1/deliveries/:id/handover", {
-    bodyLimit: 512 * 1024, config: write, schema: meta("Übergabe mit Name und wahlweise Unterschrift (PNG, Base64) festhalten; der Lieferschein erhält eine neue Fassung", { params: idParams, body: {
-      type: "object", additionalProperties: false, required: ["name", "handedOverAt"], properties: { name: { type: "string", minLength: 1, maxLength: 200 }, handedOverAt: instant, note: noteSchema, signature: { type: "string", maxLength: 400000 } } } }),
+    bodyLimit: 512 * 1024, config: write, schema: meta("Übergabe mit Name und wahlweise Unterschrift (PNG, Base64) festhalten; der Lieferschein erhält eine neue Fassung", { params: idParams, body: DELIVERY_HANDOVER_BODY }),
   }, async (req, reply) => {
-    const p = requirePrincipal(req), b = req.body as { name: string; handedOverAt: string; note?: string; signature?: string };
-    const image = b.signature ? Buffer.from(b.signature.replace(/^data:image\/png;base64,/, ""), "base64") : null;
-    if (image && !image.subarray(0, 8).equals(PNG)) throw invalid("signature");
-    if (new Date(b.handedOverAt).getTime() > Date.now() + 5 * 60_000) throw invalid("handedOverAt");
-    await db.asPrincipal(p, async (c) => {
-      const d = (await c.query("SELECT partner_id, kind, status FROM delivery WHERE id = $1 FOR UPDATE", [idOf(req)])).rows[0];
-      if (!d) throw new AppError(404, "NOT_FOUND");
-      if (d.status !== "posted" || d.kind !== "delivery") throw new AppError(409, "STATE_INVALID");
-      await c.query("INSERT INTO delivery_handover (tenant_id, partner_id, delivery_id, name, handed_over_at, note, signature) VALUES ($1,$2,$3,$4,$5,$6,$7)", [p.tenantId, d.partner_id, idOf(req), b.name.trim(), b.handedOverAt, b.note?.trim() ?? "", image]);
-      try { await storePaper(c, p, "delivery", idOf(req), 2, await paper(c, p, idOf(req), false)); }
-      catch (e) { if (image && !(e as { code?: string }).code) throw invalid("signature"); throw e; } // beschädigtes Bild
-    });
+    const p = requirePrincipal(req);
+    await db.asPrincipal(p, (c) => handOverDelivery(c, p, idOf(req), req.body as DeliveryHandover));
     return reply.code(204).send();
   });
   app.post("/api/v1/deliveries/:id/returns", {

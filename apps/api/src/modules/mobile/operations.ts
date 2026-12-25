@@ -13,6 +13,7 @@ import { confirmationBody, confirmReport, createReport, type Confirmation } from
 import { instant, uuid } from "../rest.ts";
 import { changeTicketStatus } from "../service-desk.ts";
 import { quantitySchema } from "../supply/core.ts";
+import { deliverAndHandOver, DELIVERY_HANDOVER_BODY, DELIVERY_POST_BODY, pickDelivery, PICK_BODY, postDelivery, type DeliveryHandover, type PickEntry, type PostInput } from "../supply/deliveries.ts";
 import { countScan, countSet, COUNT_SCAN_BODY, COUNT_SET_BODY, type CountScan, type CountSet } from "../supply/stock.ts";
 
 /** Kennungen und Änderungsstand; nie Inhalte, denn das Ergebnis bleibt für Wiederholungen gespeichert. */
@@ -121,6 +122,9 @@ const ACTIONS: Record<string, Action> = {
   // Zählen ist bewusst ohne ifMatch: Scans mehrerer Personen addieren sich, von Hand gesetzte Mengen vergleichen den gesehenen Wert
   "count.scan": { permission: "stock.write", target: true, schema: COUNT_SCAN_BODY, run: async ({ c, p }, { target, data }) => ({ id: await countScan(c, p, target!, data as unknown as CountScan) }) },
   "count.set": { permission: "stock.write", target: true, schema: COUNT_SET_BODY, run: async ({ c, p }, { target, data }) => ({ id: await countSet(c, p, target!, data as unknown as CountSet) }) },
+  "delivery.pick": { permission: "stock.write", target: true, schema: PICK_BODY, run: async ({ c, p }, { target, ifMatch, data }) => ({ id: target!, etag: etag((await pickDelivery(c, p, target!, ifMatch, (data as { items?: PickEntry[] }).items ?? [])).version) }) },
+  "delivery.post": { permission: "stock.write", target: true, schema: DELIVERY_POST_BODY, run: async ({ c, p }, { target, ifMatch, data }) => ({ id: target!, etag: etag((await postDelivery(c, p, target!, ifMatch, data as PostInput)).version) }) },
+  "delivery.handover": { permission: "stock.write", target: true, schema: DELIVERY_HANDOVER_BODY, run: async ({ c, p }, { target, ifMatch, data }) => ({ id: target!, etag: etag(await deliverAndHandOver(c, p, target!, ifMatch, data as unknown as DeliveryHandover)) }) },
 };
 export const MOBILE_ACTIONS = Object.keys(ACTIONS);
 

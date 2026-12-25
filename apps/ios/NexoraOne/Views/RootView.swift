@@ -2,10 +2,10 @@ import NexoraCore
 import SwiftUI
 
 enum Route: Hashable {
-    case order(ObjectID), ticket(ObjectID), repair(ObjectID), device(ObjectID), serial(ObjectID), product(ObjectID), count(ObjectID), stockCount(ObjectID)
+    case order(ObjectID), ticket(ObjectID), repair(ObjectID), device(ObjectID), serial(ObjectID), product(ObjectID), count(ObjectID), stockCount(ObjectID), picking(ObjectID)
     /// Mit Lagerort: Vorschlag für eine neue Zählung
     case stockCounts(ObjectID?)
-    case repairs, batch, counts, stock
+    case repairs, batch, counts, stock, pickings
 }
 
 struct RootView: View {
@@ -58,6 +58,8 @@ struct RouteView: View {
         case .batch: BatchView()
         case .counts: CountsView()
         case .stock: StockView()
+        case .picking(let id): PickingView(id: id)
+        case .pickings: PickingsView()
         }
     }
 }
