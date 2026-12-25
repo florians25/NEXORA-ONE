@@ -23,5 +23,12 @@ import XCTest
         terminal.tap()
         XCTAssertTrue(text("Terminal startet nur", in: app).waitForExistence(timeout: 20))
         shoot("65-reparatur")
+        XCUIDevice.shared.press(.home)
+        pause(2)
+        shoot("66-startbildschirm")
+        // Neue Apps liegen auf der letzten Seite
+        XCUIApplication(bundleIdentifier: "com.apple.springboard").swipeLeft()
+        pause(2)
+        shoot("67-symbol")
     }
 }

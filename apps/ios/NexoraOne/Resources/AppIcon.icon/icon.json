@@ -1,0 +1,44 @@
+{
+  "fill": {
+    "solid": "srgb:0.04314,0.07059,0.12549,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "punkt.svg",
+          "name": "punkt"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.5
+      }
+    },
+    {
+      "layers": [
+        {
+          "image-name": "zug.svg",
+          "name": "zug"
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "translucency": {
+        "enabled": true,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
+      "iOS"
+    ]
+  }
+}

@@ -230,7 +230,7 @@ private struct StockCountContent: View {
                 }
                 if counting.isOffline { Section { Label(L("count.offline"), systemImage: "wifi.slash").foregroundStyle(Theme.wait) } }
                 if counting.waiting > 0 { Section { Label(L("order.pending", counting.waiting), systemImage: "arrow.triangle.2.circlepath").foregroundStyle(Theme.wait) } }
-                if writes { Section { Button { sheet = .scan } label: { Label(L("stock.scan"), systemImage: "qrcode.viewfinder").labelStyle(.compact).frame(maxWidth: .infinity) }.prominent().controlSize(.large) } footer: { Text(L("stock.scanHint")) } }
+                if writes { Section { Text(L("stock.scanHint")).font(.footnote).foregroundStyle(.secondary) } }
                 Section(L("stock.items")) {
                     ForEach(count.items.filter { search.isEmpty || [$0.productName, $0.productNumber, $0.serial ?? "", $0.batch ?? ""].contains { $0.localizedStandardContains(search) } }) { item in if writes { Button { sheet = .item(item) } label: { StockCountRowView(item: item) } } else { StockCountRowView(item: item) } }
                 }
@@ -242,12 +242,13 @@ private struct StockCountContent: View {
                 }
             } else { ProgressView().accessibilityLabel(L("state.loading")) }
         }
+        .floatingAction(L("stock.scan"), systemImage: "qrcode.viewfinder", isShown: writes) { sheet = .scan }
         .searchable(text: $search, prompt: Text(L("material.search")))
         .navigationTitle(count?.number ?? L("stock.counts"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await reload() }
         .refreshable { await reload() }
-        .toolbarBackground(.visible, for: .tabBar)
+        .solidTabBar()
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .scan: StockScanView(counting: counting)
@@ -303,7 +304,7 @@ private struct StockScanView: View {
             }
             .navigationTitle(counting.count.map { L("count.progress", $0.counted, $0.items.count) } ?? L("stock.scan"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("action.done")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("action.done")) { dismiss() }.confirmTint() } }
             .noticeBanner()
             .scanFeedback(counting.lines)
         }

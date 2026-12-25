@@ -10,7 +10,7 @@ struct DocumentView: View {
 
     var body: some View {
         RemoteView(load: load) { pdf, _ in
-            PDFPage(data: pdf).accessibilityLabel(title)
+            PDFPage(data: pdf).underBars().accessibilityLabel(title)
                 .toolbar { ToolbarItem(placement: .primaryAction) { ShareLink(item: PDFFile(name: title, data: pdf), preview: SharePreview(title)) } }
         }
         .navigationTitle(title)

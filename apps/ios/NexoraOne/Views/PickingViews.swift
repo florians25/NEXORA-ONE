@@ -106,7 +106,7 @@ private struct PickingContent: View {
                 if picking.wasChanged { Section { Label(L("pick.changed"), systemImage: "exclamationmark.triangle").foregroundStyle(Theme.wait); Button(L("pick.understood")) { picking.dismissChange() } } }
                 if picking.isOffline { Section { Label(L("pick.offlineHint"), systemImage: "wifi.slash").foregroundStyle(Theme.wait) } }
                 if picking.waiting > 0 { Section { Label(L("order.pending", picking.waiting), systemImage: "arrow.triangle.2.circlepath").foregroundStyle(Theme.wait) } }
-                if writes, picking.isPicking { Section { Button { sheet = .scan } label: { Label(L("pick.scan"), systemImage: "qrcode.viewfinder").labelStyle(.compact).frame(maxWidth: .infinity) }.prominent().controlSize(.large) } footer: { Text(L("pick.scanHint")) } }
+                if writes, picking.isPicking { Section { Text(L("pick.scanHint")).font(.footnote).foregroundStyle(.secondary) } }
                 Section(L("pick.positions")) {
                     ForEach(picking.route) { item in if writes, picking.isPicking { Button { sheet = .item(item) } label: { PickingRow(picking: picking, item: item) } } else { PickingRow(picking: picking, item: item) } }
                 }
@@ -115,11 +115,12 @@ private struct PickingContent: View {
                 Section { NavigationLink { DocumentView(title: L("pick.paper")) { try await model.api.deliveryNote(d.id) } } label: { Label(L("pick.paper"), systemImage: "doc.text") } }
             } else { ProgressView().accessibilityLabel(L("state.loading")) }
         }
+        .floatingAction(L("pick.scan"), systemImage: "qrcode.viewfinder", isShown: picking.delivery != nil && writes && picking.isPicking) { sheet = .scan }
         .navigationTitle(picking.delivery?.number ?? L("pick.title"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await reload() }
         .refreshable { await reload() }
-        .toolbarBackground(.visible, for: .tabBar)
+        .solidTabBar()
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case .scan: PickingScanView(picking: picking)
@@ -233,7 +234,7 @@ private struct PickingScanView: View {
             }
             .navigationTitle(L("pick.progress", picking.complete, picking.delivery?.items.count ?? 0))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("action.done")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("action.done")) { dismiss() }.confirmTint() } }
             .noticeBanner()
             .scanFeedback(picking.lines)
         }

@@ -40,7 +40,45 @@ struct TimerCard: View {
     private func act(_ action: TimerCommand.Action) { Task { await model.perform { w, now in try w.timer(action, at: now) } } }
 }
 
-private struct StopTimerView: View {
+/// Schwebende Kurzfassung des Timers auf allen anderen Reitern (ab iOS 26.1)
+@available(iOS 26.0, *)
+struct TimerBar: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
+    let timer: RunningTimer
+    let onOpen: @MainActor () -> Void
+    let onStop: @MainActor () -> Void
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Button(action: onOpen) {
+                HStack(spacing: 10) {
+                    Image(systemName: timer.paused ? "pause.circle" : timer.kind == .travel ? "car" : "wrench.adjustable").foregroundStyle(timer.paused ? Theme.wait : Theme.accent).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                            Text(TimeText.clock(timer.worked(at: context.date), showsSeconds: true)).font(.subheadline.monospacedDigit().weight(.semibold))
+                        }
+                        if placement != .inline, let title { Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityHint(L("tab.today"))
+            Button { Task { await model.perform { w, now in try w.timer(timer.paused ? .resume : .pause, at: now) } } } label: { Image(systemName: timer.paused ? "play.fill" : "pause.fill").frame(width: 44, height: 44) }
+                .accessibilityLabel(L(timer.paused ? "timer.resume" : "timer.doPause"))
+            if placement != .inline {
+                Button(action: onStop) { Image(systemName: "stop.fill").frame(width: 44, height: 44) }.accessibilityLabel(L("timer.stop"))
+            }
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, 16).padding(.trailing, 6)
+    }
+    private var title: String? { model.workspace?.order(timer.orderId)?.title ?? model.workspace?.ticket(timer.taskId)?.title }
+}
+
+struct StopTimerView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     /// Zeitpunkt des Antippens; das Ausfüllen verlängert die Arbeitszeit nicht

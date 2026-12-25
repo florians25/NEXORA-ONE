@@ -12,15 +12,13 @@ struct ReportView: View {
 
     var body: some View {
         let order = model.workspace?.order(orderID), report = order?.reports.first
-        VStack(spacing: 0) {
-            Group {
-                if let pdf { PDFPage(data: pdf).accessibilityLabel(L(report == nil ? "report.preview" : "report.title")) }
-                else if let failure { ContentUnavailableView(L("report.unavailable"), systemImage: "doc.text", description: Text(failure)) }
-                else { ProgressView().accessibilityLabel(L("state.loading")) }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if let order { bar(order, report) }
+        Group {
+            if let pdf { PDFPage(data: pdf).underBars().accessibilityLabel(L(report == nil ? "report.preview" : "report.title")) }
+            else if let failure { ContentUnavailableView(L("report.unavailable"), systemImage: "doc.text", description: Text(failure)) }
+            else { ProgressView().accessibilityLabel(L("state.loading")) }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .bottomBar { if let order { bar(order, report) } }
         .navigationTitle(report?.number ?? L("report.preview"))
         .navigationBarTitleDisplayMode(.inline)
         .task(id: report?.id) { await load(order, report) }
@@ -46,7 +44,7 @@ struct ReportView: View {
         }
         .padding()
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.regularMaterial)
+        .glassPanel()
     }
 
     private func load(_ order: Order?, _ report: Report?) async {

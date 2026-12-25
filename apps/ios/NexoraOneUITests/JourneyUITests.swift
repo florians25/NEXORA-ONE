@@ -11,13 +11,13 @@ import XCTest
         XCTAssertTrue(app.navigationBars["Mein Tag"].waitForExistence(timeout: 30))
         XCTAssertTrue(row.waitForExistence(timeout: 30))
         shoot("04-mein-tag")
-        app.tabBars.buttons["Einsätze"].tap()
+        open(tab: "Einsätze", in: app)
         XCTAssertTrue(app.navigationBars["Einsätze"].waitForExistence(timeout: 10))
         shoot("05-einsaetze")
-        app.tabBars.buttons["Tickets"].tap()
+        open(tab: "Tickets", in: app)
         XCTAssertTrue(app.navigationBars["Tickets"].waitForExistence(timeout: 10))
         shoot("06-tickets")
-        app.tabBars.buttons["Mein Tag"].tap()
+        open(tab: "Mein Tag", in: app)
 
         row.tap()
         reach(app.buttons["Timer starten"], in: app)
@@ -28,6 +28,14 @@ import XCTest
         app.navigationBars.buttons["Timer starten"].tap()
         reach(app.buttons["Beenden"], in: app)
         shoot("09-timer-laeuft")
+        if #available(iOS 26.1, *) {
+            // Auf den anderen Reitern schwebt der Timer über der Reiterleiste
+            open(tab: "Tickets", in: app)
+            XCTAssertTrue(app.buttons["Beenden"].waitForExistence(timeout: 10))
+            shoot("09b-timer-schwebt")
+            open(tab: "Mein Tag", in: app)
+            reach(app.buttons["Beenden"], in: app)
+        }
         app.buttons["Beenden"].tap()
         write("Bondrucker geprüft, Kabel getauscht.", into: "Beschreibung", in: app)
         app.navigationBars.buttons["Beenden"].tap()
@@ -80,7 +88,7 @@ import XCTest
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Bestätigt von Mara Lindental'")).firstMatch.waitForExistence(timeout: 30))
         shoot("16-bestaetigt")
 
-        app.tabBars.buttons["Mehr"].tap()
+        open(tab: "Mehr", in: app)
         XCTAssertTrue(app.navigationBars["Mehr"].waitForExistence(timeout: 10))
         shoot("17-mehr")
         reach(app.buttons["Abmelden"], in: app)

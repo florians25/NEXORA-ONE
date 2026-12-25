@@ -103,14 +103,15 @@ private struct NoticeBanner: ViewModifier {
         content.safeAreaInset(edge: .top, spacing: 0) {
             if let notice = model.notice {
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
+                    Image(systemName: "exclamationmark.circle").foregroundStyle(Theme.bad).accessibilityHidden(true)
                     Text(notice.text).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
                     Button { model.notice = nil } label: { Image(systemName: "xmark").padding(8).contentShape(Rectangle()) }
                         .accessibilityLabel(L("action.dismiss"))
                 }
                 .padding(.horizontal).padding(.vertical, 8)
-                .foregroundStyle(Theme.bad)
-                .background(.regularMaterial)
+                // Rote Schrift wäre auf durchscheinendem Grund nicht überall lesbar
+                .foregroundStyle(.primary)
+                .glassPanel()
                 .onAppear { UIAccessibility.post(notification: .announcement, argument: notice.text) }
             }
         }
@@ -167,7 +168,7 @@ private struct SheetActions: ViewModifier {
                             isRunning = true
                             Task { await action(); isRunning = false }
                         }
-                        .disabled(isRunning || isBusy || !isValid)
+                        .disabled(isRunning || isBusy || !isValid).confirmTint()
                     }
                 }
                 .noticeBanner()

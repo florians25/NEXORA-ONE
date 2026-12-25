@@ -5,7 +5,7 @@ on:
 permissions: { contents: read }
 jobs:
   core:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -17,12 +17,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: einsatz, device: iPhone 16 Pro, appearance: light, tests: "-skip-testing:NexoraOneUITests/ShopUITests -skip-testing:NexoraOneUITests/TourUITests -skip-testing:NexoraOneUITests/CaptureUITests -skip-testing:NexoraOneUITests/PickingUITests" }
-          - { id: werkstatt, device: iPhone 16 Pro, appearance: light, tests: "-only-testing:NexoraOneUITests/ShopUITests -only-testing:NexoraOneUITests/PickingUITests" }
-          - { id: erfassung, device: iPhone 16 Pro, appearance: light, tests: "-only-testing:NexoraOneUITests/CaptureUITests" }
-          - { id: ipad-dunkel, device: iPad Pro 11-inch (M4), appearance: dark, tests: "-only-testing:NexoraOneUITests/TourUITests" }
-    runs-on: macos-15
-    timeout-minutes: 60
+          - { id: einsatz, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-skip-testing:NexoraOneUITests/ShopUITests -skip-testing:NexoraOneUITests/TourUITests -skip-testing:NexoraOneUITests/CaptureUITests -skip-testing:NexoraOneUITests/PickingUITests" }
+          - { id: werkstatt, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/ShopUITests -only-testing:NexoraOneUITests/PickingUITests" }
+          - { id: erfassung, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/CaptureUITests" }
+          - { id: ipad-dunkel, device: iPad Pro 11-inch (M5), os: macos-26, appearance: dark, tests: "-only-testing:NexoraOneUITests/TourUITests" }
+          # Ohne Liquid Glass: gleicher Bau auf dem Vorgängersystem
+          - { id: ios18, device: iPhone 16 Pro, os: macos-15, xcode: /Applications/Xcode_26.3.app, system: iOS-18-, appearance: light, tests: "-only-testing:NexoraOneUITests/TourUITests -only-testing:NexoraOneUITests/PickingUITests" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
     env:
       DATABASE_URL: postgres://nexora_app:app@127.0.0.1:5432/nexora
       MIGRATION_DATABASE_URL: postgres://nexora_owner:owner@127.0.0.1:5432/nexora
@@ -36,10 +38,12 @@ jobs:
         with: { node-version: 24, cache: npm }
       - name: Server mit Beispieldaten im Hintergrund starten
         run: nohup apps/ios/scripts/demo-server.sh > "$RUNNER_TEMP/server.log" 2>&1 &
+      - if: matrix.xcode
+        run: echo "DEVELOPER_DIR=${{ matrix.xcode }}/Contents/Developer" >> "$GITHUB_ENV"
       - name: Simulator auf Deutsch vorbereiten
-        env: { WANTED: "${{ matrix.device }}" }
+        env: { WANTED: "${{ matrix.device }}", SYSTEM: "${{ matrix.system || 'iOS-26-' }}" }
         run: |
-          device=$(xcrun simctl list devices available --json | python3 -c 'import json,os,sys; wanted=os.environ["WANTED"]; phones=[d for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"].startswith(wanted.split()[0])]; print(next((d for d in phones if d["name"]==wanted), phones[0])["udid"])')
+          device=$(xcrun simctl list devices available --json | python3 -c 'import json,os,sys; wanted=os.environ["WANTED"]; phones=[d for system, r in sorted(json.load(sys.stdin)["devices"].items(), reverse=True) if os.environ["SYSTEM"] in system for d in r if d["name"].startswith(wanted.split()[0])]; print(next((d for d in phones if d["name"]==wanted), phones[0])["udid"])')
           echo "DEVICE=$device" >> "$GITHUB_ENV"
           xcrun simctl boot "$device" && xcrun simctl bootstatus "$device"
           xcrun simctl spawn "$device" defaults write -g AppleLanguages -array de-DE

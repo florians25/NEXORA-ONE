@@ -59,6 +59,15 @@ for contents in (ROOT / "NexoraOne/Resources/Assets.xcassets").rglob("Contents.j
         data = (contents.parent / image["filename"]).read_bytes()
         check(data[:8] == b"\x89PNG\r\n\x1a\n" and int.from_bytes(data[16:20]) == int.from_bytes(data[20:24]) == 1024 and data[25] == 2, f"{image['filename']}: 1024×1024 ohne Alphakanal erwartet")
 
+icon = ROOT / "NexoraOne/Resources/AppIcon.icon"
+for group in json.loads((icon / "icon.json").read_text())["groups"]:
+    for layer in group["layers"]:
+        check(ET.parse(icon / "Assets" / layer["image-name"]).getroot().get("viewBox") == "0 0 1024 1024", f"Symbol: {layer['image-name']}")
+# Ab iOS 26 zeichnet das System die Leisten; eigene Flächen gehören nach Glass.swift
+check("UIDesignRequiresCompatibility" not in info, "Liquid Glass abgeschaltet")
+for path, text in sources.items():
+    check(path.name == "Glass.swift" or not re.search(r"toolbarBackground|Material\)|glassEffect", text), f"{path.name}: Leisten und Glas nur über Glass.swift")
+
 # ── Texte ──
 def catalog(name):
     strings = json.loads((ROOT / "NexoraOne/Resources" / name).read_text())["strings"]

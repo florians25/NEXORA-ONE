@@ -14,8 +14,11 @@ struct RootView: View {
     @State private var tab = Tab.today
     @State private var ticketPath: [Route] = []
     @State private var scanPath: [Route] = []
+    @State private var stopping: StoppedTimer?
+    private struct StoppedTimer: Identifiable { let id: ObjectID }
 
     var body: some View {
+        let timer = model.workspace?.snapshot.timer
         TabView(selection: $tab) {
             Stack { TodayView() }.tabItem { Label(L("tab.today"), systemImage: "sun.max") }.tag(Tab.today)
             Stack { AppointmentsView() }.tabItem { Label(L("tab.orders"), systemImage: "calendar") }.tag(Tab.orders)
@@ -23,6 +26,11 @@ struct RootView: View {
             NavigationStack(path: $ticketPath) { TicketsView().destinations().noticeBanner() }.tabItem { Label(L("tab.tickets"), systemImage: "tray.full") }.tag(Tab.tickets)
             Stack { MoreView() }.tabItem { Label(L("tab.more"), systemImage: "ellipsis.circle") }.badge(model.state.decisions.count).tag(Tab.more)
         }
+        // „Mein Tag“ zeigt den Timer selbst
+        .timerAccessory(isShown: timer != nil && tab != .today) {
+            if #available(iOS 26, *), let timer { TimerBar(timer: timer) { tab = .today } onStop: { stopping = StoppedTimer(id: timer.id) } }
+        }
+        .sheet(item: $stopping) { StopTimerView(timerID: $0.id) }
         .onChange(of: model.openTicket, initial: true) { _, id in
             guard let id else { return }
             tab = .tickets

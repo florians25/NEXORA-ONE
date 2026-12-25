@@ -51,6 +51,8 @@ import XCTest
     /// Reiter; auf dem iPad liegen sie oben und nicht immer in einer Reiterleiste.
     func open(tab name: String, in app: XCUIApplication) {
         let inBar = app.tabBars.buttons[name].firstMatch
+        // Ab iOS 26 schrumpft die Leiste beim Blättern auf den gewählten Reiter; ein Tipper klappt sie auf
+        if !inBar.exists, app.tabBars.buttons.firstMatch.exists { app.tabBars.buttons.firstMatch.tap(); pause(0.6) }
         (inBar.waitForExistence(timeout: 3) ? inBar : app.buttons[name].firstMatch).tap()
     }
     func text(_ part: String, in app: XCUIApplication) -> XCUIElement {

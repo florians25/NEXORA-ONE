@@ -98,7 +98,6 @@ private struct CountContent: View {
             if let count { summary(count) }
             if counting.isOffline { Section { Label(L("count.offline"), systemImage: "wifi.slash").foregroundStyle(Theme.wait) } }
             if writes {
-                Section { Button { sheet = .scan } label: { Label(L("count.scan"), systemImage: "qrcode.viewfinder").labelStyle(.compact).frame(maxWidth: .infinity) }.prominent().controlSize(.large) }
                 UnclearSection(adding: $adding, counting: counting)
             }
             if !counting.pending.isEmpty { Section { Label(L("count.pending", counting.pending.count), systemImage: "clock.arrow.circlepath"); Button(L("sync.now")) { Task { await reload() } } } }
@@ -108,12 +107,13 @@ private struct CountContent: View {
                 Section { NavigationLink { DocumentView(title: count.number) { try await model.api.inventoryPDF(count.id) } } label: { Label(L("count.paper"), systemImage: "doc.text") } }
             }
         }
+        .floatingAction(L("count.scan"), systemImage: "qrcode.viewfinder", isShown: count != nil && writes) { sheet = .scan }
         .searchable(text: $search, prompt: Text(L("count.search")))
         .navigationTitle(count?.number ?? L("inventory.counts"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await reload() }
         .refreshable { await reload() }
-        .toolbarBackground(.visible, for: .tabBar)
+        .solidTabBar()
         .sheet(item: $adding) { NewCountItemView(counting: counting, entry: $0) }
         .sheet(item: $sheet) { sheet in
             switch sheet {
@@ -235,7 +235,7 @@ private struct CountScanView: View {
             }
             .navigationTitle(counting.count.map { L("count.progress", $0.counted, $0.items.count) } ?? L("count.scan"))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("action.done")) { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("action.done")) { dismiss() }.confirmTint() } }
             .noticeBanner()
             .scanFeedback(counting.lines)
             .sheet(item: $adding) { NewCountItemView(counting: counting, entry: $0) }
