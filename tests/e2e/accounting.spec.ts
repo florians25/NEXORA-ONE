@@ -132,6 +132,7 @@ test("Konto anlegen, Vorlage buchen und Eingangsrechnung kontieren", async ({ pa
 
   const template = unique("Vorlage");
   await page.goto("/#/finance/posting?template=new");
+  await expect(table(page, "lines")).toHaveCount(2); // Maske ist geladen
   await fill(page.locator("[id$='--head']"), "Name der Vorlage", template);
   await fill(page.locator("[id$='--head']"), "Buchungstext", template);
   const rows = table(page, "lines");
@@ -156,7 +157,9 @@ test("Konto anlegen, Vorlage buchen und Eingangsrechnung kontieren", async ({ pa
   const invoice = (await table(page, "coding").first().textContent())!.slice(0, 9);
   await table(page, "coding").first().click();
   const coding = dialog(page, `Kontierung ${invoice}`);
-  const boxes = coding.locator("[id$='codingItems'] tbody").first().getByRole("combobox"), count = await boxes.count();
+  const boxes = coding.locator("[id$='codingItems'] tbody").first().getByRole("combobox");
+  await expect(boxes.first()).toBeVisible(); // Zeilen erscheinen kurz nach dem Dialog
+  const count = await boxes.count();
   for (let i = 0; i < count; i++) { await boxes.nth(i).fill(String(number)); await boxes.nth(i).press("Enter"); await expect(boxes.nth(i)).toHaveValue(new RegExp(`^${number} `)); }
   await accessible(page);
   await press(coding, "Kontierung speichern");

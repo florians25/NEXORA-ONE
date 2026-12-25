@@ -30,3 +30,4 @@ export * from "./assistant.ts";
 export * from "./repair.ts";
 export * from "./projects.ts";
 export * from "./controlling.ts";
+export * from "./controlling-plus.ts";

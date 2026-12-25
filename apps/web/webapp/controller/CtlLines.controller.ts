@@ -5,7 +5,7 @@ import CtlBase, { C, type Options } from "./CtlBase";
 
 interface Line { id: string; measure: string; docType: string; docId: string | null; number: string | null; label: string; day: string; amount: string; fullAmount: string; open: boolean; count: number }
 interface Page { count: number; total: string; minutes: number; value: Line[] }
-export const FILTERS: Record<string, keyof Options> = { partnerId: "partners", contractId: "contracts", projectId: "projects", costCenterId: "costCenters", userId: "people" };
+export const FILTERS: Record<string, keyof Options> = { partnerId: "partners", contractId: "contracts", projectId: "projects", costCenterId: "costCenters", productId: "products", productGroupId: "productGroups", userId: "people" };
 const METRICS = ["revenue", "advance", "material", "external", "gross_profit", "labour", "contribution", "overhead", "labour_internal", "hours", "hours_internal"];
 
 /**
@@ -22,7 +22,7 @@ export default class CtlLines extends CtlBase {
 		this.onRoute("ctlLines", (_args, query) => {
 			this.json("q").setData({ ...this.period(query), noCompare: true });
 			this.metric = METRICS.includes(query.metric) ? query.metric : "revenue";
-			this.filters = Object.fromEntries([...Object.keys(FILTERS), "productId"].filter((k) => query[k]).map((k) => [k, query[k]]));
+			this.filters = Object.fromEntries(Object.keys(FILTERS).filter((k) => query[k]).map((k) => [k, query[k]]));
 			void this.load(true);
 		});
 	}

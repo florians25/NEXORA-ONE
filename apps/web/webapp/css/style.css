@@ -373,6 +373,24 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .ctlZero { stroke: var(--sapContent_LabelColor); stroke-width: 1; }
 .ctlDot { stroke: var(--sapTile_Background); stroke-width: 2; }
 .ctlSum.sapMText { font-weight: 700; }
+.nxMatrix { overflow-x: auto; position: relative; }
+.nxMatrix:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: -2px; }
+.nxMatrix p { margin: 0; padding: 0.75rem 0; color: var(--sapContent_LabelColor); }
+.nxMatrix table { border-collapse: separate; border-spacing: 0; min-width: 100%; }
+.nxMatrix th, .nxMatrix td { padding: 0.375rem 0.625rem; border-bottom: 1px solid var(--sapList_BorderColor); text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: normal; }
+.nxMatrix thead th { color: var(--sapList_HeaderTextColor); vertical-align: bottom; white-space: normal; min-width: 4.5rem; max-width: 11rem; }
+.nxMatrix tr > th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; text-align: start; white-space: normal; min-width: 11rem; padding-inline-start: 0.25rem; background: var(--sapTile_Background); }
+.nxMatrix tbody tr:hover > * { background: var(--sapList_Hover_Background); }
+.nxMatrix .nxLink { padding: 0; text-align: inherit; font-variant-numeric: inherit; }
+.nxMatrix .nxLink:focus-visible { outline: 2px solid var(--sapContent_FocusColor); outline-offset: 2px; }
+.nxMatrix small { display: block; color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); font-weight: normal; }
+.nxMatrix .nxMatrixSum > *, .nxMatrix td.nxMatrixStrong { font-weight: 700; }
+.nxMatrix + .nxMuted { margin-top: 0.5rem; }
+.nxTabContent { margin-top: 1rem; }
+.ctlPair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr)); gap: 1rem; align-items: start; }
+.nxMatrixError, .nxMatrixError .nxLink { color: var(--sapNegativeTextColor); }
+.nxMatrixSuccess, .nxMatrixSuccess .nxLink { color: var(--sapPositiveTextColor); }
+@media (max-width: 599px) { .nxMatrix tr > th:first-child { min-width: 7.5rem; max-width: 42vw; } }
 @media (max-width: 30rem) { .nxKpis .nxKpiValue { font-size: 1.125rem; } }
 
 /* Etikettendruck: der Rahmen muss vorhanden sein, darf aber weder stören noch den Druckinhalt verkleinern */

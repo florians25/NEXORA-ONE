@@ -1,4 +1,4 @@
-import { CTL_PLAN_METRICS, monthEnd, monthsOf, subtract, sumOf, type CtlPlanMetric, type CtlRange } from "@nexora/domain";
+import { CTL_PLAN_METRICS, ctlResult, monthEnd, monthsOf, subtract, sumOf, type CtlPlanMetric, type CtlRange, type CtlResult } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Client, Database } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
@@ -21,7 +21,19 @@ export async function planFigures(c: Client, range: CtlRange, costCenterId?: str
        AND CASE $2 WHEN '' THEN true WHEN 'none' THEN v.cost_center_id IS NULL ELSE v.cost_center_id::text = $2 END GROUP BY v.metric`, [months, costCenterId ?? ""])).rows as { metric: CtlPlanMetric; amount: string }[];
   const of = (m: CtlPlanMetric) => sumOf(rows.filter((r) => r.metric === m).map((r) => r.amount));
   const gross = subtract(subtract(of("revenue"), of("material")), of("external"));
-  return { revenue: of("revenue"), material: of("material"), external: of("external"), labour: of("labour"), overhead: of("overhead"), gross_profit: gross, contribution: subtract(gross, of("labour")) };
+  return { revenue: of("revenue"), material: of("material"), external: of("external"), labour: of("labour"), overhead: of("overhead"), labour_internal: of("labour_internal"), gross_profit: gross, contribution: subtract(gross, of("labour")) };
+}
+
+/** Planwerte als Ergebnisrechnung je Monat oder Kostenstelle; null wie bei planFigures. Fehlende Schlüssel haben keinen Planwert. */
+export async function planResults(c: Client, range: CtlRange, group: "month" | "cost_center"): Promise<Map<string | null, CtlResult> | null> {
+  if (!await planFigures(c, range)) return null;
+  const rows = (await c.query(
+    `SELECT ${group === "month" ? "p.year || '-' || lpad(v.month::text, 2, '0')" : "v.cost_center_id::text"} AS key, v.metric, sum(v.amount)::text AS amount FROM ctl_plan_value v JOIN ctl_plan p ON p.id = v.plan_id
+     WHERE p.status = 'active' AND p.year || '-' || lpad(v.month::text, 2, '0') = ANY($1) GROUP BY 1, 2`, [monthsOf(range)])).rows as { key: string | null; metric: CtlPlanMetric; amount: string }[];
+  return new Map([...Map.groupBy(rows, (r) => r.key)].map(([key, list]) => {
+    const of = (m: CtlPlanMetric) => list.find((r) => r.metric === m)?.amount ?? "0.00", gross = subtract(subtract(of("revenue"), of("material")), of("external"));
+    return [key, ctlResult({ revenue: of("revenue"), material: of("material"), external: of("external"), gross_profit: gross, labour: of("labour"), contribution: subtract(gross, of("labour")), overhead: of("overhead"), labour_internal: of("labour_internal") })];
+  }));
 }
 
 /** Pflege über OData; Planfassungen und Annahmen laufen über REST-Befehle. */

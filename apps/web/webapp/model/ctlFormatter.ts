@@ -28,6 +28,8 @@ export default {
 	amountState: (value: string | null) => (value?.startsWith("-") ? ValueState.Error : ValueState.None),
 	action: code("ctl.a."), severity: (s: string | null) => (s === "high" ? ValueState.Error : s === "medium" ? ValueState.Warning : ValueState.Information),
 	doc: code("ctl.doc."), certainty: code("ctl.cash."), certaintyState: (s: string | null) => (s === "firm" ? ValueState.Success : s === "planned" ? ValueState.Information : ValueState.Warning),
+	key: code("ctl.key."), centerKind: code("ctl.center."), runStatus: code("ctl.run."), forecastSource: code("ctl.fc.src."), forecastClass: code("ctl.fc.class."), forecastState: (s: string | null) => (s === "booked" ? ValueState.Success : s === "agreed" ? ValueState.Information : ValueState.Warning),
+	weight: (basis: string | null, value: string | null) => (basis === "percent" ? percent(value) : basis === "revenue" ? money(value) : basis === "hours" ? hours(value) : value === null ? "" : float(value, 1)), partOf: (value: string | null) => (value === null || value === "100.00" ? "" : percent(value)),
 	source: code("ctl.src."), plan: code("ctl.plan."), planState: (s: string | null) => (s === "active" ? ValueState.Success : s === "draft" ? ValueState.Information : ValueState.None),
 	mrrType: (before: string | null, after: string | null) => (!before || before === "0.00" ? "new" : !after || after === "0.00" ? "churn" : Number(after) > Number(before) ? "expansion" : "contraction"),
 	issue(this: Owner, issue: string | null) { return issue ? bundle(this).getText(`ctl.issue.${issue}`)! : ""; },

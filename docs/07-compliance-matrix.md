@@ -79,6 +79,19 @@ Tests: `apps/api/test/documents.test.ts`. Einzelheiten und Löschkonzept: [Dokum
 | Unveränderbarkeit und Nachvollziehbarkeit | GoBD, § 146 AO | ungeprüft | Siegelketten für Rechnungen und Protokoll, „Manipulationen … lösen Alarm aus“ |
 | Verfahrensdokumentation | GoBD | ungeprüft | Entwurf aus der Anwendung; der Betrieb muss ihn ergänzen und freigeben |
 
+## Buchführung
+
+Tests: `packages/domain/test/accounting.test.ts`, `packages/domain/test/quickbooking.test.ts`, `apps/api/test/accounting.test.ts`, `apps/api/test/quickbooking.test.ts`. Alles sind vorbereitende Auswertungen.
+
+| Regel | Quelle | Gültig ab | Prüfstand | Umsetzung |
+|---|---|---|---|---|
+| Lineare Abschreibung, im ersten Jahr monatsanteilig | [§ 7 Abs. 1 Satz 4 EStG](https://www.haufe.de/id/kommentar/littmannbitzpust-das-einkommensteuerrecht-estg-7-a-7-die-zwoeftelungsregelung-bei-nach-dem-31122003-angeschafftenhergestellten-wg-7-abs1-s4-estg-HI6818600.html) | 01.01.2004 | sekundär | getestet; Nutzungsdauer trägt ein Mensch ein |
+| Geringwertige Güter bis 800 € netto | [§ 6 Abs. 2 EStG](https://www.firma.de/afa-rechner/) | 01.01.2018 | sekundär | Sofortabschreibung wählbar |
+| Abgangsmonat wird voll abgeschrieben | – | – | eigene Festlegung | getestet; Steuerberatung bestätigt |
+| Kontonummern nach SKR03 und SKR04 | – | – | ungeprüft | Vorschlag, je Mandant änderbar |
+| Umsatzsteuer je Zeitraum | § 18 UStG | – | ungeprüft | Summen aus Steuerkonten ohne Kennzahlen, **keine Übermittlung**; Abgabe wird nur festgehalten |
+| Buchungen nicht veränderbar, Korrektur durch Storno | GoBD, § 146 AO | – | ungeprüft | getestet, auch bei selbsttätig Gebuchtem; Regel und Auslöser bleiben im Protokoll |
+
 ## Datenschutz und Arbeitsrecht
 
 | Thema | Quelle | Prüfstand | Umsetzung |

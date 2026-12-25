@@ -14,7 +14,7 @@ export const CTL_MEASURES = ["revenue", "advance", "material", "external", "labo
 export type CtlMeasure = (typeof CTL_MEASURES)[number];
 export const CTL_DIMENSIONS = ["month", "partner", "contract", "project", "cost_center", "user", "product"] as const;
 export type CtlDimension = (typeof CTL_DIMENSIONS)[number];
-export const CTL_PLAN_METRICS = ["revenue", "material", "external", "labour", "overhead"] as const;
+export const CTL_PLAN_METRICS = ["revenue", "material", "external", "labour", "overhead", "labour_internal"] as const;
 export type CtlPlanMetric = (typeof CTL_PLAN_METRICS)[number];
 
 export interface CtlMetric {
@@ -41,7 +41,7 @@ export const CTL_METRICS = [
 export type CtlMetricKey = (typeof CTL_METRICS)[number]["key"];
 export const ctlMetric = (key: string): CtlMetric | undefined => CTL_METRICS.find((m) => m.key === key);
 /** Kostenarten: ein Anstieg ist ungünstig */
-export const CTL_COSTS: readonly string[] = ["material", "external", "labour", "overhead", "labour_internal"];
+export const CTL_COSTS: readonly string[] = ["material", "external", "labour", "overhead", "labour_internal", "allocation"];
 
 export interface CtlSum { measure: CtlMeasure; amount: string; minutes: number }
 /** null: nicht berechenbar, etwa eine Quote ohne Umsatz */
@@ -140,7 +140,7 @@ export function cashWeeks(opening: string, lines: readonly CashLine[], today: st
 }
 
 // ── Berichtsgenerator ──
-export const CTL_FILTERS = ["partnerId", "contractId", "projectId", "userId", "costCenterId", "productId"] as const;
+export const CTL_FILTERS = ["partnerId", "contractId", "projectId", "userId", "costCenterId", "productId", "productGroupId"] as const;
 export type CtlFilter = (typeof CTL_FILTERS)[number];
 export interface CtlReport {
   basis: CtlBasis; preset: CtlPreset | null; from: string | null; to: string | null;

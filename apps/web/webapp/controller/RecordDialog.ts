@@ -24,7 +24,7 @@ export interface Field {
 	name: string;
 	/** i18n-Schlüssel */
 	label: string;
-	type?: "text" | "area" | "number" | "check" | "select" | "multi" | "date" | "datetime" | "partner" | "product" | "strip";
+	type?: "text" | "area" | "number" | "check" | "select" | "multi" | "date" | "month" | "datetime" | "partner" | "product" | "strip";
 	required?: boolean;
 	options?: Option[];
 	/** Ausdruck über das Modell r, z. B. "${r>/ID} === ''" */
@@ -78,6 +78,7 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 			case "select": return new Select({ ...common, selectedKey: `{${path}}`, forceSelection: false, width: "100%", items, change });
 			case "multi": return new MultiComboBox({ ...common, selectedKeys: `{${path}}`, width: "100%", items, selectionFinish: change });
 			case "date": return new DatePicker({ ...common, value: `{${path}}`, valueFormat: "yyyy-MM-dd", displayFormat: "medium", change });
+			case "month": return new DatePicker({ ...common, value: `{${path}}`, valueFormat: "yyyy-MM", displayFormat: "MM.yyyy", change });
 			case "datetime": return new DateTimePicker({ ...common, value: `{${path}}`, valueFormat: "yyyy-MM-dd'T'HH:mm", displayFormat: "EEE, dd.MM.yyyy HH:mm", change });
 			case "strip": return new MessageStrip({ ...common, text: `{${path}}`, type: "Warning", showIcon: true });
 			case "partner": return new Input({

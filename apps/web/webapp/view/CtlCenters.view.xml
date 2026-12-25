@@ -1,0 +1,18 @@
+<mvc:View controllerName="nexora.web.controller.CtlCenters" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:l="sap.ui.layout" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>ctl.title}" press=".onCockpit"/></Breadcrumbs></f:breadcrumbs><f:heading><Title text="{i18n>ctl.centers}" level="H1" wrapping="true"/></f:heading><f:actions><Button id="add" text="{i18n>ctl.center.add}" type="Emphasized" press=".onAdd" visible="{= !!${session>/can/controlling_write} }"/></f:actions></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+			<VBox><Label text="{i18n>fin.month}" labelFor="month"/><DatePicker id="month" value="{q>/month}" valueFormat="yyyy-MM" displayFormat="MM.yyyy" width="9rem" change=".onMonth"/></VBox>
+			<VBox><Label text="{i18n>ctl.center.view}" labelFor="view"/><Select id="view" selectedKey="{q>/view}" change=".onShow"><core:Item key="total" text="{i18n>ctl.center.total}"/><core:Item key="own" text="{i18n>ctl.center.own}"/></Select></VBox>
+			<CheckBox text="{i18n>ctl.center.showInactive}" selected="{q>/inactive}" select=".onShow"/>
+		</FlexBox></f:DynamicPageHeader></f:header>
+		<f:content><VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+			<FlexBox class="nxKpis" renderType="Bare" items="{path: 'd>/kpis', templateShareable: false}"><nx:Kpi label="{d>label}" value="{d>value}" hint="{d>hint}" state="{d>state}"/></FlexBox>
+			<VBox renderType="Bare" class="nxCard">
+				<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>ctl.center.tree}" level="H2" wrapping="true"/></HBox>
+				<nx:Matrix id="matrix" columns="{d>/columns}" rows="{d>/rows}" caption="{i18n>ctl.center.tree}" rowHeader="{i18n>ctl.f.costCenterId}" noDataText="{i18n>ctl.center.none}" rowPress=".onCenter"/>
+				<Text class="nxMuted" text="{i18n>ctl.center.hint}"/><Text class="nxMuted" text="{i18n>ctl.center.notAllocated}" visible="{= ${d>/allocated} === false }"/>
+			</VBox>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -4,6 +4,7 @@ import type { TrendSeries } from "../control/TrendLines";
 import ctlFormatter, { type Change } from "../model/ctlFormatter";
 import { request } from "../service/Api";
 import FinanceBase from "./FinanceBase";
+import { ensureConfirmed } from "nexora/ui/service/stepUp";
 import type { Option } from "./RecordDialog";
 
 export const C = "/api/v1/controlling";
@@ -13,13 +14,13 @@ export interface Headline {
 	plan: { figures: Figures; changes: Record<string, Change | null> } | null; months: (Figures & { month: string })[]; range: { from: string; to: string };
 }
 export interface Period { preset: string; from: string; to: string; basis: string; compare: string }
-export interface Options { partners: Item[]; contracts: Item[]; projects: Item[]; costCenters: Item[]; people: Item[] }
+export interface Options { partners: Item[]; contracts: Item[]; projects: Item[]; costCenters: Item[]; products: Item[]; productGroups: Item[]; people: Item[] }
 interface Item { id: string; name: string }
 export const PRESETS = ["month", "last_month", "quarter", "last_quarter", "year", "last_year", "last_12"];
 /** Kennzahlen der Übersichtstabelle; mit Sprung zu den Belegen, wo es welche gibt */
 const FIGURES = ["revenue", "advance", "material", "external", "gross_profit", "labour", "contribution", "contribution_percent", "overhead", "hours", "labour_internal", "hours_internal"];
 /** Seite zum Originalbeleg je Belegart */
-const DOCUMENT: Record<string, string> = { invoice: "finInvoice", service_order: "order", ticket: "ticket", project: "project", delivery: "delivery", supplier_invoice: "supplierInvoice", contract: "contract", purchase_order: "purchaseOrder" };
+const DOCUMENT: Record<string, string> = { invoice: "finInvoice", service_order: "order", ticket: "ticket", project: "project", delivery: "delivery", supplier_invoice: "supplierInvoice", contract: "contract", purchase_order: "purchaseOrder", sales_order: "salesOrder", opportunity: "opportunity" };
 
 /** Volle Kalendermonate, wie ctlRange im Server */
 export function presetRange(preset: string, today: string): { from: string; to: string } {
@@ -78,5 +79,15 @@ export default abstract class CtlBase extends FinanceBase {
 	protected go(route: string, query: Record<string, string> = {}) { this.router().navTo(route, Object.keys(query).length ? { "?query": query } : {}); }
 	protected openDocument(type: string, id: string | null) { if (id && DOCUMENT[type]) this.router().navTo(DOCUMENT[type], { id }); }
 	onDocument(event: { getSource(): Control }) { const source = event.getSource(); this.openDocument(String(source.data("type")), source.data("id") as string | null); }
+	/** Zahl ohne Währungszeichen für dichte Tabellen; null und leer als Strich */
+	protected plain(value: string | null | undefined) { return !value || /^-?0(\.0+)?$/.test(value) ? "–" : this.ff.money(value).replace(/\s?€/, ""); }
+	/** Letzter abgeschlossener Monat, solange die Adresse keinen nennt */
+	protected monthOf(query: Record<string, string>) { return /^20\d\d-(0[1-9]|1[0-2])$/.test(query.month ?? "") ? query.month : presetRange("last_month", this.today()).from.slice(0, 7); }
+	/** Tabellen verlassen das System nur nach erneuter Bestätigung der Anmeldung */
+	protected async download(url: string) {
+		let ok = false;
+		await this.run(async () => { ok = await ensureConfirmed(); });
+		if (ok) await this.openFile(url);
+	}
 	onCockpit() { this.go("controlling"); }
 }

@@ -93,9 +93,9 @@ Quelle im Code: `packages/domain/src/permissions.ts` (76 Rechte, 13 Rollenvorlag
 | Rechnungen festschreiben und stornieren `invoice.issue` | ● |  |  |  |  |  | ● |  |
 | Offene Posten, Zahlungen und Auswertungen sehen `finance.read` | ● |  |  |  |  |  | ● | ● |
 | Zahlungen, Mahnungen und Buchungen bearbeiten `finance.write` | ● |  |  |  |  |  | ● |  |
-| Kennzahlen, Margen, Cashflow-Vorschau und Berichte sehen `controlling.read` | ● |  |  |  |  |  | ● | ● |
-| Planwerte, Annahmen und wiederkehrende Kosten pflegen `controlling.write` | ● |  |  |  |  |  | ● |  |
-| Interne Kostensätze und einzeln bewertete Zeiten sehen `controlling.rates` | ● |  |  |  |  |  | ● |  |
+| Kennzahlen, Ergebnisrechnung, Kostenstellen, Umlagen, Prognose, Cashflow-Vorschau und Berichte sehen `controlling.read` | ● |  |  |  |  |  | ● | ● |
+| Planwerte, Kostenstellen, Umlagen, Annahmen und wiederkehrende Kosten pflegen `controlling.write` | ● |  |  |  |  |  | ● |  |
+| Interne Kostensätze, Stundensatz-Kalkulation und einzeln bewertete Zeiten sehen `controlling.rates` | ● |  |  |  |  |  | ● |  |
 | Auswertungen je Person sehen (Mitbestimmung und Datenschutz vorher klären) `controlling.people` | ● |  |  |  |  |  |  |  |
 
 ### Dokumente, Datenschutz, Abläufe

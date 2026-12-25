@@ -9,7 +9,7 @@ Native App für den Außendienst mit SwiftUI, ohne WebView und ohne fremde Bibli
 | Schnittstelle `modules/mobile` | gebaut und getestet |
 | Kern `apps/ios/Core` (Anmeldung, Speicher, Warteschlange, Konflikte, Timer, Zustand der Oberfläche) | unter Linux (Swift 6.2) und macOS getestet, unter Linux auch gegen das laufende API |
 | Oberfläche `apps/ios/NexoraOne` | mit Xcode auf einem GitHub-Mac gebaut, läuft im iPhone-Simulator |
-| Unit- und UI-Tests der App, Workflow `ios.yml` | bestanden am 25.12.2026 ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51810869865)) |
+| Unit- und UI-Tests der App, Workflow `ios.yml` | 18 von 19 UI-Abläufen bestanden am 25.12.2026 ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51844756410)); „Kommissionierung ohne Verbindung“ fiel unter iOS 26 aus, unter iOS 18 nicht; Ursache offen |
 | Signatur, Gerät, TestFlight, App Store | nicht begonnen; braucht Mac und Apple-Entwicklerkonto |
 | Mitteilungen über Apple | gegen einen eigenen HTTP/2-Server getestet, **nicht mit Apple** |
 

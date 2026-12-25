@@ -26,7 +26,10 @@ Nur Offenes, Reihenfolge = Priorität. Belege und Größen stehen im [Abgleich m
 | 13 | Lasttest, Tracing, Kennzahlen (Q-02) | Grenzwerte dokumentiert |
 | 14 | OLA, konfigurierbare Statusmodelle, PDF-Vorlagen, OCR, öffentliche Statusseite | je Punkt eigene Freigabe |
 | 15 | Telefonanlage anbinden: Anruf erkennen und aus der Anwendung wählen (S-02) | gegen eine echte Anlage geprüft |
-| 16 | UStVA-Vorbereitung, Anlagen, Profitcenter, Bestandsbewertung (N-04) | erst nach Klärung von Rechtsform und Verfahren |
+| 16 | Profitcenter, Bestandsbewertung, EÜR oder Jahresabschluss, amtliche Voranmeldung (N-04) | erst nach Klärung von Rechtsform und Verfahren |
+| 17 | Belegfoto zur Buchung, Umsatz auf mehrere Konten aufteilen (N-04) | Barbeleg mit Bild gebucht und wieder auffindbar |
+| 18 | Controlling: Laufzeit mit großem Datensatz, Kostenprognose, Plan-Umlagen, Artikelbezug an Zeiten (N-04) | je Punkt eigene Freigabe |
+| 19 | Bestellpositionen kompakt mit Detaildialog (E-02) | Bedienung wie bei Angebot und Rechnung |
 
 ## Nur mit Hilfe von außen
 

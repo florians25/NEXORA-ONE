@@ -1,0 +1,45 @@
+<mvc:View controllerName="nexora.web.controller.CtlRates" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:breadcrumbs><Breadcrumbs><Link text="{i18n>ctl.title}" press=".onCockpit"/></Breadcrumbs></f:breadcrumbs><f:heading><Title text="{i18n>ctl.rates}" level="H1" wrapping="true"/></f:heading><f:expandedContent><Text text="{i18n>ctl.rate.subtitle}"/></f:expandedContent><f:actions><Button id="new" text="{i18n>ctl.rate.new}" press=".onNew" visible="{d>/write}"/></f:actions></f:DynamicPageTitle></f:title>
+		<f:content><VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+			<VBox renderType="Bare" class="nxCard"><Table id="schemes" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>ctl.rate.none}" ariaLabelledBy="schemesTitle" items="{path: 'd>/schemes', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="schemesTitle" text="{i18n>ctl.rate.schemes}" level="H2" wrapping="true"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>ctl.rate.role}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>ctl.rate.labour}"/></Column><Column importance="Medium" hAlign="End"><Text text="{i18n>ctl.rate.cost}"/></Column><Column importance="High" hAlign="End"><Text text="{i18n>ctl.rate.sales}"/></Column><Column importance="Low" hAlign="End"><Text text="{i18n>ctl.rate.internal}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onScheme" highlight="{= ${d>id} === ${x>/id} ? 'Information' : 'None' }"><Text text="{d>name}"/><Text text="{= ${d>qualification} || ${i18n>ctl.rate.anyRole} }"/><Text textAlign="End" text="{path: 'd>result/labour', formatter: '.ff.money'}"/><Text textAlign="End" text="{path: 'd>result/cost', formatter: '.ff.money'}"/><ObjectNumber number="{path: 'd>result/sales', formatter: '.ff.money'}"/><Text textAlign="End" text="{path: 'd>result/internal/rate', formatter: '.ff.money'}"/></ColumnListItem></items>
+			</Table></VBox>
+			<VBox renderType="Bare" class="nxStack" visible="{d>/hasForm}">
+			<FlexBox class="nxKpis" renderType="Bare" items="{path: 'd>/kpis', templateShareable: false}"><nx:Kpi label="{d>label}" value="{d>value}" hint="{d>hint}" state="{d>state}"/></FlexBox>
+			<FlexBox renderType="Bare" class="ctlPair">
+				<VBox renderType="Bare" class="nxCard">
+					<HBox renderType="Bare" class="nxCardHead"><Title id="formTitle" text="{= ${x>/id} ? ${i18n>ctl.rate.inputs} : ${i18n>ctl.rate.new} }" level="H2" wrapping="true"/><HBox renderType="Bare" wrap="Wrap" class="nxRow"><Button id="copy" text="{i18n>ctl.rate.copy}" type="Transparent" press=".onCopy" visible="{= !!${x>/id} &amp;&amp; !!${d>/write} }"/><Button id="delete" text="{i18n>delete}" type="Transparent" press=".onDelete" visible="{= !!${x>/id} &amp;&amp; !!${d>/write} }"/><Button id="save" text="{i18n>save}" type="Emphasized" press=".onSave" visible="{d>/write}" enabled="{= !!${d>/dirty} }"/></HBox></HBox>
+					<form:SimpleForm xmlns:form="sap.ui.layout.form" editable="true" layout="ResponsiveGridLayout" ariaLabelledBy="formTitle" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" emptySpanXL="0" emptySpanL="0" emptySpanM="0">
+						<Label text="{i18n>name}" labelFor="name" required="true"/><Input id="name" value="{x>/name}" maxLength="100" change=".onInput" editable="{d>/write}" valueState="{= ${d>/state/name} ? 'Error' : 'None' }" valueStateText="{d>/state/name}"/>
+						<Label text="{i18n>ctl.rate.role}" labelFor="role"/><Select id="role" width="100%" selectedKey="{x>/qualificationId}" change=".onInput" editable="{d>/write}" items="{path: 'd>/qualifications', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select>
+<Label text="{i18n>ctl.rate.salary}" labelFor="salary" required="true"/><Input id="salary" value="{x>/salary}" textAlign="End" change=".onInput" editable="{d>/write}" description="€" fieldWidth="70%" valueState="{= ${d>/state/salary} ? 'Error' : 'None' }" valueStateText="{d>/state/salary}"/>
+<Label text="{i18n>ctl.rate.social}" labelFor="social" required="true"/><Input id="social" value="{x>/social}" textAlign="End" change=".onInput" editable="{d>/write}" description="%" fieldWidth="70%" valueState="{= ${d>/state/social} ? 'Error' : 'None' }" valueStateText="{d>/state/social}"/>
+<Label text="{i18n>ctl.rate.workdays}" labelFor="workdays" required="true"/><Input id="workdays" value="{x>/workdays}" textAlign="End" change=".onInput" editable="{d>/write}" description="{i18n>ctl.days}" fieldWidth="70%" valueState="{= ${d>/state/workdays} ? 'Error' : 'None' }" valueStateText="{d>/state/workdays}"/>
+<Label text="{i18n>ctl.rate.vacation}" labelFor="vacation" required="true"/><Input id="vacation" value="{x>/vacation}" textAlign="End" change=".onInput" editable="{d>/write}" description="{i18n>ctl.days}" fieldWidth="70%" valueState="{= ${d>/state/vacation} ? 'Error' : 'None' }" valueStateText="{d>/state/vacation}"/>
+<Label text="{i18n>ctl.rate.sick}" labelFor="sick" required="true"/><Input id="sick" value="{x>/sick}" textAlign="End" change=".onInput" editable="{d>/write}" description="{i18n>ctl.days}" fieldWidth="70%" valueState="{= ${d>/state/sick} ? 'Error' : 'None' }" valueStateText="{d>/state/sick}"/>
+<Label text="{i18n>ctl.rate.holidays}" labelFor="holidays" required="true"/><Input id="holidays" value="{x>/holidays}" textAlign="End" change=".onInput" editable="{d>/write}" description="{i18n>ctl.days}" fieldWidth="70%" valueState="{= ${d>/state/holidays} ? 'Error' : 'None' }" valueStateText="{d>/state/holidays}"/>
+<Label text="{i18n>ctl.rate.hoursPerDay}" labelFor="hoursPerDay" required="true"/><Input id="hoursPerDay" value="{x>/hoursPerDay}" textAlign="End" change=".onInput" editable="{d>/write}" description="{i18n>ctl.hours}" fieldWidth="70%" valueState="{= ${d>/state/hoursPerDay} ? 'Error' : 'None' }" valueStateText="{d>/state/hoursPerDay}"/>
+<Label text="{i18n>ctl.rate.productive}" labelFor="productive" required="true"/><Input id="productive" value="{x>/productive}" textAlign="End" change=".onInput" editable="{d>/write}" description="%" fieldWidth="70%" valueState="{= ${d>/state/productive} ? 'Error' : 'None' }" valueStateText="{d>/state/productive}"/>
+<Label text="{i18n>ctl.rate.overhead}" labelFor="overhead" required="true"/><Input id="overhead" value="{x>/overhead}" textAlign="End" change=".onInput" editable="{d>/write}" description="%" fieldWidth="70%" valueState="{= ${d>/state/overhead} ? 'Error' : 'None' }" valueStateText="{d>/state/overhead}"/>
+<Label text="{i18n>ctl.rate.profit}" labelFor="profit" required="true"/><Input id="profit" value="{x>/profit}" textAlign="End" change=".onInput" editable="{d>/write}" description="%" fieldWidth="70%" valueState="{= ${d>/state/profit} ? 'Error' : 'None' }" valueStateText="{d>/state/profit}"/>
+						<Label text="{i18n>ctl.note}" labelFor="note"/><Input id="note" value="{x>/note}" maxLength="500" change=".onInput" editable="{d>/write}"/>
+					</form:SimpleForm>
+					<Text class="nxMuted" text="{i18n>ctl.rate.hint}"/>
+				</VBox>
+				<VBox renderType="Bare" class="nxCard">
+					<Table id="steps" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>ctl.rate.incomplete}" ariaLabelledBy="stepsTitle" items="{path: 'd>/steps', templateShareable: false}">
+						<headerToolbar><Toolbar><Title id="stepsTitle" text="{i18n>ctl.rate.steps}" level="H2" wrapping="true"/></Toolbar></headerToolbar>
+						<columns><Column importance="High"><Text text="{i18n>ctl.rate.step}"/></Column><Column importance="High" hAlign="End" width="6rem"><Text text="{i18n>ctl.rate.percent}"/></Column><Column importance="High" hAlign="End" width="9rem"><Text text="{i18n>ctl.value}"/></Column></columns>
+						<items><ColumnListItem><Text text="{d>name}"/><Text textAlign="End" text="{d>percentText}"/><ObjectNumber number="{d>valueText}" emphasized="{d>sum}"/></ColumnListItem></items>
+					</Table>
+					<MessageStrip showIcon="true" type="{= ${d>/internalState} || 'Information' }" text="{d>/internal}" visible="{= !!${d>/internal} }"/>
+					<Button text="{i18n>ctl.rate.toRates}" type="Transparent" press=".onRates"/>
+				</VBox>
+			</FlexBox>
+			</VBox>
+		</VBox></f:content>
+	</f:DynamicPage>
+</mvc:View>

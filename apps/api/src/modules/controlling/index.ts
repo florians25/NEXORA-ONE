@@ -5,13 +5,19 @@ import { AppError, validationError } from "../../errors.ts";
 import { internalPrincipal, todayOf } from "../contracts/store.ts";
 import { oneOf } from "../finance/base.ts";
 import { day, uuid } from "../rest.ts";
+import { abcRoutes } from "./abc.ts";
+import { allocationRoutes } from "./allocations.ts";
 import { cashflow, unbilled } from "./cash.ts";
+import { centerRoutes } from "./centers.ts";
 import { factLines, type FactQuery } from "./facts.ts";
+import { forecastRoutes } from "./forecast.ts";
 import { cockpit, entity, reconcile, type EntityType, type MetricQuery } from "./metrics.ts";
 import { utilisation } from "./people.ts";
 import { planRoutes } from "./plans.ts";
+import { rateRoutes } from "./rates.ts";
 import { recurring } from "./recurring.ts";
 import { reportRoutes } from "./reports.ts";
+import { resultRoutes } from "./result.ts";
 
 const tags = ["controlling"], read = { permission: "controlling.read" };
 const range = { from: day, to: day } as const, basis = oneOf(CTL_BASES), mode = oneOf(["previous", "year"]);
@@ -76,10 +82,12 @@ export async function controllingPlugin(app: FastifyInstance, { db }: { db: Data
         partners: await list("SELECT id, name FROM business_partner b WHERE EXISTS (SELECT 1 FROM invoice i WHERE i.partner_id = b.id) OR EXISTS (SELECT 1 FROM service_order o WHERE o.partner_id = b.id) OR EXISTS (SELECT 1 FROM contract k WHERE k.partner_id = b.id) OR EXISTS (SELECT 1 FROM project j WHERE j.partner_id = b.id) ORDER BY lower(name)"),
         contracts: await list("SELECT id, number || ' ' || title AS name FROM contract WHERE status <> 'draft' ORDER BY number DESC"), projects: await list("SELECT id, number || ' ' || title AS name FROM project WHERE NOT template ORDER BY number DESC"),
         costCenters: await list("SELECT id, code || ' ' || name AS name FROM cost_center ORDER BY code"),
+        products: await list("SELECT id, number || ' ' || name AS name FROM product ORDER BY lower(name)"), productGroups: await list("SELECT id, name FROM product_group ORDER BY lower(name)"),
         people: p.permissions.has("controlling.people") ? await list("SELECT u.id, u.display_name AS name FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id IS NULL ORDER BY lower(u.display_name)") : [],
       };
     });
   });
+  for (const routes of [resultRoutes, centerRoutes, allocationRoutes, forecastRoutes, abcRoutes, rateRoutes]) routes(app, db);
   planRoutes(app, db);
   reportRoutes(app, db);
 }

@@ -9,11 +9,17 @@ Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Echte Rechnungen blei
 - **E-Rechnung** erzeugen (XRechnung, ZUGFeRD) und empfangen (Upload, Anhang einer eingegangenen E-Mail), mit Dublettenprüfung und Übergabe an die Eingangsrechnungen.
 - **Offene Posten und Zahlungen**: Teilzahlung, Skonto, Ausbuchung, Guthaben, Verrechnung, Rücklastschrift, Einlesen von CAMT.053 und CSV mit Vorschlägen, SEPA-Dateien pain.001 und pain.008.
 - **Mahnwesen**: Vorschlagslauf, Mahnsperre, Verzugszinsen, Schreiben als PDF, Versand über das Kommunikationsmodul.
-- **Buchführung**, wahlweise: SKR03 oder SKR04, Journal, Monatsabschluss, Summen- und Saldenliste, Buchungsstapel im EXTF-Format, Prüfexport.
+- **Buchführung**, wahlweise: SKR03 oder SKR04, Journal, Summen- und Saldenliste, Buchungsstapel im EXTF-Format, Prüfexport.
+- **Schnellbuchen**: Kontoumsätze mit Vorschlag und einem Klick buchen, Buchungsregeln, eindeutige Fälle auf Wunsch ohne Zutun, einfache Maske für Barbelege und privat Bezahltes, Rücknahme per Storno.
+- **Buchungsmaske** mit beliebig vielen Zeilen, Steuerschlüssel, Vorschau, Kostenstelle und Partner; Buchung ansehen, übernehmen, stornieren. **Vorlagen**, auch wiederkehrend; gebucht wird ein fälliger Termin auf Knopfdruck.
+- **Kontenplan** mit eigenen Konten, Auswertungszeile und Kontoblatt; **Kontierung** von Eingangsrechnungen je Position mit Vorgaben je Warengruppe und Lieferant.
+- **Anlagen**: Bestand, lineare Abschreibung oder Sofortabschreibung, Abschreibungsplan, Lauf mit Rücknahme, Abgang.
+- **Auswertungen**: vorläufige Ergebnisrechnung und Vermögensübersicht mit Vergleich und Monatsspalten, Umsatzsteuer als Vorbereitung mit Festhalten der auswärts erfolgten Abgabe.
+- **Monatsabschluss** mit Prüfliste; offene Fehler verlangen eine Begründung.
 - **Oberfläche**: Finanzübersicht, Rechnungsliste und Objektseite mit Belegfluss, Fakturavorrat, offene Posten, Zahlungsabgleich, Zahlläufe, Mahnwesen, E-Rechnungseingang, Buchführung, Finanzangaben je Partner, Einstellungen.
 - **Kundenportal**: nur die Endpunkte `/api/v1/portal/invoices` und `/api/v1/portal/open-items` mit fester Spaltenliste.
 
-## Datenmodell (Migration `0012_finance.sql`)
+## Datenmodell (Migrationen `0012`, `0036`, `0038`)
 
 | Bereich | Tabellen |
 |---|---|
@@ -23,7 +29,9 @@ Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Echte Rechnungen blei
 | E-Rechnung | `einvoice_inbound`, `einvoice_check`, `mail_file` |
 | Zahlung | `open_item`, `payment`, `payment_allocation`, `bank_statement`, `bank_transaction`, `payment_run`, `payment_run_item` |
 | Mahnung | `dunning_run`, `dunning_notice`, `dunning_notice_item` |
-| Buchführung | `ledger_account`, `posting_period`, `journal_entry`, `journal_line` |
+| Buchführung | `ledger_account`, `posting_period`, `journal_entry`, `journal_line`, `supplier_invoice_account`, `posting_template`, `posting_template_line`, `vat_return` |
+| Anlagen | `fixed_asset`, `depreciation_run`, `depreciation_item` |
+| Schnellbuchen | `booking_rule`, dazu `bank_transaction.booked_auto`, `booking_rule_id` und `finance_settings.auto_booking` |
 
 Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschlüssel und Audit-Trigger. Festgeschriebene Rechnungen, Siegel, Zahlungen, Zuordnungen und Buchungen schützt die Datenbank vor Änderung und Löschung.
 
@@ -87,7 +95,11 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - **Teilübernahme** heißt: einzelne Zeilen des Vorrats wählen, nicht Teilmengen.
 - **Zahlungen** sind aus Sicht des Kontos vorzeichenbehaftet und unveränderlich. Eine Zuordnung wird durch Gegenbuchung aufgehoben.
 - **Guthaben am Vertragskonto** folgt der Zuordnung von Zahlungen, siehe [vertraege.md](vertraege.md#anschlüsse).
-- **Vorschläge** beim Zahlungsabgleich bucht nur ein Mensch.
+- **Vorschläge** beim Zahlungsabgleich bucht ein Mensch, außer in eindeutigen Fällen: Belegnummer oder Ende-zu-Ende-Kennung **und** Betrag treffen genau einen offenen Posten, oder eine dafür freigegebene Regel passt. Das läuft auf Knopfdruck oder, wenn eingeschaltet, nach dem Einlesen; ab Werk ist es aus.
+- **Nie selbsttätig** gebucht werden mögliche Doppel, Vorschläge „wie zuletzt“, widersprüchliche Regeln und Umsätze, die einen offenen oder erledigten Beleg nennen, ohne genau zu passen. Sonst landete eine Doppelzahlung als Ertrag im Journal.
+- **Barbelege** stehen gegen Kasse oder Privatkonto; Kontoumsätze kommen allein aus dem Auszug.
+- **Anlagen**: Abschreibung monatsgenau ab dem Monat der Inbetriebnahme; der Abgangsmonat zählt voll (eigene Festlegung). Keine degressive Abschreibung.
+- **Umsatzsteuer**: Summen der Steuerkonten ohne amtliche Kennzahlen und ohne Übermittlung.
 - **SEPA-Dateien** werden nicht übertragen. Der Posten bleibt offen, bis der Kontoumsatz zugeordnet ist.
 - **Mahnungen**: keine automatische Gebühr, keine Pauschale. Zinsen nur, wenn eingeschaltet.
 - **Buchführung**: Belege in einem geschlossenen Monat landen im ersten offenen Monat. Bei Istversteuerung bleibt die Steuer bis zur Zahlung auf einem Zwischenkonto.
@@ -99,6 +111,8 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - Fachliche Freigabe durch eine Steuerberatung, auch für Kontenzuordnung und Texte.
 - Import der EXTF-Datei in DATEV und der SEPA-Dateien bei einer Bank sind ungetestet. Es besteht keine Verbindung zu Bank, DATEV oder ELSTER.
 - UBL-Rechnungen werden beim Empfang gelesen, aber nicht mit KoSIT geprüft.
-- Umsatzsteuer-Voranmeldung, Jahresabschluss, Anlagen, OSS-Verfahren, Fremdwährungen, Zahlungsdienstleister.
-- Vorsteuer nur mit 19 % und 7 %; Eingangsrechnungen landen ohne Kontierung auf einem Sammelkonto.
+- Amtliche Voranmeldung samt Übermittlung, Jahresabschluss, EÜR, OSS-Verfahren, Fremdwährungen, Zahlungsdienstleister.
+- Vorsteuer nur mit 19 % und 7 %, kein § 13b auf der Eingangsseite; Eingangsrechnungen landen ohne Kontierung auf einem Sammelkonto.
+- Schnellbuchen teilt einen Umsatz nicht auf mehrere Konten auf; dafür die Buchungsmaske nutzen. Belegfotos lassen sich dort nicht anhängen.
+- Kontonummern sind ungeprüfte Vorschläge.
 - Teilmengen einer Vorratszeile.
