@@ -33,7 +33,7 @@ import XCTest
         XCTAssertTrue(app.buttons["An Kunden übergeben"].waitForExistence(timeout: 30))
         shoot("a3-steht-bereit")
         press("An Kunden übergeben", in: app)
-        write("Hanna Voss\n", into: "Name", in: app)
+        write("Hanna Voss\n", into: "Name der unterschreibenden Person", in: app)
         sign(in: app)
         shoot("a4-uebergabe")
         confirm("Übergeben", in: app)

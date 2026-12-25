@@ -117,11 +117,17 @@ import XCTest
     /// Blättert, bis das Element antippbar ist: erst nach unten, dann nach oben.
     func reach(_ element: XCUIElement, in app: XCUIApplication) {
         _ = element.waitForExistence(timeout: 5)
-        for step in 0..<16 where !(element.exists && element.isHittable) {
+        for step in 0..<16 where !(element.exists && element.isHittable && !isBehindTabs(element, in: app)) {
             step < 8 ? app.swipeUp(velocity: .slow) : app.swipeDown(velocity: .slow)
             pause(0.6) // Ein Tipper in die auslaufende Bewegung hält sie nur an
         }
         XCTAssertTrue(element.exists && element.isHittable, "Nicht erreichbar: \(element)")
+    }
+
+    /// Unter der durchscheinenden Reiterleiste gilt ein Element als antippbar, der Tipper trifft aber den Reiter.
+    private func isBehindTabs(_ element: XCUIElement, in app: XCUIApplication) -> Bool {
+        let bar = app.tabBars.firstMatch
+        return bar.exists && bar.isHittable && element.frame.midY > bar.frame.minY - 8 && element.frame.midY < bar.frame.maxY
     }
 
     func write(_ text: String, into label: String, in app: XCUIApplication) {
