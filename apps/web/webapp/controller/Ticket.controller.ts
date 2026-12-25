@@ -21,6 +21,7 @@ import type { Ticket as TicketData } from "../model/types";
 import { ApiError, request } from "../service/Api";
 import { historyRow, type HistoryEntry, type HistoryRow } from "../service/deviceHistory";
 import { type Draft, readDraft, writeDraft } from "../service/drafts";
+import TicketDesk from "./TicketDesk";
 import TicketActions from "./TicketActions";
 import TicketAttachments from "./TicketAttachments";
 import CoverageCard from "./CoverageCard";
@@ -79,6 +80,8 @@ export default class Ticket extends TicketActions {
 			});
 	}
 
+	private desk: TicketDesk | undefined;
+
 	/** Lädt über JSON statt Bindung: welche Verknüpfungen erlaubt sind, hängt von den Rechten ab. */
 	private async load() {
 		const id = this.ticketId;
@@ -111,6 +114,10 @@ export default class Ticket extends TicketActions {
 			this.onShow();
 			void this.extras.load(id);
 			if (internal) void this.loadDevices(id);
+			if (internal) {
+				const k = (ticket as { Contact?: { FirstName: string; LastName: string; Phone: string; Mobile: string } | null }).Contact;
+				void (this.desk ??= new TicketDesk(this, this.byId("side") as VBox)).load({ id, partnerId: ticket.PartnerID, phone: k?.Phone || k?.Mobile || "", person: k ? [k.FirstName, k.LastName].filter(Boolean).join(" ") : "", contactId: ticket.ContactID ?? null });
+			}
 			if (internal) void this.loadMailProblems(id, (ticket as { Contact?: { Email: string } | null }).Contact?.Email);
 			void this.coverage.load("ticketId", id);
 			void this.itsm.load(id);
@@ -212,6 +219,7 @@ export default class Ticket extends TicketActions {
 	}
 
 	// ── Bearbeiten und Status ──
+	async onCopy() { const id = await this.desk?.copy(this.ticket().Title); if (id) this.router().navTo("ticket", { id }); }
 	onEdit() { if (this.ticket().editable) void this.openTicketForm(undefined, this.ticket()); }
 	protected ticketSaved() { void this.ticketChanged(); }
 	protected async ticketChanged() {

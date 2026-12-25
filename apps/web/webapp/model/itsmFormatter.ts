@@ -53,6 +53,7 @@ export function itsmNotice(c: Controller, event: string, data: ItsmNotice): stri
 /** Ziel eines Hinweises: Route und Parameter */
 export function itsmTarget(data: ItsmNotice): [string, Record<string, string>] | null {
 	const routes: Record<string, string> = { change: "change", major: "major", asset: "asset", license: "license", events: "alerts", status: "status" };
+	if (data.route === "follow_ups") return ["desk", { "?query": { tab: "followUps" } } as never];
 	const route = routes[data.route];
 	return route ? [route, data.id && !["alerts", "status"].includes(route) ? { id: data.id } : {}] : null;
 }

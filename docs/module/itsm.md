@@ -6,7 +6,9 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 
 | Bereich | Was es tut |
 | --- | --- |
-| Tickets | Warteschlangen mit Mitgliedern und Standard je Kategorie, Tags, Checklisten mit Vorlagen, Unter-Tickets, verwandte Tickets, Zusammenführen als Duplikat, Antwortvorlagen, einstellbare Prioritätsmatrix, automatisches Schließen gelöster Tickets. |
+| Tickets | Warteschlangen mit Mitgliedern und Standard je Kategorie, Tags, Checklisten mit Vorlagen, Unter-Tickets, verwandte Tickets, Zusammenführen als Duplikat, Antwortvorlagen, einstellbare Prioritätsmatrix, automatisches Schließen gelöster Tickets, Kopieren, Beobachter mit eigenen Hinweisen. |
+| Telefonannahme | Anrufer über Rufnummer, Name oder Nummer finden, Kundenlage auf einen Blick (offene Tickets, Störungen, Werkstatt, Fristen, Verträge, Anrufe), Schnellvorlagen mit Leitfragen, Hinweise auf ähnliche Tickets und bekannte Fehler, Lösung am Telefon, neue Kunden und Ansprechpartner im selben Schritt, Gesprächsdauer als Arbeitszeit. Der Abschluss läuft in einer Transaktion; dieselbe Kennung legt nichts doppelt an. |
+| Rückrufe und Wiedervorlagen | mit Fälligkeit, Zuständigkeit, Versuchen und Hinweis bei Fälligkeit; auch am Ticket |
 | Zuordnungsregeln | Bedingungen auf Kategorie, Kunde, Absender und Stichwort; setzen Warteschlange, Person, Priorität und Tag. Testlauf mit Beispiel oder den letzten 50 Tickets, Protokoll am Ticket. |
 | Major Incident | Ausrufen, Verantwortlicher, Tickets, Geräte und Kunden, Verlauf, Kunden-Update in alle verknüpften Tickets, gesammelt lösen, Zusammenfassung vor dem Abschluss. |
 | Problem | Ursache, Workaround, bekannter Fehler; am Ticket erscheinen passende bekannte Fehler. Verknüpft mit Tickets, Geräten, Changes und Major Incidents. |
@@ -16,9 +18,13 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | CMDB | Lizenzen mit Zuweisung und Über-/Unterlizenzierung, Ablaufliste und Ablaufwarnung, Gerätevorlagen, Geräteimport und -export als CSV. Inventar der Kunden: `docs/module/inventar.md`. |
 | Ereigniseingang | Signierter Webhook für beliebige Überwachungssysteme, siehe unten. |
 
+**Telefonanlage:** Softphones, die beim Klingeln eine Adresse öffnen können, rufen `https://<Adresse>/#/desk?number=<Rufnummer>` auf. Eine eigene Anbindung an eine Telefonanlage (CTI, Wählen aus der Anwendung, Aufzeichnung) gibt es nicht; `tel:`-Verweise öffnen das Telefonprogramm des Geräts.
+
+**Datenschutz:** Rufnummer, Name und Notiz eines Anrufs stehen nicht im Änderungsprotokoll. Die Löschfrist „Anrufe und erledigte Rückrufe“ ist je Mandant einstellbar. Kennzahlen gelten für das Team, nicht je Person.
+
 ## Datenmodell
 
-`itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery`.
+`service_call` · `follow_up` · `task_watcher` · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery`.
 
 `task` erhält Warteschlange, übergeordnetes Ticket, führendes Ticket, Tags, Zähler für Wiedereröffnung und Weitergabe sowie das Ergebnis der beiden Fristen bei der Lösung.
 

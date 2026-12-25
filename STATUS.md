@@ -6,6 +6,7 @@ Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 - **Fundament:** Mandanten- und Kundentrennung in der Datenbank, unveränderbares Änderungsprotokoll, Anmeldung mit TOTP, zehn Rollen, Geschäftspartner, CSV-Import und -Export
 - **Tickets:** Störungen und Anfragen, Statuswechsel, Fristen nach Geschäftszeit mit Feiertagen, Genehmigung, interne Notizen, Dateien
+- **Telefonannahme:** Anrufer erkennen, Schnellvorlagen, ähnliche Tickets, Lösung am Telefon, Rückrufe und Wiedervorlagen, Beobachter, Ticket kopieren; ohne eigene Anbindung an Telefonanlagen → [Modul](docs/module/itsm.md)
 - **Arbeitsplätze:** Startseite je Rolle mit Kennzahlen, Ticket-Board und geteilte Ansicht, gespeicherte Ansichten, Mehrfachaktionen, Kundenakte
 - **Kommunikation:** E-Mail zu Ticket und zurück, Vorlagen, Benachrichtigungen, Eskalation; Versand ist ab Werk gesperrt → [Modul](docs/module/kommunikation.md)
 - **Geräte (CMDB)** mit Beziehungen und Auswirkungsanalyse
@@ -30,16 +31,16 @@ Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Mitteilungen** an Kunden und Team zu Terminen, Werkstatt, Entscheidungen und Fristen im Inventar, je Ereignis abschaltbar → [Modul](docs/module/kommunikation.md)
 - **Postfach mit OAuth 2** für Microsoft 365 und Google (nur gegen Ersatzserver geprüft) und Auswertung unzustellbarer E-Mails
 - **Betrieb:** Sicherungen am zweiten Ort, Störungsmeldungen auch bei stehender Anwendung, Seite „Systemzustand“, Löschfristen → [Modul](docs/module/betrieb.md)
-- **Kommissionierung** mit mehreren Entnahmeorten, Grund bei Fehlmengen und App-Ablauf per Scan bis zur Unterschrift, auch ohne Verbindung (Kern gegen das laufende API getestet; Bedienung im Simulator steht aus)
+- **Kommissionierung** mit mehreren Entnahmeorten, Grund bei Fehlmengen und App-Ablauf per Scan bis zur Unterschrift, auch ohne Verbindung (Kern gegen das laufende API getestet; im Simulator lief der Teil ohne Verbindung durch, der Ablauf mit Unterschrift brach an der Testhilfe ab und wird wiederholt)
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
 - **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
 
-## Testnachweis (24.12.2026, Entwicklungsumgebung)
+## Testnachweis (25.12.2026, Entwicklungsumgebung)
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 851 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | letzter voller Durchgang: 173 von 174, der eine Fehler ist behoben. Nach den Fremdgeräten liefen Werkstatt, Geräte, Inventar, Tickets, ITSM und Stammdaten erneut: 34 von 34 bestanden |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 863 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | letzter voller Durchgang: 173 von 174, der eine Fehler ist behoben. Nach Fremdgeräten und Telefonannahme liefen die betroffenen Bereiche erneut: 34 und 38 Tests bestanden |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
 | `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | 68 Prüfungen bestanden, mit allen Migrationen bis 0031: Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container |
 

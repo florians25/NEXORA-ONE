@@ -71,6 +71,17 @@ export const itsm: Model = {
   StepTemplates: setting("StepTemplates", "StepTemplate", "step_template", { Name: text("name", 100), Items: text("items", 5000), Active: flag("active") }, {
     permissions: editable, prepare(_c, _p, next) { defaults(next, { Active: true }); return required(next, "Name", "Items"); },
   }),
+  TicketTemplates: setting("TicketTemplates", "TicketTemplate", "ticket_template", {
+    Name: text("name", 100), Type: text("type", 10), Title: text("title", 200), Questions: text("questions", 5000), Solution: text("solution", 10_000), Impact: prop("impact", "Edm.Int32"), Urgency: prop("urgency", "Edm.Int32"),
+    CategoryID: ref("category_id", nullable), QueueID: ref("queue_id", nullable), StepTemplateID: ref("step_template_id", nullable), Active: flag("active"),
+  }, {
+    permissions: editable, navigations: { Category: to("TicketCategories", "CategoryID"), Queue: to("TicketQueues", "QueueID"), StepTemplate: to("StepTemplates", "StepTemplateID") },
+    prepare(_c, _p, next) {
+      defaults(next, { Active: true, Type: "incident", Impact: 3, Urgency: 3 });
+      return [...required(next, "Name", "Title"), ...(["incident", "request"].includes(next.Type as string) ? [] : [{ field: "Type", code: "INVALID_VALUE" }]),
+        ...["Impact", "Urgency"].filter((f) => ![1, 2, 3].includes(next[f] as number)).map((field) => ({ field, code: "INVALID_VALUE" }))];
+    },
+  }),
   ReplyTemplates: setting("ReplyTemplates", "ReplyTemplate", "reply_template", { Name: text("name", 100), Body: text("body", 10_000), CategoryID: ref("category_id", nullable), Active: flag("active") }, {
     permissions: editable, navigations: { Category: to("TicketCategories", "CategoryID") },
     prepare(_c, _p, next) {

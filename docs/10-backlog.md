@@ -25,7 +25,8 @@ Nur Offenes, Reihenfolge = Priorität. Belege und Größen stehen im [Abgleich m
 | 12 | Adapter für RMM, Monitoring, Microsoft 365; zustandsbasierte Wartung (X-01, R-01) | mindestens ein Adapter gegen ein echtes System geprüft |
 | 13 | Lasttest, Tracing, Kennzahlen (Q-02) | Grenzwerte dokumentiert |
 | 14 | OLA, konfigurierbare Statusmodelle, PDF-Vorlagen, OCR, öffentliche Statusseite | je Punkt eigene Freigabe |
-| 15 | UStVA-Vorbereitung, Anlagen, Profitcenter, Bestandsbewertung (N-04) | erst nach Klärung von Rechtsform und Verfahren |
+| 15 | Telefonanlage anbinden: Anruf erkennen und aus der Anwendung wählen (S-02) | gegen eine echte Anlage geprüft |
+| 16 | UStVA-Vorbereitung, Anlagen, Profitcenter, Bestandsbewertung (N-04) | erst nach Klärung von Rechtsform und Verfahren |
 
 ## Nur mit Hilfe von außen
 

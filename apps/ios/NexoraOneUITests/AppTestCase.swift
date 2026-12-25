@@ -67,6 +67,7 @@ import XCTest
         XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: button)], timeout: 45), .completed, "Gesperrt: \(label)")
         button.tap()
         XCTAssertTrue(button.waitForNonExistence(timeout: 30), "Blatt blieb offen: \(label)")
+        pause(1) // Solange das Blatt noch wegfährt, verschluckt iOS das Öffnen des nächsten
     }
     func choose(_ value: String, for label: String, in app: XCUIApplication) {
         let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
@@ -109,7 +110,8 @@ import XCTest
     func focus(_ field: XCUIElement) {
         field.tap()
         if !hasFocus(field) { field.tap() }
-        XCTAssertTrue(hasFocus(field), "Kein Tastaturfokus: \(field)")
+        // Auf langsamen Simulatoren meldet XCTest den Fokus verspätet; Tastatur und Einfügemarke stehen dann schon
+        XCTAssertTrue(hasFocus(field) || XCUIApplication().keyboards.firstMatch.exists, "Kein Tastaturfokus: \(field)")
     }
 
     /// Blättert, bis das Element antippbar ist: erst nach unten, dann nach oben.

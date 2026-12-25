@@ -11015,6 +11015,898 @@
         }
       }
     },
+    "/api/v1/desk/callers": {
+      "get": {
+        "summary": "Anrufer finden: Rufnummer, Name, Kundennummer oder E-Mail-Adresse",
+        "tags": [
+          "desk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "q",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/desk/partners/{id}": {
+      "get": {
+        "summary": "Kundenlage für das Gespräch: Ansprechpartner, Vereinbarung, offene Vorgänge, Geräte, Störungen, letzte Anrufe",
+        "tags": [
+          "desk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/desk/similar": {
+      "get": {
+        "summary": "Ähnliche offene Tickets des Kunden, Häufung bei anderen Kunden in 24 Stunden, laufende Großstörungen und bekannte Fehler",
+        "tags": [
+          "desk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "title",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "categoryId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/desk/calls": {
+      "post": {
+        "summary": "Gespräch abschließen: Kunde, Ticket, Lösung, Rückruf und Zeit in einem Schritt",
+        "tags": [
+          "desk"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "direction",
+                  "startedAt",
+                  "endedAt"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "vom Aufrufer erzeugt; eine Wiederholung liefert das erste Ergebnis"
+                  },
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "in",
+                      "out"
+                    ]
+                  },
+                  "startedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "endedAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "callerNumber": {
+                    "type": "string",
+                    "maxLength": 50
+                  },
+                  "callerName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "customer": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind"
+                    ],
+                    "description": "Laufkundschaft: legt Kunde, Ansprechpartner und bei Angaben die Anschrift an. `separate` bestätigt, dass ein ähnlicher Kunde nicht gemeint ist",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "company"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "firstName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "lastName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 254
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 50
+                      },
+                      "street": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "postalCode": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "city": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "country": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z]{2}$"
+                      },
+                      "separate": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "contactId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "contact": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "lastName"
+                    ],
+                    "properties": {
+                      "firstName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "lastName": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 254
+                      }
+                    }
+                  },
+                  "saveNumber": {
+                    "type": "boolean",
+                    "description": "Rufnummer beim Ansprechpartner ergänzen, wenn dort noch Platz ist"
+                  },
+                  "ticket": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "type",
+                      "title"
+                    ],
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "incident",
+                          "request"
+                        ]
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "description": {
+                        "type": "string",
+                        "maxLength": 10000
+                      },
+                      "impact": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 3
+                      },
+                      "urgency": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 3
+                      },
+                      "categoryId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "queueId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "assigneeId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "siteId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "templateId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      },
+                      "ciIds": {
+                        "type": "array",
+                        "maxItems": 20,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        }
+                      }
+                    }
+                  },
+                  "taskId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "vorhandenes Ticket statt eines neuen"
+                  },
+                  "resume": {
+                    "type": "boolean",
+                    "description": "Wartet das Ticket, geht es wieder in Bearbeitung"
+                  },
+                  "resolution": {
+                    "type": "string",
+                    "maxLength": 10000,
+                    "description": "am Telefon gelöst; schließt die Bearbeitung ab"
+                  },
+                  "followUp": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "subject",
+                      "dueAt"
+                    ],
+                    "properties": {
+                      "subject": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 50
+                      },
+                      "person": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "dueAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      },
+                      "assigneeId": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "format": "uuid"
+                      }
+                    }
+                  },
+                  "closeFollowUpId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Rückruf, der mit diesem Gespräch erledigt ist"
+                  },
+                  "time": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "activityTypeId"
+                    ],
+                    "properties": {
+                      "activityTypeId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "billable": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "get": {
+        "summary": "Anrufe, neueste zuerst; höchstens 200",
+        "tags": [
+          "desk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "taskId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "mine",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/desk/summary": {
+      "get": {
+        "summary": "Heute am Telefon: Anrufe, am Telefon gelöst, mittlere Dauer, fällige Rückrufe. Nur Summen, keine Auswertung je Person",
+        "tags": [
+          "desk"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/desk": {
+      "get": {
+        "summary": "Anrufe, Rückrufe und Beobachter eines Tickets",
+        "tags": [
+          "tickets"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/watchers": {
+      "put": {
+        "summary": "Beobachter ergänzen und entfernen; sich selbst mit Leserecht, andere mit ticket.write",
+        "tags": [
+          "tickets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "add": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "remove": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/copy": {
+      "post": {
+        "summary": "Ticket als Vorlage für ein neues: Kunde, Einstufung, Geräte, Tags und Checkliste; ohne Verlauf",
+        "tags": [
+          "tickets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "related": {
+                    "type": "boolean",
+                    "description": "beide als verwandt verknüpfen"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/desk/follow-ups": {
+      "get": {
+        "summary": "Rückrufe und Wiedervorlagen, die nächste Fälligkeit zuerst; Erledigtes neueste zuerst",
+        "tags": [
+          "desk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "done",
+                "cancelled"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "mine",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "partnerId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "taskId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Rückruf oder Wiedervorlage anlegen; mit taskId folgt der Kunde aus dem Ticket",
+        "tags": [
+          "desk"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind",
+                  "subject",
+                  "dueAt"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "callback",
+                      "reminder"
+                    ]
+                  },
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "phone": {
+                    "type": "string",
+                    "maxLength": 50
+                  },
+                  "person": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "dueAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "assigneeId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "partnerId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "contactId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "taskId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/desk/follow-ups/{id}": {
+      "patch": {
+        "summary": "Offenen Rückruf ändern oder verschieben; verlangt If-Match",
+        "tags": [
+          "desk"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "subject": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "phone": {
+                    "type": "string",
+                    "maxLength": 50
+                  },
+                  "person": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "dueAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "assigneeId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/desk/follow-ups/{id}/attempt": {
+      "post": {
+        "summary": "Vergeblichen Versuch festhalten und neu terminieren; verlangt If-Match",
+        "tags": [
+          "desk"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "callId",
+                  "dueAt"
+                ],
+                "properties": {
+                  "callId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "dueAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 5000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/desk/follow-ups/{id}/close": {
+      "post": {
+        "summary": "Erledigen oder verwerfen; verlangt If-Match",
+        "tags": [
+          "desk"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "done",
+                      "cancelled"
+                    ]
+                  },
+                  "result": {
+                    "type": "string",
+                    "maxLength": 5000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/workflows/catalog": {
       "get": {
         "summary": "Feste Kataloge: Datensatzarten, Felder, Ereignisse, Aktionen, Vorlagen und Auswahllisten",
@@ -33290,6 +34182,7 @@
                 "itsm_alert",
                 "itsm_expiry",
                 "itsm_status",
+                "follow_up_due",
                 "sales_decision",
                 "sales_followup",
                 "repair_decision",
@@ -33428,6 +34321,7 @@
                 "itsm_alert",
                 "itsm_expiry",
                 "itsm_status",
+                "follow_up_due",
                 "sales_decision",
                 "sales_followup",
                 "repair_decision",
@@ -37134,7 +38028,8 @@
                 "mail_outbound",
                 "mail_inbound",
                 "notification",
-                "job"
+                "job",
+                "service_call"
               ]
             },
             "in": "query",
@@ -37201,7 +38096,8 @@
                 "mail_outbound",
                 "mail_inbound",
                 "notification",
-                "job"
+                "job",
+                "service_call"
               ]
             },
             "in": "path",

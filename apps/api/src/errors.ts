@@ -360,6 +360,8 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   WF_MAIL_OFF: ["Der echte E-Mail-Versand ist nicht eingeschaltet; E-Mails werden nicht zugestellt.", "Live email delivery is not switched on; emails will not be delivered."],
   // Werkstatt und Wartung
   REPAIR_SETTLED: ["Die Reparatur ist abgeschlossen. Öffnen Sie sie zuerst wieder.", "The repair is completed. Reopen it first."],
+  FOLLOW_UP_CLOSED: ["Der Rückruf ist bereits erledigt.", "The follow-up is already closed."],
+  FOLLOW_UP_CALL_ONLY: ["Nur bei Rückrufen gibt es weitere Versuche.", "Only callbacks have further attempts."],
   CUSTOMER_KNOWN: ["Es gibt bereits einen Kunden mit dieser E-Mail-Adresse oder Telefonnummer. Bitte wählen Sie ihn aus oder bestätigen Sie, dass es eine andere Person ist.", "A customer with this email address or phone number already exists. Please select them or confirm that this is someone else."],
   CONTACT_REQUIRED: ["Bitte geben Sie eine Telefonnummer oder E-Mail-Adresse an.", "Please enter a phone number or email address."],
   REPAIR_ACTIVE: ["Für dieses Gerät läuft bereits eine Reparatur.", "A repair for this device is already in progress."],

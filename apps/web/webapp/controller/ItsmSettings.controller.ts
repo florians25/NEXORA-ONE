@@ -210,6 +210,19 @@ export default class ItsmSettings extends ItsmBase {
 			id: "stepTable", set: "StepTemplates", title: "itm.stepTemplates", add: "itm.stepTemplate.add", remove: true, columns: [{ label: "name", width: "16rem", text: (r) => r.Name as string }, { label: "itm.steps", text: (r) => r.Items as string }], empty: { Name: "", Items: "" },
 			fields: () => [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Items", label: "itm.stepsPerLine", type: "area", required: true, maxLength: 5000 }], body: (d) => ({ Name: d.Name, Items: d.Items })
 		});
+		setup("templates", {
+			id: "ticketTemplateTable", set: "TicketTemplates", title: "dsk.templates", hint: "dsk.templatesHint", add: "dsk.addTemplate", active: true, remove: true,
+			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => r.Title as string }, { label: "ticketType", width: "8rem", text: (r) => this.text(`ticketType.${r.Type as string}`) }, { label: "dsk.questions", text: (r) => (r.Questions as string).slice(0, 200) }],
+			empty: { Name: "", Type: "incident", Title: "", Questions: "", Solution: "", Impact: "3", Urgency: "3", CategoryID: "", QueueID: "", StepTemplateID: "" },
+			fields: async (row) => [
+				{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Type", label: "ticketType", type: "select", options: enumOptions(this, "ticketType.", ["incident", "request"]) }, { name: "Title", label: "ticketTitle", required: true, maxLength: 200 },
+				{ name: "Questions", label: "dsk.questions", type: "area", maxLength: 5000, hint: "dsk.questionsHint" }, { name: "Solution", label: "dsk.usualSolution", type: "area", maxLength: 10_000 },
+				{ name: "Impact", label: "impact", type: "select", options: enumOptions(this, "impact.", [1, 2, 3]) }, { name: "Urgency", label: "urgency", type: "select", options: enumOptions(this, "urgency.", [1, 2, 3]) },
+				{ name: "CategoryID", label: "category", type: "select", options: await choices("TicketCategories", true, row.CategoryID) }, { name: "QueueID", label: "itm.queue", type: "select", options: await choices("TicketQueues", true, row.QueueID) },
+				{ name: "StepTemplateID", label: "itm.steps", type: "select", options: await choices("StepTemplates", true, row.StepTemplateID) }
+			],
+			body: (d) => ({ Name: d.Name, Type: d.Type, Title: d.Title, Questions: d.Questions, Solution: d.Solution, Impact: Number(d.Impact), Urgency: Number(d.Urgency), CategoryID: orNull(d.CategoryID), QueueID: orNull(d.QueueID), StepTemplateID: orNull(d.StepTemplateID) })
+		});
 		if (this.may("ci.internal")) setup("templates", {
 			id: "ciTemplateTable", set: "CiTemplates", title: "itm.ciTemplates", add: "itm.ciTemplate.add", remove: true,
 			columns: [{ label: "name", text: (r) => r.Name as string }, { label: "assetType", width: "10rem", text: (r) => this.text(`ciType.${r.Type as string}`) }, { label: "assetModel", text: (r) => [r.Manufacturer, r.Model].filter(Boolean).join(" ") }, { label: "itm.warrantyMonths", width: "9rem", low: true, text: (r) => String((r.WarrantyMonths as number | null) ?? "–") }],

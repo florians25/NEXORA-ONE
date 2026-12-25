@@ -9,6 +9,7 @@ import { assertVersion } from "../rest.ts";
 /** Bereiche mit einstellbarer Löschfrist. Protokoll und finale Belege gehören bewusst nicht dazu (docs/module/betrieb.md). Mindestwerte wie in der Datenbank. */
 export const RETENTION_AREAS = {
   mail_outbound: { column: "mail_outbound_days", min: 90 }, mail_inbound: { column: "mail_inbound_days", min: 30 }, notification: { column: "notification_days", min: 90 }, job: { column: "job_days", min: 14 },
+  service_call: { column: "service_call_days", min: 30 },
 } as const;
 type Area = keyof typeof RETENTION_AREAS;
 const AREAS = Object.keys(RETENTION_AREAS) as Area[], MAX = 3650;
@@ -33,7 +34,7 @@ export function retentionSettings(app: FastifyInstance, { db }: { db: Database }
 
   app.get("/api/v1/privacy/periods", { config, schema: { tags, summary: "Löschfristen für E-Mails, Hinweise und Aufgaben mit den letzten Läufen; ohne Frist wird nichts gelöscht" } }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
     const row = (await c.query("SELECT * FROM data_retention")).rows[0];
-    const totals = (await c.query(`SELECT (SELECT count(*)::int FROM mail_outbound) AS mail_outbound, (SELECT count(*)::int FROM mail_inbound) AS mail_inbound, (SELECT count(*)::int FROM job) AS job`)).rows[0];
+    const totals = (await c.query(`SELECT (SELECT count(*)::int FROM mail_outbound) AS mail_outbound, (SELECT count(*)::int FROM mail_inbound) AS mail_inbound, (SELECT count(*)::int FROM job) AS job, ((SELECT count(*) FROM service_call) + (SELECT count(*) FROM follow_up WHERE status <> 'open'))::int AS service_call`)).rows[0];
     return {
       version: row.version,
       value: await Promise.all(AREAS.map(async (area) => ({ area, days: row[RETENTION_AREAS[area].column] as number | null, min: RETENTION_AREAS[area].min, max: MAX, total: (totals[area] as number | undefined) ?? null }))),

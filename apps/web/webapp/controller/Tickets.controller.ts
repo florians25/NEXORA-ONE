@@ -42,6 +42,7 @@ export default class Tickets extends TicketActions {
 	private myQueues: string[] | null = null;
 	private priorities: number[] = [];
 
+	onDesk() { this.router().navTo("desk"); }
 	onInit() {
 		this.internal = this.may("ticket.internal");
 		if (this.internal) this.addInternalColumns();

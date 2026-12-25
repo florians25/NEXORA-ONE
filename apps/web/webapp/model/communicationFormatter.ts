@@ -18,7 +18,7 @@ const lookup = (c: Controller, prefix: string, key: string | null | undefined) =
 const NOTICE_ICONS: Record<string, string> = {
 	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", mail_bounce: "email", mail_reauth: "locked", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
 	workflow_notice: "process", workflow_approval: "accept", workflow_failed: "error",
-	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield", system_alert: "stethoscope",
+	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", follow_up_due: "outgoing-call", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield", system_alert: "stethoscope",
 	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", report_ready: "pdf-attachment", visit: "appointment-2", inventory_due: "date-time"
 };
 
@@ -39,6 +39,7 @@ function noticeText(this: Controller, event: string | null, data: Notice["data"]
 	if (event === "maintenance_overdue") return bundle(this).getText("comm.notice.maintenance_overdue", [data.partner])!;
 	if (event === "project_acceptance") return bundle(this).getText(`comm.notice.project_${data.result === "accepted" ? "accepted" : data.result === "rejected" ? "rejected" : "defects"}`, [data.partner])!;
 	if (event === "report_ready") return bundle(this).getText("comm.notice.report_ready")!;
+	if (event === "follow_up_due") return bundle(this).getText(`comm.notice.follow_up_${data.kind === "callback" ? "callback" : "reminder"}`, [data.partner ?? ""])!;
 	if (event === "sales_followup") return bundle(this).getText("comm.notice.sales_followup")!;
 	return bundle(this).getText(`comm.notice.${event}`, [data.actor, data.status ? lookup(this, "ticketStatus.", data.status) : data.file])!;
 }

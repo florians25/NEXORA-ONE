@@ -22,6 +22,7 @@ import { documentsPlugin } from "./modules/documents/index.ts";
 import { documentFlowPlugin } from "./modules/document-flow.ts";
 import { importPlugin } from "./modules/import.ts";
 import { inventoryPlugin } from "./modules/inventory/index.ts";
+import { deskPlugin } from "./modules/desk/index.ts";
 import { itsmPlugin } from "./modules/itsm/index.ts";
 import { knowledgePlugin } from "./modules/knowledge.ts";
 import { mobilePlugin } from "./modules/mobile/index.ts";
@@ -125,6 +126,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(contractsPlugin, { db });
   await app.register(reportsPlugin, { db });
   await app.register(itsmPlugin, { db, model });
+  await app.register(deskPlugin, { db, odata: new ODataService(model, db) });
   await app.register(workflowPlugin, { db, config, model });
   await app.register(financePlugin, { db, config, stores: new Stores(storageOf(config)) });
   await app.register(supplyPlugin, { db, config });

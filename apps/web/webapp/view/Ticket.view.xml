@@ -20,6 +20,7 @@
 					<Button id="toRejected" text="{t>/labels/rejected}" press=".onStatus" app:to="rejected" visible="{= !!${t>/can/rejected} }"/>
 					<Button id="assignMe" text="{i18n>tk.assignMe}" press=".onAssignMe" visible="{= !!${t>/assignable} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${t>/editable} }"/>
+					<Button id="copyTicket" text="{i18n>dsk.copy}" type="Transparent" press=".onCopy" visible="{= !!${t>/internal} &amp;&amp; !!${session>/can/ticket_create} }"/>
 					<Button id="toCancelled" text="{t>/labels/cancelled}" type="Transparent" press=".onStatus" app:to="cancelled" visible="{= !!${t>/can/cancelled} }"/>
 				</f:actions>
 				<f:navigationActions>

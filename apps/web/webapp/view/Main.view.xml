@@ -41,6 +41,7 @@
 					<tnt:NavigationListItem key="myday" text="{i18n>myday}" icon="sap-icon://person-placeholder" visible="{= !!${session>/can/time_track} }"/>
 					<tnt:NavigationListItem key="wfApprovals" text="{i18n>wf.approvals}" icon="sap-icon://workflow-tasks" visible="{= !!${session>/can/tenant_read} }"/>
 					<tnt:NavigationListGroup key="service" text="{i18n>nav.service}">
+						<tnt:NavigationListItem key="desk" text="{i18n>dsk.title}" icon="sap-icon://incoming-call" visible="{= !!${session>/can/ticket_internal} &amp;&amp; !!${session>/can/ticket_create} }"/>
 						<tnt:NavigationListItem key="tickets" text="{i18n>tickets}" icon="sap-icon://customer-and-contacts" visible="{= !!${session>/can/ticket_read} }"/>
 						<tnt:NavigationListItem id="itsmNav" key="itsm" text="{i18n>itm.nav}" icon="sap-icon://process" selectable="false" expanded="false" visible="{= !!${session>/can/ticket_internal} }">
 							<tnt:NavigationListItem key="majors" text="{i18n>itm.majors}"/>

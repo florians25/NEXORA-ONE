@@ -19,14 +19,14 @@ async function lock(c: Client, id: string) {
   if (!task) throw new AppError(404, "NOT_FOUND");
   return task;
 }
-async function lockOpen(c: Client, id: string) {
+export async function lockOpen(c: Client, id: string) {
   const task = await lock(c, id);
   if (FINAL_STATUSES.includes(task.status)) throw new AppError(409, "TICKET_CLOSED");
   return task;
 }
 
 /** Bekannte Fehler zum Text; gelöste Probleme mit Lösung zählen mit. Jedes Wort darf treffen, die besten zuerst. */
-async function knownErrors(c: Client, text: string, limit: number) {
+export async function knownErrors(c: Client, text: string, limit: number) {
   const words = [...new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2))].slice(0, 30);
   if (!words.length) return [];
   return (await c.query(
@@ -34,6 +34,16 @@ async function knownErrors(c: Client, text: string, limit: number) {
        to_tsquery('german', $1) q WHERE p.status IN ('known_error', 'resolved', 'closed') AND to_tsvector('german', p.title || ' ' || p.description || ' ' || p.cause || ' ' || p.workaround) @@ q
      ORDER BY (p.status = 'known_error') DESC, ts_rank(to_tsvector('german', p.title || ' ' || p.description || ' ' || p.cause || ' ' || p.workaround), q) DESC, p.number DESC LIMIT $2`,
     [words.map((w) => `'${w}'`).join(" | "), limit])).rows;
+}
+
+/** Hängt die Aufgaben einer Vorlage ans Ende der Checkliste. */
+export async function applySteps(c: Client, p: Principal, task: { id: string; partner_id: string }, templateId: string) {
+  const template = (await c.query("SELECT items FROM step_template WHERE id = $1 AND active", [templateId])).rows[0];
+  if (!template) throw new AppError(404, "NOT_FOUND");
+  const items = (template.items as string).split("\n").map((l) => l.trim().slice(0, 300)).filter(Boolean);
+  await c.query(
+    `INSERT INTO task_step (tenant_id, partner_id, task_id, title, position) SELECT $1,$2,$3, x.title, x.n + (SELECT coalesce(max(position), 0) FROM task_step WHERE task_id = $3)
+     FROM unnest($4::text[]) WITH ORDINALITY x (title, n)`, [p.tenantId, task.partner_id, task.id, items]);
 }
 
 /** Ticket-Ausbau: Warteschlangen, Tags, Hierarchie, Duplikate, Regeln, Vorlagen. Durchweg intern. */
@@ -101,15 +111,7 @@ export function ticketRoutes(app: FastifyInstance, { db }: { db: Database }) {
 
   app.post("/api/v1/tickets/:id/steps/from-template", { config: write, schema: { tags, summary: "Checkliste aus einer Vorlage anhängen", params: idParams, body: body({ templateId: uuid }, ["templateId"]) } }, async (req, reply) => {
     const p = requirePrincipal(req), id = idOf(req);
-    await db.asPrincipal(p, async (c) => {
-      const task = await lockOpen(c, id);
-      const template = (await c.query("SELECT items FROM step_template WHERE id = $1 AND active", [(req.body as { templateId: string }).templateId])).rows[0];
-      if (!template) throw new AppError(404, "NOT_FOUND");
-      const items = (template.items as string).split("\n").map((l) => l.trim().slice(0, 300)).filter(Boolean);
-      await c.query(
-        `INSERT INTO task_step (tenant_id, partner_id, task_id, title, position) SELECT $1,$2,$3, x.title, x.n + (SELECT coalesce(max(position), 0) FROM task_step WHERE task_id = $3)
-         FROM unnest($4::text[]) WITH ORDINALITY x (title, n)`, [p.tenantId, task.partner_id, id, items]);
-    });
+    await db.asPrincipal(p, async (c) => applySteps(c, p, await lockOpen(c, id), (req.body as { templateId: string }).templateId));
     return reply.code(204).send();
   });
 

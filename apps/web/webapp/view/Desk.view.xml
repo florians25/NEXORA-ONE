@@ -1,0 +1,170 @@
+<mvc:View controllerName="nexora.web.controller.Desk" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:dependents><core:CommandExecution command="Save" execute=".onSave"/></f:dependents>
+		<f:title><f:DynamicPageTitle>
+			<f:heading><Title text="{i18n>dsk.title}" level="H1"/></f:heading>
+			<f:actions>
+				<Text id="clock" text="{i18n>dsk.duration} {c>/clock}" visible="{= !!${c>/started} &amp;&amp; ${s>/tab} === 'call' }"/>
+				<Button id="saveCall" text="{i18n>dsk.save}" tooltip="{i18n>dsk.saveHint}" type="Emphasized" press=".onSave" visible="{= !!${c>/started} &amp;&amp; ${s>/tab} === 'call' }"/>
+				<Button id="discardCall" text="{i18n>dsk.discardCall}" press=".onDiscard" visible="{= !!${c>/started} &amp;&amp; ${s>/tab} === 'call' }"/>
+				<Button id="addFollowUp" text="{i18n>dsk.addFollowUp}" press=".onAddFollowUp" visible="{= ${s>/tab} === 'followUps' }"/>
+			</f:actions>
+		</f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false">
+			<VBox renderType="Bare" class="nxKpis">
+				<nx:Kpi label="{i18n>dsk.kpiCalls}" value="{s>/calls}"/>
+				<nx:Kpi label="{i18n>dsk.kpiSolved}" value="{s>/solved}"/>
+				<nx:Kpi label="{i18n>dsk.kpiDuration}" value="{path: 's>/averageSeconds', targetType: 'any', formatter: '.duration'}"/>
+				<nx:Kpi label="{i18n>dsk.kpiFollowUps}" value="{s>/openFollowUps}" press=".onKpi"/>
+				<nx:Kpi label="{i18n>dsk.kpiOverdue}" value="{s>/overdueFollowUps}" state="{= ${s>/overdueFollowUps} > 0 ? 'Error' : 'None' }" press=".onKpi"/>
+			</VBox>
+		</f:DynamicPageHeader></f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack">
+				<IconTabHeader id="tabs" selectedKey="{s>/tab}" select=".onTab" mode="Inline" backgroundDesign="Transparent">
+					<items><IconTabFilter key="call" text="{i18n>dsk.tabCall}"/><IconTabFilter key="followUps" text="{i18n>dsk.tabFollowUps}"/><IconTabFilter key="history" text="{i18n>dsk.tabCalls}"/></items>
+				</IconTabHeader>
+				<MessageStrip id="done" type="Success" showIcon="true" showCloseButton="true" close=".onCloseDone" text="{s>/done/text}" visible="{= !!${s>/done} &amp;&amp; ${s>/tab} === 'call' }">
+					<link><Link text="{i18n>fd.openTicket}" press=".onOpenDone" visible="{= !!${s>/done/taskId} }"/></link>
+				</MessageStrip>
+
+				<VBox renderType="Bare" class="nxWorkHost" visible="{= ${s>/tab} === 'call' }"><VBox renderType="Bare" class="nxWork">
+					<VBox id="callForm" renderType="Bare" class="nxStack nxWorkMain nxDense">
+						<VBox renderType="Bare" class="nxCard nxStack">
+							<Title id="callerTitle" text="{i18n>dsk.who}" level="H2"/>
+							<MessageStrip type="Information" showIcon="true" visible="{= !!${c>/closing} }" text="{i18n>dsk.closing}: {c>/closing/subject}"/>
+							<VBox renderType="Bare" class="nxStack" visible="{= !${c>/ctx} &amp;&amp; !${c>/isNew} }">
+								<SearchField id="search" width="100%" placeholder="{i18n>dsk.searchHint}" ariaLabelledBy="callerTitle" search=".onSearch"/>
+								<List id="hits" headerText="{i18n>dsk.hits}" noDataText="{i18n>dsk.noHits}" showSeparators="Inner" visible="{c>/searched}" items="{path: 'c>/hits', templateShareable: false}">
+									<StandardListItem title="{c>name}" description="{parts: ['c>number', 'c>contact', 'c>by', 'c>walkIn'], formatter: '.hitText'}" type="Active" press=".onHit" wrapping="true"/>
+								</List>
+								<Button id="newCustomer" text="{i18n>dsk.newCustomer}" press=".onNewCustomer" visible="{s>/addsContact}"/>
+							</VBox>
+							<HBox renderType="Bare" class="nxRow" justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap" visible="{= !!${c>/ctx} }">
+								<ObjectIdentifier id="customer" title="{c>/ctx/partner/name}" text="{c>/ctx/partner/number}" titleActive="{= !!${session>/can/partner_read} }" titlePress=".onOpenPartner"/>
+								<Button id="otherCustomer" text="{i18n>dsk.otherCustomer}" type="Transparent" press=".onOtherCustomer"/>
+							</HBox>
+							<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2" backgroundDesign="Transparent" ariaLabelledBy="callerTitle" visible="{= !!${c>/ctx} || ${c>/isNew} }">
+								<core:Title/>
+								<Label text="{i18n>fd.kind}" visible="{c>/isNew}"/><Select selectedKey="{c>/customer/kind}" visible="{c>/isNew}"><core:Item key="company" text="{i18n>ls.kindCompany}"/><core:Item key="person" text="{i18n>ls.kindPerson}"/></Select>
+								<Label text="{i18n>fd.company}" required="true" visible="{= ${c>/isNew} &amp;&amp; ${c>/customer/kind} === 'company' }"/><Input value="{c>/customer/name}" app:field="customer.name" maxLength="200" visible="{= ${c>/isNew} &amp;&amp; ${c>/customer/kind} === 'company' }"/>
+								<Label text="{i18n>firstName}" visible="{c>/isNew}"/><Input value="{c>/customer/firstName}" app:field="customer.firstName" maxLength="100" visible="{c>/isNew}"/>
+								<Label text="{i18n>lastName}" required="{= ${c>/customer/kind} === 'person' }" visible="{c>/isNew}"/><Input value="{c>/customer/lastName}" app:field="customer.lastName" maxLength="100" visible="{c>/isNew}"/>
+								<Label text="{i18n>contact}" visible="{= !${c>/isNew} }"/><Select id="contact" selectedKey="{c>/contactId}" width="100%" change=".onContact" visible="{= !${c>/isNew} }" items="{path: 'c>/contacts', length: 500, templateShareable: false}"><core:Item key="{c>key}" text="{c>text}"/></Select>
+								<Label text="{i18n>firstName}" visible="{= ${c>/contactId} === 'new' }"/><Input value="{c>/contact/firstName}" app:field="contact.firstName" maxLength="100" visible="{= ${c>/contactId} === 'new' }"/>
+								<Label text="{i18n>lastName}" required="true" visible="{= ${c>/contactId} === 'new' }"/><Input value="{c>/contact/lastName}" app:field="contact.lastName" maxLength="100" visible="{= ${c>/contactId} === 'new' }"/>
+								<core:Title/>
+								<Label text="{i18n>dsk.number}" required="{c>/isNew}"/><Input id="number" value="{c>/number}" app:field="customer.phone" type="Tel" maxLength="50" change=".onContact"/>
+								<Label text="{i18n>dsk.saveNumber}" visible="{c>/canSaveNumber}"/><CheckBox selected="{c>/saveNumber}" text="{i18n>dsk.saveNumberHint}" visible="{c>/canSaveNumber}"/>
+								<Label text="{i18n>email}" visible="{c>/isNew}"/><Input value="{c>/customer/email}" app:field="customer.email" maxLength="254" visible="{c>/isNew}"/>
+								<Label text="{i18n>email}" visible="{= ${c>/contactId} === 'new' }"/><Input value="{c>/contact/email}" app:field="contact.email" maxLength="254" visible="{= ${c>/contactId} === 'new' }"/>
+								<Label text="{i18n>dsk.direction}"/><SegmentedButton selectedKey="{c>/direction}"><items><SegmentedButtonItem key="in" text="{i18n>dsk.direction.in}"/><SegmentedButtonItem key="out" text="{i18n>dsk.direction.out}"/></items></SegmentedButton>
+							</form:SimpleForm>
+						</VBox>
+
+						<VBox renderType="Bare" class="nxCard nxStack">
+							<Title id="aboutTitle" text="{i18n>dsk.about}" level="H2"/>
+							<SegmentedButton id="action" selectedKey="{c>/action}" ariaLabelledBy="aboutTitle">
+								<items><SegmentedButtonItem key="ticket" text="{i18n>dsk.action.ticket}"/><SegmentedButtonItem key="existing" text="{i18n>dsk.action.existing}" enabled="{= ${c>/tasks}.length > 0 }"/><SegmentedButtonItem key="none" text="{i18n>dsk.action.none}"/></items>
+							</SegmentedButton>
+							<core:InvisibleText id="templatesLabel" text="{i18n>dsk.templates}"/>
+							<FlexBox id="templates" wrap="Wrap" renderType="Bare" class="nxChips" visible="{= ${c>/action} === 'ticket' }" items="{path: 's>/templates', templateShareable: false}">
+								<ToggleButton text="{s>Name}" pressed="{= ${c>/templateId} === ${s>ID} }" press=".onTemplate" ariaDescribedBy="templatesLabel"/>
+							</FlexBox>
+							<VBox renderType="Bare" visible="{= ${c>/action} === 'existing' }">
+								<Label text="{i18n>ticket}" required="true" labelFor="task"/><Select id="task" selectedKey="{c>/taskId}" forceSelection="false" width="100%" change=".onExisting" items="{path: 'c>/tasks', templateShareable: false}"><core:Item key="{c>key}" text="{c>text}"/></Select>
+								<CheckBox selected="{c>/resume}" text="{i18n>dsk.resume}" visible="{s>/write}"/>
+							</VBox>
+							<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="aboutTitle" visible="{= ${c>/action} === 'ticket' }">
+								<Label text="{i18n>ticketTitle}" required="true"/><Input id="callTitle" value="{c>/ticket/title}" app:field="ticket.title" maxLength="200" valueLiveUpdate="true" liveChange=".onTitle"/>
+							</form:SimpleForm>
+							<MessageStrip id="outage" type="Warning" showIcon="true" visible="{= ${c>/action} === 'ticket' &amp;&amp; ${c>/similar/others}.length + ${c>/similar/majors}.length > 0 }" text="{= ${c>/similar/majors}.length > 0 ? ${i18n>dsk.major} + ' ' + ${c>/similar/majors/0/title} : ${i18n>dsk.others} + ' ' + ${c>/similar/others}.length }"/>
+							<List id="similar" headerText="{i18n>dsk.similar}" showSeparators="Inner" visible="{= ${c>/action} === 'ticket' &amp;&amp; ${c>/similar/own}.length > 0 }" items="{path: 'c>/similar/own', templateShareable: false}">
+								<StandardListItem title="{c>title}" description="{c>number} · {i18n>dsk.useTicket}" info="{parts: ['c>status', 'c>waitReason'], formatter: '.formatter.ticketStatus'}" type="Active" press=".onUseTicket" wrapping="true"/>
+							</List>
+							<List id="knownErrors" headerText="{i18n>dsk.knownErrors}" showSeparators="Inner" visible="{= ${c>/action} === 'ticket' &amp;&amp; ${c>/similar/knownErrors}.length > 0 }" items="{path: 'c>/similar/knownErrors', templateShareable: false}">
+								<StandardListItem title="{c>title}" description="{c>workaround}" type="Active" press=".onKnownError" wrapping="true"/>
+							</List>
+							<VBox id="questions" renderType="Bare" class="nxStack" visible="{= ${c>/action} === 'ticket' &amp;&amp; ${c>/questions}.length > 0 }" items="{path: 'c>/questions', templateShareable: false}">
+								<VBox renderType="Bare"><Label text="{c>text}" wrapping="true" labelFor="answer"/><Input id="answer" value="{c>answer}" maxLength="1000" width="100%"/></VBox>
+							</VBox>
+							<VBox renderType="Bare"><Label text="{i18n>dsk.note}" labelFor="note" required="{= ${c>/action} === 'none' &amp;&amp; !${c>/back} }"/><TextArea id="note" value="{c>/note}" app:field="note" rows="4" width="100%" maxLength="5000"/></VBox>
+							<form:SimpleForm editable="true" layout="ResponsiveGridLayout" labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2" backgroundDesign="Transparent" ariaLabelledBy="aboutTitle" visible="{= ${c>/action} === 'ticket' }">
+								<core:Title/>
+								<Label text="{i18n>ticketType}"/><SegmentedButton selectedKey="{c>/ticket/type}"><items><SegmentedButtonItem key="incident" text="{i18n>ticketType.incident}"/><SegmentedButtonItem key="request" text="{i18n>ticketType.request}"/></items></SegmentedButton>
+								<Label text="{i18n>impact}"/><Select selectedKey="{c>/ticket/impact}" width="100%"><core:Item key="1" text="{i18n>impact.1}"/><core:Item key="2" text="{i18n>impact.2}"/><core:Item key="3" text="{i18n>impact.3}"/></Select>
+								<Label text="{i18n>urgency}"/><Select selectedKey="{c>/ticket/urgency}" width="100%"><core:Item key="1" text="{i18n>urgency.1}"/><core:Item key="2" text="{i18n>urgency.2}"/><core:Item key="3" text="{i18n>urgency.3}"/></Select>
+								<Label text="{i18n>site}" visible="{= ${c>/sites}.length > 2 }"/><Select selectedKey="{c>/ticket/siteId}" width="100%" visible="{= ${c>/sites}.length > 2 }" items="{path: 'c>/sites', templateShareable: false}"><core:Item key="{c>key}" text="{c>text}"/></Select>
+								<core:Title/>
+								<Label text="{i18n>assets}" visible="{= ${c>/devices}.length > 0 }"/><MultiComboBox id="devices" selectedKeys="{c>/ciIds}" width="100%" visible="{= ${c>/devices}.length > 0 }" items="{path: 'c>/devices', length: 300, templateShareable: false}"><core:Item key="{c>key}" text="{c>text}"/></MultiComboBox>
+								<Label text="{i18n>category}"/><Select selectedKey="{c>/ticket/categoryId}" width="100%" items="{path: 's>/categories', length: 500, templateShareable: false}"><core:Item key="{s>key}" text="{s>text}"/></Select>
+								<Label text="{i18n>itm.queue}"/><Select selectedKey="{c>/ticket/queueId}" width="100%" items="{path: 's>/queues', length: 500, templateShareable: false}"><core:Item key="{s>key}" text="{s>text}"/></Select>
+								<Label text="{i18n>assignee}" visible="{s>/write}"/><CheckBox selected="{c>/mine}" text="{i18n>tk.assignMe}" visible="{s>/write}"/>
+							</form:SimpleForm>
+						</VBox>
+
+						<VBox renderType="Bare" class="nxCard nxStack">
+							<Title id="resultTitle" text="{i18n>dsk.outcome}" level="H2"/>
+							<CheckBox id="solved" selected="{c>/solved}" text="{i18n>dsk.solved}" select=".onSolved" visible="{= ${s>/write} &amp;&amp; ${c>/action} !== 'none' }"/>
+							<VBox renderType="Bare" visible="{= ${c>/solved} &amp;&amp; ${c>/action} !== 'none' }"><Label text="{i18n>resolution}" required="true" labelFor="resolution"/><TextArea id="resolution" value="{c>/resolution}" app:field="resolution" rows="3" width="100%" maxLength="10000"/></VBox>
+							<CheckBox id="back" selected="{c>/back}" text="{i18n>dsk.agreeCallback}" select=".onBack"/>
+							<FlexBox renderType="Bare" wrap="Wrap" class="nxRow" visible="{c>/back}">
+								<VBox renderType="Bare"><Label text="{i18n>dsk.subject}" required="true" labelFor="backSubject"/><Input id="backSubject" value="{c>/followUp/subject}" app:field="followUp.subject" maxLength="200" width="20rem"/></VBox>
+								<VBox renderType="Bare"><Label text="{i18n>dsk.due}" required="true" labelFor="backDue"/><DateTimePicker id="backDue" value="{c>/followUp/dueAt}" valueFormat="yyyy-MM-dd'T'HH:mm" displayFormat="EEE, dd.MM.yyyy HH:mm" width="16rem"/></VBox>
+							</FlexBox>
+							<CheckBox id="time" selected="{c>/time}" text="{i18n>dsk.bookTime}" visible="{= ${s>/track} &amp;&amp; ${c>/action} !== 'none' &amp;&amp; ${s>/activities}.length > 0 }"/>
+							<VBox renderType="Bare" visible="{= ${c>/time} &amp;&amp; ${c>/action} !== 'none' }"><Label text="{i18n>time.activity}" labelFor="activity"/><Select id="activity" selectedKey="{c>/activityId}" items="{path: 's>/activities', templateShareable: false}"><core:Item key="{s>key}" text="{s>text}"/></Select></VBox>
+						</VBox>
+					</VBox>
+
+					<VBox id="context" renderType="Bare" class="nxStack" visible="{= !!${c>/ctx} }">
+						<VBox renderType="Bare" class="nxCard nxNote" visible="{= !!${c>/ctx/partner/internalNote} }"><Title text="{i18n>internalNote}" level="H2"/><Text text="{c>/ctx/partner/internalNote}" renderWhitespace="true"/></VBox>
+						<VBox renderType="Bare" class="nxCard" visible="{= ${c>/ctx/disruptions}.length > 0 }"><Title text="{i18n>dsk.disruptions}" level="H2"/>
+							<List showSeparators="Inner" items="{path: 'c>/ctx/disruptions', templateShareable: false}"><StandardListItem title="{c>title}" icon="sap-icon://alert" wrapping="true"/></List></VBox>
+						<VBox renderType="Bare" class="nxCard"><Title text="{i18n>dsk.openTickets}" level="H2"/>
+							<List id="openTickets" noDataText="{i18n>dsk.noOpen}" showSeparators="Inner" items="{path: 'c>/ctx/open', templateShareable: false}">
+								<StandardListItem title="{c>title}" description="{c>number}" info="{parts: ['c>status', 'c>waitReason'], formatter: '.formatter.ticketStatus'}" infoState="{path: 'c>status', formatter: '.formatter.ticketStatusState'}" type="Active" press=".onUseTicket" tooltip="{i18n>dsk.useTicket}" wrapping="true"/>
+							</List></VBox>
+						<VBox renderType="Bare" class="nxCard" visible="{= ${c>/ctx/followUps}.length > 0 }"><Title text="{i18n>dsk.tabFollowUps}" level="H2"/>
+							<List showSeparators="Inner" items="{path: 'c>/ctx/followUps', templateShareable: false}"><StandardListItem title="{c>subject}" description="{path: 'c>dueAt', formatter: '.formatter.dateTime'}" info="{= ${c>overdue} ? ${i18n>dsk.overdue} : '' }" infoState="Error" wrapping="true"/></List></VBox>
+						<VBox renderType="Bare" class="nxCard" visible="{= !!${c>/ctx/repairs} &amp;&amp; ${c>/ctx/repairs}.length > 0 }"><Title text="{i18n>dsk.inShop}" level="H2"/>
+							<List showSeparators="Inner" items="{path: 'c>/ctx/repairs', templateShareable: false}"><StandardListItem title="{c>deviceName}" description="{c>number}" type="Navigation" press=".onOpenRepair" wrapping="true"/></List></VBox>
+						<VBox renderType="Bare" class="nxCard"><Title text="{i18n>sla}" level="H2"/><Text text="{path: 'c>/ctx/sla', formatter: '.slaText'}"/>
+							<List showSeparators="None" visible="{= !!${c>/ctx/contracts} &amp;&amp; ${c>/ctx/contracts}.length > 0 }" items="{path: 'c>/ctx/contracts', templateShareable: false}"><StandardListItem title="{c>title}" description="{c>number}" wrapping="true"/></List></VBox>
+						<VBox renderType="Bare" class="nxCard" visible="{= ${c>/ctx/recent}.length > 0 }"><Title text="{i18n>dsk.recent}" level="H2"/>
+							<List showSeparators="Inner" items="{path: 'c>/ctx/recent', templateShareable: false}"><StandardListItem title="{c>title}" description="{c>resolution}" wrapping="true"/></List></VBox>
+						<VBox renderType="Bare" class="nxCard" visible="{= ${c>/ctx/calls}.length > 0 }"><Title text="{i18n>dsk.lastCalls}" level="H2"/>
+							<List showSeparators="Inner" items="{path: 'c>/ctx/calls', templateShareable: false}"><StandardListItem title="{= ${c>taskTitle} || ${c>note} || ${c>callerName} || ${c>callerNumber} }" description="{parts: ['c>direction', 'c>startedAt', 'c>outcome'], formatter: '.callText'}" wrapping="true"/></List></VBox>
+					</VBox>
+				</VBox></VBox>
+
+				<Table id="followUps" visible="{= ${s>/tab} === 'followUps' }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>dsk.noFollowUps}" items="{path: 's>/followUps', length: 200, templateShareable: false}" ariaLabelledBy="followUpsTitle">
+					<headerToolbar><OverflowToolbar design="Transparent"><Title id="followUpsTitle" text="{i18n>dsk.tabFollowUps}" level="H2"/><ToolbarSpacer/>
+						<core:InvisibleText id="statusLabel" text="{i18n>status}"/>
+						<SegmentedButton selectedKey="{s>/status}" selectionChange=".onFilter" ariaLabelledBy="statusLabel"><items><SegmentedButtonItem key="open" text="{i18n>dsk.status.open}"/><SegmentedButtonItem key="done" text="{i18n>dsk.status.done}"/><SegmentedButtonItem key="cancelled" text="{i18n>dsk.status.cancelled}"/></items></SegmentedButton>
+						<CheckBox selected="{s>/mine}" text="{i18n>dsk.mine}" select=".onFilter"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="10rem"><Text text="{i18n>dsk.due}"/></Column><Column importance="High"><Text text="{i18n>dsk.subject}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>assignee}"/></Column><Column importance="High" width="15rem"><Text text="{i18n>dsk.actions}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle">
+						<ObjectStatus text="{path: 's>dueAt', formatter: '.formatter.dateTime'}" state="{= ${s>overdue} ? 'Error' : 'None' }"/>
+						<ObjectIdentifier title="{s>subject}" text="{= ${s>attempts} > 0 ? ${i18n>dsk.attempts} + ' ' + ${s>attempts} : ${s>result} }"/>
+						<VBox renderType="Bare" class="nxLinks"><Text text="{s>partnerName}"/><Link text="{s>phone}" href="{path: 's>phone', formatter: '.tel'}" visible="{= !!${s>phone} }"/><Link text="{s>taskNumber}" press=".onOpenTask" app:id="{s>taskId}" visible="{= !!${s>taskId} }"/></VBox>
+						<Text text="{= ${s>assigneeName} || ${i18n>dsk.anyone} }"/>
+						<HBox renderType="Bare" visible="{= ${s>status} === 'open' &amp;&amp; !!${session>/can/ticket_create} }">
+							<Button icon="sap-icon://outgoing-call" type="Transparent" tooltip="{i18n>dsk.callBack}" press=".onCallBack" visible="{= ${s>kind} === 'callback' }"/><Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>dsk.missed}" press=".onMissed" visible="{= ${s>kind} === 'callback' }"/>
+							<Button icon="sap-icon://accept" type="Transparent" tooltip="{i18n>dsk.finish}" press=".onFinish"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}" press=".onEditFollowUp"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>dsk.discard}" press=".onCancelFollowUp"/>
+						</HBox>
+					</ColumnListItem></items>
+				</Table>
+
+				<Table id="calls" visible="{= ${s>/tab} === 'history' }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>dsk.noCalls}" items="{path: 's>/history', length: 200, templateShareable: false}" ariaLabelledBy="callsTitle">
+					<headerToolbar><OverflowToolbar design="Transparent"><Title id="callsTitle" text="{i18n>dsk.tabCalls}" level="H2"/><ToolbarSpacer/><SearchField width="18rem" value="{s>/q}" search=".onFilter" ariaLabelledBy="callsTitle" placeholder="{i18n>dsk.callSearch}"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="10rem"><Text text="{i18n>dsk.at}"/></Column><Column importance="High"><Text text="{i18n>dsk.person}"/></Column><Column importance="Medium"><Text text="{i18n>dsk.note}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>dsk.outcome}"/></Column><Column importance="Low" width="7rem"><Text text="{i18n>dsk.duration}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>dsk.takenBy}"/></Column></columns>
+					<items><ColumnListItem type="Navigation" press=".onOpenCall">
+						<Text text="{path: 's>startedAt', formatter: '.formatter.dateTime'}"/><ObjectIdentifier title="{= ${s>callerName} || ${s>callerNumber} || '–' }" text="{s>partnerName}"/><Text text="{= ${s>note} || ${s>taskTitle} }" maxLines="2"/>
+						<ObjectStatus text="{path: 's>outcome', formatter: '.outcome'}" state="{= ${s>outcome} === 'solved' ? 'Success' : ${s>outcome} === 'missed' ? 'Warning' : 'None' }"/><Text text="{path: 's>seconds', targetType: 'any', formatter: '.duration'}"/><Text text="{s>userName}"/>
+					</ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -40,6 +40,12 @@ export async function user(c: Client, id: string | null): Promise<Person[]> {
 }
 export const responsible = async (c: Client, t: Ticket) => { const own = await user(c, t.assignee_id); return own.length ? own : team(c); };
 
+/** Beobachter erhalten denselben Hinweis wie die zuständige Person, nie doppelt. */
+async function withWatchers(c: Client, t: Ticket, people: Person[]): Promise<Person[]> {
+  const more: Person[] = (await c.query(`${PEOPLE} AND m.partner_id IS NULL AND u.id IN (SELECT w.user_id FROM task_watcher w WHERE w.task_id = $1)`, [t.id])).rows;
+  return [...people, ...more.filter((w) => !people.some((x) => x.userId === w.userId))];
+}
+
 /** Kundenseite: Ansprechpartner des Tickets, Ersteller und alle Kundenbenutzer, die dort öffentlich geschrieben haben. */
 export async function customers(c: Client, t: Ticket): Promise<Person[]> {
   const users: Person[] = (await c.query(
@@ -127,13 +133,13 @@ export async function onTicketMessage(c: Client, job: Job, { config }: JobContex
   const key = `message:${message.id}`;
   if (message.visibility !== "public") {
     // Interne Notiz: ausschließlich die zuständige Person und nur in der Anwendung, ohne Text
-    await deliver(c, { event: "ticket_note", key, ticket, settings, config, people: without(await user(c, ticket.assignee_id), e.actor), data: { actor: message.author_name } });
+    await deliver(c, { event: "ticket_note", key, ticket, settings, config, people: without(await withWatchers(c, ticket, await user(c, ticket.assignee_id)), e.actor), data: { actor: message.author_name } });
     return;
   }
   const toStaff = message.from_customer as boolean;
   await deliver(c, {
     event: "ticket_reply", key, ticket, settings, config, data: { actor: message.author_name }, messageId: message.id,
-    people: without(toStaff ? await responsible(c, ticket) : await customers(c, ticket), e.actor), template: toStaff ? "staff_reply" : "customer_reply",
+    people: without(toStaff ? await withWatchers(c, ticket, await responsible(c, ticket)) : await customers(c, ticket), e.actor), template: toStaff ? "staff_reply" : "customer_reply",
     values: () => ({ "message.author": message.author_name, "message.text": message.body }),
   });
 }
@@ -150,7 +156,7 @@ export async function onTicketStatus(c: Client, job: Job, { config }: JobContext
     await deliver(c, { ...base, people: without(await customers(c, ticket), e.actor), template: e.to === "resolved" ? "customer_resolved" : explained ? undefined : "customer_status" });
   // Schreibt der Kunde und das Ticket läuft dadurch weiter, genügt die Meldung über seine Antwort
   if (!(e.external && explained && e.to === "in_progress" && e.from === "waiting"))
-    await deliver(c, { ...base, people: without(await user(c, ticket.assignee_id), e.actor), template: explained && e.external ? undefined : "staff_status" });
+    await deliver(c, { ...base, people: without(await withWatchers(c, ticket, await user(c, ticket.assignee_id)), e.actor), template: explained && e.external ? undefined : "staff_status" });
 }
 
 export async function onTicketAssigned(c: Client, job: Job, { config }: JobContext) {

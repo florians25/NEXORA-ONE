@@ -43,6 +43,7 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
   // Bestellungen aus dem Servicekatalog sind mit Preis und Antworten festgeschrieben
   catalog_order: EVIDENCE, fulfillment_task: PART,
   assignment_rule: PART,
+  service_call: PART, follow_up: PART, task_watcher: PART,
 
   // Geräte und Lizenzen
   configuration_item: { refs: P, open: "x.present", portal: true },

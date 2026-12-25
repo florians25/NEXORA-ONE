@@ -4,7 +4,7 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>tickets}" level="H1"/></f:heading>
-				<f:actions><Button id="create" text="{i18n>createTicket}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/ticket_create} }"/></f:actions>
+				<f:actions><Button id="toDesk" text="{i18n>dsk.title}" icon="sap-icon://incoming-call" press=".onDesk" visible="{= !!${session>/can/ticket_internal} &amp;&amp; !!${session>/can/ticket_create} }"/><Button id="create" text="{i18n>createTicket}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/ticket_create} }"/></f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/></f:DynamicPageHeader></f:header>

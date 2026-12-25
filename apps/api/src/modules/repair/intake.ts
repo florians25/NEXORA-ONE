@@ -24,14 +24,15 @@ export const DEVICE_BODY = {
 export interface NewDevice { type: (typeof FOREIGN_TYPES)[number]; managed?: boolean }
 
 const SERIAL = (column: string) => `upper(regexp_replace(${column}, '\\s', '', 'g'))`;
-const DIGITS = (column: string) => `regexp_replace(regexp_replace(${column}, '[^0-9]', '', 'g'), '^(0049|49|0)', '')`;
-const phoneKey = (phone: string) => phone.replace(/\D/g, "").replace(/^(0049|49|0)/, "");
+const DIGITS = (column: string) => `phone_key(${column})`;
+/** Dieselbe Form wie phone_key() in der Datenbank */
+export const phoneKey = (phone: string) => phone.replace(/\D/g, "").replace(/^(0049|49|0)/, "");
 /** Kunden mit gleicher E-Mail-Adresse oder Telefonnummer, auch über ihre Ansprechpartner */
 const SAME_CUSTOMER = `SELECT DISTINCT b.id, b.number, b.name, b.email, b.phone, b.walk_in AS "walkIn" FROM business_partner b LEFT JOIN contact k ON k.partner_id = b.id
   WHERE b.merged_into_id IS NULL AND b.status <> 'archived' AND (($1 <> '' AND $1 IN (lower(b.email), lower(k.email))) OR (length($2) > 5 AND $2 IN (${DIGITS("b.phone")}, ${DIGITS("k.phone")}, ${DIGITS("k.mobile")}))) ORDER BY b.name LIMIT 10`;
 
 /** Anlegen über den OData-Dienst: dieselben Prüfungen und Nummern wie in den Stammdaten. Feldnamen der Meldungen folgen der Eingabe. */
-async function create(odata: ODataService, c: Client, p: Principal, set: string, body: object, prefix: string): Promise<string> {
+export async function create(odata: ODataService, c: Client, p: Principal, set: string, body: object, prefix: string): Promise<string> {
   try { return (JSON.parse((await odata.execute({ method: "POST", url: set, headers: {}, body }, p, c)).body!) as { ID: string }).ID; }
   catch (e) {
     if (e instanceof AppError && e.issues.length) throw validationError(e.issues.map((i) => ({ ...i, field: `${prefix}${i.field.charAt(0).toLowerCase()}${i.field.slice(1)}` })));

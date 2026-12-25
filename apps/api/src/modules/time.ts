@@ -12,7 +12,7 @@ import { loadTenant } from "./scheduling.ts";
 const CLOCK_SKEW = 2 * 60_000;
 const MAX_AGE = 31 * 86_400_000;
 
-interface Target { orderId?: string | null; taskId?: string | null; projectId?: string | null; projectItemId?: string | null; costCenterId?: string | null; activityTypeId?: string; kind?: TimeKind; description?: string; internalNote?: string; billable?: boolean }
+export interface Target { orderId?: string | null; taskId?: string | null; projectId?: string | null; projectItemId?: string | null; costCenterId?: string | null; activityTypeId?: string; kind?: TimeKind; description?: string; internalNote?: string; billable?: boolean }
 interface Segment { kind: TimeKind; startedAt: string; endedAt: string }
 
 const target = {
@@ -85,6 +85,16 @@ async function recalculate(c: Client, p: Principal, entryId: string) {
                   coalesce(sum(extract(epoch FROM ended_at - started_at)) FILTER (WHERE kind = 'travel'), 0)::int AS travel,
                   coalesce(sum(extract(epoch FROM ended_at - started_at)) FILTER (WHERE kind = 'break'), 0)::int AS pause, min(started_at) AS first
            FROM time_segment_valid WHERE entry_id = $1) s WHERE e.id = $1`, [entryId, tz]);
+}
+
+/** Abgeschlossene Zeit in der laufenden Transaktion eintragen, zum Beispiel ein Telefonat. */
+export async function recordTime(c: Client, p: Principal, t: Target, segments: { kind: TimeKind; startedAt: Date; endedAt: Date }[]): Promise<string> {
+  await lockPerson(c, p);
+  const entryId = await insertEntry(c, p, t, "recorded", "manual", new Date(Math.min(...segments.map((s) => s.startedAt.getTime()))));
+  for (const s of segments)
+    await c.query("INSERT INTO time_segment (tenant_id, user_id, entry_id, kind, started_at, ended_at, end_received_at) VALUES ($1,$2,$3,$4,$5,$6,now())", [p.tenantId, p.userId, entryId, s.kind, s.startedAt, s.endedAt]);
+  await recalculate(c, p, entryId);
+  return entryId;
 }
 
 const LABELS = `u.display_name AS "userName", y.name AS activity, o.number AS "orderNumber", o.title AS "orderTitle", k.number AS "ticketNumber", k.title AS "ticketTitle", b.name AS partner,
@@ -243,12 +253,7 @@ export async function timePlugin(app: FastifyInstance, { db }: { db: Database })
       const payload = { ...rest, segments };
       const known = await replayed(c, p, operationId, "manual", payload);
       if (known) return { id: known.entryId, replayed: true };
-      const first = new Date(Math.min(...segments.map((s) => Date.parse(s.startedAt))));
-      const entryId = await insertEntry(c, p, rest, "recorded", "manual", first);
-      for (const s of segments)
-        await c.query("INSERT INTO time_segment (tenant_id, user_id, entry_id, kind, started_at, ended_at, end_received_at) VALUES ($1,$2,$3,$4,$5,$6,now())",
-          [p.tenantId, p.userId, entryId, s.kind, new Date(s.startedAt), new Date(s.endedAt)]);
-      await recalculate(c, p, entryId);
+      const entryId = await recordTime(c, p, rest, segments.map((s) => ({ kind: s.kind, startedAt: new Date(s.startedAt), endedAt: new Date(s.endedAt) })));
       await remember(c, p, operationId, "manual", payload, entryId);
       return { id: entryId, replayed: false };
     });

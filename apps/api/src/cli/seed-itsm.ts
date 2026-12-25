@@ -17,7 +17,10 @@ export async function seedItsm(db: Database, p: Principal, technicianId: string,
   await create(p, { Name: "Wartet auf Hersteller" }, "TicketTags");
   await create(p, { Position: 10, Name: "Kassen gehen vor", PartnerID: bakery, Keywords: "Kasse*, Bondrucker*", SetQueueID: support, SetPriority: 1, SetTagID: urgent }, "AssignmentRules");
   await create(p, { Name: "Rückfrage zum Fehlerbild", Body: "Guten Tag {{contact.name}},\n\nzu Ihrem Ticket {{ticket.number}} brauchen wir noch eine Angabe: Seit wann tritt der Fehler auf, und erscheint eine Meldung?\n\nViele Grüße\n{{agent.name}}" }, "ReplyTemplates");
-  await create(p, { Name: "Neuer Arbeitsplatz", Items: "Benutzerkonto anlegen\nGerät einrichten\nDrucker verbinden\nÜbergabe bestätigen lassen" }, "StepTemplates");
+  const workplace = await create(p, { Name: "Neuer Arbeitsplatz", Items: "Benutzerkonto anlegen\nGerät einrichten\nDrucker verbinden\nÜbergabe bestätigen lassen" }, "StepTemplates");
+  await create(p, { Name: "Drucker druckt nicht", Type: "incident", Title: "Drucker druckt nicht", Questions: "Welcher Drucker?\nZeigt der Drucker eine Meldung?\nDruckt ein anderer Arbeitsplatz?", Solution: "Druckwarteschlange geleert und Druckdienst neu gestartet, Testseite gedruckt.", Impact: 3, Urgency: 2, QueueID: support }, "TicketTemplates");
+  await create(p, { Name: "Kein Internet", Type: "incident", Title: "Keine Internetverbindung", Questions: "Betrifft es alle Arbeitsplätze?\nLeuchtet die Anzeige am Router?\nSeit wann?", Impact: 2, Urgency: 1, QueueID: network }, "TicketTemplates");
+  await create(p, { Name: "Neuer Mitarbeiter", Type: "request", Title: "Arbeitsplatz für neuen Mitarbeiter", Questions: "Name und Abteilung?\nErster Arbeitstag?\nWelche Programme und Berechtigungen?", QueueID: support, StepTemplateID: workplace }, "TicketTemplates");
   await create(p, { Name: "Büro-Notebook", Type: "workstation", Criticality: 3, WarrantyMonths: 36, Notes: "Festplatte verschlüsselt ausliefern." }, "CiTemplates");
 
   const problem = await create(p, {

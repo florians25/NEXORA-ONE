@@ -8,7 +8,7 @@ Einrichten: [Installationsanleitung](../installation.md). Betriebskonzept: [Betr
 - **Betriebsüberwachung**: der Dienst `watch` (`apps/api/src/cli/watch.ts`) prüft jede Minute und meldet über Webhook und Totmannschalter, auch wenn Anwendung oder Datenbank stehen.
 - **Störungsmeldungen in der Anwendung**: Glocke und E-Mail (Vorlage „Team: Störung im Betrieb“) an Personen mit `system.read`.
 - **Seite „Systemzustand“** und dieselben Angaben in `./nexora status` und `./nexora doctor`.
-- **Löschfristen** je Mandant für Postausgang, Prüfablage, Hinweise und erledigte Aufgaben (Datenschutzzentrale, „Löschfristen“).
+- **Löschfristen** je Mandant für Postausgang, Prüfablage, Hinweise, Anrufe und erledigte Aufgaben (Datenschutzzentrale, „Löschfristen“).
 - **Personenlöschungen nach einem Restore** werden vorgemerkt und nach Ansicht wiederholt.
 
 ## Datenmodell (Migration `0030_operations.sql`)

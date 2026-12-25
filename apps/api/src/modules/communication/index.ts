@@ -18,6 +18,7 @@ import { sendMail } from "./mail.ts";
 import { onTicketAssigned, onTicketCreated, onTicketFile, onTicketMessage, onTicketStatus, runEscalations } from "./notify.ts";
 import { noticeJobs, noticeRoutes } from "./notices.ts";
 import { documentJobs } from "../documents/jobs.ts";
+import { deskJobs } from "../desk/follow-ups.ts";
 import { itsmJobs } from "../itsm/jobs.ts";
 import { mobileJobs } from "../mobile/push.ts";
 import { assertVersion, notificationRoutes, settingsRoutes } from "./settings.ts";
@@ -41,7 +42,7 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
     "contract.billing": billingJob, "contract.watch": { tx: watchContracts },
     "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile }, ...financeHandlers,
     ...repairHandlers,
-    "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...documentJobs, ...mobileJobs, ...workflowJobs(model), ...retentionJobs,
+    "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...deskJobs, ...documentJobs, ...mobileJobs, ...workflowJobs(model), ...retentionJobs,
     "controlling.report": { tx: runScheduledReport }, ...noticeJobs,
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);
