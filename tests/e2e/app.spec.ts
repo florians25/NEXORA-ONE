@@ -128,9 +128,34 @@ test("Benutzer einladen und über den Einmal-Link anmelden", async ({ page, brow
   expectClean(page);
 });
 
+test("Briefpapier: Logo hinterlegen, Option ändern und Musterbeleg öffnen", async ({ page }) => {
+  await login(page, "inhaber@suedwind.example");
+  await page.goto("/#/company");
+  await page.locator("input[type=file]").setInputFiles("apps/api/assets/demo-logo.png");
+  await expect(page.getByRole("img", { name: "Firmenlogo auf den Belegen" })).toBeVisible();
+  const marks = page.getByRole("checkbox", { name: "Falz- und Lochmarken drucken" });
+  const before = await marks.isChecked(); // wiederholbar, auch nach einem früheren Durchlauf
+  const saved = page.waitForResponse((r) => r.url().endsWith("/letterhead") && r.request().method() === "PATCH");
+  await marks.press("Space");
+  expect((await saved).status()).toBe(200);
+  await page.getByRole("button", { name: "Farbe wählen" }).click();
+  const next = (await page.getByText("#b45309").count()) ? { at: 1, color: "#0f4c81" } : { at: 6, color: "#b45309" };
+  await page.locator(".sapMColorPaletteSquare").nth(next.at).click();
+  await expect(page.getByText(next.color)).toBeVisible();
+  const popup = page.waitForEvent("popup");
+  await page.getByRole("link", { name: "Musterbeleg als PDF öffnen" }).click();
+  await popup;
+  expect((await page.request.get("/api/v1/letterhead/preview.pdf")).headers()["content-type"]).toBe("application/pdf");
+  await page.reload();
+  await expect(marks).toBeChecked({ checked: !before });
+  await page.getByRole("button", { name: "Logo entfernen" }).click();
+  await expect(page.getByText("Kein Logo hinterlegt")).toBeVisible();
+  expectClean(page);
+});
+
 // In zwei Hälften je Darstellung, damit sie parallel laufen
 const AREAS = {
-  Stammdaten: [["partners", "Geschäftspartner"], ["partners", "Autohaus Bergblick GmbH", "row"], ["users", "Benutzer"], ["company", "Firmendaten"], ["audit", "Änderungsprotokoll"], ["profile", "Mein Profil"]],
+  Stammdaten: [["partners", "Geschäftspartner"], ["partners", "Autohaus Bergblick GmbH", "row"], ["users", "Benutzer"], ["audit", "Änderungsprotokoll"], ["profile", "Mein Profil"], ["company", "Firmendaten"]],
   Service: [["", "Startseite"], ["tickets", "Tickets"], ["tickets", "WLAN in der Werkstatt fällt aus", "row"], ["tickets", "Tickets", "Ticket anlegen"], ["service", "Service-Einstellungen"]],
 } as const;
 for (const scheme of ["light", "dark"] as const)
@@ -157,7 +182,9 @@ for (const scheme of ["light", "dark"] as const)
           await page.getByRole("button", { name: open }).click();
           await expect(page.getByRole("dialog")).toBeVisible();
         }
-        await page.waitForLoadState("networkidle");
+        // Der verborgene Rahmen des Datei-Uploads wird nie "networkidle", auch nicht auf den Seiten danach; darum steht diese Seite am Schluss, und dort zeigt das geladene Briefpapier das Ende an
+        if (hash === "company") await expect(page.getByText(/^#[0-9a-f]{6}$/)).toBeVisible();
+        else await page.waitForLoadState("networkidle");
         await scan(open === "Ticket anlegen" ? open : title);
         if (open === "Ticket anlegen") await page.getByRole("dialog").getByRole("button", { name: "Abbrechen" }).click();
       }

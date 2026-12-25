@@ -61,6 +61,13 @@ import XCTest
         reach(button, in: app)
         button.tap()
     }
+    /// Öffnet ein Blatt. Direkt nach dem Schließen des vorigen verschluckt iOS gelegentlich den Tipper; dann zählt der zweite.
+    func openSheet(_ label: String, in app: XCUIApplication) {
+        press(label, in: app)
+        let button = app.buttons[label].firstMatch
+        pause(1.5)
+        if button.exists && button.isHittable { button.tap() }
+    }
     func confirm(_ label: String, in app: XCUIApplication) {
         let button = app.navigationBars.buttons[label].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 10), label)

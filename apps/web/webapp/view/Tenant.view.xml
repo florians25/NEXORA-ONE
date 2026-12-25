@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.Tenant" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<mvc:View controllerName="nexora.web.controller.Tenant" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:u="sap.ui.unified" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<f:DynamicPage id="page">
 		<f:dependents><core:CommandExecution command="Save" execute=".onSave"/><core:CommandExecution command="Edit" execute=".onEdit"/></f:dependents>
 		<f:title>
@@ -11,7 +11,7 @@
 				</f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
-		<f:content>
+		<f:content><VBox renderType="Bare">
 			<form:SimpleForm class="nxForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="2" columnsM="2" singleContainerFullSize="false">
 				<core:Title text="{i18n>general}"/>
 				<Label text="{i18n>name}"/><Input value="{tenant>/name}" editable="{ui>/edit}" app:field="name" /><Label text="{i18n>legalName}"/><Input value="{tenant>/legalName}" editable="{ui>/edit}" app:field="legalName" /><Label text="{i18n>email}"/><Input value="{tenant>/email}" editable="{ui>/edit}" app:field="email" type="Email"/><Label text="{i18n>phone}"/><Input value="{tenant>/phone}" editable="{ui>/edit}" app:field="phone" type="Tel"/>
@@ -22,6 +22,35 @@
 				<Label text="{i18n>vatId}"/><Input value="{tenant>/vatId}" editable="{ui>/edit}" app:field="vatId" /><Label text="{i18n>taxNumber}"/><Input value="{tenant>/taxNumber}" editable="{ui>/edit}" app:field="taxNumber" />
 				<Label text="{i18n>fiscalYearStart}"/><Select selectedKey="{tenant>/fiscalYearStartMonth}" editable="{ui>/edit}"><core:Item key="1" text="{i18n>month.1}"/><core:Item key="2" text="{i18n>month.2}"/><core:Item key="3" text="{i18n>month.3}"/><core:Item key="4" text="{i18n>month.4}"/><core:Item key="5" text="{i18n>month.5}"/><core:Item key="6" text="{i18n>month.6}"/><core:Item key="7" text="{i18n>month.7}"/><core:Item key="8" text="{i18n>month.8}"/><core:Item key="9" text="{i18n>month.9}"/><core:Item key="10" text="{i18n>month.10}"/><core:Item key="11" text="{i18n>month.11}"/><core:Item key="12" text="{i18n>month.12}"/></Select>
 			</form:SimpleForm>
-		</f:content>
+			<Panel class="sapUiMediumMarginTop" headerText="{i18n>lh.title}" expandable="false" backgroundDesign="Solid">
+				<form:SimpleForm class="nxForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsL="2" columnsM="2" singleContainerFullSize="false">
+					<core:Title text="{i18n>lh.logo}"/>
+					<Label text="{i18n>lh.logoFile}"/>
+					<VBox renderType="Bare" alignItems="Start">
+						<Image id="logo" decorative="false" src="{lh>/logoUrl}" visible="{= !!${lh>/logoSha256} }" height="3.5rem" alt="{i18n>lh.logoAlt}"/>
+						<Text text="{i18n>lh.noLogo}" visible="{= !${lh>/logoSha256} }"/>
+						<Text class="nxMuted sapUiTinyMarginTop" text="{i18n>lh.logoHint}"/>
+						<HBox class="sapUiTinyMarginTop" visible="{= !!${session>/can/tenant_write} }">
+							<u:FileUploader id="logoFile" buttonOnly="true" sameFilenameAllowed="true" icon="sap-icon://upload" buttonText="{i18n>lh.upload}" fileType="png,jpg,jpeg" change=".onLogo" typeMissmatch=".onLogoType"/>
+							<Button id="logoRemove" class="sapUiTinyMarginBegin" type="Transparent" text="{i18n>lh.remove}" visible="{= !!${lh>/logoSha256} }" press=".onLogoRemove"/>
+						</HBox>
+					</VBox>
+					<core:Title text="{i18n>lh.form}"/>
+					<Label text="{i18n>lh.accent}"/>
+					<HBox alignItems="Center" renderType="Bare">
+						<core:Icon src="sap-icon://color-fill" color="{lh>/accent}" size="1.5rem" decorative="true" class="sapUiTinyMarginEnd"/>
+						<Text id="accentText" text="{lh>/accent}" class="sapUiSmallMarginEnd"/>
+						<Button id="accent" text="{i18n>lh.accentChange}" ariaDescribedBy="accentText" press=".onAccent" visible="{= !!${session>/can/tenant_write} }"/>
+					</HBox>
+					<Label text="{i18n>lh.options}"/>
+					<VBox renderType="Bare">
+						<CheckBox id="foldMarks" text="{i18n>lh.foldMarks}" selected="{path: 'lh>/foldMarks', mode: 'OneWay'}" editable="{= !!${session>/can/tenant_write} }" select=".onOption"/>
+						<CheckBox id="signatureFields" text="{i18n>lh.signatureFields}" selected="{path: 'lh>/signatureFields', mode: 'OneWay'}" editable="{= !!${session>/can/tenant_write} }" select=".onOption"/>
+					</VBox>
+					<Label text="{i18n>lh.preview}"/>
+					<VBox renderType="Bare"><Link id="previewPdf" text="{i18n>lh.previewOpen}" press=".onPreview"/><Text class="nxMuted" text="{i18n>lh.previewHint}"/></VBox>
+				</form:SimpleForm>
+			</Panel>
+		</VBox></f:content>
 	</f:DynamicPage>
 </mvc:View>

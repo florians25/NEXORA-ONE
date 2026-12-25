@@ -8,7 +8,7 @@ import { resettleTimes } from "../contracts/settle.ts";
 import { internalPrincipal, userName } from "../contracts/store.ts";
 import { linkDocuments } from "../erp.ts";
 import { assertVersion, day, idOf, idParams, uuid } from "../rest.ts";
-import { loadTenant } from "../scheduling.ts";
+import { paperTenant } from "../letterhead.ts";
 import { addRate, billRate, lockRate, withdrawRate, type RateInput } from "./billing.ts";
 import { projectBudget } from "./budget.ts";
 import { renderProjectReport } from "./pdf.ts";
@@ -73,13 +73,13 @@ async function createReport(c: Client, p: Principal, j: ProjectRow, x: { summary
   if (j.template || j.status === "draft") throw new AppError(409, "STATE_INVALID");
   if (!x.summary.trim()) throw validationError([{ field: "summary", code: "REQUIRED" }]);
   if (x.portalVisible && !j.partner_id) throw validationError([{ field: "portalVisible", code: "INVALID_VALUE" }]);
-  const tenant = await loadTenant(c, p), list = async (sql: string) => (await c.query(sql, [j.id])).rows;
+  const tenant = await paperTenant(c, p), list = async (sql: string) => (await c.query(sql, [j.id])).rows;
   const number = (await c.query("SELECT coalesce(max(number), 0)::int + 1 AS n FROM project_report WHERE project_id = $1", [j.id])).rows[0].n as number;
   // Geht der Bericht an den Kunden, stehen darin nur freigegebene Phasen und Meilensteine, keine Risiken, Punkte und Aufgaben
   const shown = x.portalVisible ? "AND i.portal_visible" : "";
   const file = await renderProjectReport({
     number, createdAt: new Date(), createdBy: await userName(c, p), health: j.health, healthReason: x.portalVisible ? "" : j.health_reason, summary: x.summary.trim(), progress: j.progress,
-    tenant: { name: tenant.legal_name || tenant.name, address: [tenant.street, `${tenant.postal_code} ${tenant.city}`.trim()].filter(Boolean).join(", "), phone: tenant.phone, email: tenant.email, timeZone: tenant.time_zone },
+    tenant,
     project: {
       number: j.number, title: j.title, status: j.status, start: j.start_date, due: j.due_date, plannedEnd: x.portalVisible ? null : j.planned_end, partner: j.partner_id ? (await c.query("SELECT name FROM business_partner WHERE id = $1", [j.partner_id])).rows[0].name : "Internes Projekt",
       lead: j.lead_id ? (await c.query("SELECT display_name FROM app_user WHERE id = $1", [j.lead_id])).rows[0].display_name : "",

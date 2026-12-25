@@ -1,8 +1,9 @@
-import { createRequire } from "node:module";
 import { createHash } from "node:crypto";
-import PDFDocument from "pdfkit";
 import type { Client, Principal } from "../../db.ts";
-import { loadTenant } from "../scheduling.ts";
+import { createForm, germanDate, MUTED, type Column } from "../form.ts";
+import { paperTenant, type PaperTenant } from "../letterhead.ts";
+
+export { paperTenant };
 
 /** Geschäftsbeleg mit Anschrift, Eckdaten, Positionstabelle und Schlusstext */
 export interface PaperContent {
@@ -11,22 +12,23 @@ export interface PaperContent {
   draft: boolean;
   createdAt: Date;
   createdBy: string;
-  tenant: { name: string; address: string; phone: string; email: string; timeZone: string };
+  tenant: PaperTenant;
   recipient: string;
   facts: [string, string][];
   intro: string;
-  columns: { title: string; width: number; align?: "right" }[];
+  columns: Column[];
   rows: string[][];
+  /** fields: zweispaltige Formularfelder statt einer Tabelle */
+  layout?: "fields";
+  /** Beträge je Zeile für den Übertrag am Seitenwechsel */
+  carry?: string[];
+  /** Leere Unterschriftsfelder, solange kein Nachweis vorliegt */
+  sign?: { intro: string; labels: string[] };
   totals: [string, string][];
   closing: string[];
   signature?: { name: string; at: string; note: string; image: Buffer | null; caption?: string } | undefined;
 }
-const require = createRequire(import.meta.url);
-const FONT = require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans.ttf");
-const BOLD = require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf");
-const INK = "#111827", MUTED = "#475569";
-
-export const germanDay = (day: string | null | undefined) => (day ? day.split("-").reverse().join(".") : "");
+export const germanDay = germanDate;
 /** Zeichenkettenformat ohne Umweg über Gleitkommazahlen */
 export function germanNumber(value: string, minimum = 0): string {
   const [whole = "0", fraction = ""] = value.split(".");
@@ -35,77 +37,28 @@ export function germanNumber(value: string, minimum = 0): string {
 }
 
 export function renderPaper(r: PaperContent): Promise<Buffer> {
-  const number = r.draft ? `${r.number} · Entwurf` : r.number;
-  const doc = new PDFDocument({ size: "A4", margins: { top: 56, bottom: 70, left: 56, right: 56 }, bufferPages: true, lang: "de-DE", displayTitle: true, info: { Title: `${r.title} ${number}`, Author: r.tenant.name, CreationDate: r.createdAt } });
-  const chunks: Buffer[] = [];
-  doc.on("data", (chunk: Buffer) => chunks.push(chunk));
-  const done = new Promise<Buffer>((resolve, reject) => { doc.on("end", () => resolve(Buffer.concat(chunks))); doc.on("error", reject); });
-  doc.registerFont("regular", FONT).registerFont("bold", BOLD);
-  const width = doc.page.width - 112, limit = doc.page.height - 70;
-  const room = (height: number) => { if (doc.y + height > limit) doc.addPage(); };
-
-  doc.font("bold").fontSize(11).fillColor(INK).text(r.tenant.name).font("regular").fontSize(8).fillColor(MUTED).text([r.tenant.address, r.tenant.phone, r.tenant.email].filter(Boolean).join(" · "));
-  const top = doc.y + 34;
-  doc.font("regular").fontSize(10).fillColor(INK).text(r.recipient, 56, top, { width: width * 0.5 });
-  let bottom = doc.y;
-  doc.y = top;
-  for (const [label, value] of r.facts.filter(([, v]) => v)) {
-    const y = doc.y, x = 56 + width * 0.55;
-    doc.font("regular").fontSize(8).fillColor(MUTED).text(label, x, y, { width: width * 0.18 });
-    const left = doc.y;
-    doc.fillColor(INK).text(value, x + width * 0.19, y, { width: width * 0.26 });
-    doc.y = Math.max(left, doc.y) + 3;
+  const form = createForm({ title: r.draft ? `${r.title} – Entwurf` : r.title, number: r.number, issuer: r.tenant.issuer, style: r.tenant.style, created: r.createdAt }), { doc } = form;
+  form.letterhead(r.recipient, r.facts.filter(([, value]) => value !== r.number));
+  if (r.intro) { form.paragraph(r.intro); form.gap(10); }
+  if (r.layout === "fields") { form.fields(r.rows as [string, string][]); form.gap(12); }
+  else {
+    // Die Hauptspalte hebt die Bezeichnung hervor und setzt Nummern und Zusätze klein darunter
+    const main = r.columns.findIndex((x) => !x.align && x.width > 0.2);
+    form.table(r.columns.map((x, i) => (i === main ? { stack: true, ...x } : x)), r.rows.map((cells, i) => ({ cells, ...(r.carry ? { carry: r.carry[i]! } : {}) })));
+    if (!r.totals.length) form.gap(12);
   }
-  bottom = Math.max(bottom, doc.y);
-  doc.font("bold").fontSize(17).fillColor(INK).text(r.title, 56, bottom + 26, { width }).fontSize(11).text(number).moveDown(0.8);
-  if (r.intro) doc.font("regular").fontSize(9).text(r.intro, { width }).moveDown(0.8);
-
-  const line = (cells: string[], head: boolean) => {
-    doc.font(head ? "bold" : "regular").fontSize(8);
-    const heights = cells.map((cell, i) => doc.heightOfString(cell || " ", { width: r.columns[i]!.width * width - 8 }));
-    const height = Math.min(Math.max(...heights) + 8, limit - 110);
-    if (doc.y + height > limit) { doc.addPage(); if (!head) line(r.columns.map((x) => x.title), true); doc.font(head ? "bold" : "regular").fontSize(8); }
-    const y = doc.y;
-    let x = 56;
-    cells.forEach((cell, i) => {
-      const w = r.columns[i]!.width * width;
-      doc.fillColor(INK).text(cell, x + 4, y + 4, { width: w - 8, height: height - 6, ellipsis: true, align: r.columns[i]!.align ?? "left" });
-      x += w;
-    });
-    doc.y = y + height;
-    doc.moveTo(56, doc.y).lineTo(56 + width, doc.y).lineWidth(head ? 1 : 0.4).strokeColor(head ? INK : "#94a3b8").stroke();
-  };
-  line(r.columns.map((x) => x.title), true);
-  r.rows.forEach((row) => line(row, false));
-  for (const [index, [label, value]] of r.totals.entries()) {
-    room(18);
-    const y = doc.y + (index ? 2 : 8);
-    doc.font(index === r.totals.length - 1 ? "bold" : "regular").fontSize(9).fillColor(INK).text(label, 56 + width * 0.5, y, { width: width * 0.28 }).text(value, 56 + width * 0.78, y, { width: width * 0.22 - 4, align: "right" });
-  }
-  doc.x = 56;
-  for (const text of r.closing.filter(Boolean)) { room(30); doc.moveDown(1).font("regular").fontSize(9).fillColor(INK).text(text, 56, doc.y, { width }); }
+  if (r.totals.length) form.totals(r.totals);
+  for (const text of r.closing.filter(Boolean)) { form.room(30); form.paragraph(text); form.gap(8); }
   if (r.signature) {
-    room(130);
-    doc.moveDown(1.2).font("bold").fontSize(10).text("Übergabenachweis", 56, doc.y).font("regular").fontSize(9).text(`${r.signature.caption ?? "Entgegengenommen von"} ${r.signature.name} am ${r.signature.at}`, { width });
-    if (r.signature.note) doc.text(r.signature.note, { width });
-    if (r.signature.image) { const y = doc.y + 4; doc.image(r.signature.image, 56, y, { fit: [200, 60] }); doc.y = y + 64; }
-    doc.fontSize(7.5).fillColor(MUTED).text("Einfacher Nachweis der Übergabe, keine qualifizierte elektronische Signatur.", 56, doc.y, { width });
-  }
-
-  const { count } = doc.bufferedPageRange();
-  for (let i = 0; i < count; i++) {
-    doc.switchToPage(i);
-    doc.page.margins.bottom = 0;
-    const at = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: r.tenant.timeZone }).format(r.createdAt);
-    doc.font("regular").fontSize(7.5).fillColor(MUTED).text([number, `erstellt ${at}${r.createdBy ? ` von ${r.createdBy}` : ""}`, `Seite ${i + 1} von ${count}`].join(" · "), 56, doc.page.height - 44, { width, align: "center" });
-  }
-  doc.end();
-  return done;
-}
-
-export async function paperTenant(c: Client, p: Principal): Promise<PaperContent["tenant"]> {
-  const t = await loadTenant(c, p);
-  return { name: t.legal_name || t.name, address: [t.street, `${t.postal_code} ${t.city}`.trim()].filter(Boolean).join(", "), phone: t.phone, email: t.email, timeZone: t.time_zone };
+    form.room(140);
+    form.section("Übergabenachweis");
+    form.fields([[r.signature.caption ?? "Entgegengenommen von", r.signature.name], ["Zeitpunkt", r.signature.at], ...(r.signature.note ? [["Bemerkung", r.signature.note] as [string, string]] : [])]);
+    if (r.signature.image) { const y = doc.y + 6; doc.image(r.signature.image, form.left, y, { fit: [200, 56] }); doc.y = y + 60; }
+    form.gap(4);
+    form.paragraph("Einfacher Nachweis der Übergabe, keine qualifizierte elektronische Signatur.", { size: 7.5, color: MUTED });
+  } else if (r.sign && !r.draft && r.tenant.style.signatureFields) form.signatures(r.sign.intro, r.sign.labels);
+  const at = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: r.tenant.timeZone }).format(r.createdAt);
+  return form.finish(r.draft ? "ENTWURF – nicht gebucht" : null, `Erstellt am ${at}${r.createdBy ? ` von ${r.createdBy}` : ""}`);
 }
 
 /** Schreibt den Beleg fest; ein vorhandener bleibt unverändert. */

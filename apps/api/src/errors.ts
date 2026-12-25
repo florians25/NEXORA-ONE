@@ -53,6 +53,8 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   INVALID_VALUE: ["Dieser Wert ist nicht zulässig.", "This value is not allowed."],
   INVALID_EMAIL: ["Bitte geben Sie eine gültige E-Mail-Adresse ein.", "Please enter a valid email address."],
   INVALID_URL: ["Bitte geben Sie eine Adresse mit https:// oder http:// ein.", "Please enter an address starting with https:// or http://."],
+  LOGO_TYPE: ["Bitte ein unbeschädigtes PNG oder JPEG im Farbraum RGB verwenden.", "Please use an intact PNG or JPEG in RGB."],
+  LOGO_SIZE: ["Das Bild darf höchstens 6000 Pixel je Kante haben.", "The image must not exceed 6000 pixels per edge."],
   INVALID_VAT_ID: ["Die USt-IdNr. ist formal nicht gültig.", "The VAT ID is not formally valid."],
   INVALID_COUNTRY: ["Bitte geben Sie einen zweistelligen Ländercode ein, z. B. DE.", "Please enter a two-letter country code, e.g. DE."],
   INVALID_POSTAL_CODE: ["Deutsche Postleitzahlen haben fünf Ziffern.", "German postal codes have five digits."],

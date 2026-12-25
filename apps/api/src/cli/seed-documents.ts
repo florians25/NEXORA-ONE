@@ -3,8 +3,8 @@ import type { StorageConfig } from "../config.ts";
 import type { Client, Database, Principal } from "../db.ts";
 import { Stores } from "../modules/communication/storage.ts";
 import { nextNumber } from "../modules/fields.ts";
-import { createPdf } from "../modules/finance/documents.ts";
-import { loadSeller } from "../modules/finance/invoices.ts";
+import { createForm } from "../modules/form.ts";
+import { loadIssuer, loadStyle } from "../modules/letterhead.ts";
 import type { NewDocument } from "../modules/documents/files.ts";
 import { fileGenerated } from "../modules/documents/pdf.ts";
 
@@ -14,11 +14,10 @@ export async function seedDocuments(db: Database, p: Principal, partnerIds: stri
   const today = localDay(Date.now(), "Europe/Berlin"), ago = (days: number) => addDays(today, -days);
   const file = (c: Client, record: NewDocument, name: string, content: Buffer, id: string | null = null, note = "") => fileGenerated(c, p, stores, storage, id, record, name, content, note);
   const pdf = async (c: Client, title: string, paragraphs: string[]) => {
-    const seller = await loadSeller(c, p, null), out = createPdf(title, seller.name, new Date());
-    out.paragraph(title, { bold: true, size: 16 });
-    out.doc.moveDown();
-    for (const text of paragraphs) { out.paragraph(text); out.doc.moveDown(0.5); }
-    return out.finish(seller, null);
+    const out = createForm({ title, issuer: await loadIssuer(c, p), style: await loadStyle(c), created: new Date() });
+    out.reportHead([]);
+    for (const text of paragraphs) { out.paragraph(text); out.gap(6); }
+    return out.finish();
   };
   const link = async (c: Client, id: string, type: string, sql: string, args: unknown[]) => {
     const row = (await c.query(sql, args)).rows[0];

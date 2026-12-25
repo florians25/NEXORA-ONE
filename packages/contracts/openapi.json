@@ -1653,6 +1653,102 @@
         }
       }
     },
+    "/api/v1/letterhead": {
+      "get": {
+        "summary": "Briefpapier: Hausfarbe, Logo und Formularoptionen",
+        "tags": [
+          "tenant"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Briefpapier ändern; verlangt If-Match",
+        "tags": [
+          "tenant"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "accent": {
+                    "type": "string",
+                    "pattern": "^#[0-9a-fA-F]{6}$"
+                  },
+                  "foldMarks": {
+                    "type": "boolean"
+                  },
+                  "signatureFields": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/letterhead/logo": {
+      "post": {
+        "summary": "Logo hinterlegen (PNG oder JPEG, höchstens 1 MB, application/octet-stream); verlangt If-Match",
+        "tags": [
+          "tenant"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Logo entfernen; verlangt If-Match",
+        "tags": [
+          "tenant"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "get": {
+        "summary": "Hinterlegtes Logo",
+        "tags": [
+          "tenant"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/letterhead/preview.pdf": {
+      "get": {
+        "summary": "Musterbeleg im aktuellen Briefpapier",
+        "tags": [
+          "tenant"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/security/overview": {
       "get": {
         "summary": "Anmelderegeln, Abdeckung mit zweitem Faktor und feste Liste heikler Aktionen",

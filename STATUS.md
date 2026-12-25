@@ -6,6 +6,7 @@ Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 - **Fundament:** Mandanten- und Kundentrennung in der Datenbank, unveränderbares Änderungsprotokoll, Anmeldung mit TOTP, zehn Rollen, Geschäftspartner, CSV-Import und -Export
 - **Tickets:** Störungen und Anfragen, Statuswechsel, Fristen nach Geschäftszeit mit Feiertagen, Genehmigung, interne Notizen, Dateien
+- **Briefpapier und Belege:** ein Formularaufbau für alle gedruckten Belege mit Logo, Hausfarbe, Übertrag, Unterschriftsfeldern und Geschäftsangaben → [Modul](docs/module/belege.md)
 - **Telefonannahme:** Anrufer erkennen, Schnellvorlagen, ähnliche Tickets, Lösung am Telefon, Rückrufe und Wiedervorlagen, Beobachter, Ticket kopieren; ohne eigene Anbindung an Telefonanlagen → [Modul](docs/module/itsm.md)
 - **Arbeitsplätze:** Startseite je Rolle mit Kennzahlen, Ticket-Board und geteilte Ansicht, gespeicherte Ansichten, Mehrfachaktionen, Kundenakte
 - **Kommunikation:** E-Mail zu Ticket und zurück, Vorlagen, Benachrichtigungen, Eskalation; Versand ist ab Werk gesperrt → [Modul](docs/module/kommunikation.md)
@@ -31,7 +32,7 @@ Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Mitteilungen** an Kunden und Team zu Terminen, Werkstatt, Entscheidungen und Fristen im Inventar, je Ereignis abschaltbar → [Modul](docs/module/kommunikation.md)
 - **Postfach mit OAuth 2** für Microsoft 365 und Google (nur gegen Ersatzserver geprüft) und Auswertung unzustellbarer E-Mails
 - **Betrieb:** Sicherungen am zweiten Ort, Störungsmeldungen auch bei stehender Anwendung, Seite „Systemzustand“, Löschfristen → [Modul](docs/module/betrieb.md)
-- **Kommissionierung** mit mehreren Entnahmeorten, Grund bei Fehlmengen und App-Ablauf per Scan bis zur Unterschrift, auch ohne Verbindung (Kern gegen das laufende API getestet; im Simulator lief der Teil ohne Verbindung durch, der Ablauf mit Unterschrift brach an der Testhilfe ab und wird wiederholt)
+- **Kommissionierung** mit mehreren Entnahmeorten, Grund bei Fehlmengen und App-Ablauf per Scan bis zur Unterschrift, auch ohne Verbindung (Kern gegen das laufende API getestet; im Simulator liefen beide Abläufe durch, mit und ohne Verbindung)
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
 - **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
 
@@ -39,9 +40,10 @@ Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 865 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | voller Durchgang mit dem neuen Portal: 176 von 181. Die fünf Fehler sind behoben, die betroffenen Bereiche danach mit 32 von 32 bestanden |
-| Kostenvoranschlag im Vertrieb | API und Fachlogik erneut vollständig gelaufen; zwei Abweichungen in Text- und Portaltest behoben und nachgeprüft. Browser: Vertrieb, Portal, Suche, Kommunikation, Verknüpfungen 50 von 50 |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 869 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 184 von 184 bestanden, in drei Teilen gelaufen |
+| iOS-Oberfläche im Simulator | 15 von 16 Abläufen bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51801818962)); „Reparatur vom Scan bis zur Übergabe" brach ab, weil sich ein Blatt nach dem Tipper nicht öffnete. Testhilfe angepasst, Wiederholung steht aus |
+| Belegformulare | 15 Beispiele aus 13 Belegarten mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
 | Docker-Abbild mit neuem Portal | gebaut (ohne E-Rechnungsprüfung); der Installationstest darunter lief noch mit dem früheren Portal |
 | `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | 68 Prüfungen bestanden, mit allen Migrationen bis 0031: Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container |

@@ -9,6 +9,7 @@ import type { Config } from "./config.ts";
 import type { Database } from "./db.ts";
 import { AppError, errorBody, pickLang, toAppError } from "./errors.ts";
 import { adminPlugin } from "./modules/admin.ts";
+import { letterheadRoutes } from "./modules/letterhead.ts";
 import { authPlugin } from "./modules/auth.ts";
 import { catalogPlugin } from "./modules/catalog.ts";
 import { cmdbPlugin } from "./modules/cmdb.ts";
@@ -110,6 +111,7 @@ export async function buildApp(config: Config, db: Database) {
   app.get("/api/v1/version", { schema: { tags: ["me"], summary: "Version und Commit der laufenden Anwendung" } }, async () => buildInfo);
 
   await app.register(adminPlugin, { db, config });
+  await app.register(letterheadRoutes, { db });
   await app.register(securityPlugin, { db, config });
   await app.register(workspacePlugin, { db });
   await app.register(searchPlugin, { db });

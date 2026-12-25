@@ -7,7 +7,7 @@ import type { Client, Principal } from "../../db.ts";
 import { AppError, assertValid } from "../../errors.ts";
 import { addBillable, linkDocuments } from "../erp.ts";
 import { nextNumber } from "../fields.ts";
-import { loadTenant } from "../scheduling.ts";
+import { paperTenant } from "../letterhead.ts";
 import { assertVersion } from "../rest.ts";
 import { renderSalesDocument, type SalesPdf } from "./pdf.ts";
 import { loadProduct, today, unitCost } from "./pricing.ts";
@@ -166,7 +166,7 @@ async function insertDocument(c: Client, from: DocumentRow, more: Record<string,
 
 // ── PDF ──
 export async function pdfContent(c: Client, p: Principal, d: DocumentRow, number: string, version: number | null): Promise<SalesPdf> {
-  const tenant = await loadTenant(c, p) as unknown as Record<string, string>;
+  const tenant = await paperTenant(c, p);
   const x = (await c.query(
     `SELECT b.name, b.name_addition, b.customer_number, trim(k.salutation || ' ' || k.first_name || ' ' || k.last_name) AS contact, a.street, a.address_addition, a.postal_code, a.city, a.country::text AS country,
             s.name AS site, concat_ws(', ', nullif(s.street, ''), nullif(trim(s.postal_code || ' ' || s.city), '')) AS site_address, z.name AS term, u.display_name AS owner
@@ -178,7 +178,7 @@ export async function pdfContent(c: Client, p: Principal, d: DocumentRow, number
   return {
     kind: d.kind, estimate: d.estimate, number, draft: version === null, createdAt: new Date(), title: d.title, intro: d.intro, closing: d.closing, customerReference: d.customer_reference, documentDate: d.document_date, validUntil: d.valid_until, deliveryDate: d.delivery_date,
     paymentTerm: x.term ?? "", owner: x.owner ?? "", discountPercent: d.discount_percent, totals,
-    tenant: { name: tenant.legal_name || tenant.name!, address: [tenant.street, `${tenant.postal_code} ${tenant.city}`.trim()].filter(Boolean).join(", "), phone: tenant.phone!, email: tenant.email!, vatId: tenant.vat_id ?? "", timeZone: tenant.time_zone! },
+    tenant,
     partner: {
       name: x.name, addition: x.name_addition, contact: x.contact ?? "", customerNumber: x.customer_number,
       address: [x.address_addition, x.street, `${x.postal_code ?? ""} ${x.city ?? ""}`.trim(), x.country && x.country !== "DE" ? x.country : ""].filter(Boolean), site: d.site_id ? [x.site, x.site_address].filter(Boolean).join(", ") : "",

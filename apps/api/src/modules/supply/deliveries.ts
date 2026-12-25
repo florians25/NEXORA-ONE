@@ -124,11 +124,12 @@ async function paper(c: Client, p: Principal, deliveryId: string, draft: boolean
   return {
     title: back ? "Rücknahmeschein" : "Lieferschein", number: d.number, draft, createdAt: new Date(), createdBy: draft ? "" : d.posted_by_name || (await actorName(c, p)), tenant,
     recipient: d.address || (await c.query(ADDRESS, [d.partner_id, d.site_id, d.contact_id])).rows[0].address,
-    facts: [[back ? "Zurück am" : "Lieferdatum", germanDay(d.day)], ["Kundennr.", d.customer_number ?? ""], ["Auftrag", d.order_number ?? ""], ["Ihre Bestellung", d.customer_reference ?? ""], ["Zu Lieferung", d.origin ?? ""], ["Versand", back ? "" : SHIPPING[d.shipping] ?? ""],
+    facts: [[back ? "Zurück am" : "Lieferdatum", germanDay(d.day)], ["Kundennummer", d.customer_number ?? ""], ["Auftrag", d.order_number ?? ""], ["Ihre Bestellung", d.customer_reference ?? ""], ["Zu Lieferung", d.origin ?? ""], ["Versand", back ? "" : SHIPPING[d.shipping] ?? ""],
       ["Dienstleister", d.carrier], ["Sendung", d.tracking_number], ["Packstücke", d.packages ? String(d.packages) : ""]],
     intro: d.note, columns: [{ title: "Pos.", width: 0.08 }, { title: "Artikel", width: 0.72 }, { title: "Menge", width: 0.2, align: "right" }],
     rows: items.map((i) => [String(i.position), [i.name, `Artikelnummer ${i.number}`, i.batch && `Charge ${i.batch}`, i.serials.length && `Seriennummern: ${i.serials.join(", ")}`].filter(Boolean).join("\n"), `${germanNumber(i.quantity)} ${i.unit}`]),
     totals: [], closing: [back && d.reason ? `Grund: ${d.reason}` : "", "Dieser Beleg ist keine Rechnung."],
+    sign: { intro: back ? "Ware vollständig zurückgegeben." : "Ware vollständig und ohne erkennbare Mängel erhalten.", labels: ["Ort, Datum", "Name in Druckbuchstaben", "Unterschrift"] },
     signature: d.receiver ? { name: d.receiver, at: new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: tenant.timeZone }).format(d.handed_over_at), note: d.handover_note, image: d.signature } : undefined,
   };
 }

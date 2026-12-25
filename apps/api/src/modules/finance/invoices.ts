@@ -14,8 +14,8 @@ import { linkDocuments } from "../erp.ts";
 import { syncTopUps } from "../contracts/topup.ts";
 import { nextNumber } from "../fields.ts";
 import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts";
-import { loadTenant } from "../scheduling.ts";
 import { actorName, exactNumber, hash, loadBlob, oneOf, percent, sendBlob, storeBlob, string, today } from "./base.ts";
+import { loadIssuer, loadStyle } from "../letterhead.ts";
 import { day, euro, invoicePdf, invoiceXml, TITLES, type DocumentLine, type InvoiceDocument, type PartySnapshot, type SellerSnapshot } from "./documents.ts";
 import { postInvoiceEntry } from "./ledger.ts";
 import { clearItems } from "./payments.ts";
@@ -64,17 +64,6 @@ export async function loadPartner(c: Client, partnerId: string): Promise<Partner
     buyer: { name: b.name, addition: [b.name_addition, b.address_addition].filter(Boolean).join(", "), street: b.street ?? "", postalCode: b.postal_code ?? "", city: b.city ?? "", country: b.country ?? "", vatId, taxNumber: "", number: b.customer_number ?? b.number, email: b.invoice_email || b.email },
   };
 }
-export async function loadSeller(c: Client, p: Principal, bankAccountId: string | null): Promise<SellerSnapshot> {
-  const t = await loadTenant(c, p) as unknown as Record<string, string | null>;
-  const s = (await c.query("SELECT * FROM finance_settings")).rows[0];
-  const bank = (await c.query("SELECT * FROM bank_account WHERE CASE WHEN $1::uuid IS NULL THEN is_default ELSE id = $1 END", [bankAccountId])).rows[0];
-  return {
-    name: t.legal_name || t.name!, addition: "", street: t.street!, postalCode: t.postal_code!, city: t.city!, country: t.country!, vatId: t.vat_id ? normalizeVatId(t.vat_id) : "", taxNumber: t.tax_number ?? "", number: "", email: t.email!, phone: t.phone!,
-    contactName: s.contact_name, contactPhone: s.contact_phone || t.phone!, contactEmail: s.contact_email || t.email!, legalFooter: s.legal_footer,
-    iban: bank?.iban ?? "", bic: bank?.bic ?? "", bankName: bank?.bank_name ?? "", holder: bank?.holder ?? "", creditorId: s.creditor_id,
-  };
-}
-
 /** Rechnet einen Entwurf durch: Steuer je Position, Gruppen und Summen. Manuelle und übernommene Entscheidungen bleiben. */
 export async function recalculate(c: Client, p: Principal, id: string) {
   const inv = await lockInvoice(c, id, "draft");
@@ -109,7 +98,7 @@ export async function recalculate(c: Client, p: Principal, id: string) {
 async function assemble(c: Client, p: Principal, inv: InvoiceRow, mode: InvoiceDocument["mode"], at?: { number: string; date: string }): Promise<{ doc: InvoiceDocument; items: ItemRow[]; issues: Issue[]; business: boolean; accounting: string | null; notice: boolean }> {
   const items = await loadItems(c, inv.id), partner = await loadPartner(c, inv.partner_id);
   const taxes = (await c.query("SELECT category, rate, line_total, discount, base, tax FROM invoice_tax WHERE invoice_id = $1 ORDER BY category, rate DESC", [inv.id])).rows;
-  const seller = inv.seller ?? await loadSeller(c, p, inv.bank_account_id), buyer = inv.buyer ?? partner.buyer;
+  const seller = inv.seller ?? await loadIssuer(c, p, inv.bank_account_id), buyer = inv.buyer ?? partner.buyer;
   const date = at?.date ?? inv.day ?? today();
   const { dueOn, discountOn } = paymentDates(date, { netDays: inv.net_days, discountDays: inv.discount_days, discountPercent: inv.terms_discount_percent });
   const mandate = inv.payment_method === "direct_debit" ? (await c.query("SELECT reference, iban, status FROM sepa_mandate WHERE id = $1", [inv.mandate_id])).rows[0] : null;
@@ -186,7 +175,7 @@ export async function issueInvoice(c: Client, p: Principal, id: string, config: 
 
   const created = new Date(), name = await actorName(c, p);
   const { doc } = await assemble(c, p, inv, "issued", { number, date });
-  const xml = invoiceXml(doc), pdf = await invoicePdf(doc, xml, created);
+  const xml = invoiceXml(doc), pdf = await invoicePdf(doc, xml, created, await loadStyle(c));
   const base = `${TITLES[inv.kind]} ${number}`;
   const pdfFile = await storeBlob(c, p, `${base}.pdf`, "application/pdf", pdf);
   const xmlFile = xml ? await storeBlob(c, p, `${base}.xml`, "application/xml", Buffer.from(xml, "utf8")) : null;
@@ -602,7 +591,7 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
       const { doc } = await assemble(c, p, inv, "draft", { number: "ENTWURF", date: inv.day ?? today() });
       const xml = invoiceXml(doc);
       if (kind === "xml") { if (!xml) throw new AppError(404, "NOT_FOUND"); return { name: "Entwurf.xml", mime: "application/xml", content: Buffer.from(xml, "utf8") }; }
-      return { name: `${TITLES[inv.kind]} Entwurf.pdf`, mime: "application/pdf", content: await invoicePdf(doc, xml, new Date()) };
+      return { name: `${TITLES[inv.kind]} Entwurf.pdf`, mime: "application/pdf", content: await invoicePdf(doc, xml, new Date(), await loadStyle(c)) };
     });
     return sendBlob(reply, file);
   });
@@ -617,7 +606,7 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
       const number = await nextNumber(c, "invoice_test"), date = inv.day ?? today(), created = new Date();
       const { doc, issues, accounting, notice } = await assemble(c, p, inv, "test", { number, date });
       if (issues.length) throw validationError(issues);
-      const xml = invoiceXml(doc), pdf = await storeBlob(c, p, `${number}.pdf`, "application/pdf", await invoicePdf(doc, xml, created)), x = xml ? await storeBlob(c, p, `${number}.xml`, "application/xml", Buffer.from(xml, "utf8")) : null;
+      const xml = invoiceXml(doc), pdf = await storeBlob(c, p, `${number}.pdf`, "application/pdf", await invoicePdf(doc, xml, created, await loadStyle(c))), x = xml ? await storeBlob(c, p, `${number}.xml`, "application/xml", Buffer.from(xml, "utf8")) : null;
       const id = (await c.query(
         `INSERT INTO invoice (tenant_id, number, kind, status, partner_id, title, invoice_date, service_from, service_to, reference_type, reference_id, reference_label, order_reference, buyer_reference, format, ship_to_country, net_days, discount_days, terms_discount_percent, due_on, discount_on,
            discount_percent, payment_method, bank_account_id, mandate_id, intro_text, closing_text, corrects_id, correction_reason, test_of_id, line_total, discount_total, net_total, tax_total, gross_total, default_notice, accounting, seller, buyer, pdf_file_id, xml_file_id, issued_at, issued_by_name)

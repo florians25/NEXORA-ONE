@@ -47,15 +47,15 @@ const reportRows = async (c: Client, partnerId: string, siteId: string | null) =
    FROM configuration_item i LEFT JOIN site s ON s.id = i.site_id LEFT JOIN contact k ON k.id = i.contact_id WHERE ${SCOPE} ORDER BY lower(coalesce(s.name, '')), lower(i.name), i.id LIMIT 5000`, [partnerId, siteId])).rows as Record<string, string | null>[];
 
 async function reportPdf(c: Client, p: Principal, partnerId: string, siteId: string | null) {
-  const partner = (await c.query("SELECT name, number FROM business_partner WHERE id = $1", [partnerId])).rows[0];
+  const partner = (await c.query("SELECT name, number, customer_number FROM business_partner WHERE id = $1", [partnerId])).rows[0];
   if (!partner) throw new AppError(404, "NOT_FOUND");
   const rows = await reportRows(c, partnerId, siteId), site = siteId ? (await c.query("SELECT name FROM site WHERE id = $1 AND partner_id = $2", [siteId, partnerId])).rows[0] : null;
   if (siteId && !site) throw new AppError(409, "REFERENCE_INVALID");
   const total = (await c.query(`SELECT sum(i.purchase_value)::text AS value FROM configuration_item i WHERE ${SCOPE} AND i.value_visible`, [partnerId, siteId])).rows[0].value as string | null;
   const lines = (...parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join("\n");
   const file = await renderPaper({
-    title: "Inventarbericht", number: partner.number, draft: false, createdAt: new Date(), createdBy: await actorName(c, p), tenant: await paperTenant(c, p), recipient: await recipient(c, partnerId, null, siteId),
-    facts: [["Standort", site?.name ?? "alle Standorte"], ["Geräte und Systeme", String(rows.length)]], intro: "",
+    title: "Inventarbericht", number: "", draft: false, createdAt: new Date(), createdBy: await actorName(c, p), tenant: await paperTenant(c, p), recipient: await recipient(c, partnerId, null, siteId),
+    facts: [["Kundennummer", partner.customer_number ?? partner.number], ["Standort", site?.name ?? "alle Standorte"], ["Geräte und Systeme", String(rows.length)]], intro: "",
     columns: [{ title: "Gerät", width: 0.28 }, { title: "Kennung", width: 0.19 }, { title: "Ort und Person", width: 0.2 }, { title: "Zeitplan", width: 0.19 }, { title: "Wert", width: 0.14, align: "right" }],
     rows: rows.map((r) => [lines(r.name, [r.manufacturer, r.model].filter(Boolean).join(" "), `${TYPE[r.type!]}, ${STATUS[r.status!]}`), lines(r.number, r.serial && `SN ${r.serial}`, r.inventory && `Inv. ${r.inventory}`), lines(r.site, r.room, r.person),
       lines(r.purchased && `Kauf ${germanDay(r.purchased)}`, r.warranty && `Garantie ${germanDay(r.warranty)}`, r.replace && `Ersatz ${germanDay(r.replace)}`, r.ownership !== "customer" && `${OWNER[r.ownership!]}${r.ownership_until ? ` bis ${germanDay(r.ownership_until)}` : ""}`), r.value ? euro(r.value) : ""]),

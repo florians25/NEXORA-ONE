@@ -3,17 +3,17 @@ import type { FastifyInstance } from "fastify";
 import { elevated, type Client, type Database, type Principal } from "../db.ts";
 import { AppError, validationError } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
+import { paperTenant } from "./letterhead.ts";
 import { lockOrder } from "./orders.ts";
 import { renderReport, type ReportContent } from "./report-pdf.ts";
 import { assertVersion, idOf, idParams } from "./rest.ts";
-import { loadTenant } from "./scheduling.ts";
 import { orderMaterial } from "./supply/deliveries.ts";
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** Inhalt des Nachweises: ausschließlich Angaben, die der Kunde sehen darf. Keine Notizen, Kosten, Sätze oder abrechenbaren Minuten. */
 async function collect(c: Client, p: Principal, orderId: string): Promise<Omit<ReportContent, "version" | "createdAt" | "createdBy">> {
-  const tenant = await loadTenant(c, p);
+  const tenant = await paperTenant(c, p);
   const order = (await c.query(
     `SELECT o.number, o.type, o.title, o.description, o.work_summary, o.completed_at, b.name AS partner, b.customer_number, k.number AS ticket,
             s.name AS site, concat_ws(', ', nullif(s.street, ''), nullif(trim(s.postal_code || ' ' || s.city), '')) AS address, trim(x.first_name || ' ' || x.last_name) AS contact
@@ -22,7 +22,7 @@ async function collect(c: Client, p: Principal, orderId: string): Promise<Omit<R
   if (!order) throw new AppError(404, "NOT_FOUND");
   const list = async <T>(sql: string) => (await c.query(sql, [orderId])).rows as T[];
   return {
-    tenant: { name: tenant.legal_name || tenant.name, address: [tenant.street, `${tenant.postal_code} ${tenant.city}`.trim()].filter(Boolean).join(", "), phone: tenant.phone, email: tenant.email, timeZone: tenant.time_zone },
+    tenant,
     order: {
       number: order.number, type: order.type, title: order.title, description: order.description, workSummary: order.work_summary, partner: order.partner, customerNumber: order.customer_number,
       ticket: order.ticket, site: order.site, address: order.address, contact: order.contact, completedAt: order.completed_at,

@@ -6,8 +6,8 @@ import { buildInfo } from "../../version.ts";
 import { requirePrincipal } from "../auth.ts";
 import type { Stores } from "../communication/storage.ts";
 import { today } from "../finance/base.ts";
-import { createPdf } from "../finance/documents.ts";
-import { loadSeller } from "../finance/invoices.ts";
+import { createForm, MUTED } from "../form.ts";
+import { loadIssuer, loadStyle } from "../letterhead.ts";
 import { assertVersion, idOf, idParams } from "../rest.ts";
 import { fileGenerated, markdownToPdf } from "./pdf.ts";
 import { PAPER } from "./privacy.ts";
@@ -21,16 +21,14 @@ const VERIFIED: Record<string, string> = { official: "am amtlichen Text geprüft
 
 /** Verfahrensdokumentation aus dem Zustand des Systems; was nur der Betrieb wissen kann, bleibt sichtbar offen. */
 async function procedurePdf(c: Client, p: Principal, storage: StorageConfig): Promise<{ content: Buffer; gaps: number }> {
-  const seller = await loadSeller(c, p, null), papers = (await c.query("SELECT key, title, body FROM doc_paper WHERE kind = 'procedure' ORDER BY position")).rows as { key: string; title: string; body: string }[];
+  const seller = await loadIssuer(c, p), papers = (await c.query("SELECT key, title, body FROM doc_paper WHERE kind = 'procedure' ORDER BY position")).rows as { key: string; title: string; body: string }[];
   const gaps = papers.filter((x) => !x.body.trim() || x.body.includes(GAP)).length;
-  const pdf = createPdf("Verfahrensdokumentation", seller.name, new Date()), { doc } = pdf;
-  const head = (t: string) => { pdf.room(80); doc.moveDown(0.8); pdf.paragraph(t, { bold: true, size: 13 }); doc.moveDown(0.3); };
+  const pdf = createForm({ title: "Verfahrensdokumentation", issuer: seller, style: await loadStyle(c), created: new Date() });
+  const head = (t: string) => pdf.section(t);
   const own = (key: string) => { const x = papers.find((q) => q.key === key); if (x) { head(x.title); markdownToPdf(pdf, x.body.trim() || `${GAP}]`); } };
-  pdf.paragraph(seller.name, { color: "#475569" });
-  pdf.paragraph("Verfahrensdokumentation", { bold: true, size: 18 });
-  pdf.paragraph(`Stand ${today().split("-").reverse().join(".")} · Nexora One ${buildInfo.version}${buildInfo.commit ? ` (${buildInfo.commit.slice(0, 12)})` : ""}`, { color: "#475569" });
-  pdf.paragraph("Aus dem Zustand des Systems erzeugt und um Angaben des Betriebs ergänzt. Keine Zertifizierung und keine Bestätigung der Ordnungsmäßigkeit.", { color: "#475569" });
-  if (gaps) { doc.moveDown(0.5); pdf.paragraph(`${gaps} Abschnitte enthalten offene Angaben, erkennbar an [AUSFÜLLEN].`, { bold: true, color: "#b91c1c" }); }
+  pdf.reportHead([["Stand", today().split("-").reverse().join(".")], ["Anwendung", `Nexora One ${buildInfo.version}${buildInfo.commit ? ` (${buildInfo.commit.slice(0, 12)})` : ""}`]]);
+  pdf.paragraph("Aus dem Zustand des Systems erzeugt und um Angaben des Betriebs ergänzt. Keine Zertifizierung und keine Bestätigung der Ordnungsmäßigkeit.", { color: MUTED });
+  if (gaps) { pdf.gap(6); pdf.paragraph(`${gaps} Abschnitte enthalten offene Angaben, erkennbar an [AUSFÜLLEN].`, { bold: true, color: "#b91c1c" }); }
   own("proc.company");
 
   head("Bereiche und Umfang");
@@ -45,7 +43,7 @@ async function procedurePdf(c: Client, p: Principal, storage: StorageConfig): Pr
   pdf.table([{ title: "Rolle", width: 0.25 }, { title: "Personen", width: 0.12, align: "right" }, { title: "Rechte", width: 0.63 }], (await c.query(
     `SELECT r.key, r.permissions, (SELECT count(*) FROM membership_role x JOIN membership m ON m.id = x.membership_id AND m.active WHERE x.role_id = r.id)::text AS people FROM role r ORDER BY r.external, r.key`)).rows
     .map((r) => ({ cells: [ROLE_NAMES[r.key as string] ?? r.key, r.people, (r.permissions as string[]).join(", ")] })));
-  doc.moveDown(0.4);
+  pdf.gap(6);
   pdf.paragraph("Rechte prüft der Server bei jeder Anfrage. Mandanten und Kunden trennt zusätzlich die Datenbank (Row Level Security).");
 
   head("Nummernkreise");
@@ -56,7 +54,7 @@ async function procedurePdf(c: Client, p: Principal, storage: StorageConfig): Pr
   pdf.table([{ title: "Dokumentklasse", width: 0.24 }, { title: "Frist", width: 0.12 }, { title: "Beginn", width: 0.16 }, { title: "Grundlage", width: 0.33 }, { title: "Prüfstand", width: 0.15 }],
     (await c.query("SELECT name, years, period_start, basis, verification FROM doc_class_rule WHERE active ORDER BY name")).rows.map((r) => ({ cells: [r.name, r.years ? `${r.years} Jahre` : "offen", r.period_start === "event" ? "Jahresende nach Ereignis" : "Jahresende", r.basis, VERIFIED[r.verification] ?? r.verification] })));
   const holds = (await c.query("SELECT count(*)::int AS n FROM doc_hold WHERE released_at IS NULL")).rows[0].n as number;
-  doc.moveDown(0.4);
+  pdf.gap(6);
   pdf.paragraph(`Belege aus Buchhaltung, Verkauf und Lager löscht die Anwendung nie. Dokumente der Ablage entfernt nur ein freigegebener Löschlauf nach Fristende; das setzt die Datenbank durch. Offene Löschsperren: ${holds}.`);
 
   head("Protokollierung und Unveränderbarkeit");
@@ -69,7 +67,7 @@ async function procedurePdf(c: Client, p: Principal, storage: StorageConfig): Pr
   head("Dateien und Schnittstellen");
   pdf.paragraph(`Dateien liegen im ${storage.s3 ? "S3-kompatiblen Objektspeicher" : "Dateisystem des Servers"}. Virenprüfung: ${storage.clamd ? "eingerichtet" : "nicht eingerichtet"}. Prüfexport: CSV mit Beschreibung in XML, Belegdateien und Prüfsummen.`);
   own("proc.operation"); own("proc.backup"); own("proc.control"); own("proc.exit");
-  return { content: await pdf.finish(seller, gaps ? "ENTWURF – offene Angaben des Betriebs" : null), gaps };
+  return { content: await pdf.finish(gaps ? "ENTWURF – offene Angaben des Betriebs" : null), gaps };
 }
 
 export function procedureRoutes(app: FastifyInstance, { db, stores, storage }: { db: Database; stores: Stores; storage: StorageConfig }) {

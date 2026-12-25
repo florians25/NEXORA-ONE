@@ -7,8 +7,10 @@ import { requirePrincipal } from "../auth.ts";
 import { nextNumber } from "../fields.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, loadBlob, sendBlob, storeBlob, today } from "./base.ts";
-import { amount, createPdf, day, euro, type PartySnapshot, type SellerSnapshot } from "./documents.ts";
-import { loadPartner, loadSeller, queueWithFiles } from "./invoices.ts";
+import { createForm, MUTED } from "../form.ts";
+import { loadIssuer, loadStyle } from "../letterhead.ts";
+import { amount, day, euro, postal, type PartySnapshot, type SellerSnapshot } from "./documents.ts";
+import { loadPartner, queueWithFiles } from "./invoices.ts";
 
 // Mahnwesen: Vorschlag, Prüfung durch eine Person, Freigabe. Gebühren und Pauschalen entstehen nie automatisch.
 
@@ -80,28 +82,30 @@ async function noticePdf(c: Client, p: Principal, noticeId: string, draft: boole
   const n = (await c.query(`SELECT n.*, n.pay_until::text AS until, r.number, r.day::text AS day, l.name AS title, l.text FROM dunning_notice n JOIN dunning_run r ON r.id = n.run_id LEFT JOIN dunning_level l ON l.level = n.level WHERE n.id = $1`, [noticeId])).rows[0];
   if (!n) throw new AppError(404, "NOT_FOUND");
   const items = (await c.query(`SELECT i.*, i.interest_from::text AS "from", o.number, o.document_date::text AS date, o.due_on::text AS due, o.amount FROM dunning_notice_item i JOIN open_item o ON o.id = i.open_item_id WHERE i.notice_id = $1 ORDER BY o.due_on, o.number`, [noticeId])).rows;
-  const seller = await loadSeller(c, p, null), { buyer } = await loadPartner(c, n.partner_id), title = n.title ?? "Zahlungserinnerung";
-  const pdf = createPdf(`${title} ${n.number}`, seller.name, new Date()), right = "right" as const, { doc } = pdf;
-  pdf.letterhead(seller, buyer, title, [["Datum", day(n.day)], ["Mahnlauf", n.number], ["Kundennummer", buyer.number], ["Zahlbar bis", day(n.until)]]);
-  pdf.paragraph("Guten Tag,"); doc.moveDown(0.5);
-  pdf.paragraph(n.text ?? ""); doc.moveDown(0.8);
-  pdf.table([{ title: "Rechnung", width: 0.24 }, { title: "Datum", width: 0.16 }, { title: "Fällig", width: 0.16 }, { title: "Tage", width: 0.1, align: right }, { title: "Betrag", width: 0.17, align: right }, { title: "Offen", width: 0.17, align: right }],
-    items.map((i) => ({ cells: [i.number, day(i.date), day(i.due), String(i.days_overdue), euro(i.amount), euro(i.open_amount)] })));
-  doc.moveDown(0.6);
+  const seller = await loadIssuer(c, p), { buyer } = await loadPartner(c, n.partner_id), title = n.title ?? "Zahlungserinnerung", right = "right" as const;
+  const form = createForm({ title, issuer: seller, style: await loadStyle(c), created: new Date() });
+  form.letterhead(postal(buyer), [["Datum", day(n.day)], ["Mahnlauf", n.number], ["Kundennummer", buyer.number], ["Zahlbar bis", day(n.until)], ["Ansprechpartner", seller.contactName]]);
+  form.paragraph(`Guten Tag,\n\n${n.text ?? ""}`); form.gap(12);
+  form.table([{ title: "Rechnung", width: 0.24 }, { title: "Datum", width: 0.15 }, { title: "Fällig", width: 0.15 }, { title: "Tage", width: 0.1, align: right }, { title: "Betrag", width: 0.18, align: right }, { title: "Offen", width: 0.18, align: right }],
+    items.map((i) => ({ cells: [i.number, day(i.date), day(i.due), String(i.days_overdue), euro(i.amount), euro(i.open_amount)], carry: i.open_amount })));
+  form.gap(8);
   const interest = compare(n.interest_total, "0") > 0;
   if (interest) {
-    pdf.paragraph(`Verzugszinsen bis ${day(n.day)}`, { bold: true }); doc.moveDown(0.3);
-    pdf.table([{ title: "Rechnung", width: 0.2 }, { title: "Zeitraum", width: 0.3 }, { title: "Tage", width: 0.1, align: right }, { title: "Satz", width: 0.12, align: right }, { title: "Betrag", width: 0.14, align: right }, { title: "Zinsen", width: 0.14, align: right }],
+    form.section(`Verzugszinsen bis ${day(n.day)}`);
+    form.table([{ title: "Rechnung", width: 0.2 }, { title: "Zeitraum", width: 0.3 }, { title: "Tage", width: 0.1, align: right }, { title: "Satz", width: 0.12, align: right }, { title: "Betrag", width: 0.14, align: right }, { title: "Zinsen", width: 0.14, align: right }],
       items.flatMap((i) => (i.interest_detail as InterestPeriod[]).map((x) => ({ cells: [i.number, `${day(x.from)} – ${day(x.to)}`, String(x.days), `${amount(x.rate)} %`, euro(x.amount), euro(x.interest)] }))));
-    doc.moveDown(0.3);
-    pdf.paragraph(`${n.consumer ? INTEREST_MARGIN.consumer : INTEREST_MARGIN.business} Prozentpunkte über dem Basiszinssatz (§ 288 Abs. ${n.consumer ? 1 : 2} BGB), taggenau.`, { size: 7.5, color: "#475569" });
-    doc.moveDown(0.6);
+    form.gap(4);
+    form.paragraph(`${n.consumer ? INTEREST_MARGIN.consumer : INTEREST_MARGIN.business} Prozentpunkte über dem Basiszinssatz (§ 288 Abs. ${n.consumer ? 1 : 2} BGB), taggenau.`, { size: 7.5, color: MUTED });
+    form.gap(6);
   }
-  pdf.room(60);
-  pdf.paragraph(`Zu zahlen: ${euro(add(n.open_total, n.interest_total))}`, { bold: true, size: 11 }); doc.moveDown(0.5);
-  if (seller.iban) { pdf.paragraph(`Bitte überweisen Sie bis ${day(n.until)} auf das Konto ${seller.iban.replace(/(.{4})(?=.)/g, "$1 ")} (${seller.holder}) und geben Sie die Rechnungsnummern an.`); doc.moveDown(0.5); }
-  pdf.paragraph("Haben Sie in den letzten Tagen bereits gezahlt, ist dieses Schreiben gegenstandslos.");
-  return { content: await pdf.finish(seller, draft ? "ENTWURF – nicht versendet" : null), seller, buyer, notice: n, title };
+  form.totals([...(interest ? [["Offene Rechnungen", euro(n.open_total)], ["Verzugszinsen", euro(n.interest_total)]] as [string, string][] : []), ["Zu zahlen", euro(add(n.open_total, n.interest_total))]]);
+  form.terms("", [
+    ["Zahlbar bis", day(n.until)],
+    ["Bankverbindung", seller.iban ? [seller.holder, `IBAN ${seller.iban.replace(/(.{4})(?=.)/g, "$1 ")}`, [seller.bic && `BIC ${seller.bic}`, seller.bankName].filter(Boolean).join(", ")].filter(Boolean).join("\n") : ""],
+    ["Verwendungszweck", seller.iban ? "Bitte die Rechnungsnummern angeben." : ""],
+  ]);
+  form.paragraph("Haben Sie in den letzten Tagen bereits gezahlt, ist dieses Schreiben gegenstandslos.");
+  return { content: await form.finish(draft ? "ENTWURF – nicht versendet" : null), seller, buyer, notice: n, title };
 }
 
 export function dunningRoutes(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {

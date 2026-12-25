@@ -69,7 +69,7 @@ export async function request<T = unknown>(method: string, url: string, body?: o
 }
 
 /** Lädt eine Datei mit Fortschritt hoch (fetch meldet keinen). */
-export async function upload(url: string, file: File, onProgress: (percent: number) => void): Promise<void> {
+export async function upload(url: string, file: File, onProgress: (percent: number) => void, headers: Record<string, string> = {}): Promise<void> {
 	const key = await token();
 	await new Promise<void>((done, fail) => {
 		const xhr = new XMLHttpRequest();
@@ -77,6 +77,7 @@ export async function upload(url: string, file: File, onProgress: (percent: numb
 		xhr.setRequestHeader("Content-Type", "application/octet-stream");
 		xhr.setRequestHeader("Accept-Language", Localization.getLanguage());
 		if (key) xhr.setRequestHeader("X-CSRF-Token", key);
+		for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
 		xhr.responseType = "json";
 		xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
 		xhr.onload = () => { if (xhr.status < 300) done(); else fail(failure(xhr.status, xhr.statusText, (xhr.response ?? undefined) as ErrorBody | undefined)); };

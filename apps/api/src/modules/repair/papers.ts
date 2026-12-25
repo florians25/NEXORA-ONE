@@ -47,9 +47,10 @@ export async function intakePaper(c: Client, p: Principal, id: string): Promise<
     : { warranty: "Garantie oder Gewährleistung, vorbehaltlich der Prüfung", contract: "im Rahmen Ihres Vertrags", goodwill: "Kulanz" }[o.billing];
   return {
     ...paper, facts: [["Auftrag", o.number], ["Angenommen", local(o.received_at ?? new Date(), paper.tenant.timeZone)], ["Zugesagt bis", germanDay(o.promised_on)]],
-    intro: "Wir haben folgendes Gerät zur Prüfung und Reparatur angenommen.", columns: detail,
+    intro: "Wir haben folgendes Gerät zur Prüfung und Reparatur angenommen.", columns: detail, layout: "fields",
     rows: [...device(o), ["Eigentümer", o.owner_name], ["Fehlerbeschreibung", o.symptom], ["Zubehör", o.accessories], ["Zustand bei Annahme", o.condition], ["Datensicherung", BACKUP[o.backup_duty ?? ""] ?? ""], ["Zugang zum Gerät", ACCESS[o.access_duty ?? ""] ?? ""],
       ["Abrechnung", terms], ["Diagnosepauschale", o.diagnosis_fee === "0.00" || !["effort", "flat"].includes(o.billing) ? "" : `${euro(o.diagnosis_fee)} netto${o.fee_credited || o.billing === "flat" ? ", entfällt bei Reparatur" : ""}`]].filter((r) => r[1]) as string[][],
+    sign: { intro: "Angaben geprüft, Gerät übergeben.", labels: ["Ort, Datum", "Unterschrift Kunde", "Unterschrift Annahme"] },
     closing: ["Kennwörter und PINs nehmen wir nicht in den Unterlagen auf.", ...(o.backup_duty === "customer" ? ["Bitte sichern Sie Ihre Daten vor der Abgabe. Bei der Reparatur können Daten verloren gehen."] : [])],
   };
 }
@@ -63,7 +64,7 @@ export async function estimatePaper(c: Client, p: Principal, estimateId: string)
     ...paper, facts: [["Auftrag", o.number], ["Fassung", String(e.revision)], ["Gültig bis", germanDay(e.valid)], ["Gerät", o.device_name], ["Seriennummer", o.serial_number]],
     intro: [o.diagnosis && `Befund: ${o.diagnosis}`, e.note].filter(Boolean).join("\n\n"),
     columns: [{ title: "Leistung", width: 0.46 }, { title: "Menge", width: 0.18, align: "right" }, { title: "Einzelpreis", width: 0.18, align: "right" }, { title: "Netto", width: 0.18, align: "right" }],
-    rows: items.map((i) => [i.name, `${germanNumber(i.quantity)} ${i.unit}`, euro(i.price), euro(i.net)]),
+    rows: items.map((i) => [i.name, `${germanNumber(i.quantity)} ${i.unit}`, euro(i.price), euro(i.net)]), carry: items.map((i) => i.net),
     totals: [["Netto", euro(e.net)], [`Umsatzsteuer${rates.length === 1 ? ` ${germanNumber(rates[0]!)} %` : ""}`, euro(e.tax)], ["Gesamt", euro(e.gross)]],
     closing: ["Wir beginnen erst nach Ihrer Freigabe. Wird es teurer, erhalten Sie vorher einen neuen Kostenvoranschlag.", ...(o.diagnosis_fee === "0.00" ? [] : [`Ohne Reparatur berechnen wir die Diagnosepauschale von ${euro(o.diagnosis_fee)} netto.`])],
   };
@@ -81,7 +82,7 @@ export async function reportPaper(c: Client, p: Principal, id: string): Promise<
   const tz = paper.tenant.timeZone;
   return {
     ...paper, facts: [["Auftrag", o.number], ["Angenommen", o.received_at ? local(o.received_at, tz) : ""], ["Fertiggestellt", o.finished_at ? local(o.finished_at, tz) : ""], ["Ergebnis", OUTCOMES[o.outcome ?? ""] ?? ""], ["Freigegeben von", o.released_by_name]],
-    columns: detail,
+    columns: detail, layout: "fields",
     rows: [...device(o), ["Fehlerbeschreibung", o.symptom], ["Befund", o.diagnosis], ["Ausgeführte Arbeiten", o.outcome === "repaired" ? o.work_summary : ""], ["Verbaute Teile", parts.map((x) => `${germanNumber(x.issued)} ${x.unit} ${x.name}`).join("\n")],
       ["Altteile", old.map((x) => `${x.name}: ${OLD[x.disposition]}`).join("\n")], ["Gerätetausch", exchange ? `Seriennummer ${exchange.old_serial || "unbekannt"} ersetzt durch ${exchange.new_serial}` : ""],
       ["Prüfungen", checks.map((x) => [`${x.title}: ${RESULT[x.result]}`, measured(x), x.note].filter(Boolean).join(", ")).join("\n")],

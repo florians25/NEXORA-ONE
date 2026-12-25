@@ -3,17 +3,17 @@ import { Readable } from "node:stream";
 import type { Client, Principal } from "../../db.ts";
 import { storeFile } from "../communication/attachments.ts";
 import type { Stores } from "../communication/storage.ts";
-import type { PdfTools } from "../finance/documents.ts";
+import type { Form } from "../form.ts";
 import { addVersion, createRecord, type NewDocument } from "./files.ts";
 
 /** Setzt die einfache Auszeichnung der Vorlagen: Überschriften, Listen, Absätze. */
-export function markdownToPdf(pdf: PdfTools, source: string) {
-  const { doc } = pdf, inline = (t: string) => t.replace(/\*\*(.+?)\*\*/g, "$1").replace(/(?<!\w)[*_](.+?)[*_](?!\w)/g, "$1").replace(/`(.+?)`/g, "$1").replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)");
+export function markdownToPdf(pdf: Form, source: string) {
+  const inline = (t: string) => t.replace(/\*\*(.+?)\*\*/g, "$1").replace(/(?<!\w)[*_](.+?)[*_](?!\w)/g, "$1").replace(/`(.+?)`/g, "$1").replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)");
   for (const raw of source.split(/\r?\n/)) {
     const line = raw.trim();
-    if (!line) { doc.moveDown(0.4); continue; }
+    if (!line) { pdf.gap(5); continue; }
     const heading = /^(#{1,4})\s+(.+)$/.exec(line), item = /^([-*]|\d+\.)\s+(.+)$/.exec(line);
-    if (heading) { pdf.room(60); doc.moveDown(0.3); pdf.paragraph(inline(heading[2]!), { bold: true, size: heading[1]!.length < 3 ? 12 : 10 }); }
+    if (heading) { pdf.room(60); pdf.gap(4); pdf.paragraph(inline(heading[2]!), { bold: true, size: heading[1]!.length < 3 ? 12 : 10 }); }
     else pdf.paragraph(item ? `${/\d/.test(item[1]!) ? item[1] : "•"} ${inline(item[2]!)}` : inline(line), { size: 9.5 });
   }
 }

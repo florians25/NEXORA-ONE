@@ -1,10 +1,8 @@
-import { createRequire } from "node:module";
 import PDFDocument from "pdfkit";
+import { FONTS, INK, MUTED, RULE, SHADE } from "../form.ts";
 import type { Cell, Sheet } from "./export.ts";
 
-const require = createRequire(import.meta.url);
-const FONT = require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans.ttf"), BOLD = require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf");
-const LEFT = 48, BOTTOM = 60, INK = "#111827", MUTED = "#475569", RULE = "#cbd5e1";
+const LEFT = 48, BOTTOM = 60;
 export interface PdfDocument { title: string; subtitle: string; tenant: string; createdAt: Date; timeZone: string; intro?: string[]; sections: { title: string; note?: string; sheet: Pick<Sheet, "header" | "rows">; empty: string }[]; notes: string[] }
 
 const number = (value: string, scale: number) => {
@@ -19,7 +17,7 @@ export function renderTables(d: PdfDocument): Promise<Buffer> {
   const chunks: Buffer[] = [];
   doc.on("data", (chunk: Buffer) => chunks.push(chunk));
   const done = new Promise<Buffer>((resolve, reject) => { doc.on("end", () => resolve(Buffer.concat(chunks))); doc.on("error", reject); });
-  doc.registerFont("regular", FONT).registerFont("bold", BOLD);
+  doc.registerFont("regular", FONTS.regular).registerFont("bold", FONTS.bold);
   const width = doc.page.width - 2 * LEFT, right = LEFT + width, floor = doc.page.height - BOTTOM;
   const room = (height: number) => { if (doc.y + height > floor) doc.addPage(); };
   doc.font("bold").fontSize(16).fillColor(INK).text(d.title, LEFT, 48, { width }).font("regular").fontSize(9).fillColor(MUTED).text(d.subtitle, { width });
@@ -37,7 +35,8 @@ export function renderTables(d: PdfDocument): Promise<Buffer> {
       if (doc.y + height > floor) { doc.addPage(); if (!bold) line(s.sheet.header, true); doc.font(bold ? "bold" : "regular"); }
       const y = doc.y;
       let x = LEFT;
-      cells.forEach((value, i) => { doc.fillColor(INK).text(value, x, y + 3, { width: columns[i]! - 6, height: height - 3, ellipsis: true, align: weights[i] === 2 ? "left" : "right" }); x += columns[i]!; });
+      if (bold) doc.rect(LEFT, y, width, height).fillColor(SHADE).fill();
+      cells.forEach((value, i) => { doc.fillColor(INK).text(value, x + 3, y + 3, { width: columns[i]! - 6, height: height - 3, ellipsis: true, align: weights[i] === 2 ? "left" : "right" }); x += columns[i]!; });
       doc.y = y + height;
       doc.moveTo(LEFT, doc.y).lineTo(right, doc.y).lineWidth(bold ? 0.9 : 0.4).strokeColor(bold ? INK : RULE).stroke();
     };

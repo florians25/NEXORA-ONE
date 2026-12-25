@@ -126,7 +126,7 @@ async function paper(c: Client, p: Principal, orderId: string, draft: boolean): 
     facts: [["Datum", germanDay(o.ordered_on)], ["Lieferantennr.", o.supplier_number ?? ""], ["Liefertermin", germanDay(o.expected)], ["Zahlung", o.term ?? ""], ["Bearbeitung", o.created_by_name]],
     intro: o.note, columns: [{ title: "Pos.", width: 0.07 }, { title: "Artikel", width: 0.45 }, { title: "Menge", width: 0.15, align: "right" }, { title: "Einzelpreis", width: 0.17, align: "right" }, { title: "Netto", width: 0.16, align: "right" }],
     rows: items.map((i) => [String(i.position), [i.name, i.supplier_number && `Ihre Nummer: ${i.supplier_number}`, i.own && `Unsere Nummer: ${i.own}`, i.description, i.expected && `Liefertermin ${germanDay(i.expected)}`].filter(Boolean).join("\n"),
-      `${germanNumber(i.q)} ${i.unit}`, euro(i.price) + (compare(i.discount, "0") > 0 ? `\n− ${germanNumber(i.discount)} %` : ""), euro(i.net)]),
+      `${germanNumber(i.q)} ${i.unit}`, euro(i.price) + (compare(i.discount, "0") > 0 ? `\n− ${germanNumber(i.discount)} %` : ""), euro(i.net)]), carry: items.map((i) => i.net),
     totals: [["Netto", euro(o.net)], ...tax.map(([rate, value]): [string, string] => [`Umsatzsteuer ${rate} %`, euro(value)]), ["Gesamt", euro(add(o.net, ...tax.map(([, value]) => value)))]],
     closing: [
       o.ship_partner_id ? `Lieferung direkt an unseren Kunden:\n${[o.ship_name, o.ship_site, o.ship_street, `${o.ship_zip ?? ""} ${o.ship_city ?? ""}`.trim()].filter(Boolean).join("\n")}` : `Lieferung an:\n${tenant.name}\n${tenant.address}`,
