@@ -11,7 +11,7 @@ import XCTest
         press("Neue Zählung", in: app)
         confirm("Beginnen", in: app)
         XCTAssertTrue(text("Patchkabel", in: app).waitForExistence(timeout: 20))
-        RunLoop.current.run(until: Date().addingTimeInterval(2)) // Liste sichern lassen
+        pause(2) // Liste sichern lassen
         app.terminate()
 
         app = try launch(["-unplugged", "YES"])

@@ -23,7 +23,7 @@ import XCTest
         let web = app.webViews.firstMatch, mail = web.textFields.firstMatch, allow = web.buttons["Zugriff erlauben"]
         // Solange die Seite noch aufbaut, beantwortet sie auf langsamen Rechnern keine Abfragen
         XCTAssertTrue(web.waitForExistence(timeout: 60))
-        RunLoop.current.run(until: Date().addingTimeInterval(8))
+        pause(8)
         XCTAssertTrue(mail.waitForExistence(timeout: 60))
         if showing { shoot("02-anmeldung-server") }
         focus(mail)
@@ -125,8 +125,10 @@ import XCTest
         field.typeText(text)
     }
 
+    func pause(_ seconds: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }
+
     func shoot(_ name: String) {
-        RunLoop.current.run(until: Date().addingTimeInterval(0.8)) // Übergänge auslaufen lassen
+        pause(0.8) // Übergänge auslaufen lassen
         let data = XCUIScreen.main.screenshot().pngRepresentation
         if let folder = environment["NEXORA_SHOTS"] { XCTAssertNoThrow(try data.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name + ".png"))) }
     }

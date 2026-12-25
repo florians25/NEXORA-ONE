@@ -63,7 +63,7 @@ import XCTest
         shoot("26-uebergeben")
         press("Reparaturbericht", in: app)
         XCTAssertTrue(app.navigationBars["Reparaturbericht"].waitForExistence(timeout: 20))
-        RunLoop.current.run(until: Date().addingTimeInterval(3))
+        pause(3)
         shoot("27-reparaturbericht")
     }
 
@@ -118,7 +118,7 @@ import XCTest
         shoot("42-abschluss")
         confirm("Abschließen", in: app)
         press("Inventurprotokoll", in: app)
-        RunLoop.current.run(until: Date().addingTimeInterval(3))
+        pause(3)
         shoot("43-inventurprotokoll")
     }
 

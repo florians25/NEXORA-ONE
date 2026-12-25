@@ -88,7 +88,7 @@ import XCTest
         XCTAssertTrue(app.buttons["Zurücknehmen"].firstMatch.exists)
         shoot("99a-ausgegeben")
         press("Übergabeprotokoll", in: app)
-        RunLoop.current.run(until: Date().addingTimeInterval(3))
+        pause(3)
         shoot("99b-uebergabeprotokoll")
     }
 
@@ -99,7 +99,7 @@ import XCTest
         open(tab: "Scannen", in: app)
         scan("SF20-55102", in: app)
         XCTAssertTrue(app.staticTexts["Belegscanner DS-20"].firstMatch.waitForExistence(timeout: 20))
-        RunLoop.current.run(until: Date().addingTimeInterval(2)) // Arbeitsstand sichern lassen
+        pause(2) // Arbeitsstand sichern lassen
         app.terminate()
 
         app = try launch(["-unplugged", "YES"])
