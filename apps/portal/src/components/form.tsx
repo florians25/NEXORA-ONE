@@ -65,7 +65,7 @@ interface DialogProps {
 export function Dialog({ title, children, onClose, busy, size = "sm", action, onAction, disabled, danger, cancel = t("cancel"), alert }: DialogProps) {
   return <Modal open size={size} modalHeading={title} aria-label={title} closeButtonLabel={action ? t("por.closeDialog") : t("close")} passiveModal={!action} {...(action ? {} : { preventCloseOnClickOutside: true })}
     primaryButtonText={action} secondaryButtonText={action ? cancel : undefined} primaryButtonDisabled={disabled || busy} danger={danger} alert={alert}
-    selectorPrimaryFocus={alert ? ".cds--modal-footer button" : ".cds--modal-content :is(input:not([type=file]), textarea, select)"} onRequestClose={() => { if (!busy) onClose(); }} onRequestSubmit={onAction}>
+    selectorPrimaryFocus={alert ? ".cds--modal-footer button" : ".cds--modal-content :is(input:not([type=file], [readonly]), textarea, select)"} onRequestClose={() => { if (!busy) onClose(); }} onRequestSubmit={onAction}>
     <div className="nx-stack" aria-busy={busy}>{children}</div>
   </Modal>;
 }

@@ -90,7 +90,7 @@ test("Katalog: Kunde bestellt geführt, Technik erledigt Aufgaben am Ticket, Art
   await page.goto("/portal/#/catalog");
   await expect(page.getByText("149,00")).toBeVisible();
   await axe(page);
-  await page.getByRole("link", { name: /Neuer Arbeitsplatz/ }).click();
+  await page.locator("a[href^='#/catalog/']").filter({ hasText: "Neuer Arbeitsplatz" }).click(); // frühere Bestellungen heißen genauso
   await expect(heading(page, "Neuer Arbeitsplatz")).toBeVisible();
   await page.getByRole("button", { name: "Bestellung prüfen" }).click();
   await expect(field(page, "Für wen ist der Arbeitsplatz\\?")).toHaveAttribute("aria-invalid", "true");

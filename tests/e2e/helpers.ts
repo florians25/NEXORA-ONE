@@ -17,11 +17,24 @@ export const watch = () => test.beforeEach(({ page }) => {
 });
 export const expectClean = (page: Page) => expect(problems.get(page)).toEqual([]);
 
+/** Der Server begrenzt Anmeldungen je Minute und Rechner. Parallele Tests teilen sich diese Grenze und warten, statt zu scheitern. */
+async function submitLogin(page: Page) {
+  for (let attempt = 0; ; attempt++) {
+    const [answer] = await Promise.all([page.waitForResponse((r) => r.url().endsWith("/api/v1/auth/login")), page.getByRole("button", { name: "Anmelden" }).click()]);
+    if (answer.status() !== 429 || attempt === 4) return;
+    const seen = problems.get(page);
+    if (seen) seen.push(...seen.splice(0).filter((x) => !x.startsWith("429 "))); // dieselbe Liste füllt watch()
+    test.setTimeout(test.info().timeout + 20_000);
+    await page.waitForTimeout(20_000);
+    const ok = page.getByRole("alertdialog").getByRole("button").first();
+    if (await ok.isVisible()) await ok.click();
+  }
+}
 export async function login(page: Page, user: string) {
   await page.goto("/");
   await page.getByRole("textbox", { name: "E-Mail" }).fill(user);
   await page.getByRole("textbox", { name: "Passwort" }).fill(PASSWORD);
-  await page.getByRole("button", { name: "Anmelden" }).click();
+  await submitLogin(page);
   await expect(page.getByRole("heading", { name: "Startseite" })).toBeVisible();
 }
 /** Anmeldung im Kundenportal; dieselbe Sitzung, eigene Oberfläche */
@@ -29,7 +42,7 @@ export async function portalLogin(page: Page, user: string, password = PASSWORD)
   await page.goto("/portal/");
   await page.getByRole("textbox", { name: "E-Mail" }).fill(user);
   await page.getByRole("textbox", { name: "Passwort" }).fill(password);
-  await page.getByRole("button", { name: "Anmelden" }).click();
+  await submitLogin(page);
   await expect(page.getByRole("heading", { name: /^Hallo / })).toBeVisible();
 }
 /** Adresse desselben Tickets in der internen Anwendung */

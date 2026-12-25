@@ -13,7 +13,7 @@ Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Wissen und Servicekatalog** mit Freigabe, Versionen, geführten Formularen und Erfüllungsaufgaben → [Modul](docs/module/wissen-und-katalog.md)
 - **Serviceaufträge:** Disposition mit Konfliktprüfung, Mein Tag, Timer, Zeitfreigabe, Leistungsnachweis als PDF, Wartungspläne → [Modul](docs/module/serviceauftraege.md)
 - **ITSM-Ausbau:** Probleme, Changes mit Genehmigung, größere Störungen, Warteschlangen mit Regeln, Schlagworte, Unter-Tickets, Statusseite, Bewertung, Lizenzen, Abläufe von Garantien und Zertifikaten, signierter Eingang für Überwachungssysteme → [Modul](docs/module/itsm.md)
-- **Kundenportal:** eigene Oberfläche unter `/portal/` mit Anliegen, Leistungen, Terminen, Angeboten, Lieferungen, Rechnungen, Verträgen, Geräten, Statusseite und Benutzerverwaltung → [Modul](docs/module/kundenportal.md)
+- **Kundenportal:** eigene Oberfläche in IBM Carbon unter `/portal/`, hell und dunkel, mit Anliegen, Leistungen, Terminen, Angeboten, Lieferungen, Rechnungen, Verträgen, Geräten, Statusseite und Benutzerverwaltung → [Modul](docs/module/kundenportal.md)
 - **Vertrieb:** Leads, Verkaufschancen, Artikel und Preislisten, Angebote mit Optionen und Annahme im Portal, Kundenaufträge → [Modul](docs/module/vertrieb.md)
 - **Einkauf und Lager:** Bestellungen, Wareneingang, Seriennummern, Lieferungen mit Übergabe, Rücknahme, Inventur, Eingangsrechnungen → [Modul](docs/module/einkauf-und-lager.md)
 - **Verträge:** Kontingente, Abrechnungsläufe, Preisanpassung, Kündigung, Kostenaufteilung; die SLA des Vertrags bestimmt die Ticketfristen → [Modul](docs/module/vertraege.md)
@@ -39,9 +39,10 @@ Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 863 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | letzter voller Durchgang: 173 von 174, der eine Fehler ist behoben. Nach Fremdgeräten und Telefonannahme liefen die betroffenen Bereiche erneut: 34 und 38 Tests bestanden |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 862 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | voller Durchgang mit dem neuen Portal: 176 von 181. Die fünf Fehler sind behoben, die betroffenen Bereiche danach mit 32 von 32 bestanden |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
+| Docker-Abbild mit neuem Portal | gebaut (ohne E-Rechnungsprüfung); der Installationstest darunter lief noch mit dem früheren Portal |
 | `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | 68 Prüfungen bestanden, mit allen Migrationen bis 0031: Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container |
 
 Der Installationstest lief in der Sandbox über ein Basis-Image mit deren Proxy-Zertifikat.

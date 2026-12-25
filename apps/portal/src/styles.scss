@@ -160,7 +160,8 @@ a.nx-row .nx-row-text { flex-basis: 0; }
 .nx-entry-head { display: flex; align-items: center; gap: $spacing-05; margin-block-end: $spacing-03; h1 { @include type-style("heading-04"); } img { border-radius: 6px; } }
 
 // Schmale Geräte: Dialoge füllen den Schirm, Bedienflächen bleiben groß genug
-.cds--modal-container { @include breakpoint-down(md) { max-block-size: 100%; } }
+// Carbon begrenzt Dialoge auf drei Viertel der Höhe; auf Notebooks lägen Pflichtfelder sonst unter dem Rand
+.cds--modal-container.cds--modal-container { max-block-size: 94%; @include breakpoint-down(md) { max-block-size: 100%; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 
 // Eingeklappt darf die Navigation auch für Vorleser nicht da sein; Carbon schiebt sie nur zur Seite

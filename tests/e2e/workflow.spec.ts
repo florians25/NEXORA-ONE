@@ -25,8 +25,13 @@ const ticket = async (page: Page, Title: string) => api(page, "POST", "/odata/v4
 const go = async (page: Page, hash: string) => { await page.evaluate((h) => { location.hash = `#/${h}`; }, hash); };
 const dialog = (page: Page) => page.getByRole("dialog").last();
 const select = async (scope: Page | Locator, page: Page, name: string | RegExp, option: string) => {
-  await scope.getByRole("combobox", { name, exact: true }).click({ force: true });
-  await page.getByRole("option", { name: option, exact: true }).filter({ visible: true }).click();
+  const wanted = page.getByRole("option", { name: option, exact: true }).filter({ visible: true });
+  // Während ein Dialog noch aufgeht, verpufft der erste Klick
+  await expect(async () => {
+    if (!(await wanted.isVisible())) await scope.getByRole("combobox", { name, exact: true }).click({ force: true, timeout: 2_000 });
+    await expect(wanted).toBeVisible({ timeout: 1_500 });
+  }).toPass();
+  await wanted.click();
 };
 const multi = async (page: Page, name: string, option: string) => {
   const box = dialog(page).getByRole("combobox", { name });
