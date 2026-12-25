@@ -108,16 +108,15 @@ Voraussetzung: Mac mit Xcode 16 oder neuer, für Geräte ein Apple-Entwicklerkon
 | Prüfung | Ergebnis |
 | --- | --- |
 | `apps/api/test/mobile.test.ts` | 17 Tests: Reparatur und Lagerzählung über die Warteschlange, Bestand ohne Preise, Wiederholung und Gleichzeitigkeit, Konflikte, Rechte, Mandanten, Einsatz bis zur Unterschrift, Offline-Zeiten, Fotos, Mitteilungen mit Prüfung der Signatur |
-| `apps/ios/Core` unter Linux | 63 Tests, davon 7 gegen das laufende API mit Beispieldaten: Reparatur ohne Netz von der Annahme bis zur Übergabe mit verlorenen Antworten, Statusregeln in 480 Lagen gleich wie auf dem Server, Inventur beim Kunden, Lagerinventur mit Umlagerung, ein Einsatz ohne Netz, bei dem jede Antwort einmal verloren geht, Konflikt zweier Geräte, gleichzeitige Erneuerung, Abrufe |
-| Oberfläche im Simulator | `JourneyUITests`: ein Einsatz gegen den echten Server mit Beispieldaten, von der Anmeldung über Timer, Checkliste, Materialbuchung, Foto und Abschluss bis zu Unterschrift und Abmeldung; `ShopUITests`: Reparatur vom Code bis zum Bericht, Serien-Scan, Inventur mit Protokoll, Rücknahme eines Geräts, Lagerinventur, Umlagern, große Schrift; `OfflineUITests`: ohne Verbindung Befund, Freigabelimit, Teileentnahme, Geräteannahme und Zählung, danach Neustart mit Verbindung und vollständige Übertragung; `TourUITests`: Rundgang auf dem iPad in dunkler Darstellung; dazu Anmeldeseite mit Apples Prüfung der Bedienungshilfen und 5 Tests der Plattform (Schlüsselbund, Fotos, Unterschrift) |
-| `scripts/check.py` | Projektdatei, Verweise, Schema, plist, Symbol, Begründungen, 752 Texte in beiden Sprachen |
+| `apps/ios/Core` unter Linux | 66 Tests, davon 8 gegen das laufende API mit Beispieldaten: Reparatur ohne Netz von der Annahme bis zur Übergabe mit verlorenen Antworten, Statusregeln in 480 Lagen gleich wie auf dem Server, Inventur beim Kunden, Lagerinventur mit Umlagerung, ein Einsatz ohne Netz, bei dem jede Antwort einmal verloren geht, Konflikt zweier Geräte, mehrere eigene Eingaben neben fremden Änderungen, gleichzeitige Erneuerung, Abrufe |
+| Oberfläche im Simulator | `JourneyUITests`: ein Einsatz gegen den echten Server mit Beispieldaten, von der Anmeldung über Timer, Checkliste, Materialbuchung, Foto und Abschluss bis zu Unterschrift und Abmeldung; `ShopUITests`: Reparatur vom Code bis zum Bericht, Serien-Scan, Inventur mit Protokoll, Rücknahme eines Geräts, Lagerinventur, Umlagern, große Schrift; `OfflineUITests`: ohne Verbindung Befund, Freigabelimit, Teileentnahme, Geräteannahme und Zählung, danach Neustart mit Verbindung und vollständige Übertragung; `CaptureUITests`: Schnellerfassung von Kunde, Ticket, Auftrag und Gerät samt abgelehnter Eingabe, Foto zur Reparatur mit Freigabe für das Portal, Ausgabe eines Geräts mit Protokoll, zwei Konflikte mit einer Änderung aus dem Büro; `TourUITests`: Rundgang auf dem iPad in dunkler Darstellung; dazu Anmeldeseite mit Apples Prüfung der Bedienungshilfen und 5 Tests der Plattform (Schlüsselbund, Fotos, Unterschrift) |
+| `scripts/check.py` | Projektdatei, Verweise, Schema, plist, Symbol, Begründungen, 754 Texte in beiden Sprachen |
 | Projektdatei | zusätzlich mit der Bibliothek `xcodeproj` geöffnet: drei Ziele, Paket und Konfigurationen aufgelöst |
 
 ## Offen
 
 - Test auf einem Gerät, VoiceOver; Dynamic Type nur auf der Anmeldeseite geprüft, auf „Mein Tag“ meldet Apples Prüfung eine Schrift, die sich nicht anpasst
 - Scannen mit der Kamera: der Simulator hat keine, dort wird der Code eingetippt
-- Im Simulator nicht durchgespielt: Fotos zur Reparatur, Ausgabe eines Geräts, Konflikte, Schnellerfassung
 - Voranschlag, RMA, Leihgeräte und Altteile der Werkstatt nur in der Weboberfläche; keine Kommissionierung in der App
 - Mitteilungen mit Apple; keine Mitteilungen über Termine, weil der Server dazu keine erzeugt
 - Übertragung nur bei geöffneter App; kein Hintergrundabgleich, keine Widgets
