@@ -155,7 +155,8 @@ import XCTest
     func delivery(ofOrder title: String) async throws -> String {
         let query = "$filter=Title eq '\(title)'".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
         let order = try await (call("GET", "/odata/v4/Fulfilments?\(query)").json["value"] as? [[String: Any]])?.first?["ID"] as? String
-        return try XCTUnwrap(try await call("POST", "/api/v1/deliveries", ["salesDocumentId": try XCTUnwrap(order)]).json["id"] as? String)
+        let id = try XCTUnwrap(order), made = try await call("POST", "/api/v1/deliveries", ["salesDocumentId": id]).json["id"] as? String
+        return try XCTUnwrap(made)
     }
     func deliveryStatus(_ id: String) async throws -> String? { try await call("GET", "/api/v1/deliveries/\(id)").json["status"] as? String }
     func read(_ id: String) async throws -> [String: Any] { try await call("GET", "/api/v1/repairs/\(id)").json }
