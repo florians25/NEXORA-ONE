@@ -13,11 +13,11 @@ let nord: TestClient, mara: TestClient, jonas: TestClient, billing: TestClient, 
 beforeAll(async () => {
   dist = await mkdtemp(join(tmpdir(), "nexora-dist-"));
   await mkdir(join(dist, "web/resources"), { recursive: true });
-  await mkdir(join(dist, "portal/view"), { recursive: true });
+  await mkdir(join(dist, "portal/assets"), { recursive: true });
   await writeFile(join(dist, "web/index.html"), "intern");
   await writeFile(join(dist, "web/resources/sap-ui-core.js"), "ui5");
   await writeFile(join(dist, "portal/index.html"), "portal");
-  await writeFile(join(dist, "portal/view/Home.view.xml"), "<x/>");
+  await writeFile(join(dist, "portal/assets/index-abc.js"), "js");
   sys = await startTestSystem({ webDist: join(dist, "web"), portalDist: join(dist, "portal") });
   [nord, mara, jonas, billing, voss] = await Promise.all(["inhaber@nordlicht.example", "mara@lindental.example", "jonas@lindental.example", "rechnung@lindental.example", "h.voss@voss-partner.example"].map((x) => sys.login(x))) as [TestClient, TestClient, TestClient, TestClient, TestClient];
 });
@@ -48,7 +48,9 @@ describe("Auslieferung", () => {
     expect([page.statusCode, page.body, page.headers["cache-control"]]).toEqual([200, "portal", "no-cache"]);
     expect(page.headers["content-security-policy"]).toContain("default-src 'self'");
     expect((await get("/portal")).headers.location).toBe("/portal/");
-    expect((await get("/portal/view/Home.view.xml")).statusCode).toBe(200);
+    // Startseite immer frisch, Dateien mit Prüfsumme im Namen dauerhaft
+    expect(page.headers["cache-control"]).toBe("no-cache");
+    expect((await get("/portal/assets/index-abc.js")).headers["cache-control"]).toBe("public, max-age=31536000, immutable");
     expect((await get("/resources/sap-ui-core.js")).body).toBe("ui5");
     for (const url of ["/portal/fehlt.js", "/portal/../web/index.html", "/portal/%2e%2e/web/index.html", "/portal/..%2fweb%2findex.html"]) expect([url, (await get(url)).body]).not.toEqual([url, "portal"]);
     expect((await get("/portal/..%2fweb%2findex.html")).body).not.toBe("intern");

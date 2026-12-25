@@ -74,7 +74,13 @@ Danach <http://localhost:3000> öffnen. Demozugänge (erfundene Daten, Passwort 
 Demodaten sind mit `NODE_ENV=production` gesperrt.
 
 **Oberfläche entwickeln:** `PUBLIC_URL=http://localhost:8080` in `.env` setzen, dann `npm run dev:api` und `npm run dev:web` starten.
-Der erste `npm run build` übersetzt auch OpenUI5 und dauert über eine Minute; danach genügt `npm run build:app -w @nexora/web` (wenige Sekunden).
+Der erste `npm run build` übersetzt auch OpenUI5 und dauert über eine Minute; danach genügt `npm run build:app -w @nexora/web` oder `npm run build -w @nexora/portal` (wenige Sekunden).
+
+Die Carbon-Pakete melden beim Installieren Nutzungsdaten an IBM. Abschalten vor `npm ci`:
+
+```bash
+export IBM_TELEMETRY_DISABLED=true
+```
 
 ## Prüfen
 
@@ -90,7 +96,8 @@ Der erste `npm run build` übersetzt auch OpenUI5 und dauert über eine Minute; 
 | Pfad | Inhalt |
 |---|---|
 | `apps/api` | Node.js-API: OData V4, REST, Anmeldung, Migrationen, Betreiber-Konsole |
-| `apps/web`, `apps/portal` | OpenUI5-Anwendungen für das Team und für Kunden (TypeScript, XML Views) |
+| `apps/web` | Anwendung für das Team: OpenUI5, TypeScript, XML Views |
+| `apps/portal` | Kundenportal: React mit IBM Carbon ([ADR 0008](docs/adr/0008-carbon-im-kundenportal.md)) |
 | `packages/ui` | gemeinsame Bausteine beider Oberflächen |
 | `packages/domain` | Rechtekatalog und fachliche Prüfregeln |
 | `packages/contracts` | erzeugte Verträge: OData-CSDL und OpenAPI |

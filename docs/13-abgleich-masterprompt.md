@@ -25,7 +25,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 
 | Forderung | Stand | Beleg oder Lücke |
 |---|---|---|
-| OpenUI5, TypeScript, XML Views, eigenes Portal | erfüllt | `apps/web`, `apps/portal`, gemeinsame Bibliothek `packages/ui` |
+| OpenUI5, TypeScript, XML Views, eigenes Portal | erfüllt, Portal abweichend | `apps/web` mit OpenUI5; `apps/portal` auf Wunsch des Betreibers mit React und IBM Carbon ([ADR 0008](adr/0008-carbon-im-kundenportal.md)) |
 | Modularer Monolith, OData V4 mit Filter, Paging, Sortierung, Expand, ETag | erfüllt | eigene OData-Schicht ([ADR 0002](adr/0002-odata.md)), `odata.test.ts`; nicht Unterstütztes ergibt 501 |
 | PostgreSQL, Migrationen, RLS, exakte Dezimalwerte, S3 | erfüllt | S3-Tests werden ohne Testspeicher übersprungen (`storage.test.ts`) |
 | Native iOS-App | teilweise | siehe Abschnitt 9 |

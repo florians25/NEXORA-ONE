@@ -1,7 +1,7 @@
 # Modul: Kundenportal
 
 ## Umfang
-Eigene OpenUI5-Anwendung `apps/portal`, vom API-Server unter `/portal/` ausgeliefert. Startseite mit allem, was auf den
+Eigene Anwendung `apps/portal` mit React und IBM Carbon ([ADR 0008](../adr/0008-carbon-im-kundenportal.md)), vom API-Server unter `/portal/` ausgeliefert. Startseite mit allem, was auf den
 Kunden wartet; Anliegen melden (drei Schritte, passende Hilfeartikel vor dem Absenden, Standort, Geräte, Dateien),
 verfolgen, beantworten, zurückziehen, Lösung bestätigen oder ablehnen, genehmigen; Leistungen bestellen; Hilfe mit Suche
 und Rückmeldung; Termine bestätigen oder anders vorschlagen, Kalenderdatei; Leistungsnachweise ansehen und mit Unterschrift
@@ -11,8 +11,9 @@ Laufzeit, Kündigungstag, Guthaben und Kontingenten samt Verlauf; Geräte mit fr
 
 - Externe werden aus der internen Anwendung zur gleichen Sache im Portal umgeleitet (`portalAddress`), Interne aus
   dem Portal zur Hauptanwendung. Das ist Bedienkomfort: die Grenze ist allein der Server (Rechte, RLS).
-- Gemeinsamer Code liegt in `packages/ui` (OpenUI5-Bibliothek `nexora.ui`). OpenUI5 und `nexora.ui` kommen aus dem Bundle
-  von `apps/web` unter `/resources`; `PORTAL_DIST` zeigt auf das Portal-Bundle. Beide müssen aus demselben Stand stammen.
+- Das Portal steht für sich: `PORTAL_DIST` zeigt auf das Bundle, OpenUI5 lädt es nicht. Aus `packages/ui` nutzt es nur die
+  Teile ohne OpenUI5 (`service/`, `model/`).
+- Dateien unter `/portal/assets/` tragen eine Prüfsumme im Namen und bleiben ein Jahr im Browser; die Startseite nie.
 - Hinweise zu Terminen und Reparaturen öffnen den Vorgang; Kunden stellen sie im Konto unter „Termine“ und „Reparaturen“ ein.
 - Links in E-Mails an Kunden und Einladungen externer Benutzer führen ins Portal.
 
@@ -48,12 +49,15 @@ und offene Links; Anfragen begrenzt; alles im Audit.
 - Noch nicht Geliefertes erscheint erst, wenn der Auftrag bestätigt versendet oder teilweise geliefert ist.
 - Die Bankverbindung stammt aus dem festgeschriebenen Beleg, nicht aus den heutigen Einstellungen.
 - Aufstockung und Verlängerung eines Vertrags sind Anfragen: sie öffnen ein vorbereitetes Anliegen und buchen nichts.
-- Navigation auf dem Smartphone unten, weitere Bereiche unter „Mehr“. Nach jedem Seitenwechsel steht der Fokus auf der Überschrift.
-- `${version}` nie in UI-Quelltext verwenden: der UI5-Build ersetzt es durch die Paketversion.
+- Unter 1056 Pixeln Breite liegt die Navigation hinter „Menü öffnen“. Nach jedem Seitenwechsel steht der Fokus auf der Überschrift.
+- Hell folgt das Portal dem Carbon-Schema Gray 10, dunkel Gray 100; die Kopfleiste bleibt dunkel.
+- Bilder öffnen in einer Vorschau, andere Dateien werden geladen.
+- Datumsfelder sind die des Browsers; Uhrzeiten gelten immer in Europe/Berlin (`fromBerlin`).
+- Fehler in Feldern stehen am Feld, Fehler eines ganzen Vorgangs in einem Dialog.
 
 ## Neuen Bereich anschließen
-1. Eintrag in `AREAS` (`apps/portal/webapp/model/areas.ts`) mit Recht und Routen.
-2. Route gleichen Namens in `manifest.json`, View und Controller (`PortalController.page`), Texte `por.nav.<key>` und `por.title.<route>`.
+1. Eintrag in `AREAS` (`apps/portal/src/lib/areas.ts`) mit Recht und Routen.
+2. Route gleichen Namens in `src/lib/routes.ts`, Seite in `src/pages/` (`usePage`, `<Page>`) und Eintrag in `PAGES` (`src/App.tsx`), Texte `por.nav.<key>` und `por.title.<route>`.
 3. Wartet dort etwas auf den Kunden: `WAITING` in `apps/api/src/modules/portal.ts` und in `areas.ts`, Text `por.waiting.<kind>`.
 4. Seite in `tests/e2e/portal.spec.ts` in die Liste „alle Bereiche“ aufnehmen (axe, Breite, dunkel).
 
@@ -65,4 +69,3 @@ und offene Links; Anfragen begrenzt; alles im Audit.
   Externe vor dem Start umleitet, und können in einem eigenen Schritt entfallen.
 - Passwort vergessen per E-Mail: neuer Einmal-Link nur durch Kunden-Admin oder IT-Dienstleister.
 - Kein Test mit echten Vorleseprogrammen und echten Smartphones, nur axe und Chromium-Emulation.
-- Der Docker-Build mit zwei Bundles ist angepasst, aber nicht gebaut.

@@ -22,7 +22,7 @@
     "contracts": "npm run contracts -w @nexora/api",
     "build": "npm run build -w @nexora/web -w @nexora/portal",
     "lint": "eslint .",
-    "lint:ui5": "npm run lint -w @nexora/web -w @nexora/portal -w @nexora/ui",
+    "lint:ui5": "npm run lint -w @nexora/web -w @nexora/ui",
     "typecheck": "npm run typecheck -w @nexora/domain -w @nexora/api -w @nexora/ui -w @nexora/web -w @nexora/portal",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off"
@@ -38,6 +38,7 @@
     "@types/qrcode": "1.5.6",
     "@types/smtp-server": "3.5.13",
     "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
     "hoodiecrow-imap": "3.3.1",
     "smtp-server": "3.23.1",
     "typescript": "6.0.3",

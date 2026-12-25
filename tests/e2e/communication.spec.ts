@@ -40,7 +40,7 @@ test("Dateien und Glocke: Kunde hängt an, Technik wird benachrichtigt, Internes
   await expect(page.getByRole("list", { name: "Dateien zur Nachricht" }).getByText("Foto Büro.png")).toBeVisible();
   await page.getByRole("textbox", { name: "Ihre Nachricht" }).fill("Hier das Foto.");
   await page.getByRole("button", { name: "Nachricht senden" }).click();
-  await expect(portalFiles(page).getByRole("link", { name: "Foto Büro.png" })).toBeVisible();
+  await expect(portalFiles(page).getByRole("button", { name: "Foto Büro.png" })).toBeVisible();
   await expect(portalFiles(page).getByText("Ungeprüft")).toHaveCount(1); // genau einmal übertragen
   const url = internal(page);
 
@@ -69,7 +69,7 @@ test("Dateien und Glocke: Kunde hängt an, Technik wird benachrichtigt, Internes
   expect(download.suggestedFilename()).toBe("messung.txt");
 
   await page.reload();
-  await expect(portalFiles(page).getByRole("link", { name: "Foto Büro.png" })).toBeVisible();
+  await expect(portalFiles(page).getByRole("button", { name: "Foto Büro.png" })).toBeVisible();
   await expect(page.getByText("messung.txt")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Datei löschen" })).toHaveCount(0);
 

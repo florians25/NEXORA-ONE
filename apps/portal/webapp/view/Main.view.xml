@@ -1,5 +1,0 @@
-<mvc:View controllerName="nexora.portal.controller.Main" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:por="nexora.portal.control">
-	<por:PortalFrame id="frame" provider="{session>/tenant/name}" customer="{session>/partner/name}" user="{session>/displayName}" items="{frame>/items}" current="{frame>/current}" unread="{frame>/unread}" texts="{frame>/texts}" signOut=".onSignOut">
-		<App id="pages" autoFocus="false" backgroundColor="transparent" afterNavigate=".onNavigated"/>
-	</por:PortalFrame>
-</mvc:View>

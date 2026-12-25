@@ -263,7 +263,7 @@ test("Portal: Kunde sieht nur Freigegebenes und nimmt den Meilenstein ab", async
   await accessible(page);
   await page.getByRole("button", { name: /^Abnahme erklären/ }).click();
   const accept = dialog(page, "Abnahme erklären: Übergabe");
-  await accept.getByRole("radio", { name: "Mit Mängeln abnehmen" }).click();
+  await accept.getByRole("radio", { name: "Mit Mängeln abnehmen" }).press("Space");
   await accept.getByRole("button", { name: "Verbindlich senden" }).click();
   await expect(accept.getByRole("textbox", { name: /^Mängel oder Begründung/ })).toHaveAttribute("aria-invalid", "true");
   await accept.getByRole("textbox", { name: /^Mängel oder Begründung/ }).fill("Beschriftung fehlt");

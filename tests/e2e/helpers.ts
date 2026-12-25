@@ -6,7 +6,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 export const PASSWORD = "Demo-Zugang-2026!";
 export const unique = (label: string) => `${label} ${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`;
 
-/** Jeder Test schlägt fehl, wenn UI5 Fehler protokolliert oder der Server unerwartet ablehnt. */
+/** Jeder Test schlägt fehl, wenn der Browser Fehler protokolliert oder der Server unerwartet ablehnt. */
 export const problems = new WeakMap<Page, string[]>();
 export const watch = () => test.beforeEach(({ page }) => {
   const list: string[] = [];
@@ -39,9 +39,13 @@ export const field = (page: Page, label: string) => page.getByRole("textbox", { 
 /** Abschnitt einer Objektseite öffnen; bei wenig Platz steht er im Überlauf „+n“ */
 export async function openSection(page: Page, name: string) {
   const tab = page.getByRole("tab", { name, exact: true }), more = page.getByRole("navigation", { name: "Abschnittsnavigationsleiste" }).getByRole("button", { name: /^\+\d+$/ });
-  await expect(tab.or(more).first()).toBeVisible();
-  if (await tab.isVisible()) await tab.click();
-  else { await more.click(); await page.getByRole("menuitem", { name, exact: true }).click(); }
+  // Die Leiste misst sich nach dem Laden neu: Ein Abschnitt kann aus dem Überlauf in die Leiste rücken, während das Menü aufgeht
+  await expect(async () => {
+    await expect(tab.or(more).first()).toBeVisible({ timeout: 3_000 });
+    if (await tab.isVisible()) return tab.click({ timeout: 3_000 });
+    await more.click({ timeout: 3_000 });
+    try { await page.getByRole("menuitem", { name, exact: true }).click({ timeout: 2_000 }); } catch (e) { await page.keyboard.press("Escape"); throw e; }
+  }).toPass({ timeout: 30_000 });
 }
 
 /** Wählt in einem Listenfeld; der Klick wird wiederholt, bis die Liste wirklich offen ist. */

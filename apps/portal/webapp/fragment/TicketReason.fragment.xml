@@ -1,9 +1,0 @@
-<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<Dialog id="reasonDialog" title="{reason>/title}" contentWidth="28rem" class="sapUiContentPadding">
-		<content><VBox renderType="Bare" class="porStack">
-			<Label text="{reason>/label}" labelFor="reasonNote" required="true" wrapping="true"/><TextArea id="reasonNote" value="{reason>/note}" rows="4" width="100%" maxLength="10000" app:field="note"/>
-		</VBox></content>
-		<beginButton><Button id="sendReason" text="{reason>/title}" type="Emphasized" press=".onSendReason"/></beginButton>
-		<endButton><Button text="{i18n>cancel}" press=".onCloseDialog"/></endButton>
-	</Dialog>
-</core:FragmentDefinition>

@@ -82,6 +82,11 @@ import XCTest
         shoot("84-uebertragen")
         open(tab: "Scannen", in: app)
         scan("OFF-4711", in: app)
+        // Die Annahme hat auch eine Geräteakte angelegt: Der Code trifft beides
+        let hit = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Barcodescanner Theke' AND label CONTAINS 'Reparatur'")).firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 20))
+        reach(hit, in: app)
+        hit.tap()
         XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'RA-'")).firstMatch.waitForExistence(timeout: 20))
         shoot("85-neue-reparatur")
         app.navigationBars.buttons.firstMatch.tap()

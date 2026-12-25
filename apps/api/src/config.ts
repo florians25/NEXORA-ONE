@@ -19,7 +19,7 @@ export interface Config {
   /** Adressen des Reverse-Proxys, z. B. "uniquelocal" oder CIDR; false = X-Forwarded-For ignorieren */
   trustProxy: string | false;
   webDist: string | undefined;
-  /** Kundenportal unter /portal/; braucht webDist, weil OpenUI5 nur dort liegt */
+  /** Kundenportal unter /portal/; wird nur zusammen mit webDist ausgeliefert */
   portalDist?: string | undefined;
   logLevel: string;
   /** Hintergrundaufgaben in diesem Prozess ausführen */

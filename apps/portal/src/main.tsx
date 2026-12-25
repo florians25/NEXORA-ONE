@@ -1,0 +1,40 @@
+import "./styles.scss";
+import { FeatureFlags } from "@carbon/react";
+import { ApiError, onStepUp, request } from "nexora/ui/service/Api";
+import { takeInvite, takeSso } from "nexora/ui/service/entry";
+import type { Session } from "nexora/ui/model/types";
+import type { ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import { App } from "./App";
+import { Overlays } from "./components/Overlays";
+import { announce, confirmPerson, inform, ssoError } from "./lib/feedback";
+import { t } from "./lib/i18n";
+import Localization from "./lib/localization";
+import { applyTheme, setSession } from "./lib/session";
+import { EnrollPage, InvitePage, LoginPage } from "./pages/Entry";
+
+/** Kundenportal: eigene Oberfläche für externe Benutzer. Sitzung und Schnittstelle teilt es mit der internen Anwendung. */
+const show = (page: ReactNode) => { createRoot(document.getElementById("app")!).render(<FeatureFlags enableFocusWrapWithoutSentinels>{page}<Overlays/></FeatureFlags>); };
+
+async function start() {
+  document.documentElement.lang = Localization.getLanguage();
+  const token = takeInvite();
+  if (token) { applyTheme("auto"); show(<InvitePage token={token}/>); return; }
+  let session: Session;
+  try { session = await request<Session>("GET", "/api/v1/me"); } catch (e) {
+    applyTheme("auto");
+    show(<LoginPage unavailable={!(e instanceof ApiError && e.status === 401)}/>);
+    return;
+  }
+  // Interne arbeiten in der Hauptanwendung
+  if (!session.external && window.location.pathname.startsWith("/portal/")) { window.location.replace("/"); return; }
+  const returned = takeSso();
+  Localization.setLanguage(session.language);
+  document.documentElement.lang = session.language;
+  applyTheme(session.theme);
+  setSession(session);
+  onStepUp(confirmPerson);
+  show(session.mfaEnroll ? <EnrollPage/> : <App/>);
+  if (returned === "confirmed") announce(t("sec.confirmed")); else if (returned) void inform(t(ssoError(returned)));
+}
+void start();

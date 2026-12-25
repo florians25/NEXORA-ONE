@@ -1,2 +1,2 @@
-export { renderForm, visibleKeys } from "nexora/ui/controller/CatalogForm";
-export type { Choice, Choices, FormField } from "nexora/ui/controller/CatalogForm";
+export { renderForm } from "nexora/ui/controller/CatalogForm";
+export { visibleKeys, type Choice, type Choices, type FormField } from "nexora/ui/model/orderForm";

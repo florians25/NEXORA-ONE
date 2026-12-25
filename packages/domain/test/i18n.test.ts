@@ -5,7 +5,7 @@ import { PERMISSIONS } from "../src/permissions.ts";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url));
 const text = (file: string) => readFileSync(root + file, "utf8");
-const read = (app: string, file: string) => text(`apps/${app}/webapp/i18n/${file}`)
+const read = (app: string, file: string) => text(`apps/${app}/${app === "portal" ? "src" : "webapp"}/i18n/${file}`)
   .split("\n").filter((l) => l.trim() && !l.startsWith("#")).map((l) => l.slice(0, l.indexOf("=")).trim());
 /** Fest benannte Schlüssel in Views, Fragmenten und Controllern; zusammengesetzte lassen sich so nicht prüfen. */
 const used = (dir: string) => [...new Set(globSync(`${dir}/**/*.{xml,ts}`, { cwd: root }).flatMap((f) =>
@@ -18,23 +18,26 @@ describe.each(["web", "portal"])("Texte in apps/%s", (app) => {
     for (const keys of [de, en]) expect(keys.filter((k, i) => keys.indexOf(k) !== i)).toEqual([]);
     expect([...de].sort()).toEqual([...en].sort());
   });
-  test("Texte der gemeinsamen Bibliothek nexora.ui sind vorhanden", () => {
-    const keys = used("packages/ui/src");
-    expect(keys.length).toBeGreaterThan(20);
-    expect(keys.filter((k) => !de.includes(k))).toEqual([]);
-  });
 });
 
+test("Texte der gemeinsamen Bibliothek nexora.ui sind in apps/web vorhanden", () => {
+  const de = read("web", "i18n.properties"), keys = used("packages/ui/src");
+  expect(keys.length).toBeGreaterThan(20);
+  expect(keys.filter((k) => !de.includes(k))).toEqual([]);
+});
+
+/** Alles, was im Portal wie ein Schlüssel aussieht, auch in Bedingungen, Tabellen und Eigenschaften; Präfixe enden mit einem Punkt. */
 test("Texte: das Portal verwendet nur vorhandene Schlüssel", () => {
   const de = read("portal", "i18n.properties");
-  expect(used("apps/portal/webapp").filter((k) => !de.includes(k))).toEqual([]);
+  const keys = [...new Set(globSync("apps/portal/src/**/*.{ts,tsx}", { cwd: root }).flatMap((f) => [...text(f).matchAll(/\bt\("([\w.]+)"|"((?:por|sec|comm)\.[\w.]+)"/g)].map((m) => (m[1] ?? m[2])!)))].filter((k) => !k.endsWith("."));
+  expect(keys.length).toBeGreaterThan(300);
+  expect(keys.filter((k) => !de.includes(k))).toEqual([]);
 });
 
-// Das Portal lädt OpenUI5 aus der Auslieferung von apps/web: Version und Bibliotheken müssen dort enthalten sein
-test("OpenUI5: gleiche Version überall, alle Bibliotheken des Portals in apps/web", () => {
+test("OpenUI5: gleiche Version überall, alle Bibliotheken von packages/ui in apps/web", () => {
   const ui5 = (file: string) => { const s = text(file); return { version: /version: "([\d.]+)"\n\s+libraries/.exec(s)?.[1], libs: [...s.matchAll(/- name: ((?:sap|themelib)[\w.]+)/g)].map((m) => m[1]!) }; };
   const web = ui5("apps/web/ui5.yaml");
-  for (const file of ["apps/portal/ui5.yaml", "packages/ui/ui5.yaml"]) {
+  for (const file of ["packages/ui/ui5.yaml"]) {
     const { version, libs } = ui5(file);
     expect(version, file).toBe(web.version);
     expect(web.version).toBeTruthy();
@@ -45,7 +48,7 @@ test("OpenUI5: gleiche Version überall, alle Bibliotheken des Portals in apps/w
 
 // Der UI5-Build ersetzt diese Platzhalter im gesamten Quelltext, auch in TypeScript-Vorlagen: aus `W/"${version}"` würde die Paketversion
 test("Quelltexte: keine Platzhalter, die der UI5-Build ersetzt", () => {
-  const files = globSync("{apps/{web,portal}/webapp,packages/ui/src}/**/*.{ts,xml}", { cwd: root }).filter((f) => !f.endsWith("nexora/ui/library.ts"));
+  const files = globSync("{apps/web/webapp,packages/ui/src}/**/*.{ts,xml}", { cwd: root }).filter((f) => !f.endsWith("nexora/ui/library.ts"));
   expect(files.length).toBeGreaterThan(100);
   expect(files.filter((f) => /\$\{(version|copyright|buildtime|project\.version)\}/.test(text(f)))).toEqual([]);
 });

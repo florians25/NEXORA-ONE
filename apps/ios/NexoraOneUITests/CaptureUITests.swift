@@ -57,10 +57,7 @@ import XCTest
         press("Foto hinzufügen", in: app)
         pickPhoto(in: app)
         write("Platine Spannungswandler", into: "Bezeichnung", in: app)
-        let visible = app.switches["Im Kundenportal zeigen"].firstMatch
-        reach(visible, in: app)
-        visible.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        XCTAssertEqual(visible.value as? String, "1")
+        turnOn("Im Kundenportal zeigen", in: app)
         shoot("96-reparatur-foto")
         confirm("Sichern", in: app)
         // Der Eintrag kommt vom Server, mit Bezeichnung und Freigabe

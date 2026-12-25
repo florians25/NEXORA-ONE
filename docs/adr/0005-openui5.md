@@ -1,6 +1,6 @@
 # ADR 0005: OpenUI5 1.148, selbst ausgeliefert
 
-Status: angenommen, 2026-12-23
+Status: angenommen, 2026-12-23 · gilt seit [ADR 0008](0008-carbon-im-kundenportal.md) nur für die interne Anwendung
 
 **Entscheidung.** OpenUI5 1.148.12 mit TypeScript und XML Views, vollständig vom eigenen Server geladen.
 

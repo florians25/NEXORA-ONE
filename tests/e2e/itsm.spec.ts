@@ -187,9 +187,7 @@ test("Major Incident: ausrufen, Kunden informieren, gesammelt lösen, Kunde bewe
   await expect(mara.getByText("Der Anbieter arbeitet an der Leitung.")).toBeVisible();
   await expect(mara.getByText("Warteschlange")).toHaveCount(0);
   await expect(mara.getByRole("heading", { name: "Wie zufrieden sind Sie mit der Lösung?" })).toBeVisible();
-  const stars = mara.getByRole("slider", { name: /zufrieden/ });
-  await stars.focus();
-  for (let i = 0; i < 4; i++) await stars.press("ArrowRight");
+  await mara.getByRole("radio", { name: "4 von 5 Sternen" }).press("Space");
   await axe(mara, "Bewertung");
   await mara.getByRole("button", { name: "Bewertung abgeben" }).click();
   await expect(mara.getByRole("heading", { name: "Danke für Ihre Bewertung" })).toBeVisible();
@@ -314,7 +312,7 @@ test("Lizenz zuweisen, Geräte importieren, Statusmeldung für Kunden", async ({
   await axe(mara, "Statusseite Kunde");
   await mara.getByRole("button", { name: /^Benachrichtigungen (einstellen|aktiv)$/ }).click();
   const all = dialog(mara).getByRole("checkbox", { name: "Alle Dienste" });
-  if (!(await all.isChecked())) await all.click();
+  if (!(await all.isChecked())) await all.press("Space");
   await axe(mara, "Benachrichtigungen einstellen");
   await dialog(mara).getByRole("button", { name: "Sichern" }).click();
   await expect(mara.getByRole("button", { name: "Benachrichtigungen aktiv" })).toBeVisible();

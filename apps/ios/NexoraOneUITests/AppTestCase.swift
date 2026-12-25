@@ -117,7 +117,10 @@ import XCTest
     /// Blättert, bis das Element antippbar ist: erst nach unten, dann nach oben.
     func reach(_ element: XCUIElement, in app: XCUIApplication) {
         _ = element.waitForExistence(timeout: 5)
-        for step in 0..<16 where !(element.exists && element.isHittable) { step < 8 ? app.swipeUp(velocity: .slow) : app.swipeDown(velocity: .slow) }
+        for step in 0..<16 where !(element.exists && element.isHittable) {
+            step < 8 ? app.swipeUp(velocity: .slow) : app.swipeDown(velocity: .slow)
+            pause(0.6) // Ein Tipper in die auslaufende Bewegung hält sie nur an
+        }
         XCTAssertTrue(element.exists && element.isHittable, "Nicht erreichbar: \(element)")
     }
 
@@ -126,6 +129,29 @@ import XCTest
         reach(field, in: app) // Felder unterhalb des Bildschirms entstehen erst beim Blättern
         focus(field)
         field.typeText(text)
+    }
+
+    /// Ersetzt den Inhalt eines rechtsbündigen Zahlenfelds. Der Tipper ans Ende setzt die Einfügemarke hinter die letzte Ziffer.
+    func replace(_ text: String, into label: String, in app: XCUIApplication) {
+        let field = app.textFields[label].firstMatch
+        reach(field, in: app)
+        focus(field)
+        for _ in 0..<3 where field.value as? String != text {
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)).tap()
+            pause(0.5)
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 6) + text)
+        }
+        XCTAssertEqual(field.value as? String, text, label)
+    }
+    /// Schalter in einer Listenzeile: Nur der Schieber am Rand reagiert, und sein neuer Wert kommt verzögert.
+    func turnOn(_ label: String, in app: XCUIApplication) {
+        let element = app.switches[label].firstMatch, isOn = NSPredicate(format: "value == '1'")
+        reach(element, in: app)
+        for _ in 0..<3 where element.value as? String != "1" {
+            element.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: isOn, object: element)], timeout: 5)
+        }
+        XCTAssertEqual(element.value as? String, "1", label)
     }
 
     func pause(_ seconds: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(seconds)) }

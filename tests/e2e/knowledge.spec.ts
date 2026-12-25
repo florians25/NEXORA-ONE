@@ -95,11 +95,9 @@ test("Katalog: Kunde bestellt geführt, Technik erledigt Aufgaben am Ticket, Art
   await page.getByRole("button", { name: "Bestellung prüfen" }).click();
   await expect(field(page, "Für wen ist der Arbeitsplatz\\?")).toHaveAttribute("aria-invalid", "true");
   await field(page, "Für wen ist der Arbeitsplatz\\?").fill("Lea Kern");
-  await field(page, "Arbeitsbeginn").fill("04.01.2027");
-  await field(page, "Arbeitsbeginn").press("Tab");
+  await page.getByLabel(/^Arbeitsbeginn/).fill("2027-01-04");
   await expect(page.getByRole("checkbox", { name: "Ja" })).toHaveCount(0);
-  await page.locator(".sapMSlt", { has: page.getByRole("combobox", { name: "Geräteart" }) }).click();
-  await page.getByRole("option", { name: "Notebook" }).click();
+  await page.getByRole("combobox", { name: /^Geräteart/ }).selectOption("Notebook");
   await expect(page.getByRole("checkbox", { name: /Ja|Dockingstation/ })).toBeVisible();
   await axe(page);
   await page.getByRole("button", { name: "Bestellung prüfen" }).click();

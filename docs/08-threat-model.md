@@ -15,7 +15,7 @@ Stand 24.12.2026, alle Module. Schutzgüter: Stammdaten, Tickets und Dateien, Re
 | Passwort-Raten | Sperre je Quelle und Konto, Rate-Limit, scrypt, gleiche Antwort für unbekannte Konten | `auth.test.ts` |
 | Sitzungsdiebstahl | HttpOnly, SameSite=Strict, Token nur gehasht, Ablauf, Widerruf | `auth.test.ts` |
 | CSRF | Token, Herkunftsprüfung, `Sec-Fetch-Site` | `auth.test.ts` |
-| XSS | OpenUI5-Escaping, CSP ohne `unsafe-eval` und ohne Inline-Skripte | Browser-Tests laufen mit aktiver CSP |
+| XSS | Escaping durch OpenUI5 und React, Artikeltexte nur aus dem eigenen Markdown-Umsetzer (maskiert jede Eingabe), CSP ohne `unsafe-eval` und ohne Inline-Skripte | Browser-Tests laufen mit aktiver CSP |
 | Wiederverwendung von TOTP-Codes | jeder Zeitschritt einmal gültig, Geheimnis AES-256-GCM-verschlüsselt | `auth.test.ts` |
 | Manipulation von Protokoll und Belegen | nur Leserecht, Trigger, verkettete Prüfsummen, täglicher Prüflauf | `isolation.test.ts`, `documents.test.ts`, `finance.test.ts` |
 | Doppelte Rechnung, Zahlung oder Lagerbuchung | eindeutige Schlüssel in der Datenbank, Sperren, Vorgangs-UUID | `finance.test.ts`, `contracts.test.ts`, `supply.test.ts` |

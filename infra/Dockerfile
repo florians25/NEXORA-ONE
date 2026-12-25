@@ -7,6 +7,8 @@ ARG EINVOICE_CHECK=on
 # Die Oberfläche ist plattformunabhängig und wird nur einmal auf der Bauplattform erzeugt
 FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS web
 WORKDIR /src
+# Carbon meldet sonst beim Installieren Nutzungsdaten an IBM
+ENV IBM_TELEMETRY_DISABLED=true
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
@@ -36,6 +38,7 @@ FROM einvoice-${EINVOICE_CHECK} AS einvoice
 
 FROM ${NODE_IMAGE} AS api-deps
 WORKDIR /src
+ENV IBM_TELEMETRY_DISABLED=true
 COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/

@@ -14,7 +14,7 @@
 | Finanzen und Steuerung | Rechnungen, Fakturavorrat, offene Posten, Bank, Mahnwesen, E-Rechnungseingang, Buchführung, Controlling, Dokumente, Datenschutz | `#/finance`, `#/finance/invoices`, `#/controlling`, `#/documents`, `#/privacy` |
 | Verwaltung | Benutzer, Firmendaten, Einstellungen je Bereich, automatische Abläufe, eigene Felder, KI-Hilfe, Sicherheit, Änderungsprotokoll | `#/users`, `#/company`, `#/workflow-center`, `#/customizing`, `#/security`, `#/audit` |
 
-Das **Kundenportal** liegt unter `/portal/` mit eigenem, kürzerem Menü ([Kundenportal](module/kundenportal.md)). Kundenzugänge landen immer dort.
+Das **Kundenportal** liegt unter `/portal/` mit eigener Oberfläche in IBM Carbon und kürzerem Menü ([Kundenportal](module/kundenportal.md)). Kundenzugänge landen immer dort.
 
 Neue Bereiche erscheinen erst, wenn sie funktionieren. Es gibt keine ausgegrauten Platzhalter.
 

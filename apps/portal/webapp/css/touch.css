@@ -1,5 +1,0 @@
-/* iPhone und iPad zoomen beim Antippen in Eingaben unter 16 px und schneiden die Seite ab.
-   Gesondert und schon in index.html geladen: Der erste Fokus kommt vor den Formatvorlagen von OpenUI5. */
-@supports (-webkit-touch-callout: none) {
-	input, textarea, .sapMInputBaseInner, .sapMTextAreaInner { font-size: 16px !important; }
-}

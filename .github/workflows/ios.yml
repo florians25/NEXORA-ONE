@@ -29,6 +29,7 @@ jobs:
       PUBLIC_URL: http://localhost:3000
       WEB_DIST: apps/web/dist
       PORTAL_DIST: apps/portal/dist
+      IBM_TELEMETRY_DISABLED: "true"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

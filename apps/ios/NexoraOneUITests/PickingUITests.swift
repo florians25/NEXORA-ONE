@@ -25,10 +25,7 @@ import XCTest
         let line = app.buttons.matching(NSPredicate(format: "label CONTAINS 'SSD 1 TB'")).firstMatch
         reach(line, in: app)
         line.tap()
-        let field = app.textFields["Menge"].firstMatch
-        reach(field, in: app)
-        focus(field)
-        field.typeText(XCUIKeyboardKey.delete.rawValue + "2")
+        replace("2", into: "Menge", in: app)
         shoot("a2-menge")
         confirm("Sichern", in: app)
         press("Zusammengestellt melden", in: app)

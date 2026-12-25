@@ -7,11 +7,9 @@ watch();
 const second = async (browser: Browser) => (await browser.newContext({ locale: "de-DE" })).newPage();
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+9AAAAFUlEQVR42mNk+M9Qz0AEYBxVSF+FAAhKDveksOjmAAAAAElFTkSuQmCC", "base64");
 const nav = (page: Page) => page.getByRole("navigation", { name: "Bereiche" });
-/** Bereich öffnen, auch wenn er unter „Mehr“ liegt */
+/** Bereich öffnen; auf schmalen Bildschirmen liegt die Navigation hinter „Menü öffnen“ */
 async function area(page: Page, name: string) {
   const link = nav(page).getByRole("link", { name });
-  await expect(nav(page).getByRole("link", { name: "Start" })).toBeVisible();
-  if (!await link.isVisible()) await nav(page).getByText("Mehr", { exact: true }).click();
   await link.click();
 }
 const main = (page: Page) => page.getByRole("main");
@@ -95,13 +93,12 @@ test("Melden mit Gerät, Standort und Foto; das Team sieht alles am Ticket", asy
   await accessible(page);
   await page.getByRole("button", { name: "Weiter", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Was ist betroffen?" })).toBeFocused();
-  await page.locator(".sapMSlt", { has: page.getByRole("combobox", { name: "Standort" }) }).click();
-  await page.locator("li").and(page.getByRole("option", { name: "Filiale Potsdam" })).click();
-  await page.getByRole("radio", { name: "Dringend, die Arbeit ist behindert" }).click();
+  await page.getByRole("combobox", { name: "Standort" }).selectOption("Filiale Potsdam");
+  await page.getByRole("radio", { name: "Dringend, die Arbeit ist behindert" }).press("Space");
   await page.locator("input[type=file][id*=picker]").setInputFiles({ name: "kasse.png", mimeType: "image/png", buffer: PNG });
   await accessible(page);
   await page.getByRole("button", { name: "Weiter", exact: true }).click();
-  const review = page.getByRole("list", { name: "Alles richtig?" });
+  const review = page.locator("dl");
   for (const text of [title, "Kasse Filiale Potsdam", "Filiale Potsdam", "Dringend, die Arbeit ist behindert", "kasse.png"]) await expect(review.getByText(text, { exact: true })).toBeVisible();
   await accessible(page);
   // Zurück verliert nichts
@@ -109,7 +106,10 @@ test("Melden mit Gerät, Standort und Foto; das Team sieht alles am Ticket", asy
   await page.getByRole("button", { name: "Weiter", exact: true }).click();
   await page.getByRole("button", { name: "Absenden" }).click();
   await expect(heading(page, title)).toBeVisible();
-  await expect(page.getByRole("link", { name: "kasse.png" })).toBeVisible();
+  await page.getByRole("button", { name: "kasse.png" }).click();
+  await expect(page.getByRole("dialog").getByRole("img", { name: "kasse.png" })).toBeVisible();
+  await accessible(page);
+  await page.keyboard.press("Escape");
   await expect(page.getByRole("link", { name: "Kasse Filiale Potsdam" })).toBeVisible();
   const url = internal(page);
   expectClean(page);
@@ -211,8 +211,8 @@ test("Termin bestätigen und verschieben, Leistungsnachweis unterschreiben, nich
   await page.getByRole("button", { name: "Anderen Termin vorschlagen" }).click();
   const proposal = page.getByRole("dialog", { name: "Anderen Termin vorschlagen" });
   await proposal.getByRole("button", { name: "Vorschlag senden" }).click();
-  await expect(proposal.getByRole("textbox", { name: "Wunschtermin" })).toHaveAttribute("aria-invalid", "true");
-  await proposal.getByRole("textbox", { name: "Wunschtermin" }).fill("14.03.2090, 09:00");
+  await expect(proposal.getByLabel(/^Wunschtermin/)).toHaveAttribute("aria-invalid", "true");
+  await proposal.getByLabel(/^Wunschtermin/).fill("2090-03-14T09:00");
   await proposal.getByRole("textbox", { name: "Bemerkung" }).fill("Vormittags ist es ruhiger");
   await accessible(page);
   await proposal.getByRole("button", { name: "Vorschlag senden" }).click();
@@ -259,7 +259,7 @@ test("Portalbenutzer: einladen, anmelden, Aufgaben ändern, sperren", async ({ p
   const url = await page.getByRole("textbox", { name: "Einmal-Link" }).inputValue();
   expect(new URL(url).pathname).toBe("/portal/");
   await accessible(page);
-  await page.getByRole("button", { name: "Schließen" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Schließen" }).click();
   const row = page.getByRole("list", { name: "Portalbenutzer" }).getByRole("listitem").filter({ hasText: email });
   await expect(row).toContainText("Eingeladen");
 
@@ -279,7 +279,7 @@ test("Portalbenutzer: einladen, anmelden, Aufgaben ändern, sperren", async ({ p
   await page.reload();
   await expect(row).toContainText("Aktiv");
   await row.getByRole("button", { name: "Aufgaben ändern" }).click();
-  await page.getByRole("dialog").getByRole("checkbox", { name: "Freigeber" }).click();
+  await page.getByRole("dialog").getByRole("checkbox", { name: "Freigeber" }).press("Space");
   await page.getByRole("dialog").getByRole("button", { name: "Sichern" }).click();
   await expect(row).toContainText("Freigeber");
   await row.getByRole("button", { name: "Sperren" }).click();
@@ -325,16 +325,16 @@ test("Angebot: optionale Positionen mit Summe vom Server, Annahme mit Name und P
   const gross = page.locator("[id$=quote--gross]"), box = (name: string) => page.getByRole("checkbox", { name });
   await expect(gross).toHaveText("119,00 €");
   await expect(page.getByText(/GEHEIM|42,42/)).toHaveCount(0);
-  await box("Schulung").click();
+  await box("Schulung").press("Space");
   await expect(gross).toHaveText("142,79 €"); // 119,99 + 19 %
-  await box("Ersatzgerät").click();
+  await box("Ersatzgerät").press("Space");
   await expect(gross).toHaveText("202,35 €"); // 170,04 + 32,31
-  await box("Schulung").click();
+  await box("Schulung").press("Space");
   await expect(gross).toHaveText("178,56 €"); // 150,05 + 28,51
   await accessible(page);
   // Scheitert die Rechnung, bleiben Auswahl und Summe zusammen
   await page.route("**/totals", (r) => r.abort());
-  await box("Schulung").click();
+  await box("Schulung").press("Space");
   await page.getByRole("alertdialog").getByRole("button").first().click();
   await expect(box("Schulung")).not.toBeChecked();
   await expect(gross).toHaveText("178,56 €");
@@ -408,7 +408,7 @@ test("Rechnungen: Stand, Filter in der Adresse, PDF und E-Rechnung", async ({ pa
 
   await page.goto("/portal/#/invoices");
   const list = page.getByRole("list", { name: "Ihre Rechnungen" });
-  await page.getByRole("option", { name: "Erledigt" }).click();
+  await page.getByRole("tab", { name: "Erledigt" }).click();
   await expect(page).toHaveURL(/show=done/);
   await expect(list).toContainText("RE-100001");
   await expect(list).not.toContainText("RE-100005");
@@ -449,7 +449,7 @@ test("Konto: Passwort mit zweitem Faktor geschützt, Benachrichtigungen, Sprache
   const row = page.getByRole("list", { name: "Benachrichtigen bei" }).getByRole("listitem").filter({ hasText: "Neue Datei" });
   const box = row.getByRole("checkbox");
   const before = await box.isChecked();
-  await Promise.all([page.waitForResponse((r) => r.url().includes("notification-preferences/ticket_file")), box.click()]);
+  await Promise.all([page.waitForResponse((r) => r.url().includes("notification-preferences/ticket_file")), box.press("Space")]);
   await page.reload();
   await expect(box).toBeChecked({ checked: !before });
   await page.getByRole("button", { name: "Passwort ändern" }).click();
@@ -462,15 +462,12 @@ test("Konto: Passwort mit zweitem Faktor geschützt, Benachrichtigungen, Sprache
 
   await page.goto("/portal/#/notifications");
   await expect(heading(page, "Benachrichtigungen")).toBeVisible();
-  await page.getByRole("option", { name: "Ungelesen" }).click();
+  await page.getByRole("tab", { name: "Ungelesen" }).click();
   await expect(page).toHaveURL(/filter=unread/);
   await accessible(page);
 
   await page.goto("/portal/#/account");
-  const choose = async (label: string, option: string) => {
-    await page.locator(".sapMSlt", { has: page.getByRole("combobox", { name: label }) }).click();
-    await page.getByRole("option", { name: option }).click();
-  };
+  const choose = (label: string, option: string) => page.getByRole("combobox", { name: label }).selectOption(option);
   await choose("Sprache", "English");
   await expect(heading(page, "Your account")).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -506,7 +503,7 @@ for (const mode of ["dunkel", "Smartphone"] as const) test.describe(mode, () => 
     const [invoice, contract] = [await first("invoices"), await first("contracts")];
     if (mode === "Smartphone") {
       await expect(nav(page).getByRole("link", { name: "Termine" })).toBeHidden();
-      await nav(page).getByText("Mehr").click();
+      await page.getByRole("button", { name: "Menü öffnen" }).click();
       await nav(page).getByRole("link", { name: "Termine" }).click();
       await expect(heading(page, "Termine und Nachweise")).toBeVisible();
       await expect(nav(page).getByRole("link", { name: "Geräte" })).toBeHidden();

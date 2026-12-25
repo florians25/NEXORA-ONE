@@ -71,7 +71,7 @@ export async function buildApp(config: Config, db: Database) {
       useDefaults: false,
       directives: {
         defaultSrc: ["'self'"], objectSrc: ["'none'"], baseUri: ["'none'"], frameAncestors: ["'none'"], formAction: ["'self'"],
-        // OpenUI5 setzt Inline-Styles; Skripte bleiben auf eigene Dateien beschränkt
+        // OpenUI5 und Carbon setzen Inline-Styles; Skripte bleiben auf eigene Dateien beschränkt
         styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", "data:"], fontSrc: ["'self'", "data:"],
       },
     },
@@ -152,9 +152,9 @@ export async function buildApp(config: Config, db: Database) {
     app.get("/*", page, (req, reply) => reply.header("cache-control", "no-cache").sendFile(file(req)));
     const { portalDist } = config;
     if (portalDist) {
-      // Nur die Dateien des Portals; OpenUI5 und nexora.ui kommen für beide Oberflächen aus /resources
+      // Namen unter assets/ enthalten eine Prüfsumme des Inhalts und ändern sich mit ihm
       app.get("/portal", page, (_req, reply) => reply.redirect("/portal/", 308));
-      app.get("/portal/*", page, (req, reply) => reply.header("cache-control", "no-cache").sendFile(file(req), portalDist));
+      app.get("/portal/*", page, (req, reply) => reply.header("cache-control", file(req).startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache").sendFile(file(req), portalDist));
     }
   }
   app.setNotFoundHandler(() => { throw new AppError(404, "NOT_FOUND"); });
