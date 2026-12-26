@@ -56,7 +56,7 @@ import XCTest
         pickPhoto(in: app, showing: "Belegseite 1")
         press("Firmenkasse", in: app)
         write("Parken beim Kunden", into: "Wofür?", in: app)
-        shoot("97-beleg")
+        shoot("89a-beleg")
         confirm("Einreichen", in: app)
         XCTAssertTrue(text("Alles übertragen", in: app).waitForExistence(timeout: 30))
         open(tab: "Mehr", in: app)
@@ -65,7 +65,7 @@ import XCTest
         XCTAssertTrue(text("BL-", in: app).waitForExistence(timeout: 20))
         // Der Server liest das Bild; auf dem Beispielfoto steht kein Betrag
         XCTAssertTrue(text("Liegt bei der Buchhaltung", in: app).waitForExistence(timeout: 90))
-        shoot("98-meine-belege")
+        shoot("89b-meine-belege")
     }
 
     func testRepairPhoto() throws {

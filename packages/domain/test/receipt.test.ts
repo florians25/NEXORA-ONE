@@ -36,6 +36,7 @@ Rechnungsbetrag
 1.190,00 €`)).toEqual({ amount: "1190.00", date: "2026-12-03", seller: "Telenetz Nord AG", documentNo: "TN-2026/884123", taxes: [{ rate: "19", gross: "1190.00" }] });
 });
 test("Unlesbares, Zukunft und Uraltes werden nicht geraten", () => {
+  expect(read("lea NE AG N EN SUSE\nxq tz").seller).toBe("");
   expect(read("~ ,, |\n12 34")).toEqual({ amount: null, date: null, seller: "", documentNo: "", taxes: [] });
   expect(read("Laden\nDatum 27.12.2026").date).toBeNull();
   expect(read("Laden\n31.02.2026 01.05.2019").date).toBeNull();

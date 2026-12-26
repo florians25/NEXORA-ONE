@@ -52,7 +52,7 @@ struct ReceiptCaptureView: View {
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.pdf]) { result in
             if case .success(let url) = result { read(url) }
         }
-        .sheetActions(L("capture.receipt"), confirm: L("receipt.submit"), isValid: (pdf != nil || !pages.isEmpty) && paidWith != nil) {
+        .sheetActions(L("op.receipt"), confirm: L("receipt.submit"), isValid: (pdf != nil || !pages.isEmpty) && paidWith != nil) {
             guard let content = pdf ?? ReceiptFile.data(pages), let paidWith else { model.notice = .key("photo.unreadable"); return }
             if await model.submitReceipt(content, paidWith: paidWith, note: note, order: order) { dismiss() }
         }

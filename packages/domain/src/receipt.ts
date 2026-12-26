@@ -95,7 +95,9 @@ function taxesOf(lines: string[], amount: string | null): ReceiptTax[] {
 
 export function readReceipt(text: string, { today, own = [] }: { today: string; own?: readonly string[] }): ReceiptValues {
   const lines = text.split("\n").map((l) => l.replace(/[ \t\u00a0]+/g, " ").trim()).filter(Boolean).slice(0, 400), amount = total(lines);
-  return { amount, date: dateOf(lines, today), seller: sellerOf(lines, own), documentNo: numberOf(lines), taxes: taxesOf(lines, amount) };
+  const date = dateOf(lines, today), documentNo = numberOf(lines);
+  // Ohne Betrag, Datum und Nummer ist es kaum ein Beleg; Buchstabensalat aus einem Foto ist kein Aussteller
+  return { amount, date, seller: amount || date || documentNo ? sellerOf(lines, own) : "", documentNo, taxes: taxesOf(lines, amount) };
 }
 
 /** Passt ein Kontoumsatz zum Beleg? Karten und Überweisungen folgen dem Beleg um Tage bis Wochen. */
