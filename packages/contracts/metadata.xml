@@ -498,6 +498,7 @@
         <Property Name="Kind" Type="Edm.String" Nullable="false" MaxLength="20"/>
         <Property Name="FirstDay" Type="Edm.Date" Nullable="false"/>
         <Property Name="LastDay" Type="Edm.Date" Nullable="false"/>
+        <Property Name="Part" Type="Edm.String" Nullable="false" MaxLength="4"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="User" Type="nexora.Agent"/>

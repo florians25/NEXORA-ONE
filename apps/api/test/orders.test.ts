@@ -106,6 +106,12 @@ describe("Termine", () => {
     expect(codes(await check(slot("09:00", "10:00", "2027-05-06")))).toEqual(["OUTSIDE_HOURS"]); // Himmelfahrt
     expect((await nord.call("POST", `${O}/Absences`, { UserID: alex, FirstDay: "2027-10-06", LastDay: "2027-10-07", Kind: "vacation" })).status).toBe(201);
     expect(codes(await check(slot("09:00", "10:00", "2027-10-07")))).toEqual(["ABSENCE"]);
+    // Halber Tag: nur der betroffene Teil sperrt, und die Kapazität sinkt um die Hälfte
+    const capacity = async () => (await nord.get(`${R}/dispatch?from=2027-10-13&days=1`)).body.technicians.find((t: { id: string }) => t.id === alex).capacityMinutes, whole = await capacity();
+    expect((await nord.call("POST", `${O}/Absences`, { UserID: alex, FirstDay: "2027-10-13", Part: "am", Kind: "vacation" })).status).toBe(201);
+    expect(codes(await check(slot("11:00", "12:00", "2027-10-13")))).toEqual(["ABSENCE"]);
+    expect(codes(await check(slot("12:00", "13:00", "2027-10-13")))).toEqual([]);
+    expect(await capacity()).toBe(whole / 2);
     const skill = (await nord.get(`${O}/Qualifications?$filter=Name eq 'Netzwerktechnik'`)).body.value[0].ID;
     await nord.call("POST", `${O}/ServiceOrderQualifications`, { OrderID: b.ID, QualificationID: skill });
     expect(codes(await check(slot("13:00", "14:00"), [alex, kim]))).toEqual(["QUALIFICATION"]);

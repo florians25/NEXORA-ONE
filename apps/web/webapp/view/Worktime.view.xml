@@ -27,7 +27,8 @@
 				</HBox>
 
 				<VBox renderType="Bare" class="nxStack" visible="{= ${w>/user} !== 'all' &amp;&amp; !!${w>/data} }">
-					<Text id="balance" text="{w>/balance}"/>
+					<Text id="balance" text="{w>/balance}" visible="{= !!${w>/balance} }"/>
+					<Text id="account" class="nxStrong" text="{w>/account}" visible="{= !!${w>/account} }"/>
 					<MessageStrip id="state" type="{w>/stateType}" showIcon="true" text="{w>/stateText}" visible="{= !!${w>/stateText} }"/>
 					<MessageStrip type="Warning" showIcon="true" text="{w>/average}" visible="{= !!${w>/average} }"/>
 					<MessageStrip type="Information" showIcon="true" text="{i18n>wt.lacksBreak}" visible="{= !!${w>/data/settings/lacksBreak} }"/>
@@ -56,10 +57,10 @@
 					<Table id="overview" items="{path: 'w>/overview', templateShareable: false}" autoPopinMode="true" contextualWidth="Auto" sticky="ColumnHeaders" noDataText="{i18n>wt.none}" ariaLabelledBy="monthTitle">
 						<columns>
 							<Column importance="High"><Text text="{i18n>wt.person}"/></Column><Column importance="Low" width="6rem" hAlign="End" visible="{= !${layout>/narrow} }"><Text text="{i18n>wt.target}"/></Column><Column importance="Medium" width="7rem" hAlign="End" visible="{= !${layout>/narrow} }"><Text text="{i18n>wt.work}"/></Column>
-							<Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>wt.balance}"/></Column><Column importance="Medium" width="6rem" hAlign="End" visible="{= !${layout>/narrow} }"><Text text="{i18n>wt.hints}"/></Column><Column importance="Medium" width="9rem" popinDisplay="WithoutHeader"><Text text="{i18n>status}"/></Column>
+							<Column importance="Medium" width="6rem" hAlign="End" visible="{= !${layout>/narrow} }"><Text text="{i18n>wt.balance}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>wt.account}"/></Column><Column importance="Medium" width="6rem" hAlign="End" visible="{= !${layout>/narrow} }"><Text text="{i18n>wt.hints}"/></Column><Column importance="Medium" width="9rem" popinDisplay="WithoutHeader"><Text text="{i18n>status}"/></Column>
 						</columns>
 						<items><ColumnListItem type="Navigation" press=".onOpenPerson">
-							<Text text="{w>name}"/><Text text="{w>targetText}"/><Text text="{w>workText}"/><Text text="{w>balanceText}"/><Text text="{w>hintsText}"/><ObjectStatus text="{w>statusText}" state="{w>statusState}"/>
+							<Text text="{w>name}"/><Text text="{w>targetText}"/><Text text="{w>workText}"/><Text text="{w>balanceText}"/><Text text="{w>accountText}"/><Text text="{w>hintsText}"/><ObjectStatus text="{w>statusText}" state="{w>statusState}"/>
 						</ColumnListItem></items>
 					</Table>
 					<HBox class="nxActions"><Button id="csvAll" text="{i18n>wt.csvAll}" press=".onExport"/></HBox>

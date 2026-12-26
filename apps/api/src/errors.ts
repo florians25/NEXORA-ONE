@@ -157,6 +157,10 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   TIME_IMPLAUSIBLE: ["Der Zeitabschnitt ist ungewöhnlich lang. Bitte korrigieren lassen oder die Freigabe begründen.", "The time span is unusually long. Please have it corrected or give a reason for the release."],
   TIME_IMMUTABLE: ["Rohzeiten sind unveränderlich. Bitte eine Korrektur anlegen.", "Raw times cannot be changed. Please add a correction."],
   WORKTIME_CLOSED: ["Der Monat ist abgeschlossen. Zum Ändern muss er wieder geöffnet werden.", "The month is closed. It must be reopened before making changes."],
+  WORKTIME_EARLIER_OPEN: ["Bitte zuerst die früheren Monate abschließen. Ihr Saldo wird übertragen.", "Please close the earlier months first. Their balance is carried forward."],
+  WORKTIME_LATER_CLOSED: ["Ein späterer Monat ist schon abgeschlossen. Er muss zuerst wieder geöffnet werden.", "A later month is already closed. It must be reopened first."],
+  WORKTIME_OPENING_FIXED: ["Der Anfangssaldo lässt sich nur ändern, solange kein Monat abgeschlossen ist.", "The opening balance can only be changed while no month is closed."],
+  ABSENCE_HALF_DAY: ["Ein halber Tag gilt nur für einen einzelnen Tag.", "A half day applies to a single day only."],
   WORKTIME_STATE: ["Der Stand hat sich inzwischen geändert. Bitte neu laden.", "The state has changed in the meantime. Please reload."],
   WORKTIME_OVERLAP: ["In dieser Zeit ist schon Arbeitszeit erfasst.", "Working time is already recorded for this period."],
   WORKTIME_FORGOTTEN: ["Die Schicht läuft schon über 24 Stunden. Bitte das Gehen nachtragen.", "The shift has been running for more than 24 hours. Please add the time you left."],
@@ -586,6 +590,9 @@ export function toAppError(error: unknown): AppError {
     case "NX532": return new AppError(409, "WORKTIME_STATE");
     case "NX533": return new AppError(409, "WORKTIME_OVERLAP");
     case "NX534": return new AppError(409, "WORKTIME_FORGOTTEN");
+    case "NX535": return new AppError(409, "WORKTIME_EARLIER_OPEN");
+    case "NX536": return new AppError(409, "WORKTIME_LATER_CLOSED");
+    case "NX537": return new AppError(409, "WORKTIME_OPENING_FIXED");
     case "NX152": return new AppError(409, "IMPORT_IN_USE");
     case "NX126": return new AppError(409, "DOCUMENT_IN_USE");
     // Trigger aus 0011_supply.sql

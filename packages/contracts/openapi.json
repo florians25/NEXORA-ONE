@@ -7130,7 +7130,7 @@
     },
     "/api/v1/worktime/people/{id}": {
       "put": {
-        "summary": "Hinweise und eingeplante Pause einer Person; verlangt If-Match",
+        "summary": "Hinweise, eingeplante Pause und Anfangssaldo einer Person; verlangt If-Match",
         "tags": [
           "worktime"
         ],
@@ -7158,6 +7158,12 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 240
+                  },
+                  "openingMinutes": {
+                    "type": "integer",
+                    "minimum": -60000,
+                    "maximum": 60000,
+                    "description": "Stundenkonto vor dem ersten erfassten Tag; fest, sobald ein Monat abgeschlossen ist"
                   }
                 }
               }

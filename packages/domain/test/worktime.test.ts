@@ -82,7 +82,7 @@ describe("Ausgleich im Schnitt über 24 Wochen", () => {
   const until = "2026-06-30", from = addDays(until, 1 - 168);
   const weekday = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
   const days = Array.from({ length: 168 }, (_, i) => addDays(from, i)).filter((d) => weekday(d) !== 0 && !publicHolidays(2026, "DE-HH").has(d));
-  const check = (list: WorktimeShift[], first = from, absent = (_: string) => false) => averageHint(list, until, first, [rule], "DE-HH", absent);
+  const check = (list: WorktimeShift[], first = from, away = (_: string) => 0) => averageHint(list, until, first, [rule], "DE-HH", away);
   test("Samstag gleicht aus; Abwesenheit gleicht nicht aus", () => {
     const nine = days.filter((d) => weekday(d) !== 6).map((d) => shift(d, "08:00-18:00", "12:00-13:00"));
     expect(check(nine)).toBeNull();
@@ -90,7 +90,7 @@ describe("Ausgleich im Schnitt über 24 Wochen", () => {
     expect(check(all)).toEqual({ code: "AVERAGE_OVER", minutes: 510, limit: 480 });
     const half = all.slice(0, 60), worked = new Set(half.map((s) => s.day));
     expect(check(half)).toBeNull();
-    expect(check(half, from, (d) => !worked.has(d))).toMatchObject({ minutes: 510 });
+    expect(check(half, from, (d) => (worked.has(d) ? 0 : 1))).toMatchObject({ minutes: 510 });
   });
   test("ohne vollen Zeitraum keine Aussage", () => expect(check(days.map((d) => shift(d, "08:00-20:00")), addDays(from, 1))).toBeNull());
 });

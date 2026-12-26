@@ -81,16 +81,16 @@ export function worktimeHints(shifts: readonly WorktimeShift[], rules: readonly 
 }
 
 /**
- * Durchschnitt je Werktag (Montag bis Samstag ohne Feiertage und Abwesenheiten) im Ausgleichszeitraum bis `until`.
+ * Durchschnitt je Werktag (Montag bis Samstag ohne Feiertage und Abwesenheiten, halbe Tage zur Hälfte) im Ausgleichszeitraum bis `until`.
  * Erst wenn so lange erfasst wurde; vorher ließe sich über den Ausgleich nichts sagen.
  */
-export function averageHint(shifts: readonly WorktimeShift[], until: string, firstDay: string | null, rules: readonly WorktimeRule[], state: string | null, absent: (day: string) => boolean): WorktimeHint | null {
+export function averageHint(shifts: readonly WorktimeShift[], until: string, firstDay: string | null, rules: readonly WorktimeRule[], state: string | null, away: (day: string) => number): WorktimeHint | null {
   const rule = ruleOn(rules, until);
   if (!rule || rule.dayNormal === null || !firstDay) return null;
   const from = addDays(until, 1 - rule.averageWeeks * 7);
   if (firstDay > from) return null;
   let days = 0;
-  for (let d = from; d <= until; d = addDays(d, 1)) if (new Date(`${d}T00:00:00Z`).getUTCDay() !== 0 && !publicHolidays(Number(d.slice(0, 4)), state).has(d) && !absent(d)) days++;
+  for (let d = from; d <= until; d = addDays(d, 1)) if (new Date(`${d}T00:00:00Z`).getUTCDay() !== 0 && !publicHolidays(Number(d.slice(0, 4)), state).has(d) ) days += 1 - away(d);
   const worked = shifts.filter((s) => s.day >= from && s.day <= until).reduce((sum, s) => sum + workMinutes(s), 0);
   return days && worked > days * rule.dayNormal ? { code: "AVERAGE_OVER", minutes: Math.round(worked / days), limit: rule.dayNormal } : null;
 }

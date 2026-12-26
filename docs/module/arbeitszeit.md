@@ -1,6 +1,6 @@
 # Modul Arbeitszeit
 
-Kommen, Gehen und Pausen je Person, mit Hinweisen auf mögliche Verstöße und Monatsabschluss. Getrennt von der abrechenbaren Zeit (`time_entry`): Keines der beiden liest oder schreibt das andere. Code: `packages/domain/src/worktime.ts`, `apps/api/src/modules/worktime.ts`, Migration `0053_working_time.sql`, Seite `Worktime` unter Einsatz und Projekte → Arbeitszeit.
+Kommen, Gehen und Pausen je Person, mit Hinweisen auf mögliche Verstöße und Monatsabschluss. Getrennt von der abrechenbaren Zeit (`time_entry`): Keines der beiden liest oder schreibt das andere. Code: `packages/domain/src/worktime.ts`, `apps/api/src/modules/worktime.ts`, Migrationen `0053_working_time.sql` und `0057_worktime_account.sql`, Seite `Worktime` unter Einsatz und Projekte → Arbeitszeit.
 
 **Kein Rechtsnachweis.** Die Grenzwerte sind aus Fachwissen übernommen und nicht am Gesetzestext geprüft. Vor dem Einsatz arbeitsrechtlich prüfen lassen und, wo es einen Betriebsrat gibt, die Mitbestimmung klären.
 
@@ -28,8 +28,8 @@ Für eine Verwaltungskraft legt der Inhaber unter Sicherheit eine eigene Rolle m
 | `worktime_stamp` | Rohstempel, unveränderlich |
 | `worktime_correction` | Nachtrag, Korrektur oder Entfernen: vollständiger neuer Stand mit Grund und Urheber, unveränderlich |
 | `worktime_shift` | geltender Stand; die Anwendung darf nur lesen, Trigger führen ihn nach |
-| `worktime_month_event` | bestätigt, geändert, abgeschlossen, wieder geöffnet; hält beim Abschluss das Soll je Tag fest |
-| `worktime_person` | Hinweise an oder aus mit Grund, eingeplante Pause |
+| `worktime_month_event` | bestätigt, geändert, abgeschlossen, wieder geöffnet; hält beim Abschluss das Soll je Tag und den Stand des Stundenkontos fest |
+| `worktime_person` | Hinweise an oder aus mit Grund, eingeplante Pause, Anfangssaldo |
 | `worktime_rule` | Grenzwerte mit Gültig-ab-Datum und Quelle |
 
 ## Hinweise
@@ -51,6 +51,10 @@ Hinweise sperren nichts. Für Personen, für die das Gesetz nicht gilt (etwa Inh
 - **Tag:** Eine Schicht gehört zum Tag ihres Beginns (Zeitzone des Mandanten), auch über Mitternacht. Zeitumstellungen sind getestet.
 - **Rundung:** gerechnet wird mit vollen Minuten, wie sie angezeigt werden; die Stempel behalten ihre Sekunden.
 - **Soll** kommt aus dem Arbeitszeitmodell ohne Feiertage und Abwesenheiten und zählt ab dem ersten erfassten Tag. Hat das Modell keine Lücke für die Pause (Vorgabe 08:00 bis 17:00), ist das Soll zu hoch; die Seite weist die Leitung darauf hin, und die eingeplante Pause gleicht es aus.
+- **Stundenkonto:** Anfangssaldo plus die Salden aller Monate seit dem ersten erfassten Tag. Offene Monate rechnen laufend mit; beim Abschluss wird der Stand am Monatsende festgehalten (`account_minutes`), und spätere Monate rechnen von dort weiter.
+- **Reihenfolge:** Abgeschlossen wird vom ältesten Monat an, wieder geöffnet vom jüngsten. Vor einem abgeschlossenen Monat lässt sich nichts nachtragen. Das erzwingt die Datenbank, sonst stimmte der Übertrag nicht.
+- **Anfangssaldo** je Person unter „Einstellungen“, etwa aus der bisherigen Zeiterfassung; fest, sobald ein Monat abgeschlossen ist. Er steht im Änderungsprotokoll.
+- **Halbe Abwesenheitstage:** Vormittag oder Nachmittag, getrennt um 12 Uhr, nur für einen einzelnen Tag. Das Soll und die verfügbare Zeit in Disposition, Projekten und Controlling sinken um die Hälfte, unabhängig von der Länge der Tageshälfte. Die Disposition warnt nur, wenn der Termin in die betroffene Hälfte fällt.
 - **Saldo** läuft bis zum letzten abgeschlossenen Tag. Der heutige Tag zählt erst nach dem Gehen.
 - **Vergessenes Gehen** stoppt nichts automatisch. Nach 16 Stunden fragt die Seite nach, über 24 Stunden geht nur noch der Nachtrag.
 - **Überschneidungen** und zwei offene Schichten verhindert die Datenbank (Trigger mit Sperre je Person, eindeutiger Teilindex).
@@ -64,7 +68,7 @@ Hinweise sperren nichts. Für Personen, für die das Gesetz nicht gilt (etwa Inh
 
 ## Offen
 
-- Übertrag des Saldos in den nächsten Monat, Überstundenkonto, Teilabwesenheiten (Abwesenheiten sind ganze Tage).
+- Auszahlung, Verfall und Obergrenze von Überstunden; stundenweise Abwesenheiten.
 - Ersatzruhetage, Ausnahmen für einzelne Branchen, Tarifverträge, Nachtarbeit und Jugendliche.
 - Austrittsdatum: Das Soll läuft weiter, bis die Person gesperrt ist und im Monat nichts erfasst hat.
 - Stempeln in der iPhone-App, ohne Verbindung und am Terminal.

@@ -76,7 +76,7 @@ test("Korrektur: neuer Stand mit Urheber, If-Match, Verlauf; Entfernen mit Begr�
   expect(detail).toMatchObject({ version: 2, startedAt: at(day, "07:00"), stamps: [], corrections: [{ reason: "Vergessen zu stempeln", startedAt: at(day, "08:00") }, { reason: "Zutrittsliste", by: "Kim Petersen" }] });
   expect((await technician.call("PUT", url, { ...body(day), endedAt: null }, { "if-match": 'W/"2"' })).status).toBe(409);
   expect((await technician.call("POST", `${url}/remove`, { reason: "Falscher Tag" }, { "if-match": 'W/"2"' })).status).toBe(204);
-  expect((await load(technician)).rows.find((r: { day: string }) => r.day === day)).toMatchObject({ shiftId: null, note: "missing" });
+  expect((await load(technician)).rows.find((r: { day: string }) => r.day === day)).toMatchObject({ shiftId: null, note: "", missing: true });
   expect((await technician.get(url)).body).toMatchObject({ removed: true });
   expect((await technician.call("PUT", url, body(day), { "if-match": "*" })).status).toBe(409);
 });
@@ -181,6 +181,54 @@ describe("Monat", () => {
     expect(m).toMatchObject({ status: "open", event: { kind: "reopened", reason: "Zeitnachweis fehlte" } });
     expect(m.totals.target).toBeLessThan(closed.totals.target);
     expect((await add(technician, workdays[10]!)).status).toBe(201);
+  });
+
+  test("Stundenkonto: Übertrag in den Folgemonat, Abschluss der Reihe nach, Anfangssaldo fest nach dem Abschluss", async () => {
+    const id = users.vertrieb!, next = addDays(past, 31).slice(0, 7), put = (openingMinutes: number) => owner.call("PUT", `${W}/people/${id}`, { hints: true, plannedBreak: 60, openingMinutes }, { "if-match": "*" });
+    expect((await load(owner, addDays(past, -1).slice(0, 7), id)).account).toBeNull(); // vor dem ersten erfassten Tag
+    expect((await add(sales, workdays[0]!)).status).toBe(201);
+    expect((await put(750)).status).toBe(204);
+    let a = await load(owner, month, id), b = await load(owner, next, id);
+    expect(a.account).toEqual({ carry: 750, balance: 750 + a.totals.balance });
+    expect(b.account).toEqual({ carry: a.account.balance, balance: a.account.balance + b.totals.balance });
+    // Ohne Angabe bleibt der Anfangssaldo stehen
+    expect((await owner.call("PUT", `${W}/people/${id}`, { hints: true, plannedBreak: 60 }, { "if-match": "*" })).status).toBe(204);
+    expect((await load(owner, month, id)).settings).toMatchObject({ openingMinutes: 750, openingFixed: false });
+    // Eine Änderung im Vormonat läuft sofort in den Folgemonat
+    await add(sales, workdays[1]!);
+    a = await load(owner, month, id);
+    expect((await load(owner, next, id)).account.carry).toBe(a.account.balance);
+    b = await load(owner, next, id);
+    expect(code(await step(owner, id, "close", b.etag, "Test", next))).toBe("WORKTIME_EARLIER_OPEN");
+    expect((await step(owner, id, "close", a.etag, "Test")).status).toBe(204);
+    expect(code(await put(0))).toBe("WORKTIME_OPENING_FIXED");
+    expect((await one("SELECT account_minutes FROM worktime_month_event WHERE user_id = $1 AND kind = 'closed'", [id])).account_minutes).toBe(a.account.balance);
+    expect((await load(owner, next, id)).account).toEqual(b.account);
+    expect((await step(owner, id, "close", (await load(owner, next, id)).etag, "Test", next)).status).toBe(204);
+    // Rückwärts wieder öffnen, und nichts vor einem abgeschlossenen Monat nachtragen
+    expect(code(await step(owner, id, "reopen", (await load(owner, month, id)).etag, "Test"))).toBe("WORKTIME_LATER_CLOSED");
+    expect(code(await add(sales, addDays(past, -3)))).toBe("WORKTIME_LATER_CLOSED");
+    expect((await owner.get(`${W}/overview?month=${next}`)).body.value.find((x: { id: string }) => x.id === id).account).toBe(b.account.balance);
+    for (const m of [next, month]) expect((await step(owner, id, "reopen", (await load(owner, m, id)).etag, "Test", m)).status).toBe(204);
+    expect((await put(0)).status).toBe(204);
+    expect(JSON.stringify((await sys.owner.query("SELECT changes FROM audit_event WHERE entity = 'worktime_month_event'")).rows)).not.toContain("account_minutes");
+  });
+
+  test("Halber Abwesenheitstag: halbes Soll, Hinweis am Tag, nur für einen einzelnen Tag", async () => {
+    const day = workdays[3]!, before = (await load(sales)).totals.target, absent = (values: object) => owner.call("POST", "/odata/v4/Absences", { UserID: users.vertrieb, Kind: "vacation", FirstDay: day, ...values });
+    expect(code(await absent({ Part: "am", LastDay: addDays(day, 1) }))).toBe("ABSENCE_HALF_DAY");
+    expect(code(await absent({ Part: "halb" }))).toBe("INVALID_VALUE");
+    expect((await absent({ Part: "am" })).status).toBe(201);
+    let m = await load(sales);
+    expect(m.totals.target).toBe(before - 240);
+    expect(m.rows.find((r: { day: string }) => r.day === day)).toMatchObject({ note: "vacation", part: "am", missing: true });
+    await add(sales, day, "13:00", "17:00", []);
+    m = await load(sales);
+    expect(m.rows.find((r: { day: string }) => r.day === day)).toMatchObject({ note: "vacation", part: "am", missing: false, workMinutes: 240 });
+    expect(String((await sales.get(`${W}/export?month=${month}`)).body)).toContain("Urlaub (vormittags)");
+    // Vor- und Nachmittag zusammen sind ein ganzer Tag
+    await absent({ Part: "pm" });
+    expect((await load(sales)).totals.target).toBe(before - 480);
   });
 
   test("Übersicht und CSV", async () => {

@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
-  addDays, averageHint, breakMinutes, lacksBreak, localDay, localMs, monthDays, publicHolidays, targetMinutes, toCsv, worktimeHints, workMinutes, WORKTIME_STAMPS,
-  type HintCode, type Issue, type WeeklyHours, type WorktimeHint, type WorktimeRule, type WorktimeShift, type WorktimeStamp,
+  addDays, averageHint, awayShare, breakMinutes, lacksBreak, localDay, localMs, monthDays, publicHolidays, targetMinutes, toCsv, worktimeHints, workMinutes, WORKTIME_STAMPS,
+  type Absence, type HintCode, type Issue, type WeeklyHours, type WorktimeHint, type WorktimeRule, type WorktimeShift, type WorktimeStamp,
 } from "@nexora/domain";
 import type { Client, Database, Principal } from "../db.ts";
 import { AppError, assertValid, pickLang, type Lang } from "../errors.ts";
@@ -17,12 +17,16 @@ const CLOCK_SKEW = 2 * 60_000, DAY = 86_400_000;
 const FORGOTTEN = 16 * 3_600_000;
 
 interface ShiftRow { id: string; user_id: string; day: string; started_at: Date; ended_at: Date | null; breaks: { from: string; to: string }[]; break_started_at: Date | null; corrected: boolean; removed: boolean; version: number }
-interface EventRow { user_id: string; kind: "confirmed" | "changed" | "closed" | "reopened"; reason: string; targets: Record<string, number> | null; created_at: Date; by: string }
-interface Settings { hints: boolean; hintsNote: string; plannedBreak: number; version: number }
+interface EventRow { user_id: string; month: string; account: number | null; kind: "confirmed" | "changed" | "closed" | "reopened"; reason: string; targets: Record<string, number> | null; created_at: Date; by: string }
+interface Settings { hints: boolean; hintsNote: string; plannedBreak: number; openingMinutes: number; version: number }
+type Kind = "vacation" | "training" | "unavailable";
+/** `fixed`: Ein Monat ist abgeschlossen, der Anfangssaldo steht damit fest */
+interface PersonRow { id: string; name: string; first: string | null; fixed: boolean }
+interface Basis { tenant: Tenant; now: number; today: string; shifts: ShiftRow[]; events: EventRow[]; absences: (Absence & { kind: Kind })[]; hours: WeeklyHours; settings: Settings }
 interface Row {
   day: string; shiftId: string | null; version: number; startedAt: Date | null; endedAt: Date | null; breakMinutes: number; workMinutes: number | null; running: boolean; corrected: boolean;
-  /** Tage ohne Schicht: warum die Zeile da ist */
-  note: "" | "missing" | "holiday" | "vacation" | "training" | "unavailable"; hints: WorktimeHint[];
+  /** Feiertag oder Abwesenheit; `part` nur bei einem halben Tag. `missing`: gearbeitet werden sollte, erfasst ist nichts */
+  note: "" | "holiday" | Kind; part: "" | "am" | "pm"; missing: boolean; hints: WorktimeHint[];
 }
 
 const BREAKS = "coalesce((SELECT json_agg(json_build_object('from', lower(r), 'to', upper(r)) ORDER BY r) FROM unnest(s.breaks) r), '[]')";
@@ -47,59 +51,82 @@ async function loadMonth(c: Client, p: Principal, month: string, userId?: string
   // Für Ruhezeit, Woche und Ausgleichszeitraum reicht der Blick vor den Monat zurück
   const back = addDays(first, -7 * Math.max(2, ...rules.map((r) => r.averageWeeks)));
   const people = (await c.query(
-    `SELECT u.id, u.display_name AS name, (SELECT min(day)::text FROM worktime_shift s WHERE s.user_id = u.id AND NOT s.removed) AS first
+    `SELECT u.id, u.display_name AS name, (SELECT min(day)::text FROM worktime_shift s WHERE s.user_id = u.id AND NOT s.removed) AS first,
+            worktime_closed_until(m.tenant_id, u.id) IS NOT NULL AS fixed
      FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id IS NULL AND CASE WHEN $1::uuid IS NOT NULL THEN u.id = $1
        ELSE EXISTS (SELECT 1 FROM worktime_shift s WHERE s.user_id = u.id AND s.day BETWEEN $2 AND $3)
          OR (m.active AND EXISTS (SELECT 1 FROM membership_role r JOIN role o ON o.id = r.role_id WHERE r.membership_id = m.id AND 'worktime.own' = ANY(o.permissions))) END
-     ORDER BY lower(u.display_name), u.id`, [userId ?? null, first, last])).rows as { id: string; name: string; first: string | null }[];
+     ORDER BY lower(u.display_name), u.id`, [userId ?? null, first, last])).rows as PersonRow[];
   if (userId && !people.length) throw new AppError(404, "NOT_FOUND");
   const ids = people.map((x) => x.id);
-  const shifts = (await c.query(`${SHIFT} WHERE s.user_id = ANY($1) AND s.day BETWEEN $2 AND $3 ORDER BY s.started_at`, [ids, back, last])).rows as ShiftRow[];
   const events = (await c.query(
-    `SELECT e.user_id, e.kind, e.reason, e.targets, e.created_at, u.display_name AS by FROM worktime_month_event e JOIN app_user u ON u.id = e.created_by WHERE e.user_id = ANY($1) AND e.month = $2 ORDER BY e.seq`, [ids, first])).rows as EventRow[];
+    `SELECT e.user_id, to_char(e.month, 'YYYY-MM') AS month, e.account_minutes AS account, e.kind, e.reason, e.targets, e.created_at, u.display_name AS by FROM worktime_month_event e JOIN app_user u ON u.id = e.created_by WHERE e.user_id = ANY($1) AND e.month <= $2 ORDER BY e.seq`, [ids, first])).rows as EventRow[];
+  // Der Übertrag rechnet ab dem letzten Abschluss weiter, sonst ab dem ersten erfassten Tag
+  const since = people.map((x) => { const from = carryFrom(x, events.filter((e) => e.user_id === x.id), month).month; return from && `${from}-01` < back ? `${from}-01` : back; });
+  const oldest = since.reduce((a, b) => (a < b ? a : b), back);
+  const shifts = (await c.query(`${SHIFT} JOIN unnest($1::uuid[], $2::date[]) n(id, since) ON n.id = s.user_id WHERE s.day BETWEEN n.since AND $3 ORDER BY s.started_at`, [ids, since, last])).rows as ShiftRow[];
   const schedules = (await c.query("SELECT user_id, hours FROM work_schedule")).rows as { user_id: string | null; hours: WeeklyHours }[];
-  const absences = (await c.query(`SELECT user_id, kind, first_day::text AS "from", last_day::text AS "to" FROM absence WHERE user_id = ANY($1) AND last_day >= $2 AND first_day <= $3 ORDER BY first_day`, [ids, back, last])).rows as { user_id: string; kind: Row["note"]; from: string; to: string }[];
-  const settings = new Map((await c.query(`SELECT user_id, hints, hints_note AS "hintsNote", planned_break AS "plannedBreak", version FROM worktime_person WHERE user_id = ANY($1)`, [ids])).rows.map(({ user_id, ...x }) => [user_id as string, x as Settings]));
+  const absences = (await c.query(`SELECT user_id, kind, first_day::text AS "from", last_day::text AS "to", part FROM absence WHERE user_id = ANY($1) AND last_day >= $2 AND first_day <= $3 ORDER BY first_day`, [ids, oldest, last])).rows as (Absence & { user_id: string; kind: Kind })[];
+  const settings = new Map((await c.query(`SELECT user_id, hints, hints_note AS "hintsNote", planned_break AS "plannedBreak", opening_minutes AS "openingMinutes", version FROM worktime_person WHERE user_id = ANY($1)`, [ids])).rows.map(({ user_id, ...x }) => [user_id as string, x as Settings]));
   return people.map((person) => monthOf(person, {
     tenant, now, today, days, rules, shifts: shifts.filter((s) => s.user_id === person.id), events: events.filter((e) => e.user_id === person.id), absences: absences.filter((a) => a.user_id === person.id),
-    hours: (schedules.find((s) => s.user_id === person.id) ?? schedules.find((s) => s.user_id === null)!).hours, settings: settings.get(person.id) ?? { hints: true, hintsNote: "", plannedBreak: 0, version: 0 },
+    hours: (schedules.find((s) => s.user_id === person.id) ?? schedules.find((s) => s.user_id === null)!).hours, settings: settings.get(person.id) ?? { hints: true, hintsNote: "", plannedBreak: 0, openingMinutes: 0, version: 0 },
   }));
 }
 export type WorktimeMonth = ReturnType<typeof monthOf>;
 
-function monthOf(person: { id: string; name: string; first: string | null }, x: {
-  tenant: Tenant; now: number; today: string; days: string[]; rules: WorktimeRule[]; shifts: ShiftRow[]; events: EventRow[]; absences: { kind: Row["note"]; from: string; to: string }[]; hours: WeeklyHours; settings: Settings;
-}) {
-  const first = x.days[0]!, last = x.days.at(-1)!, state = x.tenant.federal_state, valid = x.shifts.filter((s) => !s.removed), own = valid.filter((s) => s.day >= first);
-  const open = valid.find((s) => !s.ended_at), event = x.events.at(-1), closed = event?.kind === "closed" ? event : undefined;
-  const absence = (day: string) => x.absences.find((a) => a.from <= day && day <= a.to)?.kind;
-  const holiday = (day: string) => publicHolidays(Number(day.slice(0, 4)), state).has(day);
+const nextMonth = (month: string) => addDays(monthDays(month).at(-1)!, 1).slice(0, 7);
+/** Womit der Übertrag in einen Monat beginnt: Stand des letzten früheren Abschlusses, sonst der Anfangssaldo (`account` null) */
+function carryFrom(person: PersonRow, events: EventRow[], month: string): { month: string | null; account: number | null } {
+  const latest = new Map(events.filter((e) => e.month < month).map((e) => [e.month, e])); // aufsteigend nach seq, der letzte gilt
+  const closed = [...latest.values()].filter((e) => e.kind === "closed" && e.account !== null).sort((a, b) => (a.month < b.month ? 1 : -1))[0];
+  return closed ? { month: nextMonth(closed.month), account: closed.account } : { month: person.first?.slice(0, 7) ?? null, account: null };
+}
+
+/** Soll, Arbeitszeit und Saldo eines Monats bis zum letzten beendeten Tag */
+function sumsOf(person: PersonRow, days: string[], x: Basis) {
+  const first = days[0]!, last = days.at(-1)!, valid = x.shifts.filter((s) => !s.removed), own = valid.filter((s) => s.day >= first && s.day <= last);
+  const events = x.events.filter((e) => e.month === first.slice(0, 7)), event = events.at(-1), closed = event?.kind === "closed" ? event : undefined, open = valid.find((s) => !s.ended_at);
+  const holiday = (day: string) => publicHolidays(Number(day.slice(0, 4)), x.tenant.federal_state).has(day);
   const planned = (day: string) => targetMinutes(day, x.hours, x.settings.plannedBreak);
   // Soll zählt ab dem ersten erfassten Tag. Beim Abschluss festgehaltenes Soll ändert sich nicht mehr.
-  const target = (day: string) => (closed ? closed.targets![day] ?? 0 : !person.first || day < person.first || holiday(day) || absence(day) ? 0 : planned(day));
+  const target = (day: string) => (closed ? closed.targets![day] ?? 0 : !person.first || day < person.first || holiday(day) ? 0 : Math.round(planned(day) * (1 - awayShare(x.absences, day))));
   // Heute zählt erst mit, wenn die Schicht beendet ist
   let through = last < x.today ? last : own.some((s) => s.day === x.today) ? x.today : addDays(x.today, -1);
   if (open && open.day <= through) through = addDays(open.day, -1);
-  const counted = own.filter((s) => s.day <= through).map((s) => toShift(s, x.now)), calc = valid.map((s) => toShift(s, x.now));
+  const counted = own.filter((s) => s.day <= through).map((s) => toShift(s, x.now));
+  const targets = Object.fromEntries(days.filter((d) => d <= through && target(d)).map((d) => [d, target(d)]));
+  const totals = { target: Object.values(targets).reduce((a, b) => a + b, 0), work: counted.reduce((a, s) => a + workMinutes(s), 0), break: counted.reduce((a, s) => a + breakMinutes(s), 0) };
+  return { valid, own, events, event, closed, holiday, planned, through, targets, totals: { ...totals, balance: totals.work - totals.target } };
+}
+
+function monthOf(person: PersonRow, x: Basis & { days: string[]; rules: WorktimeRule[] }) {
+  const first = x.days[0]!, last = x.days.at(-1)!, month = first.slice(0, 7), state = x.tenant.federal_state, started = !!person.first && person.first <= last;
+  const { valid, own, events, event, closed, holiday, planned, through, targets, totals } = sumsOf(person, x.days, x);
+  // Übertrag: Stand am Ende des Vormonats
+  const begin = carryFrom(person, x.events, month);
+  let carry = begin.account ?? x.settings.openingMinutes;
+  if (started) for (let m = begin.month!; m < month; m = nextMonth(m)) carry += sumsOf(person, monthDays(m), x).totals.balance;
+  const calc = valid.map((s) => toShift(s, x.now));
   const hints = x.settings.hints ? worktimeHints(calc, x.rules, { timeZone: x.tenant.time_zone, state }) : new Map<string, WorktimeHint[]>();
-  const average = x.settings.hints && through >= first ? averageHint(calc, through, person.first, x.rules, state, (d) => !!absence(d)) : null;
+  const average = x.settings.hints && through >= first ? averageHint(calc, through, person.first, x.rules, state, (d) => awayShare(x.absences, d)) : null;
 
   const rows = x.days.filter((d) => d <= x.today).flatMap((day): Row[] => {
     const list = own.filter((s) => s.day === day);
-    if (list.length) return list.map((s, i) => { const t = toShift(s, x.now); return { day, shiftId: s.id, version: s.version, startedAt: s.started_at, endedAt: s.ended_at, breakMinutes: breakMinutes(t), workMinutes: s.ended_at ? workMinutes(t) : null, running: !s.ended_at, corrected: s.corrected, note: "", hints: i ? [] : hints.get(day) ?? [] }; });
-    const note = !person.first || day < person.first || !planned(day) ? "" : holiday(day) ? "holiday" : absence(day) ?? (day < x.today ? "missing" : "");
-    return note ? [{ day, shiftId: null, version: 0, startedAt: null, endedAt: null, breakMinutes: 0, workMinutes: 0, running: false, corrected: false, note, hints: [] }] : [];
+    const due = !!person.first && day >= person.first && !!planned(day), share = awayShare(x.absences, day), away = x.absences.find((a) => a.from <= day && day <= a.to);
+    const why: Pick<Row, "note" | "part"> = !due ? { note: "", part: "" } : holiday(day) ? { note: "holiday", part: "" } : { note: away?.kind ?? "", part: share === 0.5 ? away!.part as "am" | "pm" : "" };
+    if (list.length) return list.map((s, i) => { const t = toShift(s, x.now); return { day, shiftId: s.id, version: s.version, startedAt: s.started_at, endedAt: s.ended_at, breakMinutes: breakMinutes(t), workMinutes: s.ended_at ? workMinutes(t) : null, running: !s.ended_at, corrected: s.corrected, ...(i || why.note === "holiday" ? { note: "", part: "" } : why), missing: false, hints: i ? [] : hints.get(day) ?? [] }; });
+    const missing = due && !holiday(day) && share < 1 && day < x.today;
+    return why.note || missing ? [{ day, shiftId: null, version: 0, startedAt: null, endedAt: null, breakMinutes: 0, workMinutes: 0, running: false, corrected: false, ...why, missing, hints: [] }] : [];
   });
-  const targets = Object.fromEntries(x.days.filter((d) => d <= through && target(d)).map((d) => [d, target(d)]));
-  const totals = { target: Object.values(targets).reduce((a, b) => a + b, 0), work: counted.reduce((a, s) => a + workMinutes(s), 0), break: counted.reduce((a, s) => a + breakMinutes(s), 0) };
   const status = closed ? "closed" : event?.kind === "confirmed" ? "confirmed" : "open", over = last < x.today, ready = over && !own.some((s) => !s.ended_at);
   // Bestätigt und abgeschlossen wird genau der gezeigte Stand
-  const etag = createHash("sha256").update(JSON.stringify([x.events.length, totals, x.shifts.filter((s) => s.day >= first).map((s) => [s.id, s.version])])).digest("hex").slice(0, 16);
+  const etag = createHash("sha256").update(JSON.stringify([events.length, carry, totals, own.map((s) => [s.id, s.version])])).digest("hex").slice(0, 16);
   return {
-    person: { id: person.id, name: person.name }, month: first.slice(0, 7), etag, status, over, ready, started: !!person.first && person.first <= last,
-    through: through >= first && !!person.first && person.first <= through ? through : null, totals: { ...totals, balance: totals.work - totals.target }, targets, rows, average, hintsOff: !x.settings.hints,
+    person: { id: person.id, name: person.name }, month, etag, status, over, ready, started,
+    through: through >= first && !!person.first && person.first <= through ? through : null, totals, account: started ? { carry, balance: carry + totals.balance } : null, targets, rows, average, hintsOff: !x.settings.hints,
     event: event ? { kind: event.kind, at: event.created_at, by: event.by, reason: event.reason } : null,
-    settings: { ...x.settings, lacksBreak: lacksBreak(x.hours) && !x.settings.plannedBreak },
+    settings: { ...x.settings, openingFixed: person.fixed, lacksBreak: lacksBreak(x.hours) && !x.settings.plannedBreak },
   };
 }
 
@@ -134,7 +161,8 @@ const HINT_TEXT: Record<HintCode, [string, string]> = {
   BREAK_SHORT: ["Pause zu kurz", "Break too short"], BREAK_LATE: ["Über 6 Stunden ohne Pause", "More than 6 hours without a break"], DAY_OVER: ["Mehr als 8 Stunden", "More than 8 hours"], DAY_MAX: ["Mehr als 10 Stunden", "More than 10 hours"],
   REST_SHORT: ["Weniger als 11 Stunden Ruhezeit", "Less than 11 hours of rest"], SUNDAY: ["Sonntagsarbeit", "Work on Sunday"], HOLIDAY: ["Feiertagsarbeit", "Work on a public holiday"], WEEK_MAX: ["Wochengrenze überschritten", "Weekly limit exceeded"], AVERAGE_OVER: ["Durchschnitt über 8 Stunden", "Average above 8 hours"],
 };
-const NOTE_TEXT: Record<Row["note"], [string, string]> = { "": ["", ""], missing: ["Nichts erfasst", "Nothing recorded"], holiday: ["Feiertag", "Public holiday"], vacation: ["Urlaub", "Vacation"], training: ["Schulung", "Training"], unavailable: ["Abwesend", "Absent"] };
+const NOTE_TEXT: Record<Row["note"], [string, string]> = { "": ["", ""], holiday: ["Feiertag", "Public holiday"], vacation: ["Urlaub", "Vacation"], training: ["Schulung", "Training"], unavailable: ["Abwesend", "Absent"] };
+const PART_TEXT: Record<Row["part"], [string, string]> = { "": ["", ""], am: [" (vormittags)", " (morning)"], pm: [" (nachmittags)", " (afternoon)"] };
 const HEADER: Record<Lang, string[]> = {
   de: ["Person", "Tag", "Kommen", "Gehen", "Pause (Minuten)", "Arbeitszeit (Minuten)", "Soll (Minuten)", "Hinweis", "Korrigiert"],
   en: ["Person", "Day", "In", "Out", "Break (minutes)", "Working time (minutes)", "Target (minutes)", "Note", "Corrected"],
@@ -145,7 +173,7 @@ function toRows(m: WorktimeMonth, lang: Lang, timeZone: string): string[][] {
   return m.rows.map((r, n) => [
     m.person.name, german(r.day), time(r.startedAt), time(r.endedAt), r.shiftId ? String(r.breakMinutes) : "", r.shiftId && r.workMinutes !== null ? String(r.workMinutes) : "",
     // Das Soll gilt je Tag und steht deshalb nur in dessen erster Zeile
-    m.rows[n - 1]?.day === r.day ? "" : String(m.targets[r.day] ?? 0), [NOTE_TEXT[r.note][i], ...r.hints.map((h) => HINT_TEXT[h.code][i])].filter(Boolean).join(", "), r.corrected ? ["ja", "yes"][i]! : "",
+    m.rows[n - 1]?.day === r.day ? "" : String(m.targets[r.day] ?? 0), [NOTE_TEXT[r.note][i] + PART_TEXT[r.part][i], r.missing ? ["Nichts erfasst", "Nothing recorded"][i] : "", ...r.hints.map((h) => HINT_TEXT[h.code][i])].filter(Boolean).join(", "), r.corrected ? ["ja", "yes"][i]! : "",
   ]);
 }
 
@@ -182,7 +210,7 @@ export async function worktimePlugin(app: FastifyInstance, { db }: { db: Databas
   app.get("/api/v1/worktime/overview", { config: manage, schema: { tags, summary: "Monat aller Personen", querystring: { type: "object", additionalProperties: false, required: ["month"], properties: { month } } } }, async (req) => {
     const p = access(req);
     return db.asPrincipal(p, async (c) => ({
-      value: (await loadMonth(c, p, (req.query as { month: string }).month)).map((m) => ({ id: m.person.id, name: m.person.name, started: m.started, status: m.status, running: m.rows.some((r) => r.running), hints: m.rows.reduce((n, r) => n + r.hints.length, m.average ? 1 : 0), ...m.totals })),
+      value: (await loadMonth(c, p, (req.query as { month: string }).month)).map((m) => ({ id: m.person.id, name: m.person.name, started: m.started, status: m.status, running: m.rows.some((r) => r.running), hints: m.rows.reduce((n, r) => n + r.hints.length, m.average ? 1 : 0), ...m.totals, account: m.account?.balance ?? 0 })),
     }));
   });
   app.get("/api/v1/worktime/export", {
@@ -280,8 +308,8 @@ export async function worktimePlugin(app: FastifyInstance, { db }: { db: Databas
       }
       // Ohne Bestätigung der Person verlangt der Abschluss eine Begründung
       if (!note && (action === "reopen" || (action === "close" && m.status !== "confirmed"))) assertValid([{ field: "reason", code: "REQUIRED" }]);
-      const { totals: t } = m, sums = action === "reopen" ? [null, null, null, null] : [t.target, t.work, t.break, action === "close" ? JSON.stringify(m.targets) : null];
-      await c.query("INSERT INTO worktime_month_event (tenant_id, user_id, month, kind, reason, target_minutes, work_minutes, break_minutes, targets) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+      const { totals: t } = m, sums = action === "reopen" ? [null, null, null, null, null] : [t.target, t.work, t.break, ...(action === "close" ? [JSON.stringify(m.targets), m.account?.balance ?? m.settings.openingMinutes] : [null, null])];
+      await c.query("INSERT INTO worktime_month_event (tenant_id, user_id, month, kind, reason, target_minutes, work_minutes, break_minutes, targets, account_minutes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
         [p.tenantId, userId, `${value}-01`, { confirm: "confirmed", close: "closed", reopen: "reopened" }[action], note, ...sums]);
     });
     return reply.code(204).send();
@@ -291,17 +319,17 @@ export async function worktimePlugin(app: FastifyInstance, { db }: { db: Databas
   step("reopen", "Abgeschlossenen Monat mit Begründung wieder öffnen; verlangt If-Match", manage);
 
   app.put("/api/v1/worktime/people/:id", {
-    config: manage, schema: { tags, summary: "Hinweise und eingeplante Pause einer Person; verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["hints", "plannedBreak"], properties: { hints: { type: "boolean" }, hintsNote: { type: "string", maxLength: 500, description: "Pflicht, wenn die Hinweise aus sind" }, plannedBreak: { type: "integer", minimum: 0, maximum: 240 } } } },
+    config: manage, schema: { tags, summary: "Hinweise, eingeplante Pause und Anfangssaldo einer Person; verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["hints", "plannedBreak"], properties: { hints: { type: "boolean" }, hintsNote: { type: "string", maxLength: 500, description: "Pflicht, wenn die Hinweise aus sind" }, plannedBreak: { type: "integer", minimum: 0, maximum: 240 }, openingMinutes: { type: "integer", minimum: -60000, maximum: 60000, description: "Stundenkonto vor dem ersten erfassten Tag; fest, sobald ein Monat abgeschlossen ist" } } } },
   }, async (req, reply) => {
-    const p = access(req), b = req.body as { hints: boolean; hintsNote?: string; plannedBreak: number }, note = b.hintsNote?.trim() ?? "";
+    const p = access(req), b = req.body as { hints: boolean; hintsNote?: string; plannedBreak: number; openingMinutes?: number }, note = b.hintsNote?.trim() ?? "";
     if (!b.hints && !note) assertValid([{ field: "hintsNote", code: "REQUIRED" }]);
     await db.asPrincipal(p, async (c) => {
       if (!(await c.query("SELECT 1 FROM membership WHERE user_id = $1 AND partner_id IS NULL", [idOf(req)])).rowCount) throw new AppError(404, "NOT_FOUND");
       await c.query("SELECT worktime_lock($1, $2)", [p.tenantId, idOf(req)]);
       assertVersion(req.headers["if-match"], (await c.query("SELECT version FROM worktime_person WHERE user_id = $1", [idOf(req)])).rows[0]?.version ?? 0);
       await c.query(
-        `INSERT INTO worktime_person (tenant_id, user_id, hints, hints_note, planned_break) VALUES ($1,$2,$3,$4,$5)
-         ON CONFLICT (tenant_id, user_id) DO UPDATE SET hints = EXCLUDED.hints, hints_note = EXCLUDED.hints_note, planned_break = EXCLUDED.planned_break`, [p.tenantId, idOf(req), b.hints, note, b.plannedBreak]);
+        `INSERT INTO worktime_person (tenant_id, user_id, hints, hints_note, planned_break, opening_minutes) VALUES ($1,$2,$3,$4,$5,coalesce($6, 0))
+         ON CONFLICT (tenant_id, user_id) DO UPDATE SET hints = EXCLUDED.hints, hints_note = EXCLUDED.hints_note, planned_break = EXCLUDED.planned_break, opening_minutes = coalesce($6, worktime_person.opening_minutes)`, [p.tenantId, idOf(req), b.hints, note, b.plannedBreak, b.openingMinutes ?? null]);
     });
     return reply.code(204).send();
   });

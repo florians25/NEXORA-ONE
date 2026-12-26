@@ -1,4 +1,4 @@
-import { addDays, businessTimeBetween, divide, startOfDay, type CtlRange } from "@nexora/domain";
+import { addDays, capacityOf, divide, startOfDay, type CtlRange } from "@nexora/domain";
 import type { Client, Principal } from "../../db.ts";
 import { loadPeople, loadTenant } from "../scheduling.ts";
 
@@ -18,9 +18,10 @@ export async function utilisation(c: Client, p: Principal, range: CtlRange, toda
   const spent = new Map((await c.query(
     `SELECT user_id, round(sum(work_seconds + travel_seconds) FILTER (WHERE billable) / 60.0)::int AS billable, round(sum(work_seconds + travel_seconds) FILTER (WHERE NOT billable) / 60.0)::int AS other
      FROM time_entry WHERE status <> 'rejected' AND day BETWEEN $1 AND $2 GROUP BY user_id`, [range.from, to])).rows.map((r) => [r.user_id as string, { billable: (r.billable ?? 0) as number, other: (r.other ?? 0) as number }]));
+  const days: string[] = [];
+  for (let d = range.from; d <= to; d = addDays(d, 1)) days.push(d);
   const rows = people.map((u) => {
-    const away = u.absences.flatMap((x) => { const days: string[] = []; for (let d = x.from < range.from ? range.from : x.from; d <= x.to && d <= to; d = addDays(d, 1)) days.push(d); return days; });
-    const capacity = Math.round(businessTimeBetween(a, b, { ...u.calendar, closedDays: [...u.calendar.closedDays, ...away] }) / 60_000), own = spent.get(u.id) ?? { billable: 0, other: 0 };
+    const capacity = Math.round(capacityOf(days, u.calendar, u.absences) / 60_000), own = spent.get(u.id) ?? { billable: 0, other: 0 };
     return { id: u.id, name: u.name, ...own, capacity, percent: percent(own.billable, capacity) };
   });
   const sum = (key: "billable" | "other" | "capacity") => rows.reduce((n, r) => n + r[key], 0);

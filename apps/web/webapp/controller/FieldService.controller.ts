@@ -30,8 +30,9 @@ export default class FieldService extends OrderBase {
 			const pick = (rows: Row[]) => rows.filter((r) => r.Active).map((r) => ({ key: r.ID, text: r.Name as string }));
 			this.lists = { people, qualifications: pick(qualifications), templates: [{ key: "", text: "–" }, ...pick(templates)] };
 			this.json("f").setData({
-				plans, qualifications, skills, absences, activities, settings: settings[0], schedule: this.may("schedule.write"), catalog: this.may("tenant.write"),
+				plans, qualifications, skills, activities, settings: settings[0], schedule: this.may("schedule.write"), catalog: this.may("tenant.write"),
 				templates: templates.map((t) => ({ ...t, count: (t.Items as string).split("\n").filter((l) => l.trim()).length })),
+				absences: absences.map((a) => ({ ...a, firstText: `${this.of.day(a.FirstDay as string)}${a.Part === "full" ? "" : `, ${this.text(`fs.part.${a.Part as string}`)}`}` })),
 				schedules: schedules.map((s) => ({ ...s, hours: this.hoursText(JSON.parse(s.Hours as string) as Record<string, string[][]>) }))
 			});
 		});
@@ -75,9 +76,9 @@ export default class FieldService extends OrderBase {
 				})
 			}),
 			absences: () => ({
-				set: "Absences", title: "fs.absence", permission: "schedule.write", removable: true, fresh: { UserID: "", Kind: "vacation", FirstDay: "", LastDay: "" },
-				fields: [user, { name: "Kind", label: "fs.kind", type: "select", options: this.options("fs.absence.", ["vacation", "training", "unavailable"]) }, { name: "FirstDay", label: "fs.firstDay", type: "date", required: true }, { name: "LastDay", label: "fs.lastDay", type: "date" }],
-				toBody: (v) => ({ ...v, FirstDay: v.FirstDay || null, LastDay: v.LastDay || v.FirstDay || null })
+				set: "Absences", title: "fs.absence", permission: "schedule.write", removable: true, fresh: { UserID: "", Kind: "vacation", Part: "full", FirstDay: "", LastDay: "" },
+				fields: [user, { name: "Kind", label: "fs.kind", type: "select", options: this.options("fs.absence.", ["vacation", "training", "unavailable"]) }, { name: "Part", label: "fs.part", type: "select", options: this.options("fs.part.", ["full", "am", "pm"]) }, { name: "FirstDay", label: "fs.firstDay", type: "date", required: true }, { name: "LastDay", label: "fs.lastDay", type: "date", visible: "${r>/Part} === 'full'" }],
+				toBody: (v) => ({ ...v, FirstDay: v.FirstDay || null, LastDay: (v.Part === "full" && v.LastDay) || v.FirstDay || null })
 			}),
 			activities: () => ({ set: "ActivityTypes", title: "time.activity", permission: "tenant.write", fresh: { Name: "", Billable: true, Active: true }, fields: [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Billable", label: "time.billable", type: "check" }, active] }),
 			settings: () => ({

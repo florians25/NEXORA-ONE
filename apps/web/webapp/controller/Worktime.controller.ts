@@ -8,14 +8,14 @@ import FinanceBase from "./FinanceBase";
 const W = "/api/v1/worktime";
 type State = "out" | "in" | "break";
 interface Hint { code: string; minutes?: number; limit?: number }
-interface Row { day: string; shiftId: string | null; startedAt: string | null; endedAt: string | null; breakMinutes: number; workMinutes: number | null; running: boolean; corrected: boolean; note: string; hints: Hint[] }
+interface Row { day: string; shiftId: string | null; startedAt: string | null; endedAt: string | null; breakMinutes: number; workMinutes: number | null; running: boolean; corrected: boolean; note: string; part: string; missing: boolean; hints: Hint[] }
 interface Now { state: State; shiftId?: string; since?: string; breakSince?: string | null; workMinutes?: number; breakMinutes?: number; forgotten?: boolean }
 interface Sums { target: number; work: number; break: number; balance: number }
 interface Month {
-	person: { id: string; name: string }; month: string; etag: string; status: string; over: boolean; ready: boolean; started: boolean; through: string | null; totals: Sums; rows: Row[]; average: Hint | null; hintsOff: boolean;
-	event: { kind: string; at: string; by: string; reason: string } | null; settings: { hints: boolean; hintsNote: string; plannedBreak: number; version: number } | null; can: Record<string, boolean>; now: Now | null;
+	person: { id: string; name: string }; month: string; etag: string; status: string; over: boolean; ready: boolean; started: boolean; through: string | null; totals: Sums; account: { carry: number; balance: number } | null; rows: Row[]; average: Hint | null; hintsOff: boolean;
+	event: { kind: string; at: string; by: string; reason: string } | null; settings: { hints: boolean; hintsNote: string; plannedBreak: number; openingMinutes: number; openingFixed: boolean; version: number } | null; can: Record<string, boolean>; now: Now | null;
 }
-interface Person extends Sums { id: string; name: string; started: boolean; status: string; running: boolean; hints: number }
+interface Person extends Sums { account: number; id: string; name: string; started: boolean; status: string; running: boolean; hints: number }
 interface Times { from: string; to: string }
 interface Detail extends Times2 { id: string; day: string; version: number; stamps: { kind: string; at: string }[]; corrections: (Times2 & { removed: boolean; reason: string; at: string; by: string })[] }
 interface Times2 { startedAt: string; endedAt: string | null; breaks: Times[] }
@@ -23,6 +23,8 @@ interface Entry { id: string; version: number; userId: string; edit: boolean; ru
 
 const clock = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 const signed = (minutes: number) => `${minutes > 0 ? "+" : minutes < 0 ? "−" : ""}${clock(Math.abs(minutes))}`;
+/** „+12:30“, „-3“ oder „4:15“ in Minuten; null, wenn es keine Dauer ist */
+const duration = (value: string) => { const m = /^([+\-−]?)(\d{1,3})(?::([0-5]\d))?$/.exec(value.trim()); return m ? (m[1] === "-" || m[1] === "−" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3] ?? 0)) : null; };
 /** Diese Hinweise sind mögliche Verstöße; die übrigen nur zur Kenntnis */
 const SERIOUS = ["BREAK_SHORT", "BREAK_LATE", "DAY_MAX", "REST_SHORT", "WEEK_MAX", "AVERAGE_OVER"];
 
@@ -71,10 +73,10 @@ export default class Worktime extends FinanceBase {
 			this.patch(model, {
 				people: [...people.filter((p) => p.key === own), { key: "all", text: this.text("wt.all") }, ...people.filter((p) => p.key !== own)], data, loadedAt: Date.now(),
 				overview: (overview?.value ?? []).map((p) => ({
-					...p, targetText: p.started ? clock(p.target) : "–", workText: p.started ? clock(p.work) : "–", balanceText: p.started ? signed(p.balance) : "–", hintsText: p.hints ? String(p.hints) : "–",
+					...p, targetText: p.started ? clock(p.target) : "–", workText: p.started ? clock(p.work) : "–", balanceText: p.started ? signed(p.balance) : "–", accountText: p.started ? signed(p.account) : "–", hintsText: p.hints ? String(p.hints) : "–",
 					statusText: this.text(p.started ? `wt.status.${p.status}` : "wt.none"), statusState: p.status === "closed" ? "Success" : p.status === "confirmed" ? "Information" : "None"
 				})),
-				...(data ? this.present(data) : { balance: "", stateText: "", average: "", rows: [] })
+				...(data ? this.present(data) : { balance: "", account: "", stateText: "", average: "", rows: [] })
 			});
 			this.showNow();
 		});
@@ -93,6 +95,7 @@ export default class Worktime extends FinanceBase {
 		const state = m.status !== "open" ? m.status : e?.kind === "changed" || e?.kind === "reopened" ? e.kind : "";
 		return {
 			balance: m.through ? this.text("wt.balanceLine", [clock(t.target), clock(t.work), clock(t.break), signed(t.balance), orderFormatter.shortDay(m.through)]) : "",
+			account: m.account ? this.text("wt.accountLine", [signed(m.account.carry), signed(m.account.balance)]) : "",
 			stateText: state ? [this.text(`wt.state.${state}`, by), e!.reason].filter(Boolean).join(" ") : "",
 			stateType: state === "closed" || state === "confirmed" ? "Success" : "Warning",
 			average: m.average ? this.hint(m.average) : "",
@@ -100,8 +103,8 @@ export default class Worktime extends FinanceBase {
 				...r, open: !!r.shiftId || m.can.edit, dayText: orderFormatter.shortDay(r.day), in: this.time(r.startedAt, r.day) || "–", out: r.running ? this.text("wt.running") : this.time(r.endedAt, r.day) || "–",
 				break: r.shiftId ? clock(r.breakMinutes) : "–", work: r.shiftId && r.workMinutes !== null ? clock(r.workMinutes) : "–",
 				short: r.shiftId && r.workMinutes !== null ? this.text("wt.short", [clock(r.workMinutes), clock(r.breakMinutes)]) : "",
-				hint: [r.note && this.text(`wt.note.${r.note}`), ...r.hints.map((h) => this.hint(h)), r.corrected && this.text("wt.corrected")].filter(Boolean).join("\n"),
-				hintState: r.hints.some((h) => SERIOUS.includes(h.code)) ? "Warning" : r.note === "missing" || r.hints.length ? "Information" : "None"
+				hint: [r.note && this.text(`wt.note.${r.note}`) + (r.part && ` (${this.text(`fs.part.${r.part}`)})`), r.missing && this.text("wt.none"), ...r.hints.map((h) => this.hint(h)), r.corrected && this.text("wt.corrected")].filter(Boolean).join("\n"),
+				hintState: r.hints.some((h) => SERIOUS.includes(h.code)) ? "Warning" : r.missing || r.hints.length ? "Information" : "None"
 			}))
 		};
 	}
@@ -201,12 +204,17 @@ export default class Worktime extends FinanceBase {
 	onSettings() {
 		const { person, settings: s } = this.data();
 		void this.finish(this.ask({
-			title: `${this.text("wt.settings")} · ${person.name}`, data: { off: !s!.hints, hintsNote: s!.hintsNote, plannedBreak: String(s!.plannedBreak) },
+			title: `${this.text("wt.settings")} · ${person.name}`, data: { off: !s!.hints, hintsNote: s!.hintsNote, plannedBreak: String(s!.plannedBreak), opening: s!.openingMinutes ? signed(s!.openingMinutes) : "" },
 			fields: [
 				{ name: "plannedBreak", label: "wt.plannedBreak", type: "select", options: [...new Set([0, 15, 30, 45, 60, 75, 90, 120, s!.plannedBreak])].sort((a, b) => a - b).map((n) => ({ key: String(n), text: n ? this.text("wt.minutes", [String(n)]) : this.text("wt.noBreak") })) },
+				...(s!.openingFixed ? [] : [{ name: "opening", label: "wt.opening", hint: "wt.openingHint", maxLength: 7 }]),
 				{ name: "off", label: "wt.hintsLabel", type: "check", hint: "wt.hintsSwitch" }, { name: "hintsNote", label: "wt.hintsNote", maxLength: 500, visible: "${r>/off} === true" }
 			],
-			save: (v) => request("PUT", `${W}/people/${person.id}`, { hints: !v.off, hintsNote: v.off ? v.hintsNote : "", plannedBreak: Number(v.plannedBreak) }, { "If-Match": `W/"${String(s!.version)}"` })
+			save: (v) => {
+				const opening = duration((v.opening as string) || "0");
+				if (opening === null) throw new ApiError(422, "VALIDATION", this.text("wt.openingWrong"), [{ code: "INVALID_VALUE", message: this.text("wt.openingWrong"), target: "opening" }]);
+				return request("PUT", `${W}/people/${person.id}`, { hints: !v.off, hintsNote: v.off ? v.hintsNote : "", plannedBreak: Number(v.plannedBreak), ...(s!.openingFixed ? {} : { openingMinutes: opening }) }, { "If-Match": `W/"${String(s!.version)}"` });
+			}
 		}));
 	}
 	onExport() { const user = this.user(); void this.openFile(`${W}/export?month=${this.month}${user === "all" ? "&all=true" : `&userId=${user}`}`); }

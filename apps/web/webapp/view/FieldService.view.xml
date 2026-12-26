@@ -23,7 +23,7 @@
 				<Table id="absences" items="{path: 'f>/absences', templateShareable: false}" autoPopinMode="true" noDataText="{i18n>fs.none}">
 					<headerToolbar><Toolbar><Title text="{i18n>fs.absences}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fs.add}" type="Transparent" press=".onAdd" app:kind="absences" tooltip="{i18n>fs.absences}: {i18n>fs.add}" visible="{= !!${f>/schedule} }"/></Toolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>time.person}"/></Column><Column importance="Medium"><Text text="{i18n>fs.kind}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>fs.firstDay}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>fs.lastDay}"/></Column></columns>
-					<items><ColumnListItem type="{= ${f>/schedule} ? 'Navigation' : 'Inactive' }" press=".onOpen" app:kind="absences"><ObjectIdentifier title="{f>User/DisplayName}"/><Text text="{path: 'f>Kind', formatter: '.of.absence'}"/><Text text="{path: 'f>FirstDay', formatter: '.of.day'}"/><Text text="{path: 'f>LastDay', formatter: '.of.day'}"/></ColumnListItem></items>
+					<items><ColumnListItem type="{= ${f>/schedule} ? 'Navigation' : 'Inactive' }" press=".onOpen" app:kind="absences"><ObjectIdentifier title="{f>User/DisplayName}"/><Text text="{path: 'f>Kind', formatter: '.of.absence'}"/><Text text="{f>firstText}"/><Text text="{path: 'f>LastDay', formatter: '.of.day'}"/></ColumnListItem></items>
 				</Table>
 				<Text text="{i18n>fs.absencesHint}"/>
 				<Table id="qualifications" items="{path: 'f>/qualifications', templateShareable: false}" autoPopinMode="true" noDataText="{i18n>fs.none}">

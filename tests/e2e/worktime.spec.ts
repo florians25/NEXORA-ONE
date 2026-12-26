@@ -80,6 +80,7 @@ test("Nachtragen, korrigieren, bestätigen, abschließen, wieder öffnen", async
   await axe(page);
   await button(page, "Sichern").click();
   await expect(line.getByText("8:00")).toBeVisible();
+  await expect(page.getByText(/^Übertrag aus den Vormonaten 0:00 · Stundenkonto/)).toBeVisible();
   await expect(line.getByText(/Pause zu kurz/)).toHaveCount(0);
 
   await button(page, "Monat bestätigen").click();
@@ -107,6 +108,7 @@ test("Nachtragen, korrigieren, bestätigen, abschließen, wieder öffnen", async
   await shot(lead, "abgeschlossen");
   await button(lead, "Einstellungen").click();
   await expect(lead.getByRole("dialog").getByText("Eingeplante Pause je Arbeitstag")).toBeVisible();
+  await expect(lead.getByRole("dialog").getByText("Anfangssaldo in Stunden")).toHaveCount(0); // nach dem Abschluss fest
   await shot(lead, "einstellungen");
   await axe(lead);
   await button(lead, "Abbrechen").click();
@@ -115,11 +117,58 @@ test("Nachtragen, korrigieren, bestätigen, abschließen, wieder öffnen", async
   await lead.getByRole("dialog").getByRole("button", { name: "Wieder öffnen" }).click();
   await expect(lead.getByText(/^Wieder geöffnet von Kim Petersen/)).toBeVisible();
 
+  await button(lead, "Einstellungen").click();
+  const opening = lead.getByRole("dialog").getByRole("textbox", { name: "Anfangssaldo in Stunden" });
+  await opening.fill("viel");
+  await button(lead, "Sichern").click();
+  await expect(opening).toHaveAttribute("aria-invalid", "true");
+  await opening.fill("+12:30");
+  await shot(lead, "anfangssaldo");
+  await button(lead, "Sichern").click();
+  await expect(lead.getByText(/^Übertrag aus den Vormonaten \+12:30 · Stundenkonto/)).toBeVisible();
+  await shot(lead, "konto");
+  await button(lead, "Einstellungen").click();
+  await opening.fill("");
+  await button(lead, "Sichern").click();
+  await expect(lead.getByText(/^Übertrag aus den Vormonaten 0:00/)).toBeVisible();
+
   // Aufräumen, damit der Test wiederholbar bleibt; auch das Entfernen steht im Verlauf
   await lead.getByRole("row").filter({ hasText: row }).click();
   await lead.getByRole("dialog").getByRole("textbox", { name: "Begründung" }).fill("Testeintrag");
   await button(lead, "Eintrag entfernen").click();
   await expect(lead.getByRole("row").filter({ hasText: "16:45" })).toHaveCount(0);
   await lead.context().close();
+  expectClean(page);
+});
+
+test("Halber Urlaubstag: nur ein Tag, in der Liste mit Tageshälfte", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/field-service");
+  await page.locator('[id$="--absences"]').getByRole("button", { name: "Hinzufügen" }).click();
+  const dialog = page.getByRole("dialog"), last = dialog.locator("label", { hasText: "Letzter Tag" });
+  await expect(last).toBeVisible();
+  const choose = async (label: string, option: string) => {
+    await dialog.getByRole("combobox", { name: label }).focus();
+    await page.keyboard.press("F4");
+    await page.getByRole("option", { name: option, exact: true }).click();
+    await expect(page.getByRole("listbox")).toHaveCount(0); // erst prüfen, wenn die Liste ganz zu ist
+  };
+  await choose("Person", "Alex Brandt");
+  await choose("Halber oder ganzer Tag", "nachmittags");
+  await expect(last).toHaveCount(0);
+  const day = `${row}${month.slice(0, 4)}`, date = dialog.getByRole("combobox", { name: "Erster Tag" }).or(dialog.getByRole("textbox", { name: "Erster Tag" }));
+  await date.fill(day);
+  await date.press("Tab");
+  await shot(page, "halb");
+  await axe(page);
+  await button(page, "Sichern").click();
+  const line = page.getByRole("row").filter({ hasText: `${day}, nachmittags` });
+  await expect(line).toBeVisible();
+  await shot(page, "abwesenheiten");
+  await line.click();
+  await button(page, "Löschen").click();
+  const sure = page.getByRole("alertdialog").getByRole("button", { name: "Löschen" });
+  if (await sure.isVisible().catch(() => false)) await sure.click();
+  await expect(line).toHaveCount(0);
   expectClean(page);
 });

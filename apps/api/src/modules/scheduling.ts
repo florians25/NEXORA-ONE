@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import {
-  addDays, businessTimeBetween, findConflicts, localDay, publicHolidays, SETTLED_ORDER_STATUSES, startOfDay, type BusinessCalendar, type ConflictCode, type TechnicianPlan, type WeeklyHours,
+  addDays, capacityOf, findConflicts, localDay, publicHolidays, SETTLED_ORDER_STATUSES, startOfDay, type BusinessCalendar, type ConflictCode, type TechnicianPlan, type WeeklyHours,
 } from "@nexora/domain";
 import { elevated, type Client, type Database, type Principal } from "../db.ts";
 import { AppError, assertValid, validationError } from "../errors.ts";
@@ -26,7 +26,7 @@ export async function loadPeople(c: Client, p: Principal, from: number, to: numb
          AND EXISTS (SELECT 1 FROM membership_role r JOIN role o ON o.id = r.role_id WHERE r.membership_id = m.id AND 'time.track' = ANY(o.permissions))
        ORDER BY lower(u.display_name), u.id`, [only ?? null])).rows,
     (await c.query("SELECT user_id, hours FROM work_schedule")).rows,
-    (await c.query("SELECT user_id, first_day::text AS \"from\", last_day::text AS \"to\" FROM absence WHERE last_day >= $1::date AND first_day <= $2::date ORDER BY first_day",
+    (await c.query("SELECT user_id, first_day::text AS \"from\", last_day::text AS \"to\", part FROM absence WHERE last_day >= $1::date AND first_day <= $2::date ORDER BY first_day",
       [localDay(from, tenant.time_zone), localDay(to, tenant.time_zone)])).rows,
     (await c.query("SELECT user_id, qualification_id AS id, valid_until::text AS \"validUntil\" FROM user_qualification")).rows,
     (await c.query(
@@ -255,11 +255,10 @@ export async function schedulingPlugin(app: FastifyInstance, { db }: { db: Datab
       const dates = Array.from({ length: Number(q.days) }, (_, i) => addDays(q.from, i));
       return {
         technicians: people.map((u) => {
-          const away = dates.filter((d) => u.absences.some((a) => a.from <= d && d <= a.to));
-          const capacity = businessTimeBetween(from, to, { ...u.calendar, closedDays: away });
+          const capacity = capacityOf(dates, u.calendar, u.absences);
           const planned = appointments.filter((a) => a.technicianIds.includes(u.id)).reduce((sum, a) => sum + Math.min(a.endsAt.getTime(), to) - Math.max(a.startsAt.getTime(), from), 0);
           return {
-            id: u.id, name: u.name, hours: u.hours, absences: u.absences.map(({ from: f, to: t }) => ({ from: f, to: t })),
+            id: u.id, name: u.name, hours: u.hours, absences: u.absences.map(({ from: f, to: t, part }) => ({ from: f, to: t, part })),
             qualifications: u.qualifications.filter((s) => !s.validUntil || s.validUntil >= q.from).map((s) => names.find((n) => n.id === s.id)?.name).sort(),
             capacityMinutes: Math.round(capacity / 60_000), plannedMinutes: Math.round(planned / 60_000),
           };

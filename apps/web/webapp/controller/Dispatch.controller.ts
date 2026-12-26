@@ -12,7 +12,7 @@ import { request } from "../service/Api";
 import OrderBase, { R, type PlanInput } from "./OrderBase";
 import { toLocal } from "./RecordDialog";
 
-interface Technician { id: string; name: string; hours: Record<string, [string, string][]>; absences: { from: string; to: string }[]; qualifications: string[]; capacityMinutes: number; plannedMinutes: number }
+interface Technician { id: string; name: string; hours: Record<string, [string, string][]>; absences: { from: string; to: string; part: string }[]; qualifications: string[]; capacityMinutes: number; plannedMinutes: number }
 interface Visit {
 	id: string; version: number; orderId: string; startsAt: string; endsAt: string; status: string; customerState: string; overrideReason: string; number: string; title: string; partner: string; city: string | null; technicianIds: string[];
 }
@@ -69,7 +69,7 @@ export default class Dispatch extends OrderBase {
 					...t, load: this.of.percent(t.plannedMinutes, t.capacityMinutes), over: t.plannedMinutes > t.capacityMinutes, skills: t.qualifications.join(", "),
 					freeDays: [1, 2, 3, 4, 5, 6, 7].filter((d) => !t.hours[String(d)]?.length).map((d) => d % 7),
 					freeHours: view === "week" ? [] : Array.from({ length: 24 }, (_, h) => h).filter((h) => !(t.hours[day] ?? []).some(([a, b]) => Number(a.slice(0, 2)) <= h && h < Number(b.slice(0, 2)) + (b.endsWith("00") ? 0 : 1))),
-					away: t.absences.map((a) => ({ start: new Date(`${a.from}T00:00`), end: new Date(`${a.to}T23:59`) })),
+					away: t.absences.map((a) => ({ start: new Date(`${a.from}T${a.part === "pm" ? "12:00" : "00:00"}`), end: new Date(`${a.to}T${a.part === "am" ? "12:00" : "23:59"}`) })),
 					appointments: this.board.appointments.filter((a) => a.technicianIds.includes(t.id)).map((a) => ({
 						...a, start: new Date(a.startsAt), end: new Date(a.endsAt), tentative: a.customerState !== "confirmed", info: `${a.number} ${a.title}`,
 						color: a.status === "done" ? CalendarDayType.Type08 : a.customerState === "proposed" ? CalendarDayType.Type01 : a.overrideReason ? CalendarDayType.Type03 : CalendarDayType.Type06,

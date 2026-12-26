@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import {
-  ABSENCE_KINDS, add, allowedOrderTransitions, isValidWeeklyHours, ITEM_STATES, ORDER_STATUSES, SETTLED_ORDER_STATUSES, validateMaintenancePlan, validateOrder, validateOrderChange, validatePlan, validatePosition,
+  ABSENCE_KINDS, ABSENCE_PARTS, add, allowedOrderTransitions, isValidWeeklyHours, ITEM_STATES, ORDER_STATUSES, SETTLED_ORDER_STATUSES, validateMaintenancePlan, validateOrder, validateOrderChange, validatePlan, validatePosition,
   type Issue, type OrderChange, type OrderStatus,
 } from "@nexora/domain";
 import type { Client, Database, Principal } from "../db.ts";
@@ -243,12 +243,14 @@ export const orders: Model = {
   },
   Absences: {
     name: "Absences", type: "Absence", table: "absence", versioned: true, permissions: { ...manage, delete: "schedule.write" }, search: [], defaultOrder: "FirstDay desc",
-    properties: { ...id, UserID: guid("user_id", immutable), Kind: text("kind", 20, { permission: "schedule.write" }), FirstDay: date("first_day"), LastDay: date("last_day"), ...stamps },
+    properties: { ...id, UserID: guid("user_id", immutable), Kind: text("kind", 20, { permission: "schedule.write" }), FirstDay: date("first_day"), LastDay: date("last_day"), Part: text("part", 4), ...stamps },
     navigations: { User: one("Agents", "UserID") },
     prepare(_c, _p, next) {
-      defaults(next, { Kind: "unavailable", LastDay: next.FirstDay });
+      defaults(next, { Kind: "unavailable", LastDay: next.FirstDay, Part: "full" });
       const issues = required(next, "UserID", "FirstDay");
       if (!ABSENCE_KINDS.includes(next.Kind as never)) issues.push({ field: "Kind", code: "INVALID_VALUE" });
+      if (!ABSENCE_PARTS.includes(next.Part as never)) issues.push({ field: "Part", code: "INVALID_VALUE" });
+      if (!issues.length && next.Part !== "full" && next.LastDay !== next.FirstDay) issues.push({ field: "LastDay", code: "ABSENCE_HALF_DAY" });
       if (!issues.length && String(next.LastDay) < String(next.FirstDay)) issues.push({ field: "LastDay", code: "INVALID_VALUE" });
       return issues;
     },

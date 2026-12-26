@@ -18,7 +18,7 @@ Nur Offenes, Reihenfolge = Priorität. Belege und Größen stehen im [Abgleich m
 |---|---|---|
 | 6 | USt-IdNr. abfragen (N-01) ✅ gegen Ersatzserver; am echten Dienst des BZSt prüfen | Ergebnis mit Zeitpunkt und Nachweis am Partner; Ausfall des Dienstes blockiert nicht still |
 | 7 | ✅ Altdaten übernehmen (C-04): offene Posten, Verträge, Bestände; mit echten Dateien eines Altsystems ungeprüft | Probelauf und Import; `takeover.test.ts`, `import.spec.ts` |
-| 8 | Arbeitszeit getrennt erfassen (F-01) ✅; Saldoübertrag und halbe Abwesenheitstage offen | Kommen, Gehen, Pausen und Hinweise auf Verstöße, getrennt von der Abrechnung |
+| 8 | Arbeitszeit getrennt erfassen (F-01) ✅; Auszahlung von Überstunden offen | Kommen, Gehen, Pausen und Hinweise auf Verstöße, getrennt von der Abrechnung |
 | 9 | Eigene Betriebsmittel (X-02) ✅ | Geräte ohne Kunde möglich |
 | 10 | ✅ Abrufbestellung (E-02): Rahmenvereinbarung mit Abrufen; Versand per E-Mail ist umgesetzt | Rahmenmenge wird durch Abrufe verringert; `supply.test.ts`, `supply.spec.ts` |
 | 11 | Kamerascan im Web (F-02, R-01); Reparatur, Inventur, Lager und Kommissionierung sind in der App umgesetzt, auch ohne Verbindung | offline erfasst, Konflikte sichtbar |
