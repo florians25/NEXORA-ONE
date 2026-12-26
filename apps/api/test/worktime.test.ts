@@ -149,7 +149,7 @@ describe("Monat", () => {
     const tech = users.technik!, running = await load(sales, today.slice(0, 7));
     expect(code(await step(sales, users.vertrieb!, "confirm", running.etag, "", today.slice(0, 7)))).toBe("WORKTIME_MONTH_RUNNING");
     let m = await load(technician);
-    expect(m.can).toEqual({ edit: true, confirm: true, close: false, reopen: false });
+    expect(m.can).toEqual({ edit: true, confirm: true, close: false, reopen: false, payout: false });
     const before = m.etag;
     await add(technician, workdays[6]!);
     expect((await step(technician, tech, "confirm", before)).status).toBe(412); // gesehen wurde ein anderer Stand
@@ -189,8 +189,8 @@ describe("Monat", () => {
     expect((await add(sales, workdays[0]!)).status).toBe(201);
     expect((await put(750)).status).toBe(204);
     let a = await load(owner, month, id), b = await load(owner, next, id);
-    expect(a.account).toEqual({ carry: 750, balance: 750 + a.totals.balance });
-    expect(b.account).toEqual({ carry: a.account.balance, balance: a.account.balance + b.totals.balance });
+    expect(a.account).toEqual({ carry: 750, paidOut: 0, balance: 750 + a.totals.balance });
+    expect(b.account).toEqual({ carry: a.account.balance, paidOut: 0, balance: a.account.balance + b.totals.balance });
     // Ohne Angabe bleibt der Anfangssaldo stehen
     expect((await owner.call("PUT", `${W}/people/${id}`, { hints: true, plannedBreak: 60 }, { "if-match": "*" })).status).toBe(204);
     expect((await load(owner, month, id)).settings).toMatchObject({ openingMinutes: 750, openingFixed: false });
@@ -212,6 +212,45 @@ describe("Monat", () => {
     for (const m of [next, month]) expect((await step(owner, id, "reopen", (await load(owner, m, id)).etag, "Test", m)).status).toBe(204);
     expect((await put(0)).status).toBe(204);
     expect(JSON.stringify((await sys.owner.query("SELECT changes FROM audit_event WHERE entity = 'worktime_month_event'")).rows)).not.toContain("account_minutes");
+  });
+
+  test("Überstunden auszahlen: vom Konto abziehen, zurücknehmen, nach dem Abschluss fest", async () => {
+    const id = users.vertrieb!, next = addDays(past, 31).slice(0, 7), pay = (values: object = {}, client = owner) => client.call("POST", `${W}/payouts`, { userId: id, day: workdays[2], minutes: 300, ...values }), account = async (m = month) => (await load(owner, m, id)).account;
+    await owner.call("PUT", `${W}/people/${id}`, { hints: true, plannedBreak: 60, openingMinutes: 60000 }, { "if-match": "*" });
+    const before = await account(), after = await account(next);
+    expect((await pay({}, sales)).status).toBe(403);
+    expect((await pay({}, other)).status).toBe(404);
+    expect(code(await pay({ day: addDays(today, 1) }))).toBe("WORKTIME_FUTURE");
+    expect(code(await pay({ minutes: 60000 }))).toBe("WORKTIME_PAYOUT_TOO_HIGH");
+    // Vor dem ersten erfassten Tag gibt es kein Konto
+    expect(code(await pay({ day: addDays(past, -3) }))).toBe("WORKTIME_PAYOUT_TOO_HIGH");
+    const paid = await pay({ note: "Lohnabrechnung" });
+    expect(paid.status).toBe(201);
+    expect(await account()).toEqual({ carry: before.carry, paidOut: 300, balance: before.balance - 300 });
+    expect(await account(next)).toMatchObject({ carry: after.carry - 300, paidOut: 0, balance: after.balance - 300 });
+    expect((await load(sales)).payouts).toMatchObject([{ minutes: 300, note: "Lohnabrechnung", by: "Kim Petersen" }]);
+    expect(String((await sales.get(`${W}/export?month=${month}`)).body)).toContain("Überstunden ausgezahlt: 5:00");
+    // Zwei gleichzeitige Auszahlungen können das Konto nicht überziehen
+    const rest = Math.min((await account()).balance, (await account(today.slice(0, 7))).balance);
+    expect((await Promise.all([pay({ minutes: rest }), pay({ minutes: rest })])).map((r) => r.status).sort()).toEqual([201, 422]);
+    const all = (await load(owner, month, id)).payouts as { id: string; minutes: number }[], big = all.find((x) => x.minutes === rest)!, withdraw = (x: string, client = owner) => client.call("POST", `${W}/payouts/${x}/withdraw`, { reason: "Falsche Person" });
+    expect((await withdraw(big.id, sales)).status).toBe(403);
+    expect((await withdraw(big.id, other)).status).toBe(404);
+    expect((await withdraw(big.id)).status).toBe(204);
+    expect(code(await withdraw(big.id))).toBe("WORKTIME_STATE");
+    expect((await account()).balance).toBe(before.balance - 300);
+    await expect(sys.owner.query("UPDATE worktime_payout SET minutes = 1")).rejects.toMatchObject({ code: "23514" });
+    await expect(sys.owner.query("DELETE FROM worktime_payout")).rejects.toThrow(/append-only/);
+    // Der Abschluss enthält die Auszahlung; danach zählt sie im Folgemonat nicht doppelt
+    const m = await load(owner, month, id);
+    expect((await step(owner, id, "close", m.etag, "Test")).status).toBe(204);
+    expect((await account(next)).carry).toBe(m.account.balance);
+    expect(code(await pay())).toBe("WORKTIME_CLOSED");
+    expect(code(await withdraw(paid.body.id))).toBe("WORKTIME_CLOSED");
+    expect((await step(owner, id, "reopen", (await load(owner, month, id)).etag, "Test")).status).toBe(204);
+    expect(JSON.stringify((await sys.owner.query("SELECT changes FROM audit_event WHERE entity = 'worktime_payout'")).rows)).not.toMatch(/minutes|Lohnabrechnung|Falsche Person/);
+    await withdraw(paid.body.id);
+    await owner.call("PUT", `${W}/people/${id}`, { hints: true, plannedBreak: 60, openingMinutes: 0 }, { "if-match": "*" });
   });
 
   test("Halber Abwesenheitstag: halbes Soll, Hinweis am Tag, nur für einen einzelnen Tag", async () => {

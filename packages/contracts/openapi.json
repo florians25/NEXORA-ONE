@@ -7128,6 +7128,100 @@
         }
       }
     },
+    "/api/v1/worktime/payouts": {
+      "post": {
+        "summary": "Ausgezahlte Überstunden vom Stundenkonto abziehen; nur Aufzeichnung, ohne Geldbetrag und Buchung",
+        "tags": [
+          "worktime"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "userId",
+                  "day",
+                  "minutes"
+                ],
+                "properties": {
+                  "userId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "day": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60000
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/worktime/payouts/{id}/withdraw": {
+      "post": {
+        "summary": "Falsch erfasste Auszahlung mit Begründung zurücknehmen; die Stunden stehen wieder auf dem Konto",
+        "tags": [
+          "worktime"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "pattern": "\\S"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/worktime/people/{id}": {
       "put": {
         "summary": "Hinweise, eingeplante Pause und Anfangssaldo einer Person; verlangt If-Match",

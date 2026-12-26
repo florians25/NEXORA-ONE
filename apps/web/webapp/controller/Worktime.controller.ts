@@ -12,9 +12,10 @@ interface Row { day: string; shiftId: string | null; startedAt: string | null; e
 interface Now { state: State; shiftId?: string; since?: string; breakSince?: string | null; workMinutes?: number; breakMinutes?: number; forgotten?: boolean }
 interface Sums { target: number; work: number; break: number; balance: number }
 interface Month {
-	person: { id: string; name: string }; month: string; etag: string; status: string; over: boolean; ready: boolean; started: boolean; through: string | null; totals: Sums; account: { carry: number; balance: number } | null; rows: Row[]; average: Hint | null; hintsOff: boolean;
+	person: { id: string; name: string }; month: string; etag: string; status: string; over: boolean; ready: boolean; started: boolean; through: string | null; totals: Sums; account: { carry: number; paidOut: number; balance: number } | null; payouts: Payout[]; rows: Row[]; average: Hint | null; hintsOff: boolean;
 	event: { kind: string; at: string; by: string; reason: string } | null; settings: { hints: boolean; hintsNote: string; plannedBreak: number; openingMinutes: number; openingFixed: boolean; version: number } | null; can: Record<string, boolean>; now: Now | null;
 }
+interface Payout { id: string; day: string; minutes: number; note: string; by: string; withdrawnReason: string }
 interface Person extends Sums { account: number; id: string; name: string; started: boolean; status: string; running: boolean; hints: number }
 interface Times { from: string; to: string }
 interface Detail extends Times2 { id: string; day: string; version: number; stamps: { kind: string; at: string }[]; corrections: (Times2 & { removed: boolean; reason: string; at: string; by: string })[] }
@@ -38,7 +39,7 @@ export default class Worktime extends FinanceBase {
 
 	onInit() {
 		const lead = this.may("worktime.manage");
-		this.setJson("w", { lead, people: [], user: "", data: null, now: null, rows: [], overview: [], busy: false, current: true, monthText: "" });
+		this.setJson("w", { lead, people: [], user: "", data: null, now: null, rows: [], payouts: [], overview: [], busy: false, current: true, monthText: "" });
 		this.onRoute("worktime", (_a, q) => {
 			this.month = /^20\d\d-(0[1-9]|1[0-2])$/.test(q.month ?? "") ? q.month : berlinDay().slice(0, 7);
 			this.json("w").setProperty("/user", lead ? q.user ?? (this.may("worktime.own") ? this.session().id : "all") : this.session().id);
@@ -76,7 +77,7 @@ export default class Worktime extends FinanceBase {
 					...p, targetText: p.started ? clock(p.target) : "–", workText: p.started ? clock(p.work) : "–", balanceText: p.started ? signed(p.balance) : "–", accountText: p.started ? signed(p.account) : "–", hintsText: p.hints ? String(p.hints) : "–",
 					statusText: this.text(p.started ? `wt.status.${p.status}` : "wt.none"), statusState: p.status === "closed" ? "Success" : p.status === "confirmed" ? "Information" : "None"
 				})),
-				...(data ? this.present(data) : { balance: "", account: "", stateText: "", average: "", rows: [] })
+				...(data ? this.present(data) : { balance: "", account: "", stateText: "", average: "", rows: [], payouts: [] })
 			});
 			this.showNow();
 		});
@@ -95,7 +96,8 @@ export default class Worktime extends FinanceBase {
 		const state = m.status !== "open" ? m.status : e?.kind === "changed" || e?.kind === "reopened" ? e.kind : "";
 		return {
 			balance: m.through ? this.text("wt.balanceLine", [clock(t.target), clock(t.work), clock(t.break), signed(t.balance), orderFormatter.shortDay(m.through)]) : "",
-			account: m.account ? this.text("wt.accountLine", [signed(m.account.carry), signed(m.account.balance)]) : "",
+			account: m.account ? this.text(m.account.paidOut ? "wt.accountPaid" : "wt.accountLine", [signed(m.account.carry), signed(m.account.balance), clock(m.account.paidOut)]) : "",
+			payouts: m.payouts.map((o) => ({ ...o, text: [this.text("wt.payoutLine", [orderFormatter.shortDay(o.day), clock(o.minutes), o.by]), o.note, o.withdrawnReason && this.text("wt.payoutWithdrawn", [o.withdrawnReason])].filter(Boolean).join(" · ") })),
 			stateText: state ? [this.text(`wt.state.${state}`, by), e!.reason].filter(Boolean).join(" ") : "",
 			stateType: state === "closed" || state === "confirmed" ? "Success" : "Warning",
 			average: m.average ? this.hint(m.average) : "",
@@ -201,6 +203,22 @@ export default class Worktime extends FinanceBase {
 		else await this.finish(this.ask({ title: this.text("wt.close"), saveText: this.text("wt.close"), data: { hint: this.text("wt.closeUnconfirmed", name), reason: "" }, fields: [{ name: "hint", label: "fin.important", type: "strip" }, { name: "reason", label: "wt.reason", type: "area", required: true, maxLength: 500 }], save: (v) => this.step("close", v.reason as string) }));
 	}
 	onReopen() { void this.finish(this.reason(this.text("wt.reopen"), (reason) => this.step("reopen", reason), "wt.reason")); }
+	onPayout() {
+		const { person, account } = this.data(), today = berlinDay(), end = addDays(`${new Date(Date.UTC(Number(this.month.slice(0, 4)), Number(this.month.slice(5)), 1)).toISOString().slice(0, 10)}`, -1);
+		void this.finish(this.ask({
+			title: `${this.text("wt.payout")} · ${person.name}`, saveText: this.text("wt.payoutSave"), data: { info: this.text("wt.payoutInfo", [clock(account!.balance)]), minutes: "", day: end < today ? end : today, note: "" },
+			fields: [{ name: "info", label: "fin.important", type: "strip", hint: "info" }, { name: "minutes", label: "wt.payoutHours", hint: "wt.payoutHint", required: true, maxLength: 6 }, { name: "day", label: "wt.payoutDay", type: "date", required: true }, { name: "note", label: "wt.payoutNote", maxLength: 500 }],
+			save: (v) => {
+				const minutes = duration(v.minutes as string) ?? 0;
+				if (minutes <= 0) throw new ApiError(422, "VALIDATION", this.text("wt.payoutWrong"), [{ code: "INVALID_VALUE", message: this.text("wt.payoutWrong"), target: "minutes" }]);
+				return request("POST", `${W}/payouts`, { userId: person.id, day: v.day, minutes, note: v.note });
+			}
+		}));
+	}
+	onPayoutWithdraw(event: { getSource(): Control }) {
+		const { id } = this.row<Payout>(event, "w");
+		void this.finish(this.reason(this.text("wt.withdraw"), (reason) => request("POST", `${W}/payouts/${id}/withdraw`, { reason }), "wt.reason"));
+	}
 	onSettings() {
 		const { person, settings: s } = this.data();
 		void this.finish(this.ask({

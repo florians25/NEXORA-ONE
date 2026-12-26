@@ -159,6 +159,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   WORKTIME_CLOSED: ["Der Monat ist abgeschlossen. Zum Ändern muss er wieder geöffnet werden.", "The month is closed. It must be reopened before making changes."],
   WORKTIME_EARLIER_OPEN: ["Bitte zuerst die früheren Monate abschließen. Ihr Saldo wird übertragen.", "Please close the earlier months first. Their balance is carried forward."],
   WORKTIME_LATER_CLOSED: ["Ein späterer Monat ist schon abgeschlossen. Er muss zuerst wieder geöffnet werden.", "A later month is already closed. It must be reopened first."],
+  WORKTIME_PAYOUT_TOO_HIGH: ["So viele Stunden sind an diesem Tag oder heute nicht auf dem Konto.", "The account does not hold that many hours on that day or today."],
   WORKTIME_OPENING_FIXED: ["Der Anfangssaldo lässt sich nur ändern, solange kein Monat abgeschlossen ist.", "The opening balance can only be changed while no month is closed."],
   ABSENCE_HALF_DAY: ["Ein halber Tag gilt nur für einen einzelnen Tag.", "A half day applies to a single day only."],
   WORKTIME_STATE: ["Der Stand hat sich inzwischen geändert. Bitte neu laden.", "The state has changed in the meantime. Please reload."],

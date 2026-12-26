@@ -29,6 +29,12 @@
 				<VBox renderType="Bare" class="nxStack" visible="{= ${w>/user} !== 'all' &amp;&amp; !!${w>/data} }">
 					<Text id="balance" text="{w>/balance}" visible="{= !!${w>/balance} }"/>
 					<Text id="account" class="nxStrong" text="{w>/account}" visible="{= !!${w>/account} }"/>
+					<Title id="payoutsTitle" text="{i18n>wt.payouts}" level="H3" titleStyle="H5" visible="{= ${w>/payouts}.length > 0 }"/>
+					<List id="payouts" ariaLabelledBy="payoutsTitle" items="{path: 'w>/payouts', templateShareable: false}" visible="{= ${w>/payouts}.length > 0 }">
+						<CustomListItem><HBox alignItems="Center" justifyContent="SpaceBetween" wrap="Wrap" class="nxActions">
+							<Text text="{w>text}"/><Button text="{i18n>wt.withdraw}" type="Transparent" press=".onPayoutWithdraw" visible="{= ${w>/data/can/payout} &amp;&amp; !${w>withdrawnReason} }"/>
+						</HBox></CustomListItem>
+					</List>
 					<MessageStrip id="state" type="{w>/stateType}" showIcon="true" text="{w>/stateText}" visible="{= !!${w>/stateText} }"/>
 					<MessageStrip type="Warning" showIcon="true" text="{w>/average}" visible="{= !!${w>/average} }"/>
 					<MessageStrip type="Information" showIcon="true" text="{i18n>wt.lacksBreak}" visible="{= !!${w>/data/settings/lacksBreak} }"/>
@@ -37,6 +43,7 @@
 						<Button id="confirm" text="{i18n>wt.confirm}" type="Emphasized" press=".onConfirm" visible="{= !!${w>/data/can/confirm} }"/>
 						<Button id="closeMonth" text="{i18n>wt.close}" press=".onCloseMonth" visible="{= !!${w>/data/can/close} }"/>
 						<Button id="reopen" text="{i18n>wt.reopen}" press=".onReopen" visible="{= !!${w>/data/can/reopen} }"/>
+						<Button id="payout" text="{i18n>wt.payout}" press=".onPayout" visible="{= !!${w>/data/can/payout} &amp;&amp; ${w>/data/account/balance} > 0 }"/>
 						<Button id="settings" text="{i18n>wt.settings}" press=".onSettings" visible="{= !!${w>/data/settings} }"/>
 						<Button id="csv" text="{i18n>wt.csv}" press=".onExport"/>
 					</HBox>

@@ -22,7 +22,8 @@ interface Settings { hints: boolean; hintsNote: string; plannedBreak: number; op
 type Kind = "vacation" | "training" | "unavailable";
 /** `fixed`: Ein Monat ist abgeschlossen, der Anfangssaldo steht damit fest */
 interface PersonRow { id: string; name: string; first: string | null; fixed: boolean }
-interface Basis { tenant: Tenant; now: number; today: string; shifts: ShiftRow[]; events: EventRow[]; absences: (Absence & { kind: Kind })[]; hours: WeeklyHours; settings: Settings }
+interface Payout { id: string; user_id: string; day: string; minutes: number; note: string; at: Date; by: string; withdrawnReason: string }
+interface Basis { payouts: Payout[]; tenant: Tenant; now: number; today: string; shifts: ShiftRow[]; events: EventRow[]; absences: (Absence & { kind: Kind })[]; hours: WeeklyHours; settings: Settings }
 interface Row {
   day: string; shiftId: string | null; version: number; startedAt: Date | null; endedAt: Date | null; breakMinutes: number; workMinutes: number | null; running: boolean; corrected: boolean;
   /** Feiertag oder Abwesenheit; `part` nur bei einem halben Tag. `missing`: gearbeitet werden sollte, erfasst ist nichts */
@@ -65,11 +66,13 @@ async function loadMonth(c: Client, p: Principal, month: string, userId?: string
   const since = people.map((x) => { const from = carryFrom(x, events.filter((e) => e.user_id === x.id), month).month; return from && `${from}-01` < back ? `${from}-01` : back; });
   const oldest = since.reduce((a, b) => (a < b ? a : b), back);
   const shifts = (await c.query(`${SHIFT} JOIN unnest($1::uuid[], $2::date[]) n(id, since) ON n.id = s.user_id WHERE s.day BETWEEN n.since AND $3 ORDER BY s.started_at`, [ids, since, last])).rows as ShiftRow[];
+  const payouts = (await c.query(
+    `SELECT x.id, x.user_id, x.day::text, x.minutes, x.note, x.created_at AS at, u.display_name AS by, x.withdrawn_reason AS "withdrawnReason" FROM worktime_payout x JOIN app_user u ON u.id = x.created_by WHERE x.user_id = ANY($1) AND x.day <= $2 ORDER BY x.day, x.created_at`, [ids, last])).rows as Payout[];
   const schedules = (await c.query("SELECT user_id, hours FROM work_schedule")).rows as { user_id: string | null; hours: WeeklyHours }[];
   const absences = (await c.query(`SELECT user_id, kind, first_day::text AS "from", last_day::text AS "to", part FROM absence WHERE user_id = ANY($1) AND last_day >= $2 AND first_day <= $3 ORDER BY first_day`, [ids, oldest, last])).rows as (Absence & { user_id: string; kind: Kind })[];
   const settings = new Map((await c.query(`SELECT user_id, hints, hints_note AS "hintsNote", planned_break AS "plannedBreak", opening_minutes AS "openingMinutes", version FROM worktime_person WHERE user_id = ANY($1)`, [ids])).rows.map(({ user_id, ...x }) => [user_id as string, x as Settings]));
   return people.map((person) => monthOf(person, {
-    tenant, now, today, days, rules, shifts: shifts.filter((s) => s.user_id === person.id), events: events.filter((e) => e.user_id === person.id), absences: absences.filter((a) => a.user_id === person.id),
+    tenant, now, today, days, rules, shifts: shifts.filter((s) => s.user_id === person.id), events: events.filter((e) => e.user_id === person.id), payouts: payouts.filter((o) => o.user_id === person.id), absences: absences.filter((a) => a.user_id === person.id),
     hours: (schedules.find((s) => s.user_id === person.id) ?? schedules.find((s) => s.user_id === null)!).hours, settings: settings.get(person.id) ?? { hints: true, hintsNote: "", plannedBreak: 0, openingMinutes: 0, version: 0 },
   }));
 }
@@ -106,7 +109,11 @@ function monthOf(person: PersonRow, x: Basis & { days: string[]; rules: Worktime
   // Übertrag: Stand am Ende des Vormonats
   const begin = carryFrom(person, x.events, month);
   let carry = begin.account ?? x.settings.openingMinutes;
+  // Was der letzte Abschluss schon enthält, zählt nicht noch einmal
+  const paid = (from: string, to: string) => x.payouts.filter((o) => !o.withdrawnReason && o.day >= from && o.day < to).reduce((sum, o) => sum + o.minutes, 0);
+  carry -= paid(begin.account === null ? "" : `${begin.month!}-01`, first);
   if (started) for (let m = begin.month!; m < month; m = nextMonth(m)) carry += sumsOf(person, monthDays(m), x).totals.balance;
+  const payouts = x.payouts.filter((o) => o.day >= first), paidOut = paid(first, "9999");
   const calc = valid.map((s) => toShift(s, x.now));
   const hints = x.settings.hints ? worktimeHints(calc, x.rules, { timeZone: x.tenant.time_zone, state }) : new Map<string, WorktimeHint[]>();
   const average = x.settings.hints && through >= first ? averageHint(calc, through, person.first, x.rules, state, (d) => awayShare(x.absences, d)) : null;
@@ -121,10 +128,10 @@ function monthOf(person: PersonRow, x: Basis & { days: string[]; rules: Worktime
   });
   const status = closed ? "closed" : event?.kind === "confirmed" ? "confirmed" : "open", over = last < x.today, ready = over && !own.some((s) => !s.ended_at);
   // Bestätigt und abgeschlossen wird genau der gezeigte Stand
-  const etag = createHash("sha256").update(JSON.stringify([events.length, carry, totals, own.map((s) => [s.id, s.version])])).digest("hex").slice(0, 16);
+  const etag = createHash("sha256").update(JSON.stringify([events.length, carry, paidOut, totals, own.map((s) => [s.id, s.version])])).digest("hex").slice(0, 16);
   return {
     person: { id: person.id, name: person.name }, month, etag, status, over, ready, started,
-    through: through >= first && !!person.first && person.first <= through ? through : null, totals, account: started ? { carry, balance: carry + totals.balance } : null, targets, rows, average, hintsOff: !x.settings.hints,
+    through: through >= first && !!person.first && person.first <= through ? through : null, totals, account: started ? { carry, paidOut, balance: carry + totals.balance - paidOut } : null, payouts: payouts.map(({ user_id: _, ...o }) => o), targets, rows, average, hintsOff: !x.settings.hints,
     event: event ? { kind: event.kind, at: event.created_at, by: event.by, reason: event.reason } : null,
     settings: { ...x.settings, openingFixed: person.fixed, lacksBreak: lacksBreak(x.hours) && !x.settings.plannedBreak },
   };
@@ -170,11 +177,12 @@ const HEADER: Record<Lang, string[]> = {
 function toRows(m: WorktimeMonth, lang: Lang, timeZone: string): string[][] {
   const i = lang === "en" ? 1 : 0, iso = (at: Date) => new Date(localMs(at.getTime(), timeZone)).toISOString(), german = (day: string) => day.split("-").reverse().join(".");
   const time = (at: Date | null) => (at ? `${german(iso(at).slice(0, 10))} ${iso(at).slice(11, 16)}` : "");
-  return m.rows.map((r, n) => [
+  const paid = m.payouts.filter((o) => !o.withdrawnReason).map((o) => [m.person.name, german(o.day), "", "", "", "", "", `${["Überstunden ausgezahlt", "Overtime paid out"][i]}: ${Math.floor(o.minutes / 60)}:${String(o.minutes % 60).padStart(2, "0")}`, ""]);
+  return [...m.rows.map((r, n) => [
     m.person.name, german(r.day), time(r.startedAt), time(r.endedAt), r.shiftId ? String(r.breakMinutes) : "", r.shiftId && r.workMinutes !== null ? String(r.workMinutes) : "",
     // Das Soll gilt je Tag und steht deshalb nur in dessen erster Zeile
     m.rows[n - 1]?.day === r.day ? "" : String(m.targets[r.day] ?? 0), [NOTE_TEXT[r.note][i] + PART_TEXT[r.part][i], r.missing ? ["Nichts erfasst", "Nothing recorded"][i] : "", ...r.hints.map((h) => HINT_TEXT[h.code][i])].filter(Boolean).join(", "), r.corrected ? ["ja", "yes"][i]! : "",
-  ]);
+  ]), ...paid];
 }
 
 const month = { type: "string", pattern: "^20\\d{2}-(0[1-9]|1[0-2])$", description: "YYYY-MM" } as const;
@@ -195,7 +203,7 @@ export async function worktimePlugin(app: FastifyInstance, { db }: { db: Databas
   };
   const view = (p: Principal, m: WorktimeMonth) => {
     const self = p.userId === m.person.id, lead = p.permissions.has("worktime.manage"), { targets: _, settings, ...rest } = m;
-    return { ...rest, settings: lead ? settings : null, can: { edit: m.status !== "closed" && (lead || p.permissions.has("worktime.own")), confirm: self && p.permissions.has("worktime.own") && m.ready && m.started && m.status === "open", close: lead && m.ready && m.started && m.status !== "closed", reopen: lead && m.status === "closed" } };
+    return { ...rest, settings: lead ? settings : null, can: { edit: m.status !== "closed" && (lead || p.permissions.has("worktime.own")), confirm: self && p.permissions.has("worktime.own") && m.ready && m.started && m.status === "open", close: lead && m.ready && m.started && m.status !== "closed", reopen: lead && m.status === "closed", payout: lead && m.started && m.status !== "closed" } };
   };
 
   app.get("/api/v1/worktime", {
@@ -317,6 +325,33 @@ export async function worktimePlugin(app: FastifyInstance, { db }: { db: Databas
   step("confirm", "Eigenen Monat bestätigen; verlangt If-Match", own);
   step("close", "Monat abschließen; ohne Bestätigung der Person nur mit Begründung; verlangt If-Match", manage);
   step("reopen", "Abgeschlossenen Monat mit Begründung wieder öffnen; verlangt If-Match", manage);
+
+  // ── Überstunden auszahlen ──
+  app.post("/api/v1/worktime/payouts", {
+    config: manage, schema: { tags, summary: "Ausgezahlte Überstunden vom Stundenkonto abziehen; nur Aufzeichnung, ohne Geldbetrag und Buchung", body: { type: "object", additionalProperties: false, required: ["userId", "day", "minutes"], properties: { userId: uuid, day: { type: "string", format: "date" }, minutes: { type: "integer", minimum: 1, maximum: 60000 }, note: { type: "string", maxLength: 500 } } } },
+  }, async (req, reply) => {
+    const p = access(req), b = req.body as { userId: string; day: string; minutes: number; note?: string };
+    return reply.code(201).send(await db.asPrincipal(p, async (c) => {
+      const today = localDay(Date.now(), (await loadTenant(c, p)).time_zone);
+      if (b.day > today) assertValid([{ field: "day", code: "WORKTIME_FUTURE" }]);
+      await c.query("SELECT worktime_lock($1, $2)", [p.tenantId, b.userId]);
+      // Gedeckt sein muss die Auszahlung in ihrem Monat und heute
+      const m = (await loadMonth(c, p, b.day.slice(0, 7), b.userId))[0]!, now = (await loadMonth(c, p, today.slice(0, 7), b.userId))[0]!;
+      if (m.status === "closed") throw new AppError(409, "WORKTIME_CLOSED");
+      if (Math.min(m.account?.balance ?? 0, now.account?.balance ?? 0) < b.minutes) assertValid([{ field: "minutes", code: "WORKTIME_PAYOUT_TOO_HIGH" }]);
+      return (await c.query("INSERT INTO worktime_payout (tenant_id, user_id, day, minutes, note) VALUES ($1,$2,$3,$4,$5) RETURNING id", [p.tenantId, b.userId, b.day, b.minutes, b.note?.trim() ?? ""])).rows[0];
+    }));
+  });
+  app.post("/api/v1/worktime/payouts/:id/withdraw", { config: manage, schema: { tags, summary: "Falsch erfasste Auszahlung mit Begründung zurücknehmen; die Stunden stehen wieder auf dem Konto", params: idParams, body: { type: "object", additionalProperties: false, required: ["reason"], properties: { reason } } } }, async (req, reply) => {
+    const p = access(req);
+    await db.asPrincipal(p, async (c) => {
+      const x = (await c.query("SELECT withdrawn_at FROM worktime_payout WHERE id = $1 FOR UPDATE", [idOf(req)])).rows[0];
+      if (!x) throw new AppError(404, "NOT_FOUND");
+      if (x.withdrawn_at) throw new AppError(409, "WORKTIME_STATE");
+      await c.query("UPDATE worktime_payout SET withdrawn_at = now(), withdrawn_reason = $2 WHERE id = $1", [idOf(req), (req.body as { reason: string }).reason.trim()]);
+    });
+    return reply.code(204).send();
+  });
 
   app.put("/api/v1/worktime/people/:id", {
     config: manage, schema: { tags, summary: "Hinweise, eingeplante Pause und Anfangssaldo einer Person; verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["hints", "plannedBreak"], properties: { hints: { type: "boolean" }, hintsNote: { type: "string", maxLength: 500, description: "Pflicht, wenn die Hinweise aus sind" }, plannedBreak: { type: "integer", minimum: 0, maximum: 240 }, openingMinutes: { type: "integer", minimum: -60000, maximum: 60000, description: "Stundenkonto vor dem ersten erfassten Tag; fest, sobald ein Monat abgeschlossen ist" } } } },
