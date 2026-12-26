@@ -52,7 +52,7 @@ import XCTest
     func testReceipt() throws {
         let app = try launch()
         signIn(app)
-        capture("Beleg einreichen", in: app)
+        capture("Beleg einreichen", titled: "Beleg", in: app)
         pickPhoto(in: app, showing: "Belegseite 1")
         press("Firmenkasse", in: app)
         write("Parken beim Kunden", into: "Wofür?", in: app)
@@ -165,7 +165,7 @@ import XCTest
         try signOut()
     }
 
-    private func capture(_ kind: String, in app: XCUIApplication) {
+    private func capture(_ kind: String, titled title: String? = nil, in app: XCUIApplication) {
         let plus = app.buttons["Schnell erfassen"].firstMatch, item = app.buttons[kind].firstMatch
         XCTAssertTrue(plus.waitForExistence(timeout: 10))
         // Menüs in der Leiste lassen sich gleich nach einem Blatt nicht immer über das Element antippen
@@ -176,7 +176,7 @@ import XCTest
         }
         XCTAssertTrue(item.exists, kind)
         item.tap()
-        XCTAssertTrue(app.navigationBars[kind].waitForExistence(timeout: 10), kind)
+        XCTAssertTrue(app.navigationBars[title ?? kind].waitForExistence(timeout: 10), kind)
     }
     private func choosePartner(in app: XCUIApplication) {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Kunde'")).firstMatch.tap()

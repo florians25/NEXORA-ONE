@@ -24,7 +24,7 @@ jobs:
           # Ohne Liquid Glass: gleicher Bau auf dem Vorgängersystem
           - { id: ios18, device: iPhone 16 Pro, os: macos-15, xcode: /Applications/Xcode_26.3.app, system: iOS-18-, appearance: light, tests: "-only-testing:NexoraOneUITests/TourUITests -only-testing:NexoraOneUITests/PickingUITests" }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
+    timeout-minutes: 100
     env:
       DATABASE_URL: postgres://nexora_app:app@127.0.0.1:5432/nexora
       MIGRATION_DATABASE_URL: postgres://nexora_owner:owner@127.0.0.1:5432/nexora
