@@ -94,7 +94,7 @@ private struct DocumentCamera: UIViewControllerRepresentable {
     }
     func updateUIViewController(_ controller: VNDocumentCameraViewController, context: Context) {}
 
-    @MainActor final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
+    @MainActor final class Coordinator: NSObject, @preconcurrency VNDocumentCameraViewControllerDelegate {
         private let onScan: @MainActor ([UIImage]) -> Void
         private let dismiss: @MainActor () -> Void
         init(onScan: @escaping @MainActor ([UIImage]) -> Void, dismiss: @escaping @MainActor () -> Void) {
