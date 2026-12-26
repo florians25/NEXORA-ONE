@@ -124,6 +124,7 @@ Tests: `packages/domain/test/accounting.test.ts`, `packages/domain/test/quickboo
 | Thema | Umsetzung |
 |---|---|
 | Bestätigter Leistungsnachweis | Name, Zeitpunkt und SHA-256 der Belegversion, `orders.test.ts`; keine qualifizierte elektronische Signatur, Beweiswert klären |
+| Unterschrift auf Angebot und Kostenvoranschlag | Name, Zeitpunkt, Weg und SHA-256 des PDF mit Nachweisseite, `signing.test.ts`; einfache elektronische Signatur (Art. 3 Nr. 10, Art. 25 Abs. 1 eIDAS-Verordnung, Wortlaut nicht an der Quelle geprüft), keine fortgeschrittene oder qualifizierte. Beweiswert und Texte rechtlich klären |
 | Barrierefreiheit, Ziel WCAG 2.2 AA | axe in den Browser-Tests; manuelle Prüfung mit Vorleseprogramm offen |
 
 ## Quellen

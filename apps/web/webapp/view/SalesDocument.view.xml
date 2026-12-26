@@ -10,6 +10,8 @@
 					<Button id="send" text="{i18n>sal.send}" type="Emphasized" press=".onSend" visible="{= !!${o>/may/send} }"/>
 					<Button id="createOrder" text="{i18n>sal.createOrder}" type="Emphasized" press=".onCreateOrder" visible="{= !!${o>/may/order} }"/>
 					<Button id="decide" text="{i18n>sal.recordDecision}" type="Emphasized" press=".onDecision" visible="{= !!${o>/may/decide} }"/>
+					<MenuButton id="sign" text="{i18n>sig.get}" visible="{= !!${o>/may/sign} }"><menu><Menu><MenuItem text="{i18n>sig.here}" icon="sap-icon://signature" press=".onSignHere"/><MenuItem text="{i18n>sig.link}" icon="sap-icon://chain-link" press=".onSignLink" visible="{= !!${o>/remoteSignature} }"/><MenuItem text="{i18n>sig.withdraw}" icon="sap-icon://disconnected" press=".onSignWithdraw" visible="{= ${o>/signature/request/status} === 'open' }"/></Menu></menu></MenuButton>
+					<Button id="signedPdf" text="{i18n>sig.signedPdf}" icon="sap-icon://signature" press=".onSignedPdf" visible="{= !!${o>/signature/signed} }"/>
 					<Button id="transferRest" text="{i18n>sal.transferRest}" press=".onTransferRest" visible="{= !!${o>/may/transfer} }"/>
 					<Button id="serviceOrder" text="{i18n>sal.createServiceOrder}" press=".onServiceOrder" visible="{= !!${o>/may/service} }"/>
 					<Button id="createProject" text="{i18n>prj.create}" press=".onCreateProject" visible="{= !!${session>/can/project_write} &amp;&amp; ((${o>/kind} === 'order' &amp;&amp; ${o>/status} === 'open') || (${o>/kind} === 'quote' &amp;&amp; (${o>/status} === 'sent' || ${o>/status} === 'accepted'))) }"/>
@@ -45,6 +47,7 @@
 					<ObjectAttribute title="{= ${o>/quote/estimate} ? ${i18n>sal.fromEstimate} : ${i18n>sal.fromQuote} }" text="{parts: ['o>/quote/number', 'o>/quote/revision'], formatter: '.sf.number'}" visible="{= !!${o>/quote} }" active="true" press=".onOpenQuote"/>
 				</FlexBox>
 				<MessageStrip text="{o>/next}" showIcon="true" visible="{= !!${o>/next} }" type="{= ${o>/status} === 'expired' || ${o>/expired} ? 'Warning' : 'Information' }"/>
+				<MessageStrip id="signature" text="{o>/signatureText}" showIcon="true" visible="{= !!${o>/signatureText} }"/>
 				<MessageStrip text="{path: 'o>/status', formatter: '.sf.status'}: {o>/statusNote}" type="Warning" showIcon="true" visible="{= !!${o>/statusNote} }"/>
 			</VBox>
 		</uxap:headerContent>

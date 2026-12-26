@@ -34,6 +34,7 @@ import { portalPlugin } from "./modules/portal.ts";
 import { labelsPlugin } from "./modules/labels.ts";
 import { repairPlugin } from "./modules/repair/index.ts";
 import { reportsPlugin } from "./modules/reports.ts";
+import { signingPlugin } from "./modules/signing.ts";
 import { projectsPlugin } from "./modules/projects/index.ts";
 import { salesPlugin } from "./modules/sales/index.ts";
 import { schedulingPlugin } from "./modules/scheduling.ts";
@@ -137,6 +138,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(labelsPlugin, { db, config });
   await app.register(documentFlowPlugin, { db });
   await app.register(salesPlugin, { db, config, model });
+  await app.register(signingPlugin, { db, config });
   await app.register(projectsPlugin, { db });
   await app.register(controllingPlugin, { db });
   await app.register(odataPlugin, { db, model });

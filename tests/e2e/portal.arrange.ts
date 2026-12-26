@@ -1,4 +1,4 @@
-import { type APIRequestContext, expect, request } from "@playwright/test";
+import { type APIRequestContext, expect, request, test } from "@playwright/test";
 import { PASSWORD } from "./helpers.ts";
 
 const O = "/odata/v4", R = "/api/v1";
@@ -12,7 +12,13 @@ export class Desk {
 
   static async open(baseURL: string, email = "inhaber@nordlicht.example") {
     const api = await request.newContext({ baseURL, extraHTTPHeaders: { origin: new URL(baseURL).origin } });
-    expect((await api.post(`${R}/auth/login`, { data: { email, password: PASSWORD } })).status()).toBe(200);
+    // Wie submitLogin: Die Anmeldegrenze des Servers teilen sich alle Tests
+    for (let attempt = 0; ; attempt++) {
+      const status = (await api.post(`${R}/auth/login`, { data: { email, password: PASSWORD } })).status();
+      if (status !== 429 || attempt === 4) { expect(status).toBe(200); break; }
+      test.setTimeout(test.info().timeout + 20_000);
+      await new Promise((done) => { setTimeout(done, 20_000); });
+    }
     return new Desk(api, (await api.get(`${R}/me`, { headers: { "x-csrf-token": "Fetch" } })).headers()["x-csrf-token"]!);
   }
   close() { return this.api.dispose(); }
@@ -44,6 +50,15 @@ export class Desk {
     await this.send("PUT", `${R}/sales/documents/${ID}/items`, { items: [item("Einrichtung", "100"), item("Schulung", "19.99", true), item("Ersatzgerät", "50.05", true)] });
     await this.send("POST", `${R}/sales/documents/${ID}/send`, {});
     return ID;
+  }
+
+  /** Reparatur, deren Kostenvoranschlag auf den Kunden wartet */
+  async estimate(device: string) {
+    const { id } = await this.send<{ id: string }>("POST", `${R}/repairs`, { partnerId: await this.partner("Bäckerei"), deviceName: device, serialNumber: device.replace(/\W/g, "-"), symptom: "Startet nicht", condition: "Leichte Kratzer", accessories: "Netzteil", backupDuty: "customer", accessDuty: "customer_present", receive: true });
+    await this.send("POST", `${R}/repairs/${id}/status`, { status: "diagnosis" });
+    await this.send("PATCH", `${R}/repairs/${id}`, { diagnosis: "Netzteil defekt" });
+    await this.send("POST", `${R}/repairs/${id}/estimates`, { items: [{ kind: "labor", name: "Netzteil tauschen", quantity: "1", unit: "Std.", unitPrice: "100" }] });
+    return id;
   }
 
   /** Auftrag mit Termin in eigenem Zeitraum, auf Wunsch mit Leistungsnachweis */

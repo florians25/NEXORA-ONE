@@ -2,6 +2,7 @@ import type { Button$PressEvent } from "sap/m/Button";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
+import { signatureText, signByLink, signHere, withdrawLink, type Signable, type Signature } from "../service/Signing";
 import { showDecimal } from "../model/salesFormatter";
 import { request } from "../service/Api";
 import { berlinDay } from "../service/dates";
@@ -20,7 +21,7 @@ export interface Item extends Line { id: string; ordered: string; scheduled: str
 export interface Doc {
 	id: string; version: number; kind: "quote" | "order"; estimate: boolean; number: string; revision: number; status: string; title: string; documentDate: string; validUntil: string | null; followUpOn: string | null; discountPercent: string; netTotal: string; expired: boolean;
 	partner: Ref & { number: string; email: string; status: string }; contact: (Ref & { email: string }) | null; opportunity: (Ref & { number: string; title: string }) | null; items: Item[]; totals: { net: string; gross: string; margin?: string };
-	files: { id: string }[]; orders: { id: string }[]; quote: Ref | null; transfers: { withdrawnAt: string | null }[]; revisions: { id: string; status: string }[];
+	signature?: Signature; files: { id: string; sha256: string }[]; orders: { id: string }[]; quote: Ref | null; transfers: { withdrawnAt: string | null }[]; revisions: { id: string; status: string }[];
 }
 const has = (value: string | null | undefined) => /[1-9]/.test(value ?? "") && !value!.startsWith("-");
 
@@ -49,7 +50,7 @@ export default class SalesDocument extends SalesObject {
 		const items = doc.items.filter((i) => i.kind === "item"), counted = items.filter((i) => !i.optional || i.selected);
 		const sum = (list: string[]) => list.filter(has).length;
 		const may = {
-			edit: write && status === (quote ? "draft" : "open"), send: quote && write && status === "draft" && items.length > 0, decide: quote && write && status === "sent" && !doc.expired, remind: quote && write && status === "sent" && !doc.expired,
+			edit: write && status === (quote ? "draft" : "open"), send: quote && write && status === "draft" && items.length > 0, decide: quote && write && status === "sent" && !doc.expired, sign: quote && write && status === "sent" && !doc.expired && doc.files.length > 0, remind: quote && write && status === "sent" && !doc.expired,
 			revise: quote && write && ["sent", "rejected", "expired"].includes(status) && !doc.revisions.some((r) => r.status === "draft"), remove: quote && write && status === "draft", convert: quote && write && !["draft", "superseded"].includes(status), follow: quote && write && status === "sent",
 			order: quote && write && status === "accepted" && counted.some((i) => has(i.openOrder)), copy: write,
 			confirm: !quote && write && status === "open" && items.length > 0, service: !quote && this.may("order.write") && status === "open" && items.some((i) => has(i.openSchedule)),
@@ -60,7 +61,7 @@ export default class SalesDocument extends SalesObject {
 		return {
 			...doc, activities, history, may, internal: this.internal(), isQuote: quote, items: undefined, all: doc.items,
 			progress: items.map((i) => ({ ...i, billedText: has(i.billedPercent) ? `${showDecimal(i.billedPercent)} %` : this.sf.amount(i.billedQuantity, i.unit), billedShare: has(i.billedPercent) ? this.sf.share(i.billedPercent, "100") : this.sf.share(i.billedQuantity, i.quantity) })),
-			openBilling: billed, openText: this.text("sal.openLines", [String(billed), String(items.filter((i) => !i.stocked).length)]), next: this.hint(doc)
+			openBilling: billed, openText: this.text("sal.openLines", [String(billed), String(items.filter((i) => !i.stocked).length)]), next: this.hint(doc), signatureText: signatureText(this, doc.signature)
 		} as object;
 	}
 	/** Der nächste sinnvolle Schritt als Satz */
@@ -172,6 +173,17 @@ export default class SalesDocument extends SalesObject {
 			? openPick(this, { ...base, rows: optional, quantities: false, preselect: false, optional: true, save: (picked, v) => { this.needed(v, "name"); return send(v, picked.map((x) => x.id)); } })
 			: openRecord(this, { ...base, save: (v) => { this.needed(v, "name"); return send(v, []); } }));
 	}
+	private signable(): Signable {
+		const d = this.doc(), path = `${R}/sales/documents/${d.id}`;
+		return {
+			path, sha256: d.files[0].sha256, pdf: `${R}/sales/files/${d.files[0].id}/pdf`, heading: (gross) => this.text("sig.heading", [this.sf.number(d.number, d.revision), this.sf.money(gross ?? d.totals.gross)]), name: d.contact?.name ?? "", email: this.receiver(),
+			options: this.data<{ all: Item[] }>().all.filter((i) => i.optional).map((i) => ({ id: i.id, text: `${i.name} · ${this.sf.money(i.netAmount)}`, selected: !!i.selected }))
+		};
+	}
+	onSignHere() { void this.after(signHere(this, this.signable())); }
+	onSignLink() { void this.after(signByLink(this, this.signable())); }
+	async onSignWithdraw() { if (await this.run(() => withdrawLink(`${R}/sales/documents/${this.id}`))) this.toast(); await this.load(); }
+	onSignedPdf() { this.open(`${R}/sales/documents/${this.id}/signed.pdf`); }
 	async onCreateOrder() {
 		let id: string | undefined;
 		if (await openPick(this, {

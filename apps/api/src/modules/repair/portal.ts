@@ -11,6 +11,7 @@ import { isConsumer } from "../consumer.ts";
 import { decideEstimate, type Decision } from "./estimates.ts";
 import { sendFile } from "./handover.ts";
 import { readPaper, sendPdf } from "./papers.ts";
+import { sign, signatureSchema } from "../signing.ts";
 import { decideErasure } from "./rma.ts";
 
 // Kundensicht: Status, Voranschlag und Freigaben. Die Tabellen sind für Kunden gesperrt; hier verlässt nur diese feste Spaltenliste den Dienst.
@@ -18,7 +19,7 @@ const str = { type: "string" } as const, maybe = { type: ["string", "null"] } as
 const summary = { id: str, number: str, device: str, serialNumber: str, status: str, outcome: maybe, progress: { type: "integer" }, receivedAt: maybe, promisedOn: maybe, finishedAt: maybe, updatedAt: str, waiting: { type: "boolean", description: "ein Voranschlag oder eine Löschung wartet auf Ihre Entscheidung" } } as const;
 const estimateSchema = {
   type: ["object", "null"], properties: {
-    id: str, revision: { type: "integer" }, status: str, note: str, validUntil: str, net: amount, tax: amount, gross: amount, createdAt: str, sha256: { type: "string", description: "Prüfsumme des PDF; für die Entscheidung unverändert zurücksenden" }, decidable: { type: "boolean" }, acceptable: { type: "boolean", description: "false: Verbraucher; annehmen nur außerhalb des Portals" },
+    id: str, revision: { type: "integer" }, status: str, note: str, validUntil: str, net: amount, tax: amount, gross: amount, createdAt: str, sha256: { type: "string", description: "Prüfsumme des PDF; für die Entscheidung unverändert zurücksenden" }, decidable: { type: "boolean" }, signed: { type: "boolean", description: "unterschriebene Fassung vorhanden" }, acceptable: { type: "boolean", description: "false: Verbraucher; annehmen nur außerhalb des Portals" },
     decidedBy: maybe, decidedAt: maybe, decisionNote: maybe, items: { type: "array", items: { type: "object", properties: { name: str, quantity: amount, unit: str, unitPrice: amount, net: amount } } },
   },
 } as const;
@@ -72,7 +73,7 @@ export async function portalRepairRoutes(app: FastifyInstance, { db, stores }: {
       const [loan] = await rows(`SELECT p.name AS product, s.number AS serial, l.due_on::text AS "dueOn" FROM repair_loan l JOIN stock_serial s ON s.id = l.serial_id JOIN product p ON p.id = s.product_id WHERE l.order_id = $1 AND l.returned_on IS NULL ORDER BY l.created_at DESC LIMIT 1`);
       return {
         ...present(head), ...more, loan: loan ?? null, steps: steps.map(iso), erasures: erasures.map((x) => ({ ...iso(x), decidable: may && x.status === "requested" })),
-        estimate: estimate ? { ...iso(estimate), decidable: may && estimate.status === "sent" && estimate.validUntil >= day, acceptable: !(await isConsumer(c, partnerId)) } : null,
+        estimate: estimate ? { ...iso(estimate), decidable: may && estimate.status === "sent" && estimate.validUntil >= day, acceptable: !(await isConsumer(c, partnerId)), signed: Boolean((await c.query("SELECT 1 FROM signature_proof WHERE estimate_id = $1", [estimate.id])).rowCount) } : null,
         files: await rows(`SELECT id, file_name AS "fileName", phase, size_bytes::int AS size FROM repair_file WHERE order_id = $1 AND customer_visible AND scan_status IN ('clean', 'unscanned') ORDER BY created_at`),
       };
     }));
@@ -100,13 +101,13 @@ export async function portalRepairRoutes(app: FastifyInstance, { db, stores }: {
   app.post("/api/v1/portal/repairs/:id/estimate-decision", {
     config: accept, schema: meta("Voranschlag annehmen oder ablehnen", {
       description: "estimateId und sha256 binden die Entscheidung an genau das angesehene PDF und ersetzen If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 ESTIMATE_FINAL, ESTIMATE_EXPIRED, ESTIMATE_OUTDATED, CONSUMER_ONLINE.",
-      params: idParams, body: decisionBody({ estimateId: uuid, sha256: { type: "string", pattern: "^[0-9a-f]{64}$" } }, ["estimateId", "sha256"]), response: { 200: { type: "object", properties: { status: str } } } }),
+      params: idParams, body: decisionBody({ estimateId: uuid, sha256: { type: "string", pattern: "^[0-9a-f]{64}$" }, signature: signatureSchema }, ["estimateId", "sha256"]), response: { 200: { type: "object", properties: { status: str } } } }),
   }, async (req) => {
-    const p = requirePrincipal(req), partnerId = ownPartner(p), b = req.body as Omit<Decision, "channel"> & { estimateId: string };
+    const p = requirePrincipal(req), partnerId = ownPartner(p), b = req.body as Omit<Decision, "channel"> & { estimateId: string; signature?: string };
     return db.asPrincipal(p, (c) => elevated(c, p, async () => {
       await own(c, partnerId, idOf(req));
       if (!(await c.query("SELECT 1 FROM repair_estimate WHERE id = $1 AND order_id = $2", [b.estimateId, idOf(req)])).rowCount) throw new AppError(404, "NOT_FOUND");
-      const { status } = await decideEstimate(c, p, b.estimateId, { ...b, channel: "portal" });
+      const { status } = b.signature && b.decision === "accept" ? await sign(c, p, "estimate", b.estimateId, { ...b, signature: b.signature, note: b.note ?? "" }, "portal") : await decideEstimate(c, p, b.estimateId, { ...b, channel: "portal" });
       await enqueue(c, p.tenantId, "repair.decision", `repair.decision:${b.estimateId}`, idOf(req), { accepted: b.decision === "accept", subject: "estimate" });
       return { status };
     }));

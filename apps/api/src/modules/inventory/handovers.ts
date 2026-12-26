@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type { Client, Database, Principal } from "../../db.ts";
+import { signatureImage } from "../png.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { withCiReason } from "../cmdb.ts";
@@ -13,7 +14,6 @@ import { internalOnly, lockItem } from "./items.ts";
 
 // Ausgabe an Mitarbeitende des Kunden und Rücknahme. Jeder Vorgang ergibt ein unveränderliches Protokoll; den Verlauf der Besitzer schreibt die Datenbank.
 
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 interface Handover {
   kind: "issue" | "return"; partnerId: string; contactId: string; handedOverAt: string; signedName: string; signature?: string; note?: string; siteId?: string | null; room?: string; toStatus?: "stock" | "active";
   items: { ciId: string; version: number; condition?: string; accessories?: string }[]; licenseAssignmentIds?: string[];
@@ -21,9 +21,8 @@ interface Handover {
 interface Line { ciId: string | null; licenseId: string | null; number: string; name: string; serial: string; condition: string; accessories: string }
 
 async function handOver(c: Client, p: Principal, b: Handover): Promise<{ id: string; number: string }> {
-  const issue = b.kind === "issue", image = b.signature ? Buffer.from(b.signature.replace(/^data:image\/png;base64,/, ""), "base64") : null, note = b.note?.trim() ?? "";
+  const issue = b.kind === "issue", image = signatureImage(b.signature), note = b.note?.trim() ?? "";
   if (!b.signedName.trim()) throw invalid("signedName", "REQUIRED");
-  if (image && !image.subarray(0, 8).equals(PNG)) throw invalid("signature");
   if (!image && !note) throw invalid("signature", "REQUIRED"); // ohne Unterschrift nur mit Begründung
   if (new Date(b.handedOverAt).getTime() > Date.now() + 5 * 60_000) throw invalid("handedOverAt");
   const licenses = b.licenseAssignmentIds ?? [];

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { elevated, type Client, type Database, type Principal } from "../db.ts";
+import { signatureImage } from "./png.ts";
 import { AppError, validationError } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
 import { paperTenant } from "./letterhead.ts";
@@ -9,7 +10,6 @@ import { renderReport, type ReportContent } from "./report-pdf.ts";
 import { assertVersion, idOf, idParams } from "./rest.ts";
 import { orderMaterial } from "./supply/deliveries.ts";
 
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** Inhalt des Nachweises: ausschließlich Angaben, die der Kunde sehen darf. Keine Notizen, Kosten, Sätze oder abrechenbaren Minuten. */
 async function collect(c: Client, p: Principal, orderId: string): Promise<Omit<ReportContent, "version" | "createdAt" | "createdBy">> {
@@ -65,8 +65,7 @@ export interface Confirmation { name: string; sha256: string; note?: string; sig
 export async function confirmReport(c: Client, p: Principal, reportId: string, body: Confirmation) {
   if (!p.permissions.has(p.partnerId ? "order.confirm" : "order.write")) throw new AppError(403, "FORBIDDEN");
   if (!body.name.trim()) throw validationError([{ field: "name", code: "REQUIRED" }]);
-  const signature = body.signature ? Buffer.from(body.signature, "base64") : null;
-  if (signature && !signature.subarray(0, 8).equals(PNG)) throw validationError([{ field: "signature", code: "INVALID_VALUE" }]);
+  const signature = signatureImage(body.signature);
   const report = (await c.query("SELECT id, partner_id, order_id, report_version, sha256 FROM service_report WHERE id = $1", [reportId])).rows[0];
   if (!report) throw new AppError(404, "NOT_FOUND");
   await elevated(c, p, async () => {

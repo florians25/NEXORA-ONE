@@ -214,6 +214,14 @@ extension IntegrationTests {
     private static let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")!
 
     /// Fremdgerät eines neuen Kunden: Akte, Ticket und Verlauf entstehen in einem Schritt, der zweite Besuch wird erkannt.
+    @Test func estimateShowsWhatTheCustomerSigns() async throws {
+        let (session, _, _, _) = try await signIn(), api = session.api
+        let repair = try #require(try await api.findRepairs(code: "KT3-88120").first)
+        let data = try await api.estimates(of: repair.id), estimate = try #require(data.estimates.first)
+        #expect(data.remoteSignature && !estimate.items.isEmpty && estimate.sha256.count == 64 && Quantity.decimal(estimate.gross) != nil)
+        #expect(try await api.estimatePaper(estimate.id).starts(with: Data("%PDF".utf8)))
+    }
+
     @Test func walkInWithForeignDevice() async throws {
         let (session, engine, _, _) = try await signIn(), api = session.api, now = Date(), tag = String(UUID().uuidString.prefix(8))
         var form = RepairForm(), who = WalkIn()

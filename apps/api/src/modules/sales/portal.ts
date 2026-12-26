@@ -7,6 +7,7 @@ import { isConsumer } from "../consumer.ts";
 import { enqueue } from "../communication/jobs.ts";
 import { idOf, idParams, uuid } from "../rest.ts";
 import { DATES, decideQuote, documentNumber, loadItems, lockDocument, toLine, type DocumentRow } from "./documents.ts";
+import { sign, signatureSchema } from "../signing.ts";
 import { today } from "./pricing.ts";
 
 // Kundensicht auf Angebote. Die Tabellen sind für Kunden gesperrt; hier verlässt nur diese feste Spaltenliste den Dienst.
@@ -37,6 +38,7 @@ const detailSchema = {
         },
       },
     },
+    signed: { type: "boolean", description: "unterschriebene Fassung vorhanden" },
     decision: { type: ["object", "null"], properties: { decision: { type: "string", enum: ["accept", "reject"] }, name: str, note: str, at: str } },
   },
 } as const;
@@ -98,6 +100,7 @@ export function portalQuoteRoutes(app: FastifyInstance, { db }: { db: Database }
           selected: i.optional && countsInTotal(toLine(i)),
         })),
         decision: (await c.query(`SELECT decision, name, note, created_at AS at FROM quote_decision WHERE document_id = $1`, [d.id])).rows[0] ?? null,
+        signed: Boolean((await c.query("SELECT 1 FROM signature_proof WHERE quote_id = $1", [d.id])).rowCount),
       };
     }));
   });
@@ -140,18 +143,19 @@ export function portalQuoteRoutes(app: FastifyInstance, { db }: { db: Database }
         type: "object", additionalProperties: false, required: ["decision", "name", "sha256"],
         properties: {
           decision: { type: "string", enum: ["accept", "reject"] }, name: { type: "string", maxLength: 200 }, note: { type: "string", maxLength: 2000 }, selectedItemIds: selection,
-          sha256: { type: "string", pattern: "^[0-9a-f]{64}$" },
+          sha256: { type: "string", pattern: "^[0-9a-f]{64}$" }, signature: signatureSchema,
         },
       },
       response: { 200: { type: "object", properties: { status: { type: "string", enum: ["accepted", "rejected"] }, decidedAt: str } } },
     },
   }, async (req) => {
     const p = requirePrincipal(req), partnerId = requireCustomer(p);
-    const body = req.body as { decision: "accept" | "reject"; name: string; note?: string; selectedItemIds?: string[]; sha256: string };
+    const body = req.body as { decision: "accept" | "reject"; name: string; note?: string; selectedItemIds?: string[]; sha256: string; signature?: string };
     return db.asPrincipal(p, (c) => elevated(c, p, async () => {
       await ownQuote(c, partnerId, idOf(req));
       const d = await lockDocument(c, idOf(req), "quote");
-      await decideQuote(c, p, d, { ...body, channel: "portal" });
+      if (body.signature && body.decision === "accept") await sign(c, p, "quote", d.id, { ...body, signature: body.signature }, "portal");
+      else await decideQuote(c, p, d, { ...body, channel: "portal" });
       // Hinweise schreibt nur der Hintergrunddienst
       await enqueue(c, p.tenantId, "sales.decision", `sales.decision:${d.id}`, d.id);
       const { rows } = await c.query("SELECT status, decided_at FROM sales_document WHERE id = $1", [d.id]);

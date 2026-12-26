@@ -4,6 +4,7 @@ import { ApiError, request } from "nexora/ui/service/Api";
 import { useRef, useState } from "react";
 import { Actions, Back, Card, Empty, Facts, Head, List, Meta, Muted, Note, Page, Prose, Status } from "../components/base";
 import { Dialog, LongText, TextField } from "../components/form";
+import { SignatureField, type Signature } from "../components/SignaturePad";
 import { Sums, type Sum } from "../components/Sums";
 import { announce, showError } from "../lib/feedback";
 import { calculation, dateTime, day, money, negativeMoney, percent, quoteStatus, taxLabel } from "../lib/format";
@@ -35,7 +36,7 @@ export function QuotesPage() {
 interface Item { id: string; name: string; description: string; bundle: string | null; kind: string; optional: boolean; selected: boolean; quantity: string; unit: string; unitPrice: string; discountPercent: string; net: string }
 interface Totals { subtotal: string; discount: string; net: string; tax: string; gross: string; taxes: { rate: string; net: string; tax: string }[] }
 interface Data extends Totals {
-  number: string; estimate: boolean; title: string; status: string; validUntil: string; decidable: boolean; acceptable: boolean; smallBusiness: boolean; sha256: string; items: Item[]; intro: string; closing: string; discountPercent: string; documentDate: string; deliveryDate: string | null;
+  number: string; estimate: boolean; title: string; status: string; validUntil: string; decidable: boolean; acceptable: boolean; signed: boolean; smallBusiness: boolean; sha256: string; items: Item[]; intro: string; closing: string; discountPercent: string; documentDate: string; deliveryDate: string | null;
   customerReference: string | null; contact: string | null; decision: { decision: "accept" | "reject"; name: string; at: string; note: string } | null;
 }
 
@@ -82,7 +83,7 @@ function Quote({ id, quote: q, reload }: { id: string; quote: Data; reload: () =
       <Button kind="tertiary" renderIcon={DocumentPdf} onClick={() => { openTab(`${Q}/${id}/pdf`); }}>{t(q.estimate ? "por.do.viewEstimate" : "por.do.viewQuote")}</Button></div>
     {q.estimate && q.status === "sent" && <Note tone="info">{t("por.estimateHint")}</Note>}
     {hint && <Note tone={hint.tone}>{hint.text}</Note>}
-    {q.decision && <Card title={t("por.yourDecision")}><strong id="quote--decided">{t(q.decision.decision === "accept" ? "por.acceptedBy" : "por.rejectedBy", [q.decision.name, dateTime(q.decision.at)])}</strong><Prose>{q.decision.note}</Prose></Card>}
+    {q.decision && <Card title={t("por.yourDecision")}><strong id="quote--decided">{t(q.decision.decision === "accept" ? "por.acceptedBy" : "por.rejectedBy", [q.decision.name, dateTime(q.decision.at)])}</strong><Prose>{q.decision.note}</Prose>{q.signed && <Actions><Button kind="tertiary" renderIcon={DocumentPdf} onClick={() => { openTab(`${Q}/${id}/signed.pdf`); }}>{t("por.do.viewSigned")}</Button></Actions>}</Card>}
     <div className="nx-columns">
       <div className="nx-stack">
         <Prose>{q.intro}</Prose>
@@ -110,12 +111,12 @@ function Quote({ id, quote: q, reload }: { id: string; quote: Data; reload: () =
 }
 
 function Decision({ decision, quote, gross, chosen, send, onClose, reload }: { decision: "accept" | "reject"; quote: Data; gross: string; chosen: string; send: (body: object) => Promise<unknown>; onClose: () => void; reload: () => Promise<void> }) {
-  const form = useForm({ name: session().displayName, note: "" });
+  const form = useForm({ name: session().displayName, note: "" }), pad = useRef<Signature>(null);
   const accept = decision === "accept", title = quote.estimate ? t(accept ? "por.do.acceptEstimate" : "por.do.rejectEstimate") : t(accept ? "por.do.acceptQuote" : "por.do.rejectQuote");
   const submit = async () => {
     if (form.missing(["name"])) return;
     let conflict = false;
-    const done = await form.submit(async () => { try { await send(form.values); } catch (e) { conflict = e instanceof ApiError && e.status === 409; throw e; } });
+    const done = await form.submit(async () => { const signature = pad.current?.image(); try { await send({ ...form.values, ...(signature ? { signature } : {}) }); } catch (e) { conflict = e instanceof ApiError && e.status === 409; throw e; } });
     // Inzwischen entschieden, abgelaufen oder ersetzt: den neuen Stand zeigen
     if (!done && !conflict) return;
     onClose();
@@ -127,6 +128,7 @@ function Decision({ decision, quote, gross, chosen, send, onClose, reload }: { d
     {accept && <div className="nx-hint"><Sums items={[[t(quote.estimate ? "por.estimateGross" : "por.gross"), money(gross), "quote--decisionGross"]]}/><p>{chosen}</p></div>}
     <TextField {...form.bind("name")} label={t("por.name")} required maxLength={200}/>
     <LongText {...form.bind("note")} label={t(accept ? "por.note" : "por.rejectWhy")} rows={3} maxLength={2000}/>
+    {accept && <SignatureField ref={pad}/>}
     <div><Muted>{t("por.checksum")}</Muted><code id="quote--checksum" className="nx-code">{quote.sha256}</code></div>
   </Dialog>;
 }

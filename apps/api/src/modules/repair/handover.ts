@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { Readable } from "node:stream";
 import type { StorageConfig } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
+import { signatureImage } from "../png.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { withCiReason } from "../cmdb.ts";
@@ -15,13 +16,11 @@ import { reportPaper, savePaper } from "./papers.ts";
 
 // Rückgabe mit Unterschrift und Fotos am Auftrag
 
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 export interface Handover { way: "pickup" | "delivery" | "shipping" | "disposed"; name: string; handedOverAt: string; accessories?: string; trackingNumber?: string; note?: string; signature?: string }
 /** Gibt das Gerät zurück und schreibt den Reparaturbericht fest. */
 export async function handOver(c: Client, p: Principal, o: RepairRow, b: Handover): Promise<number> {
-  const image = b.signature ? Buffer.from(b.signature.replace(/^data:image\/png;base64,/, ""), "base64") : null;
+  const image = signatureImage(b.signature);
   if (!b.name.trim()) throw invalid("name", "REQUIRED");
-  if (image && !image.subarray(0, 8).equals(PNG)) throw invalid("signature");
   if (new Date(b.handedOverAt).getTime() > Date.now() + 5 * 60_000) throw invalid("handedOverAt");
   if (["pickup", "delivery"].includes(b.way) && !image && !b.note?.trim()) throw invalid("signature", "REQUIRED"); // ohne Unterschrift nur mit Begründung
   // Entsorgung statt Rückgabe verlangt eine freigegebene und durchgeführte Entsorgung

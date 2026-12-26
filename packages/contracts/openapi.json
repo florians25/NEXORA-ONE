@@ -28774,6 +28774,30 @@
         }
       }
     },
+    "/api/v1/repairs/{id}/rma-draft": {
+      "get": {
+        "summary": "Vorschlag für einen Herstellervorgang aus Gerät, Bestand und Prüfungen; speichert nichts",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/repairs/{id}/rmas": {
       "post": {
         "summary": "Herstellerabwicklung (RMA, Garantie, Vorabaustausch) eröffnen",
@@ -28891,6 +28915,79 @@
                   "costNote": {
                     "type": "string",
                     "maxLength": 2000
+                  },
+                  "claim": {
+                    "enum": [
+                      "warranty",
+                      "guarantee",
+                      "contract",
+                      "paid",
+                      null
+                    ]
+                  },
+                  "wish": {
+                    "enum": [
+                      "repair",
+                      "replace",
+                      "credit",
+                      "quote",
+                      null
+                    ]
+                  },
+                  "articleNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "purchaseReference": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "purchasedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "warrantyUntil": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "faultPattern": {
+                    "enum": [
+                      "permanent",
+                      "sporadic",
+                      null
+                    ]
+                  },
+                  "tests": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "accessories": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "condition": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "dataState": {
+                    "enum": [
+                      "none",
+                      "removed",
+                      "erased",
+                      "kept",
+                      null
+                    ]
+                  },
+                  "packages": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 99
                   }
                 }
               }
@@ -29038,6 +29135,79 @@
                   "costNote": {
                     "type": "string",
                     "maxLength": 2000
+                  },
+                  "claim": {
+                    "enum": [
+                      "warranty",
+                      "guarantee",
+                      "contract",
+                      "paid",
+                      null
+                    ]
+                  },
+                  "wish": {
+                    "enum": [
+                      "repair",
+                      "replace",
+                      "credit",
+                      "quote",
+                      null
+                    ]
+                  },
+                  "articleNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "purchaseReference": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "purchasedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "warrantyUntil": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "faultPattern": {
+                    "enum": [
+                      "permanent",
+                      "sporadic",
+                      null
+                    ]
+                  },
+                  "tests": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "accessories": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "condition": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "dataState": {
+                    "enum": [
+                      "none",
+                      "removed",
+                      "erased",
+                      "kept",
+                      null
+                    ]
+                  },
+                  "packages": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 99
                   }
                 },
                 "minProperties": 1
@@ -29045,6 +29215,81 @@
             }
           }
         },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-rmas": {
+      "get": {
+        "summary": "Alle Herstellervorgänge, offene zuerst nach Frist",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "done"
+              ]
+            },
+            "in": "query",
+            "name": "scope",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-rmas/{id}/pdf": {
+      "get": {
+        "summary": "RMA-Begleitschein; ab dem Versand die festgeschriebene Fassung",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-loans/{id}/pdf": {
+      "get": {
+        "summary": "Leihschein zur Unterschrift",
+        "tags": [
+          "repair"
+        ],
         "parameters": [
           {
             "schema": {
@@ -29686,6 +29931,10 @@
                         "decidable": {
                           "type": "boolean"
                         },
+                        "signed": {
+                          "type": "boolean",
+                          "description": "unterschriebene Fassung vorhanden"
+                        },
                         "acceptable": {
                           "type": "boolean",
                           "description": "false: Verbraucher; annehmen nur außerhalb des Portals"
@@ -29975,6 +30224,11 @@
                   "sha256": {
                     "type": "string",
                     "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "maxLength": 400000,
+                    "description": "PNG als Base64"
                   }
                 }
               }
@@ -34000,6 +34254,10 @@
                         }
                       }
                     },
+                    "signed": {
+                      "type": "boolean",
+                      "description": "unterschriebene Fassung vorhanden"
+                    },
                     "decision": {
                       "type": [
                         "object",
@@ -34205,6 +34463,11 @@
                   "sha256": {
                     "type": "string",
                     "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "signature": {
+                    "type": "string",
+                    "maxLength": 400000,
+                    "description": "PNG als Base64"
                   }
                 }
               }
@@ -34589,6 +34852,714 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-estimates/{id}/signature-request": {
+      "post": {
+        "summary": "Persönlichen Link zum Ansehen und Unterschreiben erstellen; ein früherer Link wird ungültig. Der Link steht nur in dieser Antwort",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "mail": {
+                    "type": "boolean",
+                    "description": "Link per E-Mail senden"
+                  },
+                  "confirmUndeliverable": {
+                    "type": "boolean",
+                    "description": "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit MAIL_UNDELIVERABLE"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-estimates/{id}/signature-request/withdraw": {
+      "post": {
+        "summary": "Offenen Link sofort ungültig machen",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-estimates/{id}/sign": {
+      "post": {
+        "summary": "Unterschrift des Kunden vor Ort aufnehmen und damit annehmen; sha256 bindet sie an das gezeigte PDF und ersetzt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "signature",
+                  "sha256"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "signature": {
+                    "type": "string",
+                    "maxLength": 400000,
+                    "description": "PNG als Base64"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "selectedItemIds": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-estimates/{id}/signed.pdf": {
+      "get": {
+        "summary": "Unterschriebene Fassung mit Nachweisseite",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/repair-estimates/{id}/signed.pdf": {
+      "get": {
+        "summary": "Eigene unterschriebene Fassung",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/signature-request": {
+      "post": {
+        "summary": "Persönlichen Link zum Ansehen und Unterschreiben erstellen; ein früherer Link wird ungültig. Der Link steht nur in dieser Antwort",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "mail": {
+                    "type": "boolean",
+                    "description": "Link per E-Mail senden"
+                  },
+                  "confirmUndeliverable": {
+                    "type": "boolean",
+                    "description": "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit MAIL_UNDELIVERABLE"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/signature-request/withdraw": {
+      "post": {
+        "summary": "Offenen Link sofort ungültig machen",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/sign": {
+      "post": {
+        "summary": "Unterschrift des Kunden vor Ort aufnehmen und damit annehmen; sha256 bindet sie an das gezeigte PDF und ersetzt If-Match",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "signature",
+                  "sha256"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "signature": {
+                    "type": "string",
+                    "maxLength": 400000,
+                    "description": "PNG als Base64"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "selectedItemIds": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/signed.pdf": {
+      "get": {
+        "summary": "Unterschriebene Fassung mit Nachweisseite",
+        "tags": [
+          "sales"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/quotes/{id}/signed.pdf": {
+      "get": {
+        "summary": "Eigene unterschriebene Fassung",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/sign-total": {
+      "post": {
+        "summary": "Summen mit den gewählten Optionen vor der Unterschrift; ändert nichts",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "selectedItemIds"
+                ],
+                "properties": {
+                  "selectedItemIds": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sign/open": {
+      "post": {
+        "summary": "Dokument zum persönlichen Link anzeigen",
+        "tags": [
+          "signing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "company": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "signed",
+                        "declined",
+                        "expired",
+                        "closed"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "document": {
+                      "type": "string"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "validUntil": {
+                      "type": "string"
+                    },
+                    "net": {
+                      "type": "string"
+                    },
+                    "tax": {
+                      "type": "string"
+                    },
+                    "gross": {
+                      "type": "string"
+                    },
+                    "sha256": {
+                      "type": "string"
+                    },
+                    "decidedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "net": {
+                            "type": "string"
+                          },
+                          "optional": {
+                            "type": "boolean"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sign/document": {
+      "post": {
+        "summary": "PDF zum persönlichen Link; nach der Unterschrift die unterschriebene Fassung",
+        "tags": [
+          "signing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sign/total": {
+      "post": {
+        "summary": "Summen mit den gewählten Optionen; ändert nichts",
+        "tags": [
+          "signing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token",
+                  "selectedItemIds"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "selectedItemIds": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sign/decision": {
+      "post": {
+        "summary": "Über den persönlichen Link unterschreiben oder ablehnen",
+        "tags": [
+          "signing"
+        ],
+        "description": "Einfache elektronische Signatur. Fehler: 404 LINK_INVALID, 409 ESTIMATE_/QUOTE_ EXPIRED, OUTDATED, CONSUMER_ONLINE.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "token",
+                  "decision",
+                  "name",
+                  "sha256"
+                ],
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{43}$"
+                  },
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "accept",
+                      "reject"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "signature": {
+                    "type": "string",
+                    "maxLength": 400000,
+                    "description": "PNG als Base64"
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "selectedItemIds": {
+                    "type": "array",
+                    "maxItems": 200,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [],
         "responses": {
           "200": {
             "description": "Default Response"
@@ -40045,6 +41016,7 @@
                 "customer_quote_reminder",
                 "customer_estimate",
                 "customer_estimate_reminder",
+                "customer_signature",
                 "customer_order",
                 "staff_report",
                 "staff_system",
@@ -40115,6 +41087,7 @@
                 "customer_quote_reminder",
                 "customer_estimate",
                 "customer_estimate_reminder",
+                "customer_signature",
                 "customer_order",
                 "staff_report",
                 "staff_system",
@@ -40212,6 +41185,7 @@
                 "customer_quote_reminder",
                 "customer_estimate",
                 "customer_estimate_reminder",
+                "customer_signature",
                 "customer_order",
                 "staff_report",
                 "staff_system",

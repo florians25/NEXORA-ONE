@@ -26,3 +26,20 @@ Tabelle `letterhead` (0035, Telefax und Internetseite 0045), eine Zeile je Manda
 ## Geprüft
 
 `apps/api/test/letterhead.test.ts` und ein Ablauf im Browser. Am 25.12.2026 nahm veraPDF 1.28.2 (PDF/A-3b) 15 Beispiele aus 13 Belegarten an, am 26.12.2026 im neuen Aufbau fünf Beispiele samt ZUGFeRD. Nicht geprüft: Ausdruck auf Papier und Sitz im Fensterumschlag.
+
+## Unterschrift
+
+Für Angebote und Kostenvoranschläge aus Vertrieb und Werkstatt (`modules/signing.ts`):
+
+| Weg | Ablauf |
+| --- | --- |
+| Vor Ort | *Unterschrift einholen → Hier unterschreiben lassen*, oder in der iPhone-App an der Reparatur. Optionen sind wählbar, der Endbetrag rechnet mit. |
+| Aus der Ferne | *Link zum Unterschreiben*: Der Empfänger öffnet `/portal/#/sign/…` ohne Anmeldung, sieht Positionen und PDF, unterschreibt oder lehnt ab. |
+| Portal | Annahme mit freiwilliger Unterschrift |
+
+- **Bindung:** Die Unterschrift gilt für genau das PDF mit der gezeigten SHA-256-Prüfsumme. Eine neue Fassung macht den Link unbrauchbar.
+- **Unterschriebene Fassung:** das ursprüngliche PDF mit eingesetzter Unterschrift und einer Nachweisseite (Name, Weg, Zeitpunkt, Prüfsumme). Sie ist unveränderlich.
+- **Link:** Er erscheint nur einmal, gespeichert ist allein seine Prüfsumme. Er gilt bis zum Ablauf des Angebots; ein neuer Link macht den alten ungültig, Zurückziehen geht jederzeit. Das Geheimnis verschwindet nach dem Öffnen aus der Adresszeile. Wer den Link hat, kann unterschreiben.
+- **E-Mail:** nur mit eingerichtetem und freigegebenem Versand; sonst den Link kopieren.
+- **Privatkunden** können nicht aus der Ferne annehmen (409 `CONSUMER_ONLINE`), weil Widerrufsbelehrung und Bestellschaltfläche fehlen. Vor Ort geht es.
+- **Rechtlich** ist das eine einfache elektronische Signatur, keine fortgeschrittene oder qualifizierte. Wo das Gesetz Schriftform verlangt, reicht sie nicht. Eine rechtliche Prüfung steht aus.

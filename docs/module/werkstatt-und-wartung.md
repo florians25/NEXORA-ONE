@@ -9,7 +9,9 @@
 - **Kostenvoranschlag** in unveränderlichen Fassungen als PDF. Der Kunde nimmt im Portal an oder lehnt ab; eine Entscheidung am Telefon oder vor Ort lässt sich erfassen. Mehrkosten über der Freigabe verlangen eine neue Freigabe.
 - **Teile**: Ersatzteilkatalog mit passenden Modellen und Alternativen, auch direkt an der Artikelseite pflegbar, Reservierung, Entnahme und Rückgabe über das Bestandsjournal, Bedarf im Einkauf bei Fehlbestand, „Fehlendes bestellen“ direkt aus der Reparatur, automatische Reservierung beim Wareneingang auch in Teilmengen, Verbleib der Altteile.
 - **Gerätetausch** mit alter und neuer Seriennummer, Austauschbeziehung am Gerät und Übergang der Verträge.
-- **Herstellervorgänge**: RMA-Nummer, Versand, Transit, Vorabaustausch, Ersatzlieferung, Verweis auf die Lieferantengutschrift, Kostenentscheidung. Dazu Leihgeräte.
+- **RMA-Vorgänge**: RMA-Nummer, Versand, Transit, Vorabaustausch, Ersatzlieferung, Verweis auf die Lieferantengutschrift, Kostenentscheidung. Seite *Werkstatt → RMA-Vorgänge* zeigt alle Vorgänge mit Frist über die Reparaturen hinweg.
+- **RMA-Begleitschein**: immer eine Seite mit Gerät, Anspruch, Fehlerbild, Packliste und einem Feld für die Rückmeldung des Herstellers. Lange Texte werden kleiner gesetzt; reicht das nicht, entfällt die Rückmeldung. Der Schein nennt den Kunden bewusst nicht. Ab dem Versand steht er fest. Dazu **Leihgeräte** mit Leihschein.
+- **Unterschrift zum Voranschlag**: vor Ort am Bildschirm oder in der iPhone-App, im Portal (freiwillig) oder über einen persönlichen Link ohne Anmeldung, siehe [Belege](belege.md#unterschrift).
 - **Rückgabe** mit Endprüfung, Reparaturbericht und Unterschrift. Löschung und Entsorgung nur nach protokollierter Freigabe.
 - **Wartungspläne** je Gerät, Vertrag oder Standort nach Kalender oder Zählerstand, mit Teilebedarf, Eskalation und Protokoll.
 - **Oberfläche**: Werkstatttafel, Listen, Reparaturseite, Wartungskalender, Ersatzteile, Auswertung mit Einzelnachweis, Historie am Gerät.

@@ -113,7 +113,7 @@ shop = {
     "repair.status": "registered received diagnosis waiting_approval parts in_repair external quality ready handed_over closed cancelled", "repair.step": "received diagnosis waiting_approval parts in_repair external quality ready handed_over closed cancelled",
     "repair.issue": "symptom condition accessories serialNumber backupDuty accessDuty diagnosis workSummary note " + " ".join(sorted(set(re.findall(r'"(REPAIR_\w+)"', (ROOT.parent.parent / "packages/domain/src/repair.ts").read_text().split("export function checkRepairChange")[1].split("export function repairProgress")[0])))),
     "repair.outcome": "no_fault not_repairable declined", "repair.backup": "customer provider not_needed", "repair.access": "not_needed customer_present on_request vault", "repair.kind": "diagnosis repair quality", "repair.phase": "diagnosis quality",
-    "receipt.paid": "company cash private",
+    "receipt.paid": "company cash private", "estimate.status": "sent accepted rejected superseded expired",
     "repair.filePhase": "intake work handover", "check": "passed failed not_applicable open", "handover.way": "pickup delivery shipping disposed", "device.status": "planned stock active in_repair lost retired disposed",
     "device.kind": "ticket repair order delivery issue return status",
     "device.carrier": "erased destroyed retained none", "device.spec": "os cpu ram storage hostname ip mac firmware phone imei url registrar nameserver issuer release", "count.set": "found missing open",

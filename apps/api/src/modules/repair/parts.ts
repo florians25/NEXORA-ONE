@@ -10,6 +10,7 @@ import {
   amountSchema, batchId, book, findSerials, invalid, loadProduct, locationOfKind, noteSchema, nullableDay, once, priceSchema, quantitySchema, requirePermission, reserveStock, serialsSchema, suggestPicks, takeStock, today, type StockProduct,
 } from "../supply/core.ts";
 import { approval, documentOf, lockRepair, logEvent, releaseMaterial, requireOpen, touch, type RepairRow } from "./core.ts";
+import { loanPaper, savePaper } from "./papers.ts";
 
 // Teile, Altteile, Gerätetausch und Leihgeräte. Bestand bewegt ausschließlich die Buchungsfunktion des Lagers.
 
@@ -256,6 +257,7 @@ export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Datab
       const { rows } = await c.query("INSERT INTO repair_loan (tenant_id, order_id, serial_id, condition_out, accessories, issued_on, due_on) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id", [p.tenantId, o.id, s.id, b.conditionOut?.trim() ?? "", b.accessories?.trim() ?? "", on, b.dueOn]);
       await book(c, p, [{ kind: "transfer", productId: s.product_id, quantity: "1", from: { locationId: s.location_id, state: "available" }, to: { locationId: await locationOfKind(c, "transit"), state: "blocked" }, serialId: s.id, partnerId: o.partner_id, document: documentOf(o), reason: "Leihgerät ausgegeben", key: `repair:${operationId}` }]);
       await logEvent(c, p, o.id, "loan", `Ausgegeben: ${b.serial.trim()}`);
+      await savePaper(c, p, "loan", rows[0].id, { orderId: o.id }, await loanPaper(c, p, rows[0].id));
       return { id: rows[0].id, version: await touch(c, o.id) };
     })));
   });

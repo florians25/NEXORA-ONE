@@ -68,6 +68,13 @@ export async function request<T = unknown>(method: string, url: string, body?: o
 	return data as T;
 }
 
+/** Datei als Antwort auf eine Anfrage mit Rumpf, z. B. wenn ein Geheimnis nicht in die Adresse darf */
+export async function requestFile(url: string, body: object): Promise<Blob> {
+	const res = await send("POST", url, body);
+	if (!res.ok) throw failure(res.status, res.statusText, await res.json().catch(() => undefined) as ErrorBody | undefined);
+	return res.blob();
+}
+
 /** Lädt eine Datei mit Fortschritt hoch (fetch meldet keinen). */
 export async function upload(url: string, file: File, onProgress: (percent: number) => void, headers: Record<string, string> = {}): Promise<void> {
 	const key = await token();

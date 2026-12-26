@@ -147,6 +147,7 @@ a.nx-row .nx-row-text { flex-basis: 0; }
 .nx-thumb { inline-size: 3.5rem; block-size: 3.5rem; object-fit: cover; flex: none; }
 .nx-preview { max-inline-size: 100%; block-size: auto; margin-inline: auto; }
 .nx-linkbutton { border: 0; background: none; padding: 0; cursor: pointer; text-align: start; }
+.nx-error { color: $text-error; }
 .nx-signature { inline-size: 100%; block-size: auto; aspect-ratio: 3; border: 1px solid $border-strong-01; background: #fff; touch-action: none; cursor: crosshair; }
 
 // ── Hilfeartikel ──

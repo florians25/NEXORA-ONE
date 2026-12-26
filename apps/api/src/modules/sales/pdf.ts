@@ -55,7 +55,7 @@ export function renderSalesDocument(d: SalesPdf): Promise<Buffer> {
     ["Gültigkeit", d.kind === "quote" && valid ? `${d.estimate ? "Dieser Kostenvoranschlag" : "Dieses Angebot"} ist bis zum ${valid} gültig.` : ""],
     ["Kostenschätzung", d.estimate && !d.draft ? ESTIMATE_NOTE : ""],
     ["Umsatzsteuer", d.smallBusiness ? TAX_NOTES.small_business : d.draft ? "" : d.kind === "quote" ? `Ausgewiesen nach den Regelsätzen; ${tax}` : `Diese Auftragsbestätigung ist keine Rechnung; ${tax}`],
-  ], sign ? 76 : 0);
+  ], sign ? 84 : 0);
   if (sign)
     form.signatures(`${d.estimate ? "Wir beauftragen Sie auf Grundlage des Kostenvoranschlags" : "Wir nehmen das Angebot"} ${d.number}${d.estimate ? "." : " an."}`, ["Ort, Datum", "Name in Druckbuchstaben", "Unterschrift, Firmenstempel"]);
   return form.finish(d.draft ? "ENTWURF – nicht verbindlich" : null, printed(d.createdAt, d.tenant.timeZone));

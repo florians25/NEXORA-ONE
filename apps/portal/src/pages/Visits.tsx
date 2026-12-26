@@ -4,7 +4,7 @@ import { request } from "nexora/ui/service/Api";
 import { useRef, useState } from "react";
 import { Actions, Back, Card, Facts, Head, List, Meta, Muted, Page, Prose, Status } from "../components/base";
 import { Dialog, LongText, TextField } from "../components/form";
-import { SignaturePad, type Signature } from "../components/SignaturePad";
+import { SignatureField, type Signature } from "../components/SignaturePad";
 import { announce, run } from "../lib/feedback";
 import { appointment, dateTime, fromBerlin, span } from "../lib/format";
 import { lookup, t } from "../lib/i18n";
@@ -101,6 +101,6 @@ function Sign({ report, onClose, reload }: { report: Report; onClose: () => void
     <p>{t("por.confirmMeaning")}</p>
     <TextField {...form.bind("name")} label={t("por.name")} required maxLength={200}/>
     <LongText {...form.bind("note")} label={t("por.note")} rows={2} maxLength={2000}/>
-    <div><strong>{t("por.signature")}</strong><SignaturePad ref={pad} label={t("por.signaturePad")}/><Button kind="ghost" size="sm" onClick={() => { pad.current?.clear(); }}>{t("por.clearSignature")}</Button></div>
+    <SignatureField ref={pad}/>
   </Dialog>;
 }

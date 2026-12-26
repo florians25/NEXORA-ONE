@@ -9,7 +9,8 @@ import { addBillable, linkDocuments } from "../erp.ts";
 import { nextNumber } from "../fields.ts";
 import { paperTenant } from "../letterhead.ts";
 import { assertVersion } from "../rest.ts";
-import { assertOnlineContract } from "../consumer.ts";
+import { assertOnlineContract, isConsumer } from "../consumer.ts";
+import { signatureState } from "../signature-state.ts";
 import { renderSalesDocument, type SalesPdf } from "./pdf.ts";
 import { loadProduct, today, unitCost } from "./pricing.ts";
 
@@ -96,6 +97,7 @@ export async function documentView(c: Client, p: Principal, id: string) {
     })),
     totals: visibleTotals(d, items, internal), files,
     decision: (await list(`SELECT decision, name, note, revision, sha256, channel, net_total AS "netTotal", created_by_name AS "recordedBy", created_at AS "at" FROM quote_decision WHERE document_id = $1`, id))[0] ?? null,
+    ...(d.kind === "quote" ? { signature: await signatureState(c, "quote", id), remoteSignature: !(await isConsumer(c, d.partner_id)) } : {}),
     revisions: await list(`SELECT id, revision, status, net_total AS "netTotal", sent_at AS "sentAt", created_at AS "createdAt", created_by_name AS "createdBy" FROM sales_document WHERE kind = $2 AND (id = $1 OR root_id = $1) ORDER BY revision DESC`, root, d.kind),
     orders: d.kind === "quote" ? await list(
       `SELECT d.id, d.number, d.title, d.status, d.net_total AS "netTotal", d.document_date::text AS "documentDate" FROM sales_document d
@@ -254,17 +256,18 @@ export async function deleteDraft(c: Client, d: DocumentRow) {
   await c.query("DELETE FROM sales_document WHERE id = $1", [d.id]).catch((e: { code?: string }) => { throw e.code === "23503" ? new AppError(409, "IN_USE") : e; });
 }
 
-export interface Decision { decision: "accept" | "reject"; name: string; note?: string; selectedItemIds?: string[]; sha256?: string; channel: "portal" | "phone" | "email" | "letter" | "on_site" }
+export interface Decision { decision: "accept" | "reject"; name: string; note?: string; selectedItemIds?: string[]; sha256?: string; channel: "portal" | "link" | "phone" | "email" | "letter" | "on_site" }
 /** Hält Annahme oder Ablehnung genau dieser Fassung fest. Läuft mit internem Zugriff; Aufrufer prüfen Rechte und Zugehörigkeit vorher. */
 export async function decideQuote(c: Client, p: Principal, d: DocumentRow, x: Decision) {
   if (!x.name.trim()) assertValid([{ field: "name", code: "REQUIRED" }]);
   if (d.status !== "sent") throw new AppError(409, d.status === "expired" ? "QUOTE_EXPIRED" : d.status === "superseded" ? "QUOTE_OUTDATED" : "TRANSITION_INVALID");
   const file = (await c.query("SELECT id, sha256 FROM sales_file WHERE document_id = $1 AND kind = 'quote' ORDER BY sequence DESC LIMIT 1", [d.id])).rows[0];
-  if (!file || (x.channel === "portal" && x.sha256 !== file.sha256)) throw new AppError(409, "QUOTE_OUTDATED");
+  const remote = x.channel === "portal" || x.channel === "link";
+  if (!file || ((remote || x.sha256 !== undefined) && x.sha256 !== file.sha256)) throw new AppError(409, "QUOTE_OUTDATED");
   const accept = x.decision === "accept";
-  if (accept && x.channel === "portal") await assertOnlineContract(c, d.partner_id);
+  if (accept && remote) await assertOnlineContract(c, d.partner_id);
   // Das Team darf eine rechtzeitig mündlich erklärte Annahme nachtragen, der Kunde selbst nach Ablauf nicht mehr
-  if (accept && x.channel === "portal" && d.valid_until! < today()) throw new AppError(409, "QUOTE_EXPIRED");
+  if (accept && remote && d.valid_until! < today()) throw new AppError(409, "QUOTE_EXPIRED");
   const selected = accept ? [...new Set(x.selectedItemIds ?? [])] : [];
   const items = await loadItems(c, d.id);
   if (selected.some((id) => !items.some((i) => i.id === id && i.optional && i.kind === "item"))) assertValid([{ field: "selectedItemIds", code: "INVALID_VALUE" }]);

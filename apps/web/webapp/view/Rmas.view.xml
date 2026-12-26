@@ -1,0 +1,23 @@
+<mvc:View controllerName="nexora.web.controller.Rmas" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>rep.rmas}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
+			<VBox><Label text="{i18n>search}" labelFor="search"/><SearchField id="search" value="{m>/q}" liveChange=".onFilter" width="18rem"/></VBox>
+			<VBox><Label text="{i18n>status}" labelFor="scope"/><Select id="scope" selectedKey="{m>/scope}" change=".onScope"><core:Item key="open" text="{i18n>rep.rmaOpen}"/><core:Item key="done" text="{i18n>rep.rmaDone}"/></Select></VBox>
+		</FlexBox></f:DynamicPageHeader></f:header>
+		<f:content>
+			<Table id="table" autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="50" noDataText="{i18n>rep.noRmas}" ariaLabelledBy="tableTitle" busy="{m>/busy}" busyIndicatorDelay="400" items="{path: 'm>/rows', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="tableTitle" text="{i18n>rep.rmas} ({m>/rows/length})" level="H2"/></Toolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>rep.item}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="High"><Text text="{i18n>pur.supplier}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.rmaNumber}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>rep.rmaDue}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column></columns>
+				<items><ColumnListItem type="Navigation" press=".onOpen">
+					<ObjectIdentifier title="{m>itemName}" text="{m>serialNumber}"/>
+					<VBox renderType="Bare"><Text text="{m>partnerName}"/><Text class="nxMuted" text="{m>orderNumber}"/></VBox>
+					<Text text="{m>supplierName}"/>
+					<Text text="{= ${m>rmaNumber} || '–' }"/>
+					<ObjectStatus text="{path: 'm>dueOn', formatter: '.of.day'}" state="{= ${m>overdue} ? 'Error' : 'None' }"/>
+					<ObjectStatus text="{path: 'm>status', formatter: '.rf.rmaStatus'}" state="{path: 'm>status', formatter: '.rf.rmaState'}"/>
+				</ColumnListItem></items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

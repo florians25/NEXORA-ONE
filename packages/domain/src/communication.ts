@@ -131,6 +131,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
       { subject: "Reminder: cost estimate {{document.number}}", body: "we have not yet received a reply to our cost estimate {{document.number}} “{{document.title}}”. It is valid until {{document.valid}}.\n\nPlease contact us with any questions. View and accept: {{portal.url}}" }),
   },
   {
+    key: "customer_signature", audience: "customer", placeholders: [...SALES_DOCUMENT, "document.valid", "sign.url"], ...letter(
+      { subject: "Bitte unterschreiben: {{document.number}}", body: "bitte prüfen und unterschreiben Sie {{document.number}} „{{document.title}}“ über {{document.total}}. Das geht am Telefon, Tablet oder Computer, ohne Anmeldung:\n\n{{sign.url}}\n\nDer Link ist nur für Sie bestimmt und gilt bis {{document.valid}}. Bitte leiten Sie ihn nicht weiter." },
+      { subject: "Please sign: {{document.number}}", body: "please review and sign {{document.number}} “{{document.title}}” for {{document.total}}. You can do this on a phone, tablet or computer, without signing in:\n\n{{sign.url}}\n\nThe link is meant only for you and is valid until {{document.valid}}. Please do not forward it." }),
+  },
+  {
     key: "customer_order", audience: "customer", placeholders: SALES_DOCUMENT,
     de: { subject: "Auftragsbestätigung {{document.number}}: {{document.title}}", body: "Guten Tag {{recipient.name}},\n\nvielen Dank für Ihren Auftrag. Anbei erhalten Sie unsere Auftragsbestätigung {{document.number}} „{{document.title}}“ über {{document.total}}.\n\n{{company.name}}" },
     en: { subject: "Order confirmation {{document.number}}: {{document.title}}", body: "Hello {{recipient.name}},\n\nthank you for your order. Please find attached our order confirmation {{document.number}} “{{document.title}}” for {{document.total}}.\n\n{{company.name}}" },
@@ -266,6 +271,7 @@ export function validateTemplate(key: string, t: TemplateText): Issue[] {
   }
   // Ohne den Link wäre die Nachricht wertlos
   if (key === "account_link" && !issues.length && !/\{\{\s*account\.url\s*\}\}/.test(t.body)) issues.push({ field: "body", code: "PLACEHOLDER_MISSING" });
+  if (key === "customer_signature" && !issues.length && !/\{\{\s*sign\.url\s*\}\}/.test(t.body)) issues.push({ field: "body", code: "PLACEHOLDER_MISSING" });
   return issues;
 }
 

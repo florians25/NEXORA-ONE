@@ -242,6 +242,7 @@ struct RepairView: View {
 
     @ViewBuilder private func papers(_ r: Repair) -> some View {
         if !Reference.isPending(r.id) { Section(L("repair.papers")) {
+            NavigationLink { EstimatesView(repairID: r.id) } label: { Label(L("estimate.title"), systemImage: "signature") }
             NavigationLink { DocumentView(title: L("repair.intakePaper")) { try await model.api.repairPaper(r.id, "intake") } } label: { Label(L("repair.intakePaper"), systemImage: "doc.text") }
             NavigationLink { DocumentView(title: L("repair.reportPaper")) { try await model.api.repairPaper(r.id, "report") } } label: { Label(L("repair.reportPaper"), systemImage: "doc.text") }
         } }

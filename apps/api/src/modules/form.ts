@@ -42,6 +42,12 @@ export interface Form {
   table(columns: Column[], rows: Row[]): void;
   /** Formularfelder: Bezeichnung links hinterlegt, Inhalt rechts */
   fields(rows: Fact[]): void;
+  /** Kurze Angaben, je zwei nebeneinander */
+  pairs(rows: Fact[]): void;
+  /** Enger Satz für Formulare, die auf eine Seite gehören; size ist die Schrift der Inhalte */
+  compact(size: number): void;
+  /** Auswahl zum Ankreuzen: Bezeichnung links, Kästchen rechts; gewählte tragen ein Kreuz */
+  choices(rows: [label: string, options: [text: string, chosen: boolean][]][]): void;
   totals(rows: Fact[]): void;
   /** Angaben unter der Tabelle. keep: Höhe, die danach auf derselben Seite frei bleiben soll */
   terms(rows: Fact[], keep?: number): void;
@@ -64,13 +70,15 @@ export const FONTS = { regular: asset("LiberationSans-Regular.ttf"), bold: asset
 // Punkte (1/72 Zoll) auf A4
 const LEFT = 57, RIGHT = 538, HEAD_END = 342, FLOOR = 742, BOX_LEFT = 298.5, BOX_END = 320, TITLE_RULE = 281, INFO = 141;
 export const INK = "#000000", MUTED = "#404040", RULE = "#b8b8b8", SHADE = "#e2e2e2";
+/** Breite eines von drei Unterschriftsfeldern */
+export const SIGN_WIDTH = (RIGHT - LEFT - 32) / 3;
 /** Bezeichnungen, die im Infokasten immer eine eigene Zeile haben */
 const LONG = new Set(["Zahlungsart", "Zahlungsziel", "Versandart", "Bestellt durch", "Bearbeiter", "Bearbeiter Tel", "Bearbeiter Mail", "Gerät", "Seriennummer", "Ergebnis", "Standort", "Ihre Bestellung", "Ihre Referenz", "Dienstleister", "Sendung"]);
 /** Kurzform des Belegtitels vor "-Nr" und "-Datum" */
 const SHORT: Record<string, string> = {
   Rechnung: "Rechnungs", Abschlagsrechnung: "Rechnungs", Teilrechnung: "Rechnungs", Schlussrechnung: "Rechnungs", Stornorechnung: "Storno", Rechnungskorrektur: "Re.Korrektur", Angebot: "Angebots", Kostenvoranschlag: "KV", Auftragsbestätigung: "Auftrags",
   Bestellung: "Bestell", "Geänderte Bestellung": "Bestell", Anfrage: "Anfrage", Lieferschein: "Lieferschein", Rücknahmeschein: "Rücknahme",
-  Annahmebeleg: "Reparatur", Reparaturbericht: "Reparatur", Wartungsprotokoll: "Wartungs", Übergabeprotokoll: "Protokoll", Inventurprotokoll: "Inventur", Leistungsnachweis: "Nachweis", Statusbericht: "Bericht",
+  Annahmebeleg: "Reparatur", "RMA-Begleitschein": "Vorgangs", Leihschein: "Leihschein", Unterschriftsnachweis: "Dokument", Reparaturbericht: "Reparatur", Wartungsprotokoll: "Wartungs", Übergabeprotokoll: "Protokoll", Inventurprotokoll: "Inventur", Leistungsnachweis: "Nachweis", Statusbericht: "Bericht",
 };
 
 export const germanDate = (day: string | null | undefined) => (day ? day.split("-").reverse().join(".") : "");
@@ -85,6 +93,8 @@ export function createForm(o: { title: string; number?: string; issuer: Issuer; 
   const { issuer, style } = o, name = [o.title, o.number].filter(Boolean).join(" "), number = o.number ?? "";
   const base = o.title.split(/ – |: /)[0]!, short = SHORT[base] ?? "Beleg";
   const margins = { top: HEAD_END, bottom: 841.89 - FLOOR, left: LEFT, right: 595.28 - RIGHT };
+  const signed = new Set<string>();
+  let dense = 0;
   const doc = new PDFDocument({
     size: "A4", margins, bufferPages: true, lang: "de-DE", displayTitle: true, pdfVersion: "1.7", subset: "PDF/A-3b", font: null,
     info: { Title: name, Author: issuer.name, CreationDate: o.created, ModDate: o.created },
@@ -211,7 +221,7 @@ export function createForm(o: { title: string; number?: string; issuer: Issuer; 
   const form: Form = {
     doc, width, left: LEFT, room, gap,
     paragraph(text, { bold = false, size = 9, color = INK } = {}) { pen(text, size, bold, color).text(text, LEFT, doc.y, { width, lineGap: 1.2 }); },
-    section(text) { room(64); gap(12); pen(text, 10, true).text(text, LEFT, doc.y, { width }); gap(5); },
+    section(text) { room(dense ? 40 : 64); gap(dense ? 6 : 12); pen(text, dense ? 9 : 10, true).text(text, LEFT, doc.y, { width }); gap(dense ? 2.5 : 5); },
     letterhead(l) {
       const person = l.facts.some(([k, v]) => k === "Bearbeiter" && v), facts = person ? [...l.facts, ["Bearbeiter Tel", issuer.contactPhone] as Fact, ["Bearbeiter Mail", issuer.contactEmail] as Fact] : l.facts;
       const box = planBox(facts, true), beside = l.side?.[1] ? 285 + Math.min(52, pen(l.side[1], 7).heightOfString(l.side[1], { width: 176 })) : 0;
@@ -307,17 +317,66 @@ export function createForm(o: { title: string; number?: string; issuer: Issuer; 
       doc.x = LEFT;
     },
     fields(rows) {
-      const label = width * 0.27;
+      const label = width * (dense ? 0.2 : 0.27), small = dense ? 7.5 : 8, size = dense || 9, space = dense ? 5 : 8, up = dense ? 2.8 : 4;
       room(40);
       rule(doc.y, 0.85, INK);
       for (const [key, value] of rows) {
-        const height = Math.max(pen(key, 8, true).heightOfString(key, { width: label - 12 }), pen(value, 9).heightOfString(value || " ", { width: width - label - 14, lineGap: 1.2 })) + 8;
+        const height = Math.max(pen(key, small, true).heightOfString(key, { width: label - 12 }), pen(value, size).heightOfString(value || " ", { width: width - label - 14, lineGap: 1.2 })) + space;
         if (doc.y + Math.min(height, 130) > floor) { doc.addPage(); rule(doc.y, 0.85, INK); }
         const y = doc.y, page = doc.bufferedPageRange().count;
         doc.rect(LEFT, y + 0.4, label, Math.min(height, floor - y) - 0.8).fillColor(SHADE).fill();
-        pen(key, 8, true).text(key, LEFT + 5, y + 4.5, { width: label - 12 });
-        pen(value, 9).text(value, LEFT + label + 7, y + 4, { width: width - label - 14, lineGap: 1.2 });
+        pen(key, small, true).text(key, LEFT + 5, y + up + 0.5, { width: label - 12 });
+        pen(value, size).text(value, LEFT + label + 7, y + up, { width: width - label - 14, lineGap: 1.2 });
         doc.y = doc.bufferedPageRange().count > page ? doc.y + 4 : y + height;
+        rule(doc.y, 0.35, INK);
+      }
+      doc.x = LEFT;
+    },
+    compact(size) { dense = size; },
+    pairs(rows) {
+      if (!rows.length) return;
+      const half = width / 2, label = 86, size = dense || 9, space = dense ? 5 : 6.5, up = dense ? 2.8 : 3.2;
+      room(40);
+      rule(doc.y, 0.85, INK);
+      for (let i = 0; i < rows.length; i += 2) {
+        const both = rows.slice(i, i + 2), room = half - label - 12;
+        const height = Math.max(...both.map(([key, value]) => Math.max(pen(key, 7.5, true).heightOfString(key, { width: label - 8 }), pen(value, size).heightOfString(value || " ", { width: room })))) + space;
+        if (doc.y + height > floor) { doc.addPage(); rule(doc.y, 0.85, INK); }
+        const y = doc.y;
+        both.forEach(([key, value], n) => {
+          const x = LEFT + n * half;
+          doc.rect(x, y + 0.4, label, height - 0.8).fillColor(SHADE).fill();
+          pen(key, 7.5, true).text(key, x + 5, y + up + 0.6, { width: label - 8 });
+          pen(value, size).text(value, x + label + 6, y + up, { width: room });
+        });
+        doc.y = y + height;
+        rule(doc.y, 0.35, INK);
+      }
+      doc.x = LEFT;
+    },
+    choices(rows) {
+      const label = width * (dense ? 0.2 : 0.27), start = LEFT + label + 7, size = dense ? 8.5 : 9, step = dense ? 12 : 13.5, space = dense ? 3 : 5, up = dense ? 3.4 : 5;
+      for (const [key, options] of rows) {
+        const at: { text: string; chosen: boolean; x: number; line: number }[] = [];
+        let x = start, row = 0;
+        for (const [text, chosen] of options) {
+          const w = pen(text, size).widthOfString(text) + 26;
+          if (x > start && x + w - 12 > right) { x = start; row++; }
+          at.push({ text, chosen, x, line: row });
+          x += w;
+        }
+        const height = (row + 1) * step + space;
+        if (doc.y + height > floor) { doc.addPage(); rule(doc.y, 0.85, INK); }
+        const y = doc.y;
+        doc.rect(LEFT, y + 0.4, label, height - 0.8).fillColor(SHADE).fill();
+        pen(key, dense ? 7.5 : 8, true).text(key, LEFT + 5, y + up + (dense ? 0.4 : -0.5), { width: label - 6 });
+        for (const o of at) {
+          const top = y + up + o.line * step;
+          doc.rect(o.x, top, 8, 8).lineWidth(0.7).strokeColor(INK).stroke();
+          if (o.chosen) doc.moveTo(o.x + 1.6, top + 1.6).lineTo(o.x + 6.4, top + 6.4).moveTo(o.x + 6.4, top + 1.6).lineTo(o.x + 1.6, top + 6.4).lineWidth(1.2).stroke();
+          pen(o.text, size).text(o.text, o.x + 12, top - 1.2, { lineBreak: false });
+        }
+        doc.y = y + height;
         rule(doc.y, 0.35, INK);
       }
       doc.x = LEFT;
@@ -352,13 +411,16 @@ export function createForm(o: { title: string; number?: string; issuer: Issuer; 
       gap(8);
     },
     signatures(intro, labels) {
-      room(76);
-      gap(4);
+      room(dense ? 36 : 84);
+      if (!dense) gap(4);
       if (intro) pen(intro, 9).text(intro, LEFT, doc.y, { width });
-      const y = doc.y + 34, column = (width - (labels.length - 1) * 16) / labels.length;
+      const y = doc.y + (dense ? 24 : 42), column = (width - (labels.length - 1) * 16) / labels.length;
       labels.forEach((label, i) => {
         const x = LEFT + i * (column + 16);
         rule(y, 0.6, INK, x, x + column);
+        // Benannte Stellen: hier setzt die elektronische Unterschrift an
+        const field = label.startsWith("Ort, Datum") ? "sign-date" : label.startsWith("Name") ? "sign-name" : label.startsWith("Unterschrift") ? "sign-image" : "";
+        if (field && labels.length === 3 && !signed.has(field)) { signed.add(field); doc.addNamedDestination(field, "XYZ", x, y, null); }
         pen(label, 7).text(label, x, y + 3, { width: column });
       });
       gap(8);

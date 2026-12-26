@@ -16,6 +16,7 @@ Laufzeit, Kündigungstag, Guthaben und Kontingenten samt Verlauf; Geräte mit fr
 - Dateien unter `/portal/assets/` tragen eine Prüfsumme im Namen und bleiben ein Jahr im Browser; die Startseite nie.
 - Hinweise zu Terminen und Reparaturen öffnen den Vorgang; Kunden stellen sie im Konto unter „Termine“ und „Reparaturen“ ein.
 - Links in E-Mails an Kunden und Einladungen externer Benutzer führen ins Portal.
+- **Unterschreiben ohne Anmeldung:** `#/sign` zeigt ein Angebot oder einen Kostenvoranschlag zum persönlichen Link, siehe [Belege](belege.md#unterschrift).
 
 ## Datenmodell und Rechte
 Keine Migration, keine neue Tabelle, kein neues Recht.

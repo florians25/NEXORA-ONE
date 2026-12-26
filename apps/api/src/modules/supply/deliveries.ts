@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { add, compare, isPrice, isQuantity, isWhole, localDay, netUnitPrice, round, subtract, type StockState } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
 import { elevated } from "../../db.ts";
+import { signatureImage } from "../png.ts";
 import { AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { requirePrincipal } from "../auth.ts";
@@ -29,7 +30,6 @@ export const deliveryModel: Model = {
 };
 
 const ORDER_DELIVERIES = `SELECT id, number, kind, status, planned_on::text AS "plannedOn", overdue, delivered_on::text AS "deliveredOn", handed_over AS "handedOver", items, created_at AS "createdAt" FROM delivery_list`;
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const SHIPPING: Record<string, string> = { own: "eigene Zustellung", carrier: "Versanddienst", pickup: "Abholung", direct: "direkt vom Lieferanten" };
 
 interface Delivery { id: string; number: string; kind: string; partner_id: string; site_id: string | null; sales_document_id: string | null; status: string; version: number }
@@ -445,8 +445,7 @@ export async function postDelivery(c: Client, p: Principal, deliveryId: string, 
 export interface DeliveryHandover { name: string; handedOverAt: string; note?: string; signature?: string }
 /** Einfacher Übergabenachweis; der Lieferschein erhält eine neue Fassung. */
 export async function handOverDelivery(c: Client, p: Principal, deliveryId: string, b: DeliveryHandover): Promise<void> {
-  const image = b.signature ? Buffer.from(b.signature.replace(/^data:image\/png;base64,/, ""), "base64") : null;
-  if (image && !image.subarray(0, 8).equals(PNG)) throw invalid("signature");
+  const image = signatureImage(b.signature);
   if (new Date(b.handedOverAt).getTime() > Date.now() + 5 * 60_000) throw invalid("handedOverAt");
   if (!b.name.trim()) throw invalid("name", "REQUIRED");
   const d = (await c.query("SELECT partner_id, kind, status FROM delivery WHERE id = $1 FOR UPDATE", [deliveryId])).rows[0];

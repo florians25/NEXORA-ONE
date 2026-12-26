@@ -10,7 +10,7 @@ import { germanDay, germanNumber, paperTenant, renderPaper, type PaperContent } 
 import { loadRepair, type RepairRow } from "./core.ts";
 
 // Belege der Werkstatt. Gespeicherte Fassungen ändern sich nie; ein neuer Stand ergibt eine neue Fassung.
-export type PaperKind = "intake" | "estimate" | "report" | "maintenance";
+export type PaperKind = "intake" | "estimate" | "report" | "maintenance" | "rma" | "loan";
 const BACKUP: Record<string, string> = { customer: "Kunde", provider: "Werkstatt, vor Beginn der Arbeit", not_needed: "nicht erforderlich, keine Daten auf dem Gerät" };
 const ACCESS: Record<string, string> = { not_needed: "nicht erforderlich", customer_present: "Kunde meldet sich selbst an", on_request: "auf Anfrage beim Kunden", vault: "Verweis auf den Passwort-Tresor" };
 export const OUTCOMES: Record<string, string> = { repaired: "Repariert", no_fault: "Kein Fehler feststellbar", not_repairable: "Nicht reparierbar", declined: "Reparatur nicht gewünscht" };
@@ -84,6 +84,54 @@ export async function estimatePaper(c: Client, p: Principal, estimateId: string)
     ...(small ? { carry: items.map((i) => i.net) } : { carry: items.map(gross), net: items.map((i) => i.net) }),
     totals: small ? [["Gesamtpreis", euro(e.gross)]] : [["Gesamtpreis Netto", euro(e.net)], [`MwSt.${rates.length === 1 ? ` ${germanNumber(rates[0]!)} % auf ${euro(e.net)}` : ""}`, euro(e.tax)], ["Gesamtpreis Brutto", euro(e.gross)]],
     closing: [...(small ? [TAX_NOTES.small_business] : []), "Wir beginnen erst nach Ihrer Freigabe. Wird es teurer, erhalten Sie vorher einen neuen Kostenvoranschlag.", ...(o.diagnosis_fee === "0.00" ? [] : [`Ohne Reparatur berechnen wir die Diagnosepauschale von ${price(o.diagnosis_fee)}.`])],
+    sign: { intro: `Ich beauftrage die Reparatur nach Kostenvoranschlag ${o.number}-KV${e.revision}.`, labels: ["Ort, Datum", "Name in Druckbuchstaben", "Unterschrift"] },
+  };
+}
+
+type Choice = [string, [string, boolean][]];
+const choose = (label: string, options: Record<string, string>, value: string | null): Choice => [label, Object.entries(options).map(([key, text]) => [text, key === value])];
+const blank = (label: string, options: string[]): Choice => [label, options.map((x) => [x, false])];
+const CLAIM = { warranty: "Gewährleistung", guarantee: "Herstellergarantie", contract: "Servicevertrag", paid: "kostenpflichtig" }, WISH = { repair: "Reparatur", replace: "Austausch", credit: "Gutschrift", quote: "Kostenvoranschlag" };
+const PATTERN = { permanent: "dauerhaft", sporadic: "zeitweise" }, DATA = { none: "keiner", removed: "ausgebaut", erased: "gelöscht", kept: "enthält Daten, nur nach Rücksprache löschen" };
+
+/**
+ * Liegt der Sendung an den Hersteller oder Lieferanten bei, immer eine Seite: oben Teil, Fehler und Sendung, unten die Rückmeldung des Empfängers.
+ * Name und Anschrift des Kunden stehen bewusst nicht darauf.
+ */
+export async function rmaPaper(c: Client, p: Principal, rmaId: string): Promise<PaperContent> {
+  const x = (await c.query(
+    `SELECT r.*, r.return_due_on::text AS due, r.purchased_on::text AS bought, r.warranty_until::text AS warranty, coalesce(r.shipped_on, (now() AT TIME ZONE 'Europe/Berlin')::date)::text AS day, r.expected_on::text AS expected, b.number AS supplier,
+       (SELECT count(*) FROM repair_rma y WHERE y.order_id = r.order_id AND (y.created_at, y.id) <= (r.created_at, r.id)) AS n
+     FROM repair_rma r JOIN business_partner b ON b.id = r.supplier_id WHERE r.id = $1`, [rmaId])).rows[0];
+  const o = await loadRepair(c, x.order_id), number = `${o.number}-R${x.n}`, paper = await base(c, p, o, "RMA-Begleitschein", number), whole = x.item_name === o.device_name;
+  const filled = (rows: [string, string][]) => rows.filter((r) => r[1]);
+  return {
+    ...paper, recipient: await recipient(c, x.supplier_id, null), codes: [["RMA Nr:", x.rma_number], ["Vorgang Nr:", number]],
+    facts: [["Datum", germanDay(x.day)], ["RMA-Nummer", x.rma_number || "beantragt"], ["Lieferanten-Nummer", x.supplier], ["Rücksendung bis", germanDay(x.due)], ["Bearbeiter", paper.createdBy]],
+    intro: "", onePage: true, columns: detail, layout: "fields", rows: [],
+    blocks: [
+      { title: x.advance ? "Defektes Teil zum Vorabaustausch" : "Gerät oder Teil", pairs: filled([["Bezeichnung", x.item_name], ["Seriennummer", x.serial_number || "nicht vorhanden"], ["Hersteller, Modell", whole ? [o.manufacturer, o.model].filter(Boolean).join(" ") : ""], ["Artikelnummer", x.article_number],
+        ["Gekauft am", germanDay(x.bought)], ["Kaufbeleg", x.purchase_reference], ["Garantie bis", germanDay(x.warranty)], ["Äußerer Zustand", x.condition], ["Ersatz erhalten", x.advance ? x.replacement_serial || "noch nicht" : ""]]) },
+      { title: "Anspruch und Fehler", choices: [choose("Anspruch", CLAIM, x.claim), choose("Gewünscht", WISH, x.wish), choose("Fehler tritt auf", PATTERN, x.fault_pattern)], after: filled([["Fehler", x.reason], ["Bereits geprüft", x.tests]]) },
+      { title: "Sendung", pairs: filled([["Zubehör liegt bei", x.accessories || "ohne Zubehör"], ["Packstücke", String(x.packages)], ["Versand", [x.carrier, x.tracking_number].filter(Boolean).join(", ")], ["Rückgabe erwartet", germanDay(x.expected)]]), choices: [choose("Datenträger", DATA, x.data_state), blank("Beim Packen geprüft", ["Seriennummer", "Zubehör", "Kaufbeleg", "RMA-Nummer außen"])] },
+      { title: "Rückmeldung, bitte ausgefüllt mit zurücksenden", optional: true, choices: [blank("Ergebnis", ["repariert", "ausgetauscht", "Gutschrift", "kein Fehler", "abgelehnt"])], after: [["Befund, Arbeiten", "\n\n"]], sign: { intro: "", labels: ["Neue Seriennummer", "Ort, Datum", "Unterschrift, Firmenstempel"] } },
+    ],
+    closing: [],
+  };
+}
+
+/** Quittung für ein Leihgerät: was ausgegeben wurde, in welchem Zustand und bis wann es zurückkommt. */
+export async function loanPaper(c: Client, p: Principal, loanId: string): Promise<PaperContent> {
+  const x = (await c.query(
+    `SELECT l.*, l.issued_on::text AS issued, l.due_on::text AS due, s.number AS serial, a.name AS product, (SELECT count(*) FROM repair_loan y WHERE y.order_id = l.order_id AND (y.created_at, y.id) <= (l.created_at, l.id)) AS n
+     FROM repair_loan l JOIN stock_serial s ON s.id = l.serial_id JOIN product a ON a.id = s.product_id WHERE l.id = $1`, [loanId])).rows[0];
+  const o = await loadRepair(c, x.order_id), paper = await base(c, p, o, "Leihschein", `${o.number}-L${x.n}`);
+  return {
+    ...paper, codes: [["Reparatur Nr:", o.number]], facts: [["Datum", germanDay(x.issued)], ...paper.facts, ["Auftrag", o.number], ["Rückgabe bis", germanDay(x.due)]],
+    intro: "Für die Dauer der Reparatur überlassen wir Ihnen folgendes Gerät.", columns: detail, layout: "fields",
+    rows: [["Leihgerät", x.product], ["Seriennummer", x.serial], ["Zustand bei Ausgabe", x.condition_out], ["Zubehör", x.accessories], ["Für Ihr Gerät", o.device_name]].filter((r) => r[1]) as string[][],
+    closing: ["Das Gerät bleibt unser Eigentum. Bitte geben Sie es mit allem Zubehör zurück und löschen Sie vorher Ihre Daten."],
+    sign: { intro: "Gerät in diesem Zustand erhalten.", labels: ["Ort, Datum", "Name in Druckbuchstaben", "Unterschrift"] },
   };
 }
 

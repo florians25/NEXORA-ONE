@@ -38,7 +38,7 @@ export async function sendEstimate(c: Client, p: Principal, o: RepairRow, b: { i
   return { id: rows[0].id, revision: rows[0].revision, version };
 }
 
-export interface Decision { decision: "accept" | "reject"; name: string; note?: string | undefined; sha256: string; channel: "portal" | "onsite" | "phone" | "written" }
+export interface Decision { decision: "accept" | "reject"; name: string; note?: string | undefined; sha256: string; channel: "portal" | "link" | "onsite" | "phone" | "written" }
 /** Entscheidung über genau die Fassung mit der genannten Prüfsumme. Danach geht der Auftrag von selbst weiter. */
 export async function decideEstimate(c: Client, p: Principal, estimateId: string, d: Decision): Promise<{ status: string; orderId: string }> {
   const found = (await c.query("SELECT order_id FROM repair_estimate WHERE id = $1", [estimateId])).rows[0];
@@ -49,7 +49,7 @@ export async function decideEstimate(c: Client, p: Principal, estimateId: string
   if (e.status !== "sent") throw new AppError(409, "ESTIMATE_FINAL");
   if (d.decision === "accept" && e.valid < (await today(c))) throw new AppError(409, "ESTIMATE_EXPIRED");
   if ((await readPaper(c, "estimate", estimateId))?.sha256 !== d.sha256) throw new AppError(409, "ESTIMATE_OUTDATED");
-  if (d.decision === "accept" && d.channel === "portal") await assertOnlineContract(c, o.partner_id);
+  if (d.decision === "accept" && (d.channel === "portal" || d.channel === "link")) await assertOnlineContract(c, o.partner_id);
   const status = d.decision === "accept" ? "accepted" : "rejected";
   // Eine neue Annahme löst die vorige ab; so gilt immer genau eine Freigabe
   if (d.decision === "accept") await c.query("UPDATE repair_estimate SET status = 'superseded' WHERE order_id = $1 AND status = 'accepted'", [o.id]);

@@ -3,6 +3,7 @@ import {
   type DependencyType, type ProjectItemStatus, type ProjectStatus, type WeeklyHours,
 } from "@nexora/domain";
 import type { Client, Principal } from "../../db.ts";
+import { signatureImage } from "../png.ts";
 import { AppError, validationError } from "../../errors.ts";
 import { userName } from "../contracts/store.ts";
 import { linkDocuments } from "../erp.ts";
@@ -226,15 +227,13 @@ export async function accepted(c: Client, projectId: string, itemId: string | nu
   const { rows } = await c.query("SELECT result FROM project_acceptance WHERE project_id = $1 AND item_id IS NOT DISTINCT FROM $2 ORDER BY seq DESC LIMIT 1", [projectId, itemId]);
   return !!rows[0] && rows[0].result !== "rejected";
 }
-const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 export interface AcceptanceInput { itemId?: string | null; result: "accepted" | "accepted_with_defects" | "rejected"; name: string; note?: string; signature?: string; channel: "onsite" | "portal" | "document" }
 /** Hält eine Abnahme fest. Sie ist unveränderlich; eine Berichtigung ist eine weitere Abnahme. */
 export async function recordAcceptance(c: Client, p: Principal, project: ProjectRow, x: AcceptanceInput): Promise<string> {
   if (project.template || !project.partner_id || !["active", "on_hold"].includes(project.status)) throw new AppError(409, "STATE_INVALID");
   if (!x.name.trim()) throw validationError([{ field: "name", code: "REQUIRED" }]);
   if (x.result !== "accepted" && !x.note?.trim()) throw validationError([{ field: "note", code: "REQUIRED" }]);
-  const signature = x.signature ? Buffer.from(x.signature, "base64") : null;
-  if (signature && (!signature.subarray(0, 8).equals(PNG) || signature.length > 200_000)) throw validationError([{ field: "signature", code: "INVALID_VALUE" }]);
+  const signature = signatureImage(x.signature, 200_000);
   let subject = `${project.number} ${project.title}`;
   if (x.itemId) {
     const item = (await c.query("SELECT name, kind, status FROM project_item WHERE id = $1 AND project_id = $2", [x.itemId, project.id])).rows[0];

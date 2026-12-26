@@ -67,6 +67,28 @@ import XCTest
         shoot("27-reparaturbericht")
     }
 
+    func testEstimateSignedOnSite() throws {
+        let app = try launch()
+        signIn(app)
+        open(tab: "Scannen", in: app)
+        scan("KT3-88120", in: app)
+        XCTAssertTrue(app.staticTexts["Kassenterminal K3"].firstMatch.waitForExistence(timeout: 20))
+        press("Kostenvoranschlag", in: app)
+        XCTAssertTrue(app.navigationBars["Kostenvoranschlag"].waitForExistence(timeout: 20))
+        shoot("28-kostenvoranschlag")
+        press("Link zum Unterschreiben erstellen", in: app)
+        XCTAssertTrue(app.buttons["Link weitergeben"].waitForExistence(timeout: 20))
+        openSheet("Unterschreiben lassen", in: app)
+        write("Mara Lindental\n", into: "Name der unterschreibenden Person", in: app)
+        sign(in: app)
+        shoot("29-kva-unterschrift")
+        confirm("Annehmen", in: app)
+        press("Unterschriebene Fassung", in: app)
+        XCTAssertTrue(app.navigationBars["Unterschriebene Fassung"].waitForExistence(timeout: 20))
+        pause(3)
+        shoot("30-kva-unterschrieben")
+    }
+
     func testIntakeAndBoard() throws {
         let app = try launch()
         signIn(app)
