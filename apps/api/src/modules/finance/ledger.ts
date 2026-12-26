@@ -251,6 +251,9 @@ export async function auditTables(c: Client, from: string, to: string): Promise<
   const journal = (await c.query(JOURNAL, [from, to])).rows;
   files.push({ name: "journal.csv", content: csv([["Nr.", "Buchungstag", "Beleg", "Text", "Konto", "Bezeichnung", "Personenkonto", "Partner", "Kostenstelle", "Soll", "Haben", "Erfasst am", "Erfasst durch"],
     ...journal.map((l) => [String(l.no), l.day, l.document, l.text, l.account, l.accountName, l.partnerAccount, l.partner ?? "", l.costCenter, de(l.debit), de(l.credit), l.createdAt.toISOString(), l.createdBy])]) });
+  await table("belegbilder", `SELECT r.number, r.receipt_date::text AS date, r.seller, r.document_no AS document, r.amount, r.file_name AS file, r.sha256, e.entry_no AS entry, r.created_at AS at, r.created_by_name AS by
+    FROM receipt_entry x JOIN receipt r ON r.id = x.receipt_id JOIN journal_entry e ON e.id = x.entry_id WHERE e.posted_on BETWEEN $1 AND $2 ORDER BY e.entry_no, r.number`,
+  ["Beleg", "Belegdatum", "Aussteller", "Belegnummer", "Betrag", "Datei", "SHA-256", "Buchung Nr.", "Abgelegt", "Durch"], ["amount"]);
   files.push({ name: "summen-salden.csv", content: csv([["Konto", "Bezeichnung", "Anfangssaldo", "Soll", "Haben", "Endsaldo"], ...(await balances(c, from, to)).map((b) => [b.number, b.name, de(b.opening), de(b.debit), de(b.credit), de(b.closing)])]) });
   return files;
 }

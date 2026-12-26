@@ -4,7 +4,7 @@ import { download, fileUrl, openFile, type DocumentPage, type FileRow } from "..
 import DocBase, { D } from "./DocBase";
 
 const FILTERS = ["q", "class", "source", "visibility", "state", "from", "to", "sort", "partnerId", "objectId"];
-const SOURCES = ["document", "attachment", "service_report", "sales_file", "supply_pdf", "invoice", "dunning", "einvoice_inbound", "supplier_invoice_file", "bank_statement", "payment_run"];
+const SOURCES = ["document", "attachment", "service_report", "sales_file", "supply_pdf", "invoice", "dunning", "einvoice_inbound", "supplier_invoice_file", "bank_statement", "payment_run", "receipt"];
 
 /**
  * Gemeinsame Suche über abgelegte Dokumente und Belegdateien. Filter stehen in der Adresse.

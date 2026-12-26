@@ -93,7 +93,7 @@ Die Wiederholung läuft bewusst nicht von selbst. Einzelheiten: [Betrieb](betrie
 
 ## Offen
 
-- Keine Texterkennung (OCR): Scans sind nur über ihre Angaben auffindbar.
+- Texterkennung gibt es nur für Belege im Schnellbuchen; andere Scans sind nur über ihre Angaben auffindbar.
 - Amtliche Quellen prüfen, dann den Prüfstand der Regeln auf „amtlicher Text geprüft“ setzen.
 - Die Anwendung meldet nichts an Behörden und benachrichtigt keine Betroffenen; sie hält fest, was der Betrieb getan hat.
 - Exporte sind nicht zusätzlich verschlüsselt und auf 4 GB begrenzt.

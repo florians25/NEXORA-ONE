@@ -78,9 +78,22 @@ export async function extract(content: Buffer, mime: string, fileName: string): 
   return { state: text ? "done" : "empty", text, truncated };
 }
 
+/** Größtes Bild der ersten Seiten als PNG: Scan-Programme legen jede Seite als ein Bild ab. */
+export async function scannedPages(content: Buffer): Promise<Uint8Array[]> {
+  const { extractImages, getDocumentProxy } = await import("unpdf");
+  const pdf = await getDocumentProxy(new Uint8Array(content), { disableFontFace: true, useSystemFonts: false, stopAtErrors: false, verbosity: 0, maxImageSize: 50_000_000 });
+  const pages: Uint8Array[] = [];
+  for (let n = 1; n <= Math.min(pdf.numPages, 2); n++) {
+    const best = (await extractImages(pdf, n, { format: "png" })).filter((x) => x.width >= 200 && x.height >= 200).sort((a, b) => b.width * b.height - a.width * a.height)[0];
+    if (best) pages.push(best.data);
+  }
+  return pages;
+}
+
 if (parentPort && workerData?.nexoraExtract) {
   const port = parentPort;
-  port.on("message", ({ content, mime, fileName }: { content: Uint8Array; mime: string; fileName: string }) => {
+  port.on("message", ({ content, mime, fileName, images }: { content: Uint8Array; mime: string; fileName: string; images?: boolean }) => {
+    if (images) { void scannedPages(Buffer.from(content)).catch((): Uint8Array[] => []).then((pages) => port.postMessage({ pages })); return; }
     void extract(Buffer.from(content), mime, fileName).catch((): Extracted => ({ state: "failed", text: "", truncated: false })).then((r) => port.postMessage(r));
   });
 }

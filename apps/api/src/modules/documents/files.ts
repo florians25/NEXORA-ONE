@@ -13,7 +13,7 @@ import { assertVersion, day, idOf, idParams, uuid } from "../rest.ts";
 import { FILE_COLUMNS, loadBlobRow, openStored, sendFile, type FileRow } from "./store.ts";
 
 export const LINK_TYPES = ["asset", "contract", "service_order", "sales_document", "ticket", "invoice", "project", "repair"] as const;
-export const SOURCES = ["document", "attachment", "service_report", "sales_file", "supply_pdf", "invoice", "dunning", "einvoice_inbound", "supplier_invoice_file", "bank_statement", "payment_run"] as const;
+export const SOURCES = ["document", "attachment", "service_report", "sales_file", "supply_pdf", "invoice", "dunning", "einvoice_inbound", "supplier_invoice_file", "bank_statement", "payment_run", "receipt"] as const;
 const PAGE = 50;
 
 const LIST = `f.source, f.id, f.file_id AS "fileId", f.partner_id AS "partnerId", b.name AS "partnerName", f.number, f.title, f.class_key AS "classKey", f.class_name AS "className", f.document_date::text AS "documentDate",

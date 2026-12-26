@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App läuft im Simulator, noch nicht auf einem Gerät · noch kein Produktiveinsatz
+Stand: 26.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App läuft im Simulator, noch nicht auf einem Gerät · noch kein Produktiveinsatz
 
 ## Fertig und geprüft
 
@@ -19,7 +19,7 @@ Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Einkauf und Lager:** Bestellungen, Wareneingang, Seriennummern, Lieferungen mit Übergabe, Rücknahme, Inventur, Eingangsrechnungen → [Modul](docs/module/einkauf-und-lager.md)
 - **Verträge:** Kontingente, Abrechnungsläufe, Preisanpassung, Kündigung, Kostenaufteilung; die SLA des Vertrags bestimmt die Ticketfristen → [Modul](docs/module/vertraege.md)
 - **Finanzen:** Rechnungen, E-Rechnung (Erzeugung mit KoSIT geprüft), Zahlungen, Mahnungen, offene Posten, Exporte → [Modul](docs/module/finanzen.md)
-- **Buchhaltung:** Schnellbuchen mit Regeln, Buchungsmaske, Vorlagen, Kontenplan, Kontierung, Anlagen, Auswertungen, Umsatzsteuer als Vorbereitung, Abschluss mit Prüfliste; ohne Übermittlung an Behörden → [Modul](docs/module/finanzen.md)
+- **Buchhaltung:** Schnellbuchen mit Regeln und Belegfotos (Texterkennung auf dem eigenen Server), Buchungsmaske, Vorlagen, Kontenplan, Kontierung, Anlagen, Auswertungen, Umsatzsteuer als Vorbereitung, Abschluss mit Prüfliste; ohne Übermittlung an Behörden → [Modul](docs/module/finanzen.md)
 - **Projekte:** Aufgaben, Meilensteine, Auslastung, Budget, Zeiten, Abnahme im Portal → [Modul](docs/module/projekte.md)
 - **Sicherheit und Anmeldung:** Passkeys, Pflicht zum zweiten Faktor mit Übergangsfrist, erneute Bestätigung vor heiklen Aktionen, eigene Rollen, Sitzungen und Geräte, Firmenanmeldung (OpenID Connect), Anmeldedienst für die App, Funktionsschalter, Sicherheitsprotokoll → [Modul](docs/module/sicherheit.md)
 - **Werkstatt und Wartung:** Annahme, Diagnose, Voranschlag mit Entscheidung im Portal, Teile, Herstellervorgänge, Rückgabe, Wartungspläne nach Kalender oder Zählerstand; **Etiketten** mit QR- und Strichcode für Reparaturen, Geräte, Seriennummern und Artikel → [Modul](docs/module/werkstatt-und-wartung.md)
@@ -37,12 +37,12 @@ Stand: 25.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
 - **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
 
-## Testnachweis (25.12.2026, Entwicklungsumgebung)
+## Testnachweis (26.12.2026, Entwicklungsumgebung)
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 939 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle Abläufe bestanden, in Teilen gelaufen; vereinzelte Ausfälle in dichten Läufen (Anmeldebremse, Wartezeit) bei Wiederholung bestanden |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 953 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle Abläufe am 25.12. bestanden, in Teilen gelaufen; nach den Belegen am 26.12. erneut Finanzen, Buchhaltung, Dokumente und Schnellbuchen (32 von 32); vereinzelte Ausfälle in dichten Läufen (Anmeldebremse, Wartezeit) bei Wiederholung bestanden |
 | iOS-Oberfläche im Simulator | 19 von 19 Abläufen mit Liquid Glass bestanden am 26.12.2026 ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51861522296)); ein Ablauf erst in der Wiederholung, weil der Simulator zuvor kein Bildschirmfoto lieferte |
 | Belegformulare | 15 Beispiele aus 13 Belegarten mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
@@ -59,6 +59,7 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 
 - Import in DATEV und bei einer Bank; es besteht keine Verbindung zu DATEV, ELSTER oder einer Bank
 - echter Etikettendrucker, auch kein Brother P-touch; die Codes liest ein unabhängiges Programm, Etiketten bei 203 dpi und Bänder bei 180 dpi
+- Belege lesen mit echten Kassenbons und Handyfotos (getestet nur mit erzeugten Beispielen)
 - KI-Dienst und Webhooks gegen echte Gegenstellen (getestet nur gegen lokale Ersatzserver)
 - echtes Überwachungssystem am Meldungseingang
 - echtes Postfach (Microsoft 365, Google, Provider); getestet nur gegen lokale Testserver

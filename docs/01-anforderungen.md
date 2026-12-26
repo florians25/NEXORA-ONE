@@ -37,7 +37,7 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | N-01 | Finance | Steuerentscheidung, Rechnungen, Korrekturen (14) ✅; Bauleistungen nach § 13b und fachliche Freigabe offen | M | 4 | 🟡 |
 | N-02 | Finance | E-Rechnung senden und empfangen, offizielle Prüfung auch in der Docker-Installation (15) | M | 4 | ✅ |
 | N-03 | Finance | Offene Posten, Zahlungsabgleich, Mahnwesen, DATEV-Export (16) ✅; Import bei DATEV und Bank ungeprüft | M | 4 | 🟡 |
-| N-04 | Finance | Doppelte Buchführung, Kostenstellen, Controlling (16) ✅; Anlagen und USt-Vorbereitung ✅; Profitcenter, amtliche Voranmeldung und Bestandsbewertung offen | K | 5 | 🟡 |
+| N-04 | Finance | Doppelte Buchführung, Kostenstellen, Controlling (16) ✅; Anlagen und USt-Vorbereitung ✅; Belegfoto mit Texterkennung ✅; Profitcenter, amtliche Voranmeldung und Bestandsbewertung offen | K | 5 | 🟡 |
 | D-01 | Dokumente | Ablage, Fassungen, Aufbewahrung, Prüfexport, Datenschutz, Löschfrist für Mails (18) ✅; Umgang mit Personendaten im Änderungsprotokoll zu klären | M | 2/4 | 🟡 |
 | Q-01 | Betrieb | Installation und Updates mit einem Befehl, TLS, Backup, Restore (3, 20); zuletzt vor den ERP-Modulen geprüft, nie auf realem Server | M | 1 | 🟡 |
 | Q-02 | Betrieb | Alarmierung und Auslagerung der Sicherungen ✅ gegen lokale Ziele; Tracing, Lasttests offen (20) | S | 6 | 🟡 |

@@ -408,3 +408,15 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .accReport .accHeading { background: var(--sapList_HeaderBackground); }
 .accReport .sapMText { font-variant-numeric: tabular-nums; }
 .accReport .accIndent { padding-left: 1.5rem; }
+
+/* Beleg buchen: Bild neben der Maske, auf schmalen Schirmen darüber */
+.rcSplit { display: flex; gap: 1rem; padding: 1rem; box-sizing: border-box; align-items: flex-start; }
+.rcFile { flex: 0 1 26rem; min-width: 0; position: sticky; top: 1rem; }
+.rcFile .docPreview { height: 34rem; overflow: auto; border: 1px solid var(--sapGroup_ContentBorderColor); }
+.rcForm { flex: 1 1 0; min-width: 0; }
+@media (max-width: 64rem) {
+	.rcSplit { flex-direction: column; align-items: stretch; }
+	.rcFile { flex: none; position: static; }
+	.rcFile .docPreview { height: 16rem; min-height: 0; }
+	.rcFile .docPreview iframe { min-height: 0; }
+}

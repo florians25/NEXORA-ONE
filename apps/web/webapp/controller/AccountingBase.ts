@@ -2,7 +2,10 @@ import type { Button$PressEvent } from "sap/m/Button";
 import type { ComboBox$ChangeEvent } from "sap/m/ComboBox";
 import type Control from "sap/ui/core/Control";
 import { ensureConfirmed } from "nexora/ui/service/stepUp";
+import MessageBox from "sap/m/MessageBox";
 import { request } from "../service/Api";
+import { preview } from "../service/documents";
+import { contentUrl, R, uploadReceipts, type ReceiptFile } from "../service/receipts";
 import FinanceBase, { F, match, type List } from "./FinanceBase";
 import { openRecord, type Field, type Option, type Values } from "./RecordDialog";
 
@@ -47,7 +50,7 @@ export default abstract class AccountingBase extends FinanceBase {
 			const e = await request<Entry>("GET", `${L}/journal/${id}`), route = SOURCE[e.source];
 			const allowed = e.source === "supplier_invoice" ? this.may("purchase.read") : this.may("invoice.internal");
 			this.setJson("e", {
-				...e, linked: !!route && !!e.sourceId && allowed, sourceText: `${this.text(`acc.source.${e.source}`)}${e.sourceLabel ? ` ${e.sourceLabel}` : ""}`,
+				...e, canAttach: this.may("finance.write") && !e.reversedId && !e.reversesId, linked: !!route && !!e.sourceId && allowed, sourceText: `${this.text(`acc.source.${e.source}`)}${e.sourceLabel ? ` ${e.sourceLabel}` : ""}`,
 				reversalText: e.reversesNo ? this.text("acc.reverses", [String(e.reversesNo)]) : e.reversedNo ? this.text("acc.reversedBy", [String(e.reversedNo)]) : "",
 				lines: e.lines.map((l) => ({ ...l, assigned: [l.partner, l.costCenter, l.taxKey && this.text(`acc.tax.${l.taxKey}`)].filter(Boolean).join(" · ") }))
 			});
@@ -59,6 +62,16 @@ export default abstract class AccountingBase extends FinanceBase {
 	onEntryClosed() { /* Seiten mit Adresse je Buchung überschreiben das */ }
 	onEntrySource(event: { getSource(): Control }) { const e = this.entry(); this.onCloseDialog(event); this.router().navTo(SOURCE[e.source], { id: e.sourceId! }); }
 	onEntryReversal() { const e = this.entry(); void this.showEntry((e.reversesId ?? e.reversedId)!); }
+	onEntryReceipt(event: { getSource(): Control }) { const r = this.row<ReceiptFile>(event, "e"); preview(this, { title: `${r.number} · ${r.fileName}`, fileName: r.fileName, mimeType: r.mimeType }, contentUrl(r.id)); }
+	async onEntryAttach() {
+		const { id } = this.entry(), { stored, problems } = await uploadReceipts(this, { entryId: id });
+		if (problems.length) MessageBox.warning(problems.join("\n"));
+		if (stored) void this.showEntry(id);
+	}
+	async onEntryDetach(event: { getSource(): Control }) {
+		const r = this.row<ReceiptFile>(event, "e"), { id } = this.entry();
+		if (await this.confirm(this.text("rc.detachConfirm", [r.number]), this.text("rc.detach")) && await this.run(() => request("DELETE", `${R}/${r.id}/entries/${id}`, undefined, match(r)))) void this.showEntry(id);
+	}
 	onEntryAccount(event: { getSource(): Control }) { const { accountId } = this.row<EntryLine>(event, "e"), year = this.entry().postedOn.slice(0, 4), today = this.today(); this.onCloseDialog(event); this.router().navTo("finAccount", { id: accountId, "?query": { from: `${year}-01-01`, to: year === today.slice(0, 4) ? today : `${year}-12-31` } }); }
 	onEntryCopy(event: Button$PressEvent) { const { id } = this.entry(); this.onCloseDialog(event); this.router().navTo("finPosting", { "?query": { copy: id } }); }
 	onEntryReverse(event: Button$PressEvent) {

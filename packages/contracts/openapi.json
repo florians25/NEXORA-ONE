@@ -17531,7 +17531,7 @@
     },
     "/api/v1/finance/bank-transactions/{id}/book": {
       "post": {
-        "summary": "Umsatz ohne offenen Posten auf ein Konto buchen; Steuer wird aus dem Betrag gerechnet. Verlangt If-Match",
+        "summary": "Umsatz ohne offenen Posten auf ein Konto oder aufgeteilt auf mehrere buchen; Steuer wird aus dem Betrag gerechnet. Mit receiptId hängt der Beleg an der Buchung. Verlangt If-Match",
         "tags": [
           "finance"
         ],
@@ -17542,9 +17542,6 @@
               "schema": {
                 "type": "object",
                 "additionalProperties": false,
-                "required": [
-                  "accountId"
-                ],
                 "properties": {
                   "accountId": {
                     "type": "string",
@@ -17577,8 +17574,67 @@
                       "null"
                     ],
                     "format": "uuid"
+                  },
+                  "receiptId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "lines": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "accountId",
+                        "amount"
+                      ],
+                      "properties": {
+                        "accountId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "taxKey": {
+                          "type": "string",
+                          "enum": [
+                            "",
+                            "input_19",
+                            "input_7",
+                            "output_19",
+                            "output_7"
+                          ]
+                        },
+                        "costCenterId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                        }
+                      }
+                    }
                   }
-                }
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "accountId"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "lines"
+                    ]
+                  }
+                ]
               }
             }
           }
@@ -17848,6 +17904,389 @@
       },
       "delete": {
         "summary": "Buchungsregel löschen; Gebuchtes bleibt. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/receipts": {
+      "get": {
+        "summary": "Belege eines Zustands, neueste zuerst; offene mit Vorschlag und passenden Kontoumsätzen",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "booked",
+                "discarded"
+              ]
+            },
+            "in": "query",
+            "name": "state",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Beleg ablegen (application/octet-stream: PDF, JPEG, PNG, WebP); die Werte liest der Server danach selbst. Dieselbe Datei liegt nur einmal vor. Mit entryId hängt der Beleg gleich an der Buchung",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "entryId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/receipts/{id}": {
+      "get": {
+        "summary": "Beleg mit gelesenen Werten und Buchungen",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/receipts/{id}/content": {
+      "get": {
+        "summary": "Belegdatei; mit inline=true zur Anzeige im Browser",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "inline",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/receipts/{id}/book": {
+      "post": {
+        "summary": "Beleg buchen, auf ein oder mehrere Konten: gegen einen offenen Kontoumsatz oder ein Zahlungskonto wie Kasse. Beträge brutto. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "direction",
+                  "lines",
+                  "receiptDate"
+                ],
+                "properties": {
+                  "direction": {
+                    "type": "string",
+                    "enum": [
+                      "in",
+                      "out"
+                    ]
+                  },
+                  "lines": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "accountId",
+                        "amount"
+                      ],
+                      "properties": {
+                        "accountId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "taxKey": {
+                          "type": "string",
+                          "enum": [
+                            "",
+                            "input_19",
+                            "input_7",
+                            "output_19",
+                            "output_7"
+                          ]
+                        },
+                        "costCenterId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "uuid"
+                        },
+                        "amount": {
+                          "type": "string",
+                          "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                        }
+                      }
+                    }
+                  },
+                  "receiptDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "seller": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "document": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "text": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "postedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "paidId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "bankTransactionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/receipts/{id}/attach": {
+      "post": {
+        "summary": "Beleg an eine vorhandene Buchung hängen. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "entryId"
+                ],
+                "properties": {
+                  "entryId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/receipts/{id}/entries/{entryId}": {
+      "delete": {
+        "summary": "Falsch angehängten Beleg lösen; aus dem Beleg entstandene Buchungen behalten ihn. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "entryId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/receipts/{id}/discard": {
+      "post": {
+        "summary": "Beleg mit Begründung verwerfen; die Datei bleibt in der Ablage. Verlangt If-Match",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/receipts/{id}/restore": {
+      "post": {
+        "summary": "Verworfenen Beleg wieder öffnen. Verlangt If-Match",
         "tags": [
           "finance"
         ],
@@ -38682,7 +39121,8 @@
                 "einvoice_inbound",
                 "supplier_invoice_file",
                 "bank_statement",
-                "payment_run"
+                "payment_run",
+                "receipt"
               ]
             },
             "in": "query",
@@ -38909,7 +39349,8 @@
                 "einvoice_inbound",
                 "supplier_invoice_file",
                 "bank_statement",
-                "payment_run"
+                "payment_run",
+                "receipt"
               ]
             },
             "in": "path",
@@ -39336,7 +39777,8 @@
                 "einvoice_inbound",
                 "supplier_invoice_file",
                 "bank_statement",
-                "payment_run"
+                "payment_run",
+                "receipt"
               ]
             },
             "in": "path",

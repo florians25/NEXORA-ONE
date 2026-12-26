@@ -185,7 +185,8 @@ export function accountingRoutes(app: FastifyInstance, { db }: { db: Database })
     if (!e) throw new AppError(404, "NOT_FOUND");
     const lines = (await c.query(`SELECT l.position, l.account_id AS "accountId", a.number AS account, a.name AS "accountName", a.role, l.partner_id AS "partnerId", b.name AS partner, l.cost_center_id AS "costCenterId", k.code AS "costCenter", l.tax_key AS "taxKey", l.debit::text, l.credit::text
       FROM journal_line l JOIN ledger_account a ON a.id = l.account_id LEFT JOIN business_partner b ON b.id = l.partner_id LEFT JOIN cost_center k ON k.id = l.cost_center_id WHERE l.entry_id = $1 ORDER BY l.position`, [e.id])).rows;
-    return { ...e, lines, total: add("0", ...lines.map((l) => l.debit as string)), reversible: e.source === "manual" && !e.reversedId };
+    const receipts = (await c.query(`SELECT r.id, r.version, r.number, r.file_name AS "fileName", r.mime_type AS "mimeType", r.scan_status AS "scanStatus", x.kind FROM receipt_entry x JOIN receipt r ON r.id = x.receipt_id WHERE x.entry_id = $1 ORDER BY x.created_at, r.number`, [e.id])).rows;
+    return { ...e, lines, receipts, total: add("0", ...lines.map((l) => l.debit as string)), reversible: e.source === "manual" && !e.reversedId };
   }));
 
   app.get("/api/v1/finance/ledger/choices", { config: read, schema: { tags, summary: "Auswahl für Buchungsmasken: aktive Konten, Kostenstellen, Steuerschlüssel" } }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => ({

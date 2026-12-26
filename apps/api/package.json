@@ -21,6 +21,7 @@
     "@fastify/swagger": "9.10.0",
     "@nexora/domain": "0.1.0",
     "@simplewebauthn/server": "14.2.1",
+    "@tesseract.js-data/deu": "1.0.0",
     "dejavu-fonts-ttf": "2.37.3",
     "fastify": "5.12.10",
     "fastify-plugin": "6.0.1",
@@ -32,6 +33,7 @@
     "pg": "8.23.1",
     "postal-mime": "4.3.0",
     "qrcode": "1.5.4",
+    "tesseract.js": "7.0.0",
     "unpdf": "3.1.0"
   }
 }

@@ -1,4 +1,4 @@
-import { isIban, mentionsItem, namesDocument, normalizeIban, pickRule, suggestMatches, sureMatch, TAX_KEYS, type BankEntry, type BookingRule, type Issue, type OpenItemInfo } from "@nexora/domain";
+import { add, compare, isIban, mentionsItem, namesDocument, normalizeIban, pickRule, receiptFits, suggestMatches, sureMatch, TAX_KEYS, type BankEntry, type BookingRule, type Issue, type OpenItemInfo } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
@@ -7,12 +7,15 @@ import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, exactNumber, oneOf, string, today } from "./base.ts";
 import { ledgerStart, manualLines, openDay, post, reverseEntry } from "./ledger.ts";
 import { assignTransaction, lockTransaction, openItems, type BankRow } from "./payments.ts";
+import { linkReceipt, openReceipts } from "./receipts.ts";
 
 // Schnellbuchen: Kontoumsätze per Klick, nach Regeln oder ohne Zutun buchen. Selbsttätig nur, was nach Belegnummer und Betrag oder nach einer dafür freigegebenen Regel eindeutig ist.
 
 interface Rule extends BookingRule { version: number; name: string; text: string; active: boolean }
 interface Target { accountId: string; taxKey?: string; costCenterId?: string | null; text?: string }
 interface RuleInput extends Target { name: string; direction: "in" | "out"; counterparty?: string; purpose?: string; iban?: string; amountMin?: string | null; amountMax?: string | null; auto?: boolean; active?: boolean }
+/** Ein Teil des Umsatzes; Beträge brutto und positiv */
+export interface Split { accountId: string; taxKey?: string; costCenterId?: string | null; amount: string }
 type Item = OpenItemInfo & { partnerId: string };
 type Proposal = { kind: "item"; sure: boolean; itemId: string; number: string; partnerName: string; amount: string; discount: string; reasons: string[] } | ({ kind: "rule"; sure: boolean; ruleId: string; ruleName: string } & Target) | ({ kind: "history"; sure: false } & Target);
 
@@ -22,12 +25,15 @@ const RULE = `SELECT r.id, r.version, r.name, r.direction, r.counterparty, r.pur
 const TRANSACTION = `SELECT t.id, t.version, t.bank_account_id AS "bankAccountId", a.name AS "bankAccount", t.booked_on::text AS "bookedOn", t.value_on::text AS "valueOn", t.amount, t.counterparty, t.iban, t.purpose, t.end_to_end_id AS "endToEndId", t.bank_reference AS "bankReference", t.status, t.status_note = 'SIMILAR' AS similar
   FROM bank_transaction t JOIN bank_account a ON a.id = t.bank_account_id`;
 
+/** Aufgeteilte Buchungen taugen nicht als Vorlage für ein einzelnes Konto. Steuer und Bank tragen eine Rolle, freie Konten nicht. */
+export const UNSPLIT = "(SELECT count(*) FROM journal_line s JOIN ledger_account f ON f.id = s.account_id WHERE s.entry_id = e.id AND f.role IN ('', 'purchase')) <= 1";
+
 /** Wie Umsätze derselben Gegenseite zuletzt gebucht wurden */
 async function lastBookings(c: Client): Promise<Map<string, Target>> {
   const rows = (await c.query(
     `SELECT t.iban, lower(t.counterparty) AS name, t.amount < 0 AS out, l.account_id AS "accountId", l.tax_key AS "taxKey", l.cost_center_id AS "costCenterId"
      FROM bank_transaction t JOIN journal_entry e ON e.source_type = 'bank' AND e.source_id = t.id JOIN journal_line l ON l.entry_id = e.id AND l.position = 1 JOIN ledger_account a ON a.id = l.account_id AND a.active
-     WHERE t.status = 'assigned' AND NOT EXISTS (SELECT 1 FROM journal_entry r WHERE r.reverses_id = e.id) ORDER BY e.entry_no DESC LIMIT 2000`)).rows as (Target & { iban: string; name: string; out: boolean })[];
+     WHERE t.status = 'assigned' AND ${UNSPLIT} AND NOT EXISTS (SELECT 1 FROM journal_entry r WHERE r.reverses_id = e.id) ORDER BY e.entry_no DESC LIMIT 2000`)).rows as (Target & { iban: string; name: string; out: boolean })[];
   const known = new Map<string, Target>();
   for (const { iban, name, out, ...target } of rows) for (const key of [iban, name]) if (key && !known.has(`${out}${key}`)) known.set(`${out}${key}`, target);
   return known;
@@ -55,20 +61,23 @@ async function context(c: Client): Promise<Context> {
   };
 }
 
-/** Bucht den Umsatz ohne offenen Posten: ein Konto gegen Bank, Steuer aus dem Bruttobetrag. */
-async function bookTransaction(c: Client, p: Principal, t: BankRow, b: Target, by: { ruleId?: string | null; auto?: boolean } = {}): Promise<string> {
+/** Bucht den Umsatz ohne offenen Posten: ein oder mehrere Konten gegen Bank, Steuer aus dem Bruttobetrag. */
+export async function bookTransaction(c: Client, p: Principal, t: BankRow, b: { text?: string; document?: string; documentDate?: string | null; lines: Split[] }, by: { ruleId?: string | null; auto?: boolean } = {}): Promise<string> {
   const day = await openDay(c, t.value_day > today() ? t.booked : t.value_day), text = (b.text?.trim() || [t.counterparty, t.purpose].filter(Boolean).join(": ") || "Kontoumsatz").slice(0, 200);
   const bank = (await c.query("SELECT id FROM ledger_account WHERE role = 'bank'")).rows[0]?.id as string | undefined;
   if (!bank) throw new AppError(409, "LEDGER_OFF");
-  const out = t.amount.startsWith("-"), value = t.amount.replace("-", ""), side = (own: boolean) => (own === out ? { debit: value, credit: "0.00" } : { debit: "0.00", credit: value });
-  const lines = await manualLines(c, { postedOn: day, text, lines: [{ accountId: b.accountId, taxKey: b.taxKey ?? "", costCenterId: b.costCenterId ?? null, ...side(true) }, { accountId: bank, ...side(false) }] }).catch(own);
+  const out = t.amount.startsWith("-"), value = t.amount.replace("-", ""), side = (own: boolean, v: string) => (own === out ? { debit: v, credit: "0.00" } : { debit: "0.00", credit: v });
+  if (compare(add(...b.lines.map((l) => l.amount)), value) !== 0) throw validationError([{ field: "lines", code: "SPLIT_TOTAL" }]);
+  const lines = await manualLines(c, { postedOn: day, text, lines: [...splitLines(b.lines, (v) => side(true, v)), { accountId: bank, ...side(false, value) }] });
   // Nach einem Storno darf derselbe Umsatz erneut gebucht werden
   const before = (await c.query("SELECT count(*)::int AS n FROM journal_entry WHERE source_type = 'bank' AND source_id = $1", [t.id])).rows[0].n as number;
-  const id = await post(c, p, { day, documentDate: t.booked, source: "bank", sourceId: t.id, sourceKey: before ? String(before) : "", document: t.bank_reference.slice(0, 100), text, lines });
+  const id = await post(c, p, { day, documentDate: b.documentDate ?? t.booked, source: "bank", sourceId: t.id, sourceKey: before ? String(before) : "", document: b.document?.trim() || t.bank_reference.slice(0, 100), text, lines });
   if (!id) throw new AppError(409, "LEDGER_OFF");
   await c.query("UPDATE bank_transaction SET status = 'assigned', status_note = '', booked_auto = $2, booking_rule_id = $3 WHERE id = $1", [t.id, by.auto ?? false, by.ruleId ?? null]);
   return id;
 }
+export const splitLines = (lines: Split[], side: (amount: string) => { debit: string; credit: string }) => lines.map((l) => ({ accountId: l.accountId, taxKey: l.taxKey ?? "", costCenterId: l.costCenterId ?? null, ...side(l.amount) }));
+const whole = (t: BankRow, b: Target) => ({ text: b.text, lines: [{ accountId: b.accountId, taxKey: b.taxKey, costCenterId: b.costCenterId, amount: t.amount.replace("-", "") }] });
 /** Die Maske kennt keine Zeilen: Meldungen auf die eigenen Felder legen */
 const own = (e: unknown): never => {
   if (e instanceof AppError && e.code === "VALIDATION") throw validationError(e.issues.map((i) => ({ ...i, field: i.field.replace(/^lines\/\d+\//, "") })));
@@ -90,7 +99,7 @@ export async function bookSure(c: Client, p: Principal, only?: string[]) {
         x.items = x.items.filter((i) => i.id !== s.itemId);
         x.settled.push(s.number);
         result.assigned++;
-      } else if (s.kind === "rule") { await bookTransaction(c, p, t, s, { ruleId: s.ruleId, auto: true }); result.booked++; }
+      } else if (s.kind === "rule") { await bookTransaction(c, p, t, whole(t, s), { ruleId: s.ruleId, auto: true }).catch(own); result.booked++; }
       await c.query("RELEASE SAVEPOINT quick_booking");
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
@@ -100,6 +109,8 @@ export async function bookSure(c: Client, p: Principal, only?: string[]) {
   }
   return result;
 }
+const positive = { type: "string", pattern: "^\\d{1,10}(\\.\\d{1,2})?$" } as const;
+export const splitSchema = { type: "array", minItems: 1, maxItems: 20, items: { type: "object", additionalProperties: false, required: ["accountId", "amount"], properties: { accountId: uuid, taxKey: oneOf(["", ...TAX_KEYS]), costCenterId: { ...uuid, type: ["string", "null"] }, amount: positive } } };
 export const autoBooking = async (c: Client): Promise<boolean> => (await c.query("SELECT auto_booking FROM finance_settings")).rows[0]?.auto_booking ?? false;
 
 export function quickBookingRoutes(app: FastifyInstance, { db }: { db: Database }) {
@@ -108,7 +119,7 @@ export function quickBookingRoutes(app: FastifyInstance, { db }: { db: Database 
   const target = { accountId: uuid, taxKey: oneOf(["", ...TAX_KEYS]), costCenterId: nullable(uuid), text: string(200) };
 
   app.get(Q, { config: read, schema: { tags, summary: "Offene Kontoumsätze mit Buchungsvorschlag und zuletzt gebuchte" } }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
-    const x = await context(c), s = (await c.query("SELECT version, auto_booking FROM finance_settings")).rows[0];
+    const x = await context(c), s = (await c.query("SELECT version, auto_booking FROM finance_settings")).rows[0], receipts = await openReceipts(c);
     const open = (await c.query(`${TRANSACTION} WHERE t.status = 'open' ORDER BY t.booked_on DESC, t.created_at DESC, t.id LIMIT 300`)).rows as (BankEntry & { similar: boolean })[];
     const recent = (await c.query(
       `SELECT t.id, t.version, t.booked_on::text AS "bookedOn", t.amount, t.counterparty, t.purpose, t.booked_auto AS auto, r.name AS "ruleName", e.id AS "entryId", e.entry_no AS "entryNo", l.account, l.name AS "accountName",
@@ -117,7 +128,11 @@ export function quickBookingRoutes(app: FastifyInstance, { db }: { db: Database 
        LEFT JOIN journal_entry e ON e.source_type = 'bank' AND e.source_id = t.id AND NOT EXISTS (SELECT 1 FROM journal_entry z WHERE z.reverses_id = e.id)
        LEFT JOIN LATERAL (SELECT a.number AS account, a.name FROM journal_line j JOIN ledger_account a ON a.id = j.account_id WHERE j.entry_id = e.id AND j.position = 1) l ON true
        WHERE t.status = 'assigned' ORDER BY t.updated_at DESC, t.id LIMIT 100`)).rows;
-    return { version: s.version, active: x.active, auto: s.auto_booking, value: open.map((t) => ({ ...t, proposal: propose({ ...t, currency: "EUR" }, x) })), recent };
+    return { version: s.version, active: x.active, auto: s.auto_booking, recent, value: open.map((t) => {
+      // Nur ein einziger passender Beleg ist ein brauchbarer Vorschlag
+      const fits = receipts.filter((r) => receiptFits(r, t as BankEntry & { bookedOn: string }));
+      return { ...t, proposal: propose({ ...t, currency: "EUR" }, x), receipt: fits.length === 1 ? { id: fits[0]!.id, number: fits[0]!.number, seller: fits[0]!.seller } : null };
+    }) };
   }));
   app.patch(Q, { config: write, schema: { tags, summary: "Eindeutige Umsätze gleich nach dem Einlesen buchen, ein oder aus; verlangt If-Match", body: { type: "object", additionalProperties: false, required: ["auto"], properties: { auto: { type: "boolean" } } } } }, async (req, reply) => {
     await db.asPrincipal(requirePrincipal(req), async (c) => {
@@ -128,9 +143,14 @@ export function quickBookingRoutes(app: FastifyInstance, { db }: { db: Database 
   });
   app.post(`${Q}/run`, { config: write, schema: { tags, summary: "Alle eindeutigen Umsätze jetzt buchen; der Rest bleibt offen" } }, async (req) => { const p = requirePrincipal(req); return db.asPrincipal(p, (c) => bookSure(c, p)); });
 
-  app.post("/api/v1/finance/bank-transactions/:id/book", { config: write, schema: { tags, summary: "Umsatz ohne offenen Posten auf ein Konto buchen; Steuer wird aus dem Betrag gerechnet. Verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["accountId"], properties: { ...target, ruleId: nullable(uuid) } } } }, async (req, reply) => {
-    const p = requirePrincipal(req), b = req.body as Target & { ruleId?: string | null };
-    return reply.code(201).send({ id: await db.asPrincipal(p, async (c) => bookTransaction(c, p, await lockTransaction(c, idOf(req), req.headers["if-match"]), b, { ruleId: b.ruleId ?? null })) });
+  app.post("/api/v1/finance/bank-transactions/:id/book", { config: write, schema: { tags, summary: "Umsatz ohne offenen Posten auf ein Konto oder aufgeteilt auf mehrere buchen; Steuer wird aus dem Betrag gerechnet. Mit receiptId hängt der Beleg an der Buchung. Verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, properties: { ...target, ruleId: nullable(uuid), receiptId: nullable(uuid), lines: splitSchema }, oneOf: [{ required: ["accountId"] }, { required: ["lines"] }] } } }, async (req, reply) => {
+    const p = requirePrincipal(req), b = req.body as Target & { ruleId?: string | null; receiptId?: string | null; lines?: Split[] };
+    return reply.code(201).send({ id: await db.asPrincipal(p, async (c) => {
+      const t = await lockTransaction(c, idOf(req), req.headers["if-match"]);
+      const id = b.lines ? await bookTransaction(c, p, t, { text: b.text, lines: b.lines }) : await bookTransaction(c, p, t, whole(t, b), { ruleId: b.ruleId ?? null }).catch(own);
+      if (b.receiptId) await linkReceipt(c, p, b.receiptId, id, "booked");
+      return id;
+    }) });
   });
   app.post("/api/v1/finance/bank-transactions/:id/unbook", { config: write, schema: { tags, summary: "Buchung eines Umsatzes stornieren und ihn wieder öffnen; Zahlungen zu Belegen löst die Zahlungsliste. Verlangt If-Match", params: idParams } }, async (req, reply) => {
     const p = requirePrincipal(req);

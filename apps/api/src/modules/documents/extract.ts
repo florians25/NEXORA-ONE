@@ -1,10 +1,12 @@
 import { Worker } from "node:worker_threads";
 import type { Extracted } from "./extract-worker.ts";
 
+export type ExtractedText = Extracted;
+
 const TIME_LIMIT = 20_000, MAX_INPUT = 30 * 1024 * 1024;
 const FAILED: Extracted = { state: "failed", text: "", truncated: false };
 
-/** Dateitypen, aus denen sich Text lesen lässt. Bilder und Scans bräuchten Texterkennung (OCR); die ist nicht enthalten. */
+/** Dateitypen, aus denen sich Text lesen lässt. Bilder und Scans brauchen Texterkennung; die gibt es nur für den Belegeingang (ocr.ts). */
 export const readable = (mime: string) => /^(application\/(pdf|xml|json)|text\/.+)$/.test(mime) || mime.includes("wordprocessingml");
 
 /**

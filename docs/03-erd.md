@@ -172,7 +172,7 @@ erDiagram
 - Einstellungen: `finance_settings`, `tax_period`, `finance_release`, `bank_account`, `base_rate`, `dunning_level`, `partner_finance`, `partner_bank_account`, `sepa_mandate`
 - Rechnung und E-Rechnung: `invoice`, `invoice_item`, `invoice_tax`, `invoice_deduction`, `invoice_seal`, `finance_file`, `einvoice_inbound`, `einvoice_check`, `mail_file`
 - Zahlung und Mahnung: `open_item`, `bank_statement`, `bank_transaction`, `payment`, `payment_allocation`, `payment_run`, `payment_run_item`, `dunning_run`, `dunning_notice`, `dunning_notice_item`
-- Buchführung: `ledger_account`, `posting_period`, `journal_entry`, `journal_line`
+- Buchführung: `ledger_account`, `posting_period`, `journal_entry`, `journal_line`, `receipt`, `receipt_entry`
 
 ## Werkstatt und Wartung (0017)
 

@@ -81,7 +81,7 @@ export async function verifyIntegrity(job: Job, { db, stores }: JobContext) {
         else if ((blob ? hash(blob) : await hashStream(await openStored(stores, f))) !== f.sha256) report("file", f.label, "FILE_CHANGED");
       } catch (e) {
         // Inzwischen ordentlich gelöscht oder tatsächlich weg
-        const still = f.blob ? true : (await db.asPrincipal(system, (c) => c.query("SELECT 1 FROM doc_version WHERE id = $1 UNION ALL SELECT 1 FROM attachment WHERE id = $1 AND deleted_at IS NULL UNION ALL SELECT 1 FROM supplier_invoice_file WHERE id = $1", [f.file_id]))).rowCount;
+        const still = f.blob ? true : (await db.asPrincipal(system, (c) => c.query("SELECT 1 FROM doc_version WHERE id = $1 UNION ALL SELECT 1 FROM attachment WHERE id = $1 AND deleted_at IS NULL UNION ALL SELECT 1 FROM supplier_invoice_file WHERE id = $1 UNION ALL SELECT 1 FROM receipt WHERE id = $1", [f.file_id]))).rowCount;
         if (still) report("file", f.label, e instanceof AppError || (e as { code?: string }).code === "ENOENT" ? "FILE_MISSING" : "FILE_UNREADABLE");
       }
     }

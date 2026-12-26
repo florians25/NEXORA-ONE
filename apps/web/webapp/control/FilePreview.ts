@@ -14,7 +14,10 @@ export default class FilePreview extends Control {
 		apiVersion: 2,
 		render(rm: RenderManager, preview: FilePreview) {
 			const get = (name: string) => preview.getProperty(name) as string, src = get("src");
-			rm.openStart("div", preview).class("docPreview").openEnd();
+			rm.openStart("div", preview).class("docPreview");
+			// Große Bilder scrollen im Rahmen, auch mit der Tastatur
+			if (get("mimeType").startsWith("image/")) rm.attr("tabindex", "0").attr("role", "group").attr("aria-label", get("label"));
+			rm.openEnd();
 			// Nur Pfade der eigenen Schnittstelle
 			if (src.startsWith("/api/v1/")) {
 				if (get("mimeType").startsWith("image/")) rm.voidStart("img").attr("src", src).attr("alt", get("label")).voidEnd();

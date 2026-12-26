@@ -10,7 +10,8 @@ Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Echte Rechnungen blei
 - **Offene Posten und Zahlungen**: Teilzahlung, Skonto, Ausbuchung, Guthaben, Verrechnung, Rücklastschrift, Einlesen von CAMT.053 und CSV mit Vorschlägen, SEPA-Dateien pain.001 und pain.008.
 - **Mahnwesen**: Vorschlagslauf, Mahnsperre, Verzugszinsen, Schreiben als PDF, Versand über das Kommunikationsmodul.
 - **Buchführung**, wahlweise: SKR03 oder SKR04, Journal, Summen- und Saldenliste, Buchungsstapel im EXTF-Format, Prüfexport.
-- **Schnellbuchen**: Kontoumsätze mit Vorschlag und einem Klick buchen, Buchungsregeln, eindeutige Fälle auf Wunsch ohne Zutun, einfache Maske für Barbelege und privat Bezahltes, Rücknahme per Storno.
+- **Schnellbuchen**: Kontoumsätze mit Vorschlag und einem Klick buchen, Buchungsregeln, eindeutige Fälle auf Wunsch ohne Zutun, einfache Maske für Barbelege und privat Bezahltes, Rücknahme per Storno, Umsatz auf mehrere Konten aufteilen.
+- **Belege** (Schnellbuchen): Foto oder PDF ablegen, Betrag, Datum, Aussteller, Nummer und Steuersätze vorlesen lassen, neben dem Bild prüfen und buchen – gegen Kontoumsatz, Kasse oder Privatkonto. Oder an eine vorhandene Buchung hängen, verwerfen, über den Volltext wiederfinden.
 - **Buchungsmaske** mit beliebig vielen Zeilen, Steuerschlüssel, Vorschau, Kostenstelle und Partner; Buchung ansehen, übernehmen, stornieren. **Vorlagen**, auch wiederkehrend; gebucht wird ein fälliger Termin auf Knopfdruck.
 - **Kontenplan** mit eigenen Konten, Auswertungszeile und Kontoblatt; **Kontierung** von Eingangsrechnungen je Position mit Vorgaben je Warengruppe und Lieferant.
 - **Anlagen**: Bestand, lineare Abschreibung oder Sofortabschreibung, Abschreibungsplan, Lauf mit Rücknahme, Abgang.
@@ -32,6 +33,7 @@ Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Echte Rechnungen blei
 | Buchführung | `ledger_account`, `posting_period`, `journal_entry`, `journal_line`, `supplier_invoice_account`, `posting_template`, `posting_template_line`, `vat_return` |
 | Anlagen | `fixed_asset`, `depreciation_run`, `depreciation_item` |
 | Schnellbuchen | `booking_rule`, dazu `bank_transaction.booked_auto`, `booking_rule_id` und `finance_settings.auto_booking` |
+| Belege | `receipt`, `receipt_entry` (Beleg zu Buchung) |
 
 Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschlüssel und Audit-Trigger. Festgeschriebene Rechnungen, Siegel, Zahlungen, Zuordnungen und Buchungen schützt die Datenbank vor Änderung und Löschung.
 
@@ -98,6 +100,9 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - **Vorschläge** beim Zahlungsabgleich bucht ein Mensch, außer in eindeutigen Fällen: Belegnummer oder Ende-zu-Ende-Kennung **und** Betrag treffen genau einen offenen Posten, oder eine dafür freigegebene Regel passt. Das läuft auf Knopfdruck oder, wenn eingeschaltet, nach dem Einlesen; ab Werk ist es aus.
 - **Nie selbsttätig** gebucht werden mögliche Doppel, Vorschläge „wie zuletzt“, widersprüchliche Regeln und Umsätze, die einen offenen oder erledigten Beleg nennen, ohne genau zu passen. Sonst landete eine Doppelzahlung als Ertrag im Journal.
 - **Barbelege** stehen gegen Kasse oder Privatkonto; Kontoumsätze kommen allein aus dem Auszug.
+- **Belege lesen** geschieht auf dem eigenen Server mit Tesseract und mitgelieferten deutschen Sprachdaten; kein Bild verlässt das Haus. PDF mit Text werden direkt gelesen, gescannte über die Bilder der ersten zwei Seiten. Eine Datei zugleich, höchstens 60 Sekunden und 50 Megapixel.
+- **Gelesenes ist nur Vorschlag.** Gebucht wird, was ein Mensch bestätigt; auch das selbsttätige Buchen fügt nie einen Beleg an. Was nicht sicher erkannt ist, bleibt leer.
+- **Die Belegdatei** ist unveränderlich und liegt je Prüfsumme einmal vor. Eine aus dem Beleg entstandene Buchung behält ihn auch nach dem Storno; der Beleg wird dann wieder frei. Nur nachträglich Angehängtes lässt sich lösen. Gleicher Aussteller, Tag und Betrag löst einen Hinweis aus.
 - **Anlagen**: Abschreibung monatsgenau ab dem Monat der Inbetriebnahme; der Abgangsmonat zählt voll (eigene Festlegung). Keine degressive Abschreibung.
 - **Umsatzsteuer**: Summen der Steuerkonten ohne amtliche Kennzahlen und ohne Übermittlung.
 - **SEPA-Dateien** werden nicht übertragen. Der Posten bleibt offen, bis der Kontoumsatz zugeordnet ist.
@@ -113,6 +118,8 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - UBL-Rechnungen werden beim Empfang gelesen, aber nicht mit KoSIT geprüft.
 - Amtliche Voranmeldung samt Übermittlung, Jahresabschluss, EÜR, OSS-Verfahren, Fremdwährungen, Zahlungsdienstleister.
 - Vorsteuer nur mit 19 % und 7 %, kein § 13b auf der Eingangsseite; Eingangsrechnungen landen ohne Kontierung auf einem Sammelkonto.
-- Schnellbuchen teilt einen Umsatz nicht auf mehrere Konten auf; dafür die Buchungsmaske nutzen. Belegfotos lassen sich dort nicht anhängen.
+- Belege lesen ist mit erzeugten Beispielen geprüft, nicht mit echten Kassenbons und Handyfotos; zerknittertes, blasses oder dunkles Papier wird schlechter gelesen. Kein Zuschneiden oder Entzerren, HEIC nur nach Umwandlung durch das iPhone selbst.
+- Ob ein Foto das Papieroriginal ersetzt, regelt die Verfahrensdokumentation; die Software trifft dazu keine Aussage.
+- Belege in der iPhone-App erfassen.
 - Kontonummern sind ungeprüfte Vorschläge.
 - Teilmengen einer Vorratszeile.

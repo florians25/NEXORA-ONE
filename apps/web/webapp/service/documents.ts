@@ -22,7 +22,7 @@ export interface DocumentPage { count: number; skip: number; value: FileRow[] }
 /** Seite zum Vorgang einer Datei; `#` steht für die Kennung. Ohne Kennung führt der Weg zur Liste. */
 const ROUTES: Record<string, string> = {
 	asset: "assets/#", contract: "contracts/#", project: "projects/#", repair: "workshop/repairs/#", service_order: "orders/#", ticket: "tickets/#", invoice: "finance/invoices/#", delivery: "stock/deliveries/#", purchase_order: "purchase/orders/#", supplier_invoice: "purchase/invoices/#",
-	quote: "quotes/#", order: "sales-orders/#", einvoice_inbound: "finance/e-invoices?id=#", dunning: "finance/dunning", bank_statement: "finance/bank", payment_run: "finance/payment-runs"
+	quote: "quotes/#", order: "sales-orders/#", einvoice_inbound: "finance/e-invoices?id=#", dunning: "finance/dunning", bank_statement: "finance/bank", payment_run: "finance/payment-runs", receipt: "finance/quick?tab=receipts&id=#"
 };
 export function openObject(type: string | null, id: string | null) { if (type && id && ROUTES[type]) HashChanger.getInstance().setHash(ROUTES[type].replace("#", id)); }
 export const fileUrl = (f: Pick<FileRow, "source" | "fileId">) => `${D}/files/${f.source}/${f.fileId}/content`;

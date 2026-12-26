@@ -5,13 +5,14 @@ import type { SegmentedButton$SelectionChangeEvent } from "sap/m/SegmentedButton
 import type { Switch$ChangeEvent } from "sap/m/Switch";
 import type Control from "sap/ui/core/Control";
 import { ApiError, request } from "../service/Api";
-import AccountingBase, { L, type Account, type Choices } from "./AccountingBase";
+import { L, type Account } from "./AccountingBase";
 import { decimal, F, input, match, negate, total, type List, type Versioned } from "./FinanceBase";
+import QuickReceipts from "./QuickReceipts";
 import type { Field, Values } from "./RecordDialog";
 
-const Q = `${F}/quick-booking`, TABS = ["bank", "entry", "rules", "recent"];
+const Q = `${F}/quick-booking`, TABS = ["bank", "receipts", "entry", "rules", "recent"];
 interface Proposal { kind: "item" | "rule" | "history"; sure: boolean; itemId?: string; number?: string; partnerName?: string; amount?: string; discount?: string; ruleId?: string; ruleName?: string; accountId?: string; taxKey?: string; costCenterId?: string | null; text?: string }
-interface Transaction extends Versioned { amount: string; counterparty: string; purpose: string; iban: string; similar: boolean; proposal: Proposal | null }
+interface Transaction extends Versioned { amount: string; counterparty: string; purpose: string; iban: string; similar: boolean; proposal: Proposal | null; receipt: { id: string; number: string; seller: string } | null }
 interface Row extends Transaction { item: boolean; accountId: string; taxKey: string; hint: string; state: string; error: string }
 interface Rule extends Versioned { name: string; direction: string; counterparty: string; purpose: string; iban: string; amountMin: string | null; amountMax: string | null; accountId: string; account: string; accountName: string; taxKey: string; costCenterId: string | null; costCenter: string | null; text: string; auto: boolean; active: boolean }
 interface Recent extends Versioned { purpose: string; entryId: string | null; documents: string | null }
@@ -25,12 +26,13 @@ const taxOf = (gross: string, key: string) => { const r = RATE[key], cents = Big
  * Schnellbuchen: Kontoumsätze mit Vorschlag, einfache Einnahme/Ausgabe, Buchungsregeln
  * @namespace nexora.web.controller
  */
-export default class FinQuick extends AccountingBase {
-	private loaded: Choices;
+export default class FinQuick extends QuickReceipts {
 
 	onInit() {
 		this.setJson("d", { tab: "bank", loading: true, value: [], recent: [], rules: [], sure: 0, entry: {}, posted: [] }).setSizeLimit(2000);
-		this.onRoute("finQuick", (_a, q) => { this.json("d").setProperty("/tab", TABS.includes(q.tab) ? q.tab : "bank"); void this.load(true); });
+		this.initReceipts();
+		this.onRoute("finQuick", (_a, q) => { this.json("d").setProperty("/tab", TABS.includes(q.tab) ? q.tab : "bank"); void this.load(true).then(() => { if (q.tab === "receipts" && q.id) void this.openReceipt(q.id); }); });
+		this.router().attachRouteMatched((e) => { if (e.getParameter("name") !== "finQuick") this.stopReceipts(); });
 	}
 	private page() { return this.json("d"); }
 	onTab() { const tab = this.page().getProperty("/tab") as string; this.router().navTo("finQuick", tab === "bank" ? {} : { "?query": { tab } }, true); }
@@ -51,6 +53,7 @@ export default class FinQuick extends AccountingBase {
 			});
 			if (fresh) { this.patch(this.page(), { posted: [] }); this.clearEntry(); }
 		});
+		await this.loadReceipts(this.page().getProperty("/tab") !== "receipts");
 		this.page().setProperty("/loading", false);
 	}
 	private toRow(t: Transaction): Row {
@@ -65,7 +68,6 @@ export default class FinQuick extends AccountingBase {
 
 	// ── Kontoumsätze ──
 	private at(event: { getSource(): Control }) { const c = event.getSource().getBindingContext("d")!; return { path: c.getPath(), row: c.getObject() as Row }; }
-	private taxFor(id: string) { const key = this.loaded.accounts.find((a) => a.id === id)?.taxKey ?? ""; return this.loaded.taxKeys.includes(key) ? key : ""; }
 	onAccount(event: ComboBox$ChangeEvent) {
 		const box = event.getSource(), { path } = this.at(event);
 		this.page().setProperty(`${path}/error`, box.getValue() && !box.getSelectedKey() ? this.text("acc.accountUnknown") : "");
@@ -73,13 +75,15 @@ export default class FinQuick extends AccountingBase {
 	}
 	/** Beleg passt nicht: Zeile auf freie Kontenwahl umstellen */
 	onOther(event: { getSource(): Control }) { const { path } = this.at(event); this.page().setProperty(`${path}/item`, false); this.page().setProperty(`${path}/hint`, ""); }
+	onNoReceipt(event: { getSource(): Control }) { this.page().setProperty(`${this.at(event).path}/receipt`, null); }
+	onSplit(event: { getSource(): Control }) { void this.splitTransaction(this.at(event).row); }
 	async onBook(event: { getSource(): Control }) {
 		const { path, row } = this.at(event), p = row.proposal;
 		if (!row.item && !row.accountId) { this.page().setProperty(`${path}/error`, this.text("qb.chooseCategory")); return; }
 		const taken = p?.accountId === row.accountId && p?.taxKey === row.taxKey;
 		const saved = this.run(() => (row.item
 			? request("POST", `${F}/bank-transactions/${row.id}/assign`, { allocations: [{ openItemId: p!.itemId, amount: p!.amount, ...(Number(p!.discount) ? { discount: p!.discount } : {}) }] }, match(row))
-			: request("POST", `${F}/bank-transactions/${row.id}/book`, { accountId: row.accountId, taxKey: row.taxKey, ...(taken ? { costCenterId: p!.costCenterId ?? null, text: p!.text ?? "", ruleId: p!.ruleId ?? null } : {}) }, match(row))));
+			: request("POST", `${F}/bank-transactions/${row.id}/book`, { accountId: row.accountId, taxKey: row.taxKey, ...(row.receipt ? { receiptId: row.receipt.id } : {}), ...(taken ? { costCenterId: p!.costCenterId ?? null, text: p!.text ?? "", ruleId: p!.ruleId ?? null } : {}) }, match(row))));
 		this.done(saved);
 	}
 	async onRun() {

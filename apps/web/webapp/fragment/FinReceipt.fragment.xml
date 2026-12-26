@@ -1,0 +1,41 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="receiptDialog" title="{r>/title}" contentWidth="{= ${r>/src} ? '84rem' : '56rem' }" resizable="true" busy="{r>/saving}" class="rcDialog">
+		<FlexBox renderType="Bare" class="rcSplit">
+			<VBox renderType="Bare" class="rcFile" visible="{= !!${r>/src} }"><nx:FilePreview src="{= ${r>/src} ? ${r>/src} + '?inline=true' : '' }" mimeType="{r>/receipt/mimeType}" label="{r>/receipt/fileName}"/></VBox>
+			<VBox renderType="Bare" class="nxStack rcForm">
+				<Text class="nxMuted" text="{r>/hint}"/>
+				<MessageStrip type="Information" showIcon="true" text="{i18n>rc.cardHint}" visible="{= ${r>/paid}.startsWith('account:') }"/>
+				<MessageStrip type="Warning" showIcon="true" text="{r>/twin}" visible="{= !!${r>/twin} }"/>
+				<form:SimpleForm id="receiptForm" editable="true" layout="ResponsiveGridLayout" labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2" visible="{= !!${r>/receipt} }" ariaLabelledBy="receiptDialog-title">
+					<core:Title text="{i18n>qb.what}"/>
+					<Label text="{i18n>qb.paid}" required="true" labelFor="receiptPaid"/><Select id="receiptPaid" app:field="paid" selectedKey="{r>/paid}" width="100%" change=".onDraft" valueState="{= ${r>/errors/paid} ? 'Error' : 'None' }" valueStateText="{r>/errors/paid}" items="{path: 'r>/paidOptions', templateShareable: false}"><core:Item key="{r>key}" text="{r>text}"/></Select>
+					<Label text="{i18n>qb.direction}" labelFor="receiptOut"/><Select id="receiptOut" selectedKey="{= ${r>/out} ? 'out' : 'in' }" width="100%" change=".onDraftSide" enabled="{= !${r>/paid}.startsWith('entry:') }"><core:Item key="out" text="{i18n>qb.out}"/><core:Item key="in" text="{i18n>qb.in}"/></Select>
+					<Label text="{i18n>qb.gross}" required="true" labelFor="receiptAmount"/><Input id="receiptAmount" app:field="amount" value="{r>/amount}" textAlign="End" change=".onDraftAmount" enabled="{= !${r>/paid}.startsWith('entry:') }" valueState="{= ${r>/errors/amount} ? 'Error' : 'None' }" valueStateText="{r>/errors/amount}"/>
+					<core:Title text="{i18n>acc.g.document}"/>
+					<Label text="{i18n>rc.seller}" labelFor="receiptSeller"/><Input id="receiptSeller" value="{r>/seller}" maxLength="200" enabled="{= !${r>/paid}.startsWith('entry:') }"/>
+					<Label text="{i18n>rc.date}" required="true" labelFor="receiptDate"/><DatePicker id="receiptDate" app:field="receiptDate" value="{r>/receiptDate}" valueFormat="yyyy-MM-dd" displayFormat="medium" change=".onDraft" enabled="{= !${r>/paid}.startsWith('entry:') }" valueState="{= ${r>/errors/receiptDate} ? 'Error' : 'None' }" valueStateText="{r>/errors/receiptDate}"/>
+					<Label text="{i18n>acc.documentNo}" labelFor="receiptDocument"/><Input id="receiptDocument" value="{r>/document}" maxLength="100" enabled="{= !${r>/paid}.startsWith('entry:') }"/>
+				</form:SimpleForm>
+				<MessageStrip type="Information" showIcon="true" text="{i18n>rc.attachHint}" visible="{= ${r>/paid}.startsWith('entry:') }"/>
+				<VBox renderType="Bare" visible="{= !${r>/paid}.startsWith('entry:') }">
+				<core:InvisibleText id="rcAccount" text="{i18n>qb.category}"/><core:InvisibleText id="rcTax" text="{i18n>acc.taxKey}"/><core:InvisibleText id="rcAmount" text="{i18n>qb.gross}"/><core:InvisibleText id="rcCenter" text="{i18n>acc.costCenter}"/>
+				<Table id="receiptLines" class="accLines" autoPopinMode="true" contextualWidth="Auto" ariaLabelledBy="receiptLinesTitle" items="{path: 'r>/lines', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="receiptLinesTitle" text="{i18n>rc.lines}" level="H2"/><ToolbarSpacer/><Button text="{i18n>rc.lineAdd}" icon="sap-icon://add" type="Transparent" press=".onLineAdd" enabled="{= ${r>/lines/length} &lt; 20 }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>qb.category}"/></Column><Column importance="High" width="11rem"><Text text="{i18n>acc.taxKey}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>qb.gross}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>acc.costCenter}"/></Column><Column importance="High" width="3rem"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle">
+						<ComboBox selectedKey="{r>accountId}" width="100%" showSecondaryValues="true" filterSecondaryValues="true" placeholder="{i18n>qb.chooseCategory}" ariaLabelledBy="rcAccount" change=".onLineAccount" valueState="{= ${r>errors/accountId} ? 'Error' : 'None' }" valueStateText="{r>errors/accountId}" items="{path: 'd>/accounts', templateShareable: false, length: 2000}"><core:ListItem key="{d>id}" text="{d>text}" additionalText="{d>number}"/></ComboBox>
+						<Select selectedKey="{r>taxKey}" width="100%" ariaLabelledBy="rcTax" change=".onLineTax" valueState="{= ${r>errors/taxKey} ? 'Error' : 'None' }" valueStateText="{r>errors/taxKey}" items="{path: 'd>/taxKeys', templateShareable: false}"><core:Item key="{d>key}" text="{d>text}"/></Select>
+						<Input value="{r>amount}" textAlign="End" ariaLabelledBy="rcAmount" change=".onLineAmount" editable="{= ${r>/lines/length} > 1 }" valueState="{= ${r>errors/amount} ? 'Error' : 'None' }" valueStateText="{r>errors/amount}"/>
+						<Select selectedKey="{r>costCenterId}" width="100%" ariaLabelledBy="rcCenter" change=".onLineCenter" valueState="{= ${r>errors/costCenterId} ? 'Error' : 'None' }" valueStateText="{r>errors/costCenterId}" items="{path: 'd>/centers', templateShareable: false, length: 1000}"><core:Item key="{d>key}" text="{d>text}"/></Select>
+						<Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>rc.lineRemove}" press=".onLineRemove" enabled="{= ${r>/lines/length} > 1 }"/>
+					</ColumnListItem></items>
+				</Table>
+				<ObjectStatus id="receiptRest" text="{i18n>rc.rest} {path: 'r>/rest', formatter: '.ff.money'}" state="{= ${r>/rest} === '0.00' ? 'Success' : 'Warning' }" visible="{= ${r>/lines/length} > 1 }"/>
+				<MessageStrip type="Error" showIcon="true" text="{r>/errors/lines}" visible="{= !!${r>/errors/lines} }"/>
+				<Label class="sapUiSmallMarginTop" text="{i18n>fin.postingText}" labelFor="receiptText"/><Input id="receiptText" value="{r>/text}" maxLength="200" placeholder="{= [${r>/seller}, ${r>/document}].join(' ') }"/>
+				</VBox>
+			</VBox>
+		</FlexBox>
+		<buttons><Button id="receiptSave" text="{= ${r>/paid}.startsWith('entry:') ? ${i18n>rc.attach} : ${i18n>fin.book} }" type="Emphasized" press=".onDraftSave"/><Button text="{i18n>cancel}" press=".onCloseDialog"/></buttons>
+	</Dialog>
+</core:FragmentDefinition>
