@@ -35,7 +35,7 @@
 		<true/>
 	</dict>
 	<key>NSCameraUsageDescription</key>
-	<string>Die Kamera wird für Fotos vom Einsatz und zum Scannen von Seriennummern und Etiketten gebraucht.</string>
+	<string>Die Kamera wird für Fotos vom Einsatz, für Belege und zum Scannen von Seriennummern und Etiketten gebraucht.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Face ID entsperrt die App, wenn Sie die App-Sperre eingeschaltet haben.</string>
 	<key>UIApplicationSceneManifest</key>

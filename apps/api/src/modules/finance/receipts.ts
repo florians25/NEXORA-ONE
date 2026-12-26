@@ -5,7 +5,7 @@ import type { StorageConfig } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
-import { storeFile } from "../communication/attachments.ts";
+import { storeFile, type StoredFile } from "../communication/attachments.ts";
 import { enqueue, systemPrincipal, type Job, type JobContext, type JobHandler } from "../communication/jobs.ts";
 import { scan, type Stores } from "../communication/storage.ts";
 import { readText } from "../documents/ocr.ts";
@@ -26,9 +26,31 @@ interface Usual { accountId: string; costCenterId: string | null }
 
 const LIST = `SELECT r.id, r.version, r.number, r.state, r.file_name AS "fileName", r.mime_type AS "mimeType", r.size_bytes::float8 AS size, r.scan_status AS "scanStatus", r.read_state AS "readState", r.direction, r.amount, r.receipt_date::text AS "receiptDate",
   r.seller, r.document_no AS "documentNo", r.taxes, r.discard_reason AS "discardReason", r.created_by_name AS "createdBy", r.created_at AS "createdAt",
+  r.paid_with AS "paidWith", r.note, r.service_order_id AS "orderId", (SELECT o.number FROM service_order o WHERE o.id = r.service_order_id) AS "orderNumber",
   (SELECT coalesce(json_agg(json_build_object('id', e.id, 'no', e.entry_no, 'day', e.posted_on, 'text', e.text, 'kind', x.kind, 'reversed', EXISTS (SELECT 1 FROM journal_entry z WHERE z.reverses_id = e.id)) ORDER BY e.entry_no DESC), '[]') FROM receipt_entry x JOIN journal_entry e ON e.id = x.entry_id WHERE x.receipt_id = r.id) AS entries,
   (SELECT s.number FROM receipt_list s WHERE s.id <> r.id AND s.state <> 'discarded' AND s.amount = r.amount AND s.receipt_date = r.receipt_date AND lower(s.seller) = lower(r.seller) ORDER BY s.created_at LIMIT 1) AS twin
   FROM receipt_list r`;
+
+/** Eigene Belege für die App: nur, was die Person selbst eingereicht hat */
+export const ownReceipts = async (c: Client, p: Principal) => (await c.query(
+  `SELECT r.id, r.number, r.state, r.read_state AS "readState", r.seller, r.amount, r.receipt_date::text AS "receiptDate", r.paid_with AS "paidWith", r.note, r.service_order_id AS "orderId", r.discard_reason AS "discardReason", r.created_at AS "createdAt"
+   FROM receipt_list r WHERE r.submitted_by = $1 AND (r.state = 'open' OR r.created_at > now() - interval '90 days') ORDER BY r.created_at DESC, r.id LIMIT 50`, [p.userId])).rows;
+
+export const RECEIPT_TYPES = TYPES;
+export interface Submission { paidWith?: string; note?: string; orderId?: string }
+/** Legt einen Beleg an und merkt das Lesen vor. Dieselbe Datei gibt es nur einmal; dann kommt der vorhandene Beleg zurück. */
+export async function createReceipt(c: Client, p: Principal, storage: StorageConfig, file: StoredFile, x: Submission = {}): Promise<{ id: string; number: string; duplicate: boolean }> {
+  const find = async () => (await c.query("SELECT id, number FROM receipt WHERE sha256 = $1", [file.sha256])).rows[0] as { id: string; number: string } | undefined;
+  const known = await find();
+  if (known) return { ...known, duplicate: true };
+  const row = (await c.query(
+    `INSERT INTO receipt (tenant_id, number, file_name, mime_type, size_bytes, sha256, storage, storage_key, scan_status, paid_with, note, service_order_id, submitted_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+     ON CONFLICT (tenant_id, sha256) DO NOTHING RETURNING id, number`,
+    [p.tenantId, await nextNumber(c, "receipt"), file.fileName, file.mimeType, file.size, file.sha256, file.storage, file.key, storage.clamd ? "pending" : "unscanned", x.paidWith ?? "", x.note?.trim() ?? "", x.orderId ?? null, p.userId])).rows[0] as { id: string; number: string } | undefined;
+  if (!row) return { ...(await find())!, duplicate: true };
+  await (storage.clamd ? enqueue(c, p.tenantId, "receipt.scan", `receipt.scan:${row.id}`, null, { id: row.id }) : enqueue(c, p.tenantId, "receipt.read", `receipt.read:${row.id}`, null, { id: row.id }, 3));
+  return { ...row, duplicate: false };
+}
 
 /** Offene, gelesene Belege für den Abgleich mit Kontoumsätzen */
 export const openReceipts = async (c: Client) => (await c.query(`SELECT id, number, seller, direction, amount, receipt_date::text AS "receiptDate" FROM receipt_list WHERE state = 'open' AND amount IS NOT NULL AND scan_status IN ('clean', 'unscanned') ORDER BY created_at DESC LIMIT 1000`)).rows as Pick<Row, "id" | "number" | "seller" | "direction" | "amount" | "receiptDate">[];
@@ -149,14 +171,9 @@ export function receiptRoutes(app: FastifyInstance, { db, stores, storage }: { d
     try {
       if (!TYPES.includes(file.mimeType)) throw new AppError(415, "RECEIPT_TYPE");
       const result = await db.asPrincipal(p, async (c) => {
-        const known = (await c.query("SELECT id FROM receipt WHERE sha256 = $1", [file.sha256])).rows;
-        const { rows } = known.length ? { rows: [] } : await c.query(
-          `INSERT INTO receipt (tenant_id, number, file_name, mime_type, size_bytes, sha256, storage, storage_key, scan_status) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (tenant_id, sha256) DO NOTHING RETURNING id`,
-          [p.tenantId, await nextNumber(c, "receipt"), file.fileName, file.mimeType, file.size, file.sha256, file.storage, file.key, storage.clamd ? "pending" : "unscanned"]);
-        const id = (rows[0]?.id ?? (await c.query("SELECT id FROM receipt WHERE sha256 = $1", [file.sha256])).rows[0].id) as string;
-        if (rows[0]) await (storage.clamd ? enqueue(c, p.tenantId, "receipt.scan", `receipt.scan:${id}`, null, { id }) : enqueue(c, p.tenantId, "receipt.read", `receipt.read:${id}`, null, { id }, 3));
+        const { id, duplicate } = await createReceipt(c, p, storage, file);
         if (entryId) await linkReceipt(c, p, id, entryId, "attached");
-        return { ...await one(c, id) as Row, duplicate: !rows[0] };
+        return { ...await one(c, id) as Row, duplicate };
       });
       if (result.duplicate) await discard();
       return await reply.code(result.duplicate ? 200 : 201).send(result);

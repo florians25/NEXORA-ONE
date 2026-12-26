@@ -11,10 +11,10 @@ import AccountingBase, { type Account, type Choices } from "./AccountingBase";
 import { decimal, F, input, match, negate, total, type Versioned } from "./FinanceBase";
 
 interface Match { id: string; bookedOn: string; amount: string; counterparty: string; purpose: string; entryId: string | null; entryNo: number | null }
-interface Receipt extends ReceiptFile, Versioned { state: string; scanStatus: string; readState: string; direction: "in" | "out"; amount: string | null; receiptDate: string | null; seller: string; documentNo: string; taxes: { rate: "19" | "7" | "0"; gross: string }[]; twin: string | null; usual: { accountId: string; costCenterId: string | null } | null; matches?: Match[]; entries: { id: string; no: number; reversed: boolean }[] }
+interface Receipt extends ReceiptFile, Versioned { state: string; scanStatus: string; readState: string; direction: "in" | "out"; amount: string | null; receiptDate: string | null; seller: string; documentNo: string; taxes: { rate: "19" | "7" | "0"; gross: string }[]; twin: string | null; usual: { accountId: string; costCenterId: string | null } | null; matches?: Match[]; entries: { id: string; no: number; reversed: boolean }[]; paidWith: "" | "cash" | "company" | "private"; note: string; orderNumber: string | null; createdBy: string }
 interface Line { accountId: string; taxKey: string; amount: string; costCenterId: string; read: boolean; errors: Record<string, string> }
 /** Ohne Beleg wird ein Kontoumsatz aufgeteilt */
-interface Draft { receipt: Receipt | null; transaction: Versioned | null; title: string; src: string; out: boolean; amount: string; receiptDate: string; seller: string; document: string; text: string; paid: string; paidOptions: { key: string; text: string }[]; lines: Line[]; rest: string; errors: Record<string, string>; saving: boolean; twin: string; hint: string }
+interface Draft { receipt: Receipt | null; transaction: Versioned | null; title: string; src: string; out: boolean; amount: string; receiptDate: string; seller: string; document: string; text: string; paid: string; paidOptions: { key: string; text: string }[]; lines: Line[]; rest: string; errors: Record<string, string>; saving: boolean; twin: string; hint: string; submitted: string; advice: string }
 export interface Splittable extends Versioned { amount: string; counterparty: string; purpose: string; accountId: string; taxKey: string }
 
 /**
@@ -96,15 +96,19 @@ export default abstract class QuickReceipts extends AccountingBase {
 		const paid = this.json("d").getProperty("/paid") as (Account & { text: string })[];
 		const paidOptions = [
 			...(r.matches ?? []).map((m) => ({ key: m.entryId ? `entry:${m.entryId}` : `bank:${m.id}`, text: this.text(m.entryId ? "rc.paidEntry" : "rc.paidBank", [this.ff.day(m.bookedOn), m.counterparty || m.purpose.slice(0, 60) || this.text("fin.unknownParty"), String(m.entryNo ?? "")]) })),
+			// Karte und Auslage brauchen eine bewusste Wahl; Kasse als Vorgabe wäre dort falsch
+			...(!r.matches?.length && ["company", "private"].includes(r.paidWith) ? [{ key: "", text: this.text("fin.choose") }] : []),
 			...paid.map((a) => ({ key: `account:${a.id}`, text: a.text }))
 		];
-		await this.openDraft({ receipt: r, title: this.text("rc.book", [r.number]), src: contentUrl(r.id), out, amount: input(r.amount), receiptDate: r.receiptDate ?? "", seller: r.seller, document: r.documentNo, paidOptions, paid: paidOptions[0]?.key ?? "", lines: rated, twin: r.twin ? this.text("rc.twinHint", [r.twin]) : "", hint: this.text(r.amount ? "rc.checkHint" : "rc.typeHint") });
+		await this.openDraft({ receipt: r, title: this.text("rc.book", [r.number]), src: contentUrl(r.id), out, amount: input(r.amount), receiptDate: r.receiptDate ?? "", seller: r.seller, document: r.documentNo, paidOptions, paid: paidOptions[0]?.key ?? "", lines: rated, twin: r.twin ? this.text("rc.twinHint", [r.twin]) : "", hint: this.text(r.amount ? "rc.checkHint" : "rc.typeHint"),
+			submitted: r.paidWith ? [this.text(`rc.by.${r.paidWith}`, [r.createdBy]), r.note, r.orderNumber && this.text("rc.forOrder", [r.orderNumber])].filter(Boolean).join(" · ") : "", advice: this.text(r.paidWith === "private" ? "rc.privateHint" : "rc.cardHint")
+		});
 	}
 	protected async splitTransaction(t: Splittable) {
 		await this.openDraft({ transaction: t, title: this.text("rc.split"), out: t.amount.startsWith("-"), amount: input(t.amount.replace("-", "")), text: t.purpose.slice(0, 200) || t.counterparty.slice(0, 200), lines: [this.line({ accountId: t.accountId, taxKey: t.taxKey }), this.line()], hint: `${t.counterparty} · ${t.purpose}` });
 	}
 	private async openDraft(x: Partial<Draft>) {
-		this.setJson("r", { receipt: null, transaction: null, src: "", receiptDate: "", seller: "", document: "", text: "", paid: "", paidOptions: [], errors: {}, rest: "0.00", saving: false, twin: "", ...x }).setSizeLimit(2000);
+		this.setJson("r", { receipt: null, transaction: null, src: "", receiptDate: "", seller: "", document: "", text: "", paid: "", paidOptions: [], errors: {}, rest: "0.00", saving: false, twin: "", submitted: "", advice: "", ...x }).setSizeLimit(2000);
 		this.balance();
 		await this.openDialog("FinReceipt");
 	}

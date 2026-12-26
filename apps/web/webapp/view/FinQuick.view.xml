@@ -38,7 +38,7 @@
 					<headerToolbar><OverflowToolbar><Title id="receiptsTitle" text="{i18n>rc.title}" level="H2"/><ToolbarSpacer/><Label text="{i18n>rc.state}" labelFor="receiptState"/><Select id="receiptState" selectedKey="{b>/state}" change=".onReceiptState" items="{path: 'b>/states', templateShareable: false}"><core:Item key="{b>key}" text="{b>text}"/></Select></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>rc.seller}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>rc.date}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>fin.amount}"/></Column><Column importance="Medium" width="14rem"><Text text="{i18n>rc.status}"/></Column><Column importance="Low" width="9rem"><Text text="{i18n>rc.added}"/></Column><Column importance="High" width="9rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
 					<items><ColumnListItem type="Navigation" press=".onReceiptOpen" vAlign="Middle">
-						<ObjectIdentifier title="{= ${b>seller} || ${b>fileName} }" text="{b>number}{= ${b>documentNo} ? ' · ' + ${b>documentNo} : '' }"/>
+						<ObjectIdentifier title="{= ${b>seller} || ${b>fileName} }" text="{b>number}{= ${b>documentNo} ? ' · ' + ${b>documentNo} : '' }{= ${b>note} ? ' · ' + ${b>note} : '' }"/>
 						<Text text="{path: 'b>receiptDate', formatter: '.ff.day'}"/><Text text="{path: 'b>amount', formatter: '.ff.money'}" wrapping="false"/>
 						<VBox><ObjectStatus text="{b>hint}" state="{b>hintState}"/><Text class="nxMuted" text="{b>discardReason}" visible="{= !!${b>discardReason} }"/></VBox>
 						<Text text="{path: 'b>createdAt', formatter: '.ff.day'}, {b>createdBy}"/>

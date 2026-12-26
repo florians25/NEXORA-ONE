@@ -2,10 +2,11 @@ import NexoraCore
 import SwiftUI
 
 enum QuickCapture: String, Identifiable, CaseIterable {
-    case ticket, order, partner, asset
+    case receipt, ticket, order, partner, asset
     var id: Self { self }
     var symbol: String {
         switch self {
+        case .receipt: "doc.text.viewfinder"
         case .ticket: "tray.full"
         case .order: "wrench.adjustable"
         case .partner: "person.badge.plus"
@@ -14,6 +15,7 @@ enum QuickCapture: String, Identifiable, CaseIterable {
     }
     var permission: String {
         switch self {
+        case .receipt: "receipt.submit"
         case .ticket: "ticket.create"
         case .order: "order.write"
         case .partner: "partner.write"

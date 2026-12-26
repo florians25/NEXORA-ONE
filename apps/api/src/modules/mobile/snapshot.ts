@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { addDays, allowedOrderTransitions, allowedTransitions, localDay, startOfDay } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
 import { requirePrincipal } from "../auth.ts";
+import { ownReceipts } from "../finance/receipts.ts";
 import { repairsForDevice } from "../repair/mobile.ts";
 import { loadTenant } from "../scheduling.ts";
 import { timerState } from "../time.ts";
@@ -96,7 +97,7 @@ async function snapshot(c: Client, p: Principal) {
       times: strip(times.get(o.id), "orderId"), material: strip(material.get(o.id), "orderId"), reservations: strip(reservations.get(o.id), "orderId"),
     })),
     tickets: tickets.map((t) => ({ ...t, transitions: allowedTransitions(t.type, t.status, { external: false, permissions: p.permissions }), messages: strip(messages.get(t.id), "ticketId") })),
-    partners, locations, stock, repairs,
+    partners, locations, stock, repairs, receipts: has("receipt.submit") ? await ownReceipts(c, p) : [],
   };
 }
 

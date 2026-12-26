@@ -240,6 +240,15 @@ public final class AppModel {
         } catch { notice = Notice(error); return false }
     }
 
+    /// Bild oder PDF; geht wie alles andere erst durch die Warteschlange.
+    public func submitReceipt(_ content: Data, paidWith: ReceiptUpload.Payment, note: String, order: ObjectID?) async -> Bool {
+        guard let engine else { return false }
+        do {
+            let file = try await engine.saveFile(content)
+            return await perform { w, now in try w.receipt(paidWith: paidWith, note: note, order: order, file: file, at: now) } != nil
+        } catch { notice = Notice(error); return false }
+    }
+
     public func addPhoto(of repair: Repair, title: String, jpeg: Data, visible: Bool) async -> Bool {
         guard let engine else { return false }
         do {

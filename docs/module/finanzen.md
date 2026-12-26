@@ -101,6 +101,7 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - **Nie selbsttätig** gebucht werden mögliche Doppel, Vorschläge „wie zuletzt“, widersprüchliche Regeln und Umsätze, die einen offenen oder erledigten Beleg nennen, ohne genau zu passen. Sonst landete eine Doppelzahlung als Ertrag im Journal.
 - **Barbelege** stehen gegen Kasse oder Privatkonto; Kontoumsätze kommen allein aus dem Auszug.
 - **Belege lesen** geschieht auf dem eigenen Server mit Tesseract und mitgelieferten deutschen Sprachdaten; kein Bild verlässt das Haus. PDF mit Text werden direkt gelesen, gescannte über die Bilder der ersten zwei Seiten. Eine Datei zugleich, höchstens 60 Sekunden und 50 Megapixel.
+- **Einreichen ohne Finanzrechte:** Wer `receipt.submit` hat, reicht Belege über die App ein und sieht nur die eigenen mit Stand, keine Konten und keine Buchungen. Person, Zweck, Auftrag und Zahlweise stehen beim Buchen dabei. Bei Firmenkarte und Auslage ist kein Gegenkonto vorgewählt, damit nichts versehentlich gegen die Kasse läuft; die Erstattung selbst löst das System nicht aus.
 - **Gelesenes ist nur Vorschlag.** Gebucht wird, was ein Mensch bestätigt; auch das selbsttätige Buchen fügt nie einen Beleg an. Was nicht sicher erkannt ist, bleibt leer.
 - **Die Belegdatei** ist unveränderlich und liegt je Prüfsumme einmal vor. Eine aus dem Beleg entstandene Buchung behält ihn auch nach dem Storno; der Beleg wird dann wieder frei. Nur nachträglich Angehängtes lässt sich lösen. Gleicher Aussteller, Tag und Betrag löst einen Hinweis aus.
 - **Anlagen**: Abschreibung monatsgenau ab dem Monat der Inbetriebnahme; der Abgangsmonat zählt voll (eigene Festlegung). Keine degressive Abschreibung.
@@ -118,8 +119,7 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - UBL-Rechnungen werden beim Empfang gelesen, aber nicht mit KoSIT geprüft.
 - Amtliche Voranmeldung samt Übermittlung, Jahresabschluss, EÜR, OSS-Verfahren, Fremdwährungen, Zahlungsdienstleister.
 - Vorsteuer nur mit 19 % und 7 %, kein § 13b auf der Eingangsseite; Eingangsrechnungen landen ohne Kontierung auf einem Sammelkonto.
-- Belege lesen ist mit erzeugten Beispielen geprüft, nicht mit echten Kassenbons und Handyfotos; zerknittertes, blasses oder dunkles Papier wird schlechter gelesen. Kein Zuschneiden oder Entzerren, HEIC nur nach Umwandlung durch das iPhone selbst.
+- Belege lesen ist mit erzeugten Beispielen geprüft, nicht mit echten Kassenbons und Handyfotos; zerknittertes, blasses oder dunkles Papier wird schlechter gelesen. Zuschneiden und Entzerren nur in der iPhone-App, nicht im Web; HEIC nur nach Umwandlung durch das iPhone selbst.
 - Ob ein Foto das Papieroriginal ersetzt, regelt die Verfahrensdokumentation; die Software trifft dazu keine Aussage.
-- Belege in der iPhone-App erfassen.
 - Kontonummern sind ungeprüfte Vorschläge.
 - Teilmengen einer Vorratszeile.

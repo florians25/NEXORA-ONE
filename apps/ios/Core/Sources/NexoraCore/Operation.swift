@@ -88,6 +88,16 @@ public struct Photo: Codable, Sendable, Equatable {
     public var visible: Bool?
 }
 
+/// Beleg für die Buchhaltung; Betrag, Datum und Aussteller liest der Server
+public struct ReceiptUpload: Codable, Sendable, Equatable {
+    public enum Payment: String, Codable, Sendable, CaseIterable { case company, cash, own = "private" }
+    public var paidWith: Payment
+    public var note: String
+    public var orderId: ObjectID?
+    /// Datei im geschützten Ordner der App: ein Bild oder ein PDF
+    public var file: String
+}
+
 /// Entnahme eines geplanten Teils für eine Reparatur
 public struct PartIssue: Codable, Sendable, Equatable {
     public var repairId: ObjectID
@@ -149,6 +159,7 @@ public struct PendingOperation: Codable, Sendable, Equatable, Identifiable {
         case giveBack(MaterialReturn)
         case command(Command)
         case photo(Photo)
+        case receipt(ReceiptUpload)
         case issue(PartIssue)
         case transfer(StockTransfer)
     }
@@ -186,6 +197,9 @@ public struct PendingOperation: Codable, Sendable, Equatable, Identifiable {
     /// Kennung des Objekts, das dieser Vorgang anlegt
     public var createdID: ObjectID { result?.id ?? Reference.id(id) }
 
+    /// Datei, die mit dem Vorgang geht und danach verschwindet
+    var file: String? { switch request { case .photo(let p): p.file; case .receipt(let r): r.file; default: nil } }
+
     /// Bewegt Lagerbestand
     public var movesStock: Bool { switch request { case .withdraw, .giveBack, .issue, .transfer: true; default: false } }
 
@@ -197,6 +211,7 @@ public struct PendingOperation: Codable, Sendable, Equatable, Identifiable {
         case .withdraw(let w): w.orderId
         case .giveBack(let r): r.orderId
         case .photo(let p): p.objectId
+        case .receipt(let r): r.orderId
         case .issue(let i): i.repairId
         case .transfer(let t): t.productId
         case .command(let c):
@@ -281,6 +296,11 @@ extension PendingOperation {
             // An der Reparatur ist der Dateiname die Beschriftung
             if p.object == .repair, !p.title.isEmpty { query["title"] = nil; query["fileName"] = p.title.replacing(/[^\p{L}\p{N} _.-]/, with: "") + ".jpg" }
             return Call(path: "/api/v1/mobile/photos", query: query, file: p.file)
+        case .receipt(let r):
+            var query = ["operationId": id, "fileName": "beleg-\(id.prefix(8)).\(r.file.hasSuffix(".pdf") ? "pdf" : "jpg")", "paidWith": r.paidWith.rawValue, "capturedAt": Wire.string(capturedAt)]
+            if !r.note.isEmpty { query["note"] = r.note }
+            if let order = r.orderId { query["orderId"] = order }
+            return Call(path: "/api/v1/mobile/receipts", query: query, file: r.file)
         case .issue(let i):
             var body = set([("operationId", id), ("quantity", i.quantity), ("locationId", i.locationId)])
             if !i.serials.isEmpty { body["serials"] = .array(i.serials.map { .string($0) }) }
@@ -300,7 +320,7 @@ extension PendingOperation {
             struct Answer: Decodable { var entryId: String? }
             return OperationResult(id: try JSONDecoder().decode(Answer.self, from: response.body).entryId)
         case .withdraw, .giveBack, .issue, .transfer: return OperationResult()
-        case .manualTime, .command, .photo: return try JSONDecoder().decode(OperationResult.self, from: response.body)
+        case .manualTime, .command, .photo, .receipt: return try JSONDecoder().decode(OperationResult.self, from: response.body)
         }
     }
 }

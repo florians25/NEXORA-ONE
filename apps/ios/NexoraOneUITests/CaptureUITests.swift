@@ -49,6 +49,25 @@ import XCTest
         shoot("95-neues-geraet")
     }
 
+    func testReceipt() throws {
+        let app = try launch()
+        signIn(app)
+        capture("Beleg einreichen", in: app)
+        pickPhoto(in: app, showing: "Belegseite 1")
+        press("Firmenkasse", in: app)
+        write("Parken beim Kunden", into: "Wofür?", in: app)
+        shoot("97-beleg")
+        confirm("Einreichen", in: app)
+        XCTAssertTrue(text("Alles übertragen", in: app).waitForExistence(timeout: 30))
+        open(tab: "Mehr", in: app)
+        press("Meine Belege", in: app)
+        XCTAssertTrue(text("Parken beim Kunden", in: app).waitForExistence(timeout: 20))
+        XCTAssertTrue(text("BL-", in: app).waitForExistence(timeout: 20))
+        // Der Server liest das Bild; auf dem Beispielfoto steht kein Betrag
+        XCTAssertTrue(text("Liegt bei der Buchhaltung", in: app).waitForExistence(timeout: 90))
+        shoot("98-meine-belege")
+    }
+
     func testRepairPhoto() throws {
         let app = try launch()
         signIn(app)

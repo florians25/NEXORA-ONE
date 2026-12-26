@@ -5,7 +5,7 @@ enum Route: Hashable {
     case order(ObjectID), ticket(ObjectID), repair(ObjectID), device(ObjectID), serial(ObjectID), product(ObjectID), count(ObjectID), stockCount(ObjectID), picking(ObjectID)
     /// Mit Lagerort: Vorschlag für eine neue Zählung
     case stockCounts(ObjectID?)
-    case repairs, batch, counts, stock, pickings
+    case repairs, batch, counts, stock, pickings, receipts
 }
 
 struct RootView: View {
@@ -68,6 +68,7 @@ struct RouteView: View {
         case .stock: StockView()
         case .picking(let id): PickingView(id: id)
         case .pickings: PickingsView()
+        case .receipts: ReceiptsView()
         }
     }
 }

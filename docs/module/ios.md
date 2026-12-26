@@ -23,6 +23,7 @@ Auf einem echten Gerät lief die App noch nicht.
 | Einsätze | Kalender von gestern bis in 14 Tagen, alle eigenen Aufträge |
 | Auftrag | Checkliste, Arbeits- und Fahrtzeit, Zeit nachtragen, Material mit Charge und Seriennummer, Fotos, Notizen, Auslagen, Status, Route in Karten, Anruf |
 | Leistungsnachweis | Vorschau, Festschreiben, Bestätigung mit Name und freiwilliger Unterschrift, Teilen als PDF |
+| Belege | scannen mit der Dokumentkamera des Systems (findet die Ränder, entzerrt, mehrere Seiten), aus Fotos oder als PDF; Zahlweise, Zweck und Auftrag angeben, auch ohne Verbindung; „Meine Belege“ zeigt Gelesenes und Stand |
 | Tickets | eigene und freie Tickets, Nachricht intern oder an den Kunden, Status, Foto, Timer |
 | Schnellerfassung | Kunde, Ticket, Auftrag, Gerät |
 | Scannen | Etikett, Seriennummer, Ticket-, Auftrags- oder Artikelnummer und Lagerort öffnen das passende Objekt; Eingabe von Hand oder mit Handscanner |
@@ -44,6 +45,7 @@ Zugriff nur mit Bearer-Token der App-Anmeldung (siehe [Sicherheit](sicherheit.md
 | `GET /api/v1/mobile/snapshot` | Arbeitsstand zum Lesen ohne Verbindung: eigene Aufträge und Tickets, bis zu 80 offene Reparaturen, Kunden (Kontaktdaten nur zu laufenden Vorgängen); `ETag`/304; `x-server-time` |
 | `GET /api/v1/mobile/stock` | Bestand zum Nachschlagen: Artikel, Mengen je Ort, Seriennummern; ohne Preise; Recht `stock.read` |
 | `POST /api/v1/mobile/operations` | ein vorgemerkter Vorgang, genau einmal |
+| `POST /api/v1/mobile/receipts` | Beleg einreichen, je `operationId` genau einmal; verlangt nur `receipt.submit`, nicht den Zugriff auf Finanzen |
 | `POST /api/v1/mobile/photos` | Foto an Auftrag (internes Dokument), Ticket oder Reparatur (ohne Angabe intern) |
 | `PUT`, `DELETE /api/v1/mobile/push-device` | Gerät für Mitteilungen an- und abmelden |
 
@@ -76,6 +78,7 @@ Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}
 - Alle Dateien mit vollständigem Dateischutz, ohne Datensicherung, getrennt nach Betrieb und Person.
 - App-Sperre mit Face ID, Touch ID oder Gerätecode; Inhalte verdeckt, sobald die App nicht aktiv ist.
 - Abmelden löscht lokale Daten auch ohne Verbindung und warnt vor nicht übertragenen Vorgängen.
+- Belege gehen einseitig als Bild, mehrseitig als PDF. Im Arbeitsstand stehen nur die eigenen; die Datei selbst lässt sich in der App nicht erneut öffnen.
 - Fotos werden neu gezeichnet; Standort und Aufnahmedaten bleiben zurück.
 - Nur https; `http://localhost` ausschließlich im Debug-Bau.
 
@@ -118,7 +121,7 @@ Alle Fallunterscheidungen stehen in `NexoraOne/App/Glass.swift`; `scripts/check.
 
 | Prüfung | Ergebnis |
 | --- | --- |
-| `apps/api/test/mobile.test.ts` | 17 Tests: Reparatur und Lagerzählung über die Warteschlange, Bestand ohne Preise, Wiederholung und Gleichzeitigkeit, Konflikte, Rechte, Mandanten, Einsatz bis zur Unterschrift, Offline-Zeiten, Fotos, Mitteilungen mit Prüfung der Signatur |
+| `apps/api/test/mobile.test.ts` | 18 Tests: Belege einreichen, Reparatur und Lagerzählung über die Warteschlange, Bestand ohne Preise, Wiederholung und Gleichzeitigkeit, Konflikte, Rechte, Mandanten, Einsatz bis zur Unterschrift, Offline-Zeiten, Fotos, Mitteilungen mit Prüfung der Signatur |
 | `apps/ios/Core` unter Linux | 71 Tests, davon 9 gegen das laufende API mit Beispieldaten: Reparatur ohne Netz von der Annahme bis zur Übergabe mit verlorenen Antworten, Statusregeln in 480 Lagen gleich wie auf dem Server, Inventur beim Kunden, Lagerinventur mit Umlagerung, ein Einsatz ohne Netz, bei dem jede Antwort einmal verloren geht, Konflikt zweier Geräte, mehrere eigene Eingaben neben fremden Änderungen, gleichzeitige Erneuerung, Abrufe |
 | Oberfläche im Simulator | `JourneyUITests`: ein Einsatz gegen den echten Server mit Beispieldaten, von der Anmeldung über Timer, Checkliste, Materialbuchung, Foto und Abschluss bis zu Unterschrift und Abmeldung; `ShopUITests`: Reparatur vom Code bis zum Bericht, Serien-Scan, Inventur mit Protokoll, Rücknahme eines Geräts, Lagerinventur, Umlagern, große Schrift; `OfflineUITests`: ohne Verbindung Befund, Freigabelimit, Teileentnahme, Geräteannahme und Zählung, danach Neustart mit Verbindung und vollständige Übertragung; `CaptureUITests`: Schnellerfassung von Kunde, Ticket, Auftrag und Gerät samt abgelehnter Eingabe, Foto zur Reparatur mit Freigabe für das Portal, Ausgabe eines Geräts mit Protokoll, zwei Konflikte mit einer Änderung aus dem Büro; `PickingUITests`: Kommissionierung vom Auftrag bis zur Unterschrift und ohne Netz; `TourUITests`: Rundgang auf dem iPad in dunkler Darstellung; dazu Anmeldeseite mit Apples Prüfung der Bedienungshilfen und 5 Tests der Plattform (Schlüsselbund, Fotos, Unterschrift) |
 | `scripts/check.py` | Projektdatei, Verweise, Schema, plist, Symbol, Begründungen, 833 Texte in beiden Sprachen |
@@ -133,6 +136,7 @@ Alle Fallunterscheidungen stehen in `NexoraOne/App/Glass.swift`; `scripts/check.
 - Übertragung nur bei geöffneter App; kein Hintergrundabgleich, keine Widgets
 - Kein Versand des Leistungsnachweises per E-Mail aus der App; nur Teilen als PDF
 - Neu erfasste Geräte werden nicht automatisch mit dem Auftrag verknüpft
+- Die Dokumentkamera gibt es im Simulator nicht; Zuschneiden und Entzerren sind auf keinem Gerät geprüft. Der Oberflächentest nimmt ein Bild aus der Mediathek.
 - Fotos lassen sich hinzufügen, aber nicht in der App durchblättern
 - iPad: nutzt dieselben Ansichten in größerer Breite, keine mehrspaltige Aufteilung
 - Bewusst ohne Mikrofon und Standort: Diktat über die Systemtastatur, Route über Karten. Deshalb gibt es dafür auch keine Begründung in `Info.plist`.

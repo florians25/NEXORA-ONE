@@ -76,6 +76,10 @@ public struct Workspace: Sendable, Equatable {
                 order.material[i].returned = Quantity.string((Quantity.decimal(order.material[i].returned) ?? 0) + quantity)
             }
         case .photo: break
+        case .receipt(let r):
+            // Liegt der übertragene Beleg schon im Arbeitsstand, zählt dessen Fassung
+            guard !(snapshot.receipts ?? []).contains(where: { $0.id == o.createdID }) else { return }
+            snapshot.receipts = [Receipt(id: o.createdID, number: o.result?.number ?? "", state: "open", readState: "pending", seller: "", amount: nil, receiptDate: nil, paidWith: r.paidWith.rawValue, note: r.note, orderId: r.orderId, discardReason: "", createdAt: o.capturedAt)] + (snapshot.receipts ?? [])
         case .issue(let i): applyIssue(i)
         case .transfer(let t):
             if let amount = Quantity.decimal(t.quantity) { move(t.productId, amount, from: t.fromId, t.state, to: t.toId, owner: t.ownerId, batch: t.batch, serials: t.serials) }
@@ -310,6 +314,11 @@ public struct Workspace: Sendable, Equatable {
 
     public func photo(_ object: Photo.Object, id: ObjectID, title: String, file: String, at now: Date) throws -> PendingOperation {
         PendingOperation(capturedAt: now, request: .photo(Photo(object: object, objectId: resolve(id), title: String(title.prefix(200)), file: file)))
+    }
+
+    public func receipt(paidWith: ReceiptUpload.Payment, note: String, order: ObjectID?, file: String, at now: Date) throws -> PendingOperation {
+        try need("receipt.submit")
+        return PendingOperation(capturedAt: now, request: .receipt(ReceiptUpload(paidWith: paidWith, note: String(note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(500)), orderId: order.map(resolve), file: file)))
     }
 
     // Tickets

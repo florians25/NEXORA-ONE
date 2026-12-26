@@ -3,7 +3,7 @@ import SwiftUI
 
 struct OrderView: View {
     private enum Sheet: Identifiable, Hashable {
-        case startTimer, manualTime, material, position, photo, status(OrderStatus), item(ObjectID)
+        case startTimer, manualTime, material, position, photo, receipt, status(OrderStatus), item(ObjectID)
         var id: Self { self }
     }
     @Environment(AppModel.self) private var model
@@ -36,6 +36,7 @@ struct OrderView: View {
                 case .material: MaterialView(order: order)
                 case .position: PositionView(order: order.id)
                 case .photo: PhotoCaptureView { title, jpeg, _ in await model.addPhoto(.order, id: order.id, title: title, jpeg: jpeg) }
+                case .receipt: ReceiptCaptureView(order: order.id)
                 case .status(let status): OrderStatusView(order: order, status: status)
                 case .item(let itemID): if let item = order.items.first(where: { $0.id == model.workspace?.resolve(itemID) }) { ItemView(order: order.id, item: item) }
                 }
@@ -167,6 +168,7 @@ struct OrderView: View {
             let waiting = (model.workspace?.operations(for: order.id) ?? []).filter(\.isPhoto)
             if !waiting.isEmpty { Label(L("photo.waiting", waiting.count), systemImage: "clock.arrow.circlepath").foregroundStyle(.secondary) }
             Button(L("photo.add"), systemImage: "camera") { sheet = .photo }
+            if model.workspace?.snapshot.may("receipt.submit") == true { Button(L("capture.receipt"), systemImage: "doc.text.viewfinder") { sheet = .receipt } }
         }
     }
 

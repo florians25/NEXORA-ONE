@@ -22,11 +22,24 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var locations: [StockLocation]
     public var stock: [StockLine]
     public var repairs: [Repair]
+    /// Eigene Belege; fehlt bei älteren Servern
+    public var receipts: [Receipt]?
 
     public func order(_ id: ObjectID?) -> Order? { orders.first { $0.id == id } }
     public func ticket(_ id: ObjectID?) -> Ticket? { tickets.first { $0.id == id } }
     public func partner(_ id: ObjectID?) -> Partner? { partners.first { $0.id == id } }
     public func may(_ permission: String) -> Bool { permissions.contains(permission) }
+}
+
+/// Eingereichter Beleg mit dem, was der Server darauf gelesen hat
+public struct Receipt: Codable, Sendable, Equatable, Identifiable {
+    public var id: ObjectID; public var number: String
+    /// open, booked oder discarded
+    public var state: String
+    /// pending, done, empty oder failed
+    public var readState: String
+    public var seller: String; public var amount: String?; public var receiptDate: String?
+    public var paidWith: String; public var note: String; public var orderId: ObjectID?; public var discardReason: String; public var createdAt: Date
 }
 
 public struct ActivityType: Codable, Sendable, Equatable, Identifiable {

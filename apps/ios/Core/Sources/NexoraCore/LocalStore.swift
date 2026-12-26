@@ -81,15 +81,16 @@ public final class LocalStore: @unchecked Sendable {
     }
     func save(_ operation: PendingOperation, _ account: Account) throws { try write(operation, to: folder(account, "queue").appendingPathComponent("\(operation.id).json")) }
     func remove(_ operation: PendingOperation, _ account: Account) throws {
-        if case .photo(let photo) = operation.request { try? files.removeItem(at: fileURL(photo.file, account)) }
+        if let file = operation.file { try? files.removeItem(at: fileURL(file, account)) }
         let url = try folder(account, "queue").appendingPathComponent("\(operation.id).json")
         if files.fileExists(atPath: url.path) { try files.removeItem(at: url) }
     }
 
-    // ── Fotos ──
+    // ── Fotos und Belege ──
     func fileURL(_ name: String, _ account: Account) throws -> URL { try folder(account, "files").appendingPathComponent(name) }
     func saveFile(_ data: Data, _ account: Account) throws -> String {
-        let name = "\(PendingOperation.newID()).jpg"
+        // Die Endung bestimmt, als was der Server die Datei prüft
+        let name = "\(PendingOperation.newID()).\(data.starts(with: Data("%PDF".utf8)) ? "pdf" : "jpg")"
         try data.write(to: fileURL(name, account), options: options)
         return name
     }

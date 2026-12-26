@@ -126,13 +126,13 @@ import XCTest
         XCTAssertTrue(option.waitForExistence(timeout: 10), value)
         option.tap()
     }
-    func pickPhoto(in app: XCUIApplication) {
+    func pickPhoto(in app: XCUIApplication, showing preview: String = "Ausgewähltes Foto") {
         app.buttons["Aus Fotos wählen"].firstMatch.tap()
         let photo = app.images.matching(NSPredicate(format: "identifier BEGINSWITH 'PXGGridLayout'")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 120))
         pause(2) // Die Auswahl fährt noch ein
         photo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(app.images["Ausgewähltes Foto"].firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(app.images[preview].firstMatch.waitForExistence(timeout: 30))
     }
     /// Die Kamera gibt es im Simulator nicht: Der Code wird wie von einem Handscanner eingetippt.
     func scan(_ code: String, in app: XCUIApplication) { write(code + "\n", into: "Nummer eingeben", in: app) }

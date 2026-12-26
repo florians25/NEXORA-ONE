@@ -4,7 +4,8 @@
 			<VBox renderType="Bare" class="rcFile" visible="{= !!${r>/src} }"><nx:FilePreview src="{= ${r>/src} ? ${r>/src} + '?inline=true' : '' }" mimeType="{r>/receipt/mimeType}" label="{r>/receipt/fileName}"/></VBox>
 			<VBox renderType="Bare" class="nxStack rcForm">
 				<Text class="nxMuted" text="{r>/hint}"/>
-				<MessageStrip type="Information" showIcon="true" text="{i18n>rc.cardHint}" visible="{= ${r>/paid}.startsWith('account:') }"/>
+				<MessageStrip type="Information" showIcon="true" text="{r>/advice}" visible="{= !!${r>/receipt} &amp;&amp; (${r>/paid} === '' || ${r>/paid}.startsWith('account:')) }"/>
+				<ObjectStatus text="{r>/submitted}" icon="sap-icon://employee" visible="{= !!${r>/submitted} }"/>
 				<MessageStrip type="Warning" showIcon="true" text="{r>/twin}" visible="{= !!${r>/twin} }"/>
 				<form:SimpleForm id="receiptForm" editable="true" layout="ResponsiveGridLayout" labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2" visible="{= !!${r>/receipt} }" ariaLabelledBy="receiptDialog-title">
 					<core:Title text="{i18n>qb.what}"/>

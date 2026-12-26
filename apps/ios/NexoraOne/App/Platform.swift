@@ -157,8 +157,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 enum PhotoFile {
     static let maximumEdge: CGFloat = 2000
 
-    static func jpeg(_ image: UIImage) -> Data? {
-        let scale = min(1, maximumEdge / max(image.size.width, image.size.height, 1))
+    static func jpeg(_ image: UIImage, edge: CGFloat = maximumEdge) -> Data? {
+        let scale = min(1, edge / max(image.size.width, image.size.height, 1))
         let size = CGSize(width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
         guard size.width >= 1, size.height >= 1 else { return nil }
         let format = UIGraphicsImageRendererFormat()

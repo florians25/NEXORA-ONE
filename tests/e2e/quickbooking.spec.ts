@@ -202,6 +202,31 @@ test("Kontoumsatz ohne Beleg aufteilen; Beleg verwerfen und wieder öffnen; dies
   expectClean(page);
 });
 
+test("Eingereichter Beleg nennt Person, Zweck und Zahlweise und verlangt bei Auslagen eine Wahl", async ({ page }) => {
+  await enter(page);
+  const note = `Parken ${Date.now()}`;
+  // So überträgt die App; der Zusatz am Dateiende macht aus dem leeren Bild eine neue Datei
+  const status = await page.evaluate(async (note) => {
+    const token = (await fetch("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } })).headers.get("X-CSRF-Token")!;
+    const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+    const query = new URLSearchParams({ operationId: crypto.randomUUID(), fileName: "beleg.png", paidWith: "private", note });
+    return (await fetch(`/api/v1/mobile/receipts?${query}`, { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-CSRF-Token": token }, body: new Blob([png, note]) })).status;
+  }, note);
+  expect(status).toBe(201);
+  await page.goto("/#/finance/quick?tab=receipts");
+  const bon = row(page, note);
+  await expect(bon.getByText("Betrag nicht erkannt")).toBeVisible({ timeout: 30_000 });
+  await press(bon, "Buchen");
+  const form = page.getByRole("dialog", { name: /^Beleg BL-\d+ buchen$/ });
+  await expect(form.getByText(new RegExp(`selbst ausgelegt · ${note}`))).toBeVisible();
+  await expect(form.getByText(/^Selbst ausgelegt: Wird das Geld überwiesen/)).toBeVisible();
+  await accessible(page); // vor den Feldfehlern: deren Verweis beanstandet axe bei OpenUI5 immer, siehe portal.spec.ts
+  await press(form, "Buchen");
+  await expect(form.getByRole("combobox", { name: "Bezahlt über" })).toHaveAttribute("aria-invalid", "true");
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  expectClean(page);
+});
+
 test.describe("Smartphone", () => {
   test.use({ userAgent: devices["Pixel 7"].userAgent, isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } });
   test("Schnellbuchen passt auf das Smartphone", async ({ page }) => {

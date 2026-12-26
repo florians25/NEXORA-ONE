@@ -105,7 +105,7 @@ for prefix, pattern in families.items():
     wanted |= {prefix + (raw or name) for name, raw in re.findall(r'`?(\w+)`?(?: = "(\w+)")?(?:,|$)', names)}
 wanted |= {"op." + raw for raw in re.findall(r'"([a-z]+\.[a-z]+)"', re.search(r"enum Action: String, Codable, Sendable \{\n(.*?)\n    \}", swift["Operation.swift"], re.S)[1])}
 wanted |= {f"ticket.{kind}.{s}" for kind in ("status", "action") for s in "new approval in_progress waiting resolved closed rejected cancelled".split()}
-wanted |= {f"priority.{n}" for n in range(1, 5)} | {f"capture.{k}" for k in "ticket order partner asset".split()} | {f"field.{f}" for f in ("State Result Status WorkSummary InternalNote status measured result note deviceName " + " ".join(re.findall(r'\("(\w+)", \\\.\w+\)', swift["WorkspaceShop.swift"])) + " backupDuty accessDuty priority budgetLimit").split()}
+wanted |= {f"priority.{n}" for n in range(1, 5)} | {f"capture.{k}" for k in "receipt ticket order partner asset".split()} | {f"field.{f}" for f in ("State Result Status WorkSummary InternalNote status measured result note deviceName " + " ".join(re.findall(r'\("(\w+)", \\\.\w+\)', swift["WorkspaceShop.swift"])) + " backupDuty accessDuty priority budgetLimit").split()}
 wanted |= {f"wait.{w}" for w in "customer supplier appointment".split()} | {f"asset.type.{a}" for a in "workstation server network printer mobile other".split()} | {f"order.type.{o}" for o in "onsite remote installation maintenance project".split()}
 wanted |= {"material.kind.return", "material.kind.loss"}
 # Werkstatt, Inventur und Lager: Werte kommen vom Server, deshalb hier je Liste vollständig
@@ -113,6 +113,7 @@ shop = {
     "repair.status": "registered received diagnosis waiting_approval parts in_repair external quality ready handed_over closed cancelled", "repair.step": "received diagnosis waiting_approval parts in_repair external quality ready handed_over closed cancelled",
     "repair.issue": "symptom condition accessories serialNumber backupDuty accessDuty diagnosis workSummary note " + " ".join(sorted(set(re.findall(r'"(REPAIR_\w+)"', (ROOT.parent.parent / "packages/domain/src/repair.ts").read_text().split("export function checkRepairChange")[1].split("export function repairProgress")[0])))),
     "repair.outcome": "no_fault not_repairable declined", "repair.backup": "customer provider not_needed", "repair.access": "not_needed customer_present on_request vault", "repair.kind": "diagnosis repair quality", "repair.phase": "diagnosis quality",
+    "receipt.paid": "company cash private",
     "repair.filePhase": "intake work handover", "check": "passed failed not_applicable open", "handover.way": "pickup delivery shipping disposed", "device.status": "planned stock active in_repair lost retired disposed",
     "device.kind": "ticket repair order delivery issue return status",
     "device.carrier": "erased destroyed retained none", "device.spec": "os cpu ram storage hostname ip mac firmware phone imei url registrar nameserver issuer release", "count.set": "found missing open",

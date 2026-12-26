@@ -71,6 +71,9 @@ private actor Unreliable: HTTPTransport {
         try await engine.capture { [try $0.addPosition(order: order, kind: .mileage, description: "Anfahrt", quantity: "12,5", unit: "km", at: at(-5))] }
         let file = try await engine.saveFile(Data([0xff, 0xd8, 0xff, 0xe0, 0, 16]) + Data("JFIF\0".utf8) + Data(repeating: 7, count: 300) + Data([0xff, 0xd9]))
         try await engine.capture { [try $0.photo(.order, id: order, title: "Schaltschrank", file: file, at: at(-4))] }
+        // Jeder Lauf braucht einen neuen Inhalt: Dieselbe Datei wäre derselbe Beleg
+        let slip = try await engine.saveFile(Data([0xff, 0xd8, 0xff, 0xe0, 0, 16]) + Data("JFIF\0\(PendingOperation.newID())".utf8) + Data([0xff, 0xd9]))
+        try await engine.capture { [try $0.receipt(paidWith: .own, note: "Parkgebühr", order: order, file: slip, at: at(-4))] }
         if let stock = base.snapshot.stock.first(where: { $0.tracking == .none }) {
             try await engine.capture { [try $0.withdraw(order: order, kind: .service, product: stock.productId, name: stock.name, unit: stock.unit, tracking: .none, quantity: "1", location: stock.locationId, at: at(-3))] }
         }
@@ -92,6 +95,7 @@ private actor Unreliable: HTTPTransport {
         #expect(state.operations.isEmpty, "\(state.operations.map(\.status))")
         let done = try #require(state.workspace?.order(order))
         #expect(done.status == .completed && done.workSummary == "Gerät ausgetauscht" && done.internalNote.contains("Notiz vom Einsatz"))
+        #expect(state.workspace?.snapshot.receipts?.filter { $0.orderId == done.id }.map(\.note) == ["Parkgebühr"])
         #expect(done.items.count == 1 && done.items[0].state == .done && done.positions.map(\.quantity) == ["12.500"])
         #expect(done.times.count == 1 && done.times[0].travelSeconds == 120 && done.times[0].workSeconds == 240)
         #expect(state.workspace?.snapshot.timer == nil)

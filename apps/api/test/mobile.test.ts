@@ -1,5 +1,6 @@
 import { createHash, createPublicKey, generateKeyPairSync, randomBytes, randomUUID, verify } from "node:crypto";
 import { createServer, type Http2Server, type IncomingHttpHeaders } from "node:http2";
+import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { MOBILE_ACTIONS } from "../src/modules/mobile/operations.ts";
@@ -179,6 +180,36 @@ describe("Außeneinsatz von Anfang bis Unterschrift", () => {
     expect((await nord.get(`${R}/tickets/${ticket.id}/attachments`)).body.value).toMatchObject([{ fileName: "schaden.jpg", visibility: "internal" }]);
     expect((await mara.get(`${R}/tickets/${ticket.id}/attachments`)).body.value).toEqual([]);
   });
+});
+
+describe("Belege aus der App", () => {
+  test("Einreichen genau einmal, nur Eigenes sehen, Buchhaltung bucht", async () => {
+    const phone = await device(tech), order = await newOrder(phone, "Beleg zum Einsatz"), photo = readFileSync(new URL("./fixtures/kassenbon.jpg", import.meta.url));
+    const send = (q: Record<string, string>, body = photo) => phone.call("POST", `${M}/receipts?${new URLSearchParams(q).toString()}`, body, { "content-type": "application/octet-stream" });
+    const q = { operationId: randomUUID(), fileName: "beleg.jpg", paidWith: "private", note: "Toner für den Kunden", orderId: order.id, capturedAt: ago(5) };
+    const first = await send(q);
+    expect(first).toMatchObject({ status: 201, body: { replayed: false, number: expect.stringMatching(/^BL-/) } });
+    expect(await send(q)).toMatchObject({ status: 200, body: { id: first.body.id, replayed: true } });
+    expect((await send({ ...q, note: "anders" })).body.error.code).toBe("OPERATION_REUSED");
+    // Dieselbe Datei unter neuem Vorgang ergibt denselben Beleg
+    expect((await send({ ...q, operationId: randomUUID() })).body.id).toBe(first.body.id);
+    expect((await send({ ...q, operationId: randomUUID(), orderId: randomUUID() })).status).toBe(404);
+    expect((await send({ ...q, operationId: randomUUID() }, Buffer.from("kein Bild"))).status).toBe(415);
+    expect((await send({ ...q, operationId: randomUUID(), paidWith: "geschenkt" })).status).toBe(400);
+    await sys.worker.drain();
+    const own = (await phone.call("GET", `${M}/snapshot`)).body.receipts;
+    expect(own).toMatchObject([{ id: first.body.id, state: "open", readState: "done", seller: "Bürowelt Hansen GmbH", amount: "93.82", paidWith: "private", orderId: order.id }]);
+    // Buchhaltung bleibt zu; andere sehen fremde Belege nicht
+    expect((await phone.call("GET", `${R}/finance/receipts`)).status).toBe(403);
+    expect((await phone.call("GET", `${R}/finance/receipts/${first.body.id}/content`)).status).toBe(403);
+    const books = await sys.login("buchhaltung@nordlicht.example");
+    expect((await books.get(`${M}/snapshot`)).body.receipts).toEqual([]);
+    expect((await books.get(`${R}/finance/receipts`)).body.value).toMatchObject([{ paidWith: "private", note: "Toner für den Kunden", orderNumber: expect.any(String) }]);
+    expect(JSON.stringify((await sys.owner.query("SELECT * FROM mobile_operation")).rows)).not.toContain("Toner");
+    // Ohne das Recht nimmt der Server nichts an, auch nicht aus dem Kundenzugang
+    expect((await mara.call("POST", `${M}/receipts?${new URLSearchParams({ ...q, operationId: randomUUID() }).toString()}`, photo, { "content-type": "application/octet-stream" })).status).toBe(403);
+    expect(await count("receipt WHERE submitted_by IS NOT NULL")).toBe(1);
+  }, 60_000);
 });
 
 describe("Arbeitsstand", () => {

@@ -8,6 +8,7 @@ import { Stores } from "../communication/storage.ts";
 import { operationRoutes } from "./operations.ts";
 import { photoRoutes } from "./photos.ts";
 import { closePush, pushRoutes } from "./push.ts";
+import { mobileReceiptRoutes } from "./receipts.ts";
 import { snapshotRoutes } from "./snapshot.ts";
 import { stockRoutes } from "./stock.ts";
 
@@ -19,7 +20,9 @@ export async function mobilePlugin(app: FastifyInstance, { db, config, model }: 
   snapshotRoutes(app, { db });
   stockRoutes(app, { db });
   operationRoutes(app, { db, odata: new ODataService(model, db) });
-  photoRoutes(app, { db, stores: new Stores(storage), storage });
+  const stores = new Stores(storage);
+  photoRoutes(app, { db, stores, storage });
+  mobileReceiptRoutes(app, { db, stores, storage });
   pushRoutes(app, { db, config });
   app.addHook("onClose", () => { closePush(config); });
 }

@@ -245,6 +245,29 @@ private let operations = "/api/v1/mobile/operations", snapshotPath = "/api/v1/mo
         #expect(query["operationId"] == photo.id && query["title"] == "Vorher & nachher" && query["object"] == "service_order")
         #expect(!FileManager.default.fileExists(atPath: path))
     }
+
+    @Test func receiptsWaitVisiblyAndTravelOnce() async throws {
+        let rig = try await Rig.start(), clock = rig.clock
+        let file = try await rig.engine.saveFile(Data("%PDF-1.7 zwei Seiten".utf8)), path = rig.root.appendingPathComponent("\(Fixture.account.key)/files/\(file)").path
+        #expect(file.hasSuffix(".pdf"))
+        let sent = try await rig.engine.capture { [try $0.receipt(paidWith: .own, note: " Parken & Laden ", order: Fixture.order, file: file, at: clock.now)] }[0]
+        // Ohne Verbindung steht der Beleg schon in der Liste
+        let waiting = try #require(await rig.workspace().snapshot.receipts?.first)
+        #expect(waiting.id == sent.createdID && Reference.isPending(waiting.id) && waiting.note == "Parken & Laden" && waiting.paidWith == "private" && waiting.orderId == Fixture.order)
+        await rig.server.respond { r in r.url.path == "/api/v1/mobile/receipts" ? ok(["id": .string(Fixture.item), "number": "BL-1", "replayed": false], status: 201) : Fixture.snapshotResponse() }
+        await rig.engine.sync()
+        let request = try #require(await rig.server.requests.first { $0.url.path == "/api/v1/mobile/receipts" })
+        let query = Dictionary(uniqueKeysWithValues: URLComponents(url: request.url, resolvingAgainstBaseURL: false)!.queryItems!.map { ($0.name, $0.value!) })
+        #expect(query["operationId"] == sent.id && query["note"] == "Parken & Laden" && query["paidWith"] == "private" && query["orderId"] == Fixture.order && query["fileName"]?.hasSuffix(".pdf") == true)
+        #expect(!FileManager.default.fileExists(atPath: path))
+    }
+
+    @Test func receiptsNeedTheirPermission() async throws {
+        let rig = try await Rig.start(), now = rig.clock.now
+        var snapshot = await rig.workspace().snapshot
+        snapshot.permissions.remove("receipt.submit")
+        #expect(throws: InputError.forbidden) { try Workspace(snapshot, state: SyncState()).receipt(paidWith: .cash, note: "", order: nil, file: "a.jpg", at: now) }
+    }
 }
 
 @Suite struct WorkspaceTests {

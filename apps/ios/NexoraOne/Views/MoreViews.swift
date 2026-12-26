@@ -17,6 +17,9 @@ struct MoreView: View {
                     LabeledContent(L("signIn.server"), value: account.server)
                 }
             }
+            if model.workspace?.snapshot.may("receipt.submit") == true {
+                Section { NavigationLink(value: Route.receipts) { Label(L("receipt.mine"), systemImage: "doc.text.viewfinder") } }
+            }
             Section {
                 Toggle(L("settings.lock"), isOn: Binding(get: { lock.isEnabled }, set: { value in Task { await lock.setEnabled(value) } }))
             } footer: { Text(L("settings.lockHint")) }
@@ -85,6 +88,7 @@ extension PendingOperation {
         case .withdraw(let w): L("op.withdraw", w.productName)
         case .giveBack: L("op.giveBack")
         case .photo: L("op.photo")
+        case .receipt: L("op.receipt")
         case .command(let c): L("op.\(c.action.rawValue)")
         case .issue(let i): L("op.issue", i.productName)
         case .transfer(let t): L("op.transfer", t.productName)
