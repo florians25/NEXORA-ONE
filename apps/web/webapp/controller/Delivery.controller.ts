@@ -19,7 +19,7 @@ import SupplyBase from "./SupplyBase";
  */
 export default class Delivery extends SupplyBase {
 	onInit() {
-		this.page("delivery", "deliveries", (d: Doc) => ({ draft: ["draft", "picked"].includes(d.status), mayReturn: d.kind === "delivery" && d.status === "posted" && d.items.some((i) => toInput(i.returned) !== toInput(i.quantity)), missingAssets: d.kind === "delivery" && d.status === "posted" && d.items.some((i) => i.serials.some((s) => s.here && !s.ciId)) }), "delivery");
+		this.page("delivery", "deliveries", (d: Doc) => ({ hasSerials: d.items.some((i) => i.serials.length), hasBatches: d.items.some((i) => i.batch), hasReturns: d.items.some((i) => toInput(i.returned) !== "0"), draft: ["draft", "picked"].includes(d.status), mayReturn: d.kind === "delivery" && d.status === "posted" && d.items.some((i) => toInput(i.returned) !== toInput(i.quantity)), missingAssets: d.kind === "delivery" && d.status === "posted" && d.items.some((i) => i.serials.some((s) => s.here && !s.ciId)) }), "delivery");
 	}
 	onNavBack() { this.router().navTo("deliveries"); }
 	onPartner() { this.go("partner", this.doc<Doc>().partnerId); }

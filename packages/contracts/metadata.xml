@@ -1800,6 +1800,7 @@
         <Property Name="DeliveredPercent" Type="Edm.Int32" Nullable="false"/>
         <Property Name="Partial" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CompleteOnly" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="OpenDeliveries" Type="Edm.Int32" Nullable="false"/>
       </EntityType>
       <EntityType Name="Delivery">
         <Key><PropertyRef Name="ID"/></Key>
@@ -1810,7 +1811,7 @@
         <Property Name="PartnerID" Type="Edm.Guid"/>
         <Property Name="PartnerName" Type="Edm.String" MaxLength="200"/>
         <Property Name="SalesDocumentID" Type="Edm.Guid"/>
-        <Property Name="OrderNumber" Type="Edm.String" MaxLength="20"/>
+        <Property Name="OrderNumber" Type="Edm.String" MaxLength="200"/>
         <Property Name="Shipping" Type="Edm.String" MaxLength="20"/>
         <Property Name="Carrier" Type="Edm.String" MaxLength="200"/>
         <Property Name="TrackingNumber" Type="Edm.String" MaxLength="200"/>

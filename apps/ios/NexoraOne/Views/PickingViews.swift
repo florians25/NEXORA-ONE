@@ -43,9 +43,8 @@ struct PickingsView: View {
         do {
             async let deliveries = model.api.openDeliveries()
             async let orders = model.api.readyOrders()
-            let open = try await deliveries, busy = Set(open.compactMap(\.salesDocumentId))
-            let known = Set(open.map(\.id))
-            return Work(deliveries: open + model.savedPickings.filter { !known.contains($0.id) && !["draft", "picked"].contains($0.status) }, orders: try await orders.filter { !busy.contains($0.id) })
+            let open = try await deliveries, known = Set(open.map(\.id))
+            return Work(deliveries: open + model.savedPickings.filter { !known.contains($0.id) && !["draft", "picked"].contains($0.status) }, orders: try await orders)
         } catch ClientError.offline where !model.savedPickings.isEmpty { return Work(deliveries: model.savedPickings, orders: [], isOffline: true) }
     }
     @ViewBuilder private func section(_ title: String, _ rows: [DeliveryRow]) -> some View {

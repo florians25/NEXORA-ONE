@@ -16,8 +16,8 @@ import type JSONModel from "sap/ui/model/json/JSONModel";
 import type BaseController from "../controller/BaseController";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 
-/** Zeile mit Mengenfeld: `maximum` ist die höchste sinnvolle Menge, `values` füllt die Spalten der Reihe nach. */
-export interface QuantityRow { name: string; info: string; unit: string; maximum: string; quantity: string; values: string[] }
+/** Zeile mit Mengenfeld: `maximum` ist die höchste sinnvolle Menge, `values` füllt die Spalten der Reihe nach. `extra`: Zusatzangebot, das „Alles“ nicht mitnimmt. */
+export interface QuantityRow { name: string; info: string; unit: string; maximum: string; quantity: string; values: string[]; extra?: boolean }
 
 /**
  * Kompakte Positionsliste für Dialoge, die nur Mengen abfragen: teilen, liefern, ankündigen, schließen.
@@ -27,7 +27,7 @@ export default function quantityTable(owner: BaseController, options: { title: s
 	const text = (key: string) => owner.text(key), title = new Title({ text: text(options.title), level: "H3", titleStyle: "H5" }), label = new InvisibleText({ text: text(options.quantity) });
 	const fill = (all: boolean) => (event: { getSource(): Button }) => {
 		const model = event.getSource().getModel("r") as JSONModel;
-		model.setProperty("/items", (model.getProperty("/items") as QuantityRow[]).map((x) => ({ ...x, quantity: all ? toInput(x.maximum) : "0" })));
+		model.setProperty("/items", (model.getProperty("/items") as QuantityRow[]).map((x) => ({ ...x, quantity: !all ? "0" : x.extra ? x.quantity : toInput(x.maximum) })));
 	};
 	const strong = (path: string) => { const t = new Text({ text: path, wrapping: false }); t.addStyleClass("salStrong"); return t; };
 	const muted = (path: string, more = "") => { const t = new Text({ text: path, wrapping: more !== "nxLineInfo" }); t.addStyleClass(`nxMuted ${more}`); return t; };

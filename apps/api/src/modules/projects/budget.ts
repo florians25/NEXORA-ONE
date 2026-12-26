@@ -39,8 +39,8 @@ export async function projectBudget(c: Client, project: ProjectRow) {
      WHERE m.document_type = 'service_order' AND m.kind IN ('issue_service', 'issue_warranty', 'issue_consumable') AND m.quantity > coalesce(b.quantity, 0)
        AND NOT EXISTS (SELECT 1 FROM stock_movement x WHERE x.reverses_id = m.id)
      UNION ALL SELECT 'material', a.name, (m.created_at AT TIME ZONE 'Europe/Berlin')::date::text, (CASE WHEN m.kind = 'delivery_return' THEN -1 ELSE 1 END * m.unit_cost * m.quantity)::numeric(14,2), 'delivery', d.number, 'delivery', d.id, NULL::uuid
-     FROM delivery d JOIN stock_movement m ON m.document_type = 'delivery' AND m.document_id = d.id JOIN product a ON a.id = m.product_id
-     WHERE d.sales_document_id = (SELECT source_document_id FROM project WHERE id = $1) AND m.kind IN ('delivery', 'delivery_return') AND NOT EXISTS (SELECT 1 FROM stock_movement x WHERE x.reverses_id = m.id)
+     FROM delivery d JOIN stock_movement m ON m.document_type = 'delivery' AND m.document_id = d.id JOIN product a ON a.id = m.product_id JOIN delivery_item v ON v.id = m.document_item_id JOIN sales_item w ON w.id = v.sales_item_id
+     WHERE w.document_id = (SELECT source_document_id FROM project WHERE id = $1) AND m.kind IN ('delivery', 'delivery_return') AND NOT EXISTS (SELECT 1 FROM stock_movement x WHERE x.reverses_id = m.id)
      UNION ALL SELECT CASE WHEN x.kind = 'material' THEN 'material' ELSE 'external' END, x.description, x.incurred_on::text, x.cost::numeric(14,2), 'position', o.number, 'service_order', o.id, ${phaseOf("k.item")}
      FROM service_order_position x JOIN linked k ON k.order_id = x.order_id JOIN service_order o ON o.id = x.order_id WHERE x.cost IS NOT NULL
      UNION ALL SELECT CASE WHEN i.category = 'goods' THEN 'material' ELSE 'external' END, i.name, l.service_from::text, l.amount, 'invoice', s.number, 'supplier_invoice', s.id, ${phaseOf("coalesce(l.project_item_id, k.item)")}

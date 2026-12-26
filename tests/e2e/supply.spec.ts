@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Page, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import { expectClean, heading, login, problems, unique, watch } from "./helpers.ts";
+import { Desk } from "./portal.arrange.ts";
 
 watch();
 
@@ -181,7 +183,7 @@ test("Kundenauftrag beliefern, Übergabe bestätigen, Ware zurücknehmen", async
   await login(page, "inhaber@nordlicht.example");
   await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq 'KA-100003'")}`);
   await page.getByRole("button", { name: "Lieferung vorbereiten" }).click();
-  const plan = dialog(page, /^Lieferung vorbereiten/), amount = plan.getByRole("textbox", { name: "Liefermenge" });
+  const plan = dialog(page, /^Lieferung vorbereiten/), amount = plan.getByRole("textbox", { name: "Liefermenge" }).first();
   await expect(amount).toHaveValue("2");
   await accessible(page);
   await plan.getByRole("button", { name: "Nichts", exact: true }).click();
@@ -524,4 +526,58 @@ test("Lieferantenanfrage: anfragen, Angebote erfassen, vergleichen und je Artike
   await page.locator("[id$='--suppliers']").getByRole("link", { name: /^BE-/ }).first().click();
   await expect(page.locator("[id$='--lines']").getByText("Versandkosten", { exact: true })).toBeVisible();
   expectClean(page);
+});
+
+test("Sammellieferung: zwei Aufträge eines Kunden auf einem Lieferschein", async ({ page, baseURL }) => {
+  test.setTimeout(90_000);
+  // eigener Kunde, Artikel und Bestand, damit andere Abläufe nichts wegnehmen
+  const desk = await Desk.open(baseURL!), name = unique("Tischlerei"), O = "/odata/v4", R = "/api/v1";
+  const { ID: PartnerID } = await desk.send("POST", `${O}/BusinessPartners`, { Name: name, IsCustomer: true });
+  const { ID: productId } = await desk.send("POST", `${O}/Products`, { Name: unique("Dockingstation"), Kind: "goods", Unit: "Stück", SalesPrice: "120.00", Stocked: true });
+  const { value: [place] } = await desk.get<{ value: { ID: string }[] }>(`${O}/StockLocations?$filter=Code eq 'HL'`);
+  await desk.send("POST", `${R}/stock/postings`, { operationId: randomUUID(), kind: "opening", productId, quantity: "5", toLocationId: place!.ID, unitCost: "80", reason: "Anfangsbestand" });
+  const order = async (title: string, quantity: string) => {
+    const { ID } = await desk.send("POST", `${O}/SalesDocuments`, { PartnerID, Title: title });
+    await desk.send("PUT", `${R}/sales/documents/${ID}/items`, { items: [{ kind: "item", name: "Dockingstation", productId, quantity, unitPrice: "120" }] });
+    await desk.send("POST", `${R}/sales/documents/${ID}/send`, {});
+    await desk.send("POST", `${R}/sales/documents/${ID}/decision`, { decision: "accept", name: "Test", channel: "phone" });
+    const { id: key } = await desk.send<{ id: string }>("POST", `${R}/sales/documents/${ID}/order`, {});
+    return { id: key, number: (await desk.get<{ number: string }>(`${R}/fulfilment/${key}`)).number };
+  };
+  const first = await order("Büro", "2"), second = await order("Werkstatt", "3");
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto(`/#/stock/fulfilment/${first.id}`);
+  await page.getByRole("button", { name: "Lieferung vorbereiten" }).click();
+  const plan = dialog(page, /^Lieferung vorbereiten/), amount = plan.getByRole("textbox", { name: "Liefermenge" });
+  await expect(plan.getByText(/weitere Aufträge offen/)).toBeVisible();
+  await expect(plan.getByText(new RegExp(`Kundenauftrag ${second.number}`)).first()).toBeVisible();
+  await expect(amount).toHaveCount(2);
+  await expect(amount.nth(0)).toHaveValue("2");
+  await expect(amount.nth(1)).toHaveValue("0"); // geht nur mit, wenn jemand eine Menge einträgt
+  await accessible(page);
+  await plan.getByRole("button", { name: "Alles", exact: true }).click();
+  await expect(amount.nth(1)).toHaveValue("0");
+  await amount.nth(1).fill("4");
+  await amount.nth(1).press("Tab");
+  await plan.getByRole("button", { name: "Lieferung anlegen" }).click();
+  await expect(amount.nth(1)).toHaveAttribute("aria-invalid", "true");
+  await refused(page, 422);
+  await amount.nth(1).fill("3");
+  await amount.nth(1).press("Tab");
+  await plan.getByRole("button", { name: "Lieferung anlegen" }).click();
+  await expect(page).toHaveURL(/stock\/deliveries\//);
+  await expect(page.getByText(`${first.number}, ${second.number}`).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: `Kundenauftrag ${first.number}` })).toBeVisible();
+  await accessible(page);
+  await page.getByRole("button", { name: "Kommissionieren" }).click();
+  await dialog(page, /^Kommissionieren/).getByRole("button", { name: "Kommissionierung bestätigen" }).click();
+  await page.getByRole("button", { name: "Lieferung buchen" }).click();
+  await dialog(page, /^Lieferung buchen/).getByRole("button", { name: "Lieferung buchen" }).click();
+  await expect(page.getByRole("button", { name: "Übergabe bestätigen" })).toBeVisible();
+  // Vom zweiten Auftrag aus: vollständig geliefert, derselbe Lieferschein
+  await page.getByRole("link", { name: `Kundenauftrag ${second.number}` }).click();
+  await expect(page).toHaveURL(new RegExp(second.id));
+  await expect(page.getByText("vollständig geliefert").first()).toBeVisible();
+  expectClean(page);
+  await desk.close();
 });

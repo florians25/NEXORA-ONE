@@ -14,9 +14,11 @@ import { usePage, type PageProps } from "../lib/usePage";
 const L = "/api/v1/portal/deliveries", D = "/api/v1/portal/documents";
 interface Delivery {
   id: string; number: string; kind: string; deliveredOn: string; orderNumber: string | null; customerReference: string | null; carrier: string; trackingNumber: string; receiver: string | null; handedOverAt: string | null;
-  items: { name: string; quantity: string; unit: string; serials: string[] }[];
+  items: { name: string; orderNumber: string | null; quantity: string; unit: string; serials: string[] }[];
 }
 interface Outstanding { number: string; title: string; customerReference: string | null; expectedOn: string | null; items: { name: string; unit: string; ordered: string; open: string }[] }
+/** Sammellieferung: Jede Position nennt ihren Auftrag */
+const several = (d: Delivery) => new Set(d.items.map((i) => i.orderNumber)).size > 1;
 const text = (d: Delivery) => [d.number, d.orderNumber, d.customerReference, d.trackingNumber, ...d.items.flatMap((i) => [i.name, ...i.serials])].join(" ").toLowerCase();
 
 export function DeliveriesPage() {
@@ -32,7 +34,7 @@ export function DeliveriesPage() {
       <SearchBox value={q} onSearch={setQ} label={t("por.searchDeliveries")}/>
       <Card><List title={t("por.delivered")} items={value.filter((d) => text(d).includes(q.toLowerCase()))} empty={t("por.noMatch")} tools={(d) => <Button kind="tertiary" size="md" renderIcon={DocumentPdf} aria-description={t("por.newTab")} onClick={() => { openTab(`${L}/${d.id}/pdf`); }}>{t("por.deliveryNote")}</Button>}>
         {(d) => <><strong>{d.number}</strong><Meta><Status text={lookup("por.deliveryKind.", d.kind)} tone={d.kind === "return" ? "warning" : "success"}/><Muted>{day(d.deliveredOn)}</Muted>{d.orderNumber && <Muted>{`${t("por.order")} ${d.orderNumber}`}</Muted>}{reference(d.customerReference)}</Meta>
-          {d.items.map((i, n) => <div key={n}>{`${quantity(i.quantity, i.unit)} ${i.name}`}{i.serials.length > 0 && <><br/><Muted>{`${t("por.device.serial")}: ${i.serials.join(", ")}`}</Muted></>}</div>)}
+          {d.items.map((i, n) => <div key={n}>{`${quantity(i.quantity, i.unit)} ${i.name}`}{several(d) && <><br/><Muted>{`${t("por.order")} ${i.orderNumber ?? ""}`}</Muted></>}{i.serials.length > 0 && <><br/><Muted>{`${t("por.device.serial")}: ${i.serials.join(", ")}`}</Muted></>}</div>)}
           {(d.carrier || d.trackingNumber) && <Muted>{`${t("por.shipment")} ${d.carrier} ${d.trackingNumber}`}</Muted>}{d.receiver && <Muted>{`${t("por.receivedBy")} ${d.receiver}, ${dateTime(d.handedOverAt)}`}</Muted>}</>}
       </List></Card>
     </>}

@@ -24813,7 +24813,7 @@
     },
     "/api/v1/deliveries": {
       "post": {
-        "summary": "Lieferung als Entwurf anlegen, auch über Teilmengen; ohne Positionen aus den noch nicht eingeplanten Reservierungen, ohne Lagerort aus Reservierung und freiem Bestand. splitBy legt je Lagerort eine eigene Lieferung an",
+        "summary": "Lieferung als Entwurf anlegen, auch über Teilmengen; ohne Positionen aus den noch nicht eingeplanten Reservierungen, ohne Lagerort aus Reservierung und freiem Bestand. Positionen dürfen aus weiteren offenen Aufträgen desselben Kunden stammen (Sammellieferung). splitBy legt je Lagerort eine eigene Lieferung an",
         "tags": [
           "deliveries"
         ],

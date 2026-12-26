@@ -354,7 +354,7 @@ extension APIClient {
     }
     /// Aufträge, deren offene Ware vollständig zurückliegt
     public func readyOrders() async throws -> [FulfilmentRow] {
-        try await list(FulfilmentRow.self, "Fulfilments", ["$select": "ID,Number,Title,PartnerName,DeliveryDate,OpenItems", "$filter": "Status eq 'open' and Ready eq true", "$orderby": "DeliveryDate", "$top": "100"])
+        try await list(FulfilmentRow.self, "Fulfilments", ["$select": "ID,Number,Title,PartnerName,DeliveryDate,OpenItems", "$filter": "Status eq 'open' and Ready eq true and OpenDeliveries eq 0", "$orderby": "DeliveryDate", "$top": "100"])
     }
     public func startDelivery(order: ObjectID) async throws -> ObjectID {
         struct Made: Decodable { var id: ObjectID }

@@ -23,11 +23,13 @@ export interface Receivable {
 }
 export interface SupplyItem { id: string; productId: string; name: string; unit: string; tracking: string; open: string; reserved: string; onOrder: string; requested: string; available: string; uncovered: string; closed: string; planned: string; free: string; ordered: string; productNumber: string }
 export interface Reservation { id: string; salesItemId: string; quantity: string; locationId: string; serial: string | null; batch: string | null; version: number }
-export interface Fulfilment { id: string; number: string; title: string; partnerId: string; partnerName: string; siteId: string | null; contactId: string | null; status: string; items: SupplyItem[]; reservations: Reservation[]; deliveries: { status: string }[]; completeOnly: boolean; ruleVersion: number }
+export interface Fulfilment { id: string; number: string; title: string; partnerId: string; partnerName: string; siteId: string | null; contactId: string | null; status: string; items: SupplyItem[]; reservations: Reservation[]; deliveries: { status: string }[]; companions: Companion[]; completeOnly: boolean; ruleVersion: number }
+/** Weiterer offener Auftrag desselben Kunden mit demselben Ziel */
+export interface Companion { id: string; number: string; title: string; completeOnly: boolean; items: Pick<SupplyItem, "id" | "productNumber" | "name" | "unit" | "open" | "reserved" | "planned" | "free" | "available">[] }
 export interface DeliveryItem { id: string; position: number; salesItemId: string; productId: string; name: string; quantity: string; unit: string; tracking: string; locationId: string; location: string; batch: string | null; returned: string; serials: { id: string; number: string; ciId: string | null; ciNumber: string | null; here: boolean }[] }
 export interface Delivery {
 	id: string; number: string; kind: string; status: string; version: number; partnerId: string; partnerName: string; siteId: string | null; contactId: string | null; salesDocumentId: string | null; receiptId: string | null; returnsId: string | null; note: string; internalNote: string; shipping: string; carrier: string;
-	trackingNumber: string; packages: number | null; receiver: string | null; plannedOn: string | null; splitFromId: string | null; items: DeliveryItem[]; siblings: { id: string }[]; returns: { id: string }[];
+	trackingNumber: string; packages: number | null; receiver: string | null; plannedOn: string | null; splitFromId: string | null; orders: { id: string; number: string }[]; items: DeliveryItem[]; siblings: { id: string }[]; returns: { id: string }[];
 }
 /** Kundenauftrag, Reparatur oder Serviceauftrag, für den bestellt wurde */
 export interface Reference { kind: string; id: string; number: string; partner: string }

@@ -15,6 +15,7 @@
 - **Wareneingang** mit Seriennummern, Chargen, Befund, Prüfung über Quarantäne, Rücknahme und Rücksendung an den Lieferanten.
 - **Anlieferungen** (`AL-…`) zu einer Bestellung: Termin, Lieferscheinnummer, Sendung und Packstücke anmelden, auf mehrere Termine teilen, direkt vereinnahmen. Sichtbar an Bestellung und Kundenauftrag.
 - **Teillieferungen und Liefersplit**: mehrere geplante Lieferungen je Kundenauftrag nebeneinander, Aufteilung nach Menge oder Lagerort, geplanter Tag mit Überfälligkeit, Restmengen schließen und wieder öffnen, Vorgabe „nur komplett liefern“. Der Lieferschein nennt bei Teillieferungen bestellte, gelieferte und offene Menge.
+- **Sammellieferung**: ein Lieferschein für mehrere offene Aufträge desselben Kunden mit demselben Lieferziel. Beim Vorbereiten einer Lieferung stehen die Positionen der anderen Aufträge mit Menge 0 darunter; wer eine Menge einträgt, nimmt sie mit. Lieferschein, Portal und Lieferung nennen je Position den Auftrag.
 - **Belieferung** von Kundenaufträgen: Reservierung, Kommissionierung, Lieferschein, Versandangaben, Übergabe mit freiwilliger Unterschrift, Rücknahme.
 - **Material am Serviceauftrag**: Entnahme, Rückgabe, Reservierung, Bedarf. Abrechenbares Material steht im Leistungsnachweis und im Fakturavorrat.
 - **Umlagerung, Inventur** (offen oder verdeckt), **Serienakte**, Gerät aus Seriennummer, QR-Etiketten als PDF, Suche nach Nummern.
@@ -60,6 +61,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Kommissionierung** nimmt je Position auch mehrere Entnahmeorte und andere Exemplare als geplant an. Weniger als geplant verlangt einen Grund; er steht in der internen Notiz, der Rest bleibt am Auftrag offen. Oberfläche und App nutzen dieselben Funktionen.
 - **Lieferungen** setzen einen Kundenauftrag voraus. Rabatte des Auftrags sind im abrechenbaren Einzelpreis enthalten.
 - **Eingeplante Mengen** offener Lieferentwürfe sind für weitere Lieferungen desselben Auftrags vergeben. Ohne genannten Lagerort nimmt der Server erst Reserviertes, dann freien Bestand.
+- **Sammellieferung**: Welche Aufträge dazugehören, steht allein an den Positionen (`delivery_item` → `sales_item`, Ansicht `delivery_order`); `delivery.sales_document_id` ist der Auftrag der ersten Position. Bestand, Reservierung, Fakturavorrat mit Auftragsrabatt, Belegfluss, Projektkosten und Rücknahme laufen je Position auf ihren eigenen Auftrag. „Nur komplett liefern“ gilt je Auftrag: Er darf ganz mitgehen oder ganz in eine eigene Lieferung wechseln. Alle beteiligten Aufträge werden in fester Reihenfolge gesperrt. Ein fremder Kunde wird abgelehnt.
 - **Liefersplit** geht bis zur Buchung. Orte, Chargen und Seriennummern wandern mit; ohne Auswahl die letzten Exemplare. Kommissioniertes bleibt kommissioniert.
 - **Restmenge schließen** verlangt eine Begründung, gibt Reserviertes frei und lässt sich nur durch einen Gegeneintrag zurücknehmen. Die geschlossene Menge wird nicht berechnet, weil nur gelieferte Ware abrechenbar wird.
 - **Nur komplett liefern** wird beim Anlegen, Teilen und Buchen geprüft. Direktlieferungen des Lieferanten sind ausgenommen, weil die Ware dann schon unterwegs ist.
@@ -84,5 +86,5 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - Keine Übernahme von Rechnungsdaten aus E-Rechnungen; das Original wird nur aufbewahrt.
 - Keine Bestandsbewertung, keine Lieferung ohne Kundenauftrag, keine Reparaturabwicklung.
 - Der Status des Kundenauftrags ändert sich durch Lieferungen nicht.
-- Keine Sammellieferung über mehrere Kundenaufträge; Lieferavise werden von Hand erfasst, nicht elektronisch empfangen.
+- Lieferavise werden von Hand erfasst, nicht elektronisch empfangen.
 - Beim Liefersplit in der Oberfläche lassen sich einzelne Seriennummern nicht auswählen; die Schnittstelle kann es.

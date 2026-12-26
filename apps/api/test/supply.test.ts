@@ -690,6 +690,75 @@ describe("Teillieferungen, Liefersplit und Anlieferungen", () => {
     expect((await sued.call("POST", `${R}/deliveries/${d.id}/split`, { items: [{ itemId: a.id, quantity: "1" }] }, any)).status).toBe(404);
   });
 
+  describe("Sammellieferung", () => {
+    const two = async () => {
+      const p = await product(), a = await sale(bakery, [{ product: p, quantity: "5", price: "100" }], { discount: "10" }), b = await sale(bakery, [{ product: p, quantity: "3", price: "50" }]);
+      await sys.owner.query("UPDATE sales_document SET customer_reference = 'B-77' WHERE id = $1", [b.doc]);
+      await ok(opening(p, "8")); await reserve(a.doc); await reserve(b.doc);
+      const number = async (doc: string) => (await one("SELECT number FROM sales_document WHERE id = $1", [doc])).number as string;
+      return { p, a, b, numbers: [await number(a.doc), await number(b.doc)] as [string, string] };
+    };
+    const collect = (a: { doc: string; items: string[] }, b: { items: string[] }, qa = "5", qb = "3", more: object = {}) => act(nord, "deliveries", { salesDocumentId: a.doc, items: [{ salesItemId: a.items[0], quantity: qa }, { salesItemId: b.items[0], quantity: qb }], ...more });
+
+    test("ein Lieferschein für zwei Aufträge: Bestand, Fakturavorrat, Belegfluss und Portal je Auftrag", async () => {
+      const { a, b, numbers } = await two();
+      expect((await plan(a.doc)).companions).toContainEqual(expect.objectContaining({ id: b.doc, number: numbers[1], items: [expect.objectContaining({ id: b.items[0], free: "3.000" })] }));
+      const d = await ok(collect(a, b)), both = numbers.join(", ");
+      expect(await view(d.id)).toMatchObject({ orderNumber: both, orders: [{ id: a.doc }, { id: b.doc }], items: [{ orderId: a.doc }, { orderId: b.doc }] });
+      // Beide Aufträge sehen dieselbe Lieferung, nichts ist doppelt einplanbar
+      for (const x of [a, b]) {
+        expect((await plan(x.doc)).deliveries.map((l: Row) => l.id)).toEqual([d.id]);
+        expect((await plan(x.doc)).items[0].free).toBe("0.000");
+        expect((await ok(nord.get(`${O}/Fulfilments?$filter=ID eq ${x.doc}`), 200)).value[0].OpenDeliveries).toBe(1);
+      }
+      expect((await ok(nord.get(`${O}/Deliveries?$filter=ID eq ${d.id}`), 200)).value[0].OrderNumber).toBe(both);
+      await ok(act(nord, `deliveries/${d.id}/pick`), 200); await ok(act(nord, `deliveries/${d.id}/post`), 200);
+      const items = (await view(d.id)).items as Row[];
+      expect([await billable("delivery_item", items[0]!.id), await billable("delivery_item", items[1]!.id)]).toMatchObject([{ net: "450.00" }, { net: "150.00" }]);
+      expect((await sys.owner.query("SELECT reference_id FROM billable_item WHERE source_id = ANY($1::uuid[]) ORDER BY net_amount DESC", [items.map((i) => i.id)])).rows.map((r) => r.reference_id)).toEqual([a.doc, b.doc]);
+      for (const x of [a, b]) expect((await plan(x.doc)).items[0]).toMatchObject({ delivered: x === a ? "5.000" : "3.000", open: "0.000", reserved: "0.000" });
+      const seen = (await ok(mara.get(`${R}/portal/deliveries`), 200)).value.find((x: Row) => x.id === d.id);
+      expect(seen).toMatchObject({ orderNumber: both, customerReference: "B-77", items: [{ orderNumber: numbers[0] }, { orderNumber: numbers[1] }] });
+      // Das PDF hängt im Dokumentenbestand an beiden Aufträgen
+      const { objects } = await one("SELECT objects FROM doc_file WHERE ref_id = $1", [d.id]);
+      expect([...objects].sort()).toEqual([d.id, a.doc, b.doc].sort());
+      // Rückgabe nur aus dem zweiten Auftrag: Er wird wieder offen, der erste bleibt erledigt
+      const back = await ok(act(nord, `deliveries/${d.id}/returns`, { operationId: randomUUID(), reason: "defekt", replacement: true, items: [{ itemId: items[1]!.id, quantity: "1", locationId: main }] }));
+      expect((await view(back.id)).orderNumber).toBe(numbers[1]);
+      expect([(await plan(a.doc)).items[0].open, (await plan(b.doc)).items[0].open]).toEqual(["0.000", "1.000"]);
+    });
+
+    test("teilen, Fehlmenge und Ändern halten den führenden Auftrag aktuell; nur komplett gilt je Auftrag", async () => {
+      const { a, b, numbers } = await two(), rule = async (doc: string, on: boolean) => ok(nord.call("PUT", `${R}/fulfilment/${doc}/rule`, { completeOnly: on }, { "if-match": `W/"${(await plan(doc)).ruleVersion}"` }), 200);
+      await rule(b.doc, true);
+      expect(await code(collect(a, b, "5", "2"))).toEqual([409, "COMPLETE_ONLY"]);
+      const d = await ok(collect(a, b, "2", "3")), lines = (await view(d.id)).items as Row[];
+      expect(await code(act(nord, `deliveries/${d.id}/split`, { items: [{ itemId: lines[1]!.id, quantity: "1" }] }))).toEqual([409, "COMPLETE_ONLY"]);
+      // Der ganze Auftrag darf in eine eigene Lieferung
+      const own = await ok(act(nord, `deliveries/${d.id}/split`, { items: [{ itemId: lines[1]!.id, quantity: "3" }] }));
+      expect([await view(own.id), await view(d.id)]).toMatchObject([{ salesDocumentId: b.doc, orderNumber: numbers[1] }, { salesDocumentId: a.doc, orderNumber: numbers[0] }]);
+      await ok(act(nord, `deliveries/${own.id}/cancel`), 204);
+      // Aus dem Entwurf des ersten Auftrags wird einer des zweiten
+      const changed = await view(d.id);
+      await ok(nord.call("PUT", `${R}/deliveries/${d.id}`, { items: [{ salesItemId: b.items[0], quantity: "3" }] }, { "if-match": `W/"${changed.version}"` }), 200);
+      expect(await view(d.id)).toMatchObject({ salesDocumentId: b.doc, orders: [{ id: b.doc }] });
+      await rule(b.doc, false);
+      const mixed = await ok(collect(a, { items: a.items }, "1", "1")); expect((await view(mixed.id)).orders).toHaveLength(1);
+    });
+
+    test("fremder Kunde, abgeschlossener Auftrag und gleichzeitiges Buchen", async () => {
+      const { p, a, b } = await two(), other = await sale(office, [{ product: p, quantity: "1" }]);
+      expect((await collect(a, other, "1", "1")).body.error.details[0]).toMatchObject({ target: "items/1/salesItemId", code: "REFERENCE_INVALID" });
+      expect((await plan(a.doc)).companions.map((x: Row) => x.id)).not.toContain(other.doc);
+      // Zwei Lieferungen mit denselben Aufträgen in umgekehrter Reihenfolge blockieren sich nicht
+      const first = await ok(collect(a, b, "2", "1")), second = await ok(collect(b, a, "2", "3"));
+      const done = await Promise.all([act(nord, `deliveries/${first.id}/post`), act(nord, `deliveries/${second.id}/post`)]);
+      expect(done.map((r) => r.status)).toEqual([200, 200]);
+      const c = await two(); await sys.owner.query("UPDATE sales_document SET status = 'cancelled' WHERE id = $1", [c.b.doc]);
+      expect(await code(collect(c.a, c.b))).toEqual([409, "STATE_INVALID"]);
+    });
+  });
+
   test("Restmenge schließen gibt Reserviertes frei, sperrt Verplantes und lässt sich zurücknehmen", async () => {
     const p = await product(), s = await sale(bakery, [{ product: p, quantity: "5" }]), [item] = s.items;
     await ok(opening(p, "5")); await reserve(s.doc);

@@ -1,7 +1,7 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import MessageToast from "sap/m/MessageToast";
 import { toInput } from "../model/supplyFormatter";
-import type { Fulfilment as Order, Reservation, SupplyItem } from "../model/supplyTypes";
+import type { Companion, Fulfilment as Order, Reservation, SupplyItem } from "../model/supplyTypes";
 import { request } from "../service/Api";
 import quantityTable, { quantityRows } from "../service/QuantityTable";
 import { etag } from "../service/SupplyDialogs";
@@ -31,7 +31,7 @@ export default class Fulfilment extends SupplyBase {
 	/** Geliefert abzüglich zurückgegeben: der Server liefert beide Mengen mit höchstens drei Nachkommastellen. */
 	private net(i: SupplyItem & { delivered?: string; returned?: string }) { return String(Math.round(Number(i.delivered) * 1000 - Number(i.returned) * 1000) / 1000); }
 	/** Sofort lieferbar: noch nicht eingeplant und durch Reservierung oder freien Bestand gedeckt */
-	private ready(i: SupplyItem) { return Math.max(0, Math.min(Number(i.free), Math.round((Math.max(0, Number(i.reserved) - Number(i.planned)) + Number(i.available)) * 1000) / 1000)); }
+	private ready(i: Companion["items"][number]) { return Math.max(0, Math.min(Number(i.free), Math.round((Math.max(0, Number(i.reserved) - Number(i.planned)) + Number(i.available)) * 1000) / 1000)); }
 	/** Was mit der offenen Menge ist, in Worten statt in weiteren Spalten */
 	private standing(i: SupplyItem) {
 		const part = (key: string, value: string | number) => (Number(value) > 0 ? this.text(`pur.standing.${key}`, [this.sf.quantity(String(value))]) : "");
@@ -52,11 +52,14 @@ export default class Fulfilment extends SupplyBase {
 	}
 	async onDeliver() {
 		const o = this.doc<Order>(), columns = ["pur.openQuantity", "pur.dl.ready"], show = (q: string | number, unit: string) => `${toInput(String(q))} ${unit}`;
-		const rows = o.items.filter((i) => !zero(i.free)).map((i) => { const ready = this.ready(i); return { salesItemId: i.id, name: i.name, info: i.productNumber, unit: i.unit, maximum: String(ready), quantity: toInput(String(ready)), values: [show(i.free, i.unit), show(ready, i.unit)] }; });
+		const row = (i: Companion["items"][number], info: string[], extra: boolean) => { const ready = this.ready(i); return { salesItemId: i.id, name: i.name, info: info.filter(Boolean).join(" · "), unit: i.unit, maximum: String(ready), extra, quantity: extra ? "0" : toInput(String(ready)), values: [show(i.free, i.unit), show(ready, i.unit)] }; };
+		// Sammellieferung: weitere Aufträge des Kunden stehen darunter und gehen nur mit, wenn jemand eine Menge einträgt
+		const more = o.companions.flatMap((x) => x.items.filter((i) => this.ready(i) > 0).map((i) => row(i, [`${this.text("pur.salesOrder")} ${x.number}`, x.completeOnly ? this.text("pur.ff.completeShort") : "", i.productNumber], true)));
+		const rows = [...o.items.filter((i) => !zero(i.free)).map((i) => row(i, [i.productNumber], false)), ...more];
 		let id = "";
 		const saved = await openRecord(this, {
-			title: `${this.text("pur.ff.deliver")}: ${o.number}`, saveText: this.text("pur.dl.create"), wide: true, data: { plannedOn: "", items: quantityRows(this, columns, rows) },
-			fields: [{ name: "plannedOn", label: "pur.plannedOn", type: "date" }],
+			title: `${this.text("pur.ff.deliver")}: ${o.number}`, saveText: this.text("pur.dl.create"), wide: true, data: { hint: this.text("pur.ff.companions"), plannedOn: "", items: quantityRows(this, columns, rows) },
+			fields: [...(more.length ? [{ name: "hint", label: "pur.note", type: "strip", hint: "info" } as const] : []), { name: "plannedOn", label: "pur.plannedOn", type: "date" }],
 			extra: [quantityTable(this, { title: "positions", columns, quantity: "pur.dl.quantity" })],
 			save: async (v) => {
 				const { rows: at, items } = this.supply.quantities<{ salesItemId: string }>(v.items);

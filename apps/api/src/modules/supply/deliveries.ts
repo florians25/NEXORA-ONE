@@ -21,15 +21,17 @@ import { germanDay, germanNumber, paperTenant, renderPaper, storedPaper, storePa
 export const deliveryModel: Model = {
   Fulfilments: listSet("Fulfilments", "Fulfilment", "fulfilment_list", "stock.read", ["Number", "Title", "PartnerName"], "DocumentDate desc", {
     Number: str("number", 20), Title: str("title"), PartnerID: guid("partner_id"), PartnerName: str("partner_name"), Status: str("status", 20), DocumentDate: day("document_date"), DeliveryDate: day("delivery_date"), Items: int("items"), OpenItems: int("open_items"),
-    Ready: flag("ready"), Uncovered: flag("uncovered"), DeliveredPercent: int("delivered_percent"), Partial: flag("partial"), CompleteOnly: flag("complete_only"),
+    Ready: flag("ready"), Uncovered: flag("uncovered"), DeliveredPercent: int("delivered_percent"), Partial: flag("partial"), CompleteOnly: flag("complete_only"), OpenDeliveries: int("open_deliveries"),
   }),
   Deliveries: listSet("Deliveries", "Delivery", "delivery_list", "stock.read", ["Number", "PartnerName", "OrderNumber", "TrackingNumber"], "CreatedAt desc", {
-    Number: str("number", 20), Kind: str("kind", 20), Status: str("status", 20), PartnerID: guid("partner_id"), PartnerName: str("partner_name"), SalesDocumentID: guid("sales_document_id"), OrderNumber: str("order_number", 20), Shipping: str("shipping", 20),
+    Number: str("number", 20), Kind: str("kind", 20), Status: str("status", 20), PartnerID: guid("partner_id"), PartnerName: str("partner_name"), SalesDocumentID: guid("sales_document_id"), OrderNumber: str("order_number"), Shipping: str("shipping", 20),
     Carrier: str("carrier"), TrackingNumber: str("tracking_number"), DeliveredOn: day("delivered_on"), PlannedOn: day("planned_on"), Overdue: flag("overdue"), Items: int("items"), HandedOver: flag("handed_over"), CreatedByName: str("created_by_name"), CreatedAt: at("created_at"),
   }),
 };
 
 const ORDER_DELIVERIES = `SELECT id, number, kind, status, planned_on::text AS "plannedOn", overdue, delivered_on::text AS "deliveredOn", handed_over AS "handedOver", items, created_at AS "createdAt" FROM delivery_list`;
+/** Lieferungen mit Positionen aus einem der Aufträge in $1 */
+const WITH_ORDER = "id IN (SELECT o.delivery_id FROM delivery_order o WHERE o.sales_document_id = ANY($1::uuid[]))";
 const SHIPPING: Record<string, string> = { own: "eigene Zustellung", carrier: "Versanddienst", pickup: "Abholung", direct: "direkt vom Lieferanten" };
 
 interface Delivery { id: string; number: string; kind: string; partner_id: string; site_id: string | null; sales_document_id: string | null; status: string; version: number }
@@ -44,7 +46,23 @@ async function lockSales(c: Client, documentId: string, open = true) {
   const { rows } = await c.query("SELECT id, number, partner_id, site_id, contact_id, status, discount_percent::text AS discount FROM sales_document WHERE id = $1 AND kind = 'order' FOR UPDATE", [documentId]);
   if (!rows[0]) throw new AppError(404, "NOT_FOUND");
   if (open && rows[0].status !== "open") throw new AppError(409, "STATE_INVALID");
-  return rows[0] as { id: string; number: string; partner_id: string; site_id: string | null; contact_id: string | null; status: string; discount: string };
+  return rows[0] as SalesOrder;
+}
+interface SalesOrder { id: string; number: string; partner_id: string; site_id: string | null; contact_id: string | null; status: string; discount: string }
+/** Eine Sammellieferung sperrt alle ihre Aufträge, immer in derselben Reihenfolge, damit sich zwei Buchungen nicht gegenseitig blockieren. */
+async function lockOrders(c: Client, ids: string[], open = true): Promise<SalesOrder[]> {
+  const orders: SalesOrder[] = [];
+  for (const id of [...new Set(ids)].sort()) orders.push(await lockSales(c, id, open));
+  return orders;
+}
+/** Aufträge, zu denen die Positionen einer Lieferung gehören; der erste steht auf Position 1 */
+const ordersOf = async (c: Client, deliveryId: string): Promise<string[]> => (await c.query("SELECT sales_document_id AS id FROM delivery_order WHERE delivery_id = $1 ORDER BY position", [deliveryId])).rows.map((r) => r.id as string);
+/** Aufträge der eingegebenen Positionen; mitliefern lässt sich nur, was demselben Kunden gehört */
+async function ordersOfItems(c: Client, partnerId: string, items: { salesItemId: string }[]): Promise<string[]> {
+  const rows = (await c.query("SELECT i.id, i.document_id FROM sales_item i JOIN sales_document d ON d.id = i.document_id AND d.kind = 'order' WHERE i.id = ANY($1::uuid[]) AND i.partner_id = $2", [items.map((i) => i.salesItemId), partnerId])).rows as { id: string; document_id: string }[];
+  const unknown = items.findIndex((i) => !rows.some((r) => r.id === i.salesItemId));
+  if (unknown >= 0) throw invalid(`items/${unknown}/salesItemId`, "REFERENCE_INVALID");
+  return rows.map((r) => r.document_id);
 }
 
 interface Line { salesItemId: string; product: StockProduct; quantity: string; locationId: string; batchId: string | null; serialIds: string[] }
@@ -60,7 +78,7 @@ interface LineInput { salesItemId: string; quantity: string; locationId?: string
 /** Reserviertes eines Auftrags, das noch in keinem Entwurf steht, je Position, Ort und Charge gebündelt */
 async function freeReservations(c: Client, documentId: string, salesItemId: string | null = null): Promise<{ sales_item_id: string; product_id: string; location_id: string; batch_id: string | null; quantity: string; serials: string[] }[]> {
   return (await c.query(
-    `WITH drafted AS (SELECT x.sales_item_id, x.id, x.location_id, x.batch_id, x.quantity FROM delivery_item x JOIN delivery d ON d.id = x.delivery_id WHERE d.sales_document_id = $1 AND d.status IN ('draft', 'picked')),
+    `WITH drafted AS (SELECT x.sales_item_id, x.id, x.location_id, x.batch_id, x.quantity FROM delivery_item x JOIN delivery d ON d.id = x.delivery_id JOIN sales_item p ON p.id = x.sales_item_id WHERE p.document_id = $1 AND d.status IN ('draft', 'picked')),
        held AS (SELECT r.sales_item_id, r.product_id, r.location_id, r.batch_id, i.position, sum(r.open_quantity) AS quantity,
                        coalesce(array_agg(r.serial_id ORDER BY r.created_at, r.id) FILTER (WHERE r.serial_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM delivery_item_serial s JOIN drafted x ON x.id = s.item_id WHERE s.serial_id = r.serial_id)), '{}') AS serials
                 FROM stock_reservation r JOIN sales_item i ON i.id = r.sales_item_id WHERE i.document_id = $1 AND r.open_quantity > 0 AND ($2::uuid IS NULL OR r.sales_item_id = $2) GROUP BY r.sales_item_id, r.product_id, r.location_id, r.batch_id, i.position)
@@ -102,13 +120,13 @@ async function assertComplete(c: Client, documentId: string, lines: { salesItemI
   for (const s of (await c.query("SELECT id, open::text FROM sales_item_supply WHERE document_id = $1 AND open > 0", [documentId])).rows)
     if (compare(lines.filter((l) => l.salesItemId === s.id).reduce((sum, l) => add(sum, l.quantity), "0"), s.open) < 0) throw new AppError(409, "COMPLETE_ONLY");
 }
-/** Ordnet eingegebene Positionen dem Auftrag zu und löst Nummern in Exemplare und Chargen auf. */
-async function resolveLines(c: Client, p: Principal, documentId: string, items: LineInput[], deliveryId: string | null = null): Promise<Line[]> {
+/** Ordnet eingegebene Positionen ihren Aufträgen zu und löst Nummern in Exemplare und Chargen auf. */
+async function resolveLines(c: Client, p: Principal, documentIds: string[], items: LineInput[], deliveryId: string | null = null): Promise<Line[]> {
   const lines: Line[] = [], used: Line[] = [];
   for (const [index, x] of items.entries()) {
     const supply = (await c.query(
       // Was schon in einem anderen Entwurf steht, ist vergeben
-      `SELECT product_id, greatest(open - planned + (SELECT coalesce(sum(quantity), 0) FROM delivery_item i WHERE i.sales_item_id = $1 AND i.delivery_id = $3), 0)::text AS free FROM sales_item_supply WHERE id = $1 AND document_id = $2`, [x.salesItemId, documentId, deliveryId])).rows[0];
+      `SELECT product_id, greatest(open - planned + (SELECT coalesce(sum(quantity), 0) FROM delivery_item i WHERE i.sales_item_id = $1 AND i.delivery_id = $3), 0)::text AS free FROM sales_item_supply WHERE id = $1 AND document_id = ANY($2::uuid[])`, [x.salesItemId, documentIds, deliveryId])).rows[0];
     if (!supply) throw invalid(`items/${index}/salesItemId`, "REFERENCE_INVALID");
     const wanted = items.filter((i) => i.salesItemId === x.salesItemId).reduce((sum, i) => add(sum, i.quantity), "0");
     if (!isQuantity(x.quantity) || compare(wanted, supply.free) > 0) throw invalid(`items/${index}/quantity`, "QUANTITY_EXCEEDED");
@@ -133,12 +151,13 @@ const ADDRESS = `SELECT concat_ws(E'\\n', b.name, nullif(b.name_addition, ''), n
 /** Bucht eine Lieferung: Bestand, Fakturavorrat, Belegfluss und festgeschriebener Lieferschein in einer Transaktion. */
 async function post(c: Client, p: Principal, deliveryId: string, deliveredOn: string) {
   const d = (await c.query("SELECT * FROM delivery WHERE id = $1", [deliveryId])).rows[0];
-  const order = await lockSales(c, d.sales_document_id);
-  const items = (await c.query("SELECT id, sales_item_id, product_id, quantity::text, location_id, batch_id, ARRAY(SELECT serial_id FROM delivery_item_serial s WHERE s.item_id = i.id) AS serials FROM delivery_item i WHERE delivery_id = $1 ORDER BY position", [deliveryId])).rows;
+  const orders = await lockOrders(c, await ordersOf(c, deliveryId));
+  const items = (await c.query("SELECT id, sales_item_id, (SELECT document_id FROM sales_item o WHERE o.id = i.sales_item_id) AS order_id, product_id, quantity::text, location_id, batch_id, ARRAY(SELECT serial_id FROM delivery_item_serial s WHERE s.item_id = i.id) AS serials FROM delivery_item i WHERE delivery_id = $1 ORDER BY position", [deliveryId])).rows;
   if (!items.length) throw invalid("items", "REQUIRED");
   // Beim Direktversand bestimmt der Lieferant, was er schickt
-  if (!d.receipt_id) await assertComplete(c, order.id, items.map((i) => ({ salesItemId: i.sales_item_id, quantity: i.quantity })));
+  if (!d.receipt_id) for (const order of orders) await assertComplete(c, order.id, items.map((i) => ({ salesItemId: i.sales_item_id, quantity: i.quantity })));
   for (const i of items) {
+    const order = orders.find((o) => o.id === i.order_id)!;
     const s = (await c.query(
       `SELECT x.open::text, i.name, i.description, i.unit, i.unit_code, i.unit_price::text, i.discount_percent::text, i.tax_class, i.unit_cost::text FROM sales_item_supply x JOIN sales_item i ON i.id = x.id WHERE x.id = $1`, [i.sales_item_id])).rows[0];
     // Der Entwurf selbst zählt noch nicht; mehrere Positionen derselben Auftragsposition prüft die Summe
@@ -177,34 +196,35 @@ interface SplitInput extends Head { items: { itemId: string; quantity: string; s
 async function splitDelivery(c: Client, p: Principal, deliveryId: string, ifMatch: string | undefined, b: SplitInput): Promise<{ id: string; number: string }> {
   const d = await lockDelivery(c, deliveryId, ifMatch);
   if (!["draft", "picked"].includes(d.status) || !d.sales_document_id) throw new AppError(409, "DOCUMENT_FINAL");
-  const order = await lockSales(c, d.sales_document_id);
-  if (await completeOnly(c, order.id)) throw new AppError(409, "COMPLETE_ONLY");
+  const orders = await lockOrders(c, await ordersOf(c, d.id));
   if (new Set(b.items.map((i) => i.itemId)).size !== b.items.length) throw invalid("items", "DUPLICATE");
   const items = (await c.query(
-    "SELECT id, sales_item_id, product_id, quantity::text, location_id, batch_id, ARRAY(SELECT x.serial_id FROM delivery_item_serial x JOIN stock_serial s ON s.id = x.serial_id WHERE x.item_id = i.id ORDER BY s.number) AS serials FROM delivery_item i WHERE delivery_id = $1 ORDER BY position", [d.id])).rows;
+    "SELECT id, sales_item_id, (SELECT document_id FROM sales_item o WHERE o.id = i.sales_item_id) AS order_id, product_id, quantity::text, location_id, batch_id, ARRAY(SELECT x.serial_id FROM delivery_item_serial x JOIN stock_serial s ON s.id = x.serial_id WHERE x.item_id = i.id ORDER BY s.number) AS serials FROM delivery_item i WHERE delivery_id = $1 ORDER BY position", [d.id])).rows;
   const unknown = b.items.findIndex((x) => !items.some((i) => i.id === x.itemId));
   if (unknown >= 0) throw invalid(`items/${unknown}/itemId`, "REFERENCE_INVALID");
-  const stay: Line[] = [], go: Line[] = [];
+  const stay: Line[] = [], go: Line[] = [], stayOrders: string[] = [], goOrders: string[] = [];
   for (const i of items) {
     const product = await loadProduct(c, i.product_id), index = b.items.findIndex((x) => x.itemId === i.id), x = b.items[index];
     const line = (quantity: string, serialIds: string[]): Line => ({ salesItemId: i.sales_item_id, product, quantity, locationId: i.location_id, batchId: i.batch_id, serialIds });
-    if (!x) { stay.push(line(i.quantity, i.serials)); continue; }
+    if (!x) { stay.push(line(i.quantity, i.serials)); stayOrders.push(i.order_id); continue; }
     if (!isQuantity(x.quantity) || compare(x.quantity, i.quantity) > 0) throw invalid(`items/${index}/quantity`, "QUANTITY_EXCEEDED");
     if (product.tracking === "serial" && !isWhole(x.quantity)) throw invalid(`items/${index}/quantity`, "SERIAL_COUNT");
     // Ohne Auswahl gehen die letzten Exemplare mit
     const moved: string[] = !i.serials.length ? [] : x.serials?.length ? await findSerials(c, product.id, x.serials, x.quantity) : (i.serials as string[]).slice(-Number.parseInt(x.quantity, 10));
     if (moved.some((s) => !i.serials.includes(s))) throw invalid(`items/${index}/serials`, "SERIAL_UNKNOWN");
     const left = subtract(i.quantity, x.quantity);
-    if (compare(left, "0") > 0) stay.push(line(left, (i.serials as string[]).filter((s) => !moved.includes(s))));
-    go.push(line(x.quantity, moved));
+    if (compare(left, "0") > 0) { stay.push(line(left, (i.serials as string[]).filter((s) => !moved.includes(s)))); stayOrders.push(i.order_id); }
+    go.push(line(x.quantity, moved)); goOrders.push(i.order_id);
   }
+  // Ein Auftrag, der nur komplett geliefert wird, darf als Ganzes umziehen, aber nicht zerteilt werden
+  for (const o of orders) if (stayOrders.includes(o.id) && goOrders.includes(o.id) && (await completeOnly(c, o.id))) throw new AppError(409, "COMPLETE_ONLY");
   if (!stay.length) throw new AppError(409, "SPLIT_EMPTY");
   await c.query("DELETE FROM delivery_item_serial WHERE item_id IN (SELECT id FROM delivery_item WHERE delivery_id = $1)", [d.id]);
   await c.query("DELETE FROM delivery_item WHERE delivery_id = $1", [d.id]);
   await writeLines(c, p, d, stay);
   const old = (await c.query('SELECT site_id AS "siteId", contact_id AS "contactId", note, shipping, carrier FROM delivery WHERE id = $1', [d.id])).rows[0] as Head;
-  await c.query("UPDATE delivery SET updated_at = now() WHERE id = $1", [d.id]);
-  return insertDraft(c, p, order, { ...old, ...b }, go, { from: d.id, status: d.status });
+  await c.query("UPDATE delivery SET sales_document_id = $2, updated_at = now() WHERE id = $1", [d.id, stayOrders[0]]);
+  return insertDraft(c, p, { id: goOrders[0]!, partner_id: d.partner_id }, { ...old, ...b }, go, { from: d.id, status: d.status });
 }
 
 /** Lieferung in einem Schritt, z. B. bei Direktlieferung durch den Lieferanten */
@@ -219,22 +239,26 @@ export async function completeDelivery(c: Client, p: Principal, d: { partnerId: 
 
 async function paper(c: Client, p: Principal, deliveryId: string, draft: boolean): Promise<PaperContent> {
   const d = (await c.query(
-    `SELECT d.*, d.delivered_on::text AS day, b.customer_number, s.number AS order_number, s.customer_reference, r.number AS origin, h.name AS receiver, h.handed_over_at, h.note AS handover_note, h.signature FROM delivery d JOIN business_partner b ON b.id = d.partner_id
-     LEFT JOIN sales_document s ON s.id = d.sales_document_id LEFT JOIN delivery r ON r.id = d.returns_id LEFT JOIN delivery_handover h ON h.delivery_id = d.id WHERE d.id = $1`, [deliveryId])).rows[0];
+    `SELECT d.*, d.delivered_on::text AS day, b.customer_number, r.number AS origin, h.name AS receiver, h.handed_over_at, h.note AS handover_note, h.signature FROM delivery d JOIN business_partner b ON b.id = d.partner_id
+     LEFT JOIN delivery r ON r.id = d.returns_id LEFT JOIN delivery_handover h ON h.delivery_id = d.id WHERE d.id = $1`, [deliveryId])).rows[0];
+  const orders = (await c.query('SELECT sales_document_id AS id, number, customer_reference AS reference FROM delivery_order WHERE delivery_id = $1 ORDER BY position', [deliveryId])).rows as { id: string; number: string; reference: string }[], several = orders.length > 1;
   const items = (await c.query(
-    `SELECT i.position, i.sales_item_id, p.number, i.name, i.quantity::text AS quantity, i.unit, b.number AS batch, ARRAY(SELECT s.number FROM delivery_item_serial x JOIN stock_serial s ON s.id = x.serial_id WHERE x.item_id = i.id ORDER BY s.number) AS serials
+    `SELECT i.position, i.sales_item_id, (SELECT document_id FROM sales_item o WHERE o.id = i.sales_item_id) AS order_id, p.number, i.name, i.quantity::text AS quantity, i.unit, b.number AS batch, ARRAY(SELECT s.number FROM delivery_item_serial x JOIN stock_serial s ON s.id = x.serial_id WHERE x.item_id = i.id ORDER BY s.number) AS serials
      FROM delivery_item i JOIN product p ON p.id = i.product_id LEFT JOIN stock_batch b ON b.id = i.batch_id WHERE i.delivery_id = $1 ORDER BY i.position`, [deliveryId])).rows;
   const tenant = await paperTenant(c, p), back = d.kind === "return";
   // Stand des Auftrags mit dieser Lieferung; spätere Buchungen ändern eine neue Fassung des Belegs nicht
   const progress = d.status !== "posted" || back || !d.sales_document_id ? [] : (await c.query(
     `SELECT i.id, i.quantity::text AS ordered, x.delivered::text, greatest(i.quantity - x.delivered - (SELECT coalesce(sum(z.quantity), 0) FROM delivery_closure z WHERE z.sales_item_id = i.id AND z.created_at <= $2), 0)::text AS open
      FROM sales_item i JOIN sales_item_supply s ON s.id = i.id CROSS JOIN LATERAL (SELECT coalesce(sum(CASE WHEN l.kind = 'delivery' THEN t.quantity WHEN l.replacement THEN -t.quantity ELSE 0 END), 0) AS delivered
-       FROM delivery_item t JOIN delivery l ON l.id = t.delivery_id WHERE t.sales_item_id = i.id AND l.status = 'posted' AND (l.posted_at < $2 OR l.id = $3)) x WHERE i.document_id = $1`, [d.sales_document_id, d.posted_at, d.id])).rows as { id: string; ordered: string; delivered: string; open: string }[];
+       FROM delivery_item t JOIN delivery l ON l.id = t.delivery_id WHERE t.sales_item_id = i.id AND l.status = 'posted' AND (l.posted_at < $2 OR l.id = $3)) x WHERE i.document_id = ANY($1::uuid[])`, [orders.map((o) => o.id), d.posted_at, d.id])).rows as { id: string; ordered: string; delivered: string; open: string }[];
   const partial = progress.some((x) => compare(x.open, "0") > 0);
   const standing = (i: { sales_item_id: string; quantity: string; unit: string }) => {
     const x = progress.find((y) => y.id === i.sales_item_id);
     return x && compare(x.ordered, i.quantity) !== 0 && `Bestellt ${germanNumber(x.ordered)}, bisher geliefert ${germanNumber(x.delivered)}, noch offen ${germanNumber(x.open)} ${i.unit}`;
   };
+  // Bei mehreren Aufträgen nennt jede Position den ihren, mit der Bestellnummer des Kunden
+  const belongs = (id: string) => { const o = orders.find((x) => x.id === id); return several && o && `Auftrag ${o.number}${o.reference ? `, Ihre Bestellung ${o.reference}` : ""}`; };
+  const numbers = orders.map((o) => o.number).join(", "), references = [...new Set(orders.map((o) => o.reference).filter(Boolean))].join(", ");
   const recipient = d.address || (await c.query(ADDRESS, [d.partner_id, d.site_id, d.contact_id])).rows[0].address;
   const billing = (await c.query(
     `SELECT concat_ws(E'\\n', b.name, nullif(b.name_addition, ''), nullif(s.street, ''), nullif(trim(coalesce(s.postal_code, '') || ' ' || coalesce(s.city, '')), '')) AS address FROM business_partner b
@@ -242,12 +266,12 @@ async function paper(c: Client, p: Principal, deliveryId: string, draft: boolean
   return {
     title: back ? "Rücknahmeschein" : partial ? "Lieferschein – Teillieferung" : "Lieferschein", number: d.number, draft, createdAt: new Date(), createdBy: draft ? "" : d.posted_by_name || (await actorName(c, p)), tenant,
     recipient, ...(billing.address !== recipient ? { side: ["Rechnungsanschrift:", billing.address] as [string, string] } : {}),
-    codes: [["Auftrags Nr:", d.order_number ?? d.origin ?? ""], [back ? "Rücknahme Nr:" : "Lieferschein Nr:", d.number]],
-    facts: [["Datum", germanDay(d.day)], ["Auftragsnummer", d.order_number ?? ""], ["Zu Lieferung", d.origin ?? ""], [back ? "Zurück am" : "Lieferdatum", germanDay(d.day)], ["Kunden-Nummer", d.customer_number ?? ""], ["Ihre Bestellung", d.customer_reference ?? ""], ["Versandart", back ? "" : SHIPPING[d.shipping] ?? ""],
+    codes: [...(several ? [] : [["Auftrags Nr:", numbers || d.origin || ""] as [string, string]]), [back ? "Rücknahme Nr:" : "Lieferschein Nr:", d.number]],
+    facts: [["Datum", germanDay(d.day)], [several ? "Aufträge" : "Auftragsnummer", orders.length > 2 ? "siehe Positionen" : numbers], ["Zu Lieferung", d.origin ?? ""], [back ? "Zurück am" : "Lieferdatum", germanDay(d.day)], ["Kunden-Nummer", d.customer_number ?? ""], ["Ihre Bestellung", several ? "" : references], ["Versandart", back ? "" : SHIPPING[d.shipping] ?? ""],
       ["Dienstleister", d.carrier], ["Sendung", d.tracking_number], ["Packstücke", d.packages ? String(d.packages) : ""]],
     intro: d.note, columns: UNPRICED,
-    rows: items.map((i) => [String(i.position), `${germanNumber(i.quantity)} ${i.unit}`, i.number, [i.name, i.batch && `Charge ${i.batch}`, i.serials.length && `Seriennummern: ${i.serials.join(", ")}`, standing(i)].filter(Boolean).join("\n")]),
-    totals: [], closing: [back && d.reason ? `Grund: ${d.reason}` : "", partial ? "Die offenen Mengen Ihres Auftrags liefern wir nach." : "", "Dieser Beleg ist keine Rechnung."],
+    rows: items.map((i) => [String(i.position), `${germanNumber(i.quantity)} ${i.unit}`, i.number, [i.name, belongs(i.order_id), i.batch && `Charge ${i.batch}`, i.serials.length && `Seriennummern: ${i.serials.join(", ")}`, standing(i)].filter(Boolean).join("\n")]),
+    totals: [], closing: [back && d.reason ? `Grund: ${d.reason}` : "", partial ? `Die offenen Mengen ${several ? "Ihrer Aufträge" : "Ihres Auftrags"} liefern wir nach.` : "", "Dieser Beleg ist keine Rechnung."],
     sign: { intro: back ? "Ware vollständig zurückgegeben." : "Ware vollständig und ohne erkennbare Mängel erhalten.", labels: ["Ort, Datum", "Name in Druckbuchstaben", "Unterschrift"] },
     signature: d.receiver ? { name: d.receiver, at: new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: tenant.timeZone }).format(d.handed_over_at), note: d.handover_note, image: d.signature } : undefined,
   };
@@ -267,11 +291,14 @@ async function returnDelivery(c: Client, p: Principal, deliveryId: string, b: Re
   if (!d) throw new AppError(404, "NOT_FOUND");
   if (d.kind !== "delivery" || d.status !== "posted") throw new AppError(409, "STATE_INVALID");
   if (!b.reason.trim()) throw invalid("reason", "REASON_REQUIRED");
-  await lockSales(c, d.sales_document_id, false);
+  const orders = await ordersOf(c, d.id);
+  await lockOrders(c, orders, false);
+  // Führend ist der Auftrag der ersten zurückgegebenen Position
+  const first = (await c.query("SELECT s.document_id AS id FROM delivery_item i JOIN sales_item s ON s.id = i.sales_item_id WHERE i.id = $1 AND i.delivery_id = $2", [b.items[0]?.itemId, d.id])).rows[0]?.id ?? orders[0];
   const number = await nextNumber(c, "delivery"), on = await today(c), replacement = b.replacement ?? false, credit = replacement || (b.credit ?? true);
   const id = (await c.query(
     `INSERT INTO delivery (tenant_id, number, kind, partner_id, site_id, contact_id, sales_document_id, returns_id, address, replacement, credit, reason) VALUES ($1,$2,'return',$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-    [p.tenantId, number, d.partner_id, d.site_id, d.contact_id, d.sales_document_id, d.id, d.address, replacement, credit, b.reason.trim()])).rows[0].id as string;
+    [p.tenantId, number, d.partner_id, d.site_id, d.contact_id, first, d.id, d.address, replacement, credit, b.reason.trim()])).rows[0].id as string;
   const back: string[] = [];
   for (const [index, x] of b.items.entries()) {
     const i = (await c.query(
@@ -371,7 +398,7 @@ export const PICK_BODY = { type: "object", additionalProperties: false, properti
 export async function pickDelivery(c: Client, p: Principal, deliveryId: string, ifMatch: string | undefined, given: PickEntry[]): Promise<{ version: number; status: string }> {
   const d = await lockDelivery(c, deliveryId, ifMatch);
   if (!["draft", "picked"].includes(d.status) || !d.sales_document_id) throw new AppError(409, "DOCUMENT_FINAL");
-  const order = await lockSales(c, d.sales_document_id);
+  const orders = (await lockOrders(c, await ordersOf(c, d.id))).map((o) => o.id);
   const items = (await c.query(
     `SELECT i.id, i.sales_item_id, i.product_id, i.name, i.unit, i.quantity::text, i.location_id, i.batch_id, ARRAY(SELECT serial_id FROM delivery_item_serial s WHERE s.item_id = i.id) AS serials FROM delivery_item i WHERE i.delivery_id = $1 ORDER BY i.position`, [d.id])).rows;
   const unknown = given.findIndex((g) => !items.some((i) => i.id === g.id));
@@ -406,24 +433,26 @@ export async function pickDelivery(c: Client, p: Principal, deliveryId: string, 
   if (new Set(used).size !== used.length) throw invalid("serials", "SERIAL_DUPLICATE");
   for (const x of lines) {
     if (x.serialIds.length) {
-      // Am genannten Ort, eigen, frei oder für genau diesen Auftrag zurückgelegt
+      // Am genannten Ort, eigen, frei oder für einen Auftrag dieser Lieferung zurückgelegt
       const { n } = (await c.query(
         `SELECT count(*)::int AS n FROM stock_serial s WHERE s.id = ANY($1::uuid[]) AND s.location_id = $2 AND s.owner_id IS NULL AND (s.state = 'available' OR s.state = 'reserved' AND EXISTS (
-           SELECT 1 FROM stock_reservation r JOIN sales_item i ON i.id = r.sales_item_id WHERE r.serial_id = s.id AND r.open_quantity > 0 AND i.document_id = $3))`, [x.serialIds, x.locationId, order.id])).rows[0];
+           SELECT 1 FROM stock_reservation r JOIN sales_item i ON i.id = r.sales_item_id WHERE r.serial_id = s.id AND r.open_quantity > 0 AND i.document_id = ANY($3::uuid[])))`, [x.serialIds, x.locationId, orders])).rows[0];
       if (n !== x.serialIds.length) throw new AppError(409, "SERIAL_ELSEWHERE");
       continue;
     }
     const wanted = lines.filter((o) => o.product.id === x.product.id && o.locationId === x.locationId && o.batchId === x.batchId).reduce((total, o) => add(total, o.quantity), "0");
     const { there } = (await c.query(
       `SELECT (coalesce((SELECT sum(quantity) FROM stock_balance WHERE product_id = $1 AND location_id = $2 AND batch_id IS NOT DISTINCT FROM $3 AND state = 'available' AND owner_id IS NULL), 0)
-         + coalesce((SELECT sum(r.open_quantity) FROM stock_reservation r JOIN sales_item i ON i.id = r.sales_item_id WHERE r.product_id = $1 AND r.location_id = $2 AND r.batch_id IS NOT DISTINCT FROM $3 AND i.document_id = $4), 0))::text AS there`,
-      [x.product.id, x.locationId, x.batchId, order.id])).rows[0];
+         + coalesce((SELECT sum(r.open_quantity) FROM stock_reservation r JOIN sales_item i ON i.id = r.sales_item_id WHERE r.product_id = $1 AND r.location_id = $2 AND r.batch_id IS NOT DISTINCT FROM $3 AND i.document_id = ANY($4::uuid[])), 0))::text AS there`,
+      [x.product.id, x.locationId, x.batchId, orders])).rows[0];
     if (compare(wanted, there) > 0) throw new AppError(409, "STOCK_INSUFFICIENT", { hint: x.product.name });
   }
   if (given.length) {
     await c.query("DELETE FROM delivery_item_serial WHERE item_id IN (SELECT id FROM delivery_item WHERE delivery_id = $1)", [d.id]);
     await c.query("DELETE FROM delivery_item WHERE delivery_id = $1", [d.id]);
     await writeLines(c, p, d, lines);
+    // Fiel der führende Auftrag durch eine Fehlmenge ganz heraus, führt der nächste
+    await c.query("UPDATE delivery SET sales_document_id = $2 WHERE id = $1 AND sales_document_id <> $2", [d.id, (await ordersOf(c, d.id))[0]]);
   }
   return (await c.query("UPDATE delivery SET status = 'picked', internal_note = concat_ws(E'\\n', nullif(internal_note, ''), $2::text) WHERE id = $1 RETURNING version, status", [d.id, short.length ? short.join("\n") : null])).rows[0];
 }
@@ -488,7 +517,14 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
       reservations: await q(
         `SELECT r.id, r.sales_item_id AS "salesItemId", r.open_quantity::text AS quantity, r.location_id AS "locationId", l.code, l.name AS "locationName", s.number AS serial, x.number AS batch, i.name, i.unit, r.version FROM stock_reservation r JOIN sales_item i ON i.id = r.sales_item_id JOIN stock_location l ON l.id = r.location_id
          LEFT JOIN stock_serial s ON s.id = r.serial_id LEFT JOIN stock_batch x ON x.id = r.batch_id WHERE i.document_id = $1 AND r.open_quantity > 0 ORDER BY i.position, l.code, s.number`),
-      deliveries: await q(`${ORDER_DELIVERIES} WHERE sales_document_id = $1 ORDER BY created_at, number`),
+      deliveries: (await c.query(`${ORDER_DELIVERIES} WHERE ${WITH_ORDER} ORDER BY created_at, number`, [[d.id]])).rows,
+      // Weitere offene Aufträge desselben Kunden mit demselben Ziel, die sich in einer Lieferung mitgeben lassen
+      companions: d.status === "open" ? await q(
+        `SELECT o.id, o.number, o.title, coalesce(r.complete_only, false) AS "completeOnly", json_agg(json_build_object('id', s.id, 'productNumber', p.number, 'name', i.name, 'unit', i.unit, 'open', s.open::text, 'reserved', s.reserved::text, 'planned', s.planned::text, 'free', greatest(s.open - s.planned, 0)::text,
+                'available', (SELECT available::text FROM stock_product_list l WHERE l.id = s.product_id)) ORDER BY i.position) AS items
+         FROM sales_document m JOIN sales_document o ON o.partner_id = m.partner_id AND o.id <> m.id AND o.kind = 'order' AND o.status = 'open' LEFT JOIN LATERAL (SELECT id FROM site WHERE partner_id = m.partner_id ORDER BY is_primary DESC, created_at LIMIT 1) home ON true
+           JOIN sales_item_supply s ON s.document_id = o.id AND s.open > s.planned JOIN sales_item i ON i.id = s.id JOIN product p ON p.id = s.product_id LEFT JOIN delivery_rule r ON r.sales_document_id = o.id
+         WHERE m.id = $1 AND coalesce(o.site_id, home.id) IS NOT DISTINCT FROM coalesce(m.site_id, home.id) GROUP BY o.id, r.complete_only ORDER BY o.document_date, o.number LIMIT 50`) : [],
       inbound: await q(`${ORDER_INBOUND} WHERE EXISTS (SELECT 1 FROM inbound_delivery_item x JOIN purchase_order_item o ON o.id = x.order_item_id JOIN sales_item s ON s.id = o.sales_item_id WHERE x.inbound_id = d.id AND s.document_id = $1) ORDER BY d.expected_on NULLS LAST, d.number`),
       purchases: await q(
         `SELECT DISTINCT o.id, o.number, o.status, b.name AS "supplierName", o.expected_on::text AS "expectedOn", o.ship_partner_id IS NOT NULL AS direct FROM purchase_order o JOIN purchase_order_item i ON i.order_id = o.id JOIN sales_item s ON s.id = i.sales_item_id JOIN business_partner b ON b.id = o.supplier_id WHERE s.document_id = $1 ORDER BY o.number`),
@@ -581,22 +617,26 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
 
   // ── Lieferung ──
   app.post("/api/v1/deliveries", {
-    config: write, schema: meta("Lieferung als Entwurf anlegen, auch über Teilmengen; ohne Positionen aus den noch nicht eingeplanten Reservierungen, ohne Lagerort aus Reservierung und freiem Bestand. splitBy legt je Lagerort eine eigene Lieferung an", { body: { type: "object", additionalProperties: false, required: ["salesDocumentId"], properties: { salesDocumentId: uuid, items: itemsSchema, splitBy: { type: "string", enum: ["none", "location"] }, ...headProperties } } }),
+    config: write, schema: meta("Lieferung als Entwurf anlegen, auch über Teilmengen; ohne Positionen aus den noch nicht eingeplanten Reservierungen, ohne Lagerort aus Reservierung und freiem Bestand. Positionen dürfen aus weiteren offenen Aufträgen desselben Kunden stammen (Sammellieferung). splitBy legt je Lagerort eine eigene Lieferung an", { body: { type: "object", additionalProperties: false, required: ["salesDocumentId"], properties: { salesDocumentId: uuid, items: itemsSchema, splitBy: { type: "string", enum: ["none", "location"] }, ...headProperties } } }),
   }, async (req, reply) => {
     const p = requirePrincipal(req), b = req.body as Head & { salesDocumentId: string; splitBy?: string; items?: LineInput[] };
     return reply.code(201).send(await db.asPrincipal(p, async (c) => {
-      const order = await lockSales(c, b.salesDocumentId);
+      const lead = (await c.query("SELECT partner_id FROM sales_document WHERE id = $1 AND kind = 'order'", [b.salesDocumentId])).rows[0];
+      if (!lead) throw new AppError(404, "NOT_FOUND");
+      const orders = await lockOrders(c, [b.salesDocumentId, ...(b.items ? await ordersOfItems(c, lead.partner_id, b.items) : [])]), order = orders.find((o) => o.id === b.salesDocumentId)!;
       let lines: Line[] = [];
-      if (b.items) lines = await resolveLines(c, p, order.id, b.items);
+      if (b.items) lines = await resolveLines(c, p, orders.map((o) => o.id), b.items);
       else {
         for (const r of await freeReservations(c, order.id)) lines.push({ salesItemId: r.sales_item_id, product: await loadProduct(c, r.product_id), quantity: r.quantity, locationId: r.location_id, batchId: r.batch_id, serialIds: r.serials });
         if (!lines.length) throw invalid("items", "REQUIRED");
       }
-      await assertComplete(c, order.id, lines);
+      const contents = (await c.query("SELECT id, document_id FROM sales_item WHERE id = ANY($1::uuid[])", [lines.map((l) => l.salesItemId)])).rows as { id: string; document_id: string }[];
+      const orderOf = (l: Line) => contents.find((x) => x.id === l.salesItemId)!.document_id;
+      for (const o of orders) if (o.id === order.id || lines.some((l) => orderOf(l) === o.id)) await assertComplete(c, o.id, lines);
       const groups = b.splitBy === "location" ? [...Map.groupBy(lines, (l) => l.locationId).values()] : [lines];
-      if (groups.length > 1 && (await completeOnly(c, order.id))) throw new AppError(409, "COMPLETE_ONLY");
+      for (const o of orders) if (groups.filter((g) => g.some((l) => orderOf(l) === o.id)).length > 1 && (await completeOnly(c, o.id))) throw new AppError(409, "COMPLETE_ONLY");
       const head = { ...b, siteId: b.siteId === undefined ? order.site_id : b.siteId, contactId: b.contactId === undefined ? order.contact_id : b.contactId }, created: { id: string; number: string }[] = [];
-      for (const group of groups) created.push(await insertDraft(c, p, order, head, group));
+      for (const group of groups) created.push(await insertDraft(c, p, { id: orderOf(group[0]!), partner_id: order.partner_id }, head, group));
       return { ...created[0]!, deliveries: created };
     }));
   });
@@ -614,31 +654,32 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
     return db.asPrincipal(p, async (c) => {
       const d = await lockDelivery(c, idOf(req), req.headers["if-match"]);
       if (!["draft", "picked"].includes(d.status)) throw new AppError(409, "DOCUMENT_FINAL");
-      const lines = await resolveLines(c, p, d.sales_document_id!, b.items, d.id);
+      const orders = (await lockOrders(c, [...(await ordersOf(c, d.id)), ...(await ordersOfItems(c, d.partner_id, b.items))])).map((o) => o.id), lines = await resolveLines(c, p, orders, b.items, d.id);
       await c.query("DELETE FROM delivery_item_serial WHERE item_id IN (SELECT id FROM delivery_item WHERE delivery_id = $1)", [d.id]);
       await c.query("DELETE FROM delivery_item WHERE delivery_id = $1", [d.id]);
       await writeLines(c, p, d, lines);
       // Geänderte Mengen müssen erneut kommissioniert werden
-      return (await c.query("UPDATE delivery SET status = 'draft', site_id = $2, contact_id = $3, note = $4, internal_note = $5, shipping = $6, carrier = $7, tracking_number = $8, packages = $9, planned_on = $10 WHERE id = $1 RETURNING version", [d.id, ...headValues(b)])).rows[0];
+      return (await c.query("UPDATE delivery SET status = 'draft', site_id = $2, contact_id = $3, note = $4, internal_note = $5, shipping = $6, carrier = $7, tracking_number = $8, packages = $9, planned_on = $10, sales_document_id = (SELECT document_id FROM sales_item WHERE id = $11) WHERE id = $1 RETURNING version", [d.id, ...headValues(b), lines[0]!.salesItemId])).rows[0];
     });
   });
   app.get("/api/v1/deliveries/:id", { config: read, schema: meta("Lieferung oder Retoure mit Positionen und Serien", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
     const d = (await c.query(
-      `SELECT d.id, d.number, d.kind, d.status, d.version, d.partner_id AS "partnerId", b.name AS "partnerName", d.site_id AS "siteId", s.name AS "siteName", d.contact_id AS "contactId", d.sales_document_id AS "salesDocumentId", o.number AS "orderNumber", d.receipt_id AS "receiptId", r.number AS "receiptNumber",
+      `SELECT d.id, d.number, d.kind, d.status, d.version, d.partner_id AS "partnerId", b.name AS "partnerName", d.site_id AS "siteId", s.name AS "siteName", d.contact_id AS "contactId", d.sales_document_id AS "salesDocumentId", (SELECT string_agg(o.number, ', ' ORDER BY o.position) FROM delivery_order o WHERE o.delivery_id = d.id) AS "orderNumber", d.receipt_id AS "receiptId", r.number AS "receiptNumber",
               d.returns_id AS "returnsId", x.number AS "returnsNumber", d.planned_on::text AS "plannedOn", d.split_from_id AS "splitFromId", f.number AS "splitFromNumber", d.address, d.note, d.internal_note AS "internalNote", d.shipping, d.carrier, d.tracking_number AS "trackingNumber", d.packages, d.replacement, d.credit, d.reason, d.delivered_on::text AS "deliveredOn",
               d.posted_by_name AS "postedBy", d.posted_at AS "postedAt", d.created_by_name AS "createdBy", d.created_at AS "createdAt", h.name AS "receiver", h.handed_over_at AS "handedOverAt", h.note AS "handoverNote", h.signature IS NOT NULL AS "signed"
-       FROM delivery d JOIN business_partner b ON b.id = d.partner_id LEFT JOIN site s ON s.id = d.site_id LEFT JOIN sales_document o ON o.id = d.sales_document_id LEFT JOIN goods_receipt r ON r.id = d.receipt_id LEFT JOIN delivery x ON x.id = d.returns_id LEFT JOIN delivery f ON f.id = d.split_from_id
+       FROM delivery d JOIN business_partner b ON b.id = d.partner_id LEFT JOIN site s ON s.id = d.site_id LEFT JOIN goods_receipt r ON r.id = d.receipt_id LEFT JOIN delivery x ON x.id = d.returns_id LEFT JOIN delivery f ON f.id = d.split_from_id
        LEFT JOIN delivery_handover h ON h.delivery_id = d.id WHERE d.id = $1`, [idOf(req)])).rows[0];
     if (!d) throw new AppError(404, "NOT_FOUND");
+    const orders = (await c.query('SELECT sales_document_id AS id, number FROM delivery_order WHERE delivery_id = $1 ORDER BY position', [d.id])).rows as { id: string; number: string }[];
     return {
-      ...d,
+      ...d, orders,
       items: (await c.query(
-        `SELECT i.id, i.position, i.sales_item_id AS "salesItemId", i.product_id AS "productId", p.number AS "productNumber", p.tracking, i.name, i.quantity::text, i.unit, i.location_id AS "locationId", l.code AS location, i.batch_id AS "batchId", b.number AS batch, i.state,
+        `SELECT i.id, i.position, i.sales_item_id AS "salesItemId", k.document_id AS "orderId", (SELECT number FROM sales_document o WHERE o.id = k.document_id) AS "orderNumber", i.product_id AS "productId", p.number AS "productNumber", p.tracking, i.name, i.quantity::text, i.unit, i.location_id AS "locationId", l.code AS location, i.batch_id AS "batchId", b.number AS batch, i.state,
                 (SELECT coalesce(sum(r.quantity), 0)::text FROM delivery_item r JOIN delivery h ON h.id = r.delivery_id WHERE r.returns_item_id = i.id AND h.status = 'posted') AS returned,
                 ARRAY(SELECT json_build_object('id', s.id, 'number', s.number, 'ciId', a.ci_id, 'ciNumber', g.number, 'here', s.partner_id IS NOT DISTINCT FROM i.partner_id AND s.status IN ('delivered', 'installed')) FROM delivery_item_serial x JOIN stock_serial s ON s.id = x.serial_id LEFT JOIN serial_asset a ON a.serial_id = s.id AND a.ended_at IS NULL LEFT JOIN configuration_item g ON g.id = a.ci_id WHERE x.item_id = i.id ORDER BY s.number) AS serials
-         FROM delivery_item i JOIN product p ON p.id = i.product_id JOIN stock_location l ON l.id = i.location_id LEFT JOIN stock_batch b ON b.id = i.batch_id WHERE i.delivery_id = $1 ORDER BY i.position`, [d.id])).rows,
-      // Alle weiteren Lieferungen desselben Auftrags, damit Teillieferungen im Zusammenhang stehen
-      siblings: d.salesDocumentId ? (await c.query(`${ORDER_DELIVERIES} WHERE sales_document_id = $1 AND id <> $2 AND kind = 'delivery' ORDER BY created_at, number`, [d.salesDocumentId, d.id])).rows : [],
+         FROM delivery_item i JOIN product p ON p.id = i.product_id JOIN stock_location l ON l.id = i.location_id LEFT JOIN stock_batch b ON b.id = i.batch_id LEFT JOIN sales_item k ON k.id = i.sales_item_id WHERE i.delivery_id = $1 ORDER BY i.position`, [d.id])).rows,
+      // Alle weiteren Lieferungen derselben Aufträge, damit Teillieferungen im Zusammenhang stehen
+      siblings: orders.length ? (await c.query(`${ORDER_DELIVERIES} WHERE ${WITH_ORDER} AND id <> $2 AND kind = 'delivery' ORDER BY created_at, number`, [orders.map((o) => o.id), d.id])).rows : [],
       returns: (await c.query(`SELECT id, number, delivered_on::text AS "deliveredOn", reason, replacement, credit FROM delivery WHERE returns_id = $1 ORDER BY created_at`, [d.id])).rows,
     };
   }));
@@ -706,15 +747,15 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
     const p = requirePrincipal(req), partnerId = own(p);
     return db.asPrincipal(p, (c) => elevated(c, p, async () => {
       const value = (await c.query(
-        `SELECT d.id, d.number, d.kind, d.delivered_on::text AS "deliveredOn", o.number AS "orderNumber", o.customer_reference AS "customerReference", d.shipping, d.carrier, d.tracking_number AS "trackingNumber", h.name AS receiver, h.handed_over_at AS "handedOverAt",
-                ARRAY(SELECT json_build_object('position', i.position, 'name', i.name, 'quantity', i.quantity::text, 'unit', i.unit, 'serials', ARRAY(SELECT s.number FROM delivery_item_serial x JOIN stock_serial s ON s.id = x.serial_id WHERE x.item_id = i.id ORDER BY s.number)) FROM delivery_item i WHERE i.delivery_id = d.id ORDER BY i.position) AS items
-         FROM delivery d LEFT JOIN sales_document o ON o.id = d.sales_document_id LEFT JOIN delivery_handover h ON h.delivery_id = d.id WHERE d.partner_id = $1 AND d.status = 'posted' ORDER BY d.delivered_on DESC, d.number DESC LIMIT 200`, [partnerId])).rows;
+        `SELECT d.id, d.number, d.kind, d.delivered_on::text AS "deliveredOn", o.numbers AS "orderNumber", o."references" AS "customerReference", d.shipping, d.carrier, d.tracking_number AS "trackingNumber", h.name AS receiver, h.handed_over_at AS "handedOverAt",
+                ARRAY(SELECT json_build_object('position', i.position, 'orderNumber', (SELECT k.number FROM sales_item z JOIN sales_document k ON k.id = z.document_id WHERE z.id = i.sales_item_id), 'name', i.name, 'quantity', i.quantity::text, 'unit', i.unit, 'serials', ARRAY(SELECT s.number FROM delivery_item_serial x JOIN stock_serial s ON s.id = x.serial_id WHERE x.item_id = i.id ORDER BY s.number)) FROM delivery_item i WHERE i.delivery_id = d.id ORDER BY i.position) AS items
+         FROM delivery d LEFT JOIN LATERAL (SELECT string_agg(number, ', ' ORDER BY position) AS numbers, string_agg(nullif(customer_reference, ''), ', ' ORDER BY position) AS "references" FROM delivery_order WHERE delivery_id = d.id) o ON true LEFT JOIN delivery_handover h ON h.delivery_id = d.id WHERE d.partner_id = $1 AND d.status = 'posted' ORDER BY d.delivered_on DESC, d.number DESC LIMIT 200`, [partnerId])).rows;
       // Erst wenn der Kunde den Auftrag kennt: bestätigt oder schon teilweise geliefert. Bestand und Bestellungen beim Lieferanten bleiben intern
       const outstanding = (await c.query(
         `SELECT o.id, o.number, o.title, o.customer_reference AS "customerReference", o.document_date::text AS "orderedOn", o.delivery_date::text AS "expectedOn",
                 json_agg(json_build_object('name', i.name, 'unit', i.unit, 'ordered', s.ordered::text, 'open', s.open::text) ORDER BY i.position) AS items
          FROM sales_document o JOIN sales_item_supply s ON s.document_id = o.id AND s.open > 0 JOIN sales_item i ON i.id = s.id
-         WHERE o.kind = 'order' AND o.partner_id = $1 AND o.status = 'open' AND (o.sent_at IS NOT NULL OR EXISTS (SELECT 1 FROM delivery x WHERE x.sales_document_id = o.id AND x.status = 'posted'))
+         WHERE o.kind = 'order' AND o.partner_id = $1 AND o.status = 'open' AND (o.sent_at IS NOT NULL OR EXISTS (SELECT 1 FROM delivery_order y JOIN delivery x ON x.id = y.delivery_id WHERE y.sales_document_id = o.id AND x.status = 'posted'))
          GROUP BY o.id ORDER BY o.delivery_date NULLS LAST, o.number LIMIT 100`, [partnerId])).rows;
       return { value, outstanding };
     }));
