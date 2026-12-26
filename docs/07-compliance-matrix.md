@@ -117,7 +117,10 @@ Tests: `packages/domain/test/accounting.test.ts`, `packages/domain/test/quickboo
 | Verzeichnis, Auftragsverarbeitung, Drittland, Einwilligung | Art. 7, 28, 30, 44–49 DSGVO | ungeprüft | `documents.test.ts`; echte Verträge fehlen |
 | Personenbezogene Werte im Änderungsprotokoll | Art. 5, 17 DSGVO | offen | Protokoll wird nie gelöscht; Löschfrist festlegen und umsetzen |
 | Auswertung je Person | § 87 Abs. 1 Nr. 6 BetrVG | ungeprüft | eigenes Recht, sonst nur Teamsumme; `controlling.test.ts` |
-| Arbeitszeit | ArbZG | ungeprüft | **keine Prüfung** von Höchstarbeitszeit, Ruhezeit und Pausen |
+| Arbeitszeit: Pausen, Dauer | §§ 3, 4 ArbZG | ungeprüft | nur Hinweise, keine Sperre: über 6 h 30 min, über 9 h 45 min, Abschnitte ab 15 min, höchstens 6 h am Stück; über 8 h, über 10 h und Schnitt über 24 Wochen; `packages/domain/test/worktime.test.ts` |
+| Arbeitszeit: Ruhezeit, Sonn- und Feiertage | §§ 5, 9 ArbZG | ungeprüft | nur Hinweise unter 11 h und bei Arbeit von 0 bis 24 Uhr; Ausnahmen und Ersatzruhetage kennt das System nicht; ebenda |
+| Arbeitszeit: Aufzeichnung | § 16 Abs. 2 ArbZG, § 3 ArbSchG | ungeprüft | Beginn, Ende und Pausen mit unveränderlichen Rohstempeln, keine automatische Löschung; Aufbewahrungsfrist festlegen; `worktime.test.ts` |
+| Arbeitszeit: geplante Reform | noch nicht in Kraft | ungeprüft | Grenzwerte tragen ein Gültig-ab-Datum (`worktime_rule`), Tagesgrenzen lassen sich durch eine Wochengrenze ersetzen |
 | Feiertage | Feiertagsgesetze der Länder | sekundär | `packages/domain/test/tickets.test.ts`; Orts- und Einmalfeiertage von Hand |
 
 ## Weitere Nachweise

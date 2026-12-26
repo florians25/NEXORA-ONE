@@ -1,6 +1,6 @@
 # Rollenmatrix
 
-Quelle im Code: `packages/domain/src/permissions.ts` (76 Rechte, 13 Rollenvorlagen). Mandanten erhalten diese Rollen beim Anlegen. Eigene Rollen lassen sich unter **Sicherheit** anlegen, siehe [Sicherheit](module/sicherheit.md).
+Quelle im Code: `packages/domain/src/permissions.ts` (78 Rechte, 13 Rollenvorlagen). Mandanten erhalten diese Rollen beim Anlegen. Eigene Rollen lassen sich unter **Sicherheit** anlegen, siehe [Sicherheit](module/sicherheit.md).
 
 ## Interne Rollen
 
@@ -54,6 +54,8 @@ Quelle im Code: `packages/domain/src/permissions.ts` (76 Rechte, 13 Rollenvorlag
 | Eigene Zeiten erfassen `time.track` | ● | ● | ● | ● |  |  |  |  |
 | Zeiten aller Personen sehen `time.read` | ● |  |  | ● |  |  | ● | ● |
 | Zeiten freigeben `time.approve` | ● |  |  | ● |  |  |  |  |
+| Eigene Arbeitszeit stempeln, nachtragen und bestätigen `worktime.own` | ● | ● | ● | ● | ● | ● | ● |  |
+| Arbeitszeit aller Personen sehen, korrigieren und Monate abschließen `worktime.manage` | ● |  |  |  |  |  |  |  |
 | Reparaturen ansehen `repair.read` | ● | ● | ● | ● | ● | ● | ● | ● |
 | Reparaturen annehmen und bearbeiten, Teile buchen `repair.write` | ● | ● | ● | ● |  |  |  |  |
 | Endprüfung freigeben `repair.release` | ● | ● | ● | ● |  |  |  |  |
@@ -144,4 +146,5 @@ Quelle im Code: `packages/domain/src/permissions.ts` (76 Rechte, 13 Rollenvorlag
 - Niemand vergibt oder verwaltet Rechte, die er selbst nicht besitzt.
 - Interne Felder verhalten sich ohne Recht wie unbekannte Felder, auch in Filter und Sortierung.
 - Techniker sehen fremde Zeiten nicht, nur die Summe je Auftrag oder Ticket.
+- Kommen, Gehen und Pausen anderer Personen sieht nur, wer `worktime.manage` hat; `time.read` genügt nicht.
 - Auswertungen je Person (`controlling.people`) können der Mitbestimmung unterliegen, siehe [Controlling](module/controlling.md).

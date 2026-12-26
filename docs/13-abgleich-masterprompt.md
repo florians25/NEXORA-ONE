@@ -107,7 +107,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Strukturplan, Meilensteine, Abhängigkeiten, Budget, Festpreis und Aufwand, Risiken, Änderungen, Abnahme | erfüllt | 0018; `projects.test.ts` |
 | Zeiten mit Freigabe, Korrektur, Rundung, Mindestzeit, Zuschlägen, Sätzen, Kontingent; Rohzeit bleibt | erfüllt | `time.test.ts`, `contracts.test.ts` |
 | Export der Zeiten | teilweise | über Controlling-Berichte, kein eigener Zeitexport |
-| Persönliche Arbeitszeit getrennt von Abrechnung, Arbeitsrecht | fehlt | keine Kommen/Gehen-Erfassung, keine Prüfung von Höchstarbeitszeit, Ruhezeit, Pausen |
+| Persönliche Arbeitszeit getrennt von Abrechnung, Arbeitsrecht | teilweise | Kommen, Gehen, Pausen, Hinweise zu Höchstarbeitszeit, Ruhezeit und Pausen, Monatsabschluss ([Modul](module/arbeitszeit.md)); Grenzwerte rechtlich ungeprüft, Saldoübertrag fehlt |
 | Basisplan zum Vergleich | fehlt | nur aktueller Plan gegen Ist |
 
 ## 11 Vertrieb und Fakturierung
@@ -290,7 +290,7 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 | 11 | ~~Löschfristen für Mails, Löschungen nach Restore wiederholen~~ erledigt; Personendaten im Änderungsprotokoll zu klären | 18 | mittel |
 | 12 | ✅ USt-IdNr. beim BZSt abfragen, mit Nachweis; Probe am echten Dienst offen | 5, 14 | mittel |
 | 13 | ✅ Import von Altdaten: offene Posten, Verträge, Bestände (seit 26.12.2026) | 5, 20 | mittel |
-| 14 | Arbeitszeit getrennt erfassen, Ruhe- und Höchstzeiten prüfen | 10 | groß |
+| 14 | ✅ Arbeitszeit getrennt erfassen, Ruhe- und Höchstzeiten prüfen | 10 | groß |
 | 15 | ~~Geschäftspartner zusammenführen~~ erledigt | 5 | groß |
 | 16 | ✅ Eigene Betriebsmittel ohne Kunden; Lebenszyklus und Erinnerungen beim Kunden erledigt | 13.2 | mittel |
 | 17 | Lieferantenanfrage und Angebotsvergleich; Bestellung per E-Mail | 13 | mittel |

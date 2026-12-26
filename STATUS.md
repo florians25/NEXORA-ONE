@@ -14,6 +14,7 @@ Stand: 26.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Geräte (CMDB)** mit Beziehungen und Auswirkungsanalyse
 - **Wissen und Servicekatalog** mit Freigabe, Versionen, geführten Formularen und Erfüllungsaufgaben → [Modul](docs/module/wissen-und-katalog.md)
 - **Serviceaufträge:** Disposition mit Konfliktprüfung, Mein Tag, Timer, Zeitfreigabe, Leistungsnachweis als PDF, Wartungspläne → [Modul](docs/module/serviceauftraege.md)
+- **Arbeitszeit:** Kommen, Gehen und Pausen getrennt von der Abrechnung, Hinweise nach Arbeitszeitgesetz (Grenzwerte rechtlich ungeprüft), Monatsabschluss, CSV → [Modul](docs/module/arbeitszeit.md)
 - **ITSM-Ausbau:** Probleme, Changes mit Genehmigung, größere Störungen, Warteschlangen mit Regeln, Schlagworte, Unter-Tickets, Statusseite, Bewertung, Lizenzen, Abläufe von Garantien und Zertifikaten, signierter Eingang für Überwachungssysteme → [Modul](docs/module/itsm.md)
 - **Kundenportal:** eigene Oberfläche in IBM Carbon unter `/portal/`, hell und dunkel, mit Anliegen, Leistungen, Terminen, Angeboten, Lieferungen, Rechnungen, Verträgen, Geräten, Statusseite und Benutzerverwaltung → [Modul](docs/module/kundenportal.md)
 - **Vertrieb:** Leads, Verkaufschancen, Artikelstamm mit Dienstleistungen, Pauschalen, Handelsware und Ersatzteilen, Preislisten, Angebote und Kostenvoranschläge als PDF mit Optionen und Annahme im Portal, Kundenaufträge → [Modul](docs/module/vertrieb.md)
@@ -43,8 +44,8 @@ Stand: 26.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1026 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 226 Abläufe am 26.12. mit Unterschriften bestanden, in Teilen gelaufen; einer davon erst nach Korrektur der Knopfreihenfolge am Angebot. Nach der Sammellieferung die 72 betroffenen erneut bestanden, nach den Rahmenvereinbarungen 47 (Einkauf und Lager, Finanzen, Vertrieb, Belegfluss, Wissen, Gesamtablauf), nach der Datenübernahme 35 (Import, Finanzen, Buchhaltung, Verträge, App-Rahmen) |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1062 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 226 Abläufe am 26.12. mit Unterschriften bestanden, in Teilen gelaufen; einer davon erst nach Korrektur der Knopfreihenfolge am Angebot. Nach der Sammellieferung die 72 betroffenen erneut bestanden, nach den Rahmenvereinbarungen 47 (Einkauf und Lager, Finanzen, Vertrieb, Belegfluss, Wissen, Gesamtablauf), nach der Datenübernahme 35 (Import, Finanzen, Buchhaltung, Verträge, App-Rahmen), nach Liefermeldung, eigenen Geräten, Auslagen, USt-IdNr. und Arbeitszeit 94 (diese Abläufe, Einkauf und Lager, Finanzen, Schnellbuchen, Geräte, Inventar, Aufträge, Unterschriften, Kommunikation, Portal, Etiketten, App-Rahmen) |
 | iOS-Oberfläche im Simulator | 20 von 20 Abläufen bestanden am 26.12.2026, mit Belegscan ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51951574563)); die Werkstatt-Gruppe (7 Abläufe) erst in der Wiederholung, weil Xcode den Simulator zuvor nicht fand |
 | Belegformulare | 15 Beispiele aus 13 Belegarten, dazu 5 mit Unterschrift oder als RMA-Schein, mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
