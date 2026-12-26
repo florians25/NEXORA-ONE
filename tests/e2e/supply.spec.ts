@@ -37,6 +37,13 @@ const headAction = async (page: Page, name: string) => {
     await button.click({ timeout: 2_000 });
   }).toPass();
 };
+/** Versandmodus des Mandanten setzen */
+const mailMode = async (page: Page, mode: "record") => {
+  const token = (await page.request.get("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } })).headers()["x-csrf-token"]!;
+  const { version, smtpPasswordSet: _a, imapPasswordSet: _b, suspended: _c, fetch: _d, ...current } = await (await page.request.get("/api/v1/communication/settings")).json() as Record<string, unknown>;
+  const res = await page.request.put("/api/v1/communication/settings", { headers: { "x-csrf-token": token, "if-match": `W/"${version as number}"` }, data: { ...current, mode, fromAddress: "service@nordlicht.example", smtpHost: "mail.nordlicht.example" } });
+  expect(res.status(), await res.text()).toBe(200);
+};
 /** Eine absichtlich ausgelöste Ablehnung des Servers aus der Fehlerliste nehmen */
 const refused = async (page: Page, status: number) => {
   await expect.poll(() => problems.get(page)!.filter((x) => x.startsWith(`${status} `)).length).toBe(1);
@@ -404,6 +411,46 @@ test("Bestellen für einen Kundenauftrag oder eine Reparatur: Fehlendes steht sc
   expectClean(page);
 });
 
+test("Bestellung: Herstellerteilenummer an der freien Position, per E-Mail senden, Nachweis am Beleg", async ({ page }) => {
+  test.setTimeout(90_000);
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/purchase/orders");
+  await page.getByRole("button", { name: "Bestellung anlegen" }).click();
+  const form = dialog(page, "Bestellung anlegen");
+  await choose(page, form, "Lieferant", /^Alpen Distribution/);
+  await form.getByRole("button", { name: "Anlegen" }).click();
+  await expect(form).toBeHidden();
+  await page.getByRole("button", { name: "Freie Position" }).click();
+  const free = dialog(page, "Freie Position"), part = unique("NT-65");
+  await free.getByRole("textbox", { name: "Position" }).fill("Netzteil 65 W");
+  await free.getByRole("textbox", { name: "Herstellerteilenummer (MPN)" }).fill(part);
+  await free.getByRole("textbox", { name: /^Einzelpreis/ }).fill("19,90");
+  await free.getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await expect(page.locator("[id$='--lines']").getByText(`Hersteller-Nr. ${part}`)).toBeVisible();
+  await page.getByRole("button", { name: "Positionen speichern" }).click();
+  await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
+  await headAction(page, "Abschließen");
+  await headAction(page, "Als bestellt festhalten");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Als bestellt festhalten" }).click();
+  await mailMode(page, "record");
+  await headAction(page, "Per E-Mail senden");
+  const mail = dialog(page, /^Per E-Mail senden/), address = mail.getByRole("textbox", { name: "E-Mail-Adresse" });
+  await expect(address).toHaveValue(/@alpen/);
+  await accessible(page);
+  await address.fill("keine-adresse");
+  await mail.getByRole("button", { name: "Senden", exact: true }).click();
+  await expect(address).toHaveAttribute("aria-invalid", "true");
+  await refused(page, 422);
+  await address.fill("einkauf@alpen.example");
+  await mail.getByRole("textbox", { name: "Nachricht (optional)" }).fill("Bitte ohne Teillieferung.");
+  await mail.getByRole("button", { name: "Senden", exact: true }).click();
+  await expect(mail).toBeHidden();
+  const mails = page.locator("[id$='--mails']");
+  await expect(mails.getByRole("row", { name: /einkauf@alpen\.example/ })).toContainText("Nur aufgezeichnet");
+  await accessible(page);
+  expectClean(page);
+});
+
 test("Lieferantenanfrage: anfragen, Angebote erfassen, vergleichen und je Artikel bestellen", async ({ page }) => {
   test.setTimeout(120_000);
   await login(page, "inhaber@nordlicht.example");
@@ -431,6 +478,22 @@ test("Lieferantenanfrage: anfragen, Angebote erfassen, vergleichen und je Artike
   await headAction(page, "Als angefragt festhalten");
   await page.getByRole("alertdialog").getByRole("button", { name: "Als angefragt festhalten" }).click();
   await expect(page.getByText("wartet auf Antwort")).toHaveCount(2);
+
+  // Im Modus „nur aufzeichnen“ steht der Nachweis beim Lieferanten
+  await expect(page.getByText("noch nicht gesendet")).toHaveCount(2);
+  await headAction(page, "Per E-Mail senden");
+  const mail = dialog(page, /^Per E-Mail senden/), addresses = mail.getByRole("textbox", { name: "E-Mail-Adresse" });
+  await expect(addresses.first()).toHaveValue(/@alpen/);
+  await expect(mail.getByRole("checkbox", { name: /Serverwerk/ })).toBeChecked();
+  await mail.getByRole("checkbox", { name: /Serverwerk/ }).press("Space");
+  await expect(addresses.nth(1)).toBeDisabled();
+  await accessible(page);
+  await mailMode(page, "record");
+  await mail.getByRole("button", { name: "Senden", exact: true }).click();
+  await expect(mail).toBeHidden();
+  await expect(page.locator("[id$='--suppliers']").getByRole("row", { name: /Alpen Distribution/ })).toContainText("Nur aufgezeichnet");
+  await expect(page.getByText("noch nicht gesendet")).toHaveCount(1);
+  await accessible(page);
 
   const quote = async (supplier: RegExp, prices: string[], shipping: string) => {
     await page.locator("[id$='--suppliers']").getByRole("row", { name: supplier }).getByRole("button", { name: "Angebot erfassen" }).click();

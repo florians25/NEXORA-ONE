@@ -31,7 +31,7 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | R-01 | Maintenance | Reparatur, RMA, Wartung nach Kalender und Zähler ✅; zustandsbasierte Wartung und Offline-Erfassung offen (13.3) | S | 3–5 | 🟡 |
 | J-01 | Projekte | Plan, Meilensteine, Budget, Abnahme, Abrechnung (10) | S | 5 | ✅ |
 | E-01 | ERP | Artikel, Angebot, Auftrag, Lieferung, Belegfluss (11) | M | 4 | ✅ |
-| E-02 | ERP | Einkauf, Wareneingang, Lager, Drei-Wege-Abgleich, Lieferantenanfrage mit Angebotsvergleich ✅; Abrufbestellung, Bewertung offen (13, 13.1) | S | 4 | 🟡 |
+| E-02 | ERP | Einkauf, Wareneingang, Lager, Drei-Wege-Abgleich, Lieferantenanfrage mit Angebotsvergleich, Versand per E-Mail ✅; Abrufbestellung, Bewertung offen (13, 13.1) | S | 4 | 🟡 |
 | B-01 | Billing | Verträge, Abos, idempotente Abrechnungsläufe (12) | M | 4 | ✅ |
 | B-02 | Billing | Vertragsguthaben mit Aufladung durch Zahlungseingang, Fremdkosten (12.1) | M | 4 | ✅ |
 | N-01 | Finance | Steuerentscheidung, Rechnungen, Korrekturen (14) ✅; Bauleistungen nach § 13b und fachliche Freigabe offen | M | 4 | 🟡 |

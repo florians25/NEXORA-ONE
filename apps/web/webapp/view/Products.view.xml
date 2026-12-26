@@ -21,7 +21,7 @@
 					<Column importance="High" app:key="price" width="8.5rem" hAlign="End"><Text text="{i18n>sal.salesPrice}"/></Column>
 					<Column importance="Medium" app:key="state" width="6rem" visible="false"><Text text="{i18n>status}"/></Column>
 					<Column importance="Low" app:key="manufacturer" visible="false"><Text text="{i18n>sal.manufacturer}"/></Column>
-					<Column importance="Low" app:key="mpn" visible="false"><Text text="{i18n>sal.manufacturerNumber}"/></Column>
+					<Column importance="Low" app:key="mpn"><Text text="{i18n>sal.manufacturerNumber}"/></Column>
 					<Column importance="Low" app:key="gtin" visible="false"><Text text="{i18n>sal.gtin}"/></Column>
 					<Column importance="Low" app:key="stocked" width="7rem" visible="false"><Text text="{i18n>sal.stocked}"/></Column>
 				</columns>

@@ -10,7 +10,8 @@
 					<Button id="approve" text="{i18n>pur.po.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/purchase_approve} &amp;&amp; (${d>/status} === 'approval') }"/>
 					<Button id="reject" text="{i18n>pur.po.reject}" press=".onReject" visible="{= !!${session>/can/purchase_approve} &amp;&amp; (${d>/status} === 'approval') }"/>
 					<Button id="place" text="{i18n>pur.po.order}" type="Emphasized" press=".onPlace" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'approved') }"/>
-					<Button id="receive" text="{i18n>pur.receive}" type="Emphasized" press=".onReceive" visible="{= !!${session>/can/stock_write} &amp;&amp; (${d>/status} === 'ordered') }"/>
+					<Button id="mail" text="{i18n>pur.mail.send}" type="{= ${d>/mailed} ? 'Default' : 'Emphasized' }" press=".onMail" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"/>
+					<Button id="receive" text="{i18n>pur.receive}" type="{= ${d>/mailed} || !${session>/can/purchase_write} ? 'Emphasized' : 'Default' }" press=".onReceive" visible="{= !!${session>/can/stock_write} &amp;&amp; (${d>/status} === 'ordered') }"/>
 					<Button id="announce" text="{i18n>pur.inbound.create}" press=".onAnnounce" visible="{= !!${session>/can/stock_write} &amp;&amp; (${d>/status} === 'ordered') }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 					<Button id="confirmation" text="{i18n>pur.po.confirm}" press=".onConfirmation" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'draft') }"/>
@@ -144,6 +145,14 @@
 						<ObjectStatus text="{path: 'd>status', formatter: '.sf.invoiceStatus'}" state="{path: 'd>status', formatter: '.sf.invoiceState'}"/>
 					</ColumnListItem></items>
 				</Table></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.mail.title}" visible="{= !!${d>/mailRows/0} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<Table id="mails" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/mailRows', templateShareable: false}">
+					<columns><Column importance="High"><Text text="{i18n>pur.mail.recipient}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>pur.mail.document}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>pur.mail.when}"/></Column><Column importance="Medium"><Text text="{i18n>pur.by}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{d>recipient}"/><Text text="{d>document}"/><Text text="{path: 'd>createdAt', formatter: '.formatter.dateTime'}"/><Text text="{d>createdBy}"/><ObjectStatus text="{d>text}" state="{d>state}"/>
+					</ColumnListItem></items>
+				</Table>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.notes}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<VBox renderType="Bare" class="nxStack"><form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1"><Label text="{i18n>pur.noteSupplier}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/><Label text="{i18n>pur.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/></form:SimpleForm></VBox>

@@ -10,7 +10,7 @@ import PurchaseLineDialog from "./PurchaseLineDialog";
 import type PurchaseOrder from "./PurchaseOrder.controller";
 
 export interface PurchaseRow extends EditorRow {
-	productId: string | null; productNumber: string | null; supplierNumber: string; description: string; unit: string; taxClass: string; expectedOn: string; costCenterId: string; salesItemId: string | null; salesDocumentId: string | null; salesNumber: string | null;
+	productId: string | null; productNumber: string | null; supplierNumber: string; manufacturerNumber: string; description: string; unit: string; taxClass: string; expectedOn: string; costCenterId: string; salesItemId: string | null; salesDocumentId: string | null; salesNumber: string | null;
 	/** Bestellmenge nach Mindestmenge und Gebinde des Lieferanten, wenn die eingegebene nicht passt */
 	suggested: string | null; hint: string;
 	/** gespeicherter Stand mit Lieferfortschritt; fehlt bei neuen Zeilen */
@@ -18,7 +18,7 @@ export interface PurchaseRow extends EditorRow {
 }
 /** Konditionen eines Lieferanten zu einem Artikel */
 export interface Offer {
-	productId: string; productNumber: string; name: string; unit: string; stocked: boolean; taxClass: string; supplierNumber: string; unitPrice: string; purchaseText: string; tiers: { minimum: string; price: string }[]; source: "supplier" | "product"; quantity: string; minimumQuantity: string | null; packSize: string | null; leadDays: number | null;
+	productId: string; productNumber: string; name: string; unit: string; stocked: boolean; taxClass: string; supplierNumber: string; manufacturerNumber: string; unitPrice: string; purchaseText: string; tiers: { minimum: string; price: string }[]; source: "supplier" | "product"; quantity: string; minimumQuantity: string | null; packSize: string | null; leadDays: number | null;
 	available: string | null; onOrder: string | null; lastNumber: string | null; lastOn: string | null; lastPrice: string | null; lastSupplier: string | null;
 }
 /** Preis zur Menge: die höchste erreichte Staffel, sonst der Grundpreis. Die Staffeln kommen absteigend. */
@@ -35,7 +35,7 @@ export default class PurchaseLines extends LineEditor<PurchaseOrder, PurchaseIte
 		const { host } = this;
 		rows.forEach((x, i) => {
 			x.no = String(i + 1);
-			x.info = [x.productNumber, x.supplierNumber, x.salesNumber, x.expectedOn && host.of.day(x.expectedOn), x.description.split("\n")[0]].filter(Boolean).join(" · ");
+			x.info = [x.productNumber, x.supplierNumber, x.manufacturerNumber && host.text("pur.mpn", [x.manufacturerNumber]), x.salesNumber, x.expectedOn && host.of.day(x.expectedOn), x.description.split("\n")[0]].filter(Boolean).join(" · ");
 			x.summary = `${x.qty} ${x.unit} × ${x.price} €${x.discount ? ` − ${x.discount} %` : ""}`;
 			x.hint = x.suggested ? host.text("pur.line.packHint", [showDecimal(x.suggested), x.unit]) : "";
 			x.problem = Object.entries(x.errors).filter(([field]) => window.innerWidth < 600 || !["quantity", "unitPrice", "discountPercent"].includes(field)).map(([, text]) => text).join(" ");
@@ -43,16 +43,16 @@ export default class PurchaseLines extends LineEditor<PurchaseOrder, PurchaseIte
 	}
 	protected edit(x: PurchaseItem): PurchaseRow {
 		return {
-			id: x.id, productId: x.productId, productNumber: x.productNumber, supplierNumber: x.supplierNumber, name: x.name, description: x.description, unit: x.unit, taxClass: x.taxClass, expectedOn: x.expectedOn ?? "", costCenterId: x.costCenterId ?? "", salesItemId: x.salesItemId, salesDocumentId: x.salesDocumentId,
+			id: x.id, productId: x.productId, productNumber: x.productNumber, supplierNumber: x.supplierNumber, manufacturerNumber: x.manufacturerNumber, name: x.name, description: x.description, unit: x.unit, taxClass: x.taxClass, expectedOn: x.expectedOn ?? "", costCenterId: x.costCenterId ?? "", salesItemId: x.salesItemId, salesDocumentId: x.salesDocumentId,
 			salesNumber: x.salesNumber, qty: showDecimal(x.quantity), price: showDecimal(x.unitPrice, 2), discount: some(x.discountPercent) ? showDecimal(x.discountPercent) : "", net: x.netAmount, errors: {}, suggested: null, hint: "", stored: x
 		};
 	}
 	fresh(): PurchaseRow {
-		return { productId: null, productNumber: null, supplierNumber: "", name: "", description: "", unit: "Stück", taxClass: "standard", expectedOn: "", costCenterId: "", salesItemId: null, salesDocumentId: null, salesNumber: null, qty: "1", price: "", discount: "", net: "0", errors: {}, suggested: null, hint: "" };
+		return { productId: null, productNumber: null, supplierNumber: "", manufacturerNumber: "", name: "", description: "", unit: "Stück", taxClass: "standard", expectedOn: "", costCenterId: "", salesItemId: null, salesDocumentId: null, salesNumber: null, qty: "1", price: "", discount: "", net: "0", errors: {}, suggested: null, hint: "" };
 	}
 	body(x: PurchaseRow) {
 		return {
-			...(x.id ? { id: x.id } : {}), productId: x.productId, name: x.name, supplierNumber: x.supplierNumber, description: x.description, quantity: parseDecimal(x.qty) || "0", unit: x.unit, unitPrice: parseDecimal(x.price) || "0", discountPercent: parseDecimal(x.discount) || "0",
+			...(x.id ? { id: x.id } : {}), productId: x.productId, name: x.name, supplierNumber: x.supplierNumber, manufacturerNumber: x.manufacturerNumber, description: x.description, quantity: parseDecimal(x.qty) || "0", unit: x.unit, unitPrice: parseDecimal(x.price) || "0", discountPercent: parseDecimal(x.discount) || "0",
 			taxClass: x.taxClass, expectedOn: x.expectedOn || null, costCenterId: x.costCenterId || null, salesItemId: x.salesItemId
 		};
 	}
@@ -90,7 +90,7 @@ export default class PurchaseLines extends LineEditor<PurchaseOrder, PurchaseIte
 		await this.host.run(async () => {
 			const [offer] = await this.offers([ID]);
 			if (offer) this.setRows([...this.rows(), {
-				...this.fresh(), productId: ID, productNumber: offer.productNumber, name: offer.name, supplierNumber: offer.supplierNumber, unit: offer.unit, taxClass: offer.taxClass, description: offer.purchaseText, qty: showDecimal(offer.quantity), price: offerPrice(offer, showDecimal(offer.quantity))
+				...this.fresh(), productId: ID, productNumber: offer.productNumber, name: offer.name, supplierNumber: offer.supplierNumber, manufacturerNumber: offer.manufacturerNumber, unit: offer.unit, taxClass: offer.taxClass, description: offer.purchaseText, qty: showDecimal(offer.quantity), price: offerPrice(offer, showDecimal(offer.quantity))
 			}]);
 		});
 	};

@@ -151,7 +151,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Bedarf, Bestellung, Genehmigung, Bestätigung, Teil- und Überlieferung, Direktlieferung | erfüllt | 0011; `supply.test.ts` |
 | Lieferantenanfrage, Angebotsvergleich | fehlt | kein Datenmodell |
 | Abrufbestellung | fehlt | kein Datenmodell |
-| Bestellung an den Lieferanten senden | teilweise | PDF, Versand außerhalb |
+| Bestellung an den Lieferanten senden | erfüllt | PDF per E-Mail mit Nachweis am Beleg; echter Versand nach Einrichtung des Postausgangs |
 | Wareneingang mit Qualität, Quarantäne, Serien, Chargen | erfüllt | `supply.test.ts` |
 | Lagerorte, Technikerlager, Transit, Fremdeigentum, Inventur, Gegenbuchung, kein Minusbestand | erfüllt | `stock_movement`, `supply.test.ts` |
 | Pick, Pack, Lieferung, Übergabenachweis | erfüllt | Lieferung ohne Kundenauftrag fehlt |

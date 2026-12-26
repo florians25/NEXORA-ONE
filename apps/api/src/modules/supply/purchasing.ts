@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { add, compare, exceeds, isQuantity, isPrice, lineAmount, netUnitPrice, orderQuantity, percentOf, subtract, TAX_CLASSES, taxRateOn, type TaxClass } from "@nexora/domain";
+import type { Config } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
 import { audit } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -16,6 +17,7 @@ import {
 import { completeDelivery } from "./deliveries.ts";
 import { dropAnnounced, expectedInbound, ORDER_INBOUND, reopenInbound, settleInbound } from "./inbound.ts";
 import { logEvent, touch } from "../repair/core.ts";
+import { confirmSchema, mailText, mailToSupplier, supplierAddress, supplyMails } from "./mail.ts";
 import { germanDay, germanNumber, paperTenant, renderPaper, storedPaper, storePaper, type PaperContent } from "./pdf.ts";
 
 export const purchasingModel: Model = {
@@ -49,7 +51,7 @@ const inState = (order: Order, ...states: string[]) => { if (!states.includes(or
 interface ItemInput {
   /** Bestehende Position: behält Kennung, Bedarf und Projektbezug */
   id?: string;
-  productId?: string | null; name?: string; description?: string; supplierNumber?: string; quantity: string; unit?: string; unitPrice?: string; discountPercent?: string; taxClass?: TaxClass; expectedOn?: string | null; salesItemId?: string | null; costCenterId?: string | null;
+  productId?: string | null; name?: string; description?: string; supplierNumber?: string; manufacturerNumber?: string; quantity: string; unit?: string; unitPrice?: string; discountPercent?: string; taxClass?: TaxClass; expectedOn?: string | null; salesItemId?: string | null; costCenterId?: string | null;
   requestIds?: string[];
 }
 interface OrderInput {
@@ -101,22 +103,22 @@ async function writeItems(c: Client, p: Principal, orderId: string, b: OrderInpu
     const net = lineAmount(x.quantity, price, discount);
     total = add(total, net);
     const values = [orderId, index + 1, product?.id ?? null, x.supplierNumber ?? offer?.supplier_number ?? "", name.slice(0, 200), x.description || (x.id ? "" : product?.purchase_text ?? ""), x.quantity, x.unit?.trim() || product?.unit || "Stück", price, discount, net, x.taxClass ?? product?.tax_class ?? "standard",
-      x.expectedOn ?? null, x.salesItemId ?? null, x.costCenterId ?? null];
+      x.expectedOn ?? null, x.salesItemId ?? null, x.costCenterId ?? null, (x.manufacturerNumber ?? product?.manufacturer_number ?? "").trim()];
     // Eine geänderte Fassung ist noch nicht bestätigt
     const { rows } = x.id
       ? await c.query(
-        `UPDATE purchase_order_item SET position = $2, product_id = $3, supplier_number = $4, name = $5, description = $6, quantity = $7, unit = $8, unit_price = $9, discount_percent = $10, net_amount = $11, tax_class = $12, expected_on = $13, sales_item_id = $14, cost_center_id = $15,
-                confirmed_quantity = NULL, confirmed_on = NULL, confirmed_price = NULL, closed_quantity = 0, close_reason = '' WHERE order_id = $1 AND id = $16 RETURNING id`, [...values, x.id])
+        `UPDATE purchase_order_item SET position = $2, product_id = $3, supplier_number = $4, name = $5, description = $6, quantity = $7, unit = $8, unit_price = $9, discount_percent = $10, net_amount = $11, tax_class = $12, expected_on = $13, sales_item_id = $14, cost_center_id = $15, manufacturer_number = $16,
+                confirmed_quantity = NULL, confirmed_on = NULL, confirmed_price = NULL, closed_quantity = 0, close_reason = '' WHERE order_id = $1 AND id = $17 RETURNING id`, [...values, x.id])
       : await c.query(
-        `INSERT INTO purchase_order_item (order_id, position, product_id, supplier_number, name, description, quantity, unit, unit_price, discount_percent, net_amount, tax_class, expected_on, sales_item_id, cost_center_id, tenant_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING id`, [...values, p.tenantId]);
+        `INSERT INTO purchase_order_item (order_id, position, product_id, supplier_number, name, description, quantity, unit, unit_price, discount_percent, net_amount, tax_class, expected_on, sales_item_id, cost_center_id, manufacturer_number, tenant_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`, [...values, p.tenantId]);
     if (x.requestIds?.length) await c.query("UPDATE purchase_request SET status = 'ordered', order_item_id = $2 WHERE id = ANY($1::uuid[]) AND status = 'open'", [x.requestIds, rows[0].id]);
   }
   await c.query("UPDATE purchase_order SET net_total = $2 WHERE id = $1", [orderId, total]);
 }
 /** Positionen im gespeicherten Stand, um nur den Kopf zu ändern */
 const currentItems = async (c: Client, orderId: string): Promise<ItemInput[]> => (await c.query(
-  `SELECT id, product_id AS "productId", name, description, supplier_number AS "supplierNumber", quantity::text, unit, unit_price::text AS "unitPrice", discount_percent::text AS "discountPercent", tax_class AS "taxClass", expected_on::text AS "expectedOn", sales_item_id AS "salesItemId", cost_center_id AS "costCenterId"
+  `SELECT id, product_id AS "productId", name, description, supplier_number AS "supplierNumber", manufacturer_number AS "manufacturerNumber", quantity::text, unit, unit_price::text AS "unitPrice", discount_percent::text AS "discountPercent", tax_class AS "taxClass", expected_on::text AS "expectedOn", sales_item_id AS "salesItemId", cost_center_id AS "costCenterId"
    FROM purchase_order_item WHERE order_id = $1 ORDER BY position`, [orderId])).rows;
 /** Direktlieferung: gleicher Artikel im Kundenauftrag, sonst fehlte der Bezug für Lieferschein und Berechnung */
 async function assignSales(c: Client, b: OrderInput) {
@@ -178,7 +180,7 @@ async function paper(c: Client, p: Principal, orderId: string, draft: boolean): 
     recipient: [o.supplier, o.name_addition, o.contact, o.street, `${o.postal_code ?? ""} ${o.city ?? ""}`.trim()].filter(Boolean).join("\n"),
     facts: [["Datum", germanDay(o.ordered_on)], ["Lieferantennr.", o.supplier_number ?? ""], ["Liefertermin", germanDay(o.expected)], ["Zahlung", o.term ?? ""], ["Bearbeitung", o.created_by_name]],
     intro: o.note, columns: [{ title: "Pos.", width: 0.07 }, { title: "Artikel", width: 0.45 }, { title: "Menge", width: 0.15, align: "right" }, { title: "Einzelpreis", width: 0.17, align: "right" }, { title: "Netto", width: 0.16, align: "right" }],
-    rows: items.map((i) => [String(i.position), [i.name, i.supplier_number && `Ihre Nummer: ${i.supplier_number}`, i.own && `Unsere Nummer: ${i.own}`, i.description, i.expected && `Liefertermin ${germanDay(i.expected)}`].filter(Boolean).join("\n"),
+    rows: items.map((i) => [String(i.position), [i.name, i.supplier_number && `Ihre Nummer: ${i.supplier_number}`, i.manufacturer_number && `Herstellerteilenummer: ${i.manufacturer_number}`, i.own && `Unsere Nummer: ${i.own}`, i.description, i.expected && `Liefertermin ${germanDay(i.expected)}`].filter(Boolean).join("\n"),
       `${germanNumber(i.q)} ${i.unit}`, euro(i.price) + (compare(i.discount, "0") > 0 ? `\n− ${germanNumber(i.discount)} %` : ""), euro(i.net)]), carry: items.map((i) => i.net),
     totals: [["Netto", euro(o.net)], ...totals.taxes.map(({ rate, tax }): [string, string] => [`Umsatzsteuer ${rate} %`, euro(tax)]), ["Gesamt", euro(totals.gross)]],
     closing: [
@@ -401,7 +403,7 @@ export const purchaseNeeds = async (c: Client, kind: "order" | "repair", id: str
 
 const itemSchema = {
   type: "object", additionalProperties: false, required: ["quantity"], properties: {
-    id: uuid, productId: nullableUuid, name: { type: "string", maxLength: 200 }, description: noteSchema, supplierNumber: { type: "string", maxLength: 100 }, quantity: quantitySchema, unit: { type: "string", maxLength: 20 }, unitPrice: priceSchema, discountPercent: percentSchema,
+    id: uuid, productId: nullableUuid, name: { type: "string", maxLength: 200 }, description: noteSchema, supplierNumber: { type: "string", maxLength: 100 }, manufacturerNumber: { type: "string", maxLength: 100 }, quantity: quantitySchema, unit: { type: "string", maxLength: 20 }, unitPrice: priceSchema, discountPercent: percentSchema,
     taxClass: { type: "string", enum: TAX_CLASSES }, expectedOn: nullableDay, salesItemId: nullableUuid, costCenterId: nullableUuid, requestIds: { type: "array", maxItems: 100, items: uuid } },
 } as const;
 const itemsSchema = { type: "array", maxItems: 300, items: itemSchema } as const;
@@ -412,7 +414,7 @@ const orderSchema = {
 } as const;
 const operationBody = (required: string[], properties: object) => ({ type: "object", additionalProperties: false, required: ["operationId", ...required], properties: { operationId: uuid, ...properties } });
 
-export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Database }) {
+export async function purchasingPlugin(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
   const read = { permission: "purchase.read" }, write = { permission: "purchase.write" }, approve = { permission: "purchase.approve" }, stock = { permission: "stock.write" };
   const meta = (summary: string, more: object = {}) => ({ tags: ["purchasing"], summary, ...more });
   const pdf = (reply: import("fastify").FastifyReply, name: string, file: Buffer) =>
@@ -559,7 +561,7 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
   }, async (req) => {
     const b = req.body as { supplierId: string; productIds: string[] };
     const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query(
-      `SELECT p.id AS "productId", p.number AS "productNumber", p.name, p.unit, p.stocked, p.tracking, p.tax_class AS "taxClass", coalesce(s.supplier_number, '') AS "supplierNumber", coalesce(s.price, p.purchase_price, 0)::text AS "unitPrice", CASE WHEN s.id IS NULL THEN 'product' ELSE 'supplier' END AS source,
+      `SELECT p.id AS "productId", p.number AS "productNumber", p.name, p.unit, p.stocked, p.tracking, p.tax_class AS "taxClass", coalesce(s.supplier_number, '') AS "supplierNumber", p.manufacturer_number AS "manufacturerNumber", coalesce(s.price, p.purchase_price, 0)::text AS "unitPrice", CASE WHEN s.id IS NULL THEN 'product' ELSE 'supplier' END AS source,
               s.minimum_quantity::text AS minimum, s.pack_size::text AS pack, s.lead_days AS "leadDays", (SELECT coalesce(json_agg(json_build_object('minimum', t.min_quantity::text, 'price', t.price::text) ORDER BY t.min_quantity DESC), '[]') FROM product_supplier_price t WHERE t.offer_id = s.id) AS tiers, p.purchase_text AS "purchaseText",
               l.available::text, l.on_order::text AS "onOrder", x.number AS "lastNumber", x.day::text AS "lastOn", x.price::text AS "lastPrice", x.supplier AS "lastSupplier"
        FROM product p LEFT JOIN product_supplier s ON s.product_id = p.id AND s.supplier_id = $1 LEFT JOIN stock_product_list l ON l.id = p.id
@@ -575,18 +577,18 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
               o.payment_term_id AS "paymentTermId", t.name AS "paymentTerm", o.currency, o.note, o.internal_note AS "internalNote", o.net_total::text AS "netTotal", o.ship_partner_id AS "shipPartnerId", sb.name AS "shipPartnerName", o.ship_site_id AS "shipSiteId", ss.name AS "shipSiteName",
               o.sales_document_id AS "salesDocumentId", sd.number AS "salesNumber", o.created_by_name AS "createdBy", o.created_at AS "createdAt", o.approved_by_name AS "approvedBy", o.approved_at AS "approvedAt", o.approval_kind AS "approvalKind", o.approval_note AS "approvalNote",
               o.ordered_at AS "orderedAt", o.confirmation_number AS "confirmationNumber", o.confirmed_on::text AS "confirmedOn", o.announced_on::text AS "announcedOn", o.cancel_reason AS "cancelReason", l.overdue, l.received_percent AS "receivedPercent", l.open_items AS "openItems",
-              (SELECT approval_limit::text FROM supply_settings) AS "approvalLimit"
+              (SELECT approval_limit::text FROM supply_settings) AS "approvalLimit", coalesce(nullif(k.email, ''), ${supplierAddress("o.supplier_id")}) AS "supplierEmail"
        FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id JOIN purchase_order_list l ON l.id = o.id LEFT JOIN contact k ON k.id = o.contact_id LEFT JOIN payment_term t ON t.id = o.payment_term_id LEFT JOIN business_partner sb ON sb.id = o.ship_partner_id
        LEFT JOIN site ss ON ss.id = o.ship_site_id LEFT JOIN sales_document sd ON sd.id = o.sales_document_id WHERE o.id = $1`);
     if (!o) throw new AppError(404, "NOT_FOUND");
     const items = await q(
-        `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", coalesce(p.tracking, 'none') AS tracking, coalesce(p.stocked, false) AS stocked, i.supplier_number AS "supplierNumber", i.name, i.description, i.quantity::text, i.unit, i.unit_price::text AS "unitPrice",
+        `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", coalesce(p.tracking, 'none') AS tracking, coalesce(p.stocked, false) AS stocked, i.supplier_number AS "supplierNumber", i.manufacturer_number AS "manufacturerNumber", i.name, i.description, i.quantity::text, i.unit, i.unit_price::text AS "unitPrice",
                 i.discount_percent::text AS "discountPercent", i.net_amount::text AS "netAmount", i.tax_class AS "taxClass", i.expected_on::text AS "expectedOn", i.confirmed_quantity::text AS "confirmedQuantity", i.confirmed_on::text AS "confirmedOn", i.confirmed_price::text AS "confirmedPrice",
                 i.closed_quantity::text AS "closedQuantity", i.close_reason AS "closeReason", i.sales_item_id AS "salesItemId", d.id AS "salesDocumentId", d.number AS "salesNumber", (SELECT coalesce(json_agg(json_build_object('kind', f.kind, 'id', f.document_id, 'number', f.number, 'partner', f.partner_name) ORDER BY f.number), '[]') FROM purchase_item_reference f WHERE f.order_item_id = i.id) AS "references", g.received::text, g.returned::text, g.open::text, i.cost_center_id AS "costCenterId", kc.code || ' · ' || kc.name AS "costCenter",
                 (SELECT coalesce(sum(CASE v.kind WHEN 'invoice' THEN x.quantity ELSE -x.quantity END), 0)::text FROM supplier_invoice_item x JOIN supplier_invoice v ON v.id = x.invoice_id WHERE x.order_item_id = i.id AND v.status NOT IN ('rejected', 'cancelled')) AS invoiced
          FROM purchase_order_item i JOIN purchase_order_item_progress g ON g.id = i.id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN sales_item s ON s.id = i.sales_item_id LEFT JOIN sales_document d ON d.id = s.document_id LEFT JOIN cost_center kc ON kc.id = i.cost_center_id WHERE i.order_id = $1 ORDER BY i.position`);
     return {
-      ...o, items, totals: orderTotals(items.map((i) => ({ net: i.netAmount, taxClass: i.taxClass })), o.orderDate),
+      ...o, items, mails: (await supplyMails(c, "order_id", [o.id])).map(({ ref: _, ...x }) => x), totals: orderTotals(items.map((i) => ({ net: i.netAmount, taxClass: i.taxClass })), o.orderDate),
       inbound: await q(`${ORDER_INBOUND} WHERE d.order_id = $1 ORDER BY d.expected_on NULLS LAST, d.number`),
       receipts: await q(
         `SELECT r.id, r.number, r.kind, r.supplier_note AS "supplierNote", r.delivered_on::text AS "deliveredOn", r.reversed, r.pending, r.items, r.created_by_name AS "createdBy", r.created_at AS "createdAt" FROM goods_receipt_list r WHERE r.order_id = $1 ORDER BY r.created_at`),
@@ -594,6 +596,22 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
         `SELECT DISTINCT v.id, v.number, v.kind, v.supplier_number AS "supplierNumber", v.invoice_date::text AS "invoiceDate", v.gross_total::text AS "grossTotal", v.status FROM supplier_invoice v JOIN supplier_invoice_item x ON x.invoice_id = v.id JOIN purchase_order_item i ON i.id = x.order_item_id WHERE i.order_id = $1 ORDER BY v.number`),
     };
   }));
+
+  app.post("/api/v1/purchase/orders/:id/mail", {
+    config: write, schema: meta("Bestellung mit PDF per E-Mail an den Lieferanten. Ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten; verlangt If-Match", { params: idParams, body: operationBody(["recipient"], { recipient: { type: "string", maxLength: 254 }, message: mailText, confirmUndeliverable: confirmSchema }) }),
+  }, async (req) => {
+    const p = requirePrincipal(req), b = req.body as { operationId: string; recipient: string; message?: string; confirmUndeliverable?: boolean };
+    return db.asPrincipal(p, async (c) => {
+      const order = await lockPurchase(c, idOf(req), req.headers["if-match"]);
+      inState(order, "ordered");
+      const o = (await c.query(`SELECT o.supplier_id, o.revision, o.order_date::text AS day, coalesce(nullif(trim(k.first_name || ' ' || k.last_name), ''), b.name) AS name
+        FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id LEFT JOIN contact k ON k.id = o.contact_id WHERE o.id = $1`, [order.id])).rows[0];
+      return mailToSupplier(c, p, config, {
+        ...b, template: "purchase_order_sent", type: "purchase_order", documentId: order.id, supplierId: o.supplier_id, field: "recipient", name: o.name,
+        values: { "document.type": o.revision > 1 ? "geänderte Bestellung" : "Bestellung", "document.number": o.revision > 1 ? `${order.number}-${o.revision}` : order.number, "document.date": germanDay(o.day) },
+      });
+    });
+  });
 
   change("submit", write, "Entwurf abschließen; ab der Freigabegrenze folgt eine Freigabe", null, async (c, _p, order) => {
     inState(order, "draft");

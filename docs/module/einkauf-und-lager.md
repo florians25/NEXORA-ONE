@@ -34,7 +34,7 @@
 | Teillieferung | `delivery_closure` (nur anfügen), `delivery_rule` |
 | Anlieferung | `inbound_delivery`, `inbound_delivery_item` |
 | Rechnung | `supplier_invoice` und `supplier_invoice_item` (Migration 0009, nur ergänzt), `supplier_invoice_file` |
-| Technik | `supply_operation` (Wiederholschutz), `supply_pdf` (festgeschriebene Belege) |
+| Technik | `supply_operation` (Wiederholschutz), `supply_pdf` (festgeschriebene Belege), `supply_mail` (Versandnachweise) |
 
 Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschlüssel und Audit-Trigger.
 
@@ -65,6 +65,8 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Nur komplett liefern** wird beim Anlegen, Teilen und Buchen geprüft. Direktlieferungen des Lieferanten sind ausgenommen, weil die Ware dann schon unterwegs ist.
 - **Anlieferungen** buchen keinen Bestand. Ein Wareneingang mit Bezug erledigt die Anlieferung, auch wenn weniger kam; der Rest bleibt an der Bestellung offen. Ohne Bezug verringert der Eingang die früheste Ankündigung. Storno des Eingangs öffnet sie wieder, eine neue Fassung oder das Ende der Bestellung verwirft sie.
 - **Lieferantenanfrage**: Positionen stehen fest, sobald sie als angefragt gilt; Lieferanten lassen sich danach noch ergänzen. Das PDF nennt weder andere Lieferanten noch den Kunden. Verglichen wird netto einschließlich Versandkosten. Als günstigstes Angebot gilt nur ein vollständiges, nicht abgelaufenes.
+- **Versand per E-Mail**: Bestellte Bestellungen und laufende Anfragen gehen mit genau dem festgeschriebenen PDF hinaus, jede Anfrage je Lieferant einzeln. Vorgeschlagen wird der Ansprechpartner der Bestellung, sonst die zuletzt genutzte Adresse des Lieferanten, sonst die aus seinen Stammdaten. Am Beleg steht, wann was an wen ging und ob es zurückkam. Ob wirklich gesendet wird, bestimmt die Versandart unter „Kommunikation"; ab Werk ist sie aus. Die Texte sind Vorlagen und lassen sich ändern.
+- **Herstellerteilenummer (MPN)** kommt aus dem Artikel und lässt sich an jeder Bestell- und Anfrageposition eintragen, auch ohne Artikel. Sie steht auf dem PDF und bleibt dort, wenn sich der Artikel ändert.
 - **Bestellen aus der Anfrage** legt je Lieferant einen Bestellentwurf mit den angebotenen Preisen an, Versandkosten als eigene Position. Was nicht bestellt wird, bleibt offener Bedarf. Solange ein Bedarf angefragt ist, lässt er sich nicht daneben bestellen; Verwerfen gibt ihn frei.
 - **Rücknahme** nimmt die Berechnung zurück, liefert Ersatz oder lässt sie bestehen. Ein vorhandenes Gerät zur Seriennummer wird ausgemustert.
 - **Geräte aus Lieferungen**: Nach dem Buchen fragt die Lieferung, ob die Exemplare in die Geräteliste des Kunden sollen: anlegen, verbinden oder auslassen. Gibt es dort schon ein Gerät mit gleicher Seriennummer, wird es verbunden, nie doppelt angelegt. Lieferung, Exemplar und Gerät verweisen aufeinander.
@@ -75,7 +77,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 
 ## Offen
 
-- **Versand von Bestellung und Anfrage**: Das PDF geht außerhalb der Anwendung an den Lieferanten.
+- Stornieren einer Bestellung oder Verwerfen einer Anfrage benachrichtigt den Lieferanten nicht. Antworten der Lieferanten gehen an die sendende Person und erscheinen nicht in der Anwendung.
 - **Kein Kamerascanner** in der Weboberfläche; die iOS-App scannt mit der Kamera. Handscanner arbeiten wie eine Tastatur; der QR-Code auf dem Etikett öffnet die Seite über die Kamera des Telefons.
 - Angebote der Lieferanten werden von Hand erfasst; ihre Originaldatei hängt nicht an der Anfrage. Die Suche über alle Bereiche findet Anfragen nicht, die Suche in ihrer Liste schon.
 - Keine Anbindung an Versanddienste, keine Paketmarken, keine Sendungsverfolgung.

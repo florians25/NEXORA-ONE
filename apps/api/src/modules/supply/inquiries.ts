@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { add, compare, isPrice, isQuantity, lineAmount } from "@nexora/domain";
+import type { Config } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
@@ -8,6 +9,7 @@ import { type DocumentRef, linkDocuments } from "../erp.ts";
 import { flag, nextNumber } from "../fields.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, at, day, int, invalid, listSet, loadProduct, noteSchema, nullableDay, nullableUuid, once, priceSchema, quantitySchema, str, today } from "./core.ts";
+import { confirmSchema, mailText, mailToSupplier, supplierAddress, supplyMails } from "./mail.ts";
 import { germanDay, germanNumber, paperTenant, renderPaper, storedPaper, storePaper, type PaperContent } from "./pdf.ts";
 import { createPurchaseOrder, IN_INQUIRY, purchaseNeeds } from "./purchasing.ts";
 
@@ -19,7 +21,7 @@ export const inquiryModel: Model = {
 };
 
 interface Inquiry { id: string; number: string; status: string; version: number; needed_on: string | null }
-interface ItemInput { id?: string; productId?: string | null; name?: string; description?: string; quantity: string; unit?: string }
+interface ItemInput { id?: string; productId?: string | null; name?: string; description?: string; manufacturerNumber?: string; quantity: string; unit?: string }
 interface Head { dueOn?: string | null; neededOn?: string | null; note?: string }
 interface NewInquiry extends Head {
   supplierIds: string[]; items?: ItemInput[]; requestIds?: string[];
@@ -50,8 +52,8 @@ async function insertItem(c: Client, p: Principal, inquiryId: string, position: 
   if (!isQuantity(x.quantity)) throw invalid(`${target}/quantity`);
   const product = x.productId ? await loadProduct(c, x.productId) : null, name = x.name?.trim() || product?.name;
   if (!name) throw invalid(`${target}/name`, "REQUIRED");
-  return (await c.query("INSERT INTO supplier_inquiry_item (tenant_id, inquiry_id, position, product_id, name, description, quantity, unit, sales_item_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id",
-    [p.tenantId, inquiryId, position, product?.id ?? null, name.slice(0, 200), x.description?.trim() || product?.purchase_text || "", x.quantity, x.unit?.trim() || product?.unit || "Stück", x.salesItemId ?? null])).rows[0].id;
+  return (await c.query("INSERT INTO supplier_inquiry_item (tenant_id, inquiry_id, position, product_id, name, description, quantity, unit, sales_item_id, manufacturer_number) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
+    [p.tenantId, inquiryId, position, product?.id ?? null, name.slice(0, 200), x.description?.trim() || product?.purchase_text || "", x.quantity, x.unit?.trim() || product?.unit || "Stück", x.salesItemId ?? null, (x.manufacturerNumber ?? product?.manufacturer_number ?? "").trim()])).rows[0].id;
 }
 /** Bedarfe als Positionen; gleiche Artikel ohne Kundenauftrag werden zusammengefasst. */
 async function takeRequests(c: Client, p: Principal, inquiryId: string, requestIds: string[], start: number) {
@@ -102,7 +104,7 @@ async function paper(c: Client, p: Principal, invitationId: string, draft: boole
      FROM supplier_inquiry_supplier k JOIN supplier_inquiry q ON q.id = k.inquiry_id JOIN business_partner b ON b.id = k.supplier_id
      LEFT JOIN LATERAL (SELECT * FROM site s WHERE s.partner_id = b.id ORDER BY s.is_primary DESC, s.created_at LIMIT 1) s ON true WHERE k.id = $1`, [invitationId])).rows[0];
   const items = (await c.query(
-    `SELECT i.position, i.name, i.description, i.quantity::text, i.unit, p.number AS own, p.manufacturer_number AS maker, o.supplier_number AS theirs FROM supplier_inquiry_item i LEFT JOIN product p ON p.id = i.product_id
+    `SELECT i.position, i.name, i.description, i.quantity::text, i.unit, p.number AS own, coalesce(nullif(i.manufacturer_number, ''), p.manufacturer_number) AS maker, o.supplier_number AS theirs FROM supplier_inquiry_item i LEFT JOIN product p ON p.id = i.product_id
      LEFT JOIN product_supplier o ON o.product_id = i.product_id AND o.supplier_id = $2 WHERE i.inquiry_id = $1 ORDER BY i.position`, [q.id, q.supplier_id])).rows;
   return {
     title: "Anfrage", number: q.number, draft, createdAt: new Date(), createdBy: draft ? "" : await actorName(c, p), tenant: await paperTenant(c, p),
@@ -110,7 +112,7 @@ async function paper(c: Client, p: Principal, invitationId: string, draft: boole
     facts: [["Datum", germanDay(await today(c))], ["Lieferantennr.", q.supplier_number ?? ""], ["Angebot bis", germanDay(q.due)], ["Liefertermin", germanDay(q.needed)], ["Bearbeitung", q.created_by_name]],
     intro: q.note || "Bitte bieten Sie uns die folgenden Artikel an.",
     columns: [{ title: "Pos.", width: 0.08 }, { title: "Artikel", width: 0.72 }, { title: "Menge", width: 0.2, align: "right" }],
-    rows: items.map((i) => [String(i.position), [i.name, i.theirs && `Ihre Nummer: ${i.theirs}`, i.maker && `Herstellernummer: ${i.maker}`, i.own && `Unsere Nummer: ${i.own}`, i.description].filter(Boolean).join("\n"), `${germanNumber(i.quantity)} ${i.unit}`]),
+    rows: items.map((i) => [String(i.position), [i.name, i.theirs && `Ihre Nummer: ${i.theirs}`, i.maker && `Herstellerteilenummer: ${i.maker}`, i.own && `Unsere Nummer: ${i.own}`, i.description].filter(Boolean).join("\n"), `${germanNumber(i.quantity)} ${i.unit}`]),
     totals: [], closing: [`Bitte nennen Sie je Position den Nettopreis nach Rabatt und den Liefertermin, dazu Versandkosten und die Gültigkeit Ihres Angebots. Geben Sie dabei die Nummer ${q.number} an.`, "Diese Anfrage ist keine Bestellung."],
   };
 }
@@ -150,16 +152,17 @@ async function loadInquiry(c: Client, id: string) {
      FROM supplier_inquiry_list q JOIN supplier_inquiry h ON h.id = q.id WHERE q.id = $1`);
   if (!head) throw new AppError(404, "NOT_FOUND");
   const items = await q(
-    `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", i.name, i.description, i.quantity::text, i.unit, i.sales_item_id AS "salesItemId",
+    `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", i.name, i.description, coalesce(nullif(i.manufacturer_number, ''), p.manufacturer_number, '') AS "manufacturerNumber", i.quantity::text, i.unit, i.sales_item_id AS "salesItemId",
             (SELECT coalesce(json_agg(json_build_object('kind', f.kind, 'id', f.document_id, 'number', f.number, 'partner', f.partner_name) ORDER BY f.number), '[]') FROM supplier_inquiry_reference f WHERE f.item_id = i.id) AS "references",
             (SELECT count(*) > 0 AND NOT bool_or(r.status = 'open') FROM purchase_request r WHERE r.inquiry_item_id = i.id) AS settled
      FROM supplier_inquiry_item i LEFT JOIN product p ON p.id = i.product_id WHERE i.inquiry_id = $1 ORDER BY i.position`);
   const prices = await q(`SELECT invitation_id AS invitation, item_id AS "itemId", unit_price::text AS "unitPrice", net_amount::text AS net, available_on::text AS "availableOn", awarded FROM supplier_inquiry_price WHERE inquiry_id = $1`) as (Price & { invitation: string })[];
+  const mails = await supplyMails(c, "invitation_id", (await q("SELECT id FROM supplier_inquiry_supplier WHERE inquiry_id = $1")).map((s) => s.id));
   const suppliers = (await q(
-    `SELECT s.id, s.supplier_id AS "supplierId", b.name, s.status, s.quote_number AS "quoteNumber", s.valid_until::text AS "validUntil", coalesce(s.valid_until < (now() AT TIME ZONE 'Europe/Berlin')::date, false) AS expired, s.shipping_cost::text AS "shippingCost", s.note, s.order_id AS "orderId", o.number AS "orderNumber"
+    `SELECT s.id, s.supplier_id AS "supplierId", b.name, ${supplierAddress("s.supplier_id")} AS email, s.status, s.quote_number AS "quoteNumber", s.valid_until::text AS "validUntil", coalesce(s.valid_until < (now() AT TIME ZONE 'Europe/Berlin')::date, false) AS expired, s.shipping_cost::text AS "shippingCost", s.note, s.order_id AS "orderId", o.number AS "orderNumber"
      FROM supplier_inquiry_supplier s JOIN business_partner b ON b.id = s.supplier_id LEFT JOIN purchase_order o ON o.id = s.order_id WHERE s.inquiry_id = $1 ORDER BY lower(b.name), s.id`)).map((s) => {
     const own = prices.filter((x) => x.invitation === s.id).map(({ invitation: _, ...x }) => x), goods = add("0.00", ...own.map((x) => x.net));
-    return { ...s, prices: own, goods, total: add(goods, s.shippingCost), offered: own.length, complete: own.length > 0 && own.length === items.length, best: false };
+    return { ...s, mails: mails.filter((m) => m.ref === s.id).map(({ ref: _, ...m }) => m), prices: own, goods, total: add(goods, s.shippingCost), offered: own.length, complete: own.length > 0 && own.length === items.length, best: false };
   });
   const complete = suppliers.filter((s) => s.complete && !s.expired), lowest = complete.reduce<string | null>((min, s) => (min === null || compare(s.total, min) < 0 ? s.total : min), null);
   if (suppliers.filter((s) => s.offered).length > 1) for (const s of complete) s.best = s.total === lowest;
@@ -173,12 +176,12 @@ async function loadInquiry(c: Client, id: string) {
 }
 
 const supplierIds = { type: "array", maxItems: 20, uniqueItems: true, items: uuid } as const;
-const itemSchema = { type: "object", additionalProperties: false, required: ["quantity"], properties: { id: uuid, productId: nullableUuid, name: { type: "string", maxLength: 200 }, description: noteSchema, quantity: quantitySchema, unit: { type: "string", maxLength: 20 } } } as const;
+const itemSchema = { type: "object", additionalProperties: false, required: ["quantity"], properties: { id: uuid, productId: nullableUuid, name: { type: "string", maxLength: 200 }, description: noteSchema, manufacturerNumber: { type: "string", maxLength: 100 }, quantity: quantitySchema, unit: { type: "string", maxLength: 20 } } } as const;
 const itemsSchema = { type: "array", maxItems: 200, items: itemSchema } as const;
 const headProperties = { dueOn: nullableDay, neededOn: nullableDay, note: noteSchema } as const;
 const partParams = { type: "object", required: ["id", "invitationId"], properties: { id: uuid, invitationId: uuid } } as const;
 
-export async function inquiryPlugin(app: FastifyInstance, { db }: { db: Database }) {
+export async function inquiryPlugin(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
   const read = { permission: "purchase.read" }, write = { permission: "purchase.write" };
   const meta = (summary: string, more: object = {}) => ({ tags: ["purchasing"], summary, ...more });
   const body = (required: string[], properties: object) => ({ type: "object", additionalProperties: false, required, properties });
@@ -237,11 +240,32 @@ export async function inquiryPlugin(app: FastifyInstance, { db }: { db: Database
     });
     return reply.code(204).send();
   });
-  app.post(`${path}/:id/send`, { config: write, schema: meta("Als angefragt festhalten: Positionen stehen fest, jeder Lieferant erhält sein PDF. Versendet nichts; verlangt If-Match", { params: idParams }) }, async (req) => {
+  app.post(`${path}/:id/send`, { config: write, schema: meta("Als angefragt festhalten: Positionen stehen fest, für jeden Lieferanten steht sein PDF fest. Versendet nichts, dafür gibt es …/mail; verlangt If-Match", { params: idParams }) }, async (req) => {
     const p = requirePrincipal(req);
     return db.asPrincipal(p, async (c) => {
       const q = await lockInquiry(c, idOf(req), req.headers["if-match"], "draft");
       return sendInquiry(c, p, q.id);
+    });
+  });
+  app.post(`${path}/:id/mail`, {
+    config: write, schema: meta("Anfrage mit PDF per E-Mail: jeder Lieferant erhält eine eigene Nachricht und erfährt nichts von den anderen. Ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten; verlangt If-Match", { params: idParams, body: body(["operationId", "recipients"], {
+      operationId: uuid, message: mailText, confirmUndeliverable: confirmSchema,
+      recipients: { type: "array", minItems: 1, maxItems: 50, items: body(["invitationId", "recipient"], { invitationId: uuid, recipient: { type: "string", maxLength: 254 } }) } }) }),
+  }, async (req) => {
+    const p = requirePrincipal(req), { recipients, ...b } = req.body as { operationId: string; message?: string; confirmUndeliverable?: boolean; recipients: { invitationId: string; recipient: string }[] };
+    return db.asPrincipal(p, async (c) => {
+      const q = await lockInquiry(c, idOf(req), req.headers["if-match"], "open");
+      if (new Set(recipients.map((x) => x.invitationId)).size !== recipients.length) throw invalid("recipients", "DUPLICATE");
+      const value: { status: string; recipient: string }[] = [];
+      for (const [index, x] of recipients.entries()) {
+        const s = (await c.query("SELECT s.id, s.supplier_id, b.name, (h.sent_at AT TIME ZONE 'Europe/Berlin')::date::text AS day FROM supplier_inquiry_supplier s JOIN supplier_inquiry h ON h.id = s.inquiry_id JOIN business_partner b ON b.id = s.supplier_id WHERE s.inquiry_id = $1 AND s.id = $2", [q.id, x.invitationId])).rows[0];
+        if (!s) throw invalid(`recipients/${index}/invitationId`, "REFERENCE_INVALID");
+        value.push(await mailToSupplier(c, p, config, {
+          ...b, template: "supplier_inquiry_sent", type: "supplier_inquiry", documentId: s.id, supplierId: s.supplier_id, recipient: x.recipient, field: `recipients/${index}/recipient`, name: s.name,
+          values: { "document.type": "Anfrage", "document.number": q.number, "document.date": germanDay(s.day) },
+        }));
+      }
+      return { value };
     });
   });
   app.get(`${path}/:id/suppliers/:invitationId/pdf`, { config: read, schema: meta("Anfrage an einen Lieferanten, vorher als Entwurf", { params: partParams }) }, async (req, reply) => {
@@ -279,10 +303,10 @@ export async function inquiryPlugin(app: FastifyInstance, { db }: { db: Database
       for (const [index, a] of b.awards.entries()) {
         const x = (await c.query(
           `UPDATE supplier_inquiry_price x SET awarded = true FROM supplier_inquiry_item i WHERE i.id = x.item_id AND x.inquiry_id = $1 AND x.item_id = $2 AND x.invitation_id = $3
-           RETURNING i.position, i.product_id, i.name, i.description, i.quantity::text, i.unit, i.sales_item_id, x.unit_price::text, x.available_on::text`, [q.id, a.itemId, a.invitationId])).rows[0];
+           RETURNING i.position, i.product_id, i.name, i.description, i.manufacturer_number, i.quantity::text, i.unit, i.sales_item_id, x.unit_price::text, x.available_on::text`, [q.id, a.itemId, a.invitationId])).rows[0];
         if (!x) throw invalid(`awards/${index}/invitationId`, "NOT_OFFERED");
         const requestIds = (await c.query("SELECT id FROM purchase_request WHERE inquiry_item_id = $1 AND status = 'open'", [a.itemId])).rows.map((r) => r.id as string);
-        chosen.set(a.invitationId, [...(chosen.get(a.invitationId) ?? []), { productId: x.product_id, name: x.name, description: x.description, quantity: x.quantity, unit: x.unit, unitPrice: x.unit_price, salesItemId: x.sales_item_id, expectedOn: x.available_on ?? q.needed_on, requestIds }]);
+        chosen.set(a.invitationId, [...(chosen.get(a.invitationId) ?? []), { productId: x.product_id, name: x.name, description: x.description, ...(x.manufacturer_number ? { manufacturerNumber: x.manufacturer_number } : {}), quantity: x.quantity, unit: x.unit, unitPrice: x.unit_price, salesItemId: x.sales_item_id, expectedOn: x.available_on ?? q.needed_on, requestIds }]);
       }
       const orders: { id: string; number: string }[] = [];
       for (const [invitation, items] of chosen) {

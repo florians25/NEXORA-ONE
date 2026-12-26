@@ -4,11 +4,14 @@ export interface Serial {
 	links: { type: string; id: string; number: string; label: string; at: string }[]; movements: { documentType: string; documentId: string }[];
 }
 export interface PurchaseItem {
-	references: Reference[]; id: string; position: number; productId: string | null; productNumber: string | null; tracking: string; stocked: boolean; supplierNumber: string; name: string; description: string; quantity: string; unit: string; unitPrice: string; discountPercent: string; taxClass: string;
+	references: Reference[]; id: string; position: number; productId: string | null; productNumber: string | null; tracking: string; stocked: boolean; supplierNumber: string; manufacturerNumber: string; name: string; description: string; quantity: string; unit: string; unitPrice: string; discountPercent: string; taxClass: string;
 	expectedOn: string | null; confirmedQuantity: string | null; confirmedOn: string | null; confirmedPrice: string | null; salesItemId: string | null; received: string; returned: string; open: string; costCenterId: string | null; costCenter: string | null;
 	netAmount: string; invoiced: string; closedQuantity: string; closeReason: string; salesDocumentId: string | null; salesNumber: string | null;
 }
+/** Versandnachweis an Bestellung oder Anfrage; `revision`: versendete Fassung des Belegs */
+export interface SupplierMail { id: string; recipient: string; status: string; detail: string; bounce: string; sentAt: string | null; createdAt: string; createdBy: string; revision: number }
 export interface PurchaseOrder {
+	mails: SupplierMail[]; supplierEmail: string;
 	id: string; number: string; revision: number; version: number; status: string; supplierId: string; supplierName: string; contactId: string | null; expectedOn: string | null; paymentTermId: string | null; note: string; internalNote: string; netTotal: string; orderDate: string; totals: { net: string; taxes: { rate: string; net: string; tax: string }[]; gross: string };
 	shipPartnerId: string | null; shipPartnerName: string | null; shipSiteId: string | null; salesDocumentId: string | null; salesNumber: string | null; confirmationNumber: string; confirmedOn: string | null; announcedOn: string | null; createdBy: string;
 	receivedPercent: number; openItems: number; items: PurchaseItem[]; references: Reference[]; inbound: { id: string; status: string }[]; receipts: { id: string }[]; invoices: { id: string }[];
@@ -44,8 +47,9 @@ export interface MaterialMovement { id: string; kind: string; productName: strin
 export interface CountItem { id: string; productName: string; serial: string | null; expected: string | null; counted: string | null; reason: string; tracking: string }
 export interface Count { id: string; number: string; version: number; status: string; blind: boolean; items: CountItem[] }
 /** Lieferantenanfrage mit Angebotsvergleich */
-export interface InquiryItem { id: string; position: number; productId: string | null; productNumber: string | null; name: string; description: string; quantity: string; unit: string; references: Reference[]; settled: boolean; cheapest: string[] }
+export interface InquiryItem { id: string; position: number; productId: string | null; productNumber: string | null; manufacturerNumber: string; name: string; description: string; quantity: string; unit: string; references: Reference[]; settled: boolean; cheapest: string[] }
 export interface InquirySupplier {
+	mails: SupplierMail[]; email: string;
 	id: string; supplierId: string; name: string; status: string; quoteNumber: string; validUntil: string | null; expired: boolean; shippingCost: string; note: string; orderId: string | null; orderNumber: string | null; goods: string; total: string; offered: number; complete: boolean; best: boolean;
 	prices: { itemId: string; unitPrice: string; net: string; availableOn: string | null; awarded: boolean }[];
 }

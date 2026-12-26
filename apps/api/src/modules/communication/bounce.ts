@@ -101,6 +101,10 @@ async function concerned(c: Client, mail: { id: string; task_id: string | null; 
   const { rows: [invoice] } = await c.query("SELECT invoice_id AS id FROM mail_file WHERE mail_id = $1 AND invoice_id IS NOT NULL LIMIT 1", [mail.id]);
   const { rows: [document] } = await c.query("SELECT d.id, d.kind FROM sales_file f JOIN sales_document d ON d.id = f.document_id WHERE f.id = $1", [mail.sales_file_id]);
   const finance = Boolean(invoice) || Boolean((await c.query("SELECT 1 FROM mail_file WHERE mail_id = $1", [mail.id])).rowCount);
+  const { rows: [supply] } = await c.query("SELECT m.order_id, i.inquiry_id FROM supply_mail m LEFT JOIN supplier_inquiry_supplier i ON i.id = m.invitation_id WHERE m.mail_id = $1", [mail.id]);
+  if (supply) return {
+    userIds: sender ? [sender.actor_id] : await staffWith(c, "purchase.write"), data: { title: mail.subject, actor, route: supply.order_id ? `purchase/orders/${supply.order_id}` : `purchase/inquiries/${supply.inquiry_id}` },
+  };
   return {
     userIds: sender ? [sender.actor_id] : await staffWith(c, finance ? "invoice.issue" : document ? "sales.write" : "tenant.write"),
     data: { title: mail.subject, actor, route: invoice ? `finance/invoices/${invoice.id}` : document ? `${document.kind === "order" ? "sales-orders" : "quotes"}/${document.id}` : finance ? "finance/dunning" : sender || document ? undefined : "communication/outgoing" },

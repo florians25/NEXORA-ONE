@@ -13,7 +13,7 @@ const MAX_ROWS = 2000, MAX_BYTES = 2 * 1024 * 1024;
 const COLUMNS: [header: string, field: string, ...aliases: string[]][] = [
   ["Artikelnummer", "Number", "Product number", "Number", "Nummer"], ["Bezeichnung", "Name", "Name"], ["Beschreibung", "Description", "Description"], ["Art", "Type", "Type", "Kind", "Artikelart", "Materialart"], ["Artikelgruppe", "Group", "Product group", "Gruppe", "Group"],
   ["Einheit", "Unit", "Unit"], ["Steuerklasse", "TaxClass", "Tax class"], ["Verkaufspreis", "SalesPrice", "Sales price"], ["Einkaufspreis", "PurchasePrice", "Purchase price"], ["Hersteller", "Manufacturer", "Manufacturer"],
-  ["Herstellernummer", "ManufacturerNumber", "Manufacturer number", "MPN"], ["GTIN", "Gtin", "EAN"], ["Lagerartikel", "Stocked", "Stocked"], ["Verfolgung", "Tracking", "Tracking"], ["Aktiv", "Active", "Active"],
+  ["Herstellernummer", "ManufacturerNumber", "Manufacturer number", "MPN", "Herstellerteilenummer", "Hersteller-Teilenummer", "Manufacturer part number"], ["GTIN", "Gtin", "EAN"], ["Lagerartikel", "Stocked", "Stocked"], ["Verfolgung", "Tracking", "Tracking"], ["Aktiv", "Active", "Active"],
   ["Zeitbedarf (Minuten)", "PlannedMinutes", "Planned minutes"], ["Garantie (Monate)", "WarrantyMonths", "Warranty months"], ["Bestelltext", "PurchaseText", "Purchase text"],
   ["Lieferant", "Supplier", "Supplier"], ["Lieferantenartikelnummer", "SupplierNumber", "Supplier product number"], ["Lieferantenpreis", "SupplierPrice", "Supplier price"],
 ];

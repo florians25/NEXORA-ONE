@@ -37,8 +37,8 @@ const PARTNERS = [
     Contacts: [{ FirstName: "Helena", LastName: "Voss", JobTitle: "Partnerin", Email: "h.voss@voss-partner.example", IsPrimary: true }] },
   { Kind: "person", FirstName: "Tarek", LastName: "Yilmaz", IsCustomer: true, Email: "tarek@yilmaz.example", Sites: [{ ...site("Rosenweg 8", "50667", "Köln", "DE-NW"), Name: "Privatadresse" }] },
   { Name: "Hofgut Seeblick KG", IsProspect: true, Phone: "+49 7531 555010", Sites: [site("Uferstraße 1", "78462", "Konstanz", "DE-BW")] },
-  { Name: "Serverwerk Hosting GmbH", IsSupplier: true, Website: "https://serverwerk.example", Sites: [site("Rechenzentrumsweg 2", "60326", "Frankfurt am Main", "DE-HE")] },
-  { Name: "Alpen Distribution GmbH", IsSupplier: true, IsCustomer: true, VatID: "ATU12345678", Sites: [site("Ringstraße 44", "1010", "Wien", null, "AT")] },
+  { Name: "Serverwerk Hosting GmbH", IsSupplier: true, Email: "vertrieb@serverwerk.example", Website: "https://serverwerk.example", Sites: [site("Rechenzentrumsweg 2", "60326", "Frankfurt am Main", "DE-HE")] },
+  { Name: "Alpen Distribution GmbH", IsSupplier: true, IsCustomer: true, Email: "bestellung@alpen-distribution.example", VatID: "ATU12345678", Sites: [site("Ringstraße 44", "1010", "Wien", null, "AT")] },
 ];
 
 /** Zwei getrennte Mandanten mit erfundenen Daten. Bricht ab, sobald bereits ein Mandant existiert. */

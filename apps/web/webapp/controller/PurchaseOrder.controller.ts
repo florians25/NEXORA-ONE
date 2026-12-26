@@ -5,6 +5,7 @@ import type { PurchaseItem, PurchaseOrder as Order } from "../model/supplyTypes"
 import { ApiError, request } from "../service/Api";
 import linesEditor, { lineOptions, type LineField } from "../service/LinesEditor";
 import { etag, splitSerials } from "../service/SupplyDialogs";
+import { isOut, mailOrder, mailState } from "../service/SupplyMail";
 import { newId } from "../service/Timer";
 import { R } from "./OrderBase";
 import PurchaseLines from "./PurchaseLines";
@@ -24,9 +25,11 @@ export default class PurchaseOrder extends SupplyBase {
 	onInit() {
 		this.lines = new PurchaseLines(this);
 		this.page("purchaseOrder", "purchase/orders", (o: Order) => ({
+			mailed: o.mails.some((m) => m.revision === o.revision && isOut(m)),
+			mailRows: o.mails.map((m) => ({ ...m, ...mailState(this, m), document: m.revision > 1 ? `${o.number}-${m.revision}` : o.number })),
 			references: o.items.flatMap((i) => i.references), nextOn: o.announcedOn ?? o.confirmedOn ?? o.expectedOn, mayReturn: o.items.some((i) => i.stocked && toInput(i.received) !== toInput(i.returned)),
 			items: o.items.map((i) => ({
-				...i, done: zero(i.open), info: [i.references.length || o.items.some((x) => x.references.length) ? `${this.text("pur.purpose.short")} ${this.sf.purpose.call(this, i.references)}` : "", i.productNumber, i.supplierNumber, i.description.split("\n")[0]].filter(Boolean).join(" · "),
+				...i, done: zero(i.open), info: [i.references.length || o.items.some((x) => x.references.length) ? `${this.text("pur.purpose.short")} ${this.sf.purpose.call(this, i.references)}` : "", i.productNumber, i.supplierNumber, i.manufacturerNumber && this.text("pur.mpn", [i.manufacturerNumber]), i.description.split("\n")[0]].filter(Boolean).join(" · "),
 				summary: `${this.sf.amount(i.quantity, i.unit)} × ${this.sf.price(i.unitPrice)}${o.status === "ordered" ? ` · ${this.text("pur.openQuantity")} ${this.sf.quantity(i.open)}` : ""}`,
 				deviates: (!!i.confirmedPrice && toInput(i.confirmedPrice) !== toInput(i.unitPrice)) || (!!i.confirmedQuantity && toInput(i.confirmedQuantity) !== toInput(i.quantity)), cut: !zero(i.closedQuantity), date: i.confirmedOn ?? i.expectedOn ?? o.confirmedOn ?? o.expectedOn
 			}))
@@ -74,6 +77,7 @@ export default class PurchaseOrder extends SupplyBase {
 	}
 	onReject() { void this.after(this.supply.reason(this.text("pur.po.reject"), (reason) => this.act("reject", { reason }))); }
 	async onPlace() { if (await this.confirm(this.text("pur.po.orderConfirm"), this.text("pur.po.order"))) await this.change(() => this.act("order")); }
+	async onMail() { if (await mailOrder(this, this.order())) await this.reload(); }
 	async onRevise() { if (await this.confirm(this.text("pur.po.reviseConfirm"), this.text("pur.po.revise"))) await this.change(() => this.act("revise")); }
 	onCancel() { void this.after(this.supply.reason(this.text("pur.po.cancel"), (reason) => this.act("cancel", { reason }))); }
 	onClose() { void this.after(this.supply.reason(this.text("pur.po.closeRest"), (reason) => this.act("close-items", { reason }), { hint: "pur.po.closeHint" })); }

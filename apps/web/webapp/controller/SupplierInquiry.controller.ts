@@ -13,6 +13,7 @@ import type { Inquiry, InquiryItem, InquirySupplier } from "../model/supplyTypes
 import { request } from "../service/Api";
 import { awardTable, priceTable } from "../service/InquiryTables";
 import { etag } from "../service/SupplyDialogs";
+import { isOut, mailInquiry, mailState } from "../service/SupplyMail";
 import { newId } from "../service/Timer";
 import { O, R } from "./OrderBase";
 import { openRecord, type Option } from "./RecordDialog";
@@ -31,8 +32,9 @@ export default class SupplierInquiry extends SupplyBase {
 		this.page("supplierInquiry", "purchase/inquiries", (q: Inquiry) => {
 			const write = this.may("purchase.write"), active = write && ["draft", "open"].includes(q.status);
 			return {
-				active, draft: write && q.status === "draft", open: write && q.status === "open", mayOrder: write && q.status === "open" && q.quotes > 0, compared: q.quotes > 0, references: q.items.flatMap((i) => i.references),
-				items: q.items.map((i) => ({ ...i, entered: toInput(i.quantity), info: [i.productNumber, i.description.split("\n")[0]].filter(Boolean).join(" · ") }))
+				active, draft: write && q.status === "draft", open: write && q.status === "open", mayOrder: write && q.status === "open" && q.quotes > 0, compared: q.quotes > 0, references: q.items.flatMap((i) => i.references), mailed: q.suppliers.every((s) => s.status !== "invited" || s.mails.some(isOut)),
+				suppliers: q.suppliers.map((s) => ({ ...s, mailText: s.mails[0] ? `${mailState(this, s.mails[0]).text}, ${this.formatter.dateTime(s.mails[0].createdAt)}` : q.status === "open" ? this.text("pur.mail.notYet") : "–", mailState: s.mails[0] ? mailState(this, s.mails[0]).state : "None", mailTo: s.mails[0]?.recipient ?? "" })),
+				items: q.items.map((i) => ({ ...i, entered: toInput(i.quantity), info: [i.productNumber, i.manufacturerNumber && this.text("pur.mpn", [i.manufacturerNumber]), i.description.split("\n")[0]].filter(Boolean).join(" · ") }))
 			};
 		}, "supplier_inquiry");
 		const load = this.reload;
@@ -73,6 +75,7 @@ export default class SupplierInquiry extends SupplyBase {
 	onNavBack() { this.router().navTo("supplierInquiries"); }
 	async onEdit() { await this.after(this.supply.inquiry(this.inquiry())); }
 	async onSend() { if (await this.confirm(this.text("pur.inq.sendConfirm"), this.text("pur.inq.send"))) await this.change(() => this.act("send")); }
+	async onMail() { if (await mailInquiry(this, this.inquiry())) await this.reload(); }
 	async onCancel() { if (await this.confirm(this.text("pur.inq.cancelConfirm"), this.text("pur.inq.cancel"))) await this.change(() => this.act("cancel")); }
 
 	// ── Positionen: jede Änderung wird gleich gesichert ──
@@ -96,12 +99,12 @@ export default class SupplierInquiry extends SupplyBase {
 	onRemoveItem(event: Button$PressEvent) { const { id } = this.row<InquiryItem>(event.getSource()); void this.save(this.kept().filter((i) => i.id !== id)); }
 	onAddFree() {
 		void this.after(openRecord(this, {
-			title: this.text("sal.addFree"), saveText: this.text("pur.inq.add"), data: { name: "", quantity: "1", unit: "Stück", description: "" },
-			fields: [{ name: "name", label: "pur.product", required: true }, { name: "quantity", label: "pur.quantity", type: "number", required: true }, { name: "unit", label: "pur.unit", maxLength: 20 }, { name: "description", label: "description", type: "area" }],
+			title: this.text("sal.addFree"), saveText: this.text("pur.inq.add"), data: { name: "", manufacturerNumber: "", quantity: "1", unit: "Stück", description: "" },
+			fields: [{ name: "name", label: "pur.product", required: true }, { name: "manufacturerNumber", label: "pur.manufacturerNumber", maxLength: 100 }, { name: "quantity", label: "pur.quantity", type: "number", required: true }, { name: "unit", label: "pur.unit", maxLength: 20 }, { name: "description", label: "description", type: "area" }],
 			save: (v) => {
 				if (!(v.name as string).trim()) throw this.supply.invalid("name");
 				if (["", "0"].includes(toDecimal(v.quantity as string))) throw this.supply.invalid("quantity");
-				return request("PUT", `${R}/purchase/inquiries/${this.key}/items`, { items: [...this.kept(), { name: v.name, unit: v.unit, description: v.description, quantity: toDecimal(v.quantity as string) }] }, etag(this.inquiry().version));
+				return request("PUT", `${R}/purchase/inquiries/${this.key}/items`, { items: [...this.kept(), { name: v.name, manufacturerNumber: v.manufacturerNumber, unit: v.unit, description: v.description, quantity: toDecimal(v.quantity as string) }] }, etag(this.inquiry().version));
 			}
 		}));
 	}

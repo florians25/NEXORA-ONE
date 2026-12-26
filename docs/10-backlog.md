@@ -20,7 +20,7 @@ Nur Offenes, Reihenfolge = Priorität. Belege und Größen stehen im [Abgleich m
 | 7 | Altdaten übernehmen (C-04) | Probelauf und Import für offene Posten, Verträge und Bestände |
 | 8 | Arbeitszeit getrennt erfassen (F-01) | Kommen, Gehen, Pausen und Hinweise auf Verstöße, getrennt von der Abrechnung |
 | 9 | Eigene Betriebsmittel (X-02) | Geräte ohne Kunde möglich |
-| 10 | Bestellung und Anfrage per E-Mail, Abrufbestellung (E-02) | Versand mit Nachweis am Beleg; Rahmenmenge wird durch Abrufe verringert |
+| 10 | Abrufbestellung (E-02); Versand per E-Mail ist umgesetzt | Rahmenmenge wird durch Abrufe verringert |
 | 11 | Kamerascan im Web (F-02, R-01); Reparatur, Inventur, Lager und Kommissionierung sind in der App umgesetzt, auch ohne Verbindung | offline erfasst, Konflikte sichtbar |
 | 12 | Adapter für RMM, Monitoring, Microsoft 365; zustandsbasierte Wartung (X-01, R-01) | mindestens ein Adapter gegen ein echtes System geprüft |
 | 13 | Lasttest, Tracing, Kennzahlen (Q-02) | Grenzwerte dokumentiert |

@@ -15,9 +15,9 @@ import { stockModel, stockPlugin } from "./stock.ts";
 export async function supplyPlugin(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
   const storage = storageOf(config);
   await app.register(stockPlugin, { db });
-  await app.register(purchasingPlugin, { db });
+  await app.register(purchasingPlugin, { db, config });
   await app.register(inboundPlugin, { db });
-  await app.register(inquiryPlugin, { db });
+  await app.register(inquiryPlugin, { db, config });
   await app.register(deliveriesPlugin, { db });
   await app.register(supplierInvoicesPlugin, { db, stores: new Stores(storage), storage });
 }

@@ -53,6 +53,7 @@ export interface MailTemplate { key: string; audience: "customer" | "staff"; pla
 const DOCUMENT = ["recipient.name", "company.name", "document.type", "document.number", "document.date", "document.total", "document.due"] as const;
 const COMMON = ["recipient.name", "company.name", "ticket.number", "ticket.title", "ticket.status", "ticket.priority", "ticket.url"] as const;
 
+const SUPPLIER_DOCUMENT = ["recipient.name", "company.name", "document.type", "document.number", "document.date", "message.text", "sender.name"] as const;
 const SALES_DOCUMENT = ["recipient.name", "company.name", "customer.name", "document.number", "document.title", "document.total", "portal.url"] as const;
 
 const VISIT = ["recipient.name", "company.name", "customer.name", "order.number", "order.title", "visit.time", "visit.place", "visit.note", "portal.url"] as const;
@@ -163,6 +164,16 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "dunning_notice", audience: "customer", placeholders: DOCUMENT.filter((n) => n !== "document.date"),
     de: { subject: "{{document.type}} von {{company.name}}", body: "Guten Tag {{recipient.name}},\n\nzu Ihren offenen Rechnungen erhalten Sie anbei unser Schreiben „{{document.type}}“.\n\nOffen: {{document.total}}\nBitte zahlen Sie bis: {{document.due}}\n\n{{company.name}}" },
     en: { subject: "Payment reminder from {{company.name}}", body: "Hello {{recipient.name}},\n\nplease find attached our letter regarding your open invoices ({{document.type}}).\n\nOpen: {{document.total}}\nPlease pay by: {{document.due}}\n\n{{company.name}}" },
+  },
+  {
+    key: "purchase_order_sent", audience: "customer", placeholders: SUPPLIER_DOCUMENT, ...letter(
+      { subject: "{{document.type}} {{document.number}} von {{company.name}}", body: "anbei erhalten Sie unsere {{document.type}} {{document.number}} vom {{document.date}} als PDF.\n\n{{message.text}}\n\nBitte bestätigen Sie uns Preise und Liefertermin.\n\n{{sender.name}}" },
+      { subject: "Purchase order {{document.number}} from {{company.name}}", body: "please find attached our purchase order {{document.number}} dated {{document.date}} as a PDF.\n\n{{message.text}}\n\nPlease confirm prices and delivery date.\n\n{{sender.name}}" }),
+  },
+  {
+    key: "supplier_inquiry_sent", audience: "customer", placeholders: SUPPLIER_DOCUMENT, ...letter(
+      { subject: "Anfrage {{document.number}} von {{company.name}}", body: "anbei erhalten Sie unsere Anfrage {{document.number}} als PDF. Bitte senden Sie uns Ihr Angebot.\n\n{{message.text}}\n\n{{sender.name}}" },
+      { subject: "Request for quotation {{document.number}} from {{company.name}}", body: "please find attached our request for quotation {{document.number}} as a PDF. Please send us your offer.\n\n{{message.text}}\n\n{{sender.name}}" }),
   },
   {
     key: "staff_workflow", audience: "staff", placeholders: ["recipient.name", "company.name", "message.subject", "message.text", "record.number", "record.url"],

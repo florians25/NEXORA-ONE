@@ -98,6 +98,8 @@ export interface OutboundMail {
   partnerId?: string | undefined;
   /** festgeschriebenes PDF eines Verkaufsbelegs als Anlage */
   sales?: { partnerId: string; fileId: string };
+  /** Antworten gehen an diese Adresse statt in das Ticketpostfach */
+  replyTo?: string;
   /** Text enthält ein Geheimnis: verschlüsselt ablegen, nur an echte Empfänger, danach löschen */
   secret?: boolean;
 }
@@ -132,7 +134,7 @@ export async function queueMail(c: Client, settings: MailSettings, config: Confi
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) ON CONFLICT (tenant_id, event_key, recipient) DO NOTHING RETURNING id`,
     [settings.tenant_id, mail.task?.partnerId ?? mail.sales?.partnerId ?? mail.partnerId ?? null, mail.task?.id ?? null, mail.messageId ?? null, mail.template, template.audience, mail.eventKey, recipient, singleLine(mail.recipient.name),
       subject, mail.secret ? "(Einmal-Link, nicht gespeichert)" : body, mail.secret ? seal(body, settings.tenant_id, "body", config) : null,
-      `<${randomBytes(12).toString("hex")}${token ? `.${token}` : ""}@${domain}>`, replyTo,
+      `<${randomBytes(12).toString("hex")}${token ? `.${token}` : ""}@${domain}>`, mail.replyTo ?? replyTo,
       [...(token ? [`<${token}@${domain}>`] : []), ...(lastInbound ? [lastInbound] : [])], status, blocked ? "domain" : "", mail.sales?.fileId ?? null]);
   if (rows[0] && status === "queued") await enqueue(c, settings.tenant_id, "mail.send", `mail.send:${rows[0].id}`, rows[0].id);
   return Boolean(rows[0]) && status === "queued";
@@ -147,10 +149,11 @@ export async function sendMail(job: Job, { db, config }: JobContext) {
   const system = systemPrincipal(job.tenant_id);
   const loaded = await db.asPrincipal(system, async (c) => ({
     settings: await loadSettings(c), mail: (await c.query("SELECT * FROM mail_outbound WHERE id = $1", [job.ref_id])).rows[0],
-    // Anhänge sind unveränderliche Belege aus Finanzen und Vertrieb
+    // Anhänge sind unveränderliche Belege aus Finanzen, Vertrieb und Einkauf
     files: (await c.query(
       `SELECT f.name, f.mime, f.content FROM mail_file m JOIN finance_file f ON f.id = m.file_id WHERE m.mail_id = $1
-       UNION ALL SELECT f.number || '.pdf', 'application/pdf', f.file FROM sales_file f JOIN mail_outbound m ON m.sales_file_id = f.id WHERE m.id = $1 ORDER BY mime`, [job.ref_id])).rows as { name: string; mime: string; content: Buffer }[],
+       UNION ALL SELECT f.number || '.pdf', 'application/pdf', f.file FROM sales_file f JOIN mail_outbound m ON m.sales_file_id = f.id WHERE m.id = $1
+       UNION ALL SELECT f.number || '.pdf', 'application/pdf', f.file FROM supply_mail s JOIN supply_pdf f ON f.id = s.pdf_id WHERE s.mail_id = $1 ORDER BY mime`, [job.ref_id])).rows as { name: string; mime: string; content: Buffer }[],
   }));
   const { settings, mail, files } = loaded;
   if (!mail || mail.status !== "queued") return;

@@ -6,7 +6,7 @@ import type PurchaseLines from "./PurchaseLines";
 import type { Offer, PurchaseRow } from "./PurchaseLines";
 import type { Option } from "./RecordDialog";
 
-interface Fields { name: string; supplierNumber: string; description: string; qty: string; unit: string; price: string; discount: string; taxClass: string; expectedOn: string; costCenterId: string }
+interface Fields { name: string; supplierNumber: string; manufacturerNumber: string; description: string; qty: string; unit: string; price: string; discount: string; taxClass: string; expectedOn: string; costCenterId: string }
 const some = (value: string | null | undefined) => /[1-9]/.test(value ?? "");
 
 /** Details einer Bestellposition: im Entwurf zum Bearbeiten, danach mit Lieferung, Bestätigung und Berechnung */
@@ -21,7 +21,7 @@ export default class PurchaseLineDialog extends LineDialog<PurchaseLines, Purcha
 		if (this.lines.isEditable()) this.centers ??= await this.lines.host.supply.costCenters();
 	}
 	protected fields(row: PurchaseRow): Fields {
-		return { name: row.name, supplierNumber: row.supplierNumber, description: row.description, qty: row.qty, unit: row.unit, price: row.price, discount: row.discount, taxClass: row.taxClass, expectedOn: row.expectedOn, costCenterId: row.costCenterId };
+		return { name: row.name, supplierNumber: row.supplierNumber, manufacturerNumber: row.manufacturerNumber, description: row.description, qty: row.qty, unit: row.unit, price: row.price, discount: row.discount, taxClass: row.taxClass, expectedOn: row.expectedOn, costCenterId: row.costCenterId };
 	}
 	protected extras(row: PurchaseRow) {
 		const { host } = this.lines, { stored } = row, centers = [...(this.centers ?? [NONE])], { status } = host.order();

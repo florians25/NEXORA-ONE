@@ -18,7 +18,7 @@ const strong = (text: string) => { const t = new Text({ text }); t.addStyleClass
 const muted = (text: string) => { const t = new Text({ text }); t.addStyleClass("nxMuted"); return t; };
 const nameCell = () => new VBox({ renderType: "Bare", items: [strong("{r>name}"), muted("{r>amount}")] });
 
-function frame(title: Title, labels: Control[], table: Table): Control {
+export function frame(title: Title, labels: Control[], table: Table): Control {
 	table.addStyleClass("salLines nxForm");
 	const box = new VBox({ renderType: "Bare", items: [...labels, title, table], visible: "{= !${r>/declined} }" });
 	box.addStyleClass("nxStack sapUiSmallMarginBeginEnd purEditor");
