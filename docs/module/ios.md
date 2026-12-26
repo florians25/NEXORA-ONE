@@ -30,7 +30,7 @@ Auf einem echten Gerät lief die App noch nicht.
 | Fremdgeräte | Annahme mit neuem Kunden, Geräteakte und Ticket in einem Schritt, auch ohne Verbindung; Hinweis auf bekannte Kunden, sobald Telefon oder E-Mail eingegeben ist |
 | Werkstatt | Übersicht nach Status, Annahme am Tresen, zu einem Gerät oder aus einem Ticket; Befund, Prüfungen mit Messwert, Arbeitszeit, Teile planen und entnehmen, Fotos, nächster Schritt mit fehlenden Angaben, Übergabe mit Unterschrift, Belege als PDF |
 | Serien-Scan | Lagerplatz setzen oder nächster Schritt für viele Geräte, ein Scan je Gerät |
-| Kostenvoranschlag | An der Reparatur ansehen, vor Ort unterschreiben lassen, Link zum Unterschreiben weitergeben, unterschriebene Fassung öffnen und teilen; nur mit Verbindung |
+| Kostenvoranschlag | An der Reparatur ansehen, vor Ort unterschreiben lassen, Link zum Unterschreiben weitergeben, unterschriebene Fassung öffnen und teilen; nur mit Verbindung. Angebote werden bewusst nur im Web, im Portal oder per Link unterschrieben |
 | Inventur beim Kunden | Stichtagsliste je Kunde oder Standort, fortlaufend scannen, unbekannte Geräte aufnehmen, Abweichungen gezielt übernehmen, Protokoll als PDF |
 | Gerätekarte | Person, Ort, Garantie, technische Angaben, Verlauf mit allen Vorgängen; Zustand ändern, ausgeben und zurücknehmen mit Unterschrift |
 | Lager | Bestand und Reservierungen, Umlagern, Seriennummer mit Bewegungen, Lagerinventur auf Wunsch ohne Sollmengen |
@@ -132,7 +132,7 @@ Alle Fallunterscheidungen stehen in `NexoraOne/App/Glass.swift`; `scripts/check.
 
 - Test auf einem Gerät, VoiceOver; Dynamic Type nur auf der Anmeldeseite geprüft, auf „Mein Tag“ meldet Apples Prüfung eine Schrift, die sich nicht anpasst
 - Scannen mit der Kamera: der Simulator hat keine, dort wird der Code eingetippt
-- Voranschlag erstellen, Angebote unterschreiben, RMA, Leihgeräte und Altteile der Werkstatt nur in der Weboberfläche; Kommissionierung nur für Lieferungen aus Kundenaufträgen
+- Voranschlag erstellen, RMA, Leihgeräte und Altteile der Werkstatt nur in der Weboberfläche; Kommissionierung nur für Lieferungen aus Kundenaufträgen
 - Mitteilungen mit Apple; keine Mitteilungen über Termine, weil der Server dazu keine erzeugt
 - Übertragung nur bei geöffneter App; kein Hintergrundabgleich, keine Widgets
 - Kein Versand des Leistungsnachweises per E-Mail aus der App; nur Teilen als PDF
