@@ -21789,6 +21789,42 @@
         }
       }
     },
+    "/api/v1/purchase/needs": {
+      "get": {
+        "summary": "Was für einen Kundenauftrag oder eine Reparatur noch zu bestellen ist, als Vorschlag für Bestellpositionen",
+        "tags": [
+          "purchasing"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "order",
+                "repair"
+              ]
+            },
+            "in": "query",
+            "name": "kind",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/purchase/orders": {
       "post": {
         "summary": "Bestellung als Entwurf anlegen",
@@ -22930,6 +22966,13 @@
                     "type": "string",
                     "maxLength": 2000
                   },
+                  "inboundId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
                   "items": {
                     "type": "array",
                     "minItems": 1,
@@ -23297,6 +23340,335 @@
         }
       }
     },
+    "/api/v1/purchase/orders/{id}/inbound": {
+      "post": {
+        "summary": "Anlieferung zu einer Bestellung ankündigen; ohne Positionen alles noch nicht Angekündigte. Bucht keinen Bestand",
+        "tags": [
+          "purchasing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [],
+                "properties": {
+                  "expectedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "supplierNote": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "carrier": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "trackingNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "packages": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9999
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 300,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "orderItemId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "orderItemId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/purchase/inbound/{id}": {
+      "get": {
+        "summary": "Anlieferung mit Positionen und den übrigen Anlieferungen der Bestellung, ohne Preise",
+        "tags": [
+          "purchasing"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Anlieferung ändern; verlangt If-Match",
+        "tags": [
+          "purchasing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "expectedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "supplierNote": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "carrier": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "trackingNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "packages": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9999
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 300,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "orderItemId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "orderItemId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/purchase/inbound/{id}/split": {
+      "post": {
+        "summary": "Anlieferung teilen: Die genannten Mengen kommen mit einer eigenen, späteren Anlieferung. Verlangt If-Match",
+        "tags": [
+          "purchasing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "expectedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "supplierNote": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "carrier": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "trackingNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "packages": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9999
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 300,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "orderItemId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "orderItemId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/purchase/inbound/{id}/cancel": {
+      "post": {
+        "summary": "Anlieferung verwerfen; die Menge bleibt an der Bestellung offen. Verlangt If-Match",
+        "tags": [
+          "purchasing"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/fulfilment/{id}": {
       "get": {
         "summary": "Kundenauftrag aus Sicht des Lagers: offene, reservierte, bestellte und gelieferte Mengen, ohne Preise",
@@ -23442,9 +23814,182 @@
         }
       }
     },
+    "/api/v1/fulfilment/{id}/rule": {
+      "put": {
+        "summary": "Liefervorgabe des Auftrags: Teillieferungen erlaubt oder nur komplett. Verlangt If-Match mit ruleVersion",
+        "tags": [
+          "deliveries"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "completeOnly"
+                ],
+                "properties": {
+                  "completeOnly": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/fulfilment/{id}/close": {
+      "post": {
+        "summary": "Restmengen mit Begründung schließen: Sie werden nicht mehr geliefert und nicht berechnet, Reserviertes wird frei",
+        "tags": [
+          "deliveries"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "items",
+                  "reason"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "minLength": 1
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 300,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "salesItemId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "salesItemId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/fulfilment/{id}/reopen": {
+      "post": {
+        "summary": "Geschlossene Restmengen einer Position wieder öffnen",
+        "tags": [
+          "deliveries"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "salesItemId",
+                  "reason"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "salesItemId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/deliveries": {
       "post": {
-        "summary": "Lieferung als Entwurf anlegen; ohne Positionen aus den Reservierungen des Auftrags",
+        "summary": "Lieferung als Entwurf anlegen, auch über Teilmengen; ohne Positionen aus den noch nicht eingeplanten Reservierungen, ohne Lagerort aus Reservierung und freiem Bestand. splitBy legt je Lagerort eine eigene Lieferung an",
         "tags": [
           "deliveries"
         ],
@@ -23472,8 +24017,7 @@
                       "additionalProperties": false,
                       "required": [
                         "salesItemId",
-                        "quantity",
-                        "locationId"
+                        "quantity"
                       ],
                       "properties": {
                         "salesItemId": {
@@ -23506,6 +24050,20 @@
                         }
                       }
                     }
+                  },
+                  "splitBy": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "location"
+                    ]
+                  },
+                  "plannedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
                   },
                   "siteId": {
                     "type": [
@@ -23565,6 +24123,131 @@
         }
       }
     },
+    "/api/v1/deliveries/{id}/split": {
+      "post": {
+        "summary": "Liefersplit: Die genannten Mengen gehen in eine eigene Lieferung mit eigenem Tag, Ziel und Versand. Verlangt If-Match",
+        "tags": [
+          "deliveries"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 300,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "itemId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "itemId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "serials": {
+                          "type": "array",
+                          "maxItems": 500,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "plannedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "siteId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "contactId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "internalNote": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "shipping": {
+                    "type": "string",
+                    "enum": [
+                      "own",
+                      "carrier",
+                      "pickup"
+                    ]
+                  },
+                  "carrier": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "trackingNumber": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "packages": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9999
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/deliveries/{id}": {
       "put": {
         "summary": "Entwurf ändern; verlangt If-Match",
@@ -23591,8 +24274,7 @@
                       "additionalProperties": false,
                       "required": [
                         "salesItemId",
-                        "quantity",
-                        "locationId"
+                        "quantity"
                       ],
                       "properties": {
                         "salesItemId": {
@@ -23625,6 +24307,13 @@
                         }
                       }
                     }
+                  },
+                  "plannedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
                   },
                   "siteId": {
                     "type": [

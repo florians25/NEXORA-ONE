@@ -7,7 +7,7 @@
 - **Statusmodell** von „Angemeldet“ bis „Abgeschlossen“ mit Pflichtangaben und Freigaben je Status. Sonderausgänge: ohne Fehler, nicht reparierbar, abgelehnt, storniert, beim Hersteller.
 - **Diagnose** mit Fehlercodes, Prüfpunkten und Messwerten. Der Server bewertet Messwerte gegen ihre Grenzen.
 - **Kostenvoranschlag** in unveränderlichen Fassungen als PDF. Der Kunde nimmt im Portal an oder lehnt ab; eine Entscheidung am Telefon oder vor Ort lässt sich erfassen. Mehrkosten über der Freigabe verlangen eine neue Freigabe.
-- **Teile**: Ersatzteilkatalog mit passenden Modellen und Alternativen, Reservierung, Entnahme und Rückgabe über das Bestandsjournal, Bedarf im Einkauf bei Fehlbestand, Verbleib der Altteile.
+- **Teile**: Ersatzteilkatalog mit passenden Modellen und Alternativen, Reservierung, Entnahme und Rückgabe über das Bestandsjournal, Bedarf im Einkauf bei Fehlbestand, „Fehlendes bestellen“ direkt aus der Reparatur, automatische Reservierung beim Wareneingang auch in Teilmengen, Verbleib der Altteile.
 - **Gerätetausch** mit alter und neuer Seriennummer, Austauschbeziehung am Gerät und Übergang der Verträge.
 - **Herstellervorgänge**: RMA-Nummer, Versand, Transit, Vorabaustausch, Ersatzlieferung, Verweis auf die Lieferantengutschrift, Kostenentscheidung. Dazu Leihgeräte.
 - **Rückgabe** mit Endprüfung, Reparaturbericht und Unterschrift. Löschung und Entsorgung nur nach protokollierter Freigabe.

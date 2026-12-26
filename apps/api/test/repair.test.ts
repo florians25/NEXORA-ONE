@@ -234,6 +234,34 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
 });
 
 describe("Teile und Geräte", () => {
+  test("bestellte Teile: Teilmengen gehen der Reihe nach an die Reparaturen, Storno nimmt sie zurück", async () => {
+    const part = await product("serial"), first = await diagnosed(), second = await diagnosed();
+    const [a, b] = [await ok(post(tech, `repairs/${first}/parts`, { productId: part, quantity: "2" })), await ok(post(tech, `repairs/${second}/parts`, { productId: part, quantity: "1" }))];
+    const needs = await ok(nord.get(`${R}/purchase/needs?kind=repair&id=${first}`), 200);
+    expect(needs.value).toMatchObject([{ productId: part, quantity: "2.000", salesItemId: null }]);
+    expect(needs.value[0].requestIds).toHaveLength(1);
+    expect((await tech.get(`${R}/purchase/needs?kind=repair&id=${first}`)).status).toBe(403);
+    const ids = (await all("SELECT id FROM purchase_request WHERE product_id = $1 ORDER BY created_at", [part])).map((r: Json) => r.id);
+    const { orders: [{ id: po }] } = await ok(nord.call("POST", `${R}/purchase/requests/order`, { operationId: randomUUID(), ids, supplierId: supplier }));
+    for (const step of ["submit", "order"]) await ok(post(nord, `purchase/orders/${po}/${step}`), 200);
+    const order = await ok(nord.get(`${R}/purchase/orders/${po}`), 200), [item] = order.items, numbers = [(await load(first)).number, (await load(second)).number];
+    expect(item.quantity).toBe("3.000");
+    expect(item.references.map((x: Json) => [x.kind, x.number])).toEqual(numbers.map((n) => ["repair", n]));
+    expect((await ok(nord.get(`${O}/PurchaseOrders?$filter=ID eq ${po}`), 200)).value[0].Reference).toBe(numbers.join(", "));
+    const receive = (serials: string[]) => ok(nord.call("POST", `${R}/purchase/orders/${po}/receipts`, { operationId: randomUUID(), items: [{ orderItemId: item.id, quantity: String(serials.length), locationId: main, serials }] }));
+    const state = async () => [(await load(first)).parts[0], (await load(second)).parts[0]].map((x: Json) => [x.reserved, x.missing]);
+    await receive(["ET-1"]);
+    expect(await state()).toEqual([["1.000", "1.000"], ["0.000", "1.000"]]);
+    expect((await load(first)).parts[0].orders).toMatchObject([{ id: po, open: "2.000", status: "ordered" }]);
+    const rest = await receive(["ET-2", "ET-3"]);
+    expect(await state()).toEqual([["2.000", "0.000"], ["1.000", "0.000"]]);
+    expect((await load(second)).parts[0].orders).toEqual([]);
+    await ok(nord.call("POST", `${R}/purchase/receipts/${rest.id}/reverse`, { operationId: randomUUID(), reason: "Falsch gebucht" }));
+    expect((await one("SELECT sum(quantity)::text AS n FROM stock_balance WHERE product_id = $1 AND state = 'available'", [part])).n).toBe("1.000");
+    expect((await state())[1]).toEqual(["0.000", "1.000"]);
+    expect([a.requested, b.requested]).toEqual(["2.000", "1.000"]);
+  });
+
   test("Fehlbestand wird bestellt; Entnahme aus dem Technikerlager, Rückgabe des unbenutzten Teils", async () => {
     const part = await product();
     await opening(part, "2", { toLocationId: van });

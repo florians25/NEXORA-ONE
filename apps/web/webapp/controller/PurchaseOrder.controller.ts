@@ -24,9 +24,9 @@ export default class PurchaseOrder extends SupplyBase {
 	onInit() {
 		this.lines = new PurchaseLines(this);
 		this.page("purchaseOrder", "purchase/orders", (o: Order) => ({
-			nextOn: o.announcedOn ?? o.confirmedOn ?? o.expectedOn, mayReturn: o.items.some((i) => i.stocked && toInput(i.received) !== toInput(i.returned)),
+			references: o.items.flatMap((i) => i.references), nextOn: o.announcedOn ?? o.confirmedOn ?? o.expectedOn, mayReturn: o.items.some((i) => i.stocked && toInput(i.received) !== toInput(i.returned)),
 			items: o.items.map((i) => ({
-				...i, done: zero(i.open), info: [i.productNumber, i.supplierNumber, i.salesNumber, i.description.split("\n")[0]].filter(Boolean).join(" · "),
+				...i, done: zero(i.open), info: [i.references.length || o.items.some((x) => x.references.length) ? `${this.text("pur.purpose.short")} ${this.sf.purpose.call(this, i.references)}` : "", i.productNumber, i.supplierNumber, i.description.split("\n")[0]].filter(Boolean).join(" · "),
 				summary: `${this.sf.amount(i.quantity, i.unit)} × ${this.sf.price(i.unitPrice)}${o.status === "ordered" ? ` · ${this.text("pur.openQuantity")} ${this.sf.quantity(i.open)}` : ""}`,
 				deviates: (!!i.confirmedPrice && toInput(i.confirmedPrice) !== toInput(i.unitPrice)) || (!!i.confirmedQuantity && toInput(i.confirmedQuantity) !== toInput(i.quantity)), cut: !zero(i.closedQuantity), date: i.confirmedOn ?? i.expectedOn ?? o.confirmedOn ?? o.expectedOn
 			}))
@@ -82,6 +82,7 @@ export default class PurchaseOrder extends SupplyBase {
 		if (!itemIds.length) { this.showError(new ApiError(422, "", this.text("pur.po.selectOpen"))); return; }
 		void this.after(this.supply.reason(this.text("pur.po.closeSelected"), (reason) => this.act("close-items", { reason, itemIds }), { hint: "pur.po.closeHint" }).then((ok) => { if (ok) table.removeSelections(true); return ok; }));
 	}
+	async onAnnounce() { const id = await this.supply.inbound(this.key); if (id) this.router().navTo("inboundDelivery", { id }); }
 	async onReceive() { const id = await this.supply.receipt(this.key); if (id) this.router().navTo("goodsReceipt", { id }); }
 	async onInvoice() { const id = await this.supply.invoice(undefined, { supplierId: this.doc<Order>().supplierId }); if (id) this.router().navTo("supplierInvoice", { id }); }
 	onConfirmation() {

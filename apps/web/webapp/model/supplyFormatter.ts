@@ -41,6 +41,13 @@ export default {
 	source: code("pur.source."),
 	deliveryStatus: code("pur.delivery."),
 	deliveryState: states({ draft: Information, picked: Warning, posted: Success }),
+	/** Wofür bestellt wurde; ohne Bezug fürs Lager */
+	purpose(this: Owner, references: { number: string; partner: string }[] | null | undefined) {
+		const all = [...new Map((references ?? []).map((r) => [r.number, `${r.number} · ${r.partner}`])).values()];
+		return all.length ? all.join(", ") : t(this, "pur.purpose.stock");
+	},
+	inboundStatus: code("pur.inbound."),
+	inboundState: states({ announced: Information, received: Success }),
 	deliveryKind: code("pur.deliveryKind."),
 	receiptKind: code("pur.receiptKind."),
 	shipping: code("pur.shipping."),

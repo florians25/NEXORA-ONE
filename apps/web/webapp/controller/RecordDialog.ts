@@ -80,7 +80,7 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 			case "date": return new DatePicker({ ...common, value: `{${path}}`, valueFormat: "yyyy-MM-dd", displayFormat: "medium", change });
 			case "month": return new DatePicker({ ...common, value: `{${path}}`, valueFormat: "yyyy-MM", displayFormat: "MM.yyyy", change });
 			case "datetime": return new DateTimePicker({ ...common, value: `{${path}}`, valueFormat: "yyyy-MM-dd'T'HH:mm", displayFormat: "EEE, dd.MM.yyyy HH:mm", change });
-			case "strip": return new MessageStrip({ ...common, text: `{${path}}`, type: "Warning", showIcon: true });
+			case "strip": return new MessageStrip({ ...common, text: `{${path}}`, type: f.hint === "info" ? "Information" : "Warning", showIcon: true });
 			case "partner": return new Input({
 				...common, value: "{r>/partnerName}", selectedKey: `{${path}}`, showSuggestion: true, startSuggestion: 0, filterSuggests: false, placeholder: text("searchCustomer"), change,
 				suggest: (event: Input$SuggestEvent) => {

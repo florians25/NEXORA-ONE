@@ -29,6 +29,7 @@ Nur Offenes, Reihenfolge = Priorität. Belege und Größen stehen im [Abgleich m
 | 16 | Profitcenter, Bestandsbewertung, EÜR oder Jahresabschluss, amtliche Voranmeldung (N-04) | erst nach Klärung von Rechtsform und Verfahren |
 | 17 | Belegscan auf einem echten iPhone prüfen (App, Einreichen und Buchen ✅, Kamera im Simulator nicht prüfbar); Zuschneiden im Web; Erstattung von Auslagen | Papierbon auf dem Gerät gescannt, im Schnellbuchen gebucht |
 | 18 | Controlling: Laufzeit mit großem Datensatz, Kostenprognose, Plan-Umlagen, Artikelbezug an Zeiten (N-04) | je Punkt eigene Freigabe |
+| 19 | Sammellieferung über mehrere Kundenaufträge, elektronisches Lieferavis (E-02) | Ein Lieferschein deckt mehrere Aufträge desselben Kunden ab |
 
 ## Nur mit Hilfe von außen
 

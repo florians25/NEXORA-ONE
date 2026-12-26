@@ -13,9 +13,10 @@
 		<f:content>
 			<VBox renderType="Bare" class="nxStack"><Table id="expected" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noExpected}" items="{path: 'in>/expected', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.expected}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>pur.order}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.expectedOn}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.receivedShare}"/></Column><Column importance="Low" width="7rem" hAlign="End"><Text text="{i18n>pur.openItems}"/></Column><Column importance="High" width="14rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+					<columns><Column importance="High"><Text text="{i18n>pur.order}"/></Column><Column importance="High"><Text text="{i18n>pur.purpose}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.expectedOn}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.receivedShare}"/></Column><Column importance="Low" width="7rem" hAlign="End"><Text text="{i18n>pur.openItems}"/></Column><Column importance="High" width="14rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
 					<items><ColumnListItem>
 						<ObjectIdentifier title="{in>number}" text="{in>supplierName}"/>
+						<Text text="{= ${in>reference} || ${i18n>pur.purpose.stock} }"/>
 						<ObjectStatus text="{path: 'in>expectedOn', formatter: '.of.day'}" state="{= ${in>overdue} ? 'Error' : 'None' }"/>
 						<ProgressIndicator percentValue="{in>receivedPercent}" displayValue="{in>receivedPercent} %" width="100%" ariaLabelledBy="expectedHead"/>
 						<Text text="{in>openItems} / {in>items}"/>

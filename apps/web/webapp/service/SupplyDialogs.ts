@@ -3,10 +3,12 @@ import type JSONModel from "sap/ui/model/json/JSONModel";
 import type BaseController from "../controller/BaseController";
 import { openRecord, type Field, type Option, type Values } from "../controller/RecordDialog";
 import { toDecimal, toInput } from "../model/supplyFormatter";
-import type { Billable, PurchaseOrder, Receivable, SupplierInvoice } from "../model/supplyTypes";
+import type { Billable, Inbound, PurchaseOrder, Receivable, SupplierInvoice } from "../model/supplyTypes";
 import { ApiError, request } from "./Api";
 import { berlinDay } from "./dates";
 import linesEditor, { lineOptions, type LineField, type Product } from "./LinesEditor";
+import orderFormatter from "../model/orderFormatter";
+import quantityTable, { entered, quantityRows } from "./QuantityTable";
 import { newId } from "./Timer";
 
 const O = "/odata/v4", R = "/api/v1";
@@ -139,31 +141,42 @@ export default class SupplyDialogs {
 
 	// ── Bestellung ──
 	/** Kopf einer Bestellung; die Positionen stehen auf ihrer Seite. */
-	async purchaseOrder(order?: PurchaseOrder, preset: { supplierId?: string } = {}): Promise<string | undefined> {
-		let suppliers: Option[] = [], terms: Option[] = [], sales: Option[] = [], contacts: Option[] = [NONE], sites: Option[] = [NONE];
+	async purchaseOrder(order?: PurchaseOrder, preset: { supplierId?: string; purpose?: "order" | "repair"; salesDocumentId?: string; repairId?: string } = {}): Promise<string | undefined> {
+		let suppliers: Option[] = [], terms: Option[] = [], sales: Option[] = [], repairs: Option[] = [], contacts: Option[] = [NONE], sites: Option[] = [NONE];
 		const partner = (id: string) => (id ? this.partnerLists(id) : Promise.resolve({ contacts: [NONE], sites: [NONE] }));
 		const sale = async (id: string) => (id ? await request<{ partnerId: string; siteId: string | null }>("GET", `${R}/fulfilment/${id}`) : undefined);
 		if (!(await this.owner.run(async () => {
-			const [a, b, d, own, ship] = await Promise.all([
+			const mayRepair = !order && this.owner.session().permissions.includes("repair.read");
+			const [a, b, d, own, ship, e] = await Promise.all([
 				this.suppliers(), request<Rows>("GET", `${O}/PaymentTerms?$select=ID,Name`),
-				request<Rows>("GET", `${O}/Fulfilments?$select=ID,Number,Title,PartnerName&$top=200&$orderby=Number desc&$filter=${encodeURIComponent("Status eq 'open'")}`), partner(order?.supplierId ?? preset.supplierId ?? ""), partner(order?.shipPartnerId ?? "")
+				request<Rows>("GET", `${O}/Fulfilments?$select=ID,Number,Title,PartnerName&$top=200&$orderby=Number desc&$filter=${encodeURIComponent("Status eq 'open'")}`), partner(order?.supplierId ?? preset.supplierId ?? ""), partner(order?.shipPartnerId ?? ""),
+				mayRepair ? request<Rows>("GET", `${O}/Repairs?$select=ID,Number,PartnerName,DeviceName&$top=200&$orderby=Number desc&$filter=${encodeURIComponent("PartsMissing eq true")}`) : Promise.resolve({ value: [] } as Rows)
 			]);
 			suppliers = a; terms = [NONE, ...b.value.map((t) => ({ key: t.ID as string, text: t.Name as string }))]; contacts = own.contacts; sites = ship.sites;
 			sales = [NONE, ...d.value.map((s) => ({ key: s.ID as string, text: `${s.Number as string} · ${s.PartnerName as string} · ${s.Title as string}` }))];
+			repairs = [NONE, ...e.value.map((r) => ({ key: r.ID as string, text: `${r.Number as string} · ${r.PartnerName as string} · ${r.DeviceName as string}` }))];
 			if (order?.salesDocumentId && !sales.some((s) => s.key === order.salesDocumentId)) sales.push({ key: order.salesDocumentId, text: order.salesNumber! });
 		}))) return undefined;
 		let id = order?.id;
-		const direct = "!!${r>/direct}";
+		// Beim Anlegen zuerst: wofür? Danach fragt der Dialog nur, was dazu gehört
+		const direct = "!!${r>/direct}", forOrder = order ? "true" : "${r>/purpose} === 'order'";
+		const purposes = [{ key: "stock", text: this.text("pur.purpose.stock") }, { key: "order", text: this.text("pur.salesOrder") }, ...(repairs.length > 1 || preset.repairId ? [{ key: "repair", text: this.text("pur.purpose.repair") }] : [])];
+		const start = preset.salesDocumentId ? await sale(preset.salesDocumentId) : undefined;
 		const saved = await this.done(openRecord(this.owner, {
 			title: order ? `${this.text("pur.po.edit")}: ${order.number}` : this.text("pur.po.create"), saveText: this.text(order ? "save" : "create"),
 			data: {
 				supplierId: order?.supplierId ?? preset.supplierId ?? "", contactId: order?.contactId ?? "", expectedOn: order?.expectedOn ?? "", paymentTermId: order?.paymentTermId ?? "", note: order?.note ?? "", internalNote: order?.internalNote ?? "",
-				direct: !!order?.shipPartnerId, salesDocumentId: order?.salesDocumentId ?? "", shipSiteId: order?.shipSiteId ?? "", shipPartnerId: order?.shipPartnerId ?? ""
+				purpose: preset.purpose ?? "stock", repairId: preset.repairId ?? "", direct: !!order?.shipPartnerId, salesDocumentId: order?.salesDocumentId ?? preset.salesDocumentId ?? "", shipSiteId: order?.shipSiteId ?? start?.siteId ?? "", shipPartnerId: order?.shipPartnerId ?? start?.partnerId ?? ""
 			},
 			fields: [
+				...(order ? [] : [
+					{ name: "purpose", label: "pur.purpose", type: "select", options: purposes, required: true },
+					{ name: "salesDocumentId", label: "pur.salesOrder", type: "select", options: sales, required: true, visible: forOrder }, { name: "repairId", label: "pur.purpose.repair", type: "select", options: repairs, required: true, visible: "${r>/purpose} === 'repair'" }
+				] satisfies Field[]),
 				{ name: "supplierId", label: "pur.supplier", type: "select", options: suppliers, required: true }, { name: "contactId", label: "contact", type: "select", options: contacts }, { name: "expectedOn", label: "pur.expectedOn", type: "date" },
 				{ name: "paymentTermId", label: "paymentTerm", type: "select", options: terms }, { name: "note", label: "pur.noteSupplier", type: "area" }, { name: "internalNote", label: "pur.internalNote", type: "area" },
-				{ name: "direct", label: "pur.direct", type: "check", hint: "pur.directHint" }, { name: "salesDocumentId", label: "pur.salesOrder", type: "select", options: sales, required: true, visible: direct }, { name: "shipSiteId", label: "pur.shipSite", type: "select", options: sites, visible: direct }
+				{ name: "direct", label: "pur.direct", type: "check", hint: "pur.directHint", visible: forOrder }, ...(order ? [{ name: "salesDocumentId", label: "pur.salesOrder", type: "select", options: sales, required: true, visible: direct } satisfies Field] : []),
+				{ name: "shipSiteId", label: "pur.shipSite", type: "select", options: sites, visible: `${forOrder} && ${direct}` }
 			],
 			changed: async (name, model) => {
 				if (name === "supplierId") { model.setProperty("/contactId", ""); model.setProperty("/options/contactId", (await partner(model.getProperty("/supplierId") as string)).contacts); }
@@ -175,12 +188,19 @@ export default class SupplyDialogs {
 				}
 			},
 			save: async (v) => {
-				const isDirect = v.direct as boolean, target = isDirect ? await sale(v.salesDocumentId as string) : undefined;
+				const isDirect = !!v.direct && (!!order || v.purpose === "order"), target = isDirect ? await sale(v.salesDocumentId as string) : undefined;
 				if (!v.supplierId) throw this.invalid("supplierId");
 				if (isDirect && !target) throw this.invalid("salesDocumentId");
+				let items: object[] = [];
+				if (!order && v.purpose !== "stock") {
+					const field = v.purpose === "order" ? "salesDocumentId" : "repairId";
+					if (!v[field]) throw this.invalid(field);
+					items = (await request<{ value: object[] }>("GET", `${R}/purchase/needs?kind=${v.purpose as string}&id=${v[field] as string}`)).value;
+					if (!items.length) throw new ApiError(409, "", this.text("pur.purpose.nothing"));
+				}
 				const body = { supplierId: v.supplierId, contactId: v.contactId || null, expectedOn: v.expectedOn || null, paymentTermId: v.paymentTermId || null, note: v.note, internalNote: v.internalNote, shipPartnerId: target?.partnerId ?? null, shipSiteId: isDirect && v.shipSiteId ? v.shipSiteId : null, salesDocumentId: isDirect ? v.salesDocumentId : null };
 				if (order) await request("PUT", `${R}/purchase/orders/${order.id}`, body, etag(order.version));
-				else id = (await request<{ id: string }>("POST", `${R}/purchase/orders`, body)).id;
+				else id = (await request<{ id: string }>("POST", `${R}/purchase/orders`, items.length ? { ...body, items } : body)).id;
 			}
 		}));
 		return saved ? id : undefined;
@@ -195,10 +215,13 @@ export default class SupplyDialogs {
 
 	// ── Wareneingang ──
 	/** Liefert die Kennung des Wareneingangs */
-	async receipt(orderId: string): Promise<string | undefined> {
+	async receipt(orderId: string, inboundId?: string): Promise<string | undefined> {
 		let order: Receivable | undefined, places: Option[] = [];
 		if (!(await this.owner.run(async () => { [order, places] = await Promise.all([request<Receivable>("GET", `${R}/purchase/receivable/${orderId}`), this.locations("Active eq true and Kind ne 'quarantine' and Kind ne 'transit'")]); }))) return undefined;
-		const o = order!, operationId = newId(), stocked = "${r>stocked} && !${r>direct}";
+		const o = order!, first = o.inbound.find((d) => d.id === inboundId) ?? o.inbound[0];
+		// Mit Anlieferung steht deren Menge bereit, sonst alles Offene
+		const expected = (item: { id: string; open: string }, id: string) => { const d = o.inbound.find((x) => x.id === id), q = d ? d.items.find((x) => x.orderItemId === item.id)?.quantity ?? "0" : item.open; return q.startsWith("-") ? "0" : toInput(q); };
+		const operationId = newId(), stocked = "${r>stocked} && !${r>direct}";
 		const fields: LineField[] = [
 			{ name: "openText", label: "pur.openQuantity", type: "info" }, { name: "quantity", label: "pur.receivedNow", type: "number", required: true },
 			{ name: "condition", label: "pur.condition", type: "select", options: this.options("pur.condition.", o.direct ? ["ok"] : ["ok", "damaged", "wrong"]) }, { name: "inspect", label: "pur.inspect", type: "check", visible: `${stocked} && \${r>condition} === 'ok'` },
@@ -211,10 +234,20 @@ export default class SupplyDialogs {
 		await this.done(openRecord(this.owner, {
 			title: `${this.text("pur.receive")}: ${o.number}, ${o.supplierName}`, saveText: this.text("pur.book"), wide: true,
 			data: {
-				deliveredOn: berlinDay(), supplierNote: "", note: "", hint: this.text(o.direct ? "pur.receiveDirect" : "pur.receiveHint"), options: lineOptions("items", fields),
-				items: o.items.map((i) => ({ ...i, direct: o.direct, openText: this.amount(i.open, i.quantity, i.unit), quantity: i.open.startsWith("-") ? "0" : toInput(i.open), condition: "ok", inspect: false, locationId: i.locationId ?? o.defaultLocationId ?? "", serials: "", batchNumber: "", expiresOn: "", warrantyUntil: "", reason: "" }))
+				inboundId: first?.id ?? "", deliveredOn: berlinDay(), supplierNote: first?.supplierNote ?? "", note: "", hint: this.text(o.direct ? "pur.receiveDirect" : "pur.receiveHint"), options: lineOptions("items", fields),
+				items: o.items.map((i) => ({ ...i, direct: o.direct, openText: this.amount(i.open, i.quantity, i.unit), quantity: expected(i, first?.id ?? ""), condition: "ok", inspect: false, locationId: i.locationId ?? o.defaultLocationId ?? "", serials: "", batchNumber: "", expiresOn: "", warrantyUntil: "", reason: "" }))
 			},
-			fields: [{ name: "hint", label: "pur.note", type: "strip" }, { name: "supplierNote", label: "pur.supplierNote", maxLength: 100 }, { name: "deliveredOn", label: "pur.deliveredOn", type: "date", required: true }, { name: "note", label: "pur.remark", type: "area" }],
+			changed: (name, model) => {
+				if (name !== "inboundId") return;
+				const id = model.getProperty("/inboundId") as string, note = o.inbound.find((d) => d.id === id)?.supplierNote;
+				if (note) model.setProperty("/supplierNote", note);
+				model.setProperty("/items", (model.getProperty("/items") as { id: string; open: string }[]).map((i) => ({ ...i, quantity: expected(i, id) })));
+			},
+			fields: [
+				{ name: "hint", label: "pur.note", type: "strip" },
+				...(o.inbound.length ? [{ name: "inboundId", label: "pur.inbound", type: "select", options: [...o.inbound.map((d) => ({ key: d.id, text: [d.number, d.expectedOn && orderFormatter.day(d.expectedOn), d.supplierNote].filter(Boolean).join(" · ") })), { key: "", text: this.text("pur.inbound.none") }] } satisfies Field] : []),
+				{ name: "supplierNote", label: "pur.supplierNote", maxLength: 100 }, { name: "deliveredOn", label: "pur.deliveredOn", type: "date", required: true }, { name: "note", label: "pur.remark", type: "area" }
+			],
 			extra: [linesEditor(this.owner, { path: "items", title: "pur.lines", heading: "{r>position}. {r>name}{= ${r>salesNumber} ? ' · ' + ${r>salesNumber} : '' }", fields })],
 			save: async (v) => {
 				// Zeilen ohne Menge gehören nicht zu dieser Lieferung; Feldfehler behalten ihre Zeile
@@ -222,7 +255,7 @@ export default class SupplyDialogs {
 				if (!used.length) throw new ApiError(422, "VALIDATION", this.text("pur.noQuantity"));
 				await this.mapped(used.map((u) => u.index), async () => {
 					id = (await request<{ id: string }>("POST", `${R}/purchase/orders/${orderId}/receipts`, {
-						operationId, deliveredOn: v.deliveredOn, supplierNote: v.supplierNote, note: v.note,
+						operationId, ...(v.inboundId ? { inboundId: v.inboundId } : {}), deliveredOn: v.deliveredOn, supplierNote: v.supplierNote, note: v.note,
 						items: used.map(({ x }) => ({
 							orderItemId: x.id, quantity: toDecimal(x.quantity), condition: x.condition, inspect: x.condition === "ok" && !!x.inspect, reason: x.reason, ...(x.stocked && !o.direct ? { locationId: x.locationId || null } : {}),
 							...(x.tracking === "serial" ? { serials: splitSerials(x.serials), warrantyUntil: x.warrantyUntil || null } : {}), ...(x.tracking === "batch" ? { batch: { number: x.batchNumber, ...(x.expiresOn ? { expiresOn: x.expiresOn } : {}) } } : {})
@@ -232,6 +265,57 @@ export default class SupplyDialogs {
 			}
 		}));
 		return id;
+	}
+	/** Anlieferung ankündigen oder ändern; bucht keinen Bestand */
+	async inbound(orderId: string, inbound?: Inbound): Promise<string | undefined> {
+		let order: Receivable | undefined, id = inbound?.id;
+		if (!inbound && !(await this.owner.run(async () => { order = await request<Receivable>("GET", `${R}/purchase/receivable/${orderId}`); }))) return undefined;
+		const columns = ["pur.ordered", "pur.openQuantity"], show = (q: string, unit: string) => `${toInput(q)} ${unit}`;
+		const rows = inbound
+			? inbound.items.map((i) => ({ orderItemId: i.orderItemId, name: i.name, info: this.info(i), unit: i.unit, maximum: i.maximum, quantity: toInput(i.quantity), values: [show(i.ordered, i.unit), show(i.maximum, i.unit)] }))
+			: order!.items.map((i) => ({ i, rest: String(Math.max(0, Math.round((Number(i.open) - Number(i.announced)) * 1000) / 1000)) })).filter(({ rest }) => rest !== "0")
+				.map(({ i, rest }) => ({ orderItemId: i.id, name: i.name, info: this.info(i), unit: i.unit, maximum: rest, quantity: toInput(rest), values: [show(i.quantity, i.unit), show(rest, i.unit)] }));
+		if (!rows.length) { this.owner.showError(new ApiError(409, "", this.text("pur.inbound.allAnnounced"))); return undefined; }
+		await this.done(openRecord(this.owner, {
+			title: inbound ? `${this.text("pur.inbound.edit")}: ${inbound.number}` : `${this.text("pur.inbound.create")}: ${order!.number}, ${order!.supplierName}`, wide: true,
+			data: { ...this.shipmentData(inbound), items: quantityRows(this.owner, columns, rows) },
+			fields: this.shipmentFields(), extra: [quantityTable(this.owner, { title: "positions", columns, quantity: "pur.inbound.quantity" })],
+			save: async (v) => {
+				const { rows: at, items } = this.quantities<{ orderItemId: string }>(v.items), body = { ...this.shipment(v), items: items.map((i) => ({ orderItemId: i.orderItemId, quantity: i.quantity })) };
+				await this.mapped(at, async () => {
+					if (inbound) await request("PUT", `${R}/purchase/inbound/${inbound.id}`, body, etag(inbound.version));
+					else id = (await request<{ id: string }>("POST", `${R}/purchase/orders/${orderId}/inbound`, body)).id;
+				});
+			}
+		}).then((ok) => { if (!ok) id = undefined; return ok; }));
+		return id;
+	}
+	/** Ein Teil der Anlieferung kommt später oder getrennt */
+	async splitInbound(inbound: Inbound): Promise<string | undefined> {
+		let id: string | undefined;
+		const columns = ["pur.split.has"];
+		await this.done(openRecord(this.owner, {
+			title: `${this.text("pur.split")}: ${inbound.number}`, saveText: this.text("pur.split"), wide: true,
+			data: { ...this.shipmentData(), hint: this.text("pur.split.inboundHint"), items: quantityRows(this.owner, columns, inbound.items.map((i) => ({ orderItemId: i.orderItemId, name: i.name, info: this.info(i), unit: i.unit, maximum: i.quantity, quantity: "0", values: [`${toInput(i.quantity)} ${i.unit}`] }))) },
+			fields: [{ name: "hint", label: "pur.note", type: "strip", hint: "info" }, ...this.shipmentFields()], extra: [quantityTable(this.owner, { title: "positions", columns, quantity: "pur.split.move" })],
+			save: async (v) => {
+				const { rows, items } = this.quantities<{ orderItemId: string }>(v.items);
+				await this.mapped(rows, async () => { id = (await request<{ id: string }>("POST", `${R}/purchase/inbound/${inbound.id}/split`, { ...this.shipment(v), items: items.map((i) => ({ orderItemId: i.orderItemId, quantity: i.quantity })) }, etag(inbound.version))).id; });
+			}
+		}));
+		return id;
+	}
+	private info(i: { productNumber: string | null; salesNumber?: string | null }) { return [i.productNumber, i.salesNumber].filter(Boolean).join(" · "); }
+	private shipmentFields(): Field[] {
+		return [{ name: "expectedOn", label: "pur.expectedOn", type: "date" }, { name: "supplierNote", label: "pur.supplierNote", maxLength: 100 }, { name: "carrier", label: "pur.carrier", maxLength: 100 }, { name: "trackingNumber", label: "pur.trackingNumber", maxLength: 100 }, { name: "packages", label: "pur.packages", type: "number" }, { name: "note", label: "pur.remark" }];
+	}
+	private shipmentData(d?: Inbound): Values { return { expectedOn: d?.expectedOn ?? "", supplierNote: d?.supplierNote ?? "", carrier: d?.carrier ?? "", trackingNumber: d?.trackingNumber ?? "", packages: d?.packages ? String(d.packages) : "", note: d?.note ?? "" }; }
+	private shipment(v: Values) { return { expectedOn: v.expectedOn || null, supplierNote: v.supplierNote, carrier: v.carrier, trackingNumber: v.trackingNumber, packages: Number.parseInt(v.packages as string, 10) || null, note: v.note }; }
+	/** Eingegebene Mengen; ohne eine einzige meldet der Dialog das selbst */
+	quantities<T extends object>(items: unknown) {
+		const found = entered<T>(items);
+		if (!found.items.length) throw new ApiError(422, "VALIDATION", this.text("pur.noQuantity"));
+		return found;
 	}
 	private amount(open: string, total: string, unit: string) { return this.text("pur.openOf", [toInput(open), toInput(total), unit]); }
 	/** Der Server zählt nur die gesendeten Zeilen; die Meldung soll an der sichtbaren Zeile stehen. */

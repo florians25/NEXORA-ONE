@@ -420,3 +420,15 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 	.rcFile .docPreview { height: 16rem; min-height: 0; }
 	.rcFile .docPreview iframe { min-height: 0; }
 }
+.purStanding { display: flex; align-items: center; gap: 0.25rem; }
+/* Belegnummer und Status im Seitenkopf stehen auf einer Schriftlinie */
+.sapFDynamicPageTitle .sapFDynamicPageTitleMain .sapFDynamicPageTitleMainInner { align-items: baseline; }
+/* overflow: hidden nähme der Überschrift ihre Schriftlinie */
+.sapFDynamicPageTitle .sapFDynamicPageTitleMainHeadingInner > .sapMTitle { overflow: clip; }
+.nxFacts.sapMFlexBox { align-items: baseline; }
+/* Alle Kopfangaben auf eine Grundlinie, sonst steht der Status höher als der Rest */
+.nxFacts.sapMFlexBox > .sapMFlexItem { font-size: 0.875rem; }
+.nxFacts.sapMFlexBox .sapMObjectAttributeDiv.sapMObjectAttributeDiv span,
+.nxFacts.sapMFlexBox .sapMObjStatus.sapMObjStatus,
+.nxFacts.sapMFlexBox .sapMObjStatus.sapMObjStatus .sapMObjStatusTitle,
+.nxFacts.sapMFlexBox .sapMObjStatus.sapMObjStatus .sapMObjStatusWrapper { vertical-align: baseline; }

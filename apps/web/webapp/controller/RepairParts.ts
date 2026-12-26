@@ -23,6 +23,15 @@ export default abstract class RepairParts extends SupplyBase {
 	private readonly dispositions = () => this.options("rep.disposition.", ["customer", "supplier", "dispose", "keep"]);
 	private readonly states = () => this.options("pur.state.", ["available", "blocked", "defective"]);
 
+	/** Was mit einem Teil ist, in Worten */
+	protected partStanding(x: Part): { standing: string; standingState: string } {
+		const missing = Number(x.missing), q = this.sf.quantity(x.missing);
+		if (!missing) return Number(x.reserved) ? { standing: this.text("rep.part.ready"), standingState: "Success" } : { standing: this.text("rep.part.used"), standingState: "None" };
+		const placed = x.orders.find((o) => o.status === "ordered") ?? x.orders[0];
+		if (placed) return { standing: this.text(placed.expectedOn ? "rep.part.expected" : "rep.part.ordered", [q, placed.number, placed.expectedOn ? this.of.day(placed.expectedOn) : ""]), standingState: "Information" };
+		return { standing: this.text(Number(x.requested) ? "rep.part.requested" : "rep.part.missing", [q]), standingState: "Warning" };
+	}
+	async onBuyParts() { const id = await this.supply.purchaseOrder(undefined, { purpose: "repair", repairId: this.key }); if (id) this.router().navTo("purchaseOrder", { id }); }
 	async onAddPart() {
 		const o = this.repair();
 		let matching: Compatible[] = [];

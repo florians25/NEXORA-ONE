@@ -1,5 +1,5 @@
 export interface Transition { to: string; issues: string[] }
-export interface Part { id: string; version: number; productId: string; productNumber: string; tracking: string; name: string; unit: string; quantity: string; unitPrice: string | null; reserved: string; issued: string; requested: string; missing: string }
+export interface Part { id: string; version: number; productId: string; productNumber: string; tracking: string; name: string; unit: string; quantity: string; unitPrice: string | null; reserved: string; issued: string; requested: string; missing: string; orders: { id: string; number: string; status: string; open: string; expectedOn: string | null }[] }
 export interface Movement { id: string; kind: string; productId: string; productName: string; quantity: string; unit: string; location: string; locationId: string; serial: string | null; batch: string | null; returned: string }
 export interface Check { id: string; version: number; phase: string; title: string; unit: string; minValue: string | null; maxValue: string | null; measured: string | null; result: string; note: string }
 export interface OldPart { id: string; version: number; name: string; serialNumber: string; hasData: boolean; disposition: string; settledAt: string | null }

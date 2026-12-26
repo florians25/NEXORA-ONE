@@ -4,11 +4,15 @@
 
 - **Lagerorte**: Lager, Lagerplätze, Fahrzeuge, Werkstatt, Transit, Quarantäne. Bestand je Artikel, Ort, Zustand, Charge und Eigentümer.
 - **Bestandsjournal**, das nur ergänzt wird, mit Abgleich gegen den Bestand. Korrekturen sind Gegenbewegungen.
-- **Bedarf** aus Mindestbestand, Kundenauftrag, Serviceauftrag oder manuell; Sammelbestellung je Lieferant.
+- **Bedarf** aus Mindestbestand, Kundenauftrag, Serviceauftrag, Reparatur oder manuell; Sammelbestellung je Lieferant.
 - **Bestellungen** mit Lieferantenartikeln, Freigabegrenze, PDF, Auftragsbestätigung, Teil-, Über- und Unterlieferung, Restschließung, Storno, neuer Fassung und Direktlieferung.
 - **Bestellpositionen** einzeilig auf der Seite der Bestellung, bedient wie im Angebot: Menge, Preis und Rabatt direkt in der Zeile, Reihenfolge per Ziehen oder Menü, Klick öffnet die Details mit Blättern. Dort stehen Konditionen des Lieferanten, letzter Einkauf und Bestand, nach dem Bestellen auch Lieferung, Bestätigung und Berechnung. Passt eine Menge nicht zu Mindestmenge oder Gebinde, schlägt die Zeile die passende vor; bestellt wird, was eingegeben ist. Nicht gespeicherte Zeilen überstehen den Seitenwechsel, nicht aber das Neuladen der Seite.
 - **Bedarf und Projekt** hängen an der Position: Beim Ändern eines Entwurfs bleiben sie verbunden. Eine entfernte Position öffnet ihren Bedarf wieder; ist sie einem Projekt oder einer Eingangsrechnung zugeordnet, lässt sie sich nicht entfernen.
+- **Bestellt für** Lager, Kundenauftrag oder Reparatur: Beim Anlegen gewählt, stehen die fehlenden Artikel schon in der Bestellung. Der Bezug steht an Liste, Kopf, Position und im Wareneingang.
+- **Zuordnung beim Eingang**: Ware geht auch in Teilmengen an den Auftrag, die Reparatur oder den Serviceauftrag, für den sie bestellt wurde. Teilen sich mehrere eine Position, zählt der früheste Bedarfstermin. Storno nimmt die Zuordnung zurück.
 - **Wareneingang** mit Seriennummern, Chargen, Befund, Prüfung über Quarantäne, Rücknahme und Rücksendung an den Lieferanten.
+- **Anlieferungen** (`AL-…`) zu einer Bestellung: Termin, Lieferscheinnummer, Sendung und Packstücke anmelden, auf mehrere Termine teilen, direkt vereinnahmen. Sichtbar an Bestellung und Kundenauftrag.
+- **Teillieferungen und Liefersplit**: mehrere geplante Lieferungen je Kundenauftrag nebeneinander, Aufteilung nach Menge oder Lagerort, geplanter Tag mit Überfälligkeit, Restmengen schließen und wieder öffnen, Vorgabe „nur komplett liefern“. Der Lieferschein nennt bei Teillieferungen bestellte, gelieferte und offene Menge.
 - **Belieferung** von Kundenaufträgen: Reservierung, Kommissionierung, Lieferschein, Versandangaben, Übergabe mit freiwilliger Unterschrift, Rücknahme.
 - **Material am Serviceauftrag**: Entnahme, Rückgabe, Reservierung, Bedarf. Abrechenbares Material steht im Leistungsnachweis und im Fakturavorrat.
 - **Umlagerung, Inventur** (offen oder verdeckt), **Serienakte**, Gerät aus Seriennummer, QR-Etiketten als PDF, Suche nach Nummern.
@@ -24,6 +28,8 @@
 | Inventur | `stock_count`, `stock_count_item` |
 | Einkauf | `purchase_request`, `purchase_order`, `purchase_order_item`, `goods_receipt`, `goods_receipt_item` |
 | Lieferung | `delivery`, `delivery_item`, `delivery_item_serial`, `delivery_handover` |
+| Teillieferung | `delivery_closure` (nur anfügen), `delivery_rule` |
+| Anlieferung | `inbound_delivery`, `inbound_delivery_item` |
 | Rechnung | `supplier_invoice` und `supplier_invoice_item` (Migration 0009, nur ergänzt), `supplier_invoice_file` |
 | Technik | `supply_operation` (Wiederholschutz), `supply_pdf` (festgeschriebene Belege) |
 
@@ -50,6 +56,11 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Ware für einen Kundenauftrag** wird beim Eingang automatisch reserviert.
 - **Kommissionierung** nimmt je Position auch mehrere Entnahmeorte und andere Exemplare als geplant an. Weniger als geplant verlangt einen Grund; er steht in der internen Notiz, der Rest bleibt am Auftrag offen. Oberfläche und App nutzen dieselben Funktionen.
 - **Lieferungen** setzen einen Kundenauftrag voraus. Rabatte des Auftrags sind im abrechenbaren Einzelpreis enthalten.
+- **Eingeplante Mengen** offener Lieferentwürfe sind für weitere Lieferungen desselben Auftrags vergeben. Ohne genannten Lagerort nimmt der Server erst Reserviertes, dann freien Bestand.
+- **Liefersplit** geht bis zur Buchung. Orte, Chargen und Seriennummern wandern mit; ohne Auswahl die letzten Exemplare. Kommissioniertes bleibt kommissioniert.
+- **Restmenge schließen** verlangt eine Begründung, gibt Reserviertes frei und lässt sich nur durch einen Gegeneintrag zurücknehmen. Die geschlossene Menge wird nicht berechnet, weil nur gelieferte Ware abrechenbar wird.
+- **Nur komplett liefern** wird beim Anlegen, Teilen und Buchen geprüft. Direktlieferungen des Lieferanten sind ausgenommen, weil die Ware dann schon unterwegs ist.
+- **Anlieferungen** buchen keinen Bestand. Ein Wareneingang mit Bezug erledigt die Anlieferung, auch wenn weniger kam; der Rest bleibt an der Bestellung offen. Ohne Bezug verringert der Eingang die früheste Ankündigung. Storno des Eingangs öffnet sie wieder, eine neue Fassung oder das Ende der Bestellung verwirft sie.
 - **Rücknahme** nimmt die Berechnung zurück, liefert Ersatz oder lässt sie bestehen. Ein vorhandenes Gerät zur Seriennummer wird ausgemustert.
 - **Geräte aus Lieferungen**: Nach dem Buchen fragt die Lieferung, ob die Exemplare in die Geräteliste des Kunden sollen: anlegen, verbinden oder auslassen. Gibt es dort schon ein Gerät mit gleicher Seriennummer, wird es verbunden, nie doppelt angelegt. Lieferung, Exemplar und Gerät verweisen aufeinander.
 - **Kostenaufteilung** an der Eingangsrechnung: Stand je Position mit Verweis. Zurückweisen und Verwerfen löschen Entwürfe; Ändern verlangt, sie vorher zu verwerfen.
@@ -65,3 +76,5 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - Keine Übernahme von Rechnungsdaten aus E-Rechnungen; das Original wird nur aufbewahrt.
 - Keine Bestandsbewertung, keine Lieferung ohne Kundenauftrag, keine Reparaturabwicklung.
 - Der Status des Kundenauftrags ändert sich durch Lieferungen nicht.
+- Keine Sammellieferung über mehrere Kundenaufträge; Lieferavise werden von Hand erfasst, nicht elektronisch empfangen.
+- Beim Liefersplit in der Oberfläche lassen sich einzelne Seriennummern nicht auswählen; die Schnittstelle kann es.

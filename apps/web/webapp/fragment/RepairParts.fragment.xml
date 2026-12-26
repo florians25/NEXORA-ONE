@@ -1,15 +1,14 @@
 <uxap:ObjectPageSection xmlns="sap.m" xmlns:uxap="sap.uxap" titleUppercase="false" title="{i18n>rep.parts}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 	<VBox renderType="Bare" class="nxStack">
-		<Table id="parts" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noParts}" items="{path: 'd>/parts', templateShareable: false}">
-			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.partsUsed}" level="H3"/><ToolbarSpacer/><Button id="addPart" text="{i18n>rep.addPart}" type="Transparent" press=".onAddPart" visible="{= !!${d>/partsEditable} }"/></OverflowToolbar></headerToolbar>
-			<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>rep.planned}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>rep.reserved}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>rep.issued}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>rep.requested}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>rep.missing}"/></Column><Column importance="Low" width="7rem" hAlign="End"><Text text="{i18n>pur.unitPrice}"/></Column><Column importance="High" width="11rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+		<Table id="parts" autoPopinMode="true" hiddenInPopin="Low" contextualWidth="Auto" noDataText="{i18n>rep.noParts}" items="{path: 'd>/parts', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>rep.partsUsed}" level="H3"/><ToolbarSpacer/><Button id="buyParts" text="{i18n>pur.buyMissing}" type="Transparent" press=".onBuyParts" visible="{= !!${d>/mayBuy} }"/><Button id="addPart" text="{i18n>rep.addPart}" type="Transparent" press=".onAddPart" visible="{= !!${d>/partsEditable} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="7rem" hAlign="End"><Text text="{i18n>rep.needed}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>rep.here}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>rep.issued}"/></Column><Column importance="High" width="17rem"><Text text="{i18n>pur.standing}"/></Column><Column importance="Low" width="7rem" hAlign="End"><Text text="{i18n>pur.unitPrice}"/></Column><Column importance="High" width="11rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
 			<items><ColumnListItem>
 				<ObjectIdentifier title="{d>name}" text="{d>productNumber}"/>
 				<Text text="{path: 'd>quantity', formatter: '.sf.quantity'} {d>unit}"/>
 				<Text text="{path: 'd>reserved', formatter: '.sf.quantity'}"/>
 				<Text text="{path: 'd>issued', formatter: '.sf.quantity'}"/>
-				<Text text="{path: 'd>requested', formatter: '.sf.quantity'}"/>
-				<ObjectNumber number="{path: 'd>missing', formatter: '.sf.quantity'}" state="{= ${d>missing} === '0.000' || ${d>missing} === '0' ? 'None' : 'Warning' }" emphasized="false"/>
+				<ObjectStatus text="{d>standing}" state="{d>standingState}"/>
 				<Text text="{path: 'd>unitPrice', formatter: '.sf.price'}"/>
 				<HBox renderType="Bare" wrap="Wrap" justifyContent="End" class="repActions"><Button text="{i18n>rep.issue}" tooltip="{i18n>rep.issue}: {d>name}" press=".onIssuePart" visible="{= !!${d>/partsEditable} &amp;&amp; ${d>issued} !== ${d>quantity} }"/><Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>rep.cover}: {d>name}" press=".onCoverPart" visible="{= !!${d>/partsEditable} &amp;&amp; ${d>missing} !== '0.000' &amp;&amp; ${d>missing} !== '0' }"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {d>name}" press=".onEditPart" visible="{= !!${d>/partsEditable} }"/></HBox>
 			</ColumnListItem></items>

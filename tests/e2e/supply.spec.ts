@@ -29,6 +29,20 @@ async function choose(page: Page, scope: ReturnType<typeof dialog>, label: strin
   await expect(scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).first()).toBeFocused();
 }
 
+/** Aktion im Seitenkopf; passt sie nicht nebeneinander, steht sie im Menü */
+const headAction = async (page: Page, name: string) => {
+  const button = page.getByRole("button", { name, exact: true });
+  await expect(async () => {
+    if (!(await button.isVisible())) await page.getByRole("button", { name: "Zusätzliche Optionen" }).click({ timeout: 1_000 });
+    await button.click({ timeout: 2_000 });
+  }).toPass();
+};
+/** Eine absichtlich ausgelöste Ablehnung des Servers aus der Fehlerliste nehmen */
+const refused = async (page: Page, status: number) => {
+  await expect.poll(() => problems.get(page)!.filter((x) => x.startsWith(`${status} `)).length).toBe(1);
+  problems.get(page)!.splice(problems.get(page)!.findIndex((x) => x.startsWith(`${status} `)), 1);
+};
+
 async function addProduct(page: Page, term: string, option: RegExp) {
   const search = page.getByRole("textbox", { name: "Artikel hinzufügen" }), wanted = page.getByRole("option", { name: option });
   await expect(async () => {
@@ -160,7 +174,32 @@ test("Kundenauftrag beliefern, Übergabe bestätigen, Ware zurücknehmen", async
   await login(page, "inhaber@nordlicht.example");
   await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq 'KA-100003'")}`);
   await page.getByRole("button", { name: "Lieferung vorbereiten" }).click();
+  const plan = dialog(page, /^Lieferung vorbereiten/), amount = plan.getByRole("textbox", { name: "Liefermenge" });
+  await expect(amount).toHaveValue("2");
+  await accessible(page);
+  await plan.getByRole("button", { name: "Nichts", exact: true }).click();
+  await plan.getByRole("button", { name: "Lieferung anlegen" }).click();
+  await page.getByRole("alertdialog").getByRole("button").first().click(); // ohne Menge nicht
+  await plan.getByRole("button", { name: "Alles", exact: true }).click();
+  await plan.getByRole("button", { name: "Lieferung anlegen" }).click();
   await expect(page).toHaveURL(/stock\/deliveries\//);
+
+  // Liefersplit: eines geht später mit eigener Lieferung
+  await page.getByRole("button", { name: "Teilen", exact: true }).click();
+  const split = dialog(page, /^Teilen/), move = split.getByRole("textbox", { name: "Neue Lieferung" });
+  await move.fill("3");
+  await split.getByRole("button", { name: "Teilen", exact: true }).click();
+  await expect(move).toHaveAttribute("aria-invalid", "true"); // mehr als vorhanden
+  await refused(page, 422);
+  await move.fill("1");
+  await split.getByRole("textbox", { name: "Geplant am" }).fill("11.01.2027");
+  await split.getByRole("button", { name: "Teilen", exact: true }).click();
+  await expect(split).toBeHidden();
+  await expect(page.getByText("Geteilt aus")).toBeVisible();
+  await expect(page.getByText("11.01.2027").first()).toBeVisible();
+  await accessible(page);
+  await page.getByRole("link", { name: /^Geteilt aus/ }).click();
+  await expect(page.getByText("Geteilt aus")).toBeHidden();
   await page.getByRole("button", { name: "Kommissionieren" }).click();
   await dialog(page, /^Kommissionieren/).getByRole("button", { name: "Kommissionierung bestätigen" }).click();
   await page.getByRole("button", { name: "Lieferung buchen" }).click();
@@ -174,7 +213,7 @@ test("Kundenauftrag beliefern, Übergabe bestätigen, Ware zurücknehmen", async
   expect(pdf.headers()["content-type"]).toContain("application/pdf");
   await accessible(page);
 
-  await page.getByRole("button", { name: "Rücknahme erfassen" }).click();
+  await headAction(page, "Rücknahme erfassen");
   const back = dialog(page, /^Rücknahme erfassen/);
   await back.getByRole("textbox", { name: "Rückgabemenge" }).fill("1");
   await back.getByRole("button", { name: "Buchen" }).click();
@@ -285,4 +324,82 @@ test.describe("Telefon", () => {
     }
     expectClean(page);
   });
+});
+
+test("Anlieferung anmelden, teilen, vereinnahmen; Restmenge am Auftrag schließen", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page, "inhaber@nordlicht.example");
+  const order = await id(page, "PurchaseOrders", "Number eq 'BE-100001'");
+  await page.goto(`/#/purchase/orders/${order}`);
+  await expect(page.getByText("AD-LS-8902").first()).toBeVisible();
+  await headAction(page, "Anlieferung anmelden");
+  const form = dialog(page, /^Anlieferung anmelden/);
+  await expect(form.getByRole("textbox", { name: "Angekündigt" })).toHaveValue("1"); // eines ist schon angekündigt
+  await form.getByRole("textbox", { name: "Lieferscheinnummer" }).fill("AD-LS-8960");
+  await form.getByRole("button", { name: "Sichern" }).click();
+  await expect(page).toHaveURL(/stock\/inbound\//);
+  await expect(page.getByText("AD-LS-8960").first()).toBeVisible();
+  await expect(page.getByText("Weitere Anlieferungen der Bestellung").first()).toBeVisible();
+  await accessible(page);
+
+  await page.getByRole("button", { name: "Teilen", exact: true }).click();
+  const split = dialog(page, /^Teilen/);
+  await split.getByRole("textbox", { name: "Neue Lieferung" }).fill("1");
+  await split.getByRole("button", { name: "Teilen", exact: true }).click();
+  await expect(page.getByText(/muss etwas übrig bleiben/).first()).toBeVisible();
+  await refused(page, 409);
+  await page.getByRole("alertdialog").getByRole("button").first().click();
+  await split.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(split).toBeHidden();
+
+  await page.getByRole("button", { name: "Wareneingang erfassen" }).click();
+  const receipt = dialog(page, /Wareneingang/);
+  await expect(receipt.getByRole("textbox", { name: "Lieferscheinnummer" })).toHaveValue("AD-LS-8960");
+  await receipt.getByRole("textbox", { name: /Seriennummern/ }).fill("NVPL-49001");
+  await receipt.getByRole("button", { name: "Buchen" }).click();
+  await expect(page).toHaveURL(/stock\/receipts\//);
+
+  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq 'KA-100002'")}`);
+  await headAction(page, "Restmenge schließen");
+  const rest = dialog(page, /^Restmenge schließen/);
+  await rest.getByRole("textbox", { name: "Begründung" }).fill("Kunde verzichtet auf einen");
+  await rest.getByRole("textbox", { name: "Nicht mehr liefern" }).fill("1");
+  await rest.getByRole("button", { name: "Restmenge schließen" }).click();
+  await expect(rest).toBeHidden();
+  await expect(page.getByText(/1 entfällt/)).toBeVisible();
+  await page.getByRole("button", { name: "Geschlossene Menge wieder öffnen" }).click();
+  const again = dialog(page, /^Geschlossene Menge/);
+  await again.getByRole("textbox", { name: "Begründung" }).fill("Doch gewünscht");
+  await again.getByRole("button").first().click();
+  await expect(again).toBeHidden();
+  await expect(page.getByText(/entfällt/)).toBeHidden();
+  await headAction(page, "Nur komplett liefern");
+  await expect(page.getByText(/Teillieferungen sind gesperrt/)).toBeVisible();
+  await accessible(page);
+  await headAction(page, "Teillieferungen erlauben");
+  await expect(page.getByText(/Teillieferungen sind gesperrt/)).toBeHidden();
+  expectClean(page);
+});
+
+test("Bestellen für einen Kundenauftrag oder eine Reparatur: Fehlendes steht schon in der Bestellung", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto(`/#/stock/fulfilment/${await id(page, "Fulfilments", "Number eq 'KA-100002'")}`);
+  await page.getByRole("button", { name: "Fehlendes bestellen" }).click();
+  const form = dialog(page, "Bestellung anlegen");
+  await expect(form.getByRole("combobox", { name: /^Bestellt für/ })).toHaveText("Kundenauftrag");
+  await choose(page, form, "Lieferant", /^Alpen Distribution/);
+  await accessible(page);
+  await form.getByRole("button", { name: "Anlegen" }).click();
+  await expect(page).toHaveURL(/purchase\/orders\/[0-9a-f-]{36}/);
+  await expect(page.getByText(/KA-100002 · /).first()).toBeVisible();
+  await expect(page.locator("[id$='--lines']").getByText(/Access Point/).first()).toBeVisible();
+
+  // Fürs Lager fragt der Dialog keinen Auftrag ab
+  await page.goto("/#/purchase/orders");
+  await page.getByRole("button", { name: "Bestellung anlegen" }).click();
+  await expect(form.getByRole("combobox", { name: /^Bestellt für/ })).toHaveText("Lager");
+  await expect(form.getByRole("combobox", { name: /^Kundenauftrag/ })).toHaveCount(0);
+  await choose(page, form, "Bestellt für", "Kundenauftrag");
+  await expect(form.getByRole("combobox", { name: /^Kundenauftrag/ })).toBeVisible();
+  expectClean(page);
 });

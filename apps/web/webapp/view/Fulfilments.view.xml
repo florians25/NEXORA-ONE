@@ -24,12 +24,12 @@
 				</columns>
 				<items>
 					<ColumnListItem type="Navigation" press=".onOpen">
-						<ObjectIdentifier title="{Title}" text="{Number}"/>
+						<ObjectIdentifier title="{Title}" text="{Number}{= ${path: 'CompleteOnly', targetType: 'any'} ? ' · ' + ${i18n>pur.ff.completeShort} : '' }"/>
 						<Text text="{PartnerName}"/>
 						<Text text="{path: 'DeliveryDate', targetType: 'any', formatter: '.of.day'}"/>
 						<ProgressIndicator percentValue="{DeliveredPercent}" displayValue="{DeliveredPercent} %" ariaLabelledBy="tableTitle" width="100%"/>
 						<Text text="{OpenItems} / {Items}"/>
-						<ObjectStatus text="{= ${path: 'OpenItems', targetType: 'any'} === 0 ? ${i18n>pur.ff.done} : ${path: 'Ready', targetType: 'any'} ? ${i18n>pur.ff.ready} : ${path: 'Uncovered', targetType: 'any'} ? ${i18n>pur.ff.uncovered} : ${i18n>pur.ff.waiting} }" state="{= ${path: 'OpenItems', targetType: 'any'} === 0 ? 'None' : ${path: 'Ready', targetType: 'any'} ? 'Success' : ${path: 'Uncovered', targetType: 'any'} ? 'Error' : 'Information' }"/>
+						<ObjectStatus text="{= ${path: 'OpenItems', targetType: 'any'} === 0 ? ${i18n>pur.ff.done} : ${path: 'Ready', targetType: 'any'} ? ${i18n>pur.ff.ready} : ${path: 'Uncovered', targetType: 'any'} ? ${i18n>pur.ff.uncovered} : ${path: 'Partial', targetType: 'any'} ? ${i18n>pur.ff.partial} : ${i18n>pur.ff.waiting} }" state="{= ${path: 'OpenItems', targetType: 'any'} === 0 ? 'None' : ${path: 'Ready', targetType: 'any'} ? 'Success' : ${path: 'Uncovered', targetType: 'any'} ? 'Error' : 'Information' }"/>
 					</ColumnListItem>
 				</items>
 			</Table>

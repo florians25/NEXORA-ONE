@@ -4,26 +4,33 @@ export interface Serial {
 	links: { type: string; id: string; number: string; label: string; at: string }[]; movements: { documentType: string; documentId: string }[];
 }
 export interface PurchaseItem {
-	id: string; position: number; productId: string | null; productNumber: string | null; tracking: string; stocked: boolean; supplierNumber: string; name: string; description: string; quantity: string; unit: string; unitPrice: string; discountPercent: string; taxClass: string;
+	references: Reference[]; id: string; position: number; productId: string | null; productNumber: string | null; tracking: string; stocked: boolean; supplierNumber: string; name: string; description: string; quantity: string; unit: string; unitPrice: string; discountPercent: string; taxClass: string;
 	expectedOn: string | null; confirmedQuantity: string | null; confirmedOn: string | null; confirmedPrice: string | null; salesItemId: string | null; received: string; returned: string; open: string; costCenterId: string | null; costCenter: string | null;
 	netAmount: string; invoiced: string; closedQuantity: string; closeReason: string; salesDocumentId: string | null; salesNumber: string | null;
 }
 export interface PurchaseOrder {
 	id: string; number: string; revision: number; version: number; status: string; supplierId: string; supplierName: string; contactId: string | null; expectedOn: string | null; paymentTermId: string | null; note: string; internalNote: string; netTotal: string; orderDate: string; totals: { net: string; taxes: { rate: string; net: string; tax: string }[]; gross: string };
 	shipPartnerId: string | null; shipPartnerName: string | null; shipSiteId: string | null; salesDocumentId: string | null; salesNumber: string | null; confirmationNumber: string; confirmedOn: string | null; announcedOn: string | null; createdBy: string;
-	receivedPercent: number; openItems: number; items: PurchaseItem[]; receipts: { id: string }[]; invoices: { id: string }[];
+	receivedPercent: number; openItems: number; items: PurchaseItem[]; references: Reference[]; inbound: { id: string; status: string }[]; receipts: { id: string }[]; invoices: { id: string }[];
 }
 export interface Receivable {
 	id: string; number: string; status: string; supplierName: string; direct: boolean; defaultLocationId: string | null;
-	items: { id: string; position: number; name: string; productNumber: string | null; unit: string; quantity: string; open: string; tracking: string; stocked: boolean; locationId: string | null; salesNumber: string | null }[];
+	items: { id: string; position: number; name: string; productNumber: string | null; unit: string; quantity: string; open: string; tracking: string; stocked: boolean; locationId: string | null; salesNumber: string | null; announced: string; references: Reference[] }[];
+	inbound: { id: string; number: string; expectedOn: string | null; supplierNote: string; items: { orderItemId: string; quantity: string }[] }[];
 }
-export interface SupplyItem { id: string; productId: string; name: string; unit: string; tracking: string; open: string; reserved: string; onOrder: string; requested: string; available: string; uncovered: string }
+export interface SupplyItem { id: string; productId: string; name: string; unit: string; tracking: string; open: string; reserved: string; onOrder: string; requested: string; available: string; uncovered: string; closed: string; planned: string; free: string; ordered: string; productNumber: string }
 export interface Reservation { id: string; salesItemId: string; quantity: string; locationId: string; serial: string | null; batch: string | null; version: number }
-export interface Fulfilment { id: string; number: string; title: string; partnerId: string; partnerName: string; siteId: string | null; contactId: string | null; status: string; items: SupplyItem[]; reservations: Reservation[]; deliveries: { status: string }[] }
+export interface Fulfilment { id: string; number: string; title: string; partnerId: string; partnerName: string; siteId: string | null; contactId: string | null; status: string; items: SupplyItem[]; reservations: Reservation[]; deliveries: { status: string }[]; completeOnly: boolean; ruleVersion: number }
 export interface DeliveryItem { id: string; position: number; salesItemId: string; productId: string; name: string; quantity: string; unit: string; tracking: string; locationId: string; location: string; batch: string | null; returned: string; serials: { id: string; number: string; ciId: string | null; ciNumber: string | null; here: boolean }[] }
 export interface Delivery {
 	id: string; number: string; kind: string; status: string; version: number; partnerId: string; partnerName: string; siteId: string | null; contactId: string | null; salesDocumentId: string | null; receiptId: string | null; returnsId: string | null; note: string; internalNote: string; shipping: string; carrier: string;
-	trackingNumber: string; packages: number | null; receiver: string | null; items: DeliveryItem[]; returns: { id: string }[];
+	trackingNumber: string; packages: number | null; receiver: string | null; plannedOn: string | null; splitFromId: string | null; items: DeliveryItem[]; siblings: { id: string }[]; returns: { id: string }[];
+}
+/** Kundenauftrag, Reparatur oder Serviceauftrag, für den bestellt wurde */
+export interface Reference { kind: string; id: string; number: string; partner: string }
+export interface Inbound {
+	id: string; number: string; version: number; status: string; orderId: string; orderNumber: string; supplierName: string; expectedOn: string | null; supplierNote: string; carrier: string; trackingNumber: string; packages: number | null; note: string; splitFromId: string | null; receiptId: string | null;
+	items: { id: string; orderItemId: string; position: number; name: string; unit: string; quantity: string; ordered: string; open: string; maximum: string; productNumber: string | null; salesDocumentId: string | null; salesNumber: string | null }[]; siblings: { id: string }[];
 }
 export interface InvoiceItem { category: string; productId: string | null; costCenterId: string | null; name: string; description: string; quantity: string; unit: string; unitPrice: string; netAmount: string; taxRate: string; serviceFrom: string | null; serviceTo: string | null; orderItemId: string | null; orderId: string | null; orderNumber: string | null; orderPosition: number | null }
 /** Stand der Kostenaufteilung einer Rechnungsposition */

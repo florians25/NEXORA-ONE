@@ -5,6 +5,7 @@ import type { Model } from "../../odata/edm.ts";
 import { storageOf } from "../communication/index.ts";
 import { Stores } from "../communication/storage.ts";
 import { deliveriesPlugin, deliveryModel } from "./deliveries.ts";
+import { inboundModel, inboundPlugin } from "./inbound.ts";
 import { invoiceModel, supplierInvoicesPlugin } from "./invoices.ts";
 import { purchasingModel, purchasingPlugin } from "./purchasing.ts";
 import { stockModel, stockPlugin } from "./stock.ts";
@@ -14,7 +15,8 @@ export async function supplyPlugin(app: FastifyInstance, { db, config }: { db: D
   const storage = storageOf(config);
   await app.register(stockPlugin, { db });
   await app.register(purchasingPlugin, { db });
+  await app.register(inboundPlugin, { db });
   await app.register(deliveriesPlugin, { db });
   await app.register(supplierInvoicesPlugin, { db, stores: new Stores(storage), storage });
 }
-export const supplyModel: Model = { ...stockModel, ...purchasingModel, ...deliveryModel, ...invoiceModel };
+export const supplyModel: Model = { ...stockModel, ...purchasingModel, ...inboundModel, ...deliveryModel, ...invoiceModel };

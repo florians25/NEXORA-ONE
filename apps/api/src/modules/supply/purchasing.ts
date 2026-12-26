@@ -5,7 +5,7 @@ import { audit } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { requirePrincipal } from "../auth.ts";
-import { linkDocuments } from "../erp.ts";
+import { type DocumentRef, linkDocuments } from "../erp.ts";
 import { flag, nextNumber } from "../fields.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { requestDocumentApproval } from "../workflow/approvals.ts";
@@ -14,13 +14,15 @@ import {
   quantitySchema, releaseReservation, reserveStock, reverseMovement, serialsSchema, str, today, type BatchInput, type Booking, type StockProduct,
 } from "./core.ts";
 import { completeDelivery } from "./deliveries.ts";
+import { dropAnnounced, expectedInbound, ORDER_INBOUND, reopenInbound, settleInbound } from "./inbound.ts";
+import { logEvent, touch } from "../repair/core.ts";
 import { germanDay, germanNumber, paperTenant, renderPaper, storedPaper, storePaper, type PaperContent } from "./pdf.ts";
 
 export const purchasingModel: Model = {
-  PurchaseOrders: listSet("PurchaseOrders", "PurchaseOrder", "purchase_order_list", "purchase.read", ["Number", "SupplierName"], "CreatedAt desc", {
+  PurchaseOrders: listSet("PurchaseOrders", "PurchaseOrder", "purchase_order_list", "purchase.read", ["Number", "SupplierName", "Reference"], "CreatedAt desc", {
     Number: str("number", 20), Revision: int("revision"), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"), Status: str("status", 20), OrderDate: day("order_date"), ExpectedOn: day("expected_on"), ConfirmedOn: day("confirmed_on"),
     AnnouncedOn: day("announced_on"), NetTotal: money("net_total"), Currency: str("currency", 3), CreatedByName: str("created_by_name"), Direct: flag("direct"), Items: int("items"), OpenItems: int("open_items"), ReceivedPercent: int("received_percent"),
-    Overdue: flag("overdue"), CreatedAt: at("created_at"), UpdatedAt: at("updated_at"),
+    Overdue: flag("overdue"), Reference: str("reference"), CreatedAt: at("created_at"), UpdatedAt: at("updated_at"),
   }),
   PurchaseRequests: listSet("PurchaseRequests", "PurchaseRequest", "purchase_request_list", "stock.read", ["Name", "ProductNumber", "SupplierName", "Reference", "Note"], "CreatedAt desc", {
     ProductID: guid("product_id"), ProductNumber: str("product_number", 20), Name: str("name"), Quantity: qty("quantity"), Unit: str("unit", 20), NeededOn: day("needed_on"), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"),
@@ -82,6 +84,7 @@ async function writeItems(c: Client, p: Principal, orderId: string, b: OrderInpu
   const gone = [...known].filter((id) => !kept.has(id));
   if (gone.length) {
     if ((await c.query("SELECT 1 FROM project_commitment WHERE order_item_id = ANY($1::uuid[]) UNION ALL SELECT 1 FROM supplier_invoice_item WHERE order_item_id = ANY($1::uuid[]) LIMIT 1", [gone])).rowCount) throw new AppError(409, "PURCHASE_ITEM_USED");
+    await c.query("DELETE FROM inbound_delivery_item WHERE order_item_id = ANY($1::uuid[])", [gone]);
     await c.query("UPDATE purchase_request SET status = 'open', order_item_id = NULL WHERE order_item_id = ANY($1::uuid[])", [gone]);
     await c.query("DELETE FROM purchase_order_item WHERE id = ANY($1::uuid[])", [gone]);
   }
@@ -147,6 +150,7 @@ export async function createPurchaseOrder(c: Client, p: Principal, b: OrderInput
   await writeItems(c, p, rows[0].id, b);
   for (const id of new Set((await c.query("SELECT DISTINCT s.document_id FROM purchase_order_item i JOIN sales_item s ON s.id = i.sales_item_id WHERE i.order_id = $1", [rows[0].id])).rows.map((r) => r.document_id as string)))
     await linkDocuments(c, p, { type: "order", id }, { type: "purchase_order", id: rows[0].id });
+  for (const f of (await c.query("SELECT DISTINCT kind, document_id FROM purchase_item_reference WHERE order_id = $1 AND kind <> 'order'", [rows[0].id])).rows) await linkDocuments(c, p, { type: f.kind, id: f.document_id }, { type: "purchase_order", id: rows[0].id });
   return { id: rows[0].id, number };
 }
 
@@ -155,6 +159,7 @@ async function refreshOrder(c: Client, orderId: string) {
   await c.query(
     `UPDATE purchase_order o SET status = CASE WHEN x.open THEN 'ordered' ELSE 'completed' END FROM (SELECT coalesce(bool_or(open > 0), false) AS open FROM purchase_order_item_progress WHERE order_id = $1) x
      WHERE o.id = $1 AND o.status IN ('ordered', 'completed') AND (o.status = 'ordered') <> x.open`, [orderId]);
+  await dropAnnounced(c, orderId);
 }
 
 async function paper(c: Client, p: Principal, orderId: string, draft: boolean): Promise<{ content: PaperContent; revision: number }> {
@@ -186,6 +191,8 @@ async function paper(c: Client, p: Principal, orderId: string, draft: boolean): 
 // ── Wareneingang ──
 interface ReceiptInput {
   operationId: string; deliveredOn?: string; supplierNote?: string; note?: string;
+  /** Anlieferung, die mit diesem Eingang erledigt ist; Fehlendes bleibt an der Bestellung offen */
+  inboundId?: string | null;
   items: { orderItemId: string; quantity: string; condition?: "ok" | "damaged" | "wrong"; inspect?: boolean; locationId?: string | null; serials?: string[]; batch?: BatchInput; reason?: string; warrantyUntil?: string | null }[];
 }
 interface OrderItem { id: string; product_id: string | null; name: string; quantity: string; closed: string; unit: string; price: string; discount: string; sales_item_id: string | null; received: string; returned: string; replaced: string; open: string }
@@ -206,17 +213,53 @@ async function reserveForSale(c: Client, p: Principal, product: StockProduct, sa
   await reserveStock(c, p, product, s.need, { salesItemId }, s.partner_id, { type: "order", id: s.document_id, itemId: salesItemId }, picks);
 }
 
+/**
+ * Eingetroffene Ware gehört dem, für den sie bestellt wurde: Kundenauftrag, Reparatur oder Serviceauftrag.
+ * Teilmengen werden in der Reihenfolge des Bedarfs verteilt; `before` ist, was die Position schon erhalten hat. Der Rest bleibt frei im Lager.
+ */
+async function reserveForDemand(c: Client, p: Principal, product: StockProduct, item: { id: string; sales_item_id: string | null }, before: string, quantity: string, locationId: string, only: { serials: string[]; batch: string | null }) {
+  if (item.sales_item_id) return reserveForSale(c, p, product, item.sales_item_id, quantity, locationId, only);
+  const after = add(before, quantity), serials = [...only.serials];
+  let start = "0";
+  for (const f of (await c.query("SELECT kind, document_id, quantity::text FROM purchase_item_reference WHERE order_item_id = $1 ORDER BY needed_on NULLS LAST, created_at, request_id", [item.id])).rows) {
+    const end = add(start, f.quantity), from = compare(before, start) > 0 ? before : start, to = compare(after, end) < 0 ? after : end;
+    start = end;
+    let share = subtract(to, from), document: DocumentRef = { type: f.kind, id: f.document_id }, partnerId: string;
+    if (compare(share, "0") <= 0) continue;
+    if (f.kind === "repair") {
+      const o = (await c.query("SELECT partner_id, status FROM repair_order WHERE id = $1 FOR UPDATE", [f.document_id])).rows[0];
+      const part = (await c.query("SELECT id, greatest(quantity - issued - reserved, 0)::text AS missing FROM repair_part_state WHERE order_id = $1 AND product_id = $2", [f.document_id, product.id])).rows[0];
+      if (!part || ["ready", "handed_over", "closed", "cancelled"].includes(o.status)) continue;
+      if (compare(share, part.missing) > 0) share = part.missing;
+      document = { ...document, itemId: part.id }; partnerId = o.partner_id;
+    } else {
+      const o = (await c.query("SELECT partner_id, status FROM service_order WHERE id = $1 FOR UPDATE", [f.document_id])).rows[0];
+      if (["completed", "closed", "cancelled"].includes(o.status)) continue;
+      partnerId = o.partner_id;
+    }
+    if (compare(share, "0") <= 0) continue;
+    const picks = only.serials.length ? serials.splice(0, Number.parseInt(share, 10)).map((serialId) => ({ locationId, batchId: null, serialId, quantity: "1" })) : [{ locationId, batchId: only.batch, serialId: null, quantity: share }];
+    await reserveStock(c, p, product, share, f.kind === "repair" ? { repairOrderId: f.document_id } : { serviceOrderId: f.document_id }, partnerId, document, picks);
+    if (f.kind === "repair") {
+      await logEvent(c, p, f.document_id, "part", `Eingetroffen: ${share} ${product.unit} ${product.name}`);
+      await touch(c, f.document_id);
+    }
+  }
+}
+
 export async function receive(c: Client, p: Principal, orderId: string, b: ReceiptInput) {
   const order = await lockPurchase(c, orderId, undefined, false);
   inState(order, "ordered");
   const direct = Boolean(order.ship_partner_id), receivedOn = b.deliveredOn ?? (await today(c));
   if (compare("1", String(b.items.length)) > 0) throw invalid("items", "REQUIRED");
   if (receivedOn > (await today(c))) throw invalid("deliveredOn");
+  if (b.inboundId) await expectedInbound(c, b.inboundId, orderId);
   const settings = (await c.query("SELECT default_location_id, over_delivery_percent::text AS tolerance FROM supply_settings")).rows[0];
   const number = await nextNumber(c, "goods_receipt");
   const receipt = (await c.query("INSERT INTO goods_receipt (tenant_id, number, order_id, supplier_note, delivered_on, note) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
     [p.tenantId, number, orderId, b.supplierNote?.trim() ?? "", receivedOn, b.note?.trim() ?? ""])).rows[0].id as string;
   await linkDocuments(c, p, { type: "purchase_order", id: orderId }, { type: "goods_receipt", id: receipt });
+  if (b.inboundId) await settleInbound(c, p, b.inboundId, receipt);
   const shipped: { salesItemId: string; product: StockProduct; quantity: string; locationId: string; batchId: string | null; serialIds: string[] }[] = [];
   for (const [index, x] of b.items.entries()) {
     if (!isQuantity(x.quantity)) throw invalid(`items/${index}/quantity`);
@@ -242,7 +285,7 @@ export async function receive(c: Client, p: Principal, orderId: string, b: Recei
       document: { type: "goods_receipt", id: receipt, itemId: line }, reason, key: `goods_receipt:${line}:${serialId ?? ""}`,
     })));
     if (direct) shipped.push({ salesItemId: item.sales_item_id!, product, quantity: x.quantity, locationId, batchId: batch, serialIds: serials });
-    else if (item.sales_item_id && !quarantined) await reserveForSale(c, p, product, item.sales_item_id, x.quantity, locationId, { serials, batch });
+    else if (!quarantined) await reserveForDemand(c, p, product, item, subtract(item.received, item.replaced), x.quantity, locationId, { serials, batch });
   }
   await refreshOrder(c, orderId);
   // Direktlieferung: mit dem Eingang gilt die Ware als an den Kunden geliefert
@@ -262,7 +305,10 @@ async function reverseReceipt(c: Client, p: Principal, receiptId: string, reason
   const items = (await c.query("SELECT * FROM goods_receipt_item WHERE receipt_id = $1 ORDER BY position", [receiptId])).rows;
   for (const i of items) {
     const item = await orderItem(c, r.order_id, i.order_item_id);
-    for (const own of item.sales_item_id ? await openReservations(c, { salesItemId: item.sales_item_id }, i.product_id) : []) if (own.location_id === i.location_id) await releaseReservation(c, p, own);
+    if (!i.product_id) continue;
+    const demands = item.sales_item_id ? [{ salesItemId: item.sales_item_id }]
+      : (await c.query("SELECT DISTINCT kind, document_id FROM purchase_item_reference WHERE order_item_id = $1", [item.id])).rows.map((f) => (f.kind === "repair" ? { repairOrderId: f.document_id } : { serviceOrderId: f.document_id }));
+    for (const demand of demands) for (const own of await openReservations(c, demand, i.product_id)) if (own.location_id === i.location_id) await releaseReservation(c, p, own);
   }
   const number = await nextNumber(c, "goods_receipt");
   const id = (await c.query("INSERT INTO goods_receipt (tenant_id, number, kind, order_id, reverses_id, delivered_on, note) VALUES ($1,$2,'reversal',$3,$4,$5,$6) RETURNING id", [p.tenantId, number, r.order_id, receiptId, await today(c), reason.trim()])).rows[0].id as string;
@@ -270,6 +316,7 @@ async function reverseReceipt(c: Client, p: Principal, receiptId: string, reason
     `INSERT INTO goods_receipt_item (tenant_id, order_id, receipt_id, position, order_item_id, product_id, quantity, condition, location_id, batch_id, unit_cost, reason) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
     [p.tenantId, r.order_id, id, i.position, i.order_item_id, i.product_id, i.quantity, i.condition, i.location_id, i.batch_id, i.unit_cost, reason.trim()]);
   for (const m of (await c.query("SELECT id FROM stock_movement WHERE document_type = 'goods_receipt' AND document_id = $1 ORDER BY seq", [receiptId])).rows) await reverseMovement(c, p, m.id, { type: "goods_receipt", id }, reason);
+  await reopenInbound(c, receiptId);
   await refreshOrder(c, r.order_id);
   return { id, number };
 }
@@ -319,7 +366,9 @@ async function inspect(c: Client, p: Principal, itemId: string, b: { passed: boo
     document: { type: "goods_receipt", id: i.receipt_id, itemId }, reason: b.note ?? "", key: `inspection:${itemId}:${serialId ?? ""}`,
   })));
   await c.query("UPDATE goods_receipt_item SET inspection = $2, inspection_note = $3, inspected_by_name = $4, inspected_at = now() WHERE id = $1", [itemId, b.passed ? "passed" : "failed", b.note?.trim() ?? "", await actorName(c, p)]);
-  if (b.passed && i.sales_item_id) await reserveForSale(c, p, product, i.sales_item_id, i.quantity, target, { serials, batch: i.batch_id });
+  if (!b.passed) return;
+  const item = await orderItem(c, orderId, i.order_item_id);
+  await reserveForDemand(c, p, product, item, subtract(subtract(item.received, item.replaced), i.quantity), i.quantity, target, { serials, batch: i.batch_id });
 }
 
 /** Schließt einen Entwurf ab und liefert den neuen Status. */
@@ -440,6 +489,18 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
   });
 
   // ── Bestellung ──
+  app.get("/api/v1/purchase/needs", {
+    config: write, schema: meta("Was für einen Kundenauftrag oder eine Reparatur noch zu bestellen ist, als Vorschlag für Bestellpositionen", { querystring: { type: "object", additionalProperties: false, required: ["kind", "id"], properties: { kind: { type: "string", enum: ["order", "repair"] }, id: uuid } } }),
+  }, async (req) => {
+    const { kind, id } = req.query as { kind: string; id: string };
+    // Gemeldeter Bedarf und, beim Kundenauftrag, was darüber hinaus fehlt
+    const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query(kind === "repair"
+      ? `SELECT q.product_id AS "productId", max(q.name) AS name, max(q.unit) AS unit, sum(q.quantity)::text AS quantity, NULL::uuid AS "salesItemId", array_agg(q.id) AS "requestIds", min(q.needed_on)::text AS "expectedOn" FROM purchase_request q WHERE q.repair_order_id = $1 AND q.status = 'open' GROUP BY q.product_id ORDER BY 2`
+      : `SELECT i.product_id AS "productId", i.name, i.unit, (greatest(s.open - s.reserved - s.on_order - s.requested, 0) + coalesce(q.quantity, 0))::text AS quantity, i.id AS "salesItemId", coalesce(q.ids, '{}') AS "requestIds", NULL::text AS "expectedOn"
+         FROM sales_item_supply s JOIN sales_item i ON i.id = s.id LEFT JOIN LATERAL (SELECT sum(r.quantity) AS quantity, array_agg(r.id) AS ids FROM purchase_request r WHERE r.sales_item_id = i.id AND r.status = 'open') q ON true
+         WHERE s.document_id = $1 AND greatest(s.open - s.reserved - s.on_order - s.requested, 0) + coalesce(q.quantity, 0) > 0 ORDER BY i.position`, [id]));
+    return { value: rows };
+  });
   app.post("/api/v1/purchase/orders", { config: write, schema: meta("Bestellung als Entwurf anlegen", { body: orderSchema }) }, async (req, reply) => {
     const p = requirePrincipal(req);
     return reply.code(201).send(await db.asPrincipal(p, (c) => { const b = req.body as HeadInput; return createPurchaseOrder(c, p, { ...b, items: b.items ?? [] }); }));
@@ -513,11 +574,12 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
     const items = await q(
         `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", coalesce(p.tracking, 'none') AS tracking, coalesce(p.stocked, false) AS stocked, i.supplier_number AS "supplierNumber", i.name, i.description, i.quantity::text, i.unit, i.unit_price::text AS "unitPrice",
                 i.discount_percent::text AS "discountPercent", i.net_amount::text AS "netAmount", i.tax_class AS "taxClass", i.expected_on::text AS "expectedOn", i.confirmed_quantity::text AS "confirmedQuantity", i.confirmed_on::text AS "confirmedOn", i.confirmed_price::text AS "confirmedPrice",
-                i.closed_quantity::text AS "closedQuantity", i.close_reason AS "closeReason", i.sales_item_id AS "salesItemId", d.id AS "salesDocumentId", d.number AS "salesNumber", g.received::text, g.returned::text, g.open::text, i.cost_center_id AS "costCenterId", kc.code || ' · ' || kc.name AS "costCenter",
+                i.closed_quantity::text AS "closedQuantity", i.close_reason AS "closeReason", i.sales_item_id AS "salesItemId", d.id AS "salesDocumentId", d.number AS "salesNumber", (SELECT coalesce(json_agg(json_build_object('kind', f.kind, 'id', f.document_id, 'number', f.number, 'partner', f.partner_name) ORDER BY f.number), '[]') FROM purchase_item_reference f WHERE f.order_item_id = i.id) AS "references", g.received::text, g.returned::text, g.open::text, i.cost_center_id AS "costCenterId", kc.code || ' · ' || kc.name AS "costCenter",
                 (SELECT coalesce(sum(CASE v.kind WHEN 'invoice' THEN x.quantity ELSE -x.quantity END), 0)::text FROM supplier_invoice_item x JOIN supplier_invoice v ON v.id = x.invoice_id WHERE x.order_item_id = i.id AND v.status NOT IN ('rejected', 'cancelled')) AS invoiced
          FROM purchase_order_item i JOIN purchase_order_item_progress g ON g.id = i.id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN sales_item s ON s.id = i.sales_item_id LEFT JOIN sales_document d ON d.id = s.document_id LEFT JOIN cost_center kc ON kc.id = i.cost_center_id WHERE i.order_id = $1 ORDER BY i.position`);
     return {
       ...o, items, totals: orderTotals(items.map((i) => ({ net: i.netAmount, taxClass: i.taxClass })), o.orderDate),
+      inbound: await q(`${ORDER_INBOUND} WHERE d.order_id = $1 ORDER BY d.expected_on NULLS LAST, d.number`),
       receipts: await q(
         `SELECT r.id, r.number, r.kind, r.supplier_note AS "supplierNote", r.delivered_on::text AS "deliveredOn", r.reversed, r.pending, r.items, r.created_by_name AS "createdBy", r.created_at AS "createdAt" FROM goods_receipt_list r WHERE r.order_id = $1 ORDER BY r.created_at`),
       invoices: await q(
@@ -551,11 +613,14 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
     inState(order, "approval", "approved", "ordered");
     if ((await c.query("SELECT 1 FROM goods_receipt WHERE order_id = $1 LIMIT 1", [order.id])).rowCount) throw new AppError(409, "STATE_INVALID");
     await c.query("UPDATE purchase_order SET status = 'draft', revision = revision + $2, approval_kind = NULL, approved_by_name = '', approved_at = NULL, ordered_at = NULL WHERE id = $1", [order.id, order.status === "ordered" ? 1 : 0]);
+    // Die Ankündigung galt der alten Fassung
+    await c.query("UPDATE inbound_delivery SET status = 'cancelled' WHERE order_id = $1 AND status = 'announced'", [order.id]);
   });
   change("cancel", write, "Bestellung stornieren, solange nichts geliefert ist", reasonBody, async (c, _p, order, b) => {
     inState(order, "draft", "approval", "approved", "ordered");
     if ((await c.query("SELECT 1 FROM purchase_order_item_progress WHERE order_id = $1 AND received > 0 LIMIT 1", [order.id])).rowCount) throw new AppError(409, "STATE_INVALID");
     await c.query("UPDATE purchase_order SET status = 'cancelled', cancel_reason = $2 WHERE id = $1", [order.id, reasonOf(b)]);
+    await dropAnnounced(c, order.id);
     // Der Bedarf besteht weiter
     await c.query("UPDATE purchase_request SET status = 'open', order_item_id = NULL WHERE order_item_id IN (SELECT id FROM purchase_order_item WHERE order_id = $1)", [order.id]);
   });
@@ -598,20 +663,25 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
   // ── Wareneingang ──
   app.get("/api/v1/purchase/receivable", { config: { permission: "stock.read" }, schema: meta("Bestellungen mit ausstehender Ware für den Wareneingang, ohne Preise") }, async (req) => {
     const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query(
-      `SELECT id, number, supplier_name AS "supplierName", coalesce(announced_on, confirmed_on, expected_on)::text AS "expectedOn", items, open_items AS "openItems", received_percent AS "receivedPercent", overdue, direct FROM purchase_order_list WHERE status = 'ordered' ORDER BY coalesce(announced_on, confirmed_on, expected_on) NULLS LAST, number LIMIT 200`));
+      `SELECT id, number, supplier_name AS "supplierName", coalesce(announced_on, confirmed_on, expected_on)::text AS "expectedOn", items, open_items AS "openItems", received_percent AS "receivedPercent", overdue, direct, reference,
+              (SELECT count(*)::int FROM inbound_delivery d WHERE d.order_id = purchase_order_list.id AND d.status = 'announced') AS inbound FROM purchase_order_list WHERE status = 'ordered' ORDER BY coalesce(announced_on, confirmed_on, expected_on) NULLS LAST, number LIMIT 200`));
     return { value: rows };
   });
   app.get("/api/v1/purchase/receivable/:id", { config: { permission: "stock.read" }, schema: meta("Bestellung für den Wareneingang, ohne Preise", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
     const o = (await c.query(`SELECT o.id, o.number, o.status, b.name AS "supplierName", o.ship_partner_id IS NOT NULL AS direct, (SELECT default_location_id FROM supply_settings) AS "defaultLocationId" FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id WHERE o.id = $1`, [idOf(req)])).rows[0];
     if (!o) throw new AppError(404, "NOT_FOUND");
-    return { ...o, items: (await c.query(
-      `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", i.supplier_number AS "supplierNumber", i.name, i.unit, i.quantity::text, g.received::text, g.returned::text, g.open::text, coalesce(p.tracking, 'none') AS tracking, coalesce(p.stocked, false) AS stocked,
+    const inbound = (await c.query(
+      `SELECT d.id, d.number, d.expected_on::text AS "expectedOn", d.supplier_note AS "supplierNote", (SELECT json_agg(json_build_object('orderItemId', i.order_item_id, 'quantity', i.quantity::text)) FROM inbound_delivery_item i WHERE i.inbound_id = d.id) AS items
+       FROM inbound_delivery d WHERE d.order_id = $1 AND d.status = 'announced' ORDER BY d.expected_on NULLS LAST, d.number`, [o.id])).rows;
+    return { ...o, inbound, items: (await c.query(
+      `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", i.supplier_number AS "supplierNumber", i.name, i.unit, i.quantity::text, g.received::text, g.returned::text, g.open::text, coalesce(p.tracking, 'none') AS tracking, coalesce(p.stocked, false) AS stocked, (SELECT coalesce(json_agg(json_build_object('kind', f.kind, 'id', f.document_id, 'number', f.number, 'partner', f.partner_name) ORDER BY f.number), '[]') FROM purchase_item_reference f WHERE f.order_item_id = i.id) AS "references",
+              (SELECT coalesce(sum(a.quantity), 0)::text FROM inbound_delivery_item a JOIN inbound_delivery d ON d.id = a.inbound_id WHERE a.order_item_id = i.id AND d.status = 'announced') AS announced,
               (SELECT location_id FROM product_planning d WHERE d.product_id = i.product_id) AS "locationId", s.number AS "salesNumber"
        FROM purchase_order_item i JOIN purchase_order_item_progress g ON g.id = i.id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN sales_item x ON x.id = i.sales_item_id LEFT JOIN sales_document s ON s.id = x.document_id WHERE i.order_id = $1 ORDER BY i.position`, [o.id])).rows };
   }));
   app.post("/api/v1/purchase/orders/:id/receipts", {
     config: stock, schema: meta("Wareneingang mit Teilmengen, Zustand, Serien und Chargen buchen", { params: idParams, body: operationBody(["items"], {
-      deliveredOn: { type: "string", format: "date" }, supplierNote: { type: "string", maxLength: 100 }, note: noteSchema, items: { type: "array", minItems: 1, maxItems: 300, items: { type: "object", additionalProperties: false, required: ["orderItemId", "quantity"], properties: {
+      deliveredOn: { type: "string", format: "date" }, supplierNote: { type: "string", maxLength: 100 }, note: noteSchema, inboundId: nullableUuid, items: { type: "array", minItems: 1, maxItems: 300, items: { type: "object", additionalProperties: false, required: ["orderItemId", "quantity"], properties: {
         orderItemId: uuid, quantity: quantitySchema, condition: { type: "string", enum: ["ok", "damaged", "wrong"] }, inspect: { type: "boolean" }, locationId: nullableUuid, serials: serialsSchema, batch: batchSchema, reason: noteSchema, warrantyUntil: nullableDay } } } }) }),
   }, async (req, reply) => {
     const p = requirePrincipal(req), b = req.body as ReceiptInput, { operationId, ...payload } = b;

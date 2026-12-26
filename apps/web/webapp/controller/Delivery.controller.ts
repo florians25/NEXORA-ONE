@@ -6,6 +6,7 @@ import type { Delivery as Doc, DeliveryItem } from "../model/supplyTypes";
 import { ApiError, request } from "../service/Api";
 import { berlinDay } from "../service/dates";
 import linesEditor, { lineOptions, type LineField } from "../service/LinesEditor";
+import quantityTable, { quantityRows } from "../service/QuantityTable";
 import { etag, splitSerials } from "../service/SupplyDialogs";
 import { newId } from "../service/Timer";
 import { R } from "./OrderBase";
@@ -24,6 +25,7 @@ export default class Delivery extends SupplyBase {
 	onPartner() { this.go("partner", this.doc<Doc>().partnerId); }
 	onSalesOrder() { this.go("order", this.doc<Doc>().salesDocumentId); }
 	onOriginal() { this.go("delivery", this.doc<Doc>().returnsId); }
+	onOrigin() { this.go("delivery", this.doc<Doc>().splitFromId); }
 	onReceipt() { this.go("goods_receipt", this.doc<Doc>().receiptId); }
 	onPdf() { this.open(`${R}/deliveries/${this.key}/pdf`); }
 	private serialText(i: DeliveryItem) { return i.serials.map((s) => s.number).join("\n"); }
@@ -80,11 +82,11 @@ export default class Delivery extends SupplyBase {
 		await this.after(openRecord(this, {
 			title: `${this.text("pur.dl.edit")}: ${d.number}`, wide: true,
 			data: {
-				siteId: d.siteId ?? "", contactId: d.contactId ?? "", shipping: d.shipping, carrier: d.carrier, trackingNumber: d.trackingNumber, packages: d.packages === null ? "" : String(d.packages), note: d.note, internalNote: d.internalNote, options: lineOptions("items", fields),
+				plannedOn: d.plannedOn ?? "", siteId: d.siteId ?? "", contactId: d.contactId ?? "", shipping: d.shipping, carrier: d.carrier, trackingNumber: d.trackingNumber, packages: d.packages === null ? "" : String(d.packages), note: d.note, internalNote: d.internalNote, options: lineOptions("items", fields),
 				items: d.items.map((i) => ({ ...i, quantity: toInput(i.quantity), batch: i.batch ?? "", serials: this.serialText(i) }))
 			},
 			fields: [
-				{ name: "siteId", label: "site", type: "select", options: lists.sites }, { name: "contactId", label: "contact", type: "select", options: lists.contacts }, { name: "shipping", label: "pur.shippingLabel", type: "select", options: this.options("pur.shipping.", ["own", "carrier", "pickup"]) }, { name: "carrier", label: "pur.carrier", maxLength: 100, visible: "${r>/shipping} === 'carrier'" },
+				{ name: "plannedOn", label: "pur.plannedOn", type: "date" }, { name: "siteId", label: "site", type: "select", options: lists.sites }, { name: "contactId", label: "contact", type: "select", options: lists.contacts }, { name: "shipping", label: "pur.shippingLabel", type: "select", options: this.options("pur.shipping.", ["own", "carrier", "pickup"]) }, { name: "carrier", label: "pur.carrier", maxLength: 100, visible: "${r>/shipping} === 'carrier'" },
 				{ name: "trackingNumber", label: "pur.trackingNumber", maxLength: 100, visible: "${r>/shipping} === 'carrier'" }, { name: "packages", label: "pur.packages", type: "number" }, { name: "note", label: "pur.noteDelivery", type: "area" }, { name: "internalNote", label: "pur.internalNote", type: "area" }
 			],
 			extra: [linesEditor(this, { path: "items", title: "positions", heading: "{r>name}", fields, removable: true })],
@@ -93,11 +95,26 @@ export default class Delivery extends SupplyBase {
 				if (!items.length) throw new ApiError(422, "VALIDATION", this.text("pur.noLines"));
 				const carrier = v.shipping === "carrier";
 				return request("PUT", `${R}/deliveries/${d.id}`, {
-					siteId: v.siteId || null, contactId: v.contactId || null, shipping: v.shipping, carrier: carrier ? v.carrier : "", trackingNumber: carrier ? v.trackingNumber : "", packages: Number.parseInt(v.packages as string, 10) || null, note: v.note, internalNote: v.internalNote,
+					plannedOn: v.plannedOn || null, siteId: v.siteId || null, contactId: v.contactId || null, shipping: v.shipping, carrier: carrier ? v.carrier : "", trackingNumber: carrier ? v.trackingNumber : "", packages: Number.parseInt(v.packages as string, 10) || null, note: v.note, internalNote: v.internalNote,
 					items: items.map((i) => ({ salesItemId: i.salesItemId, quantity: toDecimal(i.quantity), locationId: i.locationId, ...(i.tracking === "serial" && i.serials.trim() ? { serials: splitSerials(i.serials) } : {}), ...(i.tracking === "batch" ? { batch: i.batch || null } : {}) }))
 				}, etag(d.version));
 			}
 		}));
+	}
+	/** Liefersplit: ein Teil geht mit einer eigenen Lieferung, zum Beispiel an einem anderen Tag */
+	async onSplit() {
+		const d = this.doc<Doc>(), columns = ["pur.split.has"];
+		let id = "";
+		const saved = await openRecord(this, {
+			title: `${this.text("pur.split")}: ${d.number}`, saveText: this.text("pur.split"), wide: true,
+			data: { hint: this.text(d.items.some((i) => i.serials.length) ? "pur.split.serialHint" : "pur.split.hint"), plannedOn: "", items: quantityRows(this, columns, d.items.map((i) => ({ itemId: i.id, name: i.name, info: [i.location, i.batch].filter(Boolean).join(" · "), unit: i.unit, maximum: i.quantity, quantity: "0", values: [`${toInput(i.quantity)} ${i.unit}`] }))) },
+			fields: [{ name: "hint", label: "pur.note", type: "strip", hint: "info" }, { name: "plannedOn", label: "pur.plannedOn", type: "date" }], extra: [quantityTable(this, { title: "positions", columns, quantity: "pur.split.move" })],
+			save: async (v) => {
+				const { rows, items } = this.supply.quantities<{ itemId: string }>(v.items);
+				await this.supply.mapped(rows, async () => { id = (await request<{ id: string }>("POST", `${R}/deliveries/${d.id}/split`, { plannedOn: v.plannedOn || null, items: items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })) }, etag(d.version))).id; });
+			}
+		});
+		if (saved) this.router().navTo("delivery", { id });
 	}
 	onShipping() {
 		const d = this.doc<Doc>();

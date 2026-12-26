@@ -181,6 +181,7 @@ test("ABC-Analyse: Grenzen, Artikel und Sprung zum Kunden", async ({ page }) => 
   const error = page.getByRole("alertdialog");
   await expect(error).toBeVisible();
   await error.getByRole("button").first().click();
+  await expect(error).toBeHidden(); // gibt erst dann den Fokus zurück
   await text(page, "Klasse B bis Prozent").fill("99,5");
   await text(page, "Klasse B bis Prozent").press("Enter");
   await expect(page).toHaveURL(/b=99\.5/);

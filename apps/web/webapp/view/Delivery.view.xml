@@ -9,17 +9,18 @@
 					<Button id="pick" text="{i18n>pur.dl.pick}" type="Emphasized" press=".onPick" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/status} === 'draft' }"/>
 					<Button id="post" text="{i18n>pur.dl.post}" type="{= ${d>/status} === 'picked' ? 'Emphasized' : 'Default' }" press=".onPost" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"/>
+					<Button id="split" text="{i18n>pur.split}" press=".onSplit" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} &amp;&amp; !!${d>/salesDocumentId} }"/>
 					<Button id="handover" text="{i18n>pur.dl.handover}" type="Emphasized" press=".onHandover" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/status} === 'posted' &amp;&amp; ${d>/kind} === 'delivery' &amp;&amp; !${d>/receiver} }"/>
 					<Button id="pdf" text="{i18n>pur.deliveryNote}" icon="sap-icon://pdf-attachment" press=".onPdf"/>
-					<Button id="shipping" text="{i18n>pur.dl.shipping}" press=".onShipping" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/kind} === 'delivery' &amp;&amp; ${d>/status} !== 'cancelled' }"/>
+					<Button id="shipping" text="{i18n>pur.dl.shipping}" press=".onShipping" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/kind} === 'delivery' &amp;&amp; ${d>/status} !== 'cancelled' }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 					<Button id="assets" text="{i18n>pur.asset.fromDelivery}" press=".onAssets" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${d>/missingAssets} }"/>
-					<Button id="back" text="{i18n>pur.dl.return}" press=".onReturn" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/mayReturn} }"/>
-					<Button id="cancelDelivery" text="{i18n>pur.dl.cancel}" type="Transparent" press=".onCancel" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"/>
+					<Button id="back" text="{i18n>pur.dl.return}" press=".onReturn" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/mayReturn} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+					<Button id="cancelDelivery" text="{i18n>pur.dl.cancel}" type="Transparent" press=".onCancel" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 				</uxap:actions>
 			</uxap:ObjectPageDynamicHeaderTitle>
 		</uxap:headerTitle>
 		<uxap:headerContent>
-			<VBox renderType="Bare" class="nxStack purHead"><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onPartner"/><ObjectAttribute title="{i18n>pur.salesOrder}" text="{d>/orderNumber}" visible="{= !!${d>/salesDocumentId} }" active="true" press=".onSalesOrder"/><ObjectAttribute title="{i18n>pur.kindLabel}" text="{path: 'd>/kind', formatter: '.sf.deliveryKind'}"/><ObjectAttribute title="{i18n>pur.deliveredOn}" text="{path: 'd>/deliveredOn', formatter: '.of.day'}" visible="{= !!${d>/deliveredOn} }"/><ObjectAttribute title="{i18n>pur.shippingLabel}" text="{path: 'd>/shipping', formatter: '.sf.shipping'}"/><ObjectAttribute title="{i18n>pur.trackingNumber}" text="{d>/carrier} {d>/trackingNumber}" visible="{= !!(${d>/carrier} || ${d>/trackingNumber}) }"/><ObjectAttribute title="{i18n>pur.packages}" text="{d>/packages}" visible="{= !!${d>/packages} }"/><ObjectAttribute title="{i18n>pur.returnOf}" text="{d>/returnsNumber}" visible="{= !!${d>/returnsId} }" active="true" press=".onOriginal"/><ObjectAttribute title="{i18n>pur.receipt}" text="{d>/receiptNumber}" visible="{= !!${d>/receiptId} }" active="true" press=".onReceipt"/></FlexBox><MessageStrip type="Success" showIcon="true" visible="{= !!${d>/receiver} }" text="{i18n>pur.receivedBy}: {d>/receiver}, {path: 'd>/handedOverAt', formatter: '.formatter.dateTime'}{= ${d>/signed} ? ' (' + ${i18n>pur.signed} + ')' : '' } {d>/handoverNote}"/><MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/reason} }" text="{i18n>pur.reason}: {d>/reason}"/></VBox>
+			<VBox renderType="Bare" class="nxStack purHead"><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onPartner"/><ObjectAttribute title="{i18n>pur.salesOrder}" text="{d>/orderNumber}" visible="{= !!${d>/salesDocumentId} }" active="true" press=".onSalesOrder"/><ObjectAttribute title="{i18n>pur.kindLabel}" text="{path: 'd>/kind', formatter: '.sf.deliveryKind'}"/><ObjectAttribute title="{i18n>pur.plannedOn}" text="{path: 'd>/plannedOn', formatter: '.of.day'}" visible="{= !!${d>/plannedOn} }"/><ObjectAttribute title="{i18n>pur.split.from}" text="{d>/splitFromNumber}" visible="{= !!${d>/splitFromId} }" active="true" press=".onOrigin"/><ObjectAttribute title="{i18n>pur.deliveredOn}" text="{path: 'd>/deliveredOn', formatter: '.of.day'}" visible="{= !!${d>/deliveredOn} }"/><ObjectAttribute title="{i18n>pur.shippingLabel}" text="{path: 'd>/shipping', formatter: '.sf.shipping'}"/><ObjectAttribute title="{i18n>pur.trackingNumber}" text="{d>/carrier} {d>/trackingNumber}" visible="{= !!(${d>/carrier} || ${d>/trackingNumber}) }"/><ObjectAttribute title="{i18n>pur.packages}" text="{d>/packages}" visible="{= !!${d>/packages} }"/><ObjectAttribute title="{i18n>pur.returnOf}" text="{d>/returnsNumber}" visible="{= !!${d>/returnsId} }" active="true" press=".onOriginal"/><ObjectAttribute title="{i18n>pur.receipt}" text="{d>/receiptNumber}" visible="{= !!${d>/receiptId} }" active="true" press=".onReceipt"/></FlexBox><MessageStrip type="Success" showIcon="true" visible="{= !!${d>/receiver} }" text="{i18n>pur.receivedBy}: {d>/receiver}, {path: 'd>/handedOverAt', formatter: '.formatter.dateTime'}{= ${d>/signed} ? ' (' + ${i18n>pur.signed} + ')' : '' } {d>/handoverNote}"/><MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/reason} }" text="{i18n>pur.reason}: {d>/reason}"/></VBox>
 		</uxap:headerContent>
 		<uxap:sections>
 			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>positions}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
@@ -34,6 +35,19 @@
 						<VBox class="purLinks" items="{path: 'd>serials', templateShareable: false}"><HBox renderType="Bare" wrap="Wrap" class="nxChips"><Link text="{d>number}" press=".onLink" app:type="serial" app:id="{d>id}"/><Link text="{d>ciNumber}" tooltip="{i18n>pur.asset}: {d>ciNumber}" press=".onLink" app:type="asset" app:id="{d>ciId}" visible="{= !!${d>ciId} &amp;&amp; !!${session>/can/ci_read} }"/></HBox></VBox>
 						<Text text="{= ${d>batch} || '–' }"/>
 						<Text text="{path: 'd>returned', formatter: '.sf.quantity'}"/>
+					</ColumnListItem></items>
+				</Table></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.dl.siblings}" visible="{= !!${d>/siblings/0} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Table id="siblings" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.dl.noSiblings}" items="{path: 'd>/siblings', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.dl.siblings}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>pur.plannedOn}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.deliveredOn}"/></Column><Column importance="Low" width="6rem" hAlign="End"><Text text="{i18n>positions}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem>
+						<Link text="{d>number}" press=".onLink" app:type="delivery" app:id="{d>id}"/>
+						<ObjectStatus text="{path: 'd>plannedOn', formatter: '.of.day'}" state="{= ${d>overdue} ? 'Error' : 'None' }"/>
+						<Text text="{path: 'd>deliveredOn', formatter: '.of.day'}"/>
+						<Text text="{d>items}"/>
+						<ObjectStatus text="{path: 'd>status', formatter: '.sf.deliveryStatus'}" state="{path: 'd>status', formatter: '.sf.deliveryState'}"/>
 					</ColumnListItem></items>
 				</Table></VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>

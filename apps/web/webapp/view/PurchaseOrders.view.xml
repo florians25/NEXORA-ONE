@@ -17,7 +17,8 @@
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.nav.orders} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 				<columns>
 					<Column importance="High" app:key="number"><Text text="{i18n>number}"/></Column>
-					<Column importance="Low" width="8rem" app:key="date"><Text text="{i18n>pur.orderDate}"/></Column>
+					<Column importance="High" app:key="for"><Text text="{i18n>pur.purpose}"/></Column>
+					<Column importance="Low" width="8rem" app:key="date" visible="false"><Text text="{i18n>pur.orderDate}"/></Column>
 					<Column importance="Medium" width="8rem" app:key="expected"><Text text="{i18n>pur.expectedOn}"/></Column>
 					<Column importance="Medium" width="9rem" app:key="received"><Text text="{i18n>pur.receivedShare}"/></Column>
 					<Column importance="High" width="9rem" hAlign="End" app:key="net"><Text text="{i18n>pur.netTotal}"/></Column>
@@ -28,6 +29,7 @@
 				<items>
 					<ColumnListItem type="Navigation" press=".onOpen">
 						<ObjectIdentifier title="{Number}" text="{SupplierName}"/>
+						<Text text="{= ${path: 'Reference', targetType: 'any'} || ${i18n>pur.purpose.stock} }"/>
 						<Text text="{path: 'OrderDate', targetType: 'any', formatter: '.of.day'}"/>
 						<ObjectStatus text="{path: 'ExpectedOn', targetType: 'any', formatter: '.of.day'}" state="{= ${path: 'Overdue', targetType: 'any'} ? 'Error' : 'None' }"/>
 						<ProgressIndicator percentValue="{ReceivedPercent}" displayValue="{ReceivedPercent} %" ariaLabelledBy="tableTitle" width="100%"/>

@@ -3,6 +3,7 @@ import { addDays, lineAmount, localDay } from "@nexora/domain";
 import type { Database, Principal } from "../db.ts";
 import { createSupplierInvoice } from "../modules/erp.ts";
 import { nextNumber } from "../modules/fields.ts";
+import { announce } from "../modules/supply/inbound.ts";
 import { completeDelivery, withdraw } from "../modules/supply/deliveries.ts";
 import { loadProduct, reserveStock } from "../modules/supply/core.ts";
 import { createPurchaseOrder, placePurchaseOrder, receive, submitPurchaseOrder } from "../modules/supply/purchasing.ts";
@@ -57,6 +58,9 @@ export async function seedSupply(db: Database, p: Principal, technicianId: strin
     const serial = async (number: string) => (await c.query("SELECT id FROM stock_serial WHERE number = $1", [number])).rows[0].id as string;
     const sent = [await serial("NVPL-40021"), await serial("NVPL-40022")];
     await completeDelivery(c, p, { partnerId: bakery, siteId: null, salesDocumentId: notebooks.doc, deliveredOn: today, shipping: "own", items: [{ salesItemId: notebooks.item, product: await loadProduct(c, notebook), quantity: "2", locationId: warehouse, batchId: null, serialIds: sent }] });
+
+    // Der Lieferant schickt den Rückstand in zwei Paketen; angekündigt ist bisher das erste
+    await announce(c, p, order.id, { expectedOn: addDays(today, 3), supplierNote: "AD-LS-8902", carrier: "DHL", trackingNumber: "00340434161094000001", packages: 1, items: [{ orderItemId: line, quantity: "1" }] });
 
     // Auftrag, für den noch bestellt werden muss, und einer, der lieferbereit ist
     await sale(office, "Access Points für das Obergeschoss", accessPoint, "3", "189");
