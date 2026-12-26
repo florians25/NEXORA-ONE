@@ -1,0 +1,33 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<Dialog id="worktimeEntry" title="{x>/title}" contentWidth="30rem" class="sapUiContentPadding">
+		<content>
+			<VBox renderType="Bare" class="nxStack">
+				<VBox renderType="Bare" class="nxStack" visible="{= !!${x>/edit} }">
+					<VBox renderType="Bare"><Label text="{i18n>wt.day}" labelFor="entryDay" required="true"/><DatePicker id="entryDay" value="{x>/day}" valueFormat="yyyy-MM-dd" displayFormat="EEE, dd.MM.yyyy" change=".onEntryChange"/></VBox>
+					<HBox wrap="Wrap" class="nxActions">
+						<VBox renderType="Bare"><Label text="{i18n>wt.in}" labelFor="entryIn" required="true"/><TimePicker id="entryIn" value="{x>/from}" valueFormat="HH:mm" displayFormat="HH:mm" width="8rem" app:field="startedAt" change=".onEntryChange"/></VBox>
+						<VBox renderType="Bare"><Label text="{i18n>wt.out}" labelFor="entryOut" required="{= !${x>/running} }"/><TimePicker id="entryOut" value="{x>/to}" valueFormat="HH:mm" displayFormat="HH:mm" width="8rem" app:field="endedAt" change=".onEntryChange"/></VBox>
+					</HBox>
+					<Text text="{x>/next}" visible="{= !!${x>/next} }"/>
+					<VBox id="entryBreaks" renderType="Bare" visible="{= ${x>/breaks/length} > 0 }" items="{path: 'x>/breaks', templateShareable: false}">
+						<HBox alignItems="End" class="nxActions sapUiTinyMarginBottom">
+							<VBox renderType="Bare"><Label text="{i18n>wt.breakFrom}" labelFor="breakFrom"/><TimePicker id="breakFrom" value="{x>from}" valueFormat="HH:mm" displayFormat="HH:mm" width="8rem"/></VBox>
+							<VBox renderType="Bare"><Label text="{i18n>wt.breakTo}" labelFor="breakTo"/><TimePicker id="breakTo" value="{x>to}" valueFormat="HH:mm" displayFormat="HH:mm" width="8rem"/></VBox>
+							<Button icon="sap-icon://decline" type="Transparent" tooltip="{i18n>wt.breakRemove}" press=".onBreakRemove"/>
+						</HBox>
+					</VBox>
+					<Button text="{i18n>wt.breakAdd}" press=".onBreakAdd"/>
+					<VBox renderType="Bare"><Label text="{i18n>wt.reason}" labelFor="entryReason" required="true"/><TextArea id="entryReason" value="{x>/reason}" rows="2" width="100%" maxLength="500" placeholder="{i18n>wt.reasonHint}" app:field="reason"/></VBox>
+				</VBox>
+				<List id="entryHistory" headerLevel="H2" headerText="{i18n>wt.history}" visible="{= ${x>/history/length} > 0 }" items="{path: 'x>/history', templateShareable: false}">
+					<CustomListItem><VBox renderType="Bare" class="sapUiTinyMargin"><Text text="{x>title}"/><Text class="nxMuted" text="{x>text}" visible="{= !!${x>text} }"/></VBox></CustomListItem>
+				</List>
+			</VBox>
+		</content>
+		<buttons>
+			<Button text="{i18n>save}" type="Emphasized" press=".onEntrySave" visible="{= !!${x>/edit} }"/>
+			<Button text="{i18n>wt.remove}" press=".onEntryRemove" visible="{= !!${x>/edit} &amp;&amp; !!${x>/id} }"/>
+			<Button text="{= ${x>/edit} ? ${i18n>cancel} : ${i18n>close} }" press=".onCloseDialog"/>
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>

@@ -44,6 +44,7 @@ import { serviceDeskPlugin } from "./modules/service-desk.ts";
 import { viewsPlugin } from "./modules/views.ts";
 import { supplyPlugin } from "./modules/supply/index.ts";
 import { timePlugin } from "./modules/time.ts";
+import { worktimePlugin } from "./modules/worktime.ts";
 import { workflowPlugin } from "./modules/workflow/index.ts";
 import { partnerMergePlugin } from "./modules/partners/merge.ts";
 import { searchPlugin } from "./modules/search.ts";
@@ -127,6 +128,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(ordersPlugin, { db });
   await app.register(schedulingPlugin, { db });
   await app.register(timePlugin, { db });
+  await app.register(worktimePlugin, { db });
   await app.register(contractsPlugin, { db });
   await app.register(reportsPlugin, { db });
   await app.register(itsmPlugin, { db, model });

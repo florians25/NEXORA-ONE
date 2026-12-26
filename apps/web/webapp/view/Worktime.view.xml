@@ -1,0 +1,70 @@
+<mvc:View controllerName="nexora.web.controller.Worktime" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>wt.title}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{w>/busy}" busyIndicatorDelay="300">
+				<VBox id="now" renderType="Bare" class="nxCard nxStack" visible="{= !!${w>/now} }">
+					<Title id="nowText" text="{w>/now/text}" level="H2" titleStyle="H3" wrapping="true"/>
+					<Text id="nowDetail" text="{w>/now/detail}" visible="{= !!${w>/now/detail} }"/>
+					<MessageStrip type="Warning" showIcon="true" text="{i18n>wt.forgotten}" visible="{= !!${w>/now/forgotten} }"/>
+					<HBox wrap="Wrap" class="nxActions">
+						<Button id="stampIn" type="Emphasized" text="{i18n>wt.in}" press=".onStamp" app:kind="in" visible="{= ${w>/now/state} === 'out' }"/>
+						<Button id="late" type="Emphasized" text="{i18n>wt.late}" press=".onLate" visible="{= !!${w>/now/forgotten} }"/>
+						<Button id="stampResume" type="Emphasized" text="{i18n>wt.resume}" press=".onStamp" app:kind="resume" visible="{= ${w>/now/state} === 'break' &amp;&amp; !${w>/now/forgotten} }"/>
+						<Button id="stampBreak" text="{i18n>wt.break}" press=".onStamp" app:kind="break" visible="{= ${w>/now/state} === 'in' &amp;&amp; !${w>/now/forgotten} }"/>
+						<Button id="stampOut" text="{i18n>wt.out}" press=".onStamp" app:kind="out" visible="{= ${w>/now/state} !== 'out' &amp;&amp; !${w>/now/forgotten} }"/>
+					</HBox>
+				</VBox>
+
+				<VBox renderType="Bare" visible="{= !!${w>/lead} }">
+					<Label text="{i18n>wt.person}" labelFor="person"/>
+					<Select id="person" width="100%" class="nxNarrow" selectedKey="{w>/user}" change=".onPerson" items="{path: 'w>/people', templateShareable: false}"><core:Item key="{w>key}" text="{w>text}"/></Select>
+				</VBox>
+				<HBox alignItems="Center" class="nxActions">
+					<Button icon="sap-icon://navigation-left-arrow" tooltip="{i18n>wt.previous}" type="Transparent" press=".onShift" app:by="-1"/>
+					<Title id="monthTitle" text="{w>/monthText}" level="H2"/>
+					<Button icon="sap-icon://navigation-right-arrow" tooltip="{i18n>wt.next}" type="Transparent" press=".onShift" app:by="1" enabled="{= !${w>/current} }"/>
+				</HBox>
+
+				<VBox renderType="Bare" class="nxStack" visible="{= ${w>/user} !== 'all' &amp;&amp; !!${w>/data} }">
+					<Text id="balance" text="{w>/balance}"/>
+					<MessageStrip id="state" type="{w>/stateType}" showIcon="true" text="{w>/stateText}" visible="{= !!${w>/stateText} }"/>
+					<MessageStrip type="Warning" showIcon="true" text="{w>/average}" visible="{= !!${w>/average} }"/>
+					<MessageStrip type="Information" showIcon="true" text="{i18n>wt.lacksBreak}" visible="{= !!${w>/data/settings/lacksBreak} }"/>
+					<HBox wrap="Wrap" class="nxActions">
+						<Button id="add" text="{i18n>wt.add}" press=".onAdd" visible="{= !!${w>/data/can/edit} }"/>
+						<Button id="confirm" text="{i18n>wt.confirm}" type="Emphasized" press=".onConfirm" visible="{= !!${w>/data/can/confirm} }"/>
+						<Button id="closeMonth" text="{i18n>wt.close}" press=".onCloseMonth" visible="{= !!${w>/data/can/close} }"/>
+						<Button id="reopen" text="{i18n>wt.reopen}" press=".onReopen" visible="{= !!${w>/data/can/reopen} }"/>
+						<Button id="settings" text="{i18n>wt.settings}" press=".onSettings" visible="{= !!${w>/data/settings} }"/>
+						<Button id="csv" text="{i18n>wt.csv}" press=".onExport"/>
+					</HBox>
+					<Table id="days" items="{path: 'w>/rows', templateShareable: false}" autoPopinMode="true" contextualWidth="Auto" sticky="ColumnHeaders" noDataText="{i18n>wt.none}" ariaLabelledBy="monthTitle">
+						<columns>
+							<Column importance="High" width="6.5rem"><Text text="{i18n>wt.day}"/></Column><Column importance="High" width="5rem"><Text text="{i18n>wt.in}"/></Column><Column importance="High" width="6rem"><Text text="{i18n>wt.out}"/></Column>
+							<Column importance="Medium" width="5rem" hAlign="End" visible="{= !${layout>/narrow} }"><Text text="{i18n>wt.break}"/></Column><Column importance="Medium" width="7rem" hAlign="End" visible="{= !${layout>/narrow} }"><Text text="{i18n>wt.work}"/></Column><Column importance="Low" popinDisplay="WithoutHeader"><Text text="{i18n>wt.hint}"/></Column>
+						</columns>
+						<items><ColumnListItem type="{= ${w>open} ? 'Navigation' : 'Inactive' }" press=".onRow">
+							<Text text="{w>dayText}"/><Text text="{w>in}"/><Text text="{w>out}"/><Text text="{w>break}"/><Text text="{w>work}"/>
+							<VBox renderType="Bare"><Text text="{w>short}" visible="{= !!${layout>/narrow} &amp;&amp; !!${w>short} }"/><ObjectStatus text="{w>hint}" state="{w>hintState}" visible="{= !!${w>hint} }"/></VBox>
+						</ColumnListItem></items>
+					</Table>
+					<Text class="nxMuted" text="{= ${w>/data/hintsOff} ? ${i18n>wt.hintsOff} : ${i18n>wt.legal} }"/>
+				</VBox>
+
+				<VBox renderType="Bare" class="nxStack" visible="{= ${w>/user} === 'all' }">
+					<Table id="overview" items="{path: 'w>/overview', templateShareable: false}" autoPopinMode="true" contextualWidth="Auto" sticky="ColumnHeaders" noDataText="{i18n>wt.none}" ariaLabelledBy="monthTitle">
+						<columns>
+							<Column importance="High"><Text text="{i18n>wt.person}"/></Column><Column importance="Low" width="6rem" hAlign="End" visible="{= !${layout>/narrow} }"><Text text="{i18n>wt.target}"/></Column><Column importance="Medium" width="7rem" hAlign="End" visible="{= !${layout>/narrow} }"><Text text="{i18n>wt.work}"/></Column>
+							<Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>wt.balance}"/></Column><Column importance="Medium" width="6rem" hAlign="End" visible="{= !${layout>/narrow} }"><Text text="{i18n>wt.hints}"/></Column><Column importance="Medium" width="9rem" popinDisplay="WithoutHeader"><Text text="{i18n>status}"/></Column>
+						</columns>
+						<items><ColumnListItem type="Navigation" press=".onOpenPerson">
+							<Text text="{w>name}"/><Text text="{w>targetText}"/><Text text="{w>workText}"/><Text text="{w>balanceText}"/><Text text="{w>hintsText}"/><ObjectStatus text="{w>statusText}" state="{w>statusState}"/>
+						</ColumnListItem></items>
+					</Table>
+					<HBox class="nxActions"><Button id="csvAll" text="{i18n>wt.csvAll}" press=".onExport"/></HBox>
+				</VBox>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

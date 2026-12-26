@@ -60,6 +60,7 @@
 						<tnt:NavigationListItem key="orders" text="{i18n>orders}" icon="sap-icon://wrench" visible="{= !!${session>/can/order_read} }"/>
 						<tnt:NavigationListItem key="dispatch" text="{i18n>dispatch}" icon="sap-icon://appointment-2" visible="{= !!${session>/can/order_internal} }"/>
 						<tnt:NavigationListItem key="times" text="{i18n>times}" icon="sap-icon://time-entry-request" visible="{= !!${session>/can/time_track} || !!${session>/can/time_read} }"/>
+						<tnt:NavigationListItem key="worktime" text="{i18n>wt.title}" icon="sap-icon://time-account" visible="{= !!${session>/can/worktime_own} || !!${session>/can/worktime_manage} }"/>
 						<tnt:NavigationListItem key="projects" text="{i18n>prj.nav}" icon="sap-icon://gantt-bars" visible="{= !!${session>/can/project_read} }"/>
 						<tnt:NavigationListItem key="repairs" text="{i18n>rep.workshop}" icon="sap-icon://technical-object" visible="{= !!${session>/can/repair_read} }" expanded="false">
 							<tnt:NavigationListItem key="maintenance" text="{i18n>rep.maintenance}" visible="{= !!${session>/can/order_internal} }"/>

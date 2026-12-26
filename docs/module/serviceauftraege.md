@@ -51,7 +51,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security und zusammengesetzte Fremdsc
 
 ## Offen
 
-- **Arbeitsrecht:** Höchstarbeitszeit, Ruhezeit und Pausenpflicht werden nicht geprüft.
+- **Arbeitsrecht:** Diese Zeiten dienen der Abrechnung. Kommen, Gehen, Pausen und Hinweise zum Arbeitszeitgesetz: siehe [Arbeitszeit](arbeitszeit.md).
 - Stundensätze, Zuschläge und Übergabe an Rechnungen.
 - Schlägt der Kunde einen anderen Termin vor, wird das Team nicht benachrichtigt. Übrige Terminmeldungen: siehe [Kommunikation](kommunikation.md).
 - Wartungsaufträge entstehen auf Knopfdruck; es läuft kein Hintergrunddienst.

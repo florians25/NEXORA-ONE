@@ -149,6 +149,16 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   TIME_RELEASED: ["Die Zeit ist freigegeben. Zum Ändern muss die Freigabe zurückgenommen werden.", "The time has been released. The release must be withdrawn before making changes."],
   TIME_IMPLAUSIBLE: ["Der Zeitabschnitt ist ungewöhnlich lang. Bitte korrigieren lassen oder die Freigabe begründen.", "The time span is unusually long. Please have it corrected or give a reason for the release."],
   TIME_IMMUTABLE: ["Rohzeiten sind unveränderlich. Bitte eine Korrektur anlegen.", "Raw times cannot be changed. Please add a correction."],
+  WORKTIME_CLOSED: ["Der Monat ist abgeschlossen. Zum Ändern muss er wieder geöffnet werden.", "The month is closed. It must be reopened before making changes."],
+  WORKTIME_STATE: ["Der Stand hat sich inzwischen geändert. Bitte neu laden.", "The state has changed in the meantime. Please reload."],
+  WORKTIME_OVERLAP: ["In dieser Zeit ist schon Arbeitszeit erfasst.", "Working time is already recorded for this period."],
+  WORKTIME_FORGOTTEN: ["Die Schicht läuft schon über 24 Stunden. Bitte das Gehen nachtragen.", "The shift has been running for more than 24 hours. Please add the time you left."],
+  WORKTIME_MONTH_RUNNING: ["Der Monat ist noch nicht zu Ende.", "The month is not over yet."],
+  WORKTIME_SHIFT_OPEN: ["In diesem Monat ist noch jemand eingestempelt. Bitte zuerst das Gehen nachtragen.", "There is still an open shift in this month. Please add the time of leaving first."],
+  WORKTIME_FUTURE: ["Arbeitszeit lässt sich nicht im Voraus erfassen.", "Working time cannot be recorded in advance."],
+  WORKTIME_TOO_LONG: ["Höchstens 24 Stunden am Stück", "At most 24 hours at a stretch"],
+  WORKTIME_ORDER: ["Gehen muss nach Kommen liegen.", "The end must be after the start."],
+  WORKTIME_BREAK: ["Pausen müssen in der Schicht liegen und dürfen sich nicht überschneiden.", "Breaks must lie within the shift and must not overlap."],
   SEGMENT_OUTDATED: ["Dieser Zeitabschnitt wurde bereits korrigiert.", "This time span has already been corrected."],
   INVALID_TIME: ["Dieser Zeitpunkt ist nicht möglich.", "This time is not possible."],
   OPERATION_REUSED: ["Dieser Vorgang wurde bereits mit anderem Inhalt übertragen.", "This operation was already submitted with different content."],
@@ -564,6 +574,11 @@ export function toAppError(error: unknown): AppError {
     case "NX125": return new AppError(409, "PERIOD_CLOSED");
     case "NX127": return new AppError(409, "ASSET_DISPOSED");
     case "NX128": return new AppError(409, "ASSET_DEPRECIATED");
+    // Trigger aus 0053_working_time.sql
+    case "NX531": return new AppError(409, "WORKTIME_CLOSED");
+    case "NX532": return new AppError(409, "WORKTIME_STATE");
+    case "NX533": return new AppError(409, "WORKTIME_OVERLAP");
+    case "NX534": return new AppError(409, "WORKTIME_FORGOTTEN");
     case "NX152": return new AppError(409, "IMPORT_IN_USE");
     case "NX126": return new AppError(409, "DOCUMENT_IN_USE");
     // Trigger aus 0011_supply.sql

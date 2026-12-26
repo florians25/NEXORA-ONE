@@ -2,7 +2,7 @@
 
 Migration `0018_projects.sql`, Domänenregeln `packages/domain/src/projects.ts`, API `apps/api/src/modules/projects/`, Oberfläche `Projects`, `Project`, `ProjectTasks`, `ProjectWorkload`, `ProjectSettings`, im Portal `Projects` und `Project`.
 
-**Abgrenzung:** Die Zeiterfassung dient Projektsteuerung und Abrechnung. Eine Arbeitszeiterfassung nach Arbeitsrecht (Höchstarbeitszeit, Ruhepausen, Ruhezeiten, Nachweispflichten) ist nicht Teil des Moduls. Es prüft solche Regeln nicht und ersetzt keinen Nachweis.
+**Abgrenzung:** Die Zeiterfassung dient Projektsteuerung und Abrechnung. Eine Arbeitszeiterfassung nach Arbeitsrecht (Höchstarbeitszeit, Ruhepausen, Ruhezeiten, Nachweispflichten) liegt getrennt im Modul [Arbeitszeit](arbeitszeit.md). Dieses Modul prüft solche Regeln nicht und ersetzt keinen Nachweis.
 
 ## Umfang
 

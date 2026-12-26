@@ -35,7 +35,7 @@ Alle Module liegen in `apps/api/src/modules` und laufen in einem Prozess.
 | Nexora Service | Tickets, Probleme, Changes, Wissen, Katalog, Mail | [ITSM](module/itsm.md), [Wissen und Katalog](module/wissen-und-katalog.md), [Kommunikation](module/kommunikation.md) |
 | Nexora Assets | CMDB und Lizenzen | [ITSM](module/itsm.md) |
 | Nexora Connect | Kundenportal | [Portal](module/kundenportal.md) |
-| Nexora Field | Aufträge, Disposition, Zeiten, Projekte, App | [Serviceaufträge](module/serviceauftraege.md), [Projekte](module/projekte.md), [iOS](module/ios.md) |
+| Nexora Field | Aufträge, Disposition, Zeiten, Projekte, App | [Serviceaufträge](module/serviceauftraege.md), [Projekte](module/projekte.md), [Arbeitszeit](module/arbeitszeit.md), [iOS](module/ios.md) |
 | Nexora Maintenance | Reparatur und Wartung | [Werkstatt](module/werkstatt-und-wartung.md) |
 | Nexora ERP | Vertrieb, Einkauf, Lager | [Vertrieb](module/vertrieb.md), [Einkauf und Lager](module/einkauf-und-lager.md) |
 | Nexora Billing | Verträge, Abos, Guthaben | [Verträge](module/vertraege.md) |

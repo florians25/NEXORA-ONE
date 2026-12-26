@@ -22,6 +22,7 @@ import { seedRepair } from "./seed-repair.ts";
 import { seedProjects } from "./seed-projects.ts";
 import { seedSales } from "./seed-sales.ts";
 import { seedSupply } from "./seed-supply.ts";
+import { seedWorktime } from "./seed-worktime.ts";
 
 export const DEMO_PASSWORD = "Demo-Zugang-2026!";
 
@@ -115,6 +116,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string, storage
       const { rows } = await c.query("INSERT INTO app_user (email, display_name, password_hash) VALUES ($1,$2,$3) RETURNING id", [email, name, passwordHash]);
       await addMembership(c, principals.nord.tenantId, rows[0].id, [role], ids[i]!);
     }
+    await seedWorktime(c, principals.nord.tenantId, principals.technician);
     await seedPortal(c, principals.nord.tenantId, ids[0]!, passwordHash);
   });
   return true;

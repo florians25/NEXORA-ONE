@@ -125,7 +125,8 @@ test("ITSM: Vorgänge, Vorlagen und Protokolle bleiben im Mandanten und für Kun
     "delivery_closure", "delivery_rule", "inbound_delivery", "inbound_delivery_item", "inbound_delivery_list",
     "supplier_inquiry", "supplier_inquiry_item", "supplier_inquiry_supplier", "supplier_inquiry_price", "supplier_inquiry_list", "supplier_inquiry_reference", "supply_mail",
     "purchase_agreement", "purchase_agreement_item", "purchase_agreement_progress", "purchase_agreement_list",
-    "product_supplier_price", "product_list", "import_run", "import_row", "import_withdrawal"];
+    "product_supplier_price", "product_list", "import_run", "import_row", "import_withdrawal",
+    "worktime_rule", "worktime_person", "worktime_shift", "worktime_stamp", "worktime_correction", "worktime_month_event"];
   await sys.db.asPrincipal({ tenantId: own.tenant_id, userId: "", membershipId: "", partnerId: own.id, permissions: new Set<string>() }, async (c) => {
     for (const table of internal) expect([table, (await c.query(`SELECT 1 FROM ${table}`)).rowCount]).toEqual([table, 0]);
   });
