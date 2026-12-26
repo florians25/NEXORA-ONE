@@ -69,6 +69,7 @@ struct QuickCaptureView: View {
 
     @ViewBuilder private var fields: some View {
         switch kind {
+        case .receipt: EmptyView() // eigenes Blatt: ReceiptCaptureView
         case .partner:
             Picker(L("partner.kind"), selection: $isCompany) { Text(L("partner.company")).tag(true); Text(L("partner.person")).tag(false) }.pickerStyle(.segmented)
             if !isCompany { Field(L("partner.firstName"), text: $firstName).textContentType(.givenName) }
@@ -97,6 +98,7 @@ struct QuickCaptureView: View {
         // Lehnt der Server etwas ab, bleibt das Blatt mit allen Eingaben offen
         let saved = await model.submit { (w: Workspace, now: Date) throws -> PendingOperation? in
             switch kind {
+            case .receipt: return nil
             case .partner: return try w.newPartner(company: isCompany, name: title, firstName: firstName, email: email, phone: phone, at: now)
             case .asset: return try w.newAsset(partner: partner, type: type, name: title, serialNumber: serial, at: now)
             case .ticket: return try w.newTicket(partner: partner, type: type, title: title, description: text, at: now)

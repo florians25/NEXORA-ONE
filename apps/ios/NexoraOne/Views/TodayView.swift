@@ -30,7 +30,7 @@ struct TodayView: View {
         .navigationTitle(L("tab.today"))
         .refreshable { await model.sync() }
         .toolbar { ToolbarItem(placement: .primaryAction) { CaptureMenu(selection: $capture) } }
-        .sheet(item: $capture) { QuickCaptureView(kind: $0) }
+        .sheet(item: $capture) { kind in if kind == .receipt { ReceiptCaptureView() } else { QuickCaptureView(kind: kind) } }
     }
 }
 
