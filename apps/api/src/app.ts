@@ -22,6 +22,7 @@ import { financePlugin } from "./modules/finance/index.ts";
 import { documentsPlugin } from "./modules/documents/index.ts";
 import { documentFlowPlugin } from "./modules/document-flow.ts";
 import { importPlugin } from "./modules/import.ts";
+import { takeoverPlugin } from "./modules/takeover/index.ts";
 import { inventoryPlugin } from "./modules/inventory/index.ts";
 import { deskPlugin } from "./modules/desk/index.ts";
 import { itsmPlugin } from "./modules/itsm/index.ts";
@@ -143,6 +144,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(controllingPlugin, { db });
   await app.register(odataPlugin, { db, model });
   await app.register(importPlugin, { db, model });
+  await app.register(takeoverPlugin, { db, model });
   await app.register(communicationPlugin, { db, config, model });
   await app.register(portalPlugin, { db, config });
   await app.register(documentsPlugin, { db, stores: new Stores(storageOf(config)), storage: storageOf(config), config });

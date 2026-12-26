@@ -28,6 +28,7 @@ Stand: 26.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Dokumente und Datenschutz:** Ablage mit Fassungen und Prüfsummen, Aufbewahrung, Löschläufe, Prüfexport, Auskunft und Löschung zu Personen → [Modul](docs/module/dokumente.md)
 - **Controlling:** Kennzahlen mit Rückweg zum Beleg, Planung, Cashflow-Vorschau, wiederkehrender Umsatz, Berichte mit Zeitplan, Ergebnisrechnung DB I–III, Kostenstellen-Hierarchie, Umlagen, Umsatzprognose, ABC-Analyse, Stundensatz-Kalkulation → [Modul](docs/module/controlling.md)
 - **Abläufe, eigene Felder, KI-Hilfe:** Regeln mit Bedingungen, Genehmigungsketten, Webhooks, zusätzliche Felder, Nummernkreise, Textbausteine; KI nur nach Einwilligung und ohne automatische Freigaben → [Modul](docs/module/ablaeufe.md)
+- **Datenübernahme** aus einem bisherigen Programm: offene Posten, Verträge und Anfangsbestände mit Probelauf, Summen zum Abgleich und Rücknahme → [Modul](docs/module/datenuebernahme.md)
 - **Verknüpfungen:** Zahlung lädt Vertragsguthaben auf, Eingangsrechnung mit Kostenaufteilung, Artikel an Vertragspositionen, Geräte aus Lieferungen, Dokumente an Reparaturen, Projekte in Abläufen und eigenen Feldern
 - **IT-Inventar der Kunden:** Inventar- und technische Daten, Lebenszyklus, Ausgabe und Rücknahme mit Protokoll, Inventur vor Ort, Übersicht und Bericht, Portalansicht → [Modul](docs/module/inventar.md)
 - **Suche über alle Bereiche** (Strg+K) nach eigenem Recht und **Zusammenführen doppelter Geschäftspartner** mit Vorschau; Festgeschriebenes bleibt unverändert → [Modul](docs/module/suche-und-zusammenfuehren.md)
@@ -42,8 +43,8 @@ Stand: 26.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1012 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 226 Abläufe am 26.12. mit Unterschriften bestanden, in Teilen gelaufen; einer davon erst nach Korrektur der Knopfreihenfolge am Angebot. Nach der Sammellieferung die 72 betroffenen erneut bestanden, nach den Rahmenvereinbarungen 47 (Einkauf und Lager, Finanzen, Vertrieb, Belegfluss, Wissen, Gesamtablauf) |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1026 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 226 Abläufe am 26.12. mit Unterschriften bestanden, in Teilen gelaufen; einer davon erst nach Korrektur der Knopfreihenfolge am Angebot. Nach der Sammellieferung die 72 betroffenen erneut bestanden, nach den Rahmenvereinbarungen 47 (Einkauf und Lager, Finanzen, Vertrieb, Belegfluss, Wissen, Gesamtablauf), nach der Datenübernahme 35 (Import, Finanzen, Buchhaltung, Verträge, App-Rahmen) |
 | iOS-Oberfläche im Simulator | 20 von 20 Abläufen bestanden am 26.12.2026, mit Belegscan ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51951574563)); die Werkstatt-Gruppe (7 Abläufe) erst in der Wiederholung, weil Xcode den Simulator zuvor nicht fand |
 | Belegformulare | 15 Beispiele aus 13 Belegarten, dazu 5 mit Unterschrift oder als RMA-Schein, mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |

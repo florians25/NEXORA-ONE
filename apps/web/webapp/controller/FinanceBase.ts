@@ -36,7 +36,7 @@ export const negate = (value: string) => (value.startsWith("-") ? value.slice(1)
 export interface Allocation { openItemId: string; amount: string; discount?: string; writeOff?: string; note?: string }
 export interface OpenItem extends Versioned {
 	side: "receivable" | "payable"; kind: string; number: string; partnerId: string; partnerName: string; invoiceId: string | null; dueOn: string; discountOn: string | null; discountPercent: string; amount: string; open: string;
-	daysOverdue: number; dunningBlocked: boolean; dunningNote: string; paymentBlocked: boolean; inPaymentRun: boolean; hasAccount: boolean; mandate: string | null;
+	daysOverdue: number; dunningBlocked: boolean; dunningNote: string; paymentBlocked: boolean; inPaymentRun: boolean; hasAccount: boolean; mandate: string | null; imported: boolean;
 }
 export interface AskOptions { title: string; fields: Field[]; data?: Values; numbers?: string[]; saveText?: string; save: (values: Values) => Promise<unknown> }
 

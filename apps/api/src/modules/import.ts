@@ -182,7 +182,7 @@ export async function importPlugin(app: FastifyInstance, { db, model }: { db: Da
 
     if (created.length) {
       const { rows } = await c.query(
-        "INSERT INTO import_run (tenant_id, file_name, sha256, total_rows, created_rows, skipped_rows) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+        "INSERT INTO import_run (tenant_id, kind, file_name, sha256, total_rows, created_rows, skipped_rows) VALUES ($1,'partners',$2,$3,$4,$5,$6) RETURNING id",
         [p.tenantId, fileName, sha256, report.total, created.length, report.total - created.length]);
       await c.query(
         "INSERT INTO import_row (tenant_id, run_id, line, partner_id) SELECT $1, $2, * FROM unnest($3::int[], $4::uuid[])",

@@ -81,7 +81,7 @@ async function viewRun(c: Client, id: string) {
 async function noticePdf(c: Client, p: Principal, noticeId: string, draft: boolean): Promise<{ content: Buffer; seller: SellerSnapshot; buyer: PartySnapshot; notice: Record<string, string>; title: string }> {
   const n = (await c.query(`SELECT n.*, n.pay_until::text AS until, r.number, r.day::text AS day, l.name AS title, l.text FROM dunning_notice n JOIN dunning_run r ON r.id = n.run_id LEFT JOIN dunning_level l ON l.level = n.level WHERE n.id = $1`, [noticeId])).rows[0];
   if (!n) throw new AppError(404, "NOT_FOUND");
-  const items = (await c.query(`SELECT i.*, i.interest_from::text AS "from", o.number, o.document_date::text AS date, o.due_on::text AS due, o.amount FROM dunning_notice_item i JOIN open_item o ON o.id = i.open_item_id WHERE i.notice_id = $1 ORDER BY o.due_on, o.number`, [noticeId])).rows;
+  const items = (await c.query(`SELECT i.*, i.interest_from::text AS "from", o.number, o.document_date::text AS date, o.due_on::text AS due, coalesce(o.original_amount, o.amount) AS amount FROM dunning_notice_item i JOIN open_item o ON o.id = i.open_item_id WHERE i.notice_id = $1 ORDER BY o.due_on, o.number`, [noticeId])).rows;
   const seller = await loadIssuer(c, p), { buyer } = await loadPartner(c, n.partner_id), title = n.title ?? "Zahlungserinnerung", right = "right" as const;
   const form = createForm({ title, issuer: seller, style: await loadStyle(c), created: new Date() });
   form.letterhead({ recipient: postal(buyer), facts: [["Datum", day(n.day)], ["Mahnlauf", n.number], ["Zahlbar bis", day(n.until)], ["Kunden-Nummer", buyer.number], ["Bearbeiter", seller.contactName]] });

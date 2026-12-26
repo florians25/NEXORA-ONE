@@ -11,7 +11,7 @@ import { nextNumber } from "../fields.ts";
 import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, bodyBuffer, exactNumber, hash, loadBlob, oneOf, sendBlob, storeBlob, string, today } from "./base.ts";
 import { day } from "./documents.ts";
-import { postPaymentEntry, type PostedAllocation } from "./ledger.ts";
+import { IMPORTED, postPaymentEntry, type PostedAllocation } from "./ledger.ts";
 import { autoBooking, bookSure } from "./quickbooking.ts";
 
 // Offene Posten, Zahlungen, Kontoauszüge und SEPA-Dateien. Offene Beträge ändert allein apply_allocation in der Datenbank.
@@ -21,11 +21,11 @@ interface PaymentInput {
   kind: "payment" | "refund" | "chargeback" | "clearing"; partnerId: string | null; bankAccountId?: string | null; bankTransactionId?: string | null; paidOn: string; amount: string; fee?: string; reference?: string; reversesId?: string;
   allocations: AllocationInput[]; /** Rest als Guthaben des Partners führen */ onAccount?: boolean;
 }
-interface OpenItemRow { id: string; side: "receivable" | "payable"; kind: string; partner_id: string; invoice_id: string | null; supplier_invoice_id: string | null; number: string; amount: string; open_amount: string; discount_day: string | null; discount_percent: string; due: string; payment_blocked: boolean }
+interface OpenItemRow { id: string; side: "receivable" | "payable"; kind: string; partner_id: string; invoice_id: string | null; supplier_invoice_id: string | null; number: string; amount: string; open_amount: string; discount_day: string | null; discount_percent: string; due: string; payment_blocked: boolean; imported: PostedAllocation["imported"] }
 
 /** Sperrt Posten immer in derselben Reihenfolge, damit gleichzeitige Zuordnungen warten statt sich zu blockieren. */
 async function lockItems(c: Client, ids: string[]): Promise<Map<string, OpenItemRow>> {
-  const { rows } = await c.query("SELECT *, discount_on::text AS discount_day, due_on::text AS due FROM open_item WHERE id = ANY($1) ORDER BY id FOR UPDATE", [ids]);
+  const { rows } = await c.query(`SELECT *, discount_on::text AS discount_day, due_on::text AS due, ${IMPORTED("open_item")} AS imported FROM open_item WHERE id = ANY($1) ORDER BY id FOR UPDATE`, [ids]);
   if (rows.length !== new Set(ids).size) throw new AppError(409, "REFERENCE_INVALID");
   return new Map(rows.map((r) => [r.id, r]));
 }
@@ -46,7 +46,7 @@ async function allocateTo(c: Client, p: Principal, paymentId: string, paidOn: st
   for (const a of [...list].sort((x, y) => x.openItemId.localeCompare(y.openItemId))) {
     const item = items.get(a.openItemId)!, amount = a.amount, discount = a.discount ?? "0", writeOff = a.writeOff ?? "0";
     await c.query("INSERT INTO payment_allocation (tenant_id, payment_id, open_item_id, amount, discount, write_off, note) VALUES ($1,$2,$3,$4,$5,$6,$7)", [p.tenantId, paymentId, item.id, amount, discount, writeOff, a.note?.trim() ?? ""]);
-    posted.push({ side: item.side, partnerId: item.partner_id, invoiceId: item.invoice_id, supplierInvoiceId: item.supplier_invoice_id, amount, discount, writeOff, openBefore: item.open_amount, total: item.amount });
+    posted.push({ side: item.side, partnerId: item.partner_id, invoiceId: item.invoice_id, supplierInvoiceId: item.supplier_invoice_id, amount, discount, writeOff, openBefore: item.open_amount, total: item.amount, imported: item.imported });
     item.open_amount = subtract(item.open_amount, add(amount, discount, writeOff));
     // Ein eingereichter Zahllauf ist für diesen Posten erledigt
     await c.query("UPDATE payment_run_item x SET active = false FROM payment_run r WHERE r.id = x.run_id AND r.status = 'exported' AND x.active AND x.open_item_id = $1", [item.id]);
@@ -228,12 +228,12 @@ export function paymentRoutes(app: FastifyInstance, { db }: { db: Database }) {
     const q = req.query as { side?: string; partnerId?: string; settled?: boolean }, now = today();
     return {
       value: (await c.query(
-        `SELECT o.id, o.version, o.side, o.kind, o.number, o.partner_id AS "partnerId", b.name AS "partnerName", o.invoice_id AS "invoiceId", o.supplier_invoice_id AS "supplierInvoiceId", s.supplier_number AS "supplierNumber", o.document_date::text AS date, o.due_on::text AS "dueOn", o.discount_on::text AS "discountOn",
+        `SELECT o.id, o.version, o.side, o.kind, o.number, o.partner_id AS "partnerId", b.name AS "partnerName", o.invoice_id AS "invoiceId", o.supplier_invoice_id AS "supplierInvoiceId", o.import_id IS NOT NULL AS imported, s.supplier_number AS "supplierNumber", o.document_date::text AS date, o.due_on::text AS "dueOn", o.discount_on::text AS "discountOn",
                 o.discount_percent AS "discountPercent", o.amount, o.open_amount AS open, CASE WHEN o.open_amount > 0 THEN greatest($1::date - o.due_on, 0) ELSE 0 END AS "daysOverdue", o.dunning_level AS "dunningLevel", o.last_dunned_on::text AS "lastDunnedOn",
                 o.dunning_blocked OR coalesce(f.dunning_blocked, false) AS "dunningBlocked", o.dunning_note AS "dunningNote", o.payment_blocked AS "paymentBlocked", EXISTS (SELECT 1 FROM payment_run_item x WHERE x.open_item_id = o.id AND x.active) AS "inPaymentRun",
                 EXISTS (SELECT 1 FROM partner_bank_account x WHERE x.partner_id = o.partner_id AND x.active) AS "hasAccount", (SELECT m.scheme FROM sepa_mandate m WHERE m.partner_id = o.partner_id AND m.status = 'active' ORDER BY m.signed_on DESC LIMIT 1) AS mandate
          FROM open_item o JOIN business_partner b ON b.id = o.partner_id LEFT JOIN partner_finance f ON f.partner_id = o.partner_id LEFT JOIN supplier_invoice s ON s.id = o.supplier_invoice_id
-         WHERE ($2::text IS NULL OR o.side = $2) AND ($3::uuid IS NULL OR o.partner_id = $3) AND (o.open_amount <> 0) <> $4 ORDER BY o.due_on, o.number LIMIT 1000`, [now, q.side ?? null, q.partnerId ?? null, q.settled ?? false])).rows,
+         WHERE ($2::text IS NULL OR o.side = $2) AND ($3::uuid IS NULL OR o.partner_id = $3) AND (o.open_amount <> 0) <> $4 AND NOT (o.import_id IS NOT NULL AND o.amount = 0) ORDER BY o.due_on, o.number LIMIT 1000`, [now, q.side ?? null, q.partnerId ?? null, q.settled ?? false])).rows,
     };
   }));
   app.patch("/api/v1/finance/open-items/:id", {

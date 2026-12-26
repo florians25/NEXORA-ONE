@@ -108,6 +108,7 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - **Umsatzsteuer**: Summen der Steuerkonten ohne amtliche Kennzahlen und ohne Übermittlung.
 - **SEPA-Dateien** werden nicht übertragen. Der Posten bleibt offen, bis der Kontoumsatz zugeordnet ist.
 - **Mahnungen**: keine automatische Gebühr, keine Pauschale. Zinsen nur, wenn eingeschaltet.
+- **Übernommene Posten** aus einem Altsystem haben keine Rechnung und keine Buchung, siehe [Datenübernahme](datenuebernahme.md).
 - **Buchführung**: Belege in einem geschlossenen Monat landen im ersten offenen Monat. Bei Istversteuerung bleibt die Steuer bis zur Zahlung auf einem Zwischenkonto.
 - **USt-IdNr.**: Das Ergebnis der Prüfung trägt ein Mensch ein; die Software fragt bei keiner Behörde an.
 - **Demodaten**: Die erfundene Freigabe wird am Ende widerrufen, auch der Demomandant ist gesperrt.

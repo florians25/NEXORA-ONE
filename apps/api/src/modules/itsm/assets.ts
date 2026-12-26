@@ -120,7 +120,7 @@ export function assetRoutes(app: FastifyInstance, { db, model }: { db: Database;
     report.created = created.length;
     if (dryRun || report.errors) throw new Rollback(report);
     if (created.length) {
-      const { rows } = await c.query("INSERT INTO import_run (tenant_id, file_name, sha256, total_rows, created_rows, skipped_rows) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id", [p.tenantId, fileName, sha256, report.total, created.length, report.total - created.length]);
+      const { rows } = await c.query("INSERT INTO import_run (tenant_id, kind, file_name, sha256, total_rows, created_rows, skipped_rows) VALUES ($1,'assets',$2,$3,$4,$5,$6) RETURNING id", [p.tenantId, fileName, sha256, report.total, created.length, report.total - created.length]);
       await c.query("INSERT INTO import_row (tenant_id, run_id, line, partner_id, ci_id) SELECT $1, $2, * FROM unnest($3::int[], $4::uuid[], $5::uuid[])", [p.tenantId, rows[0].id, created.map((x) => x.line), created.map((x) => x.partner), created.map((x) => x.id)]);
     }
     return report;

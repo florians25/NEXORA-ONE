@@ -34,6 +34,7 @@ Regelstand `2027-01.1` in `packages/domain/src/tax-decision.ts`. Tests: `package
 | Hinweis an Privatkunden auf zwei Jahre Aufbewahrung bei Arbeiten am Grundstück | § 14 Abs. 4 Nr. 9, § 14b Abs. 1 UStG | – | ungeprüft | bei Vor-Ort- und Bauleistungen über 250 €; ob es ein Grundstück betrifft, prüft das System nicht; `legal-2027.test.ts` |
 | Hinweis auf Versteuerung nach vereinnahmten Entgelten | § 14 Abs. 4 Nr. 6a UStG | 01.01.2028 | sekundär | hinterlegt |
 | Schlussrechnung mit Abzug der Teilentgelte | § 14 Abs. 5 UStG | 01.01.2004 | sekundär | getestet |
+| Übernommene offene Posten: Steuer bei Zahlung (Istversteuerung), Skonto und Ausbuchung nach dem Satz aus der Datei | §§ 13, 17, 20 UStG | – | ungeprüft | kein neuer Beleg und keine Erlösbuchung; Behandlung mit der Steuerberatung klären; `takeover.test.ts` |
 | Entstehung bei Anzahlung, Änderung der Bemessungsgrundlage | §§ 13, 17 UStG | – | ungeprüft | Behandlung mit der Steuerberatung klären |
 | USt-IdNr. | § 18e UStG | – | ungeprüft | Format geprüft (`validation.test.ts`); Bestätigung trägt ein Mensch ein, keine Abfrage bei BZSt oder VIES |
 | Rechnungsabgrenzung | § 250 HGB | – | ungeprüft | nicht umgesetzt, nur bei Bilanzierung |

@@ -112,7 +112,7 @@ async function assertSmallBusiness(c: Client, date: string, net: string) {
   if (!(await smallBusinessOn(c, date))) return;
   const year = Number(date.slice(0, 4)), s = (await c.query("SELECT prior_turnover, prior_turnover_year FROM finance_settings")).rows[0];
   const received = (await c.query(
-    `SELECT coalesce(sum(a.amount), 0)::text AS n FROM payment_allocation a JOIN payment y ON y.id = a.payment_id JOIN open_item o ON o.id = a.open_item_id WHERE o.invoice_id IS NOT NULL AND y.kind <> 'clearing' AND y.paid_on BETWEEN $1 AND $2`, [`${year}-01-01`, date])).rows[0].n;
+    `SELECT coalesce(sum(a.amount), 0)::text AS n FROM payment_allocation a JOIN payment y ON y.id = a.payment_id JOIN open_item o ON o.id = a.open_item_id WHERE (o.invoice_id IS NOT NULL OR (o.import_id IS NOT NULL AND o.side = 'receivable')) AND y.kind <> 'clearing' AND y.paid_on BETWEEN $1 AND $2`, [`${year}-01-01`, date])).rows[0].n;
   const over = (s.prior_turnover_year === year - 1 && compare(s.prior_turnover ?? "0", SMALL_BUSINESS_LIMITS.previousYear) > 0) || compare(add(received, net), SMALL_BUSINESS_LIMITS.currentYear) > 0;
   if (over) throw new AppError(409, "SMALL_BUSINESS_LIMIT");
 }

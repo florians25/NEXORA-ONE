@@ -47,14 +47,14 @@ const table = (name: string, type: string, sql: string, permissions: EntitySet["
 /** OData-Entitäten für Verträge und Preise. Positionen, Laufzeitbefehle, Buchungen und Läufe folgen über REST. */
 export const contracts: Model = {
   Contracts: table("Contracts", "Contract", "contract", { read: "contract.read", create: "contract.write", update: "contract.write" }, {
-    Number: text("number", 20, computed), PartnerID: guid("partner_id", immutable), Kind: text("kind", 30), Title: text("title", 200), Description: text("description", 10_000),
+    Number: text("number", 20, computed), PreviousNumber: text("previous_number", 50, computed), PartnerID: guid("partner_id", immutable), Kind: text("kind", 30), Title: text("title", 200), Description: text("description", 10_000),
     InternalNote: text("internal_note", 5000), CustomerReference: text("customer_reference", 200), Status: text("status", 20, computed),
     StartDate: date("start_date"), EndDate: date("end_date", nullable), BillingFrom: date("billing_from"), MinTermMonths: int("min_term_months"), RenewalMonths: int("renewal_months"),
     NoticeCount: int("notice_count"), NoticeUnit: text("notice_unit", 10), NoticeTo: text("notice_to", 10), TerminatedOn: date("terminated_on", { ...nullable, ...computed }), EffectiveEnd: date("effective_end", { ...nullable, ...computed }),
     Consumer: flag("consumer"), SlaPolicyID: guid("sla_policy_id", nullable), OwnerID: guid("owner_id", nullable), DevicesOnly: flag("devices_only"), Currency: text("currency", 3, computed),
     MonthlyValue: money("monthly_value", computed), TermEnd: date("term_end", { ...nullable, ...computed }), NoticeBy: date("notice_by", { ...nullable, ...computed }), CreatedByName: text("created_by_name", 200, computed), ...stamps,
   }, {
-    search: ["Number", "Title", "CustomerReference"], defaultOrder: "Number desc",
+    search: ["Number", "PreviousNumber", "Title", "CustomerReference"], defaultOrder: "Number desc",
     navigations: { Partner: one("BusinessPartners", "PartnerID"), Owner: one("Agents", "OwnerID"), Assets: many("ContractAssets", "ContractID"), Coverages: many("ContractCoverages", "ContractID"), Accounts: many("ContractAccounts", "ContractID") },
     async prepare(c, _p, next, before) {
       defaults(next, { Kind: "managed_services", MinTermMonths: 0, RenewalMonths: 0, NoticeCount: 1, NoticeUnit: "month", NoticeTo: "term_end", DevicesOnly: false });

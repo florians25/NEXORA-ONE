@@ -26,7 +26,7 @@ export default class FinOpenItems extends FinanceBase {
 		this.json("o").setProperty("/loading", true);
 		await this.run(async () => {
 			const [{ value }, accounts] = await Promise.all([request<List<Row>>("GET", `${F}/open-items?side=${this.state().side}`), this.bankAccounts()]);
-			this.all = value.map((r) => ({ ...r, credit: r.open.startsWith("-"), kindText: r.kind === "on_account" ? this.text("fin.onAccount") : "" }));
+			this.all = value.map((r) => ({ ...r, credit: r.open.startsWith("-"), kindText: r.kind === "on_account" ? this.text("fin.onAccount") : r.imported ? this.text("tko.imported") : "" }));
 			this.accounts = accounts;
 			this.onSearch();
 		});

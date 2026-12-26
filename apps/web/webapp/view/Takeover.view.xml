@@ -1,0 +1,46 @@
+<mvc:View controllerName="nexora.web.controller.Takeover" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:u="sap.ui.unified">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>tko.title}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{t>/busy}" busyIndicatorDelay="300">
+				<Text text="{i18n>tko.hint}"/>
+				<VBox renderType="Bare">
+					<Label text="{i18n>tko.what}" labelFor="kind"/>
+					<SegmentedButton id="kind" selectedKey="{t>/kind}" selectionChange=".onKind" items="{path: 't>/kinds', templateShareable: false}"><items><SegmentedButtonItem key="{t>key}" text="{t>text}"/></items></SegmentedButton>
+				</VBox>
+				<Text id="about" text="{t>/about}"/>
+				<FlexBox wrap="Wrap" alignItems="Center" class="nxTiles">
+					<Link text="{i18n>tko.template}" press=".onTemplate"/>
+					<Link text="{i18n>tko.first}" press=".onPartners" visible="{= ${t>/kind} !== 'stock' &amp;&amp; !!${session>/can/partner_read} }"/>
+					<Link text="{i18n>tko.firstProducts}" press=".onProducts" visible="{= ${t>/kind} === 'stock' &amp;&amp; !!${session>/can/product_read} }"/>
+				</FlexBox>
+				<VBox renderType="Bare">
+					<Label text="{i18n>tko.file}" labelFor="file"/>
+					<u:FileUploader id="file" fileType="csv,txt,json" sameFilenameAllowed="true" placeholder="{i18n>import.browse}" width="100%" class="nxNarrow" change=".onFile"/>
+				</VBox>
+				<VBox renderType="Bare" visible="{= ${t>/kind} === 'contracts' }"><CheckBox id="activate" text="{i18n>tko.activate}" selected="{t>/activate}" select=".onRecheck" ariaDescribedBy="activateHint"/><Text id="activateHint" class="nxMuted" text="{i18n>tko.activateHint}"/></VBox>
+				<VBox id="result" renderType="Bare" class="nxStack" visible="{= !!${t>/report} }">
+					<MessageStrip id="summary" type="{= ${t>/report/errors} > 0 ? 'Error' : 'Success' }" showIcon="true" text="{t>/summary}"/>
+					<MessageStrip type="Warning" showIcon="true" text="{t>/unknown}" visible="{= !!${t>/unknown} }"/>
+					<Text id="totals" text="{t>/totals}" visible="{= !!${t>/totals} }"/>
+					<Table id="rows" items="{path: 't>/rows', templateShareable: false}" visible="{= ${t>/rows/length} > 0 }" growing="true" growingThreshold="50" ariaLabelledBy="summary">
+						<columns><Column width="4.5rem"><Text text="{i18n>import.line}"/></Column><Column><Text text="{i18n>tko.entry}"/></Column><Column minScreenWidth="Tablet" demandPopin="true" width="50%"><Text text="{i18n>import.notes}"/></Column></columns>
+						<items><ColumnListItem><Text text="{t>line}"/><ObjectIdentifier title="{t>number}" text="{t>name}"/><ObjectStatus text="{t>detail}" state="{= ${t>status} === 'error' ? 'Error' : 'Information' }"/></ColumnListItem></items>
+					</Table>
+					<Button id="run" type="Emphasized" text="{i18n>tko.run}" visible="{= ${t>/report/errors} === 0 }" press=".onRun"/>
+				</VBox>
+				<Table id="history" items="{path: 't>/history', templateShareable: false}" growing="true" growingThreshold="20" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>tko.none}" ariaLabelledBy="historyTitle">
+					<headerToolbar><OverflowToolbar><Title id="historyTitle" text="{i18n>tko.history}" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="11rem"><Text text="{i18n>tko.when}"/></Column><Column importance="High"><Text text="{i18n>tko.kind}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>tko.rows}"/></Column><Column importance="High" width="13rem"><Text text="{i18n>status}"/></Column><Column importance="High" width="10rem" hAlign="End" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>tko.withdraw}"/></Column></columns>
+					<items><ColumnListItem type="{= ${t>canOpen} ? 'Navigation' : 'Inactive' }" press=".onDetails">
+						<ObjectIdentifier title="{path: 't>createdAt', formatter: '.ff.dateTime'}" text="{t>createdBy}"/>
+						<ObjectIdentifier title="{t>kindText}" text="{t>fileName}"/>
+						<Text text="{t>created}"/>
+						<VBox><ObjectStatus text="{= ${t>withdrawnAt} ? ${i18n>tko.state.withdrawn} : ${i18n>tko.state.active} }" state="{= ${t>withdrawnAt} ? 'None' : 'Success' }"/><Text class="nxMuted" text="{t>withdrawnReason}" visible="{= !!${t>withdrawnReason} }"/></VBox>
+						<Button text="{i18n>tko.withdraw}" type="Transparent" press=".onWithdraw" visible="{t>canWithdraw}" ariaDescribedBy="historyTitle"/>
+					</ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

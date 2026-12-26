@@ -40931,6 +40931,249 @@
         }
       }
     },
+    "/api/v1/imports/open-items": {
+      "post": {
+        "summary": "Offene Posten aus CSV (text/csv) oder JSON (Liste von Objekten) übernehmen; standardmäßig nur Probelauf. Ein Fehler verwirft alles.",
+        "tags": [
+          "import"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "dryRun",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/open-items/template": {
+      "get": {
+        "summary": "Leere Vorlage mit allen Spalten und einer Beispielzeile",
+        "tags": [
+          "import"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/contracts": {
+      "post": {
+        "summary": "Verträge aus CSV (text/csv) oder JSON (Liste von Objekten) übernehmen; standardmäßig nur Probelauf. Ein Fehler verwirft alles.",
+        "tags": [
+          "import"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "dryRun",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "activate",
+            "required": false,
+            "description": "Verträge gleich aktivieren; sonst bleiben sie Entwurf"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/contracts/template": {
+      "get": {
+        "summary": "Leere Vorlage mit allen Spalten und einer Beispielzeile",
+        "tags": [
+          "import"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/stock": {
+      "post": {
+        "summary": "Anfangsbestände aus CSV (text/csv) oder JSON (Liste von Objekten) übernehmen; standardmäßig nur Probelauf. Ein Fehler verwirft alles.",
+        "tags": [
+          "import"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "dryRun",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/stock/template": {
+      "get": {
+        "summary": "Leere Vorlage mit allen Spalten und einer Beispielzeile",
+        "tags": [
+          "import"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports": {
+      "get": {
+        "summary": "Verlauf aller Importe, neueste zuerst; nur Arten, die man selbst importieren darf",
+        "tags": [
+          "import"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{id}": {
+      "get": {
+        "summary": "Herkunft: welche Zeile der Datei welchen Eintrag erzeugt hat",
+        "tags": [
+          "import"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/{id}/withdraw": {
+      "post": {
+        "summary": "Übernahme als Ganzes zurücknehmen, solange nichts davon benutzt wurde",
+        "tags": [
+          "import"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "reason"
+                ],
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "pattern": "\\S"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/tickets/{id}/attachments": {
       "get": {
         "summary": "Anhänge eines Tickets; Kunden sehen nur öffentliche",

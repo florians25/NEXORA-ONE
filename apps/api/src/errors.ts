@@ -99,6 +99,20 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   IMPORT_NO_COLUMNS: ["Keine bekannte Spalte gefunden. Die erste Zeile muss die Spaltenüberschriften enthalten.", "No known column found. The first line must contain the column headers."],
   IMPORT_COLUMN_TWICE: ["Eine Spalte kommt doppelt vor.", "A column appears twice."],
   IMPORT_EXTRA_CELLS: ["Die Zeile hat mehr Werte als die Kopfzeile Spalten.", "The row has more values than there are column headers."],
+  IMPORT_JSON: ["Die JSON-Datei muss eine Liste von Einträgen mit einfachen Werten enthalten.", "The JSON file must contain a list of entries with plain values."],
+  IMPORT_IN_LEDGER: ["Dieser Beleg liegt im Zeitraum der laufenden Buchführung. Bitte erfassen Sie ihn als Rechnung oder Buchung.", "This document falls into the active ledger period. Please record it as an invoice or posting."],
+  IMPORT_TAX_RATE: ["Bei Istversteuerung wird der Steuersatz gebraucht: Die Steuer wird mit der Zahlung fällig.", "With cash accounting the tax rate is needed: the tax falls due with the payment."],
+  IMPORT_ITEM_KNOWN: ["Diesen offenen Beleg gibt es hier schon.", "This open document already exists here."],
+  IMPORT_CONTRACT_DIFFERS: ["Der Wert weicht von der ersten Zeile dieses Vertrags ab.", "The value differs from the first row of this contract."],
+  IMPORT_CONTRACT_KNOWN: ["Dieser Vertrag wurde bereits übernommen.", "This contract has already been taken over."],
+  IMPORT_CONTRACT_DRAFT: ["Privatkunde: Der Vertrag bleibt Entwurf, bis Sie die Hinweise am Vertrag bestätigen.", "Consumer: the contract stays a draft until you confirm the notes on the contract."],
+  IMPORT_LOCATION_AMBIGUOUS: ["Mehrere Lagerorte heißen so. Bitte den Code verwenden.", "Several locations have this name. Please use the code."],
+  IMPORT_STOCK_KNOWN: ["Für diesen Artikel gibt es an diesem Lagerort schon Bestand.", "This product already has stock at this location."],
+  IMPORT_STOCK_TWICE: ["Artikel und Lagerort kommen in der Datei doppelt vor.", "Product and location appear twice in the file."],
+  IMPORT_NO_COST: ["Ohne Wert je Stück gilt der letzte bekannte Einkaufspreis, sonst null Euro.", "Without a unit cost the last known purchase price applies, otherwise zero euros."],
+  IMPORT_WITHDRAWN: ["Dieser Import wurde schon zurückgenommen.", "This import has already been withdrawn."],
+  IMPORT_IN_USE: ["Der Import lässt sich nicht mehr zurücknehmen: Ein Teil davon ist schon in Gebrauch, zum Beispiel bezahlt, gemahnt oder aktiviert.", "The import can no longer be withdrawn: part of it is already in use, for example paid, dunned or activated."],
+  LEDGER_IMPORTED_ITEMS: ["Es gibt übernommene offene Posten ab diesem Tag. Bitte einen späteren Beginn wählen oder die Übernahme zurücknehmen.", "There are imported open items from this day on. Please choose a later start or withdraw the import."],
   CSV_EMPTY: ["Die Datei enthält keine Daten.", "The file contains no data."],
   CSV_QUOTE: ["Die Anführungszeichen in der Datei sind fehlerhaft.", "The quotation marks in the file are malformed."],
   CSV_TOO_MANY_ROWS: ["Die Datei darf höchstens 2000 Datenzeilen enthalten.", "The file may contain at most 2000 data rows."],
@@ -334,6 +348,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   CONTRACT_CORRECTED: ["Für diese Periode gibt es eine Nachberechnung. Bitte nehmen Sie zuerst diese zurück.", "There is a correction for this period. Please withdraw it first."],
   PAUSE_OVERLAP: ["In diesem Zeitraum ist der Vertrag bereits pausiert.", "The contract is already paused in this period."],
   NOTICE_PERIOD: ["Das Enddatum liegt vor dem nächstmöglichen Vertragsende.", "The end date is before the earliest possible end of the contract."],
+  NOT_A_SUPPLIER: ["Der Geschäftspartner ist kein Lieferant.", "The business partner is not a supplier."],
   NOT_A_CUSTOMER: ["Der Geschäftspartner ist kein Kunde.", "The business partner is not a customer."],
   ACCOUNT_UNIT: ["Bitte wählen Sie ein Geldkonto.", "Please choose a money account."],
   PROJECT_CYCLE: ["Diese Abhängigkeit würde einen Kreis bilden. Bitte wählen Sie andere Vorgänge.", "This dependency would create a cycle. Please choose other items."],
@@ -549,6 +564,7 @@ export function toAppError(error: unknown): AppError {
     case "NX125": return new AppError(409, "PERIOD_CLOSED");
     case "NX127": return new AppError(409, "ASSET_DISPOSED");
     case "NX128": return new AppError(409, "ASSET_DEPRECIATED");
+    case "NX152": return new AppError(409, "IMPORT_IN_USE");
     case "NX126": return new AppError(409, "DOCUMENT_IN_USE");
     // Trigger aus 0011_supply.sql
     case "NX111": return new AppError(409, "STOCK_INSUFFICIENT");

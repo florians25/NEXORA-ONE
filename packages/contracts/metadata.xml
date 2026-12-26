@@ -1179,6 +1179,7 @@
         <Key><PropertyRef Name="ID"/></Key>
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="Number" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="PreviousNumber" Type="Edm.String" Nullable="false" MaxLength="50"/>
         <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="Kind" Type="Edm.String" Nullable="false" MaxLength="30"/>
         <Property Name="Title" Type="Edm.String" Nullable="false" MaxLength="200"/>
@@ -2510,6 +2511,7 @@
       <Annotations Target="nexora.SalesItem/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Contract/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Contract/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/PreviousNumber"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Contract/PartnerID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
       <Annotations Target="nexora.Contract/Status"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Contract/TerminatedOn"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

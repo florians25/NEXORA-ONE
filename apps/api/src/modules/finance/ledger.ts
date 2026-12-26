@@ -117,7 +117,9 @@ export async function openDay(c: Client, day: string): Promise<string> {
 }
 export const onSupplierInvoice = (c: Client, job: Job) => postSupplierInvoice(c, systemPrincipal(job.tenant_id), job.ref_id!);
 
-export interface PostedAllocation { side: "receivable" | "payable"; partnerId: string; invoiceId: string | null; supplierInvoiceId: string | null; amount: string; discount: string; writeOff: string; /** offener Betrag vor dieser Zuordnung */ openBefore: string; total: string }
+export interface PostedAllocation { side: "receivable" | "payable"; partnerId: string; invoiceId: string | null; supplierInvoiceId: string | null; amount: string; discount: string; writeOff: string; /** offener Betrag vor dieser Zuordnung */ openBefore: string; total: string; /** Angaben eines übernommenen Postens: Satz, enthaltene Steuer, Istversteuerung */ imported?: { rate: string; tax: string; cash: boolean } | null }
+/** Steuer im übernommenen Rest aus dem Satz des Altsystems; ohne Satz bleibt sie unbekannt. */
+export const IMPORTED = (o: string) => `CASE WHEN ${o}.import_id IS NOT NULL AND ${o}.tax_rate IS NOT NULL THEN json_build_object('rate', ${o}.tax_rate::text, 'tax', round(${o}.amount * ${o}.tax_rate / (100 + ${o}.tax_rate), 2)::text, 'cash', ${o}.tax_on_payment) END`;
 /** Zahlung oder spätere Zuordnung. Noch nicht zugeordnetes Geld steht auf "Zahlungen unterwegs". */
 export async function postPaymentEntry(c: Client, p: Principal, x: { id: string; key: string; day: string; reference: string; text: string; bank: string; fee: string; allocations: PostedAllocation[] }) {
   if (!(await ledgerStart(c))) return;
@@ -129,8 +131,8 @@ export async function postPaymentEntry(c: Client, p: Principal, x: { id: string;
     lines.push(receivable ? credit("receivable", reduction, { partnerId: a.partnerId }) : debit("payable", reduction, { partnerId: a.partnerId }));
     if (!receivable && !isZero(a.writeOff)) lines.push(credit("purchase_discount", a.writeOff));
     if (receivable) {
-      const taxes = a.invoiceId ? (await c.query("SELECT rate, base, tax FROM invoice_tax WHERE invoice_id = $1 ORDER BY rate DESC, category", [a.invoiceId])).rows : [];
-      const cash = a.invoiceId ? (await c.query("SELECT accounting FROM invoice WHERE id = $1", [a.invoiceId])).rows[0].accounting === "cash" : false;
+      const taxes = a.invoiceId ? (await c.query("SELECT rate, base, tax FROM invoice_tax WHERE invoice_id = $1 ORDER BY rate DESC, category", [a.invoiceId])).rows : a.imported ? [{ rate: a.imported.rate, base: subtract(a.total, a.imported.tax), tax: a.imported.tax }] : [];
+      const cash = a.invoiceId ? (await c.query("SELECT accounting FROM invoice WHERE id = $1", [a.invoiceId])).rows[0].accounting === "cash" : !!a.imported?.cash;
       // Skonto und Ausbuchung mindern Entgelt und Steuer im Verhältnis der Rechnung (§ 17 UStG); ob ein Ausfall vorliegt, begründet der Benutzer
       for (const [value, role] of [[a.discount, null], [a.writeOff, "bad_debt"]] as const) {
         if (isZero(value)) continue;
@@ -150,7 +152,9 @@ export async function postPaymentEntry(c: Client, p: Principal, x: { id: string;
       }
     } else if (!isZero(a.discount)) {
       const known = a.supplierInvoiceId ? await supplierLines(c, a.supplierInvoiceId) : null;
-      const taxes = (known?.taxes ?? []).map((t) => ({ role: t.role, tax: proportion(t.tax, "0.00", a.discount, known!.gross) }));
+      // Auch der übernommene Posten mindert die Vorsteuer nur bei deutschen Sätzen
+      const source = known?.taxes ?? (a.imported && /^(19|7)(\.0+)?$/.test(a.imported.rate) ? [{ role: rateRole("input", a.imported.rate, ""), tax: a.imported.tax }] : []);
+      const taxes = source.map((t) => ({ role: t.role, tax: proportion(t.tax, "0.00", a.discount, known?.gross ?? a.total) }));
       lines.push(credit("purchase_discount", subtract(a.discount, add("0", ...taxes.map((t) => t.tax)))), ...taxes.map((t) => credit(t.role, t.tax)));
     }
   }
@@ -189,7 +193,7 @@ async function activate(c: Client, p: Principal, chart: Chart, from: string) {
   const payments = (await c.query("SELECT id, kind, paid_on::text AS day, amount, fee_amount, reference FROM payment WHERE paid_on >= $1 ORDER BY paid_on, created_at", [from])).rows;
   for (const x of payments) {
     const allocations = (await c.query(
-      `SELECT o.side, o.partner_id AS "partnerId", o.invoice_id AS "invoiceId", o.supplier_invoice_id AS "supplierInvoiceId", a.amount, a.discount, a.write_off AS "writeOff", o.amount AS total,
+      `SELECT o.side, o.partner_id AS "partnerId", o.invoice_id AS "invoiceId", o.supplier_invoice_id AS "supplierInvoiceId", a.amount, a.discount, a.write_off AS "writeOff", o.amount AS total, ${IMPORTED("o")} AS imported,
               (o.amount - coalesce((SELECT sum(y.amount + y.discount + y.write_off) FROM payment_allocation y WHERE y.open_item_id = o.id AND (y.created_at, y.id) < (a.created_at, a.id)), 0))::text AS "openBefore"
        FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id WHERE a.payment_id = $1 ORDER BY a.created_at, a.id`, [x.id])).rows as PostedAllocation[];
     await postPaymentEntry(c, p, { id: x.id, key: "", day: x.day, reference: x.reference, text: "Zahlung", bank: x.amount, fee: x.fee_amount, allocations });
@@ -315,6 +319,7 @@ export function ledgerRoutes(app: FastifyInstance, { db }: { db: Database }) {
       const s = (await c.query("SELECT version, ledger_chart FROM finance_settings FOR UPDATE")).rows[0];
       assertVersion(req.headers["if-match"], s.version);
       if (s.ledger_chart) throw new AppError(409, "STATE_INVALID");
+      if ((await c.query("SELECT 1 FROM open_item WHERE import_id IS NOT NULL AND amount <> 0 AND document_date >= $1 LIMIT 1", [from])).rowCount) throw new AppError(409, "LEDGER_IMPORTED_ITEMS");
       await activate(c, p, chart, from);
     });
     return reply.code(204).send();

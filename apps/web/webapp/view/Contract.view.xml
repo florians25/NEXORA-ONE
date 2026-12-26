@@ -43,6 +43,7 @@
 					<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
 						<core:Title text="{i18n>con.scope}"/>
 						<Label text="{i18n>con.description}"/><Text text="{= ${c>/head/Description} || '–' }" renderWhitespace="true"/>
+						<Label text="{i18n>tko.previousNumber}" visible="{= !!${c>/head/PreviousNumber} }"/><Text text="{c>/head/PreviousNumber}" visible="{= !!${c>/head/PreviousNumber} }"/>
 						<Label text="{i18n>con.reference}"/><Text text="{= ${c>/head/CustomerReference} || '–' }"/>
 						<Label text="{i18n>slaPolicy}"/><Text text="{= ${c>/slaName} || '–' }"/>
 						<Label text="{i18n>con.internalNote}" visible="{= !!${c>/head/InternalNote} }"/><Text text="{c>/head/InternalNote}" renderWhitespace="true" visible="{= !!${c>/head/InternalNote} }"/>

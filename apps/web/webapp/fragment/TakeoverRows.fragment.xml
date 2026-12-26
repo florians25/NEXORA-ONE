@@ -1,0 +1,12 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog id="takeoverRows" title="{i18n>tko.details}" contentWidth="48rem" draggable="true">
+		<content>
+			<Table items="{path: 'x>/rows', templateShareable: false}" growing="true" growingThreshold="50" noDataText="{i18n>import.noRows}">
+				<headerToolbar><OverflowToolbar><Title text="{x>/title}" level="H2"/></OverflowToolbar></headerToolbar>
+				<columns><Column width="4.5rem"><Text text="{i18n>import.line}"/></Column><Column><Text text="{i18n>tko.entry}"/></Column><Column><Text text="{i18n>tko.created}"/></Column></columns>
+				<items><ColumnListItem><Text text="{x>line}"/><ObjectIdentifier title="{x>label}" text="{x>name}"/><Link text="{x>target}" press=".onTarget"/></ColumnListItem></items>
+			</Table>
+		</content>
+		<endButton><Button text="{i18n>close}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

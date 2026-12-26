@@ -19,7 +19,8 @@ export async function closeChecks(c: Client, month: string): Promise<CloseCheck[
   const n = async (sql: string, values: unknown[] = params) => (await c.query(sql, values)).rows[0].n as number;
   const diff = async (side: string, role: string, sign: 1 | -1) => {
     // Posten und Sammelkonto müssen am heutigen Tag übereinstimmen; ein Stichtag in der Vergangenheit ist aus offenen Posten nicht ableitbar
-    const open = (await c.query("SELECT coalesce(sum(open_amount), 0)::text AS v FROM open_item WHERE side = $1 AND document_date >= $2", [side, start])).rows[0].v as string;
+    // Ältere und übernommene Posten zählen mit: Ihre Eröffnungswerte gehören aufs Sammelkonto, sonst weicht es bei jeder Zahlung ab
+    const open = (await c.query("SELECT coalesce(sum(open_amount), 0)::text AS v FROM open_item WHERE side = $1", [side])).rows[0].v as string;
     const account = (await c.query("SELECT coalesce(sum(l.debit - l.credit), 0)::text AS v FROM journal_line l JOIN ledger_account a ON a.id = l.account_id AND a.role = $1", [role])).rows[0].v as string;
     return sign === 1 ? subtract(account, open) : subtract(open, account.startsWith("-") ? account.slice(1) : `-${account}`);
   };

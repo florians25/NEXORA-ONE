@@ -17,7 +17,7 @@ Nur Offenes, Reihenfolge = Priorität. Belege und Größen stehen im [Abgleich m
 | Nr. | Aufgabe | Fertig, wenn |
 |---|---|---|
 | 6 | USt-IdNr. abfragen (N-01) | Ergebnis mit Zeitpunkt und Nachweis am Partner; Ausfall des Dienstes blockiert nicht still |
-| 7 | Altdaten übernehmen (C-04) | Probelauf und Import für offene Posten, Verträge und Bestände |
+| 7 | ✅ Altdaten übernehmen (C-04): offene Posten, Verträge, Bestände; mit echten Dateien eines Altsystems ungeprüft | Probelauf und Import; `takeover.test.ts`, `import.spec.ts` |
 | 8 | Arbeitszeit getrennt erfassen (F-01) | Kommen, Gehen, Pausen und Hinweise auf Verstöße, getrennt von der Abrechnung |
 | 9 | Eigene Betriebsmittel (X-02) | Geräte ohne Kunde möglich |
 | 10 | ✅ Abrufbestellung (E-02): Rahmenvereinbarung mit Abrufen; Versand per E-Mail ist umgesetzt | Rahmenmenge wird durch Abrufe verringert; `supply.test.ts`, `supply.spec.ts` |

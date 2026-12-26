@@ -51,7 +51,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Partner, Kontakte, Standorte, Kundenakte, Leads, Pipeline, Wiedervorlagen, Segmente, Preislisten, Nummernkreise, Geschäftsjahr, Kostenstellen | erfüllt | 0001, 0009, 0010; `sales.test.ts`, `workspaces.test.ts` |
 | Dubletten | erfüllt | Hinweis beim Anlegen, Dublettenliste, Zusammenführen mit Vorschau, `partner-merge.test.ts`; nicht rückgängig zu machen |
-| Import und Export | teilweise | CSV mit Probelauf für Partner, Geräte und Artikel; kein Import offener Posten, Verträge oder Bestände |
+| Import und Export | erfüllt | CSV mit Probelauf für Partner, Geräte und Artikel; seit 26.12.2026 auch offene Posten, Verträge und Bestände (0051, `takeover.test.ts`) |
 | USt-IdNr. | teilweise | Formatprüfung und von Hand bestätigter Status; Abfrage bei BZSt oder VIES fehlt |
 
 ## 6 ITSM
@@ -252,7 +252,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Tracing, Alarmierung | teilweise | Störungsmeldung über Glocke, E-Mail und Webhook (`operations.test.ts`, `infra/test/offsite.sh`); kein Export von Metriken oder Spuren |
 | Übersicht der Hintergrundaufträge mit Wiederholung | erfüllt | `communication/jobs.ts`, `communication.test.ts`; ohne Meldung nach außen |
 | Tägliche verschlüsselte Sicherung, Restore, Runbook | teilweise | `infra/backup.sh`, [Betrieb](12-betrieb.md); keine Auslagerung. Bei S3 sind Anhänge nicht enthalten. |
-| Import mit Probelauf und Fehlerbericht | teilweise | nur CSV, kein JSON |
+| Import mit Probelauf und Fehlerbericht | erfüllt | CSV; JSON seit 26.12.2026 für offene Posten, Verträge und Bestände |
 | Last | fehlt | nur Einzelmessungen, kein Lasttest |
 
 ## 21 Vorgehen, 22 Abnahme, 23 Referenzen, 24 Start
@@ -289,7 +289,7 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 | 10 | ~~Globale Suche~~ erledigt; Favoriten für alle wichtigen Objekte | 4 | mittel |
 | 11 | ~~Löschfristen für Mails, Löschungen nach Restore wiederholen~~ erledigt; Personendaten im Änderungsprotokoll zu klären | 18 | mittel |
 | 12 | USt-IdNr. bei BZSt oder VIES abfragen, mit Nachweis | 5, 14 | mittel |
-| 13 | Import von Altdaten: offene Posten, Verträge, Bestände | 5, 20 | mittel |
+| 13 | ✅ Import von Altdaten: offene Posten, Verträge, Bestände (seit 26.12.2026) | 5, 20 | mittel |
 | 14 | Arbeitszeit getrennt erfassen, Ruhe- und Höchstzeiten prüfen | 10 | groß |
 | 15 | ~~Geschäftspartner zusammenführen~~ erledigt | 5 | groß |
 | 16 | Eigene Betriebsmittel ohne Kunden; Lebenszyklus und Erinnerungen beim Kunden erledigt | 13.2 | mittel |
