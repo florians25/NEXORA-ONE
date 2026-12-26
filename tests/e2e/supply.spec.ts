@@ -29,6 +29,81 @@ async function choose(page: Page, scope: ReturnType<typeof dialog>, label: strin
   await expect(scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).first()).toBeFocused();
 }
 
+async function addProduct(page: Page, term: string, option: RegExp) {
+  const search = page.getByRole("textbox", { name: "Artikel hinzufügen" }), wanted = page.getByRole("option", { name: option });
+  await expect(async () => {
+    await search.fill("");
+    await search.pressSequentially(term);
+    await expect(wanted).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await wanted.click();
+}
+
+test("Bestellpositionen: kompakte Zeilen, Details mit Konditionen, Gebinde und Schutz vor Verlust", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/purchase/orders");
+  await page.getByRole("button", { name: "Bestellung anlegen" }).click();
+  const form = dialog(page, "Bestellung anlegen");
+  await choose(page, form, "Lieferant", /^Alpen Distribution/);
+  await form.getByRole("button", { name: "Anlegen" }).click();
+  await expect(form).toBeHidden();
+  await addProduct(page, "Notebook", /Notebook ProLine/);
+  const lines = page.locator("[id$='--lines']"), dirty = page.getByText("Positionen nicht gespeichert");
+  await expect(lines.getByText("890,00 €", { exact: true })).toBeVisible();
+  await expect(dirty).toBeVisible();
+
+  // Freie Position: Pflichtfelder und Zahlen, danach Summen vom Server
+  await page.getByRole("button", { name: "Freie Position" }).click();
+  const free = dialog(page, "Freie Position");
+  await free.getByRole("textbox", { name: "Menge" }).fill("0");
+  await free.getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await expect(free.getByRole("textbox", { name: "Position" })).toHaveAttribute("aria-invalid", "true");
+  await free.getByRole("textbox", { name: "Position" }).fill("Fracht");
+  await free.getByRole("textbox", { name: "Menge" }).fill("1");
+  await free.getByRole("textbox", { name: "Einzelpreis" }).fill("10");
+  await free.getByRole("button", { name: "Übernehmen", exact: true }).click();
+  await expect(free).toBeHidden();
+  await expect(page.getByText("1.071,00 €", { exact: true })).toBeVisible();
+
+  // Details mit Konditionen; Blättern übernimmt die Eingabe
+  await lines.getByText("Notebook ProLine 14", { exact: true }).click();
+  const first = dialog(page, "Notebook ProLine 14");
+  await expect(first.getByText("Position 1 von 2")).toBeVisible();
+  await expect(first.getByText(/Lieferzeit \d+ Tage/)).toBeVisible();
+  await expect(first.getByText(/verfügbar/)).toBeVisible();
+  await first.getByRole("textbox", { name: "Rabatt" }).fill("10");
+  await first.getByRole("textbox", { name: "Rabatt" }).press("Tab");
+  await expect(first.getByText("801,00 €", { exact: true })).toBeVisible();
+  await accessible(page);
+  await first.getByRole("button", { name: "Nächste Position" }).click();
+  await expect(dialog(page, "Fracht").getByText("Position 2 von 2")).toBeVisible();
+  await dialog(page, "Fracht").getByRole("button", { name: "Abbrechen" }).click();
+  await expect(lines.getByRole("textbox", { name: "Rabatt" }).first()).toHaveValue("10");
+
+  // Seitenwechsel verliert nichts, und Abschließen fragt nach dem Speichern
+  await page.goto("/#/purchase/demand");
+  await expect(heading(page, "Bedarf")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByText(/nicht gespeicherten Änderungen wurden wiederhergestellt/)).toBeVisible();
+  await expect(lines.getByRole("textbox", { name: "Rabatt" }).first()).toHaveValue("10");
+  await accessible(page);
+  await page.getByRole("button", { name: "Abschließen" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Sichern" }).click();
+  await expect(dirty).toBeHidden();
+  await expect(lines).toBeHidden();
+
+  // Nach dem Abschließen: gleiche Zeilen ohne Eingabefelder, Details nur zum Lesen
+  const items = page.locator("[id$='--items']");
+  await expect(items.getByRole("textbox")).toHaveCount(0);
+  await items.getByText("Notebook ProLine 14", { exact: true }).click();
+  await expect(first.getByRole("button", { name: "Übernehmen", exact: true })).toHaveCount(0);
+  await expect(first.getByText("801,00 €", { exact: true })).toBeVisible();
+  await accessible(page);
+  await first.getByRole("button", { name: "Schließen" }).click();
+  expectClean(page);
+});
+
 test("Bestellen, Ware annehmen, Serienakte ansehen", async ({ page }) => {
   test.setTimeout(90_000);
   await login(page, "inhaber@nordlicht.example");
@@ -36,11 +111,14 @@ test("Bestellen, Ware annehmen, Serienakte ansehen", async ({ page }) => {
   await page.getByRole("button", { name: "Bestellung anlegen" }).click();
   const form = dialog(page, "Bestellung anlegen");
   await choose(page, form, "Lieferant", /^Alpen Distribution/);
-  await form.getByRole("textbox", { name: "Artikel", exact: true }).fill("Notebook");
-  await page.getByRole("option", { name: /Notebook ProLine/ }).click();
-  await form.getByRole("textbox", { name: "Menge" }).fill("2");
   await form.getByRole("button", { name: "Anlegen" }).click();
-  await expect(page.getByText("1.780,00 €").first()).toBeVisible();
+  await addProduct(page, "Notebook", /Notebook ProLine/);
+  const lines = page.locator("[id$='--lines']");
+  await lines.getByRole("textbox", { name: "Menge" }).fill("2");
+  await lines.getByRole("textbox", { name: "Menge" }).press("Tab");
+  await expect(lines.getByText("1.780,00 €", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Positionen speichern" }).click();
+  await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
 
   // Über der Grenze: Freigabe nötig, die eigene Freigabe wird ausgewiesen
   await page.getByRole("button", { name: "Abschließen" }).click();

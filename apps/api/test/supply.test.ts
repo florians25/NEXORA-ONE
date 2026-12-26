@@ -253,6 +253,66 @@ describe("Einkauf", () => {
     await ok(act(nord, `purchase/orders/${po.id}/cancel`, { reason: "Doppelt" }), 200);
     expect((await nord.get(`${O}/PurchaseRequests(${ids[0]})`)).body.Status).toBe("open");
   });
+  test("Positionen sichern: Bedarf und Kennung bleiben, Reihenfolge und Summen vom Server", async () => {
+    const p = await product(), q = await product();
+    await ok(nord.call("POST", `${O}/ProductSuppliers`, { ProductID: p, SupplierID: supplier, SupplierNumber: "AD-88", Price: "9.95", MinimumQuantity: "10", PackSize: "5" }));
+    const { ids } = await ok(nord.call("POST", `${R}/purchase/requests`, { items: [{ productId: p, quantity: "12", supplierId: supplier }] }));
+    const request = async () => (await nord.get(`${O}/PurchaseRequests(${ids[0]})`)).body.Status;
+    const { orders } = await ok(nord.call("POST", `${R}/purchase/requests/order`, { operationId: randomUUID(), ids }));
+    const url = `${R}/purchase/orders/${orders[0].id}`, read = () => ok(nord.get(url), 200);
+    let po = await read();
+    const [first] = po.items as { id: string }[], line = { id: first!.id, productId: p, name: "Testartikel", quantity: "20", unitPrice: "9.95" }, etag = { "if-match": `W/"${po.version}"` };
+    const put = (items: object[], headers: Record<string, string> = any) => nord.call("PUT", `${url}/items`, { items }, headers);
+
+    await ok(put([{ name: "Fracht", quantity: "1", unit: "pauschal", unitPrice: "15", taxClass: "exempt" }, line], etag), 200);
+    po = await read();
+    expect(po).toMatchObject({ netTotal: "214.00", totals: { net: "214.00", taxes: [{ rate: "19", net: "199.00", tax: "37.81" }], gross: "251.81" }, items: [{ name: "Fracht", position: 1 }, { id: first!.id, position: 2, quantity: "20.000" }] });
+    expect(await request()).toBe("ordered");
+    // Kopf ohne Positionen ändern lässt sie unberührt
+    await ok(nord.call("PUT", url, { supplierId: supplier, note: "Bitte zusammen liefern" }, any), 200);
+    expect(await read()).toMatchObject({ note: "Bitte zusammen liefern", items: [{ name: "Fracht" }, { id: first!.id }] });
+
+    expect((await put([line], etag)).status).toBe(412);
+    expect((await nord.call("PUT", `${url}/items`, { items: [line] })).status).toBe(428);
+    expect((await sued.call("PUT", `${url}/items`, { items: [line] }, any)).status).toBe(404);
+    expect((await tech.call("PUT", `${url}/items`, { items: [line] }, any)).status).toBe(403);
+    expect(await code(put([{ ...line, id: randomUUID() }]))).toEqual([422, "VALIDATION"]);
+    expect(await code(put([line, line]))).toEqual([422, "VALIDATION"]);
+    expect((await put([line, { name: "", quantity: "1" }])).body.error.details).toMatchObject([{ target: "items/1/name", code: "REQUIRED" }]);
+    expect((await read()).items).toHaveLength(2);
+
+    // Ein Projekt zeigt auf die Position: Sie darf nicht verschwinden
+    const project = (await one("INSERT INTO project (tenant_id, number, title, partner_id, billing_type, start_date) VALUES ($1,$2,'Testprojekt',$3,'time_material',current_date) RETURNING id", [tenant, `PT-${++count}`, bakery])).id;
+    await one("INSERT INTO project_commitment (tenant_id, project_id, order_item_id) VALUES ($1,$2,$3)", [tenant, project, first!.id]);
+    expect(await code(put([]))).toEqual([409, "PURCHASE_ITEM_USED"]);
+    await one("DELETE FROM project_commitment WHERE order_item_id = $1", [first!.id]);
+    // Entfernte Position: Der Bedarf ist wieder offen, leer lässt sich nichts abschließen
+    await ok(put([]), 200);
+    expect(await request()).toBe("open");
+    expect(await code(act(nord, `purchase/orders/${po.id}/submit`))).toEqual([422, "VALIDATION"]);
+
+    const calc = (items: object[], who = nord) => who.call("POST", `${R}/purchase/calculate`, { supplierId: supplier, day: "2026-07-01", items });
+    expect(await ok(calc([{ productId: p, quantity: "12", unitPrice: "9.95", discountPercent: "10" }, { productId: q, quantity: "1", unitPrice: "0.3333", taxClass: "reduced" }]), 200))
+      .toMatchObject({ nets: ["107.46", "0.33"], suggested: ["15.000", null], totals: { net: "107.79", gross: "128.23" } });
+    expect((await calc([{ quantity: "0" }])).body.error.details).toMatchObject([{ target: "items/0/quantity" }]);
+    expect((await calc([{ quantity: "1" }], tech)).status).toBe(403);
+
+    await placeOrder([{ productId: p, quantity: "10", unitPrice: "9.50", discountPercent: "10" }]);
+    const offers = (who = nord) => who.call("POST", `${R}/purchase/offers`, { supplierId: supplier, productIds: [p, q] });
+    const { value } = await ok(offers(), 200), of = (id: string) => value.find((x: { productId: string }) => x.productId === id);
+    expect(of(p)).toMatchObject({ source: "supplier", supplierNumber: "AD-88", unitPrice: "9.9500", quantity: "10.000", lastPrice: "8.5500" });
+    expect(of(q)).toMatchObject({ source: "product", supplierNumber: "", unitPrice: "80.0000", quantity: "1", lastPrice: null });
+    expect((await ok(offers(sued), 200)).value).toEqual([]);
+    expect((await offers(tech)).status).toBe(403);
+  });
+  test("Direktlieferung: Positionen finden ihren Kundenauftrag selbst", async () => {
+    const p = await product(), other = await product(), s = await sale(bakery, [{ product: p, quantity: "2" }]);
+    const po = await ok(nord.call("POST", `${R}/purchase/orders`, { supplierId: supplier, shipPartnerId: bakery, salesDocumentId: s.doc }));
+    const put = (items: object[]) => nord.call("PUT", `${R}/purchase/orders/${po.id}/items`, { items }, any);
+    expect((await put([{ productId: p, quantity: "2" }, { productId: other, quantity: "1" }])).body.error.details).toMatchObject([{ target: "items/1/salesItemId", code: "NOT_IN_SALES_ORDER" }]);
+    await ok(put([{ productId: p, quantity: "2" }]), 200);
+    expect((await ok(nord.get(`${R}/purchase/orders/${po.id}`), 200)).items).toMatchObject([{ salesItemId: s.items[0] }]);
+  });
   test("Freigabe über der Grenze, Selbstfreigabe vermerkt, Fassungen", async () => {
     const make = (price: string) => nord.call("POST", `${R}/purchase/orders`, { supplierId: supplier, items: [{ name: "Beratung", quantity: "1", unitPrice: price }] });
     const small = await ok(make("999.99")), large = await ok(make("1000"));

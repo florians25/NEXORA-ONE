@@ -1,3 +1,4 @@
+import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type Table from "sap/m/Table";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { PurchaseItem, PurchaseOrder as Order } from "../model/supplyTypes";
@@ -6,6 +7,7 @@ import linesEditor, { lineOptions, type LineField } from "../service/LinesEditor
 import { etag, splitSerials } from "../service/SupplyDialogs";
 import { newId } from "../service/Timer";
 import { R } from "./OrderBase";
+import PurchaseLines from "./PurchaseLines";
 import { openRecord, type Option } from "./RecordDialog";
 import SupplyBase from "./SupplyBase";
 import { RecordExtras } from "../service/recordExtras";
@@ -18,26 +20,54 @@ const zero = (v: string) => /^0(\.0+)?$/.test(v);
  */
 export default class PurchaseOrder extends SupplyBase {
 	private approval: RecordExtras | undefined;
+	lines: PurchaseLines;
 	onInit() {
+		this.lines = new PurchaseLines(this);
 		this.page("purchaseOrder", "purchase/orders", (o: Order) => ({
 			nextOn: o.announcedOn ?? o.confirmedOn ?? o.expectedOn, mayReturn: o.items.some((i) => i.stocked && toInput(i.received) !== toInput(i.returned)),
-			items: o.items.map((i) => {
-				const x = i as PurchaseItem & { closedQuantity: string; closeReason: string };
-				return {
-					...i, done: zero(i.open), offer: i.confirmedPrice && toInput(i.confirmedPrice) !== toInput(i.unitPrice) ? `${this.text("pur.confirmed")}: ${this.sf.price(i.confirmedPrice)}` : zero(i.discountPercent) ? "" : `− ${this.sf.quantity(i.discountPercent)} %`,
-					dates: this.of.day(i.confirmedOn ?? i.expectedOn ?? o.confirmedOn ?? o.expectedOn), closed: zero(x.closedQuantity) ? "" : `${this.text("pur.closedRest")}: ${this.sf.quantity(x.closedQuantity)}, ${x.closeReason}`
-				};
-			})
+			items: o.items.map((i) => ({
+				...i, done: zero(i.open), info: [i.productNumber, i.supplierNumber, i.salesNumber, i.description.split("\n")[0]].filter(Boolean).join(" · "),
+				summary: `${this.sf.amount(i.quantity, i.unit)} × ${this.sf.price(i.unitPrice)}${o.status === "ordered" ? ` · ${this.text("pur.openQuantity")} ${this.sf.quantity(i.open)}` : ""}`,
+				deviates: (!!i.confirmedPrice && toInput(i.confirmedPrice) !== toInput(i.unitPrice)) || (!!i.confirmedQuantity && toInput(i.confirmedQuantity) !== toInput(i.quantity)), cut: !zero(i.closedQuantity), date: i.confirmedOn ?? i.expectedOn ?? o.confirmedOn ?? o.expectedOn
+			}))
 		}), "purchase_order");
 		const load = this.reload;
-		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") void (this.approval ??= new RecordExtras(this, "purchase_order", "page", () => this.reload())).load(this.key); };
+		this.reload = async () => { 
+			await load();
+			if (this.json("d").getProperty("/state") !== "ready") return;
+			const o = this.order();
+			this.lines.show(o, o.status === "draft" && this.may("purchase.write"));
+			void (this.approval ??= new RecordExtras(this, "purchase_order", "page", () => this.reload())).load(this.key);
+		};
 	}
+	order() { return this.doc<Order>(); }
+	refreshOrder() { return this.reload(); }
 	private act(path: string, body?: object) { const o = this.doc<Order>(); return this.post(`purchase/orders/${o.id}/${path}`, body, o.version); }
+
+	// ── Positionen: Handler löst UI5 schon beim Aufbau der View auf, der Editor entsteht erst danach ──
+	onLineSuggest(event: Parameters<PurchaseLines["onSuggest"]>[0]) { this.lines.onSuggest(event); }
+	onLineProduct(event: Parameters<PurchaseLines["onProduct"]>[0]) { void this.lines.onProduct(event); }
+	onLineAddFree() { this.lines.onAddFree(); }
+	onLineReprice() { void this.lines.onReprice(); }
+	onLineDrop(event: Parameters<PurchaseLines["onDrop"]>[0]) { this.lines.onDrop(event); }
+	onLineChange() { this.lines.onChange(); }
+	onLineDetail(event: ListItemBase$PressEvent) { this.lines.onDetail(event); }
+	onItemDetail(event: ListItemBase$PressEvent) { this.lines.openStored(this.row<PurchaseItem>(event.getSource()).id); }
+	onLineMenu(event: Parameters<PurchaseLines["onMenu"]>[0]) { this.lines.onMenu(event); }
+	onLineSave() { void this.lines.onSave(); }
+	onLineDiscard() { void this.lines.onDiscard(); }
+
 	onNavBack() { this.router().navTo("purchaseOrders"); }
 	onSupplier() { this.go("partner", this.doc<Order>().supplierId); }
-	onEdit() { void this.after(this.supply.purchaseOrder(this.doc<Order>())); }
-	onPdf() { this.open(`${R}/purchase/orders/${this.key}/pdf`); }
-	onSubmit() { void this.change(() => this.act("submit")); }
+	async onEdit() {
+		if (!(await this.lines.settled())) return;
+		const before = this.order();
+		await this.after(this.supply.purchaseOrder(before));
+		if (this.order().id !== before.id || this.order().supplierId === before.supplierId || !this.order().items.some((i) => i.productId)) return;
+		if (await this.confirm(this.text("pur.line.newSupplier"), this.text("sal.reprice"))) await this.lines.onReprice();
+	}
+	async onPdf() { if (await this.lines.settled()) this.open(`${R}/purchase/orders/${this.key}/pdf`); }
+	async onSubmit() { if (await this.lines.settled()) await this.change(() => this.act("submit")); }
 	onApprove() {
 		const own = this.doc<Order>().createdBy === this.session().displayName;
 		void this.after(this.supply.reason(this.text("pur.po.approve"), (note) => this.act("approve", { note }), { required: false, label: "pur.approvalNote", warning: own ? this.text("pur.selfApproval") : undefined }));

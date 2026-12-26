@@ -62,6 +62,8 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   TOO_LONG: ["Der Text ist zu lang.", "The text is too long."],
   DUPLICATE: ["Ein Eintrag mit diesen Daten existiert bereits.", "An entry with this data already exists."],
   IN_USE: ["Der Eintrag wird noch verwendet und kann nicht gelöscht werden.", "The entry is still in use and cannot be deleted."],
+  NOT_IN_SALES_ORDER: ["Bei Direktlieferung muss der Artikel im Kundenauftrag stehen.", "For direct delivery the product must be part of the sales order."],
+  PURCHASE_ITEM_USED: ["Eine entfernte Position ist bereits einem Projekt oder einer Eingangsrechnung zugeordnet. Bitte dort zuerst lösen.", "A removed position is already assigned to a project or supplier invoice. Please detach it there first."],
   REFERENCE_INVALID: ["Ein verknüpfter Eintrag existiert nicht oder passt nicht.", "A linked entry does not exist or does not match."],
   LAST_OWNER: ["Mindestens ein aktiver Inhaber muss erhalten bleiben.", "At least one active owner must remain."],
   SELF_LOCKOUT: ["Sie können Ihren eigenen Zugang nicht deaktivieren.", "You cannot deactivate your own access."],

@@ -96,11 +96,7 @@ export default class SalesDocument extends SalesObject {
 		const d = this.doc();
 		return request<T>("POST", `${R}/sales/documents/${d.id}/${action}`, body, { "If-Match": `W/"${d.version}"` });
 	}
-	/** Folgeschritte beziehen sich auf gesicherte Positionen. */
-	private async settled(): Promise<boolean> {
-		if (!this.lines.isDirty()) return true;
-		return (await this.confirm(this.text("sal.saveFirst"), this.text("save"))) && this.lines.save();
-	}
+	private settled() { return this.lines.settled(); }
 	private mailResult(asked: boolean, mailed: boolean | undefined) {
 		if (asked && !mailed) MessageBox.information(this.text("sal.mailBlocked"));
 		else MessageToast.show(this.text(asked ? "sal.mailQueued" : "saved"));

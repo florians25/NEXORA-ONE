@@ -138,34 +138,27 @@ export default class SupplyDialogs {
 	};
 
 	// ── Bestellung ──
+	/** Kopf einer Bestellung; die Positionen stehen auf ihrer Seite. */
 	async purchaseOrder(order?: PurchaseOrder, preset: { supplierId?: string } = {}): Promise<string | undefined> {
-		let suppliers: Option[] = [], terms: Option[] = [], centers: Option[] = [], sales: Option[] = [], contacts: Option[] = [NONE], sites: Option[] = [NONE];
+		let suppliers: Option[] = [], terms: Option[] = [], sales: Option[] = [], contacts: Option[] = [NONE], sites: Option[] = [NONE];
 		const partner = (id: string) => (id ? this.partnerLists(id) : Promise.resolve({ contacts: [NONE], sites: [NONE] }));
-		const sale = async (id: string) => (id ? await request<{ partnerId: string; partnerName: string; siteId: string | null; items: { id: string; productId: string }[] }>("GET", `${R}/fulfilment/${id}`) : undefined);
+		const sale = async (id: string) => (id ? await request<{ partnerId: string; siteId: string | null }>("GET", `${R}/fulfilment/${id}`) : undefined);
 		if (!(await this.owner.run(async () => {
-			const [a, b, c, d, own, ship] = await Promise.all([
-				this.suppliers(), request<Rows>("GET", `${O}/PaymentTerms?$select=ID,Name`), this.costCenters(),
+			const [a, b, d, own, ship] = await Promise.all([
+				this.suppliers(), request<Rows>("GET", `${O}/PaymentTerms?$select=ID,Name`),
 				request<Rows>("GET", `${O}/Fulfilments?$select=ID,Number,Title,PartnerName&$top=200&$orderby=Number desc&$filter=${encodeURIComponent("Status eq 'open'")}`), partner(order?.supplierId ?? preset.supplierId ?? ""), partner(order?.shipPartnerId ?? "")
 			]);
-			suppliers = a; terms = [NONE, ...b.value.map((t) => ({ key: t.ID as string, text: t.Name as string }))]; centers = c; contacts = own.contacts; sites = ship.sites;
+			suppliers = a; terms = [NONE, ...b.value.map((t) => ({ key: t.ID as string, text: t.Name as string }))]; contacts = own.contacts; sites = ship.sites;
 			sales = [NONE, ...d.value.map((s) => ({ key: s.ID as string, text: `${s.Number as string} · ${s.PartnerName as string} · ${s.Title as string}` }))];
 			if (order?.salesDocumentId && !sales.some((s) => s.key === order.salesDocumentId)) sales.push({ key: order.salesDocumentId, text: order.salesNumber! });
 		}))) return undefined;
-		const fields: LineField[] = [
-			{ name: "name", label: "pur.product", type: "product", required: true, wide: true, hint: "pur.productHint" }, { name: "supplierNumber", label: "pur.supplierNumber", maxLength: 100 }, { name: "quantity", label: "pur.quantity", type: "number", required: true },
-			{ name: "unit", label: "pur.unit", maxLength: 20 }, { name: "unitPrice", label: "pur.unitPrice", type: "number", hint: "pur.priceHint" }, { name: "discountPercent", label: "pur.discount", type: "number" },
-			{ name: "taxClass", label: "pur.taxClass", type: "select", options: this.options("pur.tax.", ["standard", "reduced", "exempt"]) }, { name: "expectedOn", label: "pur.expectedOn", type: "date" }, { name: "costCenterId", label: "pur.costCenter", type: "select", options: centers },
-			{ name: "description", label: "pur.description", type: "area", wide: true }
-		];
-		const blank = (): Values => ({ name: "", nameId: "", supplierNumber: "", quantity: "1", unit: "Stück", unitPrice: "", discountPercent: "0", taxClass: "standard", expectedOn: "", costCenterId: "", description: "", salesItemId: "" });
 		let id = order?.id;
 		const direct = "!!${r>/direct}";
 		const saved = await this.done(openRecord(this.owner, {
-			title: order ? `${this.text("pur.po.edit")}: ${order.number}` : this.text("pur.po.create"), saveText: this.text(order ? "save" : "create"), wide: true,
+			title: order ? `${this.text("pur.po.edit")}: ${order.number}` : this.text("pur.po.create"), saveText: this.text(order ? "save" : "create"),
 			data: {
 				supplierId: order?.supplierId ?? preset.supplierId ?? "", contactId: order?.contactId ?? "", expectedOn: order?.expectedOn ?? "", paymentTermId: order?.paymentTermId ?? "", note: order?.note ?? "", internalNote: order?.internalNote ?? "",
-				direct: !!order?.shipPartnerId, salesDocumentId: order?.salesDocumentId ?? "", shipSiteId: order?.shipSiteId ?? "", shipPartnerId: order?.shipPartnerId ?? "", options: lineOptions("items", fields),
-				items: order?.items.map((i) => ({ ...i, nameId: i.productId ?? "", quantity: toInput(i.quantity), unitPrice: toInput(i.unitPrice, 2), discountPercent: toInput(i.discountPercent), expectedOn: i.expectedOn ?? "", costCenterId: i.costCenterId ?? "", salesItemId: i.salesItemId ?? "" })) ?? [blank()]
+				direct: !!order?.shipPartnerId, salesDocumentId: order?.salesDocumentId ?? "", shipSiteId: order?.shipSiteId ?? "", shipPartnerId: order?.shipPartnerId ?? ""
 			},
 			fields: [
 				{ name: "supplierId", label: "pur.supplier", type: "select", options: suppliers, required: true }, { name: "contactId", label: "contact", type: "select", options: contacts }, { name: "expectedOn", label: "pur.expectedOn", type: "date" },
@@ -181,19 +174,11 @@ export default class SupplyDialogs {
 					model.setProperty("/shipSiteId", s?.siteId ?? "");
 				}
 			},
-			extra: [linesEditor(this.owner, { path: "items", title: "pur.lines", heading: "{= ${r>name} || ${i18n>pur.newLine} }", fields, removable: true, add: { text: this.text("pur.addLine"), line: blank }, changed: this.takeProduct })],
 			save: async (v) => {
 				const isDirect = v.direct as boolean, target = isDirect ? await sale(v.salesDocumentId as string) : undefined;
 				if (!v.supplierId) throw this.invalid("supplierId");
 				if (isDirect && !target) throw this.invalid("salesDocumentId");
-				const items = (v.items as Record<string, string>[]).map((x) => ({
-					productId: x.nameId || null, name: x.name, supplierNumber: x.supplierNumber, quantity: toDecimal(x.quantity), unit: x.unit, ...(x.unitPrice ? { unitPrice: toDecimal(x.unitPrice) } : {}), discountPercent: toDecimal(x.discountPercent) || "0", taxClass: x.taxClass,
-					expectedOn: x.expectedOn || null, costCenterId: x.costCenterId || null, description: x.description,
-					// Direktlieferung: gleicher Artikel im Kundenauftrag, sonst fehlte der Bezug für Lieferschein und Berechnung
-					salesItemId: x.salesItemId || target?.items.find((i) => i.productId === x.nameId)?.id || null
-				}));
-				if (!items.length) throw new ApiError(422, "VALIDATION", this.text("pur.noLines"));
-				const body = { supplierId: v.supplierId, contactId: v.contactId || null, expectedOn: v.expectedOn || null, paymentTermId: v.paymentTermId || null, note: v.note, internalNote: v.internalNote, shipPartnerId: target?.partnerId ?? null, shipSiteId: isDirect && v.shipSiteId ? v.shipSiteId : null, salesDocumentId: isDirect ? v.salesDocumentId : null, items };
+				const body = { supplierId: v.supplierId, contactId: v.contactId || null, expectedOn: v.expectedOn || null, paymentTermId: v.paymentTermId || null, note: v.note, internalNote: v.internalNote, shipPartnerId: target?.partnerId ?? null, shipSiteId: isDirect && v.shipSiteId ? v.shipSiteId : null, salesDocumentId: isDirect ? v.salesDocumentId : null };
 				if (order) await request("PUT", `${R}/purchase/orders/${order.id}`, body, etag(order.version));
 				else id = (await request<{ id: string }>("POST", `${R}/purchase/orders`, body)).id;
 			}

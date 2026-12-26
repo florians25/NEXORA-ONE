@@ -272,7 +272,7 @@ export default abstract class OrderBase extends BaseController {
 		return saved;
 	}
 
-	protected confirm(text: string, action: string): Promise<boolean> {
+	confirm(text: string, action: string): Promise<boolean> {
 		return new Promise((resolve) => MessageBox.confirm(text, { actions: [action, MessageBox.Action.CANCEL], emphasizedAction: action, onClose: (a: string | null) => resolve(a === action) }));
 	}
 	protected open(url: string) { window.open(url, "_blank", "noopener"); }

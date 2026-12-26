@@ -214,7 +214,7 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .salLineTop > .nxMuted { flex: 1 1 0; font-size: var(--sapFontSmallSize); }
 .salLineTop > .sapMObjStatus { flex: none; }
 .salLineSum { display: none; }
-@media (max-width: 599px) { .salLineSum { display: block; } .salLineTop > .nxMuted { display: none; } }
+@media (max-width: 599px) { .salLineTop { flex-wrap: wrap; row-gap: 0; } .salLineSum { display: block; } .salLineTop > .nxMuted { display: none; } }
 .salLines .salNo.sapMText { color: var(--sapContent_LabelColor); font-variant-numeric: tabular-nums; }
 .salLines .sapMListTblCell { padding-top: 0.125rem; padding-bottom: 0.125rem; vertical-align: middle; }
 .salLines .sapMInputBase { margin: 0; }

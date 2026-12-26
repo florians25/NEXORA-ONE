@@ -5,10 +5,11 @@ export interface Serial {
 }
 export interface PurchaseItem {
 	id: string; position: number; productId: string | null; productNumber: string | null; tracking: string; stocked: boolean; supplierNumber: string; name: string; description: string; quantity: string; unit: string; unitPrice: string; discountPercent: string; taxClass: string;
-	expectedOn: string | null; confirmedQuantity: string | null; confirmedOn: string | null; confirmedPrice: string | null; salesItemId: string | null; received: string; returned: string; open: string; costCenterId: string | null;
+	expectedOn: string | null; confirmedQuantity: string | null; confirmedOn: string | null; confirmedPrice: string | null; salesItemId: string | null; received: string; returned: string; open: string; costCenterId: string | null; costCenter: string | null;
+	netAmount: string; invoiced: string; closedQuantity: string; closeReason: string; salesDocumentId: string | null; salesNumber: string | null;
 }
 export interface PurchaseOrder {
-	id: string; number: string; revision: number; version: number; status: string; supplierId: string; supplierName: string; contactId: string | null; expectedOn: string | null; paymentTermId: string | null; note: string; internalNote: string; netTotal: string;
+	id: string; number: string; revision: number; version: number; status: string; supplierId: string; supplierName: string; contactId: string | null; expectedOn: string | null; paymentTermId: string | null; note: string; internalNote: string; netTotal: string; orderDate: string; totals: { net: string; taxes: { rate: string; net: string; tax: string }[]; gross: string };
 	shipPartnerId: string | null; shipPartnerName: string | null; shipSiteId: string | null; salesDocumentId: string | null; salesNumber: string | null; confirmationNumber: string; confirmedOn: string | null; announcedOn: string | null; createdBy: string;
 	receivedPercent: number; openItems: number; items: PurchaseItem[]; receipts: { id: string }[]; invoices: { id: string }[];
 }

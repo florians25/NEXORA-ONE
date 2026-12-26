@@ -6,6 +6,8 @@
 - **Bestandsjournal**, das nur ergänzt wird, mit Abgleich gegen den Bestand. Korrekturen sind Gegenbewegungen.
 - **Bedarf** aus Mindestbestand, Kundenauftrag, Serviceauftrag oder manuell; Sammelbestellung je Lieferant.
 - **Bestellungen** mit Lieferantenartikeln, Freigabegrenze, PDF, Auftragsbestätigung, Teil-, Über- und Unterlieferung, Restschließung, Storno, neuer Fassung und Direktlieferung.
+- **Bestellpositionen** einzeilig auf der Seite der Bestellung, bedient wie im Angebot: Menge, Preis und Rabatt direkt in der Zeile, Reihenfolge per Ziehen oder Menü, Klick öffnet die Details mit Blättern. Dort stehen Konditionen des Lieferanten, letzter Einkauf und Bestand, nach dem Bestellen auch Lieferung, Bestätigung und Berechnung. Passt eine Menge nicht zu Mindestmenge oder Gebinde, schlägt die Zeile die passende vor; bestellt wird, was eingegeben ist. Nicht gespeicherte Zeilen überstehen den Seitenwechsel, nicht aber das Neuladen der Seite.
+- **Bedarf und Projekt** hängen an der Position: Beim Ändern eines Entwurfs bleiben sie verbunden. Eine entfernte Position öffnet ihren Bedarf wieder; ist sie einem Projekt oder einer Eingangsrechnung zugeordnet, lässt sie sich nicht entfernen.
 - **Wareneingang** mit Seriennummern, Chargen, Befund, Prüfung über Quarantäne, Rücknahme und Rücksendung an den Lieferanten.
 - **Belieferung** von Kundenaufträgen: Reservierung, Kommissionierung, Lieferschein, Versandangaben, Übergabe mit freiwilliger Unterschrift, Rücknahme.
 - **Material am Serviceauftrag**: Entnahme, Rückgabe, Reservierung, Bedarf. Abrechenbares Material steht im Leistungsnachweis und im Fakturavorrat.

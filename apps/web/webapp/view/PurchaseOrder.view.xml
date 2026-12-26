@@ -1,5 +1,5 @@
-<mvc:View controllerName="nexora.web.controller.PurchaseOrder" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<uxap:ObjectPageLayout id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
+<mvc:View controllerName="nexora.web.controller.PurchaseOrder" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:dnd="sap.ui.core.dnd" xmlns:form="sap.ui.layout.form" xmlns:uxap="sap.uxap" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageLayout id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false" showFooter="{= !!${l>/dirty} }">
 		<uxap:headerTitle>
 			<uxap:ObjectPageDynamicHeaderTitle>
 				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.orders}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
@@ -27,20 +27,87 @@
 		</uxap:headerContent>
 		<uxap:sections>
 			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>positions}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
-				<VBox renderType="Bare" class="nxStack"><Table id="items" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" mode="{= ${d>/status} === 'ordered' ? 'MultiSelect' : 'None' }" items="{path: 'd>/items', templateShareable: false}">
-					<headerToolbar><OverflowToolbar><Title text="{i18n>positions}" level="H2"/><ToolbarSpacer/><Button id="closeItems" text="{i18n>pur.po.closeSelected}" type="Transparent" press=".onCloseSelected" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"/></OverflowToolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="6.5rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="High" width="5.5rem" hAlign="End"><Text text="{i18n>pur.received}"/></Column><Column importance="Medium" width="4.5rem" hAlign="End"><Text text="{i18n>pur.openQuantity}"/></Column><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>pur.invoiced}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>pur.unitPrice}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>pur.dates}"/></Column></columns>
-					<items><ColumnListItem>
-						<VBox renderType="Bare"><ObjectIdentifier title="{d>position}. {d>name}" text="{= (${d>productNumber} || '') + (${d>supplierNumber} ? ' · ' + ${d>supplierNumber} : '') }"/><Link text="{d>salesNumber}" press=".onLink" visible="{= !!${d>salesDocumentId} }" app:type="order" app:id="{d>salesDocumentId}"/></VBox>
-						<ObjectNumber number="{path: 'd>quantity', formatter: '.sf.quantity'}" unit="{d>unit}" emphasized="false"/>
-						<ObjectNumber number="{path: 'd>received', formatter: '.sf.quantity'}" state="{= ${d>done} ? 'Success' : 'None' }" emphasized="false"/>
-						<Text text="{path: 'd>open', formatter: '.sf.quantity'}"/>
-						<Text text="{path: 'd>invoiced', formatter: '.sf.quantity'}"/>
-						<ObjectIdentifier title="{path: 'd>unitPrice', formatter: '.sf.price'}" text="{d>offer}"/>
-						<Text text="{path: 'd>netAmount', formatter: '.of.money'}"/>
-						<ObjectIdentifier title="{d>dates}" text="{d>closed}"/>
-					</ColumnListItem></items>
-				</Table></VBox>
+				<VBox renderType="Bare" class="nxStack">
+					<MessageStrip type="Information" showIcon="true" text="{i18n>sal.restored}" visible="{= !!${l>/restored} }"/>
+					<FlexBox renderType="Bare" class="salEditBar"><Title id="linesTitle" text="{i18n>positions} ({= ${l>/rows/length} || 0 })" level="H2" titleStyle="H4"/><Button id="closeItems" class="salEnd" text="{i18n>pur.po.closeSelected}" type="Transparent" press=".onCloseSelected" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"/></FlexBox>
+					<FlexBox renderType="Bare" visible="{= !!${l>/editable} }" class="salEditBar">
+						<Input id="product" width="22rem" placeholder="{i18n>sal.addProduct}" ariaLabelledBy="productLabel" value="{l>/term}" showSuggestion="true" startSuggestion="0" filterSuggests="false" suggest=".onLineSuggest" suggestionItemSelected=".onLineProduct" suggestionItems="{path: 'l>/products', templateShareable: false}">
+							<suggestionItems><core:ListItem key="{l>ID}" text="{l>Name}" additionalText="{l>Number}"/></suggestionItems>
+						</Input>
+						<core:InvisibleText id="productLabel" text="{i18n>sal.addProduct}"/>
+						<Button id="addFree" type="Transparent" text="{i18n>sal.addFree}" press=".onLineAddFree"/>
+						<Button class="salEnd" text="{i18n>sal.reprice}" icon="sap-icon://refresh" type="Transparent" press=".onLineReprice" enabled="{= ${l>/rows/length} > 0 }"/>
+					</FlexBox>
+					<Table id="lines" class="nxForm salLines" visible="{= !!${l>/editable} }" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" items="{path: 'l>/rows', templateShareable: false}">
+						<dragDropConfig><dnd:DragInfo sourceAggregation="items" groupName="line"/><dnd:DropInfo targetAggregation="items" dropPosition="Between" groupName="line" drop=".onLineDrop"/></dragDropConfig>
+						<columns>
+							<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column>
+							<Column><Text text="{i18n>pur.product}"/></Column>
+							<Column width="5.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.quantity}"/></Column>
+							<Column width="5rem" minScreenWidth="Desktop"><Text text="{i18n>pur.unit}"/></Column>
+							<Column width="7rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.unitPrice}"/></Column>
+							<Column width="5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>sal.discount}"/></Column>
+							<Column width="7rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column>
+							<Column width="3rem" hAlign="End"><core:InvisibleText text="{i18n>action}"/></Column>
+						</columns>
+						<items><ColumnListItem vAlign="Middle" type="Navigation" press=".onLineDetail" highlight="{= ${l>problem} ? 'Error' : ${l>hint} ? 'Warning' : 'None' }">
+							<Text class="salNo" text="{l>no}"/>
+							<VBox renderType="Bare" class="salLine">
+								<HBox renderType="Bare" class="salLineTop">
+									<Text class="salStrong" text="{l>name}" wrapping="false"/>
+									<ObjectStatus text="{l>hint}" state="Warning" visible="{= !!${l>hint} }"/>
+									<Text class="nxMuted" text="{l>info}" wrapping="false" visible="{= !!${l>info} }"/>
+								</HBox>
+								<Text class="nxMuted salLineSum" text="{l>summary}"/>
+								<ObjectStatus state="Error" text="{l>problem}" visible="{= !!${l>problem} }"/>
+							</VBox>
+							<Input value="{l>qty}" textAlign="End" change=".onLineChange" ariaLabelledBy="labelQty" valueState="{= ${l>errors/quantity} ? 'Error' : 'None' }" valueStateText="{l>errors/quantity}"/>
+							<Text text="{l>unit}" wrapping="false"/>
+							<Input value="{l>price}" textAlign="End" change=".onLineChange" ariaLabelledBy="labelPrice" valueState="{= ${l>errors/unitPrice} ? 'Error' : 'None' }" valueStateText="{l>errors/unitPrice}"/>
+							<Input value="{l>discount}" textAlign="End" change=".onLineChange" ariaLabelledBy="labelDiscount" valueState="{= ${l>errors/discountPercent} ? 'Error' : 'None' }" valueStateText="{l>errors/discountPercent}"/>
+							<Text text="{path: 'l>net', formatter: '.of.money'}" wrapping="false" class="salStrong"/>
+							<Button icon="sap-icon://overflow" type="Transparent" tooltip="{i18n>sal.moreActions}: {l>name}" ariaHasPopup="Menu" press=".onLineMenu"/>
+						</ColumnListItem></items>
+					</Table>
+					<core:InvisibleText id="labelQty" text="{i18n>pur.quantity}"/><core:InvisibleText id="labelPrice" text="{i18n>pur.unitPrice}"/><core:InvisibleText id="labelDiscount" text="{i18n>sal.discount}"/>
+					<Table id="items" class="salLines" visible="{= !${l>/editable} }" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" mode="{= ${d>/status} === 'ordered' ? 'MultiSelect' : 'None' }" items="{path: 'd>/items', templateShareable: false}">
+						<columns>
+							<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column>
+							<Column><Text text="{i18n>pur.product}"/></Column>
+							<Column width="7rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.quantity}"/></Column>
+							<Column width="5.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.received}"/></Column>
+							<Column width="4.5rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>pur.openQuantity}"/></Column>
+							<Column width="6rem" hAlign="End" minScreenWidth="Desktop"><Text text="{i18n>pur.invoiced}"/></Column>
+							<Column width="6.5rem" minScreenWidth="Desktop"><Text text="{i18n>pur.dates}"/></Column>
+							<Column width="7rem" hAlign="End" minScreenWidth="Desktop"><Text text="{i18n>pur.unitPrice}"/></Column>
+							<Column width="7rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column>
+						</columns>
+						<items><ColumnListItem vAlign="Middle" type="Navigation" press=".onItemDetail">
+							<Text class="salNo" text="{d>position}"/>
+							<VBox renderType="Bare" class="salLine">
+								<HBox renderType="Bare" class="salLineTop">
+									<Text class="salStrong" text="{d>name}" wrapping="false"/>
+									<ObjectStatus text="{i18n>pur.line.deviates}" state="Warning" visible="{= !!${d>deviates} }"/>
+									<ObjectStatus text="{i18n>pur.closedRest}" state="Information" visible="{= !!${d>cut} }"/>
+									<Text class="nxMuted" text="{d>info}" wrapping="false" visible="{= !!${d>info} }"/>
+								</HBox>
+								<Text class="nxMuted salLineSum" text="{d>summary}"/>
+							</VBox>
+							<Text text="{parts: ['d>quantity', 'd>unit'], formatter: '.sf.amount'}" wrapping="false"/>
+							<ObjectStatus text="{path: 'd>received', formatter: '.sf.quantity'}" state="{= ${d>done} ? 'Success' : 'None' }"/>
+							<Text text="{path: 'd>open', formatter: '.sf.quantity'}"/>
+							<Text text="{path: 'd>invoiced', formatter: '.sf.quantity'}"/>
+							<Text text="{path: 'd>date', formatter: '.of.day'}" wrapping="false"/>
+							<Text text="{path: 'd>unitPrice', formatter: '.sf.price'}" wrapping="false"/>
+							<Text text="{path: 'd>netAmount', formatter: '.of.money'}" wrapping="false" class="salStrong"/>
+						</ColumnListItem></items>
+					</Table>
+					<FlexBox renderType="Bare" class="salSummary"><VBox renderType="Bare" class="salTotals">
+						<HBox renderType="Bare" class="salTotal"><Text text="{i18n>pur.netTotal}"/><Text text="{path: 'l>/totals/net', formatter: '.of.money'}"/></HBox>
+						<VBox renderType="Bare" items="{path: 'l>/totals/taxes', templateShareable: false}"><HBox renderType="Bare" class="salTotal"><Text text="{i18n>sal.vat} {path: 'l>rate', formatter: '.sf.quantity'} % {i18n>sal.on} {path: 'l>net', formatter: '.of.money'}"/><Text text="{path: 'l>tax', formatter: '.of.money'}"/></HBox></VBox>
+						<HBox renderType="Bare" class="salTotal salGrand"><Text text="{i18n>pur.grossTotal}"/><Text text="{path: 'l>/totals/gross', formatter: '.of.money'}"/></HBox>
+					</VBox></FlexBox>
+				</VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.receiptsInvoices}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<VBox renderType="Bare" class="nxStack"><Table id="receipts" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noReceipts}" items="{path: 'd>/receipts', templateShareable: false}">
@@ -70,6 +137,11 @@
 				<VBox renderType="Bare" class="nxStack"><form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="1" columnsL="1" columnsM="1"><Label text="{i18n>pur.noteSupplier}"/><Text text="{= ${d>/note} || '–' }" renderWhitespace="true"/><Label text="{i18n>pur.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/></form:SimpleForm></VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 		</uxap:sections>
+		<uxap:footer><OverflowToolbar>
+			<ObjectStatus icon="sap-icon://edit" text="{i18n>sal.unsaved}" state="Warning"/><ToolbarSpacer/>
+			<Text text="{i18n>pur.netTotal}: {path: 'l>/totals/net', formatter: '.of.money'}" class="salStrong"/>
+			<Button id="saveLines" text="{i18n>sal.saveItems}" type="Emphasized" press=".onLineSave"/><Button text="{i18n>sal.discard}" press=".onLineDiscard"/>
+		</OverflowToolbar></uxap:footer>
 	</uxap:ObjectPageLayout>
 	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
 	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>

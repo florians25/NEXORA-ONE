@@ -69,7 +69,7 @@ export default abstract class SupplyBase extends OrderBase {
 		try { await this.reload(); } finally { view.setBusy(false); }
 	}
 	protected post(path: string, body?: object, version?: number) { return request("POST", `${R}/${path}`, body, version === undefined ? {} : etag(version)); }
-	protected go(type: string, id: string | null | undefined) {
+	go(type: string, id: string | null | undefined) {
 		const page = PAGES[type];
 		if (page && id && this.may(page.permission)) this.router().navTo(page.route, { id });
 	}

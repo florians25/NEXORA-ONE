@@ -1,16 +1,10 @@
-import type Button from "sap/m/Button";
-import type { Button$PressEvent } from "sap/m/Button";
 import type Input from "sap/m/Input";
-import type { Input$SuggestEvent, Input$SuggestionItemSelectedEvent } from "sap/m/Input";
-import Menu from "sap/m/Menu";
-import MenuItem from "sap/m/MenuItem";
+import type { Input$SuggestionItemSelectedEvent } from "sap/m/Input";
 import MessageToast from "sap/m/MessageToast";
-import type Control from "sap/ui/core/Control";
-import type { DropInfo$DropEvent } from "sap/ui/core/dnd/DropInfo";
-import JSONModel from "sap/ui/model/json/JSONModel";
 import { parseDecimal, showDecimal } from "../model/salesFormatter";
-import { ApiError, request } from "../service/Api";
-import { O, R, type List } from "./OrderBase";
+import { request } from "../service/Api";
+import LineEditor, { type EditorRow, type NumberField } from "./LineEditor";
+import { R } from "./OrderBase";
 import { openRecord } from "./RecordDialog";
 import type SalesDocument from "./SalesDocument.controller";
 import SalesLineDialog from "./SalesLineDialog";
@@ -19,36 +13,14 @@ export interface Line {
 	id?: string; kind: "item" | "text"; productId: string | null; productNumber: string | null; stocked: boolean; name: string; description: string; quantity: string; unit: string; unitCode: string; unitPrice: string; discountPercent: string; taxClass: string;
 	unitCost?: string | null; optional: boolean; selected?: boolean; priceSource?: string; bundleName: string; netAmount?: string;
 }
-/** Zeile im Editor: Zahlen in Schreibweise der Oberfläche, Fehler je Feld */
-export interface EditLine extends Line {
-	qty: string; price: string; discount: string; net: string; errors: Record<string, string>;
-	/** Anzeige der Zeile: laufende Nummer, Zusatz neben der Bezeichnung, Kurzfassung für das Telefon, Fehler ohne eigenes Feld */
-	no?: string; info?: string; summary?: string; problem?: string;
-}
-interface Draft { version: number; rows: EditLine[] }
+export interface EditLine extends Line, EditorRow { id?: string; name: string }
 
-/**
- * Positionseditor eines Belegs. Alle Beträge rechnet der Server; ungesicherte Zeilen bleiben beim Wechsel zu anderen Seiten erhalten.
- * Die View erreicht ihn über `onLine…` am Controller.
- */
-export default class SalesLines {
-	readonly model = new JSONModel({ rows: [], products: [], totals: {}, editable: false, dirty: false, restored: false, term: "" });
-	private readonly host: SalesDocument;
-	private readonly drafts = new Map<string, Draft>();
-	private timer: ReturnType<typeof setTimeout>;
-	private suggestTimer: ReturnType<typeof setTimeout>;
-	private turn = 0;
-	private id = "";
-	private version = 0;
+/** Positionseditor von Angebot und Auftrag. Die View erreicht ihn über `onLine…` am Controller. */
+export default class SalesLines extends LineEditor<SalesDocument, Line, EditLine> {
+	protected productFilter = "Active eq true";
 
-	constructor(host: SalesDocument) {
-		this.host = host;
-		host.getView()!.setModel(this.model, "l");
-		window.addEventListener("beforeunload", (event) => { if (this.drafts.size) event.preventDefault(); });
-	}
-	rows() { return this.model.getProperty("/rows") as EditLine[]; }
 	/** Eine Zeile zeigt alles Wichtige; der Rest steht in den Details. */
-	private describe(rows: EditLine[]) {
+	protected describe(rows: EditLine[]) {
 		let no = 0;
 		for (const x of rows) {
 			const item = x.kind === "item";
@@ -58,28 +30,12 @@ export default class SalesLines {
 			// Auf dem Telefon fehlen die Eingabespalten, dort nennt die Zeile auch deren Fehler
 			x.problem = [x.errors.name, x.errors.description, x.errors.unitCost, x.errors.taxClass, ...(window.innerWidth < 600 ? [x.errors.quantity, x.errors.unitPrice, x.errors.discountPercent] : [])].filter(Boolean).join(" ");
 		}
-		return rows;
 	}
-	private refresh() { this.describe(this.rows()); this.model.refresh(); }
-	private edit = (x: Line): EditLine => ({
-		...x, unitCost: x.unitCost ?? null, qty: x.kind === "text" ? "" : showDecimal(x.quantity), price: x.kind === "text" ? "" : showDecimal(x.unitPrice, 2), discount: /[1-9]/.test(x.discountPercent) ? showDecimal(x.discountPercent) : "", net: x.netAmount ?? "0", errors: {}
-	});
-	/** Zeigt den gespeicherten Stand oder einen ungesicherten Entwurf derselben Version. */
-	show(doc: { id: string; version: number; items: Line[]; totals: object }, editable: boolean) {
-		this.id = doc.id;
-		this.version = doc.version;
-		clearTimeout(this.timer);
-		this.turn++;
-		const draft = this.drafts.get(doc.id);
-		const keep = editable && draft?.version === doc.version;
-		if (draft && !keep) { this.drafts.delete(doc.id); if (editable) MessageToast.show(this.host.text("sal.draftOutdated"), { duration: 6000 }); }
-		const rows = this.describe(keep ? draft.rows : doc.items.map(this.edit));
-		this.model.setData({ ...(this.model.getData() as object), rows, totals: doc.totals, editable, dirty: keep, restored: keep, products: [], term: "" });
-		if (keep) this.calculate();
+	protected edit(x: Line): EditLine {
+		return {
+			...x, unitCost: x.unitCost ?? null, qty: x.kind === "text" ? "" : showDecimal(x.quantity), price: x.kind === "text" ? "" : showDecimal(x.unitPrice, 2), discount: /[1-9]/.test(x.discountPercent) ? showDecimal(x.discountPercent) : "", net: x.netAmount ?? "0", errors: {}
+		};
 	}
-	isDirty() { return this.model.getProperty("/dirty") as boolean; }
-
-	// ── Berechnen und sichern ──
 	body(x: EditLine) {
 		return {
 			...(x.id ? { id: x.id } : {}), kind: x.kind, name: x.name, description: x.description,
@@ -89,119 +45,25 @@ export default class SalesLines {
 			})
 		};
 	}
-	/** Prüft, was der Server gar nicht erst lesen könnte. */
-	private readable(): boolean {
-		let ok = true;
-		for (const x of this.rows()) {
-			x.errors = {};
-			if (x.kind === "text") continue;
-			for (const [field, raw] of [["quantity", x.qty], ["unitPrice", x.price], ["discountPercent", x.discount]]) {
-				const value = parseDecimal(raw);
-				if (value === null || value.startsWith("-") || (value.split(".")[1]?.length ?? 0) > 6) { x.errors[field] = this.host.text("sal.invalidNumber"); ok = false; }
-			}
-		}
-		this.refresh();
-		return ok;
+	protected numbers(x: EditLine): NumberField[] { return x.kind === "text" ? [] : [["quantity", x.qty, 6], ["unitPrice", x.price, 6], ["discountPercent", x.discount, 6]]; }
+	protected async evaluate(rows: EditLine[], current: () => boolean) {
+		const { discountPercent, documentDate } = this.host.doc();
+		const { nets, totals } = await request<{ nets: string[]; totals: object }>("POST", `${R}/sales/calculate`, { items: rows.map((x) => this.body(x)), discountPercent, day: documentDate });
+		if (!current()) return null;
+		rows.forEach((x, i) => { x.net = nets[i]; });
+		return totals;
 	}
-	/** Ordnet Meldungen wie items/2/quantity der Zeile zu. */
-	private mark(error: unknown): boolean {
-		if (!(error instanceof ApiError) || !error.details.length) return false;
-		let found = 0;
-		for (const d of error.details) {
-			const [, index, field] = /^items\/(\d+)\/(\w+)$/.exec(d.target) ?? [];
-			const row = index ? this.rows()[Number(index)] : undefined;
-			if (!row) continue;
-			row.errors[field === "productId" ? "name" : field] = d.message;
-			found++;
-		}
-		this.refresh();
-		return found === error.details.length;
+	protected store(items: object[], headers: Record<string, string>) { return request("PUT", `${R}/sales/documents/${this.id}/items`, { items }, headers); }
+	protected reload() { return this.host.load(); }
+	protected menu(row: EditLine) {
+		return row.kind === "item" && this.host.isQuote() ? [{ key: row.optional ? "sal.makeFixed" : "sal.makeOptional", icon: "bullet-text", press: () => { row.optional = !row.optional; this.touched(); } }] : [];
 	}
-	touched() {
-		this.model.setProperty("/dirty", true);
-		this.drafts.set(this.id, { version: this.version, rows: this.rows() });
-		this.calculate();
-	}
-	private calculate() {
-		clearTimeout(this.timer);
-		const turn = ++this.turn;
-		if (!this.readable()) return;
-		this.timer = setTimeout(async () => {
-			const { discountPercent, documentDate } = this.host.doc();
-			try {
-				const { nets, totals } = await request<{ nets: string[]; totals: object }>("POST", `${R}/sales/calculate`, { items: this.rows().map((x) => this.body(x)), discountPercent, day: documentDate });
-				if (turn !== this.turn) return;
-				this.rows().forEach((x, i) => { x.net = nets[i]; });
-				this.model.setProperty("/totals", totals);
-				this.refresh();
-			} catch (e) { if (turn === this.turn && !this.mark(e)) this.host.showError(e); }
-		}, 250);
-	}
-	onChange = () => this.touched();
 	onPrice = (event: { getSource(): unknown }) => {
 		const row = this.row(event);
 		if (row.priceSource !== undefined || this.host.internal()) row.priceSource = "manual";
 		this.touched();
 	};
-	onSave = async () => {
-		(document.activeElement as HTMLElement | null)?.blur();
-		await this.save();
-	};
-	async save(): Promise<boolean> {
-		if (!this.isDirty()) return true;
-		if (!this.readable()) { MessageToast.show(this.host.text("sal.checkLines")); return false; }
-		let ok = false;
-		await this.host.run(async () => {
-			try {
-				await request("PUT", `${R}/sales/documents/${this.id}/items`, { items: this.rows().map((x) => this.body(x)) }, { "If-Match": `W/"${this.version}"` });
-				ok = true;
-			} catch (e) {
-				if (!this.mark(e)) throw e;
-				MessageToast.show(this.host.text("sal.checkLines"), { duration: 5000 });
-			}
-		});
-		if (!ok) return false;
-		this.drafts.delete(this.id);
-		MessageToast.show(this.host.text("saved"));
-		await this.host.load();
-		return true;
-	}
-	onDiscard = async () => {
-		this.drafts.delete(this.id);
-		await this.host.load();
-	};
 
-	// ── Zeilen ──
-	private row(event: { getSource(): unknown }) { return (event.getSource() as Control).getBindingContext("l")!.getObject() as EditLine; }
-	setRows(rows: EditLine[]) { this.model.setProperty("/rows", rows); this.touched(); }
-	private move(from: number, to: number) {
-		const rows = [...this.rows()];
-		if (to < 0 || to >= rows.length || from === to) return;
-		rows.splice(to, 0, ...rows.splice(from, 1));
-		this.setRows(rows);
-	}
-	onDrop = (event: DropInfo$DropEvent) => {
-		const index = (c: unknown) => this.rows().indexOf((c as Control).getBindingContext("l")!.getObject() as EditLine);
-		const from = index(event.getParameter("dragSession")!.getDragControl()), over = index(event.getParameter("droppedControl"));
-		const target = over + (event.getParameter("dropPosition") === "After" ? 1 : 0);
-		this.move(from, target > from ? target - 1 : target);
-	};
-	/** Alles, was sich ziehen lässt, geht auch über dieses Menü. */
-	onMenu = (event: Button$PressEvent) => {
-		const source: Button = event.getSource(), row = this.row(event), rows = this.rows(), at = rows.indexOf(row);
-		const item = (key: string, icon: string, press: () => void, enabled = true) => new MenuItem({ text: this.host.text(key), icon: `sap-icon://${icon}`, enabled, press });
-		const menu = new Menu({
-			items: [
-				item("sal.moveUp", "navigation-up-arrow", () => this.move(at, at - 1), at > 0), item("sal.moveDown", "navigation-down-arrow", () => this.move(at, at + 1), at < rows.length - 1),
-				...(row.kind === "item" && this.host.isQuote() ? [item(row.optional ? "sal.makeFixed" : "sal.makeOptional", "bullet-text", () => { row.optional = !row.optional; this.touched(); })] : []),
-				item("sal.duplicate", "copy", () => { const { id: _id, ...copy } = row; this.setRows([...rows.slice(0, at + 1), { ...copy, errors: {} }, ...rows.slice(at + 1)]); }),
-				item("delete", "delete", () => this.setRows(rows.filter((x) => x !== row)))
-			],
-			closed: () => setTimeout(() => menu.destroy())
-		});
-		source.addDependent(menu);
-		menu.openBy(source);
-	};
 	blank(kind: "item" | "text"): Line {
 		return {
 			kind, productId: null, productNumber: null, stocked: false, name: "", description: "", quantity: "1", unit: "Stück", unitCode: "C62", unitPrice: "0", discountPercent: "0", taxClass: "standard", unitCost: null, optional: false, priceSource: "", bundleName: ""
@@ -209,19 +71,10 @@ export default class SalesLines {
 	}
 	private readonly dialog = new SalesLineDialog(this);
 	fresh(kind: "item" | "text") { return this.edit(this.blank(kind)); }
-	onAddFree = () => this.dialog.open(this.host, this.fresh("item"), true);
-	onAddText = () => this.dialog.open(this.host, this.fresh("text"), true);
-	onDetail = (event: { getSource(): unknown }) => this.dialog.open(this.host, this.row(event), false);
+	onAddFree = () => this.dialog.open(this.fresh("item"), true);
+	onAddText = () => this.dialog.open(this.fresh("text"), true);
+	onDetail = (event: { getSource(): unknown }) => this.dialog.open(this.row(event), false);
 
-	// ── Artikel ──
-	onSuggest = (event: Input$SuggestEvent) => {
-		const term = (event.getParameter("suggestValue") ?? "").trim();
-		clearTimeout(this.suggestTimer);
-		this.suggestTimer = setTimeout(async () => {
-			const query = new URLSearchParams({ $select: "ID,Number,Name,Kind", $top: "20", $filter: "Active eq true", ...(term ? { $search: term } : {}) });
-			try { this.model.setProperty("/products", (await request<List>("GET", `${O}/Products?${query.toString()}`)).value); } catch (e) { this.host.showError(e); }
-		}, 250);
-	};
 	onProduct = async (event: Input$SuggestionItemSelectedEvent) => {
 		const input: Input = event.getSource(), context = event.getParameter("selectedItem")?.getBindingContext("l");
 		if (!context) return;
@@ -243,7 +96,7 @@ export default class SalesLines {
 		const { partner, documentDate } = this.host.doc();
 		return request<{ lines: Line[]; mustResolve: boolean }>("GET", `${R}/sales/products/${productId}/lines?${new URLSearchParams({ partnerId: partner.id, quantity, day: documentDate, resolve: String(resolve) }).toString()}`);
 	}
-	private insert({ lines }: { lines: Line[]; mustResolve: boolean }) { this.setRows([...this.rows(), ...lines.map(this.edit)]); }
+	private insert({ lines }: { lines: Line[]; mustResolve: boolean }) { this.setRows([...this.rows(), ...lines.map((x) => this.edit(x))]); }
 	/** Ermittelt Preise zur aktuellen Menge neu, z. B. für Staffeln. Aufgelöste Pakete und freie Positionen bleiben. */
 	onReprice = () => this.host.run(async () => {
 		const rows = this.rows().filter((x) => x.productId && !x.bundleName && parseDecimal(x.qty));

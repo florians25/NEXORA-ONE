@@ -1,0 +1,48 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:form="sap.ui.layout.form">
+	<Dialog id="dialog" title="{p>/title}" contentWidth="52rem" class="nxForm" initialFocus="name" escapeHandler=".onEscape" afterClose=".onClosed">
+		<subHeader><Toolbar visible="{= !${p>/isNew} }">
+			<Button icon="sap-icon://navigation-left-arrow" type="Transparent" tooltip="{i18n>sal.previousLine}" enabled="{= ${p>/at} > 0 }" press=".onPrevious"/>
+			<Text text="{p>/place}"/>
+			<Button icon="sap-icon://navigation-right-arrow" type="Transparent" tooltip="{i18n>sal.nextLine}" enabled="{= ${p>/at} &lt; ${p>/last} }" press=".onNext"/>
+		</Toolbar></subHeader>
+		<form:Form id="form" editable="{p>/editable}"><form:layout><form:ResponsiveGridLayout labelSpanXL="12" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2"/></form:layout><form:formContainers>
+			<form:FormContainer title="{i18n>pur.product}"><form:formElements>
+				<form:FormElement><form:label><Label text="{i18n>sal.item}" required="{p>/editable}" labelFor="name"/></form:label><form:fields><Input id="name" value="{p>/name}" maxLength="200" editable="{p>/editable}" valueState="{= ${p>/errors/name} ? 'Error' : 'None' }" valueStateText="{p>/errors/name}"/></form:fields></form:FormElement>
+				<form:FormElement visible="{= !!${p>/productNumber} }"><form:label><Label text="{i18n>pur.line.ownNumber}"/></form:label><form:fields><Text text="{p>/productNumber}" visible="{= !!${p>/productNumber} }"/></form:fields></form:FormElement>
+				<form:FormElement visible="{= ${p>/editable} || !!${p>/supplierNumber} }"><form:label><Label text="{i18n>pur.supplierNumber}" labelFor="supplierNumber"/></form:label><form:fields><Input id="supplierNumber" value="{p>/supplierNumber}" maxLength="100" editable="{p>/editable}"/></form:fields></form:FormElement>
+				<form:FormElement visible="{= ${p>/editable} || !!${p>/description} }"><form:label><Label text="{i18n>pur.description}" labelFor="description"/></form:label><form:fields><TextArea id="description" value="{p>/description}" rows="4" width="100%" maxLength="5000" editable="{p>/editable}" valueState="{= ${p>/errors/description} ? 'Error' : 'None' }" valueStateText="{p>/errors/description}"/></form:fields></form:FormElement>
+			</form:formElements></form:FormContainer>
+			<form:FormContainer title="{i18n>sal.group.price}"><form:formElements>
+				<form:FormElement><form:label><Label text="{i18n>pur.quantity}" required="{p>/editable}" labelFor="qty"/></form:label><form:fields><Input id="qty" value="{p>/qty}" textAlign="{= ${p>/editable} ? 'End' : 'Begin' }" editable="{p>/editable}" change=".onChange" valueState="{= ${p>/errors/quantity} ? 'Error' : 'None' }" valueStateText="{p>/errors/quantity}"/><Link text="{p>/suggestText}" press=".onSuggested" wrapping="true" visible="{= !!${p>/suggestText} }"/></form:fields></form:FormElement>
+				<form:FormElement><form:label><Label text="{i18n>pur.unit}" required="{p>/editable}" labelFor="unit"/></form:label><form:fields><Input id="unit" value="{p>/unit}" maxLength="20" editable="{p>/editable}" change=".onChange" valueState="{= ${p>/errors/unit} ? 'Error' : 'None' }" valueStateText="{p>/errors/unit}"/></form:fields></form:FormElement>
+				<form:FormElement><form:label><Label text="{i18n>pur.unitPrice}" labelFor="price"/></form:label><form:fields><Input id="price" value="{p>/price}" textAlign="{= ${p>/editable} ? 'End' : 'Begin' }" editable="{p>/editable}" change=".onChange" valueState="{= ${p>/errors/unitPrice} ? 'Error' : 'None' }" valueStateText="{p>/errors/unitPrice}"/></form:fields></form:FormElement>
+				<form:FormElement visible="{= ${p>/editable} || !!${p>/discount} }"><form:label><Label text="{i18n>pur.discount}" labelFor="discount"/></form:label><form:fields><Input id="discount" value="{p>/discount}" textAlign="{= ${p>/editable} ? 'End' : 'Begin' }" editable="{p>/editable}" change=".onChange" valueState="{= ${p>/errors/discountPercent} ? 'Error' : 'None' }" valueStateText="{p>/errors/discountPercent}"/></form:fields></form:FormElement>
+				<form:FormElement><form:label><Label text="{i18n>sal.lineNet}"/></form:label><form:fields><Text class="salStrong" text="{path: 'p>/net', formatter: '.money'}"/></form:fields></form:FormElement>
+			</form:formElements></form:FormContainer>
+			<form:FormContainer title="{i18n>pur.line.assign}"><form:formElements>
+				<form:FormElement visible="{= ${p>/editable} || !!${p>/expectedOn} }"><form:label><Label text="{i18n>pur.expectedOn}" labelFor="expectedOn"/></form:label><form:fields><DatePicker id="expectedOn" value="{p>/expectedOn}" valueFormat="yyyy-MM-dd" displayFormat="medium" editable="{p>/editable}"/></form:fields></form:FormElement>
+				<form:FormElement><form:label><Label text="{i18n>pur.taxClass}" labelFor="tax"/></form:label><form:fields><Select id="tax" selectedKey="{p>/taxClass}" editable="{p>/editable}" width="100%" items="{path: 'p>/taxes', templateShareable: false}"><core:Item key="{p>key}" text="{p>text}"/></Select></form:fields></form:FormElement>
+				<form:FormElement visible="{= ${p>/editable} || !!${p>/costCenterId} }"><form:label><Label text="{i18n>pur.costCenter}" labelFor="center"/></form:label><form:fields><Select id="center" selectedKey="{p>/costCenterId}" editable="{p>/editable}" width="100%" forceSelection="false" items="{path: 'p>/centers', templateShareable: false, length: 1000}"><core:Item key="{p>key}" text="{p>text}"/></Select></form:fields></form:FormElement>
+				<form:FormElement visible="{= !!${p>/salesNumber} }"><form:label><Label text="{i18n>pur.salesOrder}"/></form:label><form:fields><Link text="{p>/salesNumber}" press=".onSalesOrder" visible="{= !!${p>/salesNumber} }"/></form:fields></form:FormElement>
+			</form:formElements></form:FormContainer>
+			<form:FormContainer title="{i18n>pur.line.supply}" visible="{= !!${p>/offer} }"><form:formElements>
+				<form:FormElement visible="{= !!${p>/offer} }"><form:label><Label text="{i18n>pur.line.termsLabel}"/></form:label><form:fields><Text text="{p>/offer/terms}" visible="{= !!${p>/offer} }"/></form:fields></form:FormElement>
+				<form:FormElement visible="{= !!${p>/offer} }"><form:label><Label text="{i18n>pur.line.lastLabel}"/></form:label><form:fields><Text text="{p>/offer/last}" visible="{= !!${p>/offer} }"/></form:fields></form:FormElement>
+				<form:FormElement visible="{= !!${p>/offer/stock} }"><form:label><Label text="{i18n>pur.line.stockLabel}"/></form:label><form:fields><Text text="{p>/offer/stock}" visible="{= !!${p>/offer/stock} }"/></form:fields></form:FormElement>
+			</form:formElements></form:FormContainer>
+			<form:FormContainer title="{i18n>pur.line.progress}" visible="{= !!${p>/progress} }"><form:formElements>
+				<form:FormElement visible="{= !!${p>/progress} }"><form:label><Label text="{i18n>pur.received}"/></form:label><form:fields><Text text="{p>/progress/received}" visible="{= !!${p>/progress} }"/></form:fields></form:FormElement>
+				<form:FormElement visible="{= !!${p>/progress} }"><form:label><Label text="{i18n>pur.openQuantity}"/></form:label><form:fields><Text text="{p>/progress/open}" visible="{= !!${p>/progress} }"/></form:fields></form:FormElement>
+				<form:FormElement visible="{= !!${p>/progress} }"><form:label><Label text="{i18n>pur.invoiced}"/></form:label><form:fields><Text text="{p>/progress/invoiced}" visible="{= !!${p>/progress} }"/></form:fields></form:FormElement>
+				<form:FormElement visible="{= !!${p>/progress/returned} }"><form:label><Label text="{i18n>pur.returned}"/></form:label><form:fields><Text text="{p>/progress/returned}" visible="{= !!${p>/progress/returned} }"/></form:fields></form:FormElement>
+				<form:FormElement visible="{= !!${p>/progress/confirmed} }"><form:label><Label text="{i18n>pur.line.confirmed}"/></form:label><form:fields><Text text="{p>/progress/confirmed}" visible="{= !!${p>/progress/confirmed} }"/></form:fields></form:FormElement>
+				<form:FormElement visible="{= !!${p>/progress/closed} }"><form:label><Label text="{i18n>pur.closedRest}"/></form:label><form:fields><Text text="{p>/progress/closed}" visible="{= !!${p>/progress/closed} }"/></form:fields></form:FormElement>
+			</form:formElements></form:FormContainer>
+		</form:formContainers></form:Form>
+		<buttons>
+			<Button text="{i18n>sal.apply}" type="Emphasized" press=".onApply" visible="{p>/editable}"/>
+			<Button text="{i18n>sal.applyMore}" press=".onApplyMore" visible="{= ${p>/editable} &amp;&amp; ${p>/isNew} }"/>
+			<Button text="{= ${p>/editable} ? ${i18n>cancel} : ${i18n>close} }" press=".onCancel"/>
+		</buttons>
+	</Dialog>
+</core:FragmentDefinition>
