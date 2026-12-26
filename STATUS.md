@@ -41,8 +41,8 @@ Stand: 26.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 953 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle Abläufe am 25.12. bestanden, in Teilen gelaufen; nach den Belegen am 26.12. erneut Finanzen, Buchhaltung, Dokumente und Schnellbuchen (32 von 32); vereinzelte Ausfälle in dichten Läufen (Anmeldebremse, Wartezeit) bei Wiederholung bestanden |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 954 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle Abläufe am 25.12. bestanden, in Teilen gelaufen; nach dem Belegscan am 26.12. erneut Schnellbuchen, Dokumente, Finanzen, Buchhaltung, Sicherheit und Info (43 von 43); vereinzelte Ausfälle in dichten Läufen (Anmeldebremse, Wartezeit) bei Wiederholung bestanden |
 | iOS-Oberfläche im Simulator | 19 von 19 Abläufen mit Liquid Glass bestanden am 26.12.2026 ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51861522296)); ein Ablauf erst in der Wiederholung, weil der Simulator zuvor kein Bildschirmfoto lieferte |
 | Belegformulare | 15 Beispiele aus 13 Belegarten mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
@@ -68,7 +68,7 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 - S3-Speicher und ClamAV im Dauerbetrieb; zweiter Sicherungsort, Webhook und Totmannschalter bei einem echten Anbieter
 - Passwortwechsel, Firmendaten und Klickweg der Firmenanmeldung **im Browser** (serverseitig getestet)
 - Safari, Firefox, Screenreader, Lastverhalten
-- iOS-App: Kern unter Linux und macOS getestet, Oberfläche mit Xcode gebaut; Einsatz, Reparatur, Kundeninventur, Geräterücknahme und Lagerinventur im iPhone-Simulator durchgespielt, Werkstatt und Zählung auch ohne Verbindung mit späterer Übertragung, dazu Schnellerfassung, Foto zur Reparatur, Geräteausgabe und Konflikte mit Änderungen aus dem Büro, Rundgang auf dem iPad; Kamera-Scan ungeprüft (Simulator ohne Kamera); nicht signiert, auf keinem Gerät; Mitteilungen nicht mit Apple ([Einzelheiten](docs/module/ios.md))
+- iOS-App: Kern unter Linux und macOS getestet, Oberfläche mit Xcode gebaut; Einsatz, Reparatur, Kundeninventur, Geräterücknahme und Lagerinventur im iPhone-Simulator durchgespielt, Werkstatt und Zählung auch ohne Verbindung mit späterer Übertragung, dazu Schnellerfassung, Foto zur Reparatur, Geräteausgabe, Beleg einreichen und Konflikte mit Änderungen aus dem Büro, Rundgang auf dem iPad; Kamera-Scan von Codes und Belegen (Zuschnitt) ungeprüft (Simulator ohne Kamera); nicht signiert, auf keinem Gerät; Mitteilungen nicht mit Apple ([Einzelheiten](docs/module/ios.md))
 
 ## Offen
 
