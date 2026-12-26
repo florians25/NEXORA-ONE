@@ -1,0 +1,69 @@
+<mvc:View controllerName="nexora.web.controller.PurchaseAgreement" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageLayout id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.agreements}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:content><ObjectStatus text="{path: 'd>/phase', formatter: '.sf.agreementState'}" state="{path: 'd>/phase', formatter: '.sf.agreementColor'}"/></uxap:content>
+				<uxap:actions>
+					<Button id="callOff" text="{i18n>pur.rv.callOff}" type="Emphasized" press=".onCallOff" visible="{= !!${d>/callOff} }"/>
+					<Button id="activate" text="{i18n>pur.rv.activate}" type="Emphasized" press=".onActivate" visible="{= !!${d>/draft} }" enabled="{= !${d>/needsApproval} }"/>
+					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/editable} }"/>
+					<Button id="pdf" text="{i18n>pur.pdf}" icon="sap-icon://pdf-attachment" press=".onPdf"/>
+					<Button id="close" text="{= ${d>/status} === 'draft' ? ${i18n>pur.rv.discard} : ${i18n>pur.rv.close} }" type="Transparent" press=".onClose" visible="{= !!${d>/editable} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<VBox renderType="Bare" class="nxStack purHead">
+				<MessageStrip type="Information" showIcon="true" text="{i18n>pur.rv.needsApproval}" visible="{= !!${d>/needsApproval} }"/>
+				<FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>pur.supplier}" text="{d>/supplierName}" active="true" press=".onSupplier"/><ObjectAttribute title="{i18n>pur.rv.validFrom}" text="{path: 'd>/validFrom', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>pur.rv.validTo}" text="{d>/until}"/><ObjectAttribute title="{i18n>pur.rv.total}" text="{path: 'd>/total', formatter: '.of.money'}"/><ObjectAttribute title="{i18n>pur.rv.openTotal}" text="{path: 'd>/openTotal', formatter: '.of.money'}" visible="{= ${d>/status} !== 'draft' }"/><ObjectAttribute title="{i18n>pur.rv.supplierReference}" text="{d>/supplierReference}" visible="{= !!${d>/supplierReference} }"/></FlexBox>
+				<Text text="{d>/note}" visible="{= !!${d>/note} }"/><Text text="{i18n>pur.internalNote}: {d>/internalNote}" visible="{= !!${d>/internalNote} }"/><Text text="{i18n>pur.reason}: {d>/closeReason}" visible="{= !!${d>/closeReason} }"/>
+			</VBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>positions}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<Title id="linesTitle" text="{i18n>positions}" level="H2" titleStyle="H4"/>
+					<FlexBox renderType="Bare" visible="{= !!${d>/draft} }" class="salEditBar">
+						<Input id="product" width="22rem" placeholder="{i18n>sal.addProduct}" ariaLabelledBy="productLabel" value="{l>/term}" showSuggestion="true" startSuggestion="0" filterSuggests="false" suggest=".onSuggest" suggestionItemSelected=".onProduct" suggestionItems="{path: 'l>/products', templateShareable: false}">
+							<suggestionItems><core:ListItem key="{l>ID}" text="{l>Name}" additionalText="{l>Number}"/></suggestionItems>
+						</Input>
+						<core:InvisibleText id="productLabel" text="{i18n>sal.addProduct}"/>
+						<Button id="addFree" type="Transparent" text="{i18n>sal.addFree}" press=".onAddFree"/>
+					</FlexBox>
+					<core:InvisibleText id="labelQty" text="{i18n>pur.rv.agreed}"/><core:InvisibleText id="labelPrice" text="{i18n>pur.unitPrice}"/>
+					<Table id="items" class="nxForm salLines" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" items="{path: 'd>/items', templateShareable: false}">
+						<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.rv.agreed}"/></Column><Column importance="Low" width="6rem"><Text text="{i18n>pur.unit}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>pur.unitPrice}"/></Column><Column importance="Medium" width="8rem" hAlign="End" visible="{= ${d>/status} === 'draft' }"><Text text="{i18n>pur.netAmount}"/></Column><Column importance="High" width="7rem" hAlign="End" visible="{= ${d>/status} !== 'draft' }"><Text text="{i18n>pur.rv.called}"/></Column><Column importance="Medium" width="7rem" hAlign="End" visible="{= ${d>/status} !== 'draft' }"><Text text="{i18n>pur.received}"/></Column><Column importance="High" width="7rem" hAlign="End" visible="{= ${d>/status} !== 'draft' }"><Text text="{i18n>pur.openQuantity}"/></Column><Column importance="High" width="3.5rem" hAlign="End" visible="{= !!${d>/draft} }"><core:InvisibleText text="{i18n>action}"/></Column></columns>
+						<items><ColumnListItem vAlign="Middle">
+							<ObjectIdentifier title="{d>position}. {d>name}" text="{d>info}"/>
+							<HBox renderType="Bare" justifyContent="End"><Input value="{d>quantityInput}" textAlign="End" change=".onLine" ariaLabelledBy="labelQty" visible="{= !!${d>/draft} }"/><Text text="{path: 'd>quantity', formatter: '.sf.quantity'}" visible="{= !${d>/draft} }"/></HBox>
+							<Text text="{d>unit}"/>
+							<HBox renderType="Bare" justifyContent="End"><Input value="{d>priceInput}" textAlign="End" change=".onLine" ariaLabelledBy="labelPrice" visible="{= !!${d>/draft} }"/><Text text="{path: 'd>unitPrice', formatter: '.sf.price'}" visible="{= !${d>/draft} }"/></HBox>
+							<Text text="{path: 'd>netAmount', formatter: '.of.money'}"/>
+							<Text text="{path: 'd>called', formatter: '.sf.quantity'}"/>
+							<Text text="{path: 'd>delivered', formatter: '.sf.quantity'}"/>
+							<Text class="salStrong" text="{path: 'd>open', formatter: '.sf.quantity'}"/>
+							<Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>pur.inq.remove}: {d>name}" press=".onRemoveItem"/>
+						</ColumnListItem></items>
+					</Table>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.rv.callOffs}" visible="{= ${d>/status} !== 'draft' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Table id="orders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.rv.noCallOffs}" items="{path: 'd>/orders', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.rv.callOffs}" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="9rem"><Text text="{i18n>pur.order}"/></Column><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>pur.orderDate}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>pur.netAmount}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle">
+						<Link text="{d>number}" press=".onLink" app:type="purchase_order" app:id="{d>id}"/>
+						<Text text="{d>contents}" maxLines="2"/>
+						<Text text="{path: 'd>orderDate', formatter: '.of.day'}"/>
+						<Text text="{path: 'd>netTotal', formatter: '.of.money'}"/>
+						<ObjectStatus text="{path: 'd>status', formatter: '.sf.orderStatus'}" state="{path: 'd>status', formatter: '.sf.orderState'}"/>
+					</ColumnListItem></items>
+				</Table></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>

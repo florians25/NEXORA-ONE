@@ -10,6 +10,7 @@
 - **Bestellpositionen** einzeilig auf der Seite der Bestellung, bedient wie im Angebot: Menge, Preis und Rabatt direkt in der Zeile, Reihenfolge per Ziehen oder Menü, Klick öffnet die Details mit Blättern. Dort stehen Konditionen des Lieferanten, letzter Einkauf und Bestand, nach dem Bestellen auch Lieferung, Bestätigung und Berechnung. Passt eine Menge nicht zu Mindestmenge oder Gebinde, schlägt die Zeile die passende vor; bestellt wird, was eingegeben ist. Nicht gespeicherte Zeilen überstehen den Seitenwechsel, nicht aber das Neuladen der Seite.
 - **Bedarf und Projekt** hängen an der Position: Beim Ändern eines Entwurfs bleiben sie verbunden. Eine entfernte Position öffnet ihren Bedarf wieder; ist sie einem Projekt oder einer Eingangsrechnung zugeordnet, lässt sie sich nicht entfernen.
 - **Lieferantenanfragen** (`AF-…`) fürs Lager, für einen Kundenauftrag, eine Reparatur oder ausgewählten Bedarf: mehrere Lieferanten anfragen, je Lieferant ein PDF, Angebote mit Preis, Liefertag und Versandkosten erfassen, vergleichen und daraus bestellen, bei einem Lieferanten oder je Artikel getrennt.
+- **Rahmenvereinbarungen** (`RV-…`): Gesamtmengen, Nettopreise und Laufzeit einmal mit einem Lieferanten vereinbaren und in Teilen abrufen. Ein Abruf ist ein gewöhnlicher Bestellentwurf zum vereinbarten Preis. Je Position steht, was vereinbart, abgerufen, geliefert und offen ist.
 - **Bestellt für** Lager, Kundenauftrag oder Reparatur: Beim Anlegen gewählt, stehen die fehlenden Artikel schon in der Bestellung. Der Bezug steht an Liste, Kopf, Position und im Wareneingang.
 - **Zuordnung beim Eingang**: Ware geht auch in Teilmengen an den Auftrag, die Reparatur oder den Serviceauftrag, für den sie bestellt wurde. Teilen sich mehrere eine Position, zählt der früheste Bedarfstermin. Storno nimmt die Zuordnung zurück.
 - **Wareneingang** mit Seriennummern, Chargen, Befund, Prüfung über Quarantäne, Rücknahme und Rücksendung an den Lieferanten.
@@ -31,6 +32,7 @@
 | Inventur | `stock_count`, `stock_count_item` |
 | Einkauf | `purchase_request`, `purchase_order`, `purchase_order_item`, `goods_receipt`, `goods_receipt_item` |
 | Lieferantenanfrage | `supplier_inquiry`, `supplier_inquiry_item`, `supplier_inquiry_supplier`, `supplier_inquiry_price` |
+| Rahmenvereinbarung | `purchase_agreement`, `purchase_agreement_item`; `purchase_order_item.agreement_item_id` (Migration 0050) |
 | Lieferung | `delivery`, `delivery_item`, `delivery_item_serial`, `delivery_handover` |
 | Teillieferung | `delivery_closure` (nur anfügen), `delivery_rule` |
 | Anlieferung | `inbound_delivery`, `inbound_delivery_item` |
@@ -55,6 +57,9 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Übergabe an die Finanzbuchhaltung** ist der Status `approved` der Eingangsrechnung. Das Modul ruft dort nichts auf und bucht nichts.
 - **Kein Bestandswert.** Jede Bewegung trägt nur ihre Kostengrundlage. Eine Bewertung verlangt eine Festlegung mit der Steuerberatung.
 - **Eigene Freigabe** ist erlaubt, damit Einpersonenbetriebe arbeiten können. Beleg und Protokoll weisen sie aus.
+- **Rahmenmenge**: Auch Bestellentwürfe verbrauchen sie. Storno, entfernte Positionen und geschlossene Restmengen geben sie frei. Mehr als vereinbart lässt sich nicht abrufen, auch nicht gleichzeitig.
+- **Abgeschlossene Rahmenvereinbarungen** stehen mit Mengen und Preisen fest; ändern lassen sich nur Laufzeitende, Nummer beim Lieferanten und interne Notiz. Ab der Freigabegrenze schließt nur ab, wer Bestellungen freigeben darf. Jeder Abruf durchläuft zusätzlich die normale Freigabe.
+- **Bedarf** wird beim Zusammenfassen zu Bestellungen automatisch aus einer laufenden Rahmenvereinbarung bestellt, wenn dort die ganze Menge noch offen ist, sonst zu den üblichen Konditionen.
 - **Gleichzeitige Entnahmen** laufen über gesperrte Bestandszeilen; der Bestand kann nicht negativ werden. Wiederholte Buchungen erkennt der Server an der Vorgangsnummer.
 - **Direktlieferung**: Der Eingang bucht nach Transit und zugleich die Lieferung an den Kunden.
 - **Ware für einen Kundenauftrag** wird beim Eingang automatisch reserviert.
@@ -79,6 +84,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 
 ## Offen
 
+- **Rahmenvereinbarungen**: Das PDF wird erzeugt, aber nicht aus der Anwendung versendet. Wer eine Bestellung von Hand anlegt, wird nicht auf eine passende Vereinbarung hingewiesen. Eine Verlängerung ändert das festgeschriebene PDF nicht. Ob eine Abnahmepflicht besteht, regelt der Vertragstext, nicht die Anwendung.
 - Stornieren einer Bestellung oder Verwerfen einer Anfrage benachrichtigt den Lieferanten nicht. Antworten der Lieferanten gehen an die sendende Person und erscheinen nicht in der Anwendung.
 - **Kein Kamerascanner** in der Weboberfläche; die iOS-App scannt mit der Kamera. Handscanner arbeiten wie eine Tastatur; der QR-Code auf dem Etikett öffnet die Seite über die Kamera des Telefons.
 - Angebote der Lieferanten werden von Hand erfasst; ihre Originaldatei hängt nicht an der Anfrage. Die Suche über alle Bereiche findet Anfragen nicht, die Suche in ihrer Liste schon.

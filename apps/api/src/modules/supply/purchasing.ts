@@ -15,6 +15,7 @@ import {
   actorName, at, batchId, batchSchema, book, day, findSerials, guid, int, invalid, listSet, loadProduct, locationOfKind, money, newSerials, noteSchema, nullableDay, nullableUuid, once, openReservations, percentSchema, priceSchema, qty,
   quantitySchema, releaseReservation, reserveStock, reverseMovement, serialsSchema, str, today, type BatchInput, type Booking, type StockProduct,
 } from "./core.ts";
+import { agreementItems, checkCalled, useAgreements } from "./calloffs.ts";
 import { completeDelivery } from "./deliveries.ts";
 import { dropAnnounced, expectedInbound, ORDER_INBOUND, reopenInbound, settleInbound } from "./inbound.ts";
 import { logEvent, touch } from "../repair/core.ts";
@@ -54,6 +55,8 @@ interface ItemInput {
   id?: string;
   productId?: string | null; name?: string; description?: string; supplierNumber?: string; manufacturerNumber?: string; quantity: string; unit?: string; unitPrice?: string; discountPercent?: string; taxClass?: TaxClass; expectedOn?: string | null; salesItemId?: string | null; costCenterId?: string | null;
   requestIds?: string[];
+  /** Position der Rahmenvereinbarung, aus der abgerufen wird; ohne Angabe bleibt der bisherige Bezug, null löst ihn */
+  agreementItemId?: string | null;
 }
 interface OrderInput {
   supplierId: string; contactId?: string | null; expectedOn?: string | null; paymentTermId?: string | null; note?: string; internalNote?: string; shipPartnerId?: string | null; shipSiteId?: string | null; salesDocumentId?: string | null; items: ItemInput[];
@@ -78,7 +81,8 @@ const suggestedQuantity = (quantity: string, offer: { minimum: string; pack: str
  * Preis und Nummer kommen ohne Angabe aus dem Lieferantenartikel.
  */
 async function writeItems(c: Client, p: Principal, orderId: string, b: OrderInput) {
-  const known = new Set((await c.query("SELECT id FROM purchase_order_item WHERE order_id = $1", [orderId])).rows.map((r) => r.id as string)), kept = new Set<string>();
+  const before = new Map((await c.query("SELECT id, product_id, quantity::text, agreement_item_id FROM purchase_order_item WHERE order_id = $1", [orderId])).rows.map((r) => [r.id as string, r]));
+  const known = new Set(before.keys()), kept = new Set<string>();
   for (const [index, x] of b.items.entries()) {
     if (!x.id) continue;
     if (!known.has(x.id) || kept.has(x.id)) throw invalid(`items/${index}/id`, "REFERENCE_INVALID");
@@ -91,33 +95,39 @@ async function writeItems(c: Client, p: Principal, orderId: string, b: OrderInpu
     await c.query("UPDATE purchase_request SET status = 'open', order_item_id = NULL WHERE order_item_id = ANY($1::uuid[])", [gone]);
     await c.query("DELETE FROM purchase_order_item WHERE id = ANY($1::uuid[])", [gone]);
   }
+  const agreed = await agreementItems(c, b.supplierId, b.items.map((x) => {
+    const old = x.id ? before.get(x.id) : undefined;
+    return { productId: x.productId ?? null, quantity: x.quantity, wanted: x.agreementItemId, old: old && old.product_id === (x.productId ?? null) ? { itemId: old.agreement_item_id, quantity: old.quantity } : null };
+  }));
   let total = "0.00";
   for (const [index, x] of b.items.entries()) {
     if (!isQuantity(x.quantity)) throw invalid(`items/${index}/quantity`);
+    const frame = agreed[index];
     const product = x.productId ? await loadProduct(c, x.productId) : null;
     const name = x.name?.trim() || product?.name;
     if (!name) throw invalid(`items/${index}/name`, "REQUIRED");
     const offer = product ? (await c.query("SELECT supplier_price(id, $3)::text AS price, supplier_number FROM product_supplier WHERE product_id = $1 AND supplier_id = $2", [product.id, b.supplierId, x.quantity])).rows[0] : null;
-    const price = x.unitPrice ?? offer?.price ?? product?.purchase_price ?? "0", discount = x.discountPercent ?? "0";
+    const price = x.unitPrice ?? frame?.price ?? offer?.price ?? product?.purchase_price ?? "0", discount = x.discountPercent ?? "0";
     if (!isPrice(price)) throw invalid(`items/${index}/unitPrice`);
     if (x.salesItemId && !(await c.query("SELECT 1 FROM sales_item i JOIN sales_document d ON d.id = i.document_id WHERE i.id = $1 AND d.kind = 'order' AND d.status = 'open' AND i.product_id = $2", [x.salesItemId, x.productId ?? null])).rowCount) throw invalid(`items/${index}/salesItemId`, "REFERENCE_INVALID");
     const net = lineAmount(x.quantity, price, discount);
     total = add(total, net);
     const values = [orderId, index + 1, product?.id ?? null, x.supplierNumber ?? offer?.supplier_number ?? "", name.slice(0, 200), x.description || (x.id ? "" : product?.purchase_text ?? ""), x.quantity, x.unit?.trim() || product?.unit || "Stück", price, discount, net, x.taxClass ?? product?.tax_class ?? "standard",
-      x.expectedOn ?? null, x.salesItemId ?? null, x.costCenterId ?? null, (x.manufacturerNumber ?? product?.manufacturer_number ?? "").trim()];
+      x.expectedOn ?? null, x.salesItemId ?? null, x.costCenterId ?? null, (x.manufacturerNumber ?? product?.manufacturer_number ?? "").trim(), frame?.id ?? null];
     // Eine geänderte Fassung ist noch nicht bestätigt
     const { rows } = x.id
       ? await c.query(
-        `UPDATE purchase_order_item SET position = $2, product_id = $3, supplier_number = $4, name = $5, description = $6, quantity = $7, unit = $8, unit_price = $9, discount_percent = $10, net_amount = $11, tax_class = $12, expected_on = $13, sales_item_id = $14, cost_center_id = $15, manufacturer_number = $16,
-                confirmed_quantity = NULL, confirmed_on = NULL, confirmed_price = NULL, closed_quantity = 0, close_reason = '' WHERE order_id = $1 AND id = $17 RETURNING id`, [...values, x.id])
+        `UPDATE purchase_order_item SET position = $2, product_id = $3, supplier_number = $4, name = $5, description = $6, quantity = $7, unit = $8, unit_price = $9, discount_percent = $10, net_amount = $11, tax_class = $12, expected_on = $13, sales_item_id = $14, cost_center_id = $15, manufacturer_number = $16, agreement_item_id = $17,
+                confirmed_quantity = NULL, confirmed_on = NULL, confirmed_price = NULL, closed_quantity = 0, close_reason = '' WHERE order_id = $1 AND id = $18 RETURNING id`, [...values, x.id])
       : await c.query(
-        `INSERT INTO purchase_order_item (order_id, position, product_id, supplier_number, name, description, quantity, unit, unit_price, discount_percent, net_amount, tax_class, expected_on, sales_item_id, cost_center_id, manufacturer_number, tenant_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING id`, [...values, p.tenantId]);
+        `INSERT INTO purchase_order_item (order_id, position, product_id, supplier_number, name, description, quantity, unit, unit_price, discount_percent, net_amount, tax_class, expected_on, sales_item_id, cost_center_id, manufacturer_number, agreement_item_id, tenant_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING id`, [...values, p.tenantId]);
     if (x.requestIds?.length) await c.query("UPDATE purchase_request SET status = 'ordered', order_item_id = $2 WHERE id = ANY($1::uuid[]) AND status = 'open'", [x.requestIds, rows[0].id]);
   }
+  await checkCalled(c, agreed);
   await c.query("UPDATE purchase_order SET net_total = $2 WHERE id = $1", [orderId, total]);
 }
-/** Positionen im gespeicherten Stand, um nur den Kopf zu ändern */
+/** Positionen im gespeicherten Stand, um nur den Kopf zu ändern; ein Abruf behält seinen Bezug, solange der Lieferant bleibt */
 const currentItems = async (c: Client, orderId: string): Promise<ItemInput[]> => (await c.query(
   `SELECT id, product_id AS "productId", name, description, supplier_number AS "supplierNumber", manufacturer_number AS "manufacturerNumber", quantity::text, unit, unit_price::text AS "unitPrice", discount_percent::text AS "discountPercent", tax_class AS "taxClass", expected_on::text AS "expectedOn", sales_item_id AS "salesItemId", cost_center_id AS "costCenterId"
    FROM purchase_order_item WHERE order_id = $1 ORDER BY position`, [orderId])).rows;
@@ -154,6 +164,7 @@ export async function createPurchaseOrder(c: Client, p: Principal, b: OrderInput
   for (const id of new Set((await c.query("SELECT DISTINCT s.document_id FROM purchase_order_item i JOIN sales_item s ON s.id = i.sales_item_id WHERE i.order_id = $1", [rows[0].id])).rows.map((r) => r.document_id as string)))
     await linkDocuments(c, p, { type: "order", id }, { type: "purchase_order", id: rows[0].id });
   for (const f of (await c.query("SELECT DISTINCT kind, document_id FROM purchase_item_reference WHERE order_id = $1 AND kind <> 'order'", [rows[0].id])).rows) await linkDocuments(c, p, { type: f.kind, id: f.document_id }, { type: "purchase_order", id: rows[0].id });
+  for (const f of (await c.query("SELECT DISTINCT a.agreement_id AS id FROM purchase_order_item i JOIN purchase_agreement_item a ON a.id = i.agreement_item_id WHERE i.order_id = $1", [rows[0].id])).rows) await linkDocuments(c, p, { type: "purchase_agreement", id: f.id }, { type: "purchase_order", id: rows[0].id });
   return { id: rows[0].id, number };
 }
 
@@ -172,7 +183,8 @@ async function paper(c: Client, p: Principal, orderId: string, draft: boolean): 
      FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id LEFT JOIN contact k ON k.id = o.contact_id LEFT JOIN payment_term t ON t.id = o.payment_term_id
      LEFT JOIN LATERAL (SELECT * FROM site s WHERE s.partner_id = b.id ORDER BY s.is_primary DESC, s.created_at LIMIT 1) s ON true
      LEFT JOIN business_partner sb ON sb.id = o.ship_partner_id LEFT JOIN site ss ON ss.id = o.ship_site_id WHERE o.id = $1`, [orderId])).rows[0];
-  const items = (await c.query("SELECT i.*, i.quantity::text AS q, i.unit_price::text AS price, i.discount_percent::text AS discount, i.net_amount::text AS net, i.expected_on::text AS expected, p.number AS own FROM purchase_order_item i LEFT JOIN product p ON p.id = i.product_id WHERE i.order_id = $1 ORDER BY position", [orderId])).rows;
+  const items = (await c.query("SELECT i.*, i.quantity::text AS q, i.unit_price::text AS price, i.discount_percent::text AS discount, i.net_amount::text AS net, i.expected_on::text AS expected, p.number AS own, a.number AS agreement, a.supplier_reference AS theirs FROM purchase_order_item i LEFT JOIN product p ON p.id = i.product_id LEFT JOIN purchase_agreement_item ai ON ai.id = i.agreement_item_id LEFT JOIN purchase_agreement a ON a.id = ai.agreement_id WHERE i.order_id = $1 ORDER BY i.position", [orderId])).rows;
+  const agreements = [...new Set(items.filter((i) => i.agreement).map((i) => (i.theirs ? `${i.agreement} (Ihr Zeichen: ${i.theirs})` : i.agreement as string)))];
   const tenant = await paperTenant(c, p);
   const totals = orderTotals(items.map((i) => ({ net: i.net, taxClass: i.tax_class })), o.ordered_on);
   const euro = (v: string) => `${germanNumber(v, 2)} ${o.currency === "EUR" ? "€" : o.currency}`;
@@ -189,6 +201,7 @@ async function paper(c: Client, p: Principal, orderId: string, draft: boolean): 
     closing: [
       o.ship_partner_id ? `Lieferung direkt an unseren Kunden:\n${[o.ship_name, o.ship_site, o.ship_street, `${o.ship_zip ?? ""} ${o.ship_city ?? ""}`.trim()].filter(Boolean).join("\n")}` : `Lieferung an:\n${tenant.name}\n${tenant.address}`,
       `Bitte geben Sie die Bestellnummer ${o.number} auf Auftragsbestätigung, Lieferschein und Rechnung an.`,
+      ...(agreements.length ? [`Abruf aus Rahmenvereinbarung ${agreements.join(", ")}.`] : []),
     ],
   } };
 }
@@ -407,7 +420,7 @@ export const purchaseNeeds = async (c: Client, kind: "order" | "repair", id: str
 const itemSchema = {
   type: "object", additionalProperties: false, required: ["quantity"], properties: {
     id: uuid, productId: nullableUuid, name: { type: "string", maxLength: 200 }, description: noteSchema, supplierNumber: { type: "string", maxLength: 100 }, manufacturerNumber: { type: "string", maxLength: 100 }, quantity: quantitySchema, unit: { type: "string", maxLength: 20 }, unitPrice: priceSchema, discountPercent: percentSchema,
-    taxClass: { type: "string", enum: TAX_CLASSES }, expectedOn: nullableDay, salesItemId: nullableUuid, costCenterId: nullableUuid, requestIds: { type: "array", maxItems: 100, items: uuid } },
+    taxClass: { type: "string", enum: TAX_CLASSES }, expectedOn: nullableDay, salesItemId: nullableUuid, costCenterId: nullableUuid, requestIds: { type: "array", maxItems: 100, items: uuid }, agreementItemId: nullableUuid },
 } as const;
 const itemsSchema = { type: "array", maxItems: 300, items: itemSchema } as const;
 const orderSchema = {
@@ -495,6 +508,7 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
           const offer = (await c.query("SELECT minimum_quantity::text AS minimum, pack_size::text AS pack FROM product_supplier WHERE product_id = $1 AND supplier_id = $2", [i.productId, supplierId])).rows[0];
           if (offer) i.quantity = orderQuantity(i.quantity, offer.minimum, offer.pack);
         }
+        await useAgreements(c, supplierId, items);
         orders.push(await createPurchaseOrder(c, p, { supplierId, items }));
       }
       return { orders };
@@ -587,9 +601,9 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
     const items = await q(
         `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", coalesce(p.tracking, 'none') AS tracking, coalesce(p.stocked, false) AS stocked, i.supplier_number AS "supplierNumber", i.manufacturer_number AS "manufacturerNumber", i.name, i.description, i.quantity::text, i.unit, i.unit_price::text AS "unitPrice",
                 i.discount_percent::text AS "discountPercent", i.net_amount::text AS "netAmount", i.tax_class AS "taxClass", i.expected_on::text AS "expectedOn", i.confirmed_quantity::text AS "confirmedQuantity", i.confirmed_on::text AS "confirmedOn", i.confirmed_price::text AS "confirmedPrice",
-                i.closed_quantity::text AS "closedQuantity", i.close_reason AS "closeReason", i.sales_item_id AS "salesItemId", d.id AS "salesDocumentId", d.number AS "salesNumber", (SELECT coalesce(json_agg(json_build_object('kind', f.kind, 'id', f.document_id, 'number', f.number, 'partner', f.partner_name) ORDER BY f.number), '[]') FROM purchase_item_reference f WHERE f.order_item_id = i.id) AS "references", g.received::text, g.returned::text, g.open::text, i.cost_center_id AS "costCenterId", kc.code || ' · ' || kc.name AS "costCenter",
+                i.closed_quantity::text AS "closedQuantity", i.close_reason AS "closeReason", i.sales_item_id AS "salesItemId", d.id AS "salesDocumentId", d.number AS "salesNumber", ai.agreement_id AS "agreementId", ag.number AS "agreementNumber", (SELECT coalesce(json_agg(json_build_object('kind', f.kind, 'id', f.document_id, 'number', f.number, 'partner', f.partner_name) ORDER BY f.number), '[]') FROM purchase_item_reference f WHERE f.order_item_id = i.id) AS "references", g.received::text, g.returned::text, g.open::text, i.cost_center_id AS "costCenterId", kc.code || ' · ' || kc.name AS "costCenter",
                 (SELECT coalesce(sum(CASE v.kind WHEN 'invoice' THEN x.quantity ELSE -x.quantity END), 0)::text FROM supplier_invoice_item x JOIN supplier_invoice v ON v.id = x.invoice_id WHERE x.order_item_id = i.id AND v.status NOT IN ('rejected', 'cancelled')) AS invoiced
-         FROM purchase_order_item i JOIN purchase_order_item_progress g ON g.id = i.id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN sales_item s ON s.id = i.sales_item_id LEFT JOIN sales_document d ON d.id = s.document_id LEFT JOIN cost_center kc ON kc.id = i.cost_center_id WHERE i.order_id = $1 ORDER BY i.position`);
+         FROM purchase_order_item i JOIN purchase_order_item_progress g ON g.id = i.id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN sales_item s ON s.id = i.sales_item_id LEFT JOIN sales_document d ON d.id = s.document_id LEFT JOIN cost_center kc ON kc.id = i.cost_center_id LEFT JOIN purchase_agreement_item ai ON ai.id = i.agreement_item_id LEFT JOIN purchase_agreement ag ON ag.id = ai.agreement_id WHERE i.order_id = $1 ORDER BY i.position`);
     return {
       ...o, items, mails: (await supplyMails(c, "order_id", [o.id])).map(({ ref: _, ...x }) => x), totals: orderTotals(items.map((i) => ({ net: i.netAmount, taxClass: i.taxClass })), o.orderDate),
       inbound: await q(`${ORDER_INBOUND} WHERE d.order_id = $1 ORDER BY d.expected_on NULLS LAST, d.number`),

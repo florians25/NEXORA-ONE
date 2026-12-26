@@ -12,6 +12,7 @@ flowchart LR
   K --> P[Projekt]
   K --> LI[Lieferung]
   T --> R[Reparatur]
+  RV[Rahmenvereinbarung] -->|Abruf| B
   LF[Lieferantenanfrage] --> B[Bestellung] --> W[Wareneingang] --> LA[Lagerbewegung]
   LA --> LI
   LI --> G[Kundengerät]

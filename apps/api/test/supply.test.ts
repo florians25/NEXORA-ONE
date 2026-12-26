@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
+import { activateAgreement } from "../src/modules/supply/agreements.ts";
 import { round } from "@nexora/domain";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
@@ -958,5 +959,126 @@ describe("Lieferantenanfrage und Angebotsvergleich", () => {
     expect((await mara.get(`${I}/${q.id}`)).status).toBe(403);
     expect((await sued.get(`${I}/${q.id}`)).status).toBe(404);
     expect((await nord.call("POST", I, { supplierIds: [office] })).status).toBe(422);
+  });
+});
+
+describe("Rahmenvereinbarung und Abruf", () => {
+  const A = `${R}/purchase/agreements`, day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }), from = day.format(new Date()), until = day.format(new Date(Date.now() + 90 * 86400000));
+  const load = (id: string) => ok(nord.get(`${A}/${id}`), 200);
+  const create = async (items: object[], more: object = {}) => load((await ok(nord.call("POST", A, { supplierId: supplier, validFrom: from, validTo: until, items, ...more }))).id);
+  const active = async (items: object[], more: object = {}) => { const a = await create(items, more); await ok(act(nord, `purchase/agreements/${a.id}/activate`), 200); return load(a.id); };
+  type Agreement = Awaited<ReturnType<typeof load>>;
+  const callOff = (a: Agreement, quantities: (string | null)[], more: object = {}) => nord.call("POST", `${A}/${a.id}/call-offs`, { operationId: randomUUID(), items: quantities.flatMap((quantity, i) => (quantity ? [{ itemId: a.items[i].id, quantity }] : [])), ...more });
+  const counts = async (a: Agreement) => (await load(a.id)).items.map((i: Record<string, string>) => [i.quantity, i.called, i.delivered, i.open].map((v) => Number(v)));
+  const order = (id: string) => ok(nord.get(`${R}/purchase/orders/${id}`), 200);
+  const issue = async (call: Promise<{ status: number; body: { error?: { details?: { target: string; code: string }[] } } }>) => { const r = await call; return [r.status, r.body.error?.details?.[0]?.target, r.body.error?.details?.[0]?.code]; };
+
+  test("jeder Abruf verringert die Rahmenmenge; mehr als offen geht nicht, Storno gibt sie frei", async () => {
+    const p = await product();
+    const a = await active([{ productId: p, quantity: "10", unitPrice: "61.5" }, { name: "Papier", unit: "Paket", quantity: "100", unitPrice: "3.95" }], { supplierReference: "RV-77" });
+    expect([a.status, a.phase, a.callable, a.number, a.total, a.openTotal]).toEqual(["active", "active", true, expect.stringMatching(/^RV-\d{6}$/), "1010.00", "1010.00"]);
+    const operationId = randomUUID(), first = await ok(callOff(a, ["4", "25"], { operationId, expectedOn: until }));
+    expect(await ok(callOff(a, ["4", "25"], { operationId, expectedOn: until }))).toEqual(first);
+    let po = await order(first.id);
+    expect([po.status, po.supplierId, po.expectedOn, po.netTotal]).toEqual(["draft", supplier, until, "344.75"]);
+    expect(po.items).toMatchObject([{ productId: p, quantity: "4.000", unitPrice: "61.5000", agreementId: a.id, agreementNumber: a.number }, { name: "Papier", unit: "Paket", agreementNumber: a.number }]);
+    expect(await counts(a)).toEqual([[10, 4, 0, 6], [100, 25, 0, 75]]);
+    expect(await issue(callOff(a, ["6.001"]))).toEqual([422, "items/0/quantity", "AGREEMENT_EXCEEDED"]);
+
+    // Beim Bearbeiten bleibt der Bezug, auch wenn die Oberfläche ihn nicht mitschickt; die Menge ist weiter begrenzt
+    const items = (quantity: string, more: object = {}) => nord.call("PUT", `${R}/purchase/orders/${first.id}/items`, { items: [{ id: po.items[0].id, productId: p, quantity, unitPrice: "61.5", ...more }] }, any);
+    expect(await issue(items("11"))).toEqual([422, "items/0/quantity", "AGREEMENT_EXCEEDED"]);
+    await ok(items("7"), 200);
+    expect(await counts(a)).toEqual([[10, 7, 0, 3], [100, 0, 0, 100]]);
+
+    for (const step of ["submit", "order"]) await ok(act(nord, `purchase/orders/${first.id}/${step}`), 200);
+    po = await order(first.id);
+    await ok(receive(first.id, [{ orderItemId: po.items[0].id, quantity: "5" }]));
+    expect(await counts(a)).toEqual([[10, 7, 5, 3], [100, 0, 0, 100]]);
+    // Eine geschlossene Restmenge steht wieder zum Abruf bereit
+    await ok(act(nord, `purchase/orders/${first.id}/close-items`, { reason: "Rest später" }), 200);
+    expect(await counts(a)).toEqual([[10, 5, 5, 5], [100, 0, 0, 100]]);
+
+    const second = await ok(callOff(a, ["5", "100"]));
+    expect((await load(a.id)).phase).toBe("used_up");
+    await ok(act(nord, `purchase/orders/${second.id}/cancel`, { reason: "Doppelt" }), 200);
+    const after = await load(a.id);
+    expect([after.phase, after.openTotal, after.orders.map((o: { status: string }) => o.status).sort()]).toEqual(["active", "702.50", ["cancelled", "completed"]]);
+    expect(JSON.stringify(await ok(nord.get(`${R}/document-flow/purchase_agreement/${a.id}`), 200))).toContain(first.number);
+  });
+
+  test("zwei gleichzeitige Abrufe nehmen nicht dieselbe Restmenge", async () => {
+    const a = await active([{ name: "Toner", quantity: "10", unitPrice: "40" }]);
+    const results = await Promise.all([callOff(a, ["6"]), callOff(a, ["6"])]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 422]);
+    expect(await counts(a)).toEqual([[10, 6, 0, 4]]);
+  });
+
+  test("Bedarf wird zuerst aus der Rahmenvereinbarung bestellt, solange genug offen ist", async () => {
+    const p = await product(), a = await active([{ productId: p, quantity: "10", unitPrice: "55" }]);
+    const demand = async (quantity: string) => {
+      const ids = (await ok(nord.call("POST", `${R}/purchase/requests`, { items: [{ productId: p, quantity }] }))).ids;
+      return (await order((await ok(nord.call("POST", `${R}/purchase/requests/order`, { operationId: randomUUID(), ids, supplierId: supplier }))).orders[0].id)).items[0];
+    };
+    expect(await demand("8")).toMatchObject({ unitPrice: "55.0000", agreementNumber: a.number });
+    expect(await demand("3")).toMatchObject({ unitPrice: "80.0000", agreementNumber: null });
+    expect(await counts(a)).toEqual([[10, 8, 0, 2]]);
+  });
+
+  test("Entwurf ändern, abschließen, verlängern, beenden; Festes bleibt fest", async () => {
+    const p = await product(), a = await create([{ productId: p, quantity: "5" }]);
+    expect(a.items).toMatchObject([{ unitPrice: "80.0000", netAmount: "400.00" }]);
+    expect(await issue(callOff(a, ["1"]))).toEqual([422, "items/0/quantity", "AGREEMENT_NOT_ACTIVE"]);
+    const head = { supplierId: supplier, validFrom: from, validTo: until }, put = (path: string, body: object, match: Record<string, string> = any) => nord.call("PUT", `${A}/${a.id}${path}`, body, match);
+    expect((await put("/items", { items: [] }, {})).status).toBe(428);
+    expect((await put("/items", { items: [] }, { "if-match": 'W/"99"' })).status).toBe(412);
+    expect((await put("", { ...head, validTo: "2020-01-01" })).status).toBe(422);
+    await ok(put("/items", { items: [] }), 200);
+    expect(await code(act(nord, `purchase/agreements/${a.id}/activate`))).toEqual([409, "AGREEMENT_INCOMPLETE"]);
+    await ok(put("/items", { items: [{ productId: p, quantity: "5", unitPrice: "70" }] }), 200);
+    expect((await nord.raw("GET", `${A}/${a.id}/pdf`)).headers["content-disposition"]).toContain("Entwurf");
+    await ok(act(nord, `purchase/agreements/${a.id}/activate`), 200);
+    expect((await one("SELECT count(*)::int AS n FROM supply_pdf WHERE document_type = 'purchase_agreement' AND document_id = $1", [a.id])).n).toBe(1);
+    expect(await code(put("/items", { items: [] }))).toEqual([409, "DOCUMENT_FINAL"]);
+    expect(await code(put("", { ...head, validFrom: "2026-01-01" }))).toEqual([409, "DOCUMENT_FINAL"]);
+    await expect(sys.owner.query("UPDATE purchase_agreement_item SET unit_price = 1 WHERE agreement_id = $1", [a.id])).rejects.toMatchObject({ code: "NX114" });
+
+    // Außerhalb der Laufzeit kein neuer Abruf; ein bestehender Entwurf lässt sich nur noch verringern
+    const now = await load(a.id), draft = await ok(callOff(now, ["3"])), line = (await order(draft.id)).items[0];
+    await sys.owner.query("ALTER TABLE purchase_agreement DISABLE TRIGGER purchase_agreement_guard");
+    await sys.owner.query("UPDATE purchase_agreement SET valid_from = '2026-01-01', valid_to = '2026-01-31' WHERE id = $1", [a.id]);
+    await sys.owner.query("ALTER TABLE purchase_agreement ENABLE TRIGGER purchase_agreement_guard");
+    expect([(await load(a.id)).phase, await issue(callOff(now, ["1"]))]).toEqual(["expired", [422, "items/0/quantity", "AGREEMENT_NOT_ACTIVE"]]);
+    const set = (quantity: string) => nord.call("PUT", `${R}/purchase/orders/${draft.id}/items`, { items: [{ id: line.id, productId: p, quantity }] }, any);
+    expect((await set("4")).status).toBe(422);
+    await ok(set("2"), 200);
+    await ok(put("", { ...head, validFrom: "2026-01-01" }), 200);
+    expect((await load(a.id)).callable).toBe(true);
+    expect((await nord.call("POST", `${A}/${a.id}/close`, { reason: " " }, any)).status).toBe(422);
+    await ok(act(nord, `purchase/agreements/${a.id}/close`, { reason: "Lieferant gewechselt" }), 200);
+    expect(await load(a.id)).toMatchObject({ phase: "closed", closeReason: "Lieferant gewechselt", callable: false });
+    expect(await code(put("", { ...head, validFrom: "2026-01-01" }))).toEqual([409, "DOCUMENT_FINAL"]);
+  });
+
+  test("falscher Lieferant oder Artikel, Rechte, Mandant und Freigabegrenze", async () => {
+    const p = await product(), q = await product(), other = (await one("SELECT id FROM business_partner WHERE name LIKE 'Serverwerk%'")).id, a = await active([{ productId: p, quantity: "10", unitPrice: "5" }]);
+    const direct = (supplierId: string, productId: string) => nord.call("POST", `${R}/purchase/orders`, { supplierId, items: [{ productId, quantity: "1", agreementItemId: a.items[0].id }] });
+    expect(await issue(direct(other, p))).toEqual([422, "items/0/agreementItemId", "REFERENCE_INVALID"]);
+    expect(await issue(direct(supplier, q))).toEqual([422, "items/0/agreementItemId", "REFERENCE_INVALID"]);
+    // Wechselt der Entwurf den Lieferanten, ist er kein Abruf mehr
+    const po = await ok(direct(supplier, p));
+    await ok(nord.call("PUT", `${R}/purchase/orders/${po.id}`, { supplierId: other }, any), 200);
+    expect((await order(po.id)).items[0].agreementNumber).toBeNull();
+    expect(await counts(a)).toEqual([[10, 0, 0, 10]]);
+    for (const [who, status] of [[tech, 403], [mara, 403], [sued, 404]] as const) expect((await who.get(`${A}/${a.id}`)).status).toBe(status);
+    expect((await sued.call("POST", `${A}/${a.id}/call-offs`, { operationId: randomUUID(), items: [{ itemId: a.items[0].id, quantity: "1" }] })).status).toBe(404);
+    expect((await nord.call("POST", A, { supplierId: office, validFrom: from })).status).toBe(422);
+
+    const large = await create([{ name: "Server", quantity: "10", unitPrice: "99999" }]);
+    await sys.db.asPrincipal({ tenantId: tenant, userId: "", membershipId: "", partnerId: null, permissions: new Set(["purchase.write"]) }, async (c) => {
+      await expect(activateAgreement(c, { tenantId: tenant, userId: "", membershipId: "", partnerId: null, permissions: new Set(["purchase.write"]) }, large.id)).rejects.toMatchObject({ code: "AGREEMENT_APPROVAL" });
+    });
+    const list = (await nord.get(`${O}/PurchaseAgreements?$filter=ID eq ${a.id}`)).body.value[0];
+    expect([list.State, list.CalledPercent, list.SupplierName]).toEqual(["active", 0, expect.any(String)]);
   });
 });

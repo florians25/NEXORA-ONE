@@ -44,7 +44,7 @@ export async function duplicatePairs(c: Client, dismissed: boolean) {
     `SELECT b.id, b.number, b.name, b.status, b.email, b.phone, b.website, coalesce(b.vat_id, '') AS "vatId", b.created_at AS "createdAt", s.postal_code AS "postalCode", s.city,
             (SELECT count(*)::int FROM task t WHERE t.partner_id = b.id) AS tickets, (SELECT count(*)::int FROM configuration_item i WHERE i.partner_id = b.id) AS devices,
             EXISTS (SELECT 1 FROM sales_document d WHERE d.partner_id = b.id) OR EXISTS (SELECT 1 FROM invoice d WHERE d.partner_id = b.id) OR EXISTS (SELECT 1 FROM contract d WHERE d.partner_id = b.id AND d.status <> 'draft')
-              OR EXISTS (SELECT 1 FROM purchase_order d WHERE d.supplier_id = b.id) OR EXISTS (SELECT 1 FROM supplier_invoice d WHERE d.supplier_id = b.id) AS documents
+              OR EXISTS (SELECT 1 FROM purchase_order d WHERE d.supplier_id = b.id) OR EXISTS (SELECT 1 FROM purchase_agreement d WHERE d.supplier_id = b.id AND d.status <> 'draft') OR EXISTS (SELECT 1 FROM supplier_invoice d WHERE d.supplier_id = b.id) AS documents
      FROM business_partner b LEFT JOIN site s ON s.partner_id = b.id AND s.is_primary WHERE b.id = ANY($1::uuid[])`, [rows.flatMap((r) => [r.first_id, r.second_id])])).rows.map((r) => [r.id as string, r]));
   return {
     total: rows[0]?.total ?? 0,

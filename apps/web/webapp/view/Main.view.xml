@@ -83,6 +83,7 @@
 						<tnt:NavigationListItem key="purchaseOrders" text="{i18n>pur.nav.purchasing}" icon="sap-icon://supplier" visible="{= !!${session>/can/purchase_read} }" expanded="false">
 							<tnt:NavigationListItem key="purchaseDemand" text="{i18n>pur.nav.demand}"/>
 							<tnt:NavigationListItem key="supplierInquiries" text="{i18n>pur.nav.inquiries}"/>
+							<tnt:NavigationListItem key="purchaseAgreements" text="{i18n>pur.nav.agreements}"/>
 							<tnt:NavigationListItem key="supplierInvoices" text="{i18n>pur.nav.invoices}"/>
 						</tnt:NavigationListItem>
 						<tnt:NavigationListItem key="stock" text="{i18n>pur.nav.stockGroup}" icon="sap-icon://product" visible="{= !!${session>/can/stock_read} }" expanded="false">

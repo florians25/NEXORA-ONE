@@ -1783,6 +1783,24 @@
         <Property Name="CreatedByName" Type="Edm.String" MaxLength="200"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
       </EntityType>
+      <EntityType Name="PurchaseAgreement">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Number" Type="Edm.String" MaxLength="20"/>
+        <Property Name="State" Type="Edm.String" MaxLength="20"/>
+        <Property Name="SupplierID" Type="Edm.Guid"/>
+        <Property Name="SupplierName" Type="Edm.String" MaxLength="200"/>
+        <Property Name="SupplierReference" Type="Edm.String" MaxLength="200"/>
+        <Property Name="Contents" Type="Edm.String" MaxLength="200"/>
+        <Property Name="Items" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="ValidFrom" Type="Edm.Date"/>
+        <Property Name="ValidTo" Type="Edm.Date"/>
+        <Property Name="Total" Type="Edm.Decimal" Precision="15" Scale="2"/>
+        <Property Name="OpenTotal" Type="Edm.Decimal" Precision="15" Scale="2"/>
+        <Property Name="CalledPercent" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="CreatedByName" Type="Edm.String" MaxLength="200"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+      </EntityType>
       <EntityType Name="Fulfilment">
         <Key><PropertyRef Name="ID"/></Key>
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
@@ -2047,6 +2065,7 @@
         <EntitySet Name="GoodsReceipts" EntityType="nexora.GoodsReceipt"></EntitySet>
         <EntitySet Name="InboundDeliveries" EntityType="nexora.InboundDelivery"></EntitySet>
         <EntitySet Name="SupplierInquiries" EntityType="nexora.SupplierInquiry"></EntitySet>
+        <EntitySet Name="PurchaseAgreements" EntityType="nexora.PurchaseAgreement"></EntitySet>
         <EntitySet Name="Fulfilments" EntityType="nexora.Fulfilment"></EntitySet>
         <EntitySet Name="Deliveries" EntityType="nexora.Delivery"></EntitySet>
         <EntitySet Name="SupplierInvoices" EntityType="nexora.SupplierInvoice"></EntitySet>
@@ -2669,6 +2688,7 @@
       <Annotations Target="nexora.GoodsReceipt/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.InboundDelivery/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.SupplierInquiry/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.PurchaseAgreement/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Fulfilment/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Delivery/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.SupplierInvoice/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

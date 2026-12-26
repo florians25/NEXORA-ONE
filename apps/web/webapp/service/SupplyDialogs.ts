@@ -3,7 +3,7 @@ import type JSONModel from "sap/ui/model/json/JSONModel";
 import type BaseController from "../controller/BaseController";
 import { openRecord, type Field, type Option, type Values } from "../controller/RecordDialog";
 import { toDecimal, toInput } from "../model/supplyFormatter";
-import type { Billable, Inbound, Inquiry, PurchaseOrder, Receivable, SupplierInvoice } from "../model/supplyTypes";
+import type { Agreement, Billable, Inbound, Inquiry, PurchaseOrder, Receivable, SupplierInvoice } from "../model/supplyTypes";
 import { ApiError, request } from "./Api";
 import { berlinDay } from "./dates";
 import linesEditor, { lineOptions, type LineField, type Product } from "./LinesEditor";
@@ -206,6 +206,49 @@ export default class SupplyDialogs {
 		return saved ? id : undefined;
 	}
 	/** Anfrage an mehrere Lieferanten; die Positionen kommen aus dem Auftrag, der Reparatur, gemeldetem Bedarf oder folgen auf der Seite. */
+	/** Kopf einer Rahmenvereinbarung; nach dem Abschluss nur noch, was sich ohne neue Vereinbarung ändern darf */
+	async agreement(a?: Agreement): Promise<string | undefined> {
+		let suppliers: Option[] = [], id = a?.id;
+		const draft = !a || a.status === "draft";
+		if (draft && !(await this.owner.run(async () => { suppliers = await this.suppliers(); }))) return undefined;
+		const saved = await this.done(openRecord(this.owner, {
+			title: a ? `${this.text("pur.rv.edit")}: ${a.number}` : this.text("pur.rv.create"), saveText: this.text(a ? "save" : "create"),
+			data: { supplierId: a?.supplierId ?? "", validFrom: a?.validFrom ?? berlinDay(), validTo: a?.validTo ?? "", supplierReference: a?.supplierReference ?? "", note: a?.note ?? "", internalNote: a?.internalNote ?? "" },
+			fields: [
+				...(draft ? [{ name: "supplierId", label: "pur.supplier", type: "select", options: a ? suppliers : [NONE, ...suppliers], required: true }, { name: "validFrom", label: "pur.rv.validFrom", type: "date", required: true }] satisfies Field[] : []),
+				{ name: "validTo", label: "pur.rv.validTo", type: "date", hint: "pur.rv.unlimitedHint" }, { name: "supplierReference", label: "pur.rv.supplierReference", maxLength: 100 },
+				...(draft ? [{ name: "note", label: "pur.noteSupplier", type: "area" } satisfies Field] : []), { name: "internalNote", label: "pur.internalNote", type: "area" }
+			],
+			save: async (v) => {
+				for (const field of ["supplierId", "validFrom"]) if (!v[field]) throw this.invalid(field);
+				const head = { supplierId: v.supplierId, validFrom: v.validFrom, validTo: v.validTo || null, supplierReference: v.supplierReference, note: v.note, internalNote: v.internalNote };
+				if (a) await request("PUT", `${R}/purchase/agreements/${a.id}`, head, etag(a.version));
+				else id = (await request<{ id: string }>("POST", `${R}/purchase/agreements`, head)).id;
+			}
+		}));
+		return saved ? id : undefined;
+	}
+	/** Teilmengen abrufen; daraus wird ein Bestellentwurf */
+	async callOff(a: Agreement): Promise<string | undefined> {
+		const columns = ["pur.rv.agreed", "pur.openQuantity"], operationId = newId(), open = a.items.filter((i) => Number(i.open) > 0);
+		let id: string | undefined;
+		await this.done(openRecord(this.owner, {
+			title: `${this.text("pur.rv.callOff")}: ${a.number}, ${a.supplierName}`, saveText: this.text("pur.rv.callOffNow"), wide: true,
+			data: { expectedOn: "", note: "", items: quantityRows(this.owner, columns, open.map((i) => ({ itemId: i.id, name: i.name, info: i.productNumber ?? "", unit: i.unit, maximum: i.open, quantity: "", values: [`${toInput(i.quantity)} ${i.unit}`, `${toInput(i.open)} ${i.unit}`] }))) },
+			fields: [{ name: "expectedOn", label: "pur.rv.wantedOn", type: "date" }, { name: "note", label: "pur.noteSupplier", maxLength: 2000 }],
+			extra: [quantityTable(this.owner, { title: "positions", columns, quantity: "pur.rv.callOffQuantity" })],
+			save: async (v) => {
+				const { rows, items } = this.quantities<{ itemId: string }>(v.items);
+				await this.mapped(rows, async () => { id = (await request<{ id: string }>("POST", `${R}/purchase/agreements/${a.id}/call-offs`, { operationId, expectedOn: v.expectedOn || null, note: v.note, items: items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })) })).id; });
+			}
+		}));
+		return id;
+	}
+	/** Der Dialog erfasst eine einzelne Zeile, der Server kennt sie als letzte der Liste. */
+	async lastLine(action: () => Promise<unknown>) {
+		try { await action(); }
+		catch (e) { throw e instanceof ApiError ? new ApiError(e.status, e.code, e.message, e.details.map((d) => ({ ...d, target: d.target.replace(/^items\/\d+\//, "") }))) : e; }
+	}
 	async inquiry(inquiry?: Inquiry, preset: { purpose?: "order" | "repair"; sourceId?: string; requestIds?: string[] } = {}): Promise<string | undefined> {
 		let suppliers: Option[] = [], orders: Option[] = [], repairs: Option[] = [], id = inquiry?.id;
 		const free = !inquiry && !preset.requestIds;

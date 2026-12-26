@@ -27,6 +27,7 @@ export default class PurchaseOrder extends SupplyBase {
 		this.page("purchaseOrder", "purchase/orders", (o: Order) => ({
 			mailed: o.mails.some((m) => m.revision === o.revision && isOut(m)),
 			mailRows: o.mails.map((m) => ({ ...m, ...mailState(this, m), document: m.revision > 1 ? `${o.number}-${m.revision}` : o.number })),
+			agreementId: o.items.find((i) => i.agreementId)?.agreementId, agreementNumbers: [...new Set(o.items.flatMap((i) => i.agreementNumber ?? []))].join(", "),
 			references: o.items.flatMap((i) => i.references), nextOn: o.announcedOn ?? o.confirmedOn ?? o.expectedOn, mayReturn: o.items.some((i) => i.stocked && toInput(i.received) !== toInput(i.returned)),
 			items: o.items.map((i) => ({
 				...i, done: zero(i.open), info: [i.references.length || o.items.some((x) => x.references.length) ? `${this.text("pur.purpose.short")} ${this.sf.purpose.call(this, i.references)}` : "", i.productNumber, i.supplierNumber, i.manufacturerNumber && this.text("pur.mpn", [i.manufacturerNumber]), i.description.split("\n")[0]].filter(Boolean).join(" · "),
@@ -62,6 +63,7 @@ export default class PurchaseOrder extends SupplyBase {
 
 	onNavBack() { this.router().navTo("purchaseOrders"); }
 	onSupplier() { this.go("partner", this.doc<Order>().supplierId); }
+	onAgreement() { this.go("purchase_agreement", this.json("d").getProperty("/agreementId") as string); }
 	async onEdit() {
 		if (!(await this.lines.settled())) return;
 		const before = this.order();

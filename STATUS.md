@@ -17,7 +17,7 @@ Stand: 26.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **ITSM-Ausbau:** Probleme, Changes mit Genehmigung, größere Störungen, Warteschlangen mit Regeln, Schlagworte, Unter-Tickets, Statusseite, Bewertung, Lizenzen, Abläufe von Garantien und Zertifikaten, signierter Eingang für Überwachungssysteme → [Modul](docs/module/itsm.md)
 - **Kundenportal:** eigene Oberfläche in IBM Carbon unter `/portal/`, hell und dunkel, mit Anliegen, Leistungen, Terminen, Angeboten, Lieferungen, Rechnungen, Verträgen, Geräten, Statusseite und Benutzerverwaltung → [Modul](docs/module/kundenportal.md)
 - **Vertrieb:** Leads, Verkaufschancen, Artikelstamm mit Dienstleistungen, Pauschalen, Handelsware und Ersatzteilen, Preislisten, Angebote und Kostenvoranschläge als PDF mit Optionen und Annahme im Portal, Kundenaufträge → [Modul](docs/module/vertrieb.md)
-- **Einkauf und Lager:** Bestellungen fürs Lager, für einen Kundenauftrag oder eine Reparatur, Lieferantenanfragen mit Angebotsvergleich, Versand an Lieferanten per E-Mail, Anlieferungen, Wareneingang, Seriennummern, Teillieferungen, Liefersplit und Sammellieferung für mehrere Aufträge, Übergabe, Rücknahme, Inventur, Eingangsrechnungen → [Modul](docs/module/einkauf-und-lager.md)
+- **Einkauf und Lager:** Bestellungen fürs Lager, für einen Kundenauftrag oder eine Reparatur, Lieferantenanfragen mit Angebotsvergleich, Rahmenvereinbarungen mit Abrufen, Versand an Lieferanten per E-Mail, Anlieferungen, Wareneingang, Seriennummern, Teillieferungen, Liefersplit und Sammellieferung für mehrere Aufträge, Übergabe, Rücknahme, Inventur, Eingangsrechnungen → [Modul](docs/module/einkauf-und-lager.md)
 - **Verträge:** Kontingente, Abrechnungsläufe, Preisanpassung, Kündigung, Kostenaufteilung; die SLA des Vertrags bestimmt die Ticketfristen → [Modul](docs/module/vertraege.md)
 - **Finanzen:** Rechnungen, E-Rechnung (Erzeugung mit KoSIT geprüft), Zahlungen, Mahnungen, offene Posten, Exporte → [Modul](docs/module/finanzen.md)
 - **Buchhaltung:** Schnellbuchen mit Regeln und Belegfotos aus Web und iPhone-App (Texterkennung auf dem eigenen Server), Buchungsmaske, Vorlagen, Kontenplan, Kontierung, Anlagen, Auswertungen, Umsatzsteuer als Vorbereitung, Abschluss mit Prüfliste; ohne Übermittlung an Behörden → [Modul](docs/module/finanzen.md)
@@ -42,8 +42,8 @@ Stand: 26.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1007 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 226 Abläufe am 26.12. mit Unterschriften bestanden, in Teilen gelaufen; einer davon erst nach Korrektur der Knopfreihenfolge am Angebot. Nach der Sammellieferung die 72 betroffenen erneut bestanden |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1012 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 226 Abläufe am 26.12. mit Unterschriften bestanden, in Teilen gelaufen; einer davon erst nach Korrektur der Knopfreihenfolge am Angebot. Nach der Sammellieferung die 72 betroffenen erneut bestanden, nach den Rahmenvereinbarungen 47 (Einkauf und Lager, Finanzen, Vertrieb, Belegfluss, Wissen, Gesamtablauf) |
 | iOS-Oberfläche im Simulator | 20 von 20 Abläufen bestanden am 26.12.2026, mit Belegscan ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51951574563)); die Werkstatt-Gruppe (7 Abläufe) erst in der Wiederholung, weil Xcode den Simulator zuvor nicht fand |
 | Belegformulare | 15 Beispiele aus 13 Belegarten, dazu 5 mit Unterschrift oder als RMA-Schein, mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |

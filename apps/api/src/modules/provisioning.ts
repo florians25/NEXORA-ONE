@@ -47,6 +47,7 @@ export async function createTenant(c: Client, name: string): Promise<string> {
   await c.query("SELECT provision_receipts($1)", [tenantId]);
   await c.query("SELECT provision_inbound($1)", [tenantId]);
   await c.query("SELECT provision_inquiry($1)", [tenantId]);
+  await c.query("SELECT provision_agreement($1)", [tenantId]);
   return tenantId;
 }
 

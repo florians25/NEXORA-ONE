@@ -48,6 +48,8 @@ export default {
 	},
 	inquiryStatus: code("pur.inq.status."),
 	inquiryState: states({ open: Information, ordered: Success }),
+	agreementState: code("pur.rv.state."),
+	agreementColor: states({ upcoming: Information, active: Success, expiring: Warning, expired: Bad }),
 	quoteStatus: code("pur.inq.quoteStatus."),
 	quoteState: states({ invited: Information, quoted: Success }),
 	/** Setzt Werte in einen Text ein: "{0} von {1}" */

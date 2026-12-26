@@ -581,3 +581,66 @@ test("Sammellieferung: zwei Aufträge eines Kunden auf einem Lieferschein", asyn
   expectClean(page);
   await desk.close();
 });
+
+test("Rahmenvereinbarung: Gesamtmenge vereinbaren, abschließen und in Teilen abrufen", async ({ page }) => {
+  test.setTimeout(75_000);
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/purchase/agreements");
+  await expect(page.getByRole("heading", { level: 1, name: "Rahmenvereinbarungen" })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Alpen Distribution.*Druckerpapier/ })).toContainText("läuft");
+  await accessible(page);
+  await page.getByRole("button", { name: "Rahmenvereinbarung anlegen" }).click();
+  const form = dialog(page, "Rahmenvereinbarung anlegen");
+  await form.getByRole("button", { name: "Anlegen" }).click();
+  await expect(form.getByRole("combobox", { name: /^Lieferant/ })).toHaveAttribute("aria-invalid", "true");
+  await choose(page, form, "Lieferant", /Alpen Distribution/);
+  await accessible(page);
+  await form.getByRole("button", { name: "Anlegen" }).click();
+  await expect(page).toHaveURL(/purchase\/agreements\/[0-9a-f-]{36}/);
+
+  await addProduct(page, "Wärmeleitpaste", /Wärmeleitpaste/);
+  const items = page.locator("[id$='purchaseAgreement--items']"), row = items.getByRole("row", { name: /Wärmeleitpaste/ });
+  await expect(row.getByRole("textbox", { name: "Einzelpreis" })).toHaveValue("3,10");
+  await row.getByRole("textbox", { name: "Vereinbart" }).fill("50");
+  await row.getByRole("textbox", { name: "Vereinbart" }).press("Tab");
+  await expect(row).toContainText("155,00");
+  await row.getByRole("textbox", { name: "Einzelpreis" }).fill("2,50");
+  await row.getByRole("textbox", { name: "Einzelpreis" }).press("Tab");
+  await expect(row).toContainText("125,00");
+  await accessible(page);
+  await headAction(page, "Abschließen");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Abschließen" }).click();
+  await expect(page.getByText("Noch nichts abgerufen.")).toBeVisible();
+  await expect(row.getByRole("textbox")).toHaveCount(0);
+  await accessible(page);
+
+  await headAction(page, "Abrufen");
+  const call = dialog(page, /^Abrufen: RV-/), quantity = call.getByRole("textbox", { name: "Jetzt abrufen" });
+  await accessible(page);
+  await quantity.fill("51");
+  await call.getByRole("button", { name: "Bestellung anlegen" }).click();
+  await expect(quantity).toHaveAttribute("aria-invalid", "true");
+  await refused(page, 422);
+  await quantity.fill("20");
+  await call.getByRole("button", { name: "Bestellung anlegen" }).click();
+  await expect(page).toHaveURL(/purchase\/orders\/[0-9a-f-]{36}/);
+
+  // Der Abruf ist eine gewöhnliche Bestellung zum vereinbarten Preis und führt zurück zur Vereinbarung
+  const lines = page.locator("[id$='purchaseOrder--lines']");
+  await expect(lines.getByRole("textbox", { name: "Einzelpreis" })).toHaveValue("2,50");
+  await lines.getByRole("textbox", { name: "Menge" }).fill("60");
+  await lines.getByRole("textbox", { name: "Menge" }).press("Tab");
+  await page.getByRole("button", { name: "Positionen speichern", exact: true }).click();
+  await expect(lines.getByRole("textbox", { name: "Menge" })).toHaveAttribute("aria-invalid", "true");
+  await refused(page, 422);
+  await lines.getByRole("textbox", { name: "Menge" }).fill("15");
+  await lines.getByRole("textbox", { name: "Menge" }).press("Tab");
+  await page.getByRole("button", { name: "Positionen speichern", exact: true }).click();
+  await expect(page.getByText("Gesichert").first()).toBeVisible();
+  await page.getByRole("link", { name: /^RV-/ }).first().click();
+  await expect(page).toHaveURL(/purchase\/agreements\//);
+  await expect(row.getByRole("gridcell").last()).toHaveText(/35/);
+  await expect(page.locator("[id$='purchaseAgreement--orders']")).toContainText("37,50");
+  await accessible(page);
+  expectClean(page);
+});

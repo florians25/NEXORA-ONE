@@ -1,0 +1,39 @@
+<mvc:View controllerName="nexora.web.controller.PurchaseAgreements" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:heading><Title text="{i18n>pur.nav.agreements}" level="H1"/></f:heading>
+				<f:actions><Button id="create" text="{i18n>pur.rv.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/purchase_write} }"/></f:actions>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.rv.none}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+				items="{path: '/PurchaseAgreements', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.nav.agreements} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
+				<columns>
+					<Column importance="High" app:key="number"><Text text="{i18n>number}"/></Column>
+					<Column importance="High" app:key="contents"><Text text="{i18n>pur.product}"/></Column>
+					<Column importance="Medium" width="8rem" app:key="until"><Text text="{i18n>pur.rv.validTo}"/></Column>
+					<Column importance="High" width="8rem" hAlign="End" app:key="called"><Text text="{i18n>pur.rv.called}"/></Column>
+					<Column importance="Low" width="8rem" hAlign="End" app:key="open" visible="false"><Text text="{i18n>pur.rv.openTotal}"/></Column>
+					<Column importance="High" width="10rem" app:key="status"><Text text="{i18n>status}"/></Column>
+				</columns>
+				<items>
+					<ColumnListItem type="Navigation" press=".onOpen">
+						<ObjectIdentifier title="{Number}" text="{SupplierName}"/>
+						<Text text="{Contents}" maxLines="2"/>
+						<Text text="{= ${path: 'ValidTo', targetType: 'any'} ? ${path: 'ValidTo', targetType: 'any', formatter: '.of.day'} : ${i18n>pur.rv.unlimited} }"/>
+						<Text text="{path: 'CalledPercent', targetType: 'any'} %"/>
+						<Text text="{path: 'OpenTotal', targetType: 'any', formatter: '.of.money'}"/>
+						<ObjectStatus text="{path: 'State', formatter: '.sf.agreementState'}" state="{path: 'State', formatter: '.sf.agreementColor'}"/>
+					</ColumnListItem>
+				</items>
+			</Table>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -3,6 +3,7 @@ import { addDays, lineAmount, localDay } from "@nexora/domain";
 import type { Database, Principal } from "../db.ts";
 import { createSupplierInvoice } from "../modules/erp.ts";
 import { nextNumber } from "../modules/fields.ts";
+import { activateAgreement, callOff, createAgreement } from "../modules/supply/agreements.ts";
 import { announce } from "../modules/supply/inbound.ts";
 import { createInquiry, sendInquiry, writeQuote } from "../modules/supply/inquiries.ts";
 import { completeDelivery, withdraw } from "../modules/supply/deliveries.ts";
@@ -88,6 +89,12 @@ export async function seedSupply(db: Database, p: Principal, technicianId: strin
       const lines = (await c.query("SELECT i.id, s.id AS invitation FROM supplier_inquiry_item i JOIN supplier_inquiry_supplier s ON s.inquiry_id = i.inquiry_id AND s.supplier_id = $2 WHERE i.inquiry_id = $1 ORDER BY i.position", [inquiry.id, supplierId])).rows;
       await writeQuote(c, p, inquiry.id, lines[0].invitation, { quoteNumber, validUntil: addDays(today, valid), shippingCost, prices: lines.map((x, k) => ({ itemId: x.id, unitPrice: prices[k]!, availableOn: addDays(today, days) })) });
     }
+
+    // Eine Rahmenvereinbarung mit einem ersten Abruf
+    const frame = await createAgreement(c, p, { supplierId: distributor, validFrom: today, validTo: addDays(today, 365), supplierReference: "AD-RV-118", internalNote: "Preise gelten bis zum Laufzeitende.", items: [{ productId: paste, quantity: "60", unitPrice: "2.80" }, { name: "Druckerpapier A4, 500 Blatt", quantity: "200", unit: "Paket", unitPrice: "3.95" }] });
+    await activateAgreement(c, p, frame.id);
+    const [first, second] = (await c.query("SELECT id FROM purchase_agreement_item WHERE agreement_id = $1 ORDER BY position", [frame.id])).rows.map((r) => r.id as string);
+    await callOff(c, p, frame.id, { expectedOn: addDays(today, 7), items: [{ itemId: first!, quantity: "10" }, { itemId: second!, quantity: "40" }] });
 
     const wifi = (await c.query("SELECT id FROM service_order WHERE title LIKE 'WLAN im Besprechungsraum%'")).rows[0]?.id as string | undefined;
     if (wifi) await withdraw(c, p, wifi, { operationId: randomUUID(), kind: "issue_service", productId: accessPoint, quantity: "1", locationId: van, serials: ["AX3-70011"] });
