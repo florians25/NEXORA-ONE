@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { createHash } from "node:crypto";
-import { CsvError, decodeCsv, parseCsv, toCsv, UNITS, unescapeFormula, type CsvDocument } from "@nexora/domain";
+import { CsvError, MATERIAL_TYPES, decodeCsv, parseCsv, toCsv, UNITS, unescapeFormula, type CsvDocument } from "@nexora/domain";
 import { audit, type Client, type Database, type Principal } from "../../db.ts";
 import { AppError, errorBody, message, pickLang, type Lang } from "../../errors.ts";
 import { mayUse, type Model, type Row } from "../../odata/edm.ts";
@@ -11,14 +11,19 @@ import { today } from "./pricing.ts";
 const MAX_ROWS = 2000, MAX_BYTES = 2 * 1024 * 1024;
 /** Spalten in Exportreihenfolge: deutsche Überschrift, API-Feld, weitere akzeptierte Überschriften. */
 const COLUMNS: [header: string, field: string, ...aliases: string[]][] = [
-  ["Artikelnummer", "Number", "Product number", "Number", "Nummer"], ["Bezeichnung", "Name", "Name"], ["Beschreibung", "Description", "Description"], ["Art", "Kind", "Type", "Kind"], ["Artikelgruppe", "Group", "Product group", "Gruppe", "Group"],
+  ["Artikelnummer", "Number", "Product number", "Number", "Nummer"], ["Bezeichnung", "Name", "Name"], ["Beschreibung", "Description", "Description"], ["Art", "Type", "Type", "Kind", "Artikelart", "Materialart"], ["Artikelgruppe", "Group", "Product group", "Gruppe", "Group"],
   ["Einheit", "Unit", "Unit"], ["Steuerklasse", "TaxClass", "Tax class"], ["Verkaufspreis", "SalesPrice", "Sales price"], ["Einkaufspreis", "PurchasePrice", "Purchase price"], ["Hersteller", "Manufacturer", "Manufacturer"],
   ["Herstellernummer", "ManufacturerNumber", "Manufacturer number", "MPN"], ["GTIN", "Gtin", "EAN"], ["Lagerartikel", "Stocked", "Stocked"], ["Verfolgung", "Tracking", "Tracking"], ["Aktiv", "Active", "Active"],
+  ["Zeitbedarf (Minuten)", "PlannedMinutes", "Planned minutes"], ["Garantie (Monate)", "WarrantyMonths", "Warranty months"], ["Bestelltext", "PurchaseText", "Purchase text"],
+  ["Lieferant", "Supplier", "Supplier"], ["Lieferantenartikelnummer", "SupplierNumber", "Supplier product number"], ["Lieferantenpreis", "SupplierPrice", "Supplier price"],
 ];
 const FIELDS = new Map(COLUMNS.flatMap(([header, field, ...aliases]) => [header, ...aliases].map((h) => [h.toLowerCase(), field] as const)));
 // Der erste Begriff je Wert ist der Exporttext
 const WORDS: Record<string, Record<string, string[]>> = {
-  Kind: { service: ["Leistung", "Dienstleistung", "service"], goods: ["Ware", "Handelsware", "goods"], license: ["Lizenz", "license"], bundle: ["Bundle", "Servicepaket"] },
+  Type: {
+    service: ["Leistung", "Dienstleistung", "DIEN", "service"], flat: ["Pauschale", "Pauschalartikel", "flat"], trade: ["Handelsware", "Ware", "HAWA", "goods", "trade"], spare: ["Ersatzteil", "ERSA", "spare"], consumable: ["Verbrauchsmaterial", "VERB", "consumable"], accessory: ["Zubehör", "accessory"],
+    license: ["Lizenz", "license"], bundle: ["Bundle", "Servicepaket"],
+  },
   TaxClass: { standard: ["Regelsatz", "19", "19 %", "standard"], reduced: ["Ermäßigt", "7", "7 %", "reduced"], exempt: ["Steuerfrei", "0", "0 %", "exempt"] },
   Tracking: { none: ["Keine", "none"], serial: ["Seriennummer", "serial"], batch: ["Charge", "batch"] },
   Stocked: { true: ["ja", "j", "yes", "y", "true", "1", "x"], false: ["nein", "n", "no", "false", "0"] },
@@ -33,6 +38,14 @@ export function parseAmount(value: string): string | null {
   if (/^\d{1,3}(\.\d{3})+,\d{1,4}$/.test(text) || (/^\d+,\d{1,4}$/.test(text) && !/^[1-9]\d{0,2},\d{3}$/.test(text))) return text.replaceAll(".", "").replace(",", ".");
   if (/^\d{1,3}(,\d{3})+\.\d{1,4}$/.test(text) || (/^\d+\.\d{1,4}$/.test(text) && !/^[1-9]\d{0,2}\.\d{3}$/.test(text))) return text.replaceAll(",", "");
   return null;
+}
+
+/** Lieferant aus der Datei: neue Zuordnung oder geänderte Nummer und Preis; der erste Lieferant wird Hauptlieferant. */
+async function saveOffer(c: Client, p: Principal, productId: string, supplierId: string, number: string | null, price: string | null): Promise<boolean> {
+  return !!(await c.query(
+    `INSERT INTO product_supplier AS s (tenant_id, product_id, supplier_id, supplier_number, price, preferred) VALUES ($1,$2,$3,coalesce($4, ''),coalesce($5::numeric, 0), NOT EXISTS (SELECT 1 FROM product_supplier x WHERE x.product_id = $2))
+     ON CONFLICT (tenant_id, product_id, supplier_id) DO UPDATE SET supplier_number = coalesce($4, s.supplier_number), price = coalesce($5::numeric, s.price) WHERE (s.supplier_number, s.price) IS DISTINCT FROM (coalesce($4, s.supplier_number), coalesce($5::numeric, s.price))`,
+    [p.tenantId, productId, supplierId, number, price])).rowCount;
 }
 
 interface ImportRow { line: number; status: "new" | "update" | "unchanged" | "error"; number: string; name: string; messages: { field: string; column: string; message: string }[] }
@@ -86,6 +99,10 @@ export async function productImportPlugin(app: FastifyInstance, { db, model }: {
       for (const [field, value] of Object.entries(values)) {
         // Leere Zellen ändern vorhandene Artikel nicht
         if (field === "Number" || !value) continue;
+        if (field.startsWith("Supplier")) {
+          if (!p.permissions.has("purchase.write")) messages.push(problem(field, "FORBIDDEN"));
+          continue;
+        }
         const property = set.properties[field];
         if (property && !mayUse(p, property)) { messages.push(problem(field, "FORBIDDEN")); continue; }
         if (field === "SalesPrice" || field === "PurchasePrice") {
@@ -93,7 +110,11 @@ export async function productImportPlugin(app: FastifyInstance, { db, model }: {
           if (amount === null) messages.push(problem(field, "INVALID_VALUE")); else body[field] = amount;
         } else if (WORDS[field]) {
           const word = lookup(field, value);
-          if (!word) messages.push(problem(field, "INVALID_VALUE")); else body[field] = ["true", "false"].includes(word) ? word === "true" : word;
+          if (!word) messages.push(problem(field, "INVALID_VALUE"));
+          else if (field === "Type") Object.assign(body, MATERIAL_TYPES.some((m) => m === word) ? { Kind: "goods", MaterialType: word } : { Kind: word, MaterialType: "trade" });
+          else body[field] = ["true", "false"].includes(word) ? word === "true" : word;
+        } else if (field === "PlannedMinutes" || field === "WarrantyMonths") {
+          if (/^\d{1,5}$/.test(value)) body[field] = Number(value); else messages.push(problem(field, "INVALID_VALUE"));
         } else if (field === "Unit") {
           const unit = UNITS.find((u) => u.name.toLowerCase() === value.toLowerCase() || u.code === value.toUpperCase());
           if (!unit) messages.push(problem(field, "INVALID_VALUE")); else Object.assign(body, { Unit: unit.name, UnitCode: unit.code });
@@ -106,12 +127,21 @@ export async function productImportPlugin(app: FastifyInstance, { db, model }: {
           if (groupId) body.GroupID = groupId; else messages.push(problem(field, "TOO_LONG"));
         } else body[field] = value;
       }
+      const offer = { supplier: "", price: null as string | null };
+      if (messages.length === 0 && (values.Supplier || values.SupplierNumber || values.SupplierPrice)) {
+        const found = values.Supplier ? (await c.query("SELECT id FROM business_partner WHERE is_supplier AND (supplier_number = $1 OR lower(name) = lower($1)) LIMIT 2", [values.Supplier])).rows : [];
+        if (found.length === 1) offer.supplier = found[0].id; else messages.push(problem("Supplier", values.Supplier ? (found.length ? "SUPPLIER_AMBIGUOUS" : "NOT_FOUND") : "REQUIRED"));
+        if (values.SupplierPrice && (offer.price = parseAmount(values.SupplierPrice)) === null) messages.push(problem("SupplierPrice", "INVALID_VALUE"));
+      }
       let changed = false, number = values.Number ?? "", name = values.Name ?? "";
       if (!messages.length) {
         const res = await service.handle(before
           ? { method: "PATCH", url: `Products(${before.id})`, headers: { "if-match": `W/"${before.version}"` }, body } : { method: "POST", url: "Products", headers: {}, body }, p, lang, c);
         const data = JSON.parse(res.body!) as Row & { error?: { message: string; details?: { target: string; message: string }[] } };
-        if (res.status < 300) { changed = !before || data["@odata.etag"] !== `W/"${before.version}"`; number = before ? number : ""; name = String(data.Name); }
+        if (res.status < 300) { changed = !before || data["@odata.etag"] !== `W/"${before.version}"`; number = before ? number : ""; name = String(data.Name);
+          if (offer.supplier && data.Kind === "bundle") messages.push(problem("Supplier", "INVALID_VALUE"));
+          else if (offer.supplier) changed = await saveOffer(c, p, String(data.ID), offer.supplier, values.SupplierNumber?.slice(0, 100) || null, offer.price) || changed;
+        }
         else if (data.error!.details?.length) messages.push(...data.error!.details.map((d) => ({ field: d.target, column: column(d.target), message: d.message })));
         else messages.push({ field: "", column: "", message: data.error!.message });
       }
@@ -154,12 +184,14 @@ export async function productImportPlugin(app: FastifyInstance, { db, model }: {
   }, async (req, reply) => {
     const p = requirePrincipal(req);
     if (p.partnerId) throw new AppError(403, "FORBIDDEN");
-    const columns = COLUMNS.filter(([, field]) => !model.Products!.properties[field] || mayUse(p, model.Products!.properties[field]!));
+    const columns = COLUMNS.filter(([, field]) => field.startsWith("Supplier") ? p.permissions.has("purchase.read") : !model.Products!.properties[field] || mayUse(p, model.Products!.properties[field]!));
     const rows = await db.asPrincipal(p, async (c) => {
       const result = await c.query<Record<string, unknown>>(
-        `SELECT p.number AS "Number", p.name AS "Name", p.description AS "Description", p.kind AS "Kind", g.name AS "Group", p.unit AS "Unit", p.tax_class AS "TaxClass", p.sales_price::text AS "SalesPrice", p.purchase_price::text AS "PurchasePrice",
-                p.manufacturer AS "Manufacturer", p.manufacturer_number AS "ManufacturerNumber", p.gtin AS "Gtin", p.stocked AS "Stocked", p.tracking AS "Tracking", p.active AS "Active"
-         FROM product p LEFT JOIN product_group g ON g.id = p.group_id ORDER BY p.number`);
+        `SELECT p.number AS "Number", p.name AS "Name", p.description AS "Description", CASE p.kind WHEN 'goods' THEN p.material_type ELSE p.kind END AS "Type", g.name AS "Group", p.unit AS "Unit", p.tax_class AS "TaxClass", p.sales_price::text AS "SalesPrice", p.purchase_price::text AS "PurchasePrice",
+                p.manufacturer AS "Manufacturer", p.manufacturer_number AS "ManufacturerNumber", p.gtin AS "Gtin", p.stocked AS "Stocked", p.tracking AS "Tracking", p.active AS "Active", p.planned_minutes AS "PlannedMinutes", p.warranty_months AS "WarrantyMonths", p.purchase_text AS "PurchaseText",
+                coalesce(nullif(b.supplier_number, ''), b.name) AS "Supplier", s.supplier_number AS "SupplierNumber", s.price::text AS "SupplierPrice"
+         FROM product p LEFT JOIN product_group g ON g.id = p.group_id
+         LEFT JOIN LATERAL (SELECT * FROM product_supplier x WHERE x.product_id = p.id AND NOT x.blocked ORDER BY x.preferred DESC, x.price LIMIT 1) s ON true LEFT JOIN business_partner b ON b.id = s.supplier_id ORDER BY p.number`);
       await audit(c, p.tenantId, p.userId, "export", "product", null, { rows: result.rowCount });
       return result.rows;
     });

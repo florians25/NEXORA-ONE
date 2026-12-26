@@ -21,7 +21,7 @@ export async function seedRepair(db: Database, p: Principal, technicianId: strin
     await c.query("UPDATE repair_settings SET diagnosis_fee = 39, labor_rate = 92, labor_cost_rate = 46");
     const warehouse = (await c.query("SELECT id FROM stock_location WHERE code = 'HL'")).rows[0].id as string;
     const part = async (name: string, price: string, cost: string, code: string, category: string, models: [string, string][], stock: string, more: { deposit?: string; back?: boolean } = {}) => {
-      const productId = (await c.query("INSERT INTO product (tenant_id, number, kind, name, unit, stocked, sales_price, purchase_price, manufacturer, manufacturer_number) VALUES ($1,$2,'goods',$3,'Stück',true,$4,$5,$6,$7) RETURNING id",
+      const productId = (await c.query("INSERT INTO product (tenant_id, number, kind, material_type, name, unit, stocked, sales_price, purchase_price, manufacturer, manufacturer_number) VALUES ($1,$2,'goods','spare',$3,'Stück',true,$4,$5,$6,$7) RETURNING id",
         [p.tenantId, await nextNumber(c, "product"), name, price, cost, models[0]![0], code])).rows[0].id as string;
       const id = (await c.query("INSERT INTO spare_part (tenant_id, product_id, category, deposit_amount, return_required) VALUES ($1,$2,$3,$4,$5) RETURNING id", [p.tenantId, productId, category, more.deposit ?? null, more.back ?? false])).rows[0].id as string;
       for (const [manufacturer, model] of models) await c.query("INSERT INTO spare_part_model (tenant_id, spare_part_id, manufacturer, model) VALUES ($1,$2,$3,$4)", [p.tenantId, id, manufacturer, model]);

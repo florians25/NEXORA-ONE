@@ -19,6 +19,7 @@ import { renderSalesDocument } from "./pdf.ts";
 import { portalQuoteRoutes } from "./portal.ts";
 import { loadProduct, priceFor, productLines, today } from "./pricing.ts";
 import { productImportPlugin } from "./product-import.ts";
+import { productPlugin } from "./products.ts";
 
 const decimal = { type: "string", pattern: "^\\d{1,10}(\\.\\d{1,6})?$", description: "Dezimalzahl als Zeichenkette" } as const;
 const nullableId = { type: ["string", "null"], format: "uuid" } as const;
@@ -245,6 +246,7 @@ export async function salesPlugin(app: FastifyInstance, { db, config, model }: {
   crmRoutes(app, { db, model });
   portalQuoteRoutes(app, { db });
   await app.register(productImportPlugin, { db, model });
+  await app.register(productPlugin, { db });
 }
 const sendPdf = (reply: import("fastify").FastifyReply, name: string, file: Buffer) =>
   reply.header("content-type", "application/pdf").header("content-disposition", `inline; filename="${name}.pdf"`).header("x-content-type-options", "nosniff").send(file);

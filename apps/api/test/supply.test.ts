@@ -791,3 +791,103 @@ describe("Teillieferungen, Liefersplit und Anlieferungen", () => {
     await ok(nord.call("PUT", `${R}/purchase/orders/${po.id}/items`, { items: [{ id: keep.id, productId: p, quantity: "3" }] }, any), 200);
   });
 });
+
+describe("Lieferantenanfrage und Angebotsvergleich", () => {
+  const I = `${R}/purchase/inquiries`;
+  let other: string;
+  beforeAll(async () => { other = (await one("SELECT id FROM business_partner WHERE name LIKE 'Serverwerk%'")).id; });
+  const load = (id: string) => ok(nord.get(`${I}/${id}`), 200);
+  const create = async (body: object) => load((await ok(nord.call("POST", I, { supplierIds: [supplier, other], ...body }))).id);
+  const send = async (id: string) => { await ok(act(nord, `purchase/inquiries/${id}/send`), 200); return load(id); };
+  type Inquiry = Awaited<ReturnType<typeof load>>;
+  const seat = (q: Inquiry, supplierId: string) => q.suppliers.find((s: { supplierId: string }) => s.supplierId === supplierId);
+  const quote = (q: Inquiry, supplierId: string, prices: (string | null)[], more: object = {}) => nord.call("PUT", `${I}/${q.id}/suppliers/${seat(q, supplierId).id}/quote`, {
+    prices: prices.flatMap((unitPrice, i) => (unitPrice === null ? [] : [{ itemId: q.items[i].id, unitPrice }])), ...more }, any);
+  const order = (q: Inquiry, picks: (string | null)[], more: object = {}) => nord.call("POST", `${I}/${q.id}/order`, {
+    operationId: randomUUID(), awards: picks.flatMap((s, i) => (s ? [{ itemId: q.items[i].id, invitationId: seat(q, s).id }] : [])), ...more }, any);
+
+  test("vergleicht Summen mit Versand, markiert den günstigsten Preis und bestellt je Lieferant", async () => {
+    const a = await product(), b = await product();
+    let q = await create({ items: [{ productId: a, quantity: "10" }, { productId: b, quantity: "3" }, { name: "Einweisung", quantity: "1", unit: "Pauschale" }], neededOn: "2027-02-01" });
+    expect([q.status, q.number]).toEqual(["draft", expect.stringMatching(/^AF-\d{6}$/)]);
+    expect(await code(quote(q, supplier, ["1"]))).toEqual([409, "STATE_INVALID"]);
+    q = await send(q.id);
+    await ok(quote(q, supplier, ["10", "20.1234", "50"], { quoteNumber: "ANG-1", shippingCost: "9.90" }), 200);
+    await ok(quote(q, other, ["9.5", "25", "50"], { shippingCost: "0" }), 200);
+    q = await load(q.id);
+    expect([seat(q, supplier), seat(q, other)].map((s) => [s.goods, s.total, s.complete, s.best])).toEqual([["210.37", "220.27", true, false], ["220.00", "220.00", true, true]]);
+    expect(q.items.map((i: { cheapest: string[] }) => i.cheapest)).toEqual([[seat(q, other).id], [seat(q, supplier).id], expect.arrayContaining([seat(q, other).id, seat(q, supplier).id])]);
+
+    const operationId = randomUUID();
+    const { orders } = await ok(order(q, [other, supplier, null], { operationId, note: "Je Artikel günstigster" }));
+    expect((await ok(order(q, [other, supplier, null], { operationId, note: "Je Artikel günstigster" }))).orders).toEqual(orders);
+    const [first, second] = await Promise.all(orders.map((o: Row) => ok(nord.get(`${R}/purchase/orders/${o.id}`), 200)));
+    expect([first.status, first.supplierId, first.netTotal, first.items[0].unitPrice, first.items[0].expectedOn]).toEqual(["draft", other, "95.00", "9.5000", "2027-02-01"]);
+    expect(second.items.map((i: { name: string; netAmount: string }) => [i.name, i.netAmount])).toEqual([[expect.stringContaining("Testartikel"), "60.37"], ["Versandkosten", "9.90"]]);
+    expect(second.note).toBe("Gemäß Ihrem Angebot ANG-1.");
+    q = await load(q.id);
+    expect([q.status, q.awardNote, seat(q, supplier).orderNumber]).toEqual(["ordered", "Je Artikel günstigster", second.number]);
+    expect(await code(quote(q, supplier, ["1", "1", "1"]))).toEqual([409, "DOCUMENT_FINAL"]);
+    await expect(sys.owner.query("UPDATE supplier_inquiry_price SET unit_price = 1 WHERE inquiry_id = $1", [q.id])).rejects.toMatchObject({ code: "NX114" });
+    expect(JSON.stringify(await ok(nord.get(`${R}/document-flow/supplier_inquiry/${q.id}`), 200))).toContain(second.number);
+  });
+
+  test("Bedarf für einen Kundenauftrag bleibt einmalig: angefragt, verworfen, neu angefragt, bestellt", async () => {
+    const p = await product(), s = await sale(bakery, [{ product: p, quantity: "5" }]), source = { kind: "order", id: s.doc };
+    await ok(nord.call("POST", `${R}/purchase/requests`, { items: [{ productId: p, quantity: "2", salesItemId: s.items[0] }] }));
+    let q = await create({ source });
+    expect(q.items).toMatchObject([{ quantity: "5.000", salesItemId: s.items[0], references: [{ kind: "order", id: s.doc }] }]);
+    const requests = (await sys.owner.query("SELECT id FROM purchase_request WHERE product_id = $1", [p])).rows.map((r) => r.id);
+    expect(requests).toHaveLength(2);
+    expect((await ok(nord.get(`${R}/purchase/needs?kind=order&id=${s.doc}`), 200)).value).toEqual([]);
+    expect(await code(nord.call("POST", `${R}/purchase/requests/order`, { operationId: randomUUID(), ids: requests, supplierId: supplier }))).toEqual([409, "REQUEST_IN_INQUIRY"]);
+    expect(await code(nord.call("POST", I, { supplierIds: [supplier], source }))).toEqual([409, "NOTHING_TO_ORDER"]);
+    expect(await code(nord.call("POST", I, { supplierIds: [supplier], requestIds: requests }))).toEqual([409, "REQUEST_IN_INQUIRY"]);
+    await ok(act(nord, `purchase/inquiries/${q.id}/cancel`), 200);
+    q = await send((await create({ source })).id);
+    expect(q.items).toMatchObject([{ quantity: "5.000" }]);
+    await ok(quote(q, other, ["7"]), 200);
+    const { orders: [po] } = await ok(order(q, [other]));
+    expect((await ok(nord.get(`${R}/purchase/orders/${po.id}`), 200)).items[0].references).toMatchObject([{ kind: "order", id: s.doc }]);
+    expect((await sys.owner.query("SELECT DISTINCT status FROM purchase_request WHERE product_id = $1", [p])).rows).toEqual([{ status: "ordered" }]);
+    expect((await ok(nord.get(`${R}/purchase/needs?kind=order&id=${s.doc}`), 200)).value).toEqual([]);
+  });
+
+  test("nur Teile angeboten, Absage, abgelaufenes Angebot; Entwurf ändern und Lieferanten nachfragen", async () => {
+    const a = await product(), b = await product();
+    const [r1, r2] = (await ok(nord.call("POST", `${R}/purchase/requests`, { items: [{ productId: a, quantity: "2" }, { productId: b, quantity: "4" }] }))).ids;
+    let q = await create({ supplierIds: [supplier], requestIds: [r1, r2] });
+    const put = (path: string, body: object, match: Record<string, string> = any) => nord.call("PUT", `${I}/${q.id}${path}`, body, match);
+    expect((await put("/items", { items: [] }, {})).status).toBe(428);
+    expect((await put("/items", { items: [] }, { "if-match": 'W/"99"' })).status).toBe(412);
+    await ok(put("/items", { items: [{ id: q.items[1].id, quantity: "6" }, { productId: a, quantity: "1" }] }), 200);
+    // Die entfernte Position gibt ihren Bedarf wieder frei
+    expect((await one("SELECT inquiry_item_id FROM purchase_request WHERE id = $1", [r1])).inquiry_item_id).toBeNull();
+    q = await send(q.id);
+    expect(q.items.map((i: { quantity: string }) => i.quantity)).toEqual(["6.000", "1.000"]);
+    expect(await code(put("/items", { items: [] }))).toEqual([409, "STATE_INVALID"]);
+    await ok(act(nord, `purchase/inquiries/${q.id}/suppliers`, { supplierIds: [other] }), 200);
+    q = await load(q.id);
+    expect((await one("SELECT count(*)::int AS n FROM supply_pdf WHERE document_type = 'supplier_inquiry' AND document_id = ANY($1::uuid[])", [q.suppliers.map((s: Row) => s.id)])).n).toBe(2);
+    const pdf = await nord.raw("GET", `${I}/${q.id}/suppliers/${seat(q, other).id}/pdf`);
+    expect(pdf.headers["content-type"]).toBe("application/pdf");
+    expect((await quote(q, supplier, [])).status).toBe(422);
+    await ok(quote(q, supplier, ["3", null], { validUntil: "2020-01-01" }), 200);
+    await ok(quote(q, other, [], { declined: true, note: "Nicht lieferbar" }), 200);
+    q = await load(q.id);
+    expect(seat(q, supplier)).toMatchObject({ status: "quoted", expired: true, complete: false, best: false, offered: 1 });
+    expect(seat(q, other)).toMatchObject({ status: "declined", offered: 0, total: "0.00" });
+    expect(await code(order(q, [null, supplier]))).toEqual([422, "VALIDATION"]);
+    await ok(order(q, [supplier, null]));
+    expect((await one("SELECT status FROM purchase_request WHERE id = $1", [r2])).status).toBe("ordered");
+  });
+
+  test("Rechte, Mandant und leere Anfrage", async () => {
+    const q = await create({});
+    expect(await code(act(nord, `purchase/inquiries/${q.id}/send`))).toEqual([409, "INQUIRY_INCOMPLETE"]);
+    expect((await tech.get(`${I}/${q.id}`)).status).toBe(403);
+    expect((await mara.get(`${I}/${q.id}`)).status).toBe(403);
+    expect((await sued.get(`${I}/${q.id}`)).status).toBe(404);
+    expect((await nord.call("POST", I, { supplierIds: [office] })).status).toBe(422);
+  });
+});

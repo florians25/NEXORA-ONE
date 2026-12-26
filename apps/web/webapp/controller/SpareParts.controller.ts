@@ -1,18 +1,10 @@
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
-import { toDecimal, toInput } from "../model/supplyFormatter";
 import { request } from "../service/Api";
-import linesEditor, { lineOptions, type LineField } from "../service/LinesEditor";
-import { etag } from "../service/SupplyDialogs";
-import { O, R, type List } from "./OrderBase";
-import { openRecord, type Field, type Option } from "./RecordDialog";
+import { editSpare, type Spare } from "../service/SparePartForm";
+import { R } from "./OrderBase";
 import SupplyList from "./SupplyList";
-
-interface Spare {
-	id: string; version: number; productId: string; name: string; number: string; category: string; note: string; depositAmount: string | null; returnRequired: boolean; active: boolean;
-	models: { manufacturer: string; model: string; quantity: string }[]; alternatives: { id: string; note: string }[]; usage: { id: string; number: string; device: string; quantity: string }[];
-}
 
 /**
  * Ersatzteilkatalog mit passenden Gerätemodellen und Alternativen.
@@ -37,25 +29,5 @@ export default class SpareParts extends SupplyList {
 			else { this.setJson("s", spare); await this.openDialog("SparePart"); }
 		});
 	}
-	private async edit(spare?: Spare) {
-		let others: Option[] = [];
-		if (!(await this.run(async () => { others = (await request<List<{ ID: string; Name: string; Number: string }>>("GET", `${O}/SpareParts?$select=ID,Name,Number&$filter=Active%20eq%20true&$orderby=Name&$top=500`)).value.filter((x) => x.ID !== spare?.id).map((x) => ({ key: x.ID, text: `${x.Name} (${x.Number})` })); }))) return;
-		const models: LineField[] = [{ name: "manufacturer", label: "manufacturer", required: true, maxLength: 100 }, { name: "model", label: "assetModel", required: true, maxLength: 100 }, { name: "quantity", label: "rep.perDevice", type: "number", required: true }];
-		const alternatives: LineField[] = [{ name: "id", label: "rep.sparePart", type: "select", options: others, required: true }, { name: "note", label: "pur.remark", maxLength: 300 }];
-		const product: LineField[] = [{ name: "name", label: "pur.product", type: "product", required: true, wide: true, hint: "rep.stockedHint" }];
-		const fields: Field[] = [{ name: "category", label: "rep.category", maxLength: 100 }, { name: "note", label: "pur.remark", type: "area" }, { name: "returnRequired", label: "rep.returnRequired", type: "check", hint: "rep.returnRequiredHint" }, { name: "depositAmount", label: "rep.deposit", type: "number" }, { name: "active", label: "fs.active", type: "check" }];
-		if (await openRecord(this, {
-			title: spare ? `${spare.name} (${spare.number})` : this.text("rep.spareCreate"), wide: true, fields,
-			data: { category: spare?.category ?? "", note: spare?.note ?? "", returnRequired: spare?.returnRequired ?? false, depositAmount: toInput(spare?.depositAmount, 2), active: spare?.active ?? true, products: [], product: [{ name: "", nameId: "" }], models: (spare?.models ?? [{ manufacturer: "", model: "", quantity: "1" }]).map((m) => ({ ...m, quantity: toInput(m.quantity) })), alternatives: spare?.alternatives.map((a) => ({ id: a.id, note: a.note })) ?? [], options: lineOptions("alternatives", alternatives) },
-			extra: [...(spare ? [] : [linesEditor(this, { path: "product", title: "pur.product", heading: "{r>name}", fields: product })]),
-				linesEditor(this, { path: "models", title: "rep.models", heading: "{r>manufacturer} {r>model}", fields: models, removable: true, add: { text: this.text("rep.addModel"), line: () => ({ manufacturer: "", model: "", quantity: "1" }) } }),
-				...(others.length ? [linesEditor(this, { path: "alternatives", title: "rep.alternatives", heading: "{r>note}", fields: alternatives, removable: true, add: { text: this.text("rep.addAlternative"), line: () => ({ id: others[0].key, note: "" }) } })] : [])],
-			save: (v) => {
-				const productId = spare?.productId ?? (v.product as { nameId: string }[])[0].nameId;
-				if (!productId) throw this.supply.invalid("product/0/name");
-				const body = { productId, category: v.category, note: v.note, returnRequired: v.returnRequired, depositAmount: v.depositAmount ? toDecimal(v.depositAmount) : null, active: v.active, models: (v.models as Spare["models"]).map((m) => ({ ...m, quantity: toDecimal(m.quantity) })), alternatives: v.alternatives };
-				return spare ? request("PUT", `${R}/spare-parts/${spare.id}`, body, etag(spare.version)) : request("POST", `${R}/spare-parts`, body);
-			}
-		})) { this.toast(); this.list.refresh(); }
-	}
+	private async edit(spare?: Spare) { if (await editSpare(this, spare)) { this.toast(); this.list.refresh(); } }
 }

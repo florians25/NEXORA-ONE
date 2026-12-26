@@ -9,6 +9,7 @@
 					<Button id="deliver" text="{i18n>pur.ff.deliver}" type="Emphasized" press=".onDeliver" visible="{= !!${d>/mayDeliver} }"/>
 					<Button id="reserve" text="{i18n>pur.ff.reserve}" press=".onReserve" visible="{= !!${d>/mayReserve} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 					<Button id="buy" text="{i18n>pur.buyMissing}" press=".onBuy" visible="{= !!${d>/mayBuy} }"/>
+					<Button id="inquire" text="{i18n>pur.inq.askMissing}" press=".onInquire" visible="{= !!${d>/mayBuy} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 					<Button id="order" text="{i18n>pur.ff.request}" press=".onRequest" visible="{= !!${d>/mayRequest} }"/>
 					<Button id="closeRest" text="{i18n>pur.ff.close}" press=".onClose" visible="{= !!${d>/mayClose} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 					<Button id="rule" text="{= ${d>/completeOnly} ? ${i18n>pur.ff.allowPartial} : ${i18n>pur.ff.requireComplete} }" type="Transparent" press=".onRule" visible="{= !!${d>/mayRule} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>

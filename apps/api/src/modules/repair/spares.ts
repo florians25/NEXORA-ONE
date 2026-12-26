@@ -61,6 +61,7 @@ export async function spareRoutes(app: FastifyInstance, { db }: { db: Database }
     return reply.code(201).send(await db.asPrincipal(p, async (c) => {
       if (!(await loadProduct(c, b.productId)).stocked) throw new AppError(409, "PRODUCT_NOT_STOCKED");
       const { rows } = await c.query("INSERT INTO spare_part (tenant_id, product_id, category, note, deposit_amount, return_required, active) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, version", [p.tenantId, b.productId, ...values(b)]);
+      await c.query("UPDATE product SET material_type = 'spare' WHERE id = $1 AND material_type <> 'spare'", [b.productId]);
       await writeLists(c, p, rows[0].id, b);
       return rows[0];
     }));

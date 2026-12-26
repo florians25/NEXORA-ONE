@@ -328,6 +328,80 @@ test("Artikel-Import prüft zuerst und übernimmt erst nach Bestätigung", async
   expectClean(page);
 });
 
+test("Materialpflege: Ersatzteil mit Lieferant, Staffelpreis und passendem Gerät; Pauschale mit Stundensatz", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page, "inhaber@nordlicht.example");
+  const pick = async (scope: Locator, label: string, option: string) => {
+    await scope.getByRole("combobox", { name: label, exact: true }).focus();
+    await page.keyboard.press("F4");
+    await page.getByRole("option", { name: option, exact: true }).click();
+  };
+  const create = async (name: string, type: string, price: string) => {
+    await page.goto("/#/products");
+    await press(page, "Artikel anlegen");
+    const form = dialog(page, "Artikel anlegen");
+    await ready(form);
+    await pick(form, "Artikelart", type);
+    await fill(form, "Artikel", name);
+    await fill(form, "Verkaufspreis", price);
+    return form;
+  };
+  const flat = await create(unique("Pauschale Prüfung"), "Pauschale", "150");
+  await expect(flat.getByRole("combobox", { name: "Einheit" })).toHaveText(/pauschal/i);
+  await fill(flat, "Zeitbedarf in Minuten", "90");
+  await accessible(page);
+  await press(flat, "Anlegen");
+  await expect(page.getByText("100,00 €").filter({ visible: true }).first()).toBeVisible();
+
+  const name = unique("Lüfter Prüfung"), spare = await create(name, "Ersatzteil", "40");
+  await expect(spare.getByRole("checkbox", { name: "Lagerartikel" })).toBeChecked();
+  await press(spare, "Anlegen");
+  await expect(heading(page, name)).toBeVisible();
+
+  await press(page, "Lieferant zuordnen");
+  const offer = dialog(page, "Lieferant zuordnen");
+  await ready(offer);
+  await pick(offer, "Lieferant", "Alpen Distribution GmbH");
+  await fill(offer, "Einzelpreis", "20");
+  await press(offer, "Staffel hinzufügen");
+  await offer.getByRole("textbox", { name: "Ab Menge" }).fill("10");
+  await offer.getByRole("gridcell").getByRole("textbox", { name: "Einzelpreis" }).fill("17,50");
+  await offer.getByRole("checkbox", { name: "Als Einkaufspreis des Artikels übernehmen" }).click();
+  await accessible(page);
+  await press(offer, "Sichern");
+  await expect(offer).toBeHidden();
+  const suppliers = page.locator("[id$='--suppliers']");
+  await expect(suppliers).toContainText("ab 10: 17,50 €");
+  await expect(suppliers).toContainText("Hauptlieferant");
+  await expect(page.getByText("50 %", { exact: true }).first()).toBeAttached();
+
+  await press(page, "Geräte und Alternativen bearbeiten");
+  const fits = page.getByRole("dialog").last();
+  await fits.getByRole("textbox", { name: "Hersteller" }).fill("Testmarke");
+  await fits.getByRole("textbox", { name: "Modell" }).fill("T-100");
+  await press(fits, "Sichern");
+  await expect(fits).toBeHidden();
+  await expect(page.locator("[id$='--fits']")).toContainText("T-100");
+  await accessible(page);
+
+  // Sammeländerung zeigt den neuen Preis vor dem Sichern
+  await page.goto(`/#/products?q=${encodeURIComponent(name)}`);
+  const row = page.getByRole("row").filter({ hasText: name });
+  await expect(row).toContainText("Ersatzteil");
+  await expect(row).toContainText("Alpen Distribution GmbH");
+  await row.getByRole("checkbox").click();
+  await press(page, "Ausgewählte ändern");
+  const bulk = dialog(page, "1 Artikel ändern");
+  await fill(bulk, "Zuschlag in Prozent", "10");
+  await page.keyboard.press("Tab");
+  await expect(bulk.getByRole("row").filter({ hasText: name })).toContainText("44,00 €");
+  await accessible(page);
+  await press(bulk, "Sichern");
+  await expect(bulk).toBeHidden();
+  await expect(row).toContainText("44,00 €");
+  expectClean(page);
+});
+
 test("Ohne Vertriebsrechte kein Zugang, ohne interne Rechte keine Kosten", async ({ page }) => {
   await portalLogin(page, "mara@lindental.example");
   expect((await page.request.get("/api/v1/sales/overview")).status()).toBe(403);

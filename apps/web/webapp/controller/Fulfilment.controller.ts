@@ -38,6 +38,7 @@ export default class Fulfilment extends SupplyBase {
 		const parts = [part("planned", i.planned), part("ready", this.ready(i)), part("onOrder", i.onOrder), part("requested", i.requested), part("missing", i.uncovered), part("closed", i.closed)].filter(Boolean);
 		return zero(i.open) ? [this.text("pur.standing.done"), part("closed", i.closed)].filter(Boolean).join(", ") : parts.join(", ");
 	}
+	async onInquire() { const id = await this.supply.inquiry(undefined, { purpose: "order", sourceId: this.key }); if (id) this.router().navTo("supplierInquiry", { id }); }
 	async onBuy() { const id = await this.supply.purchaseOrder(undefined, { purpose: "order", salesDocumentId: this.key }); if (id) this.router().navTo("purchaseOrder", { id }); }
 	onNavBack() { this.router().navTo("fulfilments"); }
 	onPartner() { this.go("partner", this.doc<Order>().partnerId); }

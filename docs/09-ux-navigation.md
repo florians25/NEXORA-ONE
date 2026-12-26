@@ -10,7 +10,7 @@
 | Service | Tickets, Service Management mit Problemen, Changes, größeren Störungen, Meldungen und Lizenzen, Statusseite, Geräte, Wissen, Katalog | `#/tickets`, `#/problems`, `#/changes`, `#/majors`, `#/status`, `#/assets`, `#/knowledge`, `#/catalog` |
 | Einsatz und Projekte | Aufträge, Disposition, Zeiten, Projekte, Werkstatt mit Wartung und Ersatzteilen | `#/orders`, `#/dispatch`, `#/times`, `#/projects`, `#/workshop/repairs` |
 | Kunden und Vertrieb | Geschäftspartner, Leads, Verkaufschancen, Wiedervorlagen, Angebote, Kundenaufträge, Artikel, Verträge, Abrechnungsläufe | `#/partners`, `#/leads`, `#/pipeline`, `#/quotes`, `#/sales-orders`, `#/products`, `#/contracts`, `#/billing-runs` |
-| Einkauf und Lager | Bedarf, Bestellungen, Eingangsrechnungen, Bestand, Wareneingang, Lieferungen, Seriennummern, Inventur, Fremdkosten | `#/purchase/orders`, `#/purchase/invoices`, `#/stock`, `#/stock/receiving`, `#/stock/deliveries`, `#/cost-allocations` |
+| Einkauf und Lager | Bedarf, Lieferantenanfragen, Bestellungen, Eingangsrechnungen, Bestand, Wareneingang, Lieferungen, Seriennummern, Inventur, Fremdkosten | `#/purchase/orders`, `#/purchase/inquiries`, `#/purchase/invoices`, `#/stock`, `#/stock/receiving`, `#/stock/deliveries`, `#/cost-allocations` |
 | Finanzen und Steuerung | Rechnungen, Fakturavorrat, offene Posten, Bank, Mahnwesen, E-Rechnungseingang, Buchführung, Controlling, Dokumente, Datenschutz | `#/finance`, `#/finance/invoices`, `#/controlling`, `#/documents`, `#/privacy` |
 | Verwaltung | Benutzer, Firmendaten, Einstellungen je Bereich, automatische Abläufe, eigene Felder, KI-Hilfe, Sicherheit, Änderungsprotokoll | `#/users`, `#/company`, `#/workflow-center`, `#/customizing`, `#/security`, `#/audit` |
 

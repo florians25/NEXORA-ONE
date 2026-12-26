@@ -12,7 +12,7 @@ flowchart LR
   K --> P[Projekt]
   K --> LI[Lieferung]
   T --> R[Reparatur]
-  B[Bestellung] --> W[Wareneingang] --> LA[Lagerbewegung]
+  LF[Lieferantenanfrage] --> B[Bestellung] --> W[Wareneingang] --> LA[Lagerbewegung]
   LA --> LI
   LI --> G[Kundengerät]
   O --> F[Fakturavorrat]
@@ -131,7 +131,7 @@ erDiagram
   configuration_item ||--o{ serial_asset : ist
 ```
 
-- Einkauf: `supply_settings`, `product_supplier`, `product_planning`, `purchase_request`, `purchase_order`, `purchase_order_item`, `goods_receipt`, `goods_receipt_item`, `supplier_invoice_file`, `supply_pdf`, `supply_operation`
+- Einkauf: `supply_settings`, `product_supplier`, `product_supplier_price`, `product_planning`, `purchase_request`, `purchase_order`, `purchase_order_item`, `goods_receipt`, `goods_receipt_item`, `supplier_invoice_file`, `supply_pdf`, `supply_operation`
 - Lager: `stock_location`, `stock_batch`, `stock_serial`, `stock_movement`, `stock_balance`, `stock_document`, `stock_reservation`, `stock_count`, `stock_count_item`, `serial_asset`
 - Lieferung: `delivery`, `delivery_item`, `delivery_item_serial`, `delivery_handover`
 

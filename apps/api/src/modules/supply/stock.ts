@@ -36,11 +36,11 @@ export const stockModel: Model = {
     search: ["SupplierNumber"], defaultOrder: "Price",
     properties: {
       ...id, ProductID: prop("product_id", "Edm.Guid", { immutable: true }), SupplierID: prop("supplier_id", "Edm.Guid", { immutable: true }), SupplierNumber: text("supplier_number", 100),
-      Price: prop("price", "Edm.Decimal", { scale: 4 }), MinimumQuantity: qty("minimum_quantity"), PackSize: qty("pack_size"), LeadDays: int("lead_days"), Preferred: flag("preferred"), ...stamps,
+      Price: prop("price", "Edm.Decimal", { scale: 4 }), MinimumQuantity: qty("minimum_quantity"), PackSize: qty("pack_size"), LeadDays: int("lead_days"), Preferred: flag("preferred"), Blocked: flag("blocked"), ...stamps,
     },
     navigations: { Supplier: { target: "BusinessPartners", collection: false, local: "SupplierID", remote: "ID" } },
     async prepare(c, _p, next, before) {
-      defaults(next, { SupplierNumber: "", Price: "0", MinimumQuantity: "1", PackSize: "1", LeadDays: 0, Preferred: false });
+      defaults(next, { SupplierNumber: "", Price: "0", MinimumQuantity: "1", PackSize: "1", LeadDays: 0, Preferred: false, Blocked: false });
       const issues = ["ProductID", "SupplierID"].filter((f) => !next[f]).map((field) => ({ field, code: "REQUIRED" }));
       for (const f of ["MinimumQuantity", "PackSize"]) if (!isQuantity(next[f])) issues.push({ field: f, code: "INVALID_VALUE" });
       if (issues.length) return issues;

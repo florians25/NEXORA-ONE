@@ -108,6 +108,7 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
 
   // Einkauf und Lager
   product_supplier: { refs: S, unique: ["product_id"] },
+  supplier_inquiry_supplier: { refs: S, fixed: "EXISTS (SELECT 1 FROM supplier_inquiry q WHERE q.id = x.inquiry_id AND q.status IN ('ordered', 'cancelled'))", open: "EXISTS (SELECT 1 FROM supplier_inquiry q WHERE q.id = x.inquiry_id AND q.status IN ('draft', 'open'))", unique: ["inquiry_id"] },
   purchase_order: { refs: ["supplier_id", "ship_partner_id"], fixed: "x.status <> 'draft'", open: "x.status IN ('draft', 'approval', 'approved', 'ordered')" },
   purchase_request: { refs: S, fixed: "x.status <> 'open'", open: "x.status = 'open'" },
   supplier_invoice: { refs: S, fixed: "x.status IN ('approved', 'rejected', 'cancelled')", open: "x.status IN ('received', 'review')", unique: ["supplier_number"] },

@@ -1,10 +1,12 @@
 import { add, allocate, compare, divide, isDecimal, isZero, lineAmount, multiply, percentOf, round, subtract } from "./money.ts";
 import { TAX_CLASSES, taxRateOn, type TaxClass } from "./tax.ts";
-import type { Issue } from "./validation.ts";
+import { isWebUrl, type Issue } from "./validation.ts";
 
 // Regeln für Artikel, Preise, Angebote, Kundenaufträge und Vertriebschancen. Beträge und Mengen sind Zeichenketten.
 
-export const PRODUCT_KINDS = ["service", "goods", "license", "bundle"] as const;
+export const PRODUCT_KINDS = ["service", "flat", "goods", "license", "bundle"] as const;
+/** Materialarten der Ware: Handelsware, Ersatzteil, Verbrauchsmaterial, Zubehör */
+export const MATERIAL_TYPES = ["trade", "spare", "consumable", "accessory"] as const;
 export const TRACKING_KINDS = ["none", "serial", "batch"] as const;
 export const LEAD_STATUSES = ["new", "contacted", "qualified", "converted", "lost"] as const;
 export const LEAD_SOURCES = ["website", "phone", "email", "referral", "event", "campaign", "other"] as const;
@@ -192,12 +194,16 @@ export function isGtin(value: string): boolean {
 }
 export function validateProduct(v: Values): Issue[] {
   return [
-    ...missing(v, "Name", "Unit"), ...oneOf(v, "Kind", PRODUCT_KINDS), ...oneOf(v, "TaxClass", TAX_CLASSES), ...oneOf(v, "Tracking", TRACKING_KINDS),
+    ...missing(v, "Name", "Unit"), ...oneOf(v, "Kind", PRODUCT_KINDS), ...(v.MaterialType === undefined ? [] : oneOf(v, "MaterialType", MATERIAL_TYPES)), ...(v.Kind !== "goods" && (v.MaterialType ?? "trade") !== "trade" ? [{ field: "MaterialType", code: "INVALID_VALUE" }] : []), ...oneOf(v, "TaxClass", TAX_CLASSES), ...oneOf(v, "Tracking", TRACKING_KINDS),
     ...(/^[A-Z0-9]{2,3}$/.test(String(v.UnitCode)) ? [] : [{ field: "UnitCode", code: "INVALID_VALUE" }]),
     ...decimal(v, "SalesPrice", 4), ...decimal(v, "PurchasePrice", 4, { optional: true }),
     ...(v.Gtin && !isGtin(String(v.Gtin)) ? [{ field: "Gtin", code: "INVALID_VALUE" }] : []),
     ...(v.Stocked && v.Kind !== "goods" ? [{ field: "Stocked", code: "INVALID_VALUE" }] : []),
-    ...(v.Construction && v.Kind !== "service" ? [{ field: "Construction", code: "INVALID_VALUE" }] : []),
+    ...(v.PlannedMinutes && (Number(v.PlannedMinutes) < 1 || Number(v.PlannedMinutes) > 60000 || !["service", "flat"].includes(String(v.Kind))) ? [{ field: "PlannedMinutes", code: "INVALID_VALUE" }] : []),
+    ...(v.WarrantyMonths && (Number(v.WarrantyMonths) < 0 || Number(v.WarrantyMonths) > 240) ? [{ field: "WarrantyMonths", code: "INVALID_VALUE" }] : []),
+    ...decimal(v, "NetWeight", 3, { optional: true }), ...(v.OriginCountry && !/^[A-Z]{2}$/.test(String(v.OriginCountry)) ? [{ field: "OriginCountry", code: "INVALID_VALUE" }] : []),
+    ...(v.CustomsNumber && !/^\d{8,11}$/.test(String(v.CustomsNumber)) ? [{ field: "CustomsNumber", code: "INVALID_VALUE" }] : []), ...(v.Website && !isWebUrl(String(v.Website)) ? [{ field: "Website", code: "INVALID_URL" }] : []),
+    ...(v.Construction && !["service", "flat"].includes(String(v.Kind)) ? [{ field: "Construction", code: "INVALID_VALUE" }] : []),
     ...(!v.Stocked && v.Tracking !== "none" ? [{ field: "Tracking", code: "INVALID_VALUE" }] : []),
   ];
 }

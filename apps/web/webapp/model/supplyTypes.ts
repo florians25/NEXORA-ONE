@@ -43,3 +43,10 @@ export interface Billable { id: string; orderNumber: string; position: number; p
 export interface MaterialMovement { id: string; kind: string; productName: string; productId: string; quantity: string; unit: string; returned: string; locationId: string; serial: string | null; serialId: string | null; ciId: string | null }
 export interface CountItem { id: string; productName: string; serial: string | null; expected: string | null; counted: string | null; reason: string; tracking: string }
 export interface Count { id: string; number: string; version: number; status: string; blind: boolean; items: CountItem[] }
+/** Lieferantenanfrage mit Angebotsvergleich */
+export interface InquiryItem { id: string; position: number; productId: string | null; productNumber: string | null; name: string; description: string; quantity: string; unit: string; references: Reference[]; settled: boolean; cheapest: string[] }
+export interface InquirySupplier {
+	id: string; supplierId: string; name: string; status: string; quoteNumber: string; validUntil: string | null; expired: boolean; shippingCost: string; note: string; orderId: string | null; orderNumber: string | null; goods: string; total: string; offered: number; complete: boolean; best: boolean;
+	prices: { itemId: string; unitPrice: string; net: string; availableOn: string | null; awarded: boolean }[];
+}
+export interface Inquiry { id: string; version: number; number: string; status: string; dueOn: string | null; neededOn: string | null; note: string; awardNote: string; quotes: number; items: InquiryItem[]; suppliers: InquirySupplier[] }

@@ -36,7 +36,7 @@ export async function coverPart(c: Client, p: Principal, order: RepairRow, partI
     const rest = subtract(subtract(missing, reserved), before.requested);
     if (compare(rest, "0") > 0) {
       requested = rest;
-      await c.query("INSERT INTO purchase_request (tenant_id, product_id, name, quantity, unit, needed_on, supplier_id, source, repair_order_id, note) SELECT $1,$2,$3,$4,$5,$6,(SELECT supplier_id FROM product_supplier WHERE product_id = $2 ORDER BY preferred DESC, created_at LIMIT 1),'repair',$7,$8",
+      await c.query("INSERT INTO purchase_request (tenant_id, product_id, name, quantity, unit, needed_on, supplier_id, source, repair_order_id, note) SELECT $1,$2,$3,$4,$5,$6,(SELECT supplier_id FROM product_supplier WHERE product_id = $2 AND NOT blocked ORDER BY preferred DESC, created_at LIMIT 1),'repair',$7,$8",
         [p.tenantId, product.id, product.name, rest, product.unit, order.promised_on, order.id, `Reparatur ${order.number}, ${order.device_name}`]);
     }
   }

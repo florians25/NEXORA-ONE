@@ -273,6 +273,7 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .purCell > .sapMText { padding-top: 0.5rem; }
 .purWide { grid-column: span 2; }
 .purEditor { padding-bottom: 1rem; }
+.purCompare .sapMListTblCell > .purOffer { align-items: flex-end; text-align: end; }
 .purFind { max-width: 32rem; }
 @media (max-width: 599px) { .purWide { grid-column: 1 / -1; } }
 .purLinks .sapMLnk { display: inline-block; min-height: 1.5rem; line-height: 1.5rem; }
@@ -432,3 +433,7 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxFacts.sapMFlexBox .sapMObjStatus.sapMObjStatus,
 .nxFacts.sapMFlexBox .sapMObjStatus.sapMObjStatus .sapMObjStatusTitle,
 .nxFacts.sapMFlexBox .sapMObjStatus.sapMObjStatus .sapMObjStatusWrapper { vertical-align: baseline; }
+
+/* Zweite Zeile in Tabellenzellen: Staffelpreise, letzter Einkauf */
+.salCellEnd { display: flex; flex-direction: column; align-items: flex-end; }
+.salCellNote.sapMText { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }

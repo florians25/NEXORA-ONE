@@ -114,7 +114,9 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 		}
 	};
 	model.setProperty("/options", { ...(options.data.options as object | undefined), ...Object.fromEntries(options.fields.filter((f) => f.options).map((f) => [f.name, f.options])) });
-	const content = options.fields.flatMap((f) => {
+	// Das zweispaltige Formular nimmt nur Eingabefelder auf: Hinweise stehen dort über dem Formular
+	const strips = options.wide ? options.fields.filter((f) => f.type === "strip").map((f) => control(f).addStyleClass("sapUiSmallMargin")) : [];
+	const content = options.fields.filter((f) => !options.wide || f.type !== "strip").flatMap((f) => {
 		const field = control(f);
 		return [new Label({ text: text(f.label), required: f.required ?? false, labelFor: field, ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) }), field];
 	});
@@ -129,7 +131,7 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 		};
 		const dialog: Dialog = new Dialog({
 			title: options.title, contentWidth: options.wide ? "78rem" : "40rem",
-			content: [new SimpleForm({ editable: true, layout: "ResponsiveGridLayout", labelSpanXL: 12, labelSpanL: 12, labelSpanM: 12, labelSpanS: 12, columnsXL: options.wide ? 2 : 1, columnsL: options.wide ? 2 : 1, columnsM: 1, content }), ...(options.extra ?? [])],
+			content: [...strips, new SimpleForm({ editable: true, visible: content.length > 0, layout: options.wide ? "ColumnLayout" : "ResponsiveGridLayout", labelSpanXL: 12, labelSpanL: 12, labelSpanM: 12, labelSpanS: 12, columnsXL: options.wide ? 2 : 1, columnsL: options.wide ? 2 : 1, columnsM: options.wide ? 2 : 1, content }), ...(options.extra ?? [])],
 			buttons: [
 				new Button({ text: options.saveText ?? text("save"), type: "Emphasized", press: () => void act(() => options.save(model.getData() as Values, model)) }),
 				...(options.remove ? [new Button({ text: options.remove.text, press: () => void act(options.remove!.action) })] : []),

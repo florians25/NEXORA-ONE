@@ -4,6 +4,7 @@ import type { Database, Principal } from "../db.ts";
 import { createSupplierInvoice } from "../modules/erp.ts";
 import { nextNumber } from "../modules/fields.ts";
 import { announce } from "../modules/supply/inbound.ts";
+import { createInquiry, sendInquiry, writeQuote } from "../modules/supply/inquiries.ts";
 import { completeDelivery, withdraw } from "../modules/supply/deliveries.ts";
 import { loadProduct, reserveStock } from "../modules/supply/core.ts";
 import { createPurchaseOrder, placePurchaseOrder, receive, submitPurchaseOrder } from "../modules/supply/purchasing.ts";
@@ -32,6 +33,10 @@ export async function seedSupply(db: Database, p: Principal, technicianId: strin
     await create(p, { ProductID, SupplierID: distributor, SupplierNumber, Price, PackSize, LeadDays: 3, Preferred: true }, "ProductSuppliers");
 
   await db.asPrincipal(p, async (c) => {
+    for (const [product, type] of [[cable, "accessory"], [paste, "consumable"]]) await c.query("UPDATE product SET material_type = $2 WHERE id = $1", [product, type]);
+    // Staffelpreise des Lieferanten für Kabel
+    for (const [quantity, price] of [["50", "2.05"], ["200", "1.79"]])
+      await c.query("INSERT INTO product_supplier_price (tenant_id, offer_id, min_quantity, price) SELECT tenant_id, id, $2, $3 FROM product_supplier WHERE product_id = $1", [cable, quantity, price]);
     for (const [product, minimum, target] of [[cable, "20", "50"], [ssd, "2", "6"], [accessPoint, "2", "4"]]) await c.query("INSERT INTO product_planning (tenant_id, product_id, minimum_stock, target_stock) VALUES ($1,$2,$3,$4)", [p.tenantId, product, minimum, target]);
     const opening = (productId: string, quantity: string, toLocationId: string, more: object = {}) => postStock(c, p, { operationId: randomUUID(), kind: "opening", productId, quantity, toLocationId, reason: "Anfangsbestand", ...more });
     await opening(cable, "8", warehouse);
@@ -75,6 +80,14 @@ export async function seedSupply(db: Database, p: Principal, technicianId: strin
     await placePurchaseOrder(c, p, small.id);
     const drive = (await c.query("SELECT id FROM purchase_order_item WHERE order_id = $1", [small.id])).rows[0].id as string;
     await receive(c, p, small.id, { operationId: randomUUID(), supplierNote: "AD-LS-8850", items: [{ orderItemId: drive, quantity: "2", condition: "damaged", reason: "Verpackung eingedrückt" }] });
+
+    // Eine Anfrage bei zwei Lieferanten; beide haben geantwortet
+    const inquiry = await createInquiry(c, p, { supplierIds: [distributor, hosting], dueOn: addDays(today, 5), neededOn: addDays(today, 14), items: [{ productId: ssd, quantity: "6" }, { productId: cable, quantity: "50" }] });
+    await sendInquiry(c, p, inquiry.id);
+    for (const [supplierId, quoteNumber, valid, shippingCost, days, prices] of [[distributor, "AD-ANG-4471", 30, "9.90", 3, ["78", "2.35"]], [hosting, "SH-A-207", 14, "0", 7, ["74.5", "2.6"]]] as [string, string, number, string, number, string[]][]) {
+      const lines = (await c.query("SELECT i.id, s.id AS invitation FROM supplier_inquiry_item i JOIN supplier_inquiry_supplier s ON s.inquiry_id = i.inquiry_id AND s.supplier_id = $2 WHERE i.inquiry_id = $1 ORDER BY i.position", [inquiry.id, supplierId])).rows;
+      await writeQuote(c, p, inquiry.id, lines[0].invitation, { quoteNumber, validUntil: addDays(today, valid), shippingCost, prices: lines.map((x, k) => ({ itemId: x.id, unitPrice: prices[k]!, availableOn: addDays(today, days) })) });
+    }
 
     const wifi = (await c.query("SELECT id FROM service_order WHERE title LIKE 'WLAN im Besprechungsraum%'")).rows[0]?.id as string | undefined;
     if (wifi) await withdraw(c, p, wifi, { operationId: randomUUID(), kind: "issue_service", productId: accessPoint, quantity: "1", locationId: van, serials: ["AX3-70011"] });

@@ -58,6 +58,12 @@ export default class PurchaseDemand extends SupplyList {
 		if (orders.length === 1) this.router().navTo("purchaseOrder", { id: orders[0].id });
 		else await this.reload();
 	}
+	async onInquire() {
+		const rows = this.openRequests();
+		if (!rows.length) return;
+		const id = await this.supply.inquiry(undefined, { requestIds: rows.map((r) => r.id) });
+		if (id) this.router().navTo("supplierInquiry", { id });
+	}
 	async onDrop() {
 		const rows = this.openRequests();
 		if (rows.length && await this.confirm(this.text("pur.request.dropConfirm", [String(rows.length)]), this.text("pur.request.drop"))) await this.change(() => this.post("purchase/requests/cancel", { ids: rows.map((r) => r.id) }));

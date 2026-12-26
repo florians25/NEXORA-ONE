@@ -32,7 +32,7 @@ async function coverPlanParts(c: Client, p: Principal, plan: PlanRow, orderId: s
     const reserved = await reserveStock(c, p, product, x.quantity, { serviceOrderId: orderId }, plan.partner_id, { type: "service_order", id: orderId });
     const missing = subtract(x.quantity, reserved);
     if (compare(missing, "0") > 0)
-      await c.query("INSERT INTO purchase_request (tenant_id, product_id, name, quantity, unit, needed_on, supplier_id, source, service_order_id, note) SELECT $1,$2,$3,$4,$5,$6,(SELECT supplier_id FROM product_supplier WHERE product_id = $2 ORDER BY preferred DESC, created_at LIMIT 1),'service_order',$7,$8",
+      await c.query("INSERT INTO purchase_request (tenant_id, product_id, name, quantity, unit, needed_on, supplier_id, source, service_order_id, note) SELECT $1,$2,$3,$4,$5,$6,(SELECT supplier_id FROM product_supplier WHERE product_id = $2 AND NOT blocked ORDER BY preferred DESC, created_at LIMIT 1),'service_order',$7,$8",
         [p.tenantId, product.id, product.name, missing, product.unit, dueOn, orderId, `Wartung: ${plan.title}`]);
   }
 }

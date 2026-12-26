@@ -3,7 +3,7 @@ import type JSONModel from "sap/ui/model/json/JSONModel";
 import type BaseController from "../controller/BaseController";
 import { openRecord, type Field, type Option, type Values } from "../controller/RecordDialog";
 import { toDecimal, toInput } from "../model/supplyFormatter";
-import type { Billable, Inbound, PurchaseOrder, Receivable, SupplierInvoice } from "../model/supplyTypes";
+import type { Billable, Inbound, Inquiry, PurchaseOrder, Receivable, SupplierInvoice } from "../model/supplyTypes";
 import { ApiError, request } from "./Api";
 import { berlinDay } from "./dates";
 import linesEditor, { lineOptions, type LineField, type Product } from "./LinesEditor";
@@ -205,6 +205,39 @@ export default class SupplyDialogs {
 		}));
 		return saved ? id : undefined;
 	}
+	/** Anfrage an mehrere Lieferanten; die Positionen kommen aus dem Auftrag, der Reparatur, gemeldetem Bedarf oder folgen auf der Seite. */
+	async inquiry(inquiry?: Inquiry, preset: { purpose?: "order" | "repair"; sourceId?: string; requestIds?: string[] } = {}): Promise<string | undefined> {
+		let suppliers: Option[] = [], orders: Option[] = [], repairs: Option[] = [], id = inquiry?.id;
+		const free = !inquiry && !preset.requestIds;
+		if (!(await this.owner.run(async () => {
+			const list = (set: string, fields: string, filter: string, allowed: boolean) => (free && allowed ? request<Rows>("GET", `${O}/${set}?$select=ID,Number,PartnerName,${fields}&$top=200&$orderby=Number desc&$filter=${encodeURIComponent(filter)}`) : Promise.resolve({ value: [] } as Rows));
+			const [a, b, d] = await Promise.all([inquiry ? [] : this.suppliers(), list("Fulfilments", "Title", "Status eq 'open'", this.may("stock.read")), list("Repairs", "DeviceName", "PartsMissing eq true", this.may("repair.read"))]);
+			const option = (r: Record<string, unknown>) => ({ key: r.ID as string, text: [r.Number, r.PartnerName, r.Title ?? r.DeviceName].join(" · ") });
+			suppliers = a; orders = b.value.map(option); repairs = d.value.map(option);
+		}))) return undefined;
+		const purposes = [{ key: "stock", text: this.text("pur.purpose.stock") }, ...(orders.length ? [{ key: "order", text: this.text("pur.salesOrder") }] : []), ...(repairs.length ? [{ key: "repair", text: this.text("pur.purpose.repair") }] : [])];
+		const saved = await this.done(openRecord(this.owner, {
+			title: inquiry ? `${this.text("pur.inq.edit")}: ${inquiry.number}` : this.text("pur.inq.create"), saveText: this.text(inquiry ? "save" : "create"),
+			data: { purpose: preset.purpose ?? "stock", order: preset.purpose === "order" ? preset.sourceId : "", repair: preset.purpose === "repair" ? preset.sourceId : "", supplierIds: [], dueOn: inquiry?.dueOn ?? "", neededOn: inquiry?.neededOn ?? "", note: inquiry?.note ?? "" },
+			fields: [
+				...(free ? [
+					{ name: "purpose", label: "pur.inq.for", type: "select", options: purposes, required: true },
+					{ name: "order", label: "pur.salesOrder", type: "select", options: orders, required: true, visible: "${r>/purpose} === 'order'" }, { name: "repair", label: "pur.purpose.repair", type: "select", options: repairs, required: true, visible: "${r>/purpose} === 'repair'" }
+				] satisfies Field[] : []),
+				...(inquiry ? [] : [{ name: "supplierIds", label: "pur.inq.suppliers", type: "multi", options: suppliers, required: true } satisfies Field]),
+				{ name: "dueOn", label: "pur.inq.dueOn", type: "date" }, { name: "neededOn", label: "pur.inq.neededOn", type: "date" }, { name: "note", label: "pur.noteSupplier", type: "area" }
+			],
+			save: async (v) => {
+				const head = { dueOn: v.dueOn || null, neededOn: v.neededOn || null, note: v.note };
+				if (inquiry) { await request("PUT", `${R}/purchase/inquiries/${inquiry.id}`, head, etag(inquiry.version)); return; }
+				const kind = v.purpose as string;
+				if (free && kind !== "stock" && !v[kind]) throw this.invalid(kind);
+				if (!(v.supplierIds as string[]).length) throw this.invalid("supplierIds");
+				id = (await request<{ id: string }>("POST", `${R}/purchase/inquiries`, { ...head, supplierIds: v.supplierIds, ...(preset.requestIds ? { requestIds: preset.requestIds } : {}), ...(free && kind !== "stock" ? { source: { kind, id: v[kind] } } : {}) })).id;
+			}
+		}));
+		return saved ? id : undefined;
+	}
 	async partnerLists(id: string): Promise<{ contacts: Option[]; sites: Option[] }> {
 		const [contacts, sites] = await Promise.all([request<Rows>("GET", `${O}/BusinessPartners(${id})/Contacts?$select=ID,FirstName,LastName`), request<Rows>("GET", `${O}/BusinessPartners(${id})/Sites?$select=ID,Name,City`)]);
 		return {
@@ -319,11 +352,11 @@ export default class SupplyDialogs {
 	}
 	private amount(open: string, total: string, unit: string) { return this.text("pur.openOf", [toInput(open), toInput(total), unit]); }
 	/** Der Server zählt nur die gesendeten Zeilen; die Meldung soll an der sichtbaren Zeile stehen. */
-	async mapped(rows: number[], action: () => Promise<unknown>) {
+	async mapped(rows: number[], action: () => Promise<unknown>, list = "items") {
 		try { await action(); }
 		catch (e) {
 			if (!(e instanceof ApiError)) throw e;
-			throw new ApiError(e.status, e.code, e.message, e.details.map((d) => ({ ...d, target: d.target.replace(/^items\/(\d+)/, (_m, n: string) => `items/${rows[Number(n)] ?? n}`).replace(/\/batch(\/number)?$/, "/batchNumber") })));
+			throw new ApiError(e.status, e.code, e.message, e.details.map((d) => ({ ...d, target: d.target.replace(new RegExp(`^${list}/(\\d+)`), (_m, n: string) => `items/${rows[Number(n)] ?? n}`).replace(/\/batch(\/number)?$/, "/batchNumber") })));
 		}
 	}
 

@@ -1,14 +1,20 @@
 import type Dialog from "sap/m/Dialog";
+import type { ListBase$SelectionChangeEvent } from "sap/m/ListBase";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import MessageToast from "sap/m/MessageToast";
+import type ColumnListItem from "sap/m/ColumnListItem";
+import Column from "sap/m/Column";
 import type Table from "sap/m/Table";
+import Text from "sap/m/Text";
+import CustomData from "sap/ui/core/CustomData";
 import type ListBinding from "sap/ui/model/ListBinding";
 import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
 import type FileUploader from "sap/ui/unified/FileUploader";
 import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
 import { ApiError, request } from "../service/Api";
-import { editProduct, PRODUCT_KINDS } from "./ProductForm";
+import { bulkEdit } from "../service/ProductBulk";
+import { editProduct, PRODUCT_TYPES } from "./ProductForm";
 import SalesList from "./SalesList";
 import { ensureConfirmed } from "nexora/ui/service/stepUp";
 import { URLHelper } from "sap/m/library";
@@ -26,16 +32,37 @@ export default class Products extends SalesList {
 
 	onInit() {
 		this.setJson("import", empty());
+		this.setJson("sel", { count: 0 });
+		const buying = this.may("purchase.read"), costs = buying || this.may("sales.internal");
+		if (costs) this.addColumn("purchase", "sal.purchasePrice", "PurchasePrice", (v) => this.sf.price(v as string), "8.5rem");
+		if (costs) this.addColumn("margin", "sal.marginRate", "MarginPercent", (v) => (v === null ? "–" : this.sf.percent(v as string)), "6rem");
+		if (buying) this.addColumn("supplier", "sal.mainSupplier", "MainSupplier", (v) => (v as string | null) ?? "–");
+		const missing = [...(buying ? ["NoSupplier"] : []), ...(costs ? ["NoPurchasePrice"] : []), "NoSalesPrice"];
 		this.startList({
 			list: "products", route: "products",
 			fields: [
-				{ key: "q", label: "search", kind: "search" }, { key: "kind", label: "sal.productKind", kind: "multi", path: "Kind", options: this.codes("sal.kind.", PRODUCT_KINDS) },
+				{ key: "q", label: "search", kind: "search" }, { key: "kind", label: "sal.productKind", kind: "multi", path: "Type", options: this.codes("sal.kind.", PRODUCT_TYPES) },
 				{ key: "group", label: "sal.group", kind: "multi", path: "GroupID", options: () => this.pickList("ProductGroups") },
+				...(buying ? [{ key: "supplier", label: "sal.mainSupplier", kind: "multi" as const, path: "MainSupplierID", options: async () => (await this.rows("BusinessPartners?$select=ID,Name&$filter=IsSupplier eq true&$orderby=Name&$top=500")).map((b) => ({ key: b.ID, text: b.Name as string })) }] : []),
+				{ key: "missing", label: "sal.missing", kind: "select", options: this.all(missing.map((key) => ({ key, text: this.text(`sal.missing.${key}`) }))), initial: "all", filter: ([v]) => (missing.includes(v) ? new Filter(v, FilterOperator.EQ, true) : undefined) },
 				{ key: "state", label: "status", kind: "select", initial: "active", options: [{ key: "active", text: this.text("sal.active") }, { key: "inactive", text: this.text("sal.inactive") }, { key: "all", text: this.text("status.all") }], filter: ([v]) => (v === "all" ? undefined : new Filter("Active", FilterOperator.EQ, v === "active")) }
 			],
 			sorts: [{ key: "Name", label: "sort.Name" }, { key: "Number", label: "sort.Number" }, { key: "SalesPrice", label: "sal.salesPrice", desc: true }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true }],
-			groups: [{ key: "group", label: "sal.group", path: "Group/Name", text: (r) => (r.getProperty("Group/Name") as string | null) ?? this.text("sal.noGroup") }, { key: "kind", label: "sal.productKind", path: "Kind", text: (r) => this.sf.kind.call(this, r.getProperty("Kind") as string) }]
+			groups: [{ key: "group", label: "sal.group", path: "GroupName", text: (r) => (r.getProperty("GroupName") as string | null) ?? this.text("sal.noGroup") }, { key: "kind", label: "sal.productKind", path: "Type", text: (r) => this.sf.kind.call(this, r.getProperty("Type") as string) }]
 		});
+	}
+	/** Spalten mit Einkaufswerten entstehen nur mit dem passenden Recht; gebunden fragte die Liste sie sonst an. */
+	private addColumn(key: string, label: string, path: string, formatter: (value: unknown) => string, width?: string) {
+		const table = this.byId("table") as Table, column = new Column({ importance: "Medium", ...(width ? { width, hAlign: "End" as const } : {}), visible: key !== "purchase", header: new Text({ text: this.text(label) }) });
+		column.addCustomData(new CustomData({ key: "key", value: key }));
+		table.addColumn(column);
+		((table.getBindingInfo("items") as unknown as { template: ColumnListItem }).template).addCell(new Text({ text: { path, targetType: "any", formatter } }));
+	}
+	onSelection(event: ListBase$SelectionChangeEvent) { this.json("sel").setProperty("/count", (event.getSource() as Table).getSelectedContexts().length); }
+	onBulk() {
+		const table = this.byId("table") as Table;
+		const items = table.getSelectedContexts().map((x) => ({ id: x.getProperty("ID") as string, version: Number(/\d+/.exec(x.getProperty("@odata.etag") as string)?.[0]) }));
+		if (items.length) void bulkEdit(this, items).then((ok) => { if (!ok) return; table.removeSelections(true); this.json("sel").setProperty("/count", 0); this.toast(); this.list.refresh(); });
 	}
 	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("product", { id: this.rowId(event) }); }
 	onCreate() { if (this.may("product.write")) void editProduct(this).then((id) => { if (id) this.router().navTo("product", { id }); }); }

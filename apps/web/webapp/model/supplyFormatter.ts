@@ -46,6 +46,12 @@ export default {
 		const all = [...new Map((references ?? []).map((r) => [r.number, `${r.number} · ${r.partner}`])).values()];
 		return all.length ? all.join(", ") : t(this, "pur.purpose.stock");
 	},
+	inquiryStatus: code("pur.inq.status."),
+	inquiryState: states({ open: Information, ordered: Success }),
+	quoteStatus: code("pur.inq.quoteStatus."),
+	quoteState: states({ invited: Information, quoted: Success }),
+	/** Setzt Werte in einen Text ein: "{0} von {1}" */
+	filled: (text: string | null, ...values: unknown[]) => (text ?? "").replace(/\{(\d)\}/g, (_m, n: string) => String(values[Number(n)] ?? "")),
 	inboundStatus: code("pur.inbound."),
 	inboundState: states({ announced: Information, received: Success }),
 	deliveryKind: code("pur.deliveryKind."),

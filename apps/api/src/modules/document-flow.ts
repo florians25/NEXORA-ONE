@@ -38,6 +38,7 @@ const erp = { title: "''", status: "t.status" };
 registerDocumentType({ ...erp, type: "delivery", table: "delivery", permission: "stock.read", number: "t.number", date: "t.delivered_on", route: "stock/deliveries/{id}" });
 registerDocumentType({ ...erp, type: "inbound_delivery", table: "inbound_delivery", permission: "stock.read", number: "t.number", date: "t.expected_on", route: "stock/inbound/{id}" });
 registerDocumentType({ ...erp, type: "goods_receipt", table: "goods_receipt", permission: "stock.read", number: "t.number", status: "''", date: "t.delivered_on", route: "stock/receiving/{id}" });
+registerDocumentType({ ...erp, type: "supplier_inquiry", table: "supplier_inquiry", permission: "purchase.read", number: "t.number", date: "(t.created_at AT TIME ZONE 'Europe/Berlin')::date", route: "purchase/inquiries/{id}" });
 registerDocumentType({ ...erp, type: "purchase_order", table: "purchase_order", permission: "purchase.read", number: "t.number", date: "t.order_date", amount: { column: "t.net_total", permission: "purchase.read" }, route: "purchase/orders/{id}" });
 registerDocumentType({ ...erp, type: "supplier_invoice", table: "supplier_invoice", permission: "purchase.read", number: "t.number", title: "t.supplier_number", date: "t.invoice_date", amount: { column: "t.net_total", permission: "purchase.read" }, route: "purchase/invoices/{id}" });
 registerDocumentType({ ...erp, type: "einvoice_inbound", table: "einvoice_inbound", permission: "purchase.read", number: "t.number", title: "t.seller_name", date: "t.invoice_date", route: null });

@@ -31,6 +31,7 @@ export default abstract class RepairParts extends SupplyBase {
 		if (placed) return { standing: this.text(placed.expectedOn ? "rep.part.expected" : "rep.part.ordered", [q, placed.number, placed.expectedOn ? this.of.day(placed.expectedOn) : ""]), standingState: "Information" };
 		return { standing: this.text(Number(x.requested) ? "rep.part.requested" : "rep.part.missing", [q]), standingState: "Warning" };
 	}
+	async onInquireParts() { const id = await this.supply.inquiry(undefined, { purpose: "repair", sourceId: this.key }); if (id) this.router().navTo("supplierInquiry", { id }); }
 	async onBuyParts() { const id = await this.supply.purchaseOrder(undefined, { purpose: "repair", repairId: this.key }); if (id) this.router().navTo("purchaseOrder", { id }); }
 	async onAddPart() {
 		const o = this.repair();

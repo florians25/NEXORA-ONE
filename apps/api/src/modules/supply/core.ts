@@ -97,9 +97,9 @@ export const actorName = async (c: Client, p: Principal): Promise<string> => (aw
 export const invalid = (field: string, code = "INVALID_VALUE") => validationError([{ field, code }]);
 export const requirePermission = (p: Principal, permission: string) => { if (!p.permissions.has(permission)) throw new AppError(403, "FORBIDDEN"); };
 
-export interface StockProduct { id: string; number: string; name: string; description: string; unit: string; unit_code: string; tracking: "none" | "serial" | "batch"; stocked: boolean; sales_price: string; purchase_price: string | null; tax_class: TaxClass }
+export interface StockProduct { id: string; number: string; name: string; description: string; unit: string; unit_code: string; tracking: "none" | "serial" | "batch"; stocked: boolean; sales_price: string; purchase_price: string | null; tax_class: TaxClass; purchase_text: string }
 export async function loadProduct(c: Client, productId: string): Promise<StockProduct> {
-  const { rows } = await c.query("SELECT id, number, name, description, unit, unit_code, tracking, stocked, sales_price::text, purchase_price::text, tax_class FROM product WHERE id = $1", [productId]);
+  const { rows } = await c.query("SELECT id, number, name, description, unit, unit_code, tracking, stocked, sales_price::text, purchase_price::text, tax_class, purchase_text FROM product WHERE id = $1", [productId]);
   if (!rows[0]) throw new AppError(409, "REFERENCE_INVALID");
   return rows[0];
 }

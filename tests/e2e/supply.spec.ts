@@ -403,3 +403,62 @@ test("Bestellen für einen Kundenauftrag oder eine Reparatur: Fehlendes steht sc
   await expect(form.getByRole("combobox", { name: /^Kundenauftrag/ })).toBeVisible();
   expectClean(page);
 });
+
+test("Lieferantenanfrage: anfragen, Angebote erfassen, vergleichen und je Artikel bestellen", async ({ page }) => {
+  test.setTimeout(120_000);
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/purchase/inquiries");
+  await page.getByRole("button", { name: "Lieferanten anfragen" }).click();
+  const form = dialog(page, "Lieferanten anfragen");
+  await expect(form.getByRole("combobox", { name: /^Angefragt für/ })).toHaveText("Lager");
+  await form.getByRole("button", { name: "Anlegen" }).click();
+  await expect(form.getByRole("combobox", { name: /^Lieferanten/ })).toHaveAttribute("aria-invalid", "true");
+  const suppliers = form.getByRole("combobox", { name: /^Lieferanten/ });
+  for (const name of [/Alpen Distribution/, /Serverwerk/]) { await suppliers.press("F4"); await page.getByRole("option", { name }).click(); }
+  await form.getByRole("button", { name: "Anlegen" }).click();
+  await expect(page).toHaveURL(/purchase\/inquiries\/[0-9a-f-]{36}/);
+
+  await addProduct(page, "SSD", /SSD 1 TB/);
+  const items = page.locator("[id$='--items']");
+  await expect(items.getByText(/1\. SSD 1 TB/)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Artikel hinzufügen" })).toHaveValue("");
+  await addProduct(page, "Patchkabel", /Patchkabel/);
+  await expect(items.getByText(/2\. Patchkabel/)).toBeVisible();
+  await items.getByRole("textbox", { name: "Menge" }).first().fill("4");
+  await items.getByRole("textbox", { name: "Menge" }).first().press("Enter");
+  await expect(page.getByText("Gesichert").first()).toBeVisible();
+  await accessible(page);
+  await headAction(page, "Als angefragt festhalten");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Als angefragt festhalten" }).click();
+  await expect(page.getByText("wartet auf Antwort")).toHaveCount(2);
+
+  const quote = async (supplier: RegExp, prices: string[], shipping: string) => {
+    await page.locator("[id$='--suppliers']").getByRole("row", { name: supplier }).getByRole("button", { name: "Angebot erfassen" }).click();
+    const offer = dialog(page, /^Angebot erfassen/), fields = offer.getByRole("textbox", { name: "Einzelpreis netto" });
+    for (const [i, price] of prices.entries()) await fields.nth(i).fill(price);
+    await offer.getByRole("textbox", { name: "Versandkosten netto" }).fill(shipping);
+    await accessible(page);
+    await offer.getByRole("button", { name: "Sichern" }).click();
+    await expect(offer).toBeHidden();
+  };
+  await quote(/Alpen Distribution/, ["78", "2,35"], "9,90");
+  await quote(/Serverwerk/, ["74,50", "2,60"], "");
+  const compare = page.locator("[id$='--compare']");
+  await expect(compare.getByRole("row", { name: /Gesamt netto/ })).toContainText("324,25 €");
+  await expect(compare.getByRole("row", { name: /Gesamt netto/ })).toContainText("300,60 €");
+  await expect(compare.getByRole("row", { name: /Gesamt netto/ })).toContainText("günstigstes Angebot");
+  await accessible(page);
+
+  await headAction(page, "Bestellen");
+  const award = dialog(page, /^Bestellen/), picks = award.getByRole("gridcell").getByRole("combobox");
+  await expect(picks.first()).toHaveText(/^Serverwerk/);
+  await choose(page, award, "Bestellen bei", "Je Artikel der günstigste");
+  await expect(picks.nth(1)).toHaveText(/^Alpen/);
+  await accessible(page);
+  await award.getByRole("button", { name: "Bestellentwurf anlegen" }).click();
+  await expect(award).toBeHidden();
+  await expect(page.locator("[id$='--suppliers']").getByRole("link", { name: /^BE-/ })).toHaveCount(2);
+  await page.locator("[id$='--suppliers']").getByRole("link", { name: /^BE-/ }).first().click();
+  await expect(page.locator("[id$='--lines']").getByText("Versandkosten", { exact: true })).toBeVisible();
+  expectClean(page);
+});

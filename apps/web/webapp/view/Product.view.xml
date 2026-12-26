@@ -5,12 +5,14 @@
 			<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>sal.products}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 			<uxap:heading><Title id="title" text="{o>/Name}" level="H1" wrapping="true"/></uxap:heading>
 			<uxap:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{o>/Number}"/><ObjectStatus text="{= ${o>/Active} ? ${i18n>sal.active} : ${i18n>sal.inactive} }" state="{= ${o>/Active} ? 'Success' : 'None' }"/></HBox></uxap:content>
-			<uxap:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${o>/editable} }"/></uxap:actions>
+			<uxap:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${o>/editable} }"/><Button id="moreData" text="{i18n>sal.moreData}" press=".onMoreData" visible="{= !!${o>/editable} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button><Button id="copy" text="{i18n>sal.product.copy}" press=".onCopy" visible="{= !!${o>/editable} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button></uxap:actions>
 		</uxap:ObjectPageDynamicHeaderTitle></uxap:headerTitle>
 		<uxap:headerContent><VBox renderType="Bare" class="nxStack salHeader">
 			<FlexBox renderType="Bare" class="nxKpis salKpis">
 				<nx:Kpi label="{i18n>sal.salesPrice}" value="{path: 'o>/SalesPrice', formatter: '.sf.price'}" hint="{i18n>sal.per} {o>/Unit}"/>
 				<nx:Kpi visible="{= !!${o>/costs} }" label="{i18n>sal.purchasePrice}" value="{path: 'o>/PurchasePrice', formatter: '.sf.price'}" hint="{i18n>sal.internalOnly}"/>
+				<nx:Kpi visible="{= ${o>/margin} !== null }" label="{i18n>sal.marginRate}" value="{path: 'o>/margin', formatter: '.sf.percent'}" hint="{i18n>sal.internalOnly}"/>
+				<nx:Kpi visible="{= !!${o>/hourly} }" label="{i18n>sal.hourly}" value="{path: 'o>/hourly', formatter: '.sf.price'}" hint="{i18n>sal.hourlyHint}"/>
 				<nx:Kpi visible="{= !!${o>/bundle} }" label="{i18n>sal.components}" value="{= '' + (${o>/Components/length} || 0) }"/>
 				<nx:Kpi visible="{= !!${o>/internal} }" label="{i18n>sal.specialPrices}" value="{= '' + (${o>/prices/length} || 0) }"/>
 			</FlexBox>
@@ -20,18 +22,26 @@
 				<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
 					<core:Title text="{i18n>sal.masterData}"/>
 					<Label text="{i18n>description}"/><Text text="{= ${o>/Description} || '–' }" renderWhitespace="true"/>
-					<Label text="{i18n>sal.productKind}"/><Text text="{path: 'o>/Kind', formatter: '.sf.kind'}"/>
+					<Label text="{i18n>sal.productKind}"/><Text text="{path: 'o>/type', formatter: '.sf.kind'}"/>
 					<Label text="{i18n>sal.group}"/><Text text="{= ${o>/Group/Name} || '–' }"/>
 					<Label text="{i18n>sal.unit}"/><Text text="{o>/Unit}"/>
 					<Label text="{i18n>sal.taxClass}"/><Text text="{path: 'o>/TaxClass', formatter: '.sf.tax'}"/>
-					<Label text="{i18n>sal.construction}" visible="{= ${o>/Kind} === 'service' }"/><Text text="{= ${o>/Construction} ? ${i18n>bool.true} : ${i18n>bool.false} }" visible="{= ${o>/Kind} === 'service' }"/>
-					<core:Title text="{i18n>sal.logistics}"/>
-					<Label text="{i18n>sal.stocked}"/><Text text="{= ${o>/Stocked} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
+					<Label text="{i18n>sal.construction}" visible="{= ${o>/Kind} === 'service' || ${o>/Kind} === 'flat' }"/><Text text="{= ${o>/Construction} ? ${i18n>bool.true} : ${i18n>bool.false} }" visible="{= ${o>/Kind} === 'service' || ${o>/Kind} === 'flat' }"/>
+					<Label text="{i18n>sal.plannedMinutes}" visible="{= !!${o>/PlannedMinutes} }"/><Text text="{o>/PlannedMinutes} {i18n>sal.minutes}" visible="{= !!${o>/PlannedMinutes} }"/>
+					<Label text="{i18n>sal.successor}" visible="{= !!${o>/SuccessorID} }"/><Link text="{o>/Successor/Name} ({o>/Successor/Number})" press=".onSuccessor" visible="{= !!${o>/SuccessorID} }"/>
+					<core:Title text="{= ${o>/goods} ? ${i18n>sal.logistics} : ${i18n>sal.furtherData} }"/>
+					<Label text="{i18n>sal.stocked}" visible="{= !!${o>/goods} }"/><Text text="{= ${o>/Stocked} ? ${i18n>bool.true} : ${i18n>bool.false} }" visible="{= !!${o>/goods} }"/>
 					<Label text="{i18n>sal.trackingLabel}" visible="{= !!${o>/Stocked} }"/><Text text="{path: 'o>/Tracking', formatter: '.sf.tracking'}" visible="{= !!${o>/Stocked} }"/>
-					<Label text="{i18n>sal.manufacturer}"/><Text text="{= ${o>/Manufacturer} || '–' }"/>
-					<Label text="{i18n>sal.manufacturerNumber}"/><Text text="{= ${o>/ManufacturerNumber} || '–' }"/>
+					<Label text="{i18n>sal.manufacturer}" visible="{= !!${o>/goods} || !!${o>/Manufacturer} }"/><Text text="{= ${o>/Manufacturer} || '–' }" visible="{= !!${o>/goods} || !!${o>/Manufacturer} }"/>
+					<Label text="{i18n>sal.manufacturerNumber}" visible="{= !!${o>/goods} || !!${o>/ManufacturerNumber} }"/><Text text="{= ${o>/ManufacturerNumber} || '–' }" visible="{= !!${o>/goods} || !!${o>/ManufacturerNumber} }"/>
 					<Label text="{i18n>sal.gtin}" visible="{= !!${o>/goods} }"/><Text text="{= ${o>/Gtin} || '–' }" visible="{= !!${o>/goods} }"/>
-					<Label text="{i18n>sal.internalNote}" visible="{= !!${o>/InternalNote} }"/><Text text="{o>/InternalNote}" renderWhitespace="true" visible="{= !!${o>/InternalNote} }"/>
+					<Label text="{i18n>sal.warrantyMonths}" visible="{= !!${o>/WarrantyMonths} }"/><Text text="{o>/WarrantyMonths} {i18n>sal.months}" visible="{= !!${o>/WarrantyMonths} }"/>
+					<Label text="{i18n>sal.netWeight}" visible="{= !!${o>/NetWeight} }"/><Text text="{path: 'o>/NetWeight', formatter: '.sf.quantity'} kg" visible="{= !!${o>/NetWeight} }"/>
+					<Label text="{i18n>sal.originCountry}" visible="{= !!${o>/OriginCountry} }"/><Text text="{o>/OriginCountry}" visible="{= !!${o>/OriginCountry} }"/>
+					<Label text="{i18n>sal.customsNumber}" visible="{= !!${o>/CustomsNumber} }"/><Text text="{o>/CustomsNumber}" visible="{= !!${o>/CustomsNumber} }"/>
+					<Label text="{i18n>sal.website}" visible="{= !!${o>/Website} }"/><Link text="{o>/Website}" href="{o>/Website}" target="_blank" wrapping="true" visible="{= !!${o>/Website} }"/>
+					<Label text="{i18n>sal.purchaseText}" visible="{= !!${o>/PurchaseText} }"/><Text text="{o>/PurchaseText}" visible="{= !!${o>/PurchaseText} }"/>
+					<Label text="{i18n>sal.internalNote}" visible="{= !!${o>/InternalNote} }"/><Text renderWhitespace="true" text="{o>/InternalNote}" visible="{= !!${o>/InternalNote} }"/>
 				</form:SimpleForm>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>sal.componentList}" visible="{= !!${o>/bundle} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>

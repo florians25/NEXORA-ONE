@@ -103,6 +103,8 @@ test("Prüfungen", () => {
   expect(validateProduct(product)).toEqual([]);
   expect(validateProduct({ ...product, Kind: "service", SalesPrice: "-1", Gtin: "123" }).map((i) => i.field)).toEqual(["SalesPrice", "Gtin", "Stocked"]);
   expect(validateProduct({ ...product, SalesPrice: "1.23456" }).map((i) => i.field)).toEqual(["SalesPrice"]);
+  expect(validateProduct({ ...product, PlannedMinutes: 30, OriginCountry: "de", CustomsNumber: "1" }).map((i) => i.field)).toEqual(["PlannedMinutes", "OriginCountry", "CustomsNumber"]);
+  expect(validateProduct({ ...product, Kind: "flat", Stocked: false, Tracking: "none", PlannedMinutes: 30, MaterialType: "spare" }).map((i) => i.field)).toEqual(["MaterialType"]);
   const e = { ProductID: "p", PriceListID: "l", MinQuantity: "1", UnitPrice: "5", ValidFrom: "2026-01-01", ValidTo: "2026-12-31" };
   expect(validatePriceEntry(e)).toEqual([]);
   expect(validatePriceEntry({ ...e, DiscountPercent: "5" })[0]!.code).toBe("PRICE_OR_DISCOUNT");

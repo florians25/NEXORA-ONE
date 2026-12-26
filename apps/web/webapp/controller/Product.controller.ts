@@ -6,7 +6,8 @@ import { request } from "../service/Api";
 import { berlinDay } from "../service/dates";
 import { R } from "./OrderBase";
 import ProductSupply from "../service/ProductSupply";
-import { editPrice, editProduct } from "./ProductForm";
+import { editSpare, type Spare } from "../service/SparePartForm";
+import { editPrice, editProduct, editProductDetails, typeOf } from "./ProductForm";
 import { openRecord, type Option } from "./RecordDialog";
 import type { Row } from "./SalesBase";
 import SalesObject from "./SalesObject";
@@ -21,24 +22,41 @@ export default class Product extends SalesObject {
 	onInit() {
 		this.goods.prepare();
 		this.setJson("calc", { partner: "", partnerName: "", quantity: "1", day: "", result: null });
-		this.start(["product"], [["sales.internal", "ProductPrices"], ["stock.read", "ProductSupply"], ["sales.read", "ProductUsage"], ["audit.read", "OrderHistory"]]);
+		this.start(["product"], [["sales.internal", "ProductPrices"], ["repair.read", "ProductSpare"], ["stock.read|purchase.read", "ProductSupply"], ["sales.read", "ProductUsage"], ["audit.read", "OrderHistory"]]);
 	}
 	protected async fetch(id: string) {
 		const internal = this.may("sales.internal");
-		const [product, prices, usage, history] = await Promise.all([
-			this.read(`Products(${id})?$expand=Group($select=Name),Components($expand=Product($select=ID,Number,Name,Unit,SalesPrice,Stocked)),Bundles($expand=Bundle($select=ID,Number,Name))`),
+		const [product, prices, usage, history, spare, figures] = await Promise.all([
+			this.read(`Products(${id})?$expand=Group($select=Name),Successor($select=ID,Name,Number),Components($expand=Product($select=ID,Number,Name,Unit,SalesPrice,Stocked)),Bundles($expand=Bundle($select=ID,Number,Name))`),
 			internal ? this.rows(`ProductPrices?$filter=ProductID eq ${id}&$expand=PriceList($select=ID,Name),Partner($select=ID,Name)`) : [],
-			this.may("sales.read") ? this.rows(`SalesItems?$filter=ProductID eq ${id}&$expand=Document($expand=Partner($select=Name))&$orderby=CreatedAt desc&$top=50`) : [], this.history(id)
+			this.may("sales.read") ? this.rows(`SalesItems?$filter=ProductID eq ${id}&$expand=Document($expand=Partner($select=Name))&$orderby=CreatedAt desc&$top=50`) : [], this.history(id), this.may("repair.read") ? this.spareOf(id) : null, this.read(`ProductList(${id})`)
 		]);
-		return { ...product, prices, usage, history, bundle: product.Kind === "bundle", goods: product.Kind === "goods", editable: this.may("product.write"), internal, costs: "PurchasePrice" in product };
+		return { ...product, type: typeOf(product), spare, margin: figures.MarginPercent ?? null, hourly: figures.HourlyPrice, prices, usage, history, bundle: product.Kind === "bundle", goods: product.Kind === "goods", editable: this.may("product.write"), internal, costs: "PurchasePrice" in product };
 	}
 	protected shown() { void (this.custom ??= new RecordExtras(this, "item", "page")).load(this.id); this.patchModel("calc", { result: null, day: berlinDay() }); if (this.may("sales.internal")) void this.onCalculate(); void this.showStock(); }
 	private async showStock() {
-		if (this.data().Stocked && this.may("stock.read")) await this.run(() => this.goods.show(this.id)); else this.goods.prepare();
+		const p = this.data();
+		if (p.Kind !== "bundle" && (this.may("purchase.read") || (p.Stocked && this.may("stock.read")))) await this.run(() => this.goods.show({ id: p.ID, name: p.Name as string, unit: p.Unit as string, stocked: !!p.Stocked })); else this.goods.prepare();
+	}
+	private async spareOf(id: string): Promise<Spare | null> {
+		const [row] = await this.rows(`SpareParts?$select=ID&$filter=ProductID eq ${id}`);
+		return row ? request<Spare>("GET", `${R}/spare-parts/${row.ID}`) : null;
 	}
 
 	onNavBack() { this.router().navTo("products"); }
 	onEdit() { if (this.json("o").getProperty("/editable")) void this.after(editProduct(this, this.data())); }
+
+	onMoreData() { void this.after(editProductDetails(this, this.data())); }
+	onSpare() { const p = this.data<Row & { spare: Spare | null }>(); void this.after(editSpare(this, p.spare ?? undefined, { id: p.ID, name: p.Name as string })); }
+	onSuccessor() { this.router().navTo("product", { id: this.data().SuccessorID as string }); }
+	async onCopy() {
+		let id = "";
+		const name = this.data().Name as string;
+		if (await openRecord(this, {
+			title: this.text("sal.product.copy"), saveText: this.text("sal.product.copy"), data: { name: this.text("sal.product.copyName", [name]) }, fields: [{ name: "name", label: "sal.product", required: true, maxLength: 200, hint: "sal.product.copyHint" }],
+			save: async (v) => { this.needed(v, "name"); ({ id } = await request<{ id: string }>("POST", `${R}/products/${this.id}/copy`, { name: v.name })); }
+		})) this.router().navTo("product", { id });
+	}
 
 	// ── Stückliste ──
 	async onAddComponent() {

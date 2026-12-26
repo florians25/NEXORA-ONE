@@ -18,9 +18,11 @@ export interface PurchaseRow extends EditorRow {
 }
 /** Konditionen eines Lieferanten zu einem Artikel */
 export interface Offer {
-	productId: string; productNumber: string; name: string; unit: string; stocked: boolean; taxClass: string; supplierNumber: string; unitPrice: string; source: "supplier" | "product"; quantity: string; minimumQuantity: string | null; packSize: string | null; leadDays: number | null;
+	productId: string; productNumber: string; name: string; unit: string; stocked: boolean; taxClass: string; supplierNumber: string; unitPrice: string; purchaseText: string; tiers: { minimum: string; price: string }[]; source: "supplier" | "product"; quantity: string; minimumQuantity: string | null; packSize: string | null; leadDays: number | null;
 	available: string | null; onOrder: string | null; lastNumber: string | null; lastOn: string | null; lastPrice: string | null; lastSupplier: string | null;
 }
+/** Preis zur Menge: die höchste erreichte Staffel, sonst der Grundpreis. Die Staffeln kommen absteigend. */
+export const offerPrice = (offer: Offer, quantity: string) => showDecimal(offer.tiers.find((t) => Number(t.minimum) <= Number(parseDecimal(quantity)))?.price ?? offer.unitPrice, 2);
 const some = (value: string) => /[1-9]/.test(value);
 
 /** Positionen einer Bestellung. Die View erreicht den Editor über `onLine…` am Controller. */
@@ -88,7 +90,7 @@ export default class PurchaseLines extends LineEditor<PurchaseOrder, PurchaseIte
 		await this.host.run(async () => {
 			const [offer] = await this.offers([ID]);
 			if (offer) this.setRows([...this.rows(), {
-				...this.fresh(), productId: ID, productNumber: offer.productNumber, name: offer.name, supplierNumber: offer.supplierNumber, unit: offer.unit, taxClass: offer.taxClass, qty: showDecimal(offer.quantity), price: showDecimal(offer.unitPrice, 2)
+				...this.fresh(), productId: ID, productNumber: offer.productNumber, name: offer.name, supplierNumber: offer.supplierNumber, unit: offer.unit, taxClass: offer.taxClass, description: offer.purchaseText, qty: showDecimal(offer.quantity), price: offerPrice(offer, showDecimal(offer.quantity))
 			}]);
 		});
 	};
@@ -99,7 +101,7 @@ export default class PurchaseLines extends LineEditor<PurchaseOrder, PurchaseIte
 		const offers = new Map((await this.offers(rows.map((x) => x.productId!))).filter((x) => x.source === "supplier").map((x) => [x.productId, x]));
 		let changed = 0;
 		for (const row of rows) {
-			const offer = offers.get(row.productId!), price = offer && showDecimal(offer.unitPrice, 2);
+			const offer = offers.get(row.productId!), price = offer && offerPrice(offer, row.qty);
 			if (!offer || !price || (price === row.price && offer.supplierNumber === row.supplierNumber)) continue;
 			Object.assign(row, { price, supplierNumber: offer.supplierNumber });
 			changed++;

@@ -26,7 +26,7 @@ export const purchasingModel: Model = {
   }),
   PurchaseRequests: listSet("PurchaseRequests", "PurchaseRequest", "purchase_request_list", "stock.read", ["Name", "ProductNumber", "SupplierName", "Reference", "Note"], "CreatedAt desc", {
     ProductID: guid("product_id"), ProductNumber: str("product_number", 20), Name: str("name"), Quantity: qty("quantity"), Unit: str("unit", 20), NeededOn: day("needed_on"), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"),
-    Source: str("source", 20), SalesDocumentID: guid("sales_document_id"), ServiceOrderID: guid("service_order_id"), RepairOrderID: guid("repair_order_id"), Reference: str("reference", 20), Note: str("note", 2000), Status: str("status", 20), OrderID: guid("order_id"), OrderNumber: str("order_number", 20),
+    Source: str("source", 20), SalesDocumentID: guid("sales_document_id"), ServiceOrderID: guid("service_order_id"), RepairOrderID: guid("repair_order_id"), Reference: str("reference", 20), Note: str("note", 2000), Status: str("status", 20), OrderID: guid("order_id"), OrderNumber: str("order_number", 20), InquiryNumber: str("inquiry_number", 20),
     CreatedByName: str("created_by_name"), CreatedAt: at("created_at"),
   }),
   GoodsReceipts: listSet("GoodsReceipts", "GoodsReceipt", "goods_receipt_list", "stock.read", ["Number", "OrderNumber", "SupplierName", "SupplierNote"], "CreatedAt desc", {
@@ -94,13 +94,13 @@ async function writeItems(c: Client, p: Principal, orderId: string, b: OrderInpu
     const product = x.productId ? await loadProduct(c, x.productId) : null;
     const name = x.name?.trim() || product?.name;
     if (!name) throw invalid(`items/${index}/name`, "REQUIRED");
-    const offer = product ? (await c.query("SELECT price::text, supplier_number FROM product_supplier WHERE product_id = $1 AND supplier_id = $2", [product.id, b.supplierId])).rows[0] : null;
+    const offer = product ? (await c.query("SELECT supplier_price(id, $3)::text AS price, supplier_number FROM product_supplier WHERE product_id = $1 AND supplier_id = $2", [product.id, b.supplierId, x.quantity])).rows[0] : null;
     const price = x.unitPrice ?? offer?.price ?? product?.purchase_price ?? "0", discount = x.discountPercent ?? "0";
     if (!isPrice(price)) throw invalid(`items/${index}/unitPrice`);
     if (x.salesItemId && !(await c.query("SELECT 1 FROM sales_item i JOIN sales_document d ON d.id = i.document_id WHERE i.id = $1 AND d.kind = 'order' AND d.status = 'open' AND i.product_id = $2", [x.salesItemId, x.productId ?? null])).rowCount) throw invalid(`items/${index}/salesItemId`, "REFERENCE_INVALID");
     const net = lineAmount(x.quantity, price, discount);
     total = add(total, net);
-    const values = [orderId, index + 1, product?.id ?? null, x.supplierNumber ?? offer?.supplier_number ?? "", name.slice(0, 200), x.description ?? "", x.quantity, x.unit?.trim() || product?.unit || "Stück", price, discount, net, x.taxClass ?? product?.tax_class ?? "standard",
+    const values = [orderId, index + 1, product?.id ?? null, x.supplierNumber ?? offer?.supplier_number ?? "", name.slice(0, 200), x.description || (x.id ? "" : product?.purchase_text ?? ""), x.quantity, x.unit?.trim() || product?.unit || "Stück", price, discount, net, x.taxClass ?? product?.tax_class ?? "standard",
       x.expectedOn ?? null, x.salesItemId ?? null, x.costCenterId ?? null];
     // Eine geänderte Fassung ist noch nicht bestätigt
     const { rows } = x.id
@@ -387,6 +387,18 @@ export async function placePurchaseOrder(c: Client, p: Principal, orderId: strin
   await storePaper(c, p, "purchase_order", orderId, revision, content);
 }
 
+/** Bedarf `q` steht in einer laufenden Lieferantenanfrage */
+export const IN_INQUIRY = "EXISTS (SELECT 1 FROM supplier_inquiry_item ii JOIN supplier_inquiry iq ON iq.id = ii.inquiry_id WHERE ii.id = q.inquiry_item_id AND iq.status IN ('draft', 'open'))";
+interface Need { productId: string | null; name: string; unit: string; quantity: string; uncovered: string; salesItemId: string | null; requestIds: string[]; expectedOn: string | null }
+/** Gemeldeter Bedarf und, beim Kundenauftrag, was darüber hinaus fehlt. Was gerade angefragt wird, zählt nicht. */
+export const purchaseNeeds = async (c: Client, kind: "order" | "repair", id: string): Promise<Need[]> => (await c.query(kind === "repair"
+  ? `SELECT q.product_id AS "productId", max(q.name) AS name, max(q.unit) AS unit, sum(q.quantity)::text AS quantity, '0' AS uncovered, NULL::uuid AS "salesItemId", array_agg(q.id) AS "requestIds", min(q.needed_on)::text AS "expectedOn"
+     FROM purchase_request q WHERE q.repair_order_id = $1 AND q.status = 'open' AND NOT ${IN_INQUIRY} GROUP BY q.product_id ORDER BY 2`
+  : `SELECT i.product_id AS "productId", i.name, i.unit, (n.uncovered + coalesce(r.quantity, 0))::text AS quantity, n.uncovered::text, i.id AS "salesItemId", coalesce(r.ids, '{}') AS "requestIds", NULL::text AS "expectedOn"
+     FROM sales_item_supply s JOIN sales_item i ON i.id = s.id CROSS JOIN LATERAL (SELECT greatest(s.open - s.reserved - s.on_order - s.requested, 0) AS uncovered) n
+     LEFT JOIN LATERAL (SELECT sum(q.quantity) AS quantity, array_agg(q.id) AS ids FROM purchase_request q WHERE q.sales_item_id = i.id AND q.status = 'open' AND NOT ${IN_INQUIRY}) r ON true
+     WHERE s.document_id = $1 AND n.uncovered + coalesce(r.quantity, 0) > 0 ORDER BY i.position`, [id])).rows;
+
 const itemSchema = {
   type: "object", additionalProperties: false, required: ["quantity"], properties: {
     id: uuid, productId: nullableUuid, name: { type: "string", maxLength: 200 }, description: noteSchema, supplierNumber: { type: "string", maxLength: 100 }, quantity: quantitySchema, unit: { type: "string", maxLength: 20 }, unitPrice: priceSchema, discountPercent: percentSchema,
@@ -421,7 +433,7 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
       `SELECT l.id AS "productId", l.number, l.name, l.unit, l.available::text, l.on_order::text AS "onOrder", l.minimum_stock::text AS "minimumStock", l.target_stock::text AS "targetStock", q.requested::text,
               (l.target_stock - l.available - l.on_order - q.requested)::text AS need, s.supplier_id AS "supplierId", b.name AS "supplierName", s.price::text, s.lead_days AS "leadDays", s.minimum_quantity::text AS minimum, s.pack_size::text AS pack
        FROM stock_product_list l CROSS JOIN LATERAL (SELECT coalesce(sum(quantity), 0) AS requested FROM purchase_request r WHERE r.product_id = l.id AND r.status = 'open' AND r.sales_item_id IS NULL AND r.service_order_id IS NULL AND r.repair_order_id IS NULL) q
-       LEFT JOIN LATERAL (SELECT * FROM product_supplier s WHERE s.product_id = l.id ORDER BY preferred DESC, price LIMIT 1) s ON true LEFT JOIN business_partner b ON b.id = s.supplier_id
+       LEFT JOIN LATERAL (SELECT * FROM product_supplier s WHERE s.product_id = l.id AND NOT blocked ORDER BY preferred DESC, price LIMIT 1) s ON true LEFT JOIN business_partner b ON b.id = s.supplier_id
        WHERE l.active AND l.available + l.on_order + q.requested < l.minimum_stock ORDER BY lower(l.name)`));
     return { value: rows.map(({ minimum, pack, ...r }) => ({ ...r, quantity: orderQuantity(r.need, minimum ?? "0.001", pack ?? "0.001") })) };
   });
@@ -439,7 +451,7 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
         if (!isQuantity(x.quantity)) throw invalid(`items/${index}/quantity`);
         if (!product && !x.name?.trim()) throw invalid(`items/${index}/name`, "REQUIRED");
         const source = x.salesItemId ? "sales_order" : x.serviceOrderId ? "service_order" : x.source === "minimum_stock" ? "minimum_stock" : "manual";
-        const supplier = x.supplierId ?? (product ? (await c.query("SELECT supplier_id FROM product_supplier WHERE product_id = $1 ORDER BY preferred DESC, price LIMIT 1", [product.id])).rows[0]?.supplier_id : null) ?? null;
+        const supplier = x.supplierId ?? (product ? (await c.query("SELECT supplier_id FROM product_supplier WHERE product_id = $1 AND NOT blocked ORDER BY preferred DESC, price LIMIT 1", [product.id])).rows[0]?.supplier_id : null) ?? null;
         out.push((await c.query("INSERT INTO purchase_request (tenant_id, product_id, name, quantity, unit, needed_on, supplier_id, source, sales_item_id, service_order_id, note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id",
           [p.tenantId, product?.id ?? null, x.name?.trim() || product!.name, x.quantity, product?.unit ?? (x.unit?.trim() || "Stück"), x.neededOn ?? null, supplier, source, x.salesItemId ?? null, x.serviceOrderId ?? null, x.note?.trim() ?? ""])).rows[0].id);
       }
@@ -458,8 +470,9 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
   }, async (req, reply) => {
     const p = requirePrincipal(req), { operationId, ...b } = req.body as { operationId: string; ids: string[]; supplierId?: string | null };
     return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "purchase.collect", b, async () => {
-      const requests = (await c.query("SELECT id, product_id, name, quantity::text, unit, supplier_id, sales_item_id, needed_on::text FROM purchase_request WHERE id = ANY($1::uuid[]) AND status = 'open' ORDER BY created_at, id FOR UPDATE", [b.ids])).rows;
+      const requests = (await c.query(`SELECT id, product_id, name, quantity::text, unit, supplier_id, sales_item_id, needed_on::text, ${IN_INQUIRY} AS asked FROM purchase_request q WHERE id = ANY($1::uuid[]) AND status = 'open' ORDER BY created_at, id FOR UPDATE`, [b.ids])).rows;
       if (requests.length !== new Set(b.ids).size) throw new AppError(409, "STATE_INVALID");
+      if (requests.some((r) => r.asked)) throw new AppError(409, "REQUEST_IN_INQUIRY");
       const groups = new Map<string, ItemInput[]>();
       for (const r of requests) {
         const supplier = b.supplierId ?? r.supplier_id;
@@ -492,14 +505,8 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
   app.get("/api/v1/purchase/needs", {
     config: write, schema: meta("Was für einen Kundenauftrag oder eine Reparatur noch zu bestellen ist, als Vorschlag für Bestellpositionen", { querystring: { type: "object", additionalProperties: false, required: ["kind", "id"], properties: { kind: { type: "string", enum: ["order", "repair"] }, id: uuid } } }),
   }, async (req) => {
-    const { kind, id } = req.query as { kind: string; id: string };
-    // Gemeldeter Bedarf und, beim Kundenauftrag, was darüber hinaus fehlt
-    const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query(kind === "repair"
-      ? `SELECT q.product_id AS "productId", max(q.name) AS name, max(q.unit) AS unit, sum(q.quantity)::text AS quantity, NULL::uuid AS "salesItemId", array_agg(q.id) AS "requestIds", min(q.needed_on)::text AS "expectedOn" FROM purchase_request q WHERE q.repair_order_id = $1 AND q.status = 'open' GROUP BY q.product_id ORDER BY 2`
-      : `SELECT i.product_id AS "productId", i.name, i.unit, (greatest(s.open - s.reserved - s.on_order - s.requested, 0) + coalesce(q.quantity, 0))::text AS quantity, i.id AS "salesItemId", coalesce(q.ids, '{}') AS "requestIds", NULL::text AS "expectedOn"
-         FROM sales_item_supply s JOIN sales_item i ON i.id = s.id LEFT JOIN LATERAL (SELECT sum(r.quantity) AS quantity, array_agg(r.id) AS ids FROM purchase_request r WHERE r.sales_item_id = i.id AND r.status = 'open') q ON true
-         WHERE s.document_id = $1 AND greatest(s.open - s.reserved - s.on_order - s.requested, 0) + coalesce(q.quantity, 0) > 0 ORDER BY i.position`, [id]));
-    return { value: rows };
+    const { kind, id } = req.query as { kind: "order" | "repair"; id: string };
+    return { value: (await db.asPrincipal(requirePrincipal(req), (c) => purchaseNeeds(c, kind, id))).map(({ uncovered: _, ...need }) => need) };
   });
   app.post("/api/v1/purchase/orders", { config: write, schema: meta("Bestellung als Entwurf anlegen", { body: orderSchema }) }, async (req, reply) => {
     const p = requirePrincipal(req);
@@ -553,7 +560,8 @@ export async function purchasingPlugin(app: FastifyInstance, { db }: { db: Datab
     const b = req.body as { supplierId: string; productIds: string[] };
     const { rows } = await db.asPrincipal(requirePrincipal(req), (c) => c.query(
       `SELECT p.id AS "productId", p.number AS "productNumber", p.name, p.unit, p.stocked, p.tracking, p.tax_class AS "taxClass", coalesce(s.supplier_number, '') AS "supplierNumber", coalesce(s.price, p.purchase_price, 0)::text AS "unitPrice", CASE WHEN s.id IS NULL THEN 'product' ELSE 'supplier' END AS source,
-              s.minimum_quantity::text AS minimum, s.pack_size::text AS pack, s.lead_days AS "leadDays", l.available::text, l.on_order::text AS "onOrder", x.number AS "lastNumber", x.day::text AS "lastOn", x.price::text AS "lastPrice", x.supplier AS "lastSupplier"
+              s.minimum_quantity::text AS minimum, s.pack_size::text AS pack, s.lead_days AS "leadDays", (SELECT coalesce(json_agg(json_build_object('minimum', t.min_quantity::text, 'price', t.price::text) ORDER BY t.min_quantity DESC), '[]') FROM product_supplier_price t WHERE t.offer_id = s.id) AS tiers, p.purchase_text AS "purchaseText",
+              l.available::text, l.on_order::text AS "onOrder", x.number AS "lastNumber", x.day::text AS "lastOn", x.price::text AS "lastPrice", x.supplier AS "lastSupplier"
        FROM product p LEFT JOIN product_supplier s ON s.product_id = p.id AND s.supplier_id = $1 LEFT JOIN stock_product_list l ON l.id = p.id
        LEFT JOIN LATERAL (SELECT o.number, o.order_date AS day, round(i.unit_price * (100 - i.discount_percent) / 100, 4) AS price, k.name AS supplier FROM purchase_order_item i JOIN purchase_order o ON o.id = i.order_id JOIN business_partner k ON k.id = o.supplier_id
                           WHERE i.product_id = p.id AND o.status IN ('ordered', 'completed') ORDER BY o.order_date DESC, o.number DESC LIMIT 1) x ON true

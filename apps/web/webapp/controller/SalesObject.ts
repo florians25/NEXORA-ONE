@@ -32,7 +32,7 @@ export default abstract class SalesObject extends SalesBase {
 	private async addSections(sections: [string, string][]) {
 		const page = this.byId("page") as ObjectPageLayout;
 		for (const [permission, name] of sections)
-			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
+			if (permission.split("|").some((x) => this.may(x))) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
 	}
 	async load(): Promise<void> {
 		const id = this.id;

@@ -70,6 +70,7 @@ Tickets lassen sich vor der Lösung stornieren. Lösung, Wartegrund und Ablehnun
 | Objekt | Ablauf |
 |---|---|
 | Bedarf | offen → bestellt; storniert |
+| Lieferantenanfrage | Entwurf → angefragt → bestellt; verworfen |
 | Bestellung | Entwurf → Freigabe → freigegeben → bestellt → erledigt; storniert |
 | Lieferung | Entwurf → kommissioniert → gebucht; storniert |
 | Inventur | offen → gebucht; storniert |

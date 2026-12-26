@@ -4,7 +4,11 @@ Migrationen `0010_sales.sql` und `0034_cost_estimates.sql`, API unter `apps/api/
 
 ## Umfang
 
-- **Artikel:** Liste, Objektseite, Gruppen, Einheiten, Lagerkennzeichen, Stückliste für Servicepakete, Verwendung, CSV-Import mit Probelauf und CSV-Export.
+- **Artikel:** eine Auswahl „Artikelart“ für Dienstleistung, Pauschale, Handelsware, Ersatzteil, Verbrauchsmaterial, Zubehör, Lizenz und Servicepaket. Das Formular zeigt nur die Felder der gewählten Art. Dazu Liste mit Marge und Hauptlieferant, Filter „Fehlende Angaben“, Kopieren, Stückliste für Servicepakete, Verwendung.
+- **Pauschalen und Dienstleistungen:** mit Zeitbedarf; daraus ergibt sich der Erlös je Stunde. Er ist eine Kalkulationshilfe und belegt keine Zeiten in der Disposition.
+- **Weitere Angaben** (Menü am Artikel): Bestelltext für Lieferanten, Nachfolgeartikel, Internetseite, Garantie, Gewicht, Ursprungsland, Zolltarifnummer. Garantie, Gewicht, Ursprungsland und Zolltarifnummer werden gespeichert und angezeigt, aber von keinem Ablauf ausgewertet.
+- **Mehrere Artikel ändern:** Verkaufspreis in Prozent auf den bisherigen oder den Einkaufspreis, Gruppe, Steuerklasse oder Status. Die Vorschau zeigt alte und neue Preise; hat jemand einen Artikel zwischendurch geändert, wird nichts übernommen.
+- **CSV-Import mit Probelauf und CSV-Export**, auch mit Artikelart (`HAWA`, `ERSA`, `VERB`, `DIEN` werden verstanden) und einem Lieferanten je Zeile mit Artikelnummer und Preis. Lieferantenspalten verlangen `purchase.write`, im Export `purchase.read`.
 - **Preisfindung:** Kundenpreis vor Preisliste des Kunden vor Standardpreisliste vor Artikelpreis; Staffeln, Gültigkeit, Kundenrabatt. Der Rechner am Artikel zeigt jeden geprüften Preis und warum er zählt oder nicht. Belegpositionen merken sich die Preisherkunft.
 - **CRM:** Leads mit Umwandlung und Dublettenhinweis, Verkaufschancen als Board (Ziehen oder Menü) und Liste, Phasen, Verlustgründe, Aktivitäten mit Wiedervorlage, Segmente, Konditionen und Kommunikationsverlauf in der Kundenakte.
 - **Angebot:** Positionen als einzeilige Tabelle, Menge, Preis und Rabatt direkt in der Zeile; ein Klick öffnet die Positionsdetails (Beschreibung, Einheit, Steuerklasse, Optional, intern Kosten, Marge und Preisherkunft) mit Blättern und „Übernehmen und weitere“; Reihenfolge per Ziehen oder Menü, Steuervorschau je Klasse, Kosten und Marge intern, Fassungen, Ablauf, PDF, Versand über das Kommunikationsmodul, Nachfassen, Annahme durch Kunden oder erfasst durch Mitarbeiter.

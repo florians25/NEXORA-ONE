@@ -61,12 +61,13 @@ export function renderPaper(r: PaperContent): Promise<Buffer> {
   return form.finish(r.draft ? "ENTWURF – nicht gebucht" : null, `Erstellt am ${at}${r.createdBy ? ` von ${r.createdBy}` : ""}`);
 }
 
+type PaperType = "purchase_order" | "delivery" | "supplier_inquiry";
 /** Schreibt den Beleg fest; ein vorhandener bleibt unverändert. */
-export async function storePaper(c: Client, p: Principal, type: "purchase_order" | "delivery", documentId: string, revision: number, content: PaperContent): Promise<void> {
+export async function storePaper(c: Client, p: Principal, type: PaperType, documentId: string, revision: number, content: PaperContent): Promise<void> {
   const file = await renderPaper(content);
   await c.query("INSERT INTO supply_pdf (tenant_id, document_type, document_id, revision, number, file, size, sha256) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING",
     [p.tenantId, type, documentId, revision, content.number, file, file.length, createHash("sha256").update(file).digest("hex")]);
 }
-export async function storedPaper(c: Client, type: "purchase_order" | "delivery", documentId: string): Promise<{ number: string; file: Buffer } | undefined> {
+export async function storedPaper(c: Client, type: PaperType, documentId: string): Promise<{ number: string; file: Buffer } | undefined> {
   return (await c.query("SELECT number, file FROM supply_pdf WHERE document_type = $1 AND document_id = $2 ORDER BY revision DESC LIMIT 1", [type, documentId])).rows[0];
 }

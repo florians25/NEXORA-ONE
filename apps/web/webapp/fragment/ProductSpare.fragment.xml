@@ -1,0 +1,16 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection titleUppercase="false" title="{i18n>rep.fits}" visible="{= !!${o>/spare} || ${o>/type} === 'spare' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<Table id="fits" noDataText="{i18n>rep.noFits}" autoPopinMode="true" ariaLabelledBy="fitsTitle" items="{path: 'o>/spare/models', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="fitsTitle" text="{i18n>rep.models}" level="H3"/><ToolbarSpacer/><Button id="editSpare" text="{i18n>rep.fits.edit}" press=".onSpare" visible="{= !!${o>/editable} &amp;&amp; !!${o>/Stocked} }"/></OverflowToolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>manufacturer}"/></Column><Column importance="High"><Text text="{i18n>assetModel}"/></Column><Column importance="Medium" width="9rem" hAlign="End"><Text text="{i18n>rep.perDevice}"/></Column></columns>
+				<items><ColumnListItem><Text text="{o>manufacturer}"/><Text text="{o>model}"/><Text text="{path: 'o>quantity', formatter: '.sf.quantity'}"/></ColumnListItem></items>
+			</Table>
+			<Table id="alternatives" visible="{= ${o>/spare/alternatives/length} > 0 }" autoPopinMode="true" ariaLabelledBy="alternativesTitle" items="{path: 'o>/spare/alternatives', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title id="alternativesTitle" text="{i18n>rep.alternatives}" level="H3"/></OverflowToolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>rep.sparePart}"/></Column><Column importance="Medium"><Text text="{i18n>pur.remark}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>rep.available}"/></Column></columns>
+				<items><ColumnListItem><ObjectIdentifier title="{o>name}" text="{o>number}"/><Text text="{= ${o>note} || '–' }"/><Text text="{path: 'o>available', formatter: '.sf.quantity'}"/></ColumnListItem></items>
+			</Table>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

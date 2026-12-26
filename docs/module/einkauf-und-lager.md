@@ -5,9 +5,11 @@
 - **Lagerorte**: Lager, Lagerplätze, Fahrzeuge, Werkstatt, Transit, Quarantäne. Bestand je Artikel, Ort, Zustand, Charge und Eigentümer.
 - **Bestandsjournal**, das nur ergänzt wird, mit Abgleich gegen den Bestand. Korrekturen sind Gegenbewegungen.
 - **Bedarf** aus Mindestbestand, Kundenauftrag, Serviceauftrag, Reparatur oder manuell; Sammelbestellung je Lieferant.
+- **Lieferanten je Artikel**, auch für Dienstleistungen und Pauschalen: Artikelnummer und Bezeichnung beim Lieferanten, Preis mit Gültigkeit, Staffelpreise, Mindestmenge, Gebinde, Lieferzeit, letzter Einkauf; Hauptlieferant oder gesperrt. Neue Bestellpositionen nehmen den Preis der erreichten Staffel; gesperrte Lieferanten schlägt der Bedarf nicht vor. Ein abgelaufener Preis wird markiert, aber weiter vorgeschlagen.
 - **Bestellungen** mit Lieferantenartikeln, Freigabegrenze, PDF, Auftragsbestätigung, Teil-, Über- und Unterlieferung, Restschließung, Storno, neuer Fassung und Direktlieferung.
 - **Bestellpositionen** einzeilig auf der Seite der Bestellung, bedient wie im Angebot: Menge, Preis und Rabatt direkt in der Zeile, Reihenfolge per Ziehen oder Menü, Klick öffnet die Details mit Blättern. Dort stehen Konditionen des Lieferanten, letzter Einkauf und Bestand, nach dem Bestellen auch Lieferung, Bestätigung und Berechnung. Passt eine Menge nicht zu Mindestmenge oder Gebinde, schlägt die Zeile die passende vor; bestellt wird, was eingegeben ist. Nicht gespeicherte Zeilen überstehen den Seitenwechsel, nicht aber das Neuladen der Seite.
 - **Bedarf und Projekt** hängen an der Position: Beim Ändern eines Entwurfs bleiben sie verbunden. Eine entfernte Position öffnet ihren Bedarf wieder; ist sie einem Projekt oder einer Eingangsrechnung zugeordnet, lässt sie sich nicht entfernen.
+- **Lieferantenanfragen** (`AF-…`) fürs Lager, für einen Kundenauftrag, eine Reparatur oder ausgewählten Bedarf: mehrere Lieferanten anfragen, je Lieferant ein PDF, Angebote mit Preis, Liefertag und Versandkosten erfassen, vergleichen und daraus bestellen, bei einem Lieferanten oder je Artikel getrennt.
 - **Bestellt für** Lager, Kundenauftrag oder Reparatur: Beim Anlegen gewählt, stehen die fehlenden Artikel schon in der Bestellung. Der Bezug steht an Liste, Kopf, Position und im Wareneingang.
 - **Zuordnung beim Eingang**: Ware geht auch in Teilmengen an den Auftrag, die Reparatur oder den Serviceauftrag, für den sie bestellt wurde. Teilen sich mehrere eine Position, zählt der früheste Bedarfstermin. Storno nimmt die Zuordnung zurück.
 - **Wareneingang** mit Seriennummern, Chargen, Befund, Prüfung über Quarantäne, Rücknahme und Rücksendung an den Lieferanten.
@@ -23,10 +25,11 @@
 
 | Bereich | Tabellen |
 |---|---|
-| Stammdaten | `stock_location`, `supply_settings`, `product_supplier`, `product_planning` |
+| Stammdaten | `stock_location`, `supply_settings`, `product_supplier`, `product_supplier_price`, `product_planning` |
 | Bestand | `stock_movement` (Journal), `stock_balance`, `stock_document`, `stock_batch`, `stock_serial`, `serial_asset`, `stock_reservation` |
 | Inventur | `stock_count`, `stock_count_item` |
 | Einkauf | `purchase_request`, `purchase_order`, `purchase_order_item`, `goods_receipt`, `goods_receipt_item` |
+| Lieferantenanfrage | `supplier_inquiry`, `supplier_inquiry_item`, `supplier_inquiry_supplier`, `supplier_inquiry_price` |
 | Lieferung | `delivery`, `delivery_item`, `delivery_item_serial`, `delivery_handover` |
 | Teillieferung | `delivery_closure` (nur anfügen), `delivery_rule` |
 | Anlieferung | `inbound_delivery`, `inbound_delivery_item` |
@@ -61,6 +64,8 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Restmenge schließen** verlangt eine Begründung, gibt Reserviertes frei und lässt sich nur durch einen Gegeneintrag zurücknehmen. Die geschlossene Menge wird nicht berechnet, weil nur gelieferte Ware abrechenbar wird.
 - **Nur komplett liefern** wird beim Anlegen, Teilen und Buchen geprüft. Direktlieferungen des Lieferanten sind ausgenommen, weil die Ware dann schon unterwegs ist.
 - **Anlieferungen** buchen keinen Bestand. Ein Wareneingang mit Bezug erledigt die Anlieferung, auch wenn weniger kam; der Rest bleibt an der Bestellung offen. Ohne Bezug verringert der Eingang die früheste Ankündigung. Storno des Eingangs öffnet sie wieder, eine neue Fassung oder das Ende der Bestellung verwirft sie.
+- **Lieferantenanfrage**: Positionen stehen fest, sobald sie als angefragt gilt; Lieferanten lassen sich danach noch ergänzen. Das PDF nennt weder andere Lieferanten noch den Kunden. Verglichen wird netto einschließlich Versandkosten. Als günstigstes Angebot gilt nur ein vollständiges, nicht abgelaufenes.
+- **Bestellen aus der Anfrage** legt je Lieferant einen Bestellentwurf mit den angebotenen Preisen an, Versandkosten als eigene Position. Was nicht bestellt wird, bleibt offener Bedarf. Solange ein Bedarf angefragt ist, lässt er sich nicht daneben bestellen; Verwerfen gibt ihn frei.
 - **Rücknahme** nimmt die Berechnung zurück, liefert Ersatz oder lässt sie bestehen. Ein vorhandenes Gerät zur Seriennummer wird ausgemustert.
 - **Geräte aus Lieferungen**: Nach dem Buchen fragt die Lieferung, ob die Exemplare in die Geräteliste des Kunden sollen: anlegen, verbinden oder auslassen. Gibt es dort schon ein Gerät mit gleicher Seriennummer, wird es verbunden, nie doppelt angelegt. Lieferung, Exemplar und Gerät verweisen aufeinander.
 - **Kostenaufteilung** an der Eingangsrechnung: Stand je Position mit Verweis. Zurückweisen und Verwerfen löschen Entwürfe; Ändern verlangt, sie vorher zu verwerfen.
@@ -70,8 +75,9 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 
 ## Offen
 
-- **Versand der Bestellung**: Das PDF geht außerhalb der Anwendung an den Lieferanten.
+- **Versand von Bestellung und Anfrage**: Das PDF geht außerhalb der Anwendung an den Lieferanten.
 - **Kein Kamerascanner** in der Weboberfläche; die iOS-App scannt mit der Kamera. Handscanner arbeiten wie eine Tastatur; der QR-Code auf dem Etikett öffnet die Seite über die Kamera des Telefons.
+- Angebote der Lieferanten werden von Hand erfasst; ihre Originaldatei hängt nicht an der Anfrage. Die Suche über alle Bereiche findet Anfragen nicht, die Suche in ihrer Liste schon.
 - Keine Anbindung an Versanddienste, keine Paketmarken, keine Sendungsverfolgung.
 - Keine Übernahme von Rechnungsdaten aus E-Rechnungen; das Original wird nur aufbewahrt.
 - Keine Bestandsbewertung, keine Lieferung ohne Kundenauftrag, keine Reparaturabwicklung.

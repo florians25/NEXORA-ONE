@@ -1,0 +1,62 @@
+<mvc:View controllerName="nexora.web.controller.SupplierInquiry" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+	<uxap:ObjectPageLayout id="page" visible="{= ${d>/state} === 'ready' }" upperCaseAnchorBar="false">
+		<uxap:headerTitle>
+			<uxap:ObjectPageDynamicHeaderTitle>
+				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.inquiries}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
+				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
+				<uxap:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.inquiryStatus'}" state="{path: 'd>/status', formatter: '.sf.inquiryState'}"/></uxap:content>
+				<uxap:actions>
+					<Button id="send" text="{i18n>pur.inq.send}" type="Emphasized" press=".onSend" visible="{= !!${d>/draft} }"/>
+					<Button id="order" text="{i18n>pur.inq.order}" type="Emphasized" press=".onOrder" visible="{= !!${d>/mayOrder} }"/>
+					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/draft} }"/>
+					<Button id="cancelInquiry" text="{i18n>pur.inq.cancel}" type="Transparent" press=".onCancel" visible="{= !!${d>/active} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+				</uxap:actions>
+			</uxap:ObjectPageDynamicHeaderTitle>
+		</uxap:headerTitle>
+		<uxap:headerContent>
+			<VBox renderType="Bare" class="nxStack purHead"><FlexBox wrap="Wrap" class="nxTiles nxFacts"><ObjectAttribute title="{i18n>pur.inq.for}" text="{path: 'd>/references', formatter: '.sf.purpose'}"/><ObjectStatus title="{i18n>pur.inq.dueOn}" text="{path: 'd>/dueOn', formatter: '.of.day'}" state="{= ${d>/overdue} ? 'Error' : 'None' }"/><ObjectAttribute title="{i18n>pur.inq.neededOn}" text="{path: 'd>/neededOn', formatter: '.of.day'}"/><ObjectAttribute title="{i18n>pur.by}" text="{d>/createdBy}"/></FlexBox><Text text="{d>/note}" visible="{= !!${d>/note} }"/><Text text="{i18n>pur.inq.awardNote}: {d>/awardNote}" visible="{= !!${d>/awardNote} }"/></VBox>
+		</uxap:headerContent>
+		<uxap:sections>
+			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{= ${d>/compared} ? ${i18n>pur.inq.compare} : ${i18n>positions} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack">
+					<Title id="linesTitle" text="{i18n>positions}" level="H2" titleStyle="H4" visible="{= !${d>/compared} }"/>
+					<FlexBox renderType="Bare" visible="{= !!${d>/draft} }" class="salEditBar">
+						<Input id="product" width="22rem" placeholder="{i18n>sal.addProduct}" ariaLabelledBy="productLabel" value="{l>/term}" showSuggestion="true" startSuggestion="0" filterSuggests="false" suggest=".onSuggest" suggestionItemSelected=".onProduct" suggestionItems="{path: 'l>/products', templateShareable: false}">
+							<suggestionItems><core:ListItem key="{l>ID}" text="{l>Name}" additionalText="{l>Number}"/></suggestionItems>
+						</Input>
+						<core:InvisibleText id="productLabel" text="{i18n>sal.addProduct}"/>
+						<Button id="addFree" type="Transparent" text="{i18n>sal.addFree}" press=".onAddFree"/>
+					</FlexBox>
+					<core:InvisibleText id="labelQty" text="{i18n>pur.quantity}"/>
+					<Table id="items" class="nxForm salLines" visible="{= !${d>/compared} }" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noLines}" ariaLabelledBy="linesTitle" items="{path: 'd>/items', templateShareable: false}">
+						<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="Medium"><Text text="{i18n>pur.inq.for}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="High" width="6rem"><Text text="{i18n>pur.unit}"/></Column><Column importance="High" width="3.5rem" hAlign="End" visible="{= !!${d>/draft} }"><core:InvisibleText text="{i18n>action}"/></Column></columns>
+						<items><ColumnListItem vAlign="Middle">
+							<ObjectIdentifier title="{d>position}. {d>name}" text="{d>info}"/>
+							<Text text="{path: 'd>references', formatter: '.sf.purpose'}"/>
+							<HBox renderType="Bare"><Input value="{d>entered}" textAlign="End" change=".onQuantity" ariaLabelledBy="labelQty" visible="{= !!${d>/draft} }"/><Text text="{path: 'd>quantity', formatter: '.sf.quantity'}" visible="{= !${d>/draft} }"/></HBox>
+							<Text text="{d>unit}"/>
+							<Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>pur.inq.remove}: {d>name}" press=".onRemoveItem"/>
+						</ColumnListItem></items>
+					</Table>
+					<Table id="compare" class="salLines purCompare" visible="{= !!${d>/compared} }" contextualWidth="Auto" fixedLayout="false"><headerToolbar><OverflowToolbar><Title text="{i18n>pur.inq.compare}" level="H2"/></OverflowToolbar></headerToolbar></Table>
+				</VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.inq.suppliers}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<VBox renderType="Bare" class="nxStack"><Table id="suppliers" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.inq.noSuppliers}" items="{path: 'd>/suppliers', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.inq.suppliers}" level="H2"/><ToolbarSpacer/><Button id="addSupplier" text="{i18n>pur.inq.addSupplier}" type="Transparent" press=".onAddSupplier" visible="{= !!${d>/active} }"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>pur.supplier}"/></Column><Column importance="High" width="10rem"><Text text="{i18n>status}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.inq.quoteNumber}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>pur.inq.validUntil}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>pur.order}"/></Column><Column importance="High" width="14rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle">
+						<ObjectIdentifier title="{d>name}" text="{d>note}"/>
+						<ObjectStatus text="{path: 'd>status', formatter: '.sf.quoteStatus'}" state="{path: 'd>status', formatter: '.sf.quoteState'}"/>
+						<Text text="{= ${d>quoteNumber} || '–' }"/>
+						<ObjectStatus text="{path: 'd>validUntil', formatter: '.of.day'}" state="{= ${d>expired} ? 'Error' : 'None' }"/>
+						<HBox renderType="Bare"><Link text="{d>orderNumber}" visible="{= !!${d>orderId} }" press=".onLink" app:type="purchase_order" app:id="{d>orderId}"/><Text text="–" visible="{= !${d>orderId} }"/></HBox>
+						<HBox renderType="Bare" justifyContent="End" class="nxActions"><Button text="{= ${d>status} === 'quoted' ? ${i18n>pur.inq.quoteEdit} : ${i18n>pur.inq.quote} }" type="{= ${d>status} === 'invited' ? 'Default' : 'Transparent' }" press=".onQuote" visible="{= !!${d>/open} }"/><Button icon="sap-icon://pdf-attachment" type="Transparent" tooltip="{i18n>pur.pdf}: {d>name}" press=".onPdf"/><Button icon="sap-icon://delete" type="Transparent" tooltip="{i18n>pur.inq.remove}: {d>name}" press=".onRemoveSupplier" visible="{= !!${d>/draft} }"/></HBox>
+					</ColumnListItem></items>
+				</Table></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+		</uxap:sections>
+	</uxap:ObjectPageLayout>
+	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>
+	<IllustratedMessage visible="{= ${d>/state} === 'missing' }" illustrationType="sapIllus-PageNotFound" title="{i18n>notFoundTitle}" description="{i18n>notFoundText}"/>
+</mvc:View>
