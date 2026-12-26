@@ -85,7 +85,7 @@ describe("Rechnungssummen", () => {
 const seller = { name: "Beispiel IT GmbH", street: "Hafenstr. 1", postalCode: "20457", city: "Hamburg", country: "DE", vatId: "DE136695976", taxNumber: "" };
 const complete: InvoiceCheckInput = {
   kind: "invoice", date: "2026-12-01", seller, buyer: { ...seller, name: "Kunde GmbH", vatId: "", reference: "" }, format: "pdf", sellerContact: { name: "", phone: "", email: "" }, buyerEmail: "", iban: "", gross: "119.00", dueOn: "2026-12-15",
-  precedingNumber: null, correctionReason: "", lines: [{ name: "Wartung", quantity: "1", unit: "Std", serviceFrom: "2026-11-01", serviceTo: "2026-11-30", treatment: "standard" }],
+  precedingNumber: null, correctionReason: "", lines: [{ name: "Wartung", quantity: "1", unit: "Std", serviceFrom: "2026-11-01", serviceTo: "2026-11-30", treatment: "standard" }], business: true, priorTurnover: null,
 };
 describe("Pflichtangaben", () => {
   const codes = (more: Partial<InvoiceCheckInput>) => checkInvoice({ ...complete, ...more }).map((i) => i.code);
@@ -98,6 +98,21 @@ describe("Pflichtangaben", () => {
     expect(codes({ kind: "cancellation" })).toEqual(["INVOICE_PRECEDING", "REQUIRED"]);
     expect(codes({ format: "xrechnung" })).toEqual(["INVOICE_IBAN", "INVOICE_BUYER_REFERENCE", "INVOICE_SELLER_CONTACT", "INVOICE_BUYER_EMAIL"]);
     expect(codes({ dueOn: "2026-11-01" })).toEqual(["INVOICE_DUE"]);
+  });
+  it("verlangt ab 2027 die E-Rechnung nach Vorjahresumsatz, mit den gesetzlichen Ausnahmen", () => {
+    const at = { date: "2027-01-01", dueOn: "2027-02-01", gross: "250.01" };
+    expect(codes({ ...at, priorTurnover: "800000.00" })).toEqual([]);
+    expect(codes({ ...at, priorTurnover: "800000.01" })).toEqual(["INVOICE_E_REQUIRED"]);
+    expect(codes(at)).toEqual(["INVOICE_TURNOVER_UNKNOWN"]);
+    expect(codes({ ...at, date: "2026-12-31", priorTurnover: "900000" })).toEqual([]);
+    expect(codes({ ...at, date: "2028-01-01", dueOn: "2028-02-01", priorTurnover: "1" })).toEqual(["INVOICE_E_REQUIRED"]);
+    const large = { ...at, priorTurnover: "900000" }, line = complete.lines[0]!;
+    expect(codes({ ...large, gross: "250.00" })).toEqual([]);
+    expect(codes({ ...large, business: false })).toEqual([]);
+    expect(codes({ ...large, buyer: { ...complete.buyer, country: "AT" } })).toEqual([]);
+    for (const treatment of ["small_business", "exempt"]) expect(codes({ ...large, lines: [{ ...line, treatment }] })).toEqual([]);
+    expect(codes({ ...large, lines: [{ ...line, treatment: "exempt" }, line] })).toEqual(["INVOICE_E_REQUIRED"]);
+    expect(codes({ ...large, format: "zugferd", iban: "DE02120300000000202051" })).toEqual([]);
   });
 });
 
@@ -212,9 +227,10 @@ describe("Verzug", () => {
     expect(defaultInterest([{ from: "2026-07-01", amount: "1000.00" }], "2026-07-10", true, BASE_RATES).periods[0]!.rate).toBe("6.52");
   });
   it("berücksichtigt Teilzahlungen und rät keinen fehlenden Satz", () => {
-    const r = defaultInterest([{ from: "2026-12-22", amount: "1000.00" }, { from: "2026-12-27", amount: "500.00" }], "2027-01-05", false, BASE_RATES);
+    const r = defaultInterest([{ from: "2026-12-22", amount: "1000.00" }, { from: "2026-12-27", amount: "500.00" }], "2027-01-05", false, BASE_RATES.filter((x) => x.validFrom < "2027"));
     expect(r.periods.map((p) => [p.amount, p.days])).toEqual([["1000.00", 5], ["500.00", 5]]);
     expect(r.missingFrom).toBe("2027-01-01");
+    expect([false, true].map((consumer) => defaultInterest([{ from: "2027-01-01", amount: "1000.00" }], "2027-01-10", consumer, BASE_RATES).periods[0]!.rate)).toEqual(["11.02", "7.02"]);
   });
   it("erhöht je Lauf höchstens um eine Stufe", () => {
     const levels = [{ level: 1, daysAfterDue: 7 }, { level: 2, daysAfterDue: 21 }];

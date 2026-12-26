@@ -56,7 +56,7 @@ async function handOver(c: Client, p: Principal, b: Handover): Promise<{ id: str
   try {
     file = await renderPaper({
       title: issue ? "Übergabeprotokoll: Ausgabe" : "Übergabeprotokoll: Rücknahme", number, draft: false, createdAt: new Date(), createdBy: await actorName(c, p), tenant, recipient: await recipient(c, b.partnerId, b.contactId, b.siteId ?? null),
-      facts: [["Protokoll", number], [issue ? "Ausgegeben am" : "Zurück am", at], ["Person", person.name]], intro: issue ? "Folgende Geräte wurden ausgegeben." : "Folgende Geräte und Lizenzen wurden zurückgenommen.",
+      facts: [[issue ? "Ausgegeben am" : "Zurück am", at], ["Person", person.name]], intro: issue ? "Folgende Geräte wurden ausgegeben." : "Folgende Geräte und Lizenzen wurden zurückgenommen.",
       columns: [{ title: "Gerät", width: 0.36 }, { title: "Seriennummer", width: 0.2 }, { title: "Zustand", width: 0.22 }, { title: "Zubehör", width: 0.22 }],
       rows: lines.map((l) => [`${l.name}\n${l.number}`, l.serial, l.condition, l.accessories]), totals: [], closing: [],
       signature: { name: b.signedName.trim(), at, note, image, caption: issue ? "Entgegengenommen von" : "Zurückgegeben von" },

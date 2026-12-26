@@ -100,7 +100,7 @@ Der Generator nimmt nur Gruppierungen, Kennzahlen und Filter aus dem Katalog an;
 - **Festschreiben wie gezeigt.** Die Vorschau trägt eine Prüfsumme. Haben sich Kosten oder Zyklen seitdem geändert, lehnt der Server ab. Ein Lauf wird nie geändert, nur mit Grund storniert. Ändern sich danach die Kosten des Monats, weist die Seite darauf hin.
 - **Reihenfolge der Zyklen** ist fachlich: Ein späterer Zyklus verteilt auch, was sein Sender vorher erhalten hat. Bezugsgröße null bei allen Empfängern lässt die Kosten beim Sender.
 - **Prognose ohne Doppelzählung.** Jede Leistung steht in genau einer Zeile. Aufträge mit Vertragsbezug und Chancen, die schon Auftrag sind, zählen nicht; die Seite nennt Anzahl und Betrag des Ausgeschlossenen.
-- **Kalkulation ohne Vorgaben.** Das Modul enthält keine gesetzlichen oder branchenüblichen Werte und ändert weder interne Sätze noch Preislisten.
+- **Kalkulation ohne Vorgaben.** Einzige hinterlegte Rechtswerte sind der Mindestlohn 2026 und 2027 und die Grenze von acht Stunden am Tag; beide erzeugen nur Hinweise. Branchenübliche Werte fehlen, und das Modul ändert weder interne Sätze noch Preislisten.
 - **Sätze je Rolle** nutzen die vorhandenen Qualifikationen. Vorrang: Person, Rolle, allgemein.
 
 ## Messung

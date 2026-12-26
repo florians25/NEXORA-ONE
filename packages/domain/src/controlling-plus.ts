@@ -123,12 +123,25 @@ export function ctlAbc(items: readonly { id: string; amount: string }[], a: stri
 }
 
 // ── Stundensatz ──
+export const MINIMUM_WAGES: readonly { validFrom: string; rate: string; source: string }[] = [
+  { validFrom: "2026-01-01", rate: "13.90", source: "Fünfte Mindestlohnanpassungsverordnung" },
+  { validFrom: "2027-01-01", rate: "14.60", source: "Fünfte Mindestlohnanpassungsverordnung" },
+];
+export type CtlRateHint = { code: "MINIMUM_WAGE"; hourly: string; minimum: string; validFrom: string } | { code: "WORKING_TIME" };
+/** Hinweise zum Mindestlohn (§ 1 MiLoG) und zur werktäglichen Arbeitszeit (§ 3 ArbZG). Grober Vergleich, keine Lohnprüfung. */
+export function ctlRateHints(x: Pick<CtlRateInput, "salary" | "workdays" | "hoursPerDay">, day: string): CtlRateHint[] {
+  const minimum = MINIMUM_WAGES.findLast((m) => m.validFrom <= day), hourly = divide(add(x.salary), multiply([x.workdays, x.hoursPerDay]));
+  return [
+    ...(minimum && compare(hourly, minimum.rate) < 0 ? [{ code: "MINIMUM_WAGE" as const, hourly, minimum: minimum.rate, validFrom: minimum.validFrom }] : []),
+    ...(compare(x.hoursPerDay, "8") > 0 ? [{ code: "WORKING_TIME" as const }] : []),
+  ];
+}
 export const CTL_RATE_FIELDS = ["salary", "social", "workdays", "vacation", "sick", "holidays", "hoursPerDay", "productive", "overhead", "profit"] as const;
 export type CtlRateInput = Record<(typeof CTL_RATE_FIELDS)[number], string>;
 export interface CtlRateStep { key: string; value: string; unit: "money" | "days" | "hours"; /** Prozentsatz, der den Schritt ergibt */ percent: string | null; sum: boolean }
 /**
  * Zuschlagskalkulation eines Stundensatzes. Jeder Schritt ist auf zwei Stellen gerundet und der nächste rechnet damit weiter, damit sich der Weg nachrechnen lässt.
- * Alle Werte gibt der Anwender vor; das Modul kennt keine gesetzlichen Sätze.
+ * Alle Werte gibt der Anwender vor; gesetzliche Grenzen führen nur zu Hinweisen.
  */
 export function ctlRate(x: CtlRateInput): { steps: CtlRateStep[]; labour: string; cost: string; sales: string; marginPercent: string | null } | { issues: Issue[] } {
   const issues: Issue[] = [], bad = (field: string) => issues.push({ field, code: "INVALID_VALUE" });

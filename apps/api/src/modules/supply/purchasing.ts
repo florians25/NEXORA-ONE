@@ -8,6 +8,7 @@ import type { Model } from "../../odata/edm.ts";
 import { requirePrincipal } from "../auth.ts";
 import { type DocumentRef, linkDocuments } from "../erp.ts";
 import { flag, nextNumber } from "../fields.ts";
+import { PRICED } from "../form.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { requestDocumentApproval } from "../workflow/approvals.ts";
 import {
@@ -175,14 +176,16 @@ async function paper(c: Client, p: Principal, orderId: string, draft: boolean): 
   const tenant = await paperTenant(c, p);
   const totals = orderTotals(items.map((i) => ({ net: i.net, taxClass: i.tax_class })), o.ordered_on);
   const euro = (v: string) => `${germanNumber(v, 2)} ${o.currency === "EUR" ? "€" : o.currency}`;
+  type Line = { net: string; tax_class: TaxClass };
+  const rate = (i: Line) => taxRateOn(i.tax_class, o.ordered_on), gross = (i: Line) => add(i.net, percentOf(i.net, rate(i)));
   return { revision: o.revision, content: {
     title: o.revision > 1 ? "Geänderte Bestellung" : "Bestellung", number: o.revision > 1 ? `${o.number}-${o.revision}` : o.number, draft, createdAt: new Date(), createdBy: draft ? "" : await actorName(c, p), tenant,
     recipient: [o.supplier, o.name_addition, o.contact, o.street, `${o.postal_code ?? ""} ${o.city ?? ""}`.trim()].filter(Boolean).join("\n"),
-    facts: [["Datum", germanDay(o.ordered_on)], ["Lieferantennr.", o.supplier_number ?? ""], ["Liefertermin", germanDay(o.expected)], ["Zahlung", o.term ?? ""], ["Bearbeitung", o.created_by_name]],
-    intro: o.note, columns: [{ title: "Pos.", width: 0.07 }, { title: "Artikel", width: 0.45 }, { title: "Menge", width: 0.15, align: "right" }, { title: "Einzelpreis", width: 0.17, align: "right" }, { title: "Netto", width: 0.16, align: "right" }],
-    rows: items.map((i) => [String(i.position), [i.name, i.supplier_number && `Ihre Nummer: ${i.supplier_number}`, i.manufacturer_number && `Herstellerteilenummer: ${i.manufacturer_number}`, i.own && `Unsere Nummer: ${i.own}`, i.description, i.expected && `Liefertermin ${germanDay(i.expected)}`].filter(Boolean).join("\n"),
-      `${germanNumber(i.q)} ${i.unit}`, euro(i.price) + (compare(i.discount, "0") > 0 ? `\n− ${germanNumber(i.discount)} %` : ""), euro(i.net)]), carry: items.map((i) => i.net),
-    totals: [["Netto", euro(o.net)], ...totals.taxes.map(({ rate, tax }): [string, string] => [`Umsatzsteuer ${rate} %`, euro(tax)]), ["Gesamt", euro(totals.gross)]],
+    facts: [["Datum", germanDay(o.ordered_on)], ["Liefertermin", germanDay(o.expected)], ["Lieferanten-Nummer", o.supplier_number ?? ""], ["Zahlungsziel", o.term ?? ""], ["Bearbeiter", o.created_by_name]],
+    intro: o.note, columns: PRICED,
+    rows: items.map((i) => [String(i.position), `${germanNumber(i.q)} ${i.unit}`, i.supplier_number || i.own || "", [i.name, compare(i.discount, "0") > 0 && `Rabatt: ${germanNumber(i.discount, 2)} %`, i.manufacturer_number && `Herstellerteilenummer: ${i.manufacturer_number}`, i.supplier_number && i.own && `Unsere Nummer: ${i.own}`, i.description, i.expected && `Liefertermin ${germanDay(i.expected)}`].filter(Boolean).join("\n"),
+      germanNumber(i.price, 2), germanNumber(i.net, 2), `${germanNumber(rate(i))} %`, germanNumber(gross(i), 2)]), carry: items.map(gross), net: items.map((i) => i.net),
+    totals: [["Gesamtpreis Netto", euro(o.net)], ...totals.taxes.map(({ rate, tax }): [string, string] => [`MwSt. ${rate} %`, euro(tax)]), ["Gesamtpreis Brutto", euro(totals.gross)]],
     closing: [
       o.ship_partner_id ? `Lieferung direkt an unseren Kunden:\n${[o.ship_name, o.ship_site, o.ship_street, `${o.ship_zip ?? ""} ${o.ship_city ?? ""}`.trim()].filter(Boolean).join("\n")}` : `Lieferung an:\n${tenant.name}\n${tenant.address}`,
       `Bitte geben Sie die Bestellnummer ${o.number} auf Auftragsbestätigung, Lieferschein und Rechnung an.`,

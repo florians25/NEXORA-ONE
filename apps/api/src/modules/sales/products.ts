@@ -85,7 +85,7 @@ export async function productPlugin(app: FastifyInstance, { db }: { db: Database
     if (!name) throw invalid("name", "REQUIRED");
     const copy = await db.asPrincipal(p, async (c) => {
       if (!(await c.query("SELECT 1 FROM product WHERE id = $1", [idOf(req)])).rowCount) throw new AppError(404, "NOT_FOUND");
-      const number = await nextNumber(c, "product"), columns = "kind, material_type, description, internal_note, group_id, unit, unit_code, tax_class, sales_price, purchase_price, manufacturer, manufacturer_number, stocked, tracking, construction, planned_minutes, warranty_months, purchase_text, website, net_weight, origin_country, customs_number";
+      const number = await nextNumber(c, "product"), columns = "kind, material_type, description, internal_note, group_id, unit, unit_code, tax_class, sales_price, purchase_price, manufacturer, manufacturer_number, stocked, tracking, construction, reverse_charge_goods, planned_minutes, warranty_months, purchase_text, website, net_weight, origin_country, customs_number";
       const id = (await c.query(`INSERT INTO product (tenant_id, number, name, ${columns}) SELECT tenant_id, $2, $3, ${columns} FROM product WHERE id = $1 RETURNING id`, [idOf(req), number, name])).rows[0].id as string;
       await c.query("INSERT INTO product_component (tenant_id, bundle_id, product_id, position, quantity) SELECT tenant_id, $2, product_id, position, quantity FROM product_component WHERE bundle_id = $1", [idOf(req), id]);
       if (p.permissions.has("purchase.write")) {

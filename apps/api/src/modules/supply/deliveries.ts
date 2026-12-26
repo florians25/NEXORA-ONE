@@ -8,6 +8,7 @@ import { requirePrincipal } from "../auth.ts";
 import { withCiReason } from "../cmdb.ts";
 import { addBillable, linkDocuments } from "../erp.ts";
 import { flag, nextNumber } from "../fields.ts";
+import { UNPRICED } from "../form.ts";
 import { assertVersion, idOf, idParams, instant, uuid } from "../rest.ts";
 import {
   actorName, at, batchId, batchSchema, book, creditBillable, day, findSerials, guid, int, invalid, listSet, loadProduct, lockReservation, noteSchema, nullableDay, nullableUuid, once, openReservations, percentSchema, priceSchema, quantitySchema,
@@ -234,13 +235,18 @@ async function paper(c: Client, p: Principal, deliveryId: string, draft: boolean
     const x = progress.find((y) => y.id === i.sales_item_id);
     return x && compare(x.ordered, i.quantity) !== 0 && `Bestellt ${germanNumber(x.ordered)}, bisher geliefert ${germanNumber(x.delivered)}, noch offen ${germanNumber(x.open)} ${i.unit}`;
   };
+  const recipient = d.address || (await c.query(ADDRESS, [d.partner_id, d.site_id, d.contact_id])).rows[0].address;
+  const billing = (await c.query(
+    `SELECT concat_ws(E'\\n', b.name, nullif(b.name_addition, ''), nullif(s.street, ''), nullif(trim(coalesce(s.postal_code, '') || ' ' || coalesce(s.city, '')), '')) AS address FROM business_partner b
+     LEFT JOIN LATERAL (SELECT * FROM site s WHERE s.partner_id = b.id ORDER BY s.is_billing DESC, s.is_primary DESC, s.created_at LIMIT 1) s ON true WHERE b.id = $1`, [d.partner_id])).rows[0];
   return {
     title: back ? "Rücknahmeschein" : partial ? "Lieferschein – Teillieferung" : "Lieferschein", number: d.number, draft, createdAt: new Date(), createdBy: draft ? "" : d.posted_by_name || (await actorName(c, p)), tenant,
-    recipient: d.address || (await c.query(ADDRESS, [d.partner_id, d.site_id, d.contact_id])).rows[0].address,
-    facts: [[back ? "Zurück am" : "Lieferdatum", germanDay(d.day)], ["Kundennummer", d.customer_number ?? ""], ["Auftrag", d.order_number ?? ""], ["Ihre Bestellung", d.customer_reference ?? ""], ["Zu Lieferung", d.origin ?? ""], ["Versand", back ? "" : SHIPPING[d.shipping] ?? ""],
+    recipient, ...(billing.address !== recipient ? { side: ["Rechnungsanschrift:", billing.address] as [string, string] } : {}),
+    codes: [["Auftrags Nr:", d.order_number ?? d.origin ?? ""], [back ? "Rücknahme Nr:" : "Lieferschein Nr:", d.number]],
+    facts: [["Datum", germanDay(d.day)], ["Auftragsnummer", d.order_number ?? ""], ["Zu Lieferung", d.origin ?? ""], [back ? "Zurück am" : "Lieferdatum", germanDay(d.day)], ["Kunden-Nummer", d.customer_number ?? ""], ["Ihre Bestellung", d.customer_reference ?? ""], ["Versandart", back ? "" : SHIPPING[d.shipping] ?? ""],
       ["Dienstleister", d.carrier], ["Sendung", d.tracking_number], ["Packstücke", d.packages ? String(d.packages) : ""]],
-    intro: d.note, columns: [{ title: "Pos.", width: 0.08 }, { title: "Artikel", width: 0.72 }, { title: "Menge", width: 0.2, align: "right" }],
-    rows: items.map((i) => [String(i.position), [i.name, `Artikelnummer ${i.number}`, i.batch && `Charge ${i.batch}`, i.serials.length && `Seriennummern: ${i.serials.join(", ")}`, standing(i)].filter(Boolean).join("\n"), `${germanNumber(i.quantity)} ${i.unit}`]),
+    intro: d.note, columns: UNPRICED,
+    rows: items.map((i) => [String(i.position), `${germanNumber(i.quantity)} ${i.unit}`, i.number, [i.name, i.batch && `Charge ${i.batch}`, i.serials.length && `Seriennummern: ${i.serials.join(", ")}`, standing(i)].filter(Boolean).join("\n")]),
     totals: [], closing: [back && d.reason ? `Grund: ${d.reason}` : "", partial ? "Die offenen Mengen Ihres Auftrags liefern wir nach." : "", "Dieser Beleg ist keine Rechnung."],
     sign: { intro: back ? "Ware vollständig zurückgegeben." : "Ware vollständig und ohne erkennbare Mängel erhalten.", labels: ["Ort, Datum", "Name in Druckbuchstaben", "Unterschrift"] },
     signature: d.receiver ? { name: d.receiver, at: new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: tenant.timeZone }).format(d.handed_over_at), note: d.handover_note, image: d.signature } : undefined,

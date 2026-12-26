@@ -1,4 +1,4 @@
-import { ctlRate, subtract, type CtlRateInput } from "@nexora/domain";
+import { ctlRate, ctlRateHints, subtract, type CtlRateInput } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Client, Database } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
@@ -6,7 +6,7 @@ import { internalPrincipal, todayOf } from "../contracts/store.ts";
 import { money, percent, string } from "../finance/base.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 
-// Stundensatz-Kalkulation. Alle Werte gibt der Anwender vor; das Modul kennt keine gesetzlichen Sätze und schreibt keinen internen Satz.
+// Stundensatz-Kalkulation. Alle Werte gibt der Anwender vor; gesetzliche Grenzen führen nur zu Hinweisen. Das Modul schreibt keinen internen Satz.
 
 const FIELDS: Record<keyof CtlRateInput, string> = { salary: "salary", social: "social", workdays: "workdays", vacation: "vacation", sick: "sick", holidays: "holidays", hoursPerDay: "hours_per_day", productive: "productive", overhead: "overhead", profit: "profit" };
 const KEYS = Object.keys(FIELDS) as (keyof CtlRateInput)[];
@@ -25,7 +25,7 @@ async function internalRate(c: Client, qualificationId: string | null, today: st
 }
 async function evaluate(c: Client, x: CtlRateInput, qualificationId: string | null, today: string) {
   const r = calculate(x), internal = await internalRate(c, qualificationId, today) ?? null;
-  return { ...r, internal: internal && { ...internal, toLabour: subtract(internal.rate, r.labour), toCost: subtract(internal.rate, r.cost) } };
+  return { ...r, hints: ctlRateHints(x, today), internal: internal && { ...internal, toLabour: subtract(internal.rate, r.labour), toCost: subtract(internal.rate, r.cost) } };
 }
 
 export function rateRoutes(app: FastifyInstance, db: Database) {

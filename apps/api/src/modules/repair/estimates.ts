@@ -3,6 +3,8 @@ import { add, addDays, isPrice, isQuantity, lineAmount, salesTotals, type TaxCla
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
+import { assertOnlineContract } from "../consumer.ts";
+import { smallBusinessOn } from "../finance/invoices.ts";
 import { idOf, idParams } from "../rest.ts";
 import { invalid, noteSchema, nullableDay, priceSchema, quantitySchema, today } from "../supply/core.ts";
 import { approval, changeStatus, costLines, laborRate, loadRepair, lockRepair, logEvent, touch, type RepairRow } from "./core.ts";
@@ -22,7 +24,7 @@ export async function sendEstimate(c: Client, p: Principal, o: RepairRow, b: { i
     if (!isQuantity(x.quantity)) throw invalid(`items/${i}/quantity`);
     if (!isPrice(x.unitPrice)) throw invalid(`items/${i}/unitPrice`);
   }
-  const t = salesTotals(b.items.map((x) => ({ kind: "item", quantity: x.quantity, unitPrice: x.unitPrice, discountPercent: "0", taxClass: x.taxClass ?? "standard", unitCost: null, optional: false, selected: true })), "0", day);
+  const t = salesTotals(b.items.map((x) => ({ kind: "item", quantity: x.quantity, unitPrice: x.unitPrice, discountPercent: "0", taxClass: x.taxClass ?? "standard", unitCost: null, optional: false, selected: true })), "0", day, await smallBusinessOn(c, day));
   await c.query("UPDATE repair_estimate SET status = 'superseded' WHERE order_id = $1 AND status = 'sent'", [o.id]);
   const { rows } = await c.query(
     `INSERT INTO repair_estimate (tenant_id, order_id, revision, note, valid_until, net_total, tax_total, gross_total) SELECT $1,$2,(SELECT coalesce(max(revision), 0) + 1 FROM repair_estimate WHERE order_id = $2),$3,$4,$5,$6,$7 RETURNING id, revision`,
@@ -47,6 +49,7 @@ export async function decideEstimate(c: Client, p: Principal, estimateId: string
   if (e.status !== "sent") throw new AppError(409, "ESTIMATE_FINAL");
   if (d.decision === "accept" && e.valid < (await today(c))) throw new AppError(409, "ESTIMATE_EXPIRED");
   if ((await readPaper(c, "estimate", estimateId))?.sha256 !== d.sha256) throw new AppError(409, "ESTIMATE_OUTDATED");
+  if (d.decision === "accept" && d.channel === "portal") await assertOnlineContract(c, o.partner_id);
   const status = d.decision === "accept" ? "accepted" : "rejected";
   // Eine neue Annahme löst die vorige ab; so gilt immer genau eine Freigabe
   if (d.decision === "accept") await c.query("UPDATE repair_estimate SET status = 'superseded' WHERE order_id = $1 AND status = 'accepted'", [o.id]);

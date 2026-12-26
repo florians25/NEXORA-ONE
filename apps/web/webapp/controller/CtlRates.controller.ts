@@ -4,7 +4,8 @@ import CtlBase, { C } from "./CtlBase";
 import { decimal, input } from "./FinanceBase";
 
 interface Step { key: string; value: string; unit: string; percent: string | null; sum: boolean }
-interface Result { steps: Step[]; labour: string; cost: string; sales: string; marginPercent: string | null; internal: { rate: string; validFrom: string; own: boolean; toLabour: string; toCost: string } | null }
+interface Hint { code: string; hourly?: string; minimum?: string; validFrom?: string }
+interface Result { hints: Hint[]; steps: Step[]; labour: string; cost: string; sales: string; marginPercent: string | null; internal: { rate: string; validFrom: string; own: boolean; toLabour: string; toCost: string } | null }
 type Numbers = Record<(typeof FIELDS)[number], string>;
 interface Scheme extends Numbers { id: string; etag: string; name: string; qualificationId: string | null; qualification: string | null; note: string; result: Result }
 interface Form extends Numbers { id: string; etag: string; name: string; qualificationId: string; note: string }
@@ -46,7 +47,7 @@ export default class CtlRates extends CtlBase {
 		this.turn++;
 		this.json("x").setData({ id: "", etag: "", name: "", qualificationId: "", note: "", ...Object.fromEntries(FIELDS.map((f) => [f, ""])) });
 		this.saved = JSON.stringify(this.form());
-		this.patch(this.json("d"), { dirty: false, state: {}, steps: [], kpis: [], internal: "", hasForm: this.may("controlling.write") });
+		this.patch(this.json("d"), { dirty: false, state: {}, steps: [], kpis: [], internal: "", hints: "", hasForm: this.may("controlling.write") });
 	}
 	onScheme(event: { getSource(): Control }) { const { id } = this.row<Scheme>(event, "d"); void this.leave().then((ok) => { if (ok) this.router().navTo("ctlRates", { "?query": { id } }, true); }); }
 	onNew() { void this.leave().then((ok) => { if (ok) this.blank(); }); }
@@ -60,20 +61,21 @@ export default class CtlRates extends CtlBase {
 	onInput() {
 		this.json("d").setProperty("/dirty", JSON.stringify(this.form()) !== this.saved);
 		const values = this.numbers(false), turn = ++this.turn;
-		if (!values) { this.patch(this.json("d"), { steps: [], kpis: [], internal: "" }); return; }
+		if (!values) { this.patch(this.json("d"), { steps: [], kpis: [], internal: "", hints: "" }); return; }
 		void request<Result>("POST", `${U}/calculate`, { ...values, qualificationId: this.form().qualificationId || null }).then((r) => { if (turn === this.turn) this.show(r); }, (e: unknown) => { if (turn === this.turn) this.fail(e); });
 	}
 	/** Fehler am Feld statt als Dialog, solange der Server sie einem Feld zuordnet */
 	private fail(e: unknown) {
 		const known = e instanceof ApiError ? e.details.filter((x) => (FIELDS as readonly string[]).includes(x.target ?? "")) : [];
 		if (!known.length) { this.showError(e); return; }
-		this.patch(this.json("d"), { state: Object.fromEntries(known.map((x) => [x.target!, x.message])), steps: [], kpis: [], internal: "" });
+		this.patch(this.json("d"), { state: Object.fromEntries(known.map((x) => [x.target!, x.message])), steps: [], kpis: [], internal: "", hints: "" });
 	}
 	private show(r: Result) {
 		const unit = (s: Step) => (s.unit === "money" ? this.ff.money(s.value) : `${this.ff.quantity(s.value)}\u00a0${this.text(s.unit === "days" ? "ctl.days" : "ctl.hours")}`), rate = (key: string, value: string, hint: string) => ({ label: this.text(key), value: this.ff.money(value), hint, state: "None" }), i = r.internal;
 		this.patch(this.json("d"), {
 			steps: r.steps.map((s) => ({ ...s, name: this.text(`ctl.step.${s.key}`), valueText: unit(s), percentText: s.percent === null ? "" : this.cf.percent(s.percent) })),
 			kpis: [rate("ctl.rate.labour", r.labour, this.text("ctl.rate.labourHint")), rate("ctl.rate.cost", r.cost, this.text("ctl.rate.costHint")), rate("ctl.rate.sales", r.sales, r.marginPercent === null ? "" : this.text("ctl.rate.margin", [this.cf.percent(r.marginPercent)])), ...(i ? [{ ...rate("ctl.rate.internal", i.rate, this.text(i.own ? "ctl.rate.ofRole" : "ctl.rate.general", [this.ff.day(i.validFrom)])), state: i.toLabour.startsWith("-") ? "Warning" : "None" }] : [])],
+			hints: r.hints.map((h) => (h.code === "MINIMUM_WAGE" ? this.text("ctl.rate.minimumWage", [this.ff.money(h.hourly!), this.ff.money(h.minimum!), this.ff.day(h.validFrom!)]) : this.text("ctl.rate.workingTime"))).join(" "),
 			internal: i ? this.text(i.toLabour.startsWith("-") ? "ctl.rate.below" : "ctl.rate.above", [this.cf.signed(i.toLabour), this.cf.signed(i.toCost)]) : this.text("ctl.rate.noInternal"), internalState: i?.toLabour.startsWith("-") ? "Warning" : "Information"
 		});
 	}

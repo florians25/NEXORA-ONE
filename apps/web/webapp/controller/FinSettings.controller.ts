@@ -70,9 +70,9 @@ export default class FinSettings extends FinanceBase {
 			fields: [
 				{ name: "contactName", label: "fin.contactName" }, { name: "contactPhone", label: "phone", maxLength: 50 }, { name: "contactEmail", label: "email", maxLength: 254 }, { name: "defaultFormat", label: "fin.format", type: "select", options: this.options("fin.format.", ["zugferd", "xrechnung", "pdf"]) },
 				{ name: "invoiceIntro", label: "fin.intro", type: "area" }, { name: "invoiceClosing", label: "fin.closing", type: "area" }, { name: "legalFooter", label: "fin.legalFooter", type: "area", maxLength: 500, hint: "fin.legalFooterHint" }, { name: "defaultNotice", label: "fin.defaultNotice", type: "check", hint: "fin.defaultNoticeHint" },
-				{ name: "creditorId", label: "fin.creditorId", maxLength: 35 }, { name: "priorTurnover", label: "fin.priorTurnover", type: "number", hint: "fin.priorTurnoverHint" }
+				{ name: "creditorId", label: "fin.creditorId", maxLength: 35 }, { name: "priorTurnover", label: this.text("fin.priorTurnover", [String(s.priorTurnoverYear)]), type: "number", hint: "fin.priorTurnoverHint" }
 			] as Field[],
-			save: (v) => this.save({ ...Object.fromEntries(names.map((n) => [n, v[n]])), priorTurnover: v.priorTurnover || null })
+			save: (v) => this.save({ ...Object.fromEntries(names.map((n) => [n, v[n]])), priorTurnover: v.priorTurnover || null, priorTurnoverYear: s.priorTurnoverYear })
 		}));
 	}
 	onAddBank() {

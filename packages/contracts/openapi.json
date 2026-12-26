@@ -840,7 +840,7 @@
     },
     "/api/v1/auth/methods": {
       "get": {
-        "summary": "Welche Wege die Anmeldeseite anbieten soll",
+        "summary": "Welche Wege die Anmeldeseite anbieten soll, dazu Impressum und Datenschutzhinweise des Betreibers",
         "tags": [
           "auth"
         ],
@@ -1655,7 +1655,7 @@
     },
     "/api/v1/letterhead": {
       "get": {
-        "summary": "Briefpapier: Hausfarbe, Logo und Formularoptionen",
+        "summary": "Briefpapier: Hausfarbe, Logo, Telefax, Internet und Formularoptionen",
         "tags": [
           "tenant"
         ],
@@ -1688,6 +1688,14 @@
                   },
                   "signatureFields": {
                     "type": "boolean"
+                  },
+                  "fax": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "website": {
+                    "type": "string",
+                    "maxLength": 100
                   }
                 }
               }
@@ -14546,6 +14554,12 @@
                     ],
                     "pattern": "^-?\\d{1,10}(\\.\\d{1,2})?$"
                   },
+                  "priorTurnoverYear": {
+                    "type": "integer",
+                    "minimum": 2020,
+                    "maximum": 2100,
+                    "description": "Kalenderjahr zu priorTurnover; ohne Angabe das Vorjahr"
+                  },
                   "consultantNumber": {
                     "type": "string",
                     "pattern": "^\\d{0,7}$"
@@ -19672,6 +19686,39 @@
             "in": "query",
             "name": "format",
             "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/ledger/reverse-charge": {
+      "get": {
+        "summary": "Eingangsrechnungen aus dem Ausland ohne Steuer: Steuerschuld nach § 13b UStG prüfen; auch für Kleinunternehmer",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
           }
         ],
         "responses": {
@@ -29639,6 +29686,10 @@
                         "decidable": {
                           "type": "boolean"
                         },
+                        "acceptable": {
+                          "type": "boolean",
+                          "description": "false: Verbraucher; annehmen nur außerhalb des Portals"
+                        },
                         "decidedBy": {
                           "type": [
                             "string",
@@ -29887,7 +29938,7 @@
         "tags": [
           "portal"
         ],
-        "description": "estimateId und sha256 binden die Entscheidung an genau das angesehene PDF und ersetzen If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 ESTIMATE_FINAL, ESTIMATE_EXPIRED, ESTIMATE_OUTDATED.",
+        "description": "estimateId und sha256 binden die Entscheidung an genau das angesehene PDF und ersetzen If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 ESTIMATE_FINAL, ESTIMATE_EXPIRED, ESTIMATE_OUTDATED, CONSUMER_ONLINE.",
         "requestBody": {
           "required": true,
           "content": {
@@ -33725,6 +33776,14 @@
                           "decidable": {
                             "type": "boolean",
                             "description": "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)"
+                          },
+                          "acceptable": {
+                            "type": "boolean",
+                            "description": "false: Verbraucher; annehmen nur außerhalb des Portals"
+                          },
+                          "smallBusiness": {
+                            "type": "boolean",
+                            "description": "Aussteller weist keine Umsatzsteuer aus (§ 19 UStG)"
                           }
                         }
                       }
@@ -33822,6 +33881,14 @@
                     "decidable": {
                       "type": "boolean",
                       "description": "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)"
+                    },
+                    "acceptable": {
+                      "type": "boolean",
+                      "description": "false: Verbraucher; annehmen nur außerhalb des Portals"
+                    },
+                    "smallBusiness": {
+                      "type": "boolean",
+                      "description": "Aussteller weist keine Umsatzsteuer aus (§ 19 UStG)"
                     },
                     "intro": {
                       "type": "string"
@@ -34097,7 +34164,7 @@
         "tags": [
           "portal"
         ],
-        "description": "Hält Name, Zeitpunkt, gewählte optionale Positionen und die Fassung fest. sha256 bindet die Entscheidung an genau das angesehene PDF und ersetzt If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 QUOTE_EXPIRED, QUOTE_OUTDATED, TRANSITION_INVALID.",
+        "description": "Hält Name, Zeitpunkt, gewählte optionale Positionen und die Fassung fest. sha256 bindet die Entscheidung an genau das angesehene PDF und ersetzt If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 QUOTE_EXPIRED, QUOTE_OUTDATED, TRANSITION_INVALID, CONSUMER_ONLINE.",
         "requestBody": {
           "required": true,
           "content": {

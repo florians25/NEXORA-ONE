@@ -1,8 +1,11 @@
 import { createHash } from "node:crypto";
-import { taxRateOn } from "@nexora/domain";
+import { add, percentOf, TAX_NOTES, taxRateOn, type TaxClass } from "@nexora/domain";
 import type { FastifyReply } from "fastify";
 import type { Client, Principal } from "../../db.ts";
-import { actorName } from "../supply/core.ts";
+import { isConsumer } from "../consumer.ts";
+import { smallBusinessOn } from "../finance/invoices.ts";
+import { PRICED, UNTAXED, type Fact } from "../form.ts";
+import { actorName, today } from "../supply/core.ts";
 import { germanDay, germanNumber, paperTenant, renderPaper, type PaperContent } from "../supply/pdf.ts";
 import { loadRepair, type RepairRow } from "./core.ts";
 
@@ -35,23 +38,34 @@ export async function recipient(c: Client, partnerId: string, contactId: string 
   return [r.name, r.contact, r.street, [r.postal_code, r.city].filter(Boolean).join(" ")].filter(Boolean).join("\n");
 }
 async function base(c: Client, p: Principal, o: RepairRow, title: string, number: string): Promise<PaperContent> {
-  return { title, number, draft: false, createdAt: new Date(), createdBy: await actorName(c, p), tenant: await paperTenant(c, p), recipient: await recipient(c, o.partner_id, o.contact_id, o.site_id), facts: [], intro: "", columns: [], rows: [], totals: [], closing: [] };
+  const createdBy = await actorName(c, p), partner = (await c.query("SELECT coalesce(customer_number, number) AS n FROM business_partner WHERE id = $1", [o.partner_id])).rows[0].n;
+  const facts: Fact[] = [["Kunden-Nummer", partner], ["Bearbeiter", createdBy]];
+  return { title, number, draft: false, createdAt: new Date(), createdBy, tenant: await paperTenant(c, p), recipient: await recipient(c, o.partner_id, o.contact_id, o.site_id), facts, intro: "", columns: [], rows: [], totals: [], closing: [] };
 }
 const device = (o: RepairRow): [string, string][] => [["Gerät", o.device_name], ["Hersteller, Modell", [o.manufacturer, o.model].filter(Boolean).join(" ")], ["Seriennummer", o.serial_number || `nicht erfasst: ${o.serial_missing_reason}`]];
 const detail = [{ title: "Angabe", width: 0.3 }, { title: "Inhalt", width: 0.7 }];
 
+/** Verbraucher lesen Preise einschließlich Umsatzsteuer (§ 3 PAngV), Unternehmer netto. */
+async function customerPrice(c: Client, partnerId: string, day: string): Promise<(net: string) => string> {
+  if (await smallBusinessOn(c, day)) return euro;
+  if (!(await isConsumer(c, partnerId))) return (net) => `${euro(net)} netto`;
+  return (net) => `${euro(add(net, percentOf(net, taxRateOn("standard", day))))} inkl. MwSt.`;
+}
+
 /** Annahmebeleg: dokumentiert, was in welchem Zustand übergeben wurde und wer für die Datensicherung zuständig ist. */
 export async function intakePaper(c: Client, p: Principal, id: string): Promise<PaperContent> {
-  const o = await loadRepair(c, id), paper = await base(c, p, o, "Annahmebeleg", o.number);
-  const terms = o.billing === "flat" ? `Pauschalpreis ${euro(o.flat_price!)} netto` : o.billing === "effort" ? (o.budget_limit ? `nach Aufwand, freigegeben bis ${euro(o.budget_limit)} netto` : "nach Aufwand, vor der Reparatur erhalten Sie einen Kostenvoranschlag")
+  const o = await loadRepair(c, id), paper = await base(c, p, o, "Annahmebeleg", o.number), price = await customerPrice(c, o.partner_id, await today(c));
+  const terms = o.billing === "flat" ? `Pauschalpreis ${price(o.flat_price!)}` : o.billing === "effort" ? (o.budget_limit ? `nach Aufwand, freigegeben bis ${price(o.budget_limit)}` : "nach Aufwand, vor der Reparatur erhalten Sie einen Kostenvoranschlag")
     : { warranty: "Garantie oder Gewährleistung, vorbehaltlich der Prüfung", contract: "im Rahmen Ihres Vertrags", goodwill: "Kulanz" }[o.billing];
+  // § 475 Abs. 4, § 475e Abs. 5 BGB für Käufe ab 31.07.2026
+  const choice = o.billing === "warranty" && (await isConsumer(c, o.partner_id)) ? ["Bei einem Mangel können Sie zwischen Reparatur und Ersatz wählen. Wird repariert, verlängert sich die Gewährleistung für Käufe ab dem 31. Juli 2026 einmalig um zwölf Monate."] : [];
   return {
-    ...paper, facts: [["Auftrag", o.number], ["Angenommen", local(o.received_at ?? new Date(), paper.tenant.timeZone)], ["Zugesagt bis", germanDay(o.promised_on)]],
+    ...paper, facts: [...paper.facts, ["Angenommen", local(o.received_at ?? new Date(), paper.tenant.timeZone)], ["Zugesagt bis", germanDay(o.promised_on)]], codes: [["Reparatur Nr:", o.number]],
     intro: "Wir haben folgendes Gerät zur Prüfung und Reparatur angenommen.", columns: detail, layout: "fields",
     rows: [...device(o), ["Eigentümer", o.owner_name], ["Fehlerbeschreibung", o.symptom], ["Zubehör", o.accessories], ["Zustand bei Annahme", o.condition], ["Datensicherung", BACKUP[o.backup_duty ?? ""] ?? ""], ["Zugang zum Gerät", ACCESS[o.access_duty ?? ""] ?? ""],
-      ["Abrechnung", terms], ["Diagnosepauschale", o.diagnosis_fee === "0.00" || !["effort", "flat"].includes(o.billing) ? "" : `${euro(o.diagnosis_fee)} netto${o.fee_credited || o.billing === "flat" ? ", entfällt bei Reparatur" : ""}`]].filter((r) => r[1]) as string[][],
+      ["Abrechnung", terms], ["Diagnosepauschale", o.diagnosis_fee === "0.00" || !["effort", "flat"].includes(o.billing) ? "" : `${price(o.diagnosis_fee)}${o.fee_credited || o.billing === "flat" ? ", entfällt bei Reparatur" : ""}`]].filter((r) => r[1]) as string[][],
     sign: { intro: "Angaben geprüft, Gerät übergeben.", labels: ["Ort, Datum", "Unterschrift Kunde", "Unterschrift Annahme"] },
-    closing: ["Kennwörter und PINs nehmen wir nicht in den Unterlagen auf.", ...(o.backup_duty === "customer" ? ["Bitte sichern Sie Ihre Daten vor der Abgabe. Bei der Reparatur können Daten verloren gehen."] : [])],
+    closing: [...choice, "Kennwörter und PINs nehmen wir nicht in den Unterlagen auf.", ...(o.backup_duty === "customer" ? ["Bitte sichern Sie Ihre Daten vor der Abgabe. Bei der Reparatur können Daten verloren gehen."] : [])],
   };
 }
 
@@ -59,14 +73,17 @@ export async function estimatePaper(c: Client, p: Principal, estimateId: string)
   const e = (await c.query("SELECT *, valid_until::text AS valid, net_total::text AS net, tax_total::text AS tax, gross_total::text AS gross, (created_at AT TIME ZONE 'Europe/Berlin')::date::text AS day FROM repair_estimate WHERE id = $1", [estimateId])).rows[0];
   const o = await loadRepair(c, e.order_id), paper = await base(c, p, o, "Kostenvoranschlag", `${o.number}-KV${e.revision}`);
   const items = (await c.query("SELECT name, quantity::text, unit, unit_price::text AS price, net_amount::text AS net, tax_class FROM repair_estimate_item WHERE estimate_id = $1 ORDER BY position", [estimateId])).rows;
+  const small = await smallBusinessOn(c, e.day), gross = (i: { net: string; tax_class: TaxClass }) => add(i.net, percentOf(i.net, taxRateOn(i.tax_class, e.day)));
+  const price = await customerPrice(c, o.partner_id, e.day);
   const rates = [...new Set(items.map((i) => taxRateOn(i.tax_class, e.day)))];
   return {
-    ...paper, facts: [["Auftrag", o.number], ["Fassung", String(e.revision)], ["Gültig bis", germanDay(e.valid)], ["Gerät", o.device_name], ["Seriennummer", o.serial_number]],
+    ...paper, codes: [["Reparatur Nr:", o.number]], facts: [["Datum", germanDay(e.day)], ...paper.facts, ["Auftrag", o.number], ["Fassung", String(e.revision)], ["Gültig bis", germanDay(e.valid)], ["Gerät", o.device_name], ["Seriennummer", o.serial_number]],
     intro: [o.diagnosis && `Befund: ${o.diagnosis}`, e.note].filter(Boolean).join("\n\n"),
-    columns: [{ title: "Leistung", width: 0.46 }, { title: "Menge", width: 0.18, align: "right" }, { title: "Einzelpreis", width: 0.18, align: "right" }, { title: "Netto", width: 0.18, align: "right" }],
-    rows: items.map((i) => [i.name, `${germanNumber(i.quantity)} ${i.unit}`, euro(i.price), euro(i.net)]), carry: items.map((i) => i.net),
-    totals: [["Netto", euro(e.net)], [`Umsatzsteuer${rates.length === 1 ? ` ${germanNumber(rates[0]!)} %` : ""}`, euro(e.tax)], ["Gesamt", euro(e.gross)]],
-    closing: ["Wir beginnen erst nach Ihrer Freigabe. Wird es teurer, erhalten Sie vorher einen neuen Kostenvoranschlag.", ...(o.diagnosis_fee === "0.00" ? [] : [`Ohne Reparatur berechnen wir die Diagnosepauschale von ${euro(o.diagnosis_fee)} netto.`])],
+    columns: small ? UNTAXED : PRICED,
+    rows: items.map((i, n) => [String(n + 1), `${germanNumber(i.quantity)} ${i.unit}`, "", i.name, germanNumber(i.price, 2), germanNumber(i.net, 2), ...(small ? [] : [`${germanNumber(taxRateOn(i.tax_class, e.day))} %`, germanNumber(gross(i), 2)])]),
+    ...(small ? { carry: items.map((i) => i.net) } : { carry: items.map(gross), net: items.map((i) => i.net) }),
+    totals: small ? [["Gesamtpreis", euro(e.gross)]] : [["Gesamtpreis Netto", euro(e.net)], [`MwSt.${rates.length === 1 ? ` ${germanNumber(rates[0]!)} % auf ${euro(e.net)}` : ""}`, euro(e.tax)], ["Gesamtpreis Brutto", euro(e.gross)]],
+    closing: [...(small ? [TAX_NOTES.small_business] : []), "Wir beginnen erst nach Ihrer Freigabe. Wird es teurer, erhalten Sie vorher einen neuen Kostenvoranschlag.", ...(o.diagnosis_fee === "0.00" ? [] : [`Ohne Reparatur berechnen wir die Diagnosepauschale von ${price(o.diagnosis_fee)}.`])],
   };
 }
 
@@ -81,7 +98,7 @@ export async function reportPaper(c: Client, p: Principal, id: string): Promise<
   const RESULT: Record<string, string> = { passed: "bestanden", failed: "nicht bestanden", not_applicable: "entfällt" }, OLD: Record<string, string> = { customer: "an Kunden zurück", supplier: "an Lieferanten zurück", dispose: "wird entsorgt", keep: "bleibt in der Werkstatt" };
   const tz = paper.tenant.timeZone;
   return {
-    ...paper, facts: [["Auftrag", o.number], ["Angenommen", o.received_at ? local(o.received_at, tz) : ""], ["Fertiggestellt", o.finished_at ? local(o.finished_at, tz) : ""], ["Ergebnis", OUTCOMES[o.outcome ?? ""] ?? ""], ["Freigegeben von", o.released_by_name]],
+    ...paper, codes: [["Reparatur Nr:", o.number]], facts: [...paper.facts, ["Angenommen", o.received_at ? local(o.received_at, tz) : ""], ["Fertiggestellt", o.finished_at ? local(o.finished_at, tz) : ""], ["Ergebnis", OUTCOMES[o.outcome ?? ""] ?? ""], ["Freigegeben von", o.released_by_name]],
     columns: detail, layout: "fields",
     rows: [...device(o), ["Fehlerbeschreibung", o.symptom], ["Befund", o.diagnosis], ["Ausgeführte Arbeiten", o.outcome === "repaired" ? o.work_summary : ""], ["Verbaute Teile", parts.map((x) => `${germanNumber(x.issued)} ${x.unit} ${x.name}`).join("\n")],
       ["Altteile", old.map((x) => `${x.name}: ${OLD[x.disposition]}`).join("\n")], ["Gerätetausch", exchange ? `Seriennummer ${exchange.old_serial || "unbekannt"} ersetzt durch ${exchange.new_serial}` : ""],

@@ -4,11 +4,12 @@ Alle Belege entstehen mit demselben Formularbaukasten (`apps/api/src/modules/for
 
 ## Aufbau
 
-- **Kopf:** Firma, Kontakt, Logo und Linie in der Hausfarbe. Anschriftfeld, Rücksendeangabe, Informationsblock, Falz- und Lochmarken sind an DIN 5008 Form B ausgerichtet; Maße aus Sekundärquellen, nicht an der Norm selbst geprüft.
+- **Kopf:** Logo links, Firma und Kontakt rechts, grauer Informationskasten mit Nummer, Datum, Kundennummer, Bearbeiter und Seite. Anschriftfeld, Rücksendeangabe, Informationsblock, Falz- und Lochmarken sind an DIN 5008 Form B ausgerichtet; Maße aus Sekundärquellen, nicht an der Norm selbst geprüft.
 - **Tabelle:** Kopf auf jeder Seite wiederholt; bei Geldbeträgen Übertrag am Seitenende und am Anfang der Folgeseite. Nicht gewählte Optionen zählen nicht mit.
 - **Summenblock, Bedingungen, Unterschriftsfelder** (Angebot, Kostenvoranschlag, Lieferschein, Annahmebeleg; abschaltbar).
-- **Fuß:** Anschrift, Kontakt und Steuerangaben, Registerangaben, Bank. Folgeseiten tragen Belegart, Nummer und Seitenzahl.
-- **Schrift:** IBM Plex Sans (SIL Open Font License, `apps/api/assets/fonts`), eingebettet. Zeichen, die dort fehlen, setzt DejaVu Sans.
+- **Rand:** Belegnummer als Strichcode (Code 128).
+- **Fuß:** vier Spalten mit Balken in der Hausfarbe: Anschrift, Kontakt, Steuerangaben, Bank. Folgeseiten tragen Belegart, Nummer und Seitenzahl.
+- **Schrift:** Liberation Sans (SIL Open Font License, `apps/api/assets/fonts`), eingebettet. Zeichen, die dort fehlen, setzt DejaVu Sans.
 
 Entwürfe tragen einen Vermerk auf jeder Seite.
 
@@ -20,8 +21,8 @@ Woher die übrigen Angaben kommen: Firma und Steuer aus den Firmendaten, Bank, A
 
 ## Daten und Regeln
 
-Tabelle `letterhead` (0035), eine Zeile je Mandant; ohne Zeile gelten Vorgaben. Das Logo wird vor dem Speichern probeweise gedruckt. Im Änderungsprotokoll steht nur seine Prüfsumme. Änderungen wirken auf neue Belege; festgeschriebene liegen als Datei vor und bleiben unverändert.
+Tabelle `letterhead` (0035, Telefax und Internetseite 0045), eine Zeile je Mandant; ohne Zeile gelten Vorgaben. Das Logo wird vor dem Speichern probeweise gedruckt. Im Änderungsprotokoll steht nur seine Prüfsumme. Änderungen wirken auf neue Belege; festgeschriebene liegen als Datei vor und bleiben unverändert.
 
 ## Geprüft
 
-`apps/api/test/letterhead.test.ts` und ein Ablauf im Browser. Am 25.12.2026 nahm veraPDF 1.28.2 (PDF/A-3b) 15 Beispiele aus 13 Belegarten an. Nicht geprüft: Ausdruck auf Papier und Sitz im Fensterumschlag.
+`apps/api/test/letterhead.test.ts` und ein Ablauf im Browser. Am 25.12.2026 nahm veraPDF 1.28.2 (PDF/A-3b) 15 Beispiele aus 13 Belegarten an, am 26.12.2026 im neuen Aufbau fünf Beispiele samt ZUGFeRD. Nicht geprüft: Ausdruck auf Papier und Sitz im Fensterumschlag.

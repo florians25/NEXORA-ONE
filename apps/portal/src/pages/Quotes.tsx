@@ -35,7 +35,7 @@ export function QuotesPage() {
 interface Item { id: string; name: string; description: string; bundle: string | null; kind: string; optional: boolean; selected: boolean; quantity: string; unit: string; unitPrice: string; discountPercent: string; net: string }
 interface Totals { subtotal: string; discount: string; net: string; tax: string; gross: string; taxes: { rate: string; net: string; tax: string }[] }
 interface Data extends Totals {
-  number: string; estimate: boolean; title: string; status: string; validUntil: string; decidable: boolean; sha256: string; items: Item[]; intro: string; closing: string; discountPercent: string; documentDate: string; deliveryDate: string | null;
+  number: string; estimate: boolean; title: string; status: string; validUntil: string; decidable: boolean; acceptable: boolean; smallBusiness: boolean; sha256: string; items: Item[]; intro: string; closing: string; discountPercent: string; documentDate: string; deliveryDate: string | null;
   customerReference: string | null; contact: string | null; decision: { decision: "accept" | "reject"; name: string; at: string; note: string } | null;
 }
 
@@ -72,7 +72,7 @@ function Quote({ id, quote: q, reload }: { id: string; quote: Data; reload: () =
   const reduced = totals.discount !== "0.00";
   const sums: Sum[] = [
     ...(reduced ? [[t("por.subtotal"), money(totals.subtotal)], [`${t("por.discount")} (${percent(q.discountPercent)})`, negativeMoney(totals.discount)]] as Sum[] : []),
-    [t("por.net"), money(totals.net)], ...totals.taxes.map((x): Sum => [taxLabel(x.rate, x.net), money(x.tax)]), [t(q.estimate ? "por.estimateGross" : "por.gross"), money(totals.gross), "quote--gross"],
+    ...(q.smallBusiness ? [] : [[t("por.net"), money(totals.net)]] as Sum[]), ...totals.taxes.map((x): Sum => [taxLabel(x.rate, x.net), money(x.tax)]), [t(q.estimate ? "por.estimateGross" : "por.gross"), money(totals.gross), "quote--gross"],
   ];
   const names = q.items.filter((i) => chosen.includes(i.id)).map((i) => i.name), optional = q.items.some((i) => i.optional);
 
@@ -96,8 +96,10 @@ function Quote({ id, quote: q, reload }: { id: string; quote: Data; reload: () =
       <div className="nx-sticky"><Card title={t("por.total")}>
         <Sums items={sums} busy={calculating}/>
         <span className="cds--visually-hidden" role="status">{spoken}</span>
+        {q.smallBusiness && <Muted>{t("por.smallBusiness")}</Muted>}
         {q.decidable && optional && <Muted>{t("por.optionalHint")}</Muted>}
-        {q.decidable && <Actions><Button renderIcon={Checkmark} disabled={calculating} onClick={() => { setDeciding("accept"); }}>{t(q.estimate ? "por.do.acceptEstimate" : "por.do.acceptQuote")}</Button><Button kind="tertiary" onClick={() => { setDeciding("reject"); }}>{t("por.do.reject")}</Button></Actions>}
+        {q.decidable && !q.acceptable && <Note tone="info">{t("por.consumerAccept")}</Note>}
+        {q.decidable && <Actions>{q.acceptable && <Button renderIcon={Checkmark} disabled={calculating} onClick={() => { setDeciding("accept"); }}>{t(q.estimate ? "por.do.acceptEstimate" : "por.do.acceptQuote")}</Button>}<Button kind="tertiary" onClick={() => { setDeciding("reject"); }}>{t("por.do.reject")}</Button></Actions>}
         {may("ticket.create") && <Button kind="ghost" renderIcon={Chat} onClick={() => { askFor(t(q.estimate ? "por.ask.estimate" : "por.ask.quote", [q.number, q.title])); }}>{t(q.estimate ? "por.do.askEstimate" : "por.do.askQuote")}</Button>}
       </Card></div>
     </div>

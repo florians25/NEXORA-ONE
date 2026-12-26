@@ -1,9 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { validateAnswers, validateForm, type Answers, type FormField, type Issue } from "@nexora/domain";
+import { add, percentOf, taxRateOn, validateAnswers, validateForm, type Answers, type FormField, type Issue } from "@nexora/domain";
 import { elevated, type Client, type Database, type Principal } from "../db.ts";
 import { AppError, assertValid, pickLang, validationError, type Lang } from "../errors.ts";
 import { ODataService } from "../odata/service.ts";
 import { requirePrincipal } from "./auth.ts";
+import { today } from "./finance/base.ts";
+import { smallBusinessOn } from "./finance/invoices.ts";
+import { assertOnlineContract, isConsumer } from "./consumer.ts";
 import { assertMay, assertVersion, found, idParams } from "./knowledge.ts";
 import { model } from "./model.ts";
 import { syncClocks } from "./sla.ts";
@@ -72,6 +75,11 @@ const serviceColumns = (p: Principal) => `s.id, s.category_id AS "categoryId", k
   ${p.partnerId ? "CASE WHEN s.price_public THEN s.price::text END" : "s.price::text"} AS price,
   ${p.partnerId ? "CASE WHEN s.price_public THEN s.price_note ELSE '' END" : "s.price_note"} AS "priceNote",
   s.approval_customer AS "approvalCustomer", s.approval_internal AS "approvalInternal"${p.partnerId ? "" : ', s.active, s.visibility'}`;
+/** Verbraucher sehen Endpreise mit Umsatzsteuer (§ 3 PAngV), Unternehmer und das eigene Team Nettopreise. */
+async function priced<T extends { price: string | null }>(c: Client, p: Principal, rows: T[]): Promise<(T & { priceBasis: "net" | "gross" | "final" })[]> {
+  const day = today(), [small, consumer] = await elevated(c, p, async () => [await smallBusinessOn(c, day), p.partnerId ? await isConsumer(c, p.partnerId) : false] as const);
+  return rows.map((r) => ({ ...r, priceBasis: small ? "final" : consumer ? "gross" : "net", price: r.price && consumer && !small ? add(r.price, percentOf(r.price, taxRateOn("standard", day))) : r.price }));
+}
 const FROM_SERVICE = "FROM catalog_service s LEFT JOIN catalog_category k ON k.id = s.category_id";
 
 interface OrderInput { partnerId?: string; formVersion: number; answers: Answers; siteId?: string | null; note?: string }
@@ -89,12 +97,14 @@ export async function catalogPlugin(app: FastifyInstance, { db }: { db: Database
 
   app.get(base, { config: read, schema: { tags, summary: "Bestellbare Leistungen" } }, (req) => run(req, async (c, p) => ({
     categories: (await c.query("SELECT id, name, description, icon, position, version FROM catalog_category ORDER BY position, lower(name)")).rows,
-    services: (await c.query(`SELECT ${serviceColumns(p)} ${FROM_SERVICE} WHERE s.active ORDER BY k.position NULLS LAST, lower(s.name)`)).rows,
+    services: await priced(c, p, (await c.query(`SELECT ${serviceColumns(p)} ${FROM_SERVICE} WHERE s.active ORDER BY k.position NULLS LAST, lower(s.name)`)).rows),
   })));
 
   app.get(`${base}/services/:id`, { config: read, schema: { tags, summary: "Leistung mit Bestellformular", params: idParams } }, (req) => run(req, async (c, p) => {
     const s = found((await c.query(`SELECT ${serviceColumns(p)}, s.description, s.form, s.form_version AS "formVersion" ${FROM_SERVICE} WHERE s.id = $1 AND s.active`, [param(req)])).rows[0]);
-    return s;
+    // Kostenpflichtiges bestellen Verbraucher nicht online
+    const orderable = !p.partnerId || (await elevated(c, p, async () => !(await isConsumer(c, p.partnerId!)) || !(await c.query("SELECT 1 FROM catalog_service WHERE id = $1 AND price > 0", [s.id])).rowCount));
+    return { ...(await priced(c, p, [s]))[0], orderable };
   }));
 
   /** Kunde und auswählbare Standorte und Geräte; Externe immer nur der eigene. */
@@ -122,6 +132,7 @@ export async function catalogPlugin(app: FastifyInstance, { db }: { db: Database
         throw validationError([{ field: "partnerId", code: "INVALID_VALUE" }]);
     }
     const s = await elevated(c, p, async () => (await c.query("SELECT *, price::text AS price_text FROM catalog_service WHERE id = $1 FOR SHARE", [serviceId])).rows[0]);
+    if (p.partnerId && Number(s.price_text) > 0) await elevated(c, p, () => assertOnlineContract(c, partnerId));
     if (s.form_version !== b.formVersion) throw new AppError(409, "FORM_CHANGED");
     const { issues, values } = validateAnswers(s.form, b.answers);
     const answers: { key: string; label: string; type: string; value: string; display: string }[] = [];

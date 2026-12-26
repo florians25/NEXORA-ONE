@@ -13,7 +13,7 @@ interface ReportRow { key: string; sum: boolean; values: string[]; percent?: (st
 interface Result { columns: { key: string; from: string; to: string }[]; rows: ReportRow[] }
 interface Balance { day: string; before: string; assets: ReportRow[]; liabilities: ReportRow[]; assetTotal: string[]; liabilityTotal: string[] }
 interface VatRow { key: string; base?: string; tax?: string; accountBase?: string | null; difference?: string | null }
-interface Vat { accounting: string | null; taxed: VatRow[]; free: VatRow[]; input: VatRow[]; due: string; deductible: string; payable: string; returns: unknown[]; change: string | null }
+interface Vat { checks: unknown[]; accounting: string | null; taxed: VatRow[]; free: VatRow[]; input: VatRow[]; due: string; deductible: string; payable: string; returns: unknown[]; change: string | null }
 interface State { tab: string; from: string; to: string; compare: string; details: boolean; preset: string }
 
 const first = (day: string, shift: number) => { const i = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1 + shift; return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`; };

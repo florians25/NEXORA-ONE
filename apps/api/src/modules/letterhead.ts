@@ -21,8 +21,8 @@ export async function loadIssuer(c: Client, p: Principal, bankAccountId: string 
   };
 }
 export async function loadStyle(c: Client): Promise<FormStyle> {
-  const r = (await c.query("SELECT accent, fold_marks, signature_fields, logo FROM letterhead")).rows[0];
-  return r ? { accent: r.accent, foldMarks: r.fold_marks, signatureFields: r.signature_fields, logo: r.logo } : PLAIN_STYLE;
+  const r = (await c.query("SELECT accent, fold_marks, signature_fields, logo, fax, website FROM letterhead")).rows[0];
+  return r ? { accent: r.accent, foldMarks: r.fold_marks, signatureFields: r.signature_fields, logo: r.logo, fax: r.fax, website: r.website } : PLAIN_STYLE;
 }
 export interface PaperTenant { name: string; address: string; phone: string; email: string; timeZone: string; issuer: Issuer; style: FormStyle }
 export async function paperTenant(c: Client, p: Principal): Promise<PaperTenant> {
@@ -30,8 +30,8 @@ export async function paperTenant(c: Client, p: Principal): Promise<PaperTenant>
   return { name: issuer.name, address: [issuer.street, `${issuer.postalCode} ${issuer.city}`.trim()].filter(Boolean).join(", "), phone: issuer.phone, email: issuer.email, timeZone, issuer, style };
 }
 
-const VIEW = `SELECT accent, fold_marks AS "foldMarks", signature_fields AS "signatureFields", logo_sha256 AS "logoSha256", version FROM letterhead`;
-const DEFAULTS = { accent: PLAIN_STYLE.accent, foldMarks: PLAIN_STYLE.foldMarks, signatureFields: PLAIN_STYLE.signatureFields, logoSha256: null, version: 0 };
+const VIEW = `SELECT accent, fold_marks AS "foldMarks", signature_fields AS "signatureFields", fax, website, logo_sha256 AS "logoSha256", version FROM letterhead`;
+const DEFAULTS = { accent: PLAIN_STYLE.accent, foldMarks: PLAIN_STYLE.foldMarks, signatureFields: PLAIN_STYLE.signatureFields, fax: "", website: "", logoSha256: null, version: 0 };
 const MAX_LOGO = 1024 * 1024, MAX_EDGE = 6000;
 const wrong = (code: string) => validationError([{ field: "logo", code }]);
 
@@ -60,9 +60,9 @@ function sample(tenant: PaperTenant): Promise<Buffer> {
   const totals = salesTotals(items.map(([, , quantity, , unitPrice]) => ({ kind: "item", quantity, unitPrice, discountPercent: "0", unitCost: null, taxClass: "standard", optional: false, selected: true })), "0", today);
   return renderSalesDocument({
     kind: "quote", estimate: false, number: "MUSTER", draft: true, createdAt: new Date(), title: "So sehen Ihre Belege aus", intro: "Guten Tag,\n\ndieses Muster zeigt Briefkopf, Hausfarbe und Aufbau der gedruckten Belege.", closing: "", customerReference: "", documentDate: today, validUntil: null, deliveryDate: null,
-    paymentTerm: "14 Tage netto", owner: tenant.issuer.contactName, discountPercent: "0", totals, tenant,
+    paymentTerm: "14 Tage netto", owner: tenant.issuer.contactName, discountPercent: "0", totals, smallBusiness: false, tenant,
     partner: { name: "Musterkunde GmbH", addition: "", contact: "", customerNumber: null, address: ["Musterstraße 1", "12345 Musterstadt"], site: "" },
-    items: items.map(([name, description, quantity, unit, unitPrice, total]) => ({ kind: "item", number: "", name, description, quantity, unit, unitPrice, discountPercent: "0", net: total, optional: false, selected: true, bundle: "" })),
+    items: items.map(([name, description, quantity, unit, unitPrice, total]) => ({ kind: "item", number: "", name, description, quantity, unit, unitPrice, discountPercent: "0", net: total, taxClass: "standard", optional: false, selected: true, bundle: "" })),
   });
 }
 
@@ -80,12 +80,12 @@ export async function letterheadRoutes(app: FastifyInstance, { db }: { db: Datab
     return view(c);
   });
 
-  app.get("/api/v1/letterhead", { config: read, schema: { tags, summary: "Briefpapier: Hausfarbe, Logo und Formularoptionen" } }, (req) => db.asPrincipal(requirePrincipal(req), view));
+  app.get("/api/v1/letterhead", { config: read, schema: { tags, summary: "Briefpapier: Hausfarbe, Logo, Telefax, Internet und Formularoptionen" } }, (req) => db.asPrincipal(requirePrincipal(req), view));
   app.patch("/api/v1/letterhead", {
-    config: write, schema: { tags, summary: "Briefpapier ändern; verlangt If-Match", body: { type: "object", additionalProperties: false, minProperties: 1, properties: { accent: { type: "string", pattern: "^#[0-9a-fA-F]{6}$" }, foldMarks: { type: "boolean" }, signatureFields: { type: "boolean" } } } },
+    config: write, schema: { tags, summary: "Briefpapier ändern; verlangt If-Match", body: { type: "object", additionalProperties: false, minProperties: 1, properties: { accent: { type: "string", pattern: "^#[0-9a-fA-F]{6}$" }, foldMarks: { type: "boolean" }, signatureFields: { type: "boolean" }, fax: { type: "string", maxLength: 40 }, website: { type: "string", maxLength: 100 } } } },
   }, async (req) => {
-    const b = req.body as { accent?: string; foldMarks?: boolean; signatureFields?: boolean };
-    return change(requirePrincipal(req), req.headers["if-match"], "accent = coalesce($1, accent), fold_marks = coalesce($2, fold_marks), signature_fields = coalesce($3, signature_fields)", [b.accent?.toLowerCase() ?? null, b.foldMarks ?? null, b.signatureFields ?? null]);
+    const b = req.body as { accent?: string; foldMarks?: boolean; signatureFields?: boolean; fax?: string; website?: string };
+    return change(requirePrincipal(req), req.headers["if-match"], "accent = coalesce($1, accent), fold_marks = coalesce($2, fold_marks), signature_fields = coalesce($3, signature_fields), fax = coalesce($4, fax), website = coalesce($5, website)", [b.accent?.toLowerCase() ?? null, b.foldMarks ?? null, b.signatureFields ?? null, b.fax?.trim() ?? null, b.website?.trim() ?? null]);
   });
   app.post("/api/v1/letterhead/logo", { config: write, bodyLimit: MAX_LOGO, schema: { tags, summary: "Logo hinterlegen (PNG oder JPEG, höchstens 1 MB, application/octet-stream); verlangt If-Match" } }, async (req) => {
     const p = requirePrincipal(req), file = req.body as Buffer;

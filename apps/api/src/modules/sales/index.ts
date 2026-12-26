@@ -9,10 +9,11 @@ import { requirePrincipal } from "../auth.ts";
 import { assertDeliverable } from "../communication/bounce.ts";
 import { loadSettings, queueMail } from "../communication/mail.ts";
 import { linkDocuments } from "../erp.ts";
+import { smallBusinessOn } from "../finance/invoices.ts";
 import { day, idOf, idParams, uuid } from "../rest.ts";
 import { crmRoutes, createVia, requireInternal } from "./crm.ts";
 import {
-  changeOrderStatus, complete, confirmOrder, copyToQuote, decideQuote, deleteDraft, documentNumber, documentView, lineIssues, lockVersion, orderFromQuote, pdfContent, planService, reviseQuote, saveItems, sendQuote, transferItems, withdrawTransfer,
+  changeOrderStatus, complete, confirmOrder, copyToQuote, DATES, decideQuote, deleteDraft, documentNumber, documentView, lineIssues, lockVersion, orderFromQuote, pdfContent, planService, reviseQuote, saveItems, sendQuote, transferItems, withdrawTransfer,
   type Decision, type DocumentRow, type ItemInput, type TransferInput,
 } from "./documents.ts";
 import { renderSalesDocument } from "./pdf.ts";
@@ -103,7 +104,7 @@ export async function salesPlugin(app: FastifyInstance, { db, config, model }: {
     const issues = lineIssues(b.items);
     assertValid(issues);
     const lines = b.items.map((x) => ({ ...complete(x), unitCost: x.unitCost ?? null, selected: false }));
-    const { cost, margin, marginPercent, withoutCost, ...totals } = salesTotals(lines, b.discountPercent ?? "0", b.day ?? today());
+    const { cost, margin, marginPercent, withoutCost, ...totals } = await db.asPrincipal(p, async (c) => salesTotals(lines, b.discountPercent ?? "0", b.day ?? today(), await smallBusinessOn(c, b.day ?? today())));
     return { nets: lines.map(lineNet), totals: p.permissions.has("sales.internal") ? { ...totals, cost, margin, marginPercent, withoutCost } : totals };
   });
 
@@ -123,7 +124,7 @@ export async function salesPlugin(app: FastifyInstance, { db, config, model }: {
     const p = requirePrincipal(req);
     requireInternal(p);
     const content = await db.asPrincipal(p, async (c) => {
-      const d = (await c.query("SELECT *, document_date::text AS document_date, valid_until::text AS valid_until, delivery_date::text AS delivery_date FROM sales_document WHERE id = $1", [idOf(req)])).rows[0] as DocumentRow | undefined;
+      const d = (await c.query(`SELECT d.*, ${DATES} FROM sales_document d WHERE d.id = $1`, [idOf(req)])).rows[0] as DocumentRow | undefined;
       if (!d) throw new AppError(404, "NOT_FOUND");
       return pdfContent(c, p, d, documentNumber(d), null);
     });

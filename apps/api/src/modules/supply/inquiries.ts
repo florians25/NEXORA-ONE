@@ -7,6 +7,7 @@ import type { Model } from "../../odata/edm.ts";
 import { requirePrincipal } from "../auth.ts";
 import { type DocumentRef, linkDocuments } from "../erp.ts";
 import { flag, nextNumber } from "../fields.ts";
+import { UNPRICED } from "../form.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, at, day, int, invalid, listSet, loadProduct, noteSchema, nullableDay, nullableUuid, once, priceSchema, quantitySchema, str, today } from "./core.ts";
 import { confirmSchema, mailText, mailToSupplier, supplierAddress, supplyMails } from "./mail.ts";
@@ -109,10 +110,10 @@ async function paper(c: Client, p: Principal, invitationId: string, draft: boole
   return {
     title: "Anfrage", number: q.number, draft, createdAt: new Date(), createdBy: draft ? "" : await actorName(c, p), tenant: await paperTenant(c, p),
     recipient: [q.supplier, q.name_addition, q.street, `${q.postal_code ?? ""} ${q.city ?? ""}`.trim()].filter(Boolean).join("\n"),
-    facts: [["Datum", germanDay(await today(c))], ["Lieferantennr.", q.supplier_number ?? ""], ["Angebot bis", germanDay(q.due)], ["Liefertermin", germanDay(q.needed)], ["Bearbeitung", q.created_by_name]],
+    facts: [["Datum", germanDay(await today(c))], ["Angebot bis", germanDay(q.due)], ["Liefertermin", germanDay(q.needed)], ["Lieferanten-Nummer", q.supplier_number ?? ""], ["Bearbeiter", q.created_by_name]],
     intro: q.note || "Bitte bieten Sie uns die folgenden Artikel an.",
-    columns: [{ title: "Pos.", width: 0.08 }, { title: "Artikel", width: 0.72 }, { title: "Menge", width: 0.2, align: "right" }],
-    rows: items.map((i) => [String(i.position), [i.name, i.theirs && `Ihre Nummer: ${i.theirs}`, i.maker && `Herstellerteilenummer: ${i.maker}`, i.own && `Unsere Nummer: ${i.own}`, i.description].filter(Boolean).join("\n"), `${germanNumber(i.quantity)} ${i.unit}`]),
+    columns: UNPRICED,
+    rows: items.map((i) => [String(i.position), `${germanNumber(i.quantity)} ${i.unit}`, i.theirs || i.own || "", [i.name, i.maker && `Herstellerteilenummer: ${i.maker}`, i.theirs && i.own && `Unsere Nummer: ${i.own}`, i.description].filter(Boolean).join("\n")]),
     totals: [], closing: [`Bitte nennen Sie je Position den Nettopreis nach Rabatt und den Liefertermin, dazu Versandkosten und die Gültigkeit Ihres Angebots. Geben Sie dabei die Nummer ${q.number} an.`, "Diese Anfrage ist keine Bestellung."],
   };
 }

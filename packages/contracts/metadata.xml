@@ -881,6 +881,7 @@
         <Property Name="Gtin" Type="Edm.String" MaxLength="14"/>
         <Property Name="Stocked" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Construction" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="ReverseChargeGoods" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Tracking" Type="Edm.String" Nullable="false" MaxLength="10"/>
         <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="PlannedMinutes" Type="Edm.Int32"/>

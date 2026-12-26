@@ -58,7 +58,7 @@ Steuerregeln: Stand `2026-12.2`, geprüft am 23.12.2026. Gesetzestexte wurden **
 |---|---|---|
 | Regelsatz 19 %, ermäßigt 7 % | § 12 UStG | 01.01.2021 |
 | Kleinunternehmer mit Hinweis auf der Rechnung | § 19 UStG, § 34a UStDV | 01.01.2025 |
-| Grenzen 25.000 € und 100.000 €, nur als Hinweis | § 19 UStG | 01.01.2025 |
+| Grenzen 25.000 € (Vorjahr) und 100.000 € (laufendes Jahr); darüber endet das Festschreiben ohne Steuer | § 19 UStG | 01.01.2025 |
 | Tablets, Mobilfunkgeräte u. a. ab 5.000 € an Unternehmer | § 13b Abs. 2 Nr. 10 UStG | 01.10.2014 |
 | Bauleistung an Unternehmer: **keine Regel, wird zur Entscheidung vorgelegt** (Kennzeichen am Artikel oder Leistungsart der Position) | § 13b Abs. 2 Nr. 4 UStG | – |
 | Leistung an EU-Unternehmer | § 3a Abs. 2, § 14a Abs. 1 UStG | 01.01.2010 |
@@ -118,7 +118,7 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - Import der EXTF-Datei in DATEV und der SEPA-Dateien bei einer Bank sind ungetestet. Es besteht keine Verbindung zu Bank, DATEV oder ELSTER.
 - UBL-Rechnungen werden beim Empfang gelesen, aber nicht mit KoSIT geprüft.
 - Amtliche Voranmeldung samt Übermittlung, Jahresabschluss, EÜR, OSS-Verfahren, Fremdwährungen, Zahlungsdienstleister.
-- Vorsteuer nur mit 19 % und 7 %, kein § 13b auf der Eingangsseite; Eingangsrechnungen landen ohne Kontierung auf einem Sammelkonto.
+- Vorsteuer nur mit 19 % und 7 %. § 13b auf der Eingangsseite wird nicht gebucht; die Auswertungen listen verdächtige Eingangsrechnungen zur Prüfung. Eingangsrechnungen landen ohne Kontierung auf einem Sammelkonto.
 - Belege lesen ist mit erzeugten Beispielen geprüft, nicht mit echten Kassenbons und Handyfotos; zerknittertes, blasses oder dunkles Papier wird schlechter gelesen. Zuschneiden und Entzerren nur in der iPhone-App, nicht im Web; HEIC nur nach Umwandlung durch das iPhone selbst.
 - Ob ein Foto das Papieroriginal ersetzt, regelt die Verfahrensdokumentation; die Software trifft dazu keine Aussage.
 - Kontonummern sind ungeprüfte Vorschläge.

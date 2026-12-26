@@ -49,7 +49,7 @@ export const salesModel: Model = {
       GroupID: guid("group_id", nullable), Unit: text("unit", 20), UnitCode: text("unit_code", 3), TaxClass: text("tax_class", 10),
       SalesPrice: decimal("sales_price", 4), PurchasePrice: decimal("purchase_price", 4, { ...nullable, ...cost }),
       Manufacturer: text("manufacturer", 100), ManufacturerNumber: text("manufacturer_number", 100), Gtin: text("gtin", 14, nullable),
-      Stocked: flag("stocked"), Construction: flag("construction"), Tracking: text("tracking", 10), Active: flag("active"),
+      Stocked: flag("stocked"), Construction: flag("construction"), ReverseChargeGoods: flag("reverse_charge_goods"), Tracking: text("tracking", 10), Active: flag("active"),
       PlannedMinutes: int("planned_minutes", nullable), WarrantyMonths: int("warranty_months", nullable), PurchaseText: text("purchase_text", 2000, cost), Website: text("website", 500), NetWeight: decimal("net_weight", 3, nullable),
       OriginCountry: text("origin_country", 2, nullable), CustomsNumber: text("customs_number", 11, nullable), SuccessorID: guid("successor_id", nullable), ...stamps,
     },
@@ -58,7 +58,7 @@ export const salesModel: Model = {
       Prices: many("ProductPrices", "ProductID"), SalesItems: many("SalesItems", "ProductID"),
     },
     async prepare(c, _p, next, before) {
-      defaults(next, { Kind: "service", MaterialType: "trade", Unit: "Stück", UnitCode: "C62", TaxClass: "standard", SalesPrice: "0", Stocked: false, Construction: false, Tracking: "none", Active: true });
+      defaults(next, { Kind: "service", MaterialType: "trade", Unit: "Stück", UnitCode: "C62", TaxClass: "standard", SalesPrice: "0", Stocked: false, Construction: false, ReverseChargeGoods: false, Tracking: "none", Active: true });
       // Wechselt die Art, gelten Materialart und Zeitbedarf nicht weiter
       if (before && next.Kind !== before.Kind) {
         if (next.Kind !== "goods") next.MaterialType = "trade";

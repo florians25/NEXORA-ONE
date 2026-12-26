@@ -67,9 +67,27 @@ export interface InvoiceCheckInput {
   precedingNumber: string | null;
   correctionReason: string;
   lines: { name: string; quantity: string; unit: string; serviceFrom: string | null; serviceTo: string | null; treatment: string | null }[];
+  /** Kunde ist Unternehmer */
+  business: boolean;
+  /** Gesamtumsatz des Kalenderjahres vor dem Rechnungsdatum; null = nicht bekannt */
+  priorTurnover: string | null;
 }
 export const INVOICE_FORMATS = ["pdf", "zugferd", "xrechnung"] as const;
 export type InvoiceFormat = (typeof INVOICE_FORMATS)[number];
+
+export const E_INVOICE_TURNOVER = "800000", SMALL_AMOUNT = "250";
+/**
+ * Verlangt das Gesetz eine E-Rechnung? Ab 2027 zwischen inländischen Unternehmern, 2027 noch nicht bei höchstens 800.000 € Vorjahresumsatz (§ 27 Abs. 38 UStG).
+ * Ausgenommen sind Kleinbeträge bis 250 € brutto (§ 33 UStDV), Kleinunternehmer (§ 34a UStDV) und steuerfreie Leistungen nach § 4 Nr. 8 bis 29 UStG.
+ * EDI-Verfahren bildet die Anwendung nicht ab. Die Regel folgt dem Rechnungsdatum; eine Nachsicht für Leistungen aus 2026 ist nicht eindeutig belegt und zählt nicht.
+ */
+export function eInvoiceRequired(i: Pick<InvoiceCheckInput, "date" | "seller" | "buyer" | "business" | "gross" | "priorTurnover" | "lines">): "yes" | "no" | "unknown" {
+  if (i.date < "2027-01-01" || !i.business || i.seller.country !== "DE" || i.buyer.country !== "DE") return "no";
+  if (compare(i.gross.replace("-", ""), SMALL_AMOUNT) <= 0) return "no";
+  if (i.lines.every((l) => l.treatment === "small_business" || l.treatment === "exempt")) return "no";
+  if (i.date >= "2028-01-01") return "yes";
+  return i.priorTurnover === null ? "unknown" : compare(i.priorTurnover, E_INVOICE_TURNOVER) > 0 ? "yes" : "no";
+}
 
 /**
  * Pflichtangaben nach § 14 Abs. 4 und § 14a UStG sowie Pflichtfelder des gewählten Formats. Leere Liste = nichts offen.
@@ -100,6 +118,11 @@ export function checkInvoice(i: InvoiceCheckInput): Issue[] {
   }
   if (i.kind === "advance") need(compare(i.gross, "0") > 0, "lines", "INVOICE_ADVANCE_AMOUNT");
   if (compare(i.gross, "0") > 0) need(i.dueOn && i.dueOn >= i.date, "dueOn", "INVOICE_DUE");
+  if (i.format === "pdf") {
+    const required = eInvoiceRequired(i);
+    need(required !== "yes", "format", "INVOICE_E_REQUIRED");
+    need(required !== "unknown", "format", "INVOICE_TURNOVER_UNKNOWN");
+  }
   if (i.format !== "pdf") {
     // Nicht steuerbare Umsätze bilden in EN 16931 eine eigene Rechnung (BR-O-11 bis BR-O-14)
     const outside = [...used].filter((t) => t === "third_country_service" || t === "not_taxable").length;

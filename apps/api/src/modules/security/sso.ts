@@ -91,8 +91,8 @@ export async function ssoRoutes(app: FastifyInstance, { db, config, sessions }: 
     return url.href;
   }
 
-  app.get("/api/v1/auth/methods", { config: { public: true, background: true }, schema: { tags, summary: "Welche Wege die Anmeldeseite anbieten soll" } }, async () =>
-    ({ sso: (await db.asAuth((c) => c.query("SELECT 1 FROM sso_provider WHERE active LIMIT 1"))).rowCount! > 0 }));
+  app.get("/api/v1/auth/methods", { config: { public: true, background: true }, schema: { tags, summary: "Welche Wege die Anmeldeseite anbieten soll, dazu Impressum und Datenschutzhinweise des Betreibers" } }, async () =>
+    ({ sso: (await db.asAuth((c) => c.query("SELECT 1 FROM sso_provider WHERE active LIMIT 1"))).rowCount! > 0, imprintUrl: config.legalLinks?.imprint ?? null, privacyUrl: config.legalLinks?.privacy ?? null }));
 
   app.post("/api/v1/auth/sso/lookup", { config: { public: true, ...strict }, schema: { tags, summary: "Firmenanmeldung zur E-Mail-Domäne; nur bestätigte Domänen", body: body(["email"], { email: str(254) }) } }, async (req, reply) => {
     const email = (req.body as { email: string }).email.trim().toLowerCase();

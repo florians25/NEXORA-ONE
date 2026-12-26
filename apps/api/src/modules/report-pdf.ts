@@ -31,10 +31,11 @@ const amount = (value: string) => value.replace(/\.?0+$/, "").replace(".", ",");
 export function renderReport(r: ReportContent): Promise<Buffer> {
   const instant = (d: Date) => new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: r.tenant.timeZone }).format(d), right = "right" as const;
   const form = createForm({ title: r.version ? "Leistungsnachweis" : "Leistungsnachweis – Entwurf", number: r.version ? `${r.order.number}-LN${r.version}` : r.order.number, issuer: r.tenant.issuer, style: r.tenant.style, created: r.createdAt });
-  form.reportHead([
-    ["Kunde", r.order.partner], ["Kundennummer", r.order.customerNumber ?? ""], ["Einsatzort", [r.order.site, r.order.address].filter(Boolean).join(", ")], ["Ansprechpartner", r.order.contact],
-    ["Auftrag", `${r.order.number} · ${TYPES[r.order.type] ?? r.order.type}`], ["Ticket", r.order.ticket ?? ""], ["Fertiggestellt", r.order.completedAt ? instant(r.order.completedAt) : ""],
-  ], r.order.title);
+  form.letterhead({
+    recipient: [r.order.partner, r.order.contact, r.order.site, ...r.order.address.split(", ")].filter(Boolean).join("\n"), subject: r.order.title,
+    facts: [["Auftragsnummer", r.order.number], ["Fertiggestellt", r.order.completedAt ? instant(r.order.completedAt) : ""], ["Ticket", r.order.ticket ?? ""], ["Einsatzart", TYPES[r.order.type] ?? r.order.type], ["Kunden-Nummer", r.order.customerNumber ?? ""]],
+    codes: [["Auftrags Nr:", r.version ? r.order.number : ""]],
+  });
   if (r.order.description) form.paragraph(r.order.description);
   form.section("Ausgeführte Arbeiten");
   form.paragraph(r.order.workSummary || "Noch nicht dokumentiert.");

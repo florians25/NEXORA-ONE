@@ -123,6 +123,8 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-https://${DOMAIN:-localhost}}
       TRUST_PROXY: ${TRUST_PROXY-uniquelocal}
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      IMPRINT_URL: ${IMPRINT_URL:-}
+      PRIVACY_URL: ${PRIVACY_URL:-}
       # Im Abbild enthalten; mit EINVOICE_CHECK=off gebaut, weist die Oberfläche die fehlende Prüfung aus
       EINVOICE_TOOLS_DIR: /opt/einvoice/tools
       EINVOICE_JAVA: /opt/einvoice/java/bin/java

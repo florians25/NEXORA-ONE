@@ -1,4 +1,4 @@
-import { add, compare, depreciatedUntil, depreciationPlan, isZero, subtract, type DepreciableAsset, type DepreciationMethod } from "@nexora/domain";
+import { add, compare, depreciatedUntil, depreciationPlan, isZero, subtract, type DepreciableAsset, type DepreciationMethod, LOW_VALUE_LIMIT } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
@@ -63,6 +63,8 @@ async function check(c: Client, x: Input) {
   if (x.inServiceOn! < x.purchasedOn!) bad("inServiceOn");
   if (x.purchasedOn! > today()) bad("purchasedOn");
   if (x.method === "linear" ? !x.months : Boolean(x.months)) bad("months");
+  // Über der Grenze braucht es einen Grund, etwa einjährige Nutzungsdauer bei Hard- und Software (BMF-Schreiben vom 22.02.2022)
+  if (x.method === "immediate" && compare(x.cost!, LOW_VALUE_LIMIT) > 0 && !x.description?.trim()) bad("description", "ASSET_LOW_VALUE");
   for (const [field, type] of [["assetAccountId", "asset"], ["expenseAccountId", "expense"]] as const)
     if (x[field] && !(await c.query("SELECT 1 FROM ledger_account WHERE id = $1 AND type = $2 AND role = ''", [x[field], type])).rowCount) bad(field, "REFERENCE_INVALID");
   if (issues.length) throw validationError(issues);

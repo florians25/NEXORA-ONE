@@ -102,7 +102,8 @@ describe("Bestellung per E-Mail", () => {
     await ok(act(nord, `orders/${po.id}/mail`, letter()));
     await sys.worker.drain();
     expect((await view(po.id)).mails.map((m: { revision: number }) => m.revision)).toEqual([2, 1]);
-    expect(textOf(sent.at(-1)!.raw)).toContain(`geänderte Bestellung ${po.number}-2`);
+    // Beide Nachrichten gehen im selben Lauf hinaus, die Reihenfolge ist nicht festgelegt
+    expect(sent.slice(-2).some((m) => textOf(m.raw).includes(`geänderte Bestellung ${po.number}-2`))).toBe(true);
     await expect(sys.owner.query("DELETE FROM supply_mail WHERE order_id = $1", [po.id])).rejects.toThrow();
   });
 

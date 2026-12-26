@@ -2,7 +2,7 @@ import { Button } from "@carbon/react";
 import { Checkmark, DocumentPdf } from "@carbon/icons-react";
 import { request } from "nexora/ui/service/Api";
 import { useState } from "react";
-import { Actions, Back, Card, Facts, Head, List, Meta, Muted, Page, Prose, Status, Steps } from "../components/base";
+import { Actions, Back, Card, Facts, Head, List, Meta, Muted, Note, Page, Prose, Status, Steps } from "../components/base";
 import { Dialog, LongText, TextField } from "../components/form";
 import { announce } from "../lib/feedback";
 import { dateTime, day, decimal, money, repairStatus, type Tone } from "../lib/format";
@@ -28,7 +28,7 @@ export function RepairsPage() {
 /** Schritte aus Kundensicht; alles zwischen Freigabe und Fertigmeldung ist „in Reparatur“. */
 const STEPS = ["received", "diagnosis", "waiting_approval", "in_repair", "ready"];
 const AT: Record<string, number> = { registered: 0, parts: 3, external: 3, quality: 3, handed_over: STEPS.length, closed: STEPS.length };
-interface Estimate { id: string; sha256: string; revision: number; net: string; tax: string; gross: string; note: string; status: string; validUntil: string; decidable: boolean; decidedBy: string | null; decidedAt: string | null; items: { name: string; quantity: string; unit: string; net: string }[] }
+interface Estimate { acceptable: boolean; id: string; sha256: string; revision: number; net: string; tax: string; gross: string; note: string; status: string; validUntil: string; decidable: boolean; decidedBy: string | null; decidedAt: string | null; items: { name: string; quantity: string; unit: string; net: string }[] }
 interface Erasure { id: string; subject: string; action: string; method: string; status: string; decidable: boolean }
 interface Data {
   number: string; device: string; status: string; outcome: string | null; hasIntake: boolean; hasReport: boolean; estimate: Estimate | null; files: { id: string; fileName: string }[]; steps: { status: string; at: string }[]; erasures: Erasure[];
@@ -54,7 +54,8 @@ export function RepairPage({ id }: PageProps) {
       <List label={t("por.estimate")} items={e.items}>{(i) => <span className="nx-split"><span>{`${decimal(i.quantity)} ${i.unit} ${i.name}`}</span><span className="nx-amount">{money(i.net)}</span></span>}</List>
       <Facts row items={[[t("por.estimate.net"), money(e.net)], [t("por.estimate.tax"), money(e.tax)], [t("por.estimate.gross"), <strong key="g">{money(e.gross)}</strong>]]}/>
       <Prose>{e.note}</Prose>
-      <Actions>{e.decidable && <><Button renderIcon={Checkmark} onClick={() => { askEstimate(e, "accept"); }}>{t("por.do.repair.accept")}</Button><Button kind="tertiary" onClick={() => { askEstimate(e, "reject"); }}>{t("por.do.repair.reject")}</Button></>}
+      {e.decidable && !e.acceptable && <Note tone="info">{t("por.consumerAccept")}</Note>}
+      <Actions>{e.decidable && <>{e.acceptable && <Button renderIcon={Checkmark} onClick={() => { askEstimate(e, "accept"); }}>{t("por.do.repair.accept")}</Button>}<Button kind="tertiary" onClick={() => { askEstimate(e, "reject"); }}>{t("por.do.repair.reject")}</Button></>}
         <Button kind="ghost" renderIcon={DocumentPdf} onClick={() => { openTab(`${R}/repair-estimates/${e.id}/pdf`); }}>{t("por.estimate.pdf")}</Button></Actions>
     </Card>}
     {o.erasures.length > 0 && <Card><List title={t("por.erasures")} items={o.erasures} tools={(x) => x.decidable && <><Button size="md" onClick={() => { askErasure(x, "accept"); }}>{t("por.do.repair.accept")}</Button><Button size="md" kind="tertiary" onClick={() => { askErasure(x, "reject"); }}>{t("por.do.repair.reject")}</Button></>}>

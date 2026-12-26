@@ -183,7 +183,7 @@ describe("Kostenvoranschlag", () => {
     await expect(sys.owner.query("UPDATE sales_document SET estimate = false WHERE id = $1", [d.id])).rejects.toMatchObject({ code: "NX101" });
     const wrong = await sales.call("POST", `${O}/SalesDocuments`, { PartnerID: bakery, Title: "X", Kind: "order", Estimate: true });
     expect([wrong.status, wrong.body.error.details[0].target]).toEqual([422, "Estimate"]);
-    if (hasPdftotext) expect(await pdf(`${R}/sales/documents/${d.id}/preview`)).toMatch(/Kostenvoranschlag – Entwurf .*Voraussichtlich gesamt 119,00 €.*Nicht verbindlich/);
+    if (hasPdftotext) expect(await pdf(`${R}/sales/documents/${d.id}/preview`)).toMatch(/KOSTENVORANSCHLAG – ENTWURF .*Voraussichtlich gesamt 119,00 €.*Nicht verbindlich/);
     const now = (await post(d, "send")).body.document as Doc;
     expect(now).toMatchObject({ status: "sent", files: [{ kind: "quote", number: d.number }] });
     if (!hasPdftotext) return;

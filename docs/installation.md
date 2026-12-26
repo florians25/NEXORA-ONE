@@ -21,6 +21,8 @@ cd nexora-one
 Die Installation fragt nach Domain, Firmenname und Inhaber, erzeugt alle Passwörter selbst, baut die Anwendung
 (beim ersten Mal mehrere Minuten) und zeigt am Ende einen **Einmal-Link**: öffnen, Passwort setzen, anmelden.
 
+**Impressum und Datenschutz:** `IMPRINT_URL` und `PRIVACY_URL` in `infra/.env` auf Ihre eigenen Seiten setzen. Portal und Anmeldung zeigen die Links nur, wenn sie gesetzt sind.
+
 **Danach sofort:** die Datei `infra/.env` an einen sicheren Ort außerhalb des Servers kopieren (Passwortmanager).
 Ohne den darin stehenden Schlüssel und die Passphrase sind Sicherungen nicht lesbar und Zwei-Faktor-Einrichtungen verloren.
 

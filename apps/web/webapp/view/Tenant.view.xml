@@ -42,6 +42,10 @@
 						<Text id="accentText" text="{lh>/accent}" class="sapUiSmallMarginEnd"/>
 						<Button id="accent" text="{i18n>lh.accentChange}" ariaDescribedBy="accentText" press=".onAccent" visible="{= !!${session>/can/tenant_write} }"/>
 					</HBox>
+					<Label text="{i18n>lh.fax}" labelFor="fax"/>
+					<Input id="fax" value="{path: 'lh>/fax', mode: 'OneWay'}" type="Tel" maxLength="40" editable="{= !!${session>/can/tenant_write} }" change=".onContact"/>
+					<Label text="{i18n>lh.website}" labelFor="website"/>
+					<Input id="website" value="{path: 'lh>/website', mode: 'OneWay'}" type="Url" maxLength="100" placeholder="www.example.de" editable="{= !!${session>/can/tenant_write} }" change=".onContact"/>
 					<Label text="{i18n>lh.options}"/>
 					<VBox renderType="Bare">
 						<CheckBox id="foldMarks" text="{i18n>lh.foldMarks}" selected="{path: 'lh>/foldMarks', mode: 'OneWay'}" editable="{= !!${session>/can/tenant_write} }" select=".onOption"/>

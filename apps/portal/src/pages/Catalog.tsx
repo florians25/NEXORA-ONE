@@ -18,7 +18,9 @@ const C = "/api/v1/catalog";
 const ICONS: Record<string, CarbonIconType> = {
   product: Box, laptop: Laptop, "it-host": ServerProxy, key: Password, shield: Security, email: Email, phone: Phone, print: Printer, cloud: Cloud, database: DataBase, globe: Earth, group: UserMultiple, wrench: Tools, cart: ShoppingCart, education: Education,
 };
-interface Entry { id: string; name: string; summary: string; category: string | null; icon: string; price: string | null; durationDays: number | null }
+type PriceBasis = "net" | "gross" | "final";
+const basis = (s: { price: string | null; priceBasis: PriceBasis }) => (s.price && s.priceBasis !== "final" ? t(`por.price.${s.priceBasis}`) : null);
+interface Entry { priceBasis: PriceBasis; id: string; name: string; summary: string; category: string | null; icon: string; price: string | null; durationDays: number | null }
 interface Order { ticketId: string; serviceName: string; status: string; number: string; orderedBy: string; createdAt: string }
 
 export function CatalogPage() {
@@ -27,7 +29,7 @@ export function CatalogPage() {
     return { services, orders: orders.value };
   });
   const [q, setQ] = useState("");
-  const meta = (s: Entry) => [s.category, price(s.price, null), duration(s.durationDays)].filter(Boolean).join(" · ");
+  const meta = (s: Entry) => [s.category, price(s.price, basis(s)), duration(s.durationDays)].filter(Boolean).join(" · ");
   return <Page page={page}>{({ services, orders }) => {
     const shown = services.filter((s) => `${s.name} ${s.summary} ${meta(s)}`.toLowerCase().includes(q.toLowerCase()));
     return <>
@@ -41,7 +43,7 @@ export function CatalogPage() {
   }}</Page>;
 }
 
-interface Service { name: string; summary: string; description: string; durationDays: number | null; price: string | null; priceNote: string; approvalCustomer: boolean; form: FormField[]; formVersion: number }
+interface Service { orderable: boolean; priceBasis: PriceBasis; name: string; summary: string; description: string; durationDays: number | null; price: string | null; priceNote: string; approvalCustomer: boolean; form: FormField[]; formVersion: number }
 
 export function ServicePage({ id }: PageProps) {
   const page = usePage(async () => {
@@ -52,9 +54,10 @@ export function ServicePage({ id }: PageProps) {
     <Back to="#/catalog">{t("por.backToCatalog")}</Back>
     <h1>{s.name}</h1>
     <p className="nx-prose">{s.description || s.summary}</p>
-    <Facts row items={[[t("por.duration"), duration(s.durationDays)], [t("por.price"), price(s.price, s.priceNote)]]}/>
+    <Facts row items={[[t("por.duration"), duration(s.durationDays)], [t("por.price"), price(s.price, [basis(s), s.priceNote].filter(Boolean).join(" · "))]]}/>
     {s.approvalCustomer && <Note tone="info">{t("por.needsApproval")}</Note>}
-    {may("catalog.order") && <OrderForm key={s.formVersion} id={id} service={s} choices={choices} reload={page.reload}/>}
+    {may("catalog.order") && !s.orderable && <Note tone="info">{t("por.consumerOrder")}</Note>}
+    {may("catalog.order") && s.orderable && <OrderForm key={s.formVersion} id={id} service={s} choices={choices} reload={page.reload}/>}
   </>}</Page>;
 }
 

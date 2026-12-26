@@ -5,7 +5,7 @@ import { taxRateOn, type TaxClass } from "./tax.ts";
 // alles andere endet mit "review" und verlangt eine dokumentierte fachliche Entscheidung. Keine Steuerberatung.
 
 /** Bei jeder inhaltlichen Änderung erhöhen; der Stand wird mit jeder Entscheidung gespeichert. */
-export const TAX_RULES_VERSION = "2026-12.2";
+export const TAX_RULES_VERSION = "2027-01.1";
 
 export const TAX_TREATMENTS = ["standard", "reduced", "small_business", "reverse_charge_domestic", "eu_service", "eu_supply", "third_country_service", "export", "exempt", "not_taxable"] as const;
 export type TaxTreatment = (typeof TAX_TREATMENTS)[number];
@@ -40,6 +40,8 @@ export const TAX_RULES: readonly TaxRule[] = [
   rule("THIRD-EXPORT", "Ausfuhrlieferung mit Nachweis", "§ 4 Nr. 1 Buchst. a, § 6 UStG", "ustg_1980/__6.html", "2010-01-01"),
   rule("INVOICE-CONTENT", "Pflichtangaben auf Rechnungen", "§ 14 Abs. 4, § 14a UStG", "ustg_1980/__14.html", "2025-01-01"),
   rule("INVOICE-CASH-NOTE", "Hinweis „Versteuerung nach vereinnahmten Entgelten“", "§ 14 Abs. 4 Satz 1 Nr. 6a UStG", "ustg_1980/__14.html", "2028-01-01"),
+  rule("INVOICE-EFORMAT", "E-Rechnung an inländische Unternehmer; 2027 noch andere Formate bei höchstens 800.000 € Vorjahresumsatz", "§ 14 Abs. 1 und 2, § 27 Abs. 38 UStG", "ustg_1980/__27.html", "2027-01-01"),
+  rule("INVOICE-KEEP", "Hinweis an Privatkunden auf zwei Jahre Aufbewahrung bei Leistungen am Grundstück", "§ 14 Abs. 4 Satz 1 Nr. 9, § 14b Abs. 1 Satz 5 UStG", "ustg_1980/__14b.html", "2004-08-01"),
   rule("INVOICE-FINAL", "Endrechnung mit Abzug vereinnahmter Teilentgelte und darauf entfallender Steuer", "§ 14 Abs. 5 Satz 2 UStG", "ustg_1980/__14.html", "2004-01-01"),
 ];
 

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Client, Principal } from "../../db.ts";
-import { createForm, germanDate, MUTED, type Column } from "../form.ts";
+import { createForm, germanDate, MUTED, type Column, type Fact } from "../form.ts";
 import { paperTenant, type PaperTenant } from "../letterhead.ts";
 
 export { paperTenant };
@@ -14,7 +14,10 @@ export interface PaperContent {
   createdBy: string;
   tenant: PaperTenant;
   recipient: string;
-  facts: [string, string][];
+  facts: Fact[];
+  side?: Fact;
+  /** Strichcodes am Rand; ohne Angabe die eigene Nummer */
+  codes?: Fact[];
   intro: string;
   columns: Column[];
   rows: string[][];
@@ -22,6 +25,7 @@ export interface PaperContent {
   layout?: "fields";
   /** Beträge je Zeile für den Übertrag am Seitenwechsel */
   carry?: string[];
+  net?: string[];
   /** Leere Unterschriftsfelder, solange kein Nachweis vorliegt */
   sign?: { intro: string; labels: string[] };
   totals: [string, string][];
@@ -38,13 +42,13 @@ export function germanNumber(value: string, minimum = 0): string {
 
 export function renderPaper(r: PaperContent): Promise<Buffer> {
   const form = createForm({ title: r.draft ? `${r.title} – Entwurf` : r.title, number: r.number, issuer: r.tenant.issuer, style: r.tenant.style, created: r.createdAt }), { doc } = form;
-  form.letterhead(r.recipient, r.facts.filter(([, value]) => value !== r.number));
+  form.letterhead({ recipient: r.recipient, facts: r.facts.filter(([, value]) => value !== r.number), ...(r.side ? { side: r.side } : {}), ...(r.draft ? { codes: [] } : r.codes ? { codes: r.codes } : {}) });
   if (r.intro) { form.paragraph(r.intro); form.gap(10); }
   if (r.layout === "fields") { form.fields(r.rows as [string, string][]); form.gap(12); }
   else {
     // Die Hauptspalte hebt die Bezeichnung hervor und setzt Nummern und Zusätze klein darunter
     const main = r.columns.findIndex((x) => !x.align && x.width > 0.2);
-    form.table(r.columns.map((x, i) => (i === main ? { stack: true, ...x } : x)), r.rows.map((cells, i) => ({ cells, ...(r.carry ? { carry: r.carry[i]! } : {}) })));
+    form.table(r.columns.map((x, i) => (i === main ? { stack: true, ...x } : x)), r.rows.map((cells, i) => ({ cells, ...(r.carry ? { carry: r.carry[i]! } : {}), ...(r.net ? { net: r.net[i]! } : {}) })));
     if (!r.totals.length) form.gap(12);
   }
   if (r.totals.length) form.totals(r.totals);

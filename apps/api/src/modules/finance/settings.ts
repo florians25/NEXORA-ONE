@@ -8,25 +8,22 @@ import { AppError, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, exactNumber, oneOf, string, today } from "./base.ts";
-import { taxPeriodOn } from "./invoices.ts";
+import { taxPeriodOn, turnover } from "./invoices.ts";
 import { toolVersions } from "./validator.ts";
 
 // Finanzeinstellungen, Steuerzeiträume, Freigabe-Tor und Finanzangaben zu Geschäftspartnern
 
-/** Umsatz eines Kalenderjahres aus festgeschriebenen Belegen; Abschläge zählen, die Schlussrechnung nur mit dem Rest. */
-export const turnover = async (c: Client, year: string): Promise<string> =>
-  (await c.query("SELECT coalesce(sum(net_total), 0)::text AS n FROM invoice WHERE status = 'issued' AND invoice_date BETWEEN $1 AND $2", [`${year}-01-01`, `${year}-12-31`])).rows[0].n;
 export async function smallBusinessState(c: Client) {
   const now = today(), year = now.slice(0, 4), previous = String(Number(year) - 1), period = await taxPeriodOn(c, now);
   if (period?.scheme !== "small_business") return null;
-  const entered = (await c.query("SELECT prior_turnover FROM finance_settings")).rows[0].prior_turnover as string | null, before = entered ?? await turnover(c, previous), current = await turnover(c, year);
+  const entered = (await c.query("SELECT CASE WHEN prior_turnover_year = $1 THEN prior_turnover END AS n FROM finance_settings", [Number(previous)])).rows[0].n as string | null, before = entered ?? await turnover(c, previous), current = await turnover(c, year);
   return { ...smallBusinessWatch(before, current), previousTurnover: before, currentTurnover: current, previousEntered: entered !== null, limits: SMALL_BUSINESS_LIMITS };
 }
 
 async function view(c: Client, config: Config) {
   const s = (await c.query(
     `SELECT version, contact_name AS "contactName", contact_phone AS "contactPhone", contact_email AS "contactEmail", legal_footer AS "legalFooter", invoice_intro AS "invoiceIntro", invoice_closing AS "invoiceClosing", default_format AS "defaultFormat", default_notice AS "defaultNotice", creditor_id AS "creditorId",
-            dunning_interest AS "dunningInterest", prior_turnover AS "priorTurnover", ledger_chart AS "ledgerChart", ledger_from::text AS "ledgerFrom", consultant_number AS "consultantNumber", client_number AS "clientNumber" FROM finance_settings`)).rows[0];
+            dunning_interest AS "dunningInterest", CASE WHEN prior_turnover_year = $1 THEN prior_turnover END AS "priorTurnover", $1::int AS "priorTurnoverYear", ledger_chart AS "ledgerChart", ledger_from::text AS "ledgerFrom", consultant_number AS "consultantNumber", client_number AS "clientNumber" FROM finance_settings`, [Number(today().slice(0, 4)) - 1])).rows[0];
   const list = async (sql: string) => (await c.query(sql)).rows;
   const company = (await list(`SELECT legal_name AS "legalName", street, postal_code AS "postalCode", city, country, vat_id AS "vatId", tax_number AS "taxNumber" FROM tenant`))[0];
   let tools: Record<string, string> | null = null;
@@ -45,7 +42,7 @@ async function view(c: Client, config: Config) {
 
 const SETTINGS: Record<string, string> = {
   contactName: "contact_name", contactPhone: "contact_phone", contactEmail: "contact_email", legalFooter: "legal_footer", invoiceIntro: "invoice_intro", invoiceClosing: "invoice_closing", defaultFormat: "default_format", defaultNotice: "default_notice", creditorId: "creditor_id",
-  dunningInterest: "dunning_interest", priorTurnover: "prior_turnover", consultantNumber: "consultant_number", clientNumber: "client_number",
+  dunningInterest: "dunning_interest", priorTurnover: "prior_turnover", priorTurnoverYear: "prior_turnover_year", consultantNumber: "consultant_number", clientNumber: "client_number",
 };
 const accountIssues = (b: { iban?: string; bic?: string }) => {
   const issues: Issue[] = [];
@@ -72,7 +69,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
       tags, summary: "Finanzeinstellungen ändern; verlangt If-Match", body: {
         type: "object", additionalProperties: false, minProperties: 1, properties: {
           contactName: string(200), contactPhone: string(50), contactEmail: string(254), legalFooter: string(500), invoiceIntro: string(2000), invoiceClosing: string(2000), defaultFormat: oneOf(INVOICE_FORMATS), defaultNotice: { type: "boolean" }, creditorId: string(35), dunningInterest: { type: "boolean" },
-          priorTurnover: { ...exactNumber(2), type: ["string", "null"] }, consultantNumber: { type: "string", pattern: "^\\d{0,7}$" }, clientNumber: { type: "string", pattern: "^\\d{0,5}$" },
+          priorTurnover: { ...exactNumber(2), type: ["string", "null"] }, priorTurnoverYear: { type: "integer", minimum: 2020, maximum: 2100, description: "Kalenderjahr zu priorTurnover; ohne Angabe das Vorjahr" }, consultantNumber: { type: "string", pattern: "^\\d{0,7}$" }, clientNumber: { type: "string", pattern: "^\\d{0,5}$" },
         },
       },
     },
@@ -83,6 +80,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
     if (b.contactEmail && !isEmail(b.contactEmail)) issues.push({ field: "contactEmail", code: "INVALID_EMAIL" });
     if (b.creditorId && !isCreditorId(b.creditorId)) issues.push({ field: "creditorId", code: "INVALID_CREDITOR_ID" });
     if (issues.length) throw validationError(issues);
+    if ("priorTurnover" in b) b.priorTurnoverYear ??= Number(today().slice(0, 4)) - 1;
     await db.asPrincipal(requirePrincipal(req), (c) => patch(c, "finance_settings", null, req.headers["if-match"], SETTINGS, b));
     return reply.code(204).send();
   });

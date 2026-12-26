@@ -1,5 +1,5 @@
-import { INVOICE_TYPE_CODE, writeCii, type EInvoiceProfile, type InvoiceFormat, type InvoiceKind, type InvoiceTotals, type TaxCategory, type TaxTreatment } from "@nexora/domain";
-import { createForm, germanDate, type FormStyle, type Issuer } from "../form.ts";
+import { add, INVOICE_TYPE_CODE, percentOf, writeCii, type EInvoiceProfile, type InvoiceFormat, type InvoiceKind, type InvoiceTotals, type TaxCategory, type TaxTreatment } from "@nexora/domain";
+import { createForm, germanDate, PRICED, UNTAXED, type FormStyle, type Issuer } from "../form.ts";
 
 // Darstellung einer Ausgangsrechnung: dieselben Daten ergeben PDF und XML
 
@@ -13,7 +13,7 @@ export interface InvoiceDocument {
   /** draft und test tragen den Vermerk "keine Rechnung" */
   mode: "draft" | "test" | "issued";
   kind: InvoiceKind; format: InvoiceFormat; number: string; date: string; dueOn: string; discountOn: string | null; discountDays: number; termsDiscountPercent: string;
-  title: string; intro: string; closing: string; orderReference: string; buyerReference: string; shipToCountry: string | null;
+  title: string; intro: string; closing: string; orderReference: string; /** Nummer unseres Auftrags, sofern bekannt */ orderNumber: string; buyerReference: string; shipToCountry: string | null;
   seller: SellerSnapshot; buyer: PartySnapshot;
   preceding: { number: string; date: string }[]; reason: string;
   /** abgezogene Abschläge mit Entgelt und Steuer (§ 14 Abs. 5 UStG) */
@@ -49,7 +49,7 @@ const facturX = (level: string) => {
 
 export const paymentText = (d: InvoiceDocument): string => {
   if (d.totals.gross.startsWith("-") || /^0\.0*$/.test(d.totals.gross)) return d.totals.gross.startsWith("-") ? "Der Betrag wird mit offenen Rechnungen verrechnet oder erstattet." : "Es ist kein Betrag zu zahlen.";
-  if (d.payment.method === "direct_debit") return `Der Betrag wird zum ${day(d.dueOn)} per SEPA-Lastschrift eingezogen (Mandat ${d.payment.mandateReference}, IBAN ${d.payment.debtorIban.slice(0, 4)} … ${d.payment.debtorIban.slice(-4)}).`;
+  if (d.payment.method === "direct_debit") return `Der Betrag wird zum ${day(d.dueOn)} per SEPA-Lastschrift eingezogen (Mandat ${d.payment.mandateReference}, IBAN ${d.payment.debtorIban.slice(0, 4)} … ${d.payment.debtorIban.slice(-4)}, Gläubiger-ID ${d.seller.creditorId}).`;
   return `Zahlbar bis ${day(d.dueOn)} ohne Abzug.${d.discountOn ? ` Bei Zahlung bis ${day(d.discountOn)} gewähren wir ${amount(d.termsDiscountPercent, 0)} % Skonto auf den Rechnungsbetrag.` : ""}`;
 };
 
@@ -82,49 +82,52 @@ export function invoiceXml(d: InvoiceDocument): string | null {
 
 /** Rechnung als PDF; bei ZUGFeRD mit eingebettetem XML. */
 export async function invoicePdf(d: InvoiceDocument, xml: string | null, created: Date, style: FormStyle): Promise<Buffer> {
-  const form = createForm({ title: TITLES[d.kind], number: d.number, issuer: d.seller, style, created }), { doc } = form, right = "right" as const;
+  const form = createForm({ title: TITLES[d.kind], number: d.number, issuer: d.seller, style, created }), { doc } = form;
   if (xml && d.format === "zugferd") {
     doc.file(Buffer.from(xml, "utf8"), { name: "factur-x.xml", type: "text/xml", description: "E-Rechnung nach EN 16931 (CII)", relationship: "Alternative", creationDate: created, modifiedDate: created } as PDFKit.Mixins.PDFAttachmentOptions);
     (doc as unknown as { appendXML(x: string): void }).appendXML(facturX("EN 16931"));
   }
   const days = d.lines.flatMap((l) => [l.serviceFrom, l.serviceTo]).filter((x): x is string => !!x).sort();
   const small = d.lines.every((l) => l.treatment === "small_business");
-  form.letterhead(postal(d.buyer), [
-    ["Rechnungsdatum", day(d.date)], ["Leistungszeitraum", period(days[0] ?? null, days.at(-1) ?? null)], ["Kundennummer", d.buyer.number], ["USt-IdNr. Kunde", d.buyer.vatId],
-    ["Ihre Referenz", d.buyerReference], ["Ihre Bestellung", d.orderReference], ["Ansprechpartner", d.seller.contactName],
-    ...d.preceding.map((r): [string, string] => ["Bezug", `${r.number} vom ${day(r.date)}`]),
-  ], d.title);
+  const single = days.length > 0 && days[0] === days.at(-1);
+  const origin = d.preceding[0]?.number ?? "", correcting = d.kind === "correction" || d.kind === "cancellation";
+  form.letterhead({
+    recipient: postal(d.buyer), subject: d.title,
+    facts: [
+      ["Datum", day(d.date)], ["Rechnungsnummer", correcting ? origin : ""], ["Auftragsnummer", d.orderNumber], [single ? "Leistungsdatum" : "Leistungszeitraum", period(days[0] ?? null, days.at(-1) ?? null)], ["Kunden-Nummer", d.buyer.number],
+      ["Zahlungsart", d.payment.method === "direct_debit" ? "SEPA-Lastschrift" : "Überweisung"], ["Bearbeiter", d.seller.contactName],
+    ],
+    codes: d.mode !== "issued" ? [] : correcting ? [[d.kind === "correction" ? "Re.Korrektur Nr:" : "Storno Nr:", d.number], ["Rechnungs Nr:", origin]] : [["Auftrags Nr:", d.orderNumber], ["Rechnungs Nr:", d.number]],
+  });
   if (d.reason) { form.paragraph(`Grund: ${d.reason}`); form.gap(6); }
   if (d.intro) { form.paragraph(d.intro); form.gap(10); }
 
-  const discounts = d.lines.some((l) => !/^0(\.0*)?$/.test(l.discountPercent));
-  form.table([
-    { title: "Pos.", width: 0.06 }, { title: "Leistung", width: (discounts ? 0.36 : 0.44) + (small ? 0.08 : 0), stack: true }, { title: "Menge", width: 0.13, align: right }, { title: "Einzelpreis", width: 0.14, align: right },
-    ...(discounts ? [{ title: "Rabatt", width: 0.08, align: right }] : []), ...(small ? [] : [{ title: "USt", width: 0.08, align: right }]), { title: "Netto", width: 0.15, align: right },
-  ], d.lines.map((l, i) => {
-    const single = l.serviceFrom !== days[0] || l.serviceTo !== days.at(-1);
+  form.table(small ? UNTAXED : PRICED, d.lines.map((l, i) => {
+    const apart = l.serviceFrom !== days[0] || l.serviceTo !== days.at(-1), gross = add(l.netAmount, percentOf(l.netAmount, l.rate));
     return {
-      cells: [String(i + 1), l.name, `${amount(l.quantity, 0)} ${l.unit}`, euro(l.unitPrice), ...(discounts ? [/^0(\.0*)?$/.test(l.discountPercent) ? "" : `${amount(l.discountPercent, 0)} %`] : []), ...(small ? [] : [`${amount(l.rate, 0)} %`]), euro(l.netAmount)],
-      sub: [l.articleNumber && `Artikel ${l.articleNumber}`, single && period(l.serviceFrom, l.serviceTo), l.description].filter(Boolean).join("\n"), carry: l.netAmount,
+      cells: [String(i + 1), `${amount(l.quantity, 0)} ${l.unit}`, l.articleNumber, l.name, amount(l.unitPrice), ...(small ? [amount(l.netAmount)] : [amount(l.netAmount), `${amount(l.rate, 0)} %`, amount(gross)])],
+      sub: [!/^0(\.0*)?$/.test(l.discountPercent) && `Rabatt: ${amount(l.discountPercent)} %`, apart && period(l.serviceFrom, l.serviceTo), l.description].filter(Boolean).join("\n"),
+      ...(small ? { carry: l.netAmount } : { carry: gross, net: l.netAmount }),
     };
   }));
 
   const sums: [string, string][] = [];
-  if (!/^-?0\.0*$/.test(d.totals.discount)) sums.push(["Summe der Positionen", euro(d.totals.lineTotal)], [`Rabatt ${amount(d.discountPercent, 0)} %`, euro(d.totals.discount.startsWith("-") ? d.totals.discount.slice(1) : `-${d.totals.discount}`)]);
+  if (!/^-?0\.0*$/.test(d.totals.discount)) sums.push(["Summe der Positionen (Netto)", euro(d.totals.lineTotal)], [`Rabatt ${amount(d.discountPercent, 0)} %`, euro(d.totals.discount.startsWith("-") ? d.totals.discount.slice(1) : `-${d.totals.discount}`)]);
   if (!small) {
-    sums.push(["Nettobetrag", euro(d.totals.net)]);
-    for (const g of d.totals.groups) sums.push([g.category === "S" ? `Umsatzsteuer ${amount(g.rate, 0)} % auf ${euro(g.base)}` : `ohne Umsatzsteuer: ${euro(g.base)}`, euro(g.tax)]);
+    sums.push(["Gesamtpreis Netto", euro(d.totals.net)]);
+    for (const g of d.totals.groups) sums.push([g.category === "S" ? `MwSt. ${amount(g.rate, 0)} % auf ${euro(g.base)}` : `ohne Umsatzsteuer: ${euro(g.base)}`, euro(g.tax)]);
   }
-  form.totals([...sums, [d.totals.gross.startsWith("-") ? "Gutschriftsbetrag" : d.kind === "final" && d.advances.length ? "Restbetrag" : "Rechnungsbetrag", euro(d.totals.gross)]]);
+  form.totals([...sums, [d.totals.gross.startsWith("-") ? "Gutschriftsbetrag" : d.kind === "final" && d.advances.length ? "Offener Betrag" : small ? "Gesamtpreis" : "Gesamtpreis Brutto", euro(d.totals.gross)]]);
 
   if (d.advances.length) {
     form.section("Bereits berechnete Abschläge, oben abgezogen");
-    form.table([{ title: "Abschlagsrechnung", width: 0.4 }, { title: "Entgelt", width: 0.2, align: right }, { title: "Umsatzsteuer", width: 0.2, align: right }, { title: "Brutto", width: 0.2, align: right }],
+    form.table([{ title: "Abschlagsrechnung", width: 0.4 }, { title: "Entgelt", width: 0.2, align: "right" }, { title: "Umsatzsteuer", width: 0.2, align: "right" }, { title: "Brutto", width: 0.2, align: "right" }],
       d.advances.map((a) => ({ cells: [`${a.number} vom ${day(a.date)}`, euro(a.net), euro(a.tax), euro(a.gross)] })));
     form.gap(12);
   }
   const { seller } = d, transfer = d.payment.method === "transfer" && seller.iban && !d.totals.gross.startsWith("-") && !/^0\.0*$/.test(d.totals.gross);
-  form.terms("Zahlung und Hinweise", [
+  form.terms([
+    ["Ihre USt-IdNr.", d.buyer.vatId], ["Ihre Bestellung", d.orderReference], ["Ihre Referenz", d.buyerReference], ...d.preceding.filter((r) => !d.advances.some((a) => a.number === r.number)).map((r): [string, string] => ["Bezug", `Rechnung ${r.number} vom ${day(r.date)}`]),
     ["Zahlung", paymentText(d)],
     ["Bankverbindung", transfer ? [seller.holder, `IBAN ${seller.iban.replace(/(.{4})(?=.)/g, "$1 ")}`, [seller.bic && `BIC ${seller.bic}`, seller.bankName].filter(Boolean).join(", ")].filter(Boolean).join("\n") : ""],
     ["Verwendungszweck", transfer ? d.number : ""],

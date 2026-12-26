@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { toCsv } from "@nexora/domain";
+import { localDay, toCsv } from "@nexora/domain";
 import { audit, type Client, type Database, type Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
@@ -55,7 +55,7 @@ async function reportPdf(c: Client, p: Principal, partnerId: string, siteId: str
   const lines = (...parts: (string | null | false | undefined)[]) => parts.filter(Boolean).join("\n");
   const file = await renderPaper({
     title: "Inventarbericht", number: "", draft: false, createdAt: new Date(), createdBy: await actorName(c, p), tenant: await paperTenant(c, p), recipient: await recipient(c, partnerId, null, siteId),
-    facts: [["Kundennummer", partner.customer_number ?? partner.number], ["Standort", site?.name ?? "alle Standorte"], ["Geräte und Systeme", String(rows.length)]], intro: "",
+    facts: [["Datum", germanDay(localDay(Date.now(), "Europe/Berlin"))], ["Kunden-Nummer", partner.customer_number ?? partner.number], ["Standort", site?.name ?? "alle Standorte"], ["Geräte und Systeme", String(rows.length)]], intro: "",
     columns: [{ title: "Gerät", width: 0.28 }, { title: "Kennung", width: 0.19 }, { title: "Ort und Person", width: 0.2 }, { title: "Zeitplan", width: 0.19 }, { title: "Wert", width: 0.14, align: "right" }],
     rows: rows.map((r) => [lines(r.name, [r.manufacturer, r.model].filter(Boolean).join(" "), `${TYPE[r.type!]}, ${STATUS[r.status!]}`), lines(r.number, r.serial && `SN ${r.serial}`, r.inventory && `Inv. ${r.inventory}`), lines(r.site, r.room, r.person),
       lines(r.purchased && `Kauf ${germanDay(r.purchased)}`, r.warranty && `Garantie ${germanDay(r.warranty)}`, r.replace && `Ersatz ${germanDay(r.replace)}`, r.ownership !== "customer" && `${OWNER[r.ownership!]}${r.ownership_until ? ` bis ${germanDay(r.ownership_until)}` : ""}`), r.value ? euro(r.value) : ""]),

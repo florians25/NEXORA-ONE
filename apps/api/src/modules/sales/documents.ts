@@ -9,11 +9,13 @@ import { addBillable, linkDocuments } from "../erp.ts";
 import { nextNumber } from "../fields.ts";
 import { paperTenant } from "../letterhead.ts";
 import { assertVersion } from "../rest.ts";
+import { assertOnlineContract } from "../consumer.ts";
 import { renderSalesDocument, type SalesPdf } from "./pdf.ts";
 import { loadProduct, today, unitCost } from "./pricing.ts";
 
 /** Zeile aus sales_document; Datumsangaben als Text. */
 export interface DocumentRow {
+  small_business: boolean;
   id: string; tenant_id: string; kind: "quote" | "order"; /** Kostenvoranschlag statt Angebot */ estimate: boolean; source_id: string | null; number: string; revision: number; root_id: string | null; partner_id: string; contact_id: string | null; site_id: string | null; status: string; status_note: string; title: string;
   intro: string; closing: string; internal_note: string; customer_reference: string; document_date: string; valid_until: string | null; delivery_date: string | null; payment_term_id: string | null; owner_id: string | null; opportunity_id: string | null;
   currency: string; discount_percent: string; net_total: string; sent_at: Date | null; decided_at: Date | null; follow_up_on: string | null; created_by_name: string; created_at: Date; version: number;
@@ -23,7 +25,9 @@ export interface ItemRow {
   unit_cost: string | null; optional: boolean; selected: boolean; price_source: string; bundle_name: string; product_number: string | null; stocked: boolean;
   ordered: string; scheduled: string; delivered: string; billed_quantity: string; billed_percent: string; billed_amount: string;
 }
-const DATES = ["document_date", "valid_until", "delivery_date", "follow_up_on"].map((d) => `d.${d}::text AS ${d}`).join(", ");
+/** Datumsspalten und Besteuerungsform am Leistungstag */
+export const DATES = `${["document_date", "valid_until", "delivery_date", "follow_up_on"].map((d) => `d.${d}::text AS ${d}`).join(", ")},
+  coalesce((SELECT z.scheme FROM tax_period z WHERE z.valid_from <= coalesce(d.delivery_date, d.document_date) ORDER BY z.valid_from DESC LIMIT 1) = 'small_business', false) AS small_business`;
 
 /** Lädt den Beleg und sperrt ihn bis zum Ende der Transaktion, damit sich gleichzeitige Schritte aufreihen. */
 export async function lockDocument(c: Client, id: string, kind?: "quote" | "order"): Promise<DocumentRow> {
@@ -48,7 +52,7 @@ export const toLine = (i: ItemRow): SalesLine => ({
 });
 /** Steuersätze der Vorschau richten sich nach dem Leistungstag, sonst nach dem Belegdatum. */
 const taxDay = (d: Pick<DocumentRow, "delivery_date" | "document_date">) => d.delivery_date ?? d.document_date;
-const totalsOf = (d: DocumentRow, items: ItemRow[]) => salesTotals(items.map(toLine), d.discount_percent, taxDay(d));
+const totalsOf = (d: DocumentRow, items: ItemRow[]) => salesTotals(items.map(toLine), d.discount_percent, taxDay(d), d.small_business);
 
 export async function updateTotal(c: Client, documentId: string) {
   const d = (await c.query(`SELECT d.*, ${DATES} FROM sales_document d WHERE d.id = $1`, [documentId])).rows[0] as DocumentRow;
@@ -177,14 +181,14 @@ export async function pdfContent(c: Client, p: Principal, d: DocumentRow, number
   const { cost: _cost, margin: _margin, marginPercent: _percent, withoutCost: _without, ...totals } = totalsOf(d, items);
   return {
     kind: d.kind, estimate: d.estimate, number, draft: version === null, createdAt: new Date(), title: d.title, intro: d.intro, closing: d.closing, customerReference: d.customer_reference, documentDate: d.document_date, validUntil: d.valid_until, deliveryDate: d.delivery_date,
-    paymentTerm: x.term ?? "", owner: x.owner ?? "", discountPercent: d.discount_percent, totals,
+    paymentTerm: x.term ?? "", owner: x.owner ?? "", discountPercent: d.discount_percent, totals, smallBusiness: d.small_business,
     tenant,
     partner: {
       name: x.name, addition: x.name_addition, contact: x.contact ?? "", customerNumber: x.customer_number,
       address: [x.address_addition, x.street, `${x.postal_code ?? ""} ${x.city ?? ""}`.trim(), x.country && x.country !== "DE" ? x.country : ""].filter(Boolean), site: d.site_id ? [x.site, x.site_address].filter(Boolean).join(", ") : "",
     },
     items: items.map((i) => ({
-      kind: i.kind, number: i.product_number ?? "", name: i.name, description: i.description, quantity: i.quantity, unit: i.unit, unitPrice: i.unit_price, discountPercent: i.discount_percent, net: i.net_amount, optional: i.optional, selected: i.selected, bundle: i.bundle_name,
+      kind: i.kind, number: i.product_number ?? "", name: i.name, description: i.description, quantity: i.quantity, unit: i.unit, unitPrice: i.unit_price, discountPercent: i.discount_percent, net: i.net_amount, taxClass: i.tax_class, optional: i.optional, selected: i.selected, bundle: i.bundle_name,
     })),
   };
 }
@@ -258,6 +262,7 @@ export async function decideQuote(c: Client, p: Principal, d: DocumentRow, x: De
   const file = (await c.query("SELECT id, sha256 FROM sales_file WHERE document_id = $1 AND kind = 'quote' ORDER BY sequence DESC LIMIT 1", [d.id])).rows[0];
   if (!file || (x.channel === "portal" && x.sha256 !== file.sha256)) throw new AppError(409, "QUOTE_OUTDATED");
   const accept = x.decision === "accept";
+  if (accept && x.channel === "portal") await assertOnlineContract(c, d.partner_id);
   // Das Team darf eine rechtzeitig mündlich erklärte Annahme nachtragen, der Kunde selbst nach Ablauf nicht mehr
   if (accept && x.channel === "portal" && d.valid_until! < today()) throw new AppError(409, "QUOTE_EXPIRED");
   const selected = accept ? [...new Set(x.selectedItemIds ?? [])] : [];

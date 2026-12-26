@@ -3,9 +3,10 @@ import { countsInTotal, salesTotals, type SalesTotals } from "@nexora/domain";
 import { elevated, type Client, type Database, type Principal } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
+import { isConsumer } from "../consumer.ts";
 import { enqueue } from "../communication/jobs.ts";
 import { idOf, idParams, uuid } from "../rest.ts";
-import { decideQuote, documentNumber, loadItems, lockDocument, toLine, type DocumentRow } from "./documents.ts";
+import { DATES, decideQuote, documentNumber, loadItems, lockDocument, toLine, type DocumentRow } from "./documents.ts";
 import { today } from "./pricing.ts";
 
 // Kundensicht auf Angebote. Die Tabellen sind für Kunden gesperrt; hier verlässt nur diese feste Spaltenliste den Dienst.
@@ -13,7 +14,7 @@ const VISIBLE = ["sent", "accepted", "rejected", "expired", "superseded"];
 const str = { type: "string" } as const, nullableText = { type: ["string", "null"] } as const, amount = { type: "string", description: "Dezimalzahl als Zeichenkette" } as const;
 const summary = {
   id: str, number: { type: "string", description: "mit Fassung, z. B. AN-100001-F2" }, revision: { type: "integer" }, estimate: { type: "boolean", description: "Kostenvoranschlag: geschätzte Kosten statt Festpreis" }, title: str, status: { type: "string", enum: VISIBLE }, documentDate: str, validUntil: str, sentAt: str, decidedAt: nullableText,
-  net: amount, tax: amount, gross: amount, currency: str, decidable: { type: "boolean", description: "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)" },
+  net: amount, tax: amount, gross: amount, currency: str, decidable: { type: "boolean", description: "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)" }, acceptable: { type: "boolean", description: "false: Verbraucher; annehmen nur außerhalb des Portals" }, smallBusiness: { type: "boolean", description: "Aussteller weist keine Umsatzsteuer aus (§ 19 UStG)" },
 } as const;
 const listSchema = { type: "object", properties: { value: { type: "array", items: { type: "object", properties: summary } } } } as const;
 const totalsShape = {
@@ -49,18 +50,19 @@ function requireCustomer(p: Principal): string {
 }
 async function ownQuote(c: Client, partnerId: string, id: string): Promise<DocumentRow> {
   const d = (await c.query(
-    `SELECT d.*, d.document_date::text AS document_date, d.valid_until::text AS valid_until, d.delivery_date::text AS delivery_date, d.follow_up_on::text AS follow_up_on FROM sales_document d WHERE ${OWN} AND d.id = $2`, [partnerId, id])).rows[0];
+    `SELECT d.*, ${DATES} FROM sales_document d WHERE ${OWN} AND d.id = $2`, [partnerId, id])).rows[0];
   if (!d) throw new AppError(404, "NOT_FOUND");
   return d;
 }
 async function head(c: Client, p: Principal, d: DocumentRow) {
   const items = await loadItems(c, d.id);
-  const totals = salesTotals(items.map(toLine), d.discount_percent, d.delivery_date ?? d.document_date);
+  const totals = salesTotals(items.map(toLine), d.discount_percent, d.delivery_date ?? d.document_date, d.small_business);
   const lapsed = d.status === "sent" && d.valid_until! < today();
   return {
     items, totals, open: {
       id: d.id, number: documentNumber(d), revision: d.revision, estimate: d.estimate, title: d.title, status: lapsed ? "expired" : d.status, documentDate: d.document_date, validUntil: d.valid_until, sentAt: d.sent_at, decidedAt: d.decided_at,
       net: totals.net, tax: totals.tax, gross: totals.gross, currency: d.currency, decidable: d.status === "sent" && !lapsed && p.permissions.has("sales.accept"),
+      acceptable: !(await isConsumer(c, d.partner_id)), smallBusiness: d.small_business,
     },
   };
 }
@@ -72,7 +74,7 @@ export function portalQuoteRoutes(app: FastifyInstance, { db }: { db: Database }
     const p = requirePrincipal(req), partnerId = requireCustomer(p);
     return db.asPrincipal(p, (c) => elevated(c, p, async () => {
       const { rows } = await c.query(
-        `SELECT d.*, d.document_date::text AS document_date, d.valid_until::text AS valid_until, d.delivery_date::text AS delivery_date FROM sales_document d WHERE ${OWN} ORDER BY d.sent_at DESC, d.id LIMIT 200`, [partnerId]);
+        `SELECT d.*, ${DATES} FROM sales_document d WHERE ${OWN} ORDER BY d.sent_at DESC, d.id LIMIT 200`, [partnerId]);
       const value = [];
       for (const d of rows) value.push((await head(c, p, d)).open);
       return { value };
@@ -113,7 +115,7 @@ export function portalQuoteRoutes(app: FastifyInstance, { db }: { db: Database }
     return db.asPrincipal(p, (c) => elevated(c, p, async () => {
       const d = await ownQuote(c, partnerId, idOf(req)), items = await loadItems(c, d.id);
       if (selected.some((id) => !items.some((i) => i.id === id && i.optional && i.kind === "item"))) throw validationError([{ field: "selectedItemIds", code: "INVALID_VALUE" }]);
-      return openTotals(salesTotals(items.map((i) => ({ ...toLine(i), selected: selected.includes(i.id) })), d.discount_percent, d.delivery_date ?? d.document_date));
+      return openTotals(salesTotals(items.map((i) => ({ ...toLine(i), selected: selected.includes(i.id) })), d.discount_percent, d.delivery_date ?? d.document_date, d.small_business));
     }));
   });
 
@@ -132,7 +134,7 @@ export function portalQuoteRoutes(app: FastifyInstance, { db }: { db: Database }
     config: { permission: "sales.accept" },
     schema: {
       tags: ["portal"], summary: "Angebot annehmen oder ablehnen",
-      description: "Hält Name, Zeitpunkt, gewählte optionale Positionen und die Fassung fest. sha256 bindet die Entscheidung an genau das angesehene PDF und ersetzt If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 QUOTE_EXPIRED, QUOTE_OUTDATED, TRANSITION_INVALID.",
+      description: "Hält Name, Zeitpunkt, gewählte optionale Positionen und die Fassung fest. sha256 bindet die Entscheidung an genau das angesehene PDF und ersetzt If-Match. Das ist keine qualifizierte elektronische Signatur. Fehler: 409 QUOTE_EXPIRED, QUOTE_OUTDATED, TRANSITION_INVALID, CONSUMER_ONLINE.",
       params: idParams,
       body: {
         type: "object", additionalProperties: false, required: ["decision", "name", "sha256"],

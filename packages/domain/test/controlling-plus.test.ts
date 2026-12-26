@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ctlAbc, ctlAccrued, ctlAllocate, ctlCells, ctlFigures, ctlMonthShares, ctlRate, ctlResult, ctlResultSum, ctlSpread, ctlWeigh, sumOf, type CtlRateInput, type CtlScenario } from "../src/index.ts";
+import { ctlAbc, ctlAccrued, ctlAllocate, ctlCells, ctlFigures, ctlMonthShares, ctlRate, ctlRateHints, ctlResult, ctlResultSum, ctlSpread, ctlWeigh, sumOf, type CtlRateInput, type CtlScenario } from "../src/index.ts";
 
 const figures = (x: Partial<Record<"revenue" | "material" | "external" | "labour" | "overhead" | "labour_internal", string>>) => ctlFigures(Object.entries(x).map(([measure, amount]) => ({ measure: measure as "revenue", amount: amount!, minutes: 0 })), "service");
 
@@ -91,6 +91,13 @@ describe("Stundensatz", () => {
     // 58.560 / (214 × 8 × 75 %) = 45,61; + 35 % = 61,57; + 12 % = 68,96
     expect(Object.fromEntries(r.steps.map((s) => [s.key, s.value]))).toEqual({ salary: "48000.00", social: "10560.00", yearly: "58560.00", workdays: "260.00", absence: "-46.00", presence: "214.00", hours: "1712.00", productive: "1284.00", labour: "45.61", overhead: "15.96", cost: "61.57", profit: "7.39", sales: "68.96" });
     expect(r).toMatchObject({ labour: "45.61", cost: "61.57", sales: "68.96", marginPercent: "10.7" });
+  });
+  it("weist auf Mindestlohn und tägliche Arbeitszeit hin", () => {
+    const at = (salary: string, day: string, hoursPerDay = "8") => ctlRateHints({ salary, workdays: "260", hoursPerDay }, day);
+    expect(at("30000", "2027-01-01")).toEqual([{ code: "MINIMUM_WAGE", hourly: "14.42", minimum: "14.60", validFrom: "2027-01-01" }]);
+    expect(at("30000", "2026-12-31")).toEqual([]);
+    expect(at("31000", "2027-01-01")).toEqual([]);
+    expect(at("60000", "2027-01-01", "8.5")).toEqual([{ code: "WORKING_TIME" }]);
   });
   it("nennt unmögliche Angaben je Feld", () => {
     const fields = (more: Partial<CtlRateInput>) => { const r = ctlRate({ ...x, ...more }); return "issues" in r ? r.issues.map((i) => i.field) : []; };

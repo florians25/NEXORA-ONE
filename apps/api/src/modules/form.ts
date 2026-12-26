@@ -2,69 +2,100 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import PDFDocument from "pdfkit";
 import { add } from "@nexora/domain";
+import { code128 } from "./code128.ts";
 
-// Gemeinsamer Formularbaukasten für alle gedruckten Belege: Geschäftsbrief nach DIN 5008 Form B,
-// Informationsblock, Positionstabelle mit Übertrag, Summenblock, Bedingungen, Unterschriftsfelder und Geschäftsangaben.
+// Gemeinsamer Formularbaukasten für alle gedruckten Belege. Der ganze Kopf (Logo, Absender, Anschriftfenster, Infokasten,
+// Belegtitel), die Strichcodes am Rand und der Fuß stehen auf jeder Seite; die Maße stammen vom vorgegebenen Muster.
 
 export interface Issuer {
   name: string; addition: string; street: string; postalCode: string; city: string; country: string; vatId: string; taxNumber: string; number: string; email: string;
   phone: string; contactName: string; contactPhone: string; contactEmail: string; legalFooter: string; iban: string; bic: string; bankName: string; holder: string; creditorId: string;
 }
-export interface FormStyle { accent: string; foldMarks: boolean; signatureFields: boolean; logo: Buffer | null }
-export const PLAIN_STYLE: FormStyle = { accent: "#1f3a5f", foldMarks: true, signatureFields: true, logo: null };
+export interface FormStyle { accent: string; foldMarks: boolean; signatureFields: boolean; logo: Buffer | null; fax: string; website: string }
+export const PLAIN_STYLE: FormStyle = { accent: "#1f3a5f", foldMarks: true, signatureFields: true, logo: null, fax: "", website: "" };
 
-/** stack: erste Zeile der Zelle hervorgehoben, weitere klein darunter */
-export interface Column { title: string; width: number; align?: "right"; stack?: boolean }
-/** carry: Betrag, der in den Übertrag am Seitenwechsel eingeht */
-export interface Row { cells: string[]; sub?: string; bold?: boolean; carry?: string; group?: string }
+/** stack: erste Zeile der Zelle ist die Bezeichnung, weitere stehen klein darunter. sum: Spalte der Nettozwischensumme */
+export interface Column { title: string; width: number; align?: "right"; stack?: boolean; sum?: "net" }
+/** carry: Betrag der letzten Spalte, der in Zwischensumme und Übertrag eingeht; net: derselbe für die Nettospalte */
+export interface Row { cells: string[]; sub?: string; bold?: boolean; carry?: string; net?: string; group?: string }
+export type Fact = [label: string, value: string];
+export interface Letter {
+  recipient: string;
+  /** Eckdaten für den Infokasten. "Datum" steht neben der Belegnummer, lange Angaben bekommen eine eigene Zeile. */
+  facts: Fact[];
+  subject?: string;
+  /** Zweite Anschrift unter dem Belegtitel */
+  side?: Fact;
+  /** Strichcodes am rechten Rand; ohne Angabe die eigene Belegnummer */
+  codes?: Fact[];
+}
 export interface Form {
   doc: PDFKit.PDFDocument; width: number; left: number;
   room(height: number): void;
   gap(height?: number): void;
   paragraph(text: string, options?: { bold?: boolean; size?: number; color?: string }): void;
   section(text: string): void;
-  /** Briefkopf mit Anschriftfeld, Informationsblock und Belegtitel; nur auf der ersten Seite */
-  letterhead(recipient: string, facts: [string, string][], subject?: string): void;
-  /** Kopf für Berichte ohne Anschriftfeld */
-  reportHead(facts: [string, string][], subject?: string): void;
+  /** Kopf mit Anschriftfenster, auf jeder Seite wiederholt */
+  letterhead(letter: Letter): void;
+  /** Kopf für Berichte ohne Anschrift; Folgeseiten tragen eine schmale Kopfzeile */
+  reportHead(facts: Fact[], subject?: string): void;
   table(columns: Column[], rows: Row[]): void;
   /** Formularfelder: Bezeichnung links hinterlegt, Inhalt rechts */
-  fields(rows: [string, string][]): void;
-  totals(rows: [label: string, value: string][]): void;
-  /** keep: Höhe, die danach auf derselben Seite frei bleiben soll */
-  terms(title: string, rows: [string, string][], keep?: number): void;
+  fields(rows: Fact[]): void;
+  totals(rows: Fact[]): void;
+  /** Angaben unter der Tabelle. keep: Höhe, die danach auf derselben Seite frei bleiben soll */
+  terms(rows: Fact[], keep?: number): void;
   signatures(intro: string, labels: string[]): void;
   finish(watermark?: string | null, note?: string): Promise<Buffer>;
 }
+export const PRICED: Column[] = [
+  { title: "Pos", width: 0.052 }, { title: "Menge", width: 0.113 }, { title: "Art. Nr.", width: 0.12 }, { title: "Bezeichnung", width: 0.338, stack: true }, { title: "E-Preis", width: 0.107, align: "right" },
+  { title: "Gesamt\n(Netto)", width: 0.1, align: "right", sum: "net" }, { title: "MwSt", width: 0.07, align: "right" }, { title: "Gesamt", width: 0.1, align: "right" },
+];
+/** Ohne Steuerausweis gibt es nur einen Gesamtbetrag. */
+export const UNTAXED: Column[] = [...PRICED.slice(0, 3), { title: "Bezeichnung", width: 0.495, stack: true }, { title: "E-Preis", width: 0.11, align: "right" }, { title: "Gesamt", width: 0.11, align: "right" }];
+export const UNPRICED: Column[] = [...PRICED.slice(0, 3), { title: "Bezeichnung", width: 0.715, stack: true }];
 
 const require = createRequire(import.meta.url);
 const asset = (name: string) => fileURLToPath(new URL(`../../assets/fonts/${name}`, import.meta.url));
-// Ersatzschrift für Zeichen, die Plex Sans nicht enthält
-export const FONTS = { regular: asset("IBMPlexSans-Regular.woff"), bold: asset("IBMPlexSans-SemiBold.woff"), regularWide: require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans.ttf"), boldWide: require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf") };
+// Liberation Sans hat die Maße von Arial; DejaVu ersetzt Zeichen, die dort fehlen
+export const FONTS = { regular: asset("LiberationSans-Regular.ttf"), bold: asset("LiberationSans-Bold.ttf"), regularWide: require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans.ttf"), boldWide: require.resolve("dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf") };
 
-const mm = (value: number) => (value * 72) / 25.4;
-const LEFT = mm(25), RIGHT = mm(15), TOP = mm(27), BOTTOM = mm(31);
-export const INK = "#16202c", MUTED = "#54616f", RULE = "#ccd4dc", SHADE = "#eef1f5";
+// Punkte (1/72 Zoll) auf A4
+const LEFT = 57, RIGHT = 538, HEAD_END = 342, FLOOR = 742, BOX_LEFT = 298.5, BOX_END = 320, TITLE_RULE = 281, INFO = 141;
+export const INK = "#000000", MUTED = "#404040", RULE = "#b8b8b8", SHADE = "#e2e2e2";
+/** Bezeichnungen, die im Infokasten immer eine eigene Zeile haben */
+const LONG = new Set(["Zahlungsart", "Zahlungsziel", "Versandart", "Bestellt durch", "Bearbeiter", "Bearbeiter Tel", "Bearbeiter Mail", "Gerät", "Seriennummer", "Ergebnis", "Standort", "Ihre Bestellung", "Ihre Referenz", "Dienstleister", "Sendung"]);
+/** Kurzform des Belegtitels vor "-Nr" und "-Datum" */
+const SHORT: Record<string, string> = {
+  Rechnung: "Rechnungs", Abschlagsrechnung: "Rechnungs", Teilrechnung: "Rechnungs", Schlussrechnung: "Rechnungs", Stornorechnung: "Storno", Rechnungskorrektur: "Re.Korrektur", Angebot: "Angebots", Kostenvoranschlag: "KV", Auftragsbestätigung: "Auftrags",
+  Bestellung: "Bestell", "Geänderte Bestellung": "Bestell", Anfrage: "Anfrage", Lieferschein: "Lieferschein", Rücknahmeschein: "Rücknahme",
+  Annahmebeleg: "Reparatur", Reparaturbericht: "Reparatur", Wartungsprotokoll: "Wartungs", Übergabeprotokoll: "Protokoll", Inventurprotokoll: "Inventur", Leistungsnachweis: "Nachweis", Statusbericht: "Bericht",
+};
 
 export const germanDate = (day: string | null | undefined) => (day ? day.split("-").reverse().join(".") : "");
 /** Deutsche Schreibweise mit zwei Nachkommastellen, ohne Umweg über Gleitkommazahlen */
-const euro = (value: string) => {
+const plain = (value: string) => {
   const [whole = "0", part = ""] = value.replace("-", "").split(".");
-  return `${value.startsWith("-") ? "-" : ""}${whole.replace(/\B(?=(\d{3})+$)/g, ".")},${part.padEnd(2, "0").slice(0, 2)} €`;
+  return `${value.startsWith("-") ? "-" : ""}${whole.replace(/\B(?=(\d{3})+$)/g, ".")},${part.padEnd(2, "0").slice(0, 2)}`;
 };
 
 /** PDF/A-3b mit eingebetteten Schriften. Ob eine Datei die Norm erfüllt, sagt allein die protokollierte veraPDF-Prüfung. */
 export function createForm(o: { title: string; number?: string; issuer: Issuer; style: FormStyle; created: Date }): Form {
-  const { issuer, style } = o, name = [o.title, o.number].filter(Boolean).join(" ");
+  const { issuer, style } = o, name = [o.title, o.number].filter(Boolean).join(" "), number = o.number ?? "";
+  const base = o.title.split(/ – |: /)[0]!, short = SHORT[base] ?? "Beleg";
+  const margins = { top: HEAD_END, bottom: 841.89 - FLOOR, left: LEFT, right: 595.28 - RIGHT };
   const doc = new PDFDocument({
-    size: "A4", margins: { top: TOP, bottom: BOTTOM, left: LEFT, right: RIGHT }, bufferPages: true, lang: "de-DE", displayTitle: true, pdfVersion: "1.7", subset: "PDF/A-3b", font: null,
+    size: "A4", margins, bufferPages: true, lang: "de-DE", displayTitle: true, pdfVersion: "1.7", subset: "PDF/A-3b", font: null,
     info: { Title: name, Author: issuer.name, CreationDate: o.created, ModDate: o.created },
   } as unknown as PDFKit.PDFDocumentOptions);
   const chunks: Buffer[] = [];
   doc.on("data", (chunk: Buffer) => chunks.push(chunk));
   const done = new Promise<Buffer>((resolve, reject) => { doc.on("end", () => resolve(Buffer.concat(chunks))); doc.on("error", reject); });
   for (const [key, file] of Object.entries(FONTS)) doc.registerFont(key, file);
-  const width = doc.page.width - LEFT - RIGHT, right = LEFT + width, floor = doc.page.height - BOTTOM;
+  // Einmal eingelesen, damit das Logo trotz Wiederholung nur einmal in der Datei steht
+  const logo = style.logo ? (doc as unknown as { openImage(src: Buffer): Buffer }).openImage(style.logo) : null;
+  const width = RIGHT - LEFT, right = RIGHT, floor = FLOOR;
 
   /** Setzt Schrift und Farbe; Texte mit fremden Zeichen bekommen die Ersatzschrift. */
   const known = new Map<string, boolean>();
@@ -78,228 +109,310 @@ export function createForm(o: { title: string; number?: string; issuer: Issuer; 
     }
     return doc.fontSize(size).fillColor(color);
   };
+  /** Größte Schrift bis size, in der der Text einzeilig in die Breite passt */
+  const fit = (text: string, size: number, room: number, bold = false, least = 5.5) => { const w = pen(text, size, bold).widthOfString(text); return w <= room ? size : Math.max(least, (size * room) / w); };
+  const line = (text: string, x: number, y: number, size: number, options: { bold?: boolean; room?: number; align?: "left" | "center" | "right"; color?: string } = {}) => {
+    const room = options.room ?? 0, used = room ? fit(text, size, room, options.bold) : size;
+    pen(text, used, options.bold, options.color).text(text, x, y + (size - used) / 2, { lineBreak: false, ...(room ? { width: room + 0.5, height: used * 1.3, ellipsis: true, align: options.align ?? "left" } : {}) });
+  };
   const rule = (y: number, weight: number, color: string, from = LEFT, to = right) => doc.moveTo(from, y).lineTo(to, y).lineWidth(weight).strokeColor(color).stroke();
+  const post = (x: number, from: number, to: number) => doc.moveTo(x, from).lineTo(x, to).lineWidth(0.85).strokeColor(INK).stroke();
   const room = (height: number) => { if (doc.y + height > floor) doc.addPage(); };
   const gap = (height = 8) => { doc.y += height; doc.x = LEFT; };
-  let letter = false;
 
-  const brand = () => {
-    const at = mm(12), height = mm(17);
-    let text = width;
-    if (style.logo) {
-      const box = mm(58);
-      doc.image(style.logo, right - box, at, { fit: [box, height], align: "right", valign: "center" });
-      text = width - box - 12;
+  // ── Kopf ──
+
+  type Cell = { label: string; value: string; x: number; w: number };
+  let letter: (Letter & { box: { height: number; draw(page: string): void }; top: number }) | null = null, report = false;
+  /** Infokasten: oben Nummer und Datum, darunter Felder mit Bezeichnung darüber, zuletzt Zeilen mit Bezeichnung links */
+  const planBox = (all: Fact[], address: boolean) => {
+    const facts = all.filter(([, v]) => v), date = facts.find(([k]) => k === "Datum"), flat = base === "Angebot" || base === "Kostenvoranschlag";
+    const rest = facts.filter((f) => f !== date);
+    const roomy = ([key, value]: Fact) => !LONG.has(key) && !value.includes("\n") && pen(key, 7.5).widthOfString(key) <= 104 && pen(value, 7.5, true).widthOfString(value) <= 100;
+    const cells = address ? rest.filter(roomy) : [], rows = rest.filter((f) => !cells.includes(f));
+    if (flat) cells.unshift(...([[short === "KV" ? "KV-Nummer" : "Angebotsnummer", number], [short === "KV" ? "KV-Datum" : "Angebotsdatum", date?.[1] ?? ""]] as Fact[]).filter(([, v]) => v));
+    const top: Fact[] = flat ? [] : [...(number ? [[`${short}-Nr:`, number] as Fact] : []), ...(date ? [[`${short === "Beleg" ? "" : `${short}-`}Datum`, date[1]] as Fact] : [])];
+    // Die Kundennummer steht neben der Seitenzahl
+    const at = cells.findIndex(([k]) => /^(Kunden|Lieferanten)-Nummer$/.test(k)), last = cells.length ? cells.splice(at < 0 ? cells.length - 1 : at, 1)[0]! : null;
+    const grid: Cell[][] = [], L = { x: 303, w: 104.5 }, R = { x: 414, w: 120 }, narrow = ([k, v]: Fact) => /^\d\d\.\d\d\.\d{4}$/.test(v) && pen(k, 7.5).widthOfString(k) <= 60;
+    while (cells.length) {
+      const [label, value] = cells.shift()!, next: Cell[] = [{ label, value, ...L }], follow = cells.splice(0, cells.length > 1 && narrow(cells[0]!) && narrow(cells[1]!) ? 2 : 1);
+      follow.forEach(([l, v], i) => next.push({ label: l, value: v, ...(follow.length === 1 ? R : i ? { x: 483, w: 51 } : { x: 414, w: 63 }) }));
+      grid.push(next);
     }
-    pen(issuer.name, 13, true).text(issuer.name, LEFT, at + 6, { width: text });
-    const contact = [[issuer.street, `${issuer.postalCode} ${issuer.city}`.trim()].filter(Boolean).join(", "), issuer.phone, issuer.email].filter(Boolean).join("  ·  ");
-    pen(contact, 7.5, false, MUTED).text(contact, LEFT, doc.y + 2, { width: text });
-    doc.rect(LEFT, mm(33), width, 1.6).fillColor(style.accent).fill();
+    grid.push([...(last ? [{ label: last[0], value: last[1], ...L }] : []), { label: "Seite", value: "", ...R }]);
+    const lines = rows.map(([key, value]) => {
+      const single = !value.includes("\n") && pen(value, 7.5, true).widthOfString(value) <= 164;
+      return { key: `${key}:`, value, single, height: single ? 9.3 : Math.max(9.3, pen(value, 7, true).heightOfString(value, { width: 164 }) + 2) };
+    });
+    const height = 5 + (top.length ? top.length * 12.8 + 5 : 0) + grid.length * 25 + lines.reduce((n, l) => n + l.height + 4.3, 0) + 3;
+    const start = Math.max(152, BOX_END - height);
+    const field = (value: string, x: number, y: number, w: number) => { doc.roundedRect(x, y, w, 9.3, 1).fillColor("#ffffff").fill(); line(value, x + 2, y + 0.8, 7.5, { bold: true, room: w - 4, align: "center" }); };
+    return {
+      height: start + height,
+      draw(page: string) {
+        doc.rect(BOX_LEFT, start, right - BOX_LEFT, height).lineWidth(0.7).fillAndStroke(SHADE, INK);
+        let y = start + 5;
+        top.forEach(([key, value], i) => { line(key, 303, y + 0.8, 7.5, { bold: !i, room: 106 }); field(value, 414, y, 120); y += 12.8; });
+        if (top.length) { rule(y + 0.5, 0.7, INK, BOX_LEFT, right); y += 5; }
+        for (const row of grid) { for (const c of row) { line(c.label, c.x, y, 7.5, { room: c.w }); field(c.label === "Seite" ? page : c.value, c.x, y + 11, c.w); } y += 25; }
+        for (const l of lines) {
+          line(l.key, 303, y + 0.8, 7.5, { room: 60 });
+          if (l.single) field(l.value, 364, y, 170);
+          else { doc.roundedRect(364, y, 170, l.height, 1).fillColor("#ffffff").fill(); pen(l.value, 7, true).text(l.value, 367, y + 1, { width: 164, align: "center" }); }
+          y += l.height + 4.3;
+        }
+      },
+    };
   };
-  const title = (subject: string | undefined) => {
-    pen(name, 16, true).text(o.title, LEFT, doc.y, { width, continued: Boolean(o.number) });
-    if (o.number) pen(o.number, 16, false, MUTED).text(` ${o.number}`, { width });
-    if (subject) { gap(2); pen(subject, 10.5, true).text(subject, LEFT, doc.y, { width }); }
-    gap(10);
+  const land = (() => { try { return new Intl.DisplayNames("de", { type: "region" }).of(issuer.country || "DE") ?? ""; } catch { return ""; } })();
+  /** Logo links, Absender rechtsbündig */
+  const brand = () => {
+    if (logo) doc.image(logo, LEFT, 28, { fit: [290, 104], valign: "center" });
+    else pen(issuer.name, fit(issuer.name, 22, 290, true, 13), true, style.accent).text(issuer.name, LEFT, 62, { width: 290, height: 60, ellipsis: true });
+    let y = 42;
+    for (const block of [[issuer.name, issuer.street, `${issuer.postalCode} ${issuer.city}`.trim()], [land], [issuer.phone && `Telefon: ${issuer.phone}`, style.fax && `Telefax: ${style.fax}`], [issuer.email, style.website]]) {
+      const lines = block.filter((x) => x.trim());
+      for (const text of lines) { line(text, 358, y, 8, { room: 180, align: "right" }); y += 9.1; }
+      if (lines.length) y += 4.8;
+    }
+  };
+  const heading = () => {
+    const text = o.title.toUpperCase();
+    line(text, LEFT, 263.5, 15.5, { bold: true, room: 236 });
+    rule(TITLE_RULE, 0.6, INK, 0, BOX_LEFT);
+  };
+  const corners = () => {
+    for (const [x, inner] of [[LEFT, 68], [289, 278]] as const) for (const [y, far] of [[144, 156.5], [249, 236]] as const) doc.moveTo(inner, y).lineTo(x, y).lineTo(x, far).lineWidth(0.85).strokeColor(INK).stroke();
+    const sender = [issuer.name, issuer.street, `${issuer.postalCode} ${issuer.city}`].filter((x) => x.trim()).join(" | ");
+    line(sender, 71, 149, 7, { room: 205 });
+    rule(157, 0.35, INK, 71, Math.min(276, 71 + pen(sender, fit(sender, 7, 205)).widthOfString(sender)));
+    let size = 10;
+    const height = () => pen(letter!.recipient, size).heightOfString(letter!.recipient, { width: 205, lineGap: size * 0.17 });
+    while (height() > 86 && size > 6.5) size -= 0.5;
+    pen(letter!.recipient, size).text(letter!.recipient, 71, 162, { width: 205, height: 86, lineGap: size * 0.17, ellipsis: true });
+  };
+  const side = () => { if (letter?.side?.[1]) { line(letter.side[0], LEFT, 285, 7.5, { room: 58 }); pen(letter.side[1], 7).text(letter.side[1], 118, 285, { width: 176, height: 52, ellipsis: true }); } };
+  /** Strichcode hochkant mit Klartext darunter */
+  const barcode = ([label, value]: Fact, top: number, end: number) => {
+    const bars = code128(value);
+    let y = top + 125.5;
+    if (bars) {
+      const module = 125.5 / bars.reduce((a, b) => a + b, 0);
+      doc.fillColor(INK);
+      bars.forEach((n, i) => { y -= n * module; if (i % 2 === 0) doc.rect(552, y, 21, n * module).fill(); });
+    }
+    const text = `${label} ${value}`, limit = end - top - 131, size = fit(text, 9.5, limit, true);
+    doc.save().rotate(-90, { origin: [557, top + 131] });
+    pen(text, size, true).text(text, 557 - pen(text, size, true).widthOfString(text), top + 131, { lineBreak: false });
+    doc.restore();
   };
 
   const form: Form = {
     doc, width, left: LEFT, room, gap,
     paragraph(text, { bold = false, size = 9, color = INK } = {}) { pen(text, size, bold, color).text(text, LEFT, doc.y, { width, lineGap: 1.2 }); },
-    section(text) { room(64); gap(12); pen(text, 10.5, true).text(text, LEFT, doc.y, { width }); gap(5); },
-    letterhead(recipient, facts, subject) {
-      letter = true;
-      brand();
-      // Anschriftfeld: 45 mm vom oberen Rand, Rücksendeangabe über der Empfängeranschrift
-      const sender = [issuer.name, issuer.street, `${issuer.postalCode} ${issuer.city}`].filter((x) => x.trim()).join(" · ");
-      pen(sender, 6.5, false, MUTED).text(sender, LEFT, mm(56), { width: mm(80), height: 9, ellipsis: true, lineBreak: false });
-      rule(mm(59.5), 0.3, RULE, LEFT, LEFT + mm(80));
-      pen(recipient, 10).text(recipient, LEFT, mm(62.7), { width: mm(80), lineGap: 1 });
-      const addressEnd = doc.y, x = mm(125), w = right - x, label = mm(27);
-      doc.y = mm(45);
-      for (const [key, value] of [...(o.number ? [["Belegnummer", o.number] as [string, string]] : []), ...facts].filter(([, v]) => v)) {
-        const y = doc.y, strong = key === "Belegnummer";
-        pen(key, 7.5, false, MUTED).text(key, x, y + 2.6, { width: label - 4 });
-        const end = doc.y;
-        pen(value, 8.5, strong).text(value, x + label, y + 1.8, { width: w - label });
-        doc.y = Math.max(end, doc.y) + 1.8;
-        rule(doc.y, 0.4, RULE, x, right);
+    section(text) { room(64); gap(12); pen(text, 10, true).text(text, LEFT, doc.y, { width }); gap(5); },
+    letterhead(l) {
+      const person = l.facts.some(([k, v]) => k === "Bearbeiter" && v), facts = person ? [...l.facts, ["Bearbeiter Tel", issuer.contactPhone] as Fact, ["Bearbeiter Mail", issuer.contactEmail] as Fact] : l.facts;
+      const box = planBox(facts, true), beside = l.side?.[1] ? 285 + Math.min(52, pen(l.side[1], 7).heightOfString(l.side[1], { width: 176 })) : 0;
+      const top = Math.max(HEAD_END, box.height + 22, beside + 6);
+      letter = { ...l, box, top };
+      margins.top = top;
+      doc.y = top;
+      if (l.subject) {
+        pen(l.subject, 9.5, true).text(l.subject, LEFT, Math.max(287, beside + 3), { width: 236 });
+        doc.y = Math.max(top, doc.y + 10);
       }
-      doc.y = Math.max(doc.y + mm(5), addressEnd + mm(6), mm(98.5));
-      title(subject);
+      doc.x = LEFT;
     },
     reportHead(facts, subject) {
-      brand();
-      doc.y = mm(41);
-      title(subject);
-      const list = facts.filter(([, v]) => v), column = (width - 16) / 2, label = mm(27);
-      // Zwei Spalten, zeilenweise gefüllt
-      for (let i = 0; i < list.length; i += 2) {
-        room(30);
-        const y = doc.y;
-        let end = y;
-        list.slice(i, i + 2).forEach(([key, value], n) => {
-          const x = LEFT + n * (column + 16);
-          pen(key, 7.5, false, MUTED).text(key, x, y + 2.6, { width: label - 4 });
-          end = Math.max(end, doc.y);
-          pen(value, 8.5).text(value, x + label, y + 1.8, { width: column - label });
-          end = Math.max(end, doc.y);
-        });
-        doc.y = end + 1.8;
-        rule(doc.y, 0.4, RULE, LEFT, LEFT + column); rule(doc.y, 0.4, RULE, LEFT + column + 16, right);
-      }
-      gap(10);
+      report = true;
+      const box = planBox(facts, false);
+      letter = { recipient: "", facts, box, top: 0 };
+      margins.top = 60;
+      if (subject) pen(subject, 9.5, true).text(subject, LEFT, 287, { width: 236 }); else doc.y = 0;
+      doc.y = Math.max(HEAD_END, box.height + 18, doc.y + 10);
+      doc.x = LEFT;
     },
     table(columns, rows) {
       const starts = columns.map((_, i) => LEFT + columns.slice(0, i).reduce((n, c) => n + c.width, 0) * width);
-      const inner = (i: number) => columns[i]!.width * width - 10;
+      const PAD = 2.5, inner = (i: number) => columns[i]!.width * width - 2 * PAD;
       const lead = Math.max(0, columns.findIndex((c) => !c.align && c.width > 0.2));
+      const priced = rows.some((r) => r.carry !== undefined), stem = priced && columns[0]!.title === "Pos", netAt = columns.findIndex((c) => c.sum === "net");
+      let from = doc.y;
+      const close = (y: number) => { if (stem) post(starts[1]!, from, y); };
       const head = () => {
-        const height = Math.max(...columns.map((c, i) => pen(c.title, 7.5, true).heightOfString(c.title || " ", { width: inner(i) }))) + 9;
-        const y = doc.y;
-        doc.rect(LEFT, y, width, height).fillColor(SHADE).fill();
-        rule(y, 0.9, INK); rule(y + height, 0.5, INK);
-        columns.forEach((c, i) => pen(c.title, 7.5, true).text(c.title, starts[i]! + 5, y + 4.5, { width: inner(i), align: c.align ?? "left" }));
-        doc.y = y + height;
+        const y = doc.y, height = Math.max(...columns.map((c, i) => pen(c.title, 8, true).heightOfString(c.title || " ", { width: inner(i) }))) + 1.5;
+        from = y;
+        columns.forEach((c, i) => pen(c.title, 8, true).text(c.title, starts[i]! + PAD, y, { width: inner(i) + 1, align: c.align ?? "left" }));
+        doc.y = y + Math.max(height, 12);
+        rule(doc.y, 0.85, INK);
+        doc.y += 1.5;
       };
-      let sum: string | null = null;
+      let sum: string | null = null, net: string | null = null;
       const carried = (label: string) => {
-        const y = doc.y;
-        pen(label, 8, true, MUTED).text(label, LEFT + 5, y + 4, { width: width * 0.7 });
-        pen("0", 8, true, MUTED).text(euro(sum!), starts.at(-1)! - 40, y + 4, { width: inner(columns.length - 1) + 45, align: "right" });
-        doc.y = y + 18;
-        rule(doc.y, 0.4, RULE);
+        const y = doc.y, tail = columns.length - 1;
+        line(label, starts[lead]! + PAD, y + 3.5, 9, { room: 200 });
+        line(plain(sum!), starts[tail]! + PAD - 14, y + 3.5, 9, { room: inner(tail) + 14, align: "right" });
+        if (netAt >= 0 && net !== null) line(plain(net), starts[netAt]! + PAD - 6, y + 3.5, 9, { room: inner(netAt) + 6, align: "right" });
+        doc.y = y + 16;
       };
-      const turn = () => { if (sum !== null) carried("Übertrag"); doc.addPage(); head(); if (sum !== null) carried("Übertrag"); };
+      const turn = () => {
+        const page = doc.bufferedPageRange().count;
+        rule(doc.y, 0.85, INK);
+        if (sum !== null) carried("Zwischensumme");
+        close(doc.y);
+        doc.addPage();
+        head();
+        if (sum !== null) { carried(`Übertrag von Seite ${page}`); rule(doc.y, 1.2, INK); doc.y += 1.5; }
+      };
       const main = (cell: string, i: number) => (columns[i]!.stack && cell.includes("\n") ? [cell.slice(0, cell.indexOf("\n")), cell.slice(cell.indexOf("\n") + 1)] as const : [cell, ""] as const);
       room(70);
       head();
       for (const row of rows) {
         if (row.group) {
           if (doc.y + 50 > floor) turn();
-          const y = doc.y;
-          pen(row.group, 8.5, true).text(row.group, starts[lead]! + 5, y + 5, { width: right - starts[lead]! - 10 });
-          doc.y += 3;
+          pen(row.group, 9, true).text(row.group, starts[lead]! + PAD, doc.y + 4, { width: right - starts[lead]! - 2 * PAD });
         }
-        const size = 8.5, small = 7.5;
+        const small = 7;
+        // Beträge und Nummern werden eher kleiner gesetzt als umgebrochen
+        const sizes = row.cells.map((cell, i) => (i === lead ? 9 : cell.split(/\s+/).filter(Boolean).reduce((n, word) => Math.min(n, fit(word, 9, inner(i), row.bold, 6)), columns[i]!.align ? cell.split("\n").reduce((n, l) => Math.min(n, fit(l, 9, inner(i), row.bold, 6)), 9) : 9)));
         const heights = row.cells.map((cell, i) => {
           const [first, rest] = main(cell, i);
-          return pen(first, size, row.bold || Boolean(columns[i]!.stack)).heightOfString(first || " ", { width: inner(i) }) + (rest ? pen(rest, small).heightOfString(rest, { width: inner(i), lineGap: 1 }) + 1 : 0);
+          return pen(first, sizes[i]!, row.bold).heightOfString(first || " ", { width: inner(i) + 1 }) + (rest ? pen(rest, small).heightOfString(rest, { width: inner(i) }) + 2.5 : 0);
         });
-        // Beschreibung unter der Bezeichnung; sie darf bis zur ersten rechtsbündigen Spalte reichen
-        const height = Math.max(...heights), sub = row.sub ? pen(row.sub, small).heightOfString(row.sub, { width: inner(lead), lineGap: 1 }) + 1 : 0;
-        const limit = floor - (sum !== null ? 18 : 0);
-        const whole = Math.max(height, heights[lead]! + sub) + 10;
+        const height = Math.max(...heights), sub = row.sub ? pen(row.sub, small).heightOfString(row.sub, { width: inner(lead) }) + 2.5 : 0;
+        const limit = floor - (sum !== null ? 18 : 0), whole = Math.max(height, heights[lead]! + sub) + 5.5;
         if (doc.y + Math.min(whole, 130) > limit) turn();
         const page = doc.bufferedPageRange().count, y = doc.y;
         let end = y, long = false;
+        if (row.bold) rule(y, 0.6, INK);
         // Die Leitspalte zuletzt: nur sie darf über den Seitenwechsel laufen
         for (const i of [...columns.keys()].filter((n) => n !== lead).concat(lead)) {
-          const [first, rest] = main(row.cells[i] ?? "", i), options = { width: inner(i), align: columns[i]!.align ?? "left" as const };
-          pen(first, size, row.bold || Boolean(columns[i]!.stack)).text(first, starts[i]! + 5, y + 5, options);
-          if (rest) pen(rest, small, false, MUTED).text(rest, starts[i]! + 5, doc.y + 1, { ...options, lineGap: 1 });
-          if (i === lead && row.sub) pen(row.sub, small, false, MUTED).text(row.sub, starts[i]! + 5, doc.y + 1, { width: inner(i), lineGap: 1 });
+          const [first, rest] = main(row.cells[i] ?? "", i), options = { width: inner(i) + 1, align: columns[i]!.align ?? "left" as const };
+          pen(first, sizes[i] ?? 9, row.bold).text(first, starts[i]! + PAD, y + 2 + (9 - (sizes[i] ?? 9)) / 2, options);
+          if (rest) pen(rest, small).text(rest, starts[i]! + PAD, doc.y + 2.5, options);
+          if (i === lead && row.sub) pen(row.sub, small).text(row.sub, starts[i]! + PAD, doc.y + 2.5, { width: inner(i) });
           if (doc.bufferedPageRange().count > page) { long = true; end = doc.y; } else end = Math.max(end, doc.y);
         }
-        doc.y = end + 5;
+        doc.y = end + (sub || heights[lead]! > 24 ? 3.5 : 1.5);
+        if (long) from = margins.top;
         if (row.carry !== undefined) sum = add(sum ?? "0", row.carry);
-        rule(doc.y, row.bold ? 0.7 : 0.4, row.bold ? INK : RULE);
+        if (row.net !== undefined) net = add(net ?? "0", row.net);
         if (long && doc.y + 40 > floor) turn();
       }
+      doc.y += 4;
+      close(doc.y);
+      rule(doc.y, 0.85, INK);
       doc.x = LEFT;
     },
     fields(rows) {
       const label = width * 0.27;
       room(40);
-      for (const [row, [key, value]] of rows.entries()) {
-        const height = Math.max(pen(key, 8, true).heightOfString(key, { width: label - 12 }), pen(value, 9).heightOfString(value || " ", { width: width - label - 14, lineGap: 1.2 })) + 10;
-        if (doc.y + Math.min(height, 130) > floor) doc.addPage();
+      rule(doc.y, 0.85, INK);
+      for (const [key, value] of rows) {
+        const height = Math.max(pen(key, 8, true).heightOfString(key, { width: label - 12 }), pen(value, 9).heightOfString(value || " ", { width: width - label - 14, lineGap: 1.2 })) + 8;
+        if (doc.y + Math.min(height, 130) > floor) { doc.addPage(); rule(doc.y, 0.85, INK); }
         const y = doc.y, page = doc.bufferedPageRange().count;
-        doc.rect(LEFT, y, label, Math.min(height, floor - y)).fillColor(SHADE).fill();
-        rule(y, row ? 0.4 : 0.9, row ? RULE : INK);
-        pen(key, 8, true).text(key, LEFT + 5, y + 5.5, { width: label - 12 });
-        pen(value, 9).text(value, LEFT + label + 7, y + 5, { width: width - label - 14, lineGap: 1.2 });
-        doc.y = doc.bufferedPageRange().count > page ? doc.y + 5 : y + height;
-        rule(doc.y, 0.4, RULE);
+        doc.rect(LEFT, y + 0.4, label, Math.min(height, floor - y) - 0.8).fillColor(SHADE).fill();
+        pen(key, 8, true).text(key, LEFT + 5, y + 4.5, { width: label - 12 });
+        pen(value, 9).text(value, LEFT + label + 7, y + 4, { width: width - label - 14, lineGap: 1.2 });
+        doc.y = doc.bufferedPageRange().count > page ? doc.y + 4 : y + height;
+        rule(doc.y, 0.35, INK);
       }
       doc.x = LEFT;
     },
     totals(rows) {
-      const x = LEFT + width * 0.48, value = mm(30);
-      room(rows.length * 15 + 24);
-      gap(4);
+      const value = 96, edge = right - value - 4;
+      room(rows.length * 18 + 14);
+      gap(12);
       rows.forEach(([label, text], i) => {
-        const y = doc.y, last = i === rows.length - 1, tall = last ? pen(label, 10.5, true).heightOfString(label, { width: right - x - value - 10 }) + 8.5 : 0;
-        if (last) { doc.rect(x, y + 1, right - x, tall - 1).fillColor(SHADE).fill(); rule(y + 1, 0.9, INK, x, right); }
-        const top = last ? y + 6 : y + 2.5, size = last ? 10.5 : 8.5;
-        pen(label, size, last).text(label, x + 5, top, { width: right - x - value - 10 });
+        const strong = i === rows.length - 1 || /^Gesamtpreis/.test(label), y = doc.y;
+        pen(label, 10, strong).text(label, LEFT + 60, y, { width: edge - LEFT - 60, align: "right" });
         const end = doc.y;
-        pen(text, size, last).text(text, right - value - 25, top, { width: value + 20, align: "right" });
-        doc.y = last ? y + tall : Math.max(end, doc.y) + 1.5;
-        if (last) { rule(doc.y, 0.5, INK, x, right); rule(doc.y + 1.8, 0.5, INK, x, right); }
+        line(text, right - value - 3, y, 10, { bold: strong, room: value, align: "right" });
+        doc.y = end + 5.5;
       });
       gap(9);
     },
-    terms(heading, rows, keep = 0) {
-      const list = rows.filter(([, v]) => v), label = width * 0.24;
+    terms(rows, keep = 0) {
+      const list = rows.filter(([, v]) => v);
       if (!list.length) return;
-      const all = list.reduce((n, [, value]) => n + pen(value, 8.5).heightOfString(value, { width: width - label, lineGap: 1 }) + 4, heading ? 26 : 10) + keep;
-      room(all < (floor - TOP) / 2 ? all : 46);
-      if (heading) { pen(heading, 9.5, true).text(heading, LEFT, doc.y, { width }); gap(3); }
+      const tall = (value: string) => pen(value, 9).heightOfString(value, { width: width - INFO, lineGap: 1 }) + 4.5;
+      const all = list.reduce((n, [, value]) => n + tall(value), 10) + keep;
+      room(all < (floor - margins.top) / 1.5 ? all : 46);
       for (const [key, value] of list) {
-        room(Math.min(80, pen(value, 8.5).heightOfString(value, { width: width - label, lineGap: 1 }) + 6));
+        room(Math.min(80, tall(value) + 2));
         const y = doc.y, page = doc.bufferedPageRange().count;
-        pen(key, 8.5, false, MUTED).text(key, LEFT, y + 2, { width: label - 10 });
+        pen(key, 9).text(`${key}:`, LEFT, y + 1, { width: INFO - 10 });
         const end = doc.y;
-        pen(value, 8.5).text(value, LEFT + label, y + 2, { width: width - label, lineGap: 1 });
-        doc.y = (doc.bufferedPageRange().count > page ? doc.y : Math.max(end, doc.y)) + 2;
+        pen(value, 9).text(value, LEFT + INFO, y + 1, { width: width - INFO, lineGap: 1 });
+        doc.y = (doc.bufferedPageRange().count > page ? doc.y : Math.max(end, doc.y)) + 3;
       }
       gap(8);
     },
     signatures(intro, labels) {
       room(76);
       gap(4);
-      if (intro) pen(intro, 8.5).text(intro, LEFT, doc.y, { width });
+      if (intro) pen(intro, 9).text(intro, LEFT, doc.y, { width });
       const y = doc.y + 34, column = (width - (labels.length - 1) * 16) / labels.length;
       labels.forEach((label, i) => {
         const x = LEFT + i * (column + 16);
         rule(y, 0.6, INK, x, x + column);
-        pen(label, 7, false, MUTED).text(label, x, y + 3, { width: column });
+        pen(label, 7).text(label, x, y + 3, { width: column });
       });
       gap(8);
     },
     async finish(watermark = null, note = "") {
-      const range = doc.bufferedPageRange(), foot = doc.page.height - mm(24);
-      const columns = [
-        [issuer.name, issuer.street, `${issuer.postalCode} ${issuer.city}`.trim()],
-        [issuer.phone && `Telefon ${issuer.phone}`, issuer.email, issuer.vatId && `USt-IdNr. ${issuer.vatId}`, issuer.taxNumber && `Steuernummer ${issuer.taxNumber}`],
-        [issuer.legalFooter],
-        [issuer.bankName, issuer.iban && `IBAN ${issuer.iban.replace(/(.{4})(?=.)/g, "$1 ")}`, issuer.bic && `BIC ${issuer.bic}`, issuer.creditorId && `Gläubiger-ID ${issuer.creditorId}`],
-      ].map((lines) => lines.filter(Boolean).join("\n")).filter(Boolean);
-      for (let i = 0; i < range.count; i++) {
+      const range = doc.bufferedPageRange(), pages = range.count;
+      const iban = issuer.iban.replace(/(.{4})(?=.)/g, "$1 ");
+      const blocks: { x: number; room: number; tab: number; lines: (string | Fact)[] }[] = [
+        { x: 48, room: 103, tab: 0, lines: [issuer.name, issuer.street, `${issuer.postalCode} ${issuer.city}`.trim(), land] },
+        { x: 163, room: 135, tab: 42, lines: [["Telefon:", issuer.phone], ["Telefax:", style.fax], ["E-Mail:", issuer.email], ["Internet:", style.website]] },
+        { x: 309, room: 76, tab: 0, lines: [issuer.vatId && "USt-IdNr.:", issuer.vatId, issuer.taxNumber && "Steuernummer:", issuer.taxNumber] },
+        { x: 394, room: 139, tab: 28, lines: [issuer.bankName, ["IBAN:", iban], ["BIC:", issuer.bic], ...(issuer.creditorId ? [`Gläubiger-ID: ${issuer.creditorId}`] : [])] },
+      ];
+      const own = !number || /entwurf/i.test(number) ? [] : [[`${short === "Beleg" ? base.replace(/:.*/, "") : short} Nr:`, number] as Fact], codes = (letter?.codes?.filter(([, v]) => v) ?? own).slice(0, 2);
+      for (let i = 0; i < pages; i++) {
         doc.switchToPage(range.start + i);
-        const margins = { ...doc.page.margins };
+        const saved = { ...doc.page.margins }, page = `${i + 1} von ${pages}`;
         doc.page.margins.bottom = 0; doc.page.margins.top = 0; // sonst bricht pdfkit in Kopf und Fuß um
-        if (i) {
-          const label = `${name}  ·  ${issuer.name}`;
-          pen(label, 8, true).text(label, LEFT, mm(15), { width, height: 11, ellipsis: true, lineBreak: false });
-          rule(mm(20), 0.9, style.accent);
+        if (letter && (!report || !i)) {
+          brand();
+          heading();
+          letter.box.draw(page);
+          if (!report) { corners(); side(); }
+          if (style.foldMarks) { rule(421, 0.6, INK, 0, 37); rule(561, 0.6, INK, 0, 37); }
+        } else if (i) {
+          line(`${name} | ${issuer.name}`, LEFT, 32, 8, { bold: true, room: 380 });
+          line(`Seite ${page}`, 438, 32, 8, { room: 100, align: "right" });
+          rule(45, 0.85, INK);
         }
-        const page = `Seite ${i + 1} von ${range.count}`;
-        pen(note, 7, false, MUTED).text(note, LEFT, foot - 13, { width: width - 80, height: 10, ellipsis: true, lineBreak: false });
-        pen(page, 7, false, MUTED).text(page, right - 80, foot - 13, { width: 80, align: "right", lineBreak: false });
-        rule(foot, 0.5, MUTED);
-        // Bank- und Registerangaben sind länger als die Anschrift
-        const weights = columns.length === 4 ? [0.23, 0.25, 0.24, 0.28] : columns.map(() => 1 / columns.length);
-        let x = LEFT;
-        columns.forEach((text, n) => { pen(text, 6.5, false, MUTED).text(text, x, foot + 5, { width: weights[n]! * width - 8, height: mm(18), lineGap: 0.8, ellipsis: true }); x += weights[n]! * width; });
-        if (letter && !i && style.foldMarks) for (const [y, length] of [[105, 5], [148.5, 7], [210, 5]] as const) rule(mm(y), 0.4, MUTED, mm(4), mm(4 + length));
+        // Der einzelne Code steht unten; ein Bezugsbeleg kommt darüber
+        codes.forEach((code, n) => (n === codes.length - 1 ? barcode(code, 572, 832) : barcode(code, 298, 566)));
+        if (note) line(note, LEFT, 746, 6.5, { room: width, color: MUTED });
+        if (issuer.legalFooter) {
+          const legal = issuer.legalFooter.replace(/\s*\n\s*/g, " | ");
+          let size = 6.5;
+          while (size > 4.5 && pen(legal, size).heightOfString(legal, { width }) > 16.5) size -= 0.25;
+          pen(legal, size, false, MUTED).text(legal, LEFT, 770 - pen(legal, size).heightOfString(legal, { width }), { width });
+        }
+        for (const b of blocks) {
+          const lines = b.lines.filter((l) => (typeof l === "string" ? l : l[1]));
+          if (!lines.length) continue;
+          doc.rect(b.x, 774, 3, 53).fillColor(style.accent).fill();
+          lines.forEach((l, n) => {
+            const y = 775 + n * 9;
+            if (typeof l === "string") line(l, b.x + 9, y, 7.5, { bold: !n || l === "Steuernummer:", room: b.room, color: INK });
+            else { line(l[0], b.x + 9, y, 7.5); line(l[1], b.x + 9 + b.tab, y, 7.5, { room: b.room - b.tab }); }
+          });
+        }
         if (watermark) {
           pen(watermark, 9, true, "#b91c1c").text(watermark, LEFT, 14, { width, align: "center" });
           doc.save().rotate(-35, { origin: [doc.page.width / 2, doc.page.height / 2] });
           pen(watermark, 27, true, "#b91c1c").fillOpacity(0.14).text(watermark, 0, doc.page.height / 2, { width: doc.page.width, align: "center" }).restore();
         }
-        Object.assign(doc.page.margins, margins);
+        Object.assign(doc.page.margins, saved);
       }
       doc.end();
       return done;

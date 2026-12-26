@@ -9,6 +9,7 @@ export const BASE_RATES: readonly BaseRate[] = [
   { validFrom: "2025-07-01", rate: "1.27", source: "Deutsche Bundesbank, Bekanntgabe zum 1. Juli 2025" },
   { validFrom: "2026-01-01", rate: "1.27", source: "Deutsche Bundesbank, Bekanntgabe zum 1. Januar 2026" },
   { validFrom: "2026-07-01", rate: "1.52", source: "Deutsche Bundesbank, Bekanntgabe zum 1. Juli 2026" },
+  { validFrom: "2027-01-01", rate: "2.02", source: "Deutsche Bundesbank, Bekanntgabe zum 1. Januar 2027" },
 ];
 /** Aufschlag in Prozentpunkten: § 288 Abs. 1 (Verbraucher beteiligt) und Abs. 2 BGB (Entgeltforderung ohne Verbraucher). */
 export const INTEREST_MARGIN = { consumer: "5", business: "9", source: "§ 288 Abs. 1 und 2 BGB", validFrom: "2014-07-29" } as const;

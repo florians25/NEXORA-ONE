@@ -2,7 +2,7 @@
 
 > Arbeitsgrundlage, keine Rechts- oder Steuerberatung und keine Zertifizierung. Die Live-Schaltung steuerlicher Funktionen setzt die dokumentierte Freigabe durch Steuerberatung und, soweit nötig, Rechtsberatung voraus.
 
-**Prüfstand.** Recherche am 23.12.2026 per Websuche. Die Originalseiten von BMF, KoSIT und gesetze-im-internet.de waren aus der Entwicklungsumgebung nicht direkt abrufbar.
+**Prüfstand.** Recherche am 23.12.2026, Stand 2027 am 26.12.2026 ergänzt, per Websuche. Die Originalseiten von BMF, KoSIT und gesetze-im-internet.de waren aus der Entwicklungsumgebung nicht direkt abrufbar.
 
 | Zeichen | Bedeutung |
 |---|---|
@@ -14,14 +14,16 @@
 
 ## Umsatzsteuer und Rechnung
 
-Regelstand `2026-12.1` in `packages/domain/src/tax-decision.ts`. Tests: `packages/domain/test/finance.test.ts` (Regeln), `apps/api/test/finance.test.ts` (Belege). Einzelheiten: [Finanzen](module/finanzen.md).
+Regelstand `2027-01.1` in `packages/domain/src/tax-decision.ts`. Tests: `packages/domain/test/finance.test.ts` (Regeln), `apps/api/test/finance.test.ts` und `apps/api/test/legal-2027.test.ts` (Belege). Einzelheiten: [Finanzen](module/finanzen.md).
 
 | Regel | Quelle | Gültig ab | Prüfstand | Umsetzung |
 |---|---|---|---|---|
 | 19 % und 7 % | § 12 UStG | 01.01.2021 | sekundär | getestet |
 | Kleinunternehmer mit Hinweistext | § 19 UStG, § 34a UStDV | 01.01.2025 | sekundär | getestet |
-| Grenzen 25.000 € und 100.000 € | § 19 UStG | 01.01.2025 | sekundär | nur Hinweis, keine automatische Umstellung; getestet |
+| Grenzen 25.000 € (Vorjahr) und 100.000 € (laufendes Jahr) | § 19 UStG | 01.01.2025 | sekundär | Festschreiben ohne Steuer endet an der Grenze; die Umstellung bleibt eine Entscheidung; `legal-2027.test.ts` |
 | Reverse Charge für Geräte ab 5.000 € | § 13b Abs. 2 Nr. 10 UStG | 01.10.2014 | sekundär | getestet |
+| Kennzeichen „Mobilgerät, Tablet, Spielekonsole“ am Artikel | § 13b Abs. 2 Nr. 10 UStG | 01.10.2014 | sekundär | schlägt die Lieferart vor; `legal-2027.test.ts` |
+| Eingangsrechnung mit Steuerschuld des Empfängers | § 13b UStG | – | ungeprüft | nur Prüfliste in den Auswertungen, **keine Buchung**; `legal-2027.test.ts` |
 | Bauleistungen | § 13b Abs. 2 Nr. 4 UStG | – | ungeprüft | **keine automatische Regel**: als Bauleistung gekennzeichnete Positionen an Unternehmen lassen sich erst nach begründeter Entscheidung festschreiben (getestet); nicht gekennzeichnete erkennt das System nicht |
 | Leistung an EU-Unternehmer | § 3a Abs. 2, § 14a Abs. 1 UStG | 01.01.2010 | sekundär | verlangt bestätigte USt-IdNr.; getestet |
 | Leistung an Nichtunternehmer | § 3a Abs. 1 UStG | 01.01.2010 | sekundär | elektronische Leistungen in der EU werden gesperrt; getestet |
@@ -29,6 +31,7 @@ Regelstand `2026-12.1` in `packages/domain/src/tax-decision.ts`. Tests: `package
 | Leistung an Unternehmer im Drittland | § 3a Abs. 2 UStG | 01.01.2010 | sekundär | verlangt Nachweis; getestet |
 | Ausfuhr | § 4 Nr. 1 a, § 6 UStG | 01.01.2010 | sekundär | verlangt Nachweis; getestet |
 | Pflichtangaben | § 14 Abs. 4, § 14a UStG | 01.01.2025 | sekundär | Prüfung vor dem Festschreiben; getestet |
+| Hinweis an Privatkunden auf zwei Jahre Aufbewahrung bei Arbeiten am Grundstück | § 14 Abs. 4 Nr. 9, § 14b Abs. 1 UStG | – | ungeprüft | bei Vor-Ort- und Bauleistungen über 250 €; ob es ein Grundstück betrifft, prüft das System nicht; `legal-2027.test.ts` |
 | Hinweis auf Versteuerung nach vereinnahmten Entgelten | § 14 Abs. 4 Nr. 6a UStG | 01.01.2028 | sekundär | hinterlegt |
 | Schlussrechnung mit Abzug der Teilentgelte | § 14 Abs. 5 UStG | 01.01.2004 | sekundär | getestet |
 | Entstehung bei Anzahlung, Änderung der Bemessungsgrundlage | §§ 13, 17 UStG | – | ungeprüft | Behandlung mit der Steuerberatung klären |
@@ -42,8 +45,8 @@ In Angebot und Auftrag ist die Steuer nur eine Vorschau ([Vertrieb](module/vertr
 | Thema | Grundlage | Prüfstand | Umsetzung |
 |---|---|---|---|
 | Empfang seit 01.01.2025 | § 14 UStG | sekundär | Upload und Postfach, CII und UBL; getestet |
-| Ausstellung ab 01.01.2027 bei Vorjahresumsatz über 800.000 €, sonst ab 01.01.2028; Ausnahmen u. a. Kleinunternehmer | §§ 14, 27 UStG | sekundär | XRechnung und ZUGFeRD in CII; das System erzwingt die Fristen nicht |
-| Nachlauf für Umsätze aus 2025 und 2026 bis 30.06.2027 | BMF-FAQ, Frage 11 | sekundär, **am Original prüfen** | nicht abgebildet |
+| Ausstellung ab 01.01.2027 bei Vorjahresumsatz über 800.000 €, sonst ab 01.01.2028; Ausnahmen u. a. Kleinunternehmer, bis 250 €, Verbraucher | §§ 14, 27 UStG, §§ 33, 34a UStDV | sekundär | Festschreiben als PDF wird gesperrt; ohne Angabe des Vorjahresumsatzes ebenfalls; `legal-2027.test.ts` |
+| Nachlauf für Umsätze aus 2025 und 2026 bis 30.06.2027 | BMF-FAQ, Frage 11 | sekundär und **widersprüchlich** | nicht abgebildet; das System verlangt die E-Rechnung ohne Nachlauf |
 | XRechnung 3.0.2, Bundle 2026-08-31 | EN 16931, KoSIT | sekundär für den Zeitplan 4.0 (Frühjahr 2027) | am 23.12.2026 13 von 13 eigenen Fällen mit KoSIT Validator 1.6.3 angenommen; Ergebnis mit Version je Beleg gespeichert |
 | ZUGFeRD als PDF/A-3b | EN 16931 | sekundär | 13 von 13 Fällen mit veraPDF 1.28.2 bestanden |
 
@@ -55,13 +58,24 @@ UBL wird beim Empfang gelesen, aber nicht mit KoSIT geprüft. In der Docker-Inst
 |---|---|---|---|---|
 | Verzugszins 5 bzw. 9 Prozentpunkte über Basiszins | § 288 BGB | 29.07.2014 | sekundär | „Verzug“ in `packages/domain/test/finance.test.ts` |
 | Beginn des Verzugs getrennt nach Unternehmer und Verbraucher | § 286 BGB | – | ungeprüft | ebenda |
-| Basiszins 1,52 % / 1,27 % | Bundesbank | 01.07.2026 / 01.07.2025 | Suchtreffer der Bundesbank | ebenda; ab 01.01.2027 **nicht hinterlegt**, dann keine Zinsen |
+| Basiszins 2,02 % / 1,52 % / 1,27 % | Bundesbank | 01.01.2027 / 01.07.2026 / 01.07.2025 | Suchtreffer der Bundesbank | ebenda und `legal-2027.test.ts`; ab 01.07.2027 **nicht hinterlegt** |
 | Basiszins 2,27 % | Sekundärquelle | 01.01.2025 | sekundär | ebenda |
 | Laufzeit, Verlängerung, Frist bei Verbrauchern | § 309 Nr. 9 a–c BGB | Verträge ab 01.03.2022 | ungeprüft | `packages/domain/test/contracts.test.ts` |
 | Kostenvoranschlag ohne Gewähr, Anzeige einer wesentlichen Überschreitung | § 649 BGB | Verträge ab 01.01.2018, zuvor § 650 BGB | ungeprüft | Hinweis im PDF, `apps/api/test/sales.test.ts`; **keine** automatische Warnung bei Überschreitung, Wortlaut rechtlich prüfen |
-| Kündigungsschaltfläche | § 312k BGB | – | ungeprüft | nur Hinweis; es gibt keinen Onlineabschluss |
+| Bestell- und Kündigungsschaltfläche, Widerruf | §§ 312g, 312j, 312k BGB | – | ungeprüft | Privatkunden können aus der Ferne nichts Kostenpflichtiges annehmen oder bestellen (`CONSUMER_ONLINE`); `legal-2027.test.ts` |
+| Endpreise für Verbraucher | PAngV | 28.05.2022 | ungeprüft | Portal und Voranschlag nennen Bruttopreise; `legal-2027.test.ts` |
 
 Mahngebühren setzt das System nie automatisch an.
+
+## Controlling und Betrieb
+
+| Regel | Quelle | Gültig ab | Prüfstand | Umsetzung |
+|---|---|---|---|---|
+| Mindestlohn 13,90 € / 14,60 € | MiLoG, Mindestlohnanpassungsverordnung | 01.01.2026 / 01.01.2027 | sekundär | Hinweis in der Stundensatz-Kalkulation; `packages/domain/test/controlling-plus.test.ts` |
+| Mehr als 8 Stunden werktäglich | § 3 ArbZG | – | ungeprüft | Hinweis, keine Arbeitszeiterfassung; ebenda |
+| Geringwertige Wirtschaftsgüter bis 800 € | § 6 Abs. 2 EStG | 01.01.2018 | sekundär | Hinweis, die Behandlung bleibt eine Wahl; `legal-2027.test.ts` |
+| Auswertungen zu Personen | Art. 6, 30 DSGVO, § 26 BDSG, § 87 BetrVG | – | ungeprüft | Verarbeitungsverzeichnis als Entwurf; Auslastung je Person nur mit eigenem Recht |
+| Impressum und Datenschutzhinweis | § 5 DDG, Art. 13 DSGVO | – | ungeprüft | Links aus `IMPRINT_URL` und `PRIVACY_URL`; den Inhalt liefert der Betreiber |
 
 ## Aufbewahrung und GoBD
 

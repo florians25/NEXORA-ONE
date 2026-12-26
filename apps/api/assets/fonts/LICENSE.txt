@@ -1,4 +1,7 @@
-Copyright © 2017 IBM Corp. with Reserved Font Name "Plex"
+Liberation Sans (LiberationSans-Regular.ttf, LiberationSans-Bold.ttf)
+
+Digitized data copyright (c) 2010 Google Corporation with Reserved Font Arimo, Tinos and Cousine.
+Copyright (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 

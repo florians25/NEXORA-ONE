@@ -35,6 +35,7 @@
 						<columns><Column importance="High"><Text text="{i18n>ctl.rate.step}"/></Column><Column importance="High" hAlign="End" width="6rem"><Text text="{i18n>ctl.rate.percent}"/></Column><Column importance="High" hAlign="End" width="9rem"><Text text="{i18n>ctl.value}"/></Column></columns>
 						<items><ColumnListItem><Text text="{d>name}"/><Text textAlign="End" text="{d>percentText}"/><ObjectNumber number="{d>valueText}" emphasized="{d>sum}"/></ColumnListItem></items>
 					</Table>
+					<MessageStrip id="hints" showIcon="true" type="Warning" text="{d>/hints}" visible="{= !!${d>/hints} }"/>
 					<MessageStrip showIcon="true" type="{= ${d>/internalState} || 'Information' }" text="{d>/internal}" visible="{= !!${d>/internal} }"/>
 					<Button text="{i18n>ctl.rate.toRates}" type="Transparent" press=".onRates"/>
 				</VBox>

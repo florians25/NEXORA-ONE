@@ -134,6 +134,8 @@ export const baseOfTax = (tax: string, rate: string): string => divide(multiply(
 
 // ── Anlagevermögen ──
 
+/** Grenze der Sofortabschreibung geringwertiger Wirtschaftsgüter, netto (§ 6 Abs. 2 EStG) */
+export const LOW_VALUE_LIMIT = "800";
 export type DepreciationMethod = "linear" | "immediate" | "none";
 export interface DepreciableAsset { inServiceOn: string; cost: string; residual: string; method: DepreciationMethod; months: number }
 const index = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;

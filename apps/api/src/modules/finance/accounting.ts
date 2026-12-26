@@ -56,6 +56,12 @@ function shift(day: string, months: number): string {
   return `${y}-${String(m).padStart(2, "0")}-${String(Math.min(Number(day.slice(8, 10)), new Date(Date.UTC(y, m, 0)).getUTCDate())).padStart(2, "0")}`;
 }
 
+/** Eingangsrechnungen aus dem Ausland ohne Steuer: Der Empfänger kann sie schulden, auch als Kleinunternehmer (§ 13b, § 1a UStG). Gebucht wird das nicht selbsttätig. */
+const reverseChargeChecks = async (c: Client, from: string, to: string) => (await c.query(
+  `SELECT i.id, i.number, i.supplier_number AS "supplierNumber", b.name AS supplier, s.country, i.invoice_date::text AS "invoiceDate", i.net_total::text AS net FROM supplier_invoice i JOIN business_partner b ON b.id = i.supplier_id
+   JOIN LATERAL (SELECT country FROM site s WHERE s.partner_id = b.id ORDER BY s.is_billing DESC, s.is_primary DESC, s.created_at LIMIT 1) s ON s.country <> 'DE'
+   WHERE i.tax_total = 0 AND i.net_total <> 0 AND i.status NOT IN ('rejected', 'cancelled') AND i.invoice_date BETWEEN $1 AND $2 ORDER BY i.invoice_date, i.number LIMIT 500`, [from, to])).rows;
+
 /** Zahlen für die Umsatzsteuer-Voranmeldung aus den Steuerkonten. Vorbereitung, keine Übermittlung. */
 export async function vatFigures(c: Client, from: string, to: string) {
   const period = await taxPeriodOn(c, to);
@@ -334,13 +340,17 @@ export function accountingRoutes(app: FastifyInstance, { db }: { db: Database })
     if (!kind || kind === "json") return r;
     return file(reply, kind, `Vermoegen_${day}`, sheetOf("Vermögen", ["Vermögensübersicht aus dem Journal, vorläufig"], ["Zeile", day, before], [...flat(r.assets), { label: "Summe Vermögen", values: r.assetTotal }, ...flat(r.liabilities), { label: "Summe Mittel", values: r.liabilityTotal }]));
   });
+  app.get("/api/v1/finance/ledger/reverse-charge", { config: read, schema: { tags, summary: "Eingangsrechnungen aus dem Ausland ohne Steuer: Steuerschuld nach § 13b UStG prüfen; auch für Kleinunternehmer", querystring: range } }, async (req) => {
+    const { from, to } = span(req);
+    return db.asPrincipal(requirePrincipal(req), async (c) => ({ value: await reverseChargeChecks(c, from, to) }));
+  });
   app.get("/api/v1/finance/ledger/vat", { config: read, schema: { tags, summary: "Zahlen zur Umsatzsteuer-Voranmeldung aus den Steuerkonten; Vorbereitung ohne Übermittlung", querystring: range } }, async (req) => {
     const { from, to } = span(req);
     return db.asPrincipal(requirePrincipal(req), async (c) => {
       await active(c);
       const now = await vatFigures(c, from, to);
       const returns = (await c.query(`SELECT id, submitted_on::text AS "submittedOn", reference, note, payable::text, created_by_name AS "createdBy", created_at AS "createdAt" FROM vat_return WHERE period_from = $1 AND period_to = $2 ORDER BY created_at DESC`, [from, to])).rows;
-      return { from, to, ...now, returns, change: returns[0] ? subtract(now.payable, returns[0].payable) : null };
+      return { from, to, ...now, checks: await reverseChargeChecks(c, from, to), returns, change: returns[0] ? subtract(now.payable, returns[0].payable) : null };
     });
   });
   app.post("/api/v1/finance/ledger/vat/returns", {

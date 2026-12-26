@@ -22,6 +22,8 @@ export interface Config {
   /** Kundenportal unter /portal/; wird nur zusammen mit webDist ausgeliefert */
   portalDist?: string | undefined;
   logLevel: string;
+  /** Pflichtangaben des Betreibers, im Portal vor und nach der Anmeldung verlinkt */
+  legalLinks?: { imprint: string | null; privacy: string | null } | undefined;
   /** Hintergrundaufgaben in diesem Prozess ausführen */
   worker?: boolean;
   /** Mailserver in privaten Netzen und unverschlüsselte Verbindungen zulassen */
@@ -83,6 +85,13 @@ function loadApns(env: NodeJS.ProcessEnv): ApnsConfig | undefined {
   return { key, keyId: required("APNS_KEY_ID"), teamId: required("APNS_TEAM_ID"), topic: required("APNS_TOPIC") };
 }
 
+function webLink(env: NodeJS.ProcessEnv, name: string): string | null {
+  if (!env[name]) return null;
+  const url = new URL(env[name]);
+  if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error(`${name} muss mit https:// beginnen`);
+  return url.href;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const required = requiredFrom(env);
   const encryptionKey = Buffer.from(required("APP_ENCRYPTION_KEY"), "base64");
@@ -100,6 +109,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     webDist: env.WEB_DIST ? resolve(REPO_ROOT, env.WEB_DIST) : undefined,
     portalDist: env.PORTAL_DIST ? resolve(REPO_ROOT, env.PORTAL_DIST) : undefined,
     logLevel: env.LOG_LEVEL ?? "info",
+    legalLinks: { imprint: webLink(env, "IMPRINT_URL"), privacy: webLink(env, "PRIVACY_URL") },
     worker: env.WORKER !== "off",
     mailPrivateHosts: env.MAIL_PRIVATE_HOSTS === "true",
     outboundPrivateHosts: new Set((env.OUTBOUND_PRIVATE_HOSTS ?? "").split(",").map((h) => h.trim()).filter(Boolean)),

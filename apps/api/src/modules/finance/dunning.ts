@@ -84,7 +84,7 @@ async function noticePdf(c: Client, p: Principal, noticeId: string, draft: boole
   const items = (await c.query(`SELECT i.*, i.interest_from::text AS "from", o.number, o.document_date::text AS date, o.due_on::text AS due, o.amount FROM dunning_notice_item i JOIN open_item o ON o.id = i.open_item_id WHERE i.notice_id = $1 ORDER BY o.due_on, o.number`, [noticeId])).rows;
   const seller = await loadIssuer(c, p), { buyer } = await loadPartner(c, n.partner_id), title = n.title ?? "Zahlungserinnerung", right = "right" as const;
   const form = createForm({ title, issuer: seller, style: await loadStyle(c), created: new Date() });
-  form.letterhead(postal(buyer), [["Datum", day(n.day)], ["Mahnlauf", n.number], ["Kundennummer", buyer.number], ["Zahlbar bis", day(n.until)], ["Ansprechpartner", seller.contactName]]);
+  form.letterhead({ recipient: postal(buyer), facts: [["Datum", day(n.day)], ["Mahnlauf", n.number], ["Zahlbar bis", day(n.until)], ["Kunden-Nummer", buyer.number], ["Bearbeiter", seller.contactName]] });
   form.paragraph(`Guten Tag,\n\n${n.text ?? ""}`); form.gap(12);
   form.table([{ title: "Rechnung", width: 0.24 }, { title: "Datum", width: 0.15 }, { title: "Fällig", width: 0.15 }, { title: "Tage", width: 0.1, align: right }, { title: "Betrag", width: 0.18, align: right }, { title: "Offen", width: 0.18, align: right }],
     items.map((i) => ({ cells: [i.number, day(i.date), day(i.due), String(i.days_overdue), euro(i.amount), euro(i.open_amount)], carry: i.open_amount })));
@@ -99,7 +99,7 @@ async function noticePdf(c: Client, p: Principal, noticeId: string, draft: boole
     form.gap(6);
   }
   form.totals([...(interest ? [["Offene Rechnungen", euro(n.open_total)], ["Verzugszinsen", euro(n.interest_total)]] as [string, string][] : []), ["Zu zahlen", euro(add(n.open_total, n.interest_total))]]);
-  form.terms("", [
+  form.terms([
     ["Zahlbar bis", day(n.until)],
     ["Bankverbindung", seller.iban ? [seller.holder, `IBAN ${seller.iban.replace(/(.{4})(?=.)/g, "$1 ")}`, [seller.bic && `BIC ${seller.bic}`, seller.bankName].filter(Boolean).join(", ")].filter(Boolean).join("\n") : ""],
     ["Verwendungszweck", seller.iban ? "Bitte die Rechnungsnummern angeben." : ""],

@@ -57,6 +57,7 @@ describe("Summen", () => {
     expect(salesTotals([line({ quantity: "3", unitCost: "61.5" })], "10", "2026-12-23")).toMatchObject({ cost: "184.50", margin: "85.50", marginPercent: "31.7", withoutCost: 0 });
     expect(salesTotals([line({ unitPrice: "0", unitCost: "5" })], "0", "2026-12-23")).toMatchObject({ margin: "-5.00", marginPercent: null });
     expect(salesTotals([line()], "100", "2026-12-23")).toMatchObject({ net: "0.00", gross: "0.00", withoutCost: 1 });
+    expect(salesTotals([line()], "10", "2026-12-23", true)).toMatchObject({ taxes: [], tax: "0.00", gross: salesTotals([line()], "10", "2026-12-23").net });
     expect(salesTotals([], "10", "2026-12-23")).toMatchObject({ net: "0.00", taxes: [] });
   });
   test("Position nach Belegrabatt", () => {

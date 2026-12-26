@@ -1,6 +1,8 @@
 import MessageToast from "sap/m/MessageToast";
 import type CheckBox from "sap/m/CheckBox";
 import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
+import type Input from "sap/m/Input";
+import type { InputBase$ChangeEvent } from "sap/m/InputBase";
 import ColorPalettePopover from "sap/m/ColorPalettePopover";
 import type Dialog from "sap/m/Dialog";
 import type { Button$PressEvent } from "sap/m/Button";
@@ -10,7 +12,7 @@ import { request, upload } from "../service/Api";
 import BaseController from "./BaseController";
 
 const LETTERHEAD = "/api/v1/letterhead", MAX_LOGO = 1024 * 1024;
-interface Letterhead { accent: string; foldMarks: boolean; signatureFields: boolean; logoSha256: string | null; version: number }
+interface Letterhead { accent: string; foldMarks: boolean; signatureFields: boolean; fax: string; website: string; logoSha256: string | null; version: number }
 // Kräftige Töne, die auch im Schwarzweißdruck eine sichtbare Linie ergeben
 const COLORS = ["#1f3a5f", "#0f4c81", "#0369a1", "#0f766e", "#166534", "#4d7c0f", "#b45309", "#c2410c", "#b91c1c", "#9d174d", "#6b21a8", "#3730a3", "#334155", "#16202c", "#78350f"];
 const hex = (value: string) => { const rgb = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(value); return (rgb ? `#${rgb.slice(1, 4).map((n) => Number(n).toString(16).padStart(2, "0")).join("")}` : value).toLowerCase(); };
@@ -52,6 +54,10 @@ export default class Tenant extends BaseController {
 	onOption(event: CheckBox$SelectEvent) {
 		const box: CheckBox = event.getSource(), key = box.getId().endsWith("foldMarks") ? "foldMarks" : "signatureFields";
 		void this.change(() => request<Letterhead>("PATCH", LETTERHEAD, { [key]: box.getSelected() }, this.match()));
+	}
+	onContact(event: InputBase$ChangeEvent) {
+		const input = event.getSource() as Input, key = input.getId().endsWith("fax") ? "fax" : "website";
+		void this.change(() => request<Letterhead>("PATCH", LETTERHEAD, { [key]: input.getValue().trim() }, this.match()));
 	}
 	onLogo(event: FileUploader$ChangeEvent) {
 		const file = event.getParameter("files")?.[0] as File | undefined;

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
-import { code128 } from "../src/modules/labels.ts";
+import { code128 } from "../src/modules/code128.ts";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
 let sys: TestSystem;

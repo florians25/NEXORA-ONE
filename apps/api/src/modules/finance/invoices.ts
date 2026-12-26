@@ -1,6 +1,6 @@
 import {
-  add, compare, checkInvoice, decideTax, invoiceTotals, isEmail, isZero, lineAmount, negate, normalizeVatId, paymentDates, SUPPLY_KINDS, TAX_CATEGORY, TAX_CLASSES, TAX_NOTES, TAX_RULES, TAX_RULES_VERSION, TAX_TREATMENTS,
-  checkRoutingId, INVOICE_FORMATS, type InvoiceFormat, type InvoiceKind, type Issue, type SupplyKind, type TaxClass, type TaxScheme, type TaxTreatment, type VatIdStatus,
+  add, compare, checkInvoice, decideTax, E_INVOICE_TURNOVER, invoiceTotals, isEmail, isZero, lineAmount, negate, normalizeVatId, paymentDates, SUPPLY_KINDS, TAX_CATEGORY, TAX_CLASSES, TAX_NOTES, TAX_RULES, TAX_RULES_VERSION, TAX_TREATMENTS,
+  checkRoutingId, INVOICE_FORMATS, SMALL_AMOUNT, SMALL_BUSINESS_LIMITS, type InvoiceFormat, type InvoiceKind, type Issue, type SupplyKind, type TaxClass, type TaxScheme, type TaxTreatment, type VatIdStatus,
 } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import { audit, type Client, type Database, type Principal } from "../../db.ts";
@@ -49,6 +49,9 @@ export interface TaxPeriod { scheme: TaxScheme; accounting: "accrual" | "cash" }
 export const taxPeriodOn = async (c: Client, day: string): Promise<TaxPeriod | null> =>
   (await c.query("SELECT scheme, accounting FROM tax_period WHERE valid_from <= $1 ORDER BY valid_from DESC LIMIT 1", [day])).rows[0] ?? null;
 
+/** Kleinunternehmer am genannten Tag; ohne hinterlegten Zeitraum gilt die Regelbesteuerung */
+export const smallBusinessOn = async (c: Client, day: string): Promise<boolean> => (await taxPeriodOn(c, day))?.scheme === "small_business";
+
 interface PartnerFinance { business: boolean; vatId: string; vatStatus: VatIdStatus; evidence: boolean; country: string; buyer: PartySnapshot; buyerReference: string; format: InvoiceFormat | null }
 export async function loadPartner(c: Client, partnerId: string): Promise<PartnerFinance> {
   const b = (await c.query(
@@ -94,6 +97,26 @@ export async function recalculate(c: Client, p: Principal, id: string) {
     [id, totals.lineTotal, totals.discount, totals.net, totals.tax, totals.gross, days[0] ?? null, days.at(-1) ?? null]);
 }
 
+/** Umsatz des Jahres vor dem genannten; null, wenn weder eingetragen noch aus den eigenen Rechnungen sicher über der Grenze */
+async function priorTurnover(c: Client, year: number): Promise<string | null> {
+  const s = (await c.query("SELECT prior_turnover, prior_turnover_year FROM finance_settings")).rows[0];
+  if (s.prior_turnover !== null && s.prior_turnover_year === year - 1) return s.prior_turnover;
+  const issued = await turnover(c, String(year - 1));
+  return compare(issued, E_INVOICE_TURNOVER) > 0 ? issued : null;
+}
+/** Umsatz eines Kalenderjahres aus festgeschriebenen Belegen; Abschläge zählen, die Schlussrechnung nur mit dem Rest. */
+export const turnover = async (c: Client, year: string): Promise<string> =>
+  (await c.query("SELECT coalesce(sum(net_total), 0)::text AS n FROM invoice WHERE status = 'issued' AND invoice_date BETWEEN $1 AND $2", [`${year}-01-01`, `${year}-12-31`])).rows[0].n;
+/** Kleinunternehmer dürfen nicht weiter ohne Steuer abrechnen, wenn eine Grenze des § 19 UStG sicher überschritten ist: eingetragener Vorjahresumsatz oder vereinnahmte Entgelte samt dieser Rechnung. */
+async function assertSmallBusiness(c: Client, date: string, net: string) {
+  if (!(await smallBusinessOn(c, date))) return;
+  const year = Number(date.slice(0, 4)), s = (await c.query("SELECT prior_turnover, prior_turnover_year FROM finance_settings")).rows[0];
+  const received = (await c.query(
+    `SELECT coalesce(sum(a.amount), 0)::text AS n FROM payment_allocation a JOIN payment y ON y.id = a.payment_id JOIN open_item o ON o.id = a.open_item_id WHERE o.invoice_id IS NOT NULL AND y.kind <> 'clearing' AND y.paid_on BETWEEN $1 AND $2`, [`${year}-01-01`, date])).rows[0].n;
+  const over = (s.prior_turnover_year === year - 1 && compare(s.prior_turnover ?? "0", SMALL_BUSINESS_LIMITS.previousYear) > 0) || compare(add(received, net), SMALL_BUSINESS_LIMITS.currentYear) > 0;
+  if (over) throw new AppError(409, "SMALL_BUSINESS_LIMIT");
+}
+
 /** Stellt den Beleg für PDF, XML und Prüfung zusammen. */
 async function assemble(c: Client, p: Principal, inv: InvoiceRow, mode: InvoiceDocument["mode"], at?: { number: string; date: string }): Promise<{ doc: InvoiceDocument; items: ItemRow[]; issues: Issue[]; business: boolean; accounting: string | null; notice: boolean }> {
   const items = await loadItems(c, inv.id), partner = await loadPartner(c, inv.partner_id);
@@ -114,13 +137,15 @@ async function assemble(c: Client, p: Principal, inv: InvoiceRow, mode: InvoiceD
   // § 14 Abs. 4 Satz 1 Nr. 6a UStG, siehe TAX_RULES INVOICE-CASH-NOTE
   if (period?.accounting === "cash" && date >= TAX_RULES.find((r) => r.id === "INVOICE-CASH-NOTE")!.validFrom && items.some((i) => i.tax_category === "S")) notes.push("Versteuerung nach vereinnahmten Entgelten");
   if (notice) notes.push("Ohne Zahlung kommen Sie spätestens 30 Tage nach Fälligkeit und Zugang dieser Rechnung in Verzug (§ 286 Abs. 3 BGB).");
+  // § 14 Abs. 4 Satz 1 Nr. 9 UStG; der Hinweis steht auch bei Leistungen vor Ort ohne Grundstücksbezug, dort schadet er nicht
+  if (!partner.business && compare(inv.gross_total, SMALL_AMOUNT) > 0 && items.some((i) => i.supply === "onsite" || i.supply === "construction")) notes.push("Bitte bewahren Sie diese Rechnung zwei Jahre lang auf (§ 14b Abs. 1 Satz 5 UStG).");
   const lines: DocumentLine[] = items.map((i) => ({
     name: i.name, description: i.description, articleNumber: i.article ?? "", quantity: i.quantity, unit: i.unit, unitCode: i.unit_code, unitPrice: i.unit_price, discountPercent: i.discount_percent, netAmount: i.net_amount, serviceFrom: i.from, serviceTo: i.to,
     treatment: i.treatment ?? "not_taxable", category: (i.tax_category ?? "O") as DocumentLine["category"], rate: i.tax_rate ?? "0.00", note: i.tax_note, deduction: i.kind === "deduction",
   }));
   const doc: InvoiceDocument = {
     mode, kind: inv.kind, format: inv.format, number: at?.number ?? inv.number ?? "", date, dueOn: inv.due ?? dueOn, discountOn: inv.status === "draft" ? (positive ? discountOn : null) : inv.discount_until, discountDays: inv.discount_days, termsDiscountPercent: inv.terms_discount_percent,
-    title: inv.title, intro: inv.intro_text, closing: inv.closing_text, orderReference: inv.order_reference, buyerReference: inv.buyer_reference || partner.buyerReference, shipToCountry: inv.ship_to_country, seller, buyer,
+    title: inv.title, intro: inv.intro_text, closing: inv.closing_text, orderReference: inv.order_reference, orderNumber: /^[A-Z]{1,5}-?[\d-]+(?=$|\s)/.exec(inv.reference_label)?.[0] ?? "", buyerReference: inv.buyer_reference || partner.buyerReference, shipToCountry: inv.ship_to_country, seller, buyer,
     preceding: [...preceding, ...advances.map((a) => ({ number: a.number, date: a.date }))], reason: inv.correction_reason, advances, payment: { method: inv.payment_method, mandateReference: mandate?.reference ?? "", debtorIban: mandate?.iban ?? "" },
     lines, discountPercent: inv.discount_percent, notes,
     totals: { lineTotal: inv.line_total, discount: inv.discount_total, net: inv.net_total, tax: inv.tax_total, gross: inv.gross_total, groups: taxes.map((t) => ({ category: t.category, rate: t.rate, lineTotal: t.line_total, discount: t.discount, base: t.base, tax: t.tax })) },
@@ -129,6 +154,7 @@ async function assemble(c: Client, p: Principal, inv: InvoiceRow, mode: InvoiceD
     kind: inv.kind, date, seller, buyer: { ...buyer, reference: doc.buyerReference }, format: inv.format, sellerContact: { name: seller.contactName, phone: seller.contactPhone, email: seller.contactEmail }, buyerEmail: buyer.email, iban: seller.iban,
     gross: inv.gross_total, dueOn: doc.dueOn, precedingNumber: preceding[0]?.number ?? null, correctionReason: inv.correction_reason,
     lines: items.map((i) => ({ name: i.name, quantity: i.quantity, unit: i.unit, serviceFrom: i.from, serviceTo: i.to, treatment: i.treatment })),
+    business: partner.business, priorTurnover: inv.format === "pdf" ? await priorTurnover(c, Number(date.slice(0, 4))) : null,
   });
   if (inv.format === "xrechnung" && checkRoutingId(doc.buyerReference) === false) issues.push({ field: "buyerReference", code: "INVOICE_ROUTING_ID" });
   if (inv.payment_method === "direct_debit" && (!mandate || mandate.status !== "active" || !seller.creditorId)) issues.push({ field: "mandateId", code: "INVOICE_MANDATE" });
@@ -167,6 +193,7 @@ export async function issueInvoice(c: Client, p: Principal, id: string, config: 
   const check = await assemble(c, p, inv, "issued");
   if (check.issues.length) throw validationError(check.issues);
   await assertReleased(c, date, check.items.map((i) => i.treatment));
+  if (inv.kind !== "correction" && inv.kind !== "cancellation") await assertSmallBusiness(c, date, check.doc.totals.net);
   // Ab hier reihen sich gleichzeitige Festschreibungen am Nummernkreis auf
   const number = await nextNumber(c, "invoice");
   const last = (await c.query("SELECT s.chain_no, s.hash, i.invoice_date::text AS day FROM invoice_seal s JOIN invoice i ON i.id = s.invoice_id ORDER BY s.chain_no DESC LIMIT 1")).rows[0];
@@ -300,8 +327,8 @@ async function takeBillables(c: Client, p: Principal, invoiceId: string, partner
   await c.query("UPDATE billable_item SET status = 'drafted' WHERE id = ANY($1)", [wanted]);
 }
 const supplyOf = async (c: Client, productId: string | null): Promise<SupplyKind> => {
-  const x = productId ? (await c.query("SELECT kind, construction FROM product WHERE id = $1", [productId])).rows[0] : undefined;
-  return x?.kind === "goods" ? "goods" : x?.construction ? "construction" : "service";
+  const x = productId ? (await c.query("SELECT kind, construction, reverse_charge_goods FROM product WHERE id = $1", [productId])).rows[0] : undefined;
+  return x?.kind === "goods" ? (x.reverse_charge_goods ? "goods_13b" : "goods") : x?.construction ? "construction" : "service";
 };
 const nextPosition = async (c: Client, invoiceId: string): Promise<number> => (await c.query("SELECT coalesce(max(position), 0)::int + 1 AS n FROM invoice_item WHERE invoice_id = $1", [invoiceId])).rows[0].n;
 

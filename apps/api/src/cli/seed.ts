@@ -56,7 +56,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string, storage
     await c.query("UPDATE tenant SET street='Hafenstraße 7', postal_code='20457', city='Hamburg', federal_state='DE-HH', email='kontakt@nordlicht.example' WHERE id=$1", [nord]);
     // Erfundenes Logo, damit die Demobelege wie gedruckt aussehen
     const logo = readFileSync(new URL("../../assets/demo-logo.png", import.meta.url));
-    await c.query("INSERT INTO letterhead (tenant_id, accent, logo, logo_type, logo_sha256) VALUES ($1, '#0f4c81', $2, 'image/png', encode(sha256($2), 'hex'))", [nord, logo]);
+    await c.query("INSERT INTO letterhead (tenant_id, accent, fax, website, logo, logo_type, logo_sha256) VALUES ($1, '#0f4c81', '040 5550199', 'www.nordlicht.example', $2, 'image/png', encode(sha256($2), 'hex'))", [nord, logo]);
     const sued = await createTenant(c, "Südwind Systemhaus");
     const owner = await user(nord, "inhaber@nordlicht.example", "Kim Petersen", "owner");
     const technician = await user(nord, "technik@nordlicht.example", "Alex Brandt", "technician");

@@ -119,15 +119,16 @@ export interface SalesTotals {
 export const lineNet = (l: Pick<SalesLine, "kind" | "quantity" | "unitPrice" | "discountPercent">) => (l.kind === "text" ? "0.00" : lineAmount(l.quantity, l.unitPrice, l.discountPercent));
 export const countsInTotal = (l: Pick<SalesLine, "kind" | "optional" | "selected">) => l.kind === "item" && (!l.optional || l.selected);
 
-/** Vorschau nach Regelsätzen am genannten Tag. Die endgültige steuerliche Behandlung entscheidet erst die Rechnung. */
-export function salesTotals(lines: readonly SalesLine[], discountPercent: string, day: string): SalesTotals {
+/** Vorschau nach Regelsätzen am genannten Tag, bei Kleinunternehmern ohne Steuer. Die endgültige steuerliche Behandlung entscheidet erst die Rechnung. */
+export function salesTotals(lines: readonly SalesLine[], discountPercent: string, day: string, smallBusiness = false): SalesTotals {
   const counted = lines.filter(countsInTotal);
   const byClass = TAX_CLASSES.map((taxClass) => ({ taxClass, net: add("0", ...counted.filter((l) => l.taxClass === taxClass).map(lineNet)) })).filter((x) => !isZero(x.net));
   const subtotal = add("0", ...byClass.map((x) => x.net));
   const discount = percentOf(subtotal, discountPercent);
   // Belegrabatt centgenau auf die Steuerklassen verteilen
   const shares = isZero(discount) ? byClass.map(() => "0.00") : allocate(discount, byClass.map((x) => x.net));
-  const taxes = byClass.map((x, i) => {
+  // Kleinunternehmer weisen keine Steuer aus (§ 19 UStG)
+  const taxes = smallBusiness ? [] : byClass.map((x, i) => {
     const net = subtract(x.net, shares[i]!), rate = taxRateOn(x.taxClass, day);
     return { taxClass: x.taxClass, rate, net, tax: percentOf(net, rate) };
   });
@@ -204,6 +205,7 @@ export function validateProduct(v: Values): Issue[] {
     ...decimal(v, "NetWeight", 3, { optional: true }), ...(v.OriginCountry && !/^[A-Z]{2}$/.test(String(v.OriginCountry)) ? [{ field: "OriginCountry", code: "INVALID_VALUE" }] : []),
     ...(v.CustomsNumber && !/^\d{8,11}$/.test(String(v.CustomsNumber)) ? [{ field: "CustomsNumber", code: "INVALID_VALUE" }] : []), ...(v.Website && !isWebUrl(String(v.Website)) ? [{ field: "Website", code: "INVALID_URL" }] : []),
     ...(v.Construction && !["service", "flat"].includes(String(v.Kind)) ? [{ field: "Construction", code: "INVALID_VALUE" }] : []),
+    ...(v.ReverseChargeGoods && v.Kind !== "goods" ? [{ field: "ReverseChargeGoods", code: "INVALID_VALUE" }] : []),
     ...(!v.Stocked && v.Tracking !== "none" ? [{ field: "Tracking", code: "INVALID_VALUE" }] : []),
   ];
 }

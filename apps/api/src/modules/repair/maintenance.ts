@@ -111,12 +111,12 @@ interface Measurement { title: string; unit?: string; value: string; min?: strin
 const RESULT: Record<string, string> = { ok: "Ohne Beanstandung", defects: "Mit Mängeln", failed: "Nicht bestanden" };
 async function protocolPaper(c: Client, p: Principal, protocolId: string): Promise<PaperContent> {
   const x = (await c.query(
-    `SELECT m.*, o.number, o.title, o.site_id, o.contact_id, o.plan_day::text AS plan_day, i.name AS device, i.serial_number, r.number AS repair, (m.created_at AT TIME ZONE 'Europe/Berlin')::date::text AS day
-     FROM maintenance_protocol m JOIN service_order o ON o.id = m.service_order_id LEFT JOIN configuration_item i ON i.id = m.ci_id LEFT JOIN repair_order r ON r.id = m.repair_order_id WHERE m.id = $1`, [protocolId])).rows[0];
+    `SELECT m.*, coalesce(b.customer_number, b.number) AS customer_number, o.number, o.title, o.site_id, o.contact_id, o.plan_day::text AS plan_day, i.name AS device, i.serial_number, r.number AS repair, (m.created_at AT TIME ZONE 'Europe/Berlin')::date::text AS day
+     FROM maintenance_protocol m JOIN service_order o ON o.id = m.service_order_id JOIN business_partner b ON b.id = m.partner_id LEFT JOIN configuration_item i ON i.id = m.ci_id LEFT JOIN repair_order r ON r.id = m.repair_order_id WHERE m.id = $1`, [protocolId])).rows[0];
   const state = (s: string) => ({ done: "erledigt", not_applicable: "entfällt", open: "offen" })[s] ?? s;
   return {
     title: "Wartungsprotokoll", number: x.number, draft: false, createdAt: x.created_at, createdBy: await actorName(c, p), tenant: await paperTenant(c, p), recipient: await recipient(c, x.partner_id, x.contact_id, x.site_id),
-    facts: [["Auftrag", x.number], ["Durchgeführt", germanDay(x.day)], ["Fällig war", germanDay(x.plan_day)], ["Gerät", x.device ?? ""], ["Seriennummer", x.serial_number ?? ""], ["Ergebnis", RESULT[x.result]!]], intro: `${x.title}\n\n${x.summary}`,
+    facts: [["Auftrag", x.number], ["Durchgeführt", germanDay(x.day)], ["Fällig war", germanDay(x.plan_day)], ["Kunden-Nummer", x.customer_number], ["Gerät", x.device ?? ""], ["Seriennummer", x.serial_number ?? ""], ["Ergebnis", RESULT[x.result]!]], intro: `${x.title}\n\n${x.summary}`,
     columns: [{ title: "Prüfung", width: 0.5 }, { title: "Ergebnis", width: 0.5 }],
     rows: [...(x.checks as { title: string; state: string; result: string }[]).map((k) => [k.title, [state(k.state), k.result].filter(Boolean).join(", ")]),
       ...(x.measurements as (Measurement & { ok: boolean | null })[]).map((m) => [m.title, `${germanNumber(m.value)} ${m.unit ?? ""}${m.ok === null ? "" : m.ok ? ", in Ordnung" : ", außerhalb der Grenzen"}`])],
