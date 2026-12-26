@@ -5,6 +5,7 @@ import { ValueState } from "sap/ui/core/library";
 import fileFormatter from "nexora/ui/model/fileFormatter";
 import { berlinSpan, relative } from "nexora/ui/model/format";
 import { describeAlert } from "./contractFormatter";
+import financeFormatter from "./financeFormatter";
 import formatter from "./formatter";
 import { itsmNotice } from "./itsmFormatter";
 import { workflowNotice } from "./workflowFormatter";
@@ -16,7 +17,7 @@ const bundle = (c: Controller) => (c.getOwnerComponent()!.getModel("i18n") as Re
 const lookup = (c: Controller, prefix: string, key: string | null | undefined) => (key ? (bundle(c).hasText(prefix + key) ? bundle(c).getText(prefix + key)! : key) : "");
 
 const NOTICE_ICONS: Record<string, string> = {
-	ticket_created: "add-document", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", mail_bounce: "email", mail_reauth: "locked", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
+	ticket_created: "add-document", supplier_notice: "shipping-status", expense_refund: "money-bills", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", mail_bounce: "email", mail_reauth: "locked", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
 	workflow_notice: "process", workflow_approval: "accept", workflow_failed: "error",
 	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", follow_up_due: "outgoing-call", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield", system_alert: "stethoscope",
 	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", report_ready: "pdf-attachment", visit: "appointment-2", inventory_due: "date-time"
@@ -36,6 +37,8 @@ function noticeText(this: Controller, event: string | null, data: Notice["data"]
 	if (event === "repair_decision") return bundle(this).getText(data.accepted ? "comm.notice.repair_accepted" : "comm.notice.repair_rejected", [data.partner, bundle(this).getText(`rep.decided.${data.subject}`)!])!;
 	if (event === "visit") return bundle(this).getText(`comm.notice.visit.${data.kind}`, [data.partner, berlinSpan(data.startsAt, data.endsAt)])!;
 	if (event === "inventory_due") return ["replace", "lease", "warranty"].filter((k) => data[k]).map((k) => bundle(this).getText(`ntf.due.${k}`, [data[k]])!).join(", ");
+	if (event === "supplier_notice") return bundle(this).getText("comm.notice.supplier_notice", [data.partner, data.title])!;
+	if (event === "expense_refund") return bundle(this).getText("comm.notice.expense_refund", [financeFormatter.money(String(data.total ?? "")), financeFormatter.day(String(data.day ?? ""))])!;
 	if (event === "maintenance_overdue") return bundle(this).getText("comm.notice.maintenance_overdue", [data.partner])!;
 	if (event === "project_acceptance") return bundle(this).getText(`comm.notice.project_${data.result === "accepted" ? "accepted" : data.result === "rejected" ? "rejected" : "defects"}`, [data.partner])!;
 	if (event === "report_ready") return bundle(this).getText("comm.notice.report_ready")!;

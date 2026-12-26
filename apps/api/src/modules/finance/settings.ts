@@ -8,6 +8,7 @@ import { AppError, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, exactNumber, oneOf, string, today } from "./base.ts";
+import { vatChecks } from "./vat-check.ts";
 import { taxPeriodOn, turnover } from "./invoices.ts";
 import { toolVersions } from "./validator.ts";
 
@@ -205,7 +206,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
               coalesce(f.evidence, '') AS evidence, f.invoice_format AS "invoiceFormat", coalesce(f.invoice_email, '') AS "invoiceEmail", coalesce(f.dunning_blocked, false) AS "dunningBlocked", coalesce(f.dunning_note, '') AS "dunningNote" FROM business_partner b LEFT JOIN partner_finance f ON f.partner_id = b.id WHERE b.id = $1`, [id])).rows[0];
     if (!b) throw new AppError(404, "NOT_FOUND");
     return {
-      ...b, vatCurrent: b.vatStatus !== "unchecked" && Boolean(b.vatId) && normalizeVatId(b.vatId) === b.vatCheckedId,
+      ...b, vatChecks: await vatChecks(c, id), vatCurrent: b.vatStatus !== "unchecked" && Boolean(b.vatId) && normalizeVatId(b.vatId) === b.vatCheckedId,
       accounts: (await c.query(`SELECT id, version, holder, iban, bic, verified_note AS "verifiedNote", active FROM partner_bank_account WHERE partner_id = $1 ORDER BY active DESC, created_at`, [id])).rows,
       mandates: (await c.query(`SELECT id, version, reference, scheme, signed_on::text AS "signedOn", holder, iban, bic, status, last_used_on::text AS "lastUsedOn" FROM sepa_mandate WHERE partner_id = $1 ORDER BY status, signed_on DESC`, [id])).rows,
     };

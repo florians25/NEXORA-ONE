@@ -37,11 +37,11 @@ export async function mailOrder(owner: BaseController, o: PurchaseOrder): Promis
 	const operationId = newId();
 	let result: Result | undefined;
 	const saved = await openRecord(owner, {
-		title: `${owner.text("pur.mail.send")}: ${o.number}`, saveText: owner.text("pur.mail.sendNow"), data: { recipient: o.mails[0]?.recipient ?? o.supplierEmail, message: "" },
-		fields: [{ name: "recipient", label: "pur.mail.recipient", required: true, maxLength: 254, hint: "pur.mail.hint" }, message],
+		title: `${owner.text("pur.mail.send")}: ${o.number}`, saveText: owner.text("pur.mail.sendNow"), data: { recipient: o.mails[0]?.recipient ?? o.supplierEmail, message: "", noticeLink: true },
+		fields: [{ name: "recipient", label: "pur.mail.recipient", required: true, maxLength: 254, hint: "pur.mail.hint" }, message, { name: "noticeLink", label: "pur.notice.mail", type: "check" }],
 		save: async (v) => {
 			if (!(v.recipient as string).trim()) throw missing(owner, "recipient");
-			result = await sendAnyway(owner, (confirm) => request<Result>("POST", `${R}/purchase/orders/${o.id}/mail`, { operationId, recipient: v.recipient, message: v.message, ...confirm }, etag(o.version)));
+			result = await sendAnyway(owner, (confirm) => request<Result>("POST", `${R}/purchase/orders/${o.id}/mail`, { operationId, recipient: v.recipient, message: v.message, noticeLink: v.noticeLink, ...confirm }, etag(o.version)));
 		}
 	});
 	if (saved && result) done(owner, [result]);

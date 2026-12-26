@@ -31,6 +31,8 @@ export interface Field {
 	visible?: string;
 	maxLength?: number;
 	hint?: string;
+	/** Beschriftung aus Daten statt aus den Texten */
+	caption?: string;
 }
 export interface Values { [name: string]: unknown }
 export interface RecordOptions {
@@ -118,7 +120,7 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 	const strips = options.wide ? options.fields.filter((f) => f.type === "strip").map((f) => control(f).addStyleClass("sapUiSmallMargin")) : [];
 	const content = options.fields.filter((f) => !options.wide || f.type !== "strip").flatMap((f) => {
 		const field = control(f);
-		return [new Label({ text: text(f.label), required: f.required ?? false, labelFor: field, ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) }), field];
+		return [new Label({ text: f.caption ?? text(f.label), wrapping: true, required: f.required ?? false, labelFor: field, ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) }), field];
 	});
 
 	return new Promise((resolve) => {

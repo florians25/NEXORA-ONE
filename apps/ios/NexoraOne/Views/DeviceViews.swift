@@ -81,9 +81,9 @@ struct DeviceView: View {
                 }
                 if may("ci.write") || may("repair.write") {
                     Section(L("ticket.actions")) {
-                        if may("repair.write"), r.present || (!content.history.managed && !["lost", "retired", "disposed"].contains(r.status)) { Button(L("shop.takeIn"), systemImage: "stethoscope") { sheet = .repair } }
+                        if may("repair.write"), r.partnerId != nil, r.present || (!content.history.managed && !["lost", "retired", "disposed"].contains(r.status)) { Button(L("shop.takeIn"), systemImage: "stethoscope") { sheet = .repair } }
                         if may("ci.write") {
-                            if r.contactId != nil || (r.present && r.status != "in_repair") { Button(L(r.contactId == nil ? "device.issue" : "device.return"), systemImage: "person.crop.rectangle") { sheet = .handover } }
+                            if r.partnerId != nil, r.contactId != nil || (r.present && r.status != "in_repair") { Button(L(r.contactId == nil ? "device.issue" : "device.return"), systemImage: "person.crop.rectangle") { sheet = .handover } }
                             Button(L("device.setStatus"), systemImage: "arrow.triangle.2.circlepath") { sheet = .status }
                         }
                         if let paper { NavigationLink { DocumentView(title: paper.number) { try await model.api.protocolPDF(paper.id) } } label: { Label(L("device.paper"), systemImage: "doc.text") } }
@@ -190,7 +190,7 @@ private struct DeviceHandoverView: View {
             Section { Field(L("report.note"), text: $note, axis: .vertical).lineLimit(1...4) }
         }
         .task {
-            if isIssue { _ = await model.attempt { contacts = try await model.api.contacts(ofPartner: device.record.partnerId) } }
+            if isIssue, let partner = device.record.partnerId { _ = await model.attempt { contacts = try await model.api.contacts(ofPartner: partner) } }
             else if name.isEmpty, let c = device.master.contact { name = "\(c.firstName) \(c.lastName)".trimmingCharacters(in: .whitespaces) }
         }
         .onChange(of: contact) { _, id in name = contacts?.first { $0.id == id }?.name ?? name }

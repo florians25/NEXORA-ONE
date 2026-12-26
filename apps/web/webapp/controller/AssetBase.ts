@@ -11,7 +11,7 @@ const OPTIONAL = ["SiteID", "ContactID", "WarrantyUntil", "ExpiresOn", "Purchase
 const INTERNAL = ["Notes", "SecretReference", "Supplier", "ReceiptReference", "ValueVisible"] as const;
 
 export const emptyAsset = (): Record<string, unknown> => ({
-	PartnerID: "", Name: "", Type: "workstation", Status: "active", Criticality: "2", Manufacturer: "", Model: "", SerialNumber: "", InventoryNumber: "",
+	own: false, PartnerID: "", Name: "", Type: "workstation", Status: "active", Criticality: "2", Manufacturer: "", Model: "", SerialNumber: "", InventoryNumber: "",
 	SiteID: "", ContactID: "", WarrantyUntil: "", ExpiresOn: "", Notes: "", SecretReference: "",
 	Room: "", Ownership: "customer", OwnershipUntil: "", PurchasedOn: "", ReplaceOn: "", PurchaseValue: "", ValueVisible: false, Supplier: "", ReceiptReference: "", StewardID: "", stewards: [], sites: [], contacts: [], duplicate: "", templates: [], templateId: ""
 });
@@ -22,7 +22,7 @@ export const emptyAsset = (): Record<string, unknown> => ({
  */
 export default class AssetBase extends BaseController {
 	protected async openAssetForm(data: Record<string, unknown>) {
-		this.json("ci").setData({ ...emptyAsset(), ...data, Criticality: String(data.Criticality ?? 2) });
+		this.json("ci").setData({ ...emptyAsset(), ...data, own: data.ID ? !data.PartnerID : !!data.own, ...(!data.ID && data.own ? { Ownership: "provider" } : {}), Criticality: String(data.Criticality ?? 2) });
 		if (data.PartnerID) await this.run(() => this.loadChoices(data.PartnerID as string));
 		if (this.session().permissions.includes("ci.internal")) await this.run(async () => {
 			const { value } = await request<{ value: { ID: string; DisplayName: string }[] }>("GET", "/odata/v4/Agents?$select=ID,DisplayName&$filter=Active eq true&$orderby=DisplayName");
@@ -53,6 +53,11 @@ export default class AssetBase extends BaseController {
 		this.json("ci").setProperty("/sites", [none, ...sites.value]);
 		this.json("ci").setProperty("/contacts", [none, ...contacts.value.map((c) => ({ ID: c.ID, Name: `${c.FirstName} ${c.LastName}`.trim() }))]);
 	}
+	/** Eigenes Gerät: kein Kunde und damit kein Standort und keine Person des Kunden */
+	onOwn() {
+		const model = this.json("ci"), own = model.getProperty("/own") as boolean;
+		this.patch(model, { PartnerID: "", SiteID: "", ContactID: "", ValueVisible: false, Ownership: own ? "provider" : "customer" });
+	}
 	async onPartnerChange() {
 		const model = this.json("ci");
 		model.setProperty("/SiteID", "");
@@ -77,7 +82,7 @@ export default class AssetBase extends BaseController {
 		body.OwnershipUntil = data.Ownership === "customer" ? null : data.OwnershipUntil || null;
 		if (internal) Object.assign(body, { StewardID: data.StewardID || null, PurchaseValue: toDecimal(data.PurchaseValue) || null });
 		// Den Zustand ändert später nur der eigene Vorgang, weil er begründet und festgehalten wird
-		if (!data.ID) Object.assign(body, { PartnerID: data.PartnerID || null, Status: data.Status });
+		if (!data.ID) Object.assign(body, { ...(data.own ? { PartnerID: null } : data.PartnerID ? { PartnerID: data.PartnerID } : {}), Status: data.Status });
 		const dialog = this.byId("assetDialog") as Dialog;
 		let id = "";
 		const saved = await this.run(async () => {

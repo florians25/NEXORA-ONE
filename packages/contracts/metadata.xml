@@ -210,7 +210,7 @@
         <Key><PropertyRef Name="ID"/></Key>
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="Number" Type="Edm.String" Nullable="false" MaxLength="20"/>
-        <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="PartnerID" Type="Edm.Guid"/>
         <Property Name="SiteID" Type="Edm.Guid"/>
         <Property Name="ContactID" Type="Edm.Guid"/>
         <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="200"/>

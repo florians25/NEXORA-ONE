@@ -52,7 +52,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Partner, Kontakte, Standorte, Kundenakte, Leads, Pipeline, Wiedervorlagen, Segmente, Preislisten, Nummernkreise, Geschäftsjahr, Kostenstellen | erfüllt | 0001, 0009, 0010; `sales.test.ts`, `workspaces.test.ts` |
 | Dubletten | erfüllt | Hinweis beim Anlegen, Dublettenliste, Zusammenführen mit Vorschau, `partner-merge.test.ts`; nicht rückgängig zu machen |
 | Import und Export | erfüllt | CSV mit Probelauf für Partner, Geräte und Artikel; seit 26.12.2026 auch offene Posten, Verträge und Bestände (0051, `takeover.test.ts`) |
-| USt-IdNr. | teilweise | Formatprüfung und von Hand bestätigter Status; Abfrage bei BZSt oder VIES fehlt |
+| USt-IdNr. | teilweise | Formatprüfung, Abfrage beim BZSt mit Nachweis; nur gegen Ersatzserver getestet, nicht gegen den echten Dienst |
 
 ## 6 ITSM
 
@@ -164,7 +164,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Serien eindeutig, weitergegeben, Kundengerät aus Lieferung, Austausch ohne Überschreiben | erfüllt | `stock_serial`, `serial_asset`; `supply.test.ts`, `repair.test.ts` |
 | Leihgerät, Rückgabe, protokollierte Datenlöschung | erfüllt | `repair_loan`, `repair_erasure`; `repair.test.ts` |
-| Eigene Betriebsmittel, Leasing, Miete | teilweise | Kauf, Leasing, Miete und Leihgerät beim Kunden; eigene Betriebsmittel ohne Kunden fehlen, `configuration_item.partner_id` ist Pflicht |
+| Eigene Betriebsmittel, Leasing, Miete | erfüllt | Kauf, Leasing, Miete und Leihgerät beim Kunden, eigene Geräte ohne Kunden; keine Inventur eigener Geräte |
 | Komponenten mit Ein- und Ausbaudatum | teilweise | Altteile und Neuteile je Reparatur, kein Baum aller verbauten Teile |
 
 ### 13.3 Werkstatt und Wartung
@@ -288,11 +288,11 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 | 9 | ~~OAuth 2 für Microsoft 365 und Google, Rückläufer auswerten~~ erledigt; Prüfung mit echtem Konto offen | 6, 17 | mittel |
 | 10 | ~~Globale Suche~~ erledigt; Favoriten für alle wichtigen Objekte | 4 | mittel |
 | 11 | ~~Löschfristen für Mails, Löschungen nach Restore wiederholen~~ erledigt; Personendaten im Änderungsprotokoll zu klären | 18 | mittel |
-| 12 | USt-IdNr. bei BZSt oder VIES abfragen, mit Nachweis | 5, 14 | mittel |
+| 12 | ✅ USt-IdNr. beim BZSt abfragen, mit Nachweis; Probe am echten Dienst offen | 5, 14 | mittel |
 | 13 | ✅ Import von Altdaten: offene Posten, Verträge, Bestände (seit 26.12.2026) | 5, 20 | mittel |
 | 14 | Arbeitszeit getrennt erfassen, Ruhe- und Höchstzeiten prüfen | 10 | groß |
 | 15 | ~~Geschäftspartner zusammenführen~~ erledigt | 5 | groß |
-| 16 | Eigene Betriebsmittel ohne Kunden; Lebenszyklus und Erinnerungen beim Kunden erledigt | 13.2 | mittel |
+| 16 | ✅ Eigene Betriebsmittel ohne Kunden; Lebenszyklus und Erinnerungen beim Kunden erledigt | 13.2 | mittel |
 | 17 | Lieferantenanfrage und Angebotsvergleich; Bestellung per E-Mail | 13 | mittel |
 | 18 | Kamerascan im Web; ~~Reparatur und Kommissionierung in App und Warteschlange~~ erledigt | 9, 13.3 | groß |
 | 19 | Konkrete Adapter für RMM, Monitoring und Microsoft 365, danach zustandsbasierte Wartung | 7, 13.3 | groß |

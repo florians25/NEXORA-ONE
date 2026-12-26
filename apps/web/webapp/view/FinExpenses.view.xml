@@ -1,0 +1,23 @@
+<mvc:View controllerName="nexora.web.controller.FinExpenses" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
+	<f:DynamicPage id="page">
+		<f:title><f:DynamicPageTitle><f:heading><Title id="heading" text="{i18n>exp.title}" level="H1" wrapping="true"/></f:heading></f:DynamicPageTitle></f:title>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{d>/loading}" busyIndicatorDelay="400">
+				<Text class="nxMuted" text="{i18n>exp.hint}"/>
+				<Table id="people" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>exp.none}" ariaLabelledBy="peopleTitle" items="{path: 'd>/people', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="peopleTitle" text="{i18n>exp.open}" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>inv.person}"/></Column><Column importance="Medium"><Text text="{i18n>rc.title}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.amount}"/></Column><Column importance="High" width="10rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle"><Text text="{d>name}"/><Text text="{d>receiptText}"/><Text text="{path: 'd>total', formatter: '.ff.money'}" wrapping="false"/>
+						<HBox justifyContent="End"><Button text="{i18n>exp.refund}" press=".onRefund" visible="{= !!${session>/can/finance_write} }"/></HBox></ColumnListItem></items>
+				</Table>
+				<Table id="refunds" hiddenInPopin="Low" autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="30" noDataText="{i18n>exp.noRefunds}" ariaLabelledBy="refundsTitle" items="{path: 'd>/refunds', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="refundsTitle" text="{i18n>exp.done}" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="8rem"><Text text="{i18n>fin.day}"/></Column><Column importance="High"><Text text="{i18n>inv.person}"/></Column><Column importance="Medium"><Text text="{i18n>exp.how}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>fin.amount}"/></Column><Column importance="High" width="10rem" popinDisplay="WithoutHeader"><core:InvisibleText text="{i18n>fin.actions}"/></Column></columns>
+					<items><ColumnListItem vAlign="Middle"><Text text="{path: 'd>paidOn', formatter: '.ff.day'}"/><ObjectIdentifier title="{d>name}" text="{d>receiptText}"/>
+						<VBox><Text text="{d>methodText}{= ${d>note} ? ', ' + ${d>note} : '' }"/><ObjectStatus text="{i18n>exp.withdrawn} {d>withdrawnReason}" state="Warning" visible="{= !!${d>withdrawnAt} }"/></VBox><Text text="{path: 'd>total', formatter: '.ff.money'}" wrapping="false"/>
+						<HBox justifyContent="End"><Button text="{i18n>exp.withdraw}" type="Transparent" press=".onWithdraw" visible="{= !!${session>/can/finance_write} &amp;&amp; !${d>withdrawnAt} }"/></HBox></ColumnListItem></items>
+				</Table>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

@@ -12,6 +12,7 @@ IT-Inventar der Kunden: was sie haben, wo es steht, wer es benutzt und was damit
 - **Übersicht je Kunde**: Bestand, Wert, Lücken, Garantie, Ersatz und Vertragsende im wählbaren Zeitraum, Art und Alter; Filter nach Standort, Raum und Person; Sammeländerungen; Bericht als PDF und CSV.
 - **Verlauf je Gerät**: Tickets, Reparaturen, Serviceaufträge, Lieferung, Übergaben und Statuswechsel in einer Liste, jede Art nur mit dem eigenen Leserecht; Hinweis, wenn dieselbe Seriennummer an anderer Stelle vorkommt.
 - **Fremdgeräte**: Akte ohne Bestand, siehe [Werkstatt](werkstatt-und-wartung.md). Die Geräteliste zeigt sie über den Filter „Betreuung“.
+- **Eigene Geräte** des Betriebs ohne Kunde: beim Anlegen „Eigenes Gerät“ ankreuzen, Filter „Betreuung: Eigene Geräte“. Mit Raum, Wert, Garantie, „Benutzt von“ (eigene Person), Lebenszyklus, Etikett, Erinnerungen und Suche.
 - **Kundenportal**: eigenes Inventar mit freigegebenen Angaben, Protokolle, Änderung melden (wird ein Ticket).
 
 ## Datenmodell (Migration `0026_inventory.sql`)
@@ -42,6 +43,7 @@ Neue Rechte gibt es nicht. Der CSV-Bericht verlangt eine frische Anmeldung und s
 
 ## Entscheidungen
 
+- **Eigene Geräte** haben `partner_id` leer (Migration `0055_own_equipment.sql`). Kunden sehen sie nie. Standort, Ansprechpartner, Übergabeprotokoll, Inventur, Beziehungen, Tickets und Reparaturaufträge verlangen einen Kunden und sind dort gesperrt. Aus einem eigenen Gerät wird kein Kundengerät und umgekehrt; dafür ein neues Gerät anlegen.
 - **Wert**: intern, bis jemand ihn je Gerät freigibt. Er kann aus unserem Einkauf stammen, deshalb ist „sichtbar“ nie die Vorgabe. Bei unserem Eigentum ist die Freigabe ausgeschlossen. Der Bericht enthält nur freigegebene Werte, weil er zum Weitergeben gedacht ist.
 - **Zustand** hat einen eigenen Vorgang. In und aus Verloren, Ausgemustert und Entsorgt führt nur er, weil eine Begründung dazugehört; eine einfache Änderung über OData lehnt der Server dort ab.
 - **Verlust** lässt die Person am Gerät stehen, alle anderen Abgänge und das Lager beenden die Zuordnung.

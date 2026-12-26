@@ -154,7 +154,7 @@ export function assetRoutes(app: FastifyInstance, { db, model }: { db: Database;
       const r = await c.query(
         `SELECT coalesce(b.customer_number, b.number) AS "Partner", i.name AS "Name", i.type AS "Type", i.status AS "Status", i.manufacturer AS "Manufacturer", i.model AS "Model", i.serial_number AS "SerialNumber", i.inventory_number AS "InventoryNumber",
                 i.criticality::text AS "Criticality", s.name AS "Site", i.warranty_until::text AS "WarrantyUntil", i.expires_on::text AS "ExpiresOn"
-         FROM configuration_item i JOIN business_partner b ON b.id = i.partner_id LEFT JOIN site s ON s.id = i.site_id ORDER BY i.number`);
+         FROM configuration_item i LEFT JOIN business_partner b ON b.id = i.partner_id LEFT JOIN site s ON s.id = i.site_id ORDER BY i.number`);
       await audit(c, p.tenantId, p.userId, "export", "configuration_item", null, { rows: r.rowCount });
       return r.rows;
     });

@@ -6,15 +6,15 @@
 				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>inv.nav}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 				<uxap:heading><Title id="title" text="{Name}" level="H1" wrapping="true"/></uxap:heading>
 				<uxap:actions><Button id="edit" text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/ci_write} }"/>
-					<Button id="issue" text="{i18n>inv.issue}" press=".onIssue" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/present} &amp;&amp; !${inv>/contactId} &amp;&amp; ${inv>/status} !== 'in_repair' }"/>
+					<Button id="issue" text="{i18n>inv.issue}" press=".onIssue" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/partnerId} &amp;&amp; !!${inv>/present} &amp;&amp; !${inv>/contactId} &amp;&amp; ${inv>/status} !== 'in_repair' }"/>
 					<Button id="return" text="{i18n>inv.return}" press=".onReturn" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/contactId} }"/>
-					<Button id="changeStatus" text="{i18n>inv.changeStatus}" press=".onChangeStatus" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/id} }"/><Button id="managed" text="{= %{Managed} ? ${i18n>fd.release} : ${i18n>fd.manage} }" press=".onManaged" visible="{= !!${session>/can/ci_write} }"/><Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel" visible="{= !!${session>/can/ci_internal} }"/></uxap:actions>
+					<Button id="changeStatus" text="{i18n>inv.changeStatus}" press=".onChangeStatus" visible="{= !!${session>/can/ci_write} &amp;&amp; !!${inv>/id} }"/><Button id="managed" text="{= %{Managed} ? ${i18n>fd.release} : ${i18n>fd.manage} }" press=".onManaged" visible="{= !!${session>/can/ci_write} &amp;&amp; %{PartnerID} !== null }"/><Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel" visible="{= !!${session>/can/ci_internal} }"/></uxap:actions>
 			</uxap:ObjectPageDynamicHeaderTitle>
 		</uxap:headerTitle>
 		<uxap:headerContent>
 			<VBox renderType="Bare" class="nxStack"><FlexBox wrap="Wrap" class="nxTiles">
 				<ObjectAttribute title="{i18n>number}" text="{Number}"/>
-				<ObjectAttribute title="{i18n>partner}" text="{Partner/Name}"/>
+				<ObjectAttribute title="{i18n>partner}" text="{= %{PartnerID} === null ? ${i18n>own.device} : ${Partner/Name} }"/><ObjectAttribute title="{i18n>own.user}" text="{inv>/steward}" visible="{= ${inv>/partnerId} === null &amp;&amp; !!${inv>/steward} }"/>
 				<ObjectStatus title="{i18n>status}" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.ciState'}"/>
 			</FlexBox>
 			<MessageStrip id="foreign" type="Information" showIcon="true" text="{i18n>fd.foreignText}" visible="{= %{Managed} === false }"/></VBox>
@@ -25,9 +25,9 @@
 					<core:Title text="{i18n>general}"/>
 					<Label text="{i18n>assetType}"/><Text text="{path: 'Type', formatter: '.formatter.ciType'}"/>
 					<Label text="{i18n>criticality}"/><Text text="{path: 'Criticality', targetType: 'any', formatter: '.formatter.criticality'}"/>
-					<Label text="{i18n>site}"/><Text text="{Site/Name}"/>
+					<Label text="{i18n>site}" visible="{= %{PartnerID} !== null }"/><Text text="{Site/Name}" visible="{= %{PartnerID} !== null }"/>
 					<Label text="{i18n>inv.room}"/><Text text="{Room}"/>
-					<Label text="{i18n>contact}"/><Text text="{Contact/FirstName} {Contact/LastName}"/>
+					<Label text="{i18n>contact}" visible="{= %{PartnerID} !== null }"/><Text text="{Contact/FirstName} {Contact/LastName}" visible="{= %{PartnerID} !== null }"/>
 					<core:Title text="{i18n>hardware}"/>
 					<Label text="{i18n>manufacturer}"/><Text text="{Manufacturer}"/>
 					<Label text="{i18n>assetModel}"/><Text text="{Model}"/>
@@ -43,7 +43,7 @@
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>relations}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<Table id="relations" autoPopinMode="true" growing="true" noDataText="{i18n>noRelations}" items="{path: 'Relations', parameters: {$$ownRequest: true}, templateShareable: false}">
-					<headerToolbar><Toolbar><Title text="{i18n>relationsOut}" level="H3"/><ToolbarSpacer/><Button id="addRelation" text="{i18n>addRelation}" type="Transparent" press=".onAddRelation" visible="{= !!${session>/can/ci_write} }"/></Toolbar></headerToolbar>
+					<headerToolbar><Toolbar><Title text="{i18n>relationsOut}" level="H3"/><ToolbarSpacer/><Button id="addRelation" text="{i18n>addRelation}" type="Transparent" press=".onAddRelation" visible="{= !!${session>/can/ci_write} &amp;&amp; %{PartnerID} !== null }"/></Toolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>relationKind}"/></Column><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>assetType}"/></Column><Column hAlign="End" width="4rem"><Text text="{i18n>actions}"/></Column></columns>
 					<items><ColumnListItem type="Navigation" press=".onOpenRelated">
 						<Text text="{path: 'Kind', formatter: '.formatter.ciKind'}"/>

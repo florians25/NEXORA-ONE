@@ -5,16 +5,19 @@ export function takeInvite(): string | undefined {
 	return invite?.[1];
 }
 
-const SIGN = "nexora.sign";
-/** Geheimnis eines Links zum Unterschreiben. Es verlässt sofort Adresszeile und Verlauf; bis der Tab schließt, übersteht es ein Neuladen. */
-export function takeSignature(): string | undefined {
-	const link = /^#\/sign\/([\w-]{43})$/.exec(window.location.hash);
+/** Geheimnis eines persönlichen Links. Es verlässt sofort Adresszeile und Verlauf; bis der Tab schließt, übersteht es ein Neuladen. */
+function takeLink(page: "sign" | "delivery"): string | undefined {
+	const link = new RegExp(`^#/${page}/([\\w-]{43})$`).exec(window.location.hash), key = `nexora.${page}`;
 	if (link) {
-		sessionStorage.setItem(SIGN, link[1]!);
-		window.history.replaceState(null, "", `${window.location.pathname}#/sign`);
+		sessionStorage.setItem(key, link[1]!);
+		window.history.replaceState(null, "", `${window.location.pathname}#/${page}`);
 	}
-	return window.location.hash === "#/sign" ? sessionStorage.getItem(SIGN) ?? undefined : undefined;
+	return window.location.hash === `#/${page}` ? sessionStorage.getItem(key) ?? undefined : undefined;
 }
+/** Link zum Unterschreiben */
+export const takeSignature = () => takeLink("sign");
+/** Link, über den ein Lieferant seine Lieferung meldet */
+export const takeDelivery = () => takeLink("delivery");
 
 const UUID = "[0-9a-f-]{36}";
 /** Alte Lesezeichen und Links von Kunden auf die interne Anwendung: gleiche Sache im Portal, sonst dessen Startseite. */

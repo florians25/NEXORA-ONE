@@ -70,6 +70,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Liefersplit** geht bis zur Buchung. Orte, Chargen und Seriennummern wandern mit; ohne Auswahl die letzten Exemplare. Kommissioniertes bleibt kommissioniert.
 - **Restmenge schließen** verlangt eine Begründung, gibt Reserviertes frei und lässt sich nur durch einen Gegeneintrag zurücknehmen. Die geschlossene Menge wird nicht berechnet, weil nur gelieferte Ware abrechenbar wird.
 - **Nur komplett liefern** wird beim Anlegen, Teilen und Buchen geprüft. Direktlieferungen des Lieferanten sind ausgenommen, weil die Ware dann schon unterwegs ist.
+- **Liefermeldung durch den Lieferanten**: „Link für den Lieferanten“ an der Bestellung oder als Zeile in der Bestell-E-Mail (abwählbar). Er meldet ohne Anmeldung Tag, Mengen, Lieferschein- und Sendungsnummer; daraus entsteht eine Anlieferung mit dem Vermerk „Vom Lieferanten gemeldet“, und das Lager bekommt eine Mitteilung. Er sieht Positionen und offene Mengen, nie Preise, Kunden oder interne Notizen. Der Link gilt, solange die Bestellung offen ist (`supplier_link`, nur Prüfsumme gespeichert); zurückziehen geht derzeit nur über die API.
 - **Anlieferungen** buchen keinen Bestand. Ein Wareneingang mit Bezug erledigt die Anlieferung, auch wenn weniger kam; der Rest bleibt an der Bestellung offen. Ohne Bezug verringert der Eingang die früheste Ankündigung. Storno des Eingangs öffnet sie wieder, eine neue Fassung oder das Ende der Bestellung verwirft sie.
 - **Lieferantenanfrage**: Positionen stehen fest, sobald sie als angefragt gilt; Lieferanten lassen sich danach noch ergänzen. Das PDF nennt weder andere Lieferanten noch den Kunden. Verglichen wird netto einschließlich Versandkosten. Als günstigstes Angebot gilt nur ein vollständiges, nicht abgelaufenes.
 - **Versand per E-Mail**: Bestellte Bestellungen und laufende Anfragen gehen mit genau dem festgeschriebenen PDF hinaus, jede Anfrage je Lieferant einzeln. Vorgeschlagen wird der Ansprechpartner der Bestellung, sonst die zuletzt genutzte Adresse des Lieferanten, sonst die aus seinen Stammdaten. Am Beleg steht, wann was an wen ging und ob es zurückkam. Ob wirklich gesendet wird, bestimmt die Versandart unter „Kommunikation"; ab Werk ist sie aus. Die Texte sind Vorlagen und lassen sich ändern.
@@ -92,5 +93,5 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - Keine Übernahme von Rechnungsdaten aus E-Rechnungen; das Original wird nur aufbewahrt.
 - Keine Bestandsbewertung, keine Lieferung ohne Kundenauftrag, keine Reparaturabwicklung.
 - Der Status des Kundenauftrags ändert sich durch Lieferungen nicht.
-- Lieferavise werden von Hand erfasst, nicht elektronisch empfangen.
+- Lieferavise per EDI (DESADV) werden nicht empfangen; Lieferanten melden über ihren Link.
 - Beim Liefersplit in der Oberfläche lassen sich einzelne Seriennummern nicht auswählen; die Schnittstelle kann es.

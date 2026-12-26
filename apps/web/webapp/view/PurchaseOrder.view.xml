@@ -13,6 +13,7 @@
 					<Button id="mail" text="{i18n>pur.mail.send}" type="{= ${d>/mailed} ? 'Default' : 'Emphasized' }" press=".onMail" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"/>
 					<Button id="receive" text="{i18n>pur.receive}" type="{= ${d>/mailed} || !${session>/can/purchase_write} ? 'Emphasized' : 'Default' }" press=".onReceive" visible="{= !!${session>/can/stock_write} &amp;&amp; (${d>/status} === 'ordered') }"/>
 					<Button id="announce" text="{i18n>pur.inbound.create}" press=".onAnnounce" visible="{= !!${session>/can/stock_write} &amp;&amp; (${d>/status} === 'ordered') }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
+					<Button id="supplierLink" text="{i18n>pur.notice.link}" press=".onSupplierLink" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 					<Button id="confirmation" text="{i18n>pur.po.confirm}" press=".onConfirmation" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'draft') }"/>
 					<Button id="pdf" text="{i18n>pur.pdf}" icon="sap-icon://pdf-attachment" press=".onPdf"/>
@@ -116,7 +117,7 @@
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.inbound.title}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>number}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>pur.expectedOn}"/></Column><Column importance="Medium"><Text text="{i18n>pur.supplierNote}"/></Column><Column importance="Low"><Text text="{i18n>pur.trackingNumber}"/></Column><Column importance="Low" width="6rem" hAlign="End"><Text text="{i18n>positions}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column></columns>
 					<items><ColumnListItem>
-						<Link text="{d>number}" press=".onLink" app:type="inbound_delivery" app:id="{d>id}"/>
+						<VBox renderType="Bare"><Link text="{d>number}" press=".onLink" app:type="inbound_delivery" app:id="{d>id}"/><Text class="nxMuted" text="{i18n>pur.notice.reported}" visible="{= !!${d>reported} }"/></VBox>
 						<ObjectStatus text="{path: 'd>expectedOn', formatter: '.of.day'}" state="{= ${d>overdue} ? 'Error' : 'None' }"/>
 						<Text text="{= ${d>supplierNote} || '–' }"/>
 						<Text text="{d>carrier} {d>trackingNumber}"/>

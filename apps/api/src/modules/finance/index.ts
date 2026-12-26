@@ -9,6 +9,7 @@ import { closingRoutes } from "./closing.ts";
 import { fixedAssetRoutes } from "./fixedassets.ts";
 import { dunningRoutes } from "./dunning.ts";
 import { inboundRoutes } from "./inbound.ts";
+import { expenseRoutes, onExpenseRefund } from "./expenses.ts";
 import { invoiceRoutes } from "./invoices.ts";
 import { overviewRoutes } from "./overview.ts";
 import { portalInvoiceRoutes } from "./portal.ts";
@@ -16,13 +17,14 @@ import { paymentRoutes } from "./payments.ts";
 import { quickBookingRoutes } from "./quickbooking.ts";
 import { receiptHandlers, receiptRoutes } from "./receipts.ts";
 import { settingsRoutes } from "./settings.ts";
+import { vatCheckRoutes } from "./vat-check.ts";
 import { runCheck } from "./validator.ts";
 import type { JobHandler } from "../communication/jobs.ts";
 import type { Stores } from "../communication/storage.ts";
 import { storageOf } from "../communication/index.ts";
 
 /** Hintergrundaufgaben des Finanzmoduls */
-export const financeHandlers: Record<string, JobHandler> = { "finance.supplier_invoice": { tx: onSupplierInvoice }, "finance.check": { run: runCheck }, ...receiptHandlers };
+export const financeHandlers: Record<string, JobHandler> = { "finance.supplier_invoice": { tx: onSupplierInvoice }, "finance.check": { run: runCheck }, "finance.expense_refund": { tx: onExpenseRefund }, ...receiptHandlers };
 
 /** Rechnungen und Finanzen */
 export async function financePlugin(app: FastifyInstance, { db, config, stores }: { db: Database; config: Config; stores: Stores }) {
@@ -34,10 +36,12 @@ export async function financePlugin(app: FastifyInstance, { db, config, stores }
     return Array.isArray(body?.issues) ? { ...body, issues: body.issues.map((i) => ({ ...i, message: message(i.code, pickLang(req.headers["accept-language"])) })) } : payload;
   });
   settingsRoutes(app, { db, config });
+  vatCheckRoutes(app, { db, config });
   invoiceRoutes(app, { db, config });
   paymentRoutes(app, { db });
   quickBookingRoutes(app, { db });
   receiptRoutes(app, { db, stores, storage: storageOf(config) });
+  expenseRoutes(app, { db });
   dunningRoutes(app, { db, config });
   ledgerRoutes(app, { db });
   accountingRoutes(app, { db });

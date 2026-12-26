@@ -54,7 +54,7 @@ async function writeItems(c: Client, p: Principal, inbound: { id: string; order_
   }
 }
 /** Kündigt Ware zu einer Bestellung an; ohne Positionen alles, was noch nicht angekündigt ist. */
-export async function announce(c: Client, p: Principal, orderId: string, b: Head & { items?: Wish[] }, splitFrom: string | null = null): Promise<{ id: string; number: string }> {
+export async function announce(c: Client, p: Principal, orderId: string, b: Head & { items?: Wish[] }, splitFrom: string | null = null, report: { linkId: string; reportId: string } | null = null): Promise<{ id: string; number: string }> {
   await lockOrder(c, orderId);
   const items = b.items ?? (await c.query(
     `SELECT g.id AS "orderItemId", (g.open - x.planned)::text AS quantity FROM purchase_order_item_progress g JOIN purchase_order_item o ON o.id = g.id
@@ -62,8 +62,8 @@ export async function announce(c: Client, p: Principal, orderId: string, b: Head
      WHERE g.order_id = $1 AND g.open > x.planned ORDER BY o.position`, [orderId])).rows as Wish[];
   if (!items.length) throw new AppError(409, "NOTHING_TO_DELIVER");
   const number = await nextNumber(c, "inbound_delivery");
-  const id = (await c.query("INSERT INTO inbound_delivery (tenant_id, number, order_id, split_from_id, expected_on, supplier_note, carrier, tracking_number, packages, note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
-    [p.tenantId, number, orderId, splitFrom, ...headValues(b)])).rows[0].id as string;
+  const id = (await c.query("INSERT INTO inbound_delivery (tenant_id, number, order_id, split_from_id, expected_on, supplier_note, carrier, tracking_number, packages, note, link_id, report_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id",
+    [p.tenantId, number, orderId, splitFrom, ...headValues(b), report?.linkId ?? null, report?.reportId ?? null])).rows[0].id as string;
   await writeItems(c, p, { id, order_id: orderId }, items);
   await linkDocuments(c, p, { type: "purchase_order", id: orderId }, { type: "inbound_delivery", id });
   return { id, number };
@@ -102,7 +102,8 @@ export async function dropAnnounced(c: Client, orderId: string): Promise<void> {
   }
 }
 
-export const ORDER_INBOUND = `SELECT d.id, d.number, d.status, d.expected_on::text AS "expectedOn", d.supplier_note AS "supplierNote", d.carrier, d.tracking_number AS "trackingNumber", d.overdue, d.items, d.receipt_id AS "receiptId", d.receipt_number AS "receiptNumber" FROM inbound_delivery_list d`;
+export const ORDER_INBOUND = `SELECT d.id, d.number, d.status, d.expected_on::text AS "expectedOn", d.supplier_note AS "supplierNote", d.carrier, d.tracking_number AS "trackingNumber", d.overdue, d.items, d.receipt_id AS "receiptId", d.receipt_number AS "receiptNumber",
+  (SELECT h.link_id IS NOT NULL FROM inbound_delivery h WHERE h.id = d.id) AS reported FROM inbound_delivery_list d`;
 
 export async function inboundPlugin(app: FastifyInstance, { db }: { db: Database }) {
   const read = { permission: "stock.read" }, write = { permission: "stock.write" };
@@ -118,7 +119,7 @@ export async function inboundPlugin(app: FastifyInstance, { db }: { db: Database
   app.get("/api/v1/purchase/inbound/:id", { config: read, schema: meta("Anlieferung mit Positionen und den übrigen Anlieferungen der Bestellung, ohne Preise", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
     const d = (await c.query(
       `SELECT d.id, d.version, d.number, d.status, d.order_id AS "orderId", d.order_number AS "orderNumber", d.supplier_id AS "supplierId", d.supplier_name AS "supplierName", d.direct, d.expected_on::text AS "expectedOn", d.supplier_note AS "supplierNote", d.carrier, d.tracking_number AS "trackingNumber",
-              d.packages, h.note, d.overdue, d.split_from_id AS "splitFromId", s.number AS "splitFromNumber", d.receipt_id AS "receiptId", d.receipt_number AS "receiptNumber", d.created_by_name AS "createdBy", d.created_at AS "createdAt"
+              d.packages, h.note, h.link_id IS NOT NULL AS reported, d.overdue, d.split_from_id AS "splitFromId", s.number AS "splitFromNumber", d.receipt_id AS "receiptId", d.receipt_number AS "receiptNumber", d.created_by_name AS "createdBy", d.created_at AS "createdAt"
        FROM inbound_delivery_list d JOIN inbound_delivery h ON h.id = d.id LEFT JOIN inbound_delivery s ON s.id = d.split_from_id WHERE d.id = $1`, [idOf(req)])).rows[0];
     if (!d) throw new AppError(404, "NOT_FOUND");
     return {

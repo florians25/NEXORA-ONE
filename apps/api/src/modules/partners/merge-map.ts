@@ -31,6 +31,7 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
   partner_segment: { refs: P, unique: ["segment_id"] },
   partner_sales: { refs: P, unique: [] },
   partner_finance: { refs: P, unique: [] },
+  vat_check: EVIDENCE,
   partner_bank_account: { refs: P, unique: ["iban"] },
   opportunity: { refs: P, open: "x.closed_at IS NULL" },
   sales_lead: { refs: P, fixed: "x.status = 'converted'" },

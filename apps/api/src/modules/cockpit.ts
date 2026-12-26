@@ -89,8 +89,8 @@ const activity = (c: Client) => rows(c,
 /** Abgelaufene Einträge bleiben sichtbar, bis jemand sie bereinigt; ausgelaufene Garantien nur 30 Tage lang. */
 const expiring = (c: Client, zone: string, partnerId: string | null = null) => rows(c,
   `WITH today AS (SELECT (now() AT TIME ZONE $1)::date AS d)
-   SELECT i.id, i.name, i.number, i.type, b.name AS partner, x.kind, x.day::text AS day, x.day - today.d AS days
-   FROM today, configuration_item i JOIN business_partner b ON b.id = i.partner_id
+   SELECT i.id, i.name, i.number, i.type, coalesce(b.name, 'Eigenes Gerät') AS partner, x.kind, x.day::text AS day, x.day - today.d AS days
+   FROM today, configuration_item i LEFT JOIN business_partner b ON b.id = i.partner_id
    CROSS JOIN LATERAL (VALUES ('expiry', i.expires_on), ('warranty', i.warranty_until)) x (kind, day)
    WHERE i.present AND x.day <= today.d + ${EXPIRY_DAYS} AND (x.kind = 'expiry' OR x.day >= today.d - 30) AND ($2::uuid IS NULL OR i.partner_id = $2)
    ORDER BY x.day, lower(i.name) LIMIT 8`, [zone, partnerId]);

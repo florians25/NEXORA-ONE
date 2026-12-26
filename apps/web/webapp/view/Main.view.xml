@@ -111,6 +111,7 @@
 						</tnt:NavigationListItem>
 						<tnt:NavigationListItem text="{i18n>acc.title}" icon="sap-icon://course-book" selectable="false" expanded="false" visible="{= !!${session>/can/finance_read} }">
 							<tnt:NavigationListItem key="finQuick" text="{i18n>qb.title}" visible="{= !!${session>/can/finance_read} }"/>
+							<tnt:NavigationListItem key="finExpenses" text="{i18n>exp.title}" visible="{= !!${session>/can/finance_read} }"/>
 							<tnt:NavigationListItem key="finLedger" text="{i18n>fin.ledger}" visible="{= !!${session>/can/finance_read} }"/>
 							<tnt:NavigationListItem key="finPosting" text="{i18n>acc.post}" visible="{= !!${session>/can/finance_read} }"/>
 							<tnt:NavigationListItem key="finAccounts" text="{i18n>acc.chart}" visible="{= !!${session>/can/finance_read} }"/>

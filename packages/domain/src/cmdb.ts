@@ -18,7 +18,6 @@ export function isIsoDate(value: unknown): value is string {
 export function validateCi(ci: Record<string, unknown>): Issue[] {
   const issues: Issue[] = [];
   const oneOf = (field: string, allowed: readonly unknown[]) => { if (!allowed.includes(ci[field])) issues.push({ field, code: "INVALID_VALUE" }); };
-  if (!ci.PartnerID) issues.push({ field: "PartnerID", code: "REQUIRED" });
   if (!String(ci.Name ?? "").trim()) issues.push({ field: "Name", code: "REQUIRED" });
   oneOf("Type", CI_TYPES);
   oneOf("Status", CI_STATUSES);

@@ -19,8 +19,8 @@ const SOURCES: Record<WfObject, string> = {
     FROM purchase_order x JOIN business_partner b ON b.id = x.supplier_id`,
   supplier_invoice: `SELECT x.id, x.version, jsonb_build_object('number', x.number, 'title', b.name, 'supplierNumber', x.supplier_number, 'partner', jsonb_build_array(x.supplier_id, b.name), 'type', x.kind, 'status', x.status, 'amount', x.net_total::text, 'creator', ${user("x.created_by")},
       'dueOn', x.due_on, 'createdAt', x.created_at) AS data FROM supplier_invoice x JOIN business_partner b ON b.id = x.supplier_id`,
-  asset: `SELECT x.id, x.version, jsonb_build_object('number', x.number, 'title', x.name, 'partner', jsonb_build_array(x.partner_id, b.name), 'type', x.type, 'status', x.status, 'criticality', x.criticality, 'warrantyUntil', x.warranty_until, 'expiresOn', x.expires_on, 'createdAt', x.created_at) AS data
-    FROM configuration_item x JOIN business_partner b ON b.id = x.partner_id`,
+  asset: `SELECT x.id, x.version, jsonb_build_object('number', x.number, 'title', x.name, 'partner', CASE WHEN x.partner_id IS NOT NULL THEN jsonb_build_array(x.partner_id, b.name) END, 'type', x.type, 'status', x.status, 'criticality', x.criticality, 'warrantyUntil', x.warranty_until, 'expiresOn', x.expires_on, 'createdAt', x.created_at) AS data
+    FROM configuration_item x LEFT JOIN business_partner b ON b.id = x.partner_id`,
   partner: `SELECT x.id, x.version, jsonb_build_object('number', x.number, 'title', x.name, 'partner', jsonb_build_array(x.id, x.name), 'status', x.status, 'customer', x.is_customer, 'supplier', x.is_supplier, 'prospect', x.is_prospect, 'createdAt', x.created_at) AS data FROM business_partner x`,
   // Vorlagen stehen in derselben Tabelle und nehmen an keinem Ablauf teil
   project: `SELECT x.id, x.version, jsonb_build_object('number', x.number, 'title', x.title, 'description', x.description, 'partner', CASE WHEN x.partner_id IS NOT NULL THEN jsonb_build_array(x.partner_id, b.name) END, 'type', x.billing_type, 'status', x.status,

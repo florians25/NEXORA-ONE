@@ -1,7 +1,7 @@
 import "./styles.scss";
 import { FeatureFlags } from "@carbon/react";
 import { ApiError, onStepUp, request } from "nexora/ui/service/Api";
-import { takeInvite, takeSignature, takeSso } from "nexora/ui/service/entry";
+import { takeInvite, takeDelivery, takeSignature, takeSso } from "nexora/ui/service/entry";
 import type { Session } from "nexora/ui/model/types";
 import type { ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -12,6 +12,7 @@ import { t } from "./lib/i18n";
 import Localization from "./lib/localization";
 import { applyTheme, setSession } from "./lib/session";
 import { EnrollPage, InvitePage, LoginPage } from "./pages/Entry";
+import { DeliveryPage } from "./pages/Delivery";
 import { SignPage } from "./pages/Sign";
 
 /** Kundenportal: eigene Oberfläche für externe Benutzer. Sitzung und Schnittstelle teilt es mit der internen Anwendung. */
@@ -23,8 +24,10 @@ async function start() {
   if (token) { applyTheme("auto"); show(<InvitePage token={token}/>); return; }
   const signing = takeSignature();
   if (signing) { applyTheme("auto"); show(<SignPage token={signing}/>); return; }
+  const delivery = takeDelivery();
+  if (delivery) { applyTheme("auto"); show(<DeliveryPage token={delivery}/>); return; }
   // Derselbe Tab öffnet einen Link zum Unterschreiben: Die Adresse ändert sich dann nur hinter dem #
-  window.addEventListener("hashchange", () => { if (/^#\/sign\/[\w-]{43}$/.test(window.location.hash)) window.location.reload(); });
+  window.addEventListener("hashchange", () => { if (/^#\/(sign|delivery)\/[\w-]{43}$/.test(window.location.hash)) window.location.reload(); });
   let session: Session;
   try { session = await request<Session>("GET", "/api/v1/me"); } catch (e) {
     applyTheme("auto");

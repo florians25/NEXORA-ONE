@@ -28,8 +28,8 @@ async function elsewhere(c: Client, p: Principal, ci: { id: string; serial: stri
   if (key.length < MIN_SERIAL) return [];
   const repairs = may(p, "repair.read");
   return (await c.query(
-    `SELECT i.id AS "ciId", NULL::uuid AS "repairId", i.number, i.name, b.name AS "partnerName", i.managed, ${repairs ? "(SELECT count(*)::int FROM repair_order o WHERE o.ci_id = i.id)" : "0"} AS repairs, i.created_at AS at
-     FROM configuration_item i JOIN business_partner b ON b.id = i.partner_id WHERE i.id <> $1 AND i.serial_number <> '' AND ${SERIAL("i.serial_number")} = $2
+    `SELECT i.id AS "ciId", NULL::uuid AS "repairId", i.number, i.name, coalesce(b.name, 'Eigenes Gerät') AS "partnerName", i.managed, ${repairs ? "(SELECT count(*)::int FROM repair_order o WHERE o.ci_id = i.id)" : "0"} AS repairs, i.created_at AS at
+     FROM configuration_item i LEFT JOIN business_partner b ON b.id = i.partner_id WHERE i.id <> $1 AND i.serial_number <> '' AND ${SERIAL("i.serial_number")} = $2
      ${repairs ? `UNION ALL SELECT NULL, o.id, o.number, o.device_name, b.name, false, 1, o.created_at FROM repair_order o JOIN business_partner b ON b.id = o.partner_id WHERE o.ci_id IS NULL AND o.serial_number <> '' AND ${SERIAL("o.serial_number")} = $2` : ""}
      ORDER BY at DESC LIMIT 20`, [ci.id, key])).rows;
 }

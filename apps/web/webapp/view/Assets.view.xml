@@ -50,7 +50,7 @@
 					<ColumnListItem type="Navigation" press=".onOpen" app:partner="{PartnerID}" app:holder="{ContactID}">
 						<ObjectIdentifier title="{Name}" text="{Number}"/>
 						<Text text="{path: 'Type', formatter: '.formatter.ciType'}"/>
-						<Text text="{Partner/Name}"/>
+						<Text text="{= %{PartnerID} === null ? ${i18n>own.device} : ${Partner/Name} }"/>
 						<Text text="{Contact/FirstName} {Contact/LastName}"/>
 						<Text text="{path: 'ExpiresOn', targetType: 'any', formatter: '.formatter.day'}"/>
 						<Text text="{path: 'WarrantyUntil', targetType: 'any', formatter: '.formatter.day'}"/>

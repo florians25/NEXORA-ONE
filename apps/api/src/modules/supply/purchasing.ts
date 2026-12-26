@@ -19,6 +19,7 @@ import { agreementItems, checkCalled, useAgreements } from "./calloffs.ts";
 import { completeDelivery } from "./deliveries.ts";
 import { dropAnnounced, expectedInbound, ORDER_INBOUND, reopenInbound, settleInbound } from "./inbound.ts";
 import { logEvent, touch } from "../repair/core.ts";
+import { supplierLink } from "./supplier-link.ts";
 import { confirmSchema, mailText, mailToSupplier, supplierAddress, supplyMails } from "./mail.ts";
 import { germanDay, germanNumber, paperTenant, renderPaper, storedPaper, storePaper, type PaperContent } from "./pdf.ts";
 
@@ -615,16 +616,17 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
   }));
 
   app.post("/api/v1/purchase/orders/:id/mail", {
-    config: write, schema: meta("Bestellung mit PDF per E-Mail an den Lieferanten. Ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten; verlangt If-Match", { params: idParams, body: operationBody(["recipient"], { recipient: { type: "string", maxLength: 254 }, message: mailText, confirmUndeliverable: confirmSchema }) }),
+    config: write, schema: meta("Bestellung mit PDF per E-Mail an den Lieferanten. Ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten; verlangt If-Match", { params: idParams, body: operationBody(["recipient"], { recipient: { type: "string", maxLength: 254 }, message: mailText, noticeLink: { type: "boolean", description: "Link zum Melden der Lieferung anhängen" }, confirmUndeliverable: confirmSchema }) }),
   }, async (req) => {
-    const p = requirePrincipal(req), b = req.body as { operationId: string; recipient: string; message?: string; confirmUndeliverable?: boolean };
+    const p = requirePrincipal(req), { noticeLink, ...b } = req.body as { noticeLink?: boolean; operationId: string; recipient: string; message?: string; confirmUndeliverable?: boolean };
     return db.asPrincipal(p, async (c) => {
       const order = await lockPurchase(c, idOf(req), req.headers["if-match"]);
       inState(order, "ordered");
       const o = (await c.query(`SELECT o.supplier_id, o.revision, o.order_date::text AS day, coalesce(nullif(trim(k.first_name || ' ' || k.last_name), ''), b.name) AS name
         FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id LEFT JOIN contact k ON k.id = o.contact_id WHERE o.id = $1`, [order.id])).rows[0];
+      const message = [b.message?.trim(), noticeLink && `Bitte melden Sie uns Ihre Lieferung hier, ohne Anmeldung:\n${(await supplierLink(c, p, config, order.id)).url}`].filter(Boolean).join("\n\n");
       return mailToSupplier(c, p, config, {
-        ...b, template: "purchase_order_sent", type: "purchase_order", documentId: order.id, supplierId: o.supplier_id, field: "recipient", name: o.name,
+        ...b, message, template: "purchase_order_sent", type: "purchase_order", documentId: order.id, supplierId: o.supplier_id, field: "recipient", name: o.name,
         values: { "document.type": o.revision > 1 ? "geänderte Bestellung" : "Bestellung", "document.number": o.revision > 1 ? `${order.number}-${o.revision}` : order.number, "document.date": germanDay(o.day) },
       });
     });

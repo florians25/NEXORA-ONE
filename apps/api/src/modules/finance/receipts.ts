@@ -33,7 +33,8 @@ const LIST = `SELECT r.id, r.version, r.number, r.state, r.file_name AS "fileNam
 
 /** Eigene Belege für die App: nur, was die Person selbst eingereicht hat */
 export const ownReceipts = async (c: Client, p: Principal) => (await c.query(
-  `SELECT r.id, r.number, r.state, r.read_state AS "readState", r.seller, r.amount, r.receipt_date::text AS "receiptDate", r.paid_with AS "paidWith", r.note, r.service_order_id AS "orderId", r.discard_reason AS "discardReason", r.created_at AS "createdAt"
+  `SELECT r.id, r.number, r.state, r.read_state AS "readState", r.seller, r.amount, r.receipt_date::text AS "receiptDate", r.paid_with AS "paidWith", r.note, r.service_order_id AS "orderId", r.discard_reason AS "discardReason", r.created_at AS "createdAt",
+          (SELECT f.paid_on::text FROM expense_refund_item x JOIN expense_refund f ON f.id = x.refund_id WHERE x.receipt_id = r.id AND x.active) AS "refundedOn"
    FROM receipt_list r WHERE r.submitted_by = $1 AND (r.state = 'open' OR r.created_at > now() - interval '90 days') ORDER BY r.created_at DESC, r.id LIMIT 50`, [p.userId])).rows;
 
 export const RECEIPT_TYPES = TYPES;
@@ -212,7 +213,7 @@ export function receiptRoutes(app: FastifyInstance, { db, stores, storage }: { d
     return reply.code(204).send();
   });
   app.post(`${R}/:id/discard`, { config: write, schema: { tags, summary: "Beleg mit Begründung verwerfen; die Datei bleibt in der Ablage. Verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["reason"], properties: { reason: { type: "string", minLength: 3, maxLength: 1000 } } } } }, async (req, reply) => {
-    await db.asPrincipal(requirePrincipal(req), async (c) => { const r = await lockOpen(c, idOf(req), req.headers["if-match"]); await c.query("UPDATE receipt SET discarded_at = now(), discard_reason = $2 WHERE id = $1", [r.id, (req.body as { reason: string }).reason.trim()]); });
+    await db.asPrincipal(requirePrincipal(req), async (c) => { const r = await lockOpen(c, idOf(req), req.headers["if-match"]); if ((await c.query("SELECT 1 FROM expense_refund_item WHERE receipt_id = $1 AND active", [r.id])).rowCount) throw new AppError(409, "EXPENSE_REFUNDED"); await c.query("UPDATE receipt SET discarded_at = now(), discard_reason = $2 WHERE id = $1", [r.id, (req.body as { reason: string }).reason.trim()]); });
     return reply.code(204).send();
   });
   app.post(`${R}/:id/restore`, { config: write, schema: { tags, summary: "Verworfenen Beleg wieder öffnen. Verlangt If-Match", params: idParams } }, async (req, reply) => {

@@ -48,7 +48,7 @@ export default class FinQuick extends QuickReceipts {
 			this.patch(this.page(), {
 				...v, value, sure: value.filter((t) => t.proposal?.sure).length, rules: rules.value.map((r) => ({ ...r, conditions: this.conditions(r), booking: [`${r.accountName}`, r.taxKey && this.text(`acc.tax.${r.taxKey}`), r.costCenter].filter(Boolean).join(" · ") })),
 				recent: v.recent.map((r) => ({ ...r, target: r.documents ?? (r.entryId ? `${(r as unknown as Rule).account} ${(r as unknown as Rule).accountName}` : this.text("qb.payment")) })),
-				accounts: named.filter((a) => role(a, "purchase", "bank_fee") && a.reportGroup !== "depreciation"), paid: named.filter((a) => (a.reportGroup === "cash" && a.role === "") || a.type === "equity" || a.role === "bank").sort((a, b) => Number(b.reportGroup === "cash" && !b.role) - Number(a.reportGroup === "cash" && !a.role)),
+				accounts: named.filter((a) => role(a, "purchase", "bank_fee") && a.reportGroup !== "depreciation"), paid: named.filter((a) => (a.reportGroup === "cash" && a.role === "") || a.type === "equity" || a.role === "bank" || (a.type === "liability" && a.reportGroup === "other_liability" && a.role === "")).sort((a, b) => Number(b.reportGroup === "cash" && !b.role) - Number(a.reportGroup === "cash" && !a.role)),
 				centers: this.centerOptions(c.costCenters), taxKeys: [{ key: "", text: this.text("acc.tax.none") }, ...this.options("acc.tax.", c.taxKeys)]
 			});
 			if (fresh) { this.patch(this.page(), { posted: [] }); this.clearEntry(); }

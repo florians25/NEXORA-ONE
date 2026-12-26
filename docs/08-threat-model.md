@@ -29,6 +29,7 @@ Stand 24.12.2026, alle Module. Schutzgüter: Stammdaten, Tickets und Dateien, Re
 | Abfluss von Kundendaten an einen KI-Dienst | ab Werk aus, Vorschau, Schwärzung, keine internen Notizen, keine selbsttätige Änderung | `workflow.test.ts` |
 | Preise und Margen im Portal | eigene Endpunkte und Feldrechte | `portal.test.ts`, `sales.test.ts` |
 | Weitergegebener oder erratener Link zum Unterschreiben | 256 Bit Zufall, nur Prüfsumme gespeichert, Ablauf, Zurückziehen, Geheimnis im Rumpf statt in der Adresse; wer den Link besitzt, kann unterschreiben | `signing.test.ts` |
+| Weitergegebener Lieferantenlink | Geheimnis aus dem Serverschlüssel abgeleitet, nur Prüfsumme gespeichert; gilt nur bei offener Bestellung, zeigt keine Preise, erzeugt nur eine Ankündigung ohne Bestand | `supplier-notice.test.ts` |
 | Skripte in Artikeln | eigenes, eng begrenztes Markdown, kein HTML | `knowledge.test.ts` |
 | Nachträglich geänderte Zeiten | Rohzeit unveränderlich, Korrektur als Folgeabschnitt | `time.test.ts` |
 | Datenverlust | verschlüsseltes Backup; Restore im Docker-Installationstest, zuletzt am 23.12.2026 vor den ERP-Modulen | [Betrieb](12-betrieb.md) |

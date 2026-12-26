@@ -198,7 +198,7 @@ async function onInventoryDue(c: Client, job: Job, { config }: JobContext) {
            ('warranty', CASE WHEN i.warranty_until >= today.d THEN i.warranty_until END, $4::int)) x (kind, due, lead)
          WHERE i.present AND x.due <= today.d + x.lead
        ON CONFLICT DO NOTHING RETURNING ci_id, kind, due_on)
-     SELECT f.ci_id, f.kind, f.due_on::text AS day, i.number, i.name, i.ownership, i.steward_id, b.name AS partner FROM fresh f JOIN configuration_item i ON i.id = f.ci_id JOIN business_partner b ON b.id = i.partner_id
+     SELECT f.ci_id, f.kind, f.due_on::text AS day, i.number, i.name, i.ownership, i.steward_id, coalesce(b.name, 'Eigenes Gerät') AS partner FROM fresh f JOIN configuration_item i ON i.id = f.ci_id LEFT JOIN business_partner b ON b.id = i.partner_id
      ORDER BY f.due_on, i.number, f.kind`, [s.time_zone, s.replace_days, s.lease_days, s.warranty_days])).rows;
   if (!due.length) return;
   const groups = new Map<string, { person: Person; items: Due[] }>(), stewards = new Map<string, Person[]>();

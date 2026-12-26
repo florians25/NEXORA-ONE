@@ -49,7 +49,7 @@ export default class Assets extends AssetBase {
 				{ key: "partner", label: "partner", kind: "partner" as const, filter: ([v]: string[]) => (v ? this.scope(v) : undefined) },
 				{ key: "type", label: "assetType", kind: "select", initial: "all", path: "Type", options: options("ciType.", TYPES) },
 				{ key: "status", label: "status", kind: "select", initial: "all", filter: ([v]) => (v === "all" ? undefined : v === "present" ? new Filter("Present", FilterOperator.EQ, true) : new Filter("Status", FilterOperator.EQ, v)), options: [...options("status.", ["present", ...STATUSES])] },
-				{ key: "managed", label: "fd.care", kind: "select", initial: "managed", filter: ([v]) => (v === "all" ? undefined : new Filter("Managed", FilterOperator.EQ, v === "managed")), options: [{ key: "managed", text: this.text("fd.managed") }, { key: "foreign", text: this.text("fd.foreignPlural") }, { key: "all", text: this.text("status.all") }] },
+				{ key: "managed", label: "fd.care", kind: "select", initial: "managed", filter: ([v]) => (v === "all" ? undefined : v === "own" ? new Filter("PartnerID", FilterOperator.EQ, null) : new Filter("Managed", FilterOperator.EQ, v === "managed")), options: [{ key: "managed", text: this.text("fd.managed") }, { key: "own", text: this.text("own.devices") }, { key: "foreign", text: this.text("fd.foreignPlural") }, { key: "all", text: this.text("status.all") }] },
 				{ key: "gap", label: "inv.gap", kind: "select" as const, initial: "all", filter: ([v]: string[]) => this.gap(v), options: options("inv.gap.", GAPS) },
 				{ key: "expiring", label: "expiringSoon", kind: "check", filter: ([v]) => (v === "1" ? this.expiring() : undefined) }
 			],
@@ -63,7 +63,7 @@ export default class Assets extends AssetBase {
 			groups: [
 				{ key: "type", label: "assetType", path: "Type", text: (r) => this.formatter.ciType.call(this, r.getProperty("Type") as string) },
 				{ key: "status", label: "status", path: "Status", text: (r) => this.formatter.status.call(this, r.getProperty("Status") as string) },
-				{ key: "partner", label: "partner", path: "Partner/Name", text: (r) => r.getProperty("Partner/Name") as string }
+				{ key: "partner", label: "partner", path: "Partner/Name", text: (r) => (r.getProperty("Partner/Name") as string | null) ?? this.text("own.device") }
 			]
 		});
 	}
@@ -130,11 +130,12 @@ export default class Assets extends AssetBase {
 	async onIssueSelected() {
 		const rows = this.selection();
 		if (new Set(rows.map((r) => r.partnerId)).size > 1) { MessageToast.show(this.text("inv.oneCustomer")); return; }
+		if (!rows[0].partnerId) { MessageToast.show(this.text("own.noHandover")); return; }
 		if (rows.some((r) => r.holder)) { MessageToast.show(this.text("inv.alreadyHeld")); return; }
 		if (await openHandover(this, "issue", { partnerId: rows[0].partnerId }, rows.map((r) => ({ id: r.id, name: r.name, number: r.number, version: versionOf(r.etag) })))) { MessageToast.show(this.text("saved")); this.done(); }
 	}
 	async onChangeSelected() {
-		const rows = this.selection(), one = new Set(rows.map((r) => r.partnerId)).size === 1, title = this.text("inv.bulkTitle", [String(rows.length)]), items = rows.map((r) => ({ id: r.id, label: `${r.name} · ${r.number}`, etag: r.etag }));
+		const rows = this.selection(), one = !!rows[0].partnerId && new Set(rows.map((r) => r.partnerId)).size === 1, title = this.text("inv.bulkTitle", [String(rows.length)]), items = rows.map((r) => ({ id: r.id, label: `${r.name} · ${r.number}`, etag: r.etag }));
 		let places = { sites: [] as Option[], people: [] as Option[] }, chosen: Values = {};
 		if (one && !(await this.run(async () => { places = await placesOf(rows[0].partnerId); }))) return;
 		const kinds = (one ? ["site", "person", "status"] : ["status"]).map((key) => ({ key, text: this.text(`inv.bulk.${key}`) })), kind = (k: string) => `\${r>/kind} === '${k}'`;
@@ -174,7 +175,7 @@ export default class Assets extends AssetBase {
 	onLabels() { void printLabels(this, "assets", this.list.table().getSelectedContexts(true).map((c) => c.getProperty("ID") as string)); }
 	onImport() { void this.importer.open(); }
 	onExport() { void this.run(async () => { if (await ensureConfirmed()) URLHelper.redirect("/api/v1/exports/items"); }); }
-	onCreate() { void this.openAssetForm(emptyAsset()); }
+	onCreate() { void this.openAssetForm({ ...emptyAsset(), own: this.list.state.managed === "own" }); }
 	protected assetSaved(id: string) {
 		this.list.refresh();
 		this.router().navTo("asset", { id });

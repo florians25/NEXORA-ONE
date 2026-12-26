@@ -68,7 +68,7 @@ erDiagram
 
 - Tickets: `task`, `incident`, `service_request`, `ticket_category`, `task_message`, `sla_policy`, `sla_clock`, `ticket_queue`, `ticket_queue_member`, `ticket_tag`, `task_tag`, `task_relation`, `task_step`, `step_template`, `reply_template`, `assignment_rule`, `assignment_log`, `ticket_rating`
 - Probleme, Changes, Störungen: `itsm_settings`, `problem`, `change_template`, `change_request`, `maintenance_window`, `major_incident`, `itsm_link`, `itsm_journal`, `status_component`, `status_event`, `status_event_scope`, `status_event_update`, `status_subscription`
-- Geräte und Lizenzen: `configuration_item`, `ci_relation`, `task_ci`, `ci_template`, `license`, `license_assignment`, `event_source`, `event_alert`, `event_delivery`
+- Geräte und Lizenzen: `configuration_item` (ohne Kunde = eigenes Gerät, 0055), `ci_relation`, `task_ci`, `ci_template`, `license`, `license_assignment`, `event_source`, `event_alert`, `event_delivery`
 - Wissen und Katalog: `kb_category`, `kb_article`, `kb_version`, `kb_publication`, `kb_audience`, `kb_feedback`, `task_article`, `catalog_category`, `catalog_service`, `catalog_audience`, `catalog_order`, `fulfillment_task`
 
 ## Kommunikation, Import, Oberfläche (0004, 0005, 0008, 0023)
@@ -132,7 +132,7 @@ erDiagram
   configuration_item ||--o{ serial_asset : ist
 ```
 
-- Einkauf: `supply_mail`, `supply_settings`, `product_supplier`, `product_supplier_price`, `product_planning`, `purchase_request`, `purchase_order`, `purchase_order_item`, `goods_receipt`, `goods_receipt_item`, `supplier_invoice_file`, `supply_pdf`, `supply_operation`
+- Einkauf: `supply_mail`, `supply_settings`, `product_supplier`, `product_supplier_price`, `product_planning`, `purchase_request`, `purchase_order`, `purchase_order_item`, `goods_receipt`, `goods_receipt_item`, `supplier_link` (0054), `supplier_invoice_file`, `supply_pdf`, `supply_operation`
 - Lager: `stock_location`, `stock_batch`, `stock_serial`, `stock_movement`, `stock_balance`, `stock_document`, `stock_reservation`, `stock_count`, `stock_count_item`, `serial_asset`
 - Lieferung: `delivery`, `delivery_item`, `delivery_item_serial`, `delivery_handover`
 
@@ -173,7 +173,8 @@ erDiagram
 - Einstellungen: `finance_settings`, `tax_period`, `finance_release`, `bank_account`, `base_rate`, `dunning_level`, `partner_finance`, `partner_bank_account`, `sepa_mandate`
 - Rechnung und E-Rechnung: `invoice`, `invoice_item`, `invoice_tax`, `invoice_deduction`, `invoice_seal`, `finance_file`, `einvoice_inbound`, `einvoice_check`, `mail_file`
 - Zahlung und Mahnung: `open_item`, `bank_statement`, `bank_transaction`, `payment`, `payment_allocation`, `payment_run`, `payment_run_item`, `dunning_run`, `dunning_notice`, `dunning_notice_item`
-- Buchführung: `ledger_account`, `posting_period`, `journal_entry`, `journal_line`, `receipt`, `receipt_entry`
+- Buchführung: `ledger_account`, `posting_period`, `journal_entry`, `journal_line`, `receipt`, `receipt_entry`, `expense_refund`, `expense_refund_item` (0056)
+- Prüfnachweise: `vat_check` (0052)
 
 ## Werkstatt und Wartung (0017)
 

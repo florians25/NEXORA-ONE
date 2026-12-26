@@ -4,7 +4,7 @@
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{p>/name}" level="H1" wrapping="true"/></f:heading>
 				<f:snappedContent><Text text="{i18n>fin.finances}"/></f:snappedContent><f:expandedContent><Text text="{i18n>fin.finances}"/></f:expandedContent>
-				<f:actions><Button text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/finance_write} }"/><Button text="{i18n>fin.openPartner}" press=".onPartner" visible="{= !!${session>/can/partner_read} }"/></f:actions>
+				<f:actions><Button id="vatCheck" text="{i18n>vat.ask}" press=".onVatCheck" visible="{= !!${session>/can/finance_write} &amp;&amp; !!${p>/vatForeign} }"/><Button text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/finance_write} }"/><Button text="{i18n>fin.openPartner}" press=".onPartner" visible="{= !!${session>/can/partner_read} }"/></f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:content>
@@ -23,6 +23,11 @@
 					<Label text="{i18n>fin.dunning}"/><ObjectStatus text="{= ${p>/dunningBlocked} ? ${i18n>fin.dunningBlocked} + ': ' + ${p>/dunningNote} : ${i18n>fin.dunningAllowed} }" state="{= ${p>/dunningBlocked} ? 'Warning' : 'None' }"/>
 				</form:SimpleForm>
 				<Text class="nxMuted" text="{i18n>fin.vatHint}"/>
+				<Table id="vatChecks" visible="{= !!${p>/vatChecks/0} }" autoPopinMode="true" contextualWidth="Auto" ariaLabelledBy="vatChecksTitle" items="{path: 'p>/vatChecks', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="vatChecksTitle" text="{i18n>vat.history}" level="H2"/></OverflowToolbar></headerToolbar>
+					<columns><Column importance="High" width="11rem"><Text text="{i18n>vat.when}"/></Column><Column importance="High" width="11rem"><Text text="{i18n>fin.vatId}"/></Column><Column importance="High"><Text text="{i18n>vat.result}"/></Column><Column importance="Medium"><Text text="{i18n>vat.reference}"/></Column></columns>
+					<items><ColumnListItem><ObjectIdentifier title="{path: 'p>createdAt', formatter: '.ff.dateTime'}" text="{p>createdBy}"/><Text text="{p>vatId}"/><ObjectStatus text="{p>resultText}" state="{p>resultState}"/><Text text="{p>statusCode} {p>requestId}"/></ColumnListItem></items>
+				</Table>
 				<Table id="accounts" autoPopinMode="true" noDataText="{i18n>fin.noPartnerAccounts}" ariaLabelledBy="accountsTitle" items="{path: 'p>/accounts', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title id="accountsTitle" text="{i18n>fin.partnerAccounts}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fin.addAccount}" press=".onAddAccount" visible="{= !!${session>/can/finance_write} }"/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>fin.holder}"/></Column><Column importance="High"><Text text="{i18n>fin.iban}"/></Column><Column importance="Medium"><Text text="{i18n>fin.verifiedNote}"/></Column><Column importance="High" width="8rem"><Text text="{i18n>fin.active}"/></Column></columns>

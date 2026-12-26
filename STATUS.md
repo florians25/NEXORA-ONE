@@ -17,10 +17,10 @@ Stand: 26.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **ITSM-Ausbau:** Probleme, Changes mit Genehmigung, größere Störungen, Warteschlangen mit Regeln, Schlagworte, Unter-Tickets, Statusseite, Bewertung, Lizenzen, Abläufe von Garantien und Zertifikaten, signierter Eingang für Überwachungssysteme → [Modul](docs/module/itsm.md)
 - **Kundenportal:** eigene Oberfläche in IBM Carbon unter `/portal/`, hell und dunkel, mit Anliegen, Leistungen, Terminen, Angeboten, Lieferungen, Rechnungen, Verträgen, Geräten, Statusseite und Benutzerverwaltung → [Modul](docs/module/kundenportal.md)
 - **Vertrieb:** Leads, Verkaufschancen, Artikelstamm mit Dienstleistungen, Pauschalen, Handelsware und Ersatzteilen, Preislisten, Angebote und Kostenvoranschläge als PDF mit Optionen und Annahme im Portal, Kundenaufträge → [Modul](docs/module/vertrieb.md)
-- **Einkauf und Lager:** Bestellungen fürs Lager, für einen Kundenauftrag oder eine Reparatur, Lieferantenanfragen mit Angebotsvergleich, Rahmenvereinbarungen mit Abrufen, Versand an Lieferanten per E-Mail, Anlieferungen, Wareneingang, Seriennummern, Teillieferungen, Liefersplit und Sammellieferung für mehrere Aufträge, Übergabe, Rücknahme, Inventur, Eingangsrechnungen → [Modul](docs/module/einkauf-und-lager.md)
+- **Einkauf und Lager:** Bestellungen fürs Lager, für einen Kundenauftrag oder eine Reparatur, Lieferantenanfragen mit Angebotsvergleich, Rahmenvereinbarungen mit Abrufen, Versand an Lieferanten per E-Mail, Anlieferungen (auch vom Lieferanten per Link gemeldet), Wareneingang, Seriennummern, Teillieferungen, Liefersplit und Sammellieferung für mehrere Aufträge, Übergabe, Rücknahme, Inventur, Eingangsrechnungen → [Modul](docs/module/einkauf-und-lager.md)
 - **Verträge:** Kontingente, Abrechnungsläufe, Preisanpassung, Kündigung, Kostenaufteilung; die SLA des Vertrags bestimmt die Ticketfristen → [Modul](docs/module/vertraege.md)
-- **Finanzen:** Rechnungen, E-Rechnung (Erzeugung mit KoSIT geprüft), Zahlungen, Mahnungen, offene Posten, Exporte → [Modul](docs/module/finanzen.md)
-- **Buchhaltung:** Schnellbuchen mit Regeln und Belegfotos aus Web und iPhone-App (Texterkennung auf dem eigenen Server), Buchungsmaske, Vorlagen, Kontenplan, Kontierung, Anlagen, Auswertungen, Umsatzsteuer als Vorbereitung, Abschluss mit Prüfliste; ohne Übermittlung an Behörden → [Modul](docs/module/finanzen.md)
+- **Finanzen:** Rechnungen, E-Rechnung (Erzeugung mit KoSIT geprüft), Zahlungen, Mahnungen, offene Posten, Abfrage der USt-IdNr., Exporte → [Modul](docs/module/finanzen.md)
+- **Buchhaltung:** Schnellbuchen mit Regeln und Belegfotos aus Web und iPhone-App (Texterkennung auf dem eigenen Server), Buchungsmaske, Vorlagen, Kontenplan, Kontierung, Auslagen, Anlagen, Auswertungen, Umsatzsteuer als Vorbereitung, Abschluss mit Prüfliste; ohne Übermittlung an Behörden → [Modul](docs/module/finanzen.md)
 - **Projekte:** Aufgaben, Meilensteine, Auslastung, Budget, Zeiten, Abnahme im Portal → [Modul](docs/module/projekte.md)
 - **Sicherheit und Anmeldung:** Passkeys, Pflicht zum zweiten Faktor mit Übergangsfrist, erneute Bestätigung vor heiklen Aktionen, eigene Rollen, Sitzungen und Geräte, Firmenanmeldung (OpenID Connect), Anmeldedienst für die App, Funktionsschalter, Sicherheitsprotokoll → [Modul](docs/module/sicherheit.md)
 - **Werkstatt und Wartung:** Annahme, Diagnose, Voranschlag mit Entscheidung im Portal, Teile, RMA-Vorgänge mit einseitigem Begleitschein, Leihgeräte, Rückgabe, Wartungspläne nach Kalender oder Zählerstand; **Etiketten** mit QR- und Strichcode für Reparaturen, Geräte, Seriennummern und Artikel → [Modul](docs/module/werkstatt-und-wartung.md)
@@ -30,7 +30,7 @@ Stand: 26.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Abläufe, eigene Felder, KI-Hilfe:** Regeln mit Bedingungen, Genehmigungsketten, Webhooks, zusätzliche Felder, Nummernkreise, Textbausteine; KI nur nach Einwilligung und ohne automatische Freigaben → [Modul](docs/module/ablaeufe.md)
 - **Datenübernahme** aus einem bisherigen Programm: offene Posten, Verträge und Anfangsbestände mit Probelauf, Summen zum Abgleich und Rücknahme → [Modul](docs/module/datenuebernahme.md)
 - **Verknüpfungen:** Zahlung lädt Vertragsguthaben auf, Eingangsrechnung mit Kostenaufteilung, Artikel an Vertragspositionen, Geräte aus Lieferungen, Dokumente an Reparaturen, Projekte in Abläufen und eigenen Feldern
-- **IT-Inventar der Kunden:** Inventar- und technische Daten, Lebenszyklus, Ausgabe und Rücknahme mit Protokoll, Inventur vor Ort, Übersicht und Bericht, Portalansicht → [Modul](docs/module/inventar.md)
+- **IT-Inventar der Kunden und eigene Geräte:** Inventar- und technische Daten, Lebenszyklus, Ausgabe und Rücknahme mit Protokoll, Inventur vor Ort, Übersicht und Bericht, Portalansicht → [Modul](docs/module/inventar.md)
 - **Suche über alle Bereiche** (Strg+K) nach eigenem Recht und **Zusammenführen doppelter Geschäftspartner** mit Vorschau; Festgeschriebenes bleibt unverändert → [Modul](docs/module/suche-und-zusammenfuehren.md)
 - **Mitteilungen** an Kunden und Team zu Terminen, Werkstatt, Entscheidungen und Fristen im Inventar, je Ereignis abschaltbar → [Modul](docs/module/kommunikation.md)
 - **Postfach mit OAuth 2** für Microsoft 365 und Google (nur gegen Ersatzserver geprüft) und Auswertung unzustellbarer E-Mails
@@ -62,6 +62,7 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 - Import in DATEV und bei einer Bank; es besteht keine Verbindung zu DATEV, ELSTER oder einer Bank
 - echter Etikettendrucker, auch kein Brother P-touch; die Codes liest ein unabhängiges Programm, Etiketten bei 203 dpi und Bänder bei 180 dpi
 - Belege lesen mit echten Kassenbons und Handyfotos (getestet nur mit erzeugten Beispielen)
+- Abfrage der USt-IdNr. beim echten Dienst des Bundeszentralamts (nur Ersatzserver; Feldnamen aus freien Bibliotheken)
 - KI-Dienst und Webhooks gegen echte Gegenstellen (getestet nur gegen lokale Ersatzserver)
 - echtes Überwachungssystem am Meldungseingang
 - echtes Postfach (Microsoft 365, Google, Provider); getestet nur gegen lokale Testserver

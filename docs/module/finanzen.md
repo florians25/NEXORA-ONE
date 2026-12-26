@@ -101,7 +101,8 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - **Nie selbsttätig** gebucht werden mögliche Doppel, Vorschläge „wie zuletzt“, widersprüchliche Regeln und Umsätze, die einen offenen oder erledigten Beleg nennen, ohne genau zu passen. Sonst landete eine Doppelzahlung als Ertrag im Journal.
 - **Barbelege** stehen gegen Kasse oder Privatkonto; Kontoumsätze kommen allein aus dem Auszug.
 - **Belege lesen** geschieht auf dem eigenen Server mit Tesseract und mitgelieferten deutschen Sprachdaten; kein Bild verlässt das Haus. PDF mit Text werden direkt gelesen, gescannte über die Bilder der ersten zwei Seiten. Eine Datei zugleich, höchstens 60 Sekunden und 50 Megapixel.
-- **Einreichen ohne Finanzrechte:** Wer `receipt.submit` hat, reicht Belege über die App ein und sieht nur die eigenen mit Stand, keine Konten und keine Buchungen. Person, Zweck, Auftrag und Zahlweise stehen beim Buchen dabei. Bei Firmenkarte und Auslage ist kein Gegenkonto vorgewählt, damit nichts versehentlich gegen die Kasse läuft; die Erstattung selbst löst das System nicht aus.
+- **Einreichen ohne Finanzrechte:** Wer `receipt.submit` hat, reicht Belege über die App ein und sieht nur die eigenen mit Stand, keine Konten und keine Buchungen. Person, Zweck, Auftrag und Zahlweise stehen beim Buchen dabei. Bei Firmenkarte und Auslage ist kein Gegenkonto vorgewählt, damit nichts versehentlich gegen die Kasse läuft. Die Erstattung zahlt das System nicht selbst aus.
+- **Auslagen** (Menü Buchhaltung): offene privat bezahlte Belege je Person. „Erstatten“ hält Datum, Weg und Betrag je Beleg fest, unveränderlich; jeder Beleg zählt einmal, eine Rücknahme mit Grund öffnet ihn wieder. Die Person bekommt eine Mitteilung. Das ist eine Aufzeichnung ohne Buchung: Der Geldausgang wird wie jeder andere aus Kontoauszug oder Kasse gebucht. Wer den Beleg vorher buchen will, nimmt ein Konto der Zeile „Sonstige Verbindlichkeiten“ als Gegenkonto und bucht die Überweisung später dagegen. Eine Vier-Augen-Prüfung gibt es nicht.
 - **Gelesenes ist nur Vorschlag.** Gebucht wird, was ein Mensch bestätigt; auch das selbsttätige Buchen fügt nie einen Beleg an. Was nicht sicher erkannt ist, bleibt leer.
 - **Die Belegdatei** ist unveränderlich und liegt je Prüfsumme einmal vor. Eine aus dem Beleg entstandene Buchung behält ihn auch nach dem Storno; der Beleg wird dann wieder frei. Nur nachträglich Angehängtes lässt sich lösen. Gleicher Aussteller, Tag und Betrag löst einen Hinweis aus.
 - **Anlagen**: Abschreibung monatsgenau ab dem Monat der Inbetriebnahme; der Abgangsmonat zählt voll (eigene Festlegung). Keine degressive Abschreibung.
@@ -110,7 +111,10 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - **Mahnungen**: keine automatische Gebühr, keine Pauschale. Zinsen nur, wenn eingeschaltet.
 - **Übernommene Posten** aus einem Altsystem haben keine Rechnung und keine Buchung, siehe [Datenübernahme](datenuebernahme.md).
 - **Buchführung**: Belege in einem geschlossenen Monat landen im ersten offenen Monat. Bei Istversteuerung bleibt die Steuer bis zur Zahlung auf einem Zwischenkonto.
-- **USt-IdNr.**: Das Ergebnis der Prüfung trägt ein Mensch ein; die Software fragt bei keiner Behörde an.
+- **USt-IdNr.**: „USt-IdNr. abfragen“ in den Finanzangaben des Partners fragt Nummern anderer EU-Staaten über die Schnittstelle eVatR des Bundeszentralamts für Steuern ab, nur auf Knopfdruck. Dafür gehen eigene und fremde USt-IdNr., Firmenname und Anschrift an `api.evatr.vies.bzst.de`. Jede Abfrage bleibt unveränderlich mit Zeitpunkt, Ergebnis und Vorgangsnummer stehen (`vat_check`).
+  - Bestätigt wird der Partner nur, wenn die Nummer gültig ist und keine Angabe abweicht. Ungültig hebt die Bestätigung auf. Bei Abweichung, Ablehnung oder Ausfall bleibt der Stand, und die Seite sagt es.
+  - Deutsche Nummern bestätigt das Amt nicht.
+  - **Nur gegen einen Ersatzserver getestet.** Feldnamen und Statuscodes stammen aus zwei freien Bibliotheken ([evatr-php](https://github.com/rechtlogisch/evatr-php), [evatr](https://github.com/qqilihq/evatr)); die amtliche Beschreibung war aus der Entwicklungsumgebung nicht erreichbar. Vor dem Einsatz mit einer echten Nummer prüfen.
 - **Demodaten**: Die erfundene Freigabe wird am Ende widerrufen, auch der Demomandant ist gesperrt.
 
 ## Offen

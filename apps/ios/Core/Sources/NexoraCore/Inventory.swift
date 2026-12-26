@@ -15,7 +15,7 @@ public struct Device: Sendable, Equatable, Identifiable {
     public struct Holder: Decodable, Sendable, Equatable, Identifiable { public var id: ObjectID; public var name: String; public var since: Date?; public var until: Date? }
     public struct Record: Decodable, Sendable, Equatable {
         public var id: ObjectID; public var version: Int; public var number: String; public var name: String; public var type: String; public var status: String; public var present: Bool; public var serial: String
-        public var partnerId: ObjectID; public var contactId: ObjectID?; public var specs: [String: String]; public var specKeys: [String]; public var lifecycle: [Step]; public var holders: [Holder]
+        public var partnerId: ObjectID?; public var contactId: ObjectID?; public var specs: [String: String]; public var specKeys: [String]; public var lifecycle: [Step]; public var holders: [Holder]
     }
     public var master: Master
     public var record: Record
@@ -231,7 +231,7 @@ extension APIClient {
     /// Ausgabe an eine Person oder Rücknahme von ihr; liefert das Übergabeprotokoll. Ohne Unterschrift verlangt der Server eine Anmerkung.
     public func handOver(_ device: Device, issue: Bool, contact: ObjectID, signedName: String, condition: String, accessories: String, note: String, signature: Data?, at: Date) async throws -> HandoverPaper {
         var body: [String: JSONValue] = [
-            "kind": .string(issue ? "issue" : "return"), "partnerId": .string(device.record.partnerId), "contactId": .string(contact), "handedOverAt": .string(Wire.string(at)), "signedName": .string(signedName), "note": .string(note),
+            "kind": .string(issue ? "issue" : "return"), "partnerId": .string(device.record.partnerId ?? ""), "contactId": .string(contact), "handedOverAt": .string(Wire.string(at)), "signedName": .string(signedName), "note": .string(note),
             "items": [["ciId": .string(device.id), "version": .int(device.record.version), "condition": .string(condition), "accessories": .string(accessories)]],
         ]
         if let signature { body["signature"] = .string(try signature.signature()) }

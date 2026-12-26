@@ -79,11 +79,15 @@ export async function signByLink(owner: BaseController, doc: Signable): Promise<
 	return saved;
 }
 
-const showLink = (owner: BaseController, link: Link, asked: boolean) => new Promise<void>((resolve) => {
-	const field = new Input({ value: link.url, editable: false, width: "100%" }), text = asked ? (link.mailed ? "sig.mailed" : "sig.notMailed") : "sig.copyHint";
+const showLink = (owner: BaseController, link: Link, asked: boolean) => showUrl(owner, {
+	title: owner.text("sig.link"), label: owner.text("sig.linkFor", [owner.formatter.dateTime(link.expiresAt)]), url: link.url, hint: owner.text(asked ? (link.mailed ? "sig.mailed" : "sig.notMailed") : "sig.copyHint"), warning: asked && !link.mailed
+});
+/** Zeigt eine Adresse zum Kopieren */
+export const showUrl = (owner: BaseController, link: { title: string; label: string; url: string; hint: string; warning?: boolean }) => new Promise<void>((resolve) => {
+	const field = new Input({ value: link.url, editable: false, width: "100%" });
 	const dialog = new Dialog({
-		title: owner.text("sig.link"), contentWidth: "36rem",
-		content: [new VBox({ renderType: "Bare", items: [new MessageStrip({ text: owner.text(text), type: asked && !link.mailed ? "Warning" : "Information", showIcon: true }), new Label({ text: owner.text("sig.linkFor", [owner.formatter.dateTime(link.expiresAt)]), labelFor: field, wrapping: true }), field] }).addStyleClass("nxStack sapUiSmallMargin")],
+		title: link.title, contentWidth: "36rem",
+		content: [new VBox({ renderType: "Bare", items: [new MessageStrip({ text: link.hint, type: link.warning ? "Warning" : "Information", showIcon: true }), new Label({ text: link.label, labelFor: field, wrapping: true }), field] }).addStyleClass("nxStack sapUiSmallMargin")],
 		beginButton: new Button({ text: owner.text("sig.copy"), type: "Emphasized", press: () => { navigator.clipboard.writeText(link.url).then(() => MessageToast.show(owner.text("copied")), () => { field.focus(); MessageToast.show(owner.text("sig.copyFailed")); }); } }),
 		endButton: new Button({ text: owner.text("close"), press: () => dialog.close() }), afterClose: () => { dialog.destroy(); resolve(); }
 	});

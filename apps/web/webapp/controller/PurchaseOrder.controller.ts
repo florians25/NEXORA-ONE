@@ -5,6 +5,7 @@ import type { PurchaseItem, PurchaseOrder as Order } from "../model/supplyTypes"
 import { ApiError, request } from "../service/Api";
 import linesEditor, { lineOptions, type LineField } from "../service/LinesEditor";
 import { etag, splitSerials } from "../service/SupplyDialogs";
+import { showUrl } from "../service/Signing";
 import { isOut, mailOrder, mailState } from "../service/SupplyMail";
 import { newId } from "../service/Timer";
 import { R } from "./OrderBase";
@@ -87,6 +88,12 @@ export default class PurchaseOrder extends SupplyBase {
 		const table = this.byId("items") as Table, itemIds = table.getSelectedItems().map((i) => this.row<PurchaseItem>(i)).filter((i) => !zero(i.open)).map((i) => i.id);
 		if (!itemIds.length) { this.showError(new ApiError(422, "", this.text("pur.po.selectOpen"))); return; }
 		void this.after(this.supply.reason(this.text("pur.po.closeSelected"), (reason) => this.act("close-items", { reason, itemIds }), { hint: "pur.po.closeHint" }).then((ok) => { if (ok) table.removeSelections(true); return ok; }));
+	}
+	/** Link, über den der Lieferant seine Lieferung selbst meldet */
+	async onSupplierLink() {
+		let url = "";
+		if (await this.run(async () => { ({ url } = await request<{ url: string }>("POST", `${R}/purchase/orders/${this.key}/supplier-link`, {})); }))
+			await showUrl(this, { title: this.text("pur.notice.link"), label: this.text("pur.notice.for", [this.order().supplierName]), url, hint: this.text("pur.notice.hint") });
 	}
 	async onAnnounce() { const id = await this.supply.inbound(this.key); if (id) this.router().navTo("inboundDelivery", { id }); }
 	async onReceive() { const id = await this.supply.receipt(this.key); if (id) this.router().navTo("goodsReceipt", { id }); }

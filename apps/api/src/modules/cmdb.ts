@@ -25,6 +25,8 @@ export async function withCiReason<T>(c: Client, why: { reason?: string; carrier
 async function partnerOf(c: Client, ciId: unknown): Promise<unknown> {
   const { rows } = await c.query("SELECT partner_id FROM configuration_item WHERE id = $1", [ciId]);
   if (!rows[0]) throw new AppError(404, "NOT_FOUND");
+  // Vorgänge und Beziehungen gehören immer zu einem Kunden
+  if (!rows[0].partner_id) throw new AppError(409, "CI_OWN");
   return rows[0].partner_id;
 }
 const required = (next: Row, ...fields: string[]) => fields.filter((f) => !next[f]).map((field) => ({ field, code: "REQUIRED" }));
@@ -42,7 +44,8 @@ export const cmdb: Model = {
     properties: {
       ...id,
       Number: text("number", 20, computed),
-      PartnerID: prop("partner_id", "Edm.Guid", immutable),
+      // null = eigenes Gerät des Betriebs
+      PartnerID: prop("partner_id", "Edm.Guid", { nullable: true, ...immutable }),
       SiteID: prop("site_id", "Edm.Guid", { nullable: true }),
       ContactID: prop("contact_id", "Edm.Guid", { nullable: true }),
       Name: text("name", 200),
@@ -82,8 +85,12 @@ export const cmdb: Model = {
       TicketLinks: { target: "TicketItems", collection: true, local: "ID", remote: "CiID" },
     },
     async prepare(c, p, next, before) {
-      defaults(next, { Name: "", Type: "other", Status: "active", Criticality: 2, Ownership: "customer", ValueVisible: false, Managed: true });
+      const own = next.PartnerID === null;
+      defaults(next, { Name: "", Type: "other", Status: "active", Criticality: 2, Ownership: own ? "provider" : "customer", ValueVisible: false, Managed: true });
       const issues = validateCi(next);
+      // Eigene Geräte führt ausdrücklich PartnerID null; ein vergessener Kunde ist ein Fehler
+      if (next.PartnerID === undefined) issues.push({ field: "PartnerID", code: "REQUIRED" });
+      if (own) for (const [field, wrong] of [["SiteID", !!next.SiteID], ["ContactID", !!next.ContactID], ["Ownership", next.Ownership === "customer"], ["Managed", next.Managed === false]] as const) if (wrong) issues.push({ field, code: "CI_OWN" });
       // Begründungspflichtige Wechsel laufen über POST …/status, damit der Verlauf vollständig bleibt
       if (before && next.Status !== before.Status && (CI_GONE.includes(String(next.Status)) || CI_GONE.includes(String(before.Status)))) issues.push({ field: "Status", code: "CI_STATUS_COMMAND" });
       for (const field of ["Room", "Supplier", "ReceiptReference"]) if (containsSecret(String(next[field] ?? ""))) issues.push({ field, code: "SECRET_IN_TEXT" });
@@ -175,7 +182,7 @@ export async function cmdbPlugin(app: FastifyInstance, { db }: { db: Database })
   }, async (req) => {
     const { id: ciId } = req.params as { id: string };
     return db.asPrincipal(requirePrincipal(req), async (c) => {
-      await partnerOf(c, ciId);
+      if (!(await c.query("SELECT 1 FROM configuration_item WHERE id = $1", [ciId])).rowCount) throw new AppError(404, "NOT_FOUND");
       return { value: (await c.query(IMPACT, [ciId])).rows };
     });
   });

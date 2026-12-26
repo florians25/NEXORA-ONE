@@ -98,7 +98,8 @@ export default abstract class QuickReceipts extends AccountingBase {
 			...(r.matches ?? []).map((m) => ({ key: m.entryId ? `entry:${m.entryId}` : `bank:${m.id}`, text: this.text(m.entryId ? "rc.paidEntry" : "rc.paidBank", [this.ff.day(m.bookedOn), m.counterparty || m.purpose.slice(0, 60) || this.text("fin.unknownParty"), String(m.entryNo ?? "")]) })),
 			// Karte und Auslage brauchen eine bewusste Wahl; Kasse als Vorgabe wäre dort falsch
 			...(!r.matches?.length && ["company", "private"].includes(r.paidWith) ? [{ key: "", text: this.text("fin.choose") }] : []),
-			...paid.map((a) => ({ key: `account:${a.id}`, text: a.text }))
+			// „Später erstatten“ gibt es nur bei Auslagen; der Betrag steht dann als Verbindlichkeit im Journal
+			...paid.filter((a) => a.type !== "liability" || r.paidWith === "private").map((a) => ({ key: `account:${a.id}`, text: a.text }))
 		];
 		await this.openDraft({ receipt: r, title: this.text("rc.book", [r.number]), src: contentUrl(r.id), out, amount: input(r.amount), receiptDate: r.receiptDate ?? "", seller: r.seller, document: r.documentNo, paidOptions, paid: paidOptions[0]?.key ?? "", lines: rated, twin: r.twin ? this.text("rc.twinHint", [r.twin]) : "", hint: this.text(r.amount ? "rc.checkHint" : "rc.typeHint"),
 			submitted: r.paidWith ? [this.text(`rc.by.${r.paidWith}`, [r.createdBy]), r.note, r.orderNumber && this.text("rc.forOrder", [r.orderNumber])].filter(Boolean).join(" · ") : "", advice: this.text(r.paidWith === "private" ? "rc.privateHint" : "rc.cardHint")
