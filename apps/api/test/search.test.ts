@@ -85,3 +85,35 @@ test("Jede Art sucht mit genau dem Ausdruck ihres Trigramm-Index", async () => {
     expect([...found].sort()).toEqual(SEARCH_TYPES.map((t) => t.key).filter((k) => k !== "article").sort());
   } finally { await c.query("ROLLBACK"); c.release(); }
 });
+
+test("Favoriten und Verlauf: jede Art der Suche mit eigener Seite, nur eigene Einträge und nur mit Leserecht", async () => {
+  const nord = (await sys.owner.query("SELECT tenant_id FROM business_partner WHERE name LIKE 'Bäckerei Lindental%'")).rows[0].tenant_id;
+  const mark = (who: TestClient, type: string, id: string, body = {}) => who.call("PUT", `/api/v1/me/objects/${type}/${id}`, body);
+  const home = async (who: TestClient) => (await who.get("/api/v1/home")).body as { favorites: any[]; recent: any[] };
+  const row = async (type: string) => { const [table, where] = TABLES[type]!; return (await sys.owner.query(`SELECT id FROM ${table} WHERE tenant_id = $1 AND ${where} ORDER BY number LIMIT 1`, [nord])).rows[0].id as string; };
+  for (const type of Object.keys(TABLES)) {
+    const id = await row(type);
+    expect([type, (await mark(owner, type, id)).body]).toEqual([type, { favorite: false }]);
+    expect([type, (await mark(owner, type, id, { favorite: true })).body]).toEqual([type, { favorite: true }]);
+    expect([type, (await mark(owner, type, id)).body]).toEqual([type, { favorite: true }]); // erneutes Öffnen lässt den Stern stehen
+    expect([type, (await mark(sued, type, id)).status]).toEqual([type, 404]);
+    expect([type, (await mark(mara, type, id)).status]).toEqual([type, 403]);
+  }
+  const mine = await home(owner);
+  expect(mine.favorites.map((f) => f.type).sort()).toEqual(Object.keys(TABLES).sort());
+  expect(mine.recent).toHaveLength(10);
+  expect(mine.recent[0]).toMatchObject({ type: Object.keys(TABLES).at(-1), title: expect.stringMatching(/./) });
+  expect((await home(technician)).favorites).toEqual([]);
+  expect((await mark(owner, "contact", await row("partner"))).status).toBe(400);
+
+  // Wer das Leserecht nicht hat, kann nichts vermerken; verliert er es, verschwindet der Eintrag
+  const invoice = await row("invoice"), me = (await sys.owner.query("SELECT id FROM app_user WHERE email = 'technik@nordlicht.example'")).rows[0].id;
+  expect((await mark(technician, "invoice", invoice)).status).toBe(403);
+  await sys.owner.query("INSERT INTO user_shortcut (tenant_id, user_id, object, record_id, favorite) VALUES ($1,$2,'invoice',$3,true)", [nord, me, invoice]);
+  expect((await home(technician)).favorites).toEqual([]);
+
+  // Der Verlauf bleibt bei 50 Einträgen, Favoriten zählen nicht mit
+  await sys.owner.query("INSERT INTO user_shortcut (tenant_id, user_id, object, record_id, opened_at) SELECT $1, $2, 'ticket', gen_random_uuid(), now() - interval '1 day' * n FROM generate_series(1, 60) n", [nord, me]);
+  expect((await mark(technician, "ticket", await row("ticket"))).status).toBe(200);
+  expect((await sys.owner.query("SELECT count(*)::int AS n FROM user_shortcut WHERE user_id = $1 AND NOT favorite", [me])).rows[0].n).toBe(50);
+});

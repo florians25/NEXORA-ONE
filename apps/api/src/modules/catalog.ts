@@ -10,6 +10,7 @@ import { smallBusinessOn } from "./finance/invoices.ts";
 import { assertOnlineContract, isConsumer } from "./consumer.ts";
 import { assertMay, assertVersion, found, idParams } from "./knowledge.ts";
 import { model } from "./model.ts";
+import { paged, pageQuery, pageSql } from "./rest.ts";
 import { syncClocks } from "./sla.ts";
 
 const uuid = { type: "string", format: "uuid" } as const;
@@ -205,9 +206,7 @@ export async function catalogPlugin(app: FastifyInstance, { db }: { db: Database
     (SELECT count(*)::int FROM fulfillment_task f WHERE f.order_id = o.id AND f.done_at IS NOT NULL) AS done`}
     FROM catalog_order o JOIN task t ON t.id = o.task_id JOIN business_partner b ON b.id = o.partner_id JOIN service_request r ON r.id = o.task_id`;
 
-  app.get(`${base}/orders`, { config: read, schema: { tags, summary: "Bestellungen; Externe sehen die ihres Unternehmens" } }, (req) => run(req, async (c, p) => ({
-    value: (await c.query(`${ORDER(p)} ORDER BY o.created_at DESC, o.id LIMIT 500`)).rows,
-  })));
+  app.get(`${base}/orders`, { config: read, schema: { tags, summary: "Bestellungen; Externe sehen die ihres Unternehmens", querystring: pageQuery } }, (req) => run(req, async (c, p) => paged((await c.query(`${ORDER(p)} ORDER BY o.created_at DESC, o.id ${pageSql(req, p.partnerId ? undefined : 500)}`)).rows, p.partnerId ? undefined : 500)));
 
   app.post(`${base}/orders/:id/approval`, {
     config: { permission: "ticket.approve" }, schema: { tags, summary: "Interne Genehmigung; verlangt If-Match", params: idParams,

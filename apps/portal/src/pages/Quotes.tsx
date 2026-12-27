@@ -13,22 +13,24 @@ import { openTab } from "../lib/open";
 import { askFor } from "../lib/routes";
 import { may, session } from "../lib/session";
 import { useForm } from "../lib/useForm";
+import { firstPage, More } from "../lib/paging";
 import { usePage, type PageProps } from "../lib/usePage";
 
 const Q = "/api/v1/portal/quotes";
 interface Row { id: string; number: string; estimate: boolean; title: string; status: string; decidable: boolean; validUntil: string; documentDate: string; gross: string }
 
 export function QuotesPage() {
-  const page = usePage(async () => (await request<{ value: Row[] }>("GET", Q)).value);
+  const page = usePage(() => firstPage<Row>(Q));
   const row = (q: Row) => <span className="nx-split"><span><strong>{q.title}</strong><Meta><Status {...quoteStatus(q.status, q.decidable)}/>{q.estimate && <Muted>{t("por.estimate")}</Muted>}<Muted>{q.number}</Muted><Muted>{q.status === "sent" ? t("por.validUntil", [day(q.validUntil)]) : day(q.documentDate)}</Muted></Meta></span>
     <span className="nx-amount"><strong>{money(q.gross)}</strong><Muted>{t("por.inclTax")}</Muted></span></span>;
-  return <Page page={page}>{(value) => {
-    const open = value.filter((q) => q.status === "sent").sort((a, b) => a.validUntil.localeCompare(b.validUntil)), past = value.filter((q) => q.status !== "sent");
+  return <Page page={page}>{(m) => {
+    const { value } = m, open = value.filter((q) => q.status === "sent").sort((a, b) => a.validUntil.localeCompare(b.validUntil)), past = value.filter((q) => q.status !== "sent");
     return <>
       <Head title={t("por.title.quotes")}/>
       {!value.length && <Empty icon={RequestQuote} title={t("por.noQuotes")} text={t("por.noQuotesText")}/>}
       {open.length > 0 && <Card attention={open.some((q) => q.decidable)}><List title={t("por.quotesOpen")} items={open} to={(q) => `#/quotes/${q.id}`}>{row}</List></Card>}
       {past.length > 0 && <Card><List title={t("por.quotesPast")} items={past} to={(q) => `#/quotes/${q.id}`}>{row}</List></Card>}
+      <More page={page} url={Q} data={m}/>
     </>;
   }}</Page>;
 }

@@ -2871,7 +2871,7 @@
     },
     "/api/v1/home": {
       "get": {
-        "summary": "Kennzahlen, Favoriten und zuletzt geöffnete Partner",
+        "summary": "Kennzahlen, Favoriten und zuletzt geöffnete Datensätze",
         "tags": [
           "workspace"
         ],
@@ -2924,9 +2924,9 @@
         }
       }
     },
-    "/api/v1/me/objects/{id}": {
+    "/api/v1/me/objects/{type}/{id}": {
       "put": {
-        "summary": "Partner als geöffnet vermerken und optional als Favorit setzen",
+        "summary": "Datensatz als geöffnet vermerken und optional als Favorit setzen",
         "tags": [
           "workspace"
         ],
@@ -2947,6 +2947,30 @@
           }
         },
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "partner",
+                "ticket",
+                "order",
+                "project",
+                "repair",
+                "asset",
+                "quote",
+                "salesOrder",
+                "contract",
+                "invoice",
+                "purchaseOrder",
+                "product",
+                "document",
+                "article"
+              ]
+            },
+            "in": "path",
+            "name": "type",
+            "required": true
+          },
           {
             "schema": {
               "type": "string",
@@ -4120,6 +4144,17 @@
         "summary": "Bestellungen; Externe sehen die ihres Unternehmens",
         "tags": [
           "catalog"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          }
         ],
         "responses": {
           "200": {
@@ -23142,6 +23177,17 @@
         "tags": [
           "portal"
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response"
@@ -29106,6 +29152,17 @@
         "tags": [
           "portal"
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response"
@@ -33641,9 +33698,20 @@
     },
     "/api/v1/portal/repairs": {
       "get": {
-        "summary": "Eigene Reparaturen, neueste zuerst",
+        "summary": "Eigene Reparaturen, laufende zuerst, dann neueste",
         "tags": [
           "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          }
         ],
         "responses": {
           "200": {
@@ -33709,6 +33777,9 @@
                           }
                         }
                       }
+                    },
+                    "more": {
+                      "type": "boolean"
                     }
                   }
                 }
@@ -38122,9 +38193,20 @@
     },
     "/api/v1/portal/quotes": {
       "get": {
-        "summary": "Eigene versendete Angebote und Kostenvoranschläge, neueste zuerst; abgelöste Fassungen eingeschlossen",
+        "summary": "Eigene versendete Angebote und Kostenvoranschläge, offene zuerst, dann neueste; abgelöste Fassungen eingeschlossen",
         "tags": [
           "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          }
         ],
         "responses": {
           "200": {
@@ -38210,6 +38292,9 @@
                           }
                         }
                       }
+                    },
+                    "more": {
+                      "type": "boolean"
                     }
                   }
                 }
@@ -40234,6 +40319,17 @@
         "tags": [
           "portal"
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          }
+        ],
         "responses": {
           "200": {
             "description": "Default Response",
@@ -40289,6 +40385,9 @@
                           }
                         }
                       }
+                    },
+                    "more": {
+                      "type": "boolean"
                     }
                   }
                 }

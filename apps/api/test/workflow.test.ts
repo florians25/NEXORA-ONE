@@ -348,6 +348,21 @@ describe("Eigene Felder und Nummernkreise", () => {
     expect((await one("SELECT body FROM task_message WHERE task_id = $1 ORDER BY seq DESC LIMIT 1", [t.ID])).body).toBe("OG");
     await off(w);
   });
+  test("Jede Liste filtert nach eigenen Feldern; ohne internes Recht gibt es den Filter nicht", async () => {
+    const sets = { partner: ["BusinessPartners", "business_partner"], asset: ["ConfigurationItems", "configuration_item"], order: ["ServiceOrders", "service_order"], item: ["ProductList", "product"], contract: ["Contracts", "contract"], project: ["Projects", "project"] } as const;
+    for (const [object, [set, table]] of Object.entries(sets)) {
+      await field({ object, key: "gruppe", labelDe: "Gruppe", type: "select", options: ["Nord", "Süd"], customerVisible: false });
+      const record = (await one(`SELECT x.id FROM ${table} x JOIN tenant t ON t.id = x.tenant_id WHERE x.tenant_id = (SELECT tenant_id FROM business_partner WHERE id = $1) ${object === "project" ? "AND NOT x.template" : ""} ORDER BY x.id LIMIT 1`, [id.lindental])).id;
+      await ok(owner.call("PUT", `${R}/custom-values/${object}/${record}`, { values: { gruppe: "Süd" } }, any));
+      const find = async (value: string) => (await get(`${O}/${set}?$filter=contains(CustomValues,'${encodeURIComponent(`|gruppe=${value}|`)}')&$select=ID&$count=true`)) as Json;
+      expect([object, (await find("Süd")).value.map((x: Json) => x.ID)]).toEqual([object, [record]]);
+      expect([object, (await find("Nord"))["@odata.count"]]).toEqual([object, 0]);
+      expect([object, JSON.stringify((await mara.get(`${O}/${set}`)).body).includes("Süd|")]).toEqual([object, false]);
+    }
+    for (const set of ["BusinessPartners", "ConfigurationItems", "ServiceOrders"]) expect((await mara.get(`${O}/${set}?$filter=contains(CustomValues,'x')`)).status).toBeGreaterThanOrEqual(400);
+    await sys.owner.query("UPDATE custom_field SET active = false WHERE key = 'gruppe'"); // stillgelegt: kein Filterwert mehr
+    expect((await get(`${O}/BusinessPartners?$filter=contains(CustomValues,'gruppe=')&$select=ID`)).value).toEqual([]);
+  });
   test("Projekte: eigene Felder, Anlage und Statuswechsel starten Abläufe, Vorlagen und Kunden nicht", async () => {
     const day = new Date().toISOString().slice(0, 10);
     expect((await post("custom-fields", { object: "project", key: "extern", type: "text", labelDe: "Extern", customerVisible: true })).body.error.details[0].target).toBe("customerVisible");

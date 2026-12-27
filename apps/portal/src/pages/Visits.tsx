@@ -19,18 +19,26 @@ interface Report { ID: string; Number: string; ReportVersion: number; Sha256: st
 interface Order { ID: string; Number: string; Title: string; Description: string; WorkSummary: string; Status: string; Site: { Name: string } | null; TicketID: string | null; Ticket: { Number: string } | null; Appointments: Slot[]; Reports: Report[] }
 const early = (a: Slot, b: Slot) => Date.parse(a.StartsAt) - Date.parse(b.StartsAt);
 
+const PAGE = 100;
+async function fetchVisits(skip: number) {
+  const { value, "@odata.count": count } = await request<{ value: Order[]; "@odata.count": number }>("GET", `${O}/ServiceOrders?$expand=Appointments,Reports($expand=Confirmation),Site($select=Name)&$orderby=CreatedAt desc&$count=true&$top=${PAGE}&$skip=${skip}`);
+  return {
+    more: skip + value.length < count,
+    value: value.map((o) => {
+        const planned = o.Appointments.filter((a) => a.Status === "planned").sort(early), next = planned.find((a) => Date.parse(a.EndsAt) > Date.now()), shown = next ?? planned.at(-1);
+        return { ...o, finished: DONE.includes(o.Status), at: next ? Date.parse(next.StartsAt) : Infinity, when: shown ? span(shown.StartsAt, shown.EndsAt) : "", state: next ? appointment(next.Status, next.CustomerState, next.EndsAt) : { text: lookup("por.visitStatus.", o.Status), tone: "none" as const } };
+    }),
+  };
+}
+
 export function VisitsPage() {
-  const page = usePage(async () => {
-    const { value } = await request<{ value: Order[] }>("GET", `${O}/ServiceOrders?$expand=Appointments,Reports($expand=Confirmation),Site($select=Name)&$orderby=CreatedAt desc&$top=200`);
-    return value.map((o) => {
-      const planned = o.Appointments.filter((a) => a.Status === "planned").sort(early), next = planned.find((a) => Date.parse(a.EndsAt) > Date.now()), shown = next ?? planned.at(-1);
-      return { ...o, finished: DONE.includes(o.Status), at: next ? Date.parse(next.StartsAt) : Infinity, when: shown ? span(shown.StartsAt, shown.EndsAt) : "", state: next ? appointment(next.Status, next.CustomerState, next.EndsAt) : { text: lookup("por.visitStatus.", o.Status), tone: "none" as const } };
-    });
-  });
-  return <Page page={page}>{(rows) => {
+  const page = usePage(() => fetchVisits(0));
+  return <Page page={page}>{(m) => {
+    const rows = m.value;
     const list = (title: string, items: typeof rows) => <Card><List title={title} items={items} empty={t("por.noVisits")} to={(o) => `#/visits/${o.ID}`}>{(o) => <>{o.when && <strong>{o.when}</strong>}<span>{o.Title}</span><Meta><Status {...o.state}/><Muted>{o.Number}</Muted>{o.Site && <Muted>{o.Site.Name}</Muted>}</Meta></>}</List></Card>;
     const done = rows.filter((o) => o.finished);
-    return <><Head title={t("por.title.visits")}/>{list(t("por.visitsOpen"), rows.filter((o) => !o.finished).sort((a, b) => (a.at === b.at ? 0 : a.at - b.at)))}{done.length > 0 && list(t("por.visitsDone"), done)}</>;
+    return <><Head title={t("por.title.visits")}/>{list(t("por.visitsOpen"), rows.filter((o) => !o.finished).sort((a, b) => (a.at === b.at ? 0 : a.at - b.at)))}{done.length > 0 && list(t("por.visitsDone"), done)}
+      {m.more && <Button kind="ghost" onClick={() => void run(async () => { const next = await fetchVisits(rows.length); page.patch({ value: [...rows, ...next.value], more: next.more }); })}>{t("por.loadOlder")}</Button>}</>;
   }}</Page>;
 }
 

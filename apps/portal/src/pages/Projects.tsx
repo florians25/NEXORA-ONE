@@ -10,6 +10,7 @@ import { t } from "../lib/i18n";
 import { openTab } from "../lib/open";
 import { session } from "../lib/session";
 import { useForm } from "../lib/useForm";
+import { firstPage, More } from "../lib/paging";
 import { usePage, type PageProps } from "../lib/usePage";
 
 const R = "/api/v1/portal";
@@ -18,12 +19,13 @@ const Progress = ({ value, label }: { value: number; label: string }) => <Progre
 
 /** Projekte des Kunden, die der Dienstleister ausdrücklich freigegeben hat. */
 export function ProjectsPage() {
-  const page = usePage(async () => (await request<{ value: Row[] }>("GET", `${R}/projects`)).value);
+  const page = usePage(() => firstPage<Row>(`${R}/projects`));
   const list = (title: string, items: Row[]) => <Card><List title={title} items={items} empty={t("por.prj.none")} to={(p) => `#/projects/${p.id}`}>{(p) => <><strong>{p.title}</strong>
     <Meta><Status {...projectStatus(p.status)}/>{p.openAcceptances > 0 && <Status text={t("por.prj.open", [p.openAcceptances])} tone="warning"/>}<Muted>{p.number}</Muted>{p.due && <Muted>{`${t("por.prj.due")} ${day(p.due)}`}</Muted>}</Meta><Progress label={t("por.prj.progress")} value={p.progress}/></>}</List></Card>;
-  return <Page page={page}>{(value) => {
+  return <Page page={page}>{(m) => {
+    const { value } = m;
     const done = value.filter((p) => p.status === "completed");
-    return <><Head title={t("por.title.projects")}/>{list(t("por.prj.running"), value.filter((p) => p.status !== "completed"))}{done.length > 0 && list(t("por.prj.completed"), done)}</>;
+    return <><Head title={t("por.title.projects")}/>{list(t("por.prj.running"), value.filter((p) => p.status !== "completed"))}{done.length > 0 && list(t("por.prj.completed"), done)}<More page={page} url={`${R}/projects`} data={m}/></>;
   }}</Page>;
 }
 

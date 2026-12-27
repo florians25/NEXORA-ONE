@@ -30,7 +30,7 @@ const PLAIN_JSON_TYPE = "application/json;odata.metadata=minimal;charset=utf-8";
 const asText = (prop: Property) => (prop.type === "Edm.Decimal" || prop.type === "Edm.Date" ? "::text" : "");
 
 /** Textspalten immer als text, damit char(2) und jsonb sich wie Edm.String verhalten. */
-const sqlColumn = (prop: Property) => `t."${prop.column}"${prop.type === "Edm.String" ? "::text" : ""}`;
+const sqlColumn = (prop: Property) => `${prop.expression ?? `t."${prop.column}"`}${prop.type === "Edm.String" ? "::text" : ""}`;
 
 class Params {
   values: unknown[] = [];

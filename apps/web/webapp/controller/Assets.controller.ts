@@ -1,3 +1,4 @@
+import { customFields } from "../service/customFilter";
 import { printLabels } from "../service/labels";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import { URLHelper } from "sap/m/library";
@@ -51,7 +52,8 @@ export default class Assets extends AssetBase {
 				{ key: "status", label: "status", kind: "select", initial: "all", filter: ([v]) => (v === "all" ? undefined : v === "present" ? new Filter("Present", FilterOperator.EQ, true) : new Filter("Status", FilterOperator.EQ, v)), options: [...options("status.", ["present", ...STATUSES])] },
 				{ key: "managed", label: "fd.care", kind: "select", initial: "managed", filter: ([v]) => (v === "all" ? undefined : v === "own" ? new Filter("PartnerID", FilterOperator.EQ, null) : new Filter("Managed", FilterOperator.EQ, v === "managed")), options: [{ key: "managed", text: this.text("fd.managed") }, { key: "own", text: this.text("own.devices") }, { key: "foreign", text: this.text("fd.foreignPlural") }, { key: "all", text: this.text("status.all") }] },
 				{ key: "gap", label: "inv.gap", kind: "select" as const, initial: "all", filter: ([v]: string[]) => this.gap(v), options: options("inv.gap.", GAPS) },
-				{ key: "expiring", label: "expiringSoon", kind: "check", filter: ([v]) => (v === "1" ? this.expiring() : undefined) }
+				{ key: "expiring", label: "expiringSoon", kind: "check", filter: ([v]) => (v === "1" ? this.expiring() : undefined) },
+				...customFields(this, "asset")
 			],
 			sorts: [
 				{ key: "Name", label: "sort.Name" }, { key: "Number", label: "sort.Number" }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true },

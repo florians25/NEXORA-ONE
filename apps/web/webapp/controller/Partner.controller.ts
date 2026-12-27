@@ -46,7 +46,7 @@ export default class Partner extends BaseController {
 	sales: PartnerSales | undefined;
 
 	onInit() {
-		this.setJson("ui", { edit: false, favorite: false, found: true, siteCount: 0, contactCount: 0 });
+		this.setJson("ui", { edit: false, found: true, siteCount: 0, contactCount: 0 });
 		this.setJson("site", newSite());
 		this.setJson("contact", { ...newContact(), sites: [] });
 		this.setJson("undeliverable", { byAddress: {} });
@@ -75,7 +75,7 @@ export default class Partner extends BaseController {
 	private bind(id: string) {
 		if (this.odata().hasPendingChanges(EDIT_GROUP)) this.odata().resetChanges(EDIT_GROUP);
 		this.partnerId = id;
-		this.json("ui").setData({ edit: false, favorite: false, found: /^[0-9a-f-]{36}$/i.test(id) }, true);
+		this.json("ui").setData({ edit: false, found: /^[0-9a-f-]{36}$/i.test(id) }, true);
 		if (!this.json("ui").getProperty("/found")) return;
 		this.getView()!.bindElement({
 			path: `/BusinessPartners(${id})`,
@@ -98,7 +98,6 @@ export default class Partner extends BaseController {
 			history.filter(new Filter("PartnerID", FilterOperator.EQ, id));
 			if (history.isSuspended()) history.resume();
 		}
-		request<{ favorite: boolean }>("PUT", `/api/v1/me/objects/${id}`, {}).then((r) => this.json("ui").setProperty("/favorite", r.favorite), () => undefined);
 	}
 
 	// ── Unzustellbare Adressen ──
@@ -160,14 +159,6 @@ export default class Partner extends BaseController {
 	onOpenTicket(event: ListItemBase$PressEvent) { this.router().navTo("ticket", { id: (event.getSource().getBindingContext() as Context).getProperty("ID") as string }); }
 
 	onNavBack() { this.router().navTo("partners"); }
-	async onFavorite() {
-		const favorite = !this.json("ui").getProperty("/favorite");
-		if (await this.run(() => request("PUT", `/api/v1/me/objects/${this.partnerId}`, { favorite }))) {
-			this.json("ui").setProperty("/favorite", favorite);
-			MessageToast.show(this.text(favorite ? "favoriteAdded" : "favoriteRemoved"));
-		}
-	}
-
 	/** Den angezeigten Partner mit einem anderen zusammenführen; welcher bleibt, lässt sich auf der Vergleichsseite tauschen. */
 	async onMergeWith() {
 		let other = "";

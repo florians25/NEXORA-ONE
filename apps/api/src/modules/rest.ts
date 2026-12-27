@@ -11,3 +11,9 @@ export function assertVersion(ifMatch: string | undefined, version: number | str
   if (!ifMatch) throw new AppError(428, "PRECONDITION_REQUIRED");
   if (ifMatch !== "*" && ifMatch !== `W/"${version}"`) throw new AppError(412, "CONFLICT_VERSION");
 }
+
+/** Lange Listen seitenweise: `skip` überspringt schon Geladenes, `more` sagt, ob etwas folgt. Die Abfrage holt dafür eine Zeile mehr. */
+export const PAGE = 100;
+export const pageQuery = { type: "object", additionalProperties: false, properties: { skip: { type: "string", pattern: "^\\d{1,6}$" } } } as const;
+export const pageSql = (req: { query: unknown }, size = PAGE) => `LIMIT ${size + 1} OFFSET ${Number((req.query as { skip?: string }).skip ?? 0)}`;
+export const paged = <T>(rows: T[], size = PAGE) => ({ value: rows.slice(0, size), more: rows.length > size });

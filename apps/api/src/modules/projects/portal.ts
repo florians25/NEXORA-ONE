@@ -3,7 +3,7 @@ import { elevated, type Client, type Database, type Principal } from "../../db.t
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { enqueue, type Job } from "../communication/jobs.ts";
-import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
+import { assertVersion, idOf, idParams, paged, pageQuery, pageSql, uuid } from "../rest.ts";
 import { lockProject, recordAcceptance, type AcceptanceInput } from "./store.ts";
 
 // Kundensicht auf Projekte. Die Tabellen sind für Kunden gesperrt; hinaus geht nur, was am Projekt und je Eintrag ausdrücklich freigegeben ist.
@@ -40,9 +40,9 @@ const own = async (c: Client, partnerId: string, id: string) => {
 
 export function portalProjectRoutes(app: FastifyInstance, { db }: { db: Database }) {
   const read = { permission: "project.read" };
-  app.get("/api/v1/portal/projects", { config: read, schema: { tags: ["portal"], summary: "Eigene, freigegebene Projekte", response: { 200: { type: "object", properties: { value: { type: "array", items: { type: "object", properties: summary } } } } } } }, async (req) => {
+  app.get("/api/v1/portal/projects", { config: read, schema: { tags: ["portal"], summary: "Eigene, freigegebene Projekte", querystring: pageQuery, response: { 200: { type: "object", properties: { value: { type: "array", items: { type: "object", properties: summary } }, more: { type: "boolean" } } } } } }, async (req) => {
     const p = requirePrincipal(req), partnerId = requireCustomer(p);
-    return db.asPrincipal(p, (c) => elevated(c, p, async () => ({ value: (await c.query(`${HEAD} ORDER BY j.status = 'completed', j.start_date DESC, j.id LIMIT 200`, [partnerId])).rows })));
+    return db.asPrincipal(p, (c) => elevated(c, p, async () => paged((await c.query(`${HEAD} ORDER BY j.status = 'completed', j.start_date DESC, j.id ${pageSql(req)}`, [partnerId])).rows)));
   });
 
   app.get("/api/v1/portal/projects/:id", { config: read, schema: { tags: ["portal"], summary: "Projektstand mit freigegebenen Phasen, Meilensteinen und Berichten", params: idParams, response: { 200: detail } } }, async (req) => {

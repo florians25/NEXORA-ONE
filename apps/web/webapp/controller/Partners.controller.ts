@@ -10,6 +10,7 @@ import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
 import type FileUploader from "sap/ui/unified/FileUploader";
 import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataListBinding";
 import { request } from "../service/Api";
+import { customFields } from "../service/customFilter";
 import ListSupport from "../service/ListSupport";
 import BaseController from "./BaseController";
 import { ensureConfirmed } from "nexora/ui/service/stepUp";
@@ -46,7 +47,8 @@ export default class Partners extends BaseController {
 				{ key: "view", label: "role", kind: "select", initial: "all", options: options("view.", ["all", "customers", "prospects", "suppliers"]), filter: ([v]) => (VIEWS[v] ? new Filter(VIEWS[v], FilterOperator.EQ, true) : undefined) },
 				{ key: "status", label: "status", kind: "select", initial: "open", options: options("status.", ["open", "active", "blocked", "archived", "all"]), filter: ([v]) => (v === "all" ? undefined : new Filter("Status", v === "open" ? FilterOperator.NE : FilterOperator.EQ, v === "open" ? "archived" : v)) },
 				{ key: "kind", label: "ls.kind", kind: "select", initial: "all", path: "Kind", options: [{ key: "all", text: this.text("view.all") }, { key: "company", text: this.text("ls.kindCompany") }, { key: "person", text: this.text("ls.kindPerson") }] },
-				...(this.session().permissions.includes("partner.internal") ? [{ key: "walkIn", label: "fd.walkIn", kind: "check" as const, filter: ([v]: string[]) => (v === "1" ? new Filter("WalkIn", FilterOperator.EQ, true) : undefined) }] : [])
+				...(this.session().permissions.includes("partner.internal") ? [{ key: "walkIn", label: "fd.walkIn", kind: "check" as const, filter: ([v]: string[]) => (v === "1" ? new Filter("WalkIn", FilterOperator.EQ, true) : undefined) }] : []),
+				...customFields(this, "partner")
 			],
 			sorts: [{ key: "Name", label: "sort.Name" }, { key: "Number", label: "sort.Number" }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true }, { key: "CreatedAt", label: "sort.CreatedAt", desc: true }],
 			groups: [{ key: "status", label: "status", path: "Status", text: (r) => this.formatter.status.call(this, r.getProperty("Status") as string) }]

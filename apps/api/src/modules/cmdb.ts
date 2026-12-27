@@ -4,7 +4,7 @@ import { CI_GONE, containsSecret, validateCi } from "@nexora/domain";
 import { elevated, type Client, type Database } from "../db.ts";
 import { AppError } from "../errors.ts";
 import type { Model, Row } from "../odata/edm.ts";
-import { defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
+import { customValues, defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
 import { requirePrincipal } from "./auth.ts";
 
 const computed = { computed: true };
@@ -74,6 +74,7 @@ export const cmdb: Model = {
       Supplier: text("supplier", 200, internal),
       ReceiptReference: text("receipt_reference", 200, internal),
       StewardID: prop("steward_id", "Edm.Guid", { nullable: true, ...internal }),
+      CustomValues: customValues("asset", "ci.internal"),
       ...stamps,
     },
     navigations: {

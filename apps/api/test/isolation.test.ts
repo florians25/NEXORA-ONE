@@ -29,7 +29,7 @@ describe("Mandantentrennung", () => {
     ] as const) expect([method, url, (await sued.call(method, `${O}/${url}`, body, match)).status]).toEqual([method, url, 404]);
     // Verweis auf fremden Partner im Rumpf scheitert am zusammengesetzten Fremdschlüssel
     expect((await sued.call("POST", `${O}/Sites`, { PartnerID: p.ID, Name: "Eingeschleust" })).body.error.code).toBe("REFERENCE_INVALID");
-    expect((await sued.call("PUT", `/api/v1/me/objects/${p.ID}`, {})).status).toBe(409);
+    expect((await sued.call("PUT", `/api/v1/me/objects/partner/${p.ID}`, {})).status).toBe(404);
     expect((await sued.get("/api/v1/search?q=Lindental")).body.value).toEqual([]);
     expect((await sued.get(`${O}/AuditEvents?$filter=PartnerID eq ${p.ID}`)).body.value).toEqual([]);
   });
@@ -158,7 +158,7 @@ test("Jede Tabelle mit Mandantenbezug ist geschützt: RLS, Trennung, zusammenges
   expect(tables.length).toBeGreaterThan(15);
   expect(tables.filter((t) => !t.rls).map((t) => t.name)).toEqual([]);
   // Bewusst ohne Audit: das Protokoll selbst, technische Zähler (auch der Lesestand des Postfachs), Anmeldetoken, persönliche Ansichten und Hinweise
-  const unaudited = ["audit_event", "auth_token", "mail_cursor", "notification", "number_range", "session", "user_object"];
+  const unaudited = ["audit_event", "auth_token", "mail_cursor", "notification", "number_range", "session", "user_shortcut"];
   expect(tables.filter((t) => !t.audit && !unaudited.includes(t.name)).map((t) => t.name)).toEqual([]);
 
   const tenant = (await sys.owner.query("SELECT tenant_id, user_id FROM membership m JOIN app_user u ON u.id = m.user_id WHERE u.email = 'inhaber@suedwind.example'")).rows[0];

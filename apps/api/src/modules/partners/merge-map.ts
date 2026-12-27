@@ -139,7 +139,6 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
 /** Partnerbezüge mit eigenem Weg; ebenfalls Teil der geprüften Liste. */
 export const MERGE_SPECIAL: Readonly<Record<string, readonly string[]>> = {
   membership: P, // Kundenzugänge: Entscheidung je Zugang, siehe merge.ts
-  user_object: P, // Favoriten und Verlauf der Mitarbeiter
   audit_event: P, // Protokoll bleibt unverändert
   business_partner: ["merged_into_id"], // früher Zusammengeführtes zeigt weiter auf den aufgegebenen Partner und von dort auf das Ziel
   partner_merge: ["source_id", "target_id"],

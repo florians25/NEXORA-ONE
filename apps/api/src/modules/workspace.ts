@@ -1,25 +1,37 @@
 import type { FastifyInstance } from "fastify";
 import { normalizeVatId } from "@nexora/domain";
-import type { Database } from "../db.ts";
+import type { Client, Database, Principal } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
+import { SEARCH_TYPES } from "./search.ts";
+
+/** Ansprechpartner und Standorte haben keine eigene Seite, sie stehen am Geschäftspartner */
+const SHORTCUT_TYPES = SEARCH_TYPES.filter((t) => t.key !== "contact" && t.key !== "site");
+const KEPT = 50;
+/** Favoriten nach Art und Bezeichnung, sonst zuletzt Geöffnetes; nur Arten, die das Recht der Person noch zulässt */
+async function shortcuts(c: Client, p: Principal, where: "k.favorite" | "true") {
+  const types = p.partnerId ? [] : SHORTCUT_TYPES.filter((t) => t.permissions.every((x) => p.permissions.has(x)));
+  if (!types.length) return [];
+  const sql = types.map((t, i) => `SELECT ${i} AS g, k.object AS type, k.record_id AS id, k.opened_at AS at, d.* FROM user_shortcut k CROSS JOIN LATERAL (${t.sql} WHERE x.id = k.record_id) d ("partnerId", number, title, subtitle, status)
+    WHERE k.user_id = current_actor() AND k.object = '${t.key}' AND ${where}`).join("\nUNION ALL\n");
+  return (await c.query(`SELECT * FROM (${sql}) r ORDER BY ${where === "true" ? "at DESC" : 'g, lower(title), id'} LIMIT ${where === "true" ? 10 : 100}`)).rows.map(({ g: _g, at: _at, ...r }) => r);
+}
 
 /** Arbeitsplatz: Startseite, Favoriten, zuletzt geöffnet, Dublettenhinweis. */
 export async function workspacePlugin(app: FastifyInstance, { db }: { db: Database }) {
   const read = { permission: "partner.read" };
 
-  app.get("/api/v1/home", { config: read, schema: { tags: ["workspace"], summary: "Kennzahlen, Favoriten und zuletzt geöffnete Partner" } }, async (req) =>
-    db.asPrincipal(requirePrincipal(req), async (c) => {
+  app.get("/api/v1/home", { config: read, schema: { tags: ["workspace"], summary: "Kennzahlen, Favoriten und zuletzt geöffnete Datensätze" } }, async (req) => {
+    const p = requirePrincipal(req);
+    return db.asPrincipal(p, async (c) => {
       const counts = (await c.query(
         `SELECT count(*) FILTER (WHERE is_customer)::int AS customers, count(*) FILTER (WHERE is_prospect)::int AS prospects,
                 count(*) FILTER (WHERE is_supplier)::int AS suppliers, count(*) FILTER (WHERE status = 'blocked')::int AS blocked,
                 count(*) FILTER (WHERE is_customer AND NOT EXISTS (SELECT 1 FROM site s WHERE s.partner_id = b.id AND s.is_billing))::int AS "withoutBillingAddress"
          FROM business_partner b WHERE status <> 'archived'`)).rows[0];
-      const objects = async (where: string) => (await c.query(
-        `SELECT b.id, b.name, b.number FROM user_object o JOIN business_partner b ON b.id = o.partner_id
-         WHERE o.user_id = current_actor() AND ${where} LIMIT 10`)).rows;
-      return { counts, favorites: await objects("o.favorite ORDER BY lower(b.name)"), recent: await objects("true ORDER BY o.opened_at DESC") };
-    }));
+      return { counts, favorites: await shortcuts(c, p, "k.favorite"), recent: await shortcuts(c, p, "true") };
+    });
+  });
 
   app.get("/api/v1/partners/duplicates", {
     config: { permission: "partner.write" },
@@ -37,21 +49,26 @@ export async function workspacePlugin(app: FastifyInstance, { db }: { db: Databa
     return { value: rows };
   });
 
-  app.put("/api/v1/me/objects/:id", {
+  app.put("/api/v1/me/objects/:type/:id", {
     config: read,
     schema: {
-      tags: ["workspace"], summary: "Partner als geöffnet vermerken und optional als Favorit setzen",
-      params: { type: "object", required: ["id"], properties: { id: { type: "string", format: "uuid" } } },
+      tags: ["workspace"], summary: "Datensatz als geöffnet vermerken und optional als Favorit setzen",
+      params: { type: "object", required: ["type", "id"], properties: { type: { type: "string", enum: SHORTCUT_TYPES.map((t) => t.key) }, id: { type: "string", format: "uuid" } } },
       body: { type: "object", additionalProperties: false, properties: { favorite: { type: "boolean" } } },
     },
   }, async (req) => {
-    const p = requirePrincipal(req);
-    if (p.partnerId) throw new AppError(403, "FORBIDDEN");
+    const p = requirePrincipal(req), { type, id } = req.params as { type: string; id: string };
+    const kind = SHORTCUT_TYPES.find((t) => t.key === type)!;
+    if (p.partnerId || !kind.permissions.every((x) => p.permissions.has(x))) throw new AppError(403, "FORBIDDEN");
     return db.asPrincipal(p, async (c) => {
+      if (!(await c.query(`${kind.sql} WHERE x.id = $1`, [id])).rows[0]) throw new AppError(404, "NOT_FOUND");
       const { rows } = await c.query(
-        `INSERT INTO user_object (tenant_id, user_id, partner_id, favorite) VALUES ($1,$2,$3,coalesce($4,false))
-         ON CONFLICT (tenant_id, user_id, partner_id) DO UPDATE SET opened_at = now(), favorite = coalesce($4, user_object.favorite) RETURNING favorite`,
-        [p.tenantId, p.userId, (req.params as { id: string }).id, (req.body as { favorite?: boolean }).favorite ?? null]);
+        `INSERT INTO user_shortcut (tenant_id, user_id, object, record_id, favorite) VALUES ($1,$2,$3,$4,coalesce($5,false))
+         ON CONFLICT (tenant_id, user_id, object, record_id) DO UPDATE SET opened_at = clock_timestamp(), favorite = coalesce($5, user_shortcut.favorite) RETURNING favorite`,
+        [p.tenantId, p.userId, type, id, (req.body as { favorite?: boolean }).favorite ?? null]);
+      // Der Verlauf bleibt kurz: Älteres ohne Stern verschwindet
+      await c.query(`DELETE FROM user_shortcut WHERE user_id = $1 AND NOT favorite AND opened_at <
+        (SELECT opened_at FROM user_shortcut WHERE user_id = $1 AND NOT favorite ORDER BY opened_at DESC OFFSET $2 LIMIT 1)`, [p.userId, KEPT - 1]);
       return { favorite: rows[0].favorite };
     });
   });

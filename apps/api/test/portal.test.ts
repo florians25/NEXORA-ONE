@@ -313,3 +313,29 @@ test("Links für Kunden führen ins Portal, auch bei Einladung durch das Team", 
   const res = await nord.call("POST", "/api/v1/users", { email: "team-einladung@voss-partner.example", displayName: "Eingeladen", roleIds: [role], partnerId: partner });
   expect(res.body.inviteUrl).toContain("/portal/#/invite/");
 });
+
+test("Lange Listen kommen seitenweise: jede Seite schließt an, nichts fehlt und nichts steht doppelt", async () => {
+  const mara = await sys.login("mara@lindental.example");
+  const own = (await sys.owner.query("SELECT id FROM business_partner WHERE name LIKE 'Bäckerei Lindental%'")).rows[0].id;
+  // 230 Rechnungen: Kopien eines echten Belegs an den Triggern vorbei, nur für die Mengenprüfung
+  await sys.owner.query("ALTER TABLE invoice DISABLE TRIGGER USER");
+  await sys.owner.query(`INSERT INTO invoice SELECT (jsonb_populate_record(NULL::invoice, to_jsonb(i) || jsonb_build_object('id', gen_random_uuid(), 'number', 'ALT-' || lpad(n::text, 4, '0')))).*
+    FROM (SELECT * FROM invoice WHERE partner_id = $1 AND status = 'issued' ORDER BY number LIMIT 1) i, generate_series(1, 230) n`, [own]);
+  await sys.owner.query("ALTER TABLE invoice ENABLE TRIGGER USER");
+  const seen: string[] = [];
+  for (let more = true, pages = 0; more; pages++) {
+    const page = (await billing.get(`/api/v1/portal/invoices?skip=${seen.length}`)).body as { value: { id: string }[]; more: boolean };
+    expect(page.value.length).toBeLessThanOrEqual(100);
+    expect(pages).toBeLessThan(5);
+    seen.push(...page.value.map((x) => x.id)); more = page.more;
+  }
+  const total = (await sys.owner.query("SELECT count(*)::int AS n FROM invoice WHERE partner_id = $1 AND status = 'issued'", [own])).rows[0].n;
+  expect(total).toBeGreaterThan(230);
+  expect([seen.length, new Set(seen).size]).toEqual([total, total]);
+
+  for (const path of ["portal/quotes", "portal/deliveries", "portal/repairs", "portal/projects", "catalog/orders"]) {
+    const all = (await mara.get(`/api/v1/${path}`)).body as { value: { id: string }[]; more: boolean }, rest = (await mara.get(`/api/v1/${path}?skip=1`)).body as typeof all;
+    expect([path, all.more, rest.value.map((x) => x.id)]).toEqual([path, false, all.value.slice(1).map((x) => x.id)]);
+    expect([path, (await mara.get(`/api/v1/${path}?skip=-1`)).status]).toEqual([path, 400]);
+  }
+});

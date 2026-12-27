@@ -7,6 +7,7 @@ import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/O
 import { request } from "../service/Api";
 import { runBulk } from "../service/bulk";
 import { berlinDay } from "../service/dates";
+import { customFields } from "../service/customFilter";
 import ListSupport from "../service/ListSupport";
 import ProjectBase, { etag, NONE, O, R } from "./ProjectBase";
 import { openRecord } from "./RecordDialog";
@@ -33,7 +34,8 @@ export default class Projects extends ProjectBase {
 				},
 				{ key: "health", label: "prj.health", kind: "multi", path: "Health", options: this.options("prj.health.", ["green", "yellow", "red"]) }, { key: "billing", label: "prj.billing", kind: "multi", path: "BillingType", options: this.options("prj.billing.", ["fixed", "time_material", "internal"]) },
 				{ key: "partner", label: "customer", kind: "partner", path: "PartnerID" }, { key: "lead", label: "prj.lead", kind: "select", initial: "all", path: "LeadID", options: async () => [all, ...await this.people()], filter: ([v]) => (v === "all" ? undefined : new Filter("LeadID", FilterOperator.EQ, v)) },
-				{ key: "due", label: "prj.overdue", kind: "check", filter: ([v]) => (v ? [new Filter("DueDate", FilterOperator.LT, berlinDay()), either("Status", OPEN)] : undefined) }
+				{ key: "due", label: "prj.overdue", kind: "check", filter: ([v]) => (v ? [new Filter("DueDate", FilterOperator.LT, berlinDay()), either("Status", OPEN)] : undefined) },
+				...customFields(this, "project")
 			],
 			sorts: [{ key: "Number", label: "sort.Number", desc: true }, { key: "Title", label: "prj.title" }, { key: "PlannedEnd", label: "prj.plannedEnd", filter: new Filter("PlannedEnd", FilterOperator.NE, null) }, { key: "Progress", label: "prj.progress", desc: true }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true }],
 			groups: [{ key: "status", label: "status", path: "Status", text: (r) => this.pf.status.call(this, r.getProperty("Status") as string) }, { key: "billing", label: "prj.billing", path: "BillingType", text: (r) => this.pf.billing.call(this, r.getProperty("BillingType") as string) }]

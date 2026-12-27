@@ -3,7 +3,7 @@ import { normalizeVatId, validateContact, validatePartner, validateSite } from "
 import type { Client } from "../db.ts";
 import { AppError } from "../errors.ts";
 import type { Model, Row } from "../odata/edm.ts";
-import { defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
+import { customValues, defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
 import { cmdb } from "./cmdb.ts";
 import { itsm } from "./itsm/model.ts";
 import { contracts } from "./contracts/entities.ts";
@@ -56,6 +56,7 @@ export const model: Model = {
       SlaPolicyID: prop("sla_policy_id", "Edm.Guid", { nullable: true, permission: "partner.internal" }),
       InternalNote: text("internal_note", 5000, { permission: "partner.internal" }),
       MergedIntoID: prop("merged_into_id", "Edm.Guid", { nullable: true, computed: true }),
+      CustomValues: customValues("partner", "partner.internal"),
       ...stamps,
     },
     navigations: {

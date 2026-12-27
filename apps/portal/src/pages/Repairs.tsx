@@ -11,18 +11,20 @@ import { lookup, t } from "../lib/i18n";
 import { openTab } from "../lib/open";
 import { may, session } from "../lib/session";
 import { useForm } from "../lib/useForm";
+import { firstPage, More } from "../lib/paging";
 import { usePage, type PageProps } from "../lib/usePage";
 
 const R = "/api/v1/portal";
 interface Row { id: string; number: string; device: string; status: string; promisedOn: string | null; finishedAt: string | null; waiting: boolean }
 
 export function RepairsPage() {
-  const page = usePage(async () => (await request<{ value: Row[] }>("GET", `${R}/repairs`)).value);
+  const page = usePage(() => firstPage<Row>(`${R}/repairs`));
   const list = (title: string, items: Row[]) => <Card><List title={title} items={items} empty={t("por.noRepairs")} to={(r) => `#/repairs/${r.id}`}>{(r) => <><strong>{r.device}</strong>
     <Meta><Status {...repairStatus(r.status)}/><Muted>{r.number}</Muted>{r.promisedOn && !r.finishedAt && <Muted>{`${t("por.repair.promised")} ${day(r.promisedOn)}`}</Muted>}{r.waiting && <Status text={t("por.repair.waiting")} tone="warning"/>}</Meta></>}</List></Card>;
-  return <Page page={page}>{(value) => {
+  return <Page page={page}>{(m) => {
+    const { value } = m;
     const done = (r: Row) => ["handed_over", "closed", "cancelled"].includes(r.status), past = value.filter(done);
-    return <><Head title={t("por.title.repairs")}/>{list(t("por.repairsOpen"), value.filter((r) => !done(r)))}{past.length > 0 && list(t("por.repairsDone"), past)}</>;
+    return <><Head title={t("por.title.repairs")}/>{list(t("por.repairsOpen"), value.filter((r) => !done(r)))}{past.length > 0 && list(t("por.repairsDone"), past)}<More page={page} url={`${R}/repairs`} data={m}/></>;
   }}</Page>;
 }
 

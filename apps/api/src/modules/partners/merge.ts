@@ -114,7 +114,7 @@ async function buildPlan(c: Client, p: Principal, service: ODataService, sourceI
   ])).digest("hex");
   return {
     source, target, nodes, blockers, copies, access: accounts, token,
-    favorites: (await c.query("SELECT count(*)::int AS n FROM user_object WHERE partner_id = $1", [sourceId])).rows[0].n,
+    favorites: (await c.query("SELECT count(*)::int AS n FROM user_shortcut WHERE object = 'partner' AND record_id = $1", [sourceId])).rows[0].n,
     customValues: (await c.query("SELECT count(*)::int AS n FROM custom_value WHERE object = 'partner' AND record_id = $1", [sourceId])).rows[0].n,
   };
 }
@@ -154,7 +154,7 @@ async function describe(c: Client, p: Principal, plan: Plan) {
     source: brief(plan.source), target: brief(plan.target), fields,
     roles: { IsCustomer: !!(plan.source.IsCustomer || plan.target.IsCustomer), IsSupplier: !!(plan.source.IsSupplier || plan.target.IsSupplier), IsProspect: !!(plan.source.IsProspect || plan.target.IsProspect) },
     warnings: plan.source.Kind !== plan.target.Kind ? ["KIND_DIFFERS"] : [],
-    moved: list({ ...count(moving), ...(plan.favorites ? { user_object: plan.favorites } : {}) }),
+    moved: list({ ...count(moving), ...(plan.favorites ? { user_shortcut: plan.favorites } : {}) }),
     copied: list(count(plan.nodes.filter((n) => plan.copies.some((x) => x.id === n.id)))),
     kept: [...kept.values()],
     blockers: plan.blockers.slice(0, 200), blockerCount: plan.blockers.length,
@@ -223,7 +223,7 @@ async function merge(c: Client, p: Principal, service: ODataService, x: MergeInp
     const done = (await c.query(`WITH ${steps.join(",\n")} SELECT ${checks.join(", ")}, $1::uuid, $2::uuid, $3::jsonb`, values)).rows[0];
     for (const [table, ids] of byTable) if (done[table] !== ids.length) throw new AppError(409, "PARTNER_MERGE_CHANGED");
   }
-  await c.query("UPDATE user_object o SET partner_id = $2 WHERE partner_id = $1 AND NOT EXISTS (SELECT 1 FROM user_object z WHERE z.partner_id = $2 AND z.user_id = o.user_id)", [x.sourceId, x.targetId]);
+  await c.query("UPDATE user_shortcut o SET record_id = $2 WHERE object = 'partner' AND record_id = $1 AND NOT EXISTS (SELECT 1 FROM user_shortcut z WHERE z.object = 'partner' AND z.record_id = $2 AND z.user_id = o.user_id)", [x.sourceId, x.targetId]);
 
   if (moves.length) await c.query("UPDATE membership SET partner_id = $2 WHERE id = ANY($1::uuid[])", [moves, x.targetId]);
   await c.query("UPDATE membership SET active = false WHERE partner_id = $1 AND active", [x.sourceId]);

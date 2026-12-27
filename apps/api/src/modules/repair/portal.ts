@@ -5,7 +5,7 @@ import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { enqueue } from "../communication/jobs.ts";
 import type { Stores } from "../communication/storage.ts";
-import { idOf, idParams, uuid } from "../rest.ts";
+import { idOf, idParams, paged, pageQuery, pageSql, uuid } from "../rest.ts";
 import { today } from "../supply/core.ts";
 import { isConsumer } from "../consumer.ts";
 import { decideEstimate, type Decision } from "./estimates.ts";
@@ -52,9 +52,10 @@ export async function portalRepairRoutes(app: FastifyInstance, { db, stores }: {
   const meta = (summaryText: string, more: object = {}) => ({ tags: ["portal"], summary: summaryText, ...more });
   const decisionBody = (more: object = {}, required: string[] = []) => ({ type: "object", additionalProperties: false, required: ["decision", "name", ...required], properties: { decision: { type: "string", enum: ["accept", "reject"] }, name: { type: "string", maxLength: 200 }, note: { type: "string", maxLength: 2000 }, ...more } });
 
-  app.get("/api/v1/portal/repairs", { config: read, schema: meta("Eigene Reparaturen, neueste zuerst", { response: { 200: { type: "object", properties: { value: { type: "array", items: { type: "object", properties: summary } } } } } }) }, async (req) => {
+  app.get("/api/v1/portal/repairs", { config: read, schema: meta("Eigene Reparaturen, laufende zuerst, dann neueste", { querystring: pageQuery, response: { 200: { type: "object", properties: { value: { type: "array", items: { type: "object", properties: summary } }, more: { type: "boolean" } } } } }) }, async (req) => {
     const p = requirePrincipal(req), partnerId = ownPartner(p);
-    return { value: (await db.asPrincipal(p, (c) => elevated(c, p, async () => (await c.query(`${HEAD} ORDER BY o.created_at DESC LIMIT 200`, [partnerId])).rows))).map(present) };
+    const page = paged(await db.asPrincipal(p, (c) => elevated(c, p, async () => (await c.query(`${HEAD} ORDER BY o.status IN ('handed_over', 'closed', 'cancelled'), o.created_at DESC, o.id ${pageSql(req)}`, [partnerId])).rows)));
+    return { ...page, value: page.value.map(present) };
   });
   app.get("/api/v1/portal/repairs/:id", { config: read, schema: meta("Eigene Reparatur mit Verlauf, aktuellem Voranschlag und offenen Freigaben", { params: idParams, response: { 200: detailSchema } }) }, async (req) => {
     const p = requirePrincipal(req), partnerId = ownPartner(p), id = idOf(req), may = p.permissions.has("repair.accept");

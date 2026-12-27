@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { elevated, type Client, type Database, type Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
-import { idOf, idParams } from "../rest.ts";
+import { idOf, idParams, paged, pageQuery, pageSql } from "../rest.ts";
 import { createForm } from "../form.ts";
 import { loadIssuer, loadStyle } from "../letterhead.ts";
 import { loadBlob, sendBlob, today } from "./base.ts";
@@ -59,8 +59,8 @@ export function portalInvoiceRoutes(app: FastifyInstance, { db }: { db: Database
     return elevated(c, p, () => fn(c, p.partnerId!));
   });
 
-  app.get("/api/v1/portal/invoices", { config, schema: { tags, summary: "Eigene Rechnungen mit Zahlungsstand, neueste zuerst" } }, async (req) =>
-    customer(requirePrincipal(req), async (c, partner) => ({ value: (await c.query(`${INVOICE} ORDER BY i.invoice_date DESC, i.number DESC LIMIT 500`, [partner, today()])).rows })));
+  app.get("/api/v1/portal/invoices", { config, schema: { tags, summary: "Eigene Rechnungen mit Zahlungsstand, neueste zuerst", querystring: pageQuery } }, async (req) =>
+    customer(requirePrincipal(req), async (c, partner) => paged((await c.query(`${INVOICE} ORDER BY i.invoice_date DESC, i.number DESC ${pageSql(req)}`, [partner, today()])).rows)));
 
   app.get("/api/v1/portal/invoices/:id", { config, schema: { tags, summary: "Eigene Rechnung mit Positionen, Zahlungen und Zahlungsweg", params: idParams } }, async (req) => customer(requirePrincipal(req), async (c, partner) => {
     const invoice = (await c.query(`${INVOICE} AND i.id = $3`, [partner, today(), idOf(req)])).rows[0];

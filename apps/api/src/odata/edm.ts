@@ -6,6 +6,8 @@ export type EdmType = "Edm.Guid" | "Edm.String" | "Edm.Int32" | "Edm.Int64" | "E
 export interface Property {
   /** SQL-Spalte */
   column: string;
+  /** SQL-Ausdruck statt der Spalte, bezogen auf `t.id`; nur für berechnete Angaben */
+  expression?: string;
   type: EdmType;
   maxLength?: number;
   scale?: number;

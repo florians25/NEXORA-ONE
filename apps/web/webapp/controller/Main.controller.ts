@@ -13,6 +13,7 @@ import type ToolPage from "sap/tnt/ToolPage";
 import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import searchFormatter, { type Results } from "../model/searchFormatter";
 import { request } from "../service/Api";
+import Favorites from "../service/Favorites";
 import { scanCodes } from "../service/camera";
 import { clearDrafts } from "../service/drafts";
 import BaseController from "./BaseController";
@@ -119,6 +120,7 @@ export default class Main extends BaseController {
 		narrow.addEventListener("change", () => { layout.setProperty("/narrow", narrow.matches); page.setSideExpanded(!narrow.matches); });
 		page.setSideExpanded(!narrow.matches);
 		this.restoreGroups();
+		new Favorites(this);
 		this.router().attachRouteMatched((event: Router$RouteMatchedEvent) => {
 			const route = event.getParameter("name");
 			const nav = this.byId("sideNav") as SideNavigation, key = PARENT[route!] ?? route!;

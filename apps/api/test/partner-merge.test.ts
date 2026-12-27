@@ -92,7 +92,7 @@ test("Zusammenführen hängt Laufendes samt Verlauf um, übernimmt Felder und le
   await add("TicketItems", { TicketID: ticket.ID, CiID: ci.ID });
   await add("TicketMessages", { TicketID: ticket.ID, Body: "Bitte prüfen", Visibility: "public" });
   const order = await add("ServiceOrders", { PartnerID: source.ID, SiteID: site.ID, Title: "Vor Ort" });
-  await owner.call("PUT", `/api/v1/me/objects/${source.ID}`, { favorite: true });
+  await owner.call("PUT", `/api/v1/me/objects/partner/${source.ID}`, { favorite: true });
   const log = async (ids: string[]) => (await sys.owner.query("SELECT to_jsonb(e) AS e FROM audit_event e WHERE id = ANY($1) ORDER BY id", [ids])).rows;
   const ids = (await sys.owner.query("SELECT id FROM audit_event WHERE partner_id = $1", [source.ID])).rows.map((r) => r.id as string), logged = await log(ids);
   expect(ids.length).toBeGreaterThan(5);
@@ -116,7 +116,7 @@ test("Zusammenführen hängt Laufendes samt Verlauf um, übernimmt Felder und le
   expect((await sys.owner.query("SELECT partner_id FROM ola_clock WHERE task_id = $1", [ticket.ID])).rows).toEqual([{ partner_id: target.ID }]);
   for (const [set, id] of [["Tickets", ticket.ID], ["ConfigurationItems", ci.ID], ["ServiceOrders", order.ID], ["Contacts", contact.ID]]) expect([set, (await owner.get(`${O}/${set}(${id})`)).body.PartnerID]).toEqual([set, target.ID]);
   expect(await one("SELECT count(*)::int AS n, count(*) FILTER (WHERE is_primary)::int AS main FROM site WHERE partner_id = $1", [target.ID])).toEqual({ n: 2, main: 1 });
-  expect((await one("SELECT favorite FROM user_object WHERE partner_id = $1", [target.ID])).favorite).toBe(true);
+  expect((await one("SELECT favorite FROM user_shortcut WHERE record_id = $1", [target.ID])).favorite).toBe(true);
   // Protokoll: Vorhandenes bleibt, der Vorgang kommt hinzu
   expect(await log(ids)).toEqual(logged);
   expect(await one("SELECT changes FROM audit_event WHERE action = 'merge' AND entity_id = $1", [done.body.id])).toEqual({ changes: { source: source.Number, target: target.Number } });

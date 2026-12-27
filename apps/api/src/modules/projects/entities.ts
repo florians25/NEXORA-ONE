@@ -2,7 +2,7 @@ import { PROJECT_HEALTH, RISK_STATUSES, type Issue } from "@nexora/domain";
 import type { Client } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { EntitySet, Model, Row } from "../../odata/edm.ts";
-import { defaults, flag, id, prop, stamps, text } from "../fields.ts";
+import { customValues, defaults, flag, id, prop, stamps, text } from "../fields.ts";
 import { CLOSED, reschedule } from "./store.ts";
 
 const computed = { computed: true }, immutable = { immutable: true }, nullable = { nullable: true }, internal = { permission: "project.internal" };
@@ -30,7 +30,7 @@ export const projects: Model = {
   Projects: table("Projects", "Project", "project", { read: "project.read", update: "project.write" }, {
     Number: text("number", 20, computed), Title: text("title", 200), Description: text("description", 10_000), InternalNote: text("internal_note", 5000), Template: prop("template", "Edm.Boolean", computed),
     PartnerID: guid("partner_id", { ...nullable, ...computed }), SiteID: guid("site_id", nullable), ContactID: guid("contact_id", nullable), LeadID: guid("lead_id", nullable), Status: text("status", 20, computed), StatusNote: text("status_note", 2000, computed),
-    BillingType: text("billing_type", 20), StartDate: date("start_date"), DueDate: date("due_date", nullable), PlannedEnd: date("planned_end", { ...nullable, ...computed }), Health: text("health", 10), HealthReason: text("health_reason", 2000), HealthAt: at("health_at"),
+    CustomValues: customValues("project", "project.read"), BillingType: text("billing_type", 20), StartDate: date("start_date"), DueDate: date("due_date", nullable), PlannedEnd: date("planned_end", { ...nullable, ...computed }), Health: text("health", 10), HealthReason: text("health_reason", 2000), HealthAt: at("health_at"),
     Progress: int("progress", computed), SourceDocumentID: guid("source_document_id", { ...nullable, ...computed }), CostCenterID: guid("cost_center_id", nullable), WarnPercent: int("warn_percent", internal), AcceptanceRequired: flag("acceptance_required"),
     PortalVisible: flag("portal_visible"), PortalNote: text("portal_note", 5000), CompletedAt: at("completed_at"), CreatedByName: text("created_by_name", 200, computed), ...stamps,
   }, {

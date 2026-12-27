@@ -8,6 +8,7 @@ import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/O
 import { request } from "../service/Api";
 import { runBulk } from "../service/bulk";
 import { addDays, berlinDay } from "../service/dates";
+import { customFields } from "../service/customFilter";
 import ListSupport from "../service/ListSupport";
 import ContractBase, { etag, KINDS, NONE, O, R } from "./ContractBase";
 import { openRecord } from "./RecordDialog";
@@ -32,7 +33,8 @@ export default class Contracts extends ContractBase {
 				},
 				{ key: "kind", label: "con.kind", kind: "multi", path: "Kind", options: this.options("con.kind.", KINDS) }, { key: "partner", label: "customer", kind: "partner", path: "PartnerID" },
 				...(this.may("ticket.internal") ? [{ key: "owner", label: "con.owner", kind: "select" as const, initial: "all", path: "OwnerID", options: async () => [all, ...await this.pickList("Agents", "DisplayName")] }] : []),
-				{ key: "notice", label: "con.noticeSoon", kind: "check", filter: ([v]) => (v ? soon("NoticeBy", 90) : undefined) }, { key: "consumer", label: "con.consumer", kind: "check", path: "Consumer" }
+				{ key: "notice", label: "con.noticeSoon", kind: "check", filter: ([v]) => (v ? soon("NoticeBy", 90) : undefined) }, { key: "consumer", label: "con.consumer", kind: "check", path: "Consumer" },
+				...customFields(this, "contract")
 			],
 			sorts: [{ key: "Number", label: "sort.Number", desc: true }, { key: "Title", label: "con.title" }, { key: "MonthlyValue", label: "con.monthly", desc: true }, { key: "NoticeBy", label: "con.noticeBy", filter: new Filter("NoticeBy", FilterOperator.NE, null) }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true }],
 			groups: [{ key: "status", label: "status", path: "Status", text: (r) => this.cf.status.call(this, r.getProperty("Status") as string) }, { key: "kind", label: "con.kind", path: "Kind", text: (r) => this.cf.kind.call(this, r.getProperty("Kind") as string) }]

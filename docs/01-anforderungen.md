@@ -16,7 +16,7 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | C-03 | CRM | Leads, Chancen, Pipeline, Wiedervorlagen, Aktivitäten (5) | S | 4 | ✅ |
 | C-04 | CRM | Import mit Probelauf für Partner, Geräte, Artikel, offene Posten, Verträge und Bestände (5, 20) | M | 2/6 | ✅ |
 | C-05 | CRM | Preislisten, Steuerprofile, Segmente (5) | M | 4 | ✅ |
-| U-01 | UX | Navigation, Dunkelmodus ✅; Suche über alle Bereiche ✅; Favoriten nur für Stammdaten und Tickets (4) | M | 1 | 🟡 |
+| U-01 | UX | Navigation, Dunkelmodus ✅; Suche über alle Bereiche ✅; Favoriten und Verlauf für alle Arten der Suche ✅ | M | 1 | ✅ |
 | U-02 | UX | Filter als Lesezeichen, benannte Ansichten, wählbare Spalten, Mehrfachaktionen für Tickets ✅; übrige Listen teilweise (4) | S | 2 | 🟡 |
 | U-03 | UX | Rollenarbeitsplätze, Board, Einsatzkalender ✅; Startseite nur ausblenden und umordnen (4) | S | 2–5 | 🟡 |
 | S-01 | Service | Tickets mit Warteschlangen, Schlagworten, Unter-Tickets, Prioritätsmatrix, Regeln, SLA aus dem Vertrag, interne Fristen ✅ (6) | M | 2 | ✅ |

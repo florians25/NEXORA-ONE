@@ -82,11 +82,11 @@
 					</VBox>
 					<VBox id="card-favorites" visible="false" renderType="Bare" class="nxCard">
 						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>favorites}" level="H2"/></HBox>
-						<List items="{path: 'home>/favorites', templateShareable: false}" noDataText="{i18n>noFavorites}" showSeparators="Inner"><StandardListItem title="{home>name}" info="{home>number}" type="Navigation" press=".onOpen"/></List>
+						<List items="{path: 'home>/favorites', templateShareable: false}" noDataText="{i18n>noFavorites}" showSeparators="Inner" growing="true" growingThreshold="8"><StandardListItem icon="{path: 'home>type', formatter: '.find.icon'}" title="{home>title}" description="{parts: ['home>type', 'home>subtitle'], formatter: '.find.about'}" type="Navigation" press=".onShortcut"/></List>
 					</VBox>
 					<VBox id="card-recent" visible="false" renderType="Bare" class="nxCard">
 						<HBox renderType="Bare" class="nxCardHead"><Title text="{i18n>recent}" level="H2"/></HBox>
-						<List items="{path: 'home>/recent', templateShareable: false}" noDataText="{i18n>noRecent}" showSeparators="Inner"><StandardListItem title="{home>name}" info="{home>number}" type="Navigation" press=".onOpen"/></List>
+						<List items="{path: 'home>/recent', templateShareable: false}" noDataText="{i18n>noRecent}" showSeparators="Inner"><StandardListItem icon="{path: 'home>type', formatter: '.find.icon'}" title="{home>title}" description="{parts: ['home>type', 'home>subtitle'], formatter: '.find.about'}" type="Navigation" press=".onShortcut"/></List>
 					</VBox>
 				</VBox>
 				<Text class="nxMuted" text="{home>/stand}"/>

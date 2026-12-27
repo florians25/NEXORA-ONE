@@ -40,7 +40,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Navigation, Dunkelmodus, Benachrichtigungen, gespeicherte Ansichten, Spaltenwahl, Kalender, Board, Tastatur, Deutsch und Englisch | erfüllt | `app.spec.ts`, `workspaces.spec.ts`, `i18n.test.ts` |
 | Globale Suche | erfüllt | 16 Arten je nach Recht, `modules/search.ts`, `search.test.ts` |
-| Favoriten, zuletzt geöffnet | teilweise | nur Geschäftspartner (`user_object.partner_id`) |
+| Favoriten, zuletzt geöffnet | erfüllt | Stern auf jeder Detailseite der 14 Arten mit eigener Seite, Startseite zeigt Favoriten und Verlauf (`user_shortcut`, `search.test.ts`) |
 | Konfigurierbare Dashboards | teilweise | Bereiche ausblenden und umordnen, keine eigenen Kacheln |
 | Mehrfachaktionen, personalisierte Spalten überall | teilweise | vollständig bei Tickets, sonst nicht in jeder Liste |
 | WCAG 2.2 AA | teilweise | axe hell und dunkel in Browser-Tests, begründete Ausnahmen; kein Test mit Vorleseprogramm, Safari oder Firefox |
@@ -238,7 +238,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Forderung | Stand | Beleg oder Lücke |
 |---|---|---|
 | Versionierte Abläufe, Testmodus, Genehmigungsketten, Fehlerliste, Funktionsschalter, eigene Rollen | erfüllt | 0016, 0019; `workflow.test.ts`, `security.test.ts` |
-| Eigene Felder | teilweise | Filter nur in der Ticketliste; Projekte nicht angebunden |
+| Eigene Felder | erfüllt | Filter in allen Listen der sieben Arten (`workflow.test.ts`, `shortcuts.spec.ts`) |
 | Konfigurierbare Statusmodelle | teilweise | eigene Status für Tickets unterhalb der festen; Übergänge und andere Vorgänge sind im Code festgelegt |
 | Benutzergruppen | teilweise | Warteschlangen und Rollen, keine freien Gruppen |
 | KI-Hilfe mit Opt-in, Quellen, menschlicher Kontrolle | teilweise | nur gegen nachgestellten Dienst getestet (`workflow.test.ts`); echter Zugang fehlt |
@@ -286,7 +286,7 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 | 7 | ~~Durchgehender Test vom Portal-Ticket bis zur fakturierten Rechnung~~ erledigt | 22 | mittel |
 | 8 | ~~Kunden und Team über Termine, Voranschläge und Fertigmeldung benachrichtigen~~ erledigt | 8, 13.3 | mittel |
 | 9 | ~~OAuth 2 für Microsoft 365 und Google, Rückläufer auswerten~~ erledigt; Prüfung mit echtem Konto offen | 6, 17 | mittel |
-| 10 | ~~Globale Suche~~ erledigt; Favoriten für alle wichtigen Objekte | 4 | mittel |
+| 10 | ~~Globale Suche; Favoriten für alle wichtigen Objekte~~ erledigt | 4 | mittel |
 | 11 | ~~Löschfristen für Mails, Löschungen nach Restore wiederholen~~ erledigt; Personendaten im Änderungsprotokoll zu klären | 18 | mittel |
 | 12 | ✅ USt-IdNr. beim BZSt abfragen, mit Nachweis; Probe am echten Dienst offen | 5, 14 | mittel |
 | 13 | ✅ Import von Altdaten: offene Posten, Verträge, Bestände (seit 26.12.2026) | 5, 20 | mittel |

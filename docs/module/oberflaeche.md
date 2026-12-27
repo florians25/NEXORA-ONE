@@ -6,7 +6,8 @@
 - **Tickets** als Tabelle, Board nach Status oder Liste mit Ticket daneben. Mehrfachaktionen für Zuständigkeit, Kategorie und Priorität mit Ergebnis je Ticket.
 - **Ticketseite** mit laufenden Fristen, gemeinsamem Verlauf aus Nachrichten und Wechseln, Kunde, Ansprechpartner, verknüpften Geräten und weiteren offenen Tickets, „Mir zuweisen“, Tastenkürzeln und lokalem Entwurf.
 - **Kundenakte** mit Kennzahlen im Kopf und Geräteliste, **Gerät** mit Service-Map und gleichwertiger Liste.
-- **Listenbaustein** für Filterleiste, gespeicherte Ansichten, Spalten, Sortierung und Gruppierung; genutzt von Tickets, Geschäftspartnern und Geräten.
+- **Listenbaustein** für Filterleiste, gespeicherte Ansichten, Spalten, Sortierung und Gruppierung; genutzt von allen großen Listen. Eigene Felder des Mandanten erscheinen dort als Filter, sobald es welche gibt (`customFields(this, "partner")`).
+- **Favoriten und Verlauf:** Der Stern steht im Kopf jeder Detailseite, deren Art die globale Suche kennt. `service/Favorites.ts` setzt ihn an einer Stelle für alle Seiten und vermerkt das Öffnen; die Startseite zeigt Favoriten (bis 100) und die zehn zuletzt geöffneten Datensätze.
 
 ## Gestaltung von Kennzahlen und Positionen
 

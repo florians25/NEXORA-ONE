@@ -9,6 +9,7 @@ import { lookup, t } from "../lib/i18n";
 import { download, openTab } from "../lib/open";
 import { askFor, go } from "../lib/routes";
 import { may } from "../lib/session";
+import { firstPage, More } from "../lib/paging";
 import { usePage, type PageProps } from "../lib/usePage";
 
 const I = "/api/v1/portal/invoices", OPEN = ["open", "partial", "overdue"];
@@ -16,13 +17,14 @@ interface Row { id: string; number: string; title: string; kind: string; date: s
 interface OpenItem { invoiceId: string | null; number: string; date: string; dueOn: string; state: string; open: string }
 
 export function InvoicesPage({ query }: PageProps) {
+  const show = ["open", "done"].includes(query.show ?? "") ? query.show! : "all", q = query.q ?? "", narrowed = show !== "all" || q !== "";
   const page = usePage(async () => {
-    const [{ value }, open] = await Promise.all([request<{ value: Row[] }>("GET", I), request<{ total: string; overdue: string; value: OpenItem[] }>("GET", "/api/v1/portal/open-items")]);
-    return { value, open };
-  });
-  const show = ["open", "done"].includes(query.show ?? "") ? query.show! : "all", q = query.q ?? "";
+    const [first, open] = await Promise.all([firstPage<Row>(I, narrowed), request<{ total: string; overdue: string; value: OpenItem[] }>("GET", "/api/v1/portal/open-items")]);
+    return { ...first, open };
+  }, { key: String(narrowed) });
   const filter = (values: { show?: string; q?: string }) => { const f = { show, q, ...values }; go("invoices", { show: f.show === "all" ? "" : f.show, q: f.q }, true); };
-  return <Page page={page}>{({ value, open }) => {
+  return <Page page={page}>{(m) => {
+    const { value, open } = m;
     const shown = value.filter((i) => (show === "all" || (show === "done") === (i.state === "settled")) && [i.number, i.title].join(" ").toLowerCase().includes(q.toLowerCase()));
     // Guthaben ohne Beleg, etwa aus einer Überzahlung, stünde sonst nur in der Summe
     const credits = open.value.filter((o) => !o.invoiceId), next = open.value.find((o) => o.state === "open" || o.state === "partial")?.dueOn;
@@ -38,7 +40,7 @@ export function InvoicesPage({ query }: PageProps) {
       <Card><List key={`${show} ${q}`} label={t("por.title.invoices")} items={shown} grow={25} empty={t(q ? "por.noMatch" : show === "open" ? "por.noOpenInvoices" : "por.noInvoices")} to={(i) => `#/invoices/${i.id}`}>
         {(i) => <span className="nx-split"><span><strong>{i.title || i.number}</strong><Meta><Status {...payState(i.state)}/>{i.kind !== "invoice" && <Muted>{lookup("por.invoiceKind.", i.kind)}</Muted>}<Muted>{i.number}</Muted><Muted>{OPEN.includes(i.state) ? `${t("por.dueOn")} ${day(i.dueOn)}` : day(i.date)}</Muted></Meta></span>
           <span className="nx-amount"><strong>{money(i.gross)}</strong>{i.open !== "0.00" && i.open !== i.gross && <Muted>{`${t("por.stillOpen")} ${money(i.open)}`}</Muted>}</span></span>}
-      </List></Card>
+      </List><More page={page} url={I} data={m}/></Card>
     </>;
   }}</Page>;
 }

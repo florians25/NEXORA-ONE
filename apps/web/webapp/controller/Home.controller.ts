@@ -7,6 +7,7 @@ import type { BarRow } from "../control/BarList";
 import { request } from "../service/Api";
 import { arrange } from "../service/personalize";
 import salesFormatter from "../model/salesFormatter";
+import searchFormatter, { target, type Hit } from "../model/searchFormatter";
 import BaseController from "./BaseController";
 import { SALES_CARDS, salesCards } from "./HomeSales";
 
@@ -35,6 +36,7 @@ const LAYOUT: Record<Cockpit["workspace"], string[]> = {
  */
 export default class Home extends BaseController {
 	sf = salesFormatter;
+	find = searchFormatter;
 	private layoutOf: { order: string[]; hidden: string[] } = { order: [], hidden: [] };
 	private available: string[] = [];
 
@@ -157,7 +159,7 @@ export default class Home extends BaseController {
 		if (a.opportunityId) this.router().navTo("opportunity", { id: a.opportunityId }); else if (a.leadId) this.router().navTo("lead", { id: a.leadId }); else if (a.partnerId) this.router().navTo("partner", { id: a.partnerId });
 	}
 	onStage() { this.router().navTo("pipeline"); }
-	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("partner", { id: this.id(event) }); }
+	onShortcut(event: ListItemBase$PressEvent) { const { route, id } = target(event.getSource().getBindingContext("home")!.getObject() as Hit); this.router().navTo(route, { id }); }
 	onOpenTicket(event: ListItemBase$PressEvent) { this.router().navTo("ticket", { id: this.id(event) }); }
 	onOpenAsset(event: ListItemBase$PressEvent) { this.router().navTo("asset", { id: this.id(event) }); }
 

@@ -29,6 +29,7 @@
         <Property Name="SlaPolicyID" Type="Edm.Guid"/>
         <Property Name="InternalNote" Type="Edm.String" Nullable="false" MaxLength="5000"/>
         <Property Name="MergedIntoID" Type="Edm.Guid"/>
+        <Property Name="CustomValues" Type="Edm.String" Nullable="false" MaxLength="100000"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="Sites" Type="Collection(nexora.Site)"/>
@@ -243,6 +244,7 @@
         <Property Name="Supplier" Type="Edm.String" Nullable="false" MaxLength="200"/>
         <Property Name="ReceiptReference" Type="Edm.String" Nullable="false" MaxLength="200"/>
         <Property Name="StewardID" Type="Edm.Guid"/>
+        <Property Name="CustomValues" Type="Edm.String" Nullable="false" MaxLength="100000"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
@@ -297,6 +299,7 @@
         <Property Name="CompletedAt" Type="Edm.DateTimeOffset" Precision="3"/>
         <Property Name="ClosedAt" Type="Edm.DateTimeOffset" Precision="3"/>
         <Property Name="CreatedByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="CustomValues" Type="Edm.String" Nullable="false" MaxLength="100000"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
@@ -1027,6 +1030,7 @@
         <Property Name="Suppliers" Type="Edm.Int32" Nullable="false"/>
         <Property Name="NoSupplier" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="NoPurchasePrice" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="CustomValues" Type="Edm.String" Nullable="false" MaxLength="100000"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
       </EntityType>
@@ -1301,6 +1305,7 @@
         <Property Name="OwnerID" Type="Edm.Guid"/>
         <Property Name="DevicesOnly" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Currency" Type="Edm.String" Nullable="false" MaxLength="3"/>
+        <Property Name="CustomValues" Type="Edm.String" Nullable="false" MaxLength="100000"/>
         <Property Name="MonthlyValue" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
         <Property Name="TermEnd" Type="Edm.Date"/>
         <Property Name="NoticeBy" Type="Edm.Date"/>
@@ -1474,6 +1479,7 @@
         <Property Name="LeadID" Type="Edm.Guid"/>
         <Property Name="Status" Type="Edm.String" Nullable="false" MaxLength="20"/>
         <Property Name="StatusNote" Type="Edm.String" Nullable="false" MaxLength="2000"/>
+        <Property Name="CustomValues" Type="Edm.String" Nullable="false" MaxLength="100000"/>
         <Property Name="BillingType" Type="Edm.String" Nullable="false" MaxLength="20"/>
         <Property Name="StartDate" Type="Edm.Date" Nullable="false"/>
         <Property Name="DueDate" Type="Edm.Date"/>
@@ -2191,6 +2197,7 @@
       <Annotations Target="nexora.BusinessPartner/CustomerNumber"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.BusinessPartner/SupplierNumber"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.BusinessPartner/MergedIntoID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.BusinessPartner/CustomValues"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.BusinessPartner/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.BusinessPartner/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Site/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2264,6 +2271,7 @@
       <Annotations Target="nexora.ConfigurationItem/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ConfigurationItem/PartnerID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
       <Annotations Target="nexora.ConfigurationItem/Present"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ConfigurationItem/CustomValues"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ConfigurationItem/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ConfigurationItem/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.CiRelation/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2289,6 +2297,7 @@
       <Annotations Target="nexora.ServiceOrder/CompletedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/ClosedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/CreatedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ServiceOrder/CustomValues"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrder/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ServiceOrderItem/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2586,6 +2595,7 @@
       <Annotations Target="nexora.ProductListItem/Suppliers"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/NoSupplier"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/NoPurchasePrice"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.ProductListItem/CustomValues"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductListItem/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ProductComponent/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2672,6 +2682,7 @@
       <Annotations Target="nexora.Contract/TerminatedOn"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Contract/EffectiveEnd"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Contract/Currency"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Contract/CustomValues"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Contract/MonthlyValue"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Contract/TermEnd"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Contract/NoticeBy"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2748,6 +2759,7 @@
       <Annotations Target="nexora.Project/PartnerID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Project/Status"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Project/StatusNote"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Project/CustomValues"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Project/PlannedEnd"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Project/HealthAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Project/Progress"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

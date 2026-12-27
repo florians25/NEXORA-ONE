@@ -17,6 +17,9 @@ const KINDS: Record<string, Kind> = {
 /** Ziel eines Treffers; Ansprechpartner und Standorte stehen am Geschäftspartner. */
 export const target = (hit: Pick<Hit, "type" | "id" | "partnerId">) => ({ route: KINDS[hit.type].route, id: KINDS[hit.type].route === "partner" ? hit.partnerId! : hit.id });
 
+/** Art zu einer Detailseite; `ticketSplit` ist das Ticket neben der Liste */
+export const typeOf = (route: string): string | undefined => Object.keys(KINDS).find((k) => KINDS[k].route === (route === "ticketSplit" ? "ticket" : route));
+
 interface Owner { getOwnerComponent(): unknown }
 const bundle = (o: Owner) => ((o.getOwnerComponent() as UIComponent).getModel("i18n") as ResourceModel).getResourceBundle() as ResourceBundle;
 const DONE = ["archived", "retired", "closed", "cancelled", "completed", "superseded", "expired", "ended"], GOOD = ["active", "published", "accepted", "issued", "resolved", "ready", "handed_over", "approved"], WARN = ["blocked", "waiting", "approval", "on_hold", "waiting_approval", "paused", "in_repair"];

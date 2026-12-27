@@ -11,6 +11,7 @@ import { t } from "../lib/i18n";
 import { go } from "../lib/routes";
 import { may } from "../lib/session";
 import { useForm } from "../lib/useForm";
+import { firstPage, More } from "../lib/paging";
 import { usePage, type PageProps } from "../lib/usePage";
 
 const C = "/api/v1/catalog";
@@ -25,12 +26,12 @@ interface Order { ticketId: string; serviceName: string; status: string; number:
 
 export function CatalogPage() {
   const page = usePage(async () => {
-    const [{ services }, orders] = await Promise.all([request<{ services: Entry[] }>("GET", C), request<{ value: Order[] }>("GET", `${C}/orders`)]);
-    return { services, orders: orders.value };
+    const [{ services }, orders] = await Promise.all([request<{ services: Entry[] }>("GET", C), firstPage<Order>(`${C}/orders`)]);
+    return { services, ...orders };
   });
   const [q, setQ] = useState("");
   const meta = (s: Entry) => [s.category, price(s.price, basis(s)), duration(s.durationDays)].filter(Boolean).join(" · ");
-  return <Page page={page}>{({ services, orders }) => {
+  return <Page page={page}>{({ services, value: orders, more }) => {
     const shown = services.filter((s) => `${s.name} ${s.summary} ${meta(s)}`.toLowerCase().includes(q.toLowerCase()));
     return <>
       <Head title={t("por.title.catalog")}/>
@@ -38,7 +39,7 @@ export function CatalogPage() {
       <SearchBox value={q} onSearch={setQ} label={t("por.searchCatalog")}/>
       {shown.length ? <ul className="nx-tiles" role="list" aria-label={t("por.title.catalog")}>{shown.map((s) => { const Icon = ICONS[s.icon.replace("sap-icon://", "")] ?? Application; return <li key={s.id}>
         <ClickableTile href={`#/catalog/${s.id}`}><Icon size={32}/><strong>{s.name}</strong><span>{s.summary}</span><Muted>{meta(s)}</Muted></ClickableTile></li>; })}</ul> : <p>{t("por.noServices")}</p>}
-      {orders.length > 0 && <Card><List title={t("por.myOrders")} items={orders} to={(o) => `#/tickets/${o.ticketId}`}>{(o) => <><strong>{o.serviceName}</strong><Meta><Status {...ticketStatus(o.status, null)}/><Muted>{o.number}</Muted><Muted>{o.orderedBy}</Muted><Muted>{dateTime(o.createdAt)}</Muted></Meta></>}</List></Card>}
+      {orders.length > 0 && <Card><List title={t("por.myOrders")} items={orders} to={(o) => `#/tickets/${o.ticketId}`}>{(o) => <><strong>{o.serviceName}</strong><Meta><Status {...ticketStatus(o.status, null)}/><Muted>{o.number}</Muted><Muted>{o.orderedBy}</Muted><Muted>{dateTime(o.createdAt)}</Muted></Meta></>}</List><More page={page} url={`${C}/orders`} data={{ value: orders, more }}/></Card>}
     </>;
   }}</Page>;
 }

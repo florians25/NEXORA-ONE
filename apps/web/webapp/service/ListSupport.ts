@@ -49,6 +49,8 @@ export interface ListField {
 	numeric?: boolean;
 	/** Eigener Filter statt `path` */
 	filter?: (values: string[]) => Filter | Filter[] | undefined;
+	/** Steht erst nach einer Anfrage fest: Bis dahin und bei nein bleibt das Feld ausgeblendet */
+	available?: Promise<boolean>;
 	/** Auslieferungswert, z. B. "open" bei select */
 	initial?: string;
 }
@@ -225,7 +227,10 @@ export default class ListSupport {
 			const id = this.owner.getView()!.createId(`filter-${field.key}`);
 			const label = this.owner.text(field.label);
 			const control = this.control(field, id, label);
-			bar.addItem(field.kind === "check" ? control : new VBox({ items: [new Label({ text: label, labelFor: id }), control] }));
+			const item = field.kind === "check" ? control : new VBox({ items: [new Label({ text: label, labelFor: id }), control] });
+			// Ein über die Adresse gesetzter Wert bleibt sichtbar, sonst ließe er sich nicht erkennen
+			if (field.available) { item.setVisible(false); field.available.then((yes) => item.setVisible(yes || !!this.state[field.key]), () => undefined); }
+			bar.addItem(item);
 		}
 		bar.addItem(new Button({ text: this.owner.text("resetFilter"), type: "Transparent", press: () => this.reset() }));
 	}

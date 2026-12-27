@@ -20,3 +20,9 @@ export async function nextNumber(c: Client, object: string): Promise<string> {
   if (!rows[0]) throw new AppError(409, "NUMBER_RANGE_EXHAUSTED");
   return rows[0].number;
 }
+
+/** Eigene Felder als |schlüssel=wert|, nur für Filter. Tickets halten denselben Text in einer Spalte vor. */
+export const customValues = (object: "partner" | "asset" | "order" | "item" | "contract" | "project", permission: string): Property => text("custom_values", 100_000, {
+  computed: true, permission,
+  expression: `coalesce((SELECT '|' || string_agg(cf.key || '=' || translate(cv.value, E'|\\n\\r', '   '), '|' ORDER BY cf.key) || '|' FROM custom_value cv JOIN custom_field cf ON cf.id = cv.field_id WHERE cv.object = '${object}' AND cv.record_id = t.id AND cf.active), '')`,
+});

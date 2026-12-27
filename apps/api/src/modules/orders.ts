@@ -8,7 +8,7 @@ import { AppError, assertValid } from "../errors.ts";
 import type { EntitySet, Model, Row } from "../odata/edm.ts";
 import { requirePrincipal } from "./auth.ts";
 import { reverseOrderPositions, settleOrderPositions } from "./contracts/settle.ts";
-import { defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
+import { customValues, defaults, flag, id, nextNumber, prop, stamps, text } from "./fields.ts";
 import { generateMaintenance } from "./repair/maintenance.ts";
 import { assertVersion, idOf, idParams, uuid } from "./rest.ts";
 
@@ -73,6 +73,7 @@ export const orders: Model = {
       CompletedAt: at("completed_at", nullable),
       ClosedAt: at("closed_at", { ...nullable, ...internal }),
       CreatedByName: text("created_by_name", 200, { ...computed, ...internal }),
+      CustomValues: customValues("order", "order.internal"),
       ...stamps,
     },
     navigations: {

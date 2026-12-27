@@ -41,7 +41,7 @@ erDiagram
   app_user ||--o{ passkey : hat
 ```
 
-- Stammdaten: `tenant`, `number_range`, `payment_term`, `business_partner`, `site`, `contact`, `user_object`, `audit_event`
+- Stammdaten: `tenant`, `number_range`, `payment_term`, `business_partner`, `site`, `contact`, `user_shortcut` (Favoriten und Verlauf; ohne Fremdschlüssel auf den Datensatz, weil er je Art in einer anderen Tabelle steht), `audit_event`
 - Zugang: `app_user`, `membership`, `role`, `membership_role`, `app_session`, `auth_token`, `recovery_code`, `login_failure`
 - Betrieb (0030): `worker_pulse` (ohne Mandant), `system_alert`, `data_retention`, `data_retention_run`, `erasure_replay`
 - Sicherheit: `security_policy`, `mfa_role`, `tenant_feature`, `sso_provider`, `sso_domain`, `sso_flow`, `user_identity`, `passkey`, `auth_challenge`, `known_device`, `app_grant`, `app_refresh`, `oauth_request`

@@ -5,7 +5,7 @@ import { AppError, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { isConsumer } from "../consumer.ts";
 import { enqueue } from "../communication/jobs.ts";
-import { idOf, idParams, uuid } from "../rest.ts";
+import { idOf, idParams, paged, pageQuery, pageSql, uuid } from "../rest.ts";
 import { DATES, decideQuote, documentNumber, loadItems, lockDocument, toLine, type DocumentRow } from "./documents.ts";
 import { sign, signatureSchema } from "../signing.ts";
 import { today } from "./pricing.ts";
@@ -17,7 +17,7 @@ const summary = {
   id: str, number: { type: "string", description: "mit Fassung, z. B. AN-100001-F2" }, revision: { type: "integer" }, estimate: { type: "boolean", description: "Kostenvoranschlag: geschätzte Kosten statt Festpreis" }, title: str, status: { type: "string", enum: VISIBLE }, documentDate: str, validUntil: str, sentAt: str, decidedAt: nullableText,
   net: amount, tax: amount, gross: amount, currency: str, decidable: { type: "boolean", description: "kann jetzt angenommen oder abgelehnt werden (Status, Gültigkeit und Recht sales.accept)" }, acceptable: { type: "boolean", description: "false: Verbraucher; annehmen nur außerhalb des Portals" }, smallBusiness: { type: "boolean", description: "Aussteller weist keine Umsatzsteuer aus (§ 19 UStG)" },
 } as const;
-const listSchema = { type: "object", properties: { value: { type: "array", items: { type: "object", properties: summary } } } } as const;
+const listSchema = { type: "object", properties: { value: { type: "array", items: { type: "object", properties: summary } }, more: { type: "boolean" } } } as const;
 const totalsShape = {
   subtotal: amount, discount: amount, net: amount, tax: amount, gross: amount, optionalNet: { ...amount, description: "Summe nicht gewählter optionaler Positionen" },
   taxes: { type: "array", items: { type: "object", properties: { rate: str, net: amount, tax: amount } } },
@@ -71,15 +71,15 @@ async function head(c: Client, p: Principal, d: DocumentRow) {
 
 export function portalQuoteRoutes(app: FastifyInstance, { db }: { db: Database }) {
   app.get("/api/v1/portal/quotes", {
-    config: { permission: "sales.read" }, schema: { tags: ["portal"], summary: "Eigene versendete Angebote und Kostenvoranschläge, neueste zuerst; abgelöste Fassungen eingeschlossen", response: { 200: listSchema } },
+    config: { permission: "sales.read" }, schema: { tags: ["portal"], summary: "Eigene versendete Angebote und Kostenvoranschläge, offene zuerst, dann neueste; abgelöste Fassungen eingeschlossen", querystring: pageQuery, response: { 200: listSchema } },
   }, async (req) => {
     const p = requirePrincipal(req), partnerId = requireCustomer(p);
     return db.asPrincipal(p, (c) => elevated(c, p, async () => {
       const { rows } = await c.query(
-        `SELECT d.*, ${DATES} FROM sales_document d WHERE ${OWN} ORDER BY d.sent_at DESC, d.id LIMIT 200`, [partnerId]);
-      const value = [];
-      for (const d of rows) value.push((await head(c, p, d)).open);
-      return { value };
+        `SELECT d.*, ${DATES} FROM sales_document d WHERE ${OWN} ORDER BY d.status = 'sent' DESC, d.sent_at DESC, d.id ${pageSql(req)}`, [partnerId]);
+      const value = [], page = paged(rows);
+      for (const d of page.value) value.push((await head(c, p, d)).open);
+      return { value, more: page.more };
     }));
   });
 

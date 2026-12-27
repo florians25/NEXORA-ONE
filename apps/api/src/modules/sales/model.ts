@@ -5,7 +5,7 @@ import type { Client } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { paperText } from "../letterhead.ts";
 import type { EdmType, Model, Property, Row } from "../../odata/edm.ts";
-import { defaults, flag, id, nextNumber, prop, stamps, text } from "../fields.ts";
+import { customValues, defaults, flag, id, nextNumber, prop, stamps, text } from "../fields.ts";
 import { quoteRange, updateTotal } from "./documents.ts";
 import { today } from "./pricing.ts";
 
@@ -80,7 +80,7 @@ export const salesModel: Model = {
       SalesPrice: decimal("sales_price", 4, computed), PurchasePrice: decimal("purchase_price", 4, { ...nullable, ...computed, ...cost }), MarginPercent: decimal("margin_percent", 1, { ...nullable, ...computed, ...cost }),
       HourlyPrice: decimal("hourly_price", 2, { ...nullable, ...computed }), PlannedMinutes: int("planned_minutes", { ...nullable, ...computed }), Stocked: prop("stocked", "Edm.Boolean", computed), Active: prop("active", "Edm.Boolean", computed), NoSalesPrice: prop("no_sales_price", "Edm.Boolean", computed),
       MainSupplierID: guid("main_supplier_id", { ...nullable, ...computed, permission: "purchase.read" }), MainSupplier: text("main_supplier", 200, { ...nullable, ...computed, permission: "purchase.read" }), Suppliers: int("suppliers", { ...computed, permission: "purchase.read" }),
-      NoSupplier: prop("no_supplier", "Edm.Boolean", { ...computed, permission: "purchase.read" }), NoPurchasePrice: prop("no_purchase_price", "Edm.Boolean", { ...computed, ...cost }), CreatedAt: at("created_at", computed), UpdatedAt: at("updated_at", computed),
+      NoSupplier: prop("no_supplier", "Edm.Boolean", { ...computed, permission: "purchase.read" }), NoPurchasePrice: prop("no_purchase_price", "Edm.Boolean", { ...computed, ...cost }), CustomValues: customValues("item", "product.read"), CreatedAt: at("created_at", computed), UpdatedAt: at("updated_at", computed),
     },
     navigations: {},
   },

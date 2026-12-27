@@ -10,7 +10,7 @@ Automatische Abläufe, Genehmigungsketten, eigene Felder, Nummernkreise und KI-H
 | Schritte | Verzweigung, Warten, Genehmigung, Aufgabe, Ticket anlegen, Ticket ändern oder zuweisen, Nachricht am Ticket, Benachrichtigung, E-Mail, Webhook, Ende. |
 | Ausführung | Protokoll je Schritt, Fehlerwarteschlange mit erneutem Versuch und Abbruch, Zustellungen, ausgelöste Folgeabläufe. |
 | Genehmigungen | Ketten mit bis zu zehn Stufen: Rolle, Person oder vorgesetzte Stelle, Betrags- oder Rabattgrenze, Frist, Eskalation, Vertretung. „Zu genehmigen“ zeigt auch offene Freigaben an Ticket, Change, Bestellung und Eingangsrechnung und führt zum Beleg. |
-| Eigene Felder | Für Ticket, Partner, Gerät, Serviceauftrag, Artikel, Vertrag, Projekt: Text, Zahl, Ja/Nein, Datum, Auswahl; Pflicht, Prüfung, Reihenfolge, intern oder kundensichtbar, Fassungen, Import und Export als JSON, Filter in der Ticketliste, Werte in Bedingungen und Platzhaltern. |
+| Eigene Felder | Für Ticket, Partner, Gerät, Serviceauftrag, Artikel, Vertrag, Projekt: Text, Zahl, Ja/Nein, Datum, Auswahl; Pflicht, Prüfung, Reihenfolge, intern oder kundensichtbar, Fassungen, Import und Export als JSON, Filter in den Listen dieser Arten, Werte in Bedingungen und Platzhaltern. |
 | Nummernkreise | Präfix und nächste Nummer. E-Mail-Texte bleiben auf der Seite Kommunikation. |
 | KI-Hilfe | Zusammenfassung, Einordnung, Antwortentwurf und Wissenssuche mit Quellen am Ticket. Ab Werk aus. |
 
@@ -18,7 +18,7 @@ Automatische Abläufe, Genehmigungsketten, eigene Felder, Nummernkreise und KI-H
 
 `workflow` · `workflow_version` · `workflow_run` · `workflow_run_step` · `workflow_endpoint` · `workflow_delivery` · `approval_policy` · `approval_stage` · `approval_request` · `approval_request_stage` · `approval_decision` · `approval_delegate` · `staff_manager` · `custom_field` · `custom_field_version` · `custom_value` · `ai_settings` · `ai_request`
 
-`task.custom_values` spiegelt die Werte eigener Felder für den Listenfilter. Fassungen, Schrittprotokoll und Entscheidungen sind in der Datenbank unveränderlich.
+`task.custom_values` spiegelt die Werte eigener Felder für den Listenfilter; die übrigen Listen berechnen denselben Text (`CustomValues`) nur, wenn danach gefragt wird. Fassungen, Schrittprotokoll und Entscheidungen sind in der Datenbank unveränderlich.
 
 ## Rechte
 
@@ -69,6 +69,5 @@ Ohne eigenen Schlüssel oder eigene Adresse ist nichts angebunden. Es gibt zwei 
 - Eigene Felder an Projekten sind intern; das Portal zeigt sie nicht. Interne Projekte haben keinen Kunden, dort scheitern die Aktionen Aufgabe und Ticket mit Hinweis.
 - Die Rabattgrenze misst den eingegebenen Rabatt, nicht den Abstand zum Listenpreis.
 - Wer genehmigt, sieht Nummer, Titel und Betrag auch ohne Leserecht am Beleg.
-- Filter nach eigenen Feldern gibt es nur in der Ticketliste.
 - Frei gestaltbare PDF-Vorlagen; eigene Texte je Belegart gibt es unter [Belege](belege.md#eigene-texte-je-belegart).
 - Parallele Zweige und Mehrheitsentscheidungen in einer Stufe.

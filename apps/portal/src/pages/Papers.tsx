@@ -9,6 +9,7 @@ import { dateTime, day, quantity, size } from "../lib/format";
 import { lookup, t } from "../lib/i18n";
 import { download, openTab } from "../lib/open";
 import { go } from "../lib/routes";
+import { firstPage, More } from "../lib/paging";
 import { usePage, type PageProps } from "../lib/usePage";
 
 const L = "/api/v1/portal/deliveries", D = "/api/v1/portal/documents";
@@ -21,11 +22,12 @@ interface Outstanding { number: string; title: string; customerReference: string
 const several = (d: Delivery) => new Set(d.items.map((i) => i.orderNumber)).size > 1;
 const text = (d: Delivery) => [d.number, d.orderNumber, d.customerReference, d.trackingNumber, ...d.items.flatMap((i) => [i.name, ...i.serials])].join(" ").toLowerCase();
 
+interface Deliveries { value: Delivery[]; more: boolean; outstanding: Outstanding[] }
 export function DeliveriesPage() {
-  const page = usePage(() => request<{ value: Delivery[]; outstanding: Outstanding[] }>("GET", L));
   const [q, setQ] = useState("");
+  const page = usePage(() => firstPage<Delivery, Deliveries>(L, q !== ""), { key: String(q !== "") });
   const reference = (value: string | null) => value && <Muted>{`${t("por.yourReference")}: ${value}`}</Muted>;
-  return <Page page={page}>{({ value, outstanding }) => <>
+  return <Page page={page}>{({ value, more, outstanding }) => <>
     <Head title={t("por.title.deliveries")}/>
     {!value.length && !outstanding.length && <Empty icon={DeliveryTruck} title={t("por.noDeliveries")} text={t("por.noDeliveriesText")}/>}
     {outstanding.length > 0 && <Card><List title={t("por.outstanding")} items={outstanding}>{(o) => <><strong>{o.title || o.number}</strong><Meta><Muted>{o.number}</Muted>{reference(o.customerReference)}{o.expectedOn && <Muted>{`${t("por.expectedOn")} ${day(o.expectedOn)}`}</Muted>}</Meta>
@@ -36,7 +38,7 @@ export function DeliveriesPage() {
         {(d) => <><strong>{d.number}</strong><Meta><Status text={lookup("por.deliveryKind.", d.kind)} tone={d.kind === "return" ? "warning" : "success"}/><Muted>{day(d.deliveredOn)}</Muted>{d.orderNumber && <Muted>{`${t("por.order")} ${d.orderNumber}`}</Muted>}{reference(d.customerReference)}</Meta>
           {d.items.map((i, n) => <div key={n}>{`${quantity(i.quantity, i.unit)} ${i.name}`}{several(d) && <><br/><Muted>{`${t("por.order")} ${i.orderNumber ?? ""}`}</Muted></>}{i.serials.length > 0 && <><br/><Muted>{`${t("por.device.serial")}: ${i.serials.join(", ")}`}</Muted></>}</div>)}
           {(d.carrier || d.trackingNumber) && <Muted>{`${t("por.shipment")} ${d.carrier} ${d.trackingNumber}`}</Muted>}{d.receiver && <Muted>{`${t("por.receivedBy")} ${d.receiver}, ${dateTime(d.handedOverAt)}`}</Muted>}</>}
-      </List></Card>
+      </List><More page={page} url={L} data={{ value, more }}/></Card>
     </>}
   </>}</Page>;
 }
