@@ -52,7 +52,7 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
   // Inventar: Verlauf und Protokolle folgen dem Gerät, ihr Inhalt samt PDF bleibt; eine laufende Inventur wird zuerst beendet
   ci_lifecycle: PART, ci_holder: PART, ci_protocol: PART, ci_protocol_item: PART,
   ci_count: { refs: P, fixed: "x.status = 'open'", open: "x.status = 'open'" }, ci_count_item: PART,
-  event_source: PART, event_alert: PART,
+  event_source: PART, event_alert: PART, device_source: PART, device_link: PART,
   maintenance_window: PART, maintenance_plan: { refs: P, open: "x.active" }, maintenance_protocol: EVIDENCE,
   status_component: PART, status_event_scope: { refs: P, unique: ["event_id", "component_id"], portal: true },
   // Zeilen des Partnerimports belegen, woraus dieser Partner entstand; Zeilen des Geräteimports folgen dem Gerät

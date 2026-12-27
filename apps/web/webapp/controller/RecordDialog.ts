@@ -26,7 +26,7 @@ export interface Field {
 	name: string;
 	/** i18n-Schlüssel */
 	label: string;
-	type?: "text" | "area" | "number" | "check" | "select" | "multi" | "date" | "month" | "datetime" | "partner" | "product" | "strip";
+	type?: "text" | "area" | "number" | "check" | "select" | "multi" | "date" | "month" | "datetime" | "partner" | "product" | "strip" | "secret";
 	required?: boolean;
 	options?: Option[];
 	/** Ausdruck über das Modell r, z. B. "${r>/ID} === ''" */
@@ -116,6 +116,8 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 				},
 				suggestionItems: { path: "r>/products", templateShareable: false, template: new ListItem({ key: "{r>ID}", text: "{r>Name}", additionalText: "{r>Number}" }) }
 			});
+			// Kein Browser soll das Anmeldekennwort der Person vorschlagen
+			case "secret": return new Input({ ...common, value: `{${path}}`, type: "Password", autocomplete: false, maxLength: f.maxLength ?? 200, placeholder: f.hint && text(f.hint), change });
 			default: return new Input({ ...common, value: `{${path}}`, maxLength: f.maxLength ?? 200, ...(f.type === "number" ? { textAlign: "End" as const } : {}), placeholder: f.hint && text(f.hint), change });
 		}
 	};

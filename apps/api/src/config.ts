@@ -30,6 +30,8 @@ export interface Config {
   mailPrivateHosts?: boolean;
   /** Ersatzserver für die Anmeldung am Postfach; nur Tests setzen sie, im Betrieb gelten die festen Adressen der Anbieter */
   mailOauthEndpoints?: Partial<Record<MailProvider, ProviderEndpoints>>;
+  /** Ersatzserver für Microsoft Graph (Anmeldung und Abfrage); nur Tests setzen ihn, im Betrieb gelten die festen Adressen von Microsoft */
+  graphEndpoints?: { login: string; graph: string };
   /** Ziele für Webhooks und KI im eigenen Netz als "host:port"; nur der Betreiber trägt sie ein */
   outboundPrivateHosts?: Set<string>;
   /** Ersatzserver für die Abfrage von USt-IdNrn.; nur Tests setzen ihn, im Betrieb gilt die Adresse des Bundeszentralamts */

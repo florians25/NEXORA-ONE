@@ -3,6 +3,7 @@ import type { Config } from "../../config.ts";
 import type { Database } from "../../db.ts";
 import type { Model } from "../../odata/edm.ts";
 import { assetRoutes } from "./assets.ts";
+import { deviceSyncRoutes } from "./device-sync.ts";
 import { eventRoutes } from "./events.ts";
 import { olaRoutes } from "./ola.ts";
 import { processRoutes } from "./processes.ts";
@@ -21,4 +22,5 @@ export async function itsmPlugin(app: FastifyInstance, options: { db: Database; 
   olaRoutes(app, options);
   assetRoutes(app, options);
   eventRoutes(app, options);
+  deviceSyncRoutes(app, options);
 }

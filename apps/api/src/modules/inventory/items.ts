@@ -33,6 +33,7 @@ export async function itemRoutes(app: FastifyInstance, { db }: { db: Database })
         ...item, specKeys: CI_SPECS[item.type as keyof typeof CI_SPECS],
         lifecycle: (await c.query(`SELECT id, from_status AS "from", to_status AS "to", reason, data_carrier AS "dataCarrier", data_proof AS "dataProof", created_by_name AS "by", created_at AS at FROM ci_lifecycle WHERE ci_id = $1 ORDER BY created_at DESC, id LIMIT 200`, [id])).rows,
         holders: (await c.query(HOLDERS, [id])).rows,
+        seen: (await c.query(`SELECT s.name AS source, l.last_seen_at AS at FROM device_link l JOIN device_source s ON s.id = l.source_id WHERE l.ci_id = $1 AND l.last_seen_at IS NOT NULL ORDER BY l.last_seen_at DESC LIMIT 1`, [id])).rows[0] ?? null,
       };
     });
   });

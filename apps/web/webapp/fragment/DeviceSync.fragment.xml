@@ -1,0 +1,33 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
+	<Dialog id="deviceSync" title="{i18n>dev.preview}: {dev>/name}" contentWidth="72rem">
+		<content>
+			<VBox renderType="Bare" class="nxStack sapUiSmallMargin">
+				<Text text="{dev>/summary}"/>
+				<Text class="nxMuted" text="{i18n>dev.previewHint}"/>
+				<Table id="deviceRows" autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="50" ariaLabelledBy="deviceRowsTitle" noDataText="{i18n>dev.nothingToDo}" items="{path: 'dev>/visible', templateShareable: false}">
+					<headerToolbar><OverflowToolbar><Title id="deviceRowsTitle" text="{i18n>dev.devices}" level="H2"/><ToolbarSpacer/>
+						<CheckBox text="{i18n>dev.showAll}" selected="{dev>/all}" select=".onDeviceFilter"/>
+						<Button text="{i18n>dev.selectAll}" type="Transparent" press=".onDeviceSelectAll"/><Button text="{i18n>dev.selectNone}" type="Transparent" press=".onDeviceSelectNone"/>
+					</OverflowToolbar></headerToolbar>
+					<columns>
+						<Column importance="High" width="4rem"><Text text="{i18n>dev.take}"/></Column>
+						<Column importance="High"><Text text="{i18n>dev.device}"/></Column>
+						<Column importance="High" width="13rem"><Text text="{i18n>dev.result}"/></Column>
+						<Column importance="High"><Text text="{i18n>dev.changes}"/></Column>
+						<Column importance="Low" width="10rem"><Text text="{i18n>dev.lastSeen}"/></Column>
+					</columns>
+					<items><ColumnListItem vAlign="Middle">
+						<CheckBox selected="{dev>selected}" visible="{dev>selectable}" select=".onDeviceSelect" ariaLabelledBy="deviceTake"/>
+						<ObjectIdentifier title="{dev>title}" text="{dev>serial}"/>
+						<VBox renderType="Bare"><ObjectStatus text="{dev>statusText}" state="{dev>state}"/><Text class="nxMuted" text="{dev>reasonText}" visible="{= !!${dev>reasonText} }"/></VBox>
+						<Text text="{dev>changesText}"/>
+						<Text text="{path: 'dev>seen', formatter: '.formatter.dateTime'}"/>
+					</ColumnListItem></items>
+				</Table>
+				<core:InvisibleText id="deviceTake" text="{i18n>dev.take}"/>
+			</VBox>
+		</content>
+		<beginButton><Button id="deviceApply" type="Emphasized" text="{i18n>dev.apply} ({dev>/count})" enabled="{= ${dev>/count} > 0 }" press=".onDeviceApply"/></beginButton>
+		<endButton><Button text="{i18n>close}" press=".onCloseDialog"/></endButton>
+	</Dialog>
+</core:FragmentDefinition>

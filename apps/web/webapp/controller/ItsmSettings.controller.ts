@@ -1,4 +1,4 @@
-import Button from "sap/m/Button";
+import Button, { type Button$PressEvent } from "sap/m/Button";
 import Column from "sap/m/Column";
 import ColumnListItem from "sap/m/ColumnListItem";
 import Dialog from "sap/m/Dialog";
@@ -7,6 +7,7 @@ import Input from "sap/m/Input";
 import Label from "sap/m/Label";
 import MessageBox from "sap/m/MessageBox";
 import MessageStrip from "sap/m/MessageStrip";
+import MessageToast from "sap/m/MessageToast";
 import ObjectIdentifier from "sap/m/ObjectIdentifier";
 import ObjectStatus from "sap/m/ObjectStatus";
 import Select from "sap/m/Select";
@@ -23,10 +24,16 @@ import { ApiError, request } from "../service/Api";
 import { choices, enumOptions, etag, orNull, plain } from "../service/itsmTools";
 import { SetupTable, type SetupConfig } from "../service/setupTable";
 import ItsmBase from "./ItsmBase";
-import { openRecord, type Values } from "./RecordDialog";
+import { openRecord, type Field, type Values } from "./RecordDialog";
 
-const O = "/odata/v4", I = "/api/v1/itsm", TABS = ["queues", "rules", "priority", "templates", "events", "telephony"];
+const O = "/odata/v4", I = "/api/v1/itsm", TABS = ["queues", "rules", "priority", "templates", "events", "devices", "telephony"];
 const CI_TYPES = ["workstation", "server", "vm", "network", "printer", "mobile", "cloud_service", "domain", "certificate", "software", "service", "other"];
+const D = "/api/v1/devices/sources";
+interface DevicePreview {
+	previewId: string; counts: Record<string, number>;
+	rows: { key: string; status: string; reason: string; safe: boolean; device: { name: string; serial: string; manufacturer: string; model: string; seen: string | null } | null; item: { name: string; number: string } | null; changes: { field: string; from: string; to: string }[] }[];
+}
+interface DeviceLine { key: string; status: string; selected: boolean; selectable: boolean }
 /** Fristen werden in Stunden eingegeben und in Minuten gespeichert */
 const hours = (minutes: unknown) => (minutes ? toInput(String(Math.round((minutes as number) / 0.6) / 100)) : "");
 const minutesOf = (value: unknown, target: string, message: string) => {
@@ -60,11 +67,11 @@ export default class ItsmSettings extends ItsmBase {
 		this.queues(setup);
 		this.rules(setup);
 		this.templates(setup);
-		if (admin) { this.events(setup); this.telephony(setup); }
+		if (admin) { this.events(setup); this.devices(setup); this.telephony(setup); }
 		this.buildMatrix(admin);
 		this.router().getRoute("itsmSettings")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const { tab } = event.getParameter("arguments") as { tab?: string };
-			this.json("m").setProperty("/tab", TABS.includes(tab ?? "") && (!["events", "telephony"].includes(tab!) || admin) ? tab : "queues");
+			this.json("m").setProperty("/tab", TABS.includes(tab ?? "") && (!["events", "devices", "telephony"].includes(tab!) || admin) ? tab : "queues");
 			void this.load();
 		});
 	}
@@ -250,24 +257,26 @@ export default class ItsmSettings extends ItsmBase {
 
 	// ── Ereigniseingang ──
 	private events(setup: (tab: string, config: Omit<SetupConfig, "write">) => void) {
-		const url = (id: string) => `${window.location.origin}/api/v1/events/${id}`;
+		// Fremde Systeme senden an eine eigene Adresse; signieren können sie nicht
+		const url = (id: string, format: unknown) => `${window.location.origin}/api/v1/events/${id}${format === "nexora" ? "" : "/alerts"}`;
 		setup("events", {
 			id: "sourceTable", set: "EventSources", query: "$expand=Partner($select=Name),Queue($select=Name)&$orderby=Name", title: "itm.alert.sources", add: "itm.source.add",
-			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => url(r.ID) }, { label: "customer", width: "12rem", text: (r) => this.name(r.Partner) || this.text("itm.source.byDevice") }, { label: "itm.source.ticketFrom", width: "9rem", text: (r) => this.text(`itm.severity.${r.TicketSeverity as number}`) }],
-			empty: { Name: "", PartnerID: "", QueueID: "", TicketSeverity: "3", AutoResolve: true, renew: false },
+			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => url(r.ID, r.Format) }, { label: "mon.format", width: "12rem", text: (r) => `${this.text(`mon.format.${r.Format as string}`)}\n${this.text(r.Format === "nexora" ? "mon.signed" : "mon.unsigned")}` }, { label: "customer", width: "12rem", low: true, text: (r) => this.name(r.Partner) || this.text("itm.source.byDevice") }, { label: "itm.source.ticketFrom", width: "9rem", text: (r) => this.text(`itm.severity.${r.TicketSeverity as number}`) }],
+			empty: { Name: "", Format: "nexora", PartnerID: "", QueueID: "", TicketSeverity: "3", AutoResolve: true, renew: false, hint: this.text("mon.unsignedHint") },
 			fields: async (row) => [
-				{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "PartnerID", label: "itm.source.partner", type: "select", options: [{ key: "", text: this.text("itm.source.byDevice") }, ...await this.partnerChoices([row.PartnerID as string])] }, { name: "QueueID", label: "itm.queue", type: "select", options: await choices("TicketQueues", true, row.QueueID) },
+				{ name: "Name", label: "name", required: true, maxLength: 100 }, ...(row.ID ? [] : [{ name: "Format", label: "mon.format", type: "select" as const, options: enumOptions(this, "mon.format.", ["nexora", "alertmanager", "grafana", "uptime_kuma"]) }]),
+				{ name: "hint", label: "mon.proof", type: "strip", hint: "warning", visible: "${r>/Format} !== 'nexora'" }, { name: "PartnerID", label: "itm.source.partner", type: "select", options: [{ key: "", text: this.text("itm.source.byDevice") }, ...await this.partnerChoices([row.PartnerID as string])] }, { name: "QueueID", label: "itm.queue", type: "select", options: await choices("TicketQueues", true, row.QueueID) },
 				{ name: "TicketSeverity", label: "itm.source.ticketFrom", type: "select", options: enumOptions(this, "itm.severity.", [1, 2, 3, 4]) }, { name: "AutoResolve", label: "itm.source.recovery", type: "check", hint: "itm.source.autoResolve" }, ...(row.ID ? [{ name: "renew", label: "itm.source.key", type: "check" as const, hint: "itm.source.renew" }] : [])
 			],
 			body: () => ({}),
 			save: async (d, row) => {
 				let issued: { id: string; key: string } | undefined;
-				if (!row) issued = await request("POST", `${I}/event-sources`, { name: d.Name, partnerId: orNull(d.PartnerID), queueId: orNull(d.QueueID), ticketSeverity: Number(d.TicketSeverity), autoResolve: d.AutoResolve });
+				if (!row) issued = await request("POST", `${I}/event-sources`, { name: d.Name, format: d.Format, partnerId: orNull(d.PartnerID), queueId: orNull(d.QueueID), ticketSeverity: Number(d.TicketSeverity), autoResolve: d.AutoResolve });
 				else {
 					const saved = await request<{ "@odata.etag": string }>("PATCH", `${O}/EventSources(${row.ID})`, { Name: d.Name, PartnerID: orNull(d.PartnerID), QueueID: orNull(d.QueueID), TicketSeverity: Number(d.TicketSeverity), AutoResolve: d.AutoResolve, Active: d.Active }, { "If-Match": row["@odata.etag"] });
 					if (d.renew) issued = await request("POST", `${I}/event-sources/${row.ID}/key`, undefined, { "If-Match": saved["@odata.etag"] });
 				}
-				if (issued) setTimeout(() => this.showKey(url(issued!.id), issued!.key), 300);
+				if (issued) setTimeout(() => this.showKey(url(issued!.id, d.Format), issued!.key, d.Format === "nexora" ? undefined : `mon.howTo.${d.Format as string}`), 300);
 			}
 		});
 		const title = new Title({ text: this.text("itm.deliveries"), level: "H2" });
@@ -276,6 +285,73 @@ export default class ItsmSettings extends ItsmBase {
 			columns: [new Column({ width: "11rem", header: new Text({ text: this.text("itm.receivedAt") }) }), new Column({ header: new Text({ text: this.text("itm.alert.source") }) }), new Column({ width: "10rem", header: new Text({ text: this.text("import.result") }) }), new Column({ header: new Text({ text: this.text("import.notes") }) })]
 		});
 		(this.byId("events-box") as VBox).addItem(this.deliveries);
+	}
+	// ── Geräteabgleich ──
+	private devices(setup: (tab: string, config: Omit<SetupConfig, "write">) => void) {
+		const json = "${r>/Kind} === 'json'", graph = "${r>/Kind} === 'intune'", map = ["ID", "Name", "Serial", "Manufacturer", "Model", "Seen"];
+		setup("devices", {
+			id: "deviceTable", set: "DeviceSources", query: "$expand=Partner($select=Name)&$orderby=Name", title: "dev.sources", add: "dev.add",
+			action: { label: "dev.fetch", press: (row) => void this.fetchDevices(row) },
+			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => this.text(`dev.kind.${r.Kind as string}`) }, { label: "customer", text: (r) => this.name(r.Partner) }, { label: "dev.fetchedAt", width: "11rem", text: (r) => (r.FetchedAt ? this.formatter.dateTime(r.FetchedAt as string) : this.text("dev.never")) }],
+			empty: { Name: "", Kind: "json", PartnerID: "", Url: "", AuthHeader: "Authorization", ListPath: "", MapID: "id", MapName: "name", MapSerial: "serialNumber", MapManufacturer: "manufacturer", MapModel: "model", MapSeen: "lastSeen", DirectoryID: "", ClientID: "", DeviceType: "workstation", secret: "" },
+			fields: async (row) => {
+				row.secret = "";
+				row.graphHint = this.text("dev.graphHint");
+				row.mapHint = this.text("dev.mapHint");
+				return [
+					{ name: "Name", label: "name", required: true, maxLength: 100 },
+					...(row.ID ? [] : [{ name: "Kind", label: "dev.kind", type: "select" as const, options: enumOptions(this, "dev.kind.", ["json", "intune"]) }, { name: "PartnerID", label: "customer", type: "select" as const, required: true, options: [{ key: "", text: "–" }, ...await this.partnerChoices()] }]),
+					{ name: "graphHint", label: "dev.setup", type: "strip", hint: "info", visible: graph }, { name: "DirectoryID", label: "dev.directory", required: true, maxLength: 100, visible: graph }, { name: "ClientID", label: "dev.client", required: true, maxLength: 100, visible: graph },
+					{ name: "Url", label: "dev.url", required: true, maxLength: 1000, hint: "dev.urlHint", visible: json }, { name: "AuthHeader", label: "dev.authHeader", maxLength: 60, visible: json },
+					{ name: "secret", label: "dev.secret", type: "secret", maxLength: 4000, hint: row.ID ? "dev.secretKeep" : "dev.secretHint" }, ...(row.ID ? [{ name: "clear", label: "dev.clear", type: "check" as const, hint: "dev.clearHint", visible: json }] : []),
+					{ name: "mapHint", label: "dev.mapping", type: "strip", hint: "info", visible: json }, { name: "ListPath", label: "dev.listPath", maxLength: 200, hint: "dev.listPathHint", visible: json },
+					...map.map((k): Field => ({ name: `Map${k}`, label: `dev.map.${k}`, maxLength: 200, required: k === "ID" || k === "Name", visible: json })),
+					{ name: "DeviceType", label: "dev.type", type: "select", options: enumOptions(this, "ciType.", CI_TYPES) }
+				];
+			},
+			body: () => ({}),
+			save: (d, row) => {
+				const secret = (d.secret as string).trim(), body = {
+					name: d.Name, deviceType: d.DeviceType, active: d.Active, ...(secret ? { secret } : d.clear ? { secret: null } : {}),
+					...(d.Kind === "json" ? { url: d.Url, authHeader: d.AuthHeader, listPath: d.ListPath, ...Object.fromEntries(map.map((k) => [`map${k === "ID" ? "Id" : k}`, d[`Map${k}`]])) } : { directoryId: d.DirectoryID, clientId: d.ClientID })
+				};
+				return row ? request("PUT", `${D}/${row.ID}`, body, { "If-Match": row["@odata.etag"] }) : request("POST", D, { ...body, kind: d.Kind, partnerId: orNull(d.PartnerID) });
+			}
+		});
+	}
+	private async fetchDevices(source: Values) {
+		let p: DevicePreview | undefined;
+		if (!(await this.run(async () => { p = await request<DevicePreview>("POST", `${D}/${source.ID as string}/fetch`); }))) return;
+		const t = (key: string, args?: string[]) => this.text(key, args), rows = p!.rows.map((r) => ({
+			key: r.key, status: r.status, selected: r.safe && (r.status === "new" || r.status === "changed"), selectable: r.status === "new" || r.status === "changed", seen: r.device?.seen ?? null,
+			title: r.item ? r.item.name : r.device!.name || "–", serial: [r.item?.number, r.device?.serial].filter(Boolean).join(" · "), statusText: t(r.status === "changed" && !r.changes.length ? "dev.status.link" : `dev.status.${r.status}`),
+			state: r.status === "new" ? "Success" : r.status === "changed" ? "Information" : r.status === "unchanged" ? "None" : "Warning", reasonText: r.reason ? t(`dev.reason.${r.reason}`) : "",
+			changesText: r.status === "new" ? [r.device!.manufacturer, r.device!.model].filter(Boolean).join(" ") : r.changes.map((c) => `${t(`dev.map.${c.field[0]!.toUpperCase()}${c.field.slice(1)}`)}: ${c.from ? `${c.from} → ` : ""}${c.to}`).join("\n")
+		}));
+		this.setJson("dev", { id: source.ID, name: source.Name, previewId: p!.previewId, rows, all: false, summary: ["new", "changed", "unchanged", "missing", "unclear"].map((k) => `${t(`dev.status.${k}`)}: ${p!.counts[k]}`).join(" · ") });
+		this.onDeviceFilter();
+		await this.openDialog("DeviceSync");
+	}
+	onDeviceFilter() {
+		const m = this.json("dev"), rows = m.getProperty("/rows") as DeviceLine[];
+		m.setProperty("/visible", m.getProperty("/all") ? rows : rows.filter((r) => r.status !== "unchanged"));
+		this.onDeviceSelect();
+	}
+	onDeviceSelect() { this.json("dev").setProperty("/count", (this.json("dev").getProperty("/rows") as DeviceLine[]).filter((r) => r.selected).length); }
+	private selectDevices(selected: boolean) {
+		for (const r of this.json("dev").getProperty("/rows") as DeviceLine[]) r.selected = selected && r.selectable;
+		this.json("dev").refresh(true);
+		this.onDeviceSelect();
+	}
+	onDeviceSelectAll() { this.selectDevices(true); }
+	onDeviceSelectNone() { this.selectDevices(false); }
+	async onDeviceApply(event: Button$PressEvent) {
+		const m = this.json("dev"), dialog = event.getSource().getParent() as Dialog;
+		let done: { created: number; updated: number; linked: number } | undefined;
+		if (!(await this.run(async () => { done = await request("POST", `${D}/${m.getProperty("/id") as string}/apply`, { previewId: m.getProperty("/previewId") as string, keys: (m.getProperty("/rows") as DeviceLine[]).filter((r) => r.selected).map((r) => r.key) }); }, dialog))) return;
+		dialog.close();
+		MessageToast.show(this.text("dev.done", [String(done!.created), String(done!.updated), String(done!.linked - done!.created - done!.updated)]));
+		await this.load();
 	}
 	// ── Telefonanlage ──
 	private telephony(setup: (tab: string, config: Omit<SetupConfig, "write">) => void) {

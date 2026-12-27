@@ -55,13 +55,34 @@ Neue Rechte gibt es nicht. Der CSV-Bericht verlangt eine frische Anmeldung und s
 - **Zugangsdaten** gehören nicht ins Inventar. Der Server weist erkannte Kennwörter in allen Texten ab; die Prüfung erkennt nicht alles.
 - **Erinnerungen** an fälligen Ersatz, Ende von Leasing oder Miete und Ende der Garantie gehen täglich zusammengefasst an die zuständige Person, sonst an alle mit `ci.write`; Vorlauf unter Kommunikation, Ereignisse. Ausgemusterte Geräte und bereits abgelaufene Garantien werden nicht gemeldet.
 
+## Geräteabgleich
+
+Unter ITSM-Einstellungen, Geräteabgleich, legt die Verwaltung je Kunde eine Quelle an. „Abrufen“ liest die Geräteliste und zeigt eine Vorschau; ins Inventar kommt nur, was eine Person auswählt. **Bisher nur gegen einen Ersatzserver geprüft, nicht gegen das echte System.**
+
+| Art | Einrichtung |
+|---|---|
+| JSON-Liste | https-Adresse, Kopfzeile und Geheimnis, Ort der Liste (`data.items`) und Namen der Felder, auch verschachtelt (`system.serial`). Eine Anfrage, keine Blätterung. |
+| Microsoft 365 (Intune) | Anwendung in Microsoft Entra mit der Anwendungsberechtigung `DeviceManagementManagedDevices.Read.All`; Verzeichnis-ID, Anwendungs-ID, Geheimnis. Gelesen werden nur Kennung, Name, Seriennummer, Hersteller, Modell, Betriebssystem und letzter Abgleich, seitenweise. |
+
+Gebaut nach der Beschreibung von Microsoft: [managedDevice auflisten](https://github.com/microsoftgraph/microsoft-graph-docs-contrib/blob/main/api-reference/v1.0/api/intune-devices-manageddevice-list.md), [Felder](https://github.com/microsoftgraph/microsoft-graph-docs-contrib/blob/main/api-reference/v1.0/resources/intune-devices-manageddevice.md), [Anmeldung ohne Benutzer](https://github.com/microsoftgraph/microsoft-graph-docs-contrib/blob/main/concepts/auth-v2-service.md), [Blättern](https://github.com/microsoftgraph/microsoft-graph-docs-contrib/blob/main/concepts/paging.md).
+
+- **Zuordnung** über die gemerkte Kennung der Quelle, sonst über eine eindeutige Seriennummer beim selben Kunden. Platzhalter wie „Default string“ gelten nicht als Seriennummer. Gleicher Name ist nur ein Hinweis.
+- **Vorschau**: Neu, Geändert, Unverändert, Fehlt in der Quelle, Nicht eindeutig (mit Grund). Vorausgewählt ist nur, was keine vorhandene Angabe überschreibt. Leere Angaben der Quelle ändern nichts. Ein eigener Gerätename bleibt, bis sich der Name in der Quelle ändert.
+- **Übernehmen** gilt für genau die gezeigte Vorschau: Hat sich ein Gerät inzwischen geändert, bricht sie ab. Alles oder nichts, mit den Rechten der Person (`ci.write`). Neue Geräte stehen im Importprotokoll.
+- **Gelöscht oder ausgemustert** wird nie etwas; fehlende Geräte werden nur gezeigt. In der Quelle wird nie geschrieben.
+- **Zuletzt gesehen** steht im Kopf der Geräteseite und wird bei jedem Abruf fortgeschrieben.
+- **Geheimnis**: verschlüsselt, nie ausgegeben, an den Rechner der Adresse gebunden. Abrufe gehen nur an öffentliche https-Adressen oder vom Betreiber freigegebene Ziele. Grenzen: 5000 Geräte, 8 MB je Antwort.
+
+Code: `apps/api/src/modules/itsm/device-sync.ts`, Regeln: `packages/domain/src/devices.ts`, Migration `0068_device_sync.sql` (`device_source`, `device_link`), Tests: `apps/api/test/adapter.test.ts`, `packages/domain/test/devices.test.ts`, `tests/e2e/adapter.spec.ts`.
+
 ## Was fehlt
 
 - Beginn der Zuordnung ist bei Geräten unbekannt, die vor der Migration schon eine Person hatten.
 - Lizenzen lassen sich gesammelt zurücknehmen, aber nicht über das Protokoll ausgeben.
 - Keine Restwerte und keine Abschreibung; ausgewiesen wird nur der Anschaffungswert.
 - Keine Inventur ohne Netz im Web. Der Kamerascan ist mit einer nachgestellten Kamera in Chromium geprüft, Handscanner arbeiten wie eine Tastatur; mit echten Geräten ist beides noch nicht geprüft.
-- Keine automatische Erfassung über Agenten oder MDM.
+- Kein eigener Agent und kein Durchsuchen von Netzen. Der Geräteabgleich läuft nur auf Knopfdruck, nicht nach Zeitplan.
+- Geräteabgleich gegen ein echtes Fernwartungssystem und gegen Microsoft 365 ist nicht geprüft.
 - Aufbewahrungsfristen für Übergabeprotokolle sind nicht automatisiert.
 
 Code: `apps/api/src/modules/inventory/`, `apps/web/webapp/service/InventoryDialogs.ts`, Tests in `apps/api/test/inventory.test.ts` und `tests/e2e/inventory.spec.ts`.

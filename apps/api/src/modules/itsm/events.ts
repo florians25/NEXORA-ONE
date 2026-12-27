@@ -1,13 +1,14 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { FastifyInstance } from "fastify";
-import { FINAL_STATUSES, parseAlert, type AlertInput } from "@nexora/domain";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { EVENT_FORMATS, FINAL_STATUSES, isMeasurement, parseAlert, parseForeignAlerts, type AlertInput, type EventFormat, type ForeignAlert } from "@nexora/domain";
 import { newToken, safeEqual, sha256 } from "../../crypto.ts";
 import type { Client, Database, Principal } from "../../db.ts";
-import { AppError, assertValid } from "../../errors.ts";
+import { AppError, assertValid, toAppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { ODataService } from "../../odata/service.ts";
 import { requirePrincipal } from "../auth.ts";
 import { systemPrincipal } from "../communication/jobs.ts";
+import { recordMeter } from "../repair/maintenance.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { changeTicketStatus } from "../service-desk.ts";
 import { holders, notify } from "./processes.ts";
@@ -20,14 +21,14 @@ const FLAP_MINUTES = 60;
 /** Unterschrieben wird "<Zeitstempel>.<Rumpf>" mit dem Schlüssel selbst. */
 export const signEvent = (key: string, timestamp: string, raw: Buffer | string) => createHmac("sha256", key).update(`${timestamp}.`).update(raw).digest("hex");
 
-interface Source { id: string; name: string; key_hash: string; partner_id: string | null; queue_id: string | null; ticket_severity: number; auto_resolve: boolean }
+interface Source { id: string; name: string; format: EventFormat; key_hash: string; partner_id: string | null; queue_id: string | null; ticket_severity: number; auto_resolve: boolean }
 interface Outcome { result: "created" | "bundled" | "repeated" | "resolved" | "ignored" | "unassigned"; alertId: string | null; ticketNumber: string | null; reason: string }
 
 export function eventRoutes(app: FastifyInstance, { db, model }: { db: Database; model: Model }) {
   const service = new ODataService(model, db);
 
   /** Kunde und Gerät: die Quelle grenzt ein, dann Kundennummer, dann ein eindeutiges Gerät nach Name, Serien- oder Inventarnummer. */
-  async function assign(c: Client, source: Source, a: AlertInput) {
+  async function assign(c: Client, source: Source, a: Pick<AlertInput, "device" | "customer">) {
     const customer = source.partner_id ?? (a.customer ? (await c.query("SELECT id FROM business_partner WHERE $1 IN (number, customer_number) AND status <> 'archived'", [a.customer])).rows[0]?.id : null) ?? null;
     const items = a.device ? (await c.query(
       `SELECT id, partner_id FROM configuration_item WHERE present AND ($2::uuid IS NULL OR partner_id = $2) AND lower($1) IN (lower(name), lower(serial_number), lower(inventory_number), lower(number)) LIMIT 2`, [a.device, customer])).rows : [];
@@ -109,14 +110,15 @@ export function eventRoutes(app: FastifyInstance, { db, model }: { db: Database;
   // Eigener Bereich: nur hier wird der Rumpf unverändert gelesen, denn unterschrieben sind seine Bytes
   void app.register(async (hook) => {
     hook.removeAllContentTypeParsers();
-    hook.addContentTypeParser("*", { parseAs: "buffer", bodyLimit: 64 * 1024 }, (_req, raw, done) => done(null, raw));
-    hook.post("/api/v1/events/:id", {
-      bodyLimit: 64 * 1024,
-      config: { public: true, rateLimit: { max: 120, timeWindow: "1 minute", keyGenerator: (req) => `events:${(req.params as { id?: string }).id}:${req.ip}` } },
-      schema: { tags, summary: "Meldung eines Überwachungssystems. Kopfzeilen: Authorization: Bearer <Schlüssel>, X-Nexora-Timestamp (Unix-Sekunden), X-Nexora-Signature: sha256=<HMAC-SHA-256 über „Zeitstempel.Rumpf“>", params: idParams, security: [] },
-    }, async (req, reply) => {
+    hook.addContentTypeParser("*", { parseAs: "buffer" }, (_req, raw, done) => done(null, raw));
+    const options = (summary: string, bodyLimit = 64 * 1024) => ({
+      bodyLimit, config: { public: true, rateLimit: { max: 120, timeWindow: "1 minute", keyGenerator: (req: FastifyRequest) => `events:${(req.params as { id?: string }).id}:${req.ip}` } },
+      schema: { tags, summary, params: idParams, security: [] },
+    });
+    const header = (req: FastifyRequest, name: string) => { const v = req.headers[name]; return typeof v === "string" ? v : ""; };
+    /** Quelle und Schlüssel; ob zusätzlich eine Unterschrift nötig ist, entscheidet die Art der Quelle. */
+    const receive = async (req: FastifyRequest) => {
       const id = idOf(req), raw = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-      const header = (name: string) => { const v = req.headers[name]; return typeof v === "string" ? v : ""; };
       const tenantId: string | null = (await db.pool.query("SELECT event_source_tenant($1) AS id", [id])).rows[0].id;
       // Nach außen immer dieselbe Antwort; der Grund steht nur im Protokoll
       if (!tenantId) throw new AppError(401, "EVENT_REJECTED");
@@ -125,26 +127,113 @@ export function eventRoutes(app: FastifyInstance, { db, model }: { db: Database;
       const log = (c: Client, result: string, reason: string, signature: string | null, alertId: string | null) => c.query(
         "INSERT INTO event_delivery (tenant_id, source_id, signature, result, reason, alert_id, size_bytes) VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (tenant_id, source_id, signature) DO NOTHING", [tenantId, id, signature, result, reason, alertId, raw.length]);
       const reject = async (status: number, reason: string) => { await db.asPrincipal(system, (c) => log(c, "rejected", reason, null, null)); return new AppError(status, "EVENT_REJECTED"); };
-
-      const key = /^Bearer (\S+)$/i.exec(header("authorization"))?.[1] ?? "", timestamp = header("x-nexora-timestamp"), signature = header("x-nexora-signature").replace(/^sha256=/, "").toLowerCase();
+      const key = /^Bearer (\S+)$/i.exec(header(req, "authorization"))?.[1] ?? "";
       if (!key || !safeEqual(sha256(key), source.key_hash)) throw await reject(401, "key");
+      const json = async (): Promise<unknown> => { try { return JSON.parse(raw.toString("utf8")); } catch { throw await reject(400, "json"); } };
+      return { id, raw, key, tenantId, system, source, log, reject, json };
+    };
+    type Received = Awaited<ReturnType<typeof receive>>;
+    const verify = async (req: FastifyRequest, { key, raw, reject }: Received) => {
+      const timestamp = header(req, "x-nexora-timestamp"), signature = header(req, "x-nexora-signature").replace(/^sha256=/, "").toLowerCase();
       if (!/^\d{10}$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > MAX_AGE_SECONDS) throw await reject(401, "timestamp");
       if (!/^[0-9a-f]{64}$/.test(signature) || !timingSafeEqual(Buffer.from(signature, "hex"), Buffer.from(signEvent(key, timestamp, raw), "hex"))) throw await reject(401, "signature");
-      let parsed: unknown;
-      try { parsed = JSON.parse(raw.toString("utf8")); } catch { throw await reject(400, "json"); }
-      const { alert, issues } = parseAlert(parsed);
-      if (!alert) { await reject(422, "content"); throw new AppError(422, "VALIDATION", { issues }); }
+      return signature;
+    };
+    /** Der Platz im Protokoll wird vor der Arbeit belegt; dieselbe Unterschrift zählt nur einmal */
+    const replayed = async (c: Client, id: string, signature: string) => {
+      await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 15))", [signature]);
+      return !!(await c.query("SELECT 1 FROM event_delivery WHERE source_id = $1 AND signature = $2", [id, signature])).rowCount;
+    };
 
+    hook.post("/api/v1/events/:id", options("Meldung eines Überwachungssystems. Kopfzeilen: Authorization: Bearer <Schlüssel>, X-Nexora-Timestamp (Unix-Sekunden), X-Nexora-Signature: sha256=<HMAC-SHA-256 über „Zeitstempel.Rumpf“>"), async (req, reply) => {
+      const got = await receive(req), { id, tenantId, system, source, log, reject } = got;
+      if (source.format !== "nexora") throw await reject(401, "format");
+      const signature = await verify(req, got), { alert, issues } = parseAlert(await got.json());
+      if (!alert) { await reject(422, "content"); throw new AppError(422, "VALIDATION", { issues }); }
       const outcome = await db.asPrincipal(system, async (c) => {
-        // Der Platz im Protokoll wird vor der Arbeit belegt; dieselbe Unterschrift zählt nur einmal
-        await c.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 15))", [signature]);
-        if ((await c.query("SELECT 1 FROM event_delivery WHERE source_id = $1 AND signature = $2", [id, signature])).rowCount) return null;
+        if (await replayed(c, id, signature)) return null;
         const done = await process(c, tenantId, source, alert);
         await log(c, done.result, done.reason, signature, done.alertId);
         return done;
       });
       if (!outcome) throw new AppError(409, "EVENT_REPLAYED");
       return reply.code(202).send({ result: outcome.result, ticket: outcome.ticketNumber });
+    });
+
+    /** Eine Entwarnung merkt sich Alarm und Beginn: trifft der Alarm dazu später noch einmal ein, öffnet er nichts mehr. */
+    async function processForeign(c: Client, { id, tenantId, source, log }: Received, a: ForeignAlert): Promise<Outcome> {
+      const mark = a.since ? sha256(`resolved|${a.key}|${a.since}`) : null;
+      if (mark && a.status === "firing" && await replayed(c, id, mark)) {
+        await log(c, "ignored", "already_resolved", null, null);
+        return { result: "ignored", alertId: null, ticketNumber: null, reason: "already_resolved" };
+      }
+      const done = await process(c, tenantId, source, a);
+      await log(c, done.result, done.reason, a.status === "resolved" ? mark : null, done.alertId);
+      return done;
+    }
+    hook.post("/api/v1/events/:id/alerts", options("Webhook von Alertmanager, Grafana oder Uptime Kuma, je nach Art der Quelle. Kopfzeile: Authorization: Bearer <Schlüssel>. Ohne Signatur", 512 * 1024), async (req, reply) => {
+      const got = await receive(req), { system, source, log, reject } = got;
+      if (source.format === "nexora") throw await reject(401, "format");
+      const message = parseForeignAlerts(source.format, await got.json());
+      if (!message || (message.invalid && !message.alerts.length)) throw await reject(422, "content");
+      const results: { key: string; result: string; ticket: string | null }[] = [];
+      // Je Alarm eine Transaktion: fällt einer aus, bleiben die übrigen, und eine Wiederholung ändert an ihnen nichts
+      for (const a of message.alerts) {
+        try {
+          const done = await db.asPrincipal(system, (c) => processForeign(c, got, a));
+          results.push({ key: a.key, result: done.result, ticket: done.ticketNumber });
+        } catch (e) {
+          if (toAppError(e).status >= 500) throw e;
+          await db.asPrincipal(system, (c) => log(c, "rejected", "failed", null, null));
+          results.push({ key: a.key, result: "rejected", ticket: null });
+        }
+      }
+      const note = (result: string, reason: string) => db.asPrincipal(system, (c) => log(c, result, reason, null, null));
+      if (message.invalid) await note("rejected", "content");
+      if (message.truncated) await note("rejected", "truncated");
+      if (!message.alerts.length && !message.invalid && !message.truncated) await note("ignored", "no_alert");
+      return reply.code(202).send({ results, invalid: message.invalid, truncated: message.truncated });
+    });
+
+    // ── Zählerstände und Messwerte ──
+    interface Reading { device?: unknown; customer?: unknown; unit?: unknown; value?: unknown; kind?: unknown; readAt?: unknown }
+    hook.post("/api/v1/events/:id/readings", options("Zählerstände und Messwerte zu Geräten melden, bis zu 100 je Anfrage. Kopfzeile: Authorization: Bearer <Schlüssel>; Quellen im eigenen Format unterschreiben wie bei Meldungen"), async (req, reply) => {
+      const got = await receive(req), { id, system, source, log, reject } = got, signature = source.format === "nexora" ? await verify(req, got) : null;
+      const body = await got.json(), list = (typeof body === "object" && body !== null ? (body as { readings?: unknown }).readings : null) as Reading[] | null;
+      const text = (v: unknown, max: number) => ((typeof v === "string" || typeof v === "number") && String(v).trim().length <= max && ![...String(v)].some((ch) => ch < " " || ch === "\x7f") ? String(v).trim() : "");
+      const issues: { field: string; code: string }[] = [];
+      if (!Array.isArray(list) || !list.length || list.length > 100) issues.push({ field: "readings", code: "INVALID_VALUE" });
+      const readings = issues.length ? [] : list!.map((entry, i) => {
+        const r: Reading = typeof entry === "object" && entry !== null ? entry : {}, bad = (field: string) => { issues.push({ field: `readings/${i}/${field}`, code: "INVALID_VALUE" }); };
+        const x = { device: text(r.device, 200), customer: text(r.customer, 50), unit: text(r.unit, 20), value: text(r.value, 20), gauge: r.kind === undefined ? undefined : r.kind === "gauge", readAt: r.readAt === undefined ? undefined : new Date(typeof r.readAt === "string" && /^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:\d\d)$/.test(r.readAt) ? r.readAt : NaN) };
+        if (!x.device) bad("device");
+        if (!x.unit) bad("unit");
+        if (!isMeasurement(x.value) || x.value.startsWith("-")) bad("value");
+        if (r.kind !== undefined && r.kind !== "gauge" && r.kind !== "counter") bad("kind");
+        // Ein Zeitpunkt in der Zukunft würde alle folgenden Werte aussperren
+        if (x.readAt && !(x.readAt.getTime() <= Date.now() + 300_000)) bad("readAt");
+        return x;
+      });
+      if (issues.length) { await reject(422, "content"); throw new AppError(422, "VALIDATION", { issues }); }
+      try {
+        const stored = await db.asPrincipal(system, async (c) => {
+          if (signature && await replayed(c, id, signature)) return null;
+          let count = 0;
+          for (const [i, r] of readings.entries()) {
+            const match = await assign(c, source, r);
+            if (!match.ciId || !match.partnerId) throw Object.assign(new AppError(422, "VALIDATION", { issues: [{ field: `readings/${i}/device`, code: "REFERENCE_INVALID" }] }), { reason: match.reason || "device_unknown" });
+            if (await recordMeter(c, system, { partnerId: match.partnerId, ciId: match.ciId, unit: r.unit, value: r.value, ...(r.gauge === undefined ? {} : { gauge: r.gauge }), ...(r.readAt ? { readAt: r.readAt } : {}), note: `Gemeldet von ${source.name}` })) count++;
+          }
+          await log(c, "reading", "", signature, null);
+          return count;
+        });
+        if (stored === null) throw new AppError(409, "EVENT_REPLAYED");
+        return await reply.code(202).send({ stored });
+      } catch (e) {
+        const error = toAppError(e);
+        if (error.status < 500 && error.code !== "EVENT_REPLAYED") await reject(error.status, (e as { reason?: string }).reason ?? (error.code === "METER_BACKWARDS" ? "backwards" : "failed"));
+        throw e;
+      }
     });
   });
 
@@ -154,14 +243,14 @@ export function eventRoutes(app: FastifyInstance, { db, model }: { db: Database;
   app.post("/api/v1/itsm/event-sources", {
     config: manage, schema: {
       tags, summary: "Quelle anlegen; der Schlüssel wird nur in dieser Antwort genannt",
-      body: { type: "object", additionalProperties: false, required: ["name"], properties: { name: { type: "string", minLength: 1, maxLength: 100 }, partnerId: { type: ["string", "null"], format: "uuid" }, queueId: { type: ["string", "null"], format: "uuid" }, ticketSeverity: { type: "integer", minimum: 1, maximum: 4 }, autoResolve: { type: "boolean" } } },
+      body: { type: "object", additionalProperties: false, required: ["name"], properties: { name: { type: "string", minLength: 1, maxLength: 100 }, format: { type: "string", enum: EVENT_FORMATS, description: "Aufbau der Meldungen; steht nach dem Anlegen fest. Nur nexora ist signiert" }, partnerId: { type: ["string", "null"], format: "uuid" }, queueId: { type: ["string", "null"], format: "uuid" }, ticketSeverity: { type: "integer", minimum: 1, maximum: 4 }, autoResolve: { type: "boolean" } } },
     },
   }, async (req, reply) => {
-    const p = requirePrincipal(req), b = req.body as { name: string; partnerId?: string | null; queueId?: string | null; ticketSeverity?: number; autoResolve?: boolean };
+    const p = requirePrincipal(req), b = req.body as { name: string; format?: EventFormat; partnerId?: string | null; queueId?: string | null; ticketSeverity?: number; autoResolve?: boolean };
     if (!b.name.trim()) assertValid([{ field: "name", code: "REQUIRED" }]);
     const { key, hash } = issueKey();
-    const { rows } = await db.asPrincipal(p, (c) => c.query("INSERT INTO event_source (tenant_id, name, key_hash, partner_id, queue_id, ticket_severity, auto_resolve) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id",
-      [p.tenantId, b.name.trim(), hash, b.partnerId ?? null, b.queueId ?? null, b.ticketSeverity ?? 3, b.autoResolve ?? true]));
+    const { rows } = await db.asPrincipal(p, (c) => c.query("INSERT INTO event_source (tenant_id, name, key_hash, partner_id, queue_id, ticket_severity, auto_resolve, format) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
+      [p.tenantId, b.name.trim(), hash, b.partnerId ?? null, b.queueId ?? null, b.ticketSeverity ?? 3, b.autoResolve ?? true, b.format ?? "nexora"]));
     return reply.code(201).send({ id: rows[0].id, key });
   });
   app.post("/api/v1/itsm/event-sources/:id/key", { config: manage, schema: { tags, summary: "Neuen Schlüssel ausstellen; der alte gilt sofort nicht mehr. Verlangt If-Match", params: idParams } }, async (req) => {

@@ -38,6 +38,8 @@ export interface SetupConfig {
 	save?: (data: Values, row: Row | undefined) => Promise<unknown>;
 	write: boolean;
 	remove?: boolean;
+	/** Eine Schaltfläche je aktiver Zeile */
+	action?: { label: string; press: (row: Row) => void };
 	buttons?: () => Control[];
 	saved?: () => void;
 }
@@ -63,6 +65,7 @@ export class SetupTable {
 			columns: [
 				...config.columns.map((c, i) => new Column({ importance: i === 0 ? "High" : c.low ? "Low" : "Medium", width: c.width ?? "", header: new Text({ text: text(c.label) }) })),
 				...(config.active === false ? [] : [new Column({ importance: "Medium", width: "7rem", header: new Text({ text: text("status") }) })]),
+				...(config.action ? [new Column({ importance: "High", width: "7rem", hAlign: "End", header: new HBox({ items: [new Text({ text: text("actions") })] }) })] : []),
 				...(config.remove && config.write ? [new Column({ importance: "High", width: "6rem", hAlign: "End", header: new HBox({ items: [new Text({ text: text("actions") })] }) })] : [])
 			]
 		});
@@ -76,13 +79,14 @@ export class SetupTable {
 	}
 	/** Der Spaltenkopf steht in einer HBox, sonst benennt UI5 die Schaltfläche nach ihm statt nach „Löschen" */
 	private item(row: Row) {
-		const { columns, active, write, remove } = this.config;
+		const { columns, active, write, remove, action } = this.config;
 		const text = (key: string) => this.owner.text(key);
 		return new ColumnListItem({
 			type: write ? "Navigation" : "Inactive", ...(write ? { press: () => void this.edit(row) } : {}),
 			cells: [
 				...columns.map((c, i) => (i === 0 ? new ObjectIdentifier().setTitle(c.text(row)).setText(c.sub?.(row) ?? "") : plain(c.text(row) || "–"))),
 				...(active === false ? [] : [new ObjectStatus({ text: text(row.Active ? "userActive" : "userInactive"), state: row.Active ? "Success" : "None" })]),
+				...(action ? [new Button({ text: text(action.label), tooltip: `${text(action.label)}: ${columns[0].text(row)}`, visible: row.Active !== false, press: () => action.press(row) })] : []),
 				...(remove && write ? [new Button({ icon: "sap-icon://delete", type: "Transparent", tooltip: text("itm.delete"), press: () => this.confirmRemove(row) })] : [])
 			]
 		});

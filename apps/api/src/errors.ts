@@ -448,6 +448,12 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   WF_REFERENCE: ["Der Eintrag ist nicht mehr vorhanden oder nicht aktiv.", "The entry no longer exists or is not active."],
   WF_PERMISSION: ["Dafür fehlt Ihnen das Recht. Ein Ablauf darf nur, was Sie selbst dürfen.", "You lack the permission. A workflow may only do what you may do yourself."],
   WF_MAIL_OFF: ["Der echte E-Mail-Versand ist nicht eingeschaltet; E-Mails werden nicht zugestellt.", "Live email delivery is not switched on; emails will not be delivered."],
+  // Geräteabgleich
+  SYNC_FAILED: ["Die Quelle ist nicht erreichbar oder antwortet mit einem Fehler. Bitte Adresse prüfen und später erneut versuchen.", "The source cannot be reached or answers with an error. Please check the address and try again later."],
+  SYNC_AUTH: ["Die Quelle hat die Anmeldung abgelehnt. Bitte Zugangsdaten und Berechtigungen prüfen.", "The source rejected the sign-in. Please check credentials and permissions."],
+  SYNC_FORMAT: ["Die Antwort enthält keine Geräteliste an der angegebenen Stelle.", "The response contains no device list at the given place."],
+  SYNC_TOO_MANY: ["Die Quelle liefert mehr als 5000 Geräte. Bitte die Abfrage eingrenzen.", "The source returns more than 5000 devices. Please narrow the query."],
+  SYNC_STALE: ["Inventar oder Vorschau haben sich inzwischen geändert. Bitte neu abrufen.", "The inventory or the preview has changed in the meantime. Please fetch again."],
   // Werkstatt und Wartung
   REPAIR_SETTLED: ["Die Reparatur ist abgeschlossen. Öffnen Sie sie zuerst wieder.", "The repair is completed. Reopen it first."],
   CALL_TAKEN: ["Den Anruf hat schon jemand anderes übernommen.", "Someone else has already taken this call."],
