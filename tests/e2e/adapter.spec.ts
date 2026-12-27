@@ -45,8 +45,8 @@ test("Ereigniseingang: Alertmanager anbinden, Alarm wird ein Ticket", async ({ p
 test("Geräteabgleich: Quelle anlegen, Vorschau ansehen, Auswahl übernehmen", async ({ page }) => {
   test.setTimeout(90_000);
   const port = Number(process.env.E2E_DEVICES_PORT ?? 3198), tag = Date.now().toString(36), name = unique("Fernwartung"), list = (n: number) => Array.from({ length: n }, (_x, i) => ({ id: `${tag}-${i}`, name: `EMPFANG-${tag}-${i}`, serialNumber: i === 2 || i === 3 ? `DOPPELT-${tag}` : `SN-${tag}-${i}`, manufacturer: "Beispiel", model: "Desk 5", lastSeen: "2026-03-02T08:00:00Z" }));
-  let count = 4;
-  const rmm = createServer((_req, res) => { res.setHeader("content-type", "application/json"); res.end(JSON.stringify(list(count))); });
+  let count = 4, calls = 0;
+  const rmm = createServer((_req, res) => { calls++; res.setHeader("content-type", "application/json"); res.end(JSON.stringify(list(count))); });
   await new Promise<void>((r) => rmm.listen(port, "127.0.0.1", r));
   try {
     await login(page, "inhaber@nordlicht.example");
@@ -62,17 +62,27 @@ test("Geräteabgleich: Quelle anlegen, Vorschau ansehen, Auswahl übernehmen", a
     await choose(page, "Kunde", /^Bäckerei Lindental GmbH/);
     await dialog.getByRole("textbox", { name: "Adresse der Liste" }).fill(`http://127.0.0.1:${port}/devices`);
     await dialog.getByLabel("Geheimnis").fill("nur-ein-test");
+    await choose(page, "Abruf", "Täglich");
     await shot(page, "device-source");
     await axe(page);
     await save(page);
     const row = page.getByRole("row", { name: new RegExp(name) });
     await expect(row).toContainText("Noch nie");
+    await expect(row).toContainText("Täglich");
     await shot(page, "devices");
     await row.getByRole("button", { name: /Abrufen/ }).click();
     const preview = page.getByRole("dialog", { name: /^Vorschau/ });
     await expect(preview.getByText("Neu: 2 · Geändert: 0 · Unverändert: 0 · Fehlt in der Quelle: 0 · Nicht eindeutig: 2")).toBeVisible();
     await shot(page, "preview");
     await axe(page);
+    // Die Vorschau bleibt liegen und öffnet sich ohne neuen Abruf
+    await preview.getByRole("button", { name: "Schließen" }).click();
+    const before = calls;
+    await row.getByRole("button", { name: /Prüfen \(2\)/ }).click();
+    await expect(preview.getByRole("button", { name: "Übernehmen (2)" })).toBeEnabled();
+    expect(calls).toBe(before);
+    await preview.getByRole("button", { name: "Neu abrufen" }).click();
+    await expect.poll(() => calls).toBe(before + 1);
     await preview.getByRole("button", { name: "Übernehmen (2)" }).click();
     await expect(preview).toBeHidden();
     count = 1;
@@ -119,9 +129,11 @@ test("Wartung nach Grenzwert: Plan anlegen, Messwert löst einen Auftrag aus", a
   await save(page);
   await expect(page.getByText(`18 ${unit}`).first()).toBeVisible();
   await page.goto("/#/workshop/maintenance?mode=plans");
-  // Bei dieser Breite rückt die Schaltfläche gleich nach dem Öffnen ins Menü „…“
-  await page.locator(".sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" }).click();
-  await Promise.all([page.waitForResponse((r) => r.url().endsWith("/maintenance-plans/run") && r.ok()), page.getByRole("button", { name: "Fällige Aufträge erzeugen" }).click()]);
+  // Je nach Breite steht die Schaltfläche in der Kopfzeile oder im Menü „…“
+  const more = page.locator(".sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" }), run = page.getByRole("button", { name: "Fällige Aufträge erzeugen" });
+  await expect(run.or(more).first()).toBeVisible();
+  if (await more.isVisible()) await more.click();
+  await Promise.all([page.waitForResponse((r) => r.url().endsWith("/maintenance-plans/run") && r.ok()), run.click()]);
   await page.goto(`/#/assets/${ID}`);
   await expect(page.getByRole("row", { name: new RegExp(title) }).first()).toBeVisible();
 });

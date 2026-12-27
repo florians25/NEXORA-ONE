@@ -917,6 +917,9 @@
         <Property Name="ClientID" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="DeviceType" Type="Edm.String" Nullable="false" MaxLength="20"/>
         <Property Name="FetchedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="Refresh" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="Pending" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="LastError" Type="Edm.String" Nullable="false" MaxLength="60"/>
         <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
         <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
       </EntityType>
@@ -2540,6 +2543,9 @@
       <Annotations Target="nexora.DeviceSource/ClientID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.DeviceSource/DeviceType"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.DeviceSource/FetchedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/Refresh"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/Pending"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/LastError"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.DeviceSource/Active"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.EventAlert/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.EventAlert/SourceID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

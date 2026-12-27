@@ -20,11 +20,9 @@ Nur Offenes, Reihenfolge = Priorität; Erledigtes steht in [STATUS](../STATUS.md
 | 7 | Datenübernahme mit echten Dateien eines Altsystems prüfen (C-04) | Probelauf und Import mit einem echten Export |
 | 11 | Kamerascan im Web auf echten Telefonen prüfen, auch in Safari (gebaut und mit nachgestellter Kamera getestet) | Etikett mit Android und iPhone im Browser gelesen |
 | 12 | Adapter an echten Systemen prüfen: Alertmanager, Grafana oder Uptime Kuma, Geräteabgleich mit Microsoft 365 (X-01, R-01); gebaut und gegen Ersatzserver getestet | mindestens ein Adapter gegen ein echtes System geprüft |
-| 13 | Laufzeit bei 100 gleichzeitigen Benutzern und großem Dokumentenbestand (Q-02) | Grenzwerte des Lasttests auch mit 100 Benutzern eingehalten |
 | 15 | Telefonanlage: Schnittstelle steht (Anruf erkennen, verpasste Anrufe, Wählen); an der eigenen Anlage einrichten und prüfen (S-02) | gegen eine echte Anlage geprüft |
 | 16 | Profitcenter, Bestandsbewertung, EÜR oder Jahresabschluss, amtliche Voranmeldung (N-04) | erst nach Klärung von Rechtsform und Verfahren |
 | 17 | Belegscan auf einem echten iPhone prüfen (App, Einreichen und Buchen ✅, Kamera im Simulator nicht prüfbar) | Papierbon auf dem Gerät gescannt, im Schnellbuchen gebucht |
-| 18 | Controlling: Abrechnungsvorschau je Vertrag bündeln. Sie rechnet mit sieben Abfragen je Vertrag und sperrt ihn auch bei reiner Anzeige (N-04) | Cockpit und Prognose lesen ohne Sperre; Grenzwerte des Lasttests gesenkt |
 
 ## Nur mit Hilfe von außen
 

@@ -244,6 +244,16 @@ git -C "$APP" checkout -q main
 "$APP/nexora" update
 data_intact 0.2.0
 
+step "Alte Abbilder: nur eigene, überzählige Versionen verschwinden"
+old_image() { printf 'FROM scratch\nLABEL org.opencontainers.image.title="%s" org.opencontainers.image.version="%s"\n' "$2" "$1" | docker build -q -t "$P:$1" - >/dev/null; }
+for v in 0.0.1 0.0.2 0.0.3 0.0.4; do old_image "$v" "Nexora One"; sleep 1; done
+old_image eigenes "Etwas anderes"
+"$APP/nexora" cleanup
+left=$(docker image ls --format '{{.Tag}}' "$P")
+for v in 0.2.0 rollback installiert eigenes; do check "Abbild $v bleibt" grep -qx "$v" <<<"$left"; done
+check "Alte Version ist entfernt" test "$(grep -cx 0.0.1 <<<"$left")" = 0
+data_intact 0.2.0
+
 step "Zweiter Lauf wird gesperrt"
 exec 8>"$APP/infra/.nexora.lock"
 flock -n 8

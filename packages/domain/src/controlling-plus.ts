@@ -95,7 +95,12 @@ export function ctlAccrued(amount: string, from: string, to: string, day: string
 }
 /** Taggenaue Anteile eines Leistungszeitraums je Kalendermonat */
 export const ctlMonthShares = (amount: string, from: string, to: string, months: readonly string[]): string[] =>
-  months.map((m) => subtract(ctlAccrued(amount, from, to, monthEnd(`${m}-01`)), ctlAccrued(amount, from, to, addDays(`${m}-01`, -1))));
+  months.map((m) => {
+    // Die meisten Zeiträume berühren nur einen von zwölf Monaten: ohne Datumsrechnung entscheiden
+    if (m < from.slice(0, 7) || m > to.slice(0, 7)) return "0.00";
+    if (m === from.slice(0, 7) && m === to.slice(0, 7)) return add(amount);
+    return subtract(ctlAccrued(amount, from, to, monthEnd(`${m}-01`)), ctlAccrued(amount, from, to, addDays(`${m}-01`, -1)));
+  });
 
 // ── Kostenprognose ──
 /** Kostenarten der Prognose; personnel umfasst Kundenzeit und interne Zeit */

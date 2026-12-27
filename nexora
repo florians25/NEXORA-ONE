@@ -144,7 +144,7 @@ free_mb() {
 check_disk() {
   local free
   free=$(free_mb)
-  [ "$free" -ge "$MIN_FREE_MB" ] || die 3 "Zu wenig freier Speicherplatz: ${free} MB, nötig sind ${MIN_FREE_MB} MB (aufräumen mit: docker image prune)."
+  [ "$free" -ge "$MIN_FREE_MB" ] || die 3 "Zu wenig freier Speicherplatz: ${free} MB, nötig sind ${MIN_FREE_MB} MB (alte Versionen entfernen mit: ./nexora cleanup)."
   say "Freier Speicherplatz: ${free} MB"
 }
 check_memory() {
@@ -352,6 +352,33 @@ keep_old_image() { # merkt sich das bisher laufende Abbild als "rollback"; Rück
   [ -n "$id" ] && docker tag "$(docker inspect --format '{{.Image}}' "$id")" "$(image):$ROLLBACK_TAG" 2>/dev/null
 }
 
+# Alte Abbilder belegen je rund ein halbes GB. Es bleiben das laufende, das vorherige und die drei neuesten Versionen.
+# Entfernt wird nur, was dieses Skript gebaut oder geladen hat: Name des Abbilds stimmt und der Name der Version steht im Abbild.
+KEEP_IMAGES=3
+cleanup_images() { # Ausgabe: Zahl der entfernten Versionen
+  local tag seen=0 removed=0 current
+  current=$(env_get NEXORA_VERSION)
+  while IFS=$'\t' read -r _ tag; do
+    case $tag in "" | "<none>" | "$current" | "$ROLLBACK_TAG" | "$INSTALLED_TAG") continue ;; esac
+    [ "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.title"}}/{{index .Config.Labels "org.opencontainers.image.version"}}' "$(image):$tag" 2>/dev/null)" = "Nexora One/$tag" ] || continue
+    seen=$((seen + 1))
+    [ "$seen" -ge "$KEEP_IMAGES" ] || continue # das laufende zählt mit
+    if docker image rm "$(image):$tag" >/dev/null 2>&1; then removed=$((removed + 1)); fi
+  done < <(docker image ls "$(image)" --format '{{.CreatedAt}}\t{{.Tag}}' | sort -r)
+  # Reste ohne Namen, die ein Neubau derselben Version hinterlässt
+  docker image prune -f --filter "label=org.opencontainers.image.title=Nexora One" >/dev/null 2>&1 || true
+  printf '%s' "$removed"
+}
+cmd_cleanup() {
+  local before
+  need_docker
+  need_install
+  lock
+  before=$(free_mb)
+  say "Entfernte alte Versionen: $(cleanup_images)"
+  say "Freier Speicherplatz: $(free_mb) MB (vorher $before MB)"
+}
+
 # Wartet bis zum angekündigten Beginn. Strg+C nimmt die Ankündigung zurück.
 wait_until() { # <Unixzeit>
   local left
@@ -416,6 +443,7 @@ deploy() {
     LOG=/dev/null
     docker tag "$(image):$target" "$(image):$INSTALLED_TAG"
     env_set NEXORA_VERSION "$target"
+    cleanup_images >/dev/null || true
     return 0
   fi
 
@@ -998,6 +1026,7 @@ Aufruf: ./nexora <Befehl>
   doctor      Selbsttest mit Hinweisen
   version     Installierte Version und Quellstand
   admin       Betreiber-Konsole, z. B. admin reset-access --email person@example.org
+  cleanup     Alte Versionen vom Server entfernen (geschieht auch nach jedem Update)
   uninstall   Dienste entfernen (Daten bleiben; löschen nur mit --delete-data)
 EOF
 }
@@ -1020,6 +1049,7 @@ main() {
     doctor) cmd_doctor ;;
     version) cmd_version ;;
     admin) need_docker; need_install; NEXORA_VERSION=$(env_get NEXORA_VERSION) compose --profile tools run --rm --no-deps admin "$@" ;;
+    cleanup) cmd_cleanup ;;
     uninstall) cmd_uninstall "$@" ;;
     help | -h | --help) usage ;;
     *) usage >&2; exit 2 ;;

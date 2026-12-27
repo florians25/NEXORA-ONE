@@ -48,15 +48,18 @@ async function search(c: Client, p: Principal, x: Filter) {
       OR position(lower(?) IN lower(concat_ws(' ', f.number, f.title, f.file_name, f.ref_number, b.name))) > 0)`, q);
     query = args.length;
   }
-  const from = `FROM doc_file_list f LEFT JOIN business_partner b ON b.id = f.partner_id LEFT JOIN doc_index i ON i.tenant_id = f.tenant_id AND i.source = f.source AND i.source_id = f.file_id WHERE ${where.join(" AND ")}`;
-  const count = (await c.query(`SELECT count(*)::int AS n ${from}`, args)).rows[0].n as number;
-  const rank = q ? `ts_rank(coalesce(i.tsv, ''::tsvector), websearch_to_tsquery('german', $${query})) + CASE WHEN position(lower($${query}) IN lower(concat_ws(' ', f.number, f.title, f.file_name))) > 0 THEN 1 ELSE 0 END DESC,` : "";
-  const skip = Number(x.skip ?? 0);
+  // Alle Treffer werden einmal gelesen, für die Zahl und für die Seite. Den Kundennamen holt eine Unterabfrage, weil der Planer die Menge hinter der gemeinsamen Sicht weit unterschätzt.
+  const skip = Number(x.skip ?? 0), match = `websearch_to_tsquery('german', $${query})`;
+  const extra = q ? `, i.tsv, i.content, ts_rank(coalesce(i.tsv, ''::tsvector), ${match}) + CASE WHEN position(lower($${query}) IN lower(concat_ws(' ', f.number, f.title, f.file_name))) > 0 THEN 1 ELSE 0 END AS rank` : "";
+  const joins = q ? `CROSS JOIN LATERAL (SELECT (SELECT p.name FROM business_partner p WHERE p.id = f.partner_id) AS name) b
+       LEFT JOIN doc_index i ON i.tenant_id = f.tenant_id AND i.source = f.source AND i.source_id = f.file_id` : "";
   // Der Ausschnitt entsteht nur für die gezeigten Zeilen und enthält reinen Text
-  const value = (await c.query(
-    `SELECT ${LIST}, ${q ? `CASE WHEN i.tsv @@ websearch_to_tsquery('german', $${query}) THEN ts_headline('german', left(i.content, 100000), websearch_to_tsquery('german', $${query}), 'StartSel="", StopSel="", MaxWords=24, MinWords=10') ELSE '' END` : "''"} AS snippet
-     ${from} ORDER BY ${x.sort ? "" : rank}${SORT[x.sort ?? "date"]}, f.file_id LIMIT ${PAGE} OFFSET ${skip}`, args)).rows;
-  return { count, skip, value };
+  const snippet = q ? `CASE WHEN f.tsv @@ ${match} THEN ts_headline('german', left(f.content, 100000), ${match}, 'StartSel="", StopSel="", MaxWords=24, MinWords=10') ELSE '' END` : "''";
+  const rows = (await c.query(
+    `WITH hit AS MATERIALIZED (SELECT f.*${extra} FROM doc_file_list f ${joins} WHERE ${where.join(" AND ")}),
+       page AS (SELECT f.*, row_number() OVER (ORDER BY ${q && !x.sort ? "f.rank DESC, " : ""}${SORT[x.sort ?? "date"]}, f.file_id) AS place FROM hit f ORDER BY place LIMIT ${PAGE} OFFSET ${skip})
+     SELECT n.n, ${LIST}, ${snippet} AS snippet FROM (SELECT count(*)::int AS n FROM hit) n LEFT JOIN page f ON true LEFT JOIN business_partner b ON b.id = f.partner_id ORDER BY f.place`, args)).rows;
+  return { count: rows[0].n as number, skip, value: rows.filter((r) => r.fileId).map(({ n: _, ...r }) => r) };
 }
 
 async function lockRecord(c: Client, p: Principal, id: string) {

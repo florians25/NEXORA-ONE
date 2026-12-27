@@ -235,6 +235,57 @@ describe("Geräteabgleich", () => {
     expect(code(await fetch(s.id))).toEqual([502, "SYNC_AUTH"]);
   });
 
+  test("Geplanter Abruf bereitet nur die Vorschau vor und meldet jede Abweichung einmal", async () => {
+    const s = await make({ name: "Nachtabruf", refresh: "daily" }), idle = await make({ name: "Von Hand" });
+    // Zeitzone, in der jetzt sicher nach 6 Uhr ist
+    const hour = new Date().getUTCHours(), shift = 12 - hour;
+    await sys.owner.query("UPDATE tenant SET time_zone = $1 WHERE id = (SELECT tenant_id FROM device_source WHERE id = $2)", [shift ? `Etc/GMT${shift > 0 ? "-" : "+"}${Math.abs(shift)}` : "Etc/GMT", s.id]);
+    const state = () => one("SELECT pending, last_error, preview_id IS NOT NULL AS ready, fetched_at IS NOT NULL AS fetched FROM device_source WHERE id = $1", [s.id]);
+    const notices = async (who = nord) => ((await who.get(`${R}/notifications`)).body.value as Json[]).filter((n) => n.event === "device_sync").map((n) => n.data);
+    // Ein neuer Tag: Abruf und Aufgabe um einen Tag zurückdatieren
+    const nextDay = async () => {
+      await sys.owner.query("UPDATE device_source SET fetched_at = fetched_at - interval '1 day' WHERE id = $1", [s.id]);
+      await sys.owner.query("DELETE FROM job WHERE kind = 'devices.fetch'");
+      await sys.worker.drain();
+    };
+    list(pc("n1"), pc("n2"));
+    const before = await one("SELECT count(*)::int AS n FROM configuration_item");
+    await sys.worker.drain();
+    expect(await state()).toEqual({ pending: 2, last_error: "", ready: true, fetched: true });
+    expect(await one("SELECT fetched_at FROM device_source WHERE id = $1", [idle.id])).toEqual({ fetched_at: null });
+    expect(await one("SELECT count(*)::int AS n FROM configuration_item")).toEqual(before);
+    expect(await notices()).toEqual([{ route: "itsm-settings/devices", title: "Nachtabruf", count: 2 }]);
+    expect(await notices(tech)).toEqual([]);
+    const calls = seen.length;
+    await sys.worker.drain();
+    expect(seen.length).toBe(calls); // nur einmal am Tag
+    // Die vorbereitete Vorschau lässt sich ansehen und übernehmen, ohne die Quelle erneut zu fragen
+    const stored = ok(await tech.get(`${S}/${s.id}/preview`));
+    expect(stored.counts.new).toBe(2);
+    expect((await mara.get(`${S}/${s.id}/preview`)).status).toBe(403);
+    expect((await sued.get(`${S}/${s.id}/preview`)).status).toBe(404);
+    ok(await nord.call("POST", `${S}/${s.id}/apply`, { previewId: stored.previewId, keys: ["n1"] }));
+    expect(seen.length).toBe(calls);
+    expect((await state()).pending).toBe(0);
+    expect(code(await nord.get(`${S}/${s.id}/preview`))).toEqual([409, "SYNC_STALE"]);
+    // Bewusst nicht übernommen: am nächsten Tag keine zweite Mitteilung, wohl aber für ein neues Gerät
+    await nextDay();
+    expect([(await state()).pending, (await notices()).length]).toEqual([1, 1]);
+    list(pc("n1"), pc("n2"), pc("n3"));
+    await nextDay();
+    expect((await notices())[0]).toEqual({ route: "itsm-settings/devices", title: "Nachtabruf", count: 1 });
+    // Fehler: Grund an der Quelle, eine Mitteilung, die alte Vorschau bleibt
+    answers["/devices"] = { status: 403, body: {} };
+    await nextDay();
+    expect(await state()).toEqual({ pending: 2, last_error: "SYNC_AUTH", ready: true, fetched: true });
+    await nextDay();
+    expect((await notices()).map((n: Json) => n.error ?? n.count)).toEqual(["SYNC_AUTH", 1, 2]);
+    list(pc("n1"), pc("n2"), pc("n3"));
+    await nextDay();
+    expect([(await state()).last_error, (await notices()).length]).toEqual(["", 3]);
+    expect(code(await nord.call("POST", S, { name: "x", kind: "json", partnerId: bakery, url: `http://${host}/devices`, ...fields, refresh: "hourly" }))[0]).toBe(400);
+  });
+
   test("Einrichtung: nur Verwalter, Geheimnis nie lesbar und an den Rechner gebunden", async () => {
     const s = await make({ name: "Prüfquelle", secret: "sehr-geheim" });
     const base = { name: "Prüfquelle", ...fields, url: `http://${host}/devices` };

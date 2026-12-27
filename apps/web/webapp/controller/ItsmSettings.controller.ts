@@ -324,9 +324,10 @@ export default class ItsmSettings extends ItsmBase {
 		const json = "${r>/Kind} === 'json'", graph = "${r>/Kind} === 'intune'", map = ["ID", "Name", "Serial", "Manufacturer", "Model", "Seen"];
 		setup("devices", {
 			id: "deviceTable", set: "DeviceSources", query: "$expand=Partner($select=Name)&$orderby=Name", title: "dev.sources", add: "dev.add",
-			action: { label: "dev.fetch", press: (row) => void this.fetchDevices(row) },
-			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => this.text(`dev.kind.${r.Kind as string}`) }, { label: "customer", text: (r) => this.name(r.Partner) }, { label: "dev.fetchedAt", width: "11rem", text: (r) => (r.FetchedAt ? this.formatter.dateTime(r.FetchedAt as string) : this.text("dev.never")) }],
-			empty: { Name: "", Kind: "json", PartnerID: "", Url: "", AuthHeader: "Authorization", ListPath: "", MapID: "id", MapName: "name", MapSerial: "serialNumber", MapManufacturer: "manufacturer", MapModel: "model", MapSeen: "lastSeen", DirectoryID: "", ClientID: "", DeviceType: "workstation", secret: "" },
+			action: { label: (row) => (row.Pending ? this.text("dev.review", [String(row.Pending)]) : this.text("dev.fetch")), press: (row) => void this.fetchDevices(row, Number(row.Pending) > 0) },
+			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => this.text(`dev.kind.${r.Kind as string}`) }, { label: "customer", text: (r) => this.name(r.Partner) }, { label: "dev.fetchedAt", width: "11rem", text: (r) => (r.FetchedAt ? this.formatter.dateTime(r.FetchedAt as string) : this.text("dev.never")) },
+				{ label: "dev.refresh", width: "14rem", low: true, text: (r) => [this.text(`dev.refresh.${r.Refresh as string}`), r.LastError ? this.text("dev.refreshFailed", [this.text(`dev.error.${r.LastError as string}`)]) : ""].filter(Boolean).join("\n") }],
+			empty: { Name: "", Kind: "json", PartnerID: "", Url: "", AuthHeader: "Authorization", ListPath: "", MapID: "id", MapName: "name", MapSerial: "serialNumber", MapManufacturer: "manufacturer", MapModel: "model", MapSeen: "lastSeen", DirectoryID: "", ClientID: "", DeviceType: "workstation", Refresh: "manual", secret: "" },
 			fields: async (row) => {
 				row.secret = "";
 				row.graphHint = this.text("dev.graphHint");
@@ -339,22 +340,25 @@ export default class ItsmSettings extends ItsmBase {
 					{ name: "secret", label: "dev.secret", type: "secret", maxLength: 4000, hint: row.ID ? "dev.secretKeep" : "dev.secretHint" }, ...(row.ID ? [{ name: "clear", label: "dev.clear", type: "check" as const, hint: "dev.clearHint", visible: json }] : []),
 					{ name: "mapHint", label: "dev.mapping", type: "strip", hint: "info", visible: json }, { name: "ListPath", label: "dev.listPath", maxLength: 200, hint: "dev.listPathHint", visible: json },
 					...map.map((k): Field => ({ name: `Map${k}`, label: `dev.map.${k}`, maxLength: 200, required: k === "ID" || k === "Name", visible: json })),
-					{ name: "DeviceType", label: "dev.type", type: "select", options: enumOptions(this, "ciType.", CI_TYPES) }
+					{ name: "DeviceType", label: "dev.type", type: "select", options: enumOptions(this, "ciType.", CI_TYPES) },
+					{ name: "Refresh", label: "dev.refresh", type: "select", hint: "dev.refreshHint", options: enumOptions(this, "dev.refresh.", ["manual", "daily", "weekly"]) }
 				];
 			},
 			body: () => ({}),
 			save: (d, row) => {
 				const secret = (d.secret as string).trim(), body = {
-					name: d.Name, deviceType: d.DeviceType, active: d.Active, ...(secret ? { secret } : d.clear ? { secret: null } : {}),
+					name: d.Name, deviceType: d.DeviceType, refresh: d.Refresh, active: d.Active, ...(secret ? { secret } : d.clear ? { secret: null } : {}),
 					...(d.Kind === "json" ? { url: d.Url, authHeader: d.AuthHeader, listPath: d.ListPath, ...Object.fromEntries(map.map((k) => [`map${k === "ID" ? "Id" : k}`, d[`Map${k}`]])) } : { directoryId: d.DirectoryID, clientId: d.ClientID })
 				};
 				return row ? request("PUT", `${D}/${row.ID}`, body, { "If-Match": row["@odata.etag"] }) : request("POST", D, { ...body, kind: d.Kind, partnerId: orNull(d.PartnerID) });
 			}
 		});
 	}
-	private async fetchDevices(source: Values) {
+	/** Ruft die Quelle ab oder zeigt mit `stored` die vorbereitete Vorschau des geplanten Abrufs. */
+	private async fetchDevices(source: Values, stored = false) {
 		let p: DevicePreview | undefined;
-		if (!(await this.run(async () => { p = await request<DevicePreview>("POST", `${D}/${source.ID as string}/fetch`); }))) return;
+		if (!(await this.run(async () => { p = await (stored ? request<DevicePreview>("GET", `${D}/${source.ID as string}/preview`) : request<DevicePreview>("POST", `${D}/${source.ID as string}/fetch`)); }))) return;
+		if (!stored) await this.load();
 		const t = (key: string, args?: string[]) => this.text(key, args), rows = p!.rows.map((r) => ({
 			key: r.key, status: r.status, selected: r.safe && (r.status === "new" || r.status === "changed"), selectable: r.status === "new" || r.status === "changed", seen: r.device?.seen ?? null,
 			title: r.item ? r.item.name : r.device!.name || "–", serial: [r.item?.number, r.device?.serial].filter(Boolean).join(" · "), statusText: t(r.status === "changed" && !r.changes.length ? "dev.status.link" : `dev.status.${r.status}`),
@@ -364,6 +368,11 @@ export default class ItsmSettings extends ItsmBase {
 		this.setJson("dev", { id: source.ID, name: source.Name, previewId: p!.previewId, rows, all: false, summary: ["new", "changed", "unchanged", "missing", "unclear"].map((k) => `${t(`dev.status.${k}`)}: ${p!.counts[k]}`).join(" · ") });
 		this.onDeviceFilter();
 		await this.openDialog("DeviceSync");
+	}
+	async onDeviceRefetch(event: Button$PressEvent) {
+		const m = this.json("dev"), dialog = event.getSource().getParent() as Dialog;
+		dialog.close();
+		await this.fetchDevices({ ID: m.getProperty("/id") as string, Name: m.getProperty("/name") as string });
 	}
 	onDeviceFilter() {
 		const m = this.json("dev"), rows = m.getProperty("/rows") as DeviceLine[];

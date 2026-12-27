@@ -4,7 +4,7 @@ import { AppError, toAppError } from "../../errors.ts";
 import { PermanentError, describe, systemPrincipal, type Job, type JobHandler } from "../communication/jobs.ts";
 import { addBillable, billableParts, type Billable } from "../erp.ts";
 import { lockAccount, postEntry, reverseEntry, usableOn, type Account } from "./accounts.ts";
-import { dateDe, decimalDe, loadItems, loadPauses, lockContract, moneyDe, todayOf, type ContractRow, type ItemRow } from "./store.ts";
+import { COLUMNS, dateDe, decimalDe, loadItemsOf, lockContract, moneyDe, todayOf, type ContractRow, type ItemRow } from "./store.ts";
 
 // Abrechnungslauf. Vorschau und Ausführung rechnen mit derselben Funktion; die Ausführung rechnet unter Sperre erneut
 // und bucht nur, was in der freigegebenen Vorschau stand und noch unverändert offen ist.
@@ -20,6 +20,7 @@ export interface PlannedLine {
   item?: ItemRow; account?: Simulated; originEntry?: string | null;
 }
 type Simulated = Account & { free: string; balance: string; reserved: string };
+interface Cost { item_id: string; amount: string; day: string }
 interface Billed { item_id: string; period_key: string; amount: string; excess_amount: string; revision: number; withdrawn: boolean; entry_id: string | null; section_to: string }
 
 const maxDay = (...days: string[]) => days.reduce((a, b) => (a > b ? a : b));
@@ -38,21 +39,48 @@ function describeSection(i: ItemRow, period: Period, s: ChargeSection): string {
   return `${base}; ${decimalDe(s.quantity)} ${i.unit} × ${moneyDe(add(s.unitPrice))}${discount}, anteilig ${s.days} von ${s.totalDays} Tagen (${RULES[i.proration]})`;
 }
 
-/** Alles, was für einen Vertrag bis zum Stichtag offen ist, einschließlich Nachberechnung bereits abgerechneter Perioden. */
-export async function planContract(c: Client, contractId: string, asOf: string): Promise<{ contract: ContractRow; lines: PlannedLine[] }> {
-  const k = await lockContract(c, contractId, null);
-  if (["draft", "cancelled"].includes(k.status)) return { contract: k, lines: [] };
-  const [items, pauses] = [await loadItems(c, contractId), (await loadPauses(c, contractId)).filter((x) => x.suspend).map((x): Pause => ({ from: x.from, to: x.to }))];
-  const billed: Billed[] = (await c.query(
-    `SELECT item_id, period_key::text AS period_key, amount, excess_amount, revision, withdrawn_at IS NOT NULL AS withdrawn, entry_id, section_to::text AS section_to
-     FROM billing_run_line WHERE contract_id = $1 AND status = 'done' AND item_id IS NOT NULL ORDER BY revision, section_from`, [contractId])).rows;
-  const costs = (await c.query(
-    `SELECT l.contract_item_id AS item_id, l.amount, l.service_from::text AS day FROM cost_allocation_line l JOIN cost_allocation a ON a.id = l.allocation_id AND a.status = 'approved'
-     WHERE l.contract_id = $1 AND l.rechargeable`, [contractId])).rows as { item_id: string; amount: string; day: string }[];
+export interface Plan { contract: ContractRow; lines: PlannedLine[] }
+interface Basis { items: ItemRow[]; pauses: Pause[]; billed: Billed[]; costs: Cost[]; accounts: Simulated[]; done: { account_id: string; key: string }[] }
 
-  // Konten einmal sperren; der Stand wird innerhalb des Laufs mitgerechnet
-  const accounts = new Map<string, Simulated>();
-  for (const { id } of (await c.query("SELECT id FROM contract_account WHERE contract_id = $1 ORDER BY id", [contractId])).rows) accounts.set(id, await lockAccount(c, id));
+/** Zum Buchen: sperrt den Vertrag und seine Konten und rechnet auf dem gesperrten Stand. */
+async function planLocked(c: Client, contractId: string, asOf: string): Promise<Plan> {
+  const contract = await lockContract(c, contractId, null), accounts: Simulated[] = [];
+  for (const { id } of (await c.query("SELECT id FROM contract_account WHERE contract_id = $1 ORDER BY id", [contractId])).rows) accounts.push(await lockAccount(c, id));
+  return (await plan(c, [contract], accounts, asOf))[0]!;
+}
+/** Zur Ansicht: alle Verträge zusammen mit wenigen Abfragen und ohne Sperre, in der Reihenfolge der Vertragsnummern. Gebucht wird danach nur, was unter Sperre noch genauso offen ist. */
+export async function planContracts(c: Client, contractIds: string[], asOf: string): Promise<Plan[]> {
+  if (!contractIds.length) return [];
+  const contracts = (await c.query(`SELECT ${COLUMNS} FROM contract k WHERE k.id = ANY($1::uuid[]) ORDER BY k.number`, [contractIds])).rows as ContractRow[];
+  const accounts = (await c.query(
+    `SELECT a.*, a.valid_from::text AS valid_from, a.valid_to::text AS valid_to, coalesce(e.balance, 0)::numeric(14,2) AS balance, coalesce(e.reserved, 0)::numeric(14,2) AS reserved, (coalesce(e.balance, 0) - coalesce(e.reserved, 0))::numeric(14,2) AS free
+     FROM contract_account a LEFT JOIN (SELECT account_id, sum(amount) AS balance, sum(reserved) AS reserved FROM contract_entry WHERE contract_id = ANY($1::uuid[]) GROUP BY account_id) e ON e.account_id = a.id
+     WHERE a.contract_id = ANY($1::uuid[]) ORDER BY a.id`, [contractIds])).rows as Simulated[];
+  return plan(c, contracts, accounts, asOf);
+}
+async function plan(c: Client, contracts: ContractRow[], accounts: Simulated[], asOf: string): Promise<Plan[]> {
+  const ids = contracts.filter((k) => !["draft", "cancelled"].includes(k.status)).map((k) => k.id), open = new Set(ids);
+  const by = async <T extends { contract_id: string }>(sql: string) => Map.groupBy((await c.query(sql, [ids])).rows as T[], (r) => r.contract_id);
+  const items = await loadItemsOf(c, ids);
+  const pauses = await by<Pause & { contract_id: string }>(`SELECT contract_id, first_day::text AS "from", last_day::text AS "to" FROM contract_pause WHERE contract_id = ANY($1::uuid[]) AND suspend_billing ORDER BY first_day`);
+  const billed = await by<Billed & { contract_id: string }>(
+    `SELECT contract_id, item_id, period_key::text AS period_key, amount, excess_amount, revision, withdrawn_at IS NOT NULL AS withdrawn, entry_id, section_to::text AS section_to
+     FROM billing_run_line WHERE contract_id = ANY($1::uuid[]) AND status = 'done' AND item_id IS NOT NULL ORDER BY revision, section_from`);
+  const costs = await by<Cost & { contract_id: string }>(
+    `SELECT l.contract_id, l.contract_item_id AS item_id, l.amount, l.service_from::text AS day FROM cost_allocation_line l JOIN cost_allocation a ON a.id = l.allocation_id AND a.status = 'approved'
+     WHERE l.contract_id = ANY($1::uuid[]) AND l.rechargeable`);
+  const done = await by<{ contract_id: string; account_id: string; key: string }>(
+    "SELECT contract_id, account_id, kind || '/' || period_key::text AS key FROM billing_run_line WHERE contract_id = ANY($1::uuid[]) AND account_id IS NOT NULL AND status = 'done' AND item_id IS NULL");
+  const mine = Map.groupBy(accounts, (a) => a.contract_id), of = <T,>(rows: Map<string, T[]>, id: string) => rows.get(id) ?? [];
+  return contracts.map((k) => ({
+    contract: k, lines: open.has(k.id) ? compute(k, { items: of(items, k.id), pauses: of(pauses, k.id), billed: of(billed, k.id), costs: of(costs, k.id), accounts: of(mine, k.id), done: of(done, k.id) }, asOf) : [],
+  }));
+}
+
+/** Alles, was für einen Vertrag bis zum Stichtag offen ist, einschließlich Nachberechnung bereits abgerechneter Perioden. */
+function compute(k: ContractRow, { items, pauses, billed, costs, accounts: own, done: settled }: Basis, asOf: string): PlannedLine[] {
+  // Der Kontostand wird innerhalb des Laufs mitgerechnet
+  const accounts = new Map(own.map((a) => [a.id, a]));
   const events: { day: string; order: number; run: () => PlannedLine[] }[] = [];
 
   for (const i of items) {
@@ -101,7 +129,7 @@ export async function planContract(c: Client, contractId: string, asOf: string):
 
   for (const a of accounts.values()) {
     if (!a.grant_amount || !a.active) continue;
-    const done = new Set((await c.query("SELECT kind || '/' || period_key::text AS key FROM billing_run_line WHERE account_id = $1 AND status = 'done' AND item_id IS NULL", [a.id])).rows.map((r) => r.key));
+    const done = new Set(settled.filter((r) => r.account_id === a.id).map((r) => r.key));
     const end = minDay(k.effective_end, a.valid_to);
     const start = maxDay(k.start_date, a.valid_from);
     if (end && end < start) continue;
@@ -124,7 +152,7 @@ export async function planContract(c: Client, contractId: string, asOf: string):
       }
     }
   }
-  return { contract: k, lines: events.sort((x, y) => (x.day === y.day ? x.order - y.order : x.day < y.day ? -1 : 1)).flatMap((e) => e.run()) };
+  return events.sort((x, y) => (x.day === y.day ? x.order - y.order : x.day < y.day ? -1 : 1)).flatMap((e) => e.run());
 }
 
 /** Rechnet einen Kontoverbrauch auf dem laufenden Stand; der ungedeckte Teil ist Mehrverbrauch. */
@@ -151,8 +179,7 @@ export async function createRun(c: Client, p: Principal, number: string, asOf: s
   const contracts = (await c.query("SELECT id FROM contract WHERE status NOT IN ('draft', 'cancelled') AND ($1::uuid IS NULL OR partner_id = $1) AND ($2::uuid IS NULL OR id = $2) AND billing_from <= $3 ORDER BY number",
     [scope.partnerId, scope.contractId, asOf])).rows;
   const runId = (await c.query("INSERT INTO billing_run (tenant_id, number, as_of, partner_id, contract_id) VALUES ($1,$2,$3,$4,$5) RETURNING id", [p.tenantId, number, asOf, scope.partnerId, scope.contractId])).rows[0].id;
-  for (const { id } of contracts) {
-    const { contract: k, lines } = await planContract(c, id, asOf);
+  for (const { contract: k, lines } of await planContracts(c, contracts.map((k) => k.id), asOf)) {
     for (const l of lines)
       await c.query(LINE, [p.tenantId, runId, k.partner_id, k.id, l.itemId, l.accountId, l.kind, l.periodKey, l.revision, l.from, l.to, l.name, l.description, l.quantity, l.unitPrice, l.discountPercent, l.amount, l.excess, l.settlement]);
   }
@@ -198,7 +225,7 @@ async function book(c: Client, p: Principal, k: ContractRow, l: PlannedLine, tod
 
 /** Bucht einen Vertrag des freigegebenen Laufs in einer Transaktion. Bereits Erledigtes bleibt, Überholtes wird übersprungen. */
 export async function executeContract(c: Client, p: Principal, runId: string, contractId: string, asOf: string) {
-  const { contract: k, lines } = await planContract(c, contractId, asOf);
+  const { contract: k, lines } = await planLocked(c, contractId, asOf);
   const today = await todayOf(c, p);
   const current = new Map(lines.map((l) => [lineKey(l), l]));
   const planned = (await c.query(

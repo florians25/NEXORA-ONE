@@ -41,15 +41,17 @@ export async function lockContract(c: Client, id: string, ifMatch?: string | und
   if (ifMatch !== null) assertVersion(ifMatch, row.version);
   return row;
 }
-export async function loadItems(c: Client, contractId: string): Promise<ItemRow[]> {
-  const items = (await c.query("SELECT i.*, i.valid_from::text AS valid_from, i.valid_to::text AS valid_to FROM contract_item i WHERE contract_id = $1 ORDER BY position, created_at", [contractId])).rows;
+export const loadItems = async (c: Client, contractId: string): Promise<ItemRow[]> => (await loadItemsOf(c, [contractId])).get(contractId) ?? [];
+/** Positionen mehrerer Verträge mit zwei Abfragen */
+export async function loadItemsOf(c: Client, contractIds: string[]): Promise<Map<string, ItemRow[]>> {
+  const items = (await c.query("SELECT i.*, i.valid_from::text AS valid_from, i.valid_to::text AS valid_to FROM contract_item i WHERE contract_id = ANY($1::uuid[]) ORDER BY position, created_at", [contractIds])).rows as ItemRow[];
   // Je Stichtag gilt die jüngste Fassung
   const versions = (await c.query(
     `SELECT DISTINCT ON (item_id, valid_from) item_id, id, valid_from::text AS "validFrom", quantity, min_quantity AS "minQuantity", unit_price AS "unitPrice", discount_percent AS "discountPercent",
             reason, created_by_name AS "createdByName", created_at AS "createdAt"
-     FROM contract_item_version v WHERE contract_id = $1 ORDER BY item_id, valid_from, seq DESC`, [contractId])).rows;
+     FROM contract_item_version v WHERE contract_id = ANY($1::uuid[]) ORDER BY item_id, valid_from, seq DESC`, [contractIds])).rows;
   const byItem = Map.groupBy(versions, (v) => v.item_id as string);
-  return items.map((i) => ({ ...i, versions: (byItem.get(i.id) ?? []).map(({ item_id: _, ...v }) => v) }));
+  return Map.groupBy(items.map((i) => ({ ...i, versions: (byItem.get(i.id) ?? []).map(({ item_id: _, ...v }) => v as ItemRow["versions"][number]) })), (i) => i.contract_id);
 }
 export const loadPauses = async (c: Client, contractId: string): Promise<PauseRow[]> =>
   (await c.query(`SELECT id, first_day::text AS "from", last_day::text AS "to", suspend_billing AS suspend, reason FROM contract_pause WHERE contract_id = $1 ORDER BY first_day`, [contractId])).rows;

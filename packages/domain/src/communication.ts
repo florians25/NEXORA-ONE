@@ -41,6 +41,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "inventory_due", external: false, app: true, email: true, mailable: true },
   { key: "decision_needed", external: false, app: true, email: true, mailable: true },
   { key: "knowledge_due", external: false, app: true, email: true, mailable: true },
+  { key: "device_sync", external: false, app: true, email: false, mailable: false },
   { key: "system_alert", external: false, app: true, email: true, mailable: true },
 ];
 /** Meldungen an Kunden, die der Mandant einzeln abschalten kann; je Meldung gibt es die Vorlage `customer_…`. */

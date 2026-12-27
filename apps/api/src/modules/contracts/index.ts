@@ -12,7 +12,7 @@ import { assertVersion, day, idOf, idParams, uuid } from "../rest.ts";
 import { loadProduct, priceFor } from "../sales/pricing.ts";
 import { creditAccount, lockAccount, postEntry, reservedFor, reverseEntry } from "./accounts.ts";
 import { analyticsRoutes, marginRows, plannedCosts, withMargin } from "./analytics.ts";
-import { cancelBillables, createRun, planContract, withdrawLine } from "./billing.ts";
+import { cancelBillables, createRun, planContracts, withdrawLine } from "./billing.ts";
 import { costRoutes } from "./costs.ts";
 import { portalRoutes } from "./portal.ts";
 import { coverageFor, reverseSettlement, settleOrderPosition, settleTimeEntry } from "./settle.ts";
@@ -453,8 +453,9 @@ export async function contractsPlugin(app: FastifyInstance, { db }: { db: Databa
   app.get("/api/v1/contracts/:id/preview", { config: read, schema: { tags: ["contracts"], summary: "Offene Perioden eines Vertrags bis zum Stichtag, ohne einen Lauf anzulegen", params: idParams, querystring: object({ asOf: day }) } }, async (req) => {
     const p = internalPrincipal(req);
     return db.asPrincipal(p, async (c) => {
-      const { lines } = await planContract(c, idOf(req), (req.query as { asOf?: string }).asOf ?? await todayOf(c, p));
-      return { value: lines.map((l) => ({ kind: l.kind, periodKey: l.periodKey, from: l.from, to: l.to, name: l.name, description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, amount: l.amount, excess: l.excess, settlement: l.settlement })) };
+      const [found] = await planContracts(c, [idOf(req)], (req.query as { asOf?: string }).asOf ?? await todayOf(c, p));
+      if (!found) throw new AppError(404, "NOT_FOUND");
+      return { value: found.lines.map((l) => ({ kind: l.kind, periodKey: l.periodKey, from: l.from, to: l.to, name: l.name, description: l.description, quantity: l.quantity, unitPrice: l.unitPrice, amount: l.amount, excess: l.excess, settlement: l.settlement })) };
     });
   });
 

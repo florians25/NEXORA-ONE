@@ -1,6 +1,6 @@
 import { add, addDays, addMonths, cashWeeks, compare, isZero, monday, negate, percentOf, sumOf, type CashClass } from "@nexora/domain";
 import type { Client } from "../../db.ts";
-import { planContract, type PlannedLine } from "../contracts/billing.ts";
+import { planContracts, type PlannedLine } from "../contracts/billing.ts";
 import { taxPeriodOn } from "../finance/invoices.ts";
 import { overview } from "../finance/overview.ts";
 
@@ -12,15 +12,16 @@ const later = (a: string, b: string) => (a > b ? a : b);
 /** Offene Vertragsperioden bis zum Stichtag; dieselbe Rechnung wie der Abrechnungslauf, ohne zu buchen */
 export async function openPeriods(c: Client, until: string): Promise<(PlannedLine & { contractId: string; number: string; title: string; partnerId: string; partner: string; cash: string; dueOn: string })[]> {
   const out = [];
-  for (const k of (await c.query("SELECT k.id, k.number, k.title, k.partner_id, b.name AS partner FROM contract k JOIN business_partner b ON b.id = k.partner_id WHERE k.status IN ('active', 'paused', 'terminated', 'ended') ORDER BY k.id")).rows)
-    for (const l of (await planContract(c, k.id, until)).lines) {
+  const partners = new Map((await c.query("SELECT k.id, b.name FROM contract k JOIN business_partner b ON b.id = k.partner_id WHERE k.status IN ('active', 'paused', 'terminated', 'ended')")).rows.map((r) => [r.id as string, r.name as string]));
+  for (const { contract: k, lines } of await planContracts(c, [...partners.keys()], until))
+    for (const l of lines) {
       // Gutschriften auf Kontingente und deren Verfall sind Kontobewegungen, keine Zahlungen
       if (!l.itemId) continue;
       // Perioden gegen ein Kundenkonto bringen nur den nicht gedeckten Teil als Rechnung
       const cash = l.settlement === "account" ? l.excess : l.amount;
       if (isZero(cash)) continue;
       const arrears = l.item && (l.item.price_model === "cost_plus" || l.item.timing === "arrears");
-      out.push({ ...l, contractId: k.id as string, number: k.number as string, title: k.title as string, partnerId: k.partner_id as string, partner: k.partner as string, cash, dueOn: arrears ? l.to : l.from });
+      out.push({ ...l, contractId: k.id, number: k.number, title: k.title, partnerId: k.partner_id, partner: partners.get(k.id)!, cash, dueOn: arrears ? l.to : l.from });
     }
   return out;
 }

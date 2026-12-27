@@ -169,7 +169,7 @@ Bestand: 131.481 Zeiten, 20.000 Aufträge, 98.565 abgerechnete Leistungen, 10.94
 
 Behoben: Projektbudget (Sätze einmal statt je Zeit, Aufteilungen und Fakturavorrat über Indizes), Vertragsmargen und geplante Kosten in einer Abfrage statt je Vertrag, ein Durchgang weniger in der Ergebnisrechnung, gemerkter Zeitzonenversatz für die Auslastung und vier neue Indizes; der Index aktiver Abrechnungen enthält jetzt den Vertrag.
 
-Die ersten Zielwerte waren strenger. Nach den Verbesserungen lagen noch Cockpit (1,5, 2 und 3 s), laufende Prognose (2,5 s) und Abgleich (3 s) darüber, Ergebnisrechnung (1,5 s), Kostenstellen und Umlage (je 0,5 s) nur knapp darunter oder je nach Last darüber. Ihre Grenzen sind deshalb angehoben und schützen vor Rückschritten, sie sind kein Beleg für ausreichendes Tempo. Hauptgrund ist die Vertragsabrechnung: Sie rechnet offene Perioden je Vertrag mit sieben Abfragen und sperrt den Vertrag dabei.
+Die ersten Zielwerte waren strenger. Nach den Verbesserungen lagen noch Cockpit (1,5, 2 und 3 s), laufende Prognose (2,5 s) und Abgleich (3 s) darüber, Ergebnisrechnung (1,5 s), Kostenstellen und Umlage (je 0,5 s) nur knapp darunter oder je nach Last darüber. Ihre Grenzen sind deshalb angehoben und schützen vor Rückschritten, sie sind kein Beleg für ausreichendes Tempo. Hauptgrund war die Vertragsabrechnung mit sieben Abfragen je Vertrag. Sie rechnet die Vorschau inzwischen für alle Verträge gemeinsam und ohne Sperre; gesperrt wird nur noch beim Abrechnen selbst. Die Tabelle oben stammt von davor, neuere Zeiten stehen unter [Lasttest](../12-betrieb.md#lasttest).
 
 ## Grenzen
 

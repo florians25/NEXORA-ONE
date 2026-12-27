@@ -16,8 +16,11 @@ function divideRounded(n: bigint, d: bigint): bigint {
   const q = ((negative ? -n : n) * 2n + d) / (2n * d);
   return negative ? -q : q;
 }
+const POWERS = Array.from({ length: 13 }, (_, i) => 10n ** BigInt(i));
+const power = (n: number): bigint => POWERS[n] ?? 10n ** BigInt(n);
 function scaled({ v, s }: Dec, scale: number): bigint {
-  return s <= scale ? v * 10n ** BigInt(scale - s) : divideRounded(v, 10n ** BigInt(s - scale));
+  if (s === scale) return v;
+  return s < scale ? v * power(scale - s) : divideRounded(v, power(s - scale));
 }
 function format(v: bigint, scale: number): string {
   const digits = (v < 0n ? -v : v).toString().padStart(scale + 1, "0");
@@ -28,9 +31,14 @@ function format(v: bigint, scale: number): string {
 export const isDecimal = (value: unknown): value is string => typeof value === "string" && /^-?\d+(\.\d+)?$/.test(value);
 export const round = (value: string, scale = 2): string => format(scaled(parse(value), scale), scale);
 export function add(...values: string[]): string {
-  const all = values.map(parse);
-  const scale = Math.max(2, ...all.map((d) => d.s));
-  return format(all.reduce((sum, d) => sum + scaled(d, scale), 0n), scale);
+  // Ein Durchgang; Auswertungen summieren zehntausende Beträge
+  let sum = 0n, scale = 2;
+  for (const value of values) {
+    const d = parse(value);
+    if (d.s > scale) { sum *= power(d.s - scale); scale = d.s; }
+    sum += scaled(d, scale);
+  }
+  return format(sum, scale);
 }
 export const negate = (value: string): string => { const d = parse(value); return format(-d.v, d.s); };
 export const subtract = (a: string, b: string): string => add(a, negate(b));

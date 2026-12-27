@@ -3,7 +3,7 @@ import { addDays, addMonths, compare, contractTerm, marginPercent, multiply, NOT
 import type { Client, Database } from "../../db.ts";
 import { systemPrincipal, type Job } from "../communication/jobs.ts";
 import { facts } from "../controlling/facts.ts";
-import { planContract } from "./billing.ts";
+import { planContracts } from "./billing.ts";
 import { COLUMNS, internalPrincipal, refreshContract, termRule, todayOf, type ContractRow, type ItemRow } from "./store.ts";
 
 export interface Alert { kind: string; key: string; severity: "high" | "medium"; contractId: string; number: string; partner: string; title: string; data: Record<string, string | null> }
@@ -74,11 +74,12 @@ export async function alerts(c: Client, today: string): Promise<Alert[]> {
 /** Aufgabe "contract.watch": Status und Fristen fortschreiben, Hinweise ins Benachrichtigungszentrum. */
 export async function watchContracts(c: Client, job: Job) {
   const p = systemPrincipal(job.tenant_id), today = await todayOf(c, p);
-  let due = 0;
+  const ids: string[] = [];
   for (const { id } of (await c.query("SELECT id FROM contract WHERE status IN ('active', 'paused', 'terminated') ORDER BY id")).rows) {
     await refreshContract(c, id, today);
-    if ((await planContract(c, id, today)).lines.length) due++;
+    ids.push(id);
   }
+  const due = (await planContracts(c, ids, today)).filter((x) => x.lines.length).length;
   const event = NOTIFICATION_EVENTS.find((e) => e.key === "contract_alert")!;
   const people = (await c.query(
     `SELECT m.user_id FROM membership m LEFT JOIN notification_preference n ON n.user_id = m.user_id AND n.event = 'contract_alert'

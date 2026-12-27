@@ -12672,6 +12672,30 @@
         }
       }
     },
+    "/api/v1/devices/sources/{id}/preview": {
+      "get": {
+        "summary": "Vorbereitete Vorschau des letzten Abrufs, ohne die Quelle erneut zu fragen",
+        "tags": [
+          "cmdb"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/devices/sources/{id}/apply": {
       "post": {
         "summary": "Ausgewählte Zeilen der Vorschau übernehmen: neue Geräte anlegen, gezeigte Änderungen eintragen, Zuordnung merken. Alles oder nichts; gilt nur für genau die gezeigte Vorschau",
@@ -12812,6 +12836,15 @@
                       "other"
                     ]
                   },
+                  "refresh": {
+                    "type": "string",
+                    "enum": [
+                      "manual",
+                      "daily",
+                      "weekly"
+                    ],
+                    "description": "Von Hand oder nach Plan ab 6 Uhr; der Plan bereitet nur die Vorschau vor"
+                  },
                   "active": {
                     "type": "boolean"
                   },
@@ -12928,6 +12961,15 @@
                       "service",
                       "other"
                     ]
+                  },
+                  "refresh": {
+                    "type": "string",
+                    "enum": [
+                      "manual",
+                      "daily",
+                      "weekly"
+                    ],
+                    "description": "Von Hand oder nach Plan ab 6 Uhr; der Plan bereitet nur die Vorschau vor"
                   },
                   "active": {
                     "type": "boolean"
@@ -46479,6 +46521,7 @@
                 "inventory_due",
                 "decision_needed",
                 "knowledge_due",
+                "device_sync",
                 "system_alert"
               ]
             },
@@ -46623,6 +46666,7 @@
                 "inventory_due",
                 "decision_needed",
                 "knowledge_due",
+                "device_sync",
                 "system_alert"
               ]
             },

@@ -1,13 +1,16 @@
 import { localMs, toInstant } from "./calendar.ts";
 
-const DAY = 86_400_000;
 export const TIME_KINDS = ["work", "travel", "break"] as const;
 export type TimeKind = (typeof TIME_KINDS)[number];
 
 /** Beginn eines Kalendertags YYYY-MM-DD in der Zeitzone, als Zeitpunkt. */
 export const startOfDay = (day: string, timeZone: string): number => toInstant(Date.parse(`${day}T00:00:00Z`), timeZone);
 export const localDay = (at: number, timeZone: string): string => new Date(localMs(at, timeZone)).toISOString().slice(0, 10);
-export const addDays = (day: string, count: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + count * DAY).toISOString().slice(0, 10);
+export function addDays(day: string, count: number): string {
+  const d = new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)) + count)), month = d.getUTCMonth() + 1, date = d.getUTCDate();
+  if (Number.isNaN(month)) throw new RangeError(`kein Datum: ${day}`);
+  return `${String(d.getUTCFullYear()).padStart(4, "0")}-${month < 10 ? "0" : ""}${month}-${date < 10 ? "0" : ""}${date}`;
+}
 
 /** Teilt eine Zeitspanne an den örtlichen Mitternachten; Tage mit Zeitumstellung haben 23 oder 25 Stunden. */
 export function splitByDay(from: number, to: number, timeZone: string): { day: string; from: number; to: number }[] {

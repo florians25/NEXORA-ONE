@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { sumOf } from "@nexora/domain";
 import type { Principal } from "../src/db.ts";
 import { creditAccount, lockAccount, postEntry } from "../src/modules/contracts/accounts.ts";
+import { planContracts } from "../src/modules/contracts/billing.ts";
 import { createSupplierInvoice } from "../src/modules/erp.ts";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
@@ -64,6 +65,35 @@ let offset = 60;
 const decide = (entryId: string, decision: string, who = nord) => post(`time-entries/${entryId}/decision`, { decision, note: "Test" }, who);
 const order = async (partnerId: string) => ok(await nord.call("POST", `${O}/ServiceOrders`, { PartnerID: partnerId, Title: "Einsatz" })).ID as string;
 const entryOf = async (orderId: string) => (await sys.owner.query("SELECT id FROM time_entry WHERE order_id = $1 ORDER BY created_at DESC LIMIT 1", [orderId])).rows[0].id as string;
+
+describe("Vorschau ohne Sperre", () => {
+  test("Ansicht wartet nicht auf eine laufende Buchung und rechnet wie der Abrechnungslauf", async () => {
+    const partner = await customer(), k = await contract(partner), a = await account(k, { PlannedAmount: 1200, GrantAmount: 60, GrantIntervalMonths: 1 }), other = await contract(await customer());
+    await item(k, { settlement: "account", accountId: a });
+    await item(k, { name: "Pauschale", unitPrice: "30" });
+    await item(other, { unitPrice: "7" });
+    await activate(k); await activate(other);
+    await credit(a, "50");
+    const plans = (ids: string[]) => sys.db.asPrincipal(owner, (c) => planContracts(c, ids, "2025-03-31"));
+    const blocker = await sys.owner.connect();
+    try {
+      await blocker.query("BEGIN");
+      await blocker.query("SELECT 1 FROM contract WHERE id = $1 FOR UPDATE", [k]);
+      await blocker.query("SELECT 1 FROM contract_account WHERE id = $1 FOR UPDATE", [a]);
+      const [first, second] = await plans([k, other]);
+      expect([first!.contract.id, second!.contract.id]).toEqual([k, other]);
+      expect(second!.lines.map((l) => l.amount)).toEqual(["7.00", "7.00", "7.00"]);
+      expect(first).toEqual((await plans([k]))[0]);
+    } finally { await blocker.query("ROLLBACK"); blocker.release(); }
+    const seen = ok(await nord.get(`${R}/contracts/${k}/preview?asOf=2025-03-31`), 200).value as any[];
+    const { preview, result } = await run(k, "2025-03-31");
+    const line = (l: any) => [l.kind, l.name, l.periodKey, l.amount, l.excess ?? l.excessAmount];
+    expect(seen.map(line).sort()).toEqual(preview.lines.map(line).sort());
+    expect(result.lines.every((l: any) => l.status === "done")).toBe(true);
+    expect((await plans([k]))[0]!.lines).toEqual([]);
+    expect((await nord.get(`${R}/contracts/${randomUUID()}/preview`)).status).toBe(404);
+  });
+});
 
 describe("Akzeptanzfälle 12.1", () => {
   test("Jahreszahlung mit zwölf Perioden: 1.200 € werden monatlich um 100 € verbraucht", async () => {

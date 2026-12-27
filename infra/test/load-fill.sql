@@ -1,6 +1,6 @@
 -- Füllt eine WEGWERF-Datenbank mit Demodaten für den Lasttest auf (infra/test/load.mjs): vervielfältigt vorhandene Demosätze.
 -- Als Superuser ausführen: psql … -v ON_ERROR_STOP=1 -v factor=1 -f infra/test/load-fill.sql
--- factor=1 ergibt 500 Partner, 20 000 Tickets mit 40 000 Nachrichten, 5 000 Aufträge mit Terminen und 10 000 Rechnungen.
+-- factor=1 ergibt 500 Partner, 20 000 Tickets mit 40 000 Nachrichten, 5 000 Aufträge mit Terminen, 10 000 Rechnungen mit 20 000 Dateien und 400 Verträge.
 -- Trigger ruhen dabei: Protokoll und Siegelkette passen danach nicht mehr zu den Belegen. Nie in einer echten Installation verwenden.
 \set ON_ERROR_STOP on
 BEGIN;
@@ -40,6 +40,19 @@ INSERT INTO invoice SELECT r.* FROM (SELECT x.* FROM invoice x WHERE x.id = (SEL
 INSERT INTO invoice_item SELECT r.* FROM invoice_item x, v, jsonb_populate_record(NULL::invoice_item, to_jsonb(x) || jsonb_build_object('id', gen_random_uuid(), 'invoice_id', v.id, 'partner_id', v.partner, 'billable_item_id', NULL)) r WHERE x.invoice_id = (SELECT id FROM sample);
 INSERT INTO open_item SELECT r.* FROM (SELECT x.* FROM open_item x WHERE x.invoice_id = (SELECT id FROM sample)) x, v,
   jsonb_populate_record(NULL::open_item, to_jsonb(x) || jsonb_build_object('id', gen_random_uuid(), 'invoice_id', v.id, 'partner_id', v.partner, 'number', 'LR-' || v.i, 'document_date', v.day, 'due_on', v.day + 14, 'open_amount', CASE WHEN v.i <= 300 THEN x.amount ELSE 0 END, 'settled_at', CASE WHEN v.i > 300 THEN v.day + 10 END)) r;
+-- Verträge mit abgerechneten Monaten: Kopien des Demovertrags mit den meisten Positionen
+CREATE TEMP TABLE k ON COMMIT DROP AS SELECT i, gen_random_uuid() AS id, gen_random_uuid() AS account, pg_temp.partner(i) AS partner FROM generate_series(1, 400 * :factor) i;
+CREATE TEMP TABLE sold ON COMMIT DROP AS SELECT x.* FROM contract x, demo WHERE x.tenant_id = demo.tenant AND x.status = 'active' ORDER BY (SELECT count(*) FROM contract_item i WHERE i.contract_id = x.id AND i.account_id IS NULL) DESC, x.number LIMIT 1;
+SELECT string_agg(column_name, ', ') AS cols, 'r.' || string_agg(column_name, ', r.') AS vals FROM information_schema.columns WHERE table_name = 'contract' AND is_generated = 'NEVER' \gset
+INSERT INTO contract (:cols) SELECT :vals FROM (SELECT x.* FROM contract x WHERE x.id = (SELECT id FROM sold)) x, k,
+  jsonb_populate_record(NULL::contract, to_jsonb(x) || jsonb_build_object('id', k.id, 'number', 'LV-' || k.i, 'title', 'Betreuung ' || k.i, 'partner_id', k.partner, 'site_id', NULL, 'contact_id', NULL)) r;
+CREATE TEMP TABLE ki ON COMMIT DROP AS SELECT x.id AS old, gen_random_uuid() AS id, k.id AS contract, k.partner FROM contract_item x, k WHERE x.contract_id = (SELECT id FROM sold) AND x.account_id IS NULL;
+INSERT INTO contract_item SELECT r.* FROM contract_item x JOIN ki ON ki.old = x.id, jsonb_populate_record(NULL::contract_item, to_jsonb(x) || jsonb_build_object('id', ki.id, 'contract_id', ki.contract, 'partner_id', ki.partner)) r;
+INSERT INTO contract_item_version OVERRIDING SYSTEM VALUE SELECT r.* FROM contract_item_version x JOIN ki ON ki.old = x.item_id,
+  jsonb_populate_record(NULL::contract_item_version, to_jsonb(x) || jsonb_build_object('id', gen_random_uuid(), 'seq', nextval(pg_get_serial_sequence('contract_item_version', 'seq')), 'item_id', ki.id, 'contract_id', ki.contract, 'partner_id', ki.partner)) r;
+INSERT INTO contract_account SELECT r.* FROM (SELECT x.* FROM contract_account x, demo WHERE x.tenant_id = demo.tenant ORDER BY x.created_at, x.id LIMIT 1) x, k, jsonb_populate_record(NULL::contract_account, to_jsonb(x) || jsonb_build_object('id', k.account, 'contract_id', k.id, 'partner_id', k.partner)) r;
+INSERT INTO billing_run_line SELECT r.* FROM billing_run_line x JOIN ki ON ki.old = x.item_id,
+  jsonb_populate_record(NULL::billing_run_line, to_jsonb(x) || jsonb_build_object('id', gen_random_uuid(), 'item_id', ki.id, 'contract_id', ki.contract, 'partner_id', ki.partner, 'billable_id', NULL, 'entry_id', NULL)) r;
 COMMIT;
 ANALYZE;
 SELECT (SELECT count(*) FROM business_partner) AS partner, (SELECT count(*) FROM task) AS tickets, (SELECT count(*) FROM task_message) AS nachrichten, (SELECT count(*) FROM service_order) AS auftraege, (SELECT count(*) FROM invoice) AS rechnungen;

@@ -130,7 +130,8 @@ mit der Firewall nur für den Proxy öffnen. Die Anwendung vertraut Proxy-Angabe
 
 Das passiert der Reihe nach: neuen Stand holen, Abbild bauen (die Anwendung läuft so lange weiter), anhalten,
 **sichern**, Datenbank anpassen, starten, Gesundheit prüfen. Gibt es nichts Neues, bleibt alles unangetastet.
-Reißt die SSH-Verbindung ab, läuft das Update trotzdem zu Ende.
+Reißt die SSH-Verbindung ab, läuft das Update trotzdem zu Ende. Danach werden alte Versionen entfernt; die laufende, die
+vorherige und insgesamt die drei neuesten bleiben für den Rückweg liegen.
 
 | Befehl | Wirkung |
 |---|---|
@@ -293,7 +294,7 @@ Zuerst `./nexora doctor`, dann `./nexora status` und `./nexora logs app`.
 | Docker läuft nicht / keine Berechtigung | `sudo systemctl start docker`; Benutzer in die Gruppe `docker` aufnehmen und neu anmelden |
 | Port 80 oder 443 belegt | anderes Programm beenden oder `--behind-proxy` verwenden |
 | Zertifikat wird nicht ausgestellt | DNS zeigt auf den Server? Ports 80/443 von außen offen? `./nexora logs proxy` |
-| Bauen bricht ab (Speicher) | Swap einrichten oder mehr RAM; `docker image prune` schafft Platz |
+| Bauen bricht ab (Speicher) | Swap einrichten oder mehr RAM; `./nexora cleanup` entfernt alte Versionen |
 | „Datenbank ist neuer als diese Anwendung“ | `./nexora update` oder passende Sicherung zurückspielen |
 | Zugang verloren | `./nexora admin reset-access --email chef@meinefirma.de` |
 | „Volume existiert, aber infra/.env fehlt“ | die gesicherte `infra/.env` zurückkopieren |

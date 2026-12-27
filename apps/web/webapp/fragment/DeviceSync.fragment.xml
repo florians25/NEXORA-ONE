@@ -27,7 +27,10 @@
 				<core:InvisibleText id="deviceTake" text="{i18n>dev.take}"/>
 			</VBox>
 		</content>
-		<beginButton><Button id="deviceApply" type="Emphasized" text="{i18n>dev.apply} ({dev>/count})" enabled="{= ${dev>/count} > 0 }" press=".onDeviceApply"/></beginButton>
-		<endButton><Button text="{i18n>close}" press=".onCloseDialog"/></endButton>
+		<buttons>
+			<Button id="deviceApply" type="Emphasized" text="{i18n>dev.apply} ({dev>/count})" enabled="{= ${dev>/count} > 0 }" press=".onDeviceApply"/>
+			<Button text="{i18n>dev.refetch}" press=".onDeviceRefetch"/>
+			<Button text="{i18n>close}" press=".onCloseDialog"/>
+		</buttons>
 	</Dialog>
 </core:FragmentDefinition>

@@ -39,7 +39,7 @@ export interface SetupConfig {
 	write: boolean;
 	remove?: boolean;
 	/** Eine Schaltfläche je aktiver Zeile */
-	action?: { label: string; press: (row: Row) => void };
+	action?: { label: string | ((row: Row) => string); press: (row: Row) => void };
 	buttons?: () => Control[];
 	saved?: () => void;
 }
@@ -80,13 +80,13 @@ export class SetupTable {
 	/** Der Spaltenkopf steht in einer HBox, sonst benennt UI5 die Schaltfläche nach ihm statt nach „Löschen" */
 	private item(row: Row) {
 		const { columns, active, write, remove, action } = this.config;
-		const text = (key: string) => this.owner.text(key);
+		const text = (key: string) => this.owner.text(key), label = typeof action?.label === "function" ? action.label(row) : text(action?.label ?? "actions");
 		return new ColumnListItem({
 			type: write ? "Navigation" : "Inactive", ...(write ? { press: () => void this.edit(row) } : {}),
 			cells: [
 				...columns.map((c, i) => (i === 0 ? new ObjectIdentifier().setTitle(c.text(row)).setText(c.sub?.(row) ?? "") : plain(c.text(row) || "–"))),
 				...(active === false ? [] : [new ObjectStatus({ text: text(row.Active ? "userActive" : "userInactive"), state: row.Active ? "Success" : "None" })]),
-				...(action ? [new Button({ text: text(action.label), tooltip: `${text(action.label)}: ${columns[0].text(row)}`, visible: row.Active !== false, press: () => action.press(row) })] : []),
+				...(action ? [new Button({ text: label, tooltip: `${label}: ${columns[0].text(row)}`, visible: row.Active !== false, press: () => action.press(row) })] : []),
 				...(remove && write ? [new Button({ icon: "sap-icon://delete", type: "Transparent", tooltip: text("itm.delete"), press: () => this.confirmRemove(row) })] : [])
 			]
 		});

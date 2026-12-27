@@ -1,22 +1,22 @@
 /* global Buffer, URL, performance, setTimeout */
-// Lasttest gegen eine laufende Installation mit Demodaten: node infra/test/load.mjs [--url http://localhost:3000] [--users 20] [--seconds 60]
+// Lasttest gegen eine laufende Installation mit Demodaten: node infra/test/load.mjs [--url http://localhost:3000] [--users 20] [--seconds 60] [--warmup 10]
 // Ablauf, Voraussetzungen und Grenzwerte: docs/12-betrieb.md, Abschnitt "Lasttest".
 import http from "node:http";
 import https from "node:https";
 import { parseArgs } from "node:util";
 
 const { values: opt } = parseArgs({ options: {
-  url: { type: "string", default: "http://localhost:3000" }, users: { type: "string", default: "20" }, seconds: { type: "string", default: "60" },
+  url: { type: "string", default: "http://localhost:3000" }, users: { type: "string", default: "20" }, seconds: { type: "string", default: "60" }, warmup: { type: "string", default: "10" },
   think: { type: "string", default: "3000" }, password: { type: "string", default: "Demo-Zugang-2026!" }, remote: { type: "string" }, json: { type: "boolean", default: false },
 } });
-const base = new URL(opt.url), users = Number(opt.users), seconds = Number(opt.seconds), think = Number(opt.think);
+const base = new URL(opt.url), users = Number(opt.users), seconds = Number(opt.seconds), think = Number(opt.think), warmup = Number(opt.warmup);
 const stop = (text) => { console.error(text); process.exit(2); };
-if (![users, seconds].every((n) => Number.isInteger(n) && n > 0) || users > 500 || !(think >= 0)) stop("--users (höchstens 500), --seconds und --think müssen Zahlen sein.");
+if (![users, seconds].every((n) => Number.isInteger(n) && n > 0) || users > 500 || !(think >= 0) || !(warmup >= 0)) stop("--users (höchstens 500), --seconds, --warmup und --think müssen Zahlen sein.");
 if (!["localhost", "127.0.0.1", "[::1]"].includes(base.hostname) && opt.remote !== base.hostname)
   stop(`${base.hostname} ist nicht dieser Rechner. Der Test erzeugt Last und schreibt Notizen. Nur gegen eine eigene Testinstallation: --remote ${base.hostname}`);
 
 /** Grenzwerte: 95 % der Schritte in höchstens so vielen Millisekunden. Ein Schritt ist fertig, wenn alle seine Anfragen beantwortet sind. */
-const LIMITS = { "Ticketliste": 500, "Ticket öffnen": 1000, "Notiz schreiben": 500, "Suche": 500, "Rechnungsliste": 500, "Dispositionstafel": 500, "Portal Startseite": 500, "Portal Ticket": 1000, "Portal Rechnungen": 500 };
+const LIMITS = { "Ticketliste": 400, "Ticket öffnen": 800, "Notiz schreiben": 400, "Suche": 400, "Rechnungsliste": 400, "Dispositionstafel": 400, "Portal Startseite": 400, "Portal Ticket": 800, "Portal Rechnungen": 400, "Cockpit": 1500, "Cashflow": 1500, "Prognose": 1500, "Dokumente": 1500 };
 const MAX_ERRORS = 0.005;
 
 const client = base.protocol === "https:" ? https : http;
@@ -74,6 +74,7 @@ async function login(email) {
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
 const all = (user, paths) => Promise.all(paths.map((p) => user.json(p)));
 const OPEN = encodeURIComponent("Status ne 'resolved' and Status ne 'closed' and Status ne 'rejected' and Status ne 'cancelled'");
+const YEAR = new Date().getFullYear();
 const WORDS = ["Drucker", "VPN", "Lastkunde 17", "RE-100001", "INC-100001", "Lindental", "Postfach"];
 
 // Die Anfragen entsprechen denen, die beide Oberflächen für diese Seiten senden (am 26.12.2026 im Browser mitgeschnitten)
@@ -104,16 +105,22 @@ const work = {
     if (id) await all(u, [`/odata/v4/Tickets(${id})?$expand=Site($select=Name),Messages,Request`, ...["transitions", "timeline", "catalog", "attachments"].map((x) => `/api/v1/tickets/${id}/${x}`), `/odata/v4/Tickets(${id})/Items?$expand=Ci($select=ID,Name)`, `/api/v1/custom-values/ticket/${id}`]);
   },
   "Portal Rechnungen": (u) => all(u, ["/api/v1/portal/invoices", "/api/v1/portal/open-items"]),
+  // Schwere Auswertungen der Leitung; sie laufen im selben Prozess wie alles andere und dürfen die übrigen Schritte nicht ausbremsen
+  "Cockpit": (u) => u.json(`/api/v1/controlling/cockpit?from=${YEAR}-01-01&to=${YEAR}-12-31`),
+  "Cashflow": (u) => u.json("/api/v1/controlling/cashflow"),
+  "Prognose": (u) => u.json(`/api/v1/controlling/forecast?year=${YEAR}`),
+  "Dokumente": (u) => all(u, ["/api/v1/documents", "/api/v1/documents/overview"]),
 };
 const ROUTINE = {
   office: ["Ticketliste", "Ticket öffnen", "Notiz schreiben", "Suche", "Ticket öffnen", "Rechnungsliste", "Ticketliste", "Dispositionstafel", "Ticket öffnen", "Suche"],
   portal: ["Portal Startseite", "Portal Ticket"], accounting: ["Portal Startseite", "Portal Rechnungen"],
+  lead: ["Cockpit", "Ticketliste", "Cashflow", "Suche", "Prognose", "Rechnungsliste", "Dokumente", "Ticket öffnen"],
 };
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const staff = await login("inhaber@nordlicht.example"), customers = [await login("jonas@lindental.example"), await login("rechnung@lindental.example")];
-// Jeder fünfte Benutzer ist im Kundenportal, abwechselnd mit Zugang zu Anliegen und zu Rechnungen
-const people = Array.from({ length: users }, (_, i) => i % 5 === 4 ? Object.assign(new User(customers[(i - 4) / 5 % 2], i + 2), { routine: (i - 4) / 5 % 2 ? "accounting" : "portal" }) : Object.assign(new User(staff, i + 2), { routine: "office" }));
+// Jeder zwanzigste Benutzer wertet aus, jeder fünfte ist im Kundenportal, abwechselnd mit Zugang zu Anliegen und zu Rechnungen
+const people = Array.from({ length: users }, (_, i) => i % 5 === 4 ? Object.assign(new User(customers[(i - 4) / 5 % 2], i + 2), { routine: (i - 4) / 5 % 2 ? "accounting" : "portal" }) : Object.assign(new User(staff, i + 2), { routine: i % 20 === 0 ? "lead" : "office" }));
 await work.Ticketliste(people[0]);
 if (!people[0].tickets) stop("Keine offenen Tickets gefunden. Der Test braucht die Demodaten.");
 for (const p of people) p.tickets = people[0].tickets;
@@ -125,14 +132,15 @@ async function live(user, i) {
   for (let n = i; performance.now() < end; n++) {
     const name = list[n % list.length], start = performance.now();
     await work[name](user);
-    (steps.get(name) ?? steps.set(name, []).get(name)).push(performance.now() - start);
-    await sleep(think * (0.5 + Math.random())); // Lesezeit, im Mittel "think"
+    if (measuring && start >= started) (steps.get(name) ?? steps.set(name, []).get(name)).push(performance.now() - start);
+    await sleep((user.routine === "lead" ? 4 : 1) * think * (0.5 + Math.random())); // Lesezeit, im Mittel "think"; Auswertungen liest man länger
   }
   user.agent.destroy();
 }
-measuring = true;
-const started = performance.now();
+// Anlauf ohne Messung: Alle kommen auf einmal, und ein frisch gestarteter Dienst übersetzt Abfragen und Prüfregeln erst beim ersten Aufruf
+const started = performance.now() + warmup * 1000;
 end = started + seconds * 1000;
+setTimeout(() => { measuring = true; }, warmup * 1000);
 await Promise.all(people.map(live));
 const duration = (performance.now() - started) / 1000;
 

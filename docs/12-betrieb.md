@@ -72,38 +72,44 @@ Beschriftungen enthalten weder Kennungen noch Mandanten, Personen oder Suchworte
 
 ## Lasttest
 
-`infra/test/load.mjs` fährt typische Abläufe mit N gleichzeitigen Benutzern gegen eine laufende Installation **mit Demodaten**: Ticketliste, Ticket öffnen, interne Notiz, Suche, Rechnungsliste, Dispositionstafel, Kundenportal. Ein Schritt umfasst alle Anfragen, die auch die Oberfläche dafür stellt, und endet mit der letzten Antwort. Die Darstellung im Browser zählt nicht mit.
+`infra/test/load.mjs` fährt typische Abläufe mit N gleichzeitigen Benutzern gegen eine laufende Installation **mit Demodaten**: Ticketliste, Ticket öffnen, interne Notiz, Suche, Rechnungsliste, Dispositionstafel, Kundenportal und Auswertungen. Ein Schritt umfasst alle Anfragen, die auch die Oberfläche dafür stellt, und endet mit der letzten Antwort. Die Darstellung im Browser zählt nicht mit.
 
 ```bash
-psql "$ADMIN_URL" -v factor=1 -f infra/test/load-fill.sql   # nur Wegwerfdatenbank: 20 000 Tickets, 10 000 Rechnungen, 5 000 Aufträge
+psql "$ADMIN_URL" -v factor=1 -f infra/test/load-fill.sql   # nur Wegwerfdatenbank: 20 000 Tickets, 10 000 Rechnungen, 5 000 Aufträge, 400 Verträge
 node infra/test/load.mjs --users 20 --seconds 60            # Exit 0 eingehalten, 1 überschritten, 2 nicht ausführbar
 ```
 
 - Die Anwendung braucht `TRUST_PROXY=loopback`, damit jeder simulierte Benutzer eine eigene Absenderadresse hat; sonst greift die Begrenzung von 1 200 Anfragen je Minute und Adresse. Angemeldet wird nur dreimal, der Test kommt also nicht in die Anmeldebegrenzung.
 - Gegen andere Rechner nur mit `--remote <Name>`: Der Test erzeugt Last und schreibt Notizen.
-- **Grenzwerte:** 95 % der Schritte in 500 ms, Ticket öffnen (auch im Portal) in 1 000 ms; höchstens 0,5 % Fehler.
+- **Wer macht was:** Jeder fünfte Benutzer ist im Kundenportal, jeder zwanzigste ruft Auswertungen ab (Cockpit, Cashflow, Prognose, Dokumentenablage) und liest viermal so lange, alle übrigen arbeiten im Büroablauf.
+- **Anlauf:** Die ersten 10 Sekunden zählen nicht (`--warmup`). Dort kommen alle auf einmal, und ein frisch gestarteter Dienst bereitet Abfragen erst beim ersten Aufruf vor.
+- **Grenzwerte:** 95 % der Schritte in 400 ms, Ticket öffnen (auch im Portal) in 800 ms, Auswertungen in 1 500 ms; höchstens 0,5 % Fehler.
 
-**Messung vom 27.12.2026** auf einer geteilten virtuellen Maschine (4 Kerne Xeon 2,3 GHz, 16 GB, Node 22.24, PostgreSQL 16, alles samt Lasttest auf demselben Rechner, daneben liefen fremde Prozesse mit Systemlast um 7), 20 000 Tickets:
+**Messung vom 27.12.2026** auf einer virtuellen Maschine (4 Kerne Xeon 2,3 GHz, 16 GB, Node 22.24, PostgreSQL 16, alles samt Lasttest auf demselben Rechner, sonst nichts darauf), 20 000 Tickets, 20 000 Dateien, 400 Verträge:
 
 | Schritt, p50 / p95 / p99 in ms | 20 Benutzer, 3 s Lesezeit | 100 Benutzer, 1,5 s Lesezeit |
 |---|---|---|
-| Ticketliste | 24 / 51 / 59 | 124 / 528 / 660 |
-| Ticket öffnen | 70 / 113 / 218 | 746 / 2352 / 2586 |
-| Notiz schreiben | 12 / 47 / 48 | 152 / 468 / 606 |
-| Suche | 40 / 70 / 96 | 149 / 448 / 586 |
-| Rechnungsliste | 34 / 59 / 65 | 150 / 361 / 606 |
-| Dispositionstafel | 29 / 59 / 62 | 192 / 524 / 676 |
-| Portal Startseite | 17 / 50 / 71 | 159 / 506 / 628 |
-| Portal Ticket | 32 / 59 / 70 | 349 / 1288 / 1464 |
-| Portal Rechnungen | 18 / 31 / 33 | 145 / 449 / 553 |
-| Anfragen je Sekunde, Fehler | 44, keine | 360, keine |
-| Ergebnis | eingehalten | **überschritten** |
+| Ticketliste | 15 / 22 / 24 | 15 / 77 / 127 |
+| Ticket öffnen | 39 / 56 / 155 | 46 / 270 / 443 |
+| Notiz schreiben | 7 / 13 / 21 | 7 / 63 / 139 |
+| Suche | 28 / 42 / 49 | 26 / 93 / 171 |
+| Rechnungsliste | 21 / 33 / 33 | 22 / 103 / 154 |
+| Dispositionstafel | 16 / 20 / 24 | 17 / 117 / 183 |
+| Portal Startseite | 13 / 21 / 26 | 14 / 79 / 162 |
+| Portal Ticket | 23 / 121 / 121 | 24 / 160 / 283 |
+| Portal Rechnungen | 10 / 17 / 17 | 10 / 70 / 127 |
+| Cockpit | nicht erreicht | 553 / 662 / 662 |
+| Cashflow | 156 (ein Aufruf) | 182 / 278 / 278 |
+| Prognose | 442 (ein Aufruf) | 463 / 520 / 520 |
+| Dokumentenablage | nicht erreicht | 404 / 516 / 516 |
+| Anfragen je Sekunde, Fehler | 41, keine | 411, keine |
+| Ergebnis | eingehalten | eingehalten |
 
-Bei 100 Benutzern ist der Rechner ausgelastet; dieser Lauf zeigt nur, dass dann alles langsamer wird, aber nichts scheitert. Auf andere Hardware lassen sich die Zahlen nicht übertragen: dort selbst messen.
+Die Auswertungen beruhen auf je 8 bis 10 Aufrufen; ihr p95 ist der langsamste davon. Ohne Anlauf, direkt nach dem Start, lag Ticket öffnen bei p95 677 bis 1 020 ms und das Cockpit bei bis zu 1,6 s. Eine frühere Messung überschritt die Grenzen, weil fremde Prozesse auf dem Rechner liefen: Bei knapper Rechenleistung wird alles langsamer. Auf andere Hardware lassen sich die Zahlen nicht übertragen: dort selbst messen.
 
-Aus dem Test behoben: Dispositionstafel (Index auf Termine je Auftrag, Abfrage 48 → 0,2 ms), Ablage bei 20 000 Dateien (6,1 → 1,0 s; Übersicht 3,8 → 0,5 s), Tagesverlauf im Cockpit, Sitzungsabfrage (1,5 → 0,8 ms).
+Aus dem Test behoben: Dispositionstafel (Index auf Termine je Auftrag, Abfrage 48 → 0,2 ms), Ablage bei 20 000 Dateien (6,1 → 1,0 s; Übersicht 3,8 → 0,5 s), Tagesverlauf im Cockpit, Sitzungsabfrage (1,5 → 0,8 ms), Abrechnungsvorschau aller Verträge in wenigen Abfragen statt sieben je Vertrag und ohne Sperre, Prognose (1,2 → 0,4 s), Dokumentenliste (0,7 → 0,3 s).
 
-Weiter langsam bei diesem Bestand: Dokumentenliste (rund 1 s) und Cockpit (rund 0,7 s), beide außerhalb des Ablaufs oben. Ein Ticket öffnen sind 21 Anfragen; ein Büro hinter einer Adresse erreicht die Begrenzung bei etwa 57 geöffneten Tickets je Minute.
+Am langsamsten bleiben bei diesem Bestand Cockpit und Prognose mit rund einer halben Sekunde. Ein Ticket öffnen sind 21 Anfragen; ein Büro hinter einer Adresse erreicht die Begrenzung bei etwa 57 geöffneten Tickets je Minute.
 
 ## CI
 

@@ -57,7 +57,7 @@ Neue Rechte gibt es nicht. Der CSV-Bericht verlangt eine frische Anmeldung und s
 
 ## Geräteabgleich
 
-Unter ITSM-Einstellungen, Geräteabgleich, legt die Verwaltung je Kunde eine Quelle an. „Abrufen“ liest die Geräteliste und zeigt eine Vorschau; ins Inventar kommt nur, was eine Person auswählt. **Bisher nur gegen einen Ersatzserver geprüft, nicht gegen das echte System.**
+Unter ITSM-Einstellungen, Geräteabgleich, legt die Verwaltung je Kunde eine Quelle an. „Abrufen“ liest die Geräteliste und zeigt eine Vorschau; ins Inventar kommt nur, was eine Person auswählt. Auf Wunsch ruft Nexora täglich oder wöchentlich ab 6 Uhr selbst ab und legt die Vorschau bereit: Die Schaltfläche heißt dann „Prüfen (n)“. Übernommen wird dabei nie etwas. **Bisher nur gegen einen Ersatzserver geprüft, nicht gegen das echte System.**
 
 | Art | Einrichtung |
 |---|---|
@@ -71,9 +71,10 @@ Gebaut nach der Beschreibung von Microsoft: [managedDevice auflisten](https://gi
 - **Übernehmen** gilt für genau die gezeigte Vorschau: Hat sich ein Gerät inzwischen geändert, bricht sie ab. Alles oder nichts, mit den Rechten der Person (`ci.write`). Neue Geräte stehen im Importprotokoll.
 - **Gelöscht oder ausgemustert** wird nie etwas; fehlende Geräte werden nur gezeigt. In der Quelle wird nie geschrieben.
 - **Zuletzt gesehen** steht im Kopf der Geräteseite und wird bei jedem Abruf fortgeschrieben.
+- **Meldung**: Wer Einstellungen verwalten darf, erfährt von neuen Abweichungen, je Abweichung einmal. Auch ein fehlgeschlagener Abruf wird einmal gemeldet; der Grund steht an der Quelle.
 - **Geheimnis**: verschlüsselt, nie ausgegeben, an den Rechner der Adresse gebunden. Abrufe gehen nur an öffentliche https-Adressen oder vom Betreiber freigegebene Ziele. Grenzen: 5000 Geräte, 8 MB je Antwort.
 
-Code: `apps/api/src/modules/itsm/device-sync.ts`, Regeln: `packages/domain/src/devices.ts`, Migration `0068_device_sync.sql` (`device_source`, `device_link`), Tests: `apps/api/test/adapter.test.ts`, `packages/domain/test/devices.test.ts`, `tests/e2e/adapter.spec.ts`.
+Code: `apps/api/src/modules/itsm/device-sync.ts`, Regeln: `packages/domain/src/devices.ts`, Migrationen `0068_device_sync.sql` (`device_source`, `device_link`) und `0078_device_schedule.sql` (Zeitplan), Tests: `apps/api/test/adapter.test.ts`, `packages/domain/test/devices.test.ts`, `tests/e2e/adapter.spec.ts`.
 
 ## Was fehlt
 
@@ -81,7 +82,7 @@ Code: `apps/api/src/modules/itsm/device-sync.ts`, Regeln: `packages/domain/src/d
 - Lizenzen lassen sich gesammelt zurücknehmen, aber nicht über das Protokoll ausgeben.
 - Keine Restwerte und keine Abschreibung; ausgewiesen wird nur der Anschaffungswert.
 - Keine Inventur ohne Netz im Web. Der Kamerascan ist mit einer nachgestellten Kamera in Chromium geprüft, Handscanner arbeiten wie eine Tastatur; mit echten Geräten ist beides noch nicht geprüft.
-- Kein eigener Agent und kein Durchsuchen von Netzen. Der Geräteabgleich läuft nur auf Knopfdruck, nicht nach Zeitplan.
+- Kein eigener Agent und kein Durchsuchen von Netzen.
 - Geräteabgleich gegen ein echtes Fernwartungssystem und gegen Microsoft 365 ist nicht geprüft.
 - Aufbewahrungsfristen für Übergabeprotokolle sind nicht automatisiert.
 
