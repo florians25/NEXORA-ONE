@@ -6,6 +6,7 @@ import { requirePrincipal } from "../auth.ts";
 import { ownReceipts } from "../finance/receipts.ts";
 import { repairsForDevice } from "../repair/mobile.ts";
 import { loadTenant } from "../scheduling.ts";
+import { current } from "../worktime.ts";
 import { timerState } from "../time.ts";
 
 /** Zeitraum und Obergrenzen halten den Bestand auf dem Gerät klein: nur, was die Person für ihre Arbeit braucht. */
@@ -98,6 +99,8 @@ async function snapshot(c: Client, p: Principal) {
     })),
     tickets: tickets.map((t) => ({ ...t, transitions: allowedTransitions(t.type, t.status, { external: false, permissions: p.permissions }), messages: strip(messages.get(t.id), "ticketId") })),
     partners, locations, stock, repairs, receipts: has("receipt.submit") ? await ownReceipts(c, p) : [],
+    // Ohne Minutenzähler: sonst wäre der Stand jede Minute neu und nie mit 304 beantwortet
+    ...(has("worktime.own") ? { worktime: (({ state, ...x }) => ({ state, since: "since" in x ? x.since : null, breakSince: "breakSince" in x ? x.breakSince : null }))(await current(c, p)) } : {}),
   };
 }
 

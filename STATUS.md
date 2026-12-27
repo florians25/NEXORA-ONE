@@ -75,7 +75,7 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 - Passwortwechsel, Firmendaten und Klickweg der Firmenanmeldung **im Browser** (serverseitig getestet)
 - Kamerascan im Browser auf echten Telefonen (getestet mit nachgestellter Kamera in Chromium)
 - Safari, Firefox, Screenreader; echter Prometheus
-- iOS-App: Kern unter Linux und macOS getestet, Oberfläche mit Xcode gebaut; Einsatz, Reparatur, Kundeninventur, Geräterücknahme und Lagerinventur im iPhone-Simulator durchgespielt, Werkstatt und Zählung auch ohne Verbindung mit späterer Übertragung, dazu Schnellerfassung, Foto zur Reparatur, Geräteausgabe, Beleg einreichen und Konflikte mit Änderungen aus dem Büro, Rundgang auf dem iPad; Kamera-Scan von Codes und Belegen (Zuschnitt) ungeprüft (Simulator ohne Kamera); nicht signiert, auf keinem Gerät; Mitteilungen nicht mit Apple ([Einzelheiten](docs/module/ios.md))
+- iOS-App: Kern unter Linux und macOS getestet, Oberfläche mit Xcode gebaut; Einsatz, Reparatur, Kundeninventur, Geräterücknahme und Lagerinventur im iPhone-Simulator durchgespielt, Werkstatt und Zählung auch ohne Verbindung mit späterer Übertragung, dazu Schnellerfassung, Foto zur Reparatur, Geräteausgabe, Beleg einreichen und Konflikte mit Änderungen aus dem Büro (Stempeln, Voranschlag schreiben, RMA, Leihgeräte, Fotoansicht und Geräte am Auftrag sind gebaut und im Kern getestet, der Simulatorlauf dazu steht aus), Rundgang auf dem iPad; Kamera-Scan von Codes und Belegen (Zuschnitt) ungeprüft (Simulator ohne Kamera); nicht signiert, auf keinem Gerät; Mitteilungen nicht mit Apple ([Einzelheiten](docs/module/ios.md))
 
 ## Offen
 

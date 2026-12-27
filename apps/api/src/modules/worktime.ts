@@ -5,7 +5,7 @@ import {
   type Absence, type HintCode, type Issue, type WeeklyHours, type WorktimeHint, type WorktimeRule, type WorktimeShift, type WorktimeStamp,
 } from "@nexora/domain";
 import type { Client, Database, Principal } from "../db.ts";
-import { AppError, assertValid, pickLang, type Lang } from "../errors.ts";
+import { AppError, assertValid, pickLang, validationError, type Lang } from "../errors.ts";
 import { requirePermission, requirePrincipal } from "./auth.ts";
 import { assertVersion, idOf, idParams, instant, uuid } from "./rest.ts";
 import { loadTenant, type Tenant } from "./scheduling.ts";
@@ -138,11 +138,22 @@ function monthOf(person: PersonRow, x: Basis & { days: string[]; rules: Worktime
 }
 
 /** Jetziger Stand der angemeldeten Person */
-async function current(c: Client, p: Principal) {
+export async function current(c: Client, p: Principal) {
   const now = Date.now(), s = (await c.query(`${SHIFT} WHERE s.user_id = $1 AND s.ended_at IS NULL AND NOT s.removed`, [p.userId])).rows[0] as ShiftRow | undefined;
   if (!s) return { state: "out" as const };
   const t = toShift(s, now);
   return { state: s.break_started_at ? "break" as const : "in" as const, shiftId: s.id, since: s.started_at, breakSince: s.break_started_at, workMinutes: workMinutes(t), breakMinutes: breakMinutes(t), forgotten: now - t.from > FORGOTTEN };
+}
+
+/** So lange darf ein Telefon ohne Verbindung einen Stempel nachreichen; danach hilft nur der begründete Nachtrag. */
+const STAMP_DELAY = 7 * DAY;
+export const STAMP_BODY = { type: "object", additionalProperties: false, required: ["kind", "at"], properties: { kind: { type: "string", enum: WORKTIME_STAMPS }, at: { ...instant, description: "Uhrzeit der Eingabe auf dem Gerät" } } } as const;
+/** Stempel mit der Uhrzeit des Telefons; wann er ankam, hält die Datenbank fest. */
+export async function stampFromDevice(c: Client, p: Principal, x: { kind: WorktimeStamp; at: string }): Promise<string> {
+  const at = Date.parse(x.at), late = Date.now() - at;
+  if (late < -CLOCK_SKEW) throw validationError([{ field: "at", code: "WORKTIME_FUTURE" }]);
+  if (late > STAMP_DELAY) throw validationError([{ field: "at", code: "WORKTIME_LATE" }]);
+  return (await c.query("INSERT INTO worktime_stamp (tenant_id, kind, at) VALUES ($1, $2, $3) RETURNING id", [p.tenantId, x.kind, new Date(at)])).rows[0].id;
 }
 
 interface Entry { startedAt: string; endedAt: string | null; breaks: { from: string; to: string }[]; reason: string }
@@ -275,7 +286,7 @@ export async function worktimePlugin(app: FastifyInstance, { db }: { db: Databas
       reply.header("etag", `W/"${s.version}"`);
       return {
         id: s.id, userId: s.user_id, day: s.day, startedAt: s.started_at, endedAt: s.ended_at, breaks: s.breaks, removed: s.removed, version: s.version,
-        stamps: (await c.query("SELECT kind, at FROM worktime_stamp WHERE shift_id = $1 ORDER BY at", [s.id])).rows,
+        stamps: (await c.query(`SELECT kind, at, CASE WHEN received_at - at > interval '2 minutes' THEN received_at END AS "receivedAt" FROM worktime_stamp WHERE shift_id = $1 ORDER BY at, received_at`, [s.id])).rows,
         corrections: (await c.query(`SELECT s.started_at AS "startedAt", s.ended_at AS "endedAt", ${BREAKS} AS breaks, s.removed, s.reason, s.created_at AS at, u.display_name AS by FROM worktime_correction s JOIN app_user u ON u.id = s.created_by WHERE s.shift_id = $1 ORDER BY s.created_at`, [s.id])).rows,
       };
     });

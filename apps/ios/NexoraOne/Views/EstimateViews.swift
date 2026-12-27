@@ -5,13 +5,23 @@ import SwiftUI
 struct EstimatesView: View {
     @Environment(AppModel.self) private var model
     @State private var signing: Estimate?
+    @State private var isWriting = false
     let repairID: ObjectID
 
     var body: some View {
         RemoteView { try await model.api.estimates(of: repairID) } content: { data, reload in
             List {
                 if data.estimates.isEmpty { ContentUnavailableView(L("estimate.none"), systemImage: "doc.text") }
+                if data.canIssue, model.workspace?.snapshot.may("repair.write") == true {
+                    Section { Button(L("estimate.write"), systemImage: "square.and.pencil") { isWriting = true } } footer: { if data.estimates.contains(where: \.isOpen) { Text(L("estimate.replaces")) } }
+                }
                 ForEach(data.estimates) { e in EstimateSection(estimate: e, data: data, reload: reload) { signing = e } }
+            }
+            .sheet(isPresented: $isWriting) {
+                WriteEstimateView(repairID: repairID, version: data.version) {
+                    await reload()
+                    await model.sync()
+                }
             }
             .sheet(item: $signing) { e in
                 SignEstimateView(estimate: e, name: data.signer.name) {

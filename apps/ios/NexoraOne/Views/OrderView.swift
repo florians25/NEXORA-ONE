@@ -3,7 +3,7 @@ import SwiftUI
 
 struct OrderView: View {
     private enum Sheet: Identifiable, Hashable {
-        case startTimer, manualTime, material, position, photo, receipt, status(OrderStatus), item(ObjectID)
+        case startTimer, manualTime, material, position, photo, receipt, asset, status(OrderStatus), item(ObjectID)
         var id: Self { self }
     }
     @Environment(AppModel.self) private var model
@@ -37,6 +37,7 @@ struct OrderView: View {
                 case .position: PositionView(order: order.id)
                 case .photo: PhotoCaptureView(asksForPhase: model.workspace?.snapshot.may("order.write") == true) { title, jpeg, _, phase in await model.addPhoto(.order, id: order.id, title: title, jpeg: jpeg, phase: phase) }
                 case .receipt: ReceiptCaptureView(order: order.id)
+                case .asset: LinkAssetView(order: order)
                 case .status(let status): OrderStatusView(order: order, status: status)
                 case .item(let itemID): if let item = order.items.first(where: { $0.id == model.workspace?.resolve(itemID) }) { ItemView(order: order.id, item: item) }
                 }
@@ -167,6 +168,9 @@ struct OrderView: View {
         Section(L("order.photos")) {
             let waiting = (model.workspace?.operations(for: order.id) ?? []).filter(\.isPhoto)
             if !waiting.isEmpty { Label(L("photo.waiting", waiting.count), systemImage: "clock.arrow.circlepath").foregroundStyle(.secondary) }
+            if !Reference.isPending(order.id), ["order.internal", "document.read"].allSatisfy({ model.workspace?.snapshot.may($0) == true }) {
+                NavigationLink { OrderPhotosView(orderID: order.id) } label: { Label(L("photo.show"), systemImage: "photo.on.rectangle") }
+            }
             Button(L("photo.add"), systemImage: "camera") { sheet = .photo }
             if model.workspace?.snapshot.may("receipt.submit") == true { Button(L("capture.receipt"), systemImage: "doc.text.viewfinder") { sheet = .receipt } }
         }
@@ -186,8 +190,12 @@ struct OrderView: View {
     }
 
     @ViewBuilder private func assets(_ order: Order) -> some View {
-        if !order.assets.isEmpty {
-            Section(L("order.assets")) { ForEach(order.assets) { a in LabeledContent(a.name, value: [a.number, a.serialNumber].filter { !$0.isEmpty }.joined(separator: " · ")) } }
+        let canLink = isOpen(order) && model.workspace?.snapshot.may("order.write") == true
+        if canLink || !order.assets.isEmpty {
+            Section(L("order.assets")) {
+                ForEach(order.assets) { a in LabeledContent(a.name, value: [a.number, a.serialNumber].filter { !$0.isEmpty }.joined(separator: " · ")) }
+                if canLink { Button(L("order.addAsset"), systemImage: "plus") { sheet = .asset } }
+            }
         }
     }
 

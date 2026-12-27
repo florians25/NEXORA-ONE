@@ -41,10 +41,10 @@ test("Stempeln: Kommen, Pause, Weiter, Gehen; was nicht passt, wird abgelehnt", 
   expect((await one("SELECT array_agg(kind ORDER BY at) AS kinds FROM worktime_stamp WHERE user_id = $1", [users.vertrieb])).kinds).toEqual(["in", "break", "resume", "break", "out"]);
 });
 
-test("Rohstempel und Korrekturen sind unveränderlich; Uhrzeit und Schicht setzt nur die Datenbank", async () => {
+test("Rohstempel und Korrekturen sind unveränderlich; Ankunft, Person und Schicht setzt nur die Datenbank", async () => {
   await expect(sys.owner.query("UPDATE worktime_stamp SET at = now()")).rejects.toThrow(/append-only/);
   const p = { tenantId: (await one("SELECT tenant_id FROM membership WHERE user_id = $1", [users.technik])).tenant_id, userId: users.technik!, membershipId: "", partnerId: null, permissions: new Set<string>() };
-  for (const sql of ["INSERT INTO worktime_stamp (tenant_id, kind, at) VALUES (current_tenant(), 'in', now() - interval '1 day')", `INSERT INTO worktime_stamp (tenant_id, kind, user_id) VALUES (current_tenant(), 'in', '${users.vertrieb}')`, "UPDATE worktime_shift SET ended_at = now()", "DELETE FROM worktime_correction", "UPDATE worktime_rule SET rest_minutes = 1"])
+  for (const sql of ["INSERT INTO worktime_stamp (tenant_id, kind, received_at) VALUES (current_tenant(), 'in', now() - interval '1 day')", `INSERT INTO worktime_stamp (tenant_id, kind, user_id) VALUES (current_tenant(), 'in', '${users.vertrieb}')`, "UPDATE worktime_shift SET ended_at = now()", "DELETE FROM worktime_correction", "UPDATE worktime_rule SET rest_minutes = 1"])
     await expect(sys.db.asPrincipal(p, (c) => c.query(sql)), sql).rejects.toMatchObject({ code: "42501" });
 });
 

@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { secretIssues, TICKET_STATUSES, WAIT_REASONS, type OrderChange, type RepairChange, type StatusChange } from "@nexora/domain";
+import { secretIssues, TICKET_STATUSES, WAIT_REASONS, type OrderChange, type RepairChange, type StatusChange, type WorktimeStamp } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
 import type { ODataService } from "../../odata/service.ts";
@@ -15,6 +15,7 @@ import { instant, uuid } from "../rest.ts";
 import { changeTicketStatus } from "../service-desk.ts";
 import { quantitySchema } from "../supply/core.ts";
 import { deliverAndHandOver, DELIVERY_HANDOVER_BODY, DELIVERY_POST_BODY, pickDelivery, PICK_BODY, postDelivery, type DeliveryHandover, type PickEntry, type PostInput } from "../supply/deliveries.ts";
+import { STAMP_BODY, stampFromDevice } from "../worktime.ts";
 import { countScan, countSet, COUNT_SCAN_BODY, COUNT_SET_BODY, type CountScan, type CountSet } from "../supply/stock.ts";
 
 /** Kennungen und Änderungsstand; nie Inhalte, denn das Ergebnis bleibt für Wiederholungen gespeichert. */
@@ -74,6 +75,7 @@ const ACTIONS: Record<string, Action> = {
   },
   "asset.create": viaOData("POST", "ConfigurationItems", "ci.write"),
   "order.create": viaOData("POST", "ServiceOrders", "order.write"),
+  "order.asset": viaOData("POST", "ServiceOrderAssets", "order.write"),
   "order.update": viaOData("PATCH", "ServiceOrders", "order.write"),
   "order.status": {
     permission: "order.write", target: true, schema: orderStatusBody,
@@ -99,6 +101,7 @@ const ACTIONS: Record<string, Action> = {
       return { id: target! };
     },
   },
+  "worktime.stamp": { permission: "worktime.own", schema: STAMP_BODY, run: async ({ c, p }, { data }) => ({ id: await stampFromDevice(c, p, data as unknown as { kind: WorktimeStamp; at: string }) }) },
   // ── Werkstatt und Lager ──
   "repair.create": repair(REPAIR_BODIES.create, async ({ c, p, odata }, { data }) => {
     const made = await takeIn(odata, c, p, data as TakeIn);

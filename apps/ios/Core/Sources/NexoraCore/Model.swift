@@ -24,11 +24,32 @@ public struct Snapshot: Codable, Sendable, Equatable {
     public var repairs: [Repair]
     /// Eigene Belege; fehlt bei älteren Servern
     public var receipts: [Receipt]?
+    /// Eigene Arbeitszeit; nur mit dem Recht dazu
+    public var worktime: Worktime?
 
     public func order(_ id: ObjectID?) -> Order? { orders.first { $0.id == id } }
     public func ticket(_ id: ObjectID?) -> Ticket? { tickets.first { $0.id == id } }
     public func partner(_ id: ObjectID?) -> Partner? { partners.first { $0.id == id } }
     public func may(_ permission: String) -> Bool { permissions.contains(permission) }
+}
+
+/// Läuft gerade eine Schicht, und seit wann
+public struct Worktime: Codable, Sendable, Equatable {
+    public enum State: String, Codable, Sendable { case out, working = "in", paused = "break" }
+    public enum Stamp: String, Codable, Sendable { case arrive = "in", pause = "break", resume, leave = "out" }
+    public var state: State; public var since: Date?; public var breakSince: Date?
+    public init(state: State, since: Date? = nil, breakSince: Date? = nil) { (self.state, self.since, self.breakSince) = (state, since, breakSince) }
+
+    /// Was jetzt gestempelt werden kann, das Übliche zuerst
+    public var stamps: [Stamp] { switch state { case .out: [.arrive]; case .working: [.pause, .leave]; case .paused: [.resume, .leave] } }
+    func applying(_ stamp: Stamp, at: Date) -> Worktime {
+        switch stamp {
+        case .arrive: Worktime(state: .working, since: at)
+        case .pause: Worktime(state: .paused, since: since, breakSince: at)
+        case .resume: Worktime(state: .working, since: since)
+        case .leave: Worktime(state: .out)
+        }
+    }
 }
 
 /// Eingereichter Beleg mit dem, was der Server darauf gelesen hat

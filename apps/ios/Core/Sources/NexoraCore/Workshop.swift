@@ -19,7 +19,7 @@ public struct Repair: Codable, Sendable, Equatable, Identifiable {
         public var quantity: String; public var reserved: String; public var issued: String; public var missing: String
         public var open: Decimal { max(0, (Quantity.decimal(quantity) ?? 0) - (Quantity.decimal(issued) ?? 0)) }
     }
-    public struct File: Codable, Sendable, Equatable, Identifiable { public var id: ObjectID; public var phase: String; public var customerVisible: Bool; public var fileName: String; public var createdBy: String; public var createdAt: Date }
+    public struct File: Codable, Sendable, Equatable, Identifiable { public var id: ObjectID; public var phase: String; public var customerVisible: Bool; public var fileName: String; public var mimeType: String?; public var scanStatus: String?; public var createdBy: String; public var createdAt: Date }
     public struct Event: Codable, Sendable, Equatable, Identifiable { public var id: ObjectID; public var kind: String; public var to: String?; public var note: String; public var createdBy: String; public var createdAt: Date }
     public struct Handover: Codable, Sendable, Equatable { public var way: String; public var name: String; public var handedOverAt: Date; public var signed: Bool }
 

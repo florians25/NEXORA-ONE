@@ -78,7 +78,7 @@ struct RepairView: View {
                 labor(r, open)
                 photos(r, writes && !["closed", "cancelled"].contains(r.status))
                 intake(r, open)
-                papers(r)
+                papers(r, open: open, lends: writes && !["handed_over", "closed", "cancelled"].contains(r.status))
                 history(r)
             }
             .navigationTitle(r.number.isEmpty ? L("hit.repair") : r.number)
@@ -215,6 +215,8 @@ struct RepairView: View {
 
     private func photos(_ r: Repair, _ open: Bool) -> some View {
         Section(L("repair.files")) {
+            let photos = r.files.compactMap(RemotePhoto.init)
+            if !photos.isEmpty { NavigationLink { PhotoPager(photos: photos) } label: { Label(L("photo.browse", photos.count), systemImage: "photo.on.rectangle") } }
             ForEach(r.files) { file in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(file.fileName)
@@ -240,9 +242,11 @@ struct RepairView: View {
         }
     }
 
-    @ViewBuilder private func papers(_ r: Repair) -> some View {
+    @ViewBuilder private func papers(_ r: Repair, open: Bool, lends: Bool) -> some View {
         if !Reference.isPending(r.id) { Section(L("repair.papers")) {
             NavigationLink { EstimatesView(repairID: r.id) } label: { Label(L("estimate.title"), systemImage: "signature") }
+            NavigationLink { RmasView(repairID: r.id, isOpen: open) } label: { Label(r.open.rma > 0 ? L("rma.titleOpen", r.open.rma) : L("rma.title"), systemImage: "shippingbox.and.arrow.backward") }
+            NavigationLink { LoansView(repairID: r.id, isOpen: lends) } label: { Label(r.open.loans > 0 ? L("loan.titleOpen", r.open.loans) : L("loan.title"), systemImage: "laptopcomputer.and.arrow.down") }
             NavigationLink { DocumentView(title: L("repair.intakePaper")) { try await model.api.repairPaper(r.id, "intake") } } label: { Label(L("repair.intakePaper"), systemImage: "doc.text") }
             NavigationLink { DocumentView(title: L("repair.reportPaper")) { try await model.api.repairPaper(r.id, "report") } } label: { Label(L("repair.reportPaper"), systemImage: "doc.text") }
         } }

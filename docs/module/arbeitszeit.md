@@ -6,7 +6,7 @@ Kommen, Gehen und Pausen je Person, mit Hinweisen auf mögliche Verstöße und M
 
 ## Ablauf
 
-1. **Stempeln:** „Kommen“, „Pause“, „Weiter“, „Gehen“. Es gilt die Uhr des Servers.
+1. **Stempeln:** „Kommen“, „Pause“, „Weiter“, „Gehen“. Es gilt die Uhr des Servers. In der iPhone-App gilt die Uhrzeit des Telefons, auch ohne Verbindung; kommt der Stempel später an, zeigt die Schicht auch die Ankunft.
 2. **Nachtragen und korrigieren** mit Pflichtbegründung. Endet eine Schicht vor ihrem Beginn, liegt das Ende am Folgetag.
 3. **Monat bestätigen:** die Person selbst, sobald der Monat vorbei und keine Schicht mehr offen ist. Jede spätere Änderung hebt die Bestätigung auf.
 4. **Monat abschließen:** die Leitung; ohne Bestätigung nur mit Begründung. Danach hilft nur Wiederöffnen mit Grund.
@@ -25,7 +25,7 @@ Für eine Verwaltungskraft legt der Inhaber unter Sicherheit eine eigene Rolle m
 
 | Tabelle | Inhalt |
 |---|---|
-| `worktime_stamp` | Rohstempel, unveränderlich |
+| `worktime_stamp` | Rohstempel mit Uhrzeit und Ankunft, unveränderlich |
 | `worktime_correction` | Nachtrag, Korrektur oder Entfernen: vollständiger neuer Stand mit Grund und Urheber, unveränderlich |
 | `worktime_shift` | geltender Stand; die Anwendung darf nur lesen, Trigger führen ihn nach |
 | `worktime_month_event` | bestätigt, geändert, abgeschlossen, wieder geöffnet; hält beim Abschluss das Soll je Tag und den Stand des Stundenkontos fest |
@@ -73,5 +73,5 @@ Hinweise sperren nichts. Für Personen, für die das Gesetz nicht gilt (etwa Inh
 - Verfall und Obergrenze von Überstunden, Übergabe der Auszahlungen an die Lohnabrechnung; stundenweise Abwesenheiten.
 - Ersatzruhetage, Ausnahmen für einzelne Branchen, Tarifverträge, Nachtarbeit und Jugendliche.
 - Austrittsdatum: Das Soll läuft weiter, bis die Person gesperrt ist und im Monat nichts erfasst hat.
-- Stempeln in der iPhone-App, ohne Verbindung und am Terminal.
+- Stempeln am Terminal.
 - Ein geändertes Arbeitszeitmodell wirkt auf alle noch nicht abgeschlossenen Monate.

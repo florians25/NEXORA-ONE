@@ -1,0 +1,144 @@
+import Foundation
+
+/// Voranschlag schreiben, Herstellervorgänge und Leihgeräte. Alles hier verlangt eine Verbindung: Preise, Nummern und Bestand vergibt der Server.
+public struct EstimateItem: Codable, Sendable, Equatable, Identifiable {
+    public var id = UUID()
+    public var kind: String; public var name: String; public var quantity: String; public var unit: String; public var unitPrice: String; public var taxClass: String
+    private enum CodingKeys: String, CodingKey { case kind, name, quantity, unit, unitPrice, taxClass }
+    public init(kind: String = "flat", name: String = "", quantity: String = "1", unit: String = "Stk", unitPrice: String = "", taxClass: String = "standard") {
+        (self.kind, self.name, self.quantity, self.unit, self.unitPrice, self.taxClass) = (kind, name, quantity, unit, unitPrice, taxClass)
+    }
+    /// Kaufmännisch gerundeter Betrag der Zeile; nil, solange etwas fehlt
+    public var net: Decimal? {
+        guard let quantity = Quantity.normalized(quantity).flatMap(Quantity.decimal), let price = Quantity.price(unitPrice).flatMap(Quantity.decimal) else { return nil }
+        var (raw, rounded) = (quantity * price, Decimal())
+        NSDecimalRound(&rounded, &raw, 2, .plain)
+        return rounded
+    }
+    public var isComplete: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && net != nil }
+}
+
+/// Herstellervorgang zu einer Reparatur
+public struct Rma: Decodable, Sendable, Equatable, Identifiable {
+    public var id: ObjectID; public var version: Int; public var supplierName: String; public var rmaNumber: String; public var itemName: String; public var serialNumber: String; public var reason: String
+    public var status: String; public var carrier: String; public var trackingNumber: String; public var shippedOn: String?; public var expectedOn: String?; public var reaction: String?; public var replacementSerial: String
+    public var costBearer: String?; public var costNote: String; public var transitions: [String]
+}
+public struct RmaDraft: Decodable, Sendable, Equatable {
+    public var itemName: String; public var serialNumber: String; public var condition: String; public var articleNumber: String; public var warrantyUntil: String?; public var claim: String?; public var tests: String
+}
+/// Eingaben zum nächsten Schritt eines Herstellervorgangs
+public struct RmaStep: Sendable, Equatable {
+    public var status: String
+    public var rmaNumber: String, carrier: String, trackingNumber: String, replacementSerial: String, costNote: String, reaction: String, costBearer: String
+    public init(_ rma: Rma, to status: String) {
+        (self.status, rmaNumber, carrier, trackingNumber, replacementSerial, costNote) = (status, rma.rmaNumber, rma.carrier, rma.trackingNumber, rma.replacementSerial, rma.costNote)
+        (reaction, costBearer) = (rma.reaction ?? "", rma.costBearer ?? "")
+    }
+    public var needsNumber: Bool { status == "approved" || status == "shipped" }
+    public var closes: Bool { status == "closed" }
+    /// Was der Server für diesen Schritt verlangt
+    public var isComplete: Bool {
+        let given = { (s: String) in !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if needsNumber { return given(rmaNumber) }
+        if closes { return given(reaction) && given(costBearer) && (reaction != "replaced" || given(replacementSerial)) }
+        return status != "rejected" || given(costNote)
+    }
+    var body: JSONValue {
+        let text = { (s: String) in JSONValue.string(s.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        var body: [String: JSONValue] = ["status": .string(status), "rmaNumber": text(rmaNumber)]
+        if status == "shipped" { body["carrier"] = text(carrier); body["trackingNumber"] = text(trackingNumber) }
+        if closes { body["reaction"] = .string(reaction); body["costBearer"] = .string(costBearer); body["replacementSerial"] = text(replacementSerial); body["costNote"] = text(costNote) }
+        if status == "rejected" { body["costNote"] = text(costNote) }
+        return .object(body)
+    }
+}
+
+public struct Loan: Decodable, Sendable, Equatable, Identifiable {
+    public var id: ObjectID; public var serial: String; public var productName: String; public var conditionOut: String; public var accessories: String
+    public var issuedOn: String; public var dueOn: String; public var returnedOn: String?; public var conditionIn: String; public var overdue: Bool
+}
+/// Herstellervorgänge und Leihgeräte einer Reparatur
+public struct RepairDesk: Decodable, Sendable, Equatable { public var rmas: [Rma]; public var loans: [Loan] }
+
+extension Quantity {
+    /// Einzelpreis; anders als eine Menge darf er 0 sein
+    public static func price(_ input: String) -> String? {
+        let text = input.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        return text.firstMatch(of: /^0(\.0{1,4})?$/) != nil ? "0" : text.firstMatch(of: /^\d{1,10}(\.\d{1,4})?$/) != nil ? text : nil
+    }
+    /// Eingabefeld mit dem Dezimalzeichen der Sprache, ohne überflüssige Nullen
+    public static func editable(_ text: String, locale: Locale = .current) -> String {
+        guard let value = decimal(text) else { return text }
+        return value.formatted(.number.precision(.fractionLength(0...4)).grouping(.never).locale(locale))
+    }
+}
+
+extension APIClient {
+    public func estimateDraft(of repair: ObjectID) async throws -> [EstimateItem] {
+        struct Draft: Decodable { var items: [Item] }
+        struct Item: Decodable { var kind: String; var name: String; var quantity: String; var unit: String; var unitPrice: String; var taxClass: String }
+        return try await get(Draft.self, "/api/v1/repairs/\(repair)/estimate-draft").items.map {
+            EstimateItem(kind: $0.kind, name: $0.name, quantity: Quantity.editable($0.quantity), unit: $0.unit, unitPrice: Quantity.editable($0.unitPrice), taxClass: $0.taxClass)
+        }
+    }
+    /// Stellt eine unveränderliche Fassung aus; eine offene frühere wird ersetzt.
+    public func issueEstimate(of repair: ObjectID, version: Int, items: [EstimateItem], note: String) async throws {
+        let rows = try items.map { item -> JSONValue in
+            guard let quantity = Quantity.normalized(item.quantity), let price = Quantity.price(item.unitPrice) else { throw InputError.quantity }
+            return ["kind": .string(item.kind), "name": .string(item.name.trimmingCharacters(in: .whitespacesAndNewlines)), "quantity": .string(quantity), "unit": .string(item.unit), "unitPrice": .string(price), "taxClass": .string(item.taxClass)]
+        }
+        var body: [String: JSONValue] = ["items": .array(rows)]
+        if !note.isEmpty { body["note"] = .string(note) }
+        try await command("POST", "/api/v1/repairs/\(repair)/estimates", version: version, .object(body))
+    }
+
+    public func desk(of repair: ObjectID) async throws -> RepairDesk { try await get(RepairDesk.self, "/api/v1/repairs/\(repair)") }
+    public func rmaDraft(of repair: ObjectID) async throws -> RmaDraft { try await get(RmaDraft.self, "/api/v1/repairs/\(repair)/rma-draft") }
+    public func suppliers(_ search: String) async throws -> [Partner] {
+        struct Row: Decodable { var id: ObjectID; var number: String; var name: String }
+        var query = ["$filter": "IsSupplier eq true and Status eq 'active'", "$select": "ID,Number,Name", "$orderby": "Name", "$top": "50"]
+        if !search.isEmpty { query["$search"] = search }
+        return try await list(Row.self, "BusinessPartners", query).map { Partner(id: $0.id, number: $0.number, name: $0.name) }
+    }
+    public func openRma(for repair: ObjectID, supplier: ObjectID, draft: RmaDraft, reason: String) async throws {
+        let text = { (s: String) in JSONValue.string(s.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        var body: [String: JSONValue] = ["supplierId": .string(supplier), "itemName": text(draft.itemName), "serialNumber": text(draft.serialNumber), "reason": text(reason), "condition": text(draft.condition), "articleNumber": .string(draft.articleNumber), "tests": text(draft.tests)]
+        if let day = draft.warrantyUntil { body["warrantyUntil"] = .string(day) }
+        if let claim = draft.claim { body["claim"] = .string(claim) }
+        try await command("POST", "/api/v1/repairs/\(repair)/rmas", .object(body))
+    }
+    public func advance(_ rma: Rma, _ step: RmaStep) async throws { try await command("PATCH", "/api/v1/repair-rmas/\(rma.id)", version: rma.version, step.body) }
+    public func rmaPaper(_ id: ObjectID) async throws -> Data { try await pdf("/api/v1/repair-rmas/\(id)/pdf") }
+
+    /// `operation` bleibt bei einer Wiederholung gleich: Das Gerät geht nur einmal hinaus.
+    public func lend(for repair: ObjectID, operation: String, serial: String, dueOn: String, condition: String, accessories: String) async throws {
+        try await command("POST", "/api/v1/repairs/\(repair)/loans", ["operationId": .string(operation), "serial": .string(serial.trimmingCharacters(in: .whitespaces)), "dueOn": .string(dueOn), "conditionOut": .string(condition), "accessories": .string(accessories)])
+    }
+    public func takeBack(_ loan: Loan, operation: String, location: ObjectID, state: String, condition: String) async throws {
+        try await command("POST", "/api/v1/repair-loans/\(loan.id)/return", ["operationId": .string(operation), "locationId": .string(location), "state": .string(state), "conditionIn": .string(condition)])
+    }
+    public func loanPaper(_ id: ObjectID) async throws -> Data { try await pdf("/api/v1/repair-loans/\(id)/pdf") }
+}
+
+/// Foto vom Server mit Beschriftung
+public struct RemotePhoto: Sendable, Equatable, Identifiable {
+    public var id: ObjectID; public var caption: String; public var detail: String
+    var path: String
+    /// Dateien der Reparatur, die sich als Bild zeigen lassen
+    public init?(_ file: Repair.File) {
+        guard file.mimeType?.hasPrefix("image/") == true, file.scanStatus != "infected" else { return nil }
+        (id, caption, detail, path) = (file.id, file.fileName, file.createdBy, "/api/v1/repair-files/\(file.id)/content")
+    }
+    init(id: ObjectID, caption: String, detail: String, path: String) { (self.id, self.caption, self.detail, self.path) = (id, caption, detail, path) }
+}
+extension APIClient {
+    /// Fotos am Auftrag; verlangt das Recht auf Dokumente
+    public func photos(ofOrder id: ObjectID) async throws -> [RemotePhoto] {
+        struct Row: Decodable { var fileId: ObjectID; var title: String; var caption: String; var createdBy: String; var scanStatus: String }
+        struct List: Decodable { var value: [Row] }
+        return try await get(List.self, "/api/v1/service-orders/\(id)/photos").value.filter { $0.scanStatus != "infected" }
+            .map { RemotePhoto(id: $0.fileId, caption: $0.caption.isEmpty ? $0.title : $0.caption, detail: $0.createdBy, path: "/api/v1/documents/files/document/\($0.fileId)/content") }
+    }
+    public func image(_ photo: RemotePhoto) async throws -> Data { try await checked("GET", photo.path, headers: ["accept": "image/*"]).body }
+}

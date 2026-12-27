@@ -18,7 +18,7 @@ interface Month {
 interface Payout { id: string; day: string; minutes: number; note: string; by: string; withdrawnReason: string }
 interface Person extends Sums { account: number; id: string; name: string; started: boolean; status: string; running: boolean; hints: number }
 interface Times { from: string; to: string }
-interface Detail extends Times2 { id: string; day: string; version: number; stamps: { kind: string; at: string }[]; corrections: (Times2 & { removed: boolean; reason: string; at: string; by: string })[] }
+interface Detail extends Times2 { id: string; day: string; version: number; stamps: { kind: string; at: string; receivedAt: string | null }[]; corrections: (Times2 & { removed: boolean; reason: string; at: string; by: string })[] }
 interface Times2 { startedAt: string; endedAt: string | null; breaks: Times[] }
 interface Entry { id: string; version: number; userId: string; edit: boolean; running: boolean; day: string; from: string; to: string; next: string; breaks: Times[]; reason: string; known: string[]; history: { title: string; text: string }[]; title: string }
 
@@ -140,7 +140,7 @@ export default class Worktime extends FinanceBase {
 				breaks: breaks.map((b) => ({ from: berlinTime(b.from), to: berlinTime(b.to) })), reason: "", known: d ? [d.startedAt, d.endedAt, ...breaks.flatMap((b) => [b.from, b.to])].filter((x): x is string => !!x) : [],
 				title: d ? `${this.text("wt.edit")} · ${orderFormatter.shortDay(base)}` : this.text("wt.add"),
 				history: d ? [
-					...d.stamps.map((s) => ({ title: `${this.text(`wt.${s.kind}`)} ${this.time(s.at, d.day)}`, text: this.text("wt.stamped") })),
+					...d.stamps.map((s) => ({ title: `${this.text(`wt.${s.kind}`)} ${this.time(s.at, d.day)}`, text: s.receivedAt ? this.text("wt.stampedLater", [this.ff.dateTime(s.receivedAt)]) : this.text("wt.stamped") })),
 					...d.corrections.map((c) => ({ title: c.removed ? this.text("wt.removed") : this.text("wt.set", [this.time(c.startedAt, d.day), this.time(c.endedAt, d.day) || "–", c.breaks.map((b) => `${berlinTime(b.from)}–${berlinTime(b.to)}`).join(", ") || "–"]), text: `${c.by}, ${this.ff.dateTime(c.at)}: ${c.reason}` }))
 				] : []
 			};

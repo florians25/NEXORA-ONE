@@ -15,6 +15,9 @@ public struct Estimate: Decodable, Sendable, Equatable, Identifiable {
 public struct Estimates: Decodable, Sendable, Equatable {
     public struct Signer: Decodable, Sendable, Equatable { public var name: String; public var email: String? }
     public var estimates: [Estimate]; public var signer: Signer; public var remoteSignature: Bool
+    /// Änderungsstand der Reparatur, auf dem ein neuer Voranschlag aufbaut
+    public var version: Int; public var status: String
+    public var canIssue: Bool { !["registered", "ready", "handed_over", "closed", "cancelled"].contains(status) }
 }
 
 public struct SignatureLink: Decodable, Sendable, Equatable { public var url: URL; public var expiresAt: Date }

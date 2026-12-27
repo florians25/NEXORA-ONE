@@ -135,6 +135,13 @@ public struct Workspace: Sendable, Equatable {
                 snapshot.tickets[i].waitReason = c.data["waitReason"]?.stringValue
                 snapshot.tickets[i].transitions = [] // die nächsten Schritte nennt wieder der Server
             }
+        case .linkAsset:
+            guard let asset = c.data["CiID"]?.stringValue else { return }
+            edit(c.data["OrderID"]?.stringValue) { order in
+                if !order.assets.contains(where: { $0.id == asset }) { order.assets.append(Asset(id: asset, number: "", name: o.label ?? "", type: "", serialNumber: "")) }
+            }
+        case .stamp:
+            if let kind = Worktime.Stamp(rawValue: text("kind")), let at = c.data["at"]?.stringValue.flatMap(Wire.date) { snapshot.worktime = snapshot.worktime?.applying(kind, at: at) }
         case .createAsset, .createReport, .confirmReport, .countScan, .countSet, .pick, .postDelivery, .handOverDelivery: break
         case .createRepair, .updateRepair, .repairStatus, .addCheck, .recordCheck, .addLabor, .planPart, .handOverRepair: applyRepair(c, o)
         }
@@ -174,6 +181,17 @@ public struct Workspace: Sendable, Equatable {
     }
 
     // Zeiten
+    /// Kommen, Pause, Weiter oder Gehen mit der Uhrzeit des Geräts; der Server hält zusätzlich fest, wann der Stempel ankam.
+    public func stamp(_ kind: Worktime.Stamp, at now: Date) throws -> PendingOperation {
+        try need("worktime.own")
+        guard let current = snapshot.worktime, current.stamps.contains(kind) else { throw InputError.transition }
+        let at = Wire.rounded(now)
+        guard [current.since, current.breakSince].allSatisfy({ $0.map { $0 <= at } ?? true }) else { throw InputError.timerOrder }
+        var operation = command(.stamp, ["kind": .string(kind.rawValue), "at": .string(Wire.string(at))], at: now)
+        // Stempel bauen aufeinander auf und behalten ihre Reihenfolge
+        operation.dependsOn = Set(operations.last { o in if case .command(let c) = o.request, c.action == .stamp { !o.isDone && !o.needsDecision && !state.isBlocked(o) } else { false } }.map { [$0.id] } ?? [])
+        return operation
+    }
     private func timer(_ command: TimerCommand) -> PendingOperation {
         // Timerbefehle bauen aufeinander auf und behalten ihre Reihenfolge
         let previous = operations.last { o in if case .timer = o.request { !o.isDone } else { false } }
@@ -265,6 +283,15 @@ public struct Workspace: Sendable, Equatable {
         try need("order.write")
         guard let amount = Quantity.normalized(quantity) else { throw InputError.quantity }
         return command(.createPosition, ["OrderID": .string(try found(id).id), "Kind": .string(kind.rawValue), "Description": .string(try text(description, "description")), "Quantity": .string(amount), "Unit": .string(try text(unit, "unit")), "IncurredOn": .string(day(of: now))], at: now)
+    }
+    /// Verknüpft ein Gerät mit dem Auftrag; es darf auch eben erst ohne Verbindung angelegt sein.
+    public func linkAsset(order id: ObjectID, asset: ObjectID, name: String, at now: Date) throws -> PendingOperation {
+        try need("order.write")
+        let order = try found(id)
+        guard !order.status.isSettled else { throw InputError.transition }
+        var operation = command(.linkAsset, ["OrderID": .string(order.id), "CiID": .string(resolve(asset))], at: now)
+        operation.label = name
+        return operation
     }
     /// Hängt eine interne Notiz an. Ein inzwischen geänderter Text bleibt erhalten, die Notiz kommt darunter.
     public func addNote(order id: ObjectID, _ note: String, at now: Date) throws -> PendingOperation {

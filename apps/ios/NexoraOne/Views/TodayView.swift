@@ -9,6 +9,7 @@ struct TodayView: View {
         List {
             Section { SyncRow(); ClockWarning() }
             if let workspace = model.workspace {
+                if let worktime = workspace.snapshot.worktime { WorktimeSection(worktime: worktime) }
                 if let timer = workspace.snapshot.timer { Section(L("today.timer")) { TimerCard(timer: timer) } }
                 Section(L("today.appointments")) {
                     let today = workspace.snapshot.appointments.filter { workspace.day(of: $0.startsAt) == workspace.day(of: Date()) }
@@ -31,6 +32,42 @@ struct TodayView: View {
         .refreshable { await model.sync() }
         .toolbar { ToolbarItem(placement: .primaryAction) { CaptureMenu(selection: $capture) } }
         .sheet(item: $capture) { kind in if kind == .receipt { ReceiptCaptureView() } else { QuickCaptureView(kind: kind) } }
+    }
+}
+
+/// Kommen, Pause, Gehen: ein Satz zum Stand und die Schaltflächen, die jetzt passen
+private struct WorktimeSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var isWorking = false
+    let worktime: Worktime
+
+    var body: some View {
+        Section(L("worktime.title")) {
+            Label(text, systemImage: symbol).foregroundStyle(worktime.state == .paused ? Theme.wait : .primary)
+            HStack(spacing: 12) {
+                ForEach(worktime.stamps, id: \.self) { kind in
+                    Button { stamp(kind) } label: { Text(L("worktime.\(kind.rawValue)")).frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large)
+                }
+            }
+            .disabled(isWorking)
+        }
+    }
+    private var text: String {
+        switch worktime.state {
+        case .out: L("worktime.state.out")
+        case .working: L("worktime.state.in", since(worktime.since))
+        case .paused: L("worktime.state.break", since(worktime.breakSince))
+        }
+    }
+    private var symbol: String { switch worktime.state { case .out: "clock"; case .working: "clock.badge.checkmark"; case .paused: "cup.and.saucer" } }
+    /// Eine vergessene Schicht von gestern soll auffallen
+    private func since(_ date: Date?) -> String { date.map { Calendar.current.isDateInToday($0) ? Format.time($0) : Format.dateTime($0) } ?? "–" }
+    private func stamp(_ kind: Worktime.Stamp) {
+        isWorking = true
+        Task {
+            await model.submit { w, now in try w.stamp(kind, at: now) }
+            isWorking = false
+        }
     }
 }
 

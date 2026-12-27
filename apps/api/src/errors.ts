@@ -181,6 +181,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   WORKTIME_MONTH_RUNNING: ["Der Monat ist noch nicht zu Ende.", "The month is not over yet."],
   WORKTIME_SHIFT_OPEN: ["In diesem Monat ist noch jemand eingestempelt. Bitte zuerst das Gehen nachtragen.", "There is still an open shift in this month. Please add the time of leaving first."],
   WORKTIME_FUTURE: ["Arbeitszeit lässt sich nicht im Voraus erfassen.", "Working time cannot be recorded in advance."],
+  WORKTIME_LATE: ["Der Stempel ist älter als 7 Tage. Bitte die Schicht in der Arbeitszeit mit Begründung nachtragen.", "The stamp is older than 7 days. Please add the shift under working time and give a reason."],
   WORKTIME_TOO_LONG: ["Höchstens 24 Stunden am Stück", "At most 24 hours at a stretch"],
   WORKTIME_ORDER: ["Gehen muss nach Kommen liegen.", "The end must be after the start."],
   WORKTIME_BREAK: ["Pausen müssen in der Schicht liegen und dürfen sich nicht überschneiden.", "Breaks must lie within the shift and must not overlap."],

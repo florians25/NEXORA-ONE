@@ -222,6 +222,40 @@ extension IntegrationTests {
         #expect(try await api.estimatePaper(estimate.id).starts(with: Data("%PDF".utf8)))
     }
 
+    /// Voranschlag, Herstellervorgang, Stempel und Gerät am Auftrag mit den echten Antworten des Servers
+    @Test func deskUsesTheRealShapes() async throws {
+        let (session, engine, _, _) = try await signIn(), api = session.api, now = Date()
+        let workspace = try #require(await engine.current().workspace), repair = try #require(try await api.findRepairs(code: "KT3-88120").first)
+        let before = try await api.estimates(of: repair.id), draft = try await api.estimateDraft(of: repair.id)
+        #expect(before.canIssue && !draft.isEmpty && draft.allSatisfy(\.isComplete))
+        try await api.issueEstimate(of: repair.id, version: before.version, items: draft + [EstimateItem(name: "Versand", unitPrice: "6,90")], note: "Test")
+        #expect(try await api.estimates(of: repair.id).estimates.first?.items.last?.name == "Versand")
+
+        let supplier = try #require(try await api.suppliers("").first)
+        try await api.openRma(for: repair.id, supplier: supplier.id, draft: try await api.rmaDraft(of: repair.id), reason: "bleibt dunkel")
+        let rma = try #require(try await api.desk(of: repair.id).rmas.first)
+        var step = RmaStep(rma, to: "shipped")
+        step.rmaNumber = "R-\(UUID().uuidString.prefix(6))"
+        try await api.advance(rma, step)
+        #expect(try await api.desk(of: repair.id).rmas.first { $0.id == rma.id }?.status == "shipped")
+        #expect(try await api.rmaPaper(rma.id).starts(with: Data("%PDF".utf8)))
+
+        let kind = try #require(workspace.snapshot.worktime?.stamps.last)
+        try await engine.capture { [try $0.stamp(kind, at: now)] }
+        await engine.sync()
+        let order = try #require(workspace.snapshot.orders.first { !$0.status.isSettled })
+        let name = "Gerät \(UUID().uuidString.prefix(6))"
+        try await engine.capture { w in
+            let asset = try w.newAsset(partner: order.partnerId, type: "printer", name: name, serialNumber: "", at: now)
+            return [asset, try w.linkAsset(order: order.id, asset: asset.createdID, name: name, at: now)]
+        }
+        await engine.sync()
+        let after = await engine.current()
+        #expect(after.open.isEmpty && after.workspace?.order(order.id)?.assets.contains { $0.name == name && !$0.number.isEmpty } == true)
+        #expect(after.workspace?.snapshot.worktime != workspace.snapshot.worktime)
+        _ = try await api.photos(ofOrder: order.id)
+    }
+
     @Test func walkInWithForeignDevice() async throws {
         let (session, engine, _, _) = try await signIn(), api = session.api, now = Date(), tag = String(UUID().uuidString.prefix(8))
         var form = RepairForm(), who = WalkIn()

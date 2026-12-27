@@ -27,7 +27,8 @@ public struct OperationResult: Codable, Sendable, Equatable {
 public struct Command: Codable, Sendable, Equatable {
     public enum Action: String, Codable, Sendable {
         case createPartner = "partner.create", createTicket = "ticket.create", messageTicket = "ticket.message", ticketStatus = "ticket.status", createAsset = "asset.create"
-        case createOrder = "order.create", updateOrder = "order.update", orderStatus = "order.status", createItem = "item.create", updateItem = "item.update", createPosition = "position.create"
+        case createOrder = "order.create", updateOrder = "order.update", orderStatus = "order.status", createItem = "item.create", updateItem = "item.update", createPosition = "position.create", linkAsset = "order.asset"
+        case stamp = "worktime.stamp"
         case createReport = "report.create", confirmReport = "report.confirm"
         case createRepair = "repair.create", updateRepair = "repair.update", repairStatus = "repair.status", addCheck = "repair.checks", recordCheck = "repair.check", addLabor = "repair.labor", planPart = "repair.part", handOverRepair = "repair.handover"
         case countScan = "count.scan", countSet = "count.set"
@@ -217,7 +218,7 @@ public struct PendingOperation: Codable, Sendable, Equatable, Identifiable {
         case .transfer(let t): t.productId
         case .command(let c):
             switch c.action {
-            case .createItem, .createPosition: c.data["OrderID"]?.stringValue
+            case .createItem, .createPosition, .linkAsset: c.data["OrderID"]?.stringValue
             case .updateItem, .confirmReport, .recordCheck: context
             case .messageTicket: c.data["TicketID"]?.stringValue
             case .createOrder, .createTicket, .createPartner, .createAsset, .createRepair: createdID

@@ -1,0 +1,68 @@
+import XCTest
+
+/// Arbeitszeit, Voranschlag, RMA, Leihgerät, Fotos und Geräte am Auftrag
+@MainActor final class DeskUITests: AppTestCase {
+    func testWorkingTime() throws {
+        let app = try launch()
+        signIn(app)
+        // Beispieldaten oder ein früherer Lauf können eine offene Schicht hinterlassen haben
+        if app.buttons["Gehen"].waitForExistence(timeout: 20) { app.buttons["Gehen"].tap() }
+        XCTAssertTrue(app.buttons["Kommen"].waitForExistence(timeout: 20))
+        app.buttons["Kommen"].tap()
+        XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
+        shoot("70-eingestempelt")
+        app.buttons["Pause"].tap()
+        XCTAssertTrue(app.buttons["Weiter"].waitForExistence(timeout: 20))
+        XCTAssertTrue(text("Pause seit", in: app).exists)
+        app.buttons["Gehen"].tap()
+        XCTAssertTrue(app.buttons["Kommen"].waitForExistence(timeout: 20))
+    }
+
+    func testEstimateReturnAndLoan() throws {
+        let app = try launch()
+        signIn(app)
+        open(tab: "Scannen", in: app)
+        scan("KT3-88120", in: app)
+        XCTAssertTrue(app.staticTexts["Kassenterminal K3"].firstMatch.waitForExistence(timeout: 20))
+        press("Kostenvoranschlag", in: app)
+        openSheet("Voranschlag schreiben", in: app)
+        XCTAssertTrue(app.staticTexts["Summe netto"].waitForExistence(timeout: 20) || app.buttons["Zeile hinzufügen"].exists)
+        shoot("71-voranschlag-schreiben")
+        app.navigationBars.buttons["Abbrechen"].tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        press("RMA-Vorgänge", in: app)
+        XCTAssertTrue(app.navigationBars["RMA-Vorgänge"].waitForExistence(timeout: 20))
+        openSheet("RMA-Vorgang anlegen", in: app)
+        press("Lieferant oder Hersteller", in: app)
+        XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20))
+        pause(2)
+        app.cells.buttons.firstMatch.tap()
+        write("Anzeige bleibt dunkel", into: "Fehler", in: app)
+        shoot("72-rma-anlegen")
+        confirm("Sichern", in: app)
+        XCTAssertTrue(text("Angefragt", in: app).waitForExistence(timeout: 20))
+        shoot("73-rma")
+        app.navigationBars.buttons.firstMatch.tap()
+        press("Leihgeräte", in: app)
+        openSheet("Leihgerät ausgeben", in: app)
+        shoot("74-leihgeraet")
+        app.navigationBars.buttons["Abbrechen"].tap()
+    }
+
+    func testNewDeviceOnOrder() throws {
+        let app = try launch()
+        signIn(app)
+        XCTAssertTrue(text("Bondrucker in der Filiale", in: app).waitForExistence(timeout: 30))
+        text("Bondrucker in der Filiale", in: app).tap()
+        openSheet("Gerät hinzufügen", in: app)
+        app.segmentedControls.buttons["Neues"].tap()
+        write("Drucker Lager", into: "Bezeichnung", in: app)
+        shoot("75-geraet-am-auftrag")
+        confirm("Sichern", in: app)
+        reach(text("Drucker Lager", in: app), in: app)
+        press("Fotos ansehen", in: app)
+        XCTAssertTrue(app.navigationBars["Fotos"].waitForExistence(timeout: 20))
+        pause(2)
+        shoot("76-fotos")
+    }
+}

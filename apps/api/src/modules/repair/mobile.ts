@@ -32,7 +32,7 @@ export async function repairsForDevice(c: Client, p: Principal): Promise<{ repai
   const reserved = await per(
     `SELECT r.repair_order_id AS repair, r.product_id AS "productId", r.location_id AS "locationId", l.code || ' · ' || l.name AS location, s.number AS serial, b.number AS batch, r.open_quantity::text AS quantity, true AS reserved
      FROM stock_reservation r JOIN stock_location l ON l.id = r.location_id LEFT JOIN stock_serial s ON s.id = r.serial_id LEFT JOIN stock_batch b ON b.id = r.batch_id WHERE r.repair_order_id = ANY($1) AND r.open_quantity > 0 ORDER BY r.created_at, r.id`);
-  const files = await per(`SELECT order_id AS repair, id, phase, customer_visible AS "customerVisible", file_name AS "fileName", created_by_name AS "createdBy", created_at AS "createdAt" FROM repair_file WHERE order_id = ANY($1) ORDER BY created_at DESC, id`);
+  const files = await per(`SELECT order_id AS repair, id, phase, customer_visible AS "customerVisible", file_name AS "fileName", mime_type AS "mimeType", scan_status AS "scanStatus", created_by_name AS "createdBy", created_at AS "createdAt" FROM repair_file WHERE order_id = ANY($1) ORDER BY created_at DESC, id`);
   const events = await per(
     `SELECT repair, id, kind, "to", note, "createdBy", "createdAt" FROM (SELECT order_id AS repair, id, kind, to_status AS "to", left(note, 500) AS note, created_by_name AS "createdBy", created_at AS "createdAt", row_number() OVER (PARTITION BY order_id ORDER BY created_at DESC, id) AS n
        FROM repair_event WHERE order_id = ANY($1)) e WHERE n <= 10 ORDER BY "createdAt" DESC, id`);
