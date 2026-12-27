@@ -37,16 +37,17 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Postfach einrichten und prüfen:** Adresse und Kennwort genügen bei bekannten Anbietern, danach Testbetrieb; die Prüfung schickt eine Nachricht an sich selbst und beurteilt SPF, DKIM und DMARC. Noch an keinem echten Anbieter ausprobiert → [Modul](docs/module/kommunikation.md#echtes-postfach-einrichten)
 - **Postfach mit OAuth 2** für Microsoft 365 und Google (nur gegen Ersatzserver geprüft) und Auswertung unzustellbarer E-Mails
 - **Betrieb:** Sicherungen am zweiten Ort, Störungsmeldungen auch bei stehender Anwendung, Seite „Systemzustand“, Löschfristen, Kennzahlen für Prometheus, Vorgangskennung, S3-Anhänge in der Sicherung, Lasttest → [Modul](docs/module/betrieb.md)
+- **Wartungs- und Fehleranzeigen** in Anwendung und Kundenportal: gelbe Warnleiste, Wartefenster mit erhaltenen Eingaben, Seiten für Störung, internen Fehler und falsche Links → [Anleitung](docs/installation.md#was-benutzer-während-wartung-und-störung-sehen)
 - **Kommissionierung** mit mehreren Entnahmeorten, Grund bei Fehlmengen und App-Ablauf per Scan bis zur Unterschrift, auch ohne Verbindung (Kern gegen das laufende API getestet; im Simulator liefen beide Abläufe durch, mit und ohne Verbindung)
 - **Kamerascan im Browser** für Suche, Werkstatt, Lager, Inventur beim Kunden und Seriennummern; braucht HTTPS
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
-- **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
+- **Installation auf Debian und Ubuntu** mit einem Befehl (`install.sh`) samt Docker und Assistent, Update mit `nexora update`: Sicherung, Rückweg, Vorwarnung, Wartungsseite. Noch auf keinem echten Server mit eigener Domain ausprobiert → [Anleitung](docs/installation.md)
 
 ## Testnachweis (27.12.2026, Entwicklungsumgebung und GitHub Actions)
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1164 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1172 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
 | `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 248 Abläufe am 27.12. auf GitHub in einem Durchgang bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52084165694)) |
 | CI auf GitHub | Prüfung, Tests, Installation und alle Browserabläufe grün am 27.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52084165694)); die Installation erst im zweiten Anlauf, weil der Download des KoSIT-Prüfwerkzeugs gedrosselt wurde |
 | iOS-Oberfläche im Simulator | alle Gruppen bestanden am 27.12.2026, mit Unterschrift auf dem Kostenvoranschlag ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52031036490)); die Erfassung erst in der Wiederholung, weil auf dem langsamen Simulator eine Anmeldung nicht zustande kam |

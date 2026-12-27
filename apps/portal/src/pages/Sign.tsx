@@ -7,6 +7,7 @@ import { Dialog, LongText, TextField } from "../components/form";
 import { LegalLinks } from "../components/LegalLinks";
 import { SignatureField, type Signature } from "../components/SignaturePad";
 import { Sums } from "../components/Sums";
+import { MaintenanceStrip } from "../components/Maintenance";
 import { messageOf, run } from "../lib/feedback";
 import { day, decimal, money } from "../lib/format";
 import { t } from "../lib/i18n";
@@ -26,7 +27,7 @@ export function SignPage({ token }: { token: string }) {
   }, [token]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { document.title = data ? `${data.number} · ${data.company}` : t("por.appTitle"); }, [data]);
-  return <main className="nx-page nx-narrow">
+  return <main className="nx-page nx-narrow"><MaintenanceStrip/>
     {failed ? <Card><h1>{t("por.appTitle")}</h1><Note tone="error">{failed}</Note></Card> : data ? <Paper token={token} data={data} reload={load}/> : <div className="nx-loading"><Loading withOverlay={false} description={t("por.loading")}/></div>}
     <LegalLinks/>
   </main>;

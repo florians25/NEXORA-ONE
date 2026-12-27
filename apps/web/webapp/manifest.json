@@ -369,7 +369,9 @@
         "salesOrders": { "id": "salesOrders", "name": "SalesOrders", "parent": "main", "controlId": "pages" },
         "priceList": { "id": "priceList", "name": "PriceList", "parent": "main", "controlId": "pages" },
         "salesSettings": { "id": "salesSettings", "name": "SalesSettings", "parent": "main", "controlId": "pages" },
-        "notFound": { "id": "notFound", "name": "NotFound", "parent": "main", "controlId": "pages" }
+        "notFound": { "id": "notFound", "name": "NotFound", "parent": "main", "controlId": "pages" },
+        "failed": { "id": "failed", "name": "Failed", "parent": "main", "controlId": "pages" },
+        "startFailed": { "id": "startFailed", "name": "Failed", "controlId": "root" }
       }
     }
   }

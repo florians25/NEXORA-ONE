@@ -30,7 +30,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | PostgreSQL, Migrationen, RLS, exakte Dezimalwerte, S3 | erfüllt | S3-Tests werden ohne Testspeicher übersprungen (`storage.test.ts`) |
 | Native iOS-App | teilweise | siehe Abschnitt 9 |
 | OIDC, PKCE, MFA, Passkeys, Entra ID | teilweise | umgesetzt und gegen lokale Gegenstellen getestet (`security.test.ts`, `sso.test.ts`); echtes Entra-Verzeichnis und echte Schlüsselgeräte ungeprüft (blockiert) |
-| Docker Compose, TLS, Healthchecks, CI/CD | teilweise | `infra/`, `./nexora`; Prüfung, Tests und Installationstest laufen auf GitHub grün. Der Release-Workflow (Abbilder, arm64) lief noch nie |
+| Docker Compose, TLS, Healthchecks, CI/CD | teilweise | `infra/`, `./nexora`, `install.sh` für Debian und Ubuntu mit Assistent und Wartungsseite; Prüfung, Tests und Installationstest laufen auf GitHub grün. Der Release-Workflow (Abbilder, arm64) lief noch nie |
 | Monitoring | teilweise | Kennzahlen für Prometheus, Vorgangskennung, Störungsmeldungen, Seite „Systemzustand“ (`observability.ts`, [Betrieb](module/betrieb.md)); mit keinem echten Prometheus geprüft |
 | Monorepo, ADRs, gepinnte Versionen | erfüllt | `docs/adr`, `package-lock.json` |
 

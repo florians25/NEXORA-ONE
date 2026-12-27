@@ -10,7 +10,8 @@ import UIComponent from "sap/ui/core/UIComponent";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import type { Session } from "../model/types";
-import { ApiError } from "../service/Api";
+import { ApiError, REPEAT } from "../service/Api";
+import { outageOf, untilBack } from "../service/maintenance";
 
 /**
  * Grundlage aller Controller beider Oberflächen: Texte, Modelle, Fehleranzeige, Dialoge.
@@ -38,6 +39,7 @@ export default class BaseController extends Controller {
 	/** Meldung zu einem Fehler für Seiten ohne Meldungsfenster (Anmeldung, Einladung) */
 	message(error: unknown): string {
 		if (!(error instanceof ApiError)) return this.text("networkError");
+		if (error.code === REPEAT) return this.text("mnt.again");
 		return error.code === "PASSKEY_ABORTED" ? this.text("sec.passkeyAborted") : error.details[0]?.message ?? error.message;
 	}
 
@@ -50,6 +52,10 @@ export default class BaseController extends Controller {
 			return;
 		}
 		if (error instanceof ApiError && error.code === "PASSKEY_ABORTED") { MessageBox.information(this.message(error)); return; }
+		if (error instanceof ApiError && error.code === REPEAT) { MessageBox.information(this.text("mnt.again")); return; }
+		// Datenbindungen fragen am gemeinsamen Dienst vorbei
+		const outage = error instanceof ApiError ? undefined : outageOf(e.status ?? 0);
+		if (outage) { void untilBack(outage).then(() => { MessageBox.information(this.text("mnt.again")); }); return; }
 		const details = error instanceof ApiError ? error.details.map((d) => d.message) : [];
 		const message = error instanceof ApiError || e.status ? e.message! : this.text("networkError");
 		MessageBox.error([message, ...new Set(details)].join("\n"));

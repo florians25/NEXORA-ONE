@@ -1,0 +1,10 @@
+# Nur ohne den mitgelieferten TLS-Proxy: vertritt die Anwendung auf ihrem Port, solange sie steht
+{
+	auto_https off
+	admin off
+}
+import /etc/caddy/wartung.caddy
+
+:3000 {
+	import wartung
+}

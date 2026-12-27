@@ -50,6 +50,7 @@ import { workflowPlugin } from "./modules/workflow/index.ts";
 import { partnerMergePlugin } from "./modules/partners/merge.ts";
 import { searchPlugin } from "./modules/search.ts";
 import { workspacePlugin } from "./modules/workspace.ts";
+import { errorPage, wantsPage } from "./error-page.ts";
 import { observe, traceOptions } from "./observability.ts";
 import { odataPlugin } from "./odata/plugin.ts";
 import { buildInfo } from "./version.ts";
@@ -72,7 +73,9 @@ export async function buildApp(config: Config, db: Database) {
   app.setErrorHandler((raw, req, reply) => {
     const error = toAppError(raw);
     if (error.status >= 500) req.log.error({ err: raw }, "unerwarteter Fehler");
-    return reply.code(error.status).send(errorBody(error, pickLang(req.headers["accept-language"])));
+    const lang = pickLang(req.headers["accept-language"]);
+    if (wantsPage(req)) return reply.code(error.status).type("text/html; charset=utf-8").send(errorPage(error, lang, req));
+    return reply.code(error.status).send(errorBody(error, lang));
   });
 
   await app.register(helmet, {

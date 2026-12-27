@@ -28,7 +28,7 @@ git clone https://github.com/florians25/NEXORA-ONE.git nexora && cd nexora
 ./nexora install
 ```
 
-Updates samt Sicherung und Migration holt `./nexora update`. Alles Weitere steht in der [Installationsanleitung](docs/installation.md).
+Auf Debian und Ubuntu richtet ein Befehl alles samt Docker und Installationsassistent ein: `curl -fsSL https://raw.githubusercontent.com/florians25/nexora-one/HEAD/install.sh | sudo bash`. Updates samt Sicherung, Migration und Wartungsseite holt `./nexora update`. Alles Weitere steht in der [Installationsanleitung](docs/installation.md).
 
 ## Lokal entwickeln
 

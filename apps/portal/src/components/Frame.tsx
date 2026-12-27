@@ -4,6 +4,7 @@ import { request } from "nexora/ui/service/Api";
 import { clearDrafts } from "nexora/ui/service/drafts";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { LegalLinks } from "./LegalLinks";
+import { MaintenanceStrip } from "./Maintenance";
 import { AREAS } from "../lib/areas";
 import { run } from "../lib/feedback";
 import { t } from "../lib/i18n";
@@ -69,7 +70,7 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
           {areas.map((a) => { const here = a.routes.includes(route.name); return <SideNavLink key={a.key} href={`#/${a.path}`} renderIcon={a.icon} large isActive={here} aria-current={here ? "page" : undefined} onClick={close}>{t(`por.nav.${a.key}`)}</SideNavLink>; })}
         </SideNavItems>
       </SideNav>
-      <main ref={main} tabIndex={-1} className="cds--content nx-main">{children}<LegalLinks/></main>
+      <main ref={main} tabIndex={-1} className="cds--content nx-main"><MaintenanceStrip/>{children}<LegalLinks/></main>
     </>;
   }}/>;
 }

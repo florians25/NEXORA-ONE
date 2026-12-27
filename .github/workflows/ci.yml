@@ -83,6 +83,31 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck nexora infra/*.sh infra/test/*.sh
+      - run: shellcheck -x nexora install.sh infra/*.sh infra/test/*.sh
+      - run: sudo apt-get install -y whiptail >/dev/null && infra/test/assistent.py
       - run: infra/test/offsite.sh
       - run: infra/test/e2e-install.sh
+      # Der Weg aus der Anleitung: ein Befehl, alles Weitere macht install.sh
+      - name: install.sh
+        run: |
+          git checkout -q -B main
+          sudo NEXORA_REPO="$PWD" ./install.sh --local --tenant-name Testfirma --owner-name "Kim Beispiel" --owner-email kim@example.org --yes | sed 's#/invite/.*#/invite/(ausgeblendet)#'
+          curl -fsS http://localhost:3000/readyz
+          sudo nexora status
+          sudo nexora update | grep "Bereits aktuell"
+          sudo ./install.sh | grep "schon installiert"
+
+  # Richtet Docker auf frischen Systemen ein, so wie install.sh es auf einem neuen Server tut
+  packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12", "debian:13", "ubuntu:22.04", "ubuntu:24.04"]
+    container: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./install.sh --only-packages
+      - run: docker --version && docker compose version && docker buildx version && command -v whiptail
+      - run: ./install.sh --only-packages | grep "Docker ist schon da"

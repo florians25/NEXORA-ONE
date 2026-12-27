@@ -1,3 +1,4 @@
+import Log from "sap/base/Log";
 import Localization from "sap/base/i18n/Localization";
 import Device from "sap/ui/Device";
 import UIComponent from "sap/ui/core/UIComponent";
@@ -6,8 +7,10 @@ import ODataModel from "sap/ui/model/odata/v4/ODataModel";
 import type { Session } from "./model/types";
 import { applyTheme } from "nexora/ui/service/theme";
 import { portalAddress, takeInvite, takeSso } from "nexora/ui/service/entry";
+import { startMaintenance } from "nexora/ui/service/maintenance";
 import { installStepUp } from "nexora/ui/service/stepUp";
 import { ApiError, request } from "./service/Api";
+import { showMaintenance } from "./service/MaintenanceNotice";
 
 /**
  * @namespace nexora.web
@@ -17,9 +20,17 @@ export default class Component extends UIComponent {
 
 	init(): void {
 		super.init();
+		showMaintenance(this);
 		// Größere Bedienflächen für die Arbeit mit dem Finger
 		if (Device.system.phone) document.body.classList.replace("sapUiSizeCompact", "sapUiSizeCozy");
-		void this.start();
+		this.start().catch((e: unknown) => {
+			Log.error("Start fehlgeschlagen", e as Error);
+			void this.getTargets()!.display("startFailed");
+		});
+		// Eine Seite lässt sich nicht laden: Fehlerseite statt leerer Fläche. OpenUI5 meldet das nur im Protokoll.
+		Log.addLogListener({ __implements__sap_base_Log_Listener: true, onLogEntry: (entry) => {
+			if (entry.message.startsWith("The following error occurred while displaying routing target") && !entry.message.includes("'failed'")) void this.getTargets()!.display("failed");
+		} });
 	}
 
 	private async start() {
@@ -39,6 +50,7 @@ export default class Component extends UIComponent {
 			this.setModel(new JSONModel({ unavailable: !(e instanceof ApiError && e.status === 401), message: "" }), "login");
 			await this.rootControlLoaded();
 			void this.getTargets()!.display("login");
+			void startMaintenance(false);
 			return;
 		}
 		// Bequemlichkeit, keine Grenze: was Externe sehen dürfen, entscheidet der Server
@@ -62,5 +74,6 @@ export default class Component extends UIComponent {
 		await this.rootControlLoaded();
 		this.getRouter().attachBypassed(() => void this.getTargets()!.display("notFound"));
 		this.getRouter().initialize();
+		void startMaintenance(true);
 	}
 }

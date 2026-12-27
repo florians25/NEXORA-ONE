@@ -1,16 +1,50 @@
-# Installation und Updates mit Docker
+# Installation und Updates
 
-Alles läuft über ein Programm im Projektverzeichnis: `./nexora`. `./nexora help` zeigt alle Befehle.
+## Schnellstart auf Debian oder Ubuntu
+
+Auf einem frischen Server (Debian 12 oder 13, Ubuntu 22.04 oder 24.04) genügt ein Befehl:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/florians25/nexora-one/HEAD/install.sh | sudo bash
+```
+
+Er richtet Docker aus der offiziellen Paketquelle ein (vorhandenes Docker bleibt unverändert), holt Nexora One nach
+`/opt/nexora`, legt den Befehl `nexora` an und startet den **Installationsassistenten**. Der fragt in drei Schritten:
+
+1. Wie erreichbar? Eigene Domain mit automatischem HTTPS, hinter einem vorhandenen Webserver oder nur zum Ausprobieren.
+2. Firma, Ihr Name und Ihre E-Mail-Adresse
+3. Jede Nacht sichern?
+
+Am Ende steht ein **Einmal-Link**: öffnen, Passwort setzen, anmelden. Bis zur Zusammenfassung wird nichts eingerichtet.
+Bricht die Installation ab, denselben Befehl noch einmal ausführen.
+
+**Neue Version einspielen:**
+
+```bash
+sudo nexora update
+```
+
+**Danach sofort:** die Datei `/opt/nexora/infra/.env` an einen sicheren Ort außerhalb des Servers kopieren (Passwortmanager).
+Ohne den darin stehenden Schlüssel und die Passphrase sind Sicherungen nicht lesbar und Zwei-Faktor-Einrichtungen verloren.
+
+Ohne Rückfragen, zum Beispiel aus einem Skript:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/florians25/nexora-one/HEAD/install.sh | sudo bash -s -- --domain nexora.meinefirma.de --tenant-name "Meine Firma" --owner-name "Vorname Nachname" --owner-email chef@meinefirma.de --yes
+```
+
+In dieser Anleitung steht überall `./nexora` für den Aufruf im Projektverzeichnis. Nach der Installation mit `install.sh`
+heißt es stattdessen `sudo nexora`, egal in welchem Verzeichnis. `nexora help` zeigt alle Befehle.
 
 ## Voraussetzungen
 
-- Linux-Server mit [Docker Engine](https://docs.docker.com/engine/install/) und Compose ab 2.20, dazu `git`
+- Debian oder Ubuntu wie oben, oder ein anderer Linux-Server mit [Docker Engine](https://docs.docker.com/engine/install/) und Compose ab 2.20, dazu `git`
 - mindestens 2 GB Arbeitsspeicher (zum Bauen und mit E-Rechnungsprüfung besser 4 GB) und 5 GB freier Speicherplatz
 - der Benutzer darf Docker verwenden (Gruppe `docker` oder `sudo`; immer denselben Weg nehmen)
 - für den Betrieb im Internet: eine Domain, die auf den Server zeigt, offene Ports 80 und 443
 - für personenbezogene Daten: Anbieter in der EU mit AV-Vertrag
 
-## Schnellstart
+## Von Hand mit vorhandenem Docker
 
 ```bash
 git clone https://github.com/florians25/nexora-one.git
@@ -18,13 +52,9 @@ cd nexora-one
 ./nexora install
 ```
 
-Die Installation fragt nach Domain, Firmenname und Inhaber, erzeugt alle Passwörter selbst, baut die Anwendung
-(beim ersten Mal mehrere Minuten) und zeigt am Ende einen **Einmal-Link**: öffnen, Passwort setzen, anmelden.
+Auch hier fragt der Assistent; alle Passwörter erzeugt er selbst. Der erste Bau dauert mehrere Minuten.
 
 **Impressum und Datenschutz:** `IMPRINT_URL` und `PRIVACY_URL` in `infra/.env` auf Ihre eigenen Seiten setzen. Portal und Anmeldung zeigen die Links nur, wenn sie gesetzt sind.
-
-**Danach sofort:** die Datei `infra/.env` an einen sicheren Ort außerhalb des Servers kopieren (Passwortmanager).
-Ohne den darin stehenden Schlüssel und die Passphrase sind Sicherungen nicht lesbar und Zwei-Faktor-Einrichtungen verloren.
 
 Ohne Rückfragen, zum Beispiel:
 
@@ -44,12 +74,19 @@ Mit `--domain` holt der mitgelieferte Proxy (Caddy) das Zertifikat selbst und er
 **Eigenes Zertifikat:** Datei `infra/Caddyfile.eigen` anlegen:
 
 ```
+import /etc/caddy/wartung.caddy
+
 {$DOMAIN} {
 	tls /certs/fullchain.pem /certs/privkey.pem
 	encode zstd gzip
 	reverse_proxy app:3000
+	handle_errors 502 503 504 {
+		import wartung
+	}
 }
 ```
+
+Die Zeilen mit `wartung` zeigen während eines Updates die Wartungsseite. Ohne sie sehen Besucher nur eine leere Fehlerseite.
 
 und `infra/compose.override.yaml`:
 
@@ -92,7 +129,15 @@ mit der Firewall nur für den Proxy öffnen. Die Anwendung vertraut Proxy-Angabe
 ```
 
 Das passiert der Reihe nach: neuen Stand holen, Abbild bauen (die Anwendung läuft so lange weiter), anhalten,
-**sichern**, Datenbank anpassen, starten, Gesundheit prüfen. Eine bestimmte Version: `./nexora update 1.2.0`.
+**sichern**, Datenbank anpassen, starten, Gesundheit prüfen. Gibt es nichts Neues, bleibt alles unangetastet.
+Reißt die SSH-Verbindung ab, läuft das Update trotzdem zu Ende.
+
+| Befehl | Wirkung |
+|---|---|
+| `./nexora update --check` | nur nachsehen, was neu ist |
+| `./nexora update --in 15` | alle Angemeldeten 15 Minuten vorher warnen, dann umstellen |
+| `./nexora update --message "Neue Rechnungsvorlagen"` | eigener Zusatz in Warnung und Wartungsseite |
+| `./nexora update 1.2.0` | eine bestimmte Version |
 
 **Wenn etwas schiefgeht**, meldet das Skript, was passiert ist, und legt ein Protokoll in `infra/backups` ab.
 
@@ -103,6 +148,31 @@ Das passiert der Reihe nach: neuen Stand holen, Abbild bauen (die Anwendung läu
 
 Wer ohne Aufsicht aktualisiert, kann mit `./nexora update --restore-on-failure` das Rückspielen vorab erlauben.
 Eine ältere Anwendung startet nie auf einer neueren Datenbank.
+
+## Was Benutzer während Wartung und Störung sehen
+
+| Lage | Interne Anwendung und Kundenportal |
+|---|---|
+| Wartung angekündigt oder Update wird gebaut | gelbe Warnleiste mit Uhrzeit, auch auf der Anmeldeseite, spätestens nach einer Minute |
+| Wartung läuft, Seite war offen | Wartefenster; Eingaben bleiben stehen, danach geht es von selbst weiter |
+| Wartung läuft, Seite wird neu geöffnet | Wartungsseite mit dem laufenden Schritt; sie öffnet die Anwendung von selbst |
+| Neue Version läuft | Bitte, die offene Seite neu zu laden |
+| Störung ohne Wartung | „Gerade nicht erreichbar“ statt „Wartung“ |
+| Interner Fehler, falscher oder abgelaufener Link | verständliche Fehlerseite; bei internen Fehlern mit Nummer, die auch im Protokoll steht (`./nexora logs app`) |
+
+Was beim Absenden in die Unterbrechung fällt, wiederholt die Oberfläche nie von selbst, sondern bittet darum, es zu prüfen.
+Beim Austausch der Container ist der Anschluss für einige Sekunden ganz zu; offene Seiten überbrücken das.
+
+Wartung von Hand, etwa für Arbeiten am Server:
+
+```bash
+./nexora maintenance announce "22:00" --message "Umzug auf einen neuen Server"
+./nexora maintenance on
+./nexora maintenance off
+```
+
+`announce` warnt nur; die Uhrzeit gilt in der Zeitzone des Servers. Beginnen müssen Sie die Wartung selbst mit `on`.
+Die Betriebsüberwachung meldet in dieser Zeit keinen Ausfall. Nach zwei Stunden tut sie es wieder, falls die Wartung vergessen wurde.
 
 ## Zurück zu einem früheren Stand
 

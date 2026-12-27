@@ -23,10 +23,33 @@ unset DOMAIN PUBLIC_URL DB_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD APP_
   PROXY_REPLICAS LOG_LEVEL DB_VOLUME_SUFFIX PG_MAJOR AUTOBACKUP BACKUP_MAX_AGE_HOURS OUTBOUND_PRIVATE_HOSTS \
   ${!OFFSITE_@} ${!ALERT_@} ${!S3_@} ${!METRICS_@} ${!SLOW_@}
 
-say() { printf '%s\n' "$*"; }
-step() { printf '\n== %s\n' "$*"; }
-warn() { printf 'Hinweis: %s\n' "$*" >&2; }
-die() { local code=1; [[ $1 =~ ^[0-9]+$ ]] && { code=$1; shift; }; printf 'FEHLER: %s\n' "$*" >&2; exit "$code"; }
+# Meldungen gehen auch dann nicht schief, wenn die SSH-Verbindung während eines Updates abreißt
+exec 4>&2
+FANCY=0
+if [ -t 1 ]; then FANCY=1; fi
+say() { printf '%s\n' "$*" 2>/dev/null || true; }
+step() { printf '\n== %s\n' "$*" 2>/dev/null || true; }
+warn() { printf 'Hinweis: %s\n' "$*" >&4 2>/dev/null || true; }
+die() { local code=1; [[ $1 =~ ^[0-9]+$ ]] && { code=$1; shift; }; ticker_stop; { [ "$FANCY" = 0 ] || printf '\r'; printf 'FEHLER: %s\n' "$*"; } >&4 2>/dev/null || true; exit "$code"; }
+TICKER=""
+ticker_stop() { [ -z "$TICKER" ] || { kill "$TICKER" 2>/dev/null; wait "$TICKER" 2>/dev/null; TICKER=""; } || true; }
+LOG=/dev/null
+# quiet <Text> <Befehl...>: eine Zeile mit Dauer, Einzelheiten stehen im Protokoll. NEXORA_VERBOSE=1 zeigt alles.
+quiet() {
+  local text=$1 code=0 since=$SECONDS
+  shift
+  if [ "${NEXORA_VERBOSE:-0}" = 1 ]; then step "$text"; "$@"; return; fi
+  if [ "$FANCY" = 1 ]; then
+    (trap 'exit 0' TERM; while :; do printf '\r  …  %s (%s s) ' "$text" $((SECONDS - since)); sleep 1; done) 2>/dev/null &
+    TICKER=$!
+  fi
+  printf '\n== %s\n' "$text" >>"$LOG"
+  "$@" >>"$LOG" 2>&1 || code=$?
+  ticker_stop
+  [ "$FANCY" = 0 ] || printf '\r' 2>/dev/null || true
+  if [ "$code" = 0 ]; then say "  ok  $text ($((SECONDS - since)) s)"; else say "  !!  $text ist fehlgeschlagen"; fi
+  return "$code"
+}
 interactive() { [ -t 0 ] && [ "$ASSUME_YES" = 0 ]; }
 ask() { # <Frage> [Vorgabe] → Antwort auf stdout
   local answer
@@ -83,6 +106,8 @@ volume_exists() { docker volume inspect "$(volume_name)" >/dev/null 2>&1; }
 
 compose() {
   local args=(-f "$ROOT/infra/compose.yaml") extra
+  NEXORA_PROXY_SUM=$(cat "$ROOT/infra/Caddyfile" "$ROOT/infra/wartung.caddy" 2>/dev/null | cksum | cut -d' ' -f1)
+  export NEXORA_PROXY_SUM
   case $(mode) in local | proxy) args+=(-f "$ROOT/infra/compose.port.yaml") ;; esac
   [ -z "$(env_get METRICS_TOKEN)" ] || args+=(-f "$ROOT/infra/compose.metrics.yaml")
   ! s3_backup || args+=(-f "$ROOT/infra/compose.s3.yaml")
@@ -94,8 +119,11 @@ compose() {
   docker compose "${args[@]}" "$@"
 }
 # Ansicht und Eingriffe über alle Dienste, auch die wahlweise eingeschalteten
-compose_all() { compose --profile autobackup --profile offsite "$@"; }
+compose_all() { compose --profile autobackup --profile offsite --profile wartung "$@"; }
 psql_db() { compose exec -T db psql -v ON_ERROR_STOP=1 -q -At -U postgres "$@" </dev/null; }
+
+# So ruft man das Programm hier auf: als "nexora", wenn install.sh es eingerichtet hat
+self() { if [ "$(readlink -f "$(command -v nexora 2>/dev/null)" 2>/dev/null)" = "$ROOT/nexora" ]; then printf 'sudo nexora'; else printf './nexora'; fi; }
 
 # ── Voraussetzungen ──────────────────────────────────────────────────────────
 need_docker() {
@@ -163,6 +191,38 @@ running_info() { # Version und Commit aus dem laufenden Abbild
     awk -F= '/^NEXORA_BUILD_VERSION=/ { v = $2 } /^NEXORA_COMMIT=/ { c = $2 } END { if (v != "") printf "%s%s", v, (c != "" ? " (" c ")" : "") }'
 }
 
+# ── Wartungsanzeige ──────────────────────────────────────────────────────────
+# infra/wartung/status.json lesen Anwendung (Ankündigung) und Wartungsseite, "aktiv" der Proxy.
+NOTICE_DIR="$ROOT/infra/wartung"
+NOTICE_TEXT=""
+json_text() { printf '%s' "$1" | tr -d '\000-\037' | cut -c1-300 | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+notice_write() { # <planned|now> <update|manual> [phase] [Beginn als Unixzeit]
+  local at="" tmp="$NOTICE_DIR/status.json.neu"
+  [ -z "${4:-}" ] || at=$(date -u -d "@$4" +%Y-%m-%dT%H:%M:%SZ)
+  printf '{"state":"%s","kind":"%s","phase":"%s","at":"%s","since":"%s","text":"%s"}\n' "$1" "$2" "${3:-}" "$at" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(json_text "$NOTICE_TEXT")" >"$tmp" &&
+    chmod 644 "$tmp" && mv "$tmp" "$NOTICE_DIR/status.json"
+}
+notice_clear() { rm -f "$NOTICE_DIR/aktiv" "$NOTICE_DIR/status.json"; }
+notice_active() { [ -f "$NOTICE_DIR/aktiv" ]; }
+# Ab hier steht die Anwendung gleich. Ohne den eigenen TLS-Proxy übernimmt ein kleiner Webserver ihren Port.
+page_prepare() {
+  if [ "$(mode)" = domain ]; then
+    # Auch Installationen aus der Zeit vor der Wartungsseite bekommen sie sofort
+    [ -z "$(compose ps -q proxy 2>/dev/null)" ] || compose up -d --no-build --no-deps proxy </dev/null
+  else
+    compose --profile wartung pull --quiet wartung </dev/null || true
+  fi
+}
+page_show() { # <update|manual>
+  touch "$NOTICE_DIR/aktiv"
+  chmod 644 "$NOTICE_DIR/aktiv"
+  notice_write now "$1" "${2:-}"
+}
+page_serve() {
+  [ "$(mode)" = domain ] || compose --profile wartung up -d --no-build --no-deps wartung </dev/null || warn "Die Wartungsseite ließ sich nicht starten. Es geht ohne sie weiter."
+}
+page_remove() { [ "$(mode)" = domain ] || compose --profile wartung rm -sf wartung >/dev/null 2>&1 || true; }
+
 # ── Start, Gesundheit ────────────────────────────────────────────────────────
 wait_healthy() { # <Dienst> [Sekunden]
   local id state="" deadline=$((SECONDS + ${2:-${NEXORA_HEALTH_TIMEOUT:-180}}))
@@ -197,9 +257,11 @@ start_app() { # startet die Anwendung mit dem Abbild $1, ohne zu bauen und ohne 
   [ "$(mode)" = domain ] || compose rm -sf proxy >/dev/null 2>&1 || true
   [ "$(env_get AUTOBACKUP)" = 1 ] || compose_all rm -sf backup-auto >/dev/null 2>&1 || true
   [ -n "$(offsite_type)" ] || compose_all rm -sf offsite >/dev/null 2>&1 || true
+  page_remove
   NEXORA_VERSION="$1" compose_all up -d --no-build --no-deps "${services[@]}" </dev/null || return 1
   wait_healthy app || return 1
   [ "$(mode)" != domain ] || wait_healthy proxy 60 || return 1
+  notice_clear
 }
 start_db() {
   # Mit S3-Speicher brauchen die Sicherungsdienste ein eigenes kleines Abbild; vorhandene Schichten machen das schnell
@@ -276,10 +338,8 @@ ROLLBACK_TAG=rollback
 INSTALLED_TAG=installiert
 obtain_image() { # <Version>
   if [ "$(source_kind)" = image ]; then
-    step "Fertiges Abbild laden: $(image):$1"
     NEXORA_VERSION="$1" compose pull migrate </dev/null
   else
-    step "Abbild bauen: $(image):$1 (beim ersten Mal mehrere Minuten)"
     NEXORA_VERSION="$1" NEXORA_BUILD_VERSION="$1" NEXORA_COMMIT="$(git_commit)" compose build migrate </dev/null
   fi
 }
@@ -292,53 +352,79 @@ keep_old_image() { # merkt sich das bisher laufende Abbild als "rollback"; Rück
   [ -n "$id" ] && docker tag "$(docker inspect --format '{{.Image}}' "$id")" "$(image):$ROLLBACK_TAG" 2>/dev/null
 }
 
-# deploy <Version> <Rückspielen bei Fehlschlag: 0|1>
-deploy() {
-  local target=$1 restore_on_failure=$2 have_old=0 before=0 after log dir
-  if keep_old_image; then have_old=1; fi
-  obtain_image "$target" || die "Das Abbild konnte nicht bereitgestellt werden. Es wurde nichts verändert."
+# Wartet bis zum angekündigten Beginn. Strg+C nimmt die Ankündigung zurück.
+wait_until() { # <Unixzeit>
+  local left
+  trap 'notice_clear; die 1 "Abgebrochen. Die Anwendung lief die ganze Zeit weiter."' INT TERM
+  say "  Alle Angemeldeten sehen jetzt die Ankündigung. Beginn: $(date -d "@$1" +%H:%M) Uhr"
+  while left=$(($1 - $(date +%s))); [ "$left" -gt 0 ]; do sleep $((left < 5 ? left : 5)); done
+  trap - INT TERM
+}
+# shellcheck disable=SC2317 # wird über quiet aufgerufen
+migrate_with() { NEXORA_VERSION="$1" compose run --rm -T --no-deps migrate </dev/null; }
 
-  step "Datenbank starten"
-  start_db
-  compose_all stop app backup-auto >/dev/null 2>&1 || true
+# deploy <Version> <Rückspielen bei Fehlschlag: 0|1> [Beginn als Unixzeit]
+deploy() {
+  local target=$1 restore_on_failure=$2 begin=${3:-} have_old=0 before=0 after dir failed=0
+  readable
+  dir=$(backup_dir)
+  mkdir -p "$dir"
+  LOG="$dir/fehler-$(date -u +%Y%m%dT%H%M%SZ).log"
+  (umask 077; : >"$LOG")
+  # Reißt die SSH-Verbindung ab, läuft alles bis zum Ende weiter
+  trap '' HUP
+  if keep_old_image; then have_old=1; fi
+  [ "$have_old" = 0 ] || notice_write planned update "" "$begin"
+  if ! quiet "$([ "$(source_kind)" = image ] && echo "Neue Version laden" || echo "Neue Version bauen, das dauert einige Minuten")" obtain_image "$target"; then
+    notice_clear
+    tail -n 20 "$LOG" >&4 || true
+    die "Das Abbild konnte nicht bereitgestellt werden. Es wurde nichts verändert. Protokoll: $LOG"
+  fi
+  [ -z "$begin" ] || wait_until "$begin"
+
+  if [ "$have_old" = 1 ]; then
+    page_prepare >>"$LOG" 2>&1 || true
+    page_show update backup
+    say "  Ab jetzt sehen alle die Wartungsseite."
+  fi
+  quiet "Datenbank starten" start_db || { [ "$have_old" = 0 ] || start_app "$ROLLBACK_TAG" >>"$LOG" 2>&1 || true; die "Die Datenbank startet nicht. Protokoll: $LOG"; }
+  compose_all stop app backup-auto >>"$LOG" 2>&1 || true
+  [ "$have_old" = 0 ] || page_serve >>"$LOG" 2>&1
   BACKUP_FILE=""
   if has_schema; then
-    step "Automatische Sicherung"
-    if ! run_backup; then
-      [ "$have_old" = 0 ] || { env_set NEXORA_VERSION "$ROLLBACK_TAG"; start_app "$ROLLBACK_TAG" || true; }
-      die "Die Sicherung ist fehlgeschlagen. Die Datenbank wurde nicht verändert."
+    if ! quiet "Daten sichern" run_backup; then
+      [ "$have_old" = 0 ] || { env_set NEXORA_VERSION "$ROLLBACK_TAG"; start_app "$ROLLBACK_TAG" >>"$LOG" 2>&1 || true; }
+      tail -n 15 "$LOG" >&4 || true
+      die "Die Sicherung ist fehlgeschlagen. Die Datenbank wurde nicht verändert. Protokoll: $LOG"
     fi
+    say "      $BACKUP_FILE"
   fi
   before=$(migration_count)
 
-  dir=$(backup_dir)
-  mkdir -p "$dir"
-  log="$dir/fehler-$(date -u +%Y%m%dT%H%M%SZ).log"
   # Bei Abbruch (Strg+C) denselben Weg gehen wie bei einem Fehlschlag
   trap 'trap "" INT TERM; warn "Abgebrochen."; failed=1' INT TERM
-  local failed=0
-  step "Datenbank migrieren"
-  (umask 077; NEXORA_VERSION="$target" compose run --rm -T --no-deps migrate </dev/null 2>&1 | tee "$log") || failed=1
+  [ "$have_old" = 0 ] || page_show update migrate
+  quiet "Datenbank anpassen" migrate_with "$target" || failed=1
   if [ "$failed" = 0 ]; then
-    step "Anwendung starten und auf Gesundheit warten"
-    start_app "$target" || failed=1
+    [ "$have_old" = 0 ] || page_show update start
+    quiet "Anwendung starten und prüfen" start_app "$target" || failed=1
   fi
   trap - INT TERM
 
   if [ "$failed" = 0 ]; then
-    rm -f "$log"
+    rm -f "$LOG"
+    LOG=/dev/null
     docker tag "$(image):$target" "$(image):$INSTALLED_TAG"
     env_set NEXORA_VERSION "$target"
     return 0
   fi
 
-  compose logs --no-color --tail 60 app >>"$log" 2>&1 || true
-  chmod 600 "$log"
-  printf '\n--- letzte Meldungen ---\n' >&2
-  tail -n 15 "$log" >&2
-  printf 'FEHLER: Version %s ist nicht gestartet. Vollständiges Protokoll: %s\n' "$target" "$log" >&2
+  compose logs --no-color --tail 60 app >>"$LOG" 2>&1 || true
+  { printf '\n--- letzte Meldungen ---\n'; tail -n 15 "$LOG"; printf 'FEHLER: Version %s ist nicht gestartet. Vollständiges Protokoll: %s\n' "$target" "$LOG"; } >&4 2>/dev/null || true
   compose stop app >/dev/null 2>&1 || true
   [ "$have_old" = 1 ] || exit 1
+  page_show update backup
+  page_serve >>"$LOG" 2>&1
 
   env_set NEXORA_VERSION "$ROLLBACK_TAG"
   docker tag "$(image):$ROLLBACK_TAG" "$(image):$INSTALLED_TAG"
@@ -346,20 +432,25 @@ deploy() {
   if [ "$after" != "$before" ]; then
     say "Die Datenbank wurde bereits auf den neuen Stand migriert. Die alte Version läuft damit nicht."
     if [ "$restore_on_failure" = 1 ] || confirm "Sicherung von vor dem Update zurückspielen und alte Version starten?"; then
-      step "Sicherung zurückspielen"
-      restore_data "$(basename "$BACKUP_FILE")" || die 6 "Rückspielen fehlgeschlagen. Die Anwendung bleibt gestoppt. Sicherung: $BACKUP_FILE"
+      quiet "Sicherung zurückspielen" restore_data "$(basename "$BACKUP_FILE")" || { page_show update failed; die 6 "Rückspielen fehlgeschlagen. Die Anwendung bleibt gestoppt. Sicherung: $BACKUP_FILE"; }
     else
-      printf 'Die Anwendung bleibt gestoppt. Zurück zum alten Stand (Änderungen nach der Sicherung gehen verloren):\n  ./nexora restore %s\n' "$BACKUP_FILE" >&2
+      page_show update failed
+      printf 'Die Anwendung bleibt gestoppt, Besucher sehen die Wartungsseite. Zurück zum alten Stand (Änderungen nach der Sicherung gehen verloren):\n  ./nexora restore %s\n' "$BACKUP_FILE" >&4 2>/dev/null || true
       exit 6
     fi
   fi
-  step "Vorherige Version wieder starten"
-  start_app "$ROLLBACK_TAG" || die 6 "Auch die vorherige Version startet nicht. Siehe: ./nexora logs"
+  quiet "Vorherige Version wieder starten" start_app "$ROLLBACK_TAG" || { page_show update failed; page_serve >>"$LOG" 2>&1; die 6 "Auch die vorherige Version startet nicht. Siehe: ./nexora logs"; }
   die 5 "Update fehlgeschlagen. Die vorherige Version läuft wieder, die Daten sind unverändert."
 }
 
 # ── Befehle ──────────────────────────────────────────────────────────────────
 tenant_count() { psql_db -d nexora -c "SELECT count(*) FROM tenant"; }
+
+# Die Container lesen diese Dateien als anderer Benutzer; auch nach einem Update mit strenger umask
+readable() {
+  chmod a+r "$ROOT"/infra/db-init.sh "$ROOT"/infra/db-roles.sql "$ROOT"/infra/{Caddyfile,Caddyfile.wartung,wartung.caddy,wartung/index.html} "$ROOT"/infra/{backup,backup-loop,restore,restore-files,restore-erasures,offsite}.sh
+  chmod a+rx "$ROOT/infra/wartung"
+}
 
 cmd_install() {
   local new_mode="" domain="" app_port="" http_port="" https_port="" tenant="" owner="" email="" skip_tenant=0 autobackup="" version="" registry=""
@@ -391,17 +482,15 @@ cmd_install() {
   lock
   check_disk
   check_memory
-  # Das Datenbankabbild liest diese Dateien als anderer Benutzer
-  chmod a+r "$ROOT"/infra/db-init.sh "$ROOT"/infra/db-roles.sql "$ROOT"/infra/Caddyfile "$ROOT"/infra/{backup,backup-loop,restore,restore-files,restore-erasures,offsite}.sh
+  readable
 
   if [ ! -f "$ENV_FILE" ]; then
     ! volume_exists || die "Das Datenbank-Volume $(volume_name) existiert, aber infra/.env fehlt. Bitte die alte infra/.env zurückkopieren; neue Passwörter würden nicht passen."
     if [ -z "$new_mode" ]; then
       interactive || die 2 "Ohne Rückfragen bitte --domain NAME, --behind-proxy NAME oder --local angeben."
-      domain=$(ask "Domain, unter der Nexora erreichbar ist (leer = nur lokal auf diesem Rechner)")
-      if [ -z "$domain" ]; then new_mode=local
-      elif confirm "Läuft auf diesem Server schon ein eigener Reverse Proxy (nginx, Traefik …)?"; then new_mode=proxy
-      else new_mode=domain; fi
+      # shellcheck source=infra/assistent.sh
+      . "$ROOT/infra/assistent.sh"
+      assistant
     fi
     domain=${domain#http://}
     domain=${domain#https://}
@@ -413,10 +502,7 @@ cmd_install() {
     else
       check_port "${app_port:-3000}"
     fi
-    if [ -z "$autobackup" ]; then
-      autobackup=1
-      if interactive && [ "$(ask "Täglich automatisch sichern? (ja/nein)" ja)" != ja ]; then autobackup=0; fi
-    fi
+    autobackup=${autobackup:-1}
 
     step "Konfiguration mit neuen Geheimnissen erzeugen (infra/.env, nur für diesen Benutzer lesbar)"
     (umask 077; printf '# Erzeugt von ./nexora install. Enthält Geheimnisse: nicht weitergeben, aber außerhalb des Servers sichern.\n' >"$ENV_FILE")
@@ -501,6 +587,7 @@ cmd_install() {
 
   step "Fertig"
   say "Nexora One läuft: $(public_url)"
+  say "Neue Versionen einspielen: $(self) update"
   [ "$(mode)" != proxy ] || say "Ihren Reverse Proxy auf http://127.0.0.1:$(env_get APP_PORT) zeigen lassen (docs/installation.md)."
   say "Wichtig: infra/.env (Schlüssel und Passphrase) an einem sicheren Ort außerhalb dieses Servers aufbewahren."
 }
@@ -535,13 +622,82 @@ fetch_source() { # <gewünschte Version oder leer>
   fi
 }
 
+update_check() {
+  local want count
+  git_here && [ -n "$(git -C "$ROOT" remote)" ] || die 3 "Ohne Git-Quelle lässt sich nicht nach neuen Versionen sehen."
+  git -C "$ROOT" fetch --quiet --tags || die "git fetch ist fehlgeschlagen (Netzwerk oder Zugriffsrechte?)."
+  if git -C "$ROOT" symbolic-ref -q HEAD >/dev/null; then want=$(git -C "$ROOT" rev-parse -q --verify '@{upstream}' || true)
+  else want=$(git -C "$ROOT" tag --list 'v[0-9]*' --sort=-v:refname | head -n 1); fi
+  count=$([ -z "$want" ] || git -C "$ROOT" rev-list --count "HEAD..$want")
+  say "Installiert: $(running_info)"
+  if [ "${count:-0}" -gt 0 ]; then
+    say "Neu verfügbar ($count Änderungen):"
+    git -C "$ROOT" log --no-decorate --format='  - %s' -n 15 "HEAD..$want"
+    say "Einspielen: ./nexora update"
+  elif [ "$(source_version)" != "$(env_get NEXORA_VERSION)" ]; then say "Geholt, aber noch nicht eingespielt: $(source_version). Einspielen: ./nexora update"
+  else say "Alles aktuell."; fi
+}
+
+# Wartung von Hand: ankündigen, Anwendung anhalten und Hinweisseite zeigen, wieder öffnen
+cmd_maintenance() {
+  local action=${1:-status} at=""
+  [ $# -eq 0 ] || shift
+  if [ "$action" = announce ]; then
+    [ $# -gt 0 ] || die 2 "Aufruf: ./nexora maintenance announce \"22:00\" [--message TEXT]"
+    at=$(date -d "$1" +%s 2>/dev/null) || die 2 "Zeitpunkt nicht verstanden: $1 (z. B. 22:00 oder \"2027-01-31 22:00\")"
+    [ "$at" -gt "$(date +%s)" ] || die 2 "Der Zeitpunkt liegt in der Vergangenheit: $1"
+    shift
+  fi
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --message) NOTICE_TEXT=${2:?}; shift 2 ;;
+      *) die 2 "Unbekannte Angabe: $1" ;;
+    esac
+  done
+  need_docker
+  need_install
+  case $action in
+    announce)
+      lock
+      ! notice_active || die 4 "Die Wartung läuft schon."
+      notice_write planned manual "" "$at"
+      say "Angekündigt für $(date -d "@$at" '+%d.%m.%Y %H:%M'). Alle sehen innerhalb einer Minute eine gelbe Warnleiste, auch im Kundenportal."
+      say "Beginnen: ./nexora maintenance on · Zurücknehmen: ./nexora maintenance off"
+      ;;
+    on)
+      lock
+      trap '' HUP
+      page_prepare >/dev/null 2>&1 || true
+      page_show manual
+      compose stop app </dev/null >/dev/null 2>&1 || die "Die Anwendung ließ sich nicht anhalten."
+      page_serve >/dev/null 2>&1
+      say "Wartung läuft, Besucher sehen die Wartungsseite. Beenden: ./nexora maintenance off"
+      ;;
+    off)
+      if ! notice_active; then
+        lock
+        notice_clear
+        say "Es läuft keine Wartung; eine Ankündigung ist zurückgenommen."
+      else cmd_start; fi
+      ;;
+    status)
+      if notice_active; then say "Wartung läuft."; elif [ -f "$NOTICE_DIR/status.json" ]; then say "Wartung ist angekündigt."; else say "Keine Wartung."; fi
+      ;;
+    *) die 2 "Aufruf: ./nexora maintenance announce ZEIT | on | off | status  [--message TEXT]" ;;
+  esac
+}
+
 cmd_update() {
-  local want="" fetch=1 restore_on_failure=0 target installed
+  local want="" fetch=1 restore_on_failure=0 target installed delay="" force=0 check=0 begin=""
   UPDATE_ARGS=("$@")
   while [ $# -gt 0 ]; do
     case $1 in
       --no-fetch) fetch=0; shift ;;
       --restore-on-failure) restore_on_failure=1; shift ;;
+      --in) delay=${2:?}; [[ $delay =~ ^[0-9]{1,3}$ ]] || die 2 "--in erwartet Minuten, z. B. --in 15"; shift 2 ;;
+      --message) NOTICE_TEXT=${2:?}; shift 2 ;;
+      --check) check=1; shift ;;
+      --force) force=1; shift ;;
       --yes | -y) ASSUME_YES=1; shift ;;
       -*) die 2 "Unbekannte Angabe: $1" ;;
       *) want=$1; shift ;;
@@ -552,6 +708,7 @@ cmd_update() {
   lock
   volume_exists || die "Keine Datenbank vorhanden. Zuerst: ./nexora install"
   [ -n "$(env_get NEXORA_MODE)" ] || die 3 "Installation aus einem älteren Stand: bitte einmal ./nexora install ausführen (Daten und Geheimnisse bleiben)."
+  if [ "$check" = 1 ]; then update_check; return; fi
   [ "$fetch" = 0 ] || fetch_source "$want"
   installed=$(running_info)
   if [ "$(source_kind)" = image ]; then target=${want:-latest}; target=${target#v}
@@ -561,10 +718,16 @@ cmd_update() {
   fi
   step "Update"
   say "Installiert:  ${installed:-unbekannt}"
-  say "Zielversion:  $target"
+  say "Neu:          $target"
+  # Derselbe Stand läuft schon gesund: niemanden unnötig unterbrechen
+  if [ "$force" = 0 ] && [ "$(source_kind)" = build ] && git_here && ! git_dirty && [ "$target" = "$(env_get NEXORA_VERSION)" ] && wait_healthy app 4; then
+    say "Bereits aktuell, nichts zu tun. (Trotzdem neu bauen: ./nexora update --force)"
+    return
+  fi
   check_disk
   compose config -q || die "Die Compose-Konfiguration ist ungültig."
-  deploy "$target" "$restore_on_failure"
+  [ -z "$delay" ] || begin=$(($(date +%s) + delay * 60))
+  deploy "$target" "$restore_on_failure" "$begin"
   step "Fertig"
   say "Version $(running_info) läuft: $(public_url)"
 }
@@ -683,11 +846,15 @@ cmd_restore() {
     version=$wanted
   fi
 
+  trap '' HUP
+  page_prepare >/dev/null 2>&1 || true
+  page_show manual
   start_db
   compose_all stop app backup-auto >/dev/null 2>&1 || true
+  page_serve >/dev/null 2>&1
   if has_schema && [ "$(tenant_count)" != 0 ]; then
     step "Heutigen Stand vorher sichern"
-    run_backup || die "Der heutige Stand ließ sich nicht sichern; es wurde nichts verändert."
+    run_backup || { start_app "$version" || true; die "Der heutige Stand ließ sich nicht sichern; es wurde nichts verändert."; }
   fi
   step "Sicherung zurückspielen"
   restore_data "$name" || { start_app "$version" || true; die "Rückspielen fehlgeschlagen (Passphrase richtig?). Die bisherigen Daten sind unverändert."; }
@@ -715,7 +882,9 @@ cmd_status() {
   need_install
   say "Adresse:      $(public_url) (Betriebsart $(mode))"
   say "Version:      $(running_info)"
+  ! notice_active || say "Hinweis:      Wartung läuft, die Anwendung ist angehalten (beenden: ./nexora maintenance off)"
   compose_all ps
+  ! notice_active || return 0
   watch_report || true
   local id
   id=$(app_container)
@@ -727,6 +896,7 @@ cmd_start() {
   need_install
   lock
   local version
+  readable
   version=$(env_get NEXORA_VERSION)
   [ -n "$version" ] || die 3 "Zuerst: ./nexora install"
   start_db
@@ -804,6 +974,7 @@ cmd_uninstall() {
     say "Dienste und Daten wurden gelöscht. infra/.env und die Sicherungen in $(backup_dir) sind noch da."
   else
     compose_all --profile tools down --remove-orphans
+    notice_clear
     say "Dienste entfernt. Daten, infra/.env und Sicherungen bleiben erhalten (erneut starten: ./nexora start)."
   fi
 }
@@ -812,9 +983,11 @@ usage() {
   cat <<'EOF'
 Aufruf: ./nexora <Befehl>
 
-  install     Erstinstallation (fragt nach Domain; ohne Rückfragen z. B.:
+  install     Installationsassistent (ohne Rückfragen z. B.:
               --local | --domain NAME | --behind-proxy NAME, --tenant-name, --owner-name, --owner-email, --yes)
-  update      Neue Version holen, sichern, migrieren, starten  [version] [--restore-on-failure] [--no-fetch]
+  update      Neue Version einspielen: holen, sichern, umstellen, starten. Alle sehen vorher einen Hinweis, dann eine Wartungsseite.
+              --in 15 (Minuten Vorlauf)  --message "Text"  --check (nur nachsehen)  [version] [--restore-on-failure] [--force] [--no-fetch]
+  maintenance Wartung von Hand  announce "22:00" | on | off | status  [--message "Text"]
   backup      Sofort sichern (verschlüsselt)
   offsite     Zweiter Ort für Sicherungen  setup | test | run | list | fetch <datei>
   alarm-test  Testmeldung an Webhook und Totmannschalter
@@ -835,6 +1008,7 @@ main() {
   case $command in
     install) cmd_install "$@" ;;
     update) cmd_update "$@" ;;
+    maintenance | wartung) cmd_maintenance "$@" ;;
     backup) cmd_backup ;;
     offsite) cmd_offsite "$@" ;;
     alarm-test) need_docker; need_install; compose run --rm -T --no-deps watch test </dev/null ;;

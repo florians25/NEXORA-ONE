@@ -1,4 +1,5 @@
 import Localization from "sap/base/i18n/Localization";
+import { outageOf, untilBack } from "./maintenance";
 
 export interface FieldError { code: string; message: string; target: string }
 
@@ -43,7 +44,14 @@ async function send(method: string, url: string, body?: object, headers: Record<
 }
 
 interface ErrorBody { error?: { code: string; message: string; details?: FieldError[] } }
-const failure = (status: number, text: string, data?: ErrorBody) => new ApiError(status, data?.error?.code ?? "", data?.error?.message ?? text, data?.error?.details, { ...data });
+/** Code eines Fehlers, nach dem dieselbe Aktion noch einmal nötig ist, weil die Anwendung zwischendurch nicht da war */
+export const REPEAT = "REPEAT";
+async function waited(status: number, code?: string): Promise<boolean> {
+	const state = outageOf(status, code);
+	if (state) await untilBack(state);
+	return state !== undefined;
+}
+const failure = (status: number, text: string, data?: ErrorBody) => new ApiError(status, outageOf(status, data?.error?.code) ? REPEAT : data?.error?.code ?? "", data?.error?.message ?? text, data?.error?.details, { ...data });
 
 let confirmPerson: (() => Promise<boolean>) | undefined;
 /** Meldet den Dialog an, der vor heiklen Aktionen erneut nach Passwort, Code oder Passkey fragt (service/stepUp.ts). */
@@ -56,6 +64,8 @@ export async function request<T = unknown>(method: string, url: string, body?: o
 	const data = await res.json().catch(() => undefined) as ErrorBody | undefined;
 	if (!res.ok) {
 		const code = data?.error?.code;
+		// Wartung oder Störung: abwarten. Lesen wiederholt sich von selbst, Schreiben nie – es könnte schon angekommen sein
+		if (await waited(res.status, code) && method === "GET") return request<T>(method, url, body, headers);
 		if (code === "STEP_UP_REQUIRED" && confirmPerson) {
 			// Dieselbe Anfrage nach der Bestätigung wiederholen; Abbruch bleibt ohne Fehlermeldung
 			if (await confirmPerson()) return request<T>(method, url, body, headers);
@@ -71,7 +81,11 @@ export async function request<T = unknown>(method: string, url: string, body?: o
 /** Datei als Antwort auf eine Anfrage mit Rumpf, z. B. wenn ein Geheimnis nicht in die Adresse darf */
 export async function requestFile(url: string, body: object): Promise<Blob> {
 	const res = await send("POST", url, body);
-	if (!res.ok) throw failure(res.status, res.statusText, await res.json().catch(() => undefined) as ErrorBody | undefined);
+	if (!res.ok) {
+		const data = await res.json().catch(() => undefined) as ErrorBody | undefined;
+		await waited(res.status, data?.error?.code);
+		throw failure(res.status, res.statusText, data);
+	}
 	return res.blob();
 }
 
@@ -87,7 +101,11 @@ export async function upload(url: string, file: File, onProgress: (percent: numb
 		for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
 		xhr.responseType = "json";
 		xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
-		xhr.onload = () => { if (xhr.status < 300) done(); else fail(failure(xhr.status, xhr.statusText, (xhr.response ?? undefined) as ErrorBody | undefined)); };
+		xhr.onload = () => { 
+			if (xhr.status < 300) { done(); return; }
+			const data = (xhr.response ?? undefined) as ErrorBody | undefined;
+			void waited(xhr.status, data?.error?.code).then(() => { fail(failure(xhr.status, xhr.statusText, data)); });
+		};
 		xhr.onerror = () => { fail(new Error("network")); };
 		xhr.send(file);
 	});

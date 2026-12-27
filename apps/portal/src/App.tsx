@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { Frame } from "./components/Frame";
 import { Card } from "./components/base";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 import { t } from "./lib/i18n";
 import { useRoute } from "./lib/routes";
 import type { PageProps } from "./lib/usePage";
@@ -34,5 +35,5 @@ const NotFound = () => <div className="nx-page"><Card><h1>{t("por.missing")}</h1
 
 export function App() {
   const route = useRoute(), Current = PAGES[route.name];
-  return <Frame route={route}>{Current ? <Current key={`${route.name}/${route.id}`} id={route.id} query={route.query}/> : <NotFound/>}</Frame>;
+  return <Frame route={route}><ErrorBoundary key={`${route.name}/${route.id}`}>{Current ? <Current id={route.id} query={route.query}/> : <NotFound/>}</ErrorBoundary></Frame>;
 }

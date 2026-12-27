@@ -5,12 +5,14 @@ import { requirePrincipal } from "../auth.ts";
 import { effectiveMode, loadSettings } from "../communication/mail.ts";
 import { buildInfo } from "../../version.ts";
 import { WORKER_SILENT_MINUTES } from "./health.ts";
+import { maintenancePlugin } from "./maintenance.ts";
 import { watchState } from "./monitor.ts";
 import { retentionSettings } from "./retention.ts";
 
 /** Systemzustand und Löschfristen. Der Zustand von Sicherung und Speicher stammt aus der Betriebsüberwachung, nicht aus eigenen Annahmen. */
 export async function operationsPlugin(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
   retentionSettings(app, { db });
+  maintenancePlugin(app, config);
   app.get("/api/v1/system", {
     config: { permission: "system.read" }, schema: { tags: ["system"], summary: "Systemzustand: Sicherung, zweiter Ort, Speicher, Aufgaben, Version und Störungen" },
   }, async (req) => {

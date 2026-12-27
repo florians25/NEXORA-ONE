@@ -1,4 +1,4 @@
-import { ApiError } from "nexora/ui/service/Api";
+import { ApiError, REPEAT } from "nexora/ui/service/Api";
 import { hasText, t } from "./i18n";
 
 export interface Message { id: number; title: string; text: string; kind: "error" | "info" | "confirm"; action?: string; danger?: boolean; done: (confirmed: boolean) => void }
@@ -31,13 +31,14 @@ export const closeToast = (id: number) => { set({ toasts: state.toasts.filter((x
 /** Meldung zu einem Fehler für Stellen ohne Meldungsfenster (Anmeldung, Einladung, Bestätigung) */
 export function messageOf(error: unknown): string {
   if (!(error instanceof ApiError)) return t("networkError");
+  if (error.code === REPEAT) return t("mnt.again");
   return error.code === "PASSKEY_ABORTED" ? t("sec.passkeyAborted") : error.details[0]?.message ?? error.message;
 }
 /** Meldet Fehler verständlich; bei abgelaufener Sitzung geht es zur Anmeldung. */
 export function showError(error: unknown) {
   if ((error as { canceled?: boolean }).canceled) return;
   if (error instanceof ApiError && error.status === 401 && error.code === "AUTH_REQUIRED") { void inform(t("sessionExpired")).then(() => { window.location.reload(); }); return; }
-  if (error instanceof ApiError && error.code === "PASSKEY_ABORTED") { void inform(messageOf(error)); return; }
+  if (error instanceof ApiError && (error.code === "PASSKEY_ABORTED" || error.code === REPEAT)) { void inform(messageOf(error)); return; }
   const text = error instanceof ApiError ? [error.message, ...new Set(error.details.map((d) => d.message))].join("\n") : t("networkError");
   void show({ kind: "error", title: t("por.failed"), text });
 }

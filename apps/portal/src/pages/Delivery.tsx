@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Actions, Card, List, Meta, Muted, Note } from "../components/base";
 import { LongText, TextField } from "../components/form";
 import { LegalLinks } from "../components/LegalLinks";
+import { MaintenanceStrip } from "../components/Maintenance";
 import { messageOf } from "../lib/feedback";
 import { day, decimal } from "../lib/format";
 import { t } from "../lib/i18n";
@@ -25,7 +26,7 @@ export function DeliveryPage({ token }: { token: string }) {
   }, [token]);
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { document.title = data ? `${data.number} · ${data.company}` : t("por.appTitle"); }, [data]);
-  return <main className="nx-page nx-narrow">
+  return <main className="nx-page nx-narrow"><MaintenanceStrip/>
     {failed ? <Card><h1>{t("por.appTitle")}</h1><Note tone="error">{failed}</Note></Card> : data ? <>
       <div className="nx-head"><div><Muted>{t("por.dlv.for", [data.company])}</Muted><h1>{t("por.dlv.title", [data.number])}</h1><Meta><span>{t("por.dlv.ordered", [day(data.orderDate)])}</span>{data.expectedOn && <Muted>{t("por.dlv.wanted", [day(data.expectedOn)])}</Muted>}</Meta></div></div>
       {sent && <Note tone="success">{t("por.dlv.sent", [sent])}</Note>}

@@ -1,3 +1,8 @@
 <mvc:View controllerName="nexora.web.controller.App" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc">
-	<App id="root"/>
+	<VBox height="100%" renderType="Bare" class="nxShell">
+		<MessageStrip id="maintenance" type="{= ${maintenance>/state} === 'updated' ? 'Information' : 'Warning' }" showIcon="true" text="{maintenance>/message}" visible="{= ${maintenance>/state} === 'planned' || ${maintenance>/state} === 'updated' }">
+			<link><Link text="{i18n>mnt.reload}" press=".onReload" visible="{= ${maintenance>/state} === 'updated' }"/></link>
+		</MessageStrip>
+		<App id="root"/>
+	</VBox>
 </mvc:View>

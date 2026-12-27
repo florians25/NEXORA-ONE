@@ -45,6 +45,8 @@ export interface Config {
   storage?: StorageConfig;
   /** Zustandsdateien der Betriebsüberwachung (infra/); ohne Eintrag gibt es keine Angaben zu Sicherung und Speicherplatz */
   stateDir?: string | undefined;
+  /** Hier hinterlegt ./nexora angekündigte und laufende Wartungen */
+  maintenanceDir?: string | undefined;
   /** Kennzahlen auf eigenem Anschluss; ohne Eintrag gibt es ihn nicht */
   metrics?: { token: string; host: string; port: number } | undefined;
   /** Anfragen und Datenbankabfragen ab dieser Dauer protokollieren; 0 = aus */
@@ -140,6 +142,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     einvoiceTools: env.EINVOICE_TOOLS_DIR && existsSync(resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR, "versions.json")) ? { directory: resolve(REPO_ROOT, env.EINVOICE_TOOLS_DIR), java: env.EINVOICE_JAVA || "java" } : undefined,
     storage: loadStorage(env),
     stateDir: env.STATE_DIR || undefined,
+    maintenanceDir: env.MAINTENANCE_DIR || undefined,
     apns: loadApns(env),
     metrics: loadMetrics(env),
     slowRequestMs: milliseconds(env, "SLOW_REQUEST_MS", 1000),

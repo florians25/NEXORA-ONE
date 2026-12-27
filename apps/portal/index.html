@@ -6,9 +6,13 @@
   <meta name="robots" content="noindex, nofollow">
   <title>Nexora One</title>
   <link rel="icon" href="/logo.svg" type="image/svg+xml">
+  <style>.nx-start { visibility: hidden; padding: 2rem; font: 1rem/1.5 system-ui, sans-serif; animation: nx-start 0s 12s forwards; } @keyframes nx-start { to { visibility: visible; } }</style>
   <script type="module" src="/src/main.tsx"></script>
 </head>
 <body>
-  <div id="app"></div>
+  <div id="app">
+    <noscript>Das Kundenportal braucht JavaScript. / The customer portal needs JavaScript.</noscript>
+    <p class="nx-start" lang="de">Die Seite lädt ungewöhnlich lange. Bitte prüfen Sie die Verbindung und <a href="/portal/">laden Sie neu</a>.<br><span lang="en">Loading takes unusually long. Please check your connection and <a href="/portal/">reload</a>.</span></p>
+  </div>
 </body>
 </html>

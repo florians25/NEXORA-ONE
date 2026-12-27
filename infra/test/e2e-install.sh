@@ -64,7 +64,7 @@ remove_project "$P-b"
 copy_source() { # <Quelle> <Ziel>
   mkdir -p "$2"
   tar -C "$1" --exclude=node_modules --exclude=.git --exclude=.claude --exclude=dist --exclude=infra/.env --exclude=infra/backups --exclude=infra/offsite \
-    --exclude=infra/compose.override.yaml --exclude=infra/.nexora.lock -cf - . | tar -C "$2" -xf -
+    --exclude=infra/compose.override.yaml --exclude=infra/.nexora.lock --exclude=infra/wartung/aktiv --exclude=infra/wartung/status.json -cf - . | tar -C "$2" -xf -
 }
 env_of() { sed -n "s/^$2=//p" "$1/infra/.env" | tail -n 1; }
 secrets_of() { grep -E '^(DB_|APP_ENCRYPTION_KEY|BACKUP_PASSPHRASE)' "$1/infra/.env" | sort | sha256sum; }
@@ -104,6 +104,23 @@ data_intact() { # <erwartete Version>
   check "Version $1 läuft" test "$(running_version)" = "$1"
 }
 
+# ── Wartungsanzeige ──────────────────────────────────────────────────────────
+# Beobachtet die Anwendung von außen, bis die Datei "$WORK/stopp" entsteht
+observe() {
+  rm -f "$WORK/stopp" "$WORK/gesehen"
+  while [ ! -e "$WORK/stopp" ]; do
+    curl -s --max-time 2 ${CURL_OPTS[@]+"${CURL_OPTS[@]}"} -w ' SEITE:%{http_code}\n' "$BASE/" | tr -d '\n' | grep -oE '<title>[^<]*|SEITE:[0-9]+' | tr '\n' ' ' >>"$WORK/gesehen" || true
+    curl -s --max-time 2 ${CURL_OPTS[@]+"${CURL_OPTS[@]}"} "$BASE/api/v1/maintenance" >>"$WORK/gesehen" || true
+    curl -s --max-time 2 ${CURL_OPTS[@]+"${CURL_OPTS[@]}"} "$BASE/wartung/status.json" >>"$WORK/gesehen" || true
+    printf '\n' >>"$WORK/gesehen"
+    sleep 0.3
+  done
+}
+status_code() { curl -s -o /dev/null --max-time 5 ${CURL_OPTS[@]+"${CURL_OPTS[@]}"} -w '%{http_code}' "$BASE$1"; }
+page_shown() { [ "$(status_code /)" = 503 ] && grep -q "<title>Wartung" <<<"$(curl -s --max-time 5 ${CURL_OPTS[@]+"${CURL_OPTS[@]}"} "$BASE/portal/")"; }
+notice_gone() { [ ! -e "$1/infra/wartung/aktiv" ] && [ ! -e "$1/infra/wartung/status.json" ]; }
+wait_page() { for _ in $(seq 20); do ! page_shown || return 0; sleep 0.5; done; return 1; }
+
 # ── 1. Übernahme einer Installation aus dem bisherigen Compose-Stand ─────────
 step "Alte Installation (Compose ohne Skript) aufbauen"
 OLD="$WORK/alt"
@@ -113,6 +130,8 @@ if [ -n "${OLD_REF:-}" ]; then
 else
   copy_source "$SRC" "$OLD"
   cp "$SRC/infra/test/compose-0.1.yaml" "$OLD/infra/compose.yaml"
+  # shellcheck disable=SC2016 # $DOMAIN gehört Caddy
+  printf '{$DOMAIN} {\n\tencode zstd gzip\n\treverse_proxy app:3000\n}\n' >"$OLD/infra/Caddyfile"
 fi
 # Projekt, Abbild und Ports auf den Test umbiegen
 sed -i "s/^name: nexora\$/name: $P/; s/image: nexora-one\$/image: $P/; s/\"80:80\", \"443:443\", \"443:443\/udp\"/\"$HTTP:80\", \"$HTTPS:443\"/" "$OLD/infra/compose.yaml"
@@ -150,6 +169,17 @@ login
 check "Daten der alten Installation sind da" has_partner "Bestandskunde"
 check "TLS-Proxy gesund" test "$(docker inspect --format '{{.State.Health.Status}}' "$(dc "$OLD" ps -q proxy)")" = healthy
 check "Übernahme hat vorher gesichert" test -n "$(find "$OLD/infra/backups" -name 'nexora-*.dump.gpg')"
+check "Keine Wartungsanzeige nach der Übernahme" notice_gone "$OLD"
+"$OLD/nexora" maintenance announce "$(date -d '+30 minutes' '+%Y-%m-%d %H:%M')" --message 'Neuer "Server"'
+check "Ankündigung ist abrufbar" grep -q '"state":"planned".*Neuer \\"Server\\"' <<<"$(curl -s "${CURL_OPTS[@]}" "$BASE/api/v1/maintenance")"
+"$OLD/nexora" maintenance on
+check "Wartungsseite über den TLS-Proxy" wait_page
+check "Schnittstelle meldet Wartung" grep -q '"code":"MAINTENANCE"' <<<"$(curl -s "${CURL_OPTS[@]}" "$BASE/api/v1/me")"
+"$OLD/nexora" maintenance off
+check "Anwendung ist wieder da" test "$(status_code /)" = 200
+dc "$OLD" stop app
+check "Ohne Wartung heißt es: Störung" grep -q '"code":"UNAVAILABLE"' <<<"$(curl -s "${CURL_OPTS[@]}" "$BASE/api/v1/me")"
+"$OLD/nexora" start
 expect_exit 2 "Löschen ohne Bestätigung wird abgelehnt" "$OLD/nexora" uninstall --delete-data
 check "Daten-Volume noch da" docker volume inspect "${P}_db"
 "$OLD/nexora" uninstall --delete-data --confirm LOESCHEN
@@ -190,7 +220,17 @@ data_intact 0.1.0
 step "Update auf 0.2.0 mit zusätzlicher Migration"
 echo "CREATE TABLE ops_probe (id int);" >"$ORIGIN/apps/api/migrations/9001_ops_probe.sql"
 release 0.2.0
-"$APP/nexora" update
+check "Neue Version wird angezeigt" grep -q "0.2.0" <<<"$("$APP/nexora" update --check)"
+observe &
+observer=$!
+"$APP/nexora" update --message "Neue Funktionen"
+touch "$WORK/stopp"
+wait "$observer"
+check "Vorher angekündigt" grep -q '"state":"planned".*Neue Funktionen' "$WORK/gesehen"
+check "Währenddessen Wartungsseite" grep -q '<title>Wartung.*SEITE:503' "$WORK/gesehen"
+check "Wartungsseite kennt den Schritt" grep -q '"state":"now","kind":"update"' "$WORK/gesehen"
+check "Danach keine Anzeige mehr" notice_gone "$APP"
+check "Ohne Neues bleibt alles stehen" grep -q "Bereits aktuell" <<<"$("$APP/nexora" update)"
 check "Migration angewendet" test "$(sql "$APP" "SELECT count(*) FROM schema_migration WHERE name = '9001_ops_probe.sql'")" = 1
 data_intact 0.2.0
 
@@ -215,6 +255,7 @@ step "Update mit kaputter Migration: alte Version läuft wieder"
 echo "CREATE TABLE kaputt (" >"$ORIGIN/apps/api/migrations/9002_broken.sql"
 release 0.3.0
 expect_exit 5 "Fehlschlag mit Rückkehr" "$APP/nexora" update
+check "Keine Wartungsanzeige nach der Rückkehr" notice_gone "$APP"
 data_intact 0.2.0
 
 step "Update, das migriert und dann nicht startet: Rückspielen auf Wunsch"
@@ -229,11 +270,13 @@ data_intact 0.2.0
 step "Dasselbe ohne Erlaubnis zum Rückspielen: bleibt gestoppt, dann von Hand zurück"
 NEXORA_HEALTH_TIMEOUT=60 expect_exit 6 "Fehlschlag, Eingriff nötig" "$APP/nexora" update
 check "Anwendung ist gestoppt" test -z "$(dc "$APP" ps -q app)"
+check "Besucher sehen die Wartungsseite" wait_page
 step "Ältere Anwendung verweigert den Start auf neuerem Schema"
 old_start=$(NEXORA_IMAGE=$P NEXORA_VERSION=rollback dc "$APP" run --rm -T --no-deps app </dev/null 2>&1) && die "alte Anwendung ist gestartet"
 check "klare Meldung" grep -q "neuer als diese Anwendung" <<<"$old_start"
 backup=$(find "$APP/infra/backups" -name 'nexora-*.dump.gpg' | sort | tail -n 1)
 "$APP/nexora" restore "$backup" --yes
+check "Wartung ist nach dem Rückspielen beendet" notice_gone "$APP"
 data_intact 0.2.0
 
 # ── 5. Sicherung und Umzug ───────────────────────────────────────────────────

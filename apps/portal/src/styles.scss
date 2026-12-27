@@ -161,6 +161,12 @@ a.nx-row .nx-row-text { flex-basis: 0; }
 .nx-entry-box { inline-size: 100%; max-inline-size: 26rem; padding: $spacing-07; background: $layer-01; --cds-field: var(--cds-field-02); }
 .nx-entry-head { display: flex; align-items: center; gap: $spacing-05; margin-block-end: $spacing-03; h1 { @include type-style("heading-04"); } img { border-radius: 6px; } }
 
+// Wartung: Warnleiste quer über den Hauptbereich, Wartefenster darüber
+.nx-maintenance.cds--inline-notification { max-inline-size: none; inline-size: 100%; margin: 0; }
+.nx-page > .nx-maintenance { margin-block-end: $spacing-06; }
+.nx-no-close .cds--modal-close-button { display: none; }
+.nx-wait { display: flex; align-items: center; gap: $spacing-05; }
+
 // Schmale Geräte: Dialoge füllen den Schirm, Bedienflächen bleiben groß genug
 // Carbon begrenzt Dialoge auf drei Viertel der Höhe; auf Notebooks lägen Pflichtfelder sonst unter dem Rand
 .cds--modal-container.cds--modal-container { max-block-size: 94%; @include breakpoint-down(md) { max-block-size: 100%; } }

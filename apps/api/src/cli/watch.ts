@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import pg from "pg";
 import { databaseProblems, describeAlert, hostProblems, readState, reconcile, sameAlert, type Channel, type Disk, type OpenAlert, type Problem, type ProblemKind, type RunState, type WatchState } from "../modules/operations/health.ts";
+import { maintenanceActive } from "../modules/operations/maintenance.ts";
 import { outbound } from "../outbound.ts";
 
 // Betriebsüberwachung als eigener Prozess: meldet auch dann über den Webhook, wenn die Anwendung oder die Datenbank steht.
@@ -68,6 +69,8 @@ async function cycle(): Promise<void> {
     disk: await disk(),
   };
   const services = await serviceProblems();
+  // Während einer Wartung stehen Anwendung und Datenbank mit Absicht
+  if (await maintenanceActive(env.MAINTENANCE_DIR, now)) services.problems = services.problems.filter((p) => !["app", "worker", "database"].includes(p.kind));
   const change = reconcile(open, [...services.problems, ...hostProblems(facts, now, open)], now, services.undecided);
   let webhook = silent(Boolean(env.ALERT_WEBHOOK_URL), before?.webhook);
   open = [...change.start, ...change.update];

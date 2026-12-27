@@ -8,12 +8,13 @@ import { Note } from "../components/base";
 import { TextField } from "../components/form";
 import { LegalLinks } from "../components/LegalLinks";
 import { useFactors } from "../components/Security";
+import { MaintenanceStrip } from "../components/Maintenance";
 import { inform, messageOf, run, ssoError } from "../lib/feedback";
 import { t } from "../lib/i18n";
 
 const A = "/api/v1/auth";
 /** Seiten vor der Anmeldung: Anmelden, Einladung annehmen, zweiten Faktor einrichten */
-const Box = ({ children }: { children: ReactNode }) => <main className="nx-entry"><div className="nx-entry-box nx-stack"><div className="nx-entry-head"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width="48" height="48"/><h1>{t("por.appTitle")}</h1></div>{children}<LegalLinks/></div></main>;
+const Box = ({ children }: { children: ReactNode }) => <main className="nx-entry"><div className="nx-entry-box nx-stack"><div className="nx-entry-head"><img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" width="48" height="48"/><h1>{t("por.appTitle")}</h1></div><MaintenanceStrip/>{children}<LegalLinks/></div></main>;
 
 interface Factor { code: boolean; passkey: boolean; request?: PasskeyRequest }
 

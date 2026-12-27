@@ -49618,6 +49618,19 @@
         }
       }
     },
+    "/api/v1/maintenance": {
+      "get": {
+        "summary": "Angekündigte Wartung; während der Wartung antwortet der Proxy mit 503 MAINTENANCE",
+        "tags": [
+          "system"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/system": {
       "get": {
         "summary": "Systemzustand: Sicherung, zweiter Ort, Speicher, Aufgaben, Version und Störungen",

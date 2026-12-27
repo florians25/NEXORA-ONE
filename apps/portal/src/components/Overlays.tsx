@@ -8,6 +8,7 @@ import { closeToast, feedback, messageOf, showError, type Message } from "../lib
 import { t } from "../lib/i18n";
 import { Note } from "./base";
 import { Dialog, TextField } from "./form";
+import { MaintenanceWait } from "./Maintenance";
 
 function MessageBox({ message: m }: { message: Message }) {
   if (m.kind === "confirm") return <Dialog alert title={m.title} action={m.action} danger={m.danger} size="xs" onClose={() => { m.done(false); }} onAction={() => { m.done(true); }}><p>{m.text}</p></Dialog>;
@@ -53,6 +54,7 @@ export function Overlays() {
     return () => { clearTimeout(timer); };
   }, [waiting]);
   return <>
+    <MaintenanceWait/>
     {confirm && <Confirm done={confirm.done}/>}
     {messages.map((m) => <MessageBox key={m.id} message={m}/>)}
     {waiting && slow && <Loading description={t("por.loading")}/>}

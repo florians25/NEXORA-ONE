@@ -158,9 +158,12 @@ services:
       SLOW_QUERY_MS: ${SLOW_QUERY_MS:-}
       # Zustand von Sicherung und Auslagerung, geschrieben von den Diensten backup, offsite und watch
       STATE_DIR: /state
+      # Angekündigte Wartung (./nexora update, ./nexora maintenance)
+      MAINTENANCE_DIR: /wartung
     volumes:
       - files:/data/files
       - state:/state:ro
+      - ./wartung:/wartung:ro
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/readyz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 5s
@@ -187,8 +190,12 @@ services:
       - "${HTTPS_PORT:-443}:443/udp"
     environment:
       DOMAIN: ${DOMAIN:-localhost}
+      # Ändert sich mit den Dateien, damit der Proxy eine neue Fassung auch lädt
+      CONFIG_SUM: ${NEXORA_PROXY_SUM:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./wartung.caddy:/etc/caddy/wartung.caddy:ro
+      - ./wartung:/wartung:ro
       - caddy:/data
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
@@ -279,6 +286,7 @@ services:
       DATABASE_URL: postgres://nexora_app:${DB_APP_PASSWORD}@db:5432/nexora
       PUBLIC_URL: ${PUBLIC_URL:-https://${DOMAIN:-localhost}}
       STATE_DIR: /state
+      MAINTENANCE_DIR: /wartung
       BACKUP_DIR: /backups
       AUTOBACKUP: ${AUTOBACKUP:-0}
       BACKUP_MAX_AGE_HOURS: ${BACKUP_MAX_AGE_HOURS:-26}
@@ -291,6 +299,7 @@ services:
     volumes:
       - state:/state
       - ${BACKUP_DIR:-./backups}:/backups:ro
+      - ./wartung:/wartung:ro
     healthcheck:
       test: ["CMD", "node", "-e", "const s=JSON.parse(require('fs').readFileSync('/state/watch.json'));process.exit(Date.now()-Date.parse(s.at)<300000?0:1)"]
       interval: 1m

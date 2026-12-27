@@ -42,6 +42,20 @@ Rechte: `system.read` (neu, Vorgabe nur Inhaber) für Seite und Meldungen, `priv
 
 Je Störung gibt es eine Meldung und eine Entwarnung. Lässt sich etwas gerade nicht messen, bleibt die Störung offen. Über einen stehenden Hintergrunddienst oder Mailserver geht keine E-Mail hinaus, weil sie nicht ankäme.
 
+## Wartung und Fehlerseiten
+
+`./nexora` hinterlegt Ankündigung und Ablauf in `infra/wartung/status.json`, eine laufende Wartung zusätzlich in `infra/wartung/aktiv`. Beides liest die Anwendung nur.
+
+| Stelle | Aufgabe |
+|---|---|
+| `GET /api/v1/maintenance` | Ankündigung mit Zeitpunkt und Text, ohne Anmeldung, weil sie auch auf die Anmeldeseite gehört |
+| `infra/wartung.caddy` | antwortet, solange die Anwendung steht: Seite für Menschen, `503 MAINTENANCE` oder `UNAVAILABLE` für Oberfläche und App |
+| Dienst `wartung` | dasselbe auf dem Port der Anwendung, wenn der mitgelieferte TLS-Proxy nicht läuft |
+| `packages/ui/…/service/maintenance.ts` | gemeinsamer Zustand beider Oberflächen; Lesen wird nach der Unterbrechung wiederholt, Schreiben nie |
+| `apps/api/src/error-page.ts` | Fehlerseite für Adressen, die ein Mensch im Browser öffnet; Programme erhalten weiter JSON |
+
+Tests: `maintenance.test.ts`, `maintenance.spec.ts`, `infra/test/e2e-install.sh`, `infra/test/assistent.py`.
+
 ## Entscheidungen
 
 - **Zwei Beobachter mit denselben Regeln** (`modules/operations/health.ts`): Die Anwendung kennt Personen und Mandanten, die Betriebsüberwachung läuft ohne die Anwendung. Der Webhook meldet Summen über alle Mandanten, ohne Namen.

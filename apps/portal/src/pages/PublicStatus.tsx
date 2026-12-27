@@ -3,6 +3,7 @@ import { ApiError, request } from "nexora/ui/service/Api";
 import { useCallback, useEffect, useState } from "react";
 import { Card, Muted, Note } from "../components/base";
 import { LegalLinks } from "../components/LegalLinks";
+import { MaintenanceStrip } from "../components/Maintenance";
 import { messageOf } from "../lib/feedback";
 import { dateTime } from "../lib/format";
 import { t } from "../lib/i18n";
@@ -23,7 +24,7 @@ export function PublicStatusPage({ token }: { token: string }) {
   }, [url]);
   useEffect(() => { void load(); const timer = window.setInterval(() => void load(), 60_000); return () => { window.clearInterval(timer); }; }, [load]);
   useEffect(() => { document.title = data ? `${t("por.pub.title")} · ${data.company}` : t("por.pub.title"); }, [data]);
-  return <main className="nx-page nx-narrow">
+  return <main className="nx-page nx-narrow"><MaintenanceStrip/>
     {data ? <>
       <div className="nx-head"><div><Muted>{data.company}</Muted><h1>{t("por.pub.title")}</h1><Muted>{t("por.pub.lead")}</Muted></div></div>
       {failed && <Note tone="warning">{t("por.pub.stale")}</Note>}

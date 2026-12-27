@@ -12,3 +12,4 @@ test-results
 playwright-report
 docs
 **/*.dump.gpg
+infra/wartung

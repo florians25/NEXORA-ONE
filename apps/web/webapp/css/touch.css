@@ -3,3 +3,9 @@
 @supports (-webkit-touch-callout: none) {
 	input, textarea, .sapMInputBaseInner, .sapMTextAreaInner { font-size: 16px !important; }
 }
+
+/* Bleibt die Oberfläche aus, etwa bei gestörter Verbindung, erscheint nach einer Weile ein Hinweis statt einer leeren Seite */
+.nxStart { display: none; padding: 2rem; font: 1rem/1.5 system-ui, sans-serif; }
+[data-sap-ui-component]:empty ~ .nxStart { display: block; visibility: hidden; animation: nxStart 0s 15s forwards; }
+[data-sap-ui-component]:empty ~ .nxStart.nxNow { visibility: visible; animation: none; }
+@keyframes nxStart { to { visibility: visible; } }

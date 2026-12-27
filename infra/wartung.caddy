@@ -1,0 +1,29 @@
+# Antwortet, solange die Anwendung steht: Seite für Menschen, JSON für Oberfläche und App.
+# "aktiv" legt ./nexora während Wartung und Update an; ohne diese Datei ist es eine Störung.
+(wartung) {
+	header Cache-Control no-store
+	header Retry-After 30
+	header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'"
+	@api path /api/* /odata/* /readyz /healthz
+	handle @api {
+		@aktiv file {
+			root /wartung
+			try_files aktiv
+		}
+		header Content-Type "application/json; charset=utf-8"
+		respond @aktiv `{"error":{"code":"MAINTENANCE","message":"Nexora One wird gerade gewartet. Bitte in einigen Minuten erneut versuchen."}}` 503
+		respond `{"error":{"code":"UNAVAILABLE","message":"Nexora One ist gerade nicht erreichbar. Bitte in einigen Minuten erneut versuchen."}}` 503
+	}
+	handle /wartung/status.json {
+		uri strip_prefix /wartung
+		root * /wartung
+		file_server
+	}
+	handle {
+		root * /wartung
+		rewrite * /index.html
+		file_server {
+			status 503
+		}
+	}
+}
