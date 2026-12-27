@@ -219,7 +219,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Benachrichtigungszentrum, Präferenzen, Vorlagen, signierte Webhooks | erfüllt | `communication.test.ts`, `workflow.test.ts` |
 | Schutz vor Versand aus Testsystemen | erfüllt | `communication.test.ts` |
 | Microsoft-365-Integration | teilweise | Postfach mit OAuth 2 gegen Ersatzserver getestet; ein Test mit echtem Konto fehlt |
-| Passwort vergessen per E-Mail | fehlt | neuer Link nur über Verwalter |
+| Passwort vergessen per E-Mail | erfüllt | `auth.ts` (`/auth/forgot`), `communication.test.ts`; braucht eingerichteten Versand, sonst Link über Verwalter |
 
 ## 18 Dokumente, GoBD, DSGVO
 

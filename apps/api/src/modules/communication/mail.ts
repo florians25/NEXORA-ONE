@@ -165,7 +165,7 @@ export async function sendMail(job: Job, { db, config }: JobContext) {
   const mode = effectiveMode(settings, config);
   if (mode === "off" || mode === "record" || (mail.sealed_body && mode !== "live")) { await set(mode === "record" ? "recorded" : "suppressed", "mode"); return; }
   if (mode === "live" && settings.allowed_domains.length && !settings.allowed_domains.includes(domainOf(mail.recipient))) { await set("suppressed", "domain"); return; }
-  if (mail.template === "account_link" && !mail.sealed_body) { await set("suppressed", "expired"); return; }
+  if (["account_link", "password_reset"].includes(mail.template) && !mail.sealed_body) { await set("suppressed", "expired"); return; }
   const to = mode === "redirect" ? settings.redirect_to : mail.recipient;
   const content = mail.sealed_body ? unseal(mail.sealed_body, job.tenant_id, "body", config) : mail.body;
   const text = `${mail.task_id && mail.audience === "customer" && settings.inbound_enabled ? `${REPLY_MARKER}\n\n` : ""}${mode === "redirect" ? `[Testmodus: eigentlich an ${mail.recipient}]\n\n` : ""}${content}`;
@@ -193,13 +193,13 @@ export async function sendMail(job: Job, { db, config }: JobContext) {
 }
 
 /** Einmal-Link zusätzlich per E-Mail, sofern der echte Versand eingerichtet ist. Läuft in der Transaktion, die den Link erzeugt. */
-export async function queueAccountLink(c: Client, config: Config, tenantId: string, userId: string, url: string): Promise<boolean> {
+export async function queueAccountLink(c: Client, config: Config, tenantId: string, userId: string, url: string, template: "account_link" | "password_reset" = "account_link"): Promise<boolean> {
   const settings = await loadSettings(c);
   if (!settings) return false;
   const user = (await c.query("SELECT email, display_name, language FROM app_user WHERE id = $1", [userId])).rows[0];
   const company = (await c.query("SELECT name FROM tenant WHERE id = $1", [tenantId])).rows[0].name;
   return queueMail(c, settings, config, {
-    template: "account_link", eventKey: `account:${randomBytes(8).toString("hex")}`, secret: true,
+    template, eventKey: `account:${randomBytes(8).toString("hex")}`, secret: true,
     recipient: { address: user.email, name: user.display_name, language: user.language }, values: { "account.url": url, "company.name": company },
   });
 }

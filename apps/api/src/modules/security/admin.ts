@@ -13,7 +13,7 @@ import { deviceLabel } from "./user-agent.ts";
 /** Ereignisse des Sicherheitsprotokolls nach Bereich. Quelle ist das unveränderliche Änderungsprotokoll. */
 export const EVENT_GROUPS = {
   login: { actions: ["login", "login_failed", "confirm_failed", "sso_refused", "session_ended"], entities: [] },
-  factor: { actions: ["mfa_enabled", "mfa_disabled", "mfa_reset", "recovery_codes_issued", "passkey_added", "passkey_removed", "passkey_counter", "password_set", "password_changed", "access_reset", "invite_issued"], entities: [] },
+  factor: { actions: ["mfa_enabled", "mfa_disabled", "mfa_reset", "recovery_codes_issued", "passkey_added", "passkey_removed", "passkey_counter", "password_requested", "password_set", "password_changed", "access_reset", "invite_issued"], entities: [] },
   device: { actions: ["app_added", "app_removed", "app_token_reuse"], entities: [] },
   access: { actions: [], entities: ["role", "membership", "membership_role"] },
   policy: { actions: [], entities: ["security_policy", "mfa_role", "tenant_feature", "sso_provider", "sso_domain", "user_identity"] },

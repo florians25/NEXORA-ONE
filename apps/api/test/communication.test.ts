@@ -6,7 +6,7 @@ import { SMTPServer } from "smtp-server";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { MAIL_TEMPLATES } from "@nexora/domain";
 import { ticketToken } from "../src/modules/communication/mail.ts";
-import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
+import { startTestSystem, TestClient, type TestSystem } from "./harness.ts";
 
 let sys: TestSystem;
 let nord: TestClient, sued: TestClient, mara: TestClient, voss: TestClient, tech: TestClient, books: TestClient;
@@ -368,6 +368,49 @@ describe("E-Mail-Ausgang", () => {
     await smtpOn({ mode: "record" });
     expect((await invite("neu2@nordlicht.example")).body.emailed).toBe(false);
     await smtpOn();
+  });
+
+  test("Passwort vergessen: Link nur an die eigene Adresse, neutrale Antwort, einmal gültig, mit Sicherheitshinweis", async () => {
+    await smtpOn();
+    const anyone = () => new TestClient(sys.app, "");
+    const ask = (email: string) => anyone().call("POST", "/api/v1/auth/forgot", { email });
+    const tokens = async (email: string) => (await sys.owner.query("SELECT t.expires_at - t.created_at AS span FROM auth_token t JOIN app_user u ON u.id = t.user_id WHERE u.email = $1", [email])).rows;
+    const email = "vertrieb@nordlicht.example", old = await sys.login(email);
+    let start = sent.length;
+    const [known, unknown] = await Promise.all([ask(" Vertrieb@Nordlicht.example "), ask("niemand@nordlicht.example")]);
+    expect([known.status, unknown.status, known.body, unknown.body]).toEqual([202, 202, { ok: true }, { ok: true }]);
+    // Sofort noch einmal: kein zweiter Link, der erste gilt weiter
+    await Promise.all([ask(email), ask(email)]);
+    await sys.worker.drain();
+    expect(to("niemand@nordlicht.example", start)).toHaveLength(0);
+    const mails = to(email, start);
+    expect(mails).toHaveLength(1);
+    expect((await tokens(email))[0].span).toEqual(expect.objectContaining({ hours: 1 }));
+    const token = /#\/invite\/([\w-]+)/.exec(bodyOf(mails[0]!.raw))![1]!;
+    expect((await sys.owner.query("SELECT 1 FROM mail_outbound WHERE body LIKE '%' || $1 || '%'", [token])).rowCount).toBe(0);
+    start = sent.length;
+    const set = (password: string) => anyone().call("POST", "/api/v1/auth/accept-invite", { token, password });
+    expect((await set("kurz")).status).toBe(422);
+    expect((await set("Neues-Kennwort-2027!")).status).toBe(200);
+    expect((await set("Neues-Kennwort-2027!")).body.error.code).toBe("LINK_INVALID");
+    expect((await old.get("/api/v1/me")).status).toBe(401);
+    await sys.worker.drain();
+    expect(bodyOf(to(email, start)[0]!.raw)).toContain("über einen Einmal-Link neu festgelegt");
+    expect((await anyone().call("POST", "/api/v1/auth/login", { email, password: "Neues-Kennwort-2027!" })).status).toBe(200);
+
+    // Portalbenutzer landen im Portal; ohne echten Versand oder bei mehreren Mandanten entsteht kein Link
+    start = sent.length;
+    await ask("mara@lindental.example");
+    await sys.worker.drain();
+    expect(bodyOf(to("mara@lindental.example", start)[0]!.raw)).toContain("/portal/#/invite/");
+    await sys.owner.query("DELETE FROM auth_token");
+    await smtpOn({ mode: "record" });
+    await ask("mara@lindental.example");
+    await smtpOn();
+    const other = await sys.owner.query("INSERT INTO membership (tenant_id, user_id) SELECT t.id, u.id FROM tenant t, app_user u WHERE t.id <> $1 AND u.email = 'technik@nordlicht.example' LIMIT 1 RETURNING id", [tenantId]);
+    await ask("technik@nordlicht.example");
+    await sys.owner.query("DELETE FROM membership WHERE id = $1", [other.rows[0].id]);
+    expect([await tokens("mara@lindental.example"), await tokens("technik@nordlicht.example")]).toEqual([[], []]);
   });
 
   test("Vorlagen: anpassen, Vorschau, unbekannte Platzhalter, zurücksetzen", async () => {

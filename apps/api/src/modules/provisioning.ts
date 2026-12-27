@@ -58,10 +58,10 @@ export async function addMembership(c: Client, tenantId: string, userId: string,
   return rows[0].id;
 }
 
-/** Einmal-Link zum Setzen des Passworts, 72 Stunden gültig; ältere Links verfallen. */
-export async function issueInvite(c: Client, userId: string, tenantId: string): Promise<string> {
+/** Einmal-Link zum Setzen des Passworts; ältere Links verfallen. */
+export async function issueInvite(c: Client, userId: string, tenantId: string, minutes = 72 * 60): Promise<string> {
   const token = newToken();
   await c.query("DELETE FROM auth_token WHERE user_id = $1", [userId]);
-  await c.query("INSERT INTO auth_token (token_hash, user_id, tenant_id, expires_at) VALUES ($1,$2,$3, now() + interval '72 hours')", [sha256(token), userId, tenantId]);
+  await c.query("INSERT INTO auth_token (token_hash, user_id, tenant_id, expires_at) VALUES ($1,$2,$3, now() + make_interval(mins => $4))", [sha256(token), userId, tenantId, minutes]);
   return token;
 }

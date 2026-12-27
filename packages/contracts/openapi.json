@@ -243,6 +243,40 @@
         }
       }
     },
+    "/api/v1/auth/forgot": {
+      "post": {
+        "summary": "Einmal-Link für ein neues Passwort an die eigene Adresse anfordern; die Antwort verrät nicht, ob es den Zugang gibt",
+        "tags": [
+          "auth"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 254
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/auth/accept-invite": {
       "post": {
         "summary": "Passwort über Einmal-Link setzen",
@@ -42854,6 +42888,7 @@
                 "staff_report",
                 "staff_system",
                 "account_link",
+                "password_reset",
                 "security_notice",
                 "invoice_sent",
                 "dunning_notice",
@@ -42925,6 +42960,7 @@
                 "staff_report",
                 "staff_system",
                 "account_link",
+                "password_reset",
                 "security_notice",
                 "invoice_sent",
                 "dunning_notice",
@@ -43023,6 +43059,7 @@
                 "staff_report",
                 "staff_system",
                 "account_link",
+                "password_reset",
                 "security_notice",
                 "invoice_sent",
                 "dunning_notice",

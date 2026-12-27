@@ -266,3 +266,14 @@ for (const mode of ["dunkel", "schmal"] as const) {
     await expectClean(page);
   });
 }
+
+for (const [where, path] of [["Anwendung", "/"], ["Kundenportal", "/portal/"]] as const) test(`Passwort vergessen: neutrale Auskunft (${where})`, async ({ page }) => {
+  await page.goto(path);
+  await page.getByText("Passwort vergessen?").click();
+  await expect(page.getByText("Bitte geben Sie zuerst Ihre E-Mail-Adresse ein.")).toBeVisible();
+  await page.getByRole("textbox", { name: "E-Mail" }).fill("niemand@nordlicht.example");
+  await page.getByText("Passwort vergessen?").click();
+  await expect(page.getByText(/^Gibt es zu dieser Adresse einen Zugang/)).toBeVisible();
+  await accessible(page);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${where}.png` });
+});

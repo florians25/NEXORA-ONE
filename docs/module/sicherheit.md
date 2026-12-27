@@ -8,6 +8,7 @@ Zweiter Faktor, Passkeys, Firmenanmeldung, eigene Rollen, Sitzungen, Protokoll, 
 | --- | --- |
 | Pflicht zum zweiten Faktor | Aus (Vorgabe), für bestimmte Rollen, alle internen oder alle Zugänge. Übergangsfrist 0 bis 90 Tage; danach führt die Anmeldung zuerst zur Einrichtung. |
 | Zweiter Faktor | Authenticator-App (TOTP) oder Passkey. Zehn Wiederherstellungscodes, gehasht, einmalig. |
+| Passwort vergessen | Einmal-Link an die eigene Adresse, 60 Minuten gültig, höchstens einer in 5 Minuten. Der zweite Faktor bleibt Pflicht. Braucht den eingerichteten E-Mail-Versand; ohne ihn und bei Zugängen zu mehreren Mandanten hilft die Verwaltung. |
 | Passkeys | Anmeldung ohne Passwort oder als zweiter Faktor, mehrere je Person, mit Name und letzter Nutzung. |
 | Firmenanmeldung | OpenID Connect je Mandant: Microsoft Entra ID oder ein anderer Anbieter. |
 | Rollen | Berechtigungsmatrix, Kopie, Vergleich, Vorschau „wer gewinnt, wer verliert". |

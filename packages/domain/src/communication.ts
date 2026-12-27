@@ -158,6 +158,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     en: { subject: "Your access to {{company.name}}", body: "Hello {{recipient.name}},\n\nuse this link to set your password. It is valid once and for 72 hours:\n\n{{account.url}}\n\nIf you did not expect this message, you can ignore it.\n\n{{company.name}}" },
   },
   {
+    key: "password_reset", audience: "staff", placeholders: ["recipient.name", "company.name", "account.url"],
+    de: { subject: "Neues Passwort für {{company.name}}", body: "Guten Tag {{recipient.name}},\n\nüber diesen Link legen Sie ein neues Passwort fest. Er ist 60 Minuten und nur einmal gültig:\n\n{{account.url}}\n\nHaben Sie das nicht angefordert, ist nichts zu tun: Ihr Passwort gilt weiter.\n\n{{company.name}}" },
+    en: { subject: "New password for {{company.name}}", body: "Hello {{recipient.name}},\n\nuse this link to set a new password. It is valid once and for 60 minutes:\n\n{{account.url}}\n\nIf you did not request this, there is nothing to do: your password stays valid.\n\n{{company.name}}" },
+  },
+  {
     key: "security_notice", audience: "staff", placeholders: ["recipient.name", "company.name", "notice.text", "account.url"],
     de: { subject: "Sicherheitshinweis zu Ihrem Zugang", body: "Guten Tag {{recipient.name}},\n\n{{notice.text}}\n\nWaren Sie das nicht, beenden Sie unter {{account.url}} alle fremden Sitzungen, ändern Sie Ihr Passwort und melden Sie sich bei uns.\n\n{{company.name}}" },
     en: { subject: "Security notice about your account", body: "Hello {{recipient.name}},\n\n{{notice.text}}\n\nIf this was not you, end all unknown sessions at {{account.url}}, change your password and contact us.\n\n{{company.name}}" },
@@ -272,7 +277,7 @@ export function validateTemplate(key: string, t: TemplateText): Issue[] {
       issues.push({ field, code: "PLACEHOLDER_UNKNOWN" });
   }
   // Ohne den Link wäre die Nachricht wertlos
-  if (key === "account_link" && !issues.length && !/\{\{\s*account\.url\s*\}\}/.test(t.body)) issues.push({ field: "body", code: "PLACEHOLDER_MISSING" });
+  if ((key === "account_link" || key === "password_reset") && !issues.length && !/\{\{\s*account\.url\s*\}\}/.test(t.body)) issues.push({ field: "body", code: "PLACEHOLDER_MISSING" });
   if (key === "customer_signature" && !issues.length && !/\{\{\s*sign\.url\s*\}\}/.test(t.body)) issues.push({ field: "body", code: "PLACEHOLDER_MISSING" });
   return issues;
 }

@@ -20,7 +20,7 @@ interface Factor { code: boolean; passkey: boolean; request?: PasskeyRequest }
 /** Anmeldung mit Passwort und zweitem Faktor, mit Passkey oder über das Firmenkonto. */
 export function LoginPage({ unavailable }: { unavailable: boolean }) {
   const [email, setEmail] = useState(""), [password, setPassword] = useState(""), [code, setCode] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState(false);
-  const [factor, setFactor] = useState<Factor>(), [company, setCompany] = useState(false), [sso, setSso] = useState(false);
+  const [factor, setFactor] = useState<Factor>(), [company, setCompany] = useState(false), [sso, setSso] = useState(false), [info, setInfo] = useState("");
   /** offene Aufforderung an den Passkey; jede gilt einmal */
   const pending = useRef<PasskeyRequest>(undefined);
   const ask = (f: Factor) => { pending.current = f.request; setFactor(f); setTimeout(() => document.getElementById("login--code")?.focus()); };
@@ -63,6 +63,12 @@ export function LoginPage({ unavailable }: { unavailable: boolean }) {
     const answer = await askPasskey(open);
     return company ? request("POST", `${A}/sso/complete`, { passkey: answer }) : request("POST", `${A}/login`, { email, password, passkey: answer });
   });
+  /** Einmal-Link für ein neues Passwort an die eingetragene Adresse */
+  const forgot = async () => {
+    setInfo(""); setMessage(email ? "" : t("sec.companyNeedsEmail"));
+    if (!email) { document.getElementById("login--email")?.focus(); return; }
+    try { await request("POST", `${A}/forgot`, { email }); setInfo(t("forgotSent")); } catch (e) { setMessage(messageOf(e)); }
+  };
   const viaCompany = async () => {
     if (!email) { setMessage(t("sec.companyNeedsEmail")); document.getElementById("login--email")?.focus(); return; }
     setMessage("");
@@ -71,12 +77,14 @@ export function LoginPage({ unavailable }: { unavailable: boolean }) {
   return <Box>
     {unavailable && <Note tone="error">{t("serviceUnavailable")}</Note>}
     {message && <Note tone="error">{message}</Note>}
+    {info && <Note tone="info">{info}</Note>}
     {company && <Note tone="info">{t("sec.companyFactor")}</Note>}
     {!factor && !company && <><TextField id="login--email" type="email" autoComplete="username" label={t("email")} required value={email} onValue={setEmail} onEnter={login}/><TextField id="login--password" type="password" autoComplete="current-password" label={t("password")} required value={password} onValue={setPassword} onEnter={login}/></>}
     {factor && <TextField id="login--code" label={t("mfaCodeOrRecovery")} required autoComplete="one-time-code" maxLength={20} value={code} onValue={setCode} onEnter={login}/>}
     <Button className="nx-wide" disabled={busy} onClick={login}>{t("signIn")}</Button>
     {passkeysSupported() && (!factor || factor.passkey) && <Button kind="tertiary" className="nx-wide" renderIcon={Password} onClick={passkey}>{t("sec.usePasskey")}</Button>}
     {sso && !factor && <Button kind="tertiary" className="nx-wide" renderIcon={Building} onClick={() => void viaCompany()}>{t("sec.useCompany")}</Button>}
+    {!factor && !company && <Button kind="ghost" className="nx-wide" onClick={() => void forgot()}>{t("forgot")}</Button>}
     <p className="nx-muted">{t("por.forgotHint")}</p>
   </Box>;
 }

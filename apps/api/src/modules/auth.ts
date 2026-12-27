@@ -1,15 +1,17 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
 import { validatePassword } from "@nexora/domain";
-import type { Config } from "../config.ts";
+import { portalUrl, type Config } from "../config.ts";
 import { csrfToken, hashPassword, safeEqual, sha256, verifyPassword } from "../crypto.ts";
-import { audit, type Database, type Principal } from "../db.ts";
+import { audit, type Client, type Database, type Principal } from "../db.ts";
 import { AppError, assertValid, errorBody, pickLang } from "../errors.ts";
+import { effectiveMode, loadSettings, queueAccountLink } from "./communication/mail.ts";
+import { issueInvite } from "./provisioning.ts";
 import { accountRoutes } from "./security/account.ts";
 import { body, str, strict, type AuthState } from "./security/context.ts";
 import { accountByEmail, assertAttemptsLeft, checkCode, clearFailures, factorMethods, hasFactor, recordFailure } from "./security/factors.ts";
 import { requireFeature, tenantFeatures, type Feature } from "./security/features.ts";
-import { notifyPerson, record } from "./security/notice.ts";
+import { enterTenant, notifyPerson, record } from "./security/notice.ts";
 import { oauthRoutes } from "./security/oauth.ts";
 import { passkeyResponse, passkeyRoutes, requestPasskey, verifyPasskey, type PasskeyAnswer } from "./security/passkeys.ts";
 import { createSessions } from "./security/session.ts";
@@ -184,6 +186,33 @@ export const authPlugin = fp(async (app: FastifyInstance, { db, config }: { db: 
     return { ok: true };
   });
 
+  app.post("/api/v1/auth/forgot", {
+    config: { public: true, rateLimit: { max: 10, timeWindow: "10 minutes" } },
+    schema: { tags: ["auth"], summary: "Einmal-Link für ein neues Passwort an die eigene Adresse anfordern; die Antwort verrät nicht, ob es den Zugang gibt", body: body(["email"], { email: str(254) }) },
+  }, async (req, reply) => {
+    const email = (req.body as { email: string }).email.trim().toLowerCase();
+    // Gleich lange Antwort mit und ohne Zugang
+    const wait = new Promise((done) => setTimeout(done, 400));
+    await db.asAuth((c) => sendResetLink(c, email)).catch((err: unknown) => req.log.error({ err }, "Link für neues Passwort"));
+    await wait;
+    return reply.code(202).send({ ok: true });
+  });
+  async function sendResetLink(c: Client, email: string) {
+    // Sperre je Zugang: gleichzeitige Anfragen erzeugen nur einen Link
+    const user = (await c.query("SELECT id FROM app_user WHERE email = $1 AND password_hash IS NOT NULL FOR UPDATE", [email])).rows[0] as { id: string } | undefined;
+    if (!user) return;
+    const members = (await c.query("SELECT tenant_id, partner_id FROM membership WHERE user_id = $1 AND active", [user.id])).rows as { tenant_id: string; partner_id: string | null }[];
+    // Bei mehreren Mandanten könnte der Betreiber des einen Postausgangs den Zugang zum anderen übernehmen
+    if (members.length !== 1 || (await c.query("SELECT 1 FROM auth_token WHERE user_id = $1 AND created_at > now() - interval '5 minutes'", [user.id])).rowCount) return;
+    const { tenant_id: tenantId, partner_id: partnerId } = members[0]!;
+    await enterTenant(c, tenantId);
+    const settings = await loadSettings(c);
+    if (!settings || effectiveMode(settings, config) !== "live") return;
+    const token = await issueInvite(c, user.id, tenantId, 60);
+    await queueAccountLink(c, config, tenantId, user.id, partnerId ? portalUrl(config, `invite/${token}`) : new URL(`/#/invite/${token}`, config.publicUrl).href, "password_reset");
+    await audit(c, tenantId, null, "password_requested", "app_user", user.id);
+  }
+
   app.post("/api/v1/auth/accept-invite", {
     config: { public: true, ...strict },
     schema: { tags: ["auth"], summary: "Passwort über Einmal-Link setzen", body: body(["token", "password"], { token: str(100), password: str(1000) }) },
@@ -191,7 +220,7 @@ export const authPlugin = fp(async (app: FastifyInstance, { db, config }: { db: 
     const { token, password } = req.body as { token: string; password: string };
     await db.asAuth(async (c) => {
       const { rows } = await c.query(
-        `SELECT t.user_id, t.tenant_id, u.email FROM auth_token t JOIN app_user u ON u.id = t.user_id
+        `SELECT t.user_id, t.tenant_id, u.email, u.password_hash IS NOT NULL AS known FROM auth_token t JOIN app_user u ON u.id = t.user_id
          WHERE t.token_hash = $1 AND t.expires_at > now() FOR UPDATE OF t`, [sha256(token)]);
       if (!rows[0]) throw new AppError(400, "LINK_INVALID");
       assertValid(validatePassword(password, rows[0].email));
@@ -200,6 +229,7 @@ export const authPlugin = fp(async (app: FastifyInstance, { db, config }: { db: 
       await c.query("DELETE FROM auth_token WHERE user_id = $1", [userId]);
       await c.query("DELETE FROM app_session WHERE user_id = $1", [userId]);
       await audit(c, tenantId, userId, "password_set", "app_user", userId);
+      if (rows[0].known) await notifyPerson(c, config, { tenantId, userId }, "password_set");
     });
     return { ok: true };
   });

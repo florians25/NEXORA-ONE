@@ -8,6 +8,7 @@ Stand 24.12.2026, alle Module. Schutzgüter: Stammdaten, Tickets und Dateien, Re
 | Auslesen interner Felder über Filter oder Sortierung | Feldrechte im OData-Modell | `isolation.test.ts` |
 | SQL-Injection | gebundene Parameter, Namen nur aus dem Modell, eigener Filter-Parser | `odata.test.ts` |
 | Rechteausweitung durch Benutzerverwalter | Vergabe und Verwaltung nur im Rahmen eigener Rechte, auch bei eigenen Rollen und im Portal | `auth.test.ts`, `security.test.ts`, `portal.test.ts` |
+| „Passwort vergessen“ verrät Zugänge oder öffnet sie | gleiche Antwort und Dauer mit und ohne Zugang, höchstens ein Link in 5 Minuten, 60 Minuten und einmal gültig, zweiter Faktor bleibt, Hinweis an die Person; kein Link bei mehreren Mandanten | `communication.test.ts` |
 | Kontoübernahme zwischen Mandanten | kein Einmal-Link für Konten mit mehreren Mandanten; Firmenkonto wird nie still verknüpft | `auth.test.ts`, `sso.test.ts` |
 | Gefälschte Anmeldetoken | Signatur, Aussteller, Verzeichnis, `state` und PKCE geprüft | `sso.test.ts`, `security.test.ts` |
 | Gestohlenes App-Token | kurze Laufzeit, Erneuerung rotiert, Wiederverwendung sperrt das Gerät | `security.test.ts` |

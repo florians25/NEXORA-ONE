@@ -14,6 +14,7 @@ const NOTICES = {
   recovery_used: ["Zur Anmeldung wurde ein Wiederherstellungscode verwendet.", "A recovery code was used to sign in."],
   app_added: ["Eine App wurde mit Ihrem Zugang verbunden: {0}.", "An app was connected to your account: {0}."],
   token_reuse: ["Ein bereits verbrauchtes Anmeldetoken der App wurde erneut verwendet. Das Gerät wurde vorsorglich abgemeldet: {0}.", "An app token that had already been used was presented again. The device was signed out as a precaution: {0}."],
+  password_set: ["Das Passwort Ihres Zugangs wurde über einen Einmal-Link neu festgelegt.", "The password of your account was reset using a one-time link."],
   sso_linked: ["Ihr Zugang wurde mit einer Firmenanmeldung verknüpft: {0}.", "Your account was linked to a company sign-in: {0}."],
 } as const satisfies Record<string, readonly [string, string]>;
 export type NoticeKind = keyof typeof NOTICES;

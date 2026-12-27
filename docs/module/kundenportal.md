@@ -68,5 +68,4 @@ und offene Links; Anfragen begrenzt; alles im Audit.
 - Listen enden bei 200 Angeboten, 200 Lieferungen und 500 Rechnungen, ohne Hinweis und ohne Nachladen.
 - In `apps/web` stehen noch Zweige für externe Benutzer (`session.external`). Sie sind unerreichbar, seit `Component.ts`
   Externe vor dem Start umleitet, und können in einem eigenen Schritt entfallen.
-- Passwort vergessen per E-Mail: neuer Einmal-Link nur durch Kunden-Admin oder IT-Dienstleister.
 - Kein Test mit echten Vorleseprogrammen und echten Smartphones, nur axe und Chromium-Emulation.

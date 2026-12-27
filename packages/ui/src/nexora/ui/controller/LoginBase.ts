@@ -19,7 +19,7 @@ export default class LoginBase extends BaseController {
 	private pending: PasskeyRequest | undefined;
 
 	onInit() {
-		this.setJson("form", { email: "", password: "", code: "", needsCode: false, factorPasskey: false, company: false, busy: false, passkeys: passkeysSupported(), sso: false });
+		this.setJson("form", { email: "", password: "", code: "", info: "", needsCode: false, factorPasskey: false, company: false, busy: false, passkeys: passkeysSupported(), sso: false });
 		void this.prepare();
 	}
 	private state() { return this.getOwnerComponent()!.getModel("login") as JSONModel; }
@@ -83,6 +83,18 @@ export default class LoginBase extends BaseController {
 			throw e;
 		}
 		throw new ApiError(400, "PASSKEY_ABORTED", "PASSKEY_ABORTED");
+	}
+
+	/** Einmal-Link für ein neues Passwort an die eingetragene Adresse */
+	async onForgot() {
+		const form = this.json("form"), { email } = form.getData() as Form;
+		form.setProperty("/info", "");
+		this.state().setProperty("/message", email ? "" : this.text("sec.companyNeedsEmail"));
+		if (!email) { (this.byId("email") as Input).focus(); return; }
+		try {
+			await request("POST", "/api/v1/auth/forgot", { email });
+			form.setProperty("/info", this.text("forgotSent"));
+		} catch (e) { this.state().setProperty("/message", this.message(e)); }
 	}
 
 	async onCompany() {
