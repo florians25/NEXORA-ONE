@@ -83,6 +83,15 @@ Unter ITSM-Einstellungen, Warteschlangen, je Team eintragen, binnen wie vieler S
 - Die Auswertung steht unter Servicequalität und zählt Tickets, die im Zeitraum eintrafen. Sie gilt je Team, nicht je Person. Die Filter für Kunde und Kategorie wirken auf sie nicht.
 - Kunden sehen davon nichts; die Datenbank gibt ihnen keine Zeile heraus.
 
+## Eigene Status
+
+Unter *ITSM-Einstellungen → Warteschlangen und Tags* gibt der Betrieb eigene Namen vor, etwa „Ersatzteil bestellt“ (Tabelle `ticket_state`, 0066). Jeder zählt als „In Arbeit“ oder „Wartet“ mit Grund. Der Knopf *Eigener Status* am Ticket setzt ihn und wechselt den festen Status dahinter mit; Liste, Board und Verlauf zeigen den eigenen Namen, die Liste filtert danach.
+
+- Fristen, Regeln und Kundenanzeige richten sich allein nach dem festen Status. Kunden sehen den eigenen Namen nie.
+- Jeder andere Statuswechsel, auch durch die Antwort des Kunden, beendet den eigenen Status.
+- Worauf ein eigener Status zählt, ist nach dem Anlegen fest. Nicht mehr Gebrauchtes wird stillgelegt, nicht gelöscht.
+- Neue feste Status, eigene Übergänge und eigene Status für andere Vorgänge gibt es nicht. Die iPhone-App zeigt den festen Status.
+
 ## Ereigniseingang
 
 Unter ITSM-Einstellungen, Ereigniseingang, eine Quelle anlegen. Der Schlüssel erscheint einmal; gespeichert wird nur sein Prüfwert.

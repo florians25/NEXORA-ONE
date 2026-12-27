@@ -24,10 +24,18 @@ export async function loadStyle(c: Client): Promise<FormStyle> {
   const r = (await c.query("SELECT accent, fold_marks, signature_fields, logo, fax, website FROM letterhead")).rows[0];
   return r ? { accent: r.accent, foldMarks: r.fold_marks, signatureFields: r.signature_fields, logo: r.logo, fax: r.fax, website: r.website } : PLAIN_STYLE;
 }
-export interface PaperTenant { name: string; address: string; phone: string; email: string; timeZone: string; issuer: Issuer; style: FormStyle }
+/** Belegarten mit eigenen Texten; die ersten drei übernehmen sie beim Anlegen, die übrigen drucken den Schlusstext. */
+export const TEXT_KINDS = ["quote", "estimate", "order", "delivery", "return", "purchase_order", "supplier_inquiry", "repair_intake", "repair_estimate", "repair_report", "maintenance_report"] as const;
+export type TextKind = (typeof TEXT_KINDS)[number];
+const WITH_INTRO: readonly TextKind[] = ["quote", "estimate", "order"];
+export const paperText = async (c: Client, kind: TextKind): Promise<{ intro: string; closing: string }> =>
+  (await c.query("SELECT intro, closing FROM paper_text WHERE kind = $1", [kind])).rows[0] ?? { intro: "", closing: "" };
+
+export interface PaperTenant { closings: Partial<Record<TextKind, string>>; name: string; address: string; phone: string; email: string; timeZone: string; issuer: Issuer; style: FormStyle }
 export async function paperTenant(c: Client, p: Principal): Promise<PaperTenant> {
   const issuer = await loadIssuer(c, p), style = await loadStyle(c), { time_zone: timeZone } = await loadTenant(c, p);
-  return { name: issuer.name, address: [issuer.street, `${issuer.postalCode} ${issuer.city}`.trim()].filter(Boolean).join(", "), phone: issuer.phone, email: issuer.email, timeZone, issuer, style };
+  const closings = Object.fromEntries((await c.query("SELECT kind, closing FROM paper_text WHERE closing <> ''")).rows.map((r) => [r.kind, r.closing]));
+  return { closings, name: issuer.name, address: [issuer.street, `${issuer.postalCode} ${issuer.city}`.trim()].filter(Boolean).join(", "), phone: issuer.phone, email: issuer.email, timeZone, issuer, style };
 }
 
 const VIEW = `SELECT accent, fold_marks AS "foldMarks", signature_fields AS "signatureFields", fax, website, logo_sha256 AS "logoSha256", version FROM letterhead`;
@@ -104,6 +112,25 @@ export async function letterheadRoutes(app: FastifyInstance, { db }: { db: Datab
     const r = (await db.asPrincipal(requirePrincipal(req), (c) => c.query("SELECT logo, logo_type FROM letterhead WHERE logo IS NOT NULL"))).rows[0];
     if (!r) throw new AppError(404, "NOT_FOUND");
     return reply.header("content-type", r.logo_type).header("x-content-type-options", "nosniff").header("cache-control", "private, no-store").send(r.logo);
+  });
+  const texts = `SELECT k.kind, coalesce(t.intro, '') AS intro, coalesce(t.closing, '') AS closing, coalesce(t.version, 0) AS version FROM unnest($1::text[]) WITH ORDINALITY k(kind, n) LEFT JOIN paper_text t ON t.kind = k.kind ORDER BY k.n`;
+  app.get("/api/v1/letterhead/texts", { config: read, schema: { tags, summary: "Eigene Texte je Belegart; version 0 = noch keiner hinterlegt" } }, async (req) =>
+    ({ value: (await db.asPrincipal(requirePrincipal(req), (c) => c.query(texts, [TEXT_KINDS]))).rows }));
+  const field = { type: "string", maxLength: 5000 } as const;
+  app.put("/api/v1/letterhead/texts/:kind", {
+    config: write, schema: {
+      tags, summary: "Einleitung und Schlusstext einer Belegart; gilt für neue Belege. Einleitung nur bei Angebot, Kostenvoranschlag und Auftrag. Verlangt If-Match",
+      params: { type: "object", required: ["kind"], properties: { kind: { type: "string", enum: TEXT_KINDS } } }, body: { type: "object", additionalProperties: false, required: ["closing"], properties: { intro: field, closing: field } },
+    },
+  }, async (req) => {
+    const p = requirePrincipal(req), { kind } = req.params as { kind: TextKind }, b = req.body as { intro?: string; closing: string }, intro = b.intro?.trim() ?? "";
+    if (intro && !WITH_INTRO.includes(kind)) throw validationError([{ field: "intro", code: "INVALID_VALUE" }]);
+    return db.asPrincipal(p, async (c) => {
+      await c.query("SELECT 1 FROM tenant WHERE id = $1 FOR UPDATE", [p.tenantId]);
+      assertVersion(req.headers["if-match"], (await c.query("SELECT version FROM paper_text WHERE kind = $1", [kind])).rows[0]?.version ?? 0);
+      return (await c.query(
+        "INSERT INTO paper_text (tenant_id, kind, intro, closing) VALUES ($1,$2,$3,$4) ON CONFLICT (tenant_id, kind) DO UPDATE SET intro = excluded.intro, closing = excluded.closing RETURNING kind, intro, closing, version", [p.tenantId, kind, intro, b.closing.trim()])).rows[0];
+    });
   });
   app.get("/api/v1/letterhead/preview.pdf", { config: read, schema: { tags, summary: "Musterbeleg im aktuellen Briefpapier" } }, async (req, reply) => {
     const p = requirePrincipal(req), tenant = await db.asPrincipal(p, (c) => paperTenant(c, p));

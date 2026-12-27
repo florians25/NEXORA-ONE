@@ -154,12 +154,12 @@ export async function cockpitPlugin(app: FastifyInstance, { db }: { db: Database
       const internal = p.permissions.has("ticket.internal") && !p.partnerId;
       const events = await elevated(c, p, () => rows(c,
         `SELECT e.id, e.at, e.actor_name AS actor, e.changes -> 'status' AS status, e.changes -> 'wait_reason' ->> 'new' AS "waitReason", e.changes -> 'priority' AS priority,
-                e.changes ? 'assignee_id' AS assigned, (SELECT display_name FROM agent WHERE id = (e.changes -> 'assignee_id' ->> 'new')::uuid) AS assignee
-         FROM audit_event e WHERE e.entity_id = $1 AND e.entity = 'task' AND e.action = 'update' AND e.changes ?| ARRAY['status', 'priority', 'assignee_id'] ORDER BY e.seq DESC LIMIT 200`, [id]));
+                e.changes -> 'state_name' ->> 'new' AS "ownState", e.changes ? 'assignee_id' AS assigned, (SELECT display_name FROM agent WHERE id = (e.changes -> 'assignee_id' ->> 'new')::uuid) AS assignee
+         FROM audit_event e WHERE e.entity_id = $1 AND e.entity = 'task' AND e.action = 'update' AND e.changes ?| ARRAY['status', 'priority', 'assignee_id', 'state_name'] ORDER BY e.seq DESC LIMIT 200`, [id]));
       return {
         value: events
           .filter((e) => internal || e.status || e.priority)
-          .map(({ assigned, assignee, ...e }) => (internal && assigned ? { ...e, assignee: { new: assignee } } : e)),
+          .map(({ assigned, assignee, ownState, ...e }) => ({ ...e, ...(internal && assigned ? { assignee: { new: assignee } } : {}), ...(internal && ownState ? { ownState } : {}) })),
       };
     });
   });

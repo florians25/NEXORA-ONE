@@ -55,6 +55,14 @@
 					<VBox renderType="Bare"><Link id="previewPdf" text="{i18n>lh.previewOpen}" press=".onPreview"/><Text class="nxMuted" text="{i18n>lh.previewHint}"/></VBox>
 				</form:SimpleForm>
 			</Panel>
+			<Table id="texts" autoPopinMode="true" ariaLabelledBy="textsTitle" items="{path: 'txt>/value', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="textsTitle" text="{i18n>lh.texts}" level="H2"/></Toolbar></headerToolbar>
+				<infoToolbar><OverflowToolbar><Text text="{i18n>lh.textsHint}"/></OverflowToolbar></infoToolbar>
+				<columns><Column width="16rem" importance="High"><Text text="{i18n>lh.paper}"/></Column><Column importance="Medium"><Text text="{i18n>lh.text}"/></Column></columns>
+				<items><ColumnListItem type="{= ${session>/can/tenant_write} ? 'Navigation' : 'Inactive' }" press=".onText">
+					<cells><ObjectIdentifier title="{path: 'txt>kind', formatter: '.paper'}"/><Text maxLines="2" text="{= [${txt>intro}, ${txt>closing}].filter(Boolean).join(' … ') || ${i18n>lh.textNone} }"/></cells>
+				</ColumnListItem></items>
+			</Table>
 		</VBox></f:content>
 	</f:DynamicPage>
 </mvc:View>

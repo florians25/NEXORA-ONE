@@ -1778,6 +1778,79 @@
         }
       }
     },
+    "/api/v1/letterhead/texts": {
+      "get": {
+        "summary": "Eigene Texte je Belegart; version 0 = noch keiner hinterlegt",
+        "tags": [
+          "tenant"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/letterhead/texts/{kind}": {
+      "put": {
+        "summary": "Einleitung und Schlusstext einer Belegart; gilt für neue Belege. Einleitung nur bei Angebot, Kostenvoranschlag und Auftrag. Verlangt If-Match",
+        "tags": [
+          "tenant"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "closing"
+                ],
+                "properties": {
+                  "intro": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "closing": {
+                    "type": "string",
+                    "maxLength": 5000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "quote",
+                "estimate",
+                "order",
+                "delivery",
+                "return",
+                "purchase_order",
+                "supplier_inquiry",
+                "repair_intake",
+                "repair_estimate",
+                "repair_report",
+                "maintenance_report"
+              ]
+            },
+            "in": "path",
+            "name": "kind",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/letterhead/preview.pdf": {
       "get": {
         "summary": "Musterbeleg im aktuellen Briefpapier",
@@ -3564,6 +3637,53 @@
                     "type": "string",
                     "maxLength": 10000,
                     "description": "interne Ursache, nur Incident"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/{id}/state": {
+      "post": {
+        "summary": "Eigenen Status setzen oder mit null entfernen; wechselt den festen Status dahinter mit. Verlangt If-Match",
+        "tags": [
+          "tickets"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "stateId"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "stateId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
                   }
                 }
               }

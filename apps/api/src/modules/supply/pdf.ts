@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import type { Client, Principal } from "../../db.ts";
 import { createForm, germanDate, MUTED, type Column, type Fact } from "../form.ts";
-import { paperTenant, type PaperTenant } from "../letterhead.ts";
+import { paperTenant, type PaperTenant, type TextKind } from "../letterhead.ts";
 
 export { paperTenant };
 
@@ -10,6 +10,8 @@ export interface Block { title: string; optional?: boolean; pairs?: Fact[]; rows
 /** Geschäftsbeleg mit Anschrift, Eckdaten, Positionstabelle und Schlusstext */
 export interface PaperContent {
   title: string;
+  /** Belegart, deren eigener Schlusstext mitgedruckt wird */
+  kind?: TextKind;
   number: string;
   draft: boolean;
   createdAt: Date;
@@ -78,7 +80,7 @@ function compose(r: PaperContent, dense = 0): { pages: number; finish: () => Pro
     if (b.after?.length) form.fields(b.after);
     if (b.sign) { if (!dense) form.gap(8); form.signatures(b.sign.intro, b.sign.labels); }
   }
-  for (const text of r.closing.filter(Boolean)) { form.room(30); form.paragraph(text); form.gap(8); }
+  for (const text of [...r.closing, (r.kind && r.tenant.closings[r.kind]) ?? ""].filter(Boolean)) { form.room(30); form.paragraph(text); form.gap(8); }
   if (r.signature) {
     form.room(140);
     form.section(r.signature.heading ?? "Übergabenachweis");

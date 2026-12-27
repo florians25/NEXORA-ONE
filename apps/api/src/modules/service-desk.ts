@@ -78,6 +78,20 @@ export async function changeTicketStatus(c: Client, p: Principal, id: string, if
   });
 }
 
+/** Setzt oder entfernt den eigenen Status; den festen Status dahinter wechselt der Befehl bei Bedarf mit. */
+async function setTicketState(c: Client, p: Principal, id: string, ifMatch: string | undefined, stateId: string | null) {
+  const task = (await c.query("SELECT status, wait_reason, version FROM task WHERE id = $1 FOR UPDATE", [id])).rows[0];
+  if (!task) throw new AppError(404, "NOT_FOUND");
+  assertVersion(ifMatch, task.version);
+  if (!["new", "in_progress", "waiting"].includes(task.status)) throw new AppError(409, "TRANSITION_INVALID");
+  if (!stateId) { await c.query("UPDATE task SET state_id = NULL WHERE id = $1", [id]); return; }
+  const state = (await c.query("SELECT status, wait_reason FROM ticket_state WHERE id = $1 AND active", [stateId])).rows[0];
+  if (!state) throw new AppError(409, "REFERENCE_INVALID");
+  if (state.status !== task.status) await changeTicketStatus(c, p, id, "*", { status: state.status, ...(state.wait_reason ? { waitReason: state.wait_reason } : {}) });
+  await c.query("UPDATE task SET state_id = $2, wait_reason = $3 WHERE id = $1", [id, stateId, state.wait_reason]);
+  await elevated(c, p, () => syncClocks(c, id, false));
+}
+
 /** Service Desk: Statuswechsel als Kommando, Kennzahlen und SLA-Regeln. */
 export async function serviceDeskPlugin(app: FastifyInstance, { db }: { db: Database }) {
   const read = { permission: "ticket.read" };
@@ -110,6 +124,18 @@ export async function serviceDeskPlugin(app: FastifyInstance, { db }: { db: Data
     const { id } = req.params as { id: string };
     const change = req.body as StatusChange & { cause?: string };
     await db.asPrincipal(p, (c) => changeTicketStatus(c, p, id, req.headers["if-match"], change));
+    return reply.code(204).send();
+  });
+
+  app.post("/api/v1/tickets/:id/state", {
+    config: { permission: "ticket.write" },
+    schema: {
+      tags: ["tickets"], summary: "Eigenen Status setzen oder mit null entfernen; wechselt den festen Status dahinter mit. Verlangt If-Match", params: idParams,
+      body: { type: "object", required: ["stateId"], additionalProperties: false, properties: { stateId: { type: ["string", "null"], format: "uuid" } } },
+    },
+  }, async (req, reply) => {
+    const p = requirePrincipal(req);
+    await db.asPrincipal(p, (c) => setTicketState(c, p, (req.params as { id: string }).id, req.headers["if-match"], (req.body as { stateId: string | null }).stateId));
     return reply.code(204).send();
   });
 

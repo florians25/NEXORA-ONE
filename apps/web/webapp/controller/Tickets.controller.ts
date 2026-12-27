@@ -71,6 +71,7 @@ export default class Tickets extends TicketActions {
 					{ key: "partner", label: "customer", kind: "partner" as const, path: "PartnerID" },
 					{ key: "category", label: "category", kind: "multi" as const, options: () => this.names("TicketCategories?$select=ID,Name,Active"), filter: (ids: string[]) => this.anyOf("CategoryID", ids) },
 					{ key: "assignee", label: "assignee", kind: "multi" as const, options: () => this.names("Agents?$select=ID,DisplayName,Active"), filter: (ids: string[]) => this.anyOf("AssigneeID", ids) },
+					{ key: "own", label: "tk.ownState", kind: "multi" as const, options: () => this.names("TicketStates?$select=ID,Name,Active"), filter: (ids: string[]) => this.anyOf("StateID", ids) },
 					{ key: "queue", label: "itm.queue", kind: "multi" as const, options: () => this.names("TicketQueues?$select=ID,Name,Active"), filter: (ids: string[]) => this.anyOf("QueueID", ids) },
 					{ key: "tag", label: "itm.tag", kind: "multi" as const, options: async () => (await this.names("TicketTags?$select=ID,Name,Active")).slice(1).map((o) => ({ key: o.text, text: o.text })), filter: (names: string[]) => (names.length ? new Filter({ and: false, filters: names.map((n) => new Filter("Tags", FilterOperator.Contains, `|${n}|`)) }) : undefined) },
 					{ key: "quality", label: "itm.quality", kind: "select" as const, initial: "all", options: [{ key: "all", text: this.text("view.all") }, ...this.options("itm.qf.", ["unique", "responseMissed", "resolutionMissed", "firstTime", "reopened"])], filter: ([v]: string[]) => this.quality(v) },
@@ -149,6 +150,12 @@ export default class Tickets extends TicketActions {
 			table.addColumn(new Column({ importance: "Medium", width, visible, header: new Text({ text: this.text(label) }), customData: [new CustomData({ key: "key", value: key })] }));
 			item.addCell(cell);
 		};
+		// Intern steht der eigene Status, sofern gesetzt, statt des festen
+		const at = table.getColumns().findIndex((c) => c.data("key") === "status");
+		item.removeCell(at)?.destroy();
+		item.insertCell(new ObjectStatus({
+			text: { parts: ["Status", "WaitReason", "StateName"], formatter: this.formatter.ownStatus.bind(this) }, state: { path: "Status", formatter: this.formatter.ticketStatusState }
+		}), at);
 		add("due", "dueAt", "8.5rem", new ObjectStatus({
 			text: { parts: [raw("DueAt"), raw("Status")], formatter: this.formatter.due.bind(this) },
 			state: { parts: [raw("DueAt")], formatter: this.formatter.dueState }

@@ -54,6 +54,17 @@ export const itsm: Model = {
       return String(next.Name ?? "").includes("|") ? [{ field: "Name", code: "INVALID_VALUE" }] : required(next, "Name");
     },
   }),
+  // Der feste Status dahinter bleibt nach dem Anlegen unverändert, damit laufende Tickets nicht unbemerkt den Status wechseln
+  TicketStates: setting("TicketStates", "TicketState", "ticket_state", {
+    Name: text("name", 40), Status: text("status", 20, immutable), WaitReason: text("wait_reason", 20, { ...immutable, ...nullable }), Position: number("position"), Active: flag("active"),
+  }, {
+    defaultOrder: "Position,Name",
+    prepare(_c, _p, next) {
+      defaults(next, { Active: true, Position: 10, WaitReason: null });
+      const base = next.Status === "in_progress" ? next.WaitReason === null : next.Status === "waiting" && ["customer", "supplier", "appointment"].includes(String(next.WaitReason));
+      return [...required(next, "Name"), ...between(next, "Position", 1, 9999), ...(base ? [] : [{ field: "Status", code: "INVALID_VALUE" as const }])];
+    },
+  }),
   TicketSteps: {
     name: "TicketSteps", type: "TicketStep", table: "task_step", versioned: true, permissions: { read: "ticket.internal", create: "ticket.write", update: "ticket.write", delete: "ticket.write" },
     search: ["Title"], defaultOrder: "Position",

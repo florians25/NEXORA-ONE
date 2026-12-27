@@ -23,6 +23,12 @@ Woher die übrigen Angaben kommen: Firma und Steuer aus den Firmendaten, Bank, A
 
 Tabelle `letterhead` (0035, Telefax und Internetseite 0045), eine Zeile je Mandant; ohne Zeile gelten Vorgaben. Das Logo wird vor dem Speichern probeweise gedruckt. Im Änderungsprotokoll steht nur seine Prüfsumme. Änderungen wirken auf neue Belege; festgeschriebene liegen als Datei vor und bleiben unverändert.
 
+## Eigene Texte je Belegart
+
+*Firmendaten → Texte auf Belegen* (Tabelle `paper_text`, 0065). Bei Angebot, Kostenvoranschlag und Auftragsbestätigung aus dem Vertrieb sind Einleitung und Schlusstext eine Vorgabe: Neue Belege übernehmen sie, am einzelnen Beleg bleiben sie änderbar. Lieferschein, Rücknahmeschein, Bestellung, Lieferantenanfrage, Annahmebeleg, Kostenvoranschlag der Werkstatt, Reparaturbericht und Wartungsprotokoll drucken den Schlusstext nach den festen Hinweisen. Vorgeschriebene Angaben lassen sich damit weder ersetzen noch entfernen. Rechnungstexte stehen in den Finanz-Einstellungen.
+
+Der Aufbau der Formulare ist bewusst fest; einen freien Vorlagen-Editor gibt es nicht. Für den Inhalt eigener Texte prüft das System nichts rechtlich.
+
 ## Geprüft
 
 `apps/api/test/letterhead.test.ts` und ein Ablauf im Browser. Am 25.12.2026 nahm veraPDF 1.28.2 (PDF/A-3b) 15 Beispiele aus 13 Belegarten an, am 26.12.2026 im neuen Aufbau fünf Beispiele samt ZUGFeRD. Nicht geprüft: Ausdruck auf Papier und Sitz im Fensterumschlag.

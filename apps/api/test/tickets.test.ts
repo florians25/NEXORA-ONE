@@ -222,3 +222,67 @@ describe("SLA-Uhr", () => {
     expect((await nord.get("/api/v1/sla-policies")).body.value.filter((x: { isDefault: boolean }) => x.isDefault)).toHaveLength(1);
   });
 });
+
+describe("Eigene Status", () => {
+  const set = (who: TestClient, id: string, stateId: string | null, match = "*") => who.call("POST", `/api/v1/tickets/${id}/state`, { stateId }, { "if-match": match });
+  const own = async (Name: string, more: object) => (await nord.call("POST", `${O}/TicketStates`, { Name, ...more })).body.ID as string;
+  let part: string, bench: string;
+  beforeAll(async () => {
+    part = await own("Ersatzteil bestellt", { Status: "waiting", WaitReason: "supplier" });
+    bench = await own("Auf der Werkbank", { Status: "in_progress" });
+  });
+
+  test("setzt den festen Status mit, hält Fristen an und endet mit dem nächsten Wechsel", async () => {
+    const t = await report(mara);
+    expect((await set(tech, t.ID, bench)).status).toBe(204);
+    expect(await load(tech, t.ID)).toMatchObject({ Status: "in_progress", StateName: "Auf der Werkbank", StateID: bench });
+    expect((await set(tech, t.ID, part)).status).toBe(204);
+    expect(await load(tech, t.ID)).toMatchObject({ Status: "waiting", WaitReason: "supplier", StateName: "Ersatzteil bestellt" });
+    // Anderer Wartegrund bei gleichem festen Status
+    const call = await own("Rückruf erbeten", { Status: "waiting", WaitReason: "customer" });
+    expect((await set(tech, t.ID, call)).status).toBe(204);
+    expect(await load(tech, t.ID)).toMatchObject({ WaitReason: "customer", StateName: "Rückruf erbeten" });
+    expect((await clocks(t.ID)).resolution.paused_at).toBeInstanceOf(Date);
+    // Die Antwort des Kunden beendet das Warten und damit den eigenen Status
+    expect((await say(mara, t.ID, "Bin da")).status).toBe(201);
+    expect(await load(tech, t.ID)).toMatchObject({ Status: "in_progress", StateID: null, StateName: "" });
+    const timeline = (await nord.get(`/api/v1/tickets/${t.ID}/timeline`)).body.value;
+    expect(timeline.flatMap((e: { ownState?: string }) => e.ownState ?? [])).toEqual(["Rückruf erbeten", "Ersatzteil bestellt", "Auf der Werkbank"]);
+  });
+
+  test("Umbenennen wirkt an laufenden Tickets, der feste Status bleibt gesperrt, gelöscht wird nie, nur stillgelegt", async () => {
+    const t = await report(nord), any = { "if-match": "*" };
+    await set(tech, t.ID, bench);
+    expect((await nord.call("PATCH", `${O}/TicketStates(${bench})`, { Name: "In der Werkstatt" }, any)).status).toBe(200);
+    expect(await load(tech, t.ID)).toMatchObject({ StateName: "In der Werkstatt" });
+    expect((await nord.call("PATCH", `${O}/TicketStates(${bench})`, { Status: "waiting" }, any)).status).toBeGreaterThanOrEqual(400);
+    expect((await nord.call("DELETE", `${O}/TicketStates(${bench})`, undefined, any)).status).toBe(405);
+    expect((await set(tech, t.ID, null)).status).toBe(204);
+    expect(await load(tech, t.ID)).toMatchObject({ Status: "in_progress", StateName: "" });
+    await nord.call("PATCH", `${O}/TicketStates(${bench})`, { Active: false }, any);
+    expect((await set(tech, t.ID, bench)).status).toBe(409);
+  });
+
+  test("Rechte, Mandanten, Prüfungen und Kundensicht", async () => {
+    const t = await report(mara);
+    expect((await set(mara, t.ID, part)).status).toBe(403);
+    expect((await set(books, t.ID, part)).status).toBe(403);
+    expect((await set(sued, t.ID, part)).status).toBe(404);
+    expect((await set(tech, t.ID, part, 'W/"99"')).status).toBe(412);
+    expect((await tech.call("POST", `/api/v1/tickets/${t.ID}/state`, { stateId: part })).status).toBe(428);
+    expect((await tech.call("POST", `${O}/TicketStates`, { Name: "x", Status: "in_progress" })).status).toBe(403);
+    expect((await mara.get(`${O}/TicketStates`)).status).toBe(403);
+    expect((await sued.get(`${O}/TicketStates`)).body.value).toEqual([]);
+    for (const bad of [{ Status: "resolved" }, { Status: "waiting" }, { Status: "in_progress", WaitReason: "customer" }])
+      expect((await nord.call("POST", `${O}/TicketStates`, { Name: "Falsch", ...bad })).status).toBe(422);
+    expect((await nord.call("POST", `${O}/TicketStates`, { Name: "ersatzteil bestellt", Status: "in_progress" })).status).toBe(409);
+    await set(tech, t.ID, part);
+    const seen = await load(mara, t.ID);
+    expect(seen).toMatchObject({ Status: "waiting", WaitReason: "supplier" });
+    expect(JSON.stringify(seen)).not.toContain("Ersatzteil bestellt");
+    expect(JSON.stringify((await mara.get(`/api/v1/tickets/${t.ID}/timeline`)).body)).not.toContain("Ersatzteil bestellt");
+    expect((await move(tech, t.ID, { status: "in_progress" })).status).toBe(204);
+    expect((await move(tech, t.ID, { status: "resolved", resolution: "Getauscht" })).status).toBe(204);
+    expect((await set(tech, t.ID, part)).status).toBe(409);
+  });
+});

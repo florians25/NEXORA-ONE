@@ -264,7 +264,7 @@ async function paper(c: Client, p: Principal, deliveryId: string, draft: boolean
     `SELECT concat_ws(E'\\n', b.name, nullif(b.name_addition, ''), nullif(s.street, ''), nullif(trim(coalesce(s.postal_code, '') || ' ' || coalesce(s.city, '')), '')) AS address FROM business_partner b
      LEFT JOIN LATERAL (SELECT * FROM site s WHERE s.partner_id = b.id ORDER BY s.is_billing DESC, s.is_primary DESC, s.created_at LIMIT 1) s ON true WHERE b.id = $1`, [d.partner_id])).rows[0];
   return {
-    title: back ? "Rücknahmeschein" : partial ? "Lieferschein – Teillieferung" : "Lieferschein", number: d.number, draft, createdAt: new Date(), createdBy: draft ? "" : d.posted_by_name || (await actorName(c, p)), tenant,
+    kind: back ? "return" : "delivery", title: back ? "Rücknahmeschein" : partial ? "Lieferschein – Teillieferung" : "Lieferschein", number: d.number, draft, createdAt: new Date(), createdBy: draft ? "" : d.posted_by_name || (await actorName(c, p)), tenant,
     recipient, ...(billing.address !== recipient ? { side: ["Rechnungsanschrift:", billing.address] as [string, string] } : {}),
     codes: [...(several ? [] : [["Auftrags Nr:", numbers || d.origin || ""] as [string, string]]), [back ? "Rücknahme Nr:" : "Lieferschein Nr:", d.number]],
     facts: [["Datum", germanDay(d.day)], [several ? "Aufträge" : "Auftragsnummer", orders.length > 2 ? "siehe Positionen" : numbers], ["Zu Lieferung", d.origin ?? ""], [back ? "Zurück am" : "Lieferdatum", germanDay(d.day)], ["Kunden-Nummer", d.customer_number ?? ""], ["Ihre Bestellung", several ? "" : references], ["Versandart", back ? "" : SHIPPING[d.shipping] ?? ""],

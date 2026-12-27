@@ -70,5 +70,5 @@ Ohne eigenen Schlüssel oder eigene Adresse ist nichts angebunden. Es gibt zwei 
 - Die Rabattgrenze misst den eingegebenen Rabatt, nicht den Abstand zum Listenpreis.
 - Wer genehmigt, sieht Nummer, Titel und Betrag auch ohne Leserecht am Beleg.
 - Filter nach eigenen Feldern gibt es nur in der Ticketliste.
-- Frei gestaltbare PDF-Vorlagen.
+- Frei gestaltbare PDF-Vorlagen; eigene Texte je Belegart gibt es unter [Belege](belege.md#eigene-texte-je-belegart).
 - Parallele Zweige und Mehrheitsentscheidungen in einer Stufe.

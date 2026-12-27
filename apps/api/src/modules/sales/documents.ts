@@ -7,7 +7,7 @@ import type { Client, Principal } from "../../db.ts";
 import { AppError, assertValid } from "../../errors.ts";
 import { addBillable, linkDocuments } from "../erp.ts";
 import { nextNumber } from "../fields.ts";
-import { paperTenant } from "../letterhead.ts";
+import { paperTenant, paperText } from "../letterhead.ts";
 import { assertVersion } from "../rest.ts";
 import { assertOnlineContract, isConsumer } from "../consumer.ts";
 import { signatureState } from "../signature-state.ts";
@@ -297,7 +297,7 @@ export async function orderFromQuote(c: Client, p: Principal, d: DocumentRow, in
     if (compare(quantity, open.get(id)!) > 0) throw new AppError(409, "SALES_QUANTITY");
   }
   const order = await insertDocument(c, d, {
-    kind: "order", estimate: false, number: await nextNumber(c, "sales_order"), status: "open", document_date: today(), delivery_date: input.deliveryDate ?? d.delivery_date, closing: "", intro: "", ...(input.customerReference ? { customer_reference: input.customerReference.trim() } : {}),
+    kind: "order", estimate: false, number: await nextNumber(c, "sales_order"), status: "open", document_date: today(), delivery_date: input.deliveryDate ?? d.delivery_date, ...await paperText(c, "order"), ...(input.customerReference ? { customer_reference: input.customerReference.trim() } : {}),
   });
   let position = 0;
   for (const i of items) {

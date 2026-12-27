@@ -4,9 +4,9 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 ## Fertig und geprüft
 
-- **Fundament:** Mandanten- und Kundentrennung in der Datenbank, unveränderbares Änderungsprotokoll, Anmeldung mit TOTP, zehn Rollen, Geschäftspartner, CSV-Import und -Export
-- **Tickets:** Störungen und Anfragen, Statuswechsel, Fristen nach Geschäftszeit mit Feiertagen, Genehmigung, interne Notizen, Dateien
-- **Briefpapier und Belege:** ein Formularaufbau für alle gedruckten Belege mit Logo, Hausfarbe, Übertrag, Unterschriftsfeldern und Geschäftsangaben → [Modul](docs/module/belege.md)
+- **Fundament:** Mandanten- und Kundentrennung in der Datenbank, unveränderbares Änderungsprotokoll, Anmeldung mit TOTP, Zurücksetzen des Passworts per E-Mail, zehn Rollen, Geschäftspartner, CSV-Import und -Export
+- **Tickets:** Störungen und Anfragen, feste und eigene Status, Fristen nach Geschäftszeit mit Feiertagen, Genehmigung, interne Notizen, Dateien
+- **Briefpapier und Belege:** ein Formularaufbau für alle gedruckten Belege mit Logo, Hausfarbe, eigenen Texten je Belegart, Übertrag, Unterschriftsfeldern und Geschäftsangaben → [Modul](docs/module/belege.md)
 - **Unterschrift** auf Angeboten und Kostenvoranschlägen: vor Ort, im Portal, per Link ohne Anmeldung und in der iPhone-App; einfache elektronische Signatur → [Modul](docs/module/belege.md#unterschrift)
 - **Telefonannahme:** Anrufer erkennen, Schnellvorlagen, ähnliche Tickets, Lösung am Telefon, Rückrufe und Wiedervorlagen, Beobachter, Ticket kopieren; Anrufe aus der Telefonanlage und Wählen per Klick über eine allgemeine Schnittstelle, nicht mit einer echten Anlage geprüft → [Modul](docs/module/itsm.md)
 - **Arbeitsplätze:** Startseite je Rolle mit Kennzahlen, Ticket-Board und geteilte Ansicht, gespeicherte Ansichten, Mehrfachaktionen, Kundenakte
@@ -15,7 +15,7 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Wissen und Servicekatalog** mit Freigabe, Versionen, geführten Formularen und Erfüllungsaufgaben → [Modul](docs/module/wissen-und-katalog.md)
 - **Serviceaufträge:** Disposition mit Konfliktprüfung, Mein Tag, Timer, Zeitfreigabe, Leistungsnachweis als PDF, Wartungspläne → [Modul](docs/module/serviceauftraege.md)
 - **Arbeitszeit:** Kommen, Gehen und Pausen getrennt von der Abrechnung, Hinweise nach Arbeitszeitgesetz (Grenzwerte rechtlich ungeprüft), Stundenkonto mit Übertrag und Auszahlung, halbe Abwesenheitstage, Monatsabschluss, CSV → [Modul](docs/module/arbeitszeit.md)
-- **ITSM-Ausbau:** Probleme, Changes mit Genehmigung, größere Störungen, Warteschlangen mit Regeln, Schlagworte, Unter-Tickets, Statusseite, Bewertung, Lizenzen, Abläufe von Garantien und Zertifikaten, signierter Eingang für Überwachungssysteme → [Modul](docs/module/itsm.md)
+- **ITSM-Ausbau:** Probleme, Changes mit Genehmigung, größere Störungen, Warteschlangen mit Regeln, Schlagworte, Unter-Tickets, Statusseite (auf Wunsch öffentlich und mit E-Mail an Kunden), interne Fristen je Warteschlange, Bewertung, Lizenzen, Abläufe von Garantien und Zertifikaten, signierter Eingang für Überwachungssysteme → [Modul](docs/module/itsm.md)
 - **Kundenportal:** eigene Oberfläche in IBM Carbon unter `/portal/`, hell und dunkel, mit Anliegen, Leistungen, Terminen, Angeboten, Lieferungen, Rechnungen, Verträgen, Geräten, Statusseite und Benutzerverwaltung → [Modul](docs/module/kundenportal.md)
 - **Vertrieb:** Leads, Verkaufschancen, Artikelstamm mit Dienstleistungen, Pauschalen, Handelsware und Ersatzteilen, Preislisten, Angebote und Kostenvoranschläge als PDF mit Optionen und Annahme im Portal, Kundenaufträge → [Modul](docs/module/vertrieb.md)
 - **Einkauf und Lager:** Bestellungen fürs Lager, für einen Kundenauftrag oder eine Reparatur, Lieferantenanfragen mit Angebotsvergleich, Rahmenvereinbarungen mit Abrufen, Versand an Lieferanten per E-Mail, Anlieferungen (auch vom Lieferanten per Link gemeldet), Wareneingang, Seriennummern, Teillieferungen, Liefersplit und Sammellieferung für mehrere Aufträge, Übergabe, Rücknahme, Inventur, Eingangsrechnungen → [Modul](docs/module/einkauf-und-lager.md)
@@ -26,7 +26,7 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Sicherheit und Anmeldung:** Passkeys, Pflicht zum zweiten Faktor mit Übergangsfrist, erneute Bestätigung vor heiklen Aktionen, eigene Rollen, Sitzungen und Geräte, Firmenanmeldung (OpenID Connect), Anmeldedienst für die App, Funktionsschalter, Sicherheitsprotokoll → [Modul](docs/module/sicherheit.md)
 - **Werkstatt und Wartung:** Annahme, Diagnose, Voranschlag mit Entscheidung im Portal, Teile, RMA-Vorgänge mit einseitigem Begleitschein, Leihgeräte, Rückgabe, Wartungspläne nach Kalender oder Zählerstand; **Etiketten** mit QR- und Strichcode für Reparaturen, Geräte, Seriennummern und Artikel → [Modul](docs/module/werkstatt-und-wartung.md)
 - **Fremdgeräte und Laufkundschaft:** Schnellannahme in Web und App, Geräteakte ohne Bestand, Verlauf je Gerät, frühere Vorgänge und Reparaturen am Ticket → [Modul](docs/module/werkstatt-und-wartung.md)
-- **Dokumente und Datenschutz:** Ablage mit Fassungen und Prüfsummen, Aufbewahrung, Löschläufe, Prüfexport, Auskunft und Löschung zu Personen → [Modul](docs/module/dokumente.md)
+- **Dokumente und Datenschutz:** Ablage mit Fassungen und Prüfsummen, Texterkennung für gescannte PDF und Fotos, Aufbewahrung, Löschläufe, Prüfexport, Auskunft und Löschung zu Personen → [Modul](docs/module/dokumente.md)
 - **Controlling:** Kennzahlen mit Rückweg zum Beleg, Planung, Cashflow-Vorschau, wiederkehrender Umsatz, Berichte mit Zeitplan, Ergebnisrechnung DB I–III, Kostenstellen-Hierarchie, Umlagen, Umsatzprognose, ABC-Analyse, Stundensatz-Kalkulation → [Modul](docs/module/controlling.md)
 - **Abläufe, eigene Felder, KI-Hilfe:** Regeln mit Bedingungen, Genehmigungsketten, Webhooks, zusätzliche Felder, Nummernkreise, Textbausteine; KI nur nach Einwilligung und ohne automatische Freigaben → [Modul](docs/module/ablaeufe.md)
 - **Datenübernahme** aus einem bisherigen Programm: offene Posten, Verträge und Anfangsbestände mit Probelauf, Summen zum Abgleich und Rücknahme → [Modul](docs/module/datenuebernahme.md)

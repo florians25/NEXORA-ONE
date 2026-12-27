@@ -9,7 +9,7 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | A-01 | Admin | Mandanten, Benutzer, Rollen, Rechteprüfung serverseitig (19, 20) | M | 1 | ✅ |
 | A-02 | Admin | Anmeldung mit TOTP, Sitzungen, Einladung (3) | M | 1 | ✅ |
 | A-03 | Admin | Passkeys, Zwei-Faktor-Pflicht, Firmenanmeldung (3) ✅ gegen lokale Gegenstellen; echtes Entra-Verzeichnis und echte Schlüsselgeräte ungeprüft | S | 2 | 🟡 |
-| A-04 | Admin | Eigene Felder, Abläufe, Genehmigungsketten (19) ✅; Projekte nicht angebunden, Statusmodelle fest | S | 5 | 🟡 |
+| A-04 | Admin | Eigene Felder, Abläufe, Genehmigungsketten (19) ✅; eigene Status nur für Tickets | S | 5 | 🟡 |
 | A-05 | Admin | Eigene Rollen in der Oberfläche (19) | S | 2 | ✅ |
 | C-01 | CRM | Partner, Standorte, Ansprechpartner, Nummernkreise, Historie (5) | M | 1 | ✅ |
 | C-02 | CRM | Dublettenhinweis, Dublettenliste, Zusammenführen (5) | S | 1/4 | ✅ |

@@ -31,6 +31,8 @@ export const serviceDesk: Model = {
       Description: text("description", 10_000),
       Status: text("status", 20, computed),
       WaitReason: text("wait_reason", 20, { nullable: true, ...computed }),
+      StateID: prop("state_id", "Edm.Guid", { nullable: true, ...computed, ...internal }),
+      StateName: text("state_name", 40, { ...computed, ...internal }),
       Impact: prop("impact", "Edm.Int32"),
       Urgency: prop("urgency", "Edm.Int32"),
       Priority: prop("priority", "Edm.Int32", computed),

@@ -58,6 +58,8 @@ export default {
 	ticketStatus(this: Controller, status: string | null, reason: string | null) {
 		return status === "waiting" && reason ? lookup(this, "waiting.", reason) : status ? lookup(this, "ticketStatus.", status) : "";
 	},
+	/** Eigener Status des Betriebs vor dem festen */
+	ownStatus(this: Controller, status: string | null, reason: string | null, own: string | null): string { return own || (status === "waiting" && reason ? lookup(this, "waiting.", reason) : status ? lookup(this, "ticketStatus.", status) : ""); },
 	ticketStatusState: (s: string | null) => (s === "new" ? ValueState.Information : s === "resolved" ? ValueState.Success : s === "waiting" || s === "approval" ? ValueState.Warning : ValueState.None),
 	due(this: Controller, dueAt: string | null, status: string | null) {
 		if (!dueAt) return status === "waiting" || status === "approval" ? bundle(this).getText("slaPaused")! : "–";

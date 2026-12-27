@@ -109,6 +109,18 @@ export default class ItsmSettings extends ItsmBase {
 			fields: async (row) => [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "DefaultQueueID", label: "itm.defaultQueue", type: "select", options: await choices("TicketQueues", true, row.DefaultQueueID) }],
 			body: (d) => ({ Name: d.Name, DefaultQueueID: orNull(d.DefaultQueueID) })
 		});
+		// Der feste Status dahinter bestimmt Fristen und Kundenanzeige und ist nur beim Anlegen wählbar
+		const base = (r: Record<string, unknown>) => (r.Status === "waiting" ? this.text(`waiting.${r.WaitReason as string}`) : this.text("ticketStatus.in_progress"));
+		setup("queues", {
+			id: "stateTable", set: "TicketStates", query: "$orderby=Position,Name", title: "tk.ownStates", add: "tk.ownState.add",
+			columns: [{ label: "name", text: (r) => r.Name as string }, { label: "tk.ownState.base", text: base }, { label: "itm.position", width: "7rem", text: (r) => String(r.Position) }],
+			empty: { Name: "", base: "in_progress", Position: "10" },
+			fields: (row) => {
+				const options = [{ key: "in_progress", text: this.text("ticketStatus.in_progress") }, ...["customer", "supplier", "appointment"].map((key) => ({ key, text: this.text(`waiting.${key}`) }))];
+				return [{ name: "Name", label: "name", required: true, maxLength: 40 }, ...(row.ID ? [] : [{ name: "base", label: "tk.ownState.base", type: "select" as const, options, hint: "tk.ownState.baseHint" }]), { name: "Position", label: "itm.position", type: "number", required: true }];
+			},
+			body: (d, isNew) => ({ Name: d.Name, Position: Number(d.Position), ...(!isNew ? {} : d.base === "in_progress" ? { Status: "in_progress" } : { Status: "waiting", WaitReason: d.base }) })
+		});
 		setup("queues", { id: "tagTable", set: "TicketTags", title: "itm.tags", add: "itm.tag.add", columns: [{ label: "name", text: (r) => r.Name as string }], empty: { Name: "" }, fields: () => [{ name: "Name", label: "name", required: true, maxLength: 40 }], body: (d) => ({ Name: d.Name }) });
 	}
 

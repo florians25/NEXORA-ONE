@@ -153,6 +153,22 @@ test("Briefpapier: Logo hinterlegen, Option ändern und Musterbeleg öffnen", as
   expectClean(page);
 });
 
+test("Eigener Text je Belegart: hinterlegen und wieder entfernen", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/company");
+  const row = page.getByRole("row").filter({ hasText: "Angebot" });
+  await row.click();
+  const dialog = page.getByRole("dialog", { name: "Angebot" });
+  await dialog.getByRole("textbox", { name: "Schlusstext" }).fill("Wir freuen uns auf Ihren Auftrag.");
+  await dialog.getByRole("button", { name: "Sichern" }).click();
+  await expect(row).toContainText("Wir freuen uns auf Ihren Auftrag.");
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}texte.png`, fullPage: true });
+  await row.click();
+  await dialog.getByRole("textbox", { name: "Schlusstext" }).fill("");
+  await dialog.getByRole("button", { name: "Sichern" }).click();
+  await expect(row).toContainText("Kein eigener Text");
+});
+
 // In zwei Hälften je Darstellung, damit sie parallel laufen
 const AREAS = {
   Stammdaten: [["partners", "Geschäftspartner"], ["partners", "Autohaus Bergblick GmbH", "row"], ["users", "Benutzer"], ["audit", "Änderungsprotokoll"], ["profile", "Mein Profil"], ["company", "Firmendaten"]],

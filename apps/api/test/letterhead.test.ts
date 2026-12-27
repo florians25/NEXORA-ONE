@@ -76,7 +76,7 @@ test.skipIf(!hasPdftotext)("Mehrseitiger Beleg: Übertrag, Kopf, Infokasten, Str
   const item = { kind: "item" as const, number: "", description: "", quantity: "1", unit: "Stk", unitPrice: "10.10", discountPercent: "0", net: "10.10", taxClass: "standard" as const, optional: false, selected: false, bundle: "" };
   const content: SalesPdf = {
     kind: "quote", estimate: false, number: "AN-7", draft: false, createdAt: new Date(), title: "Viele Positionen", intro: "", closing: "", customerReference: "", documentDate: "2026-12-25", validUntil: "2027-01-31", deliveryDate: null, paymentTerm: "14 Tage", owner: "", discountPercent: "0", smallBusiness: false,
-    totals: { subtotal: "606.00", discount: "0", net: "606.00", taxes: [], tax: "0", gross: "606.00", optional: "0" }, tenant: { name: issuer.name, address: "", phone: "", email: "", timeZone: "Europe/Berlin", issuer, style: PLAIN_STYLE },
+    totals: { subtotal: "606.00", discount: "0", net: "606.00", taxes: [], tax: "0", gross: "606.00", optional: "0" }, tenant: { closings: {}, name: issuer.name, address: "", phone: "", email: "", timeZone: "Europe/Berlin", issuer, style: PLAIN_STYLE },
     partner: { name: "Κατάστημα Łódź", addition: "", contact: "", customerNumber: null, address: ["Weg 2"], site: "" }, items: Array.from({ length: 60 }, (_, i) => ({ ...item, name: `Gerät ${i + 1}` })),
   };
   const pages = read(await renderSalesDocument(content));
@@ -99,4 +99,30 @@ test.skipIf(!hasPdftotext)("Mehrseitiger Beleg: Übertrag, Kopf, Infokasten, Str
   expect(pages.at(-1)).toMatch(/Wir nehmen das Angebot AN-7 an\..*Unterschrift/);
   expect(pages.join(" ")).toMatch(/Gesamtpreis Brutto 606,00 €/);
   expect(read(await renderSalesDocument({ ...content, tenant: { ...content.tenant, style: { ...PLAIN_STYLE, signatureFields: false } } })).at(-1)).not.toMatch(/Unterschrift/);
+});
+
+test("Eigene Texte je Belegart: Vorgabe im Angebot, gedruckt auf dem Annahmebeleg, getrennt je Mandant", async () => {
+  const T = `${L}/texts`, put = (by: TestClient, kind: string, body: object, version = 0) => by.call("PUT", `${T}/${kind}`, body, etag(version));
+  expect((await owner.get(T)).body.value).toHaveLength(11);
+  const quote = await put(owner, "quote", { intro: "Guten Tag,", closing: " Wir freuen uns auf Ihren Auftrag. " });
+  expect(quote.body).toEqual({ kind: "quote", intro: "Guten Tag,", closing: "Wir freuen uns auf Ihren Auftrag.", version: 1 });
+  expect((await put(owner, "quote", { closing: "x" })).status).toBe(412);
+  expect((await owner.call("PUT", `${T}/quote`, { closing: "x" })).status).toBe(428);
+  expect((await put(owner, "delivery", { intro: "x", closing: "" })).status).toBe(422);
+  expect((await put(owner, "invoice", { closing: "x" })).status).toBe(400);
+  expect((await put(technician, "order", { closing: "x" })).status).toBe(403);
+  expect((await mara.get(T)).status).toBe(403);
+  expect((await sued.get(T)).body.value[0]).toEqual({ kind: "quote", intro: "", closing: "", version: 0 });
+  const PartnerID = (await sys.owner.query("SELECT id FROM business_partner WHERE name LIKE 'Bäckerei%'")).rows[0].id;
+  const make = async (more: object) => (await owner.call("POST", "/odata/v4/SalesDocuments", { PartnerID, Title: "Texte", ...more })).body;
+  expect(await make({})).toMatchObject({ Intro: "Guten Tag,", Closing: "Wir freuen uns auf Ihren Auftrag." });
+  expect(await make({ Closing: "" })).toMatchObject({ Closing: "" });
+  expect(await make({ Kind: "order" })).toMatchObject({ Intro: "", Closing: "" });
+  await put(owner, "repair_intake", { closing: "Danke für Ihr Vertrauen." });
+  if (!hasPdftotext) return;
+  const repair = await technician.call("POST", "/api/v1/repairs", { partnerId: PartnerID, deviceName: "Laptop", serialNumber: "TX-1", symptom: "startet nicht" }), { id } = repair.body;
+  expect(repair.status, JSON.stringify(repair.body)).toBe(201);
+  const report = await owner.raw("GET", `/api/v1/repairs/${id}/intake.pdf`);
+  expect(report.statusCode, report.body.slice(0, 200)).toBe(200);
+  expect(read(report.rawPayload).join(" ")).toContain("Danke für Ihr Vertrauen.");
 });

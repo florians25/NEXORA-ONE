@@ -3,6 +3,7 @@ import {
 } from "@nexora/domain";
 import type { Client } from "../../db.ts";
 import { AppError } from "../../errors.ts";
+import { paperText } from "../letterhead.ts";
 import type { EdmType, Model, Property, Row } from "../../odata/edm.ts";
 import { defaults, flag, id, nextNumber, prop, stamps, text } from "../fields.ts";
 import { quoteRange, updateTotal } from "./documents.ts";
@@ -257,7 +258,8 @@ export const salesModel: Model = {
       await activePartner(c, next.PartnerID);
       const base = (await c.query(
         "SELECT b.payment_term_id, (SELECT id FROM contact k WHERE k.partner_id = b.id AND k.is_primary) AS contact_id FROM business_partner b WHERE b.id = $1", [next.PartnerID])).rows[0];
-      defaults(next, { PaymentTermID: base.payment_term_id, ContactID: base.contact_id });
+      const own = await paperText(c, next.Kind === "order" ? "order" : next.Estimate ? "estimate" : "quote");
+      defaults(next, { Intro: own.intro, Closing: own.closing, PaymentTermID: base.payment_term_id, ContactID: base.contact_id });
       next.Status = next.Kind === "quote" ? "draft" : "open";
       next.Number = await nextNumber(c, next.Kind === "quote" ? quoteRange(Boolean(next.Estimate)) : "sales_order");
       return [];

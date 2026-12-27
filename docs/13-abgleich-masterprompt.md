@@ -239,7 +239,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Versionierte Abläufe, Testmodus, Genehmigungsketten, Fehlerliste, Funktionsschalter, eigene Rollen | erfüllt | 0016, 0019; `workflow.test.ts`, `security.test.ts` |
 | Eigene Felder | teilweise | Filter nur in der Ticketliste; Projekte nicht angebunden |
-| Konfigurierbare Statusmodelle | fehlt | Status sind im Code festgelegt |
+| Konfigurierbare Statusmodelle | teilweise | eigene Status für Tickets unterhalb der festen; Übergänge und andere Vorgänge sind im Code festgelegt |
 | Benutzergruppen | teilweise | Warteschlangen und Rollen, keine freien Gruppen |
 | KI-Hilfe mit Opt-in, Quellen, menschlicher Kontrolle | teilweise | nur gegen nachgestellten Dienst getestet (`workflow.test.ts`); echter Zugang fehlt |
 

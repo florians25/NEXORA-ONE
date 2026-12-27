@@ -5,13 +5,16 @@ import type Input from "sap/m/Input";
 import type { InputBase$ChangeEvent } from "sap/m/InputBase";
 import ColorPalettePopover from "sap/m/ColorPalettePopover";
 import type Dialog from "sap/m/Dialog";
+import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type { Button$PressEvent } from "sap/m/Button";
 import type FileUploader from "sap/ui/unified/FileUploader";
 import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
 import { request, upload } from "../service/Api";
 import BaseController from "./BaseController";
+import { openRecord } from "./RecordDialog";
 
 const LETTERHEAD = "/api/v1/letterhead", MAX_LOGO = 1024 * 1024;
+interface PaperText { kind: string; intro: string; closing: string; version: number }
 interface Letterhead { accent: string; foldMarks: boolean; signatureFields: boolean; fax: string; website: string; logoSha256: string | null; version: number }
 // Kräftige Töne, die auch im Schwarzweißdruck eine sichtbare Linie ergeben
 const COLORS = ["#1f3a5f", "#0f4c81", "#0369a1", "#0f766e", "#166534", "#4d7c0f", "#b45309", "#c2410c", "#b91c1c", "#9d174d", "#6b21a8", "#3730a3", "#334155", "#16202c", "#78350f"];
@@ -24,15 +27,17 @@ export default class Tenant extends BaseController {
 	onInit() {
 		this.setJson("tenant", {});
 		this.setJson("lh", {});
+		this.setJson("txt", { value: [] });
 		this.setJson("ui", { edit: false });
 		this.router().getRoute("tenant")!.attachPatternMatched(() => void this.load());
 	}
 	private load() {
 		this.json("ui").setProperty("/edit", false);
 		return this.run(async () => {
-			const [tenant, letterhead] = await Promise.all([request<object>("GET", "/api/v1/tenant"), request<Letterhead>("GET", LETTERHEAD)]);
+			const [tenant, letterhead, texts] = await Promise.all([request<object>("GET", "/api/v1/tenant"), request<Letterhead>("GET", LETTERHEAD), request<object>("GET", `${LETTERHEAD}/texts`)]);
 			this.json("tenant").setData(tenant);
 			this.show(letterhead);
+			this.json("txt").setData(texts);
 		});
 	}
 	// ── Briefpapier: jede Änderung gilt sofort für neue Belege ──
@@ -68,6 +73,17 @@ export default class Tenant extends BaseController {
 	}
 	onLogoType() { MessageToast.show(this.text("lh.wrongType")); }
 	onLogoRemove() { void this.change(() => request<Letterhead>("DELETE", `${LETTERHEAD}/logo`, undefined, this.match())); }
+	// ── Eigene Texte je Belegart ──
+	paper(kind: string) { return this.text(`lh.paper.${kind}`); }
+	async onText(event: ListItemBase$PressEvent) {
+		const row = event.getSource().getBindingContext("txt")!.getObject() as PaperText, copied = ["quote", "estimate", "order"].includes(row.kind);
+		const saved = await openRecord(this, {
+			title: this.paper(row.kind), data: { intro: row.intro, closing: row.closing },
+			fields: [...(copied ? [{ name: "intro", label: "lh.intro", type: "area" as const, maxLength: 5000 }] : []), { name: "closing", label: "lh.closing", type: "area", maxLength: 5000, hint: copied ? "lh.copied" : "lh.printed" }],
+			save: (d) => request("PUT", `${LETTERHEAD}/texts/${row.kind}`, { ...(copied ? { intro: d.intro } : {}), closing: d.closing }, { "If-Match": `W/"${row.version}"` })
+		});
+		if (saved) { MessageToast.show(this.text("saved")); await this.run(async () => this.json("txt").setData(await request<object>("GET", `${LETTERHEAD}/texts`))); }
+	}
 	onPreview() { window.open(`${LETTERHEAD}/preview.pdf`, "_blank", "noopener"); }
 	onEdit() { if (this.session().permissions.includes("tenant.write")) this.json("ui").setProperty("/edit", true); }
 	onCancel() { void this.load(); }

@@ -192,7 +192,7 @@ async function paper(c: Client, p: Principal, orderId: string, draft: boolean): 
   type Line = { net: string; tax_class: TaxClass };
   const rate = (i: Line) => taxRateOn(i.tax_class, o.ordered_on), gross = (i: Line) => add(i.net, percentOf(i.net, rate(i)));
   return { revision: o.revision, content: {
-    title: o.revision > 1 ? "Geänderte Bestellung" : "Bestellung", number: o.revision > 1 ? `${o.number}-${o.revision}` : o.number, draft, createdAt: new Date(), createdBy: draft ? "" : await actorName(c, p), tenant,
+    kind: "purchase_order", title: o.revision > 1 ? "Geänderte Bestellung" : "Bestellung", number: o.revision > 1 ? `${o.number}-${o.revision}` : o.number, draft, createdAt: new Date(), createdBy: draft ? "" : await actorName(c, p), tenant,
     recipient: [o.supplier, o.name_addition, o.contact, o.street, `${o.postal_code ?? ""} ${o.city ?? ""}`.trim()].filter(Boolean).join("\n"),
     facts: [["Datum", germanDay(o.ordered_on)], ["Liefertermin", germanDay(o.expected)], ["Lieferanten-Nummer", o.supplier_number ?? ""], ["Zahlungsziel", o.term ?? ""], ["Bearbeiter", o.created_by_name]],
     intro: o.note, columns: PRICED,

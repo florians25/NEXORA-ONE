@@ -108,7 +108,7 @@ async function paper(c: Client, p: Principal, invitationId: string, draft: boole
     `SELECT i.position, i.name, i.description, i.quantity::text, i.unit, p.number AS own, coalesce(nullif(i.manufacturer_number, ''), p.manufacturer_number) AS maker, o.supplier_number AS theirs FROM supplier_inquiry_item i LEFT JOIN product p ON p.id = i.product_id
      LEFT JOIN product_supplier o ON o.product_id = i.product_id AND o.supplier_id = $2 WHERE i.inquiry_id = $1 ORDER BY i.position`, [q.id, q.supplier_id])).rows;
   return {
-    title: "Anfrage", number: q.number, draft, createdAt: new Date(), createdBy: draft ? "" : await actorName(c, p), tenant: await paperTenant(c, p),
+    kind: "supplier_inquiry", title: "Anfrage", number: q.number, draft, createdAt: new Date(), createdBy: draft ? "" : await actorName(c, p), tenant: await paperTenant(c, p),
     recipient: [q.supplier, q.name_addition, q.street, `${q.postal_code ?? ""} ${q.city ?? ""}`.trim()].filter(Boolean).join("\n"),
     facts: [["Datum", germanDay(await today(c))], ["Angebot bis", germanDay(q.due)], ["Liefertermin", germanDay(q.needed)], ["Lieferanten-Nummer", q.supplier_number ?? ""], ["Bearbeiter", q.created_by_name]],
     intro: q.note || "Bitte bieten Sie uns die folgenden Artikel an.",

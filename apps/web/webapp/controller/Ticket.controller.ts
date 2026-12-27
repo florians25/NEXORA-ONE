@@ -22,6 +22,7 @@ import { ApiError, request } from "../service/Api";
 import { historyRow, type HistoryEntry, type HistoryRow } from "../service/deviceHistory";
 import { type Draft, readDraft, writeDraft } from "../service/drafts";
 import TicketDesk from "./TicketDesk";
+import { openRecord } from "./RecordDialog";
 import TicketActions from "./TicketActions";
 import TicketAttachments from "./TicketAttachments";
 import CoverageCard from "./CoverageCard";
@@ -35,10 +36,11 @@ const FINAL = ["closed", "rejected", "cancelled"];
 const EMPTY = (): Draft => ({ Body: "", Visibility: "public" });
 
 interface Change<T> { old: T; new: T }
-interface TimelineEvent { at: string; actor: string; status: Change<string> | null; waitReason: string | null; priority: Change<number> | null; assignee?: { new: string | null } }
+interface OwnState { ID: string; Name: string; Status: string; WaitReason: string | null }
+interface TimelineEvent { ownState?: string; at: string; actor: string; status: Change<string> | null; waitReason: string | null; priority: Change<number> | null; assignee?: { new: string | null } }
 interface Message { CreatedAt: string; AuthorName: string; Body: string; Visibility: string; FromCustomer: boolean }
 interface Entry { at: string; actor: string; text: string; kind: "message" | "note" | "event"; info: string; icon: string }
-type Loaded = TicketData & { state: string; events: Entry[]; all: Entry[]; show: string; editable?: boolean; assignable?: boolean; CreatedAt: string; CreatedByName: string; Messages: Message[] };
+type Loaded = TicketData & { StateID?: string | null; ownStates: OwnState[] | null; state: string; events: Entry[]; all: Entry[]; show: string; editable?: boolean; assignable?: boolean; CreatedAt: string; CreatedByName: string; Messages: Message[] };
 
 /**
  * @namespace nexora.web.controller
@@ -90,11 +92,12 @@ export default class Ticket extends TicketActions {
 		const expand = ["Partner($select=Name)", "Site($select=Name,Street,PostalCode,City,Country)", "Messages", "Request",
 			...(internal ? ["Assignee($select=DisplayName)", "Category($select=Name)", "Contact($select=FirstName,LastName,JobTitle,Phone,Mobile,Email)", "SlaClocks", "Incident"] : [])].join(",");
 		try {
-			const [ticket, transitions, timeline, devices] = await Promise.all([
+			const [ticket, transitions, timeline, devices, states] = await Promise.all([
 				request<Loaded>("GET", `${O}/Tickets(${id})?$expand=${expand}`),
 				request<{ value: string[] }>("GET", `/api/v1/tickets/${id}/transitions`),
 				request<{ value: TimelineEvent[] }>("GET", `/api/v1/tickets/${id}/timeline`),
-				this.may("ci.read") ? request<{ value: object[] }>("GET", `${O}/Tickets(${id})/Items?$expand=Ci($select=ID,Name,Number,Type)`) : { value: [] }
+				this.may("ci.read") ? request<{ value: object[] }>("GET", `${O}/Tickets(${id})/Items?$expand=Ci($select=ID,Name,Number,Type)`) : { value: [] },
+				internal ? request<{ value: OwnState[] }>("GET", `${O}/TicketStates?$filter=Active eq true&$orderby=Position,Name`) : { value: [] }
 			]);
 			const others = await request<{ value: object[] }>("GET", `${O}/Tickets?${new URLSearchParams({
 				$select: "ID,Number,Title,Status,WaitReason", $top: "6", $orderby: "CreatedAt desc",
@@ -106,7 +109,7 @@ export default class Ticket extends TicketActions {
 			const all = this.entries(ticket, timeline.value);
 			const show = (this.json("t").getProperty("/show") as string | undefined) ?? "all";
 			this.json("t").setData({
-				...ticket, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable, assignable: editable && internal && ticket.AssigneeID !== this.session().id,
+				...ticket, ownStates: editable && ["new", "in_progress", "waiting"].includes(ticket.Status) && states.value.length ? states.value : null, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable, assignable: editable && internal && ticket.AssigneeID !== this.session().id,
 				can: Object.fromEntries(transitions.value.map((s) => [s, true])),
 				labels: Object.fromEntries(transitions.value.map((s) => [s, this.actionLabel(ticket.Status, s)])),
 				devices: devices.value.map((x) => ({ ...x, text: (x as { Ci: { Number: string } }).Ci.Number })), others: others.value, all, events: [], show
@@ -168,9 +171,10 @@ export default class Ticket extends TicketActions {
 	private entries(ticket: Loaded, events: TimelineEvent[]): Entry[] {
 		const label = (prefix: string, value: string | number) => this.text(`${prefix}.${value}`);
 		const changes = events.map((e): Entry => ({
-			at: e.at, actor: e.actor, kind: "event", info: "", icon: e.status ? "sap-icon://process" : e.priority ? "sap-icon://flag" : "sap-icon://employee",
+			at: e.at, actor: e.actor, kind: "event", info: "", icon: e.status || e.ownState ? "sap-icon://process" : e.priority ? "sap-icon://flag" : "sap-icon://employee",
 			text: [
 				e.status && this.text("tk.evStatus", [label("ticketStatus", e.status.old), e.status.new === "waiting" && e.waitReason ? label("waiting", e.waitReason) : label("ticketStatus", e.status.new)]),
+				e.ownState && this.text("tk.evOwnState", [e.ownState]),
 				e.priority && this.text("tk.evPriority", [label("priority", e.priority.old), label("priority", e.priority.new)]),
 				e.assignee && this.text("tk.evAssignee", [e.assignee.new ?? this.text("unassigned")])
 			].filter(Boolean).join(" · ")
@@ -227,6 +231,16 @@ export default class Ticket extends TicketActions {
 		await this.load();
 	}
 	onStatus(event: Button$PressEvent) { this.startStatus(this.ticket(), event.getSource().data("to") as string); }
+	async onOwnState() {
+		const { ID, StateID, ownStates, "@odata.etag": etag } = this.ticket();
+		if (!ownStates) return;
+		const options = [{ key: "", text: this.text("tk.ownState.none") }, ...ownStates.map((s) => ({ key: s.ID, text: s.Name === this.formatter.ticketStatus.call(this, s.Status, s.WaitReason) ? s.Name : `${s.Name} (${this.formatter.ticketStatus.call(this, s.Status, s.WaitReason)})` }))];
+		const saved = await openRecord(this, {
+			title: this.text("tk.ownState"), data: { stateId: StateID ?? "" }, fields: [{ name: "stateId", label: "tk.ownState", type: "select", options }],
+			save: (d) => request("POST", `/api/v1/tickets/${ID}/state`, { stateId: (d.stateId as string) || null }, { "If-Match": etag! })
+		});
+		if (saved) { MessageToast.show(this.text("saved")); await this.ticketChanged(); }
+	}
 	async onAssignMe() {
 		const { ID, assignable, "@odata.etag": etag } = this.ticket();
 		if (!assignable) return;

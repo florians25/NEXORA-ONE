@@ -74,7 +74,7 @@ export default class TicketBoard {
 					] }),
 					title,
 					new Text({ text: { path: "Partner/Name" }, wrapping: false }).addStyleClass("nxMuted"),
-					new ObjectStatus({ state: "Warning", visible: { ...raw("WaitReason"), formatter: (r: string | null) => !!r }, text: { parts: ["Status", "WaitReason"], formatter: formatter.ticketStatus.bind(owner) } }),
+					new ObjectStatus({ state: "Warning", visible: { parts: [raw("WaitReason"), ...(internal ? [raw("StateName")] : [])], formatter: (reason: string | null, own?: string) => !!(reason || own) }, text: { parts: ["Status", "WaitReason", ...(internal ? ["StateName"] : [])], formatter: formatter.ownStatus.bind(owner) } }),
 					new HBoxControl({ justifyContent: "SpaceBetween", alignItems: "Center", renderType: "Bare", items: [
 						...(internal ? [new VBox({ renderType: "Bare", items: [
 							new ObjectStatus({ icon: "sap-icon://history", text: { parts: [raw("DueAt"), raw("Status")], formatter: formatter.due.bind(owner) }, state: { ...raw("DueAt"), formatter: formatter.dueState } }),

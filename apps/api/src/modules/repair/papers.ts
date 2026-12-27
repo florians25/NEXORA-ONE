@@ -6,6 +6,7 @@ import { isConsumer } from "../consumer.ts";
 import { smallBusinessOn } from "../finance/invoices.ts";
 import { PRICED, UNTAXED, type Fact } from "../form.ts";
 import { actorName, today } from "../supply/core.ts";
+import type { TextKind } from "../letterhead.ts";
 import { germanDay, germanNumber, paperTenant, renderPaper, type PaperContent } from "../supply/pdf.ts";
 import { loadRepair, type RepairRow } from "./core.ts";
 
@@ -37,10 +38,10 @@ export async function recipient(c: Client, partnerId: string, contactId: string 
      LEFT JOIN LATERAL (SELECT street, postal_code, city FROM site WHERE partner_id = b.id AND ($3::uuid IS NULL OR id = $3) ORDER BY is_billing DESC, is_primary DESC LIMIT 1) s ON true WHERE b.id = $1`, [partnerId, contactId, siteId])).rows[0];
   return [r.name, r.contact, r.street, [r.postal_code, r.city].filter(Boolean).join(" ")].filter(Boolean).join("\n");
 }
-async function base(c: Client, p: Principal, o: RepairRow, title: string, number: string): Promise<PaperContent> {
+async function base(c: Client, p: Principal, o: RepairRow, title: string, number: string, kind?: TextKind): Promise<PaperContent> {
   const createdBy = await actorName(c, p), partner = (await c.query("SELECT coalesce(customer_number, number) AS n FROM business_partner WHERE id = $1", [o.partner_id])).rows[0].n;
   const facts: Fact[] = [["Kunden-Nummer", partner], ["Bearbeiter", createdBy]];
-  return { title, number, draft: false, createdAt: new Date(), createdBy, tenant: await paperTenant(c, p), recipient: await recipient(c, o.partner_id, o.contact_id, o.site_id), facts, intro: "", columns: [], rows: [], totals: [], closing: [] };
+  return { title, ...(kind ? { kind } : {}), number, draft: false, createdAt: new Date(), createdBy, tenant: await paperTenant(c, p), recipient: await recipient(c, o.partner_id, o.contact_id, o.site_id), facts, intro: "", columns: [], rows: [], totals: [], closing: [] };
 }
 const device = (o: RepairRow): [string, string][] => [["Gerät", o.device_name], ["Hersteller, Modell", [o.manufacturer, o.model].filter(Boolean).join(" ")], ["Seriennummer", o.serial_number || `nicht erfasst: ${o.serial_missing_reason}`]];
 const detail = [{ title: "Angabe", width: 0.3 }, { title: "Inhalt", width: 0.7 }];
@@ -54,7 +55,7 @@ async function customerPrice(c: Client, partnerId: string, day: string): Promise
 
 /** Annahmebeleg: dokumentiert, was in welchem Zustand übergeben wurde und wer für die Datensicherung zuständig ist. */
 export async function intakePaper(c: Client, p: Principal, id: string): Promise<PaperContent> {
-  const o = await loadRepair(c, id), paper = await base(c, p, o, "Annahmebeleg", o.number), price = await customerPrice(c, o.partner_id, await today(c));
+  const o = await loadRepair(c, id), paper = await base(c, p, o, "Annahmebeleg", o.number, "repair_intake"), price = await customerPrice(c, o.partner_id, await today(c));
   const terms = o.billing === "flat" ? `Pauschalpreis ${price(o.flat_price!)}` : o.billing === "effort" ? (o.budget_limit ? `nach Aufwand, freigegeben bis ${price(o.budget_limit)}` : "nach Aufwand, vor der Reparatur erhalten Sie einen Kostenvoranschlag")
     : { warranty: "Garantie oder Gewährleistung, vorbehaltlich der Prüfung", contract: "im Rahmen Ihres Vertrags", goodwill: "Kulanz" }[o.billing];
   // § 475 Abs. 4, § 475e Abs. 5 BGB für Käufe ab 31.07.2026
@@ -71,7 +72,7 @@ export async function intakePaper(c: Client, p: Principal, id: string): Promise<
 
 export async function estimatePaper(c: Client, p: Principal, estimateId: string): Promise<PaperContent> {
   const e = (await c.query("SELECT *, valid_until::text AS valid, net_total::text AS net, tax_total::text AS tax, gross_total::text AS gross, (created_at AT TIME ZONE 'Europe/Berlin')::date::text AS day FROM repair_estimate WHERE id = $1", [estimateId])).rows[0];
-  const o = await loadRepair(c, e.order_id), paper = await base(c, p, o, "Kostenvoranschlag", `${o.number}-KV${e.revision}`);
+  const o = await loadRepair(c, e.order_id), paper = await base(c, p, o, "Kostenvoranschlag", `${o.number}-KV${e.revision}`, "repair_estimate");
   const items = (await c.query("SELECT name, quantity::text, unit, unit_price::text AS price, net_amount::text AS net, tax_class FROM repair_estimate_item WHERE estimate_id = $1 ORDER BY position", [estimateId])).rows;
   const small = await smallBusinessOn(c, e.day), gross = (i: { net: string; tax_class: TaxClass }) => add(i.net, percentOf(i.net, taxRateOn(i.tax_class, e.day)));
   const price = await customerPrice(c, o.partner_id, e.day);
@@ -136,7 +137,7 @@ export async function loanPaper(c: Client, p: Principal, loanId: string): Promis
 }
 
 export async function reportPaper(c: Client, p: Principal, id: string): Promise<PaperContent> {
-  const o = await loadRepair(c, id), paper = await base(c, p, o, "Reparaturbericht", o.number);
+  const o = await loadRepair(c, id), paper = await base(c, p, o, "Reparaturbericht", o.number, "repair_report");
   const checks = (await c.query("SELECT title, result, unit, measured::text, note FROM repair_check WHERE order_id = $1 AND result <> 'open' ORDER BY phase, position, created_at", [id])).rows;
   const parts = (await c.query("SELECT name, unit, issued::text FROM repair_part_state WHERE order_id = $1 AND issued > 0 ORDER BY name", [id])).rows;
   const old = (await c.query("SELECT name, disposition FROM repair_old_part WHERE order_id = $1 ORDER BY created_at", [id])).rows;
