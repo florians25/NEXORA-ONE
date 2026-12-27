@@ -155,6 +155,39 @@ test("Wartungsplan anlegen, verschieben und Verlauf ansehen", async ({ page }) =
   expectClean(page);
 });
 
+test("Ausfallzeit im Wartungsprotokoll festhalten und je Plan auswerten", async ({ page }) => {
+  const title = unique("Kassenwartung");
+  await login(page, "inhaber@nordlicht.example");
+  const token = (await page.request.get("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } })).headers()["x-csrf-token"]!;
+  const post = async (url: string, data?: object) => { const r = await page.request.post(url, { ...(data ? { data } : {}), headers: { Origin: new URL(page.url()).origin, "X-CSRF-Token": token, "If-Match": "*", Accept: "application/json" } }); expect(r.ok()).toBe(true); };
+  const today = new Date().toLocaleDateString("sv", { timeZone: "Europe/Berlin" }), partner = await first(page, "BusinessPartners", "startswith(Name,'Bäckerei')");
+  await post("/odata/v4/MaintenancePlans", { PartnerID: partner.ID, Title: title, FirstDue: today, DowntimeMinutes: 30 });
+  await post("/api/v1/maintenance-plans/run");
+  const order = await first(page, "ServiceOrders", `Title eq '${title}'`);
+  await post(`/api/v1/service-orders/${order.ID}/status`, { status: "in_progress" });
+  await page.goto(`/#/workshop/maintenance?mode=orders&q=${encodeURIComponent(title)}`);
+  await page.getByRole("row", { name: new RegExp(title) }).getByRole("button", { name: "Wartungsprotokoll" }).click();
+  const protocol = dialog(page, /^Wartungsprotokoll/);
+  await protocol.getByRole("textbox", { name: /^Zusammenfassung/ }).fill("Gereinigt");
+  await protocol.getByRole("textbox", { name: /^Ausfallzeit/ }).fill("eine Stunde");
+  await protocol.getByRole("button", { name: "Protokoll festschreiben" }).click();
+  await expect(page.getByText("Bitte ganze Minuten eingeben.").filter({ visible: true }).first()).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button").first().click({ timeout: 2_000 }).catch(() => undefined);
+  await protocol.getByRole("textbox", { name: /^Ausfallzeit/ }).fill("75");
+  await protocol.getByRole("button", { name: "Protokoll festschreiben" }).click();
+  await expect(protocol).toBeHidden();
+  await page.goto("/#/workshop/maintenance?mode=downtime");
+  const row = page.getByRole("row", { name: new RegExp(title) });
+  await expect(row).toContainText("1 h 15 min");
+  await expect(row).toContainText("30 min");
+  await expect(row).toContainText("1 von 1 Wartungen");
+  await accessible(page);
+  await page.locator('[id$="--downtimeMonths"]').click();
+  await page.getByRole("option", { name: "Letzter Monat" }).click();
+  await expect(row).toContainText("1 h 15 min");
+  expectClean(page);
+});
+
 for (const scheme of ["light", "dark"] as const)
   test(`Werkstatt: Barrierefreiheit (axe, WCAG 2.2 AA), Darstellung ${scheme}`, async ({ page }) => {
     test.setTimeout(150_000);

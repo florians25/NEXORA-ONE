@@ -5,14 +5,18 @@ import MessageToast from "sap/m/MessageToast";
 import type Dialog from "sap/m/Dialog";
 import TextArea from "sap/m/TextArea";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
+import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
+import type FileUploader from "sap/ui/unified/FileUploader";
+import fileFormatter from "nexora/ui/model/fileFormatter";
 import knowledgeFormatter from "../model/knowledgeFormatter";
 import { ApiError, request } from "../service/Api";
 import BaseController from "./BaseController";
 
 const K = "/api/v1/knowledge";
+interface ArticleFile { id: string; fileName: string; mimeType: string; url: string }
 const EMPTY = {
 	id: "", number: "", title: "", summary: "", body: "", html: "", note: "", categoryId: "", visibility: "internal", partnerIds: [] as string[], tagText: "", reviewDue: "",
-	status: "draft", latestNo: 0, publishedNo: 0, reviewNote: "", version: 0, actions: [] as string[], versions: [] as object[], diff: [] as object[], feedback: [] as object[], tickets: [] as object[], from: "", to: "", tab: "content"
+	status: "draft", latestNo: 0, publishedNo: 0, reviewNote: "", version: 0, actions: [] as string[], files: [] as ArticleFile[], versions: [] as object[], diff: [] as object[], feedback: [] as object[], tickets: [] as object[], from: "", to: "", tab: "content"
 };
 type Data = typeof EMPTY & { options: object[]; customers: object[]; loading: boolean };
 
@@ -21,6 +25,7 @@ type Data = typeof EMPTY & { options: object[]; customers: object[]; loading: bo
  */
 export default class KnowledgeEditor extends BaseController {
 	kb = knowledgeFormatter;
+	file = fileFormatter;
 	private id = "";
 	private timer: ReturnType<typeof setTimeout>;
 
@@ -58,7 +63,7 @@ export default class KnowledgeEditor extends BaseController {
 		model.setProperty("/loading", false);
 	}
 	private async preview() {
-		const { html } = await request<{ html: string }>("POST", `${K}/preview`, { body: this.data().body });
+		const { html } = await request<{ html: string }>("POST", `${K}/preview`, { body: this.data().body, ...(this.data().id ? { articleId: this.data().id } : {}) });
 		this.json("m").setProperty("/html", html);
 	}
 	onType() {
@@ -110,6 +115,42 @@ export default class KnowledgeEditor extends BaseController {
 			onClose: (a: string | null) => { if (a === title) void send(area.getValue()); }
 		});
 	}
+
+	// ── Bilder und Dateien: Der ungespeicherte Text bleibt stehen, nur Stand und Dateiliste kommen neu ──
+	private async files(version: number) {
+		const a = await request<{ files: ArticleFile[]; status: string; actions: string[] }>("GET", `${K}/editorial/${this.id}`);
+		this.patch(this.json("m"), { version, files: a.files, status: a.status, actions: a.actions });
+	}
+	onUpload(event: FileUploader$ChangeEvent) {
+		const file = (event.getParameter("files") as File[] | undefined)?.[0];
+		(event.getSource() as FileUploader).clear();
+		if (!file) return;
+		void this.act(async () => {
+			const r = await request<{ version: number; file: ArticleFile }>("POST", `${K}/editorial/${this.id}/files?fileName=${encodeURIComponent(file.name)}`, file, { "Content-Type": "application/octet-stream", ...this.match() });
+			await this.files(r.version);
+			if (r.file.mimeType.startsWith("image/")) this.insert(r.file);
+		});
+	}
+	private fileOf(event: Event) { return (event.getSource() as Control).getBindingContext("m")!.getObject() as ArticleFile; }
+	/** Setzt die Datei an die Schreibmarke: Bilder erscheinen im Text, alles andere als Verweis */
+	private insert(file: ArticleFile) {
+		const area = (this.byId("content") as TextArea).getFocusDomRef() as HTMLTextAreaElement | null, text = this.data().body, at = area?.selectionStart ?? text.length;
+		const name = file.fileName.replace(/\.[^.]+$/, ""), mark = `${file.mimeType.startsWith("image/") ? "!" : ""}[${name}](${file.fileName})`;
+		this.json("m").setProperty("/body", `${text.slice(0, at)}${mark}${text.slice(at)}`);
+		this.onType();
+	}
+	onInsertFile(event: Event) { this.insert(this.fileOf(event)); }
+	onRemoveFile(event: Event) {
+		const file = this.fileOf(event), title = this.text("remove");
+		MessageBox.confirm(this.text("kb.fileRemove", [file.fileName]), {
+			title, actions: [title, MessageBox.Action.CANCEL], emphasizedAction: title,
+			onClose: (a: string | null) => {
+				if (a !== title) return;
+				void this.act(async () => { await this.files((await request<{ version: number }>("DELETE", `${K}/editorial/${this.id}/files/${file.id}`, undefined, this.match())).version); await this.preview(); });
+			}
+		});
+	}
+
 	async onCompare() {
 		const { from, to } = this.data();
 		await this.run(async () => {

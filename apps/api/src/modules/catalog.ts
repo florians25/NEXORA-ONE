@@ -1,3 +1,4 @@
+import { askForDecision } from "./communication/decisions.ts";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { add, percentOf, taxRateOn, validateAnswers, validateForm, type Answers, type FormField, type Issue } from "@nexora/domain";
 import { elevated, type Client, type Database, type Principal } from "../db.ts";
@@ -170,7 +171,11 @@ export async function catalogPlugin(app: FastifyInstance, { db }: { db: Database
          FROM jsonb_array_elements($4::jsonb) WITH ORDINALITY x(t, n) LEFT JOIN agent a ON a.id = (x.t->>'assigneeId')::uuid AND a.active`,
         [p.tenantId, partnerId, orderId, JSON.stringify(s.fulfillment)]);
       // Erst intern, dann beim Kunden: so kann niemand genehmigen, was intern noch offen ist
-      if (s.approval_internal) await c.query("UPDATE catalog_order SET internal_approval = 'pending' WHERE id = $1", [orderId]);
+      if (s.approval_internal) {
+        await c.query("UPDATE catalog_order SET internal_approval = 'pending' WHERE id = $1", [orderId]);
+        const { name } = (await c.query("SELECT name FROM business_partner WHERE id = $1", [partnerId])).rows[0];
+        await askForDecision(c, p, `order:${orderId}`, { permission: "ticket.approve", type: "order", number: ticket.Number, title: s.name, route: `tickets/${ticket.ID}`, partner: name });
+      }
       else if (s.approval_customer) await askCustomer(c, ticket.ID);
     });
     return { ticketId: ticket.ID, number: ticket.Number };

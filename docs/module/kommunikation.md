@@ -10,7 +10,7 @@ E-Mail, Benachrichtigungen, Anhänge und Hintergrundaufgaben. Code: `apps/api/sr
 | Benachrichtigungen | Glocke mit Zähler (Abfrage alle 30 s, nur bei sichtbarem Fenster, verlängert die Sitzung nicht), Seite mit Filter, Einstellung je Ereignis für App und E-Mail. |
 | Ereignisse an Kunden | Termin eingeplant, bestätigt, verschoben, abgesagt, Erinnerung davor; Kostenvoranschlag wartet, Gerät abholbereit, Erinnerung an die Abholung, Gerät zurückgegeben. E-Mail nach Vorlage und Hinweis im Portal, je Ereignis unter „Ereignisse" abschaltbar. |
 | Statusmeldungen | E-Mail nur an Personen, die sie einschalten; siehe [ITSM](itsm.md). |
-| Ereignisse an das Team | Einsatz zugewiesen, geändert, abgesagt; anderer Terminvorschlag des Kunden (an alle, die disponieren); Entscheidung zu Angebot, Voranschlag und Datenlöschung; Fristen im Inventar. Glocke und E-Mail nach eigener Einstellung. |
+| Ereignisse an das Team | Einsatz zugewiesen, geändert, abgesagt; anderer Terminvorschlag des Kunden (an alle, die disponieren); Entscheidung zu Angebot, Voranschlag und Datenlöschung; Fristen im Inventar, bei Lizenzen und Zertifikaten; Freigabe nötig (Artikel, Bestellungen); Artikel zur Wiedervorlage. Glocke und E-Mail nach eigener Einstellung. |
 | Postausgang | SMTP mit vier Versandarten: aus (Vorgabe), nur aufzeichnen, alles umleiten, echt. Freigabeliste für Domains, Vorlagen in Deutsch und Englisch mit Vorschau. Auch Leistungsnachweise, Bestellungen und Anfragen an Lieferanten gehen hierüber; ihre Nachweise nimmt die Löschfrist aus. |
 | Eskalation | Stufen vor und nach `sla_clock.due_at`; je Stufe und Uhr genau eine Meldung. |
 | Posteingang | IMAP-Abruf, Zuordnung zu Tickets, Prüfablage für alles Zweifelhafte. |

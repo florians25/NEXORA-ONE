@@ -4,13 +4,13 @@
 			<f:heading><Title text="{i18n>rep.maintenance}" level="H1"/></f:heading>
 			<f:actions>
 				<Button id="createPlan" text="{i18n>rep.planCreate}" type="Emphasized" press=".onCreatePlan" visible="{= !!${session>/can/schedule_write} }"/>
-				<SegmentedButton id="mode" selectedKey="{filter>/mode}" selectionChange=".onMode" ariaLabelledBy="modeLabel"><items><SegmentedButtonItem key="calendar" icon="sap-icon://appointment-2" text="{i18n>rep.calendar}"/><SegmentedButtonItem key="orders" icon="sap-icon://list" text="{i18n>rep.maintenanceOrders}"/><SegmentedButtonItem key="plans" icon="sap-icon://repost" text="{i18n>rep.plans}"/></items></SegmentedButton>
 				<Button id="run" text="{i18n>rep.runNow}" press=".onRun" visible="{= !!${session>/can/schedule_write} }"/>
 			</f:actions>
 		</f:DynamicPageTitle></f:title>
 		<f:header><f:DynamicPageHeader pinnable="false" visible="{= ${filter>/mode} === 'orders' }"><FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxStack">
 			<core:InvisibleText id="modeLabel" text="{i18n>rep.display}"/>
+			<HBox renderType="Bare" wrap="Wrap"><SegmentedButton id="mode" selectedKey="{filter>/mode}" selectionChange=".onMode" ariaLabelledBy="modeLabel"><items><SegmentedButtonItem key="calendar" icon="sap-icon://appointment-2" text="{i18n>rep.calendar}"/><SegmentedButtonItem key="orders" icon="sap-icon://list" text="{i18n>rep.maintenanceOrders}"/><SegmentedButtonItem key="plans" icon="sap-icon://repost" text="{i18n>rep.plans}"/><SegmentedButtonItem key="downtime" icon="sap-icon://pause" text="{i18n>rep.downtime}"/></items></SegmentedButton></HBox>
 			<VBox renderType="Bare" class="nxStack" visible="{= ${filter>/mode} === 'calendar' }" busy="{c>/loading}" busyIndicatorDelay="400">
 				<SinglePlanningCalendar id="calendar" title="{i18n>rep.calendar}" startDate="{path: 'c>/start', mode: 'OneWay'}" startDateChange=".onMonth" appointmentSelect=".onAppointment" appointments="{path: 'c>/items', templateShareable: false}">
 					<appointments><u:CalendarAppointment title="{c>title}" text="{c>partnerName}" startDate="{c>from}" endDate="{c>to}" type="{c>type}"/></appointments>
@@ -45,6 +45,13 @@
 						<Button icon="sap-icon://appointment" type="Transparent" tooltip="{i18n>rep.postpone}: {p>Title}" press=".onPostponePlan" visible="{= !!${session>/can/schedule_write} &amp;&amp; !!${p>Active} &amp;&amp; ${p>Trigger} === 'calendar' }"/><Button icon="sap-icon://media-forward" type="Transparent" tooltip="{i18n>rep.skip}: {p>Title}" press=".onSkipPlan" visible="{= !!${session>/can/schedule_write} &amp;&amp; !!${p>Active} &amp;&amp; ${p>Trigger} !== 'limit' }"/>
 					</HBox>
 				</ColumnListItem></items>
+			</Table>
+			<Table id="downtime" visible="{= ${filter>/mode} === 'downtime' }" autoPopinMode="true" contextualWidth="Auto" growing="true" growingThreshold="50" noDataText="{i18n>rep.noDowntime}" items="{path: 'p>/downtime', templateShareable: false}">
+				<headerToolbar><OverflowToolbar><Title text="{i18n>rep.downtime}: {path: 'p>/downtimeTotal', formatter: '.formatter.duration'}" level="H2"/><ToolbarSpacer/><Label text="{i18n>rep.period}" labelFor="downtimeMonths"/><Select id="downtimeMonths" selectedKey="{p>/months}" change=".onDowntime"><core:Item key="1" text="{i18n>rep.months.1}"/><core:Item key="3" text="{i18n>rep.months.3}"/><core:Item key="12" text="{i18n>rep.months.12}"/><core:Item key="36" text="{i18n>rep.months.36}"/></Select></OverflowToolbar></headerToolbar>
+				<columns><Column importance="High"><Text text="{i18n>rep.plan}"/></Column><Column importance="Medium"><Text text="{i18n>customer}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>rep.downtime}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>rep.downtimePlanned}"/></Column><Column importance="Low" width="9rem" hAlign="End"><Text text="{i18n>rep.downtimeLongest}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>rep.downtimeRecorded}"/></Column></columns>
+				<items><ColumnListItem><ObjectIdentifier title="{p>title}" text="{p>ciName}"/><Text text="{p>partnerName}"/>
+					<ObjectStatus text="{path: 'p>minutes', formatter: '.formatter.duration'}" state="{= ${p>expected} !== null &amp;&amp; ${p>minutes} > ${p>expected} ? 'Warning' : 'None' }"/><Text text="{path: 'p>expected', formatter: '.formatter.duration'}"/><Text text="{path: 'p>longest', formatter: '.formatter.duration'}"/>
+					<Text text="{parts: ['p>recorded', 'p>protocols'], formatter: '.recorded'}"/></ColumnListItem></items>
 			</Table>
 		</VBox></f:content>
 	</f:DynamicPage>

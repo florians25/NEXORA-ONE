@@ -3,20 +3,25 @@
  * Grundsatz: Der gesamte Text wird maskiert; HTML entsteht ausschließlich aus den hier erzeugten Elementen.
  */
 export interface Heading { level: number; text: string }
+/** Liefert zu einem Dateinamen die Adresse einer Datei dieses Artikels; alles andere bleibt Text. */
+export type FileLookup = (name: string) => string | undefined;
 
 export const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Nur absolute Web- und Mail-Adressen ohne Steuer- oder Leerzeichen; alles andere bleibt Text. */
 const SAFE_URL = /^(https?:\/\/|mailto:)[^\s\p{Cc}"'<>\\`]+$/iu;
 
-function inline(text: string): string {
+function inline(text: string, file: FileLookup): string {
   // Code zuerst herauslösen, damit darin nichts weiter gedeutet wird
   return text.split(/(`[^`\n]+`)/).map((part, i) => {
     if (i % 2) return `<code>${escapeHtml(part.slice(1, -1))}</code>`;
-    return part.split(/(\[[^\]\n]*\]\([^()\s]*\))/).map((piece, j) => {
+    return part.split(/(!?\[[^\]\n]*\]\([^()\n]*\))/).map((piece, j) => {
       if (j % 2) {
-        const [, label = "", url = ""] = /^\[([^\]]*)\]\(([^)]*)\)$/.exec(piece)!;
-        return SAFE_URL.test(url) ? `<a href="${escapeHtml(url)}">${emphasis(label || url)}</a>` : emphasis(piece);
+        const [, image, label = "", target = ""] = /^(!?)\[([^\]]*)\]\(([^)]*)\)$/.exec(piece)!, own = file(target.trim());
+        // Bilder nur aus dem Artikel selbst: fremde Adressen würden Leser verraten
+        if (image) return own ? `<img src="${escapeHtml(own)}" alt="${escapeHtml(label)}">` : emphasis(piece);
+        const url = own ?? target;
+        return own || SAFE_URL.test(url) ? `<a href="${escapeHtml(url)}">${emphasis(label || url)}</a>` : emphasis(piece);
       }
       return emphasis(piece);
     }).join("");
@@ -26,12 +31,17 @@ const emphasis = (text: string) => escapeHtml(text).replace(/\*\*([^*\n]+)\*\*/g
 
 const ITEM = /^\s*(?:([-*])|\d{1,4}[.)])\s+(.*)$/;
 
-export function renderMarkdown(source: string): { html: string; headings: Heading[] } {
+const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+const RULE = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+const isTable = (line: string, next: string | undefined) => line.includes("|") && next !== undefined && RULE.test(next) && cells(line).length === cells(next).length;
+
+export function renderMarkdown(source: string, file: FileLookup = () => undefined): { html: string; headings: Heading[] } {
+  const text = (v: string) => inline(v, file);
   const lines = source.replace(/\r\n?/g, "\n").split("\n");
   const out: string[] = [];
   const headings: Heading[] = [];
   let paragraph: string[] = [];
-  const flush = () => { if (paragraph.length) out.push(`<p>${paragraph.map(inline).join(" ")}</p>`); paragraph = []; };
+  const flush = () => { if (paragraph.length) out.push(`<p>${paragraph.map(text).join(" ")}</p>`); paragraph = []; };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     const heading = /^(#{1,3})\s+(.+)$/.exec(line);
@@ -44,20 +54,29 @@ export function renderMarkdown(source: string): { html: string; headings: Headin
     } else if (heading) {
       flush();
       const level = heading[1]!.length + 1;
-      const text = heading[2]!.trim();
-      headings.push({ level, text: text.replace(/\*\*|`/g, "") });
-      out.push(`<h${level}>${inline(text)}</h${level}>`);
+      const title = heading[2]!.trim();
+      headings.push({ level, text: title.replace(/\*\*|`/g, "") });
+      out.push(`<h${level}>${text(title)}</h${level}>`);
+    } else if (isTable(line, lines[i + 1])) {
+      flush();
+      const head = cells(line), body: string[] = [];
+      for (i += 2; i < lines.length && lines[i]!.includes("|"); i++) {
+        const row = cells(lines[i]!);
+        body.push(`<tr>${head.map((_, n) => `<td>${text(row[n] ?? "")}</td>`).join("")}</tr>`);
+      }
+      i--;
+      out.push(`<table><thead><tr>${head.map((h) => `<th>${text(h)}</th>`).join("")}</tr></thead><tbody>${body.join("")}</tbody></table>`);
     } else if (item) {
       flush();
       const tag = item[1] ? "ul" : "ol";
       const items: string[] = [];
-      for (let next: RegExpExecArray | null = item; next && Boolean(next[1]) === Boolean(item[1]); next = ITEM.exec(lines[++i] ?? "")) items.push(`<li>${inline(next[2]!)}</li>`);
+      for (let next: RegExpExecArray | null = item; next && Boolean(next[1]) === Boolean(item[1]); next = ITEM.exec(lines[++i] ?? "")) items.push(`<li>${text(next[2]!)}</li>`);
       i--;
       out.push(`<${tag}>${items.join("")}</${tag}>`);
     } else if (/^>\s?/.test(line)) {
       flush();
       const quote: string[] = [];
-      for (; i < lines.length && /^>\s?/.test(lines[i]!); i++) quote.push(inline(lines[i]!.replace(/^>\s?/, "")));
+      for (; i < lines.length && /^>\s?/.test(lines[i]!); i++) quote.push(text(lines[i]!.replace(/^>\s?/, "")));
       i--;
       out.push(`<blockquote>${quote.join(" ")}</blockquote>`);
     } else if (!line.trim()) flush();

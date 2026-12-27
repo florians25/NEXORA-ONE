@@ -479,14 +479,20 @@ describe("Wartung", () => {
 
   test("Protokoll mit Messwerten, Zählerstand und Folgereparatur; danach unveränderlich", async () => {
     const ci = await device();
-    const p = await plan({ CiID: ci, FirstDue: day(0) });
+    const p = await plan({ CiID: ci, FirstDue: day(0), DowntimeMinutes: 30 });
     await post(nord, "maintenance-plans/run");
     const [o] = await orders(p.ID), path = `maintenance-orders/${o.id}/protocol`;
     const body = { result: "ok", summary: "Gereinigt", measurements: [{ title: "Temperatur", unit: "°C", value: "71", max: "65" }] };
     expect(await code(post(tech, path, { ...body, measurements: [] }))).toEqual([409, "STATE_INVALID"]);
     await ok(tech.call("POST", `${R}/service-orders/${o.id}/status`, { status: "in_progress" }, any), 204);
     expect((await post(tech, path, body)).status).toBe(422); // außerhalb der Grenzen ist nicht „ohne Beanstandung“
-    const made = await ok(post(tech, path, { ...body, result: "defects", followUp: true }));
+    expect((await ok(tech.get(`${R}/${path}`), 200)).downtimeMinutes).toBe(30);
+    const made = await ok(post(tech, path, { ...body, result: "defects", followUp: true, downtimeMinutes: 95 }));
+    const report = await ok(tech.get(`${R}/maintenance/downtime?from=${day(-1)}&to=${day(1)}`), 200);
+    expect(report.value.find((x: Json) => x.planId === p.ID)).toMatchObject({ protocols: 1, recorded: 1, minutes: 95, expected: 30, longest: 95, ciId: ci, lastOn: day(0) });
+    expect(report.minutes).toBeGreaterThanOrEqual(95);
+    expect((await tech.get(`${R}/maintenance/downtime?from=${day(1)}&to=${day(0)}`)).status).toBe(422);
+    expect((await mara.get(`${R}/maintenance/downtime?from=${day(0)}&to=${day(1)}`)).status).toBe(403);
     expect(made.repairNumber).toMatch(/^RA-/);
     expect((await load(made.repairId))).toMatchObject({ status: "registered", ciId: ci, serviceOrderId: o.id });
     expect(await code(post(tech, path, { ...body, result: "defects" }))).toEqual([409, "DOCUMENT_FINAL"]);

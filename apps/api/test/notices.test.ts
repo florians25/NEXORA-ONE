@@ -330,6 +330,57 @@ describe("Inventar", () => {
   });
 });
 
+describe("Freigaben, Wiedervorlagen und Abläufe", () => {
+  const K = `${R}/knowledge/editorial`, day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toLocaleDateString("sv", { timeZone: "Europe/Berlin" });
+  const run = async (kind: string) => { await sys.owner.query("INSERT INTO job (tenant_id, kind, key) SELECT $1::uuid, $2::text, $2 || ':test:' || gen_random_uuid()", [tenant, kind]); return mails(); };
+  const may = async (permission: string) => (await all("SELECT DISTINCT u.email FROM membership m JOIN app_user u ON u.id = m.user_id JOIN membership_role x ON x.membership_id = m.id JOIN role r ON r.id = x.role_id WHERE m.tenant_id = $1 AND m.partner_id IS NULL AND m.active AND $2 = ANY(r.permissions)", [tenant, permission])).map((r) => r.email as string).sort();
+
+  test("Artikel zur Freigabe: alle mit dem Recht, nicht die fragende Person; abschaltbar", async () => {
+    const id = ok(await tech.call("POST", K, { title: "Freigabetest", body: "x" })).id as string;
+    ok(await tech.call("POST", `${K}/${id}/status`, { action: "submit" }, any), 204);
+    const sent = await mails(), publishers = await may("knowledge.publish");
+    expect(brief(sent)).toEqual(publishers.map((m) => `staff_decision_needed ${m}`));
+    expect(sent[0].subject).toMatch(/^Artikel freigeben: KB-\d+ Freigabetest$/);
+    expect(sent[0].body).toContain(`/#/knowledge/edit/${id}`);
+    expect((await notices(nord, "decision_needed"))[0].data).toMatchObject({ type: "article", title: "Freigabetest", route: `knowledge/edit/${id}` });
+    // Wer selbst freigeben darf und einreicht, bekommt keinen Hinweis an sich
+    ok(await nord.call("POST", `${K}/${id}/status`, { action: "reject", note: "Bitte kürzen" }, any), 204);
+    await sys.owner.query("INSERT INTO notification_preference (tenant_id, user_id, event, in_app, email) SELECT $1, m.user_id, 'decision_needed', false, false FROM membership m WHERE m.tenant_id = $1 AND m.partner_id IS NULL", [tenant]);
+    ok(await tech.call("POST", `${K}/${id}/status`, { action: "submit" }, any), 204);
+    expect(await mails()).toEqual([]);
+    expect(await notices(nord, "decision_needed")).toHaveLength(1);
+    await sys.owner.query("DELETE FROM notification_preference WHERE event = 'decision_needed'");
+  });
+  test("Bestellung mit interner Genehmigung", async () => {
+    const service = ok(await nord.call("POST", `${R}/catalog/manage/services`, { name: "Notebook leihen", active: true, visibility: "customers", approvalInternal: true })).id as string;
+    ok(await mara.call("POST", `${R}/catalog/services/${service}/orders`, { formVersion: 1, answers: {} }));
+    const sent = (await mails()).filter((m) => m.template === "staff_decision_needed");
+    expect(sent.map((m) => m.recipient)).toEqual(await may("ticket.approve"));
+    expect(sent[0].body).toMatch(/Bestellung genehmigen: \S+ Notebook leihen\nKunde: Bäckerei Lindental/);
+  });
+  test("Wiedervorlage: je Artikel und Datum einmal, an die Person, die ihn angelegt hat", async () => {
+    await run("knowledge.due");
+    const id = ok(await tech.call("POST", K, { title: "Fällig heute", reviewDue: day(0) })).id as string;
+    ok(await tech.call("POST", K, { title: "Fällig später", reviewDue: day(9) }));
+    const sent = await run("knowledge.due");
+    expect(brief(sent)).toEqual(["staff_knowledge_due technik@nordlicht.example"]);
+    expect(sent[0].body).toContain("Fällig heute");
+    expect(sent[0].body).not.toContain("Fällig später");
+    expect((await notices(tech, "knowledge_due"))[0].data).toMatchObject({ count: 1, title: "Fällig heute", route: `knowledge/edit/${id}` });
+    expect(await run("knowledge.due")).toEqual([]);
+  });
+  test("Ablaufwarnung: eine Mail je Lauf, je Stufe einmal", async () => {
+    await run("itsm.expiry");
+    ok(await nord.call("POST", `${O}/ConfigurationItems`, { PartnerID: bakery, Name: "Zertifikat Kasse", Type: "certificate", ExpiresOn: day(6) }));
+    ok(await nord.call("POST", `${O}/Licenses`, { PartnerID: bakery, Name: "Kassensoftware", Quantity: 1, ExpiresOn: day(-2) }));
+    const sent = await run("itsm.expiry");
+    expect(brief(sent)).toEqual((await may("ci.write")).map((m) => `staff_expiry ${m}`));
+    expect(sent[0].subject).toBe("Ablaufende Lizenzen, Zertifikate und Geräte: 2");
+    expect(sent[0].body).toMatch(/Kassensoftware \(Bäckerei.*\): abgelaufen am[\s\S]*Zertifikat Kasse \(Bäckerei.*\): läuft ab am/);
+    expect(await run("itsm.expiry")).toEqual([]);
+  });
+});
+
 describe("Versandsperren und Vertrieb", () => {
   test("erlaubte Domains und Betriebsart gelten auch hier; Versand an lokalen Testserver", async () => {
     await sys.owner.query("UPDATE mail_settings SET mode = 'live', smtp_host = '127.0.0.1', smtp_port = $1, smtp_security = 'none', allowed_domains = '{lindental.example}'", [(smtp.server.address() as AddressInfo).port]);

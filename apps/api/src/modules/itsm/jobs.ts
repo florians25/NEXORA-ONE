@@ -1,7 +1,8 @@
 import { addDays, expiryStep, nextOccurrence } from "@nexora/domain";
 import type { Client, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
-import { systemPrincipal, type Job, type JobHandler } from "../communication/jobs.ts";
+import { mailExpiry } from "../communication/decisions.ts";
+import { systemPrincipal, type Job, type JobContext, type JobHandler } from "../communication/jobs.ts";
 import { changeTicketStatus } from "../service-desk.ts";
 import { alertOla } from "./ola.ts";
 import { holders, notify, runNotify } from "./processes.ts";
@@ -24,7 +25,7 @@ async function autoClose(c: Client, job: Job) {
 }
 
 /** Zertifikate, Domains, Verträge am Gerät und Lizenzen: je erreichter Stufe genau eine Meldung. */
-async function warnExpiry(c: Client, job: Job) {
+async function warnExpiry(c: Client, job: Job, context: JobContext) {
   const days: number[] = (await c.query("SELECT expiry_days FROM itsm_settings")).rows[0].expiry_days;
   const { rows } = await c.query(`${EXPIRING} SELECT * FROM expiring WHERE "daysLeft" <= $1 AND NOT renews`, [Math.max(...days)]);
   if (!rows.length) return;
@@ -34,6 +35,7 @@ async function warnExpiry(c: Client, job: Job) {
     if (step === null) continue;
     await notify(c, job.tenant_id, "itsm_expiry", `expiry:${r.id}:${r.expiresOn}:${step}`, users, { route: r.source === "license" ? "license" : "asset", id: r.id, number: r.number, title: r.name, kind: r.type, partner: r.partnerName, due: r.expiresOn, days: r.daysLeft });
   }
+  await mailExpiry(c, job, context, days);
 }
 /** Ein Zeitpunkt, zwei Quellen; Tage zählen im Kalender des Mandanten. */
 export const EXPIRING = `WITH expiring AS (

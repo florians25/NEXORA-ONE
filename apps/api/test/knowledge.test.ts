@@ -140,7 +140,7 @@ describe("Wissensdatenbank", () => {
     expect(res.map((a: { title: string }) => a.title)).toEqual(["Holunderblüte pflegen", "Allgemeines"]);
     expect(res[1].headline).toContain("<strong>");
     expect(res[1].headline).not.toContain("<script");
-    expect(await titles(mara, "Holunder")).toEqual(["Holunderblüte pflegen"]);
+    expect(await titles(mara, "Holunder")).toEqual(["Holunderblüte pflegen", "Allgemeines"]); // Titel zuerst, danach Wortteile im Text
     for (const q of ["'", "a & | !", "%", "\\", "((("]) expect((await mara.get(`${K}/search?q=${encodeURIComponent(q)}`)).status).toBe(200);
     expect((await mara.get(`${K}/suggest?q=${encodeURIComponent("Meine Holunderblüte ist kaputt")}`)).body.value[0].title).toBe("Holunderblüte pflegen");
   });
@@ -270,5 +270,64 @@ describe("Servicekatalog", () => {
     expect((await nord.call("POST", `${C}/manage/services`, { name: "X", form: [{ key: "a", label: "", type: "select" }] })).status).toBe(422);
     await nord.call("PUT", url, { name: "Testleistung", active: false, visibility: "customers" }, any);
     expect((await mara.get(`${C}/services/${res.body.id}`)).status).toBe(404);
+  });
+});
+
+describe("Bilder, Dateien und Teilwörter", () => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  const pdf = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+  const etag = async (id: string) => String((await nord.get(`${K}/editorial/${id}`)).headers.etag);
+  const upload = async (who: TestClient, id: string, name: string, content: Buffer, match?: string) => {
+    const res = await who.raw("POST", `${K}/editorial/${id}/files?fileName=${encodeURIComponent(name)}`, { payload: content, headers: { "content-type": "application/octet-stream", "if-match": match ?? await etag(id) } });
+    return { status: res.statusCode, body: res.json() };
+  };
+  const status = async (who: TestClient, url: string) => (await who.raw("GET", url)).statusCode;
+
+  test("Tabellen; Bilder und Verweise nur auf Dateien des Artikels", () => {
+    const { html } = renderMarkdown("| Gerät | Port |\n|---|:--:|\n| **Drucker** | 9100 |\n| <b>x</b> |\n\nText | ohne Tabelle", () => undefined);
+    expect(html).toBe("<table><thead><tr><th>Gerät</th><th>Port</th></tr></thead><tbody><tr><td><strong>Drucker</strong></td><td>9100</td></tr><tr><td>&lt;b&gt;x&lt;/b&gt;</td><td></td></tr></tbody></table>\n<p>Text | ohne Tabelle</p>");
+    const find = (name: string) => (name === "plan 1.png" ? "/api/x" : undefined);
+    expect(renderMarkdown('![Der "Plan"](plan 1.png) [Plan](plan 1.png)', find).html).toBe('<p><img src="/api/x" alt="Der &quot;Plan&quot;"> <a href="/api/x">Plan</a></p>');
+    expect(renderMarkdown("![x](https://evil.example/a.png)", find).html).toBe("<p>![x](https://evil.example/a.png)</p>");
+  });
+
+  test("Kunden sehen Dateien erst mit der Freigabe und verlieren sie erst mit der nächsten", async () => {
+    const id = await create(tech, { title: "Quarktasche einrichten", body: "So geht es:\n\n![Plan](Plan _1_.png)", visibility: "customers" });
+    expect((await upload(tech, id, "x.png", png, 'W/"99"')).status).toBe(412);
+    expect((await upload(books, id, "x.png", png)).status).toBe(403);
+    const image = await upload(tech, id, "Plan (1).png", png), doc = await upload(tech, id, "Handbuch.pdf", pdf);
+    expect([image.status, image.body.file.fileName, doc.status]).toEqual([201, "Plan _1_.png", 201]);
+    expect((await upload(tech, id, "handbuch.PDF", pdf)).body.error.code).toBe("DUPLICATE");
+    expect((await upload(tech, id, "skript.html", Buffer.from("<script>1</script>"))).status).toBe(415);
+    const url = image.body.file.url as string, docUrl = doc.body.file.url as string;
+    expect((await tech.call("POST", `${K}/preview`, { body: "![Plan](plan _1_.PNG)", articleId: id })).body.html).toBe(`<p><img src="${url}" alt="Plan"></p>`);
+    expect([await status(tech, url), await status(mara, url), await status(books, url), await status(sued, url)]).toEqual([200, 404, 404, 404]);
+    await act(tech, id, "submit"); await act(nord, id, "publish");
+    expect([await status(mara, url), await status(books, url), await status(sued, url)]).toEqual([200, 200, 404]);
+    const article = (await mara.get(`${K}/articles/${id}`)).body;
+    expect(article.html).toContain(`<img src="${url}" alt="Plan">`);
+    expect(article.files.map((f: { fileName: string }) => f.fileName)).toEqual(["Handbuch.pdf"]);
+    // Entfernt aus der Arbeitsfassung: für Leser bleibt die Datei bis zur nächsten Freigabe
+    const removed = await tech.call("DELETE", `${K}/editorial/${id}/files/${doc.body.file.id}`, undefined, { "if-match": await etag(id) });
+    expect(removed.status).toBe(200);
+    expect((await nord.get(`${K}/editorial/${id}`)).body).toMatchObject({ status: "draft", version: removed.body.version, files: [{ fileName: "Plan _1_.png" }] });
+    expect(await status(mara, docUrl)).toBe(200);
+    await act(tech, id, "submit"); await act(nord, id, "publish");
+    expect([await status(mara, docUrl), await status(tech, docUrl)]).toEqual([404, 404]);
+    expect((await sys.owner.query("SELECT count(*)::int AS n FROM job WHERE kind = 'file.remove' AND payload->>'key' = (SELECT storage_key FROM kb_file WHERE id = $1)", [doc.body.file.id])).rows[0].n).toBe(1);
+    await act(nord, id, "archive");
+    expect(await status(mara, url)).toBe(404);
+  });
+
+  test("Suche findet Wortteile, auch mehrere, und beachtet Ausschlüsse", async () => {
+    await publish({ title: "Etagenquittendrucker", body: "Der Netzwerkquittendrucker steht im Flur.", visibility: "customers" });
+    await publish({ title: "Papierstau beheben", body: "Klappe des Netzwerkquittendruckers öffnen.", visibility: "customers" });
+    expect((await titles(mara, "quittendrucker")).sort()).toEqual(["Etagenquittendrucker", "Papierstau beheben"]);
+    expect(await titles(mara, "quittendruck klappe")).toEqual(["Papierstau beheben"]);
+    expect(await titles(mara, '"quittendruck"')).toEqual([]);
+    expect(await titles(mara, "quittendruck %_")).toContain("Papierstau beheben");
+    const hit = (await mara.get(`${K}/search?q=quittendruck%20klappe`)).body.value[0];
+    expect(hit.headline).toContain("Netzwerk<strong>quittendruck</strong>ers");
+    expect(hit).not.toHaveProperty("plain");
   });
 });

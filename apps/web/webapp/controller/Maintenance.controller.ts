@@ -30,12 +30,12 @@ export default class Maintenance extends SupplyList {
 
 	onInit() {
 		this.setJson("c", { month: berlinDay().slice(0, 7), entries: [], items: [], start: new Date(), loading: false });
-		this.setJson("p", { plans: [], selected: null });
+		this.setJson("p", { plans: [], selected: null, downtime: [], downtimeTotal: 0, months: "12" });
 		const calendar = this.byId("calendar") as SinglePlanningCalendar;
 		calendar.addView(new SinglePlanningCalendarMonthView({ key: "month", title: this.text("rep.month"), firstDayOfWeek: 1 }));
 		this.start({
 			list: "maintenance", route: "maintenance", extra: { mode: "calendar" }, tableActive: (s) => s.mode === "orders",
-			onState: (s) => { if (s.mode === "calendar") void this.loadCalendar(); else if (s.mode === "plans") void this.loadPlans(); },
+			onState: (s) => { if (s.mode === "calendar") void this.loadCalendar(); else if (s.mode === "plans") void this.loadPlans(); else if (s.mode === "downtime") void this.loadDowntime(); },
 			fields: [this.search, { key: "status", label: "status", kind: "multi", path: "Status", options: this.options("order.status.", ["new", "scheduled", "in_progress", "on_hold", "completed", "closed", "cancelled"]) }, { key: "partner", label: "customer", kind: "partner", path: "PartnerID" },
 				{ key: "overdue", label: "rep.overdue", kind: "check", filter: ([v]) => (v === "1" ? new Filter("Overdue", FilterOperator.EQ, true) : undefined) }],
 			sorts: [{ key: "DueOn", label: "order.dueOn" }, { key: "PartnerName", label: "customer" }, { key: "Priority", label: "priority" }], groups: [{ key: "status", label: "status", path: "Status", text: (r: Context) => this.text(`order.status.${r.getProperty("Status") as string}`) }]
@@ -93,6 +93,18 @@ export default class Maintenance extends SupplyList {
 	private async loadPlans() {
 		try { this.json("p").setProperty("/plans", (await request<List<Plan>>("GET", `${O}/MaintenancePlans?$expand=Partner($select=Name),Device($select=Name)&$orderby=NextDue`)).value); } catch (e) { this.showError(e); }
 	}
+	// ── Ausfallzeiten aus den Protokollen ──
+	private async loadDowntime() {
+		const model = this.json("p"), months = model.getProperty("/months") as string, to = berlinDay(), [y, m, d] = to.split("-").map(Number);
+		const from = new Date(Date.UTC(y, m - 1 - Number(months), d)).toISOString().slice(0, 10);
+		try {
+			const r = await request<{ minutes: number; value: object[] }>("GET", `${R}/maintenance/downtime?from=${from}&to=${to}`);
+			if (months === model.getProperty("/months")) { model.setProperty("/downtime", r.value); model.setProperty("/downtimeTotal", r.minutes); }
+		} catch (e) { this.showError(e); }
+	}
+	onDowntime() { void this.loadDowntime(); }
+	recorded(recorded: number | null, protocols: number | null) { return protocols === null ? "" : this.text("rep.downtimeOf", [String(recorded), String(protocols)]); }
+
 	private plan(event: Button$PressEvent) { return this.row<Plan>(event.getSource(), "p"); }
 	/** Stand aus dem ETag des Datendienstes */
 	private stand(plan: Plan) { return Number(/\d+/.exec(plan["@odata.etag"])![0]); }

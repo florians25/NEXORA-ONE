@@ -222,6 +222,8 @@ export function nextOccurrence(rule: CalendarRule, from: string): string {
   return dueOccurrence(rule, n);
 }
 
+/** Ausfallzeit in Minuten: wie lange das Gerät durch die Wartung nicht nutzbar ist */
+export const isDowntime = (v: unknown): boolean => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 100_000;
 export const validateMaintenancePlan = (p: Record<string, unknown>): Issue[] => {
   const issues: Issue[] = [];
   if (!ORDER_TYPES.includes(p.OrderType as never)) issues.push({ field: "OrderType", code: "INVALID_VALUE" });
@@ -232,5 +234,6 @@ export const validateMaintenancePlan = (p: Record<string, unknown>): Issue[] => 
     if (p.Trigger === "meter" && (!p.MeterInterval || Number(p.MeterInterval) <= 0)) issues.push({ field: "MeterInterval", code: "REQUIRED" });
     if (p.Trigger === "limit" && (String(p.LimitValue ?? "") === "" || !(Number(p.LimitValue) >= 0))) issues.push({ field: "LimitValue", code: "REQUIRED" });
   }
+  if (p.DowntimeMinutes !== null && p.DowntimeMinutes !== undefined && !isDowntime(p.DowntimeMinutes)) issues.push({ field: "DowntimeMinutes", code: "INVALID_VALUE" });
   return issues;
 };

@@ -161,3 +161,51 @@ test("Katalog pflegen: Leistung mit Formular und Aufgaben anlegen und bestellen"
   await expect(page.getByText("Angaben aus der Bestellung")).toBeAttached();
   expectClean(page);
 });
+
+test("Wissen: Bild hochladen, Tabelle schreiben, freigeben; der Kunde sieht beides und lädt die Datei", async ({ page, browser }) => {
+  const title = unique("Netzwerkquittenplan"), body = () => page.getByRole("textbox", { name: "Text (Markdown)" });
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64");
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/knowledge/edit/new");
+  await field(page, "Betreff").fill(title);
+  await body().fill("| Gerät | Port |\n|---|---|\n| Kasse | 9100 |\n\n");
+  await expect(page.getByRole("cell", { name: "9100" })).toBeVisible();
+  await expect(shown(page, "Bilder und Dateien lassen sich hinzufügen")).toBeVisible();
+  await page.getByRole("tab", { name: "Einstellungen" }).click();
+  await page.locator('.sapMSlt[id$="editVisibility"]').click();
+  await page.getByRole("option", { name: "Alle Kunden" }).click();
+  await page.getByRole("button", { name: "Sichern" }).click();
+  await expect(page).toHaveURL(/knowledge\/edit\/[0-9a-f-]{36}/);
+  await page.getByRole("tab", { name: "Inhalt" }).click();
+  const files = page.locator('[id$="articleFile"] input[type="file"]');
+  await body().fill("| Gerät | Port |\n|---|---|\n| Kasse | 9100 |\n\nNoch nicht gesichert\n\n");
+  await files.setInputFiles({ name: "Plan (neu).png", mimeType: "image/png", buffer: png });
+  await expect(body()).toHaveValue(/Noch nicht gesichert[\s\S]*!\[Plan _neu_\]\(Plan _neu_\.png\)/);
+  await expect(page.getByRole("img", { name: "Plan _neu_" })).toBeVisible();
+  await files.setInputFiles({ name: "Handbuch.txt", mimeType: "text/plain", buffer: Buffer.from("Bitte lesen") });
+  await expect(page.getByRole("link", { name: "Handbuch.txt" })).toBeVisible();
+  await axe(page);
+  await page.getByRole("button", { name: "Sichern" }).click();
+  await page.getByRole("button", { name: "Zur Prüfung geben" }).click();
+  await page.getByRole("button", { name: "Veröffentlichen" }).click();
+  await page.getByRole("button", { name: "Als Leser ansehen" }).click();
+  await expect(page.getByRole("img", { name: "Plan _neu_" })).toBeVisible();
+  await expect(shown(page, "Handbuch.txt")).toBeVisible();
+  await axe(page);
+
+  const customer = await second(browser);
+  await portalLogin(customer, "mara@lindental.example");
+  // Teil eines Wortes genügt
+  await customer.goto(`/portal/#/knowledge?q=${encodeURIComponent("quittenplan")}`);
+  await customer.getByRole("button", { name: title }).click();
+  await customer.getByRole("link", { name: "Als eigene Seite öffnen" }).click();
+  await expect(customer.getByRole("cell", { name: "9100" })).toBeVisible();
+  const image = customer.getByRole("img", { name: "Plan _neu_" });
+  await expect.poll(() => image.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBe(1);
+  const download = customer.waitForEvent("download");
+  await customer.getByRole("link", { name: "Handbuch.txt" }).click();
+  expect((await download).suggestedFilename()).toBe("Handbuch.txt");
+  await axe(customer);
+  expectClean(page);
+  expectClean(customer);
+});

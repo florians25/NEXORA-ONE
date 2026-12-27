@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Actions, Back, Card, Head, List, Muted, Page } from "../components/base";
 import { LongText, SearchBox } from "../components/form";
 import { run } from "../lib/feedback";
-import { dateTime } from "../lib/format";
+import { dateTime, size } from "../lib/format";
 import { t } from "../lib/i18n";
 import { go } from "../lib/routes";
 import { may } from "../lib/session";
@@ -13,7 +13,7 @@ import { usePage, type PageProps } from "../lib/usePage";
 
 const K = "/api/v1/knowledge";
 interface Hit { id: string; title: string; summary: string }
-interface Article { title: string; summary: string; html: string; publishedAt: string; related: { id: string; title: string }[] }
+interface Article { title: string; summary: string; html: string; publishedAt: string; files: { id: string; fileName: string; size: number; url: string }[]; related: { id: string; title: string }[] }
 const vote = (id: string, helpful: boolean, comment = "") => run(() => request("POST", `${K}/articles/${id}/feedback`, { helpful, ...(comment ? { comment } : {}) }));
 /** Der Server erzeugt das HTML aus Markdown und maskiert dabei jede Eingabe (packages/domain/src/markdown.ts). */
 const Html = ({ html }: { html: string }) => <div className="nx-article" dangerouslySetInnerHTML={{ __html: html }}/>;
@@ -61,6 +61,7 @@ export function ArticlePage({ id }: PageProps) {
     <h1>{a.title}</h1>
     <p>{a.summary}</p>
     <Card title={t("por.guide")}><Html html={a.html}/><Muted>{`${t("por.updated")} ${dateTime(a.publishedAt)}`}</Muted></Card>
+    {a.files.length > 0 && <Card title={t("por.files")}><ul className="nx-stack">{a.files.map((f) => <li key={f.id}><a className="cds--link" href={f.url}>{f.fileName}</a> <Muted>{size(f.size)}</Muted></li>)}</ul></Card>}
     <Feedback id={id}/>
     {a.related.length > 0 && <Card><List title={t("por.related")} items={a.related} to={(r) => `#/knowledge/${r.id}`}>{(r) => r.title}</List></Card>}
   </>}</Page>;

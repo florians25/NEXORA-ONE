@@ -18,7 +18,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "itsm_change", external: false, app: true, email: false, mailable: false },
   { key: "itsm_major", external: false, app: true, email: false, mailable: false },
   { key: "itsm_alert", external: false, app: true, email: false, mailable: false },
-  { key: "itsm_expiry", external: false, app: true, email: false, mailable: false },
+  { key: "itsm_expiry", external: false, app: true, email: true, mailable: true },
   { key: "itsm_status", external: true, app: true, email: false, mailable: true },
   { key: "ola_overdue", external: false, app: true, email: false, mailable: false },
   { key: "follow_up_due", external: false, app: true, email: false, mailable: false },
@@ -39,6 +39,8 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "visit", external: true, app: true, email: true, mailable: true },
   { key: "repair_update", external: true, app: true, email: true, mailable: true, customerOnly: true },
   { key: "inventory_due", external: false, app: true, email: true, mailable: true },
+  { key: "decision_needed", external: false, app: true, email: true, mailable: true },
+  { key: "knowledge_due", external: false, app: true, email: true, mailable: true },
   { key: "system_alert", external: false, app: true, email: true, mailable: true },
 ];
 /** Meldungen an Kunden, die der Mandant einzeln abschalten kann; je Meldung gibt es die Vorlage `customer_…`. */
@@ -282,6 +284,21 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "staff_inventory", audience: "staff", placeholders: ["recipient.name", "company.name", "inventory.count", "inventory.list", "record.url"],
     de: { subject: "Inventar: {{inventory.count}} Fristen", body: "Guten Tag {{recipient.name}},\n\ndiese Fristen im Inventar stehen an:\n\n{{inventory.list}}\n\n{{record.url}}" },
     en: { subject: "Inventory: {{inventory.count}} due dates", body: "Hello {{recipient.name}},\n\nthese inventory dates are coming up:\n\n{{inventory.list}}\n\n{{record.url}}" },
+  },
+  {
+    key: "staff_expiry", audience: "staff", placeholders: ["recipient.name", "company.name", "expiry.count", "expiry.list", "record.url"],
+    de: { subject: "Ablaufende Lizenzen, Zertifikate und Geräte: {{expiry.count}}", body: "Guten Tag {{recipient.name}},\n\nhier läuft etwas ab:\n\n{{expiry.list}}\n\n{{record.url}}" },
+    en: { subject: "Expiring licences, certificates and devices: {{expiry.count}}", body: "Hello {{recipient.name}},\n\nthe following is about to expire:\n\n{{expiry.list}}\n\n{{record.url}}" },
+  },
+  {
+    key: "staff_decision_needed", audience: "staff", placeholders: ["recipient.name", "company.name", "decision.kind", "record.number", "record.title", "actor.name", "customer.name", "record.url"],
+    de: { subject: "{{decision.kind}}: {{record.number}} {{record.title}}", body: "Guten Tag {{recipient.name}},\n\n{{actor.name}} wartet auf eine Entscheidung.\n\n{{decision.kind}}: {{record.number}} {{record.title}}\nKunde: {{customer.name}}\n\n{{record.url}}" },
+    en: { subject: "{{decision.kind}}: {{record.number}} {{record.title}}", body: "Hello {{recipient.name}},\n\n{{actor.name}} is waiting for a decision.\n\n{{decision.kind}}: {{record.number}} {{record.title}}\nCustomer: {{customer.name}}\n\n{{record.url}}" },
+  },
+  {
+    key: "staff_knowledge_due", audience: "staff", placeholders: ["recipient.name", "company.name", "article.count", "article.list", "record.url"],
+    de: { subject: "Wissensdatenbank: {{article.count}} Artikel prüfen", body: "Guten Tag {{recipient.name}},\n\ndiese Artikel sind zur Wiedervorlage fällig. Bitte prüfen, ob sie noch stimmen:\n\n{{article.list}}\n\n{{record.url}}" },
+    en: { subject: "Knowledge base: {{article.count}} articles to review", body: "Hello {{recipient.name}},\n\nthese articles are due for review. Please check that they are still correct:\n\n{{article.list}}\n\n{{record.url}}" },
   },
 ];
 

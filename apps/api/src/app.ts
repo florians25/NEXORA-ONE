@@ -133,7 +133,6 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(viewsPlugin, { db });
   await app.register(serviceDeskPlugin, { db });
   await app.register(cmdbPlugin, { db });
-  await app.register(knowledgePlugin, { db });
   await app.register(catalogPlugin, { db });
   await app.register(ordersPlugin, { db });
   await app.register(schedulingPlugin, { db, config });
@@ -141,6 +140,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(worktimePlugin, { db });
   await app.register(contractsPlugin, { db });
   const stores = new Stores(storageOf(config));
+  await app.register(knowledgePlugin, { db, stores, storage: storageOf(config) });
   await app.register(orderPhotosPlugin, { db, stores, storage: storageOf(config) });
   await app.register(reportsPlugin, { db, config, stores });
   await app.register(itsmPlugin, { db, config, model });

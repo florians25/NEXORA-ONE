@@ -62,7 +62,7 @@ Die Datenbank gibt externen Benutzern aus den internen Tabellen keine Zeile hera
 - **Duplikat:** Nachrichten, Dateien und Zeiten bleiben am geschlossenen Ticket, beide Tickets verweisen aufeinander. Zusammenführen lässt sich nicht zurücknehmen.
 - **Unter-Tickets** haben eine Ebene, denselben Kunden und sind für ihn sichtbar. Das übergeordnete Ticket lässt sich erst lösen, wenn alle gelöst sind.
 - **Erstlösung** heißt: gelöst ohne Weitergabe und ohne Wiedereröffnung. Duplikate zählen im Bericht nicht.
-- **Ablaufwarnungen** gehen je Stufe genau einmal an alle mit `ci.write`, nur in der Anwendung. Was sich selbst verlängert, warnt nicht.
+- **Ablaufwarnungen** gehen je Stufe genau einmal an alle mit `ci.write`, in der Anwendung und auf Wunsch per E-Mail. Was sich selbst verlängert, warnt nicht.
 
 ## Öffentliche Statusseite
 
@@ -158,7 +158,7 @@ Quellen im eigenen Format unterschreiben wie oben, die übrigen senden nur den S
 
 ## Was fehlt
 
-- Ablaufwarnungen und Hinweise auf interne Fristen per E-Mail; es gibt sie nur im Benachrichtigungszentrum.
+- Hinweise auf interne Fristen per E-Mail; es gibt sie nur im Benachrichtigungszentrum.
 - Öffentliche Statusseite auf einem eigenen Server und Anmeldung zu Statusmeldungen für Außenstehende.
 - Interne Fristen je Priorität oder mit eigener Geschäftszeit je Team.
 - Benutzerdefinierte Felder und mehrstufige Genehmigungen.

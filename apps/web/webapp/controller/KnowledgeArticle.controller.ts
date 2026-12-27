@@ -2,6 +2,7 @@ import type Input from "sap/m/Input";
 import type Control from "sap/ui/core/Control";
 import type Event from "sap/ui/base/Event";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
+import fileFormatter from "nexora/ui/model/fileFormatter";
 import knowledgeFormatter from "../model/knowledgeFormatter";
 import { ApiError, request } from "../service/Api";
 import BaseController from "./BaseController";
@@ -13,10 +14,11 @@ const K = "/api/v1/knowledge/articles";
  */
 export default class KnowledgeArticle extends BaseController {
 	kb = knowledgeFormatter;
+	file = fileFormatter;
 	private id = "";
 
 	onInit() {
-		this.setJson("m", { state: "loading", tags: [], headings: [], related: [], tickets: [] });
+		this.setJson("m", { state: "loading", tags: [], headings: [], files: [], related: [], tickets: [] });
 		this.router().getRoute("article")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			this.id = (event.getParameter("arguments") as { id: string }).id;
 			void this.load();
@@ -24,7 +26,7 @@ export default class KnowledgeArticle extends BaseController {
 	}
 	private async load() {
 		const id = this.id;
-		const missing = { state: "missing", tags: [], headings: [], related: [], tickets: [] };
+		const missing = { state: "missing", tags: [], headings: [], files: [], related: [], tickets: [] };
 		if (!/^[0-9a-f-]{36}$/i.test(id)) { this.json("m").setData(missing); return; }
 		try {
 			const article = await request<object>("GET", `${K}/${id}`);
@@ -39,11 +41,12 @@ export default class KnowledgeArticle extends BaseController {
 	onCategory() { this.router().navTo("knowledge", { "?query": { category: this.json("m").getProperty("/categoryId") as string } }); }
 	onEdit() { this.router().navTo("articleEdit", { id: this.id }); }
 	onOpen(event: Event) { this.router().navTo("article", { id: this.row(event).id }); }
+	onFile(event: Event) { window.open((this.row(event) as unknown as { url: string }).url, "_blank", "noopener"); }
 	onTicket(event: Event) { this.router().navTo("ticket", { id: this.row(event).id }); }
 	/** Sprungziel über die Reihenfolge der Überschriften; der Darsteller entfernt Kennungen. */
 	onHeading(event: Event) {
 		const path = (event.getSource() as Control).getBindingContext("m")!.getPath();
-		const headings = (this.byId("body") as Control).getDomRef()?.querySelectorAll<HTMLElement>("h2, h3, h4");
+		const headings = this.getView()!.getDomRef()?.querySelectorAll<HTMLElement>(".nxArticle :is(h2, h3, h4)");
 		const target = headings?.[Number(path.split("/").pop())];
 		if (!target) return;
 		target.tabIndex = -1;

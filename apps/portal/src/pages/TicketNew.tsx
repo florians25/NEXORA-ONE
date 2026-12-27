@@ -66,7 +66,7 @@ function Wizard({ options, query }: { options: Options; query: Record<string, st
         <Radios label={t("por.new.what")} hideLegend value={v.type} onValue={(x) => { form.set("type", x); }} options={[{ id: "incident", name: t("por.new.incident") }, { id: "request", name: t("por.new.request") }]}/>
         <TextField {...form.bind("title")} label={t("por.new.title")} required maxLength={200}/>
         {suggestions.length > 0 && <div className="nx-hint"><h3 id="suggest-title">{t("por.new.suggest")}</h3>
-          <ul role="list" aria-labelledby="suggest-title">{suggestions.map((s) => <li key={s.id}><a className="cds--link" href={`#/knowledge/${s.id}`} target="_blank" rel="noopener">{s.title}<span className="cds--visually-hidden"> ({t("por.newTab")})</span></a><br/><Muted>{s.summary}</Muted></li>)}</ul></div>}
+          <ul role="list" className="nx-stack" aria-labelledby="suggest-title">{suggestions.map((s) => <li key={s.id}><a className="cds--link" href={`#/knowledge/${s.id}`} target="_blank" rel="noopener">{s.title}<span className="cds--visually-hidden"> ({t("por.newTab")})</span></a><br/><Muted>{s.summary}</Muted></li>)}</ul></div>}
         <LongText {...form.bind("description")} label={t("por.new.description")} help={t("por.new.descriptionHint")} required rows={6} maxLength={10_000}/>
         <Actions><Button onClick={() => { if (!form.missing(["title", "description"])) goTo(1); }}>{t("por.next")}</Button><Button kind="ghost" onClick={() => { go("tickets"); }}>{t("cancel")}</Button></Actions>
       </>}

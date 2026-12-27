@@ -116,6 +116,7 @@ export async function onRepairDecision(c: Client, job: Job, { config }: JobConte
 }
 
 interface Measurement { title: string; unit?: string; value: string; min?: string | null; max?: string | null }
+const durationText = (minutes: number) => (minutes < 60 ? `${minutes} Min.` : `${Math.floor(minutes / 60)} Std.${minutes % 60 ? ` ${minutes % 60} Min.` : ""}`);
 const RESULT: Record<string, string> = { ok: "Ohne Beanstandung", defects: "Mit Mängeln", failed: "Nicht bestanden" };
 async function protocolPaper(c: Client, p: Principal, protocolId: string): Promise<PaperContent> {
   const x = (await c.query(
@@ -124,7 +125,7 @@ async function protocolPaper(c: Client, p: Principal, protocolId: string): Promi
   const state = (s: string) => ({ done: "erledigt", not_applicable: "entfällt", open: "offen" })[s] ?? s;
   return {
     kind: "maintenance_report", title: "Wartungsprotokoll", number: x.number, draft: false, createdAt: x.created_at, createdBy: await actorName(c, p), tenant: await paperTenant(c, p), recipient: await recipient(c, x.partner_id, x.contact_id, x.site_id),
-    facts: [["Auftrag", x.number], ["Durchgeführt", germanDay(x.day)], ["Fällig war", germanDay(x.plan_day)], ["Kunden-Nummer", x.customer_number], ["Gerät", x.device ?? ""], ["Seriennummer", x.serial_number ?? ""], ["Ergebnis", RESULT[x.result]!]], intro: `${x.title}\n\n${x.summary}`,
+    facts: [["Auftrag", x.number], ["Durchgeführt", germanDay(x.day)], ["Fällig war", germanDay(x.plan_day)], ["Kunden-Nummer", x.customer_number], ["Gerät", x.device ?? ""], ["Seriennummer", x.serial_number ?? ""], ["Ergebnis", RESULT[x.result]!], ...(x.downtime_minutes === null ? [] : [["Ausfallzeit", durationText(x.downtime_minutes)] as [string, string]])], intro: `${x.title}\n\n${x.summary}`,
     columns: [{ title: "Prüfung", width: 0.5 }, { title: "Ergebnis", width: 0.5 }],
     rows: [...(x.checks as { title: string; state: string; result: string }[]).map((k) => [k.title, [state(k.state), k.result].filter(Boolean).join(", ")]),
       ...(x.measurements as (Measurement & { ok: boolean | null })[]).map((m) => [m.title, `${germanNumber(m.value)} ${m.unit ?? ""}${m.ok === null ? "" : m.ok ? ", in Ordnung" : ", außerhalb der Grenzen"}`])],
@@ -165,6 +166,19 @@ export async function maintenanceRoutes(app: FastifyInstance, { db }: { db: Data
         return out;
       });
       return { value: [...orders, ...planned].sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : a.title.localeCompare(b.title))) };
+    });
+  });
+  app.get("/api/v1/maintenance/downtime", { config: read, schema: meta("Ausfallzeiten je Wartungsplan aus den festgeschriebenen Protokollen eines Zeitraums, mit der erwarteten Zeit zum Vergleich", { querystring: object({ from: dayField, to: dayField }, ["from", "to"]) }) }, async (req) => {
+    const { from, to } = req.query as { from: string; to: string };
+    if (to < from || addDays(from, 3700) < to) throw invalid("to");
+    return db.asPrincipal(requirePrincipal(req), async (c) => {
+      // Erwartet wird nur für Wartungen gerechnet, zu denen auch eine Ausfallzeit festgehalten ist; sonst wäre der Vergleich schief
+      const { rows } = await c.query(
+        `SELECT p.id AS "planId", p.title, b.name AS "partnerName", i.id AS "ciId", i.name AS "ciName", count(*)::int AS "protocols", count(m.downtime_minutes)::int AS "recorded",
+                coalesce(sum(m.downtime_minutes), 0)::int AS "minutes", (count(m.downtime_minutes) * p.downtime_minutes)::int AS "expected", max(m.downtime_minutes) AS "longest", max((m.created_at AT TIME ZONE 'Europe/Berlin')::date)::text AS "lastOn"
+         FROM maintenance_protocol m JOIN maintenance_plan p ON p.id = m.plan_id JOIN business_partner b ON b.id = p.partner_id LEFT JOIN configuration_item i ON i.id = p.ci_id
+         WHERE (m.created_at AT TIME ZONE 'Europe/Berlin')::date BETWEEN $1 AND $2 GROUP BY p.id, b.name, i.id ORDER BY "minutes" DESC, p.title, p.id`, [from, to]);
+      return { from, to, minutes: rows.reduce((sum, r) => sum + r.minutes, 0), value: rows };
     });
   });
   app.post("/api/v1/maintenance-plans/:id/postpone", { config: plan, schema: meta("Nächste Fälligkeit verschieben, nur mit Begründung; der Rhythmus danach bleibt. Verlangt If-Match", { params: idParams, body: object({ dueOn: dayField, reason }, ["dueOn", "reason"]) }) }, async (req) => {
@@ -251,20 +265,20 @@ export async function maintenanceRoutes(app: FastifyInstance, { db }: { db: Data
     });
   });
   app.get("/api/v1/maintenance-orders/:id/protocol", { config: read, schema: meta("Festgeschriebenes Wartungsprotokoll eines Auftrags oder die Angaben für ein neues", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
-    const o = (await c.query("SELECT o.id, o.status, o.number, o.title, p.ci_id, i.name AS ci, p.meter_unit FROM service_order o LEFT JOIN maintenance_plan p ON p.id = o.plan_id LEFT JOIN configuration_item i ON i.id = p.ci_id WHERE o.id = $1 AND o.type = 'maintenance'", [idOf(req)])).rows[0];
+    const o = (await c.query("SELECT o.id, o.status, o.number, o.title, p.ci_id, i.name AS ci, p.meter_unit, p.downtime_minutes FROM service_order o LEFT JOIN maintenance_plan p ON p.id = o.plan_id LEFT JOIN configuration_item i ON i.id = p.ci_id WHERE o.id = $1 AND o.type = 'maintenance'", [idOf(req)])).rows[0];
     if (!o) throw new AppError(404, "NOT_FOUND");
     return {
-      orderId: o.id, number: o.number, title: o.title, status: o.status, ciId: o.ci_id, ciName: o.ci, meterUnit: o.meter_unit ?? "",
+      orderId: o.id, number: o.number, title: o.title, status: o.status, ciId: o.ci_id, ciName: o.ci, meterUnit: o.meter_unit ?? "", downtimeMinutes: o.downtime_minutes,
       openItems: (await c.query("SELECT count(*)::int AS n FROM service_order_item WHERE order_id = $1 AND required AND state = 'open'", [o.id])).rows[0].n,
-      protocol: (await c.query(`SELECT m.id, m.result, m.summary, m.checks, m.measurements, m.created_by_name AS "createdBy", m.created_at AS "createdAt", r.id AS "repairId", r.number AS "repairNumber" FROM maintenance_protocol m LEFT JOIN repair_order r ON r.id = m.repair_order_id WHERE m.service_order_id = $1`, [o.id])).rows[0] ?? null,
+      protocol: (await c.query(`SELECT m.id, m.result, m.summary, m.checks, m.measurements, m.downtime_minutes AS "downtimeMinutes", m.created_by_name AS "createdBy", m.created_at AS "createdAt", r.id AS "repairId", r.number AS "repairNumber" FROM maintenance_protocol m LEFT JOIN repair_order r ON r.id = m.repair_order_id WHERE m.service_order_id = $1`, [o.id])).rows[0] ?? null,
     };
   }));
   app.post("/api/v1/maintenance-orders/:id/protocol", {
     config: write, schema: meta("Wartungsprotokoll festschreiben, mit Messwerten, Zählerstand und auf Wunsch einem Reparaturauftrag für die Mängel", { params: idParams, body: object({
-      result: { type: "string", enum: MAINTENANCE_RESULTS }, summary: { type: "string", minLength: 1, maxLength: 5000 }, meter: number, followUp: { type: "boolean" }, symptom: { type: "string", maxLength: 2000 },
+      result: { type: "string", enum: MAINTENANCE_RESULTS }, summary: { type: "string", minLength: 1, maxLength: 5000 }, meter: number, downtimeMinutes: { type: "integer", minimum: 0, maximum: 100_000 }, followUp: { type: "boolean" }, symptom: { type: "string", maxLength: 2000 },
       measurements: { type: "array", maxItems: 50, items: object({ title: { type: "string", minLength: 1, maxLength: 200 }, unit: { type: "string", maxLength: 20 }, value: number, min: { ...number, type: ["string", "null"] }, max: { ...number, type: ["string", "null"] } }, ["title", "value"]) } }, ["result", "summary"]) }),
   }, async (req, reply) => {
-    const p = requirePrincipal(req), b = req.body as { result: string; summary: string; meter?: string; followUp?: boolean; symptom?: string; measurements?: Measurement[] };
+    const p = requirePrincipal(req), b = req.body as { result: string; summary: string; meter?: string; downtimeMinutes?: number; followUp?: boolean; symptom?: string; measurements?: Measurement[] };
     if (!b.summary.trim()) throw invalid("summary", "REQUIRED");
     const measurements = (b.measurements ?? []).map((m, i) => {
       for (const k of ["value", "min", "max"] as const) if (m[k] && !isMeasurement(m[k])) throw invalid(`measurements/${i}/${k}`);
@@ -286,8 +300,8 @@ export async function maintenanceRoutes(app: FastifyInstance, { db }: { db: Data
       }
       let repair: { id: string; number: string } | null = null;
       if (b.followUp && b.result !== "ok") repair = await createRepair(c, p, { partnerId: o.partner_id, serviceOrderId: o.id, ciId: o.plan_ci, deviceName: o.ci_name ?? o.title, symptom: (b.symptom?.trim() || b.summary).slice(0, 5000) });
-      const { rows } = await c.query("INSERT INTO maintenance_protocol (tenant_id, partner_id, service_order_id, plan_id, ci_id, result, summary, checks, measurements, repair_order_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
-        [p.tenantId, o.partner_id, o.id, o.plan_id, o.plan_ci, b.result, b.summary.trim(), JSON.stringify(checks), JSON.stringify(measurements), repair?.id ?? null]);
+      const { rows } = await c.query("INSERT INTO maintenance_protocol (tenant_id, partner_id, service_order_id, plan_id, ci_id, result, summary, checks, measurements, repair_order_id, downtime_minutes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id",
+        [p.tenantId, o.partner_id, o.id, o.plan_id, o.plan_ci, b.result, b.summary.trim(), JSON.stringify(checks), JSON.stringify(measurements), repair?.id ?? null, b.downtimeMinutes ?? null]);
       await savePaper(c, p, "maintenance", rows[0].id, { protocolId: rows[0].id }, await protocolPaper(c, p, rows[0].id));
       return { id: rows[0].id, repairId: repair?.id ?? null, repairNumber: repair?.number ?? null };
     }));

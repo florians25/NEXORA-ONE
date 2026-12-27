@@ -59,6 +59,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Automatische Wartungsaufträge** erzeugt der Hintergrunddienst je Plan und Fälligkeit genau einmal. Pläne ohne diese Einstellung startet ein Mensch.
 - **Grenzwert** (Migration `0067_monitoring_formats.sql`): Der letzte Messwert am Gerät löst genau einen Auftrag aus, solange keiner offen ist und höchstens einmal am Tag. Der Grenzwert selbst ist noch in Ordnung. Nach erledigter Wartung zählt erst ein neuer Messwert; einen abgesagten Auftrag gibt es erst wieder, wenn der Wert zwischendurch in Ordnung war. Einen Plan nach Grenzwert kann man deshalb weder verschieben noch auslassen, nur den erzeugten Auftrag.
 - **Zählerstand und Messwert**: Ein Zähler läuft nur vorwärts, ein Messwert steigt und fällt. Beide kommen von Hand am Gerät oder mit dem Schlüssel einer Ereignisquelle, siehe [ITSM](itsm.md#zählerstände-und-messwerte). Pläne nach Zählerstand lesen nur Zähler.
+- **Ausfallzeit** (Migration `0075_knowledge_plus.sql`): Der Plan nennt freiwillig, wie lange das Gerät voraussichtlich ausfällt, das Protokoll hält die tatsächlichen Minuten fest. *Wartung → Ausfallzeiten* zeigt je Plan Summe, Erwartung und längsten Ausfall sowie, in wie vielen Protokollen überhaupt eine Angabe steht. Leer heißt „nicht festgehalten“, nicht „kein Ausfall“.
 - **Verlangte Qualifikationen** stehen am Wartungsplan (`maintenance_plan_qualification`, Migration `0062_team_targets.sql`) und gehen auf jeden daraus erzeugten Auftrag über. Die Disposition warnt, wenn sie jemandem fehlen. Schon erzeugte Aufträge ändern sich nicht.
 - **Beim ersten Mal behoben** heißt: Dasselbe Gerät kam innerhalb von 90 Tagen nicht erneut in die Werkstatt.
 
@@ -72,7 +73,6 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Meldungen an Kunden** gibt es zu Voranschlag, Abholbereitschaft und Rückgabe (siehe [Kommunikation](kommunikation.md)). Zu einer angefragten Datenlöschung steht der Hinweis nur im Kundenportal.
 - **Keine Offline-Erfassung im Web.** Etiketten liest die Kamera oder ein Handscanner; Handscanner arbeiten wie eine Tastatur; Fotos kommen über die Dateiauswahl des Geräts.
 - Keine Anbindung an Hersteller- oder Versandportale. RMA-Nummer und Sendungsdaten werden von Hand eingetragen.
-- Ausfallzeit je Wartungsplan ist nicht abgebildet.
 
 ## Etiketten
 

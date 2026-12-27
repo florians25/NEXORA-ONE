@@ -19,14 +19,14 @@ const loadNotices = async (c: Client): Promise<NoticeSettings> =>
 const NONE = "–";
 const locale = (language: MailLanguage) => (language === "en" ? "en-GB" : "de-DE");
 /** Fachlicher Tag JJJJ-MM-TT ohne Umrechnung */
-const dayText = (day: string, language: MailLanguage) => new Intl.DateTimeFormat(locale(language), { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+export const dayText = (day: string, language: MailLanguage) => new Intl.DateTimeFormat(locale(language), { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
 /** Zeitraum in Ortszeit des Mandanten, auch über die Zeitumstellung und über Mitternacht */
 export function periodText(from: Date, to: Date, language: MailLanguage, timeZone: string): string {
   const day = new Intl.DateTimeFormat(locale(language), { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone });
   const time = new Intl.DateTimeFormat(locale(language), { hour: "2-digit", minute: "2-digit", timeZone }), end = language === "en" ? "" : " Uhr";
   return day.format(from) === day.format(to) ? `${day.format(from)}, ${time.format(from)}–${time.format(to)}${end}` : `${day.format(from)}, ${time.format(from)}${end} – ${day.format(to)}, ${time.format(to)}${end}`;
 }
-const internalUrl = (config: Config, route: string) => new URL(`/#/${route}`, config.publicUrl).href;
+export const internalUrl = (config: Config, route: string) => new URL(`/#/${route}`, config.publicUrl).href;
 
 /**
  * Ansprechpartner des Vorgangs, sonst der des Tickets, sonst wer es als Kunde gemeldet hat.

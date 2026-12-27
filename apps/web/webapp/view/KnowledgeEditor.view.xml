@@ -1,4 +1,4 @@
-<mvc:View controllerName="nexora.web.controller.KnowledgeEditor" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:l="sap.ui.layout" xmlns:form="sap.ui.layout.form" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
+<mvc:View controllerName="nexora.web.controller.KnowledgeEditor" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:l="sap.ui.layout" xmlns:form="sap.ui.layout.form" xmlns:u="sap.ui.unified" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
 	<f:DynamicPage id="page" busy="{m>/loading}">
 		<f:dependents><core:CommandExecution command="Save" execute=".onSave"/></f:dependents>
 		<f:title>
@@ -41,8 +41,17 @@
 										<Label text="{i18n>kb.body}" labelFor="content"/>
 										<TextArea id="content" value="{m>/body}" rows="22" width="100%" maxLength="50000" valueLiveUpdate="true" liveChange=".onType" placeholder="{i18n>kb.bodyHint}"/>
 										<Text text="{i18n>kb.markdownHint}" class="nxHelp"/>
+										<Text text="{i18n>kb.filesLater}" class="nxHelp" visible="{= !${m>/id} }"/>
+										<List id="files" visible="{= !!${m>/id} }" noDataText="{i18n>kb.noFiles}" items="{path: 'm>/files', templateShareable: false}">
+											<headerToolbar><Toolbar><Title text="{i18n>kb.files}" level="H3"/><ToolbarSpacer/><u:FileUploader id="articleFile" buttonOnly="true" sameFilenameAllowed="true" icon="sap-icon://upload" buttonText="{i18n>kb.fileAdd}" change=".onUpload" enabled="{= ${m>/status} !== 'archived' }"/></Toolbar></headerToolbar>
+											<items><CustomListItem><HBox renderType="Bare" alignItems="Center" class="nxRow">
+												<VBox renderType="Bare" class="nxGrow"><Link text="{m>fileName}" href="{m>url}" target="_blank" wrapping="true"/><Text text="{path: 'm>size', formatter: '.file.size'}" class="nxHelp"/></VBox>
+												<Button text="{i18n>kb.fileInsert}" tooltip="{i18n>kb.fileInsert}: {m>fileName}" type="Transparent" press=".onInsertFile"/>
+												<Button icon="sap-icon://delete" tooltip="{i18n>remove}: {m>fileName}" type="Transparent" press=".onRemoveFile" enabled="{= ${m>/status} !== 'archived' }"/>
+											</HBox></CustomListItem></items>
+										</List>
 									</VBox>
-									<Panel headerText="{i18n>kb.preview}" accessibleRole="Region"><FormattedText id="preview" htmlText="{m>/html}" width="100%" class="nxArticle"/></Panel>
+									<Panel headerText="{i18n>kb.preview}" accessibleRole="Region"><nx:ArticleText id="preview" html="{m>/html}"/></Panel>
 								</l:Grid>
 								<VBox renderType="Bare"><Label text="{i18n>kb.changeNote}" labelFor="note"/><Input id="note" value="{m>/note}" maxLength="500"/></VBox>
 							</VBox>

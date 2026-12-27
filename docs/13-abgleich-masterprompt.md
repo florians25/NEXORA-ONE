@@ -61,7 +61,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Incident, Request, Problem, Known Error, Major Incident, Change mit Risiko, Kalender, Wartungsfenster, Rückfallplan, Review | erfüllt | 0002, 0014; `tickets.test.ts`, `itsm.test.ts` |
 | Tickets: Prioritätsmatrix, Queue, Tags, Checklisten, Unter-Tickets, Duplikate, Beziehungen, Audit | erfüllt | `itsm.test.ts` |
 | Servicekatalog, Formulare, Fulfillment, Genehmigungsketten | erfüllt | 0006, 0019; `knowledge.test.ts`, `workflow.test.ts` |
-| Wissensbasis | teilweise | keine Bilder oder Anhänge in Artikeln, keine eigene FAQ-Ansicht |
+| Wissensbasis | teilweise | mit Tabellen, Bildern und Dateien (0075; `knowledge.test.ts`); keine eigene FAQ-Ansicht |
 | Telefonannahme, Rückrufe, Schnellvorlagen, Beobachter | erfüllt | `desk.test.ts`, `desk.spec.ts`; Telefonanlage über allgemeine Schnittstelle (`telephony.test.ts`, `telephony.spec.ts`), nicht mit einer echten Anlage geprüft |
 | E-Mail zu Ticket, Webhooks | teilweise | sicheres Threading, signierter Eingang, OAuth 2 und Rückläufer gegen lokale Ersatzserver getestet; kein echtes Postfach angebunden |
 | SLA mit Geschäftszeit, Feiertagen, Pausen, Eskalation, DST | erfüllt | `modules/sla.ts`, `packages/domain/test/tickets.test.ts` |
@@ -175,7 +175,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Wartung nach Kalender und Zähler, idempotente Aufträge, Reservierung, Eskalation, Protokoll | erfüllt | `repair/maintenance.ts`, `repair.test.ts` |
 | Qualifikation, Wartungsfenster und SLA je Plan | teilweise | Checkliste und Teile ja; Qualifikation je Plan fehlt |
 | Zustandsbasierte Wartung | teilweise | Auslöser bei Grenzwert, Messwerte von Hand oder über die Schnittstelle; kein echtes Messgerät geprüft |
-| Berichte | teilweise | Durchlaufzeit, Erstlösung, Garantiequote, Kosten vorhanden; Ausfallzeit fehlt |
+| Berichte | erfüllt | Durchlaufzeit, Erstlösung, Garantiequote, Kosten, Ausfallzeit je Wartungsplan (0075; `repair.test.ts`) |
 | Benachrichtigung des Kunden | erfüllt | Portal und E-Mail bei Voranschlag, Abholbereitschaft und Rückgabe (`notices.test.ts`) |
 | Reparatur offline in der App | fehlt | siehe Abschnitt 9 |
 

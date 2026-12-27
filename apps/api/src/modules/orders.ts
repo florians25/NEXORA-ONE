@@ -203,7 +203,7 @@ export const orders: Model = {
       FirstDue: date("first_due"), Occurrences: int("occurrences", computed), NextDue: date("next_due", computed), LeadDays: int("lead_days"), Active: flag("active"), ...stamps,
       CiID: guid("ci_id", nullable), ContractID: guid("contract_id", nullable), Trigger: text("trigger_kind", 10), MeterUnit: text("meter_unit", 20), MeterInterval: prop("meter_interval", "Edm.Decimal", { scale: 3, nullable: true }), NextMeter: prop("next_meter", "Edm.Decimal", { scale: 3, nullable: true, computed: true }),
       LimitValue: prop("limit_value", "Edm.Decimal", { scale: 3, nullable: true }), LimitBelow: flag("limit_below"),
-      Priority: int("priority"), OrderType: text("order_type", 20), Automatic: flag("automatic"), EscalationDays: int("escalation_days"),
+      Priority: int("priority"), OrderType: text("order_type", 20), DowntimeMinutes: int("downtime_minutes", nullable), Automatic: flag("automatic"), EscalationDays: int("escalation_days"),
     },
     navigations: { Partner: one("BusinessPartners", "PartnerID"), Site: one("Sites", "SiteID"), ChecklistTemplate: one("ChecklistTemplates", "ChecklistTemplateID"), Orders: many("ServiceOrders", "PlanID"), Device: one("ConfigurationItems", "CiID") },
     async prepare(c, _p, next, before) {

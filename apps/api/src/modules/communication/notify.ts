@@ -76,6 +76,8 @@ interface Audience {
   event: string; key: string; people: Person[]; settings: MailSettings; config: Config; template?: string | undefined; messageId?: string | undefined;
   /** erhält E-Mail, aber keinen Hinweis in der Anwendung, z. B. Eingangsbestätigung an den Absender selbst */
   mailOnly?: string | null | undefined;
+  /** nur E-Mail, weil die Anwendung schon einzeln hinweist */
+  noApp?: boolean;
 }
 interface Notice extends Audience {
   tenantId: string; data: Record<string, unknown>; values?: ((language: MailLanguage) => Record<string, string>) | undefined;
@@ -89,7 +91,7 @@ export async function notify(c: Client, d: Notice) {
   const own = new Map((await c.query("SELECT user_id, in_app, email FROM notification_preference WHERE event = $1 AND user_id = ANY($2)", [d.event, ids])).rows.map((r) => [r.user_id, r]));
   for (const person of d.people) {
     const wants = own.get(person.userId);
-    if (person.userId && (wants?.in_app ?? event.app) && person.userId !== d.mailOnly)
+    if (person.userId && (wants?.in_app ?? event.app) && !d.noApp && person.userId !== d.mailOnly)
       await c.query(
         "INSERT INTO notification (tenant_id, user_id, event, event_key, task_id, data) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (tenant_id, user_id, event_key) DO NOTHING",
         [d.tenantId, person.userId, d.event, d.key, d.ticketId ?? null, JSON.stringify(d.data)]);

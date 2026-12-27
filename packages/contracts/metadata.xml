@@ -447,6 +447,7 @@
         <Property Name="LimitBelow" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Priority" Type="Edm.Int32" Nullable="false"/>
         <Property Name="OrderType" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="DowntimeMinutes" Type="Edm.Int32"/>
         <Property Name="Automatic" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="EscalationDays" Type="Edm.Int32" Nullable="false"/>
         <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>

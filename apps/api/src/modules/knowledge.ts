@@ -4,6 +4,10 @@ import { audit, type Client, type Database, type Principal } from "../db.ts";
 import { AppError, assertValid } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
 import { nextNumber } from "./fields.ts";
+import type { StorageConfig } from "../config.ts";
+import { askForDecision } from "./communication/decisions.ts";
+import type { Stores } from "./communication/storage.ts";
+import { draftFiles, dropUnused, knowledgeFileRoutes, lookup, publishedFiles } from "./knowledge-files.ts";
 
 const uuid = { type: "string", format: "uuid" } as const;
 export const idParams = { type: "object", required: ["id"], properties: { id: uuid } } as const;
@@ -80,14 +84,19 @@ export async function changeArticle(c: Client, p: Principal, id: string, action:
     `UPDATE kb_article SET status = $2, review_note = $3, published_no = CASE WHEN $4 = 'publish' THEN latest_no WHEN $4 = 'archive' THEN NULL ELSE published_no END,
             review_due = CASE WHEN $4 = 'publish' AND (review_due IS NULL OR review_due <= current_date) THEN current_date + 365 ELSE review_due END
      WHERE id = $1`, [id, rule.to, action === "reject" ? note.trim() : "", action]);
+  if (action === "submit") {
+    const v = (await c.query("SELECT title FROM kb_version WHERE article_id = $1 AND no = $2", [id, a.latest_no])).rows[0];
+    await askForDecision(c, p, `article:${id}:${a.version}`, { permission: "knowledge.publish", type: "article", number: a.number, title: v.title, route: `knowledge/edit/${id}` });
+  }
   if (action === "archive") await c.query("DELETE FROM kb_publication WHERE id = $1", [id]);
   if (action === "publish")
     await c.query(
-      `INSERT INTO kb_publication (id, tenant_id, number, category_id, visibility, version_no, title, summary, body, tags)
-       SELECT a.id, a.tenant_id, a.number, a.category_id, a.visibility, v.no, v.title, v.summary, v.body, v.tags
+      `INSERT INTO kb_publication (id, tenant_id, number, category_id, visibility, version_no, title, summary, body, tags, file_ids)
+       SELECT a.id, a.tenant_id, a.number, a.category_id, a.visibility, v.no, v.title, v.summary, v.body, v.tags, ARRAY(SELECT f.id FROM kb_file f WHERE f.article_id = a.id AND f.removed_at IS NULL)
        FROM kb_article a JOIN kb_version v ON v.article_id = a.id AND v.no = a.latest_no WHERE a.id = $1
        ON CONFLICT (id) DO UPDATE SET category_id = excluded.category_id, visibility = excluded.visibility, version_no = excluded.version_no,
-         title = excluded.title, summary = excluded.summary, body = excluded.body, tags = excluded.tags, published_at = now()`, [id]);
+         title = excluded.title, summary = excluded.summary, body = excluded.body, tags = excluded.tags, file_ids = excluded.file_ids, published_at = now()`, [id]);
+  if (action === "publish" || action === "archive") await dropUnused(c, p.tenantId, id);
 }
 
 /** Speichert eine neue Version. Die veröffentlichte Fassung bleibt, bis die neue freigegeben ist. */
@@ -117,24 +126,37 @@ async function saveArticle(c: Client, p: Principal, id: string, input: ArticleIn
 const marked = (headline: string) => escapeHtml(headline).replaceAll("\u0001", "<strong>").replaceAll("\u0002", "</strong>");
 const HEADLINE = "StartSel=\u0001, StopSel=\u0002, MaxFragments=2, MaxWords=22, MinWords=8, FragmentDelimiter=\" … \"";
 
+/** Suchwörter, die auch mitten im Wort zählen: „drucker“ findet „Netzwerkdrucker“. Anführungszeichen, Ausschluss und „or“ gelten nur für die Volltextsuche. */
+export const wordParts = (term: string): string[] => (/"|(^|\s)-|\sor\s/i.test(term) ? [] : term.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3).slice(0, 8));
+/** Textstelle um den ersten Treffer, wenn die Volltextsuche selbst keine liefert */
+function excerpt(text: string, words: string[]): string {
+  const plain = text.replace(/\s+/g, " "), at = Math.max(0, Math.min(...words.map((w) => { const n = plain.toLowerCase().indexOf(w); return n < 0 ? Infinity : n; })));
+  if (!Number.isFinite(at)) return plain.slice(0, 180);
+  const from = at < 80 ? 0 : plain.indexOf(" ", at - 80) + 1, part = plain.slice(from > at ? at : from, at + 140);
+  return `${from ? "… " : ""}${part.replace(new RegExp(`(${words.join("|")})`, "giu"), "\u0001$1\u0002")}${at + 140 < plain.length ? " …" : ""}`;
+}
+
 /** Suche über veröffentlichte Fassungen. Row Level Security begrenzt Externe, auch bei Zählungen. */
 export async function searchArticles(c: Client, q: string, filter: { category?: string; tag?: string } = {}, anyWord = false, limit = 50) {
   const term = q.trim();
   const query = anyWord ? "replace(plainto_tsquery('german', $1)::text, '&', '|')::tsquery" : "websearch_to_tsquery('german', $1)";
-  // Angefangene Wörter beim Tippen: zusätzlich als Wortanfang im Titel suchen
+  const words = anyWord ? [] : wordParts(term), patterns = words.map((w) => `%${w}%`);
+  const text = "lower(p.title || ' ' || kb_tags_text(p.tags) || ' ' || p.summary || ' ' || p.body)";
   const prefix = term.length >= 3 && !anyWord ? `%${term.toLowerCase().replace(/[\\%_]/g, "\\$&")}%` : null;
   const { rows } = await c.query(
     `SELECT p.id, p.number, p.title, p.summary, p.tags, p.visibility, p.category_id AS "categoryId", k.name AS category, p.published_at AS "publishedAt",
+            CASE WHEN $1 <> '' AND NOT p.search @@ ${query} THEN p.title || ' – ' || p.summary || ' ' || p.body END AS plain,
             CASE WHEN $1 = '' THEN '' ELSE ts_headline('german', p.title || ' – ' || p.summary || ' ' || p.body, ${query}, $5) END AS headline
      FROM kb_publication p LEFT JOIN kb_category k ON k.id = p.category_id
-     WHERE ($1 = '' OR p.search @@ ${query} OR lower(p.title) LIKE $4)
+     WHERE ($1 = '' OR p.search @@ ${query} OR lower(p.title) LIKE $4 OR (cardinality($6::text[]) > 0 AND ${text} LIKE ALL ($6::text[])))
        AND ($2::uuid IS NULL OR p.category_id = $2) AND ($3::text IS NULL OR $3 = ANY(p.tags))
      ORDER BY CASE WHEN $1 = '' THEN 0 ELSE ts_rank_cd(p.search, ${query}) + CASE WHEN lower(p.title) LIKE $4 THEN 1 ELSE 0 END END DESC, lower(p.title), p.id
-     LIMIT ${limit}`, [term, filter.category ?? null, filter.tag ?? null, prefix, HEADLINE]);
-  return rows.map(({ headline, ...row }) => ({ ...row, headline: marked(headline) }));
+     LIMIT ${limit}`, [term, filter.category ?? null, filter.tag ?? null, prefix, HEADLINE, patterns]);
+  return rows.map(({ headline, plain, ...row }) => ({ ...row, headline: marked(plain && words.length ? excerpt(plain, words) : headline) }));
 }
 
-export async function knowledgePlugin(app: FastifyInstance, { db }: { db: Database }) {
+export async function knowledgePlugin(app: FastifyInstance, { db, stores, storage }: { db: Database; stores: Stores; storage: StorageConfig }) {
+  knowledgeFileRoutes(app, { db, stores, storage });
   const base = "/api/v1/knowledge";
   const read = { permission: "knowledge.read" }, write = { permission: "knowledge.write" };
   const tags = ["knowledge"];
@@ -187,7 +209,10 @@ export async function knowledgePlugin(app: FastifyInstance, { db }: { db: Databa
       [a.id, a.categoryId, a.tags])).rows;
     const tickets = p.permissions.has("ticket.read") ? (await c.query(
       `SELECT t.id, t.number, t.title, t.status FROM task_article l JOIN task t ON t.id = l.task_id WHERE l.article_id = $1 ORDER BY l.created_at DESC LIMIT 20`, [a.id])).rows : [];
-    return { ...article, ...renderMarkdown(body), feedback, votes, related, tickets };
+    const files = await publishedFiles(c, a.id), used = new Set<string>(), find = lookup(files);
+    const content = renderMarkdown(body, (name) => { const url = find(name); if (url) used.add(url); return url; });
+    // Was im Text steht, wird darunter nicht noch einmal aufgeführt
+    return { ...article, ...content, files: files.filter((f) => !used.has(f.url)), feedback, votes, related, tickets };
   }));
 
   app.post(`${base}/articles/:id/feedback`, {
@@ -207,8 +232,11 @@ export async function knowledgePlugin(app: FastifyInstance, { db }: { db: Databa
 
   // ── Redaktion: nur intern; Externe haben das Recht nicht und die Datenbank zeigt ihnen nichts ──
   app.post(`${base}/preview`, {
-    config: write, schema: { tags, summary: "Markdown sicher darstellen", body: { type: "object", required: ["body"], additionalProperties: false, properties: { body: { type: "string", maxLength: 50_000 } } } },
-  }, async (req) => renderMarkdown((req.body as { body: string }).body));
+    config: write, schema: { tags, summary: "Markdown sicher darstellen, mit den Bildern des Artikels", body: { type: "object", required: ["body"], additionalProperties: false, properties: { body: { type: "string", maxLength: 50_000 }, articleId: uuid } } },
+  }, (req) => run(req, async (c) => {
+    const b = req.body as { body: string; articleId?: string };
+    return renderMarkdown(b.body, b.articleId ? lookup(await draftFiles(c, b.articleId)) : undefined);
+  }));
 
   app.get(`${base}/editorial`, {
     config: write, schema: { tags, summary: "Redaktionsliste", querystring: { type: "object", additionalProperties: false,
@@ -240,7 +268,7 @@ export async function knowledgePlugin(app: FastifyInstance, { db }: { db: Databa
       const feedback = (await c.query(`SELECT helpful, comment, updated_at AS "at" FROM kb_feedback WHERE article_id = $1 ORDER BY updated_at DESC LIMIT 50`, [a.id])).rows;
       const tickets = p.permissions.has("ticket.read") ? (await c.query(
         "SELECT t.id, t.number, t.title, t.status FROM task_article l JOIN task t ON t.id = l.task_id WHERE l.article_id = $1 ORDER BY l.created_at DESC LIMIT 50", [a.id])).rows : [];
-      return { ...a, partners, versions, feedback, tickets, actions: allowedArticleActions(p, a.status) };
+      return { ...a, partners, versions, feedback, tickets, files: await draftFiles(c, a.id), actions: allowedArticleActions(p, a.status) };
     });
     reply.header("etag", `W/"${data.version}"`);
     return data;

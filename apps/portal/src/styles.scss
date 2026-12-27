@@ -151,7 +151,7 @@ a.nx-row .nx-row-text { flex-basis: 0; }
 .nx-signature { inline-size: 100%; block-size: auto; aspect-ratio: 3; border: 1px solid $border-strong-01; background: #fff; touch-action: none; cursor: crosshair; }
 
 // ── Hilfeartikel ──
-.nx-article { @include type-style("body-02"); > * + * { margin-block-start: $spacing-04; } ul, ol { padding-inline-start: $spacing-06; } ul { list-style: disc; } ol { list-style: decimal; } a { color: $link-primary; } code { @include type-style("code-02"); background: $layer-02; padding: 0 $spacing-02; } pre { overflow-x: auto; background: $layer-02; padding: $spacing-04; } table { border-collapse: collapse; } :is(td, th) { border: 1px solid $border-subtle-01; padding: $spacing-03; } }
+.nx-article { @include type-style("body-02"); > * + * { margin-block-start: $spacing-04; } ul, ol { padding-inline-start: $spacing-06; } ul { list-style: disc; } ol { list-style: decimal; } a { color: $link-primary; } code { @include type-style("code-02"); background: $layer-02; padding: 0 $spacing-02; } pre { overflow-x: auto; background: $layer-02; padding: $spacing-04; } img { max-inline-size: 100%; block-size: auto; } table { border-collapse: collapse; } :is(td, th) { text-align: start; overflow-wrap: anywhere; border: 1px solid $border-subtle-01; padding: $spacing-03; } }
 .cds--accordion { background: $layer-01; }
 .cds--accordion .cds--accordion__content { padding-inline-end: $spacing-05; }
 

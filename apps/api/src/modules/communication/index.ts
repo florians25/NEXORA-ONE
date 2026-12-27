@@ -17,6 +17,8 @@ import { jobRoutes, Worker, type JobHandler } from "./jobs.ts";
 import { sendMail } from "./mail.ts";
 import { onTicketAssigned, onTicketCreated, onTicketFile, onTicketMessage, onTicketStatus, runEscalations } from "./notify.ts";
 import { noticeJobs, noticeRoutes } from "./notices.ts";
+import { decisionJobs } from "./decisions.ts";
+import { scanArticleFile } from "../knowledge-files.ts";
 import { documentJobs } from "../documents/jobs.ts";
 import { deskJobs } from "../desk/follow-ups.ts";
 import { itsmJobs, recurringJobs } from "../itsm/jobs.ts";
@@ -43,7 +45,7 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
     "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile }, ...financeHandlers,
     ...repairHandlers,
     "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...recurringJobs(model), ...deskJobs, ...documentJobs, ...mobileJobs, ...workflowJobs(model), ...retentionJobs,
-    "controlling.report": { tx: runScheduledReport }, ...noticeJobs,
+    "controlling.report": { tx: runScheduledReport }, ...noticeJobs, ...decisionJobs, "kb_file.scan": { run: scanArticleFile },
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);
 }
