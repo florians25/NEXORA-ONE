@@ -302,7 +302,7 @@ remove_peers
 step "Anhänge im S3-Speicher: mitgesichert und nach Verlust ergänzt"
 docker run -d --name "$P-s3" --network "${P}_egress" versity/versitygw:latest --access testzugang --secret nur-im-test-4711 posix /tmp >/dev/null
 docker network connect "${P}_edge" "$P-s3" # Anwendung und Sicherung liegen in verschiedenen Netzen
-bucket() { docker run --rm --network "${P}_egress" -e RCLONE_CONFIG_Z_TYPE=s3 -e RCLONE_CONFIG_Z_PROVIDER=Other -e "RCLONE_CONFIG_Z_ENDPOINT=http://$P-s3:7070" -e RCLONE_CONFIG_Z_REGION=us-east-1 \
+bucket() { docker run --rm -i --network "${P}_egress" -e RCLONE_CONFIG_Z_TYPE=s3 -e RCLONE_CONFIG_Z_PROVIDER=Other -e "RCLONE_CONFIG_Z_ENDPOINT=http://$P-s3:7070" -e RCLONE_CONFIG_Z_REGION=us-east-1 \
   -e RCLONE_CONFIG_Z_ACCESS_KEY_ID=testzugang -e RCLONE_CONFIG_Z_SECRET_ACCESS_KEY=nur-im-test-4711 rclone/rclone:1.71.2 "$@"; }
 wait_for "S3-Server bereit" bucket mkdir z:anhaenge
 METRICS=$((PORT + 4))
