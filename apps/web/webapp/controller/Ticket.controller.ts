@@ -281,13 +281,15 @@ export default class Ticket extends TicketActions {
 		(await (this.picker ??= this.loadFragment({ name: "nexora.web.fragment.TicketDevices" }) as Promise<SelectDialog>)).open("");
 	}
 	onSearchDevice(event: SelectDialog$SearchEvent) { void this.findDevices((event.getParameter("value") ?? "").trim()); }
+	private deviceSearch = 0;
 	private async findDevices(term: string) {
+		const turn = ++this.deviceSearch;
 		const { PartnerID } = this.ticket();
 		const linked = new Set((this.json("t").getProperty("/devices") as { CiID: string }[]).map((d) => d.CiID));
 		try {
 			const query = new URLSearchParams({ $select: "ID,Name,Number,Type", $filter: `PartnerID eq ${PartnerID}`, $top: "50", ...(term ? { $search: term } : {}) }).toString();
 			const { value } = await request<{ value: { ID: string }[] }>("GET", `${O}/ConfigurationItems?${query}`);
-			this.json("picker").setProperty("/value", value.filter((d) => !linked.has(d.ID)));
+			if (turn === this.deviceSearch) this.json("picker").setProperty("/value", value.filter((d) => !linked.has(d.ID)));
 		} catch (e) { this.showError(e); }
 	}
 	async onDevicesChosen(event: SelectDialog$ConfirmEvent) {

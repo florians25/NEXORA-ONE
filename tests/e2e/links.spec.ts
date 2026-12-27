@@ -101,8 +101,10 @@ test("Eingangsrechnung aufteilen: Stand an der Rechnung, Entwurf nach der Freiga
   await page.getByRole("button", { name: "Aufteilen" }).click();
   await page.getByRole("textbox", { name: /^Verteilungsregel/ }).fill("Allein genutzt");
   await page.getByRole("button", { name: "Zeile entfernen" }).last().click();
-  await page.getByRole("combobox", { name: /^Zuordnung/ }).last().press("Alt+ArrowDown");
-  await page.getByRole("option").filter({ visible: true }).first().click();
+  await expect(async () => {
+    await page.getByRole("combobox", { name: /^Zuordnung/ }).last().press("Alt+ArrowDown");
+    await page.getByRole("option").filter({ visible: true }).first().click({ timeout: 2000 });
+  }).toPass();
   await page.getByRole("button", { name: "Entwurf sichern" }).click();
   await expect(page.getByText("Entwurf", { exact: true }).filter({ visible: true }).first()).toBeVisible();
   // zurück über den Verweis zur Rechnung

@@ -21,11 +21,14 @@ type Rows<T> = { value: T[] };
 export function pick(owner: BaseController, options: { title: string; multi?: boolean; search: (term: string) => Promise<Choice[]> }): Promise<string[]> {
 	return new Promise((resolve) => {
 		const model = new JSONModel({ value: [] });
+		let latest = 0;
 		const find = async (term: string) => {
+			// Eine langsame frühere Antwort darf die spätere Suche nicht überschreiben
+			const turn = ++latest;
 			dialog.setBusy(true);
-			try { model.setProperty("/value", await options.search(term.trim())); }
+			try { const value = await options.search(term.trim()); if (turn === latest) model.setProperty("/value", value); }
 			catch (e) { owner.showError(e); }
-			finally { dialog.setBusy(false); }
+			finally { if (turn === latest) dialog.setBusy(false); }
 		};
 		let chosen: string[] = [];
 		const dialog: SelectDialog = new SelectDialog({

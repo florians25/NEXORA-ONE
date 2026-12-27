@@ -49,7 +49,11 @@ export default class PrivacyRequest extends PrivacyCase<Request> {
 	/** Person im Bestand suchen; eine neue Zuordnung verlangt eine neue Identitätsprüfung */
 	onAssign() {
 		const x = this.current(), model = new JSONModel({ value: [] });
-		const search = (q: string) => { if (q.trim().length > 1) void this.run(async () => { model.setData(await request<List<Person>>("GET", `${P}/persons?q=${encodeURIComponent(q.trim())}`)); }); };
+		let latest = 0;
+		const search = (q: string) => {
+			const turn = ++latest;
+			if (q.trim().length > 1) void this.run(async () => { const found = await request<List<Person>>("GET", `${P}/persons?q=${encodeURIComponent(q.trim())}`); if (turn === latest) model.setData(found); });
+		};
 		const dialog: SelectDialog = new SelectDialog({
 			title: this.text("doc.assignPerson"), noDataText: this.text("doc.noPersons"), liveChange: () => {}, search: (event: SelectDialog$SearchEvent) => search(event.getParameter("value") ?? ""),
 			items: { path: "/value", templateShareable: false, template: new StandardListItem({ title: "{name}", description: "{email}", info: "{info}" }) },

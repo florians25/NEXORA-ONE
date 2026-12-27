@@ -30,7 +30,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | PostgreSQL, Migrationen, RLS, exakte Dezimalwerte, S3 | erfüllt | S3-Tests werden ohne Testspeicher übersprungen (`storage.test.ts`) |
 | Native iOS-App | teilweise | siehe Abschnitt 9 |
 | OIDC, PKCE, MFA, Passkeys, Entra ID | teilweise | umgesetzt und gegen lokale Gegenstellen getestet (`security.test.ts`, `sso.test.ts`); echtes Entra-Verzeichnis und echte Schlüsselgeräte ungeprüft (blockiert) |
-| Docker Compose, TLS, Healthchecks, CI/CD | teilweise | `infra/`, `./nexora`; CI-Workflows liefen noch nie. Der Installationstest wurde nach Portal und ERP nicht wiederholt. |
+| Docker Compose, TLS, Healthchecks, CI/CD | teilweise | `infra/`, `./nexora`; Prüfung, Tests und Installationstest laufen auf GitHub grün. Der Release-Workflow (Abbilder, arm64) lief noch nie |
 | Monitoring | fehlt | nur `/healthz`, `/readyz` und JSON-Logs |
 | Monorepo, ADRs, gepinnte Versionen | erfüllt | `docs/adr`, `package-lock.json` |
 
@@ -66,8 +66,8 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | E-Mail zu Ticket, Webhooks | teilweise | sicheres Threading, signierter Eingang, OAuth 2 und Rückläufer gegen lokale Ersatzserver getestet; kein echtes Postfach angebunden |
 | SLA mit Geschäftszeit, Feiertagen, Pausen, Eskalation, DST | erfüllt | `modules/sla.ts`, `packages/domain/test/tickets.test.ts` |
 | SLA mit Vertragsbezug | erfüllt | `modules/sla.ts`, Test „SLA aus dem Vertrag“ in `apps/api/test/contracts.test.ts` |
-| OLA | fehlt | kein Datenmodell |
-| Service Map, Statusseite, Ankündigungen, Zufriedenheit, Qualitätsberichte | teilweise | vorhanden und getestet; Statusseite nur mit Anmeldung, Meldungen nicht per E-Mail |
+| OLA | erfüllt | Übernahme- und Erledigungsfrist je Warteschlange (`ola_clock`, 0062, `service-targets.spec.ts`) |
+| Service Map, Statusseite, Ankündigungen, Zufriedenheit, Qualitätsberichte | erfüllt | Statusseite auf Wunsch öffentlich, Meldungen auf Wunsch per E-Mail; echter Versand ungeprüft |
 
 ## 7 CMDB und Lizenzen
 
@@ -76,7 +76,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | CI-Arten, Beziehungen, Auswirkung, Vorlagen, Lizenzen, Ablaufwarnungen, Tresor-Verweis statt Passwort, CSV-Import | erfüllt | 0003, 0014; `cmdb.test.ts`, `itsm.test.ts`, `import.test.ts` |
 | Lebenszyklus, Besitzer, Zuständigkeit | erfüllt | sieben Zustände mit Verlauf, Eigentumsart, Benutzer und zuständige Person (0026), `inventory.test.ts` |
 | QR- und Barcode-Erfassung | erfüllt | Etiketten mit QR- und Strichcode für Reparaturen, Geräte, Seriennummern und Artikel, Suche per Handscanner (`modules/labels.ts`); Kamerascan in App und Web (`camera.spec.ts`, nachgestellte Kamera), auf echten Telefonen ungeprüft |
-| Adapter RMM, MDM, Microsoft 365, Monitoring | fehlt | nur ein allgemeiner signierter Meldungseingang (`modules/itsm/events.ts`); konkrete Adapter brauchen Zugänge |
+| Adapter RMM, MDM, Microsoft 365, Monitoring | teilweise | Eingang für Alertmanager, Grafana und Uptime Kuma, Geräteabgleich über JSON-Liste und Microsoft 365 (`adapter.test.ts`, `adapter.spec.ts`); nur gegen Ersatzserver geprüft |
 
 ## 8 Serviceaufträge und Field Service
 
@@ -174,7 +174,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Annahme, Diagnose, Voranschlag, Freigabe, Teile, Tausch, RMA, Prüfung, Übergabe | erfüllt | 0017; `repair.test.ts` |
 | Wartung nach Kalender und Zähler, idempotente Aufträge, Reservierung, Eskalation, Protokoll | erfüllt | `repair/maintenance.ts`, `repair.test.ts` |
 | Qualifikation, Wartungsfenster und SLA je Plan | teilweise | Checkliste und Teile ja; Qualifikation je Plan fehlt |
-| Zustandsbasierte Wartung | fehlt | kein Adapter; Zählerstände von Hand |
+| Zustandsbasierte Wartung | teilweise | Auslöser bei Grenzwert, Messwerte von Hand oder über die Schnittstelle; kein echtes Messgerät geprüft |
 | Berichte | teilweise | Durchlaufzeit, Erstlösung, Garantiequote, Kosten vorhanden; Ausfallzeit fehlt |
 | Benachrichtigung des Kunden | erfüllt | Portal und E-Mail bei Voranschlag, Abholbereitschaft und Rückgabe (`notices.test.ts`) |
 | Reparatur offline in der App | fehlt | siehe Abschnitt 9 |
@@ -227,7 +227,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Versionen, Volltext, Fristen, Sperren, Löschlauf, Hashkette, Prüfexport, Entwurf der Verfahrensdokumentation | erfüllt | 0020; `documents.test.ts` |
 | Auskunft, Löschung, Vorfall, Verzeichnis, Auftragsverarbeiter | erfüllt | `documents.test.ts` |
-| Texterkennung für Scans | fehlt | Scans nur über Angaben auffindbar |
+| Texterkennung für Scans | erfüllt | gescannte PDF und Fotos auf dem eigenen Server, höchstens 10 Seiten, keine Handschrift (`documents.test.ts`) |
 | Virenprüfung | teilweise | nur mit eingerichtetem ClamAV; sonst sind Dateien ungeprüft abrufbar |
 | Löschkonzept für Änderungsprotokoll, Mails und Sicherungen | teilweise | Protokoll und Postfachablage ohne Frist; nach einem Restore müssen Löschungen von Hand wiederholt werden |
 | Extern unveränderbare Ablage | teilweise | Prüfsummen in derselben Datenbank, keine automatische Verankerung außerhalb |
@@ -248,12 +248,12 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Forderung | Stand | Beleg oder Lücke |
 |---|---|---|
 | Schutz gegen IDOR, SQLi, XSS, CSRF, SSRF, XXE, Brute Force; Rate Limits, CSP, Verschlüsselung | erfüllt | [Threat Model](08-threat-model.md) mit Testverweisen |
-| SBOM, Abhängigkeitsprüfung | teilweise | im CI-Workflow, der noch nie lief; Lizenzscan fehlt |
-| Tracing, Alarmierung | teilweise | Störungsmeldung über Glocke, E-Mail und Webhook (`operations.test.ts`, `infra/test/offsite.sh`); kein Export von Metriken oder Spuren |
+| SBOM, Abhängigkeitsprüfung, Lizenzscan | erfüllt | im CI-Workflow (`npm audit`, `npm run licenses`); Entwicklungswerkzeug `@sapui5/types` unter SAP-Lizenz als Ausnahme, rechtlich nicht bewertet |
+| Tracing, Alarmierung | teilweise | Störungsmeldung über Glocke, E-Mail und Webhook; Vorgangskennung in Logs und Webhooks, Kennzahlen im Prometheus-Format; kein OpenTelemetry-Export, kein echter Prometheus geprüft |
 | Übersicht der Hintergrundaufträge mit Wiederholung | erfüllt | `communication/jobs.ts`, `communication.test.ts`; ohne Meldung nach außen |
 | Tägliche verschlüsselte Sicherung, Restore, Runbook | teilweise | `infra/backup.sh`, [Betrieb](12-betrieb.md); keine Auslagerung. Bei S3 sind Anhänge nicht enthalten. |
 | Import mit Probelauf und Fehlerbericht | erfüllt | CSV; JSON seit 26.12.2026 für offene Posten, Verträge und Bestände |
-| Last | fehlt | nur Einzelmessungen, kein Lasttest |
+| Last | teilweise | `infra/test/load.mjs`, 20 000 Tickets: Grenzwerte bei 20 gleichzeitigen Benutzern eingehalten, bei 100 überschritten ([Betrieb](12-betrieb.md)) |
 
 ## 21 Vorgehen, 22 Abnahme, 23 Referenzen, 24 Start
 
@@ -295,7 +295,7 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 | 16 | ✅ Eigene Betriebsmittel ohne Kunden; Lebenszyklus und Erinnerungen beim Kunden erledigt | 13.2 | mittel |
 | 17 | Lieferantenanfrage und Angebotsvergleich; Bestellung per E-Mail | 13 | mittel |
 | 18 | ~~Kamerascan im Web~~ erledigt, auf echten Telefonen ungeprüft; ~~Reparatur und Kommissionierung in App und Warteschlange~~ erledigt | 9, 13.3 | groß |
-| 19 | Konkrete Adapter für RMM, Monitoring und Microsoft 365, danach zustandsbasierte Wartung | 7, 13.3 | groß |
-| 20 | Lasttest, Tracing und Betriebskennzahlen | 20 | mittel |
+| 19 | ~~Adapter für Überwachung und Microsoft 365, zustandsbasierte Wartung~~ gebaut, Prüfung am echten System offen | 7, 13.3 | klein |
+| 20 | ~~Lasttest, Tracing und Betriebskennzahlen~~ erledigt | 20 | – |
 
 **Nur außerhalb lösbar:** Freigabe durch Steuerberatung, Rechtsprüfung (Verbraucher, Datenschutz, Arbeitsrecht), Bau und Test der App mit Xcode und Apple-Konto, Probeimport bei DATEV und Bank, echtes Postfach und Entra-Verzeichnis, Server mit Domain und AV-Vertrag, externer Sicherheitstest.

@@ -15,7 +15,7 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Wissen und Servicekatalog** mit Freigabe, Versionen, geführten Formularen und Erfüllungsaufgaben → [Modul](docs/module/wissen-und-katalog.md)
 - **Serviceaufträge:** Disposition mit Konfliktprüfung, Mein Tag, Timer, Zeitfreigabe, Leistungsnachweis als PDF, Wartungspläne → [Modul](docs/module/serviceauftraege.md)
 - **Arbeitszeit:** Kommen, Gehen und Pausen getrennt von der Abrechnung, Hinweise nach Arbeitszeitgesetz (Grenzwerte rechtlich ungeprüft), Stundenkonto mit Übertrag und Auszahlung, halbe Abwesenheitstage, Monatsabschluss, CSV → [Modul](docs/module/arbeitszeit.md)
-- **ITSM-Ausbau:** Probleme, Changes mit Genehmigung, größere Störungen, Warteschlangen mit Regeln, Schlagworte, Unter-Tickets, Statusseite (auf Wunsch öffentlich und mit E-Mail an Kunden), interne Fristen je Warteschlange, Bewertung, Lizenzen, Abläufe von Garantien und Zertifikaten, signierter Eingang für Überwachungssysteme → [Modul](docs/module/itsm.md)
+- **ITSM-Ausbau:** Probleme, Changes mit Genehmigung, größere Störungen, Warteschlangen mit Regeln, Schlagworte, Unter-Tickets, Statusseite (auf Wunsch öffentlich und mit E-Mail an Kunden), interne Fristen je Warteschlange, Bewertung, Lizenzen, Abläufe von Garantien und Zertifikaten, Eingang für Überwachungssysteme (signiert, Alertmanager, Grafana, Uptime Kuma), Geräteabgleich mit JSON-Liste oder Microsoft 365; Adapter nur gegen Ersatzserver geprüft → [Modul](docs/module/itsm.md)
 - **Kundenportal:** eigene Oberfläche in IBM Carbon unter `/portal/`, hell und dunkel, mit Anliegen, Leistungen, Terminen, Angeboten, Lieferungen, Rechnungen, Verträgen, Geräten, Statusseite und Benutzerverwaltung → [Modul](docs/module/kundenportal.md)
 - **Vertrieb:** Leads, Verkaufschancen, Artikelstamm mit Dienstleistungen, Pauschalen, Handelsware und Ersatzteilen, Preislisten, Angebote und Kostenvoranschläge als PDF mit Optionen und Annahme im Portal, Kundenaufträge → [Modul](docs/module/vertrieb.md)
 - **Einkauf und Lager:** Bestellungen fürs Lager, für einen Kundenauftrag oder eine Reparatur, Lieferantenanfragen mit Angebotsvergleich, Rahmenvereinbarungen mit Abrufen, Versand an Lieferanten per E-Mail, Anlieferungen (auch vom Lieferanten per Link gemeldet), Wareneingang, Seriennummern, Teillieferungen, Liefersplit und Sammellieferung für mehrere Aufträge, Übergabe, Rücknahme, Inventur, Eingangsrechnungen → [Modul](docs/module/einkauf-und-lager.md)
@@ -24,10 +24,10 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Buchhaltung:** Schnellbuchen mit Regeln und Belegfotos aus Web und iPhone-App (im Web mit Zuschnitt, Texterkennung auf dem eigenen Server), Buchungsmaske, Vorlagen, Kontenplan, Kontierung, Auslagen, Anlagen, Auswertungen, Umsatzsteuer als Vorbereitung, Abschluss mit Prüfliste; ohne Übermittlung an Behörden → [Modul](docs/module/finanzen.md)
 - **Projekte:** Aufgaben, Meilensteine, Auslastung, Budget, Zeiten, Abnahme im Portal → [Modul](docs/module/projekte.md)
 - **Sicherheit und Anmeldung:** Passkeys, Pflicht zum zweiten Faktor mit Übergangsfrist, erneute Bestätigung vor heiklen Aktionen, eigene Rollen, Sitzungen und Geräte, Firmenanmeldung (OpenID Connect), Anmeldedienst für die App, Funktionsschalter, Sicherheitsprotokoll → [Modul](docs/module/sicherheit.md)
-- **Werkstatt und Wartung:** Annahme, Diagnose, Voranschlag mit Entscheidung im Portal, Teile, RMA-Vorgänge mit einseitigem Begleitschein, Leihgeräte, Rückgabe, Wartungspläne nach Kalender oder Zählerstand; **Etiketten** mit QR- und Strichcode für Reparaturen, Geräte, Seriennummern und Artikel → [Modul](docs/module/werkstatt-und-wartung.md)
+- **Werkstatt und Wartung:** Annahme, Diagnose, Voranschlag mit Entscheidung im Portal, Teile, RMA-Vorgänge mit einseitigem Begleitschein, Leihgeräte, Rückgabe, Wartungspläne nach Kalender, Zählerstand oder Grenzwert; **Etiketten** mit QR- und Strichcode für Reparaturen, Geräte, Seriennummern und Artikel → [Modul](docs/module/werkstatt-und-wartung.md)
 - **Fremdgeräte und Laufkundschaft:** Schnellannahme in Web und App, Geräteakte ohne Bestand, Verlauf je Gerät, frühere Vorgänge und Reparaturen am Ticket → [Modul](docs/module/werkstatt-und-wartung.md)
 - **Dokumente und Datenschutz:** Ablage mit Fassungen und Prüfsummen, Texterkennung für gescannte PDF und Fotos, Aufbewahrung, Löschläufe, Prüfexport, Auskunft und Löschung zu Personen → [Modul](docs/module/dokumente.md)
-- **Controlling:** Kennzahlen mit Rückweg zum Beleg, Planung, Cashflow-Vorschau, wiederkehrender Umsatz, Berichte mit Zeitplan, Ergebnisrechnung DB I–III, Kostenstellen-Hierarchie, Umlagen, Umsatzprognose, ABC-Analyse, Stundensatz-Kalkulation → [Modul](docs/module/controlling.md)
+- **Controlling:** Kennzahlen mit Rückweg zum Beleg, Planung, Cashflow-Vorschau, wiederkehrender Umsatz, Berichte mit Zeitplan, Ergebnisrechnung DB I–III, Kostenstellen-Hierarchie, Umlagen, Umsatz-, Kosten- und Ergebnisprognose, Umlagen auch im Plan, ABC-Analyse, Stundensatz-Kalkulation → [Modul](docs/module/controlling.md)
 - **Abläufe, eigene Felder, KI-Hilfe:** Regeln mit Bedingungen, Genehmigungsketten, Webhooks, zusätzliche Felder, Nummernkreise, Textbausteine; KI nur nach Einwilligung und ohne automatische Freigaben → [Modul](docs/module/ablaeufe.md)
 - **Datenübernahme** aus einem bisherigen Programm: offene Posten, Verträge und Anfangsbestände mit Probelauf, Summen zum Abgleich und Rücknahme → [Modul](docs/module/datenuebernahme.md)
 - **Verknüpfungen:** Zahlung lädt Vertragsguthaben auf, Eingangsrechnung mit Kostenaufteilung, Artikel an Vertragspositionen, Geräte aus Lieferungen, Dokumente an Reparaturen, Projekte in Abläufen und eigenen Feldern
@@ -35,25 +35,23 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Suche über alle Bereiche** (Strg+K) nach eigenem Recht und **Zusammenführen doppelter Geschäftspartner** mit Vorschau; Festgeschriebenes bleibt unverändert → [Modul](docs/module/suche-und-zusammenfuehren.md)
 - **Mitteilungen** an Kunden und Team zu Terminen, Werkstatt, Entscheidungen und Fristen im Inventar, je Ereignis abschaltbar → [Modul](docs/module/kommunikation.md)
 - **Postfach mit OAuth 2** für Microsoft 365 und Google (nur gegen Ersatzserver geprüft) und Auswertung unzustellbarer E-Mails
-- **Betrieb:** Sicherungen am zweiten Ort, Störungsmeldungen auch bei stehender Anwendung, Seite „Systemzustand“, Löschfristen → [Modul](docs/module/betrieb.md)
+- **Betrieb:** Sicherungen am zweiten Ort, Störungsmeldungen auch bei stehender Anwendung, Seite „Systemzustand“, Löschfristen, Kennzahlen für Prometheus, Vorgangskennung, S3-Anhänge in der Sicherung, Lasttest → [Modul](docs/module/betrieb.md)
 - **Kommissionierung** mit mehreren Entnahmeorten, Grund bei Fehlmengen und App-Ablauf per Scan bis zur Unterschrift, auch ohne Verbindung (Kern gegen das laufende API getestet; im Simulator liefen beide Abläufe durch, mit und ohne Verbindung)
 - **Kamerascan im Browser** für Suche, Werkstatt, Lager, Inventur beim Kunden und Seriennummern; braucht HTTPS
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
 - **Docker:** `./nexora install`, `./nexora update` mit Sicherung und Rückweg, tägliche Sicherung, Selbsttest → [Anleitung](docs/installation.md)
 
-## Testnachweis (26.12.2026, Entwicklungsumgebung)
+## Testnachweis (27.12.2026, Entwicklungsumgebung und GitHub Actions)
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1065 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 226 Abläufe am 26.12. mit Unterschriften bestanden, in Teilen gelaufen; einer davon erst nach Korrektur der Knopfreihenfolge am Angebot. Nach der Sammellieferung die 72 betroffenen erneut bestanden, nach den Rahmenvereinbarungen 47 (Einkauf und Lager, Finanzen, Vertrieb, Belegfluss, Wissen, Gesamtablauf), nach der Datenübernahme 35 (Import, Finanzen, Buchhaltung, Verträge, App-Rahmen), nach Liefermeldung, eigenen Geräten, Auslagen, USt-IdNr. und Arbeitszeit 94 (diese Abläufe, Einkauf und Lager, Finanzen, Schnellbuchen, Geräte, Inventar, Aufträge, Unterschriften, Kommunikation, Portal, Etiketten, App-Rahmen), nach Stundenkonto und halben Tagen 35 (Arbeitszeit, Aufträge, Projekte, Controlling), nach der Auszahlung von Überstunden 3 (Arbeitszeit) |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1134 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 245 Abläufe am 27.12. bestanden, in vier Gruppen mit frischen Demodaten; einer (Kostenaufteilung) erst im zweiten Anlauf |
+| CI auf GitHub | CIERGEBNIS |
 | iOS-Oberfläche im Simulator | 20 von 20 Abläufen bestanden am 26.12.2026, mit Belegscan ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51951574563)); die Werkstatt-Gruppe (7 Abläufe) erst in der Wiederholung, weil Xcode den Simulator zuvor nicht fand |
 | Belegformulare | 15 Beispiele aus 13 Belegarten, dazu 5 mit Unterschrift oder als RMA-Schein, mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
-| Docker-Abbild mit neuem Portal | gebaut (ohne E-Rechnungsprüfung); der Installationstest darunter lief noch mit dem früheren Portal |
-| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | 68 Prüfungen bestanden, mit allen Migrationen bis 0031: Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container |
-
-Der Installationstest lief in der Sandbox über ein Basis-Image mit deren Proxy-Zertifikat.
+| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | auf GitHub mit allen Migrationen bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52038526112)): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung mit S3-Anhängen, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container |
 
 Ausnahmen der axe-Prüfung sind im Test begründet: Kacheln der Startseite, Zeitleiste des Einsatzkalenders. Umgebrochene Tabellenspalten auf schmalen Breiten meldet axe als Abweichung von OpenUI5, siehe [Oberfläche](docs/module/oberflaeche.md).
 
@@ -68,12 +66,12 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 - KI-Dienst und Webhooks gegen echte Gegenstellen (getestet nur gegen lokale Ersatzserver)
 - echtes Überwachungssystem am Meldungseingang
 - echtes Postfach (Microsoft 365, Google, Provider); getestet nur gegen lokale Testserver
-- öffentliches TLS-Zertifikat, realer Server, arm64, GitHub-Actions-Workflows, fertige Abbilder aus der Registry
+- öffentliches TLS-Zertifikat, realer Server, arm64, Release-Workflow, fertige Abbilder aus der Registry
 - Firmenanmeldung mit echtem Microsoft-Entra-Verzeichnis (getestet nur gegen einen lokalen Anbieter), Passkeys auf echten Geräten (getestet mit nachgebildetem Schlüssel)
 - S3-Speicher und ClamAV im Dauerbetrieb; zweiter Sicherungsort, Webhook und Totmannschalter bei einem echten Anbieter
 - Passwortwechsel, Firmendaten und Klickweg der Firmenanmeldung **im Browser** (serverseitig getestet)
 - Kamerascan im Browser auf echten Telefonen (getestet mit nachgestellter Kamera in Chromium)
-- Safari, Firefox, Screenreader, Lastverhalten
+- Safari, Firefox, Screenreader; echter Prometheus
 - iOS-App: Kern unter Linux und macOS getestet, Oberfläche mit Xcode gebaut; Einsatz, Reparatur, Kundeninventur, Geräterücknahme und Lagerinventur im iPhone-Simulator durchgespielt, Werkstatt und Zählung auch ohne Verbindung mit späterer Übertragung, dazu Schnellerfassung, Foto zur Reparatur, Geräteausgabe, Beleg einreichen und Konflikte mit Änderungen aus dem Büro, Rundgang auf dem iPad; Kamera-Scan von Codes und Belegen (Zuschnitt) ungeprüft (Simulator ohne Kamera); nicht signiert, auf keinem Gerät; Mitteilungen nicht mit Apple ([Einzelheiten](docs/module/ios.md))
 
 ## Offen

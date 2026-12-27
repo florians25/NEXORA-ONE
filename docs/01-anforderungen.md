@@ -19,16 +19,16 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | U-01 | UX | Navigation, Dunkelmodus ✅; Suche über alle Bereiche ✅; Favoriten nur für Stammdaten und Tickets (4) | M | 1 | 🟡 |
 | U-02 | UX | Filter als Lesezeichen, benannte Ansichten, wählbare Spalten, Mehrfachaktionen für Tickets ✅; übrige Listen teilweise (4) | S | 2 | 🟡 |
 | U-03 | UX | Rollenarbeitsplätze, Board, Einsatzkalender ✅; Startseite nur ausblenden und umordnen (4) | S | 2–5 | 🟡 |
-| S-01 | Service | Tickets mit Warteschlangen, Schlagworten, Unter-Tickets, Prioritätsmatrix, Regeln, SLA aus dem Vertrag ✅; OLA fehlt (6) | M | 2 | 🟡 |
+| S-01 | Service | Tickets mit Warteschlangen, Schlagworten, Unter-Tickets, Prioritätsmatrix, Regeln, SLA aus dem Vertrag, interne Fristen ✅ (6) | M | 2 | ✅ |
 | S-02 | Service | E-Mail-to-Ticket mit sicherem Threading, OAuth 2 für Microsoft 365 und Google, Rückläufer ✅ gegen lokale Testserver; echtes Postfach offen (6, 17) | M | 2 | 🟡 |
 | S-03 | Service | Wissensbasis, Servicekatalog, mehrstufige Genehmigung (6) | S | 2/5 | ✅ |
-| S-04 | Service | Problem, Change, Major Incident, Statusseite für angemeldete Kunden (6) | S | 5 | ✅ |
-| X-01 | Assets | CMDB, Beziehungen, Auswirkung, Lizenzen, Etiketten, Kamerascan, CSV ✅; Adapter offen (7) | M | 2 | 🟡 |
+| S-04 | Service | Problem, Change, Major Incident, Statusseite, auf Wunsch öffentlich (6) | S | 5 | ✅ |
+| X-01 | Assets | CMDB, Beziehungen, Auswirkung, Lizenzen, Etiketten, Kamerascan, CSV ✅; Adapter gebaut, am echten System ungeprüft (7) | M | 2 | 🟡 |
 | X-02 | Assets | Seriennummern bis zum Kundengerät, IT-Inventar der Kunden mit Lebenszyklus, Übergabe und Inventur, eigene Geräte ohne Kunde (13.2) ✅ | S | 4/5 | ✅ |
 | P-01 | Connect | Kundenportal mit eigenem Rollenmodell (17) | M | 2 | ✅ |
 | F-01 | Field | Serviceaufträge, Disposition, Zeiten, Material, Leistungsnachweis, Terminbenachrichtigung, Arbeitszeit ✅; Fotos im Nachweis offen (8) | M | 3 | 🟡 |
 | F-02 | Field | Native iOS-App: Kern und Server getestet, Oberfläche im Simulator geprüft, nicht auf Geräten (9) | M | 3 | 🟡 |
-| R-01 | Maintenance | Reparatur, RMA, Wartung nach Kalender und Zähler ✅; zustandsbasierte Wartung und Offline-Erfassung offen (13.3) | S | 3–5 | 🟡 |
+| R-01 | Maintenance | Reparatur, RMA, Wartung nach Kalender und Zähler und Grenzwert ✅; Offline-Erfassung offen (13.3) | S | 3–5 | 🟡 |
 | J-01 | Projekte | Plan, Meilensteine, Budget, Abnahme, Abrechnung (10) | S | 5 | ✅ |
 | E-01 | ERP | Artikel, Angebot, Auftrag, Lieferung, Belegfluss (11) | M | 4 | ✅ |
 | E-02 | ERP | Einkauf, Wareneingang, Lager, Drei-Wege-Abgleich, Lieferantenanfrage mit Angebotsvergleich, Versand per E-Mail, Rahmenvereinbarung mit Abrufen, Liefermeldung durch Lieferanten ✅; Bewertung offen (13, 13.1) | S | 4 | 🟡 |
@@ -40,5 +40,5 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | N-04 | Finance | Doppelte Buchführung, Kostenstellen, Controlling (16) ✅; Anlagen und USt-Vorbereitung ✅; Belegfoto mit Texterkennung ✅; Profitcenter, amtliche Voranmeldung und Bestandsbewertung offen | K | 5 | 🟡 |
 | D-01 | Dokumente | Ablage, Fassungen, Aufbewahrung, Prüfexport, Datenschutz, Löschfrist für Mails (18) ✅; Umgang mit Personendaten im Änderungsprotokoll zu klären | M | 2/4 | 🟡 |
 | Q-01 | Betrieb | Installation und Updates mit einem Befehl, TLS, Backup, Restore (3, 20); zuletzt vor den ERP-Modulen geprüft, nie auf realem Server | M | 1 | 🟡 |
-| Q-02 | Betrieb | Alarmierung und Auslagerung der Sicherungen ✅ gegen lokale Ziele; Tracing, Lasttests offen (20) | S | 6 | 🟡 |
+| Q-02 | Betrieb | Alarmierung und Auslagerung der Sicherungen ✅ gegen lokale Ziele; Kennzahlen, Vorgangskennung und Lasttest ✅; echte Ziele ungeprüft (20) | S | 6 | 🟡 |
 | K-01 | KI | Zusammenfassung, Klassifizierung, Entwürfe, Opt-in (19); nur gegen nachgestellten Dienst getestet | K | 5 | 🟡 |

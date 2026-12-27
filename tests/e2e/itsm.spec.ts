@@ -219,8 +219,12 @@ test("Change: planen, Konflikt erkennen, genehmigen, umsetzen und prüfen", asyn
   const row = await first(page, `Changes?$filter=ID eq ${id}`);
   await api(page, "PATCH", `/odata/v4/Changes(${id})`, { PlannedStart: plan.PlannedStart, PlannedEnd: plan.PlannedEnd }, { "If-Match": row["@odata.etag"] as string });
   await page.reload();
+  // Die erste, ungefilterte Antwort kommt absichtlich nach der Suche an und darf deren Ergebnis nicht ersetzen
+  let early = true;
+  await page.route(/ConfigurationItems/, async (route) => { if (early) { early = false; await new Promise((done) => setTimeout(done, 1500)); await route.fulfill({ json: { value: [] } }); } else await route.continue(); });
   await page.getByRole("button", { name: "Geräte verknüpfen" }).click();
   await choose(page, "Warenwirtschaftsserver");
+  await page.waitForTimeout(1600);
   await dialog(page).getByRole("button", { name: /Auswählen/ }).click();
   await expect(page.getByRole("heading", { name: "Geräte (1)" })).toBeAttached();
   await page.getByRole("button", { name: "Zur Genehmigung geben" }).click();

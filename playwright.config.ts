@@ -4,8 +4,9 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "tests/e2e",
   timeout: 60_000,
-  expect: { timeout: 7_000 },
-  workers: 4,
+  // Die Rechner von GitHub sind langsamer und teilen sich Datenbank, Server und Browser
+  expect: { timeout: process.env.CI ? 15_000 : 7_000 },
+  workers: process.env.CI ? 3 : 4,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: "list",

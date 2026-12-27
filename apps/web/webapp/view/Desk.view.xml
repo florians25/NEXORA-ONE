@@ -35,7 +35,7 @@
 							<MessageStrip type="Information" showIcon="true" visible="{= !!${c>/closing} }" text="{i18n>dsk.closing}: {c>/closing/subject}"/>
 							<VBox renderType="Bare" class="nxStack" visible="{= !${c>/ctx} &amp;&amp; !${c>/isNew} }">
 								<SearchField id="search" width="100%" placeholder="{i18n>dsk.searchHint}" ariaLabelledBy="callerTitle" search=".onSearch"/>
-								<List id="hits" headerText="{i18n>dsk.hits}" noDataText="{i18n>dsk.noHits}" showSeparators="Inner" visible="{c>/searched}" items="{path: 'c>/hits', templateShareable: false}">
+								<List id="hits" headerLevel="H3" headerText="{i18n>dsk.hits}" noDataText="{i18n>dsk.noHits}" showSeparators="Inner" visible="{c>/searched}" items="{path: 'c>/hits', templateShareable: false}">
 									<StandardListItem title="{c>name}" description="{parts: ['c>number', 'c>contact', 'c>by', 'c>walkIn'], formatter: '.hitText'}" type="Active" press=".onHit" wrapping="true"/>
 								</List>
 								<Button id="newCustomer" text="{i18n>dsk.newCustomer}" press=".onNewCustomer" visible="{s>/addsContact}"/>
@@ -79,10 +79,10 @@
 								<Label text="{i18n>ticketTitle}" required="true"/><Input id="callTitle" value="{c>/ticket/title}" app:field="ticket.title" maxLength="200" valueLiveUpdate="true" liveChange=".onTitle"/>
 							</form:SimpleForm>
 							<MessageStrip id="outage" type="Warning" showIcon="true" visible="{= ${c>/action} === 'ticket' &amp;&amp; ${c>/similar/others}.length + ${c>/similar/majors}.length > 0 }" text="{= ${c>/similar/majors}.length > 0 ? ${i18n>dsk.major} + ' ' + ${c>/similar/majors/0/title} : ${i18n>dsk.others} + ' ' + ${c>/similar/others}.length }"/>
-							<List id="similar" headerText="{i18n>dsk.similar}" showSeparators="Inner" visible="{= ${c>/action} === 'ticket' &amp;&amp; ${c>/similar/own}.length > 0 }" items="{path: 'c>/similar/own', templateShareable: false}">
+							<List id="similar" headerLevel="H3" headerText="{i18n>dsk.similar}" showSeparators="Inner" visible="{= ${c>/action} === 'ticket' &amp;&amp; ${c>/similar/own}.length > 0 }" items="{path: 'c>/similar/own', templateShareable: false}">
 								<StandardListItem title="{c>title}" description="{c>number} · {i18n>dsk.useTicket}" info="{parts: ['c>status', 'c>waitReason'], formatter: '.formatter.ticketStatus'}" type="Active" press=".onUseTicket" wrapping="true"/>
 							</List>
-							<List id="knownErrors" headerText="{i18n>dsk.knownErrors}" showSeparators="Inner" visible="{= ${c>/action} === 'ticket' &amp;&amp; ${c>/similar/knownErrors}.length > 0 }" items="{path: 'c>/similar/knownErrors', templateShareable: false}">
+							<List id="knownErrors" headerLevel="H3" headerText="{i18n>dsk.knownErrors}" showSeparators="Inner" visible="{= ${c>/action} === 'ticket' &amp;&amp; ${c>/similar/knownErrors}.length > 0 }" items="{path: 'c>/similar/knownErrors', templateShareable: false}">
 								<StandardListItem title="{c>title}" description="{c>workaround}" type="Active" press=".onKnownError" wrapping="true"/>
 							</List>
 							<VBox id="questions" renderType="Bare" class="nxStack" visible="{= ${c>/action} === 'ticket' &amp;&amp; ${c>/questions}.length > 0 }" items="{path: 'c>/questions', templateShareable: false}">

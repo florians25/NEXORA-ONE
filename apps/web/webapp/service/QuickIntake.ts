@@ -42,7 +42,7 @@ export default class QuickIntake {
 		return new Promise((resolve) => {
 			let result: Start | undefined, query = "";
 			const pick = (start: Omit<Start, "query">) => { result = { ...start, query }; dialog.close(); };
-			const list = new List({ noDataText: this.text("fd.nothing"), visible: false, headerText: this.text("fd.known") });
+			const list = new List({ noDataText: this.text("fd.nothing"), visible: false, headerText: this.text("fd.known"), headerLevel: "H3" });
 			const row = (title: string, description: string, info: string, press: () => void) => {
 				const item = new StandardListItem({ type: "Active", wrapping: true, press });
 				// Text statt Bindung: Namen dürfen nie als Bindungsausdruck gelesen werden
