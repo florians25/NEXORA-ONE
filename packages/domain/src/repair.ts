@@ -214,6 +214,13 @@ export function dueOccurrence(rule: CalendarRule, n: number): string {
   return rule.unit === "week" ? addDays(rule.firstDue, steps * 7) : addMonths(rule.firstDue, rule.unit === "year" ? steps * 12 : steps);
 }
 
+/** Erste Fälligkeit am oder nach einem Tag */
+export function nextOccurrence(rule: CalendarRule, from: string): string {
+  let n = 0;
+  while (dueOccurrence(rule, n) < from) n++;
+  return dueOccurrence(rule, n);
+}
+
 export const validateMaintenancePlan = (p: Record<string, unknown>): Issue[] => {
   const issues: Issue[] = [];
   if (!PLAN_TRIGGERS.includes(p.Trigger as never)) issues.push({ field: "Trigger", code: "INVALID_VALUE" });

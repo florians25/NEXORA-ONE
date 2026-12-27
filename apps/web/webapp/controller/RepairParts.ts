@@ -4,6 +4,7 @@ import type { Loan, Movement, OldPart, Part, Repair } from "../model/repairTypes
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import { request } from "../service/Api";
 import linesEditor, { type LineField } from "../service/LinesEditor";
+import { printLabels } from "../service/labels";
 import { etag, splitSerials } from "../service/SupplyDialogs";
 import { newId } from "../service/Timer";
 import { R } from "./OrderBase";
@@ -59,6 +60,7 @@ export default abstract class RepairParts extends SupplyBase {
 			...(/^0(\.0+)?$/.test(x.issued) ? { remove: { text: this.text("rep.removePart"), action: () => request("DELETE", `${R}/repair-parts/${x.id}`, undefined, etag(x.version)) } } : {})
 		}));
 	}
+	onPartLabel(event: Button$PressEvent) { void printLabels(this, "repair-parts", [this.row<Part>(event.getSource()).id]); }
 	onCoverPart(event: Button$PressEvent) { const x = this.row<Part>(event.getSource()); void this.change(() => this.post(`repair-parts/${x.id}/cover`)); }
 	async onIssuePart(event: Button$PressEvent) {
 		const x = this.row<Part>(event.getSource()), operationId = newId();

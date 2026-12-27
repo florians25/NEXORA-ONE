@@ -10007,6 +10007,56 @@
         }
       }
     },
+    "/api/v1/tickets/{id}/split": {
+      "post": {
+        "summary": "Eine Nachricht als neues Ticket abtrennen. Kunde, Standort, Ansprechpartner und Kategorie gehen mit, beide Tickets verweisen aufeinander. Interne Notizen lassen sich nicht abtrennen, weil der Kunde die Beschreibung sieht",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "messageId",
+                  "title"
+                ],
+                "properties": {
+                  "messageId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/tickets/{id}/reply-templates": {
       "get": {
         "summary": "Antwortvorlagen, für dieses Ticket ausgefüllt; passende Kategorie zuerst",
@@ -10151,6 +10201,29 @@
                       "minimum": 0,
                       "maximum": 365
                     }
+                  },
+                  "followupDays": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 90,
+                    "description": "Tage ohne Antwort des Kunden bis zur Nachfrage; null schaltet sie aus"
+                  },
+                  "followupCloseDays": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 90,
+                    "description": "Tage nach der Nachfrage bis zum Lösen; null löst nie"
+                  },
+                  "followupText": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 5000
                   }
                 }
               }
@@ -30431,6 +30504,455 @@
         }
       }
     },
+    "/api/v1/repair-templates": {
+      "get": {
+        "summary": "Reparaturvorlagen mit Teilen, aktive zuerst",
+        "tags": [
+          "repair"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Reparaturvorlage anlegen",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "diagnosis": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "workSummary": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "diagnosisChecks": {
+                    "type": "string",
+                    "maxLength": 5000,
+                    "description": "je Zeile ein Prüfpunkt, ! am Anfang für Pflicht"
+                  },
+                  "qualityChecks": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "flatPrice": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "parts": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "productId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repair-templates/{id}": {
+      "put": {
+        "summary": "Reparaturvorlage ändern; verlangt If-Match. Bereits übernommene Angaben bleiben",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "diagnosis": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "workSummary": {
+                    "type": "string",
+                    "maxLength": 10000
+                  },
+                  "diagnosisChecks": {
+                    "type": "string",
+                    "maxLength": 5000,
+                    "description": "je Zeile ein Prüfpunkt, ! am Anfang für Pflicht"
+                  },
+                  "qualityChecks": {
+                    "type": "string",
+                    "maxLength": 5000
+                  },
+                  "flatPrice": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^\\d{1,12}(\\.\\d{1,2})?$"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "parts": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "productId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/template": {
+      "post": {
+        "summary": "Vorlage übernehmen: plant Teile, ergänzt Prüfpunkte und füllt leere Texte; verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "templateId"
+                ],
+                "properties": {
+                  "templateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/rework": {
+      "post": {
+        "summary": "Als Nachbesserung zu einer früheren Reparatur desselben Kunden führen (ohne Berechnung) oder das zurücknehmen; verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "orderId"
+                ],
+                "properties": {
+                  "orderId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/{id}/pickup-reminder": {
+      "post": {
+        "summary": "Kunden sofort an die Abholung erinnern; ohne E-Mail-Adresse oder bei ausgeschaltetem Versand abgelehnt",
+        "tags": [
+          "repair"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/repairs/batch": {
+      "post": {
+        "summary": "Sammelannahme: bis zu 50 Geräte eines Kunden in einem Zug, je Gerät eine Reparatur und auf Wunsch ein gemeinsames Ticket. Ist eine Angabe falsch, entsteht nichts",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "partnerId",
+                  "deviceType",
+                  "items"
+                ],
+                "properties": {
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "contactId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "siteId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "deviceType": {
+                    "type": "string",
+                    "enum": [
+                      "workstation",
+                      "server",
+                      "network",
+                      "printer",
+                      "mobile",
+                      "other"
+                    ]
+                  },
+                  "managed": {
+                    "type": "boolean"
+                  },
+                  "backupDuty": {
+                    "enum": [
+                      "customer",
+                      "provider",
+                      "not_needed",
+                      null
+                    ]
+                  },
+                  "accessDuty": {
+                    "enum": [
+                      "not_needed",
+                      "customer_present",
+                      "on_request",
+                      "vault",
+                      null
+                    ]
+                  },
+                  "storagePlace": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "promisedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "receive": {
+                    "type": "boolean"
+                  },
+                  "openTicket": {
+                    "type": "boolean"
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "deviceName"
+                      ],
+                      "properties": {
+                        "deviceName": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "manufacturer": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "model": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "serialNumber": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "serialMissingReason": {
+                          "type": "string",
+                          "maxLength": 300
+                        },
+                        "symptom": {
+                          "type": "string",
+                          "maxLength": 5000
+                        },
+                        "accessories": {
+                          "type": "string",
+                          "maxLength": 2000
+                        },
+                        "condition": {
+                          "type": "string",
+                          "maxLength": 5000
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/repair-intake/lookup": {
       "get": {
         "summary": "Bekannte Geräte und Kunden zu Seriennummer, Geräte- oder Inventarnummer, Name, E-Mail-Adresse oder Telefonnummer; mit früheren Reparaturen",
@@ -33264,6 +33786,19 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 180
+                  },
+                  "pickupReminderDays": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 90
+                  },
+                  "reworkMonths": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 60
                   }
                 }
               }
@@ -35088,6 +35623,141 @@
     "/api/v1/labels/repairs": {
       "get": {
         "summary": "Etiketten für angenommene Geräte: Auftrag, Kunde, Gerät, Fehler, Ticket, als PDF für Etikettendrucker",
+        "tags": [
+          "labels"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$"
+            },
+            "in": "query",
+            "name": "ids",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{1,2}x[1-9][0-9]{0,2}$",
+              "default": "62x29"
+            },
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "description": "Breite x Höhe in mm, 25 bis 200 x 9 bis 150; unter 26 mm Höhe als Schriftband ohne Strichcode"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^([1-9]|10)$",
+              "default": "1"
+            },
+            "in": "query",
+            "name": "copies",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/labels/receipts": {
+      "get": {
+        "summary": "Aufkleber für eingetroffene Teile, die zu einer Reparatur oder einem Serviceauftrag gehören; Kennungen sind Wareneingänge, als PDF für Etikettendrucker",
+        "tags": [
+          "labels"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$"
+            },
+            "in": "query",
+            "name": "ids",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{1,2}x[1-9][0-9]{0,2}$",
+              "default": "62x29"
+            },
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "description": "Breite x Höhe in mm, 25 bis 200 x 9 bis 150; unter 26 mm Höhe als Schriftband ohne Strichcode"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^([1-9]|10)$",
+              "default": "1"
+            },
+            "in": "query",
+            "name": "copies",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/labels/repair-parts": {
+      "get": {
+        "summary": "Aufkleber für Teile einer Reparatur, auch aus dem eigenen Lager, als PDF für Etikettendrucker",
+        "tags": [
+          "labels"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$"
+            },
+            "in": "query",
+            "name": "ids",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{1,2}x[1-9][0-9]{0,2}$",
+              "default": "62x29"
+            },
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "description": "Breite x Höhe in mm, 25 bis 200 x 9 bis 150; unter 26 mm Höhe als Schriftband ohne Strichcode"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^([1-9]|10)$",
+              "default": "1"
+            },
+            "in": "query",
+            "name": "copies",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/labels/repair-rmas": {
+      "get": {
+        "summary": "Aufkleber für Garantie- und Austauschteile vom Hersteller (RMA), als PDF für Etikettendrucker",
         "tags": [
           "labels"
         ],
@@ -43982,6 +44652,7 @@
                 "customer_visit_reminder",
                 "customer_repair_estimate",
                 "customer_repair_ready",
+                "customer_repair_pickup",
                 "customer_repair_returned",
                 "staff_visit",
                 "staff_decision",
@@ -44055,6 +44726,7 @@
                 "customer_visit_reminder",
                 "customer_repair_estimate",
                 "customer_repair_ready",
+                "customer_repair_pickup",
                 "customer_repair_returned",
                 "staff_visit",
                 "staff_decision",
@@ -44155,6 +44827,7 @@
                 "customer_visit_reminder",
                 "customer_repair_estimate",
                 "customer_repair_ready",
+                "customer_repair_pickup",
                 "customer_repair_returned",
                 "staff_visit",
                 "staff_decision",
@@ -44685,7 +45358,7 @@
                   "disabledEvents": {
                     "type": "array",
                     "uniqueItems": true,
-                    "maxItems": 8,
+                    "maxItems": 9,
                     "items": {
                       "type": "string",
                       "enum": [
@@ -44696,6 +45369,7 @@
                         "visit_reminder",
                         "repair_estimate",
                         "repair_ready",
+                        "repair_pickup",
                         "repair_returned"
                       ]
                     },

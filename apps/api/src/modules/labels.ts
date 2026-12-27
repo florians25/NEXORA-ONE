@@ -100,6 +100,15 @@ export async function renderLabels(labels: Label[], [wide, high]: [number, numbe
 const german = (day: string | null) => (day ? day.split("-").reverse().join(".") : "");
 type Row = Record<string, string | null>;
 type Build = (r: Row, provider: [string, string]) => Omit<Label, "target">;
+/** Aufkleber für ein Teil: oben der Vorgang, zu dem es gehört; der Strichcode öffnet ihn beim Scannen */
+const partLabel: Build = (r) => ({
+  number: r.number!, code: r.number!, title: r.ticket ? `Ticket ${r.ticket}` : r.partner!,
+  lines: [r.ticket ? r.partner! : "", [`Teil: ${r.part}`, r.part_serial ? `SN ${r.part_serial}` : ""], [r.device ? `für ${r.device}` : "", r.serial ? `SN ${r.serial}` : ""]],
+  extra: [r.warranty ? "Garantie" : "", r.rma ? `RMA ${r.rma}` : "", r.amount ?? "", [r.source, german(r.arrived ?? null)].filter(Boolean).join(" · ")],
+});
+/** Ganze Stücke bis zehn erhalten je einen Aufkleber, alles andere einen gemeinsamen mit der Menge */
+const pieces = (quantity: string) => `CROSS JOIN LATERAL generate_series(1, CASE WHEN ${quantity} = trunc(${quantity}) AND ${quantity} <= 10 THEN ${quantity}::int ELSE 1 END) AS n`;
+const amount = (quantity: string, unit: string) => `CASE WHEN ${quantity} = 1 THEN '' WHEN ${quantity} = trunc(${quantity}) AND ${quantity} <= 10 THEN n || ' von ' || ${quantity}::int ELSE replace(trim_scale(${quantity})::text, '.', ',') || ' ' || ${unit} END`;
 /** Datenquelle und Aufbau je Art. Jede Abfrage läuft mit den Rechten des Benutzers. */
 const KINDS: Record<string, { permission: string; summary: string; route: string; sql: string; build: Build }> = {
   repairs: {
@@ -112,6 +121,31 @@ const KINDS: Record<string, { permission: string; summary: string; route: string
       lines: [[r.device!, r.serial ? `SN ${r.serial}` : ""], [r.ticket ? `Ticket ${r.ticket}` : "", r.promised ? `bis ${german(r.promised)}` : ""]],
       body: r.symptom ? `Fehler: ${r.symptom}` : "", extra: [r.received ? `Annahme ${german(r.received)}` : "", r.accessories ? `Zubehör: ${r.accessories}` : "", r.model ?? "", r.place ? `Ablage: ${r.place}` : ""],
     }),
+  },
+  receipts: {
+    permission: "stock.read", summary: "Aufkleber für eingetroffene Teile, die zu einer Reparatur oder einem Serviceauftrag gehören; Kennungen sind Wareneingänge", route: "workshop/repairs",
+    sql: `SELECT h.document_id AS id, CASE h.kind WHEN 'service_order' THEN 'orders' END AS route, h.number, b.name AS partner, t.number AS ticket, p.name AS part, o.device_name AS device, o.serial_number AS serial, CASE WHEN o.billing = 'warranty' THEN '1' END AS warranty,
+                 ${amount("h.quantity", "p.unit")} AS amount, r.number AS source, r.delivered_on::text AS arrived,
+                 (ARRAY(SELECT s.number FROM stock_movement m JOIN stock_serial s ON s.id = m.serial_id JOIN stock_reservation v ON v.serial_id = s.id AND h.document_id IN (v.repair_order_id, v.service_order_id)
+                        WHERE m.document_type = 'goods_receipt' AND m.document_item_id = i.id AND m.kind = 'receipt' ORDER BY s.number))[n] AS part_serial
+          FROM goods_receipt_share h JOIN goods_receipt r ON r.id = h.receipt_id JOIN goods_receipt_item i ON i.id = h.receipt_item_id JOIN purchase_order_item p ON p.id = i.order_item_id
+            LEFT JOIN repair_order o ON h.kind = 'repair' AND o.id = h.document_id LEFT JOIN service_order w ON h.kind = 'service_order' AND w.id = h.document_id
+            JOIN business_partner b ON b.id = coalesce(o.partner_id, w.partner_id) LEFT JOIN task t ON t.id = coalesce(o.task_id, w.task_id) ${pieces("h.quantity")}
+          WHERE h.receipt_id = ANY($1::uuid[]) AND coalesce(o.status, w.status) NOT IN ('closed', 'cancelled') ORDER BY i.position, h.number, n`,
+    build: partLabel,
+  },
+  "repair-parts": {
+    permission: "repair.read", summary: "Aufkleber für Teile einer Reparatur, auch aus dem eigenen Lager", route: "workshop/repairs",
+    sql: `SELECT o.id, o.number, b.name AS partner, t.number AS ticket, x.name AS part, o.device_name AS device, o.serial_number AS serial, CASE WHEN o.billing = 'warranty' THEN '1' END AS warranty, ${amount("x.quantity", "x.unit")} AS amount, a.number AS source
+          FROM repair_part x JOIN repair_order o ON o.id = x.order_id JOIN product a ON a.id = x.product_id JOIN business_partner b ON b.id = o.partner_id LEFT JOIN task t ON t.id = o.task_id ${pieces("x.quantity")}
+          WHERE x.id = ANY($1::uuid[]) ORDER BY o.number, x.name, n`,
+    build: partLabel,
+  },
+  "repair-rmas": {
+    permission: "repair.read", summary: "Aufkleber für Garantie- und Austauschteile vom Hersteller (RMA)", route: "workshop/repairs",
+    sql: `SELECT o.id, o.number, b.name AS partner, t.number AS ticket, m.item_name AS part, coalesce(nullif(m.replacement_serial, ''), m.serial_number) AS part_serial, o.device_name AS device, o.serial_number AS serial, m.rma_number AS rma, s.name AS source, m.received_on::text AS arrived
+          FROM repair_rma m JOIN repair_order o ON o.id = m.order_id JOIN business_partner b ON b.id = o.partner_id JOIN business_partner s ON s.id = m.supplier_id LEFT JOIN task t ON t.id = o.task_id WHERE m.id = ANY($1::uuid[]) ORDER BY o.number, m.item_name`,
+    build: partLabel,
   },
   assets: {
     permission: "ci.internal", summary: "Inventaretiketten für Geräte", route: "assets",
@@ -134,7 +168,7 @@ async function build(c: Client, p: Principal, kind: (typeof KINDS)[string], ids:
   const { rows } = await c.query(kind.sql, [ids]);
   if (!rows.length) throw new AppError(404, "NOT_FOUND");
   const tenant = await paperTenant(c, p), provider: [string, string] = [`Service: ${tenant.name}`, tenant.phone];
-  return rows.map((r) => ({ ...kind.build(r, provider), target: `${origin}/#/${kind.route}/${r.id}` }));
+  return rows.map((r) => ({ ...kind.build(r, provider), target: `${origin}/#/${r.route ?? kind.route}/${r.id}` }));
 }
 
 export async function labelsPlugin(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {

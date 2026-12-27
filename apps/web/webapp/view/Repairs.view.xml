@@ -4,8 +4,10 @@
 			<f:heading><Title text="{i18n>rep.repairs}" level="H1"/></f:heading>
 			<f:actions>
 				<Button id="quickIntake" text="{i18n>fd.quick}" type="Emphasized" press=".onQuickIntake" visible="{= !!${session>/can/repair_write} }"/>
+				<Button id="batch" text="{i18n>rep.batch}" press=".onBatch" visible="{= !!${session>/can/repair_write} }"/>
 				<Button id="create" text="{i18n>rep.create}" press=".onCreate" visible="{= !!${session>/can/repair_write} }"/>
 				<SegmentedButton id="mode" selectedKey="{filter>/mode}" selectionChange=".onMode" ariaLabelledBy="modeLabel"><items><SegmentedButtonItem key="board" icon="sap-icon://screen-split-three" text="{i18n>rep.board}"/><SegmentedButtonItem key="table" icon="sap-icon://list" text="{i18n>rep.list}"/></items></SegmentedButton>
+				<Button id="templates" text="{i18n>rep.templates}" press=".onTemplates" visible="{= !!${session>/can/repair_release} }"/>
 				<Button id="faultCodes" text="{i18n>rep.faultCodes}" press=".onFaultCodes" visible="{= !!${session>/can/repair_release} }"/>
 				<Button id="settings" text="{i18n>rep.settings}" press=".onSettings" visible="{= !!${session>/can/tenant_write} }"/>
 			</f:actions>
@@ -28,6 +30,7 @@
 						<CustomListItem class="nxTicketCard repCard" type="Active" press=".onOpenCard"><VBox renderType="Bare" class="nxCardBody">
 							<Title text="{b>device}" level="H3" titleStyle="H6" wrapping="true"/><Text text="{b>number} · {b>partnerName}" class="nxMuted"/>
 							<ObjectStatus icon="sap-icon://appointment" text="{path: 'b>promisedOn', formatter: '.of.day'}" state="{= ${b>overdue} ? 'Error' : 'None' }" visible="{= !!${b>promisedOn} }"/>
+							<ObjectStatus text="{b>waiting}" state="Success" visible="{= !!${b>waiting} }"/>
 							<ObjectStatus icon="sap-icon://shipping-status" text="{i18n>rep.partsMissing}" state="Warning" visible="{= !!${b>partsMissing} }"/>
 							<ObjectStatus text="{path: 'b>priority', formatter: '.formatter.priority'}" state="{path: 'b>priority', formatter: '.formatter.priorityState'}" visible="{= ${b>priority} &lt; 3 }"/>
 							<Text text="{= [${b>assigneeName}, ${b>storagePlace}].filter(Boolean).join(' · ') }" class="nxMuted"/>

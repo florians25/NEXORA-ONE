@@ -4,6 +4,7 @@ import { openRecord, type Field, type Option, type Values } from "../controller/
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { Repair } from "../model/repairTypes";
 import { request } from "./Api";
+import linesEditor, { type LineField } from "./LinesEditor";
 import { etag, NONE } from "./SupplyDialogs";
 
 const O = "/odata/v4", R = "/api/v1";
@@ -87,6 +88,35 @@ export default class RepairDialogs {
 			save: async (v) => { id = (await request<{ id: string }>("POST", `${R}/repairs`, { partnerId: v.partnerId, ciId: orNull(v.ciId), ...(preset.taskId ? { taskId: preset.taskId } : {}), ...this.body(v), receive: v.receive })).id; }
 		});
 		return saved ? id : undefined;
+	}
+	/** Nimmt mehrere Geräte eines Kunden auf einmal an und liefert die Kennungen */
+	async createMany(): Promise<string[]> {
+		const blank = { deviceName: "", manufacturer: "", model: "", serialNumber: "", serialMissingReason: "", symptom: "", accessories: "", condition: "" };
+		let last: Values = blank, ids: string[] = [];
+		const fields: LineField[] = [
+			{ name: "deviceName", label: "rep.deviceName", required: true }, { name: "manufacturer", label: "manufacturer", maxLength: 100 }, { name: "model", label: "assetModel", maxLength: 100 }, { name: "serialNumber", label: "serialNumber", maxLength: 100 },
+			{ name: "serialMissingReason", label: "rep.serialMissing", maxLength: 300, visible: "!${r>serialNumber}" }, { name: "symptom", label: "rep.symptom", required: true, wide: true, maxLength: 5000 }, { name: "accessories", label: "rep.accessories", maxLength: 2000, hint: "rep.accessoriesHint" }, { name: "condition", label: "rep.condition", maxLength: 5000 }
+		];
+		await openRecord(this.owner, {
+			title: this.text("rep.batch"), saveText: this.text("rep.batch.save"), wide: true,
+			data: { partnerId: "", partnerName: "", deviceType: "workstation", managed: false, backupDuty: "", accessDuty: "", storagePlace: "", promisedOn: "", openTicket: this.may("ticket.create"), receive: true, items: [{ ...blank }], hint: this.text("rep.batch.hint") },
+			fields: [
+				{ name: "hint", label: "rep.note", type: "strip", hint: "info" }, { name: "partnerId", label: "customer", type: "partner", required: true }, { name: "deviceType", label: "assetType", type: "select", options: this.options("ciType.", ["workstation", "mobile", "printer", "network", "server", "other"]) },
+				{ name: "backupDuty", label: "rep.backupDuty", type: "select", options: [NONE, ...this.options("rep.backup.", ["customer", "provider", "not_needed"])] }, { name: "accessDuty", label: "rep.accessDuty", type: "select", options: [NONE, ...this.options("rep.access.", ["not_needed", "customer_present", "on_request"])] },
+				{ name: "storagePlace", label: "rep.storagePlace", maxLength: 100 }, { name: "promisedOn", label: "rep.promisedOn", type: "date" },
+				...(this.may("ticket.create") ? [{ name: "openTicket", label: "ticket", type: "check", hint: "rep.batch.ticket" } satisfies Field] : []), { name: "receive", label: "rep.receiveNow", type: "check", hint: "rep.receiveHint" }
+			],
+			// Gleiche Geräte stehen oft nebeneinander: die nächste Zeile übernimmt alles bis auf Seriennummer und Fehler
+			extra: [linesEditor(this.owner, { path: "items", title: "rep.batch.devices", heading: "{r>deviceName}", fields, removable: true, changed: (_name, line) => { last = line; }, add: { text: this.text("rep.batch.add"), line: () => ({ ...last, serialNumber: "", symptom: "" }) } })],
+			save: async (v) => {
+				const { value } = await request<{ value: { id: string }[] }>("POST", `${R}/repairs/batch`, {
+					partnerId: v.partnerId, deviceType: v.deviceType, storagePlace: v.storagePlace, openTicket: v.openTicket, receive: v.receive, ...Object.fromEntries(["backupDuty", "accessDuty", "promisedOn"].map((k) => [k, orNull(v[k])])),
+					items: (v.items as Values[]).map((x) => Object.fromEntries(Object.keys(blank).map((k) => [k, x[k] ?? ""])))
+				});
+				ids = value.map((x) => x.id);
+			}
+		});
+		return ids;
 	}
 	async edit(o: Repair): Promise<boolean> {
 		let options: Record<string, Option[]> = {};

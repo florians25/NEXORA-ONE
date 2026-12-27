@@ -8,7 +8,7 @@ import type Control from "sap/ui/core/Control";
 import SignaturePad from "../control/SignaturePad";
 import type BaseController from "../controller/BaseController";
 import { openRecord, toInstant, toLocal, type Option } from "../controller/RecordDialog";
-import { ApiError, request } from "./Api";
+import { invalid, request } from "./Api";
 import { etag } from "./SupplyDialogs";
 
 export const INV = "/api/v1/inventory";
@@ -18,8 +18,6 @@ export interface HandoverItem { id: string; version: number; name: string; numbe
 export interface HandoverLicense { id: string; name: string; number: string }
 
 const pick = (owner: BaseController, prefix: string, keys: string[]): Option[] => keys.map((key) => ({ key, text: owner.text(prefix + key) }));
-/** Fehler an einem Feld, ohne den Server zu fragen */
-export const invalid = (owner: BaseController, target: string, key = "pur.required") => new ApiError(422, "VALIDATION", owner.text("pur.checkInput"), [{ code: "REQUIRED", target, message: owner.text(key) }]);
 
 export async function placesOf(partnerId: string): Promise<{ sites: Option[]; people: Option[] }> {
 	const [sites, contacts] = await Promise.all([

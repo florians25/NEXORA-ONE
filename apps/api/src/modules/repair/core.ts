@@ -18,7 +18,7 @@ export interface RepairRow {
   id: string; version: number; number: string; partner_id: string; site_id: string | null; contact_id: string | null; task_id: string | null; ci_id: string | null; contract_id: string | null; service_order_id: string | null;
   device_name: string; manufacturer: string; model: string; serial_number: string; serial_missing_reason: string; owner_name: string; symptom: string; accessories: string; condition: string;
   backup_duty: string | null; access_duty: string | null; vault_reference: string; internal_note: string; priority: number; assignee_id: string | null; storage_place: string; received_at: Date | null; desired_on: string | null; promised_on: string | null;
-  status: RepairStatus; outcome: RepairOutcome | null; fault_code_id: string | null; diagnosis: string; work_summary: string; billing: RepairBilling; billing_reason: string; flat_price: string | null; diagnosis_fee: string; fee_credited: boolean;
+  status: RepairStatus; outcome: RepairOutcome | null; fault_code_id: string | null; diagnosis: string; work_summary: string; billing: RepairBilling; billing_reason: string; flat_price: string | null; diagnosis_fee: string; fee_credited: boolean; rework_of_id: string | null; pickup_reminded_at: Date | null; pickup_reminders: number;
   budget_limit: string | null; billing_generation: number; released_by_name: string; released_at: Date | null; finished_at: Date | null; closed_at: Date | null; ci_status_before: string; created_by_name: string; created_at: Date;
 }
 const ORDER = "SELECT *, desired_on::text AS desired_on, promised_on::text AS promised_on, flat_price::text AS flat_price, diagnosis_fee::text AS diagnosis_fee, budget_limit::text AS budget_limit FROM repair_order";
@@ -38,7 +38,7 @@ export const settled = (o: RepairRow) => ["ready", "handed_over", "closed", "can
 export const requireOpen = (o: RepairRow) => { if (settled(o)) throw new AppError(409, "REPAIR_SETTLED"); };
 export const documentOf = (o: Pick<RepairRow, "id">, itemId?: string): DocumentRef => ({ type: "repair", id: o.id, ...(itemId ? { itemId } : {}) });
 
-type EventKind = "status" | "estimate" | "decision" | "part" | "exchange" | "rma" | "loan" | "erasure" | "handover";
+type EventKind = "status" | "estimate" | "decision" | "part" | "exchange" | "rma" | "loan" | "erasure" | "handover" | "template" | "rework" | "reminder";
 export const logEvent = (c: Client, p: Principal, orderId: string, kind: EventKind, note = "", from: string | null = null, to: string | null = null) =>
   c.query("INSERT INTO repair_event (tenant_id, order_id, kind, from_status, to_status, note) VALUES ($1,$2,$3,$4,$5,$6)", [p.tenantId, orderId, kind, from, to, note.trim()]);
 /** Kindbefehle erhöhen die Fassung des Auftrags, damit offene Ansichten den neuen Stand bemerken. */

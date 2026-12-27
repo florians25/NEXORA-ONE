@@ -2,7 +2,10 @@ import type { FastifyInstance } from "fastify";
 import { applyRules, checkRule, FINAL_STATUSES, isValidPriorityMatrix, type RuleTicket } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError, assertValid } from "../../errors.ts";
+import type { Model } from "../../odata/edm.ts";
+import { ODataService } from "../../odata/service.ts";
 import { requirePrincipal } from "../auth.ts";
+import { create } from "../repair/intake.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { changeTicketStatus } from "../service-desk.ts";
 import { ticketOla } from "./ola.ts";
@@ -48,7 +51,8 @@ export async function applySteps(c: Client, p: Principal, task: { id: string; pa
 }
 
 /** Ticket-Ausbau: Warteschlangen, Tags, Hierarchie, Duplikate, Regeln, Vorlagen. Durchweg intern. */
-export function ticketRoutes(app: FastifyInstance, { db }: { db: Database }) {
+export function ticketRoutes(app: FastifyInstance, { db, model }: { db: Database; model: Model }) {
+  const odata = new ODataService(model, db);
   const read = { permission: "ticket.internal" }, write = { permission: "ticket.write" }, manage = { permission: "tenant.write" };
   const tags = ["itsm"];
 
@@ -57,7 +61,8 @@ export function ticketRoutes(app: FastifyInstance, { db }: { db: Database }) {
     return db.asPrincipal(p, async (c) => {
       const one = async (sql: string) => (await c.query(sql, [id])).rows;
       const task = (await one(
-        `SELECT t.version, t.title, t.status, t.partner_id AS "partnerId", t.tags, t.reopen_count AS "reopenCount", t.handoff_count AS "handoffCount", q.id AS "queueId", q.name AS "queueName",
+        `SELECT t.version, t.title, t.status, t.partner_id AS "partnerId", t.tags, t.reopen_count AS "reopenCount", t.handoff_count AS "handoffCount", t.estimated_minutes AS "estimatedMinutes", t.waiting_since AS "waitingSince", t.nudged_at AS "nudgedAt", (SELECT s.title FROM ticket_schedule s WHERE s.id = t.schedule_id) AS schedule,
+           (SELECT coalesce(round(sum(e.work_seconds + e.travel_seconds) / 60.0), 0)::int FROM time_entry e WHERE e.task_id = t.id AND e.status <> 'rejected') AS "bookedMinutes", q.id AS "queueId", q.name AS "queueName",
            (SELECT ${TICKET_REF("x")} FROM task x WHERE x.id = t.parent_id) AS parent, (SELECT ${TICKET_REF("x")} FROM task x WHERE x.id = t.duplicate_of) AS "duplicateOf"
          FROM task t LEFT JOIN ticket_queue q ON q.id = t.queue_id WHERE t.id = $1`))[0];
       if (!task) throw new AppError(404, "NOT_FOUND");
@@ -180,6 +185,27 @@ export function ticketRoutes(app: FastifyInstance, { db }: { db: Database }) {
     return reply.code(204).send();
   });
 
+  app.post("/api/v1/tickets/:id/split", {
+    config: write, schema: {
+      tags, summary: "Eine Nachricht als neues Ticket abtrennen. Kunde, Standort, Ansprechpartner und Kategorie gehen mit, beide Tickets verweisen aufeinander. Interne Notizen lassen sich nicht abtrennen, weil der Kunde die Beschreibung sieht",
+      params: idParams, body: body({ messageId: uuid, title: { type: "string", minLength: 1, maxLength: 200 } }, ["messageId", "title"]),
+    },
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), id = idOf(req), b = req.body as { messageId: string; title: string };
+    return reply.code(201).send(await db.asPrincipal(p, async (c) => {
+      const t = (await c.query("SELECT number, type, partner_id, site_id, contact_id, category_id, queue_id FROM task WHERE id = $1 FOR UPDATE", [id])).rows[0];
+      if (!t) throw new AppError(404, "NOT_FOUND");
+      const m = (await c.query("SELECT body, visibility, author_name FROM task_message WHERE id = $1 AND task_id = $2", [b.messageId, id])).rows[0];
+      if (!m || m.visibility !== "public") throw new AppError(409, "REFERENCE_INVALID");
+      const made = await create(odata, c, p, "Tickets", { Type: t.type, PartnerID: t.partner_id, SiteID: t.site_id, ContactID: t.contact_id, CategoryID: t.category_id, QueueID: t.queue_id, Title: b.title, Description: m.body, Impact: 3, Urgency: 3 }, "");
+      const number = (await c.query("SELECT number FROM task WHERE id = $1", [made])).rows[0].number as string;
+      await c.query("INSERT INTO task_relation (tenant_id, task_id, other_id) VALUES ($1, least($2::uuid, $3::uuid), greatest($2::uuid, $3::uuid))", [p.tenantId, id, made]);
+      await c.query("INSERT INTO task_message (tenant_id, partner_id, task_id, visibility, body) VALUES ($1,$2,$3,'internal',$4), ($1,$2,$5,'internal',$6)",
+        [p.tenantId, t.partner_id, id, `Nachricht von ${m.author_name} als ${number} abgetrennt.`, made, `Abgetrennt aus ${t.number}, Nachricht von ${m.author_name}. Anhänge liegen am ursprünglichen Ticket.`]);
+      return { id: made, number };
+    }));
+  });
+
   // ── Antwortvorlagen ──
   app.get("/api/v1/tickets/:id/reply-templates", { config: write, schema: { tags, summary: "Antwortvorlagen, für dieses Ticket ausgefüllt; passende Kategorie zuerst", params: idParams } }, async (req) => {
     const p = requirePrincipal(req);
@@ -213,7 +239,7 @@ export function ticketRoutes(app: FastifyInstance, { db }: { db: Database }) {
          FROM task t WHERE t.queue_id = q.id AND t.status NOT IN ('resolved', 'closed', 'rejected', 'cancelled')) s ORDER BY q.active DESC, lower(q.name)`))).rows,
   }));
 
-  const SETTINGS = `SELECT version, priority_matrix AS "priorityMatrix", auto_close_days AS "autoCloseDays", expiry_days AS "expiryDays" FROM itsm_settings`;
+  const SETTINGS = `SELECT version, priority_matrix AS "priorityMatrix", auto_close_days AS "autoCloseDays", expiry_days AS "expiryDays", followup_days AS "followupDays", followup_close_days AS "followupCloseDays", followup_text AS "followupText" FROM itsm_settings`;
   app.get("/api/v1/itsm/settings", { config: read, schema: { tags, summary: "Prioritätsmatrix, automatisches Schließen und Vorlauf der Ablaufwarnungen" } }, async (req) =>
     db.asPrincipal(requirePrincipal(req), async (c) => (await c.query(SETTINGS)).rows[0]));
   app.put("/api/v1/itsm/settings", {
@@ -222,14 +248,17 @@ export function ticketRoutes(app: FastifyInstance, { db }: { db: Database }) {
       body: body({
         priorityMatrix: { type: "array", minItems: 9, maxItems: 9, items: { type: "integer", minimum: 1, maximum: 4 } }, autoCloseDays: { type: ["integer", "null"], minimum: 1, maximum: 365 },
         expiryDays: { type: "array", minItems: 1, maxItems: 10, uniqueItems: true, items: { type: "integer", minimum: 0, maximum: 365 } },
+        followupDays: { type: ["integer", "null"], minimum: 1, maximum: 90, description: "Tage ohne Antwort des Kunden bis zur Nachfrage; null schaltet sie aus" }, followupCloseDays: { type: ["integer", "null"], minimum: 1, maximum: 90, description: "Tage nach der Nachfrage bis zum Lösen; null löst nie" }, followupText: { type: "string", minLength: 1, maxLength: 5000 },
       }, ["priorityMatrix", "autoCloseDays", "expiryDays"]),
     },
   }, async (req) => {
-    const b = req.body as { priorityMatrix: number[]; autoCloseDays: number | null; expiryDays: number[] };
+    const b = req.body as { priorityMatrix: number[]; autoCloseDays: number | null; expiryDays: number[]; followupDays?: number | null; followupCloseDays?: number | null; followupText?: string };
+    if (b.followupText !== undefined && !b.followupText.trim()) assertValid([{ field: "followupText", code: "REQUIRED" }]);
     if (!isValidPriorityMatrix(b.priorityMatrix)) assertValid([{ field: "priorityMatrix", code: "INVALID_MATRIX" }]);
     return db.asPrincipal(requirePrincipal(req), async (c) => {
       assertVersion(req.headers["if-match"], (await c.query("SELECT version FROM itsm_settings FOR UPDATE")).rows[0].version);
       await c.query("UPDATE itsm_settings SET priority_matrix = $1, auto_close_days = $2, expiry_days = $3", [b.priorityMatrix, b.autoCloseDays, b.expiryDays.sort((x, y) => y - x)]);
+      if (b.followupDays !== undefined) await c.query("UPDATE itsm_settings SET followup_days = $1, followup_close_days = $2, followup_text = coalesce($3, followup_text)", [b.followupDays, b.followupDays === null ? null : b.followupCloseDays ?? null, b.followupText?.trim() ?? null]);
       return (await c.query(SETTINGS)).rows[0];
     });
   });

@@ -6,6 +6,7 @@
 				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
 				<uxap:content><ObjectStatus text="{= ${d>/reversed} ? ${i18n>pur.reversed} : ${path: 'd>/kind', formatter: '.sf.receiptKind'} }" state="{= ${d>/reversed} ? 'None' : 'Success' }"/></uxap:content>
 				<uxap:actions>
+					<Button id="partLabels" text="{i18n>lbl.parts}" icon="sap-icon://print" type="Emphasized" press=".onPartLabels" visible="{= !!${d>/partLabels} }"/>
 					<Button id="labels" text="{i18n>pur.labels}" icon="sap-icon://print" press=".onLabels" visible="{= !!${d>/serialIds/0} }"/>
 					<Button id="reverse" text="{i18n>pur.receipt.reverse}" press=".onReverse" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/kind} === 'receipt' &amp;&amp; !${d>/reversed} &amp;&amp; !${d>/deliveryId} }"/>
 				</uxap:actions>
@@ -20,7 +21,7 @@
 					<headerToolbar><OverflowToolbar><Title text="{i18n>positions}" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 					<columns><Column importance="High"><Text text="{i18n>pur.product}"/></Column><Column importance="High" width="6rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="Medium" width="7rem"><Text text="{i18n>pur.condition}"/></Column><Column importance="Medium" width="6rem"><Text text="{i18n>pur.place}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>pur.serials}"/></Column><Column importance="High" width="14rem"><Text text="{i18n>pur.inspectionLabel}"/></Column></columns>
 					<items><ColumnListItem>
-						<ObjectIdentifier title="{d>position}. {d>name}" text="{= (${d>productNumber} || '') + (${d>batch} ? ' · ' + ${d>batch} : '') + (${d>reason} ? ' · ' + ${d>reason} : '') }"/>
+						<ObjectIdentifier title="{d>position}. {d>name}" text="{= (${d>usedFor/0} ? ${i18n>pur.usedFor} + ' ' + ${d>usedFor}.join(', ') + ' · ' : '') + (${d>productNumber} || '') + (${d>batch} ? ' · ' + ${d>batch} : '') + (${d>reason} ? ' · ' + ${d>reason} : '') }"/>
 						<ObjectNumber number="{path: 'd>quantity', formatter: '.sf.quantity'}" unit="{d>unit}" emphasized="false"/>
 						<ObjectStatus text="{path: 'd>condition', formatter: '.sf.condition'}" state="{path: 'd>condition', formatter: '.sf.conditionState'}"/>
 						<Text text="{= ${d>location} || '–' }"/>

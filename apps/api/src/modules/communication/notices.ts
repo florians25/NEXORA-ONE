@@ -4,7 +4,7 @@ import { portalUrl, type Config } from "../../config.ts";
 import type { Client, Database } from "../../db.ts";
 import { requirePrincipal } from "../auth.ts";
 import type { Job, JobContext, JobHandler } from "./jobs.ts";
-import { loadSettings } from "./mail.ts";
+import { effectiveMode, loadSettings } from "./mail.ts";
 import { contactPerson, customerAccount, notify, pick, user, withPermission, type Person } from "./notify.ts";
 import { assertVersion } from "./settings.ts";
 
@@ -135,6 +135,26 @@ interface Repair { id: string; tenant_id: string; partner_id: string; contact_id
 const OUTCOME: Record<string, [string, string]> = { repaired: ["repariert", "repaired"], no_fault: ["kein Fehler gefunden", "no fault found"], not_repairable: ["nicht reparierbar", "not repairable"], declined: ["Reparatur abgelehnt", "repair declined"] };
 const WAY: Record<string, [string, string]> = { pickup: ["Abholung", "collected"], delivery: ["Lieferung vor Ort", "delivered on site"], shipping: ["Versand", "shipped"] };
 
+/** Erinnert an ein fertiges Gerät und zählt mit. Ohne E-Mail-Adresse oder bei ausgeschaltetem Versand geschieht nichts, und es zählt auch nicht. */
+export async function remindPickup(c: Client, config: Config, id: string): Promise<"sent" | "no_recipient" | "mail_off" | "not_ready"> {
+  const o: (Repair & { pickup_reminders: number; partner_email: string }) | undefined = (await c.query("SELECT o.*, b.name AS partner, b.email AS partner_email FROM repair_order o JOIN business_partner b ON b.id = o.partner_id WHERE o.id = $1 FOR UPDATE OF o", [id])).rows[0];
+  if (!o || o.status !== "ready") return "not_ready";
+  const settings = await loadSettings(c);
+  if (effectiveMode(settings, config) === "off") return "mail_off";
+  const s = await loadNotices(c), found = await customerOf(c, o, "repair.read");
+  // Laufkundschaft ohne Ansprechpartner: dann gilt die Adresse des Kunden selbst
+  const people = found.people.length || !o.partner_email ? found.people : [{ userId: null, email: o.partner_email, name: o.partner, language: null }];
+  const finished = (await c.query("SELECT ($1::timestamptz AT TIME ZONE $2)::date::text AS day", [o.finished_at, s.time_zone])).rows[0].day as string;
+  if (!people.length) return "no_recipient";
+  await notify(c, {
+    event: "repair_update", key: `repair-pickup:${o.id}:${o.finished_at?.getTime()}:${o.pickup_reminders}`, tenantId: o.tenant_id, settings, config, template: "customer_repair_pickup", partnerId: o.partner_id, mailOnly: found.mailOnly, people,
+    task: o.task_id ? { id: o.task_id, partnerId: o.partner_id } : undefined, data: { kind: "pickup", number: o.number, title: o.device_name, route: `repairs/${o.id}` },
+    values: (language) => ({ "company.name": s.company, "customer.name": o.partner, "repair.number": o.number, "repair.device": o.device_name, "portal.url": portalUrl(config, `repairs/${o.id}`), "repair.finished": dayText(finished, language) }),
+  });
+  await c.query("UPDATE repair_order SET pickup_reminded_at = now(), pickup_reminders = pickup_reminders + 1 WHERE id = $1", [o.id]);
+  return "sent";
+}
+
 /** Bei Ausführung zählt der aktuelle Stand: Ist der Voranschlag entschieden oder das Gerät schon übergeben, entfällt die Meldung. */
 const repairNotice = (kind: Extract<CustomerNotice, `repair_${string}`>): JobHandler => ({ tx: async (c, job, { config }) => {
   const o: Repair | undefined = (await c.query("SELECT o.*, b.name AS partner FROM repair_order o JOIN business_partner b ON b.id = o.partner_id WHERE o.id = $1", [job.ref_id])).rows[0], s = await loadNotices(c);
@@ -149,6 +169,9 @@ const repairNotice = (kind: Extract<CustomerNotice, `repair_${string}`>): JobHan
     if (o.status !== "ready") return;
     key = `repair-ready:${o.id}:${o.finished_at?.getTime()}`;
     detail = (language) => ({ "repair.outcome": pick(OUTCOME[o.outcome ?? ""], language, NONE) });
+  } else if (kind === "repair_pickup") {
+    if (await remindPickup(c, config, o.id) === "sent") await c.query("INSERT INTO repair_event (tenant_id, order_id, kind, note, created_by_name) VALUES ($1,$2,'reminder','Automatisch','System')", [o.tenant_id, o.id]);
+    return;
   } else {
     const h = (await c.query("SELECT way, (handed_over_at AT TIME ZONE $2)::date::text AS day FROM repair_handover WHERE order_id = $1", [o.id, s.time_zone])).rows[0];
     // Verbleibt das Gerät zur Entsorgung, wurde nichts zurückgegeben
@@ -232,7 +255,7 @@ async function onInventoryDue(c: Client, job: Job, { config }: JobContext) {
 
 export const noticeJobs: Record<string, JobHandler> = {
   "visit.notice": { tx: onVisitChanged }, "visit.remind": { tx: onVisitReminder }, "inventory.remind": { tx: onInventoryDue },
-  "repair.estimate": repairNotice("repair_estimate"), "repair.ready": repairNotice("repair_ready"), "repair.returned": repairNotice("repair_returned"),
+  "repair.estimate": repairNotice("repair_estimate"), "repair.ready": repairNotice("repair_ready"), "repair.pickup": repairNotice("repair_pickup"), "repair.returned": repairNotice("repair_returned"),
 };
 
 // ── Einstellungen ──

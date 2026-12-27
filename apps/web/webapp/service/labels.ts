@@ -1,9 +1,9 @@
 import MessageToast from "sap/m/MessageToast";
 import type BaseController from "../controller/BaseController";
 import { openRecord, type Field } from "../controller/RecordDialog";
-import { invalid } from "./InventoryDialogs";
+import { invalid } from "./Api";
 
-export type LabelKind = "repairs" | "assets" | "serials" | "products";
+export type LabelKind = "repairs" | "receipts" | "repair-parts" | "repair-rmas" | "assets" | "serials" | "products";
 interface Settings { format: string; own: { wide: string; high: string }; auto: boolean }
 // Der Etikettendrucker hängt am Arbeitsplatz, darum merkt sich der Browser Größe und Sofortdruck
 const STORE = "nexora.labels", LIMIT = 100, OWN = "own";

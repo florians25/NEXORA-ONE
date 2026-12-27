@@ -8,10 +8,12 @@ export interface Rma { id: string; version: number; supplierId: string; rmaNumbe
 export interface Loan { id: string; version: number; serial: string; productName: string; returnedOn: string | null }
 export interface Erasure { id: string; version: number; action: string; subject: string; method: string; status: string }
 export interface Estimate { signature: Signature; signatureText?: string; id: string; revision: number; status: string; sha256: string; net: string; gross: string; items: { kind: string; name: string; quantity: string; unit: string; unitPrice: string; net: string }[] }
+interface Earlier { id: string; number: string; finishedOn: string }
 export interface Repair {
 	id: string; version: number; number: string; status: string; outcome: string | null; partnerId: string; partnerName: string; ciId: string | null; ciManaged: boolean | null; walkIn: boolean; taskId: string | null; taskNumber: string | null; taskStatus: string | null; contractId: string | null; siteId: string | null; contactId: string | null; assigneeId: string | null; faultCodeId: string | null;
 	deviceName: string; manufacturer: string; model: string; serialNumber: string; serialMissingReason: string; ownerName: string; symptom: string; accessories: string; condition: string; backupDuty: string | null; accessDuty: string | null; vaultReference: string; internalNote: string; priority: number; storagePlace: string;
 	desiredOn: string | null; promisedOn: string | null; diagnosis: string; workSummary: string; billing: string; billingReason: string; flatPrice: string | null; diagnosisFee: string; feeCredited: boolean; budgetLimit: string | null; receivedAt: string | null; finishedAt: string | null;
+	reworkOf: Earlier | null; reworkCandidate: Earlier | null; pickupRemindedAt: string | null; pickupReminders: number;
 	transitions: Transition[]; signer: { name: string; email: string }; remoteSignature: boolean; approval: { limit: string | null; total: string; authorised: boolean; overBudget: boolean }; net: string; checks: Check[]; parts: Part[]; movements: Movement[]; oldParts: OldPart[]; estimates: Estimate[]; rmas: Rma[]; loans: Loan[]; erasures: Erasure[];
 	labor: { id: string; version: number; timeEntryId: string | null }[]; charges: { id: string; version: number }[]; files: { id: string; customerVisible: boolean }[]; exchange: object | null; handover: object | null; state?: string;
 }

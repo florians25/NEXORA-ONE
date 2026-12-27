@@ -557,6 +557,47 @@ describe("Etiketten", () => {
       for (const y of items.map((x) => (x.transform[5] * 25.4) / 72)) expect(y).toBeGreaterThan(edge);
     }
   });
+  test("Wareneingang: je Teil ein Aufkleber mit Reparatur- und Ticketnummer, verteilt wie die Reservierung; auch für Garantieteile", async () => {
+    const { getDocumentProxy } = await import("unpdf");
+    const pages = async (path: string) => {
+      const res = await nord.raw("GET", `${R}/labels/${path}`);
+      expect(res.statusCode).toBe(200);
+      const pdf = await getDocumentProxy(new Uint8Array(res.rawPayload));
+      return Promise.all(Array.from({ length: pdf.numPages }, async (_, i) => (await (await pdf.getPage(i + 1)).getTextContent()).items.map((x) => ("str" in x ? x.str : "")).join(" ")));
+    };
+    const task = (await ok(tech.call("POST", `${O}/Tickets`, { Type: "incident", PartnerID: bakery, Title: "Kasse defekt", Description: "aus" }))) as { ID: string; Number: string };
+    const part = await product("serial"), first = await diagnosed({ taskId: task.ID }), second = await diagnosed();
+    const planned = await ok(post(tech, `repairs/${first}/parts`, { productId: part, quantity: "2" }));
+    await ok(post(tech, `repairs/${second}/parts`, { productId: part, quantity: "1" }));
+    const ids = (await all("SELECT id FROM purchase_request WHERE product_id = $1 ORDER BY created_at", [part])).map((r: Json) => r.id);
+    const { orders: [{ id: po }] } = await ok(nord.call("POST", `${R}/purchase/requests/order`, { operationId: randomUUID(), ids, supplierId: supplier }));
+    for (const step of ["submit", "order"]) await ok(post(nord, `purchase/orders/${po}/${step}`), 200);
+    const [item] = (await ok(nord.get(`${R}/purchase/orders/${po}`), 200)).items;
+    const receive = (serials: string[], more: object = {}) => ok(nord.call("POST", `${R}/purchase/orders/${po}/receipts`, { operationId: randomUUID(), items: [{ orderItemId: item.id, quantity: String(serials.length), locationId: main, serials, ...more }] }));
+    const [one1, two] = [(await load(first)).number, (await load(second)).number], a = await receive(["AK-1"]), b = await receive(["AK-2", "AK-3"]);
+    const [only, ...none] = await pages(`receipts?ids=${a.id}&format=62x50`);
+    expect(none).toEqual([]);
+    for (const text of [one1, `Ticket ${task.Number}`, "Bäckerei Lindental", "SN AK-1", "Notebook"]) expect(only).toContain(text);
+    const rest = await pages(`receipts?ids=${b.id}&format=62x50`);
+    expect(rest.map((x) => [one1, two].find((n) => x.includes(n)))).toEqual([one1, two]);
+    expect([rest[0]!.includes("SN AK-2"), rest[1]!.includes("SN AK-3"), rest[1]!.includes("Ticket")]).toEqual([true, true, false]);
+    expect((await ok(nord.get(`${R}/purchase/receipts/${b.id}`), 200)).items[0].usedFor).toEqual([`${one1} · ${task.Number}`, two]);
+    // Auf 24-mm-Band stehen Reparatur, Ticket und Teil
+    const [tape] = await pages(`receipts?ids=${a.id}&format=70x24`);
+    for (const text of [one1, task.Number, "Ersatzteil"]) expect(tape).toContain(text);
+    expect(await pages(`repair-parts?ids=${planned.id}`)).toHaveLength(2);
+    // Zurückgenommene Eingänge bekleben nichts mehr, fremde Betriebe und Kunden erhalten nichts
+    await ok(nord.call("POST", `${R}/purchase/receipts/${b.id}/reverse`, { operationId: randomUUID(), reason: "Falsch gebucht" }));
+    expect((await nord.raw("GET", `${R}/labels/receipts?ids=${b.id}`)).statusCode).toBe(404);
+    for (const path of [`receipts?ids=${a.id}`, `repair-parts?ids=${planned.id}`]) {
+      expect((await sued.raw("GET", `${R}/labels/${path}`)).statusCode).toBe(404);
+      expect((await mara.raw("GET", `${R}/labels/${path}`)).statusCode).toBe(403);
+    }
+    const rma = await ok(post(tech, `repairs/${first}/rmas`, { supplierId: supplier, itemName: "Mainboard", serialNumber: "MB-9", reason: "Garantie" }));
+    await ok(tech.call("PATCH", `${R}/repair-rmas/${rma.id}`, { rmaNumber: "RMA-77", replacementSerial: "MB-10" }, any), 200);
+    const [board] = await pages(`repair-rmas?ids=${rma.id}&format=62x50`);
+    for (const text of [one1, task.Number, "Mainboard", "SN MB-10", "RMA-77"]) expect(board).toContain(text);
+  });
   test("Geräte, Artikel und Rechte: Kunden und fremde Mandanten erhalten nichts", async () => {
     const ci = await device(), item = await product();
     for (const path of [`assets?ids=${ci}`, `products?ids=${item}`]) {
@@ -576,5 +617,94 @@ describe("Etiketten", () => {
     for (const code of [number, number.toLowerCase().replace("-", "ß"), serial.toLowerCase(), `https://service.example/#/workshop/repairs/${id}`]) expect(await find(code)).toEqual([id]);
     expect(await find("RA-0")).toEqual([]);
     expect(await find(number, sued)).toEqual([]);
+  });
+});
+
+describe("Vorlage, Nachbesserung, Abholung, Sammelannahme", () => {
+  const template = async (more: object = {}) => ok(nord.call("POST", `${R}/repair-templates`, { name: `Vorlage ${++count}`, diagnosis: "Akku verschlissen", workSummary: "Akku getauscht", diagnosisChecks: "Akkustand messen", qualityChecks: "!Ladetest\nDauertest", ...more }));
+
+  test("Vorlage plant Teile, ergänzt Prüfpunkte und überschreibt nichts; zweimal anwenden verdoppelt nichts", async () => {
+    const battery = await product(), screws = await product();
+    const t = await template({ flatPrice: "149.00", parts: [{ productId: battery, quantity: "1" }, { productId: screws, quantity: "4" }] });
+    expect(await code(books.call("POST", `${R}/repair-templates`, { name: "X" }))).toEqual([403, "FORBIDDEN"]);
+    expect((await nord.call("POST", `${R}/repair-templates`, { name: "Doppelt", parts: [{ productId: battery, quantity: "1" }, { productId: battery, quantity: "1" }] })).status).toBe(422);
+    expect((await sued.get(`${R}/repair-templates`)).body.value).toEqual([]);
+    expect((await mara.get(`${R}/repair-templates`)).status).toBe(403);
+    const id = await diagnosed();
+    expect(await ok(post(tech, `repairs/${id}/template`, { templateId: t.id }), 200)).toMatchObject({ parts: 2, partsSkipped: 0, flatPrice: true });
+    const o = await load(id);
+    expect(o).toMatchObject({ diagnosis: "Netzteil defekt", workSummary: "Akku getauscht", billing: "flat", flatPrice: "149.00" });
+    expect(o.checks.map((x: Json) => [x.phase, x.title, x.required])).toEqual([["diagnosis", "Akkustand messen", false], ["quality", "Ladetest", true], ["quality", "Dauertest", false]]);
+    expect(await ok(post(tech, `repairs/${id}/template`, { templateId: t.id }), 200)).toMatchObject({ parts: 0, partsSkipped: 2, flatPrice: false });
+    expect((await load(id)).checks).toHaveLength(3);
+    expect((await load(id)).parts).toHaveLength(2);
+    // Geändert und stillgelegt: nicht mehr anwendbar
+    expect((await nord.call("PUT", `${R}/repair-templates/${t.id}`, { name: "Akku alt", active: false })).status).toBe(428);
+    await ok(nord.call("PUT", `${R}/repair-templates/${t.id}`, { name: "Akku alt", active: false }, { "if-match": `W/"${t.version}"` }), 200);
+    expect((await post(tech, `repairs/${id}/template`, { templateId: t.id })).status).toBe(422);
+  });
+
+  test("Nachbesserung: weist auf die frühere Reparatur hin, berechnet nichts und lässt sich zurücknehmen", async () => {
+    const ci = await device(), first = await diagnosed({ ciId: ci });
+    await sys.owner.query("ALTER TABLE repair_order DISABLE TRIGGER USER");
+    await sys.owner.query("UPDATE repair_order SET status = 'closed', outcome = 'repaired', finished_at = now() - interval '3 months' WHERE id = $1", [first]);
+    await sys.owner.query("ALTER TABLE repair_order ENABLE TRIGGER USER");
+    const id = await diagnosed({ ciId: ci }), number = (await load(first)).number;
+    expect(await load(id)).toMatchObject({ reworkOf: null, reworkCandidate: { id: first, number } });
+    const other = await diagnosed();
+    expect((await post(tech, `repairs/${id}/rework`, { orderId: other })).status).toBe(422);
+    await ok(post(tech, `repairs/${id}/rework`, { orderId: first }), 200);
+    expect(await load(id)).toMatchObject({ reworkOf: { id: first, number }, reworkCandidate: null, billing: "warranty", billingReason: `Nachbesserung zu ${number}` });
+    await ok(post(tech, `repairs/${id}/rework`, { orderId: null }), 200);
+    expect(await load(id)).toMatchObject({ reworkOf: null, billing: "effort", billingReason: "" });
+    // Außerhalb der eingestellten Monate kein Hinweis
+    const { version } = (await nord.get(`${R}/repair-settings`)).body;
+    await ok(nord.call("PATCH", `${R}/repair-settings`, { reworkMonths: 2 }, { "if-match": `W/"${version}"` }), 200);
+    expect((await load(id)).reworkCandidate).toBeNull();
+    await ok(nord.call("PATCH", `${R}/repair-settings`, { reworkMonths: 24 }, any), 200);
+  });
+
+  test("Abholerinnerung: automatisch höchstens dreimal, von Hand nur mit Empfänger und nur bei fertigen Geräten", async () => {
+    const id = await diagnosed(), mails = async () => { await sys.worker.drain(); return all("SELECT recipient, body FROM mail_outbound WHERE template = 'customer_repair_pickup' AND subject LIKE $1", [`%${(await load(id)).number}%`]); };
+    expect(await code(post(tech, `repairs/${id}/pickup-reminder`))).toEqual([409, "STATE_INVALID"]);
+    await ok(status(id, "ready", { outcome: "no_fault", note: "Kein Fehler" }), 200);
+    await sys.owner.query("UPDATE business_partner SET email = 'info@lindental.example' WHERE id = $1", [bakery]);
+    const later = async () => {
+      await sys.owner.query("UPDATE repair_order SET finished_at = finished_at - interval '8 days', pickup_reminded_at = pickup_reminded_at - interval '8 days' WHERE id = $1", [id]);
+      await sys.owner.query("UPDATE job SET finished_at = now() - interval '1 day' WHERE kind = 'repair.pickup'");
+      await sys.owner.query("SELECT schedule_repair_jobs()");
+    };
+    await later();
+    expect(await mails()).toHaveLength(0); // Standard: aus
+    await ok(nord.call("PATCH", `${R}/repair-settings`, { pickupReminderDays: 7 }, any), 200);
+    // Versand aus: nichts geht hinaus, also zählt auch nichts
+    await later(); await sys.worker.drain();
+    expect(await load(id)).toMatchObject({ pickupReminders: 0 });
+    expect(await code(post(tech, `repairs/${id}/pickup-reminder`))).toEqual([409, "REPAIR_MAIL_OFF"]);
+    await sys.owner.query("UPDATE mail_settings SET mode = 'record', from_address = 'service@nordlicht.example', bound_origin = $1", [sys.config.publicUrl.origin]);
+    for (const n of [1, 2, 3, 3]) { await later(); expect(await mails()).toHaveLength(n); }
+    expect(await load(id)).toMatchObject({ pickupReminders: 3 });
+    expect((await load(id)).events.filter((x: Json) => x.kind === "reminder")).toHaveLength(3);
+    await ok(post(tech, `repairs/${id}/pickup-reminder`), 200);
+    expect(await mails()).toHaveLength(4);
+    await sys.owner.query("UPDATE business_partner SET email = '' WHERE id = $1", [bakery]);
+    expect(await code(post(tech, `repairs/${id}/pickup-reminder`))).toEqual([409, "REPAIR_NO_RECIPIENT"]);
+    await ok(nord.call("PATCH", `${R}/repair-settings`, { pickupReminderDays: null }, any), 200);
+  });
+
+  test("Sammelannahme: alle Geräte oder keines, ein gemeinsames Ticket, Fehler am richtigen Gerät", async () => {
+    const item = (n: number, more: object = {}) => ({ deviceName: `Kasse ${n}`, serialNumber: `BATCH-${n}`, symptom: "startet nicht", accessories: "keines", condition: "gebraucht", ...more });
+    const batch = (items: object[], more: object = {}, who = tech) => who.call("POST", `${R}/repairs/batch`, { partnerId: bakery, deviceType: "other", backupDuty: "customer", accessDuty: "customer_present", storagePlace: "Regal 4", receive: true, openTicket: true, items, ...more });
+    const before = await one("SELECT (SELECT count(*)::int FROM repair_order) AS repairs, (SELECT count(*)::int FROM task) AS tickets, (SELECT count(*)::int FROM configuration_item) AS devices");
+    const refused = await batch([item(1), item(2, { symptom: "" })]);
+    expect([refused.status, refused.body.error.details.map((d: Json) => d.target)]).toEqual([422, ["items/1/symptom"]]);
+    expect(await one("SELECT (SELECT count(*)::int FROM repair_order) AS repairs, (SELECT count(*)::int FROM task) AS tickets, (SELECT count(*)::int FROM configuration_item) AS devices")).toEqual(before);
+    const made = await ok(batch([item(1), item(2), item(3)]));
+    expect(made.value).toHaveLength(3);
+    const orders = await Promise.all(made.value.map((x: Json) => load(x.id)));
+    expect(orders.map((o) => [o.deviceName, o.status, o.storagePlace, o.taskId])).toEqual([1, 2, 3].map((n) => [`Kasse ${n}`, "received", "Regal 4", made.taskId]));
+    expect((await batch([item(9)], {}, mara)).status).toBe(403);
+    expect((await batch([item(9)], {}, sued)).status).toBeGreaterThanOrEqual(404);
+    expect((await batch([item(9, { symptom: "Passwort: Geheim123" })])).status).toBe(422);
   });
 });

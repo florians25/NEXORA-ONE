@@ -1,3 +1,4 @@
+import { printLabels } from "../service/labels";
 import type { Button$PressEvent } from "sap/m/Button";
 import type { MenuItem$PressEvent } from "sap/m/MenuItem";
 import Button from "sap/m/Button";
@@ -85,6 +86,7 @@ export default abstract class RepairService extends RepairParts {
 
 	// ── Hersteller ──
 	onRmaPdf(event: Button$PressEvent) { this.open(`${R}/repair-rmas/${this.row<Rma>(event.getSource()).id}/pdf`); }
+	onRmaLabel(event: Button$PressEvent) { void printLabels(this, "repair-rmas", [this.row<Rma>(event.getSource()).id]); }
 	onLoanPdf(event: Button$PressEvent) { this.open(`${R}/repair-loans/${this.row<Loan>(event.getSource()).id}/pdf`); }
 	/** Angaben für den Begleitschein; nichts davon ist Pflicht */
 	private slipFields(): Field[] {
@@ -116,6 +118,7 @@ export default abstract class RepairService extends RepairParts {
 			credits = [NONE, ...(await request<{ value: { ID: string; Number: string; SupplierNumber: string }[] }>("GET", `/odata/v4/SupplierInvoices?$select=ID,Number,SupplierNumber&$filter=${filter}`)).value.map((c) => ({ key: c.ID, text: `${c.Number} · ${c.SupplierNumber}` }))];
 		}))) return;
 		const closing = "${r>/status} === 'closed'";
+		let arrived = false;
 		await this.after(openRecord(this, {
 			title: `${this.text("rep.rmaTitle")}: ${x.itemName}`, wide: true, data: { ...Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v ?? ""])), costAmount: toInput(x.costAmount, 2), packages: String(x.packages) },
 			fields: [{ name: "status", label: "status", type: "select", options: this.options("rep.rma.", [x.status, ...(RMA_NEXT[x.status] ?? [])]) }, { name: "rmaNumber", label: "rep.rmaNumber", maxLength: 100 }, { name: "carrier", label: "pur.carrier", maxLength: 100 }, { name: "trackingNumber", label: "pur.trackingNumber", maxLength: 100 }, { name: "shippedOn", label: "rep.shippedOn", type: "date" },
@@ -123,10 +126,12 @@ export default abstract class RepairService extends RepairParts {
 				{ name: "creditInvoiceId", label: "rep.creditInvoice", type: "select", options: credits, visible: "${r>/reaction} === 'credited'" }, { name: "costBearer", label: "rep.bearerLabel", type: "select", options: [NONE, ...this.options("rep.bearer.", ["supplier", "own", "customer"])], visible: `${closing} || !!\${r>/costBearer}` },
 				{ name: "costAmount", label: "rep.costAmount", type: "number", visible: "${r>/costBearer} === 'own'" }, { name: "costNote", label: "pur.remark", type: "area" }, ...(["requested", "approved"].includes(x.status) ? this.slipFields() : [])],
 			save: (v) => {
+				arrived = v.status === "received" && x.status !== "received";
 				const texts = Object.fromEntries(["rmaNumber", "carrier", "trackingNumber", "replacementSerial", "costNote"].map((k) => [k, v[k]])), refs = Object.fromEntries(["shippedOn", "expectedOn", "receivedOn", "reaction", "creditInvoiceId", "costBearer"].map((k) => [k, v[k] || null]));
 				return request("PATCH", `${R}/repair-rmas/${x.id}`, { ...(v.status !== x.status ? { status: v.status } : {}), ...texts, ...refs, ...(["requested", "approved"].includes(x.status) ? this.slipOf(v) : {}), ...(this.may("sales.internal") || v.costAmount ? { costAmount: v.costAmount ? toDecimal(v.costAmount) : null } : {}) }, etag(x.version));
 			}
 		}));
+		if (arrived) await printLabels(this, "repair-rmas", [x.id]);
 	}
 
 	// ── Löschung und Entsorgung ──

@@ -2,6 +2,7 @@ import type Button from "sap/m/Button";
 import type { Button$PressEvent } from "sap/m/Button";
 import CustomListItem from "sap/m/CustomListItem";
 import FeedListItem from "sap/m/FeedListItem";
+import FeedListItemAction from "sap/m/FeedListItemAction";
 import HBox from "sap/m/HBox";
 import type { ListBase$DeleteEvent } from "sap/m/ListBase";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
@@ -38,8 +39,8 @@ const EMPTY = (): Draft => ({ Body: "", Visibility: "public" });
 interface Change<T> { old: T; new: T }
 interface OwnState { ID: string; Name: string; Status: string; WaitReason: string | null }
 interface TimelineEvent { ownState?: string; at: string; actor: string; status: Change<string> | null; waitReason: string | null; priority: Change<number> | null; assignee?: { new: string | null } }
-interface Message { CreatedAt: string; AuthorName: string; Body: string; Visibility: string; FromCustomer: boolean }
-interface Entry { at: string; actor: string; text: string; kind: "message" | "note" | "event"; info: string; icon: string }
+interface Message { ID: string; CreatedAt: string; AuthorName: string; Body: string; Visibility: string; FromCustomer: boolean }
+interface Entry { at: string; actor: string; text: string; kind: "message" | "note" | "event"; info: string; icon: string; split?: string }
 type Loaded = TicketData & { StateID?: string | null; ownStates: OwnState[] | null; state: string; events: Entry[]; all: Entry[]; show: string; editable?: boolean; assignable?: boolean; CreatedAt: string; CreatedByName: string; Messages: Message[] };
 
 /**
@@ -179,8 +180,9 @@ export default class Ticket extends TicketActions {
 				e.assignee && this.text("tk.evAssignee", [e.assignee.new ?? this.text("unassigned")])
 			].filter(Boolean).join(" · ")
 		}));
+		const canSplit = this.may("ticket.internal") && this.may("ticket.write");
 		const messages = ticket.Messages.map((m): Entry => ({
-			at: m.CreatedAt, actor: m.AuthorName, text: m.Body, kind: m.Visibility === "internal" ? "note" : "message", icon: "", info: this.formatter.messageKind.call(this, m.Visibility, m.FromCustomer)
+			...(canSplit && m.Visibility !== "internal" ? { split: m.ID } : {}), at: m.CreatedAt, actor: m.AuthorName, text: m.Body, kind: m.Visibility === "internal" ? "note" : "message", icon: "", info: this.formatter.messageKind.call(this, m.Visibility, m.FromCustomer)
 		}));
 		return [...changes, ...messages].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 			.concat({ at: ticket.CreatedAt, actor: ticket.CreatedByName, text: ticket.Description, kind: "message", icon: "", info: this.text("originalReport") });
@@ -200,6 +202,7 @@ export default class Ticket extends TicketActions {
 		}
 		const item = new FeedListItem(id, { senderActive: false, showIcon: false, convertLinksToAnchorTags: "None", maxCharacters: 4000 });
 		item.setSender(entry.actor).setText(entry.text).setTimestamp(at).setInfo(entry.info);
+		if (entry.split) item.addAction(new FeedListItemAction({ icon: "sap-icon://split", text: this.text("tk.split"), press: () => void this.itsm.split(entry.split!, entry.text) }));
 		return item.addStyleClass(entry.kind === "note" ? "nxFeed nxFeedNote" : "nxFeed");
 	}
 

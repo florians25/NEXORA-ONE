@@ -136,6 +136,9 @@
         <Property Name="DuplicateOfID" Type="Edm.Guid"/>
         <Property Name="Tags" Type="Edm.String" Nullable="false" MaxLength="2000"/>
         <Property Name="CustomValues" Type="Edm.String" Nullable="false" MaxLength="100000"/>
+        <Property Name="EstimatedMinutes" Type="Edm.Int32"/>
+        <Property Name="WaitingSince" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="NudgedAt" Type="Edm.DateTimeOffset" Precision="3"/>
         <Property Name="ReopenCount" Type="Edm.Int32" Nullable="false"/>
         <Property Name="HandoffCount" Type="Edm.Int32" Nullable="false"/>
         <Property Name="ResponseMet" Type="Edm.Boolean"/>
@@ -601,6 +604,33 @@
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="Category" Type="nexora.TicketCategory"/>
         <NavigationProperty Name="Queue" Type="nexora.TicketQueue"/>
+        <NavigationProperty Name="StepTemplate" Type="nexora.StepTemplate"/>
+      </EntityType>
+      <EntityType Name="TicketSchedule">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Title" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="Description" Type="Edm.String" Nullable="false" MaxLength="10000"/>
+        <Property Name="CategoryID" Type="Edm.Guid"/>
+        <Property Name="QueueID" Type="Edm.Guid"/>
+        <Property Name="AssigneeID" Type="Edm.Guid"/>
+        <Property Name="StepTemplateID" Type="Edm.Guid"/>
+        <Property Name="EstimatedMinutes" Type="Edm.Int32"/>
+        <Property Name="Unit" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="Count" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="FirstOn" Type="Edm.Date" Nullable="false"/>
+        <Property Name="EndsOn" Type="Edm.Date"/>
+        <Property Name="NextOn" Type="Edm.Date" Nullable="false"/>
+        <Property Name="LastOn" Type="Edm.Date"/>
+        <Property Name="LastError" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
+        <NavigationProperty Name="Category" Type="nexora.TicketCategory"/>
+        <NavigationProperty Name="Queue" Type="nexora.TicketQueue"/>
+        <NavigationProperty Name="Assignee" Type="nexora.Agent"/>
         <NavigationProperty Name="StepTemplate" Type="nexora.StepTemplate"/>
       </EntityType>
       <EntityType Name="ReplyTemplate">
@@ -2076,6 +2106,7 @@
         <EntitySet Name="TicketSteps" EntityType="nexora.TicketStep"><NavigationPropertyBinding Path="Ticket" Target="Tickets"/><NavigationPropertyBinding Path="Assignee" Target="Agents"/></EntitySet>
         <EntitySet Name="StepTemplates" EntityType="nexora.StepTemplate"></EntitySet>
         <EntitySet Name="TicketTemplates" EntityType="nexora.TicketTemplate"><NavigationPropertyBinding Path="Category" Target="TicketCategories"/><NavigationPropertyBinding Path="Queue" Target="TicketQueues"/><NavigationPropertyBinding Path="StepTemplate" Target="StepTemplates"/></EntitySet>
+        <EntitySet Name="TicketSchedules" EntityType="nexora.TicketSchedule"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Category" Target="TicketCategories"/><NavigationPropertyBinding Path="Queue" Target="TicketQueues"/><NavigationPropertyBinding Path="Assignee" Target="Agents"/><NavigationPropertyBinding Path="StepTemplate" Target="StepTemplates"/></EntitySet>
         <EntitySet Name="ReplyTemplates" EntityType="nexora.ReplyTemplate"><NavigationPropertyBinding Path="Category" Target="TicketCategories"/></EntitySet>
         <EntitySet Name="AssignmentRules" EntityType="nexora.AssignmentRule"><NavigationPropertyBinding Path="Category" Target="TicketCategories"/><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Queue" Target="TicketQueues"/><NavigationPropertyBinding Path="Assignee" Target="Agents"/><NavigationPropertyBinding Path="Tag" Target="TicketTags"/></EntitySet>
         <EntitySet Name="AssignmentLogs" EntityType="nexora.AssignmentLog"><NavigationPropertyBinding Path="Ticket" Target="Tickets"/></EntitySet>
@@ -2187,6 +2218,8 @@
       <Annotations Target="nexora.Ticket/DuplicateOfID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/Tags"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/CustomValues"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Ticket/WaitingSince"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Ticket/NudgedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/ReopenCount"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/HandoffCount"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/ResponseMet"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2372,6 +2405,12 @@
       <Annotations Target="nexora.TicketTemplate/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.TicketTemplate/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.TicketTemplate/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketSchedule/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketSchedule/NextOn"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketSchedule/LastOn"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketSchedule/LastError"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketSchedule/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketSchedule/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ReplyTemplate/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ReplyTemplate/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ReplyTemplate/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

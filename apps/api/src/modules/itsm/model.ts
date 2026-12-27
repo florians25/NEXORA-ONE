@@ -1,4 +1,4 @@
-import { assessChange, CHANGE_TYPES, FINAL_STATUSES, isIsoDate, type Issue } from "@nexora/domain";
+import { assessChange, CHANGE_TYPES, FINAL_STATUSES, isIsoDate, nextOccurrence, type Issue } from "@nexora/domain";
 import type { Client } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { EntitySet, Model, Property, Row } from "../../odata/edm.ts";
@@ -95,6 +95,27 @@ export const itsm: Model = {
       defaults(next, { Active: true, Type: "incident", Impact: 3, Urgency: 3 });
       return [...required(next, "Name", "Title"), ...(["incident", "request"].includes(next.Type as string) ? [] : [{ field: "Type", code: "INVALID_VALUE" }]),
         ...["Impact", "Urgency"].filter((f) => ![1, 2, 3].includes(next[f] as number)).map((field) => ({ field, code: "INVALID_VALUE" }))];
+    },
+  }),
+  TicketSchedules: setting("TicketSchedules", "TicketSchedule", "ticket_schedule", {
+    PartnerID: ref("partner_id"), Title: text("title", 200), Description: text("description", 10_000), CategoryID: ref("category_id", nullable), QueueID: ref("queue_id", nullable), AssigneeID: ref("assignee_id", nullable), StepTemplateID: ref("step_template_id", nullable), EstimatedMinutes: number("estimated_minutes", nullable),
+    Unit: text("unit", 10), Count: number("count"), FirstOn: prop("first_on", "Edm.Date"), EndsOn: date("ends_on"), NextOn: prop("next_on", "Edm.Date", computed), LastOn: prop("last_on", "Edm.Date", { ...nullable, ...computed }), LastError: text("last_error", 100, computed), Active: flag("active"),
+  }, {
+    permissions: editable, search: ["Title"], defaultOrder: "NextOn,Title",
+    navigations: { Partner: to("BusinessPartners", "PartnerID"), Category: to("TicketCategories", "CategoryID"), Queue: to("TicketQueues", "QueueID"), Assignee: to("Agents", "AssigneeID"), StepTemplate: to("StepTemplates", "StepTemplateID") },
+    async prepare(c, _p, next, before) {
+      defaults(next, { Active: true, Description: "", Unit: "month", Count: 1, EndsOn: null });
+      const issues = [...required(next, "Title", "PartnerID", "FirstOn"), ...between(next, "Count", 1, 60), ...between(next, "EstimatedMinutes", 1, 60_000), ...(["week", "month", "year"].includes(next.Unit as string) ? [] : [{ field: "Unit", code: "INVALID_VALUE" }])];
+      if (next.FirstOn && !isIsoDate(next.FirstOn)) issues.push({ field: "FirstOn", code: "INVALID_VALUE" });
+      if (next.EndsOn && (!isIsoDate(next.EndsOn) || next.EndsOn < String(next.FirstOn))) issues.push({ field: "EndsOn", code: "INVALID_VALUE" });
+      if (issues.length) return issues;
+      // Neu gerechnet wird nur, wenn sich der Rhythmus ändert oder die Wiederholung wieder eingeschaltet wird
+      if (!before || !before.Active || ["Unit", "Count", "FirstOn"].some((f) => next[f] !== before[f])) {
+        const day = (await c.query("SELECT (now() AT TIME ZONE (SELECT time_zone FROM tenant WHERE id = current_tenant()))::date::text AS d")).rows[0].d as string;
+        const last = before?.LastOn as string | null | undefined, from = last && last >= day ? (await c.query("SELECT ($1::date + 1)::text AS d", [last])).rows[0].d as string : day;
+        next.NextOn = nextOccurrence({ firstDue: next.FirstOn as string, unit: next.Unit as "week", count: next.Count as number }, from);
+      }
+      return [];
     },
   }),
   ReplyTemplates: setting("ReplyTemplates", "ReplyTemplate", "reply_template", { Name: text("name", 100), Body: text("body", 10_000), CategoryID: ref("category_id", nullable), Active: flag("active") }, {

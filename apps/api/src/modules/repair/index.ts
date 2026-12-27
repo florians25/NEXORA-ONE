@@ -12,6 +12,7 @@ import { defaults, flag, id, prop, stamps, text } from "../fields.ts";
 import { at, day, guid, int, listSet, money, qty, str } from "../supply/core.ts";
 import { repairAnalyticsRoutes } from "./analytics.ts";
 import { repairEstimateRoutes } from "./estimates.ts";
+import { repairExtraRoutes } from "./extras.ts";
 import { repairHandoverRoutes, scanRepairFile } from "./handover.ts";
 import { maintenanceRoutes, onMaintenanceRun, onRepairDecision } from "./maintenance.ts";
 import { deviceHistoryRoutes } from "./history.ts";
@@ -61,6 +62,7 @@ export async function repairPlugin(app: FastifyInstance, { db, config, odata }: 
   });
   await app.register(repairAnalyticsRoutes, { db });
   await app.register(repairOrderRoutes, { db, odata });
+  await app.register(repairExtraRoutes, { db, odata, config });
   await app.register(repairIntakeRoutes, { db });
   await app.register(deviceHistoryRoutes, { db });
   await app.register(repairPartRoutes, { db });

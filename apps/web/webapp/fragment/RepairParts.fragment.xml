@@ -10,7 +10,7 @@
 				<Text text="{path: 'd>issued', formatter: '.sf.quantity'}"/>
 				<ObjectStatus text="{d>standing}" state="{d>standingState}"/>
 				<Text text="{path: 'd>unitPrice', formatter: '.sf.price'}"/>
-				<HBox renderType="Bare" wrap="Wrap" justifyContent="End" class="repActions"><Button text="{i18n>rep.issue}" tooltip="{i18n>rep.issue}: {d>name}" press=".onIssuePart" visible="{= !!${d>/partsEditable} &amp;&amp; ${d>issued} !== ${d>quantity} }"/><Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>rep.cover}: {d>name}" press=".onCoverPart" visible="{= !!${d>/partsEditable} &amp;&amp; ${d>missing} !== '0.000' &amp;&amp; ${d>missing} !== '0' }"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {d>name}" press=".onEditPart" visible="{= !!${d>/partsEditable} }"/></HBox>
+				<HBox renderType="Bare" wrap="Wrap" justifyContent="End" class="repActions"><Button text="{i18n>rep.issue}" tooltip="{i18n>rep.issue}: {d>name}" press=".onIssuePart" visible="{= !!${d>/partsEditable} &amp;&amp; ${d>issued} !== ${d>quantity} }"/><Button icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>rep.cover}: {d>name}" press=".onCoverPart" visible="{= !!${d>/partsEditable} &amp;&amp; ${d>missing} !== '0.000' &amp;&amp; ${d>missing} !== '0' }"/><Button icon="sap-icon://print" type="Transparent" tooltip="{i18n>lbl.part}: {d>name}" press=".onPartLabel"/><Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>edit}: {d>name}" press=".onEditPart" visible="{= !!${d>/partsEditable} }"/></HBox>
 			</ColumnListItem></items>
 		</Table>
 		<Table id="movements" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noMovements}" items="{path: 'd>/movements', templateShareable: false}">

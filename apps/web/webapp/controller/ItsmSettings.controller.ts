@@ -19,14 +19,13 @@ import VBox from "sap/m/VBox";
 import InvisibleText from "sap/ui/core/InvisibleText";
 import Item from "sap/ui/core/Item";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
-import { toDecimal, toInput } from "../model/supplyFormatter";
-import { ApiError, request } from "../service/Api";
-import { choices, enumOptions, etag, orNull, plain } from "../service/itsmTools";
+import { request } from "../service/Api";
+import { choices, enumOptions, etag, hours, minutesOf, orNull, plain } from "../service/itsmTools";
 import { SetupTable, type SetupConfig } from "../service/setupTable";
 import ItsmBase from "./ItsmBase";
 import { openRecord, type Field, type Values } from "./RecordDialog";
 
-const O = "/odata/v4", I = "/api/v1/itsm", TABS = ["queues", "rules", "priority", "templates", "events", "devices", "telephony"];
+const O = "/odata/v4", I = "/api/v1/itsm", TABS = ["queues", "rules", "priority", "recurring", "templates", "events", "devices", "telephony"];
 const CI_TYPES = ["workstation", "server", "vm", "network", "printer", "mobile", "cloud_service", "domain", "certificate", "software", "service", "other"];
 const D = "/api/v1/devices/sources";
 interface DevicePreview {
@@ -34,16 +33,8 @@ interface DevicePreview {
 	rows: { key: string; status: string; reason: string; safe: boolean; device: { name: string; serial: string; manufacturer: string; model: string; seen: string | null } | null; item: { name: string; number: string } | null; changes: { field: string; from: string; to: string }[] }[];
 }
 interface DeviceLine { key: string; status: string; selected: boolean; selectable: boolean }
-/** Fristen werden in Stunden eingegeben und in Minuten gespeichert */
-const hours = (minutes: unknown) => (minutes ? toInput(String(Math.round((minutes as number) / 0.6) / 100)) : "");
-const minutesOf = (value: unknown, target: string, message: string) => {
-	if (!String(value ?? "").trim()) return null;
-	const minutes = Math.round(Number(toDecimal(value)) * 60);
-	if (!(minutes >= 1 && minutes <= 100_000)) throw new ApiError(422, "VALIDATION", message, [{ code: "INVALID_VALUE", target, message }]);
-	return minutes;
-};
 type Named = { Name?: string; DisplayName?: string } | null;
-interface Settings { version: number; priorityMatrix: number[]; autoCloseDays: number | null; expiryDays: number[] }
+interface Settings { version: number; priorityMatrix: number[]; autoCloseDays: number | null; expiryDays: number[]; followupDays: number | null; followupCloseDays: number | null; followupText: string }
 interface TestResult { rules: { name: string; matches: boolean; applied: boolean; met: string[]; failed: string[] }[]; result: { queue: string | null; assignee: string | null; priority: number | null; tags: string[] } }
 
 /**
@@ -58,7 +49,7 @@ export default class ItsmSettings extends ItsmBase {
 
 	onInit() {
 		const admin = this.may("tenant.write");
-		this.setJson("m", { tab: "queues", admin, autoClose: false, closeDays: 7, expiryDays: "", expiryState: "None" });
+		this.setJson("m", { tab: "queues", admin, autoClose: false, closeDays: 7, followup: false, followupDays: 3, followupClose: false, followupCloseDays: 7, followupText: "", expiryDays: "", expiryState: "None" });
 		const setup = (tab: string, config: Omit<SetupConfig, "write">) => {
 			const table = new SetupTable(this, { ...config, write: admin });
 			(this.tables[tab] ??= []).push(table);
@@ -66,6 +57,7 @@ export default class ItsmSettings extends ItsmBase {
 		};
 		this.queues(setup);
 		this.rules(setup);
+		this.recurring(setup);
 		this.templates(setup);
 		if (admin) { this.events(setup); this.devices(setup); this.telephony(setup); }
 		this.buildMatrix(admin);
@@ -222,14 +214,43 @@ export default class ItsmSettings extends ItsmBase {
 		this.version = s.version;
 		this.matrix.forEach((select, i) => select.setSelectedKey(String(s.priorityMatrix[i])));
 		this.checkMatrix();
-		this.patch(this.json("m"), { autoClose: s.autoCloseDays !== null, closeDays: s.autoCloseDays ?? 7, expiryDays: s.expiryDays.join(", "), expiryState: "None" });
+		this.patch(this.json("m"), { autoClose: s.autoCloseDays !== null, closeDays: s.autoCloseDays ?? 7, followup: s.followupDays !== null, followupDays: s.followupDays ?? 3, followupClose: s.followupCloseDays !== null, followupCloseDays: s.followupCloseDays ?? 7, followupText: s.followupText, expiryDays: s.expiryDays.join(", "), expiryState: "None" });
 	}
 	async onSaveSettings() {
-		const m = this.json("m").getData() as { autoClose: boolean; closeDays: number; expiryDays: string };
+		const m = this.json("m").getData() as { autoClose: boolean; closeDays: number; expiryDays: string; followup: boolean; followupDays: number; followupClose: boolean; followupCloseDays: number; followupText: string };
 		const days = [...new Set(m.expiryDays.split(/[,; ]+/).filter(Boolean).map(Number))], valid = days.length > 0 && days.length <= 10 && days.every((d) => Number.isInteger(d) && d >= 0 && d <= 365);
 		this.json("m").setProperty("/expiryState", valid ? "None" : "Error");
 		if (!valid || !this.checkMatrix()) return;
-		if (await this.run(async () => this.showSettings(await request<Settings>("PUT", `${I}/settings`, { priorityMatrix: this.matrix.map((s) => Number(s.getSelectedKey())), autoCloseDays: m.autoClose ? m.closeDays : null, expiryDays: days }, etag(this.version))))) this.toast();
+		if (await this.run(async () => this.showSettings(await request<Settings>("PUT", `${I}/settings`, { priorityMatrix: this.matrix.map((s) => Number(s.getSelectedKey())), autoCloseDays: m.autoClose ? m.closeDays : null, expiryDays: days,
+			followupDays: m.followup ? m.followupDays : null, followupCloseDays: m.followup && m.followupClose ? m.followupCloseDays : null, ...(m.followupText.trim() ? { followupText: m.followupText } : {}) }, etag(this.version))))) this.toast();
+	}
+
+	// ── Wiederkehrende Tickets ──
+	private recurring(setup: (tab: string, config: Omit<SetupConfig, "write">) => void) {
+		const f = this.formatter;
+		setup("recurring", {
+			id: "scheduleTable", set: "TicketSchedules", query: "$expand=Partner($select=Name),Queue($select=Name),Assignee($select=DisplayName)&$orderby=NextOn,Title", title: "itm.recurringTickets", add: "itm.sch.add", active: true,
+			columns: [
+				{ label: "ticketTitle", text: (r) => r.Title as string, sub: (r) => this.name(r.Partner) }, { label: "itm.sch.rhythm", width: "11rem", text: (r) => (r.Count === 1 ? this.text(`itm.sch.one.${r.Unit as string}`) : this.text(`itm.sch.every.${r.Unit as string}`, [String(r.Count)])) },
+				{ label: "itm.sch.next", width: "12rem", text: (r) => (!r.Active || (r.EndsOn && (r.NextOn as string) > (r.EndsOn as string)) ? this.text("itm.sch.ended") : r.LastError ? this.text("itm.sch.failed", [f.day(r.NextOn as string)]) : f.day(r.NextOn as string)) },
+				{ label: "assignee", low: true, text: (r) => this.name(r.Assignee) || this.name(r.Queue) }
+			],
+			empty: { Title: "", Description: "", PartnerID: "", CategoryID: "", QueueID: "", AssigneeID: "", StepTemplateID: "", Hours: "", Unit: "month", Count: "1", FirstOn: "", EndsOn: "" },
+			fields: async (row) => {
+				row.Hours = hours(row.EstimatedMinutes ? Number(row.EstimatedMinutes) : null);
+				const [partners, categories, queues, agents, steps] = await Promise.all([this.partnerChoices([row.PartnerID as string]), choices("TicketCategories", true, row.CategoryID), choices("TicketQueues", true, row.QueueID), choices("Agents", true, row.AssigneeID), choices("StepTemplates", true, row.StepTemplateID)]);
+				return [
+					{ name: "PartnerID", label: "customer", type: "select", required: true, options: partners }, { name: "Title", label: "ticketTitle", required: true, maxLength: 200 }, { name: "Description", label: "description", type: "area", maxLength: 10_000, hint: "itm.sch.descriptionHint" },
+					{ name: "FirstOn", label: "itm.sch.first", type: "date", required: true }, { name: "Count", label: "itm.sch.count", type: "number", required: true, maxLength: 2 }, { name: "Unit", label: "itm.sch.unit", type: "select", options: enumOptions(this, "itm.sch.unit.", ["week", "month", "year"]) }, { name: "EndsOn", label: "itm.sch.ends", type: "date" },
+					{ name: "AssigneeID", label: "assignee", type: "select", options: agents }, { name: "QueueID", label: "itm.queue", type: "select", options: queues }, { name: "CategoryID", label: "category", type: "select", options: categories },
+					{ name: "StepTemplateID", label: "itm.steps", type: "select", options: steps }, { name: "Hours", label: "itm.effort.hours", type: "number" }
+				];
+			},
+			body: (d) => ({
+				PartnerID: orNull(d.PartnerID), Title: d.Title, Description: d.Description, CategoryID: orNull(d.CategoryID), QueueID: orNull(d.QueueID), AssigneeID: orNull(d.AssigneeID), StepTemplateID: orNull(d.StepTemplateID),
+				EstimatedMinutes: minutesOf(d.Hours, "Hours", this.text("itm.effort.invalid"), 60_000), Unit: d.Unit, Count: Number(d.Count), FirstOn: orNull(d.FirstOn), EndsOn: orNull(d.EndsOn)
+			})
+		});
 	}
 
 	// ── Vorlagen ──

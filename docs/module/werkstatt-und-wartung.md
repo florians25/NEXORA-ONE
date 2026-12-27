@@ -5,6 +5,10 @@
 - **Reparaturen** aus Ticket, Gerät oder Werkstattannahme: Annahmebeleg, Zubehör, Zustand, Fotos, Verantwortung für Datensicherung und Zugang.
 - **Schnellannahme für Laufkundschaft und Fremdgeräte**: Suche nach Seriennummer, Name, Telefon oder E-Mail; ist nichts bekannt, entstehen Kunde, Ansprechpartner, Geräteakte, Ticket und Reparatur in einem Schritt. Gleiche Telefonnummer oder E-Mail-Adresse meldet der Server, statt den Kunden doppelt anzulegen.
 - **Statusmodell** von „Angemeldet“ bis „Abgeschlossen“ mit Pflichtangaben und Freigaben je Status. Sonderausgänge: ohne Fehler, nicht reparierbar, abgelehnt, storniert, beim Hersteller.
+- **Vorlagen** für Reparaturen, die sich wiederholen: Diagnose, Arbeiten, Prüfpunkte, Teile und Festpreis mit einem Klick. Eigene Angaben und ein vereinbarter Preis bleiben stehen.
+- **Mehrere Geräte annehmen**: gemeinsamer Kunde und auf Wunsch ein gemeinsames Ticket, danach ein Etikett je Gerät. Entweder werden alle angelegt oder keins.
+- **An Abholung erinnern**: von Hand oder nach einstellbaren Tagen, automatisch höchstens dreimal. Gezählt wird nur, was wirklich hinausgeht. Die Werkstatttafel zeigt, seit wie vielen Tagen ein Gerät bereitsteht.
+- **Nachbesserung**: Kommt dasselbe Gerät innerhalb der eingestellten Monate wieder, weist die Reparatur auf die frühere hin. Ob es eine Nachbesserung ist, entscheidet immer ein Mensch.
 - **Diagnose** mit Fehlercodes, Prüfpunkten und Messwerten. Der Server bewertet Messwerte gegen ihre Grenzen.
 - **Kostenvoranschlag** in unveränderlichen Fassungen als PDF. Der Kunde nimmt im Portal an oder lehnt ab; eine Entscheidung am Telefon oder vor Ort lässt sich erfassen. Mehrkosten über der Freigabe verlangen eine neue Freigabe.
 - **Teile**: Ersatzteilkatalog mit passenden Modellen und Alternativen, auch direkt an der Artikelseite pflegbar, Reservierung, Entnahme und Rückgabe über das Bestandsjournal, Bedarf im Einkauf bei Fehlbestand, „Fehlendes bestellen“ direkt aus der Reparatur, automatische Reservierung beim Wareneingang auch in Teilmengen, Verbleib der Altteile.
@@ -22,6 +26,7 @@
 | Bereich | Tabellen |
 |---|---|
 | Stammdaten | `repair_settings`, `repair_fault_code`, `spare_part`, `spare_part_model`, `spare_part_alternative` |
+| Vorlagen | `repair_template`, `repair_template_part` (Migration `0070_ticket_repair_plus.sql`) |
 | Reparatur | `repair_order`, `repair_event`, `repair_check`, `repair_labor`, `repair_part`, `repair_old_part`, `repair_charge`, `repair_file` |
 | Freigaben | `repair_estimate`, `repair_estimate_item`, `repair_estimate_decision`, `repair_erasure` |
 | Hersteller und Austausch | `repair_rma`, `repair_loan`, `repair_exchange` |
@@ -72,6 +77,13 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 ## Etiketten
 
 „Etikett" auf der Reparaturseite druckt ein Annahmeetikett: Auftragsnummer, Kunde, Gerät, Seriennummer, Ticketnummer, Zusage und Fehlerbeschreibung; auf größeren Etiketten dazu Annahmetag, Zubehör und Ablageort. Der Strichcode (Code 128) enthält nur die Auftragsnummer, der QR-Code die Adresse der Reparatur. Inventar-, Seriennummern- und Artikeletiketten entstehen genauso, auch für bis zu 100 gewählte Einträge.
+
+**Aufkleber für Teile** ordnen Ersatz- und Garantieteile ihrer Reparatur zu: Reparatur- und Ticketnummer, Kunde, Teil mit Seriennummer, Gerät, auf größeren Etiketten dazu Garantie, RMA-Nummer, Wareneingang und Datum. Der Code öffnet beim Scannen die Reparatur.
+
+- **Wareneingang:** Nach dem Buchen öffnet sich der Druck von selbst, wenn Teile für eine Reparatur oder einen Serviceauftrag dabei sind; später über „Teile-Aufkleber drucken“ am Wareneingang. Verteilt wird wie bei der Reservierung nach Bedarfstermin (Sicht `goods_receipt_share`). Beschädigte Ware, zurückgenommene Eingänge und abgeschlossene Reparaturen erhalten keinen Aufkleber.
+- **Anzahl:** bis zehn ganze Stück je ein Aufkleber („1 von 2“), sonst einer mit der Menge.
+- **Garantieteil vom Hersteller:** Sobald ein RMA-Vorgang auf „erhalten“ steht, öffnet sich der Druck; außerdem über das Druckersymbol am Vorgang.
+- **Teil aus dem eigenen Lager:** Druckersymbol in der Teileliste der Reparatur.
 
 - **Größen:** Bänder für Brother P-touch (12, 18, 24 und 36 mm), Etiketten 62 × 29, 62 × 50, 57 × 32, 89 × 36 und 100 × 50 mm oder eine eigene Größe; eine PDF-Seite je Etikett. Wechselt der Drucker, genügt eine andere Auswahl.
 - **Schriftband** (unter 26 mm Höhe): QR-Code ohne Strichcode. Der Rand bleibt frei, weil der Druckkopf ihn nicht erreicht (auf 24 mm etwa 3 mm je Seite). Auf 12 mm passen Nummer, Kunde und Gerät, der Fehler erst ab 18 mm; dort enthält der QR-Code nur die Nummer für das Scanfeld.

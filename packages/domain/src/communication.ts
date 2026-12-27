@@ -42,7 +42,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "system_alert", external: false, app: true, email: true, mailable: true },
 ];
 /** Meldungen an Kunden, die der Mandant einzeln abschalten kann; je Meldung gibt es die Vorlage `customer_…`. */
-export const CUSTOMER_NOTICES = ["visit_planned", "visit_confirmed", "visit_moved", "visit_cancelled", "visit_reminder", "repair_estimate", "repair_ready", "repair_returned"] as const;
+export const CUSTOMER_NOTICES = ["visit_planned", "visit_confirmed", "visit_moved", "visit_cancelled", "visit_reminder", "repair_estimate", "repair_ready", "repair_pickup", "repair_returned"] as const;
 export type CustomerNotice = (typeof CUSTOMER_NOTICES)[number];
 
 export const ESCALATION_RECIPIENTS = ["assignee", "team", "owner"] as const;
@@ -237,6 +237,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "customer_repair_ready", audience: "customer", placeholders: [...REPAIR, "repair.outcome"], ...letter(
       { subject: "Abholbereit: {{repair.device}} ({{repair.number}})", body: "Ihr Gerät {{repair.device}} ist fertig und liegt für Sie bereit.\n\nReparatur: {{repair.number}}\nErgebnis: {{repair.outcome}}\n\nDetails: {{portal.url}}" },
       { subject: "Ready: {{repair.device}} ({{repair.number}})", body: "your device {{repair.device}} is finished and ready for you.\n\nRepair: {{repair.number}}\nResult: {{repair.outcome}}\n\nDetails: {{portal.url}}" }),
+  },
+  {
+    key: "customer_repair_pickup", audience: "customer", placeholders: [...REPAIR, "repair.finished"], ...letter(
+      { subject: "Erinnerung: {{repair.device}} liegt zur Abholung bereit ({{repair.number}})", body: "Ihr Gerät {{repair.device}} ist seit dem {{repair.finished}} fertig und wartet auf die Abholung.\n\nReparatur: {{repair.number}}\n\nWenn Sie es lieber geliefert bekommen möchten, melden Sie sich bitte kurz.\n\nDetails: {{portal.url}}" },
+      { subject: "Reminder: {{repair.device}} is ready for collection ({{repair.number}})", body: "your device {{repair.device}} has been finished since {{repair.finished}} and is waiting to be collected.\n\nRepair: {{repair.number}}\n\nIf you would rather have it delivered, please let us know.\n\nDetails: {{portal.url}}" }),
   },
   {
     key: "customer_repair_returned", audience: "customer", placeholders: [...REPAIR, "repair.way", "repair.returned"], ...letter(

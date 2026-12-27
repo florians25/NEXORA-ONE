@@ -748,7 +748,9 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
     if (!r) throw new AppError(404, "NOT_FOUND");
     return { ...r, items: (await c.query(
       `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", o.name, o.unit, i.quantity::text, i.condition, l.code AS location, b.number AS batch, i.reason, i.inspection, i.inspection_note AS "inspectionNote", i.inspected_by_name AS "inspectedBy",
-              ARRAY(SELECT json_build_object('id', s.id, 'number', s.number) FROM stock_movement m JOIN stock_serial s ON s.id = m.serial_id WHERE m.document_type = 'goods_receipt' AND m.document_item_id = i.id AND m.kind IN ('receipt', 'supplier_return') ORDER BY s.number) AS serials
+              ARRAY(SELECT json_build_object('id', s.id, 'number', s.number) FROM stock_movement m JOIN stock_serial s ON s.id = m.serial_id WHERE m.document_type = 'goods_receipt' AND m.document_item_id = i.id AND m.kind IN ('receipt', 'supplier_return') ORDER BY s.number) AS serials,
+              ARRAY(SELECT h.number || coalesce(' · ' || t.number, '') FROM goods_receipt_share h LEFT JOIN repair_order ro ON ro.id = h.document_id LEFT JOIN service_order so ON so.id = h.document_id LEFT JOIN task t ON t.id = coalesce(ro.task_id, so.task_id)
+                    WHERE h.receipt_item_id = i.id AND coalesce(ro.status, so.status) NOT IN ('closed', 'cancelled') ORDER BY h.number) AS "usedFor"
        FROM goods_receipt_item i JOIN purchase_order_item o ON o.id = i.order_item_id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN stock_location l ON l.id = i.location_id LEFT JOIN stock_batch b ON b.id = i.batch_id WHERE i.receipt_id = $1 ORDER BY i.position`, [r.id])).rows };
   }));
   app.post("/api/v1/purchase/receipts/:id/reverse", {

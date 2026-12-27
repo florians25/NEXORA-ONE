@@ -9,6 +9,10 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Tickets | Warteschlangen mit Mitgliedern und Standard je Kategorie, Tags, Checklisten mit Vorlagen, Unter-Tickets, verwandte Tickets, Zusammenführen als Duplikat, Antwortvorlagen, einstellbare Prioritätsmatrix, automatisches Schließen gelöster Tickets, Kopieren, Beobachter mit eigenen Hinweisen. |
 | Telefonannahme | Anrufer über Rufnummer, Name oder Nummer finden, Kundenlage auf einen Blick (offene Tickets, Störungen, Werkstatt, Fristen, Verträge, Anrufe), Schnellvorlagen mit Leitfragen, Hinweise auf ähnliche Tickets und bekannte Fehler, Lösung am Telefon, neue Kunden und Ansprechpartner im selben Schritt, Gesprächsdauer als Arbeitszeit. Der Abschluss läuft in einer Transaktion; dieselbe Kennung legt nichts doppelt an. |
 | Rückrufe und Wiedervorlagen | mit Fälligkeit, Zuständigkeit, Versuchen und Hinweis bei Fälligkeit; auch am Ticket |
+| Wiederkehrende Tickets | Am Fälligkeitstag entsteht ab 6 Uhr ein Ticket, je Kunde täglich bis jährlich. War das System aus, entsteht es beim nächsten Start, aber nur einmal. Ist der Kunde gesperrt, steht der Grund an der Wiederholung. |
+| Nachricht abtrennen | Aus einer Nachricht im Verlauf wird ein eigenes, verknüpftes Ticket. Die Nachricht bleibt auch im alten Ticket stehen. |
+| Nachfragen | Antwortet der Kunde nicht, geht nach einstellbaren Tagen eine Nachfrage hinaus; auf Wunsch wird das Ticket später gelöst. Ab Werk aus. |
+| Aufwand | Geplante Stunden je Ticket neben der gebuchten Zeit, nur intern sichtbar. |
 | Zuordnungsregeln | Bedingungen auf Kategorie, Kunde, Absender und Stichwort; setzen Warteschlange, Person, Priorität und Tag. Testlauf mit Beispiel oder den letzten 50 Tickets, Protokoll am Ticket. |
 | Major Incident | Ausrufen, Verantwortlicher, Tickets, Geräte und Kunden, Verlauf, Kunden-Update in alle verknüpften Tickets, gesammelt lösen, Zusammenfassung vor dem Abschluss. |
 | Problem | Ursache, Workaround, bekannter Fehler; am Ticket erscheinen passende bekannte Fehler. Verknüpft mit Tickets, Geräten, Changes und Major Incidents. |
@@ -26,7 +30,7 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 
 ## Datenmodell
 
-`service_call` · `follow_up` · `task_watcher` · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ola_clock` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.
+`ticket_schedule` (Migration `0070_ticket_repair_plus.sql`) · `service_call` · `follow_up` · `task_watcher` · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ola_clock` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.
 
 `task` erhält Warteschlange, übergeordnetes Ticket, führendes Ticket, Tags, Zähler für Wiedereröffnung und Weitergabe sowie das Ergebnis der beiden Fristen bei der Lösung.
 
@@ -38,7 +42,7 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Problem lesen / schreiben | `problem.read` / `problem.write` |
 | Change lesen / schreiben / genehmigen, Change-Vorlagen | `change.read` / `change.write` / `change.approve` |
 | Lizenzen, Geräteimport / Ablaufliste, Export | `ci.write` / `ci.internal` |
-| Warteschlangen, Tags, Regeln, Vorlagen, Matrix, Dienste, Ereignisquellen verwalten | `tenant.write` |
+| Warteschlangen, Tags, Regeln, wiederkehrende Tickets, Nachfragen, Vorlagen, Matrix, Dienste, Ereignisquellen verwalten | `tenant.write` |
 | Öffentliche Statusseite schalten, Adresse erneuern / Adresse sehen | `tenant.write` / `ticket.internal` |
 | Interne Fristen festlegen / sehen und auswerten | `tenant.write` / `ticket.internal`; Kunden nie |
 | Statusseite, Abonnement | `partner.read`; Kunden sehen allgemein freigegebene und eigene Einträge |

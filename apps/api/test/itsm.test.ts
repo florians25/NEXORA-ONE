@@ -681,3 +681,94 @@ test("Andere Mandanten und Kunden erreichen keine ITSM-Daten", async () => {
   });
   await expect(sys.owner.query("DELETE FROM itsm_journal")).rejects.toThrow(/append-only/);
 });
+
+describe("Wiederkehrend, abgetrennt, nachgefasst, geplant", () => {
+  const drain = async () => { await sys.owner.query("SELECT schedule_itsm_jobs()"); await sys.worker.drain(); };
+  const settings = async (change: object) => {
+    const { version, ...rest } = await get(`${I}/settings`);
+    return owner.call("PUT", `${I}/settings`, { ...rest, ...change }, { "if-match": `W/"${version}"` });
+  };
+  const day = (n: number) => new Date(Date.parse(`${localDay(Date.now(), "Europe/Berlin")}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+  test("Wiederholung legt je Termin genau ein Ticket mit Checkliste und Aufwand an, auch nach einer Pause nur eines", async () => {
+    const steps = await create("StepTemplates", { Name: "Sicherung prüfen", Items: "Protokoll lesen\nRücksicherung testen" });
+    expect((await owner.call("POST", `${O}/TicketSchedules`, { Title: "X" })).body.error.details.map((d: Json) => d.target)).toEqual(["PartnerID", "FirstOn"]);
+    expect((await tech.call("POST", `${O}/TicketSchedules`, { Title: "X", PartnerID: lindental, FirstOn: day(0) })).status).toBe(403);
+    const later = await create("TicketSchedules", { Title: "Später", PartnerID: lindental, FirstOn: day(3), Unit: "week" });
+    expect(later.NextOn).toBe(day(3));
+    const s = await create("TicketSchedules", { Title: "Datensicherung prüfen", PartnerID: lindental, FirstOn: day(0), Unit: "week", Count: 2, StepTemplateID: steps.ID, EstimatedMinutes: 45, AssigneeID: techId });
+    // Der Dienst war vier Wochen aus: ein Ticket, nicht drei
+    await sys.owner.query("UPDATE ticket_schedule SET first_on = first_on - 28, next_on = next_on - 28 WHERE id = $1", [s.ID]);
+    await drain(); await drain();
+    const made = (await sys.owner.query("SELECT id, type, assignee_id, estimated_minutes FROM task WHERE schedule_id = $1", [s.ID])).rows;
+    expect(made).toMatchObject([{ type: "request", assignee_id: techId, estimated_minutes: 45 }]);
+    expect(await get(`${I}/tickets/${made[0].id}`, tech)).toMatchObject({ schedule: "Datensicherung prüfen", estimatedMinutes: 45, bookedMinutes: 0, steps: [{ title: "Protokoll lesen" }, { title: "Rücksicherung testen" }] });
+    expect(await get(`${O}/TicketSchedules(${s.ID})`)).toMatchObject({ LastOn: day(0), NextOn: day(14), LastError: "" });
+    expect((await sys.owner.query("SELECT 1 FROM task WHERE schedule_id = $1", [later.ID])).rowCount).toBe(0);
+    // Am selben Tag neu eingeschaltet: kein zweites Ticket
+    for (const Active of [false, true]) expect((await owner.call("PATCH", `${O}/TicketSchedules(${s.ID})`, { Active }, any)).status).toBe(200);
+    await drain();
+    expect((await sys.owner.query("SELECT 1 FROM task WHERE schedule_id = $1", [s.ID])).rowCount).toBe(1);
+  });
+
+  test("Eine Wiederholung, die sich nicht anlegen lässt, nennt den Grund und hält die übrigen nicht auf", async () => {
+    const gone = await create("BusinessPartners", { Name: "Aufgelöst GmbH", IsCustomer: true });
+    const bad = await create("TicketSchedules", { Title: "Alt", PartnerID: gone.ID, FirstOn: day(0) }), good = await create("TicketSchedules", { Title: "Neu", PartnerID: lindental, FirstOn: day(0) });
+    await sys.owner.query("UPDATE business_partner SET status = 'archived' WHERE id = $1", [gone.ID]);
+    await drain();
+    expect((await get(`${O}/TicketSchedules(${bad.ID})`)).LastError).toBe("PARTNER_BLOCKED");
+    expect((await get(`${O}/TicketSchedules(${good.ID})`)).LastOn).toBe(day(0));
+  });
+
+  test("Abtrennen nimmt eine öffentliche Nachricht in ein neues Ticket mit, nie eine interne Notiz", async () => {
+    const t = await ticket({}, mara), text = "Außerdem druckt der Drucker nicht.";
+    const said = await create("TicketMessages", { TicketID: t.ID, Body: text }, mara), note = await create("TicketMessages", { TicketID: t.ID, Body: "Nur intern", Visibility: "internal" }, tech);
+    const split = (messageId: string, who = tech, id = t.ID) => who.call("POST", `/api/v1/tickets/${id}/split`, { messageId, title: "Drucker druckt nicht" });
+    expect((await split(note.ID)).status).toBe(409);
+    expect((await split(said.ID, mara)).status).toBe(403);
+    expect((await split(said.ID, sued)).status).toBe(404);
+    expect((await split(said.ID, tech, (await ticket()).ID)).status).toBe(409);
+    const made = await split(said.ID);
+    expect(made.status).toBe(201);
+    expect(await get(`${O}/Tickets(${made.body.id})`, tech)).toMatchObject({ PartnerID: lindental, Title: "Drucker druckt nicht", Description: text });
+    expect((await get(`${I}/tickets/${t.ID}`, tech)).related.map((r: Json) => r.number)).toEqual([made.body.number]);
+    // Der Kunde sieht das neue Ticket, aber nicht die internen Verweise
+    const seen = (await get(`${O}/TicketMessages?$filter=TicketID eq ${made.body.id}`, mara)).value;
+    expect(seen).toEqual([]);
+  });
+
+  test("Nachfassen: einmal nachfragen, nach weiterer Wartezeit lösen; eine Antwort des Teams beginnt neu", async () => {
+    const t = await ticket({}, mara), quiet = await ticket({}, mara);
+    const age = (id: string, days: number) => sys.owner.query("UPDATE task SET waiting_since = waiting_since - make_interval(days => $2), nudged_at = nudged_at - make_interval(days => $2) WHERE id = $1", [id, days]);
+    for (const x of [t, quiet]) { await status(x.ID, { status: "in_progress" }); expect((await status(x.ID, { status: "waiting", waitReason: "customer", note: "Bitte Uhrzeit nennen" })).status).toBe(204); }
+    const messages = async (id: string) => (await sys.owner.query("SELECT body FROM task_message WHERE task_id = $1 AND visibility = 'public' AND author_id IS NULL", [id])).rows.map((r) => r.body);
+    // Die Nachricht des Teams liegt gleich weit zurück
+    await sys.owner.query("ALTER TABLE task_message DISABLE TRIGGER USER");
+    await sys.owner.query("UPDATE task_message SET created_at = created_at - interval '10 days' WHERE task_id = $1", [t.ID]);
+    await sys.owner.query("ALTER TABLE task_message ENABLE TRIGGER USER");
+    await age(t.ID, 5); await age(quiet.ID, 1);
+    await drain();
+    expect(await messages(t.ID)).toEqual([]); // Standard: aus
+    expect((await settings({ followupDays: 3, followupCloseDays: 4, followupText: " " })).status).toBe(422);
+    expect((await settings({ followupDays: 3, followupCloseDays: 4, followupText: "Bitte melden Sie sich." })).body).toMatchObject({ followupDays: 3, followupCloseDays: 4, followupText: "Bitte melden Sie sich." });
+    const again = async () => { await sys.owner.query("UPDATE job SET finished_at = now() - interval '2 hours' WHERE kind = 'itsm.followup'"); await drain(); };
+    await drain(); await again();
+    expect(await messages(t.ID)).toEqual(["Bitte melden Sie sich."]);
+    expect(await messages(quiet.ID)).toEqual([]);
+    expect((await get(`${I}/tickets/${t.ID}`, tech)).nudgedAt).not.toBeNull();
+    await age(t.ID, 5); await again();
+    expect(await get(`${O}/Tickets(${t.ID})`, tech)).toMatchObject({ Status: "resolved", WaitingSince: null, NudgedAt: null });
+    // Antwortet der Kunde, ist das Warten vorbei
+    await create("TicketMessages", { TicketID: quiet.ID, Body: "10 Uhr passt" }, mara);
+    expect((await get(`${O}/Tickets(${quiet.ID})`, tech)).WaitingSince).toBeNull();
+    expect((await settings({ followupDays: null, followupCloseDays: null })).body.followupDays).toBeNull();
+  });
+
+  test("Geplanter Aufwand steht neben der gebuchten Zeit und bleibt für Kunden unsichtbar", async () => {
+    const t = await ticket({ EstimatedMinutes: 90 });
+    expect((await tech.call("PATCH", `${O}/Tickets(${t.ID})`, { EstimatedMinutes: 0 }, any)).status).toBe(422);
+    expect((await tech.call("PATCH", `${O}/Tickets(${t.ID})`, { EstimatedMinutes: 120 }, any)).status).toBe(200);
+    expect(await get(`${O}/Tickets(${t.ID})`, mara)).not.toHaveProperty("EstimatedMinutes");
+    expect((await get(`${I}/tickets/${t.ID}`, tech)).estimatedMinutes).toBe(120);
+  });
+});

@@ -44,6 +44,12 @@ export default {
 	trigger: code("rep.trigger."),
 	planEvent: code("rep.planEvent."),
 	/** Verlauf: Statuswechsel mit Zielstatus, sonst die Art des Ereignisses */
+	/** „seit 3 Tagen abholbereit“, gezählt in Kalendertagen */
+	readySince(this: Owner, at: string | null) {
+		if (!at) return "";
+		const day = (d: Date) => Date.parse(d.toLocaleDateString("sv", { timeZone: "Europe/Berlin" })), days = Math.round((day(new Date()) - day(new Date(at))) / 86_400_000);
+		return bundle(this).getText(days <= 0 ? "rep.readyToday" : days === 1 ? "rep.readyYesterday" : "rep.readySince", [String(days)])!;
+	},
 	event(this: Owner, kind: string | null, to: string | null) { return kind === "status" && to ? bundle(this).getText("rep.event.to", [bundle(this).getText(`rep.status.${to}`)!])! : kind ? bundle(this).getText(`rep.event.${kind}`)! : ""; },
 	limits(min: string | null, max: string | null, unit: string | null) { return min === null && max === null ? unit ?? "" : `${min === null ? "≤" : quantity(min)}${min !== null && max !== null ? " – " : min === null ? " " : " ≤"}${max === null ? "" : quantity(max)} ${unit ?? ""}`.trim(); },
 	measured(value: string | null, unit: string | null) { return value === null || value === undefined ? "" : `${quantity(value)} ${unit ?? ""}`.trim(); },

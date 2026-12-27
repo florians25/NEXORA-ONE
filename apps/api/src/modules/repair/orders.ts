@@ -14,6 +14,7 @@ import { changeStatus, costLines, deviceStatus, facts, laborRate, loadRepair, lo
 import { createWalkIn, CUSTOMER_BODY, DEVICE_BODY, openTicket, registerDevice, type NewCustomer, type NewDevice } from "./intake.ts";
 import type { ODataService } from "../../odata/service.ts";
 import { refreshSla } from "../sla.ts";
+import { reworkState } from "./extras.ts";
 import { signatureState } from "../signature-state.ts";
 import { isConsumer } from "../consumer.ts";
 import { intakePaper, readPaper, reportPaper, savePaper, sendPdf } from "./papers.ts";
@@ -123,6 +124,7 @@ async function detail(c: Client, p: Principal, o: RepairRow) {
     handover: (await q(`SELECT way, name, handed_over_at AS "handedOverAt", accessories, tracking_number AS "trackingNumber", note, signature IS NOT NULL AS signed FROM repair_handover WHERE order_id = $1`))[0] ?? null,
     billables: may("invoice.internal") || may("sales.read") ? await q(`SELECT id, name, quantity::text, unit, net_amount::text AS net, status, block_reason AS "blockReason" FROM billable_item WHERE reference_type = 'repair' AND reference_id = $1 ORDER BY created_at, id`) : undefined,
     history: await q(`SELECT o.id, o.number, o.status, o.outcome, o.symptom, o.created_at AS "createdAt" FROM repair_order o JOIN repair_order x ON x.id = $1 AND (x.ci_id = o.ci_id OR (length(x.serial_number) > 3 AND o.serial_number <> '' AND upper(regexp_replace(x.serial_number, '\\s', '', 'g')) = upper(regexp_replace(o.serial_number, '\\s', '', 'g')))) WHERE o.id <> x.id ORDER BY o.created_at DESC LIMIT 20`),
+    ...await reworkState(c, o), pickupRemindedAt: o.pickup_reminded_at, pickupReminders: o.pickup_reminders,
     remoteSignature: !(await isConsumer(c, o.partner_id)),
     signer: (await q(`SELECT coalesce(trim(k.first_name || ' ' || k.last_name), '') AS name, coalesce(nullif(k.email, ''), b.email) AS email FROM repair_order o JOIN business_partner b ON b.id = o.partner_id LEFT JOIN contact k ON k.id = o.contact_id WHERE o.id = $1`))[0],
     papers: await q(`SELECT DISTINCT ON (kind) kind, number, revision, created_at AS "createdAt" FROM repair_paper WHERE order_id = $1 AND kind IN ('intake', 'report') ORDER BY kind, revision DESC`),

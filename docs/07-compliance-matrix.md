@@ -129,6 +129,7 @@ Tests: `packages/domain/test/accounting.test.ts`, `packages/domain/test/quickboo
 |---|---|
 | Bestätigter Leistungsnachweis | Name, Zeitpunkt und SHA-256 der Belegversion, `orders.test.ts`; keine qualifizierte elektronische Signatur, Beweiswert klären |
 | Unterschrift auf Angebot und Kostenvoranschlag | Name, Zeitpunkt, Weg und SHA-256 des PDF mit Nachweisseite, `signing.test.ts`; einfache elektronische Signatur (Art. 3 Nr. 10, Art. 25 Abs. 1 eIDAS-Verordnung, Wortlaut nicht an der Quelle geprüft), keine fortgeschrittene oder qualifizierte. Beweiswert und Texte rechtlich klären |
+| Hinweis auf eine Nachbesserung bei Reparaturen | Vorgabe 24 Monate, je Betrieb einstellbar, nur ein Hinweis ohne Rechtsfolge, `repair.test.ts`; angelehnt an § 634a Abs. 1 Nr. 1 BGB, Wortlaut nicht an der Quelle geprüft. Frist und Beginn rechtlich klären |
 | Barrierefreiheit, Ziel WCAG 2.2 AA | axe in den Browser-Tests; manuelle Prüfung mit Vorleseprogramm offen |
 
 ## Quellen

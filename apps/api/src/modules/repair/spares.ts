@@ -81,15 +81,15 @@ export async function spareRoutes(app: FastifyInstance, { db }: { db: Database }
   app.get("/api/v1/repair-settings", { config: read, schema: meta("Einstellungen der Werkstatt; der Kostensatz nur mit internen Verkaufswerten") }, async (req, reply) => {
     const p = requirePrincipal(req);
     if (p.partnerId) throw new AppError(403, "FORBIDDEN");
-    const s = (await db.asPrincipal(p, (c) => c.query(`SELECT version, diagnosis_fee::text AS "diagnosisFee", labor_rate::text AS "laborRate", labor_cost_rate::text AS "laborCostRate", estimate_valid_days AS "estimateValidDays" FROM repair_settings`))).rows[0];
+    const s = (await db.asPrincipal(p, (c) => c.query(`SELECT version, diagnosis_fee::text AS "diagnosisFee", labor_rate::text AS "laborRate", labor_cost_rate::text AS "laborCostRate", estimate_valid_days AS "estimateValidDays", pickup_reminder_days AS "pickupReminderDays", rework_months AS "reworkMonths" FROM repair_settings`))).rows[0];
     if (!p.permissions.has("sales.internal")) delete s.laborCostRate;
     return reply.header("etag", `W/"${s.version}"`).send(s);
   });
   app.patch("/api/v1/repair-settings", {
-    config: { permission: "tenant.write" }, schema: meta("Einstellungen der Werkstatt ändern; verlangt If-Match", { body: { type: "object", additionalProperties: false, minProperties: 1, properties: { diagnosisFee: { type: "string", pattern: "^\\d{1,10}(\\.\\d{1,2})?$" }, laborRate: amount, laborCostRate: amount, estimateValidDays: { type: "integer", minimum: 1, maximum: 180 } } } }),
+    config: { permission: "tenant.write" }, schema: meta("Einstellungen der Werkstatt ändern; verlangt If-Match", { body: { type: "object", additionalProperties: false, minProperties: 1, properties: { diagnosisFee: { type: "string", pattern: "^\\d{1,10}(\\.\\d{1,2})?$" }, laborRate: amount, laborCostRate: amount, estimateValidDays: { type: "integer", minimum: 1, maximum: 180 }, pickupReminderDays: { type: ["integer", "null"], minimum: 1, maximum: 90 }, reworkMonths: { type: "integer", minimum: 1, maximum: 60 } } } }),
   }, async (req) => {
     const p = requirePrincipal(req), b = req.body as Record<string, string | number | null>;
-    const columns: Record<string, string> = { diagnosisFee: "diagnosis_fee", laborRate: "labor_rate", laborCostRate: "labor_cost_rate", estimateValidDays: "estimate_valid_days" };
+    const columns: Record<string, string> = { diagnosisFee: "diagnosis_fee", laborRate: "labor_rate", laborCostRate: "labor_cost_rate", estimateValidDays: "estimate_valid_days", pickupReminderDays: "pickup_reminder_days", reworkMonths: "rework_months" };
     return db.asPrincipal(p, async (c) => {
       const s = (await c.query("SELECT version FROM repair_settings FOR UPDATE")).rows[0], keys = Object.keys(b);
       assertVersion(req.headers["if-match"], s.version);

@@ -47,6 +47,9 @@ export const serviceDesk: Model = {
       DuplicateOfID: prop("duplicate_of", "Edm.Guid", { nullable: true, ...computed, ...internal }),
       Tags: text("tags", 2000, { ...computed, ...internal }),
       CustomValues: text("custom_values", 100_000, { ...computed, ...internal }),
+      EstimatedMinutes: prop("estimated_minutes", "Edm.Int32", { nullable: true, ...internal }),
+      WaitingSince: prop("waiting_since", "Edm.DateTimeOffset", { nullable: true, ...computed, ...internal }),
+      NudgedAt: prop("nudged_at", "Edm.DateTimeOffset", { nullable: true, ...computed, ...internal }),
       ReopenCount: prop("reopen_count", "Edm.Int32", { ...computed, ...internal }),
       HandoffCount: prop("handoff_count", "Edm.Int32", { ...computed, ...internal }),
       ResponseMet: prop("response_met", "Edm.Boolean", { nullable: true, ...computed, ...internal }),
@@ -73,7 +76,8 @@ export const serviceDesk: Model = {
       if (before && FINAL_STATUSES.includes(before.Status as TicketStatus)) throw new AppError(409, "TICKET_CLOSED");
       defaults(next, { Impact: 3, Urgency: 3, Description: "" });
       if (p.partnerId) defaults(next, { PartnerID: p.partnerId });
-      const issues = validateTicket(next);
+      const issues = validateTicket(next), planned = next.EstimatedMinutes as number | null | undefined;
+      if (planned !== null && planned !== undefined && !(Number.isInteger(planned) && planned >= 1 && planned <= 60_000)) issues.push({ field: "EstimatedMinutes", code: "INVALID_VALUE" });
       if (issues.length) return issues;
       // Eine durch Regel gesetzte Priorität bleibt, bis jemand die Einstufung ändert
       if (!before || next.Impact !== before.Impact || next.Urgency !== before.Urgency) next.Priority = await elevated(c, p, () => ticketPriority(c, next.Impact as number, next.Urgency as number));

@@ -14,6 +14,7 @@
 - **Bestellt für** Lager, Kundenauftrag oder Reparatur: Beim Anlegen gewählt, stehen die fehlenden Artikel schon in der Bestellung. Der Bezug steht an Liste, Kopf, Position und im Wareneingang.
 - **Zuordnung beim Eingang**: Ware geht auch in Teilmengen an den Auftrag, die Reparatur oder den Serviceauftrag, für den sie bestellt wurde. Teilen sich mehrere eine Position, zählt der früheste Bedarfstermin. Storno nimmt die Zuordnung zurück.
 - **Wareneingang** mit Seriennummern, Chargen, Befund, Prüfung über Quarantäne, Rücknahme und Rücksendung an den Lieferanten.
+- **Aufkleber für Teile** einer Reparatur oder eines Serviceauftrags direkt nach dem Wareneingang, siehe [Werkstatt](werkstatt-und-wartung.md#etiketten).
 - **Anlieferungen** (`AL-…`) zu einer Bestellung: Termin, Lieferscheinnummer, Sendung und Packstücke anmelden, auf mehrere Termine teilen, direkt vereinnahmen. Sichtbar an Bestellung und Kundenauftrag.
 - **Teillieferungen und Liefersplit**: mehrere geplante Lieferungen je Kundenauftrag nebeneinander, Aufteilung nach Menge oder Lagerort, geplanter Tag mit Überfälligkeit, Restmengen schließen und wieder öffnen, Vorgabe „nur komplett liefern“. Der Lieferschein nennt bei Teillieferungen bestellte, gelieferte und offene Menge.
 - **Sammellieferung**: ein Lieferschein für mehrere offene Aufträge desselben Kunden mit demselben Lieferziel. Beim Vorbereiten einer Lieferung stehen die Positionen der anderen Aufträge mit Menge 0 darunter; wer eine Menge einträgt, nimmt sie mit. Lieferschein, Portal und Lieferung nennen je Position den Auftrag.

@@ -5,6 +5,7 @@ import { openRecord, type Field, type Option, type Values } from "../controller/
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { Agreement, Billable, Inbound, Inquiry, PurchaseOrder, Receivable, SupplierInvoice } from "../model/supplyTypes";
 import { ApiError, request } from "./Api";
+import { printLabels } from "./labels";
 import { berlinDay } from "./dates";
 import linesEditor, { lineOptions, type LineField, type Product } from "./LinesEditor";
 import orderFormatter from "../model/orderFormatter";
@@ -340,6 +341,12 @@ export default class SupplyDialogs {
 				});
 			}
 		}));
+		// Teile für eine Reparatur gleich bekleben, solange sie noch auf dem Tisch liegen
+		const received = id;
+		if (received) await this.owner.run(async () => {
+			const { items } = await request<{ items: { usedFor: string[] }[] }>("GET", `${R}/purchase/receipts/${received}`);
+			if (items.some((x) => x.usedFor.length)) await printLabels(this.owner, "receipts", [received]);
+		});
 		return id;
 	}
 	/** Anlieferung ankündigen oder ändern; bucht keinen Bestand */

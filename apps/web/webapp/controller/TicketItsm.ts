@@ -14,7 +14,7 @@ import JSONModel from "sap/ui/model/json/JSONModel";
 import formatter from "../model/formatter";
 import itm from "../model/itsmFormatter";
 import { ApiError, request } from "../service/Api";
-import { choices, etag, orNull, pick, searchProcesses, searchTickets, type TicketRow } from "../service/itsmTools";
+import { choices, etag, hours, minutesOf, orNull, pick, searchProcesses, searchTickets, type TicketRow } from "../service/itsmTools";
 import type BaseController from "./BaseController";
 import { openRecord, toLocal, toInstant, type Option } from "./RecordDialog";
 
@@ -23,6 +23,7 @@ interface Ref { id: string; number: string; title: string; status: string }
 interface Step { id: string; version: number; title: string; assigneeId: string | null; assigneeName: string | null; dueOn: string | null; doneAt: string | null; doneByName: string; overdue: boolean }
 interface Known extends Ref { workaround: string; solution: string }
 interface Data {
+	estimatedMinutes: number | null; bookedMinutes: number; waitingSince: string | null; nudgedAt: string | null; schedule: string | null;
 	version: number; title: string; status: string; partnerId: string; queueId: string | null; tagIds: string[]; reopenCount: number; handoffCount: number; parent: TicketRow | null; duplicateOf: TicketRow | null;
 	steps: Step[]; children: TicketRow[]; duplicates: TicketRow[]; related: TicketRow[]; problems: Ref[]; changes: Ref[]; major: Ref | null; alerts: { title: string; status: string; occurrences: number; lastAt: string; source: string }[];
 	ratings: { score: number }[]; rules: { name: string; createdAt: string; queue: string | null; assignee: string | null; priority: number | null; tags: string | null }[]; suggestions: Known[];
@@ -88,11 +89,15 @@ export default class TicketItsm {
 			may: { write: write && open, problem: this.can("problem.write") && open },
 			steps: data.steps.map((s) => ({ ...s, info: s.doneAt ? `${s.doneByName}, ${formatter.dateTime(s.doneAt)}` : [s.assigneeName, s.dueOn && this.text("itm.due", [formatter.day(s.dueOn)])].filter(Boolean).join(" · ") })), stepsDone: data.steps.filter((s) => s.doneAt).length,
 			counters: [data.reopenCount && this.text("itm.reopenedTimes", [String(data.reopenCount)]), data.handoffCount && this.text("itm.handedOver", [String(data.handoffCount)])].filter(Boolean).join(" · "),
+			effort: this.text("itm.effort.booked", [data.estimatedMinutes ? this.text("itm.effort.planned", [formatter.duration(data.estimatedMinutes)]) : this.text("itm.effort.none"), data.bookedMinutes ? formatter.duration(data.bookedMinutes) : "0 min"]),
+			effortOver: !!data.estimatedMinutes && data.bookedMinutes > data.estimatedMinutes,
+			waiting: data.waitingSince ? [this.text("itm.waitingSince", [formatter.dateTime(data.waitingSince)]), data.nudgedAt && this.text("itm.nudged", [formatter.dateTime(data.nudgedAt)])].filter(Boolean).join(", ") : "",
 			links: [
 				...(data.parent ? [ticket("itm.rel.parent", data.parent, "parent")] : []), ...data.children.map((r) => ticket("itm.rel.child", r, "child")), ...(data.duplicateOf ? [ticket("itm.rel.duplicateOf", data.duplicateOf)] : []), ...data.duplicates.map((r) => ticket("itm.rel.duplicate", r)), ...data.related.map((r) => ticket("itm.rel.related", r, "related")),
 				...(data.major ? [process("itm.major", "major", data.major)] : []), ...data.problems.map((r) => process("itm.problem", "problem", r)), ...data.changes.map((r) => process("itm.change", "change", r))
 			],
 			automation: [
+				...(data.schedule ? [{ head: t("itm.recurring"), text: data.schedule }] : []),
 				...data.rules.map((r) => ({ head: `${this.text("itm.rule")}: ${r.name}`, text: actions(r) || "–" })),
 				...data.alerts.map((a) => ({ head: `${a.source}: ${t(`itm.alertState.${a.status}`)}`, text: `${a.title} (${this.text("itm.alert.times", [String(a.occurrences)])}, ${formatter.dateTime(a.lastAt)})` }))
 			],
@@ -135,6 +140,24 @@ export default class TicketItsm {
 		const now = (event.getSource() as unknown as MultiComboBox).getSelectedKeys(), before = this.data().tagsSaved;
 		const add = now.filter((x) => !before.includes(x)), remove = before.filter((x) => !now.includes(x));
 		if (add.length || remove.length) void this.act(() => request("POST", `/api/v1/tickets/${this.ticketId}/tags`, { add, remove }), true);
+	}
+
+	async onEffort() {
+		const { estimatedMinutes, version } = this.data(), id = this.ticketId;
+		if (await openRecord(this.view, {
+			title: this.text("itm.effort"), data: { hours: hours(estimatedMinutes) }, fields: [{ name: "hours", label: "itm.effort.hours", type: "number", hint: "itm.effort.hint" }],
+			save: (d) => request("PATCH", `${O}/Tickets(${id})`, { EstimatedMinutes: minutesOf(d.hours, "hours", this.text("itm.effort.invalid"), 60_000) }, etag(version))
+		})) await this.reloadTicket();
+	}
+	/** Aus einer Nachricht ein eigenes Ticket machen */
+	async split(messageId: string, body: string) {
+		let made: { id: string; number: string } | undefined;
+		const id = this.ticketId;
+		if (await openRecord(this.view, {
+			title: this.text("tk.split"), saveText: this.text("create"), data: { title: body.split("\n").find((x) => x.trim())?.trim().slice(0, 200) ?? "", hint: this.text("tk.splitHint") },
+			fields: [{ name: "hint", label: "rep.note", type: "strip", hint: "info" }, { name: "title", label: "ticketTitle", required: true, maxLength: 200 }],
+			save: async (d) => { made = await request("POST", `/api/v1/tickets/${id}/split`, { messageId, title: (d.title as string).trim() }); }
+		})) { MessageToast.show(this.text("tk.splitDone", [made!.number])); this.go("ticket", made!.id); }
 	}
 
 	// ── Checkliste ──

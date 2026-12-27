@@ -1,4 +1,4 @@
-import { printAfterIntake } from "../service/labels";
+import { printAfterIntake, printLabels } from "../service/labels";
 import MessageToast from "sap/m/MessageToast";
 import type { SearchField$SearchEvent } from "sap/m/SearchField";
 import type { SegmentedButton$SelectionChangeEvent } from "sap/m/SegmentedButton";
@@ -15,6 +15,7 @@ import { scanCodes } from "../service/camera";
 import linesEditor, { type LineField } from "../service/LinesEditor";
 import QuickIntake from "../service/QuickIntake";
 import RepairDialogs from "../service/RepairDialogs";
+import { manageTemplates } from "../service/RepairTemplates";
 import { etag } from "../service/SupplyDialogs";
 import { O, R, type List } from "./OrderBase";
 import { openRecord } from "./RecordDialog";
@@ -66,7 +67,7 @@ export default class Repairs extends SupplyList {
 		model.setProperty("/loading", true);
 		try {
 			const { value, overdue } = await request<Board>("GET", `${R}/repairs/board${model.getProperty("/mine") ? "?mine=true" : ""}`);
-			model.setProperty("/columns", value.map((c) => ({ ...c, name: `${this.rf.status.call(this, c.status)} (${c.items.length})` })));
+			model.setProperty("/columns", value.map((c) => ({ ...c, items: c.items.map((x) => ({ ...x, waiting: c.status === "ready" && x.since ? this.rf.readySince.call(this, x.since) : "" })), name: `${this.rf.status.call(this, c.status)} (${c.items.length})` })));
 			model.setProperty("/open", value.reduce((n, c) => n + c.items.length, 0));
 			model.setProperty("/overdue", overdue);
 			model.setProperty("/waiting", value.find((c) => c.status === "waiting_approval")!.items.length);
@@ -83,6 +84,14 @@ export default class Repairs extends SupplyList {
 		if (done.isNew) await printAfterIntake(this, done.id);
 		else MessageToast.show(this.text("fd.alreadyHere"));
 	}
+	async onBatch() {
+		const ids = await this.forms.createMany();
+		if (!ids.length) return;
+		MessageToast.show(this.text("rep.batch.done", [String(ids.length)]));
+		if (this.list.state.mode === "board") void this.loadBoard(); else this.list.refresh();
+		await printLabels(this, "repairs", ids);
+	}
+	onTemplates() { void manageTemplates(this); }
 	onCreate() { void this.create(); }
 	private async create(preset?: { taskId?: string; ciId?: string }) { const id = await this.forms.create(preset); if (!id) return; this.router().navTo("repair", { id }); await printAfterIntake(this, id); }
 	/** Handscanner tippen den Code und schließen mit der Eingabetaste ab. */
@@ -103,13 +112,14 @@ export default class Repairs extends SupplyList {
 
 	// ── Einstellungen ──
 	async onSettings() {
-		interface Settings { diagnosisFee: string; laborRate: string | null; laborCostRate?: string | null; estimateValidDays: number; version: number }
+		interface Settings { diagnosisFee: string; laborRate: string | null; laborCostRate?: string | null; estimateValidDays: number; pickupReminderDays: number | null; reworkMonths: number; version: number }
 		let s: Settings | undefined;
 		if (!(await this.run(async () => { s = await request<Settings>("GET", `${R}/repair-settings`); }))) return;
 		if (await openRecord(this, {
-			title: this.text("rep.settings"), data: { diagnosisFee: toInput(s!.diagnosisFee, 2), laborRate: toInput(s!.laborRate, 2), laborCostRate: toInput(s!.laborCostRate, 2), estimateValidDays: String(s!.estimateValidDays) },
-			fields: [{ name: "diagnosisFee", label: "rep.diagnosisFee", type: "number", required: true }, { name: "laborRate", label: "rep.laborRate", type: "number", hint: "rep.laborRateHint" }, { name: "laborCostRate", label: "rep.laborCostRate", type: "number" }, { name: "estimateValidDays", label: "rep.validDays", type: "number", required: true }],
-			save: (v) => request("PATCH", `${R}/repair-settings`, { diagnosisFee: toDecimal(v.diagnosisFee), laborRate: toDecimal(v.laborRate) || null, laborCostRate: toDecimal(v.laborCostRate) || null, estimateValidDays: Number(v.estimateValidDays) }, etag(s!.version))
+			title: this.text("rep.settings"), data: { diagnosisFee: toInput(s!.diagnosisFee, 2), laborRate: toInput(s!.laborRate, 2), laborCostRate: toInput(s!.laborCostRate, 2), estimateValidDays: String(s!.estimateValidDays), pickupReminderDays: String(s!.pickupReminderDays ?? ""), reworkMonths: String(s!.reworkMonths) },
+			fields: [{ name: "diagnosisFee", label: "rep.diagnosisFee", type: "number", required: true }, { name: "laborRate", label: "rep.laborRate", type: "number", hint: "rep.laborRateHint" }, { name: "laborCostRate", label: "rep.laborCostRate", type: "number" }, { name: "estimateValidDays", label: "rep.validDays", type: "number", required: true },
+				{ name: "pickupReminderDays", label: "rep.pickupReminderDays", type: "number", maxLength: 2, hint: "rep.pickupReminderHint" }, { name: "reworkMonths", label: "rep.reworkMonths", type: "number", required: true, maxLength: 2 }],
+			save: (v) => request("PATCH", `${R}/repair-settings`, { diagnosisFee: toDecimal(v.diagnosisFee), laborRate: toDecimal(v.laborRate) || null, laborCostRate: toDecimal(v.laborCostRate) || null, estimateValidDays: Number(v.estimateValidDays), pickupReminderDays: v.pickupReminderDays ? Number(v.pickupReminderDays) : null, reworkMonths: Number(v.reworkMonths) }, etag(s!.version))
 		})) this.toast();
 	}
 	async onFaultCodes() {

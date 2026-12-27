@@ -5,7 +5,8 @@ import type Context from "sap/ui/model/Context";
 import JSONModel from "sap/ui/model/json/JSONModel";
 import type BaseController from "../controller/BaseController";
 import type { Option } from "../controller/RecordDialog";
-import { request } from "./Api";
+import { toDecimal, toInput } from "../model/supplyFormatter";
+import { ApiError, request } from "./Api";
 
 const O = "/odata/v4";
 /** Nicht als Platzhalter "version" schreiben: den ersetzt der UI5-Build durch die Programmversion */
@@ -82,6 +83,14 @@ export async function choices(set: string, none = true, keep?: unknown): Promise
 }
 export const enumOptions = (owner: BaseController, prefix: string, keys: readonly (string | number)[]): Option[] => keys.map((k) => ({ key: String(k), text: owner.text(prefix + k) }));
 /** Leere Auswahl als null senden */
+/** Fristen werden in Stunden eingegeben und in Minuten gespeichert */
+export const hours = (minutes: unknown) => (minutes ? toInput(String(Math.round((minutes as number) / 0.6) / 100)) : "");
+export const minutesOf = (value: unknown, target: string, message: string, max = 100_000) => {
+	if (!String(value ?? "").trim()) return null;
+	const minutes = Math.round(Number(toDecimal(value)) * 60);
+	if (!(minutes >= 1 && minutes <= max)) throw new ApiError(422, "VALIDATION", message, [{ code: "INVALID_VALUE", target, message }]);
+	return minutes;
+};
 export const orNull = (value: unknown) => (value === "" || value === undefined ? null : value);
 
 interface ItemProcess { id: string; number: string; title: string; status: string; name?: string; expiresOn?: string | null; ticketId?: string | null; occurrences?: number }

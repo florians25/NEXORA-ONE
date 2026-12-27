@@ -3,6 +3,7 @@ import type { Button$PressEvent } from "sap/m/Button";
 import Menu from "sap/m/Menu";
 import MenuItem from "sap/m/MenuItem";
 import MessageBox from "sap/m/MessageBox";
+import MessageToast from "sap/m/MessageToast";
 import type Control from "sap/ui/core/Control";
 import type VBox from "sap/m/VBox";
 import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
@@ -12,6 +13,7 @@ import { toDecimal } from "../model/supplyFormatter";
 import { request } from "../service/Api";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
 import { signatureText } from "../service/Signing";
+import { describe, loadTemplates, type RepairTemplate } from "../service/RepairTemplates";
 import RepairDialogs from "../service/RepairDialogs";
 import { etag, NONE } from "../service/SupplyDialogs";
 import { R } from "./OrderBase";
@@ -38,6 +40,8 @@ export default class Repair extends RepairService {
 			return {
 				estimates: o.estimates.map((e) => ({ ...e, signatureText: signatureText(this, e.signature) })), parts: o.parts.map((x) => ({ ...x, ...this.partStanding(x) })), mayBuy: write && !settled && this.may("purchase.write") && o.parts.some((x) => Number(x.missing) > 0 && Number(x.requested) > 0 && !x.orders.length), settled, write, editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextOpen: !!next && (!next.issues.length || next.to === "waiting_approval"), nextText: next ? this.text(`rep.do.${next.to}`) : "", moreSteps: write && o.transitions.length > 1,
 				missing: next?.issues.length ? this.text("rep.missingFor", [this.rf.status.call(this, next.to), next.issues.map((i) => this.text(`rep.issue.${i}`)).join(" · ")]) : "",
+				pickup: o.status === "ready" ? [this.rf.readySince.call(this, o.finishedAt), o.pickupReminders ? this.text("rep.remindedTimes", [String(o.pickupReminders), this.formatter.dateTime(o.pickupRemindedAt!)]) : ""].filter(Boolean).join(", ") : "",
+				rework: o.reworkOf ? this.text("rep.reworkOf", [o.reworkOf.number]) : o.reworkCandidate && write ? this.text("rep.reworkHint", [this.formatter.day(o.reworkCandidate.finishedOn), o.reworkCandidate.number]) : "",
 				mayExchange: write && !!o.ciId && !o.exchange && ["diagnosis", "parts", "in_repair", "external"].includes(o.status), overdue: !settled && !!o.promisedOn && o.promisedOn < new Date().toLocaleDateString("sv", { timeZone: "Europe/Berlin" })
 			};
 		}, "repair");
@@ -59,6 +63,22 @@ export default class Repair extends RepairService {
 	}
 	onNavBack() { this.router().navTo("repairs"); }
 	onEdit() { void this.after(this.forms.edit(this.repair())); }
+	async onTemplate() {
+		const o = this.repair();
+		let list: RepairTemplate[] = [];
+		if (!(await this.run(async () => { list = (await loadTemplates()).filter((t) => t.active); }))) return;
+		if (!list.length) { MessageToast.show(this.text("rep.tpl.none")); return; }
+		const about = (id: unknown) => describe(this, list.find((t) => t.id === id)!);
+		await this.after(openRecord(this, {
+			title: this.text("rep.tpl.apply"), saveText: this.text("rep.tpl.applyNow"), data: { templateId: list[0].id, hint: about(list[0].id), keep: this.text("rep.tpl.keeps") },
+			fields: [{ name: "templateId", label: "rep.tpl.one", type: "select", options: list.map((t) => ({ key: t.id, text: t.name })) }, { name: "hint", label: "rep.tpl.brings", type: "strip", hint: "info" }, { name: "keep", label: "rep.note", type: "strip", hint: "info" }],
+			changed: (_name, model) => { model.setProperty("/hint", about(model.getProperty("/templateId"))); },
+			save: (v) => this.post(`repairs/${o.id}/template`, { templateId: v.templateId }, o.version)
+		}));
+	}
+	onRework() { const o = this.repair(); void this.after(this.run(() => this.post(`repairs/${o.id}/rework`, { orderId: o.reworkOf ? null : o.reworkCandidate!.id }, o.version))); }
+	onOpenRework() { const o = this.repair(); this.router().navTo("repair", { id: (o.reworkOf ?? o.reworkCandidate)!.id }); }
+	onRemindPickup() { const o = this.repair(); void this.after(this.run(() => this.post(`repairs/${o.id}/pickup-reminder`, {}, o.version))); }
 	onRecordDevice() {
 		const o = this.repair();
 		void this.after(openRecord(this, {

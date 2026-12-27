@@ -9,6 +9,8 @@
 			<VBox id="itmOla" renderType="Bare" visible="{= ${i>/olaRows/length} > 0 }" items="{path: 'i>/olaRows', templateShareable: false}"><ObjectStatus text="{i>text}" state="{i>state}"/></VBox>
 			<Label text="{i18n>itm.tags}" labelFor="itmTags"/>
 			<MultiComboBox id="itmTags" width="100%" selectedKeys="{i>/tagIds}" enabled="{i>/may/write}" selectionFinish=".onTags" items="{path: 'i>/tagOptions', templateShareable: false}"><core:Item key="{i>key}" text="{i>text}"/></MultiComboBox>
+			<HBox renderType="Bare" justifyContent="SpaceBetween" alignItems="Center"><VBox renderType="Bare" class="nxGrow"><Label text="{i18n>itm.effort}"/><ObjectStatus id="itmEffort" text="{i>/effort}" state="{= ${i>/effortOver} ? 'Warning' : 'None' }"/></VBox><Button id="itmEffortEdit" icon="sap-icon://edit" type="Transparent" tooltip="{i18n>itm.effort.edit}" press=".onEffort" visible="{= !!${i>/may/write} }"/></HBox>
+			<Text id="itmWaiting" text="{i>/waiting}" visible="{= !!${i>/waiting} }"/>
 			<Text class="nxMuted" text="{i>/counters}" visible="{= !!${i>/counters} }"/>
 		</VBox>
 		<VBox renderType="Bare" class="nxCard nxStack">
