@@ -21,7 +21,11 @@ export class ApiError extends Error {
 let csrf: string | undefined;
 
 async function token(): Promise<string | undefined> {
-	csrf ??= (await fetch("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } })).headers.get("X-CSRF-Token") ?? undefined;
+	if (!csrf) {
+		const answer = await fetch("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } });
+		await answer.arrayBuffer(); // Ungelesen bliebe die Anfrage im Browser offen
+		csrf = answer.headers.get("X-CSRF-Token") ?? undefined;
+	}
 	return csrf;
 }
 

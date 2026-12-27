@@ -371,7 +371,11 @@ test("Rückläufer: Ticket, Ansprechpartner und Postausgang zeigen sie, vor dem 
   });
   await page.goto(`/#/quotes/${quote.ID}`);
   const remind = async (answer: string) => {
-    await page.getByRole("button", { name: "Nachfassen", exact: true }).click();
+    // Je nach Breite steht die Schaltfläche in der Kopfzeile oder im Menü „…“
+    const start = page.getByRole("button", { name: "Nachfassen", exact: true }), more = page.locator("[id$=title-_actionsToolbar-overflowButton], .sapUxAPObjectPageHeaderContentActions, .sapFDynamicPageTitle").getByRole("button", { name: "Zusätzliche Optionen" }).filter({ visible: true }).first();
+    await expect(start.or(more).first()).toBeVisible();
+    if (!await start.isVisible()) await more.click();
+    await start.click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Nachfassen" }).click();
     await page.getByRole("alertdialog").filter({ hasText: "Trotzdem senden?" }).getByRole("button", { name: answer }).click();
   };

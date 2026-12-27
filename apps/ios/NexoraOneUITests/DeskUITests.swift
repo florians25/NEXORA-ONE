@@ -33,7 +33,10 @@ import XCTest
         press("RMA-Vorgänge", in: app)
         XCTAssertTrue(app.navigationBars["RMA-Vorgänge"].waitForExistence(timeout: 20))
         openSheet("RMA-Vorgang anlegen", in: app)
-        press("Lieferant oder Hersteller", in: app)
+        // Die Zeile liest sich samt Auswahl vor: „Lieferant oder Hersteller, Auswählen“
+        let supplier = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Lieferant oder Hersteller'")).firstMatch
+        reach(supplier, in: app)
+        supplier.tap()
         XCTAssertTrue(app.cells.firstMatch.waitForExistence(timeout: 20))
         pause(2)
         app.cells.buttons.firstMatch.tap()
@@ -59,7 +62,9 @@ import XCTest
         write("Drucker Lager", into: "Bezeichnung", in: app)
         shoot("75-geraet-am-auftrag")
         confirm("Sichern", in: app)
-        reach(text("Drucker Lager", in: app), in: app)
+        // Die neue Zeile steht direkt über der Schaltfläche; ihr Name allein ist nicht antippbar
+        reach(app.buttons["Gerät hinzufügen"].firstMatch, in: app)
+        XCTAssertTrue(text("Drucker Lager", in: app).waitForExistence(timeout: 20))
         press("Fotos ansehen", in: app)
         XCTAssertTrue(app.navigationBars["Fotos"].waitForExistence(timeout: 20))
         pause(2)
