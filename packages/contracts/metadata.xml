@@ -440,6 +440,8 @@
         <Property Name="MeterUnit" Type="Edm.String" Nullable="false" MaxLength="20"/>
         <Property Name="MeterInterval" Type="Edm.Decimal" Precision="15" Scale="3"/>
         <Property Name="NextMeter" Type="Edm.Decimal" Precision="15" Scale="3"/>
+        <Property Name="LimitValue" Type="Edm.Decimal" Precision="15" Scale="3"/>
+        <Property Name="LimitBelow" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Priority" Type="Edm.Int32" Nullable="false"/>
         <Property Name="Automatic" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="EscalationDays" Type="Edm.Int32" Nullable="false"/>
@@ -828,6 +830,7 @@
         <Key><PropertyRef Name="ID"/></Key>
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="Format" Type="Edm.String" Nullable="false" MaxLength="20"/>
         <Property Name="PartnerID" Type="Edm.Guid"/>
         <Property Name="QueueID" Type="Edm.Guid"/>
         <Property Name="TicketSeverity" Type="Edm.Int32" Nullable="false"/>
@@ -859,6 +862,28 @@
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="Source" Type="nexora.TelephonySource"/>
         <NavigationProperty Name="Agent" Type="nexora.Agent"/>
+      </EntityType>
+      <EntityType Name="DeviceSource">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="Kind" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="Url" Type="Edm.String" Nullable="false" MaxLength="1000"/>
+        <Property Name="AuthHeader" Type="Edm.String" Nullable="false" MaxLength="60"/>
+        <Property Name="ListPath" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="MapID" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="MapName" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="MapSerial" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="MapManufacturer" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="MapModel" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="MapSeen" Type="Edm.String" Nullable="false" MaxLength="200"/>
+        <Property Name="DirectoryID" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="ClientID" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="DeviceType" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="FetchedAt" Type="Edm.DateTimeOffset" Precision="3"/>
+        <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
+        <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
       </EntityType>
       <EntityType Name="EventAlert">
         <Key><PropertyRef Name="ID"/></Key>
@@ -2067,6 +2092,7 @@
         <EntitySet Name="EventSources" EntityType="nexora.EventSource"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Queue" Target="TicketQueues"/></EntitySet>
         <EntitySet Name="TelephonySources" EntityType="nexora.TelephonySource"></EntitySet>
         <EntitySet Name="TelephonyExtensions" EntityType="nexora.TelephonyExtension"><NavigationPropertyBinding Path="Source" Target="TelephonySources"/><NavigationPropertyBinding Path="Agent" Target="Agents"/></EntitySet>
+        <EntitySet Name="DeviceSources" EntityType="nexora.DeviceSource"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/></EntitySet>
         <EntitySet Name="EventAlerts" EntityType="nexora.EventAlert"><NavigationPropertyBinding Path="Source" Target="EventSources"/><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Ci" Target="ConfigurationItems"/><NavigationPropertyBinding Path="Ticket" Target="Tickets"/></EntitySet>
         <EntitySet Name="EventDeliveries" EntityType="nexora.EventDelivery"><NavigationPropertyBinding Path="Source" Target="EventSources"/><NavigationPropertyBinding Path="Alert" Target="EventAlerts"/></EntitySet>
         <EntitySet Name="ProductGroups" EntityType="nexora.ProductGroup"><NavigationPropertyBinding Path="Products" Target="Products"/></EntitySet>
@@ -2431,6 +2457,7 @@
       <Annotations Target="nexora.CiTemplate/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.CiTemplate/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.EventSource/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.EventSource/Format"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.EventSource/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.EventSource/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.TelephonySource/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2445,6 +2472,24 @@
       <Annotations Target="nexora.TelephonyExtension/SourceID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
       <Annotations Target="nexora.TelephonyExtension/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.TelephonyExtension/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/PartnerID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/Name"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/Kind"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/Url"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/AuthHeader"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/ListPath"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/MapID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/MapName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/MapSerial"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/MapManufacturer"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/MapModel"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/MapSeen"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/DirectoryID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/ClientID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/DeviceType"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/FetchedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.DeviceSource/Active"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.EventAlert/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.EventAlert/SourceID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.EventAlert/Key"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

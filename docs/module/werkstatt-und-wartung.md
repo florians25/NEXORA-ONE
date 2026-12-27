@@ -13,7 +13,7 @@
 - **RMA-Begleitschein**: immer eine Seite mit Gerät, Anspruch, Fehlerbild, Packliste und einem Feld für die Rückmeldung des Herstellers. Lange Texte werden kleiner gesetzt; reicht das nicht, entfällt die Rückmeldung. Der Schein nennt den Kunden bewusst nicht. Ab dem Versand steht er fest. Dazu **Leihgeräte** mit Leihschein.
 - **Unterschrift zum Voranschlag**: vor Ort am Bildschirm oder in der iPhone-App, im Portal (freiwillig) oder über einen persönlichen Link ohne Anmeldung, siehe [Belege](belege.md#unterschrift).
 - **Rückgabe** mit Endprüfung, Reparaturbericht und Unterschrift. Löschung und Entsorgung nur nach protokollierter Freigabe.
-- **Wartungspläne** je Gerät, Vertrag oder Standort nach Kalender oder Zählerstand, mit Teilebedarf, Eskalation und Protokoll.
+- **Wartungspläne** je Gerät, Vertrag oder Standort nach Kalender, Zählerstand („alle 25.000 Seiten“) oder Grenzwert („Toner unter 20 %“), mit Teilebedarf, Eskalation und Protokoll.
 - **Oberfläche**: Werkstatttafel, Listen, Reparaturseite, Wartungskalender, Ersatzteile, Auswertung mit Einzelnachweis, Historie am Gerät.
 - **Kundenportal**: Stand der Reparatur, Voranschlag, Löschfreigabe, Belege und freigegebene Fotos.
 
@@ -52,6 +52,8 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Wiedereröffnen** nimmt offene Positionen aus dem Fakturavorrat zurück. Stehen sie schon auf einer Rechnung, lehnt der Server das Wiedereröffnen ab.
 - **Zustimmung im Portal** ist an die Prüfsumme des angezeigten PDF gebunden. Sie ist keine qualifizierte elektronische Signatur.
 - **Automatische Wartungsaufträge** erzeugt der Hintergrunddienst je Plan und Fälligkeit genau einmal. Pläne ohne diese Einstellung startet ein Mensch.
+- **Grenzwert** (Migration `0067_monitoring_formats.sql`): Der letzte Messwert am Gerät löst genau einen Auftrag aus, solange keiner offen ist und höchstens einmal am Tag. Der Grenzwert selbst ist noch in Ordnung. Nach erledigter Wartung zählt erst ein neuer Messwert; einen abgesagten Auftrag gibt es erst wieder, wenn der Wert zwischendurch in Ordnung war. Einen Plan nach Grenzwert kann man deshalb weder verschieben noch auslassen, nur den erzeugten Auftrag.
+- **Zählerstand und Messwert**: Ein Zähler läuft nur vorwärts, ein Messwert steigt und fällt. Beide kommen von Hand am Gerät oder mit dem Schlüssel einer Ereignisquelle, siehe [ITSM](itsm.md#zählerstände-und-messwerte). Pläne nach Zählerstand lesen nur Zähler.
 - **Verlangte Qualifikationen** stehen am Wartungsplan (`maintenance_plan_qualification`, Migration `0062_team_targets.sql`) und gehen auf jeden daraus erzeugten Auftrag über. Die Disposition warnt, wenn sie jemandem fehlen. Schon erzeugte Aufträge ändern sich nicht.
 - **Beim ersten Mal behoben** heißt: Dasselbe Gerät kam innerhalb von 90 Tagen nicht erneut in die Werkstatt.
 
@@ -61,7 +63,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 
 ## Offen
 
-- **Zustandsbasierte Wartung über Monitoring** fehlt: Es gibt keinen Adapter. Zählerstände werden von Hand erfasst.
+- **Messwerte aus Monitoring** braucht ein Skript beim sendenden System; mit einem echten System ist das nicht geprüft.
 - **Meldungen an Kunden** gibt es zu Voranschlag, Abholbereitschaft und Rückgabe (siehe [Kommunikation](kommunikation.md)). Zu einer angefragten Datenlöschung steht der Hinweis nur im Kundenportal.
 - **Keine Offline-Erfassung im Web.** Etiketten liest die Kamera oder ein Handscanner; Handscanner arbeiten wie eine Tastatur; Fotos kommen über die Dateiauswahl des Geräts.
 - Keine Anbindung an Hersteller- oder Versandportale. RMA-Nummer und Sendungsdaten werden von Hand eingetragen.

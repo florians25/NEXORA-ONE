@@ -49,8 +49,9 @@ export default {
 	measured(value: string | null, unit: string | null) { return value === null || value === undefined ? "" : `${quantity(value)} ${unit ?? ""}`.trim(); },
 	days(this: Owner, value: string | null) { return value === null || value === undefined ? "–" : bundle(this).getText("rep.days", [quantity(value)])!; },
 	/** Wartungsrhythmus eines Plans */
-	rhythm(this: Owner, trigger: string | null, count: number | null, unit: string | null, interval: string | null, meterUnit: string | null) {
+	rhythm(this: Owner, trigger: string | null, count: number | null, unit: string | null, interval: string | null, meterUnit: string | null, limit?: string | null, below?: boolean | null) {
+		if (trigger === "limit") return bundle(this).getText(below ? "rep.whenBelow" : "rep.whenAbove", [quantity(limit ?? null), meterUnit ?? ""])!;
 		return trigger === "meter" ? bundle(this).getText("rep.everyMeter", [quantity(interval), meterUnit ?? ""])! : bundle(this).getText("rep.every", [String(count ?? ""), unit ? bundle(this).getText(`fs.unit.${unit}`)! : ""])!;
 	},
-	nextDue(trigger: string | null, day: string | null, meter: string | null, unit: string | null) { return trigger === "meter" ? `${quantity(meter)} ${unit ?? ""}` : orderFormatter.day(day); }
+	nextDue(trigger: string | null, day: string | null, meter: string | null, unit: string | null) { return trigger === "limit" ? "–" : trigger === "meter" ? `${quantity(meter)} ${unit ?? ""}` : orderFormatter.day(day); }
 };

@@ -12,6 +12,8 @@ export * from "./time.ts";
 export * from "./money.ts";
 export * from "./tax.ts";
 export * from "./itsm.ts";
+export * from "./monitoring.ts";
+export * from "./devices.ts";
 export * from "./sales.ts";
 export * from "./contracts.ts";
 export * from "./xml.ts";

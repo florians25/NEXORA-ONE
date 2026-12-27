@@ -274,7 +274,7 @@ export const itsm: Model = {
   EventSources: {
     name: "EventSources", type: "EventSource", table: "event_source", versioned: true, permissions: { read: "ticket.internal", update: "tenant.write" }, search: ["Name"], defaultOrder: "Name",
     properties: {
-      ...id, Name: text("name", 100), PartnerID: ref("partner_id", nullable), QueueID: ref("queue_id", nullable), TicketSeverity: number("ticket_severity"), AutoResolve: flag("auto_resolve"), Active: flag("active"), ...stamps,
+      ...id, Name: text("name", 100), Format: text("format", 20, computed), PartnerID: ref("partner_id", nullable), QueueID: ref("queue_id", nullable), TicketSeverity: number("ticket_severity"), AutoResolve: flag("auto_resolve"), Active: flag("active"), ...stamps,
     },
     navigations: { Partner: to("BusinessPartners", "PartnerID"), Queue: to("TicketQueues", "QueueID") },
     prepare: (_c, _p, next) => [...required(next, "Name"), ...between(next, "TicketSeverity", 1, 4)],
@@ -294,6 +294,12 @@ export const itsm: Model = {
       return issues;
     },
   },
+  // Geheimnis und Vorschau gibt nur modules/itsm/device-sync.ts weiter, das Geheimnis nie
+  DeviceSources: readonly("DeviceSources", "DeviceSource", "device_source", "tenant.write", true, "Name", {
+    PartnerID: ref("partner_id", computed), Name: text("name", 100, computed), Kind: text("kind", 10, computed), Url: text("url", 1000, computed), AuthHeader: text("auth_header", 60, computed), ListPath: text("list_path", 200, computed),
+    MapID: text("map_id", 200, computed), MapName: text("map_name", 200, computed), MapSerial: text("map_serial", 200, computed), MapManufacturer: text("map_manufacturer", 200, computed), MapModel: text("map_model", 200, computed), MapSeen: text("map_seen", 200, computed),
+    DirectoryID: text("directory_id", 100, computed), ClientID: text("client_id", 100, computed), DeviceType: text("device_type", 20, computed), FetchedAt: instant("fetched_at", computed), Active: prop("active", "Edm.Boolean", computed),
+  }, { Partner: to("BusinessPartners", "PartnerID") }),
   EventAlerts: readonly("EventAlerts", "EventAlert", "event_alert", "ticket.internal", true, "LastAt desc", {
     SourceID: ref("source_id", computed), Key: text("dedup_key", 200, computed), Status: text("status", 10, computed), Severity: number("severity", computed), Title: text("title", 200, computed), Description: text("description", 5000, computed),
     Device: text("device", 200, computed), PartnerID: ref("partner_id", { ...nullable, ...computed }), CiID: ref("ci_id", { ...nullable, ...computed }), TicketID: ref("task_id", { ...nullable, ...computed }), Occurrences: number("occurrences", computed),

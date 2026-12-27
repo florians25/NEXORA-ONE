@@ -230,7 +230,7 @@ export async function repairPartRoutes(app: FastifyInstance, { db }: { db: Datab
         moved = (await c.query("INSERT INTO contract_ci (tenant_id, partner_id, contract_id, ci_id) SELECT tenant_id, partner_id, contract_id, $2 FROM contract_ci WHERE ci_id = $1 ON CONFLICT DO NOTHING", [o.ci_id, newId])).rowCount ?? 0;
         await c.query("DELETE FROM contract_ci WHERE ci_id = $1", [o.ci_id]);
       }
-      await c.query("UPDATE maintenance_plan SET ci_id = $2 WHERE ci_id = $1 AND trigger_kind = 'calendar'", [o.ci_id, newId]);
+      await c.query("UPDATE maintenance_plan SET ci_id = $2 WHERE ci_id = $1 AND trigger_kind <> 'meter'", [o.ci_id, newId]);
       // Zählerpläne beginnen am neuen Gerät von vorn, mit dessen erstem Zählerstand
       await c.query("UPDATE maintenance_plan SET ci_id = $2, next_meter = meter_interval WHERE ci_id = $1 AND trigger_kind = 'meter'", [o.ci_id, newId]);
       await withCiReason(c, { reason: `Ausgetauscht in Reparatur ${o.number}` }, () => c.query("UPDATE configuration_item SET status = 'retired', contact_id = NULL WHERE id = $1", [o.ci_id]));

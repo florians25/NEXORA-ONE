@@ -34,12 +34,13 @@ export default class MaintenanceDialogs {
 			qualificationIds = (detail?.qualifications ?? []).map((q) => q.id);
 			parts = (detail?.parts ?? []).map((x) => ({ product: x.name, productId: x.productId, quantity: toInput(x.quantity) }));
 		}))) return false;
-		const meter = "${r>/Trigger} === 'meter'", calendar = "${r>/Trigger} !== 'meter'";
+		const meter = "${r>/Trigger} === 'meter'", calendar = "${r>/Trigger} === 'calendar'", limit = "${r>/Trigger} === 'limit'", measured = "${r>/Trigger} !== 'calendar'";
 		const fields: Field[] = [
 			{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/isNew}" }, { name: "Title", label: "order.title", required: true }, { name: "CiID", label: "rep.device", type: "select" }, { name: "SiteID", label: "site", type: "select" }, { name: "ContractID", label: "rep.contract", type: "select" },
-			{ name: "Description", label: "order.description", type: "area" }, { name: "ChecklistTemplateID", label: "order.template", type: "select" }, { name: "qualificationIds", label: "rep.planSkills", type: "multi" }, { name: "Trigger", label: "rep.triggerLabel", type: "select", options: this.options("rep.trigger.", ["calendar", "meter"]) },
+			{ name: "Description", label: "order.description", type: "area" }, { name: "ChecklistTemplateID", label: "order.template", type: "select" }, { name: "qualificationIds", label: "rep.planSkills", type: "multi" }, { name: "Trigger", label: "rep.triggerLabel", type: "select", options: this.options("rep.trigger.", ["calendar", "meter", "limit"]) },
 			{ name: "IntervalCount", label: "fs.intervalCount", type: "number", required: true, visible: calendar }, { name: "IntervalUnit", label: "fs.intervalUnit", type: "select", options: this.options("fs.unit.", ["week", "month", "year"]), visible: calendar }, { name: "FirstDue", label: "fs.firstDue", type: "date", required: true, visible: calendar }, { name: "LeadDays", label: "fs.leadDays", type: "number", required: true, visible: calendar },
-			{ name: "MeterUnit", label: "rep.meterUnit", required: true, maxLength: 20, hint: "rep.meterUnitHint", visible: meter }, { name: "MeterInterval", label: "rep.meterInterval", type: "number", required: true, visible: meter },
+			{ name: "MeterUnit", label: "rep.meterUnit", required: true, maxLength: 20, hint: "rep.meterUnitHint", visible: measured }, { name: "MeterInterval", label: "rep.meterInterval", type: "number", required: true, visible: meter },
+			{ name: "side", label: "rep.limitSide", type: "select", options: this.options("rep.limit.", ["below", "above"]), visible: limit }, { name: "LimitValue", label: "rep.limitValue", type: "number", required: true, visible: limit },
 			{ name: "PlannedMinutes", label: "order.plannedMinutes", type: "number", required: true }, { name: "Priority", label: "priority", type: "select", options: this.options("priority.", ["1", "2", "3", "4"]) }, { name: "EscalationDays", label: "rep.escalationDays", type: "number", required: true },
 			{ name: "Automatic", label: "rep.automatic", type: "check", hint: "rep.automaticHint" }, { name: "Active", label: "fs.active", type: "check" }
 		];
@@ -47,15 +48,15 @@ export default class MaintenanceDialogs {
 		const data: Values = plan ? Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, v ?? ""])) : { PartnerID: "", Title: "", Description: "", CiID: "", SiteID: "", ContractID: "", ChecklistTemplateID: "", Trigger: "calendar", IntervalCount: 6, IntervalUnit: "month", FirstDue: "", LeadDays: 14, MeterUnit: "", MeterInterval: "", PlannedMinutes: 60, Priority: 3, EscalationDays: 3, Automatic: true, Active: true };
 		let id = plan?.ID ?? "", match = plan?.["@odata.etag"];
 		return openRecord(this.owner, {
-			title: this.text(plan ? "rep.planEdit" : "rep.planCreate"), wide: true, fields, data: { ...data, ...Object.fromEntries([...NUMBERS, "Priority"].map((k) => [k, String(data[k])])), MeterInterval: toInput(data.MeterInterval as string), isNew: !plan, options, parts, qualificationIds },
+			title: this.text(plan ? "rep.planEdit" : "rep.planCreate"), wide: true, fields, data: { ...data, ...Object.fromEntries([...NUMBERS, "Priority"].map((k) => [k, String(data[k])])), MeterInterval: toInput(data.MeterInterval as string), LimitValue: toInput((data.LimitValue ?? "") as string), side: data.LimitBelow === false ? "above" : "below", isNew: !plan, options, parts, qualificationIds },
 			changed: async (name, model) => { if (name === "PartnerID") for (const [k, list] of Object.entries(await this.lists(model.getProperty("/PartnerID") as string))) { model.setProperty(`/${k}`, ""); model.setProperty(`/options/${k}`, list); } },
 			extra: [linesEditor(this.owner, { path: "parts", title: "rep.planParts", heading: "{r>product}", fields: line, removable: true, add: { text: this.text("rep.addPart"), line: () => ({ product: "", productId: "", quantity: "1" }) } })],
 			save: async (v) => {
-				const meterPlan = v.Trigger === "meter", wanted = (v.parts as Record<string, string>[]).map((x) => ({ productId: x.productId, quantity: toDecimal(x.quantity) }));
+				const measuredPlan = v.Trigger !== "calendar", wanted = (v.parts as Record<string, string>[]).map((x) => ({ productId: x.productId, quantity: toDecimal(x.quantity) }));
 				wanted.forEach((x, i) => { if (!x.productId) throw this.invalid(`parts/${i}/product`); });
 				const body = {
 					...(plan ? {} : { PartnerID: v.PartnerID || null }), Title: v.Title, Description: v.Description, ...Object.fromEntries(["CiID", "SiteID", "ContractID", "ChecklistTemplateID"].map((k) => [k, v[k] || null])), Trigger: v.Trigger, ...Object.fromEntries([...NUMBERS, "Priority"].map((k) => [k, Number.parseInt(v[k] as string, 10) || 0])),
-					IntervalUnit: v.IntervalUnit, FirstDue: v.FirstDue || (meterPlan ? new Date().toLocaleDateString("sv", { timeZone: "Europe/Berlin" }) : null), MeterUnit: meterPlan ? v.MeterUnit : "", MeterInterval: meterPlan && v.MeterInterval ? toDecimal(v.MeterInterval) : null, Automatic: v.Automatic, Active: v.Active
+					IntervalUnit: v.IntervalUnit, FirstDue: v.FirstDue || (measuredPlan ? new Date().toLocaleDateString("sv", { timeZone: "Europe/Berlin" }) : null), MeterUnit: measuredPlan ? v.MeterUnit : "", MeterInterval: v.Trigger === "meter" && v.MeterInterval ? toDecimal(v.MeterInterval) : null, LimitValue: v.Trigger === "limit" && v.LimitValue ? toDecimal(v.LimitValue) : null, LimitBelow: v.side !== "above", Automatic: v.Automatic, Active: v.Active
 				};
 				// Schlägt nur der Teilebedarf fehl, ändert der nächste Versuch den schon angelegten Plan
 				const saved = id ? await request<Plan>("PATCH", `${O}/MaintenancePlans(${id})`, id === plan?.ID ? body : { ...body, PartnerID: undefined }, { "If-Match": match! }) : await request<Plan>("POST", `${O}/MaintenancePlans`, body);
@@ -102,9 +103,9 @@ export default class MaintenanceDialogs {
 	}
 	meter(ciId: string, name: string, unit = "") {
 		return openRecord(this.owner, {
-			title: `${this.text("rep.meterAdd")}: ${name}`, data: { unit, value: "", reset: false, note: "" },
-			fields: [{ name: "unit", label: "rep.meterUnit", required: true, maxLength: 20, hint: "rep.meterUnitHint" }, { name: "value", label: "rep.meterReading", type: "number", required: true }, { name: "reset", label: "rep.meterReset", type: "check", hint: "rep.meterResetHint" }, { name: "note", label: "pur.remark" }],
-			save: (v) => { if (!(v.unit as string).trim()) throw this.invalid("unit"); return request("POST", `${R}/configuration-items/${ciId}/meter-readings`, { unit: v.unit, value: toDecimal(v.value), reset: v.reset, note: v.note }); }
+			title: `${this.text("rep.meterAdd")}: ${name}`, data: { unit, value: "", gauge: false, reset: false, note: "" },
+			fields: [{ name: "unit", label: "rep.meterUnit", required: true, maxLength: 20, hint: "rep.meterUnitHint" }, { name: "value", label: "rep.meterReading", type: "number", required: true }, { name: "gauge", label: "rep.gauge", type: "check", hint: "rep.gaugeHint" }, { name: "reset", label: "rep.meterReset", type: "check", hint: "rep.meterResetHint", visible: "!${r>/gauge}" }, { name: "note", label: "pur.remark" }],
+			save: (v) => { if (!(v.unit as string).trim()) throw this.invalid("unit"); return request("POST", `${R}/configuration-items/${ciId}/meter-readings`, { unit: v.unit, value: toDecimal(v.value), ...(v.gauge ? { gauge: true } : { reset: v.reset }), note: v.note }); }
 		});
 	}
 }

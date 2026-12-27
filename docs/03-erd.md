@@ -68,7 +68,7 @@ erDiagram
 
 - Tickets: `task`, `incident`, `service_request`, `ticket_category`, `task_message`, `sla_policy`, `sla_clock`, `ticket_queue`, `ticket_queue_member`, `ticket_state` (0066), `ola_clock` (0062), `ticket_tag`, `task_tag`, `task_relation`, `task_step`, `step_template`, `reply_template`, `assignment_rule`, `assignment_log`, `ticket_rating`
 - Probleme, Changes, Störungen: `itsm_settings`, `problem`, `change_template`, `change_request`, `maintenance_window`, `major_incident`, `itsm_link`, `itsm_journal`, `status_component`, `status_event`, `status_event_scope`, `status_event_update`, `status_subscription`; öffentliche Statusseite: Adresse als Prüfsumme in `itsm_settings` (0061)
-- Geräte und Lizenzen: `configuration_item` (ohne Kunde = eigenes Gerät, 0055), `ci_relation`, `task_ci`, `ci_template`, `license`, `license_assignment`, `event_source`, `event_alert`, `event_delivery`, Telefonanlage: `telephony_source`, `telephony_extension`, `live_call` (nur laufende Gespräche)
+- Geräte und Lizenzen: `configuration_item` (ohne Kunde = eigenes Gerät, 0055), `ci_relation`, `task_ci`, `ci_template`, `license`, `license_assignment`, `event_source`, `event_alert`, `event_delivery`, Geräteabgleich: `device_source`, `device_link` (0068), Telefonanlage: `telephony_source`, `telephony_extension`, `live_call` (nur laufende Gespräche)
 - Wissen und Katalog: `kb_category`, `kb_article`, `kb_version`, `kb_publication`, `kb_audience`, `kb_feedback`, `task_article`, `catalog_category`, `catalog_service`, `catalog_audience`, `catalog_order`, `fulfillment_task`
 
 ## Kommunikation, Import, Oberfläche (0004, 0005, 0008, 0023)

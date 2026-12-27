@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { add, addDays, compare, dueOccurrence, isMeasurement, isQuantity, MAINTENANCE_RESULTS, subtract, withinLimits, type CalendarRule } from "@nexora/domain";
+import { add, addDays, beyondLimit, compare, dueOccurrence, isMeasurement, isQuantity, MAINTENANCE_RESULTS, subtract, withinLimits, type CalendarRule } from "@nexora/domain";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
@@ -17,9 +17,9 @@ import { readPaper, recipient, savePaper, sendPdf } from "./papers.ts";
 
 interface PlanRow {
   id: string; version: number; partner_id: string; site_id: string | null; ci_id: string | null; title: string; description: string; planned_minutes: number; checklist_template_id: string | null; due: string; first: string; interval_unit: CalendarRule["unit"]; interval_count: number;
-  occurrences: number; lead_days: number; priority: number; trigger_kind: "calendar" | "meter"; meter_unit: string; meter_interval: string | null; next_meter: string | null; active: boolean;
+  occurrences: number; lead_days: number; priority: number; trigger_kind: "calendar" | "meter" | "limit"; meter_unit: string; meter_interval: string | null; next_meter: string | null; limit_value: string | null; limit_below: boolean; active: boolean;
 }
-const PLAN = "SELECT p.*, p.next_due::text AS due, p.first_due::text AS first, p.meter_interval::text AS meter_interval, p.next_meter::text AS next_meter FROM maintenance_plan p";
+const PLAN = "SELECT p.*, p.next_due::text AS due, p.first_due::text AS first, p.meter_interval::text AS meter_interval, p.next_meter::text AS next_meter, p.limit_value::text AS limit_value FROM maintenance_plan p";
 const ruleOf = (p: PlanRow): CalendarRule => ({ firstDue: p.first, unit: p.interval_unit, count: p.interval_count });
 const logPlan = (c: Client, p: Principal, e: { planId: string; orderId?: string | null; kind: "generated" | "postponed" | "skipped" | "escalated"; dueOn: string; newDueOn?: string; meter?: string | null; reason?: string }) =>
   c.query("INSERT INTO maintenance_event (tenant_id, plan_id, service_order_id, kind, due_on, new_due_on, meter_value, reason) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING", [p.tenantId, e.planId, e.orderId ?? null, e.kind, e.dueOn, e.newDueOn ?? null, e.meter ?? null, e.reason?.trim() ?? ""]);
@@ -52,18 +52,25 @@ async function createOrder(c: Client, p: Principal, plan: PlanRow, due: string, 
 const advance = async (c: Client, plan: PlanRow): Promise<string> => (await c.query(
   "UPDATE maintenance_plan SET occurrences = occurrences + 1, next_due = $2 WHERE id = $1 RETURNING next_due::text AS due", [plan.id, dueOccurrence(ruleOf(plan), ++plan.occurrences)])).rows[0].due;
 
+/** Darf ein Grenzwert erneut auslösen? Nach erledigter Wartung mit dem nächsten Messwert, nach einer ausgelassenen erst, wenn der Wert zwischendurch wieder in Ordnung war. */
+const rearmed = async (c: Client, plan: PlanRow, readAt: Date): Promise<boolean> => (await c.query(
+  `SELECT CASE WHEN o.status <> 'cancelled' THEN $3::timestamptz > coalesce(o.completed_at, o.closed_at, o.updated_at)
+     ELSE EXISTS (SELECT 1 FROM asset_meter_reading r WHERE r.ci_id = $2 AND r.unit = $4 AND r.read_at > o.created_at AND CASE WHEN $6 THEN r.value >= $5::numeric ELSE r.value <= $5::numeric END) END AS ok
+   FROM service_order o WHERE o.plan_id = $1 ORDER BY o.created_at DESC LIMIT 1`, [plan.id, plan.ci_id, readAt, plan.meter_unit, plan.limit_value, plan.limit_below])).rows[0]?.ok ?? true;
+
 /** Erzeugt fällige Wartungsaufträge. Zeilensperre und eindeutige Fälligkeit je Plan verhindern Dubletten auch bei gleichzeitigen Läufen. */
 export async function generateMaintenance(c: Client, p: Principal, automaticOnly = false): Promise<string[]> {
   const day = (await c.query("SELECT (now() AT TIME ZONE time_zone)::date::text AS day FROM tenant WHERE id = $1", [p.tenantId])).rows[0].day as string, created: string[] = [];
-  const plans = (await c.query(`${PLAN} WHERE p.active AND (p.automatic OR NOT $2) AND (p.trigger_kind = 'meter' OR p.next_due - p.lead_days <= $1::date) ORDER BY p.next_due, p.id FOR UPDATE`, [day, automaticOnly])).rows as PlanRow[];
+  const plans = (await c.query(`${PLAN} WHERE p.active AND (p.automatic OR NOT $2) AND (p.trigger_kind <> 'calendar' OR p.next_due - p.lead_days <= $1::date) ORDER BY p.next_due, p.id FOR UPDATE`, [day, automaticOnly])).rows as PlanRow[];
   for (const plan of plans) {
-    if (plan.trigger_kind === "meter") {
-      const reading = (await c.query("SELECT value::text FROM asset_meter_reading WHERE ci_id = $1 AND unit = $2 ORDER BY read_at DESC LIMIT 1", [plan.ci_id, plan.meter_unit])).rows[0]?.value as string | undefined;
-      if (reading === undefined || plan.next_meter === null || compare(reading, plan.next_meter) < 0) continue;
+    if (plan.trigger_kind !== "calendar") {
+      const limit = plan.trigger_kind === "limit", last = (await c.query("SELECT value::text, read_at FROM asset_meter_reading WHERE ci_id = $1 AND unit = $2 AND ($3 OR NOT gauge) ORDER BY read_at DESC LIMIT 1", [plan.ci_id, plan.meter_unit, limit])).rows[0] as { value: string; read_at: Date } | undefined;
+      if (!last || (limit ? !beyondLimit(last.value, plan.limit_value!, plan.limit_below) : plan.next_meter === null || compare(last.value, plan.next_meter) < 0)) continue;
       // Erst wenn die vorige Zählerwartung erledigt ist, entsteht die nächste
       if ((await c.query("SELECT 1 FROM service_order WHERE plan_id = $1 AND (status NOT IN ('completed', 'closed', 'cancelled') OR plan_day = $2)", [plan.id, day])).rowCount) continue;
-      created.push(await createOrder(c, p, plan, day, reading));
-      await c.query("UPDATE maintenance_plan SET occurrences = occurrences + 1, next_meter = $2 WHERE id = $1", [plan.id, add(reading, plan.meter_interval!)]);
+      if (limit && !(await rearmed(c, plan, last.read_at))) continue;
+      created.push(await createOrder(c, p, plan, day, last.value));
+      await c.query("UPDATE maintenance_plan SET occurrences = occurrences + 1, next_meter = $2 WHERE id = $1", [plan.id, limit ? null : add(last.value, plan.meter_interval!)]);
       continue;
     }
     // Lange nicht erzeugte Pläne holen höchstens zwölf Fälligkeiten je Lauf nach
@@ -176,6 +183,8 @@ export async function maintenanceRoutes(app: FastifyInstance, { db }: { db: Data
     if (!b.reason.trim()) throw invalid("reason", "REASON_REQUIRED");
     return db.asPrincipal(p, async (c) => {
       const x = await lockPlan(c, idOf(req), req.headers["if-match"]);
+      // Wann ein Grenzwert erreicht wird, ist nicht planbar; auslassen lässt sich dort nur der erzeugte Auftrag
+      if (x.trigger_kind === "limit") throw new AppError(409, "STATE_INVALID");
       await logPlan(c, p, { planId: x.id, kind: "skipped", dueOn: x.due, meter: x.next_meter, reason: b.reason });
       if (x.trigger_kind === "meter") await c.query("UPDATE maintenance_plan SET next_meter = next_meter + meter_interval WHERE id = $1", [x.id]);
       else await advance(c, x);
@@ -265,7 +274,7 @@ export async function maintenanceRoutes(app: FastifyInstance, { db }: { db: Data
     if (b.result === "ok" && measurements.some((m) => m.ok === false)) throw invalid("result", "MEASUREMENT_OUT_OF_RANGE");
     return reply.code(201).send(await db.asPrincipal(p, async (c) => {
       const o = (await c.query(
-        `SELECT o.*, x.ci_id AS plan_ci, x.meter_unit, i.name AS ci_name FROM service_order o LEFT JOIN maintenance_plan x ON x.id = o.plan_id LEFT JOIN configuration_item i ON i.id = x.ci_id WHERE o.id = $1 AND o.type = 'maintenance' FOR UPDATE OF o`, [idOf(req)])).rows[0];
+        `SELECT o.*, x.ci_id AS plan_ci, x.meter_unit, x.trigger_kind, i.name AS ci_name FROM service_order o LEFT JOIN maintenance_plan x ON x.id = o.plan_id LEFT JOIN configuration_item i ON i.id = x.ci_id WHERE o.id = $1 AND o.type = 'maintenance' FOR UPDATE OF o`, [idOf(req)])).rows[0];
       if (!o) throw new AppError(404, "NOT_FOUND");
       if (!["in_progress", "completed"].includes(o.status)) throw new AppError(409, "STATE_INVALID");
       if ((await c.query("SELECT 1 FROM maintenance_protocol WHERE service_order_id = $1", [o.id])).rowCount) throw new AppError(409, "DOCUMENT_FINAL");
@@ -273,7 +282,7 @@ export async function maintenanceRoutes(app: FastifyInstance, { db }: { db: Data
       if (checks.some((k) => k.required && k.state === "open")) throw new AppError(409, "REPAIR_CHECKS_OPEN");
       if (b.meter) {
         if (!o.plan_ci || !o.meter_unit) throw invalid("meter");
-        await recordMeter(c, p, { partnerId: o.partner_id, ciId: o.plan_ci, unit: o.meter_unit, value: b.meter, note: `Wartung ${o.number}` });
+        await recordMeter(c, p, { partnerId: o.partner_id, ciId: o.plan_ci, unit: o.meter_unit, value: b.meter, gauge: o.trigger_kind === "limit", note: `Wartung ${o.number}` });
       }
       let repair: { id: string; number: string } | null = null;
       if (b.followUp && b.result !== "ok") repair = await createRepair(c, p, { partnerId: o.partner_id, serviceOrderId: o.id, ciId: o.plan_ci, deviceName: o.ci_name ?? o.title, symptom: (b.symptom?.trim() || b.summary).slice(0, 5000) });
@@ -293,8 +302,8 @@ export async function maintenanceRoutes(app: FastifyInstance, { db }: { db: Data
   });
 
   // ── Zählerstände ──
-  app.post("/api/v1/configuration-items/:id/meter-readings", { config: write, schema: meta("Zählerstand erfassen; er läuft nur vorwärts, außer bei einem Zählertausch mit Begründung", { params: idParams, body: object({ unit: { type: "string", minLength: 1, maxLength: 20 }, value: number, reset: { type: "boolean" }, note: { type: "string", maxLength: 1000 } }, ["unit", "value"]) }) }, async (req, reply) => {
-    const p = requirePrincipal(req), b = req.body as { unit: string; value: string; reset?: boolean; note?: string };
+  app.post("/api/v1/configuration-items/:id/meter-readings", { config: write, schema: meta("Zählerstand oder Messwert (gauge) erfassen; ein Zähler läuft nur vorwärts, außer bei einem Zählertausch mit Begründung", { params: idParams, body: object({ unit: { type: "string", minLength: 1, maxLength: 20 }, value: number, gauge: { type: "boolean" }, reset: { type: "boolean" }, note: { type: "string", maxLength: 1000 } }, ["unit", "value"]) }) }, async (req, reply) => {
+    const p = requirePrincipal(req), b = req.body as { unit: string; value: string; gauge?: boolean; reset?: boolean; note?: string };
     if (b.reset && !b.note?.trim()) throw invalid("note", "REASON_REQUIRED");
     return reply.code(201).send(await db.asPrincipal(p, async (c) => {
       const ci = (await c.query("SELECT partner_id FROM configuration_item WHERE id = $1", [idOf(req)])).rows[0];
@@ -313,15 +322,19 @@ export async function maintenanceRoutes(app: FastifyInstance, { db }: { db: Data
           WHERE o.ci_id = $1 OR EXISTS (SELECT 1 FROM repair_exchange e WHERE e.order_id = o.id AND e.new_ci_id = $1) ORDER BY o.created_at DESC LIMIT 100`),
         maintenance: await q(`SELECT l.id, l.number, l.title, l.status, l.due_on::text AS "dueOn", l.overdue, l.has_protocol AS "hasProtocol", m.result FROM maintenance_list l LEFT JOIN maintenance_protocol m ON m.service_order_id = l.id WHERE l.ci_id = $1 ORDER BY l.due_on DESC LIMIT 100`),
         plans: await q(`SELECT id, title, trigger_kind AS trigger, next_due::text AS "nextDue", next_meter::text AS "nextMeter", meter_unit AS "meterUnit" FROM maintenance_plan WHERE ci_id = $1 AND active ORDER BY title`),
-        readings: await q(`SELECT id, unit, value::text, read_at AS "readAt", reset, note, created_by_name AS "createdBy" FROM asset_meter_reading WHERE ci_id = $1 ORDER BY read_at DESC LIMIT 50`),
+        readings: await q(`SELECT id, unit, value::text, read_at AS "readAt", gauge, reset, note, created_by_name AS "createdBy" FROM asset_meter_reading WHERE ci_id = $1 ORDER BY read_at DESC LIMIT 50`),
         exchange: (await q(`SELECT e.order_id AS "orderId", o.number AS "orderNumber", e.old_ci_id AS "oldCiId", e.new_ci_id AS "newCiId", e.old_serial AS "oldSerial", e.new_serial AS "newSerial", e.new_ci_id = $1 AS "isNew" FROM repair_exchange e JOIN repair_order o ON o.id = e.order_id WHERE e.old_ci_id = $1 OR e.new_ci_id = $1 ORDER BY e.created_at DESC`)),
         spareParts: await q(`SELECT s.id, s.product_id AS "productId", s.number, s.name, s.available::text, m.quantity::text FROM configuration_item i JOIN spare_part_model m ON lower(trim(m.manufacturer)) = lower(trim(i.manufacturer)) AND lower(trim(m.model)) = lower(trim(i.model)) JOIN spare_part_list s ON s.id = m.spare_part_id AND s.active WHERE i.id = $1 ORDER BY s.name`),
       };
     });
   });
 }
-async function recordMeter(c: Client, p: Principal, b: { partnerId: string; ciId: string; unit: string; value: string; reset?: boolean; note?: string }): Promise<string> {
+/** Ohne Angabe gilt, was dieser Wert am Gerät bisher war. Liefert null, wenn derselbe Zeitpunkt schon erfasst ist. */
+export async function recordMeter(c: Client, p: Principal, b: { partnerId: string; ciId: string; unit: string; value: string; gauge?: boolean; reset?: boolean; readAt?: Date; note?: string }): Promise<string | null> {
   if (!isMeasurement(b.value) || compare(b.value, "0") < 0) throw invalid("value");
-  const { rows } = await c.query("INSERT INTO asset_meter_reading (tenant_id, partner_id, ci_id, unit, value, read_at, reset, note) VALUES ($1,$2,$3,$4,$5,clock_timestamp(),$6,$7) RETURNING id", [p.tenantId, b.partnerId, b.ciId, b.unit.trim(), b.value, b.reset ?? false, b.note?.trim() ?? ""]);
-  return rows[0].id;
+  const { rows } = await c.query(
+    `INSERT INTO asset_meter_reading (tenant_id, partner_id, ci_id, unit, value, read_at, reset, note, gauge)
+     VALUES ($1,$2,$3,$4,$5,coalesce($6, clock_timestamp()),$7,$8,coalesce($9, (SELECT gauge FROM asset_meter_reading WHERE ci_id = $3 AND unit = $4 ORDER BY read_at DESC LIMIT 1), false))
+     ON CONFLICT (tenant_id, ci_id, unit, read_at) DO NOTHING RETURNING id`, [p.tenantId, b.partnerId, b.ciId, b.unit.trim(), b.value, b.readAt ?? null, b.reset ?? false, b.note?.trim() ?? "", b.gauge ?? null]);
+  return rows[0]?.id ?? null;
 }

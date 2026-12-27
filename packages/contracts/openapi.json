@@ -11987,6 +11987,16 @@
                     "minLength": 1,
                     "maxLength": 100
                   },
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "nexora",
+                      "alertmanager",
+                      "grafana",
+                      "uptime_kuma"
+                    ],
+                    "description": "Aufbau der Meldungen; steht nach dem Anlegen fest. Nur nexora ist signiert"
+                  },
                   "partnerId": {
                     "type": [
                       "string",
@@ -12096,6 +12106,321 @@
         }
       }
     },
+    "/api/v1/devices/sources/{id}/fetch": {
+      "post": {
+        "summary": "Geräte der Quelle abrufen und mit dem Inventar vergleichen. Ändert am Inventar nichts; nur „zuletzt gesehen“ schon verknüpfter Geräte wird fortgeschrieben",
+        "tags": [
+          "cmdb"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/devices/sources/{id}/apply": {
+      "post": {
+        "summary": "Ausgewählte Zeilen der Vorschau übernehmen: neue Geräte anlegen, gezeigte Änderungen eintragen, Zuordnung merken. Alles oder nichts; gilt nur für genau die gezeigte Vorschau",
+        "tags": [
+          "cmdb"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "previewId",
+                  "keys"
+                ],
+                "properties": {
+                  "previewId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "keys": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 5000,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "maxLength": 210
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/devices/sources": {
+      "post": {
+        "summary": "Quelle für den Geräteabgleich anlegen; Art und Kunde stehen danach fest",
+        "tags": [
+          "cmdb"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "kind",
+                  "partnerId"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1
+                  },
+                  "url": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "authHeader": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "listPath": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "mapId": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "mapName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "mapSerial": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "mapManufacturer": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "mapModel": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "mapSeen": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "directoryId": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "deviceType": {
+                    "type": "string",
+                    "enum": [
+                      "workstation",
+                      "server",
+                      "vm",
+                      "network",
+                      "printer",
+                      "mobile",
+                      "cloud_service",
+                      "domain",
+                      "certificate",
+                      "software",
+                      "service",
+                      "other"
+                    ]
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "secret": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 4000,
+                    "description": "Wert der Kopfzeile oder Geheimnis der Anwendung; wird verschlüsselt gespeichert und nie ausgegeben. Fehlt er, bleibt der gespeicherte; null entfernt ihn"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "json",
+                      "intune"
+                    ]
+                  },
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/devices/sources/{id}": {
+      "put": {
+        "summary": "Quelle ändern; verlangt If-Match. Eine offene Vorschau verfällt",
+        "tags": [
+          "cmdb"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1
+                  },
+                  "url": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "authHeader": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "listPath": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "mapId": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "mapName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "mapSerial": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "mapManufacturer": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "mapModel": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "mapSeen": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "directoryId": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "clientId": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "deviceType": {
+                    "type": "string",
+                    "enum": [
+                      "workstation",
+                      "server",
+                      "vm",
+                      "network",
+                      "printer",
+                      "mobile",
+                      "cloud_service",
+                      "domain",
+                      "certificate",
+                      "software",
+                      "service",
+                      "other"
+                    ]
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "secret": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 4000,
+                    "description": "Wert der Kopfzeile oder Geheimnis der Anwendung; wird verschlüsselt gespeichert und nie ausgegeben. Fehlt er, bleibt der gespeicherte; null entfernt ihn"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/imports/items": {
       "post": {
         "summary": "Geräte aus CSV (text/csv) importieren; standardmäßig nur Probelauf",
@@ -12147,6 +12472,56 @@
     "/api/v1/events/{id}": {
       "post": {
         "summary": "Meldung eines Überwachungssystems. Kopfzeilen: Authorization: Bearer <Schlüssel>, X-Nexora-Timestamp (Unix-Sekunden), X-Nexora-Signature: sha256=<HMAC-SHA-256 über „Zeitstempel.Rumpf“>",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/alerts": {
+      "post": {
+        "summary": "Webhook von Alertmanager, Grafana oder Uptime Kuma, je nach Art der Quelle. Kopfzeile: Authorization: Bearer <Schlüssel>. Ohne Signatur",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/events/{id}/readings": {
+      "post": {
+        "summary": "Zählerstände und Messwerte zu Geräten melden, bis zu 100 je Anfrage. Kopfzeile: Authorization: Bearer <Schlüssel>; Quellen im eigenen Format unterschreiben wie bei Meldungen",
         "tags": [
           "itsm"
         ],
@@ -33414,7 +33789,7 @@
     },
     "/api/v1/configuration-items/{id}/meter-readings": {
       "post": {
-        "summary": "Zählerstand erfassen; er läuft nur vorwärts, außer bei einem Zählertausch mit Begründung",
+        "summary": "Zählerstand oder Messwert (gauge) erfassen; ein Zähler läuft nur vorwärts, außer bei einem Zählertausch mit Begründung",
         "tags": [
           "maintenance"
         ],
@@ -33438,6 +33813,9 @@
                   "value": {
                     "type": "string",
                     "maxLength": 20
+                  },
+                  "gauge": {
+                    "type": "boolean"
                   },
                   "reset": {
                     "type": "boolean"

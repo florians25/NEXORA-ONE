@@ -200,9 +200,12 @@ export function secretIssues(body: unknown, path = ""): Issue[] {
 }
 
 // ── Wartung ──
-export const PLAN_TRIGGERS = ["calendar", "meter"] as const;
+export const PLAN_TRIGGERS = ["calendar", "meter", "limit"] as const;
 export type PlanTrigger = (typeof PLAN_TRIGGERS)[number];
 export const MAINTENANCE_RESULTS = ["ok", "defects", "failed"] as const;
+
+/** Liegt der Messwert jenseits der Grenze? Der Grenzwert selbst ist noch in Ordnung. */
+export const beyondLimit = (value: string, limit: string, below: boolean) => compare(value, limit) === (below ? -1 : 1);
 
 export interface CalendarRule { firstDue: string; unit: "week" | "month" | "year"; count: number }
 /** Die n-te Fälligkeit, immer vom Anfang gerechnet: Monatsenden wandern nicht. */
@@ -214,10 +217,11 @@ export function dueOccurrence(rule: CalendarRule, n: number): string {
 export const validateMaintenancePlan = (p: Record<string, unknown>): Issue[] => {
   const issues: Issue[] = [];
   if (!PLAN_TRIGGERS.includes(p.Trigger as never)) issues.push({ field: "Trigger", code: "INVALID_VALUE" });
-  if (p.Trigger === "meter") {
+  if (p.Trigger === "meter" || p.Trigger === "limit") {
     if (!p.CiID) issues.push({ field: "CiID", code: "REQUIRED" });
     if (!String(p.MeterUnit ?? "").trim()) issues.push({ field: "MeterUnit", code: "REQUIRED" });
-    if (!p.MeterInterval || Number(p.MeterInterval) <= 0) issues.push({ field: "MeterInterval", code: "REQUIRED" });
+    if (p.Trigger === "meter" && (!p.MeterInterval || Number(p.MeterInterval) <= 0)) issues.push({ field: "MeterInterval", code: "REQUIRED" });
+    if (p.Trigger === "limit" && (String(p.LimitValue ?? "") === "" || !(Number(p.LimitValue) >= 0))) issues.push({ field: "LimitValue", code: "REQUIRED" });
   }
   return issues;
 };

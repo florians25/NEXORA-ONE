@@ -16,6 +16,7 @@
 				<ObjectAttribute title="{i18n>number}" text="{Number}"/>
 				<ObjectAttribute title="{i18n>partner}" text="{= %{PartnerID} === null ? ${i18n>own.device} : ${Partner/Name} }"/><ObjectAttribute title="{i18n>own.user}" text="{inv>/steward}" visible="{= ${inv>/partnerId} === null &amp;&amp; !!${inv>/steward} }"/>
 				<ObjectStatus title="{i18n>status}" text="{path: 'Status', formatter: '.formatter.status'}" state="{path: 'Status', formatter: '.formatter.ciState'}"/>
+				<ObjectAttribute title="{i18n>dev.lastSeen}" text="{path: 'inv>/seen/at', formatter: '.formatter.dateTime'} ({inv>/seen/source})" visible="{= !!${inv>/seen} }"/>
 			</FlexBox>
 			<MessageStrip id="foreign" type="Information" showIcon="true" text="{i18n>fd.foreignText}" visible="{= %{Managed} === false }"/></VBox>
 		</uxap:headerContent>

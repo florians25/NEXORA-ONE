@@ -17,7 +17,8 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Interne Fristen (OLA) | Ziel je Warteschlange für Übernahme und Abschluss, Stand am Ticket, Hinweis bei Überschreitung, Auswertung je Team; siehe unten. |
 | Qualität | Fristerfüllung, Erstlösung, Wiedereröffnung, Rückstand und Bewertung nach Monat, Kunde oder Kategorie; Absprung in die Ticketliste, CSV. |
 | CMDB | Lizenzen mit Zuweisung und Über-/Unterlizenzierung, Ablaufliste und Ablaufwarnung, Gerätevorlagen, Geräteimport und -export als CSV. Inventar der Kunden: `docs/module/inventar.md`. |
-| Ereigniseingang | Signierter Webhook für beliebige Überwachungssysteme, siehe unten. |
+| Ereigniseingang | Signierter Webhook für beliebige Überwachungssysteme; Alertmanager, Grafana und Uptime Kuma mit Schlüssel ohne Signatur; Zählerstände und Messwerte, siehe unten. |
+| Geräteabgleich | Geräteliste aus Fernwartung (JSON) oder Microsoft 365 abrufen, vergleichen, nach Auswahl übernehmen: [Inventar](inventar.md#geräteabgleich). |
 
 **Telefonanlage:** Meldet die Anlage Anrufe, erscheint der Anrufer in der Kopfzeile. Ein Klick übernimmt ihn in die Telefonannahme. Verpasste Anrufe stehen im Verlauf und auf Wunsch als Rückruf auf der Liste. Rufnummern wählen über die Anlage. Einrichtung: Abschnitt „Telefonanlage anbinden“. Ohne Anlage öffnen Rufnummern das Telefonprogramm des Geräts; Softphones können auch `https://<Adresse>/#/desk?number=<Rufnummer>` aufrufen. Gespräche werden nicht aufgezeichnet.
 
@@ -114,7 +115,42 @@ X-Nexora-Signature: sha256=<HMAC-SHA-256 über "<Zeitstempel>.<Rumpf>" mit dem S
 - Ohne erkannten Kunden landet die Meldung unter Meldungen zum Zuordnen.
 - Je Quelle und Absenderadresse sind 120 Anfragen in der Minute möglich. Das Empfangsprotokoll reicht 90 Tage zurück.
 
-Der Eingang ist mit selbst signierten Anfragen getestet, nicht mit einem bestimmten Produkt. Systeme, die diese Signatur nicht erzeugen können, brauchen ein kleines Skript dazwischen.
+Der Eingang ist mit selbst signierten Anfragen getestet, nicht mit einem bestimmten Produkt.
+
+### Alertmanager, Grafana und Uptime Kuma
+
+Diese Systeme können das eigene Verfahren nicht unterschreiben. Beim Anlegen der Quelle die Art wählen; sie steht danach fest. Die Oberfläche kennzeichnet solche Quellen mit „Ohne Signatur“ und zeigt nach dem Anlegen, wo Adresse und Schlüssel hingehören.
+
+```
+POST /api/v1/events/<Quelle>/alerts
+Authorization: Bearer <Schlüssel>
+```
+
+| Art | Schlüssel eintragen | Störung erkannt an | Gebaut nach |
+|---|---|---|---|
+| Prometheus Alertmanager, Webhook Fassung 4 | `http_config.authorization.credentials` | `fingerprint` | [Konfiguration](https://github.com/prometheus/alertmanager/blob/main/docs/configuration.md), [webhook.go](https://github.com/prometheus/alertmanager/blob/main/notify/webhook/webhook.go) |
+| Grafana Alerting, Contact point „Webhook“ | Authorization Header, Scheme `Bearer` | `fingerprint` | [Webhook notifier](https://github.com/grafana/grafana/blob/main/docs/sources/alerting/configure-notifications/manage-contact-points/integrations/webhook-notifier.md) |
+| Uptime Kuma, Benachrichtigung „Webhook“ mit `application/json` | zusätzliche Kopfzeilen | Nummer des Monitors | [webhook.js](https://github.com/louislam/uptime-kuma/blob/master/server/notification-providers/webhook.js), [monitor.js](https://github.com/louislam/uptime-kuma/blob/master/server/model/monitor.js) |
+
+**Nicht gegen das echte System geprüft.** Getestet sind Rümpfe nach den genannten Beschreibungen. HTTP Basic gibt es nicht, weil alle drei die Kopfzeile `Authorization` frei setzen können.
+
+- Jeder Alarm einer Anfrage zählt einzeln, höchstens 200. Fällt einer aus, bleiben die übrigen; Abgeschnittenes und Unbrauchbares steht im Empfangsprotokoll.
+- Wiederholte Zustellungen werden gebündelt. Trifft ein Alarm ein, dessen Entwarnung mit demselben Beginn schon da war, geschieht nichts.
+- Titel: Anmerkung `summary` oder `title`, sonst `alertname`; Beschreibung: `description` oder `message`. Weitere Labels und Adressen gelangen nicht ins Ticket, weil Kunden es sehen können.
+- Schwere: Label `severity` (`critical`, `page` / `high`, `error` / `warning` / `info`, `low`), sonst hoch. Ein Ausfall in Uptime Kuma ist immer hoch.
+- Gerät: Label `hostname`, `host`, `nodename` oder `instance` ohne Anschluss; bei Uptime Kuma Rechnername, Adresse oder Name des Monitors. Kunde: Label `customer`, bei Uptime Kuma der Tag „Kunde“ mit der Kundennummer.
+- Ohne Signatur gibt es keinen Schutz gegen Mitlesen des Schlüssels am sendenden System: je System eine eigene Quelle anlegen, auf einen Kunden begrenzen und den Schlüssel bei Verdacht erneuern.
+
+### Zählerstände und Messwerte
+
+```
+POST /api/v1/events/<Quelle>/readings
+
+{"readings": [{"device": "DR-77", "unit": "Seiten", "value": "1200", "readAt": "2026-03-02T08:00:00Z"},
+              {"device": "DR-77", "unit": "Toner %", "value": "18", "kind": "gauge"}]}
+```
+
+Quellen im eigenen Format unterschreiben wie oben, die übrigen senden nur den Schlüssel. Bis zu 100 Werte, alle oder keiner. `kind` ist `counter` (läuft nur vorwärts) oder `gauge` (steigt und fällt); ohne Angabe gilt, was der Wert bisher war, sonst `counter`. Derselbe Zeitpunkt zählt nur einmal. Ein unbekanntes Gerät wird abgewiesen. Damit lösen Wartungspläne aus: [Werkstatt und Wartung](werkstatt-und-wartung.md). Kein Überwachungssystem sendet diesen Aufbau von sich aus; es braucht ein Skript.
 
 ## Was fehlt
 
@@ -122,7 +158,8 @@ Der Eingang ist mit selbst signierten Anfragen getestet, nicht mit einem bestimm
 - Öffentliche Statusseite auf einem eigenen Server und Anmeldung zu Statusmeldungen für Außenstehende.
 - Interne Fristen je Priorität oder mit eigener Geschäftszeit je Team.
 - Benutzerdefinierte Felder und mehrstufige Genehmigungen.
-- Automatische Inventarisierung und Abgleich von Lizenzen mit Herstellern.
+- Zabbix, Checkmk und andere Systeme mit eigenem Aufbau; sie brauchen ein Skript für das eigene Format.
+- Automatische Inventarisierung (kein Durchsuchen von Netzen) und Abgleich von Lizenzen mit Herstellern.
 - Zertifikate und Domains werden nicht abgefragt; das Ablaufdatum wird von Hand oder per Import gepflegt.
 - Vertragsdeckung am Ticket kommt aus dem Vertragsmodul.
 

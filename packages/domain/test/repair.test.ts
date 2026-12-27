@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  checkRepairChange, containsSecret, dueOccurrence, isMeasurement, repairProgress, repairTransitions, REPAIR_STATUSES, RMA_STATUSES, rmaTransitions, secretIssues, validateMaintenancePlan, withinLimits, type RepairFacts,
+  beyondLimit, checkRepairChange, containsSecret, dueOccurrence, isMeasurement, repairProgress, repairTransitions, REPAIR_STATUSES, RMA_STATUSES, rmaTransitions, secretIssues, validateMaintenancePlan, withinLimits, type RepairFacts,
 } from "../src/index.ts";
 
 const all = new Set(["repair.write", "repair.release"]), worker = new Set(["repair.write"]);
@@ -86,5 +86,8 @@ test("Fälligkeit rechnet vom Anfang: Monatsenden wandern nicht", () => {
 });
 test("Zählerplan braucht Gerät, Einheit und Abstand", () => {
   expect(validateMaintenancePlan({ Trigger: "meter" }).map((i) => i.field)).toEqual(["CiID", "MeterUnit", "MeterInterval"]);
+  expect(validateMaintenancePlan({ Trigger: "limit", CiID: "x", MeterUnit: "Akku %" }).map((i) => i.field)).toEqual(["LimitValue"]);
+  expect(validateMaintenancePlan({ Trigger: "limit", CiID: "x", MeterUnit: "Akku %", LimitValue: "0" })).toEqual([]);
+  expect([["59.999", true], ["60", true], ["60", false], ["60.001", false]].map(([v, below]) => beyondLimit(v as string, "60", below as boolean))).toEqual([true, false, false, true]);
   expect(validateMaintenancePlan({ Trigger: "calendar" })).toEqual([]);
 });
