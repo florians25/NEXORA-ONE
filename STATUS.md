@@ -47,11 +47,11 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 |---|---|
 | `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1134 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
 | `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 245 Abläufe am 27.12. bestanden, in vier Gruppen mit frischen Demodaten; einer (Kostenaufteilung) erst im zweiten Anlauf |
-| CI auf GitHub | CIERGEBNIS |
-| iOS-Oberfläche im Simulator | 20 von 20 Abläufen bestanden am 26.12.2026, mit Belegscan ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51951574563)); die Werkstatt-Gruppe (7 Abläufe) erst in der Wiederholung, weil Xcode den Simulator zuvor nicht fand |
+| CI auf GitHub | Prüfung, Tests, Installation und alle 245 Browserabläufe grün am 27.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52044255250)). In früheren Läufen desselben Tages fielen einzelne Abläufe aus; die gefundenen Ursachen sind behoben, die übrigen traten nicht wieder auf |
+| iOS-Oberfläche im Simulator | alle Gruppen bestanden am 27.12.2026, mit Unterschrift auf dem Kostenvoranschlag ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52031036490)); die Erfassung erst in der Wiederholung, weil auf dem langsamen Simulator eine Anmeldung nicht zustande kam |
 | Belegformulare | 15 Beispiele aus 13 Belegarten, dazu 5 mit Unterschrift oder als RMA-Schein, mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
-| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | auf GitHub mit allen Migrationen bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52038526112)): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung mit S3-Anhängen, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container |
+| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | auf GitHub mit allen Migrationen bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52044255250)): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung mit S3-Anhängen, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container |
 
 Ausnahmen der axe-Prüfung sind im Test begründet: Kacheln der Startseite, Zeitleiste des Einsatzkalenders. Umgebrochene Tabellenspalten auf schmalen Breiten meldet axe als Abweichung von OpenUI5, siehe [Oberfläche](docs/module/oberflaeche.md).
 
