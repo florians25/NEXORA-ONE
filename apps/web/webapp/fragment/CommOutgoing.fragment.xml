@@ -2,6 +2,10 @@
 	<VBox renderType="Bare" class="nxStack sapUiSmallMarginTop">
 		<MessageStrip type="Warning" showIcon="true" text="{i18n>comm.suspended}" visible="{= !!${s>/suspended} }"/>
 		<MessageStrip type="{= ${s>/mode} === 'live' ? 'Success' : 'Information' }" showIcon="true" text="{path: 's>/mode', formatter: '.modeHint'}" visible="{= !!${s>/mode} &amp;&amp; !${s>/suspended} }"/>
+		<FlexBox wrap="Wrap" class="nxFormActions">
+			<Button id="setupMailbox" text="{i18n>mbs.setup}" icon="sap-icon://email" type="{= ${s>/fromAddress} ? 'Default' : 'Emphasized' }" enabled="{= !${c>/dirty} }" press=".onSetupMailbox"/>
+			<Button id="checkMailbox" text="{i18n>mbs.check}" enabled="{= !${c>/dirty} &amp;&amp; !!${s>/fromAddress} &amp;&amp; (!!${s>/smtpHost} || ${s>/authMethod} === 'oauth') }" press=".onCheckMailbox"/>
+		</FlexBox>
 		<form:SimpleForm id="outgoingForm" editable="true" layout="ResponsiveGridLayout" labelSpanXL="4" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="2">
 			<core:Title text="{i18n>comm.sending}"/>
 			<Label text="{i18n>col.mode}"/><Select selectedKey="{s>/mode}"><core:Item key="off" text="{i18n>comm.mode.off}"/><core:Item key="record" text="{i18n>comm.mode.record}"/><core:Item key="redirect" text="{i18n>comm.mode.redirect}"/><core:Item key="live" text="{i18n>comm.mode.live}"/></Select>

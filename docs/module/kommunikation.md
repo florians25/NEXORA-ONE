@@ -35,6 +35,22 @@ Trigger an `task`, `task_message`, `attachment`, `appointment`, `appointment_tec
 | Unzustellbare Adressen sehen / Kennzeichnung aufheben | `partner.read` / `partner.write`, nur intern |
 | Benachrichtigungen | jeder für sich; die Datenbank gibt nur eigene Zeilen heraus |
 
+## Echtes Postfach einrichten
+
+Unter *Verwaltung → Kommunikation → Postausgang*. Am besten ein eigenes Postfach wie `service@ihre-firma.de` nehmen, denn aus jeder E-Mail eines Kunden wird ein Ticket.
+
+1. **„Postfach einrichten“**: Adresse und Kennwort eingeben. Bei bekannten Anbietern sind die Server schon eingetragen, sonst stehen sie in der Hilfe des Anbieters. Gesichert wird erst, wenn die Anmeldung gelingt. Microsoft 365 und Google laufen über „Postfach verbinden“, siehe unten.
+2. **Testbetrieb**: Danach gehen alle E-Mails nur an die eigene Adresse, keine an Kunden. War der echte Versand schon eingeschaltet, bleibt er es.
+3. **„Postfach prüfen“** läuft nach dem Einrichten von selbst: Anmeldung, eine Nachricht an sich selbst, Antwortadresse je Ticket, SPF, DKIM und DMARC. Jeder Punkt sagt, was zu tun ist; passende Einstellungen lassen sich übernehmen.
+4. **Echter Versand**: Versandart auf „Echter Versand“ stellen und bestätigen. Das macht immer ein Mensch.
+
+- **Erkennung** nach der Adresse, dann nach dem Posteingangsserver der Domain (MX), dann nach ihren SRV-Einträgen (RFC 6186). Sie fragt nur das DNS. Code: `communication/setup.ts`, Anbieterliste `packages/domain/src/mailbox.ts`.
+- **Prüfnachrichten** bleiben im Postfach liegen und werden nie zu Tickets.
+- **Grenzen:** Ob der SPF-Eintrag den eigenen Anbieter nennt und ob die DKIM-Unterschrift gültig ist, stellt die Prüfung nicht fest. Den Spam-Ordner durchsucht sie nicht.
+- **ALL-INKL.COM** verlangt als Anmeldenamen den Namen des Postfachs statt der Adresse; dafür „Serverdaten selbst eintragen“ ankreuzen.
+
+Serverdaten, nachgeschlagen im Dezember 2026 über Suchauszüge: [IONOS](https://www.ionos.de/hilfe/e-mail/allgemeine-themen/serverinformationen-fuer-imap-pop3-und-smtp/), [STRATO](https://www.strato.de/faq/article/259/Die-STRATO-E-Mail-Server.html), [Hetzner](https://docs.hetzner.com/de/konsoleh/account-management/email/setting-up-an-email-account/), [ALL-INKL.COM](https://all-inkl.com/en/support/tutorials/software/email/updating-an-ssl-certificate-email-settings/email-settings-for-a-secure-connection-via-ssltlsstarttls_384.html), [mailbox.org](https://kb.mailbox.org/en/private/e-mail/e-mail-configuration/), [mail.de](https://mail.de/en/help/messages/external_e-mail_clients/pop3-imap_settings), [Telekom](https://www.telekom.de/hilfe/apps-dienste/e-mail/einstellungen/posteingang-postausgang-server); GMX und WEB.DE nur nach [teltarif.de](https://www.teltarif.de/internet/email-adresse.html). Die MX-Endungen der Anbieter sind nicht an einer Quelle geprüft; passt eine nicht, erscheinen die Serverfelder. Angemeldet wurde sich an keinem davon.
+
 ## Postfach mit OAuth 2
 
 Die Firma registriert eine eigene Anwendung beim Anbieter und trägt Client-Kennung, Client-Geheimnis und Postfach unter „Postfach verbinden" ein. Danach meldet sie sich beim Anbieter an, testet die Verbindung und wählt in Postausgang und Posteingang die Anmeldung „Microsoft 365 oder Google (OAuth 2)". Code: `communication/oauth.ts`.
@@ -96,6 +112,7 @@ Voraussetzung ist ein eingeschalteter Posteingang, in dem die Meldungen ankommen
 
 ## Betrieb
 
+- Für Erkennung und Prüfung braucht der Dienst einen DNS-Server, der MX, TXT und SRV beantwortet.
 - Variablen: `WORKER`, `MAIL_PRIVATE_HOSTS`, `ATTACHMENT_DIR`, `ATTACHMENT_MAX_MB`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `CLAMD_HOST`, `CLAMD_PORT` (siehe `.env.example`).
 - `ATTACHMENT_DIR` braucht ein beschreibbares, gesichertes Volume. Datenbank und Dateien gehören in dieselbe Sicherung.
 - Der Dienst braucht ausgehende Verbindungen zu SMTP (465, 587) und IMAP (993, 143), mit OAuth 2 zusätzlich HTTPS zum Anbieter.
@@ -103,7 +120,7 @@ Voraussetzung ist ein eingeschalteter Posteingang, in dem die Meldungen ankommen
 
 ## Geprüft
 
-SMTP und IMAP gegen lokale Testserver, S3 gegen versitygw, Virenprüfung gegen clamd 1.5.5 mit eigener Testsignatur. Die Prüfung mit S3 läuft nur, wenn `TEST_S3_ENDPOINT`, `TEST_S3_ACCESS_KEY` und `TEST_S3_SECRET_KEY` gesetzt sind; clamd wurde einmalig von Hand geprüft. OAuth 2 mit Ersatzservern für Autorisierung, SMTP und IMAP, Rückläufer mit selbst erzeugten Meldungen (beides `apps/api/test/mailbox.test.ts`).
+SMTP und IMAP gegen lokale Testserver, S3 gegen versitygw, Virenprüfung gegen clamd 1.5.5 mit eigener Testsignatur. Die Prüfung mit S3 läuft nur, wenn `TEST_S3_ENDPOINT`, `TEST_S3_ACCESS_KEY` und `TEST_S3_SECRET_KEY` gesetzt sind; clamd wurde einmalig von Hand geprüft. OAuth 2 mit Ersatzservern für Autorisierung, SMTP und IMAP, Rückläufer mit selbst erzeugten Meldungen (beides `apps/api/test/mailbox.test.ts`). Einrichten und Prüfen gegen lokale Server, die Nachrichten wirklich zustellen, DNS-Antworten nachgestellt (`apps/api/test/mailbox-setup.test.ts`).
 
 ## Was fehlt
 

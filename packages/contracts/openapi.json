@@ -44183,6 +44183,196 @@
         }
       }
     },
+    "/api/v1/communication/setup/suggest": {
+      "post": {
+        "summary": "Serverdaten zu einer E-Mail-Adresse vorschlagen; fragt nur das DNS",
+        "tags": [
+          "communication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "address"
+                ],
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 254
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/setup": {
+      "post": {
+        "summary": "Postfach einrichten: erst anmelden, dann sichern. Neu eingerichtet gehen alle E-Mails nur an die eigene Adresse; verlangt If-Match",
+        "tags": [
+          "communication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "address",
+                  "password",
+                  "inbound",
+                  "smtp"
+                ],
+                "properties": {
+                  "address": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 254
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "user": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "fromName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "inbound": {
+                    "type": "boolean"
+                  },
+                  "smtp": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "host",
+                      "port",
+                      "security"
+                    ],
+                    "properties": {
+                      "host": {
+                        "type": "string",
+                        "maxLength": 253
+                      },
+                      "port": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                      },
+                      "security": {
+                        "type": "string",
+                        "enum": [
+                          "tls",
+                          "starttls",
+                          "none"
+                        ]
+                      }
+                    }
+                  },
+                  "imap": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "host",
+                      "port",
+                      "security"
+                    ],
+                    "properties": {
+                      "host": {
+                        "type": "string",
+                        "maxLength": 253
+                      },
+                      "port": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                      },
+                      "security": {
+                        "type": "string",
+                        "enum": [
+                          "tls",
+                          "starttls",
+                          "none"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/check": {
+      "post": {
+        "summary": "Gesichertes Postfach prüfen: Anmeldung, Weg einer Nachricht ins eigene Postfach und DNS der Absenderdomain. Sendet nur an sich selbst",
+        "tags": [
+          "communication"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/communication/check/apply": {
+      "post": {
+        "summary": "Vorschläge der Prüfung übernehmen; verlangt If-Match",
+        "tags": [
+          "communication"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "plusAddressing": {
+                    "type": "boolean"
+                  },
+                  "trustedAuthserv": {
+                    "type": "string",
+                    "maxLength": 253
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/communication/oauth": {
       "get": {
         "summary": "Anmeldung des Postfachs beim Mailanbieter, ohne Geheimnis und Token",

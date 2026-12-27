@@ -7,6 +7,7 @@ export * from "./csv.ts";
 export * from "./markdown.ts";
 export * from "./catalog.ts";
 export * from "./communication.ts";
+export * from "./mailbox.ts";
 export * from "./orders.ts";
 export * from "./time.ts";
 export * from "./money.ts";

@@ -7,6 +7,7 @@ import { requirePrincipal } from "../auth.ts";
 import { imapClient } from "./inbound.ts";
 import { describe } from "./jobs.ts";
 import { accessFor, oauthRoutes, type MailAccess } from "./oauth.ts";
+import { setupRoutes } from "./setup.ts";
 import { isBound, loadSettings, seal, smtpTransport, type MailSettings } from "./mail.ts";
 
 const uuid = { type: "string", format: "uuid" } as const;
@@ -27,7 +28,7 @@ const FIELDS = {
   imapHost: "imap_host", imapPort: "imap_port", imapSecurity: "imap_security", imapUser: "imap_user", imapFolder: "imap_folder", pollMinutes: "poll_minutes",
 } as const;
 type Field = keyof typeof FIELDS;
-type SettingsBody = Record<Field, string | number | boolean | string[]> & { smtpPassword?: string; imapPassword?: string };
+export type SettingsBody = Record<Field, string | number | boolean | string[]> & { smtpPassword?: string; imapPassword?: string };
 const settingsBody = {
   type: "object", additionalProperties: false, required: Object.keys(FIELDS),
   properties: {
@@ -59,12 +60,31 @@ function validateSettings(b: SettingsBody, before: MailSettings): Issue[] {
 }
 
 /** Ausgabe ohne Kennwörter: nur, ob eines hinterlegt ist. */
-const publicSettings = (s: MailSettings, config: Config) => ({
+export const publicSettings = (s: MailSettings, config: Config) => ({
   ...Object.fromEntries(Object.entries(FIELDS).map(([k, column]) => [k, s[column]])), version: s.version,
   smtpPasswordSet: s.smtp_password !== null, imapPasswordSet: s.imap_password !== null,
   // Einstellungen aus einer anderen Installation (Kopie der Datenbank) ruhen bis zum erneuten Sichern
   suspended: (s.mode !== "off" || s.inbound_enabled) && !isBound(s, config),
 });
+
+/** Prüft und sichert die Einstellungen; `expected` ist der gelesene Stand oder der Kopf If-Match. */
+export async function saveSettings(c: Client, p: Principal, config: Config, raw: SettingsBody, expected: number | string | undefined) {
+  const b = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, typeof v === "string" && !k.endsWith("Password") ? singleLine(v, 254) : v])) as SettingsBody;
+  b.allowedDomains = [...new Set((b.allowedDomains as string[]).map((d) => d.trim().toLowerCase()).filter(Boolean))];
+  const before = (await c.query<MailSettings>("SELECT * FROM mail_settings FOR UPDATE")).rows[0]!;
+  assertVersion(typeof expected === "number" ? `W/"${expected}"` : expected, before.version);
+  assertValid(validateSettings(b, before));
+  if (b.authMethod === "oauth" && !(await c.query("SELECT 1 FROM mail_oauth")).rowCount) throw validationError([{ field: "authMethod", code: "MAIL_OAUTH_MISSING" }]);
+  const passwords = (["smtp", "imap"] as const).filter((k) => b[`${k}Password`] !== undefined);
+  const values: Record<string, unknown> = {
+    ...Object.fromEntries(Object.entries(FIELDS).map(([k, column]) => [column, b[k as Field]])), bound_origin: config.publicUrl.origin,
+    ...Object.fromEntries(passwords.map((k) => [`${k}_password`, b[`${k}Password`] ? seal(b[`${k}Password`]!, p.tenantId, k, config) : null])),
+  };
+  const columns = Object.keys(values);
+  await c.query(`UPDATE mail_settings SET ${columns.map((column, i) => `${column} = $${i + 1}`).join(", ")}`, Object.values(values));
+  for (const kind of passwords) await audit(c, p.tenantId, p.userId, "password_changed", "mail_settings", before.id, { channel: { new: kind.toUpperCase() } });
+  return publicSettings(await loadSettings(c), config);
+}
 
 const SAMPLE: Record<string, [de: string, en: string]> = {
   "recipient.name": ["Erika Beispiel", "Erika Example"], "customer.name": ["Beispiel GmbH", "Example Ltd"], "ticket.number": ["INC-100001", "INC-100001"], "ticket.title": ["Drucker reagiert nicht", "Printer does not respond"],
@@ -93,6 +113,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
       return status ? (status.messages ?? null) : null;
     } finally { await client.logout().catch(() => client.close()); }
   };
+  setupRoutes(app, { db, config });
   oauthRoutes(app, { db, config, tests: {
     smtp: async (s, access) => { const transport = await smtpTransport(s, config, access); try { await transport.verify(); } finally { transport.close(); } }, imap: openMailbox,
   } });
@@ -105,24 +126,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
 
   app.put("/api/v1/communication/settings", { config: manage, schema: { tags: ["communication"], summary: "E-Mail-Einstellungen sichern; verlangt If-Match", body: settingsBody } }, async (req) => {
     const p = requirePrincipal(req);
-    const raw = req.body as SettingsBody;
-    const b = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, typeof v === "string" && !k.endsWith("Password") ? singleLine(v, 254) : v])) as SettingsBody;
-    b.allowedDomains = [...new Set((b.allowedDomains as string[]).map((d) => d.trim().toLowerCase()).filter(Boolean))];
-    return db.asPrincipal(p, async (c) => {
-      const before = (await c.query<MailSettings>("SELECT * FROM mail_settings FOR UPDATE")).rows[0]!;
-      assertVersion(req.headers["if-match"], before.version);
-      assertValid(validateSettings(b, before));
-      if (b.authMethod === "oauth" && !(await c.query("SELECT 1 FROM mail_oauth")).rowCount) throw validationError([{ field: "authMethod", code: "MAIL_OAUTH_MISSING" }]);
-      const passwords = (["smtp", "imap"] as const).filter((k) => b[`${k}Password`] !== undefined);
-      const values: Record<string, unknown> = {
-        ...Object.fromEntries(Object.entries(FIELDS).map(([k, column]) => [column, b[k as Field]])), bound_origin: config.publicUrl.origin,
-        ...Object.fromEntries(passwords.map((k) => [`${k}_password`, b[`${k}Password`] ? seal(b[`${k}Password`]!, p.tenantId, k, config) : null])),
-      };
-      const columns = Object.keys(values);
-      await c.query(`UPDATE mail_settings SET ${columns.map((column, i) => `${column} = $${i + 1}`).join(", ")}`, Object.values(values));
-      for (const kind of passwords) await audit(c, p.tenantId, p.userId, "password_changed", "mail_settings", before.id, { channel: { new: kind.toUpperCase() } });
-      return publicSettings(await loadSettings(c), config);
-    });
+    return db.asPrincipal(p, (c) => saveSettings(c, p, config, req.body as SettingsBody, req.headers["if-match"]));
   });
 
   const strict = { ...manage, rateLimit: { max: 10, timeWindow: "1 minute" } };

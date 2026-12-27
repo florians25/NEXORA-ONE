@@ -12,6 +12,7 @@ import FilterOperator from "sap/ui/model/FilterOperator";
 import type ListBinding from "sap/ui/model/ListBinding";
 import comm from "../model/communicationFormatter";
 import { ApiError, request } from "../service/Api";
+import { checkMailbox, setupMailbox } from "../service/MailboxSetup";
 import BaseController from "./BaseController";
 
 const API = "/api/v1/communication";
@@ -152,6 +153,12 @@ export default class Communication extends BaseController {
 		const go = this.text("comm.goLive");
 		MessageBox.warning(this.text("comm.goLiveConfirm"), { actions: [go, MessageBox.Action.CANCEL], emphasizedAction: go, onClose: (action: string | null) => { if (action === go) void save(); } });
 	}
+	async onSetupMailbox() {
+		if (!(await setupMailbox(this))) return;
+		await this.load();
+		if (await checkMailbox(this)) await this.load();
+	}
+	async onCheckMailbox() { if (await checkMailbox(this)) await this.load(); }
 	onRevert() { this.set("dirty", false); void this.load(); }
 	private async test(url: string, body: object | undefined, success: string) {
 		await this.run(async () => {
