@@ -13,6 +13,8 @@ cleanup() { docker rm -f "$N-sftp" "$N-s3" >/dev/null 2>&1 || true; docker netwo
 trap cleanup EXIT
 cleanup
 mkdir -p "$WORK"/{backups,state,key}
+# Im Container schreibt root ohne DAC_OVERRIDE; gehört das Verzeichnis einem anderen Benutzer, braucht es offene Rechte
+chmod 777 "$WORK/state"
 [ -f "$WORK/key/id_ed25519" ] || ssh-keygen -q -t ed25519 -N "" -f "$WORK/key/id_ed25519"
 docker network create "$N" >/dev/null
 docker run -d --name "$N-sftp" --network "$N" -v "$WORK/key/id_ed25519.pub:/home/sicherung/.ssh/keys/a.pub:ro" atmoz/sftp:alpine sicherung::1001::ziel >/dev/null
