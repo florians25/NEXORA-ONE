@@ -270,7 +270,7 @@ test("Portalbenutzer: einladen, anmelden, Aufgaben ändern, sperren", async ({ p
   expect(guest.url()).not.toContain("invite");
   await accessible(guest);
   await guest.getByRole("button", { name: "Passwort festlegen" }).click();
-  await guest.getByRole("button", { name: "OK" }).click();
+  await guest.getByRole("button", { name: "OK", exact: true }).click();
   await portalLogin(guest, email, "ein-langer-merksatz-42");
   await expect(nav(guest).getByRole("link", { name: "Benutzer" })).toHaveCount(0);
   await guest.goto("/portal/#/users");

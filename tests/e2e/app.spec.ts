@@ -120,7 +120,7 @@ test("Benutzer einladen und über den Einmal-Link anmelden", async ({ page, brow
   await guest.getByRole("textbox", { name: "Passwort wiederholen" }).fill("ein-langer-merksatz-42");
   expect(guest.url()).not.toContain("invite");
   await guest.getByRole("button", { name: "Passwort festlegen" }).click();
-  await guest.getByRole("button", { name: "OK" }).click();
+  await guest.getByRole("button", { name: "OK", exact: true }).click();
   await guest.getByRole("textbox", { name: "E-Mail" }).fill(email);
   await guest.getByRole("textbox", { name: "Passwort" }).fill("ein-langer-merksatz-42");
   await guest.getByRole("button", { name: "Anmelden" }).click();

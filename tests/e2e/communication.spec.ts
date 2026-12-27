@@ -127,7 +127,7 @@ test("Einstellungen: Versandart, Vorlage mit Vorschau, Eskalation, Aufgaben", as
   await page.getByRole("button", { name: "Sichern" }).click();
   await expect(page.getByText("Eigener Text")).toBeVisible();
   await page.getByRole("button", { name: "Mitgelieferten Text wiederherstellen" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "OK", exact: true }).click();
   await expect(page.getByText("Mitgelieferter Text")).toBeVisible();
 
   await page.getByRole("tab", { name: "Eskalation" }).click();
@@ -138,7 +138,7 @@ test("Einstellungen: Versandart, Vorlage mit Vorschau, Eskalation, Aufgaben", as
   await dialog.getByRole("button", { name: "Sichern" }).click();
   await page.getByRole("row", { name: /45 min vor der Frist/ }).click();
   await dialog.getByRole("button", { name: "Löschen" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "OK", exact: true }).click();
   await expect(page.getByRole("row", { name: /45 min vor der Frist/ })).toHaveCount(0);
 
   await page.getByRole("tab", { name: "Aufgaben" }).click();
@@ -209,7 +209,10 @@ test("Ereignisse: Einstellung sichern, Termin melden, Kunde öffnet ihn aus dem 
   await expect(alex).toHaveURL(new RegExp(`orders/${order.ID}`));
   await alex.context().close();
 
-  await page.goto("/#/communication/notices");
+  // Erst tippen, wenn der gesicherte Stand geladen ist; sonst überschreibt er die Eingabe
+  await Promise.all([page.waitForResponse((r) => r.url().endsWith("/communication/notices")), page.goto("/#/communication/notices")]);
+  await expect(settle).toHaveValue("0");
+  await page.waitForLoadState("networkidle");
   await settle.fill("5");
   await page.keyboard.press("Tab");
   await save.click();

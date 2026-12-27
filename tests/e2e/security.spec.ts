@@ -143,7 +143,7 @@ test("Rolle aus einer Standardrolle, Wirkungsvorschau, Pflicht mit abgelaufener 
   await page.goto("/#/users");
   await page.getByRole("row", { name: new RegExp(user.email) }).click();
   await page.getByRole("button", { name: "Zweiten Faktor zurücksetzen" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "OK", exact: true }).click();
   await expect(page.getByText("Zweiter Faktor zurückgesetzt").first()).toBeVisible();
   await expectClean(page);
 });

@@ -31,14 +31,14 @@ test("Startseite: Kennzahl führt zur gefilterten Liste, Bereiche lassen sich au
   await page.getByRole("button", { name: "Startseite anpassen" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("row", { name: /Auslastung im Team/ }).or(dialog.getByRole("option", { name: /Auslastung im Team/ })).or(dialog.getByRole("listitem").filter({ hasText: "Auslastung im Team" })).first().getByRole("checkbox").click();
-  await dialog.getByRole("button", { name: "OK" }).click();
+  await dialog.getByRole("button", { name: "OK", exact: true }).click();
   await expect(cards.filter({ hasText: "Auslastung im Team" })).toHaveCount(0);
   await page.reload();
   await expect(cards.filter({ hasText: "Eingang und Lösung" })).toBeVisible();
   await expect(cards.filter({ hasText: "Auslastung im Team" })).toHaveCount(0);
   await page.getByRole("button", { name: "Startseite anpassen" }).click();
   await dialog.getByRole("button", { name: "Zurücksetzen" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "OK", exact: true }).click();
   await expect(cards.filter({ hasText: "Auslastung im Team" })).toBeVisible();
   const tile = page.getByRole("button", { name: /^Nicht zugewiesen/ }).first();
   // Gleichzeitig laufende Tests legen Tickets an: Kennzahl und Liste müssen beim selben Stand übereinstimmen

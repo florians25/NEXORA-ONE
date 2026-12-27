@@ -143,7 +143,7 @@ test("Ablauf bauen: Schritte, Verzweigung, Prüfung, Testlauf, Veröffentlichen,
   await go(page, `tickets/${t.ID}`);
   await page.getByRole("button", { name: "Ablauf starten" }).click();
   await page.getByRole("menuitem", { name }).click();
-  await page.getByRole("button", { name: "OK" }).click();
+  await page.getByRole("button", { name: "OK", exact: true }).click();
   await expect(page.getByText("Ablauf gestartet")).toBeVisible();
   await expect.poll(async () => (await list(page, `/api/v1/workflow-runs?workflow=${(await list(page, "/api/v1/workflows")).find((w) => w.name === name)!.id}`))[0]?.status, { timeout: 20_000 }).toBe("done");
   await page.reload();
@@ -165,7 +165,7 @@ test("Fehlgeschlagene Ausführungen gesammelt abbrechen", async ({ page }) => {
   await expect(page.locator("[id$=cancelRuns]")).toBeDisabled();
   await page.locator("[id$=runsTable-sa]").click();
   await page.locator("[id$=cancelRuns]").click();
-  await page.getByRole("button", { name: "OK" }).click();
+  await page.getByRole("button", { name: "OK", exact: true }).click();
   await expect(page.getByText("2 Ausführungen bearbeitet")).toBeVisible();
   expect(await states()).toEqual(["cancelled", "cancelled"]);
   expectClean(page);
@@ -178,7 +178,7 @@ test("Genehmigung: anfragen am Ticket, nicht selbst, entscheiden mit Begründung
   await go(page, `tickets/${t.ID}`);
   await page.getByRole("button", { name: "Ablauf starten" }).click();
   await page.getByRole("menuitem", { name: "Kulanz anfragen" }).click();
-  await page.getByRole("button", { name: "OK" }).click();
+  await page.getByRole("button", { name: "OK", exact: true }).click();
   await expect(page.getByText("Ablauf gestartet")).toBeVisible();
   await expect.poll(async () => JSON.stringify(await api(page, "GET", "/api/v1/approvals?view=requested")), { timeout: 25_000 }).toContain(title);
   await go(page, "approvals?view=requested");

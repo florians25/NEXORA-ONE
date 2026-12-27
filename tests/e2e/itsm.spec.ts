@@ -146,7 +146,7 @@ test("Ticketliste: Mehrfachaktionen, eigene Warteschlangen und Regeln", async ({
   await expect(page.getByRole("heading", { name: "Tickets (0)" })).toBeVisible(); // Inhaber ist nicht Mitglied von Infrastruktur
   await go(page, "itsm-settings/rules");
   await page.getByRole("row").filter({ hasText: rule }).getByRole("button", { name: "Löschen" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "OK", exact: true }).click();
   await expect(page.getByRole("row").filter({ hasText: rule })).toHaveCount(0);
   expectClean(page);
 });
