@@ -2,11 +2,13 @@ name: CI
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_dispatch:
 permissions: { contents: read }
 env: { IBM_TELEMETRY_DISABLED: "true" }
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,11 +19,13 @@ jobs:
       - run: npm run typecheck
       # Laufzeitabhängigkeiten; Entwicklungswerkzeuge siehe docs/08-threat-model.md
       - run: npm audit --omit=dev --audit-level=moderate
+      - run: npm run licenses
       - run: npm sbom --omit=dev --sbom-format cyclonedx > sbom.json
       - uses: actions/upload-artifact@v4
         with: { name: sbom, path: sbom.json }
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     services:
       db:
         image: postgres:17-alpine
@@ -36,6 +40,7 @@ jobs:
       - run: npm test
   e2e:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     services:
       db:
         image: postgres:17-alpine
@@ -59,7 +64,8 @@ jobs:
         env: { PGPASSWORD: postgres }
       - run: npm run db:migrate && npm run db:seed
       - run: |
-          export APP_ENCRYPTION_KEY=$(openssl rand -base64 32)
+          APP_ENCRYPTION_KEY=$(openssl rand -base64 32)
+          export APP_ENCRYPTION_KEY
           npm run start -w @nexora/api &
           timeout 30 sh -c 'until curl -sf localhost:3000/readyz; do sleep 1; done'
           npm run test:e2e
@@ -69,6 +75,7 @@ jobs:
   # Installation, Update, Rückkehr und Sicherung mit echten Containern
   install:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - run: shellcheck nexora infra/*.sh infra/test/*.sh

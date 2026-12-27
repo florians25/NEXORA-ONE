@@ -3,6 +3,7 @@ import { AppError, assertValid, errorBody, toAppError, type Lang } from "../erro
 import { isIsoDate, type Issue } from "@nexora/domain";
 import { mayUse, toCsdl, type EntitySet, type Model, type Property, type Row } from "./edm.ts";
 import { filterToSql } from "./filter.ts";
+import { odataDuration } from "../metrics.ts";
 
 export const SERVICE_ROOT = "/odata/v4/";
 const MAX_PAGE = 200;
@@ -75,12 +76,15 @@ export class ODataService {
 
   /** Führt eine einzelne Anfrage aus. Mit `tx` läuft sie in einer bestehenden Transaktion (Changeset). */
   async handle(req: ODataRequest, p: Principal, lang: Lang, tx?: Client): Promise<ODataResponse> {
+    const start = performance.now(), name = /^\/?(\w+)/.exec(req.url)?.[1] ?? "";
     try {
       return await (tx ? this.execute(req, p, tx) : this.db.asPrincipal(p, (c) => this.execute(req, p, c)));
     } catch (e) {
       const error = toAppError(e);
       if (error.status === 500) throw e;
       return this.errorResponse(error, lang);
+    } finally {
+      if (Object.hasOwn(this.model, name)) odataDuration.observe({ method: req.method, entity: name }, performance.now() - start);
     }
   }
 

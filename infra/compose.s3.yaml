@@ -1,0 +1,30 @@
+# Anhänge im S3-Speicher mitsichern: die Sicherungsdienste erhalten rclone, den Zugang und einen örtlichen Abgleich.
+# ./nexora bindet diese Datei selbst ein, sobald S3_ENDPOINT in infra/.env gesetzt ist.
+x-backup-s3: &backup-s3
+  image: nexora-sicherung:pg${PG_MAJOR:-17}-rclone${RCLONE_VERSION:-1.71.2}
+  build:
+    context: .
+    dockerfile_inline: |
+      FROM postgres:${PG_MAJOR:-17}
+      COPY --from=rclone/rclone:${RCLONE_VERSION:-1.71.2} /usr/local/bin/rclone /usr/local/bin/rclone
+  environment:
+    S3_SOURCE: dateien:${S3_BUCKET:?fehlt in infra/.env}
+    S3_MIRROR_DIR: /data/files-s3
+    RCLONE_CONFIG: /tmp/rclone.conf
+    RCLONE_LOG_LEVEL: ERROR
+    RCLONE_CONFIG_DATEIEN_TYPE: s3
+    RCLONE_CONFIG_DATEIEN_PROVIDER: Other
+    RCLONE_CONFIG_DATEIEN_ENDPOINT: ${S3_ENDPOINT}
+    RCLONE_CONFIG_DATEIEN_REGION: ${S3_REGION:-us-east-1}
+    RCLONE_CONFIG_DATEIEN_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?fehlt in infra/.env}
+    RCLONE_CONFIG_DATEIEN_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?fehlt in infra/.env}
+    RCLONE_CONFIG_DATEIEN_NO_CHECK_BUCKET: "true"
+  volumes:
+    - files-s3:/data/files-s3
+  networks: [internal, egress]
+
+services:
+  backup: *backup-s3
+  backup-auto: *backup-s3
+volumes:
+  files-s3:

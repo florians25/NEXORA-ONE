@@ -49,12 +49,14 @@ import { workflowPlugin } from "./modules/workflow/index.ts";
 import { partnerMergePlugin } from "./modules/partners/merge.ts";
 import { searchPlugin } from "./modules/search.ts";
 import { workspacePlugin } from "./modules/workspace.ts";
+import { observe, traceOptions } from "./observability.ts";
 import { odataPlugin } from "./odata/plugin.ts";
 import { buildInfo } from "./version.ts";
 
 export async function buildApp(config: Config, db: Database) {
   const app = Fastify({
     trustProxy: config.trustProxy,
+    ...traceOptions,
     bodyLimit: 1024 * 1024,
     logger: {
       level: config.logLevel,
@@ -63,6 +65,8 @@ export async function buildApp(config: Config, db: Database) {
     },
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },
   });
+
+  observe(app, db, config);
 
   app.setErrorHandler((raw, req, reply) => {
     const error = toAppError(raw);

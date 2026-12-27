@@ -143,7 +143,7 @@ services:
       APNS_TEAM_ID: ${APNS_TEAM_ID:-}
       APNS_TOPIC: ${APNS_TOPIC:-}
       CLAUDE_API_URL: ${CLAUDE_API_URL:-}
-      # Optional: S3-kompatibler Speicher statt des Volumes (dann nicht Teil der Sicherung) und Virenprüfung über clamd
+      # Optional: S3-kompatibler Speicher statt des Volumes (Sicherung über compose.s3.yaml) und Virenprüfung über clamd
       S3_ENDPOINT: ${S3_ENDPOINT:-}
       S3_REGION: ${S3_REGION:-}
       S3_BUCKET: ${S3_BUCKET:-}
@@ -151,6 +151,11 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY:-}
       CLAMD_HOST: ${CLAMD_HOST:-}
       CLAMD_PORT: ${CLAMD_PORT:-3310}
+      # Kennzahlen: ohne Schlüssel gibt es den Anschluss nicht; der Proxy leitet nur an Port 3000 (compose.metrics.yaml)
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      METRICS_HOST: 0.0.0.0
+      SLOW_REQUEST_MS: ${SLOW_REQUEST_MS:-}
+      SLOW_QUERY_MS: ${SLOW_QUERY_MS:-}
       # Zustand von Sicherung und Auslagerung, geschrieben von den Diensten backup, offsite und watch
       STATE_DIR: /state
     volumes:

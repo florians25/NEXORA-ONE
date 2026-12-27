@@ -32,7 +32,7 @@ import { onQuoteDecision, onSalesDue } from "../sales/reminders.ts";
 export const storageOf = (config: Config): StorageConfig => config.storage ?? { directory: resolve("data/attachments"), maxBytes: 25 * 1024 * 1024 };
 
 /** Hintergrunddienst mit allen Aufgabenarten dieses Moduls. */
-export function createWorker(db: Database, base: Config, model: Model, log: Pick<FastifyBaseLogger, "error" | "warn">): Worker {
+export function createWorker(db: Database, base: Config, model: Model, log: Pick<FastifyBaseLogger, "error" | "warn" | "info">): Worker {
   const storage = storageOf(base);
   const config = base.storage ? base : { ...base, storage };
   const handlers: Record<string, JobHandler> = {

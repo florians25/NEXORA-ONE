@@ -36,7 +36,8 @@ RUN mkdir -p /opt/einvoice
 
 FROM einvoice-${EINVOICE_CHECK} AS einvoice
 
-FROM ${NODE_IMAGE} AS api-deps
+# Reines JavaScript, daher einmal auf der Bauplattform: npm unter Emulation ist langsam und stürzt mit neuem Node mitunter ab
+FROM --platform=$BUILDPLATFORM ${NODE_IMAGE} AS api-deps
 WORKDIR /src
 ENV IBM_TELEMETRY_DISABLED=true
 COPY package.json package-lock.json ./
@@ -47,6 +48,8 @@ COPY packages/domain/package.json packages/domain/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/ui/package.json packages/ui/
 RUN npm ci --omit=dev --no-audit --no-fund -w @nexora/api -w @nexora/domain
+# Ein Paket mit Maschinencode bräuchte wieder einen Bau je Plattform
+RUN test -z "$(find node_modules -name '*.node')"
 
 FROM ${NODE_IMAGE}
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 WEB_DIST=apps/web/dist PORTAL_DIST=apps/portal/dist

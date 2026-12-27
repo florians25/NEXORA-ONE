@@ -21,7 +21,7 @@ ASSUME_YES=0
 unset DOMAIN PUBLIC_URL DB_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD APP_ENCRYPTION_KEY BACKUP_PASSPHRASE \
   NEXORA_IMAGE NEXORA_VERSION NEXORA_BUILD_VERSION NEXORA_COMMIT BACKUP_DIR HTTP_PORT HTTPS_PORT APP_PORT APP_BIND TRUST_PROXY \
   PROXY_REPLICAS LOG_LEVEL DB_VOLUME_SUFFIX PG_MAJOR AUTOBACKUP BACKUP_MAX_AGE_HOURS OUTBOUND_PRIVATE_HOSTS \
-  ${!OFFSITE_@} ${!ALERT_@}
+  ${!OFFSITE_@} ${!ALERT_@} ${!S3_@} ${!METRICS_@} ${!SLOW_@}
 
 say() { printf '%s\n' "$*"; }
 step() { printf '\n== %s\n' "$*"; }
@@ -74,6 +74,8 @@ public_url() {
   printf '%s' "${url:-https://$(env_get DOMAIN)}"
 }
 volume_name() { printf '%s_db%s' "$(project)" "$(env_get DB_VOLUME_SUFFIX)"; }
+# Anhänge im S3-Speicher werden mitgesichert, außer S3_BACKUP=off
+s3_backup() { [ -n "$(env_get S3_ENDPOINT)" ] && [ "$(env_get S3_BACKUP)" != off ]; }
 offsite_type() { env_get OFFSITE_TYPE; }
 # Vor dem ersten Start anlegen, sonst gehört das Verzeichnis dem Docker-Daemon
 offsite_dir() { (umask 077; mkdir -p "$ROOT/infra/offsite"); }
@@ -82,6 +84,8 @@ volume_exists() { docker volume inspect "$(volume_name)" >/dev/null 2>&1; }
 compose() {
   local args=(-f "$ROOT/infra/compose.yaml") extra
   case $(mode) in local | proxy) args+=(-f "$ROOT/infra/compose.port.yaml") ;; esac
+  [ -z "$(env_get METRICS_TOKEN)" ] || args+=(-f "$ROOT/infra/compose.metrics.yaml")
+  ! s3_backup || args+=(-f "$ROOT/infra/compose.s3.yaml")
   [ ! -f "$ROOT/infra/compose.override.yaml" ] || args+=(-f "$ROOT/infra/compose.override.yaml")
   if [ -n "${NEXORA_COMPOSE_EXTRA:-}" ]; then
     IFS=: read -r -a extra <<<"$NEXORA_COMPOSE_EXTRA"
@@ -198,6 +202,8 @@ start_app() { # startet die Anwendung mit dem Abbild $1, ohne zu bauen und ohne 
   [ "$(mode)" != domain ] || wait_healthy proxy 60 || return 1
 }
 start_db() {
+  # Mit S3-Speicher brauchen die Sicherungsdienste ein eigenes kleines Abbild; vorhandene Schichten machen das schnell
+  ! s3_backup || compose --profile tools build --quiet backup </dev/null || die "Das Abbild für die Sicherung des S3-Speichers ließ sich nicht bauen."
   compose up -d --no-build db </dev/null
   wait_healthy db 120 || { compose logs --tail 40 db >&2; die "Die Datenbank startet nicht."; }
 }
@@ -245,6 +251,15 @@ restore_data() {
     }
   else
     warn "Zu dieser Sicherung gibt es keine Anhänge-Datei ($files); Anhänge bleiben unverändert."
+  fi
+  files=${name%.dump.gpg}.files-s3.tar.gpg
+  if [ -f "$dir/$files" ]; then
+    compose --profile tools run --rm -T --no-deps backup restore-files.sh "/backups/$files" </dev/null || {
+      psql_db -d postgres -c "DROP DATABASE IF EXISTS nexora_restore WITH (FORCE)"
+      return 1
+    }
+  elif s3_backup; then
+    warn "Zu dieser Sicherung gibt es keine Anhänge aus dem S3-Speicher ($files); dort bleibt alles unverändert."
   fi
   psql_db -d postgres \
     -c "DROP DATABASE IF EXISTS nexora_vorher WITH (FORCE)" \
@@ -648,10 +663,13 @@ cmd_restore() {
   if [ "$(readlink -f "$file")" != "$(readlink -f "$dir/$name")" ]; then
     local part
     for part in "$file" "$file.sha256" "${file%.dump.gpg}.files.tar.gpg" "${file%.dump.gpg}.files.tar.gpg.sha256" \
+      "${file%.dump.gpg}.files-s3.tar.gpg" "${file%.dump.gpg}.files-s3.tar.gpg.sha256" \
       "${file%.dump.gpg}.erasures.gpg" "${file%.dump.gpg}.erasures.gpg.sha256"; do
       [ ! -f "$part" ] || cp "$part" "$dir/"
     done
   fi
+  [ ! -f "$dir/${name%.dump.gpg}.files-s3.tar.gpg" ] || s3_backup ||
+    die 3 "Diese Sicherung enthält Anhänge aus einem S3-Speicher. Zuerst S3_* in infra/.env eintragen (S3_BACKUP nicht off); ein neuer, leerer Bucket genügt."
   if [ "$ASSUME_YES" = 0 ]; then
     confirm "ALLE heutigen Daten durch den Stand von $name ersetzen?" || die 2 "Abgebrochen. Ohne Rückfrage nur mit --yes."
   fi

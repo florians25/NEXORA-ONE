@@ -56,7 +56,8 @@ export function createSessions(db: Database, config: Config) {
 
   async function load(req: FastifyRequest, token: string, bearer: boolean) {
     await db.asAuth(async (c) => {
-      const { rows } = await c.query(
+      // Läuft bei jeder Anfrage: mit Namen plant PostgreSQL sie nur einmal je Verbindung
+      const { rows } = await c.query({ name: "session", text:
         `SELECT s.id, s.user_id, s.method, s.mfa, s.grant_id, s.provider_id, s.last_seen_at < now() - interval '1 minute' AS stale,
                 coalesce(s.confirmed_at > now() - make_interval(mins => $3), false) AS fresh, m.id AS membership_id, m.tenant_id, m.partner_id,
                 CASE WHEN NOT s.mfa THEN mfa_deadline(m.id) END AS deadline,
@@ -64,7 +65,7 @@ export function createSessions(db: Database, config: Config) {
                 ARRAY(SELECT DISTINCT unnest(r.permissions) FROM membership_role mr JOIN role r ON r.id = mr.role_id WHERE mr.membership_id = m.id) AS permissions
          FROM app_session s JOIN membership m ON m.id = s.membership_id AND m.active
          WHERE s.token_hash = $1 AND (s.grant_id IS NOT NULL) = $2 AND s.${ACTIVE_SESSION.replace("last_seen_at", "s.last_seen_at")}`,
-        [sha256(token), bearer, FRESH_MINUTES]);
+        values: [sha256(token), bearer, FRESH_MINUTES] });
       const s = rows[0];
       if (!s) return;
       const features = effectiveFeatures(s.features);

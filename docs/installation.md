@@ -181,8 +181,9 @@ Tägliche Sicherung dabei abschalten: `./nexora install --no-autobackup`.
   verschickt auch eine Testkopie der Datenbank unter anderer Adresse nichts.
 - **USt-IdNr. abfragen:** ausgehend `https://api.evatr.vies.bzst.de` erlauben und die eigene USt-IdNr. in den Finanzeinstellungen hinterlegen.
 - **Anhänge** liegen im Volume `files` und sind Teil der Sicherung. Größte Datei: `ATTACHMENT_MAX_MB` (Standard 25).
-- **S3-Speicher** (optional): `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`. Diese Dateien
-  sichert `./nexora backup` **nicht**; das übernimmt dann der Speicheranbieter.
+- **S3-Speicher** (optional): `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`. `./nexora`
+  sichert diese Dateien mit und braucht dafür örtlich Platz für einen Abgleich und je Sicherung eine weitere Kopie. Bei sehr
+  großen Beständen mit `S3_BACKUP=off` abschalten und beim Speicheranbieter sichern. Ein Umstieg vom Volume auf S3 verschiebt vorhandene Dateien nicht; sie bleiben lesbar.
 - **Virenprüfung** (optional): `CLAMD_HOST` und `CLAMD_PORT` eines eigenen clamd. Ohne sie gelten Dateien als ungeprüft.
 - **E-Rechnungsprüfung** mit KoSIT und veraPDF ist im Abbild enthalten. Beim ersten Bauen werden die Werkzeuge in festen
   Versionen von GitHub und Maven geladen. Ohne sie bauen: `EINVOICE_CHECK=off`; die Oberfläche weist die fehlende Prüfung dann aus.
@@ -243,6 +244,17 @@ ALERT_PING_URL=https://…      # Totmannschalter: bleibt der regelmäßige Aufr
 ```
 
 Danach `./nexora start` und `./nexora alarm-test`. Ziele im eigenen Netz zusätzlich in `OUTBOUND_PRIVATE_HOSTS` eintragen (`name:port`).
+
+**Kennzahlen für Prometheus** sind ab Werk aus. Einschalten in `infra/.env`, danach `./nexora start`:
+
+```
+METRICS_TOKEN=…               # mindestens 32 Zeichen, z. B. openssl rand -hex 32
+METRICS_BIND=127.0.0.1        # andere Adresse nur in einem vertrauenswürdigen Netz: der Abruf ist unverschlüsselt
+METRICS_PORT=9464
+```
+
+Prüfen: `curl -H "Authorization: Bearer …" http://127.0.0.1:9464/metrics`. Der TLS-Proxy reicht diesen Anschluss nicht weiter.
+`SLOW_REQUEST_MS` (1000) und `SLOW_QUERY_MS` (500) bestimmen, ab wann Langsames im Protokoll steht; 0 schaltet ab.
 
 `/healthz` (Prozess läuft) und `/readyz` (Datenbank erreichbar und migriert) von außen überwachen. Die installierte
 Version steht in `./nexora version` und angemeldet unter Benutzermenü → „Über Nexora One“. Die Anwendung fragt

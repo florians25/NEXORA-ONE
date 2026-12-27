@@ -4,6 +4,7 @@
 #   BACKUP_PASSPHRASE_FILE  Datei mit der Passphrase
 #   BACKUP_DIR         Zielverzeichnis; KEEP_DAYS (Standard 30) Aufbewahrung
 #   FILES_DIR          optional: Verzeichnis der Anhänge
+#   S3_SOURCE, S3_MIRROR_DIR  optional: Anhänge im S3-Speicher und ihr örtlicher Abgleich (compose.s3.yaml)
 #   BACKUP_UID/_GID    optional: Eigentümer der erzeugten Dateien
 #   STATE_DIR          optional: Ergebnis für die Überwachung (backup.json, backup-success.json)
 set -euo pipefail
@@ -57,6 +58,14 @@ step="Anhänge lesen und verschlüsseln"
 if [ -n "${FILES_DIR:-}" ] && [ -d "$FILES_DIR" ]; then
   tar -C "$FILES_DIR" -cf - . | encrypt "$base.files.tar.gpg"
   finish "$base.files.tar.gpg"
+fi
+if [ -n "${S3_SOURCE:-}" ]; then
+  # Der Abgleich holt nur Neues; Dateien ändern sich nie unter demselben Namen. Fremdes im selben Bucket bleibt außen vor.
+  step="Anhänge aus dem S3-Speicher holen"
+  rclone sync "$S3_SOURCE" "$S3_MIRROR_DIR" --size-only --include '/????????-????-????-????-????????????/*'
+  step="Anhänge aus dem S3-Speicher verschlüsseln"
+  tar -C "$S3_MIRROR_DIR" -cf - . | encrypt "$base.files-s3.tar.gpg"
+  finish "$base.files-s3.tar.gpg"
 fi
 finish "$target"
 

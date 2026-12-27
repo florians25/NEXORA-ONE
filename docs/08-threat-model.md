@@ -35,7 +35,8 @@ Stand 24.12.2026, alle Module. Schutzgüter: Stammdaten, Tickets und Dateien, Re
 | Öffentliche Statusseite verrät Internes | Ab Werk aus. Nur ausdrücklich öffentliche, allgemeine Dienste und Meldungen, geprüft in Datenbank, Befehl und Abfrage; die Antwort ist auf eine feste Feldliste ohne Kennungen beschränkt. Nicht erratbarer, erneuerbarer Schlüssel, nur als Prüfsumme gespeichert, 120 Abrufe je Minute, nicht im Zugriffsprotokoll der API, `noindex` | `itsm.test.ts` „Öffentliche Statusseite“ |
 | Skripte in Artikeln | eigenes, eng begrenztes Markdown, kein HTML | `knowledge.test.ts` |
 | Nachträglich geänderte Zeiten | Rohzeit unveränderlich, Korrektur als Folgeabschnitt | `time.test.ts` |
-| Datenverlust | verschlüsseltes Backup; Restore im Docker-Installationstest, zuletzt am 23.12.2026 vor den ERP-Modulen | [Betrieb](12-betrieb.md) |
+| Kennzahlen verraten Betriebs- oder Personendaten | ab Werk aus, eigener Anschluss mit Schlüssel, nur Routenmuster und Summen | `observability.test.ts` |
+| Datenverlust | verschlüsseltes Backup samt Anhängen; Restore im Docker-Installationstest, zuletzt am 27.12.2026 | [Betrieb](12-betrieb.md) |
 
 ## Bekannte Restrisiken
 
