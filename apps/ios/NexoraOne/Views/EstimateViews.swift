@@ -89,10 +89,10 @@ private struct SignEstimateView: View {
     var body: some View {
         Form {
             Section { LabeledContent(L("estimate.gross"), value: Format.euro(estimate.gross)).bold() } footer: { Text(L("estimate.meaning")) }
-            Section { Field(L("report.name"), text: $name).textContentType(.name) }
+            Section { Field(L("handover.name"), text: $name).textContentType(.name) }
             SignatureSection(signature: $signature, hint: L("estimate.onlineHint"))
         }
-        .sheetActions(L("estimate.sign"), confirm: L("estimate.accept"), isValid: signature.isSet && !name.trimmingCharacters(in: .whitespaces).isEmpty) {
+        .sheetActions(L("report.signature"), confirm: L("estimate.accept"), isValid: signature.isSet && !name.trimmingCharacters(in: .whitespaces).isEmpty) {
             guard let png = signature.png else { return }
             do {
                 try await model.api.sign(estimate, name: name, signature: png)
