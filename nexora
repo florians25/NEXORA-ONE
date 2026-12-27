@@ -360,7 +360,7 @@ wait_until() { # <Unixzeit>
   while left=$(($1 - $(date +%s))); [ "$left" -gt 0 ]; do sleep $((left < 5 ? left : 5)); done
   trap - INT TERM
 }
-# shellcheck disable=SC2317 # wird über quiet aufgerufen
+# shellcheck disable=SC2317,SC2329 # wird über quiet aufgerufen
 migrate_with() { NEXORA_VERSION="$1" compose run --rm -T --no-deps migrate </dev/null; }
 
 # deploy <Version> <Rückspielen bei Fehlschlag: 0|1> [Beginn als Unixzeit]
