@@ -119,6 +119,8 @@ test("Wartung nach Grenzwert: Plan anlegen, Messwert löst einen Auftrag aus", a
   await save(page);
   await expect(page.getByText(`18 ${unit}`).first()).toBeVisible();
   await page.goto("/#/workshop/maintenance?mode=plans");
+  // Bei dieser Breite rückt die Schaltfläche gleich nach dem Öffnen ins Menü „…“
+  await page.locator(".sapFDynamicPageTitle").filter({ visible: true }).getByRole("button", { name: "Zusätzliche Optionen" }).click();
   await Promise.all([page.waitForResponse((r) => r.url().endsWith("/maintenance-plans/run") && r.ok()), page.getByRole("button", { name: "Fällige Aufträge erzeugen" }).click()]);
   await page.goto(`/#/assets/${ID}`);
   await expect(page.getByRole("row", { name: new RegExp(title) }).first()).toBeVisible();
