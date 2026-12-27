@@ -31,6 +31,12 @@ test("Fotos vorher und nachher, Leistungsnachweis erstellen und per E-Mail sende
   await page.goto(`/#/orders/${id}`);
   await openSection(page, "Fotos");
   await expect(page.getByText("Keine Fotos.")).toBeVisible();
+  // Eingeklappter Seitenkopf: Der Knopf zum Aufklappen darf die Aktionen nicht verdecken
+  const edge = async (selector: string) => (await page.locator(selector).filter({ visible: true }).first().boundingBox())!;
+  await expect(async () => {
+    const toggle = await edge("[id$=expandBtn] .sapMBtnInner"), action = await edge(".sapFDynamicPageTitleMainActions .sapMBtnInner");
+    expect(toggle.y).toBeGreaterThan(action.y + action.height);
+  }).toPass({ timeout: 10_000 });
   const add = async (files: string[], phase: string, caption: string) => {
     const chooser = page.waitForEvent("filechooser");
     await button(page, "Foto hinzufügen").click();

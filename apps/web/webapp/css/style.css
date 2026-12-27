@@ -428,6 +428,8 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .sapFDynamicPageTitle .sapFDynamicPageTitleMain .sapFDynamicPageTitleMainInner { align-items: baseline; }
 /* overflow: hidden nähme der Überschrift ihre Schriftlinie */
 .sapFDynamicPageTitle .sapFDynamicPageTitleMainHeadingInner > .sapMTitle { overflow: clip; }
+/* Eingeklappter Seitenkopf: Der Knopf zum Aufklappen ragt in die Titelzeile und läge sonst auf den Aktionen */
+.sapFDynamicPageTitle:has(> .sapFDynamicPageToggleHeaderIndicator:not(.sapUiHidden)) { padding-bottom: 1.125rem; }
 .nxFacts.sapMFlexBox { align-items: baseline; }
 /* Alle Kopfangaben auf eine Grundlinie, sonst steht der Status höher als der Rest */
 .nxFacts.sapMFlexBox > .sapMFlexItem { font-size: 0.875rem; }
