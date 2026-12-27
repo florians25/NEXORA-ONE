@@ -1,0 +1,6 @@
+# Betriebskennzahlen für Prometheus auf eigenem Anschluss, ab Werk nur auf diesem Rechner erreichbar.
+# ./nexora bindet diese Datei selbst ein, sobald METRICS_TOKEN in infra/.env gesetzt ist.
+services:
+  app:
+    ports:
+      - "${METRICS_BIND:-127.0.0.1}:${METRICS_PORT:-9464}:9464"

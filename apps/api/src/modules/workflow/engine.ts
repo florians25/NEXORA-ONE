@@ -7,6 +7,7 @@ import { toAppError, message, AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { ODataService } from "../../odata/service.ts";
 import { outbound, OutboundError } from "../../outbound.ts";
+import { currentTrace, traceparent } from "../../trace.ts";
 import { systemPrincipal, type Job, type JobContext, type JobHandler } from "../communication/jobs.ts";
 import { loadSettings, queueMail } from "../communication/mail.ts";
 import { notify } from "../itsm/processes.ts";
@@ -193,9 +194,9 @@ export async function cancelRun(c: Client, tenantId: string, id: string) {
 /** Signatur wie bei verbreiteten Webhook-Verfahren: HMAC-SHA256 über Zeitstempel und Inhalt. Die Kennung bleibt über Wiederholungen gleich. */
 export const signWebhook = (secret: string, id: string, timestamp: number, body: string) => `v1=${createHmac("sha256", secret).update(`${id}.${timestamp}.${body}`).digest("hex")}`;
 export async function sendWebhook(config: Config, tenantId: string, target: { url: string; secret: string }, id: string, body: string) {
-  const timestamp = Math.floor(Date.now() / 1000);
+  const timestamp = Math.floor(Date.now() / 1000), trace = currentTrace();
   const res = await outbound(config, target.url, {
-    body, headers: { "content-type": "application/json", "x-nexora-delivery": id, "x-nexora-timestamp": String(timestamp), "x-nexora-signature": signWebhook(decrypt(target.secret, config.encryptionKey, endpointContext(tenantId)), id, timestamp, body) },
+    body, headers: { "content-type": "application/json", ...(trace ? { traceparent: traceparent(trace) } : {}), "x-nexora-delivery": id, "x-nexora-timestamp": String(timestamp), "x-nexora-signature": signWebhook(decrypt(target.secret, config.encryptionKey, endpointContext(tenantId)), id, timestamp, body) },
   });
   return res.status;
 }

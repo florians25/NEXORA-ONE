@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prüft Installation, Übernahme, Update, Rückkehr, Sicherung und Umzug mit echten Containern.
 # Aufruf: infra/test/e2e-install.sh   (braucht Docker, git, curl; arbeitet in einem Wegwerf-Verzeichnis)
-#   TEST_PROJECT (nexora-ops-test)  BASE_PORT (3115; belegt BASE_PORT bis BASE_PORT+3)
+#   TEST_PROJECT (nexora-ops-test)  BASE_PORT (3115; belegt BASE_PORT bis BASE_PORT+4)
 #   NEXORA_COMPOSE_EXTRA  zusätzliche Compose-Datei, z. B. für eigene Build-Einstellungen
 #   OLD_REF               optional: Git-Stand, aus dem die "alte" Installation gebaut wird
 set -euo pipefail
@@ -42,7 +42,7 @@ remove_project() { # nur Container, Volumes, Netze und Abbilder dieses Tests
   # shellcheck disable=SC2086
   [ -z "$ids" ] || docker image rm $ids >/dev/null 2>&1 || true
 }
-remove_peers() { docker rm -f "$P-ziel" "$P-haken" >/dev/null 2>&1 || true; }
+remove_peers() { docker rm -f "$P-ziel" "$P-haken" "$P-s3" >/dev/null 2>&1 || true; }
 cleanup() {
   local code=$?
   if [ "$code" != 0 ]; then
@@ -91,10 +91,9 @@ login() {
   rm -f "$JAR"
   api -H 'content-type: application/json' -d "{\"email\":\"chef@example.org\",\"password\":\"$PASSWORD\"}" "$BASE/api/v1/auth/login" >/dev/null || die "Anmeldung an $BASE"
 }
+csrf() { api -D - -o /dev/null -H 'x-csrf-token: Fetch' "$BASE/api/v1/me" | tr -d '\r' | sed -n 's/^x-csrf-token: //Ip'; }
 create_partner() {
-  local csrf
-  csrf=$(api -D - -o /dev/null -H 'x-csrf-token: Fetch' "$BASE/api/v1/me" | tr -d '\r' | sed -n 's/^x-csrf-token: //Ip')
-  api -H "x-csrf-token: $csrf" -H 'content-type: application/json' -d "{\"Name\":\"$1\",\"IsCustomer\":true}" "$BASE/odata/v4/BusinessPartners" >/dev/null
+  api -H "x-csrf-token: $(csrf)" -H 'content-type: application/json' -d "{\"Name\":\"$1\",\"IsCustomer\":true}" "$BASE/odata/v4/BusinessPartners" >/dev/null
 }
 has_partner() { api "$BASE/odata/v4/BusinessPartners" | grep -q "$1"; }
 running_version() { api "$BASE/api/v1/version" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'; }
@@ -297,6 +296,45 @@ check "Hinweis auf zu wiederholende Löschungen" grep -q "1 Personenlöschungen"
 check "Löschung ist vorgemerkt" test "$(sql "$APP" "SELECT count(*) FROM erasure_replay WHERE number = 'DA-TEST' AND status = 'pending'")" = 1
 data_intact 0.2.0
 sed -i '/^OFFSITE_/d; /^ALERT_/d; /^OUTBOUND_/d' "$APP/infra/.env"
+remove_peers
+
+step "Anhänge im S3-Speicher: mitgesichert und nach Verlust ergänzt"
+docker run -d --name "$P-s3" --network "${P}_egress" versity/versitygw:latest --access testzugang --secret nur-im-test-4711 posix /tmp >/dev/null
+s3=$(address "$P-s3")
+bucket() { docker run --rm --network "${P}_egress" -e RCLONE_CONFIG_Z_TYPE=s3 -e RCLONE_CONFIG_Z_PROVIDER=Other -e "RCLONE_CONFIG_Z_ENDPOINT=http://$s3:7070" -e RCLONE_CONFIG_Z_REGION=us-east-1 \
+  -e RCLONE_CONFIG_Z_ACCESS_KEY_ID=testzugang -e RCLONE_CONFIG_Z_SECRET_ACCESS_KEY=nur-im-test-4711 rclone/rclone:1.71.2 "$@"; }
+wait_for "S3-Server bereit" bucket mkdir z:anhaenge
+METRICS=$((PORT + 4))
+metrics_token=$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')
+printf 'S3_ENDPOINT=http://%s:7070\nS3_BUCKET=anhaenge\nS3_ACCESS_KEY=testzugang\nS3_SECRET_KEY=nur-im-test-4711\nMETRICS_TOKEN=%s\nMETRICS_PORT=%s\n' "$s3" "$metrics_token" "$METRICS" >>"$APP/infra/.env"
+"$APP/nexora" start
+login
+partner=$(sql "$APP" "SELECT id FROM business_partner LIMIT 1")
+token=$(csrf)
+ticket=$(api -H "x-csrf-token: $token" -H 'content-type: application/json' -d "{\"Type\":\"incident\",\"Title\":\"S3\",\"Description\":\"Test\",\"PartnerID\":\"$partner\"}" "$BASE/odata/v4/Tickets" | sed -n 's/.*"ID":"\([^"]*\)".*/\1/p')
+file=$(api -H "x-csrf-token: $token" -H 'content-type: application/octet-stream' --data-binary 'Inhalt im S3-Speicher' "$BASE/api/v1/tickets/$ticket/attachments?fileName=s3.txt" | sed -n 's/.*"id":"\([^"]*\)".*/\1/p')
+check "Anhang liegt im S3-Speicher" test "$(sql "$APP" "SELECT storage FROM attachment WHERE id = '$file'")" = s3
+bucket rcat z:anhaenge/fremd/datei.txt <<<"gehört nicht dazu" # Fremdes im selben Bucket
+sleep 1
+"$APP/nexora" backup
+backup=$(find "$APP/infra/backups" -name 'nexora-*.dump.gpg' | sort | tail -n 1)
+check "Sicherung enthält die Anhänge aus S3" test -s "${backup%.dump.gpg}.files-s3.tar.gpg"
+bucket purge z:anhaenge
+bucket mkdir z:anhaenge
+expect_exit 22 "Anhang ist verloren" api -o /dev/null "$BASE/api/v1/attachments/$file/content"
+sleep 1
+"$APP/nexora" restore "$backup" --yes
+login
+check "Anhang ist aus der Sicherung zurück" test "$(api "$BASE/api/v1/attachments/$file/content")" = "Inhalt im S3-Speicher"
+check "Fremdes wurde nicht mitgesichert" test -z "$(bucket lsf z:anhaenge/fremd 2>/dev/null || true)"
+
+step "Betriebskennzahlen nur mit Schlüssel und eigenem Anschluss"
+scrape() { curl -sS --max-time 10 "$@" "http://127.0.0.1:$METRICS/metrics"; }
+check "ohne Schlüssel abgelehnt" test "$(scrape -o /dev/null -w '%{http_code}')" = 401
+check "nennt die letzte Sicherung" grep -q '^nexora_backup_last_success_timestamp_seconds [0-9]' <<<"$(scrape -H "authorization: Bearer $metrics_token")"
+check "nicht über die Anwendung erreichbar" test -z "$(curl -s -H "authorization: Bearer $metrics_token" "$BASE/metrics" | grep nexora_ || true)"
+sed -i '/^S3_/d; /^METRICS_/d' "$APP/infra/.env"
+"$APP/nexora" start
 remove_peers
 
 step "Sichern und in eine neue Umgebung zurückspielen"

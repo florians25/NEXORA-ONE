@@ -45,10 +45,11 @@ async function staffTickets(c: Client, p: Principal, zone: string) {
      FROM (SELECT *, ${OPEN} AS o, coalesce(assignee_id = current_actor(), false) AS me FROM task t) t`, [zone]);
 
   const flow = await rows(c,
-    `WITH days AS (SELECT d::date AS day, d::timestamp AT TIME ZONE $1 AS start, (d + interval '1 day')::timestamp AT TIME ZONE $1 AS stop
-       FROM generate_series(date_trunc('day', now() AT TIME ZONE $1) - ${FLOW_DAYS - 1} * interval '1 day', date_trunc('day', now() AT TIME ZONE $1), interval '1 day') d)
-     SELECT day::text, (SELECT count(*)::int FROM task WHERE created_at >= start AND created_at < stop) AS created,
-            (SELECT count(*)::int FROM task WHERE resolved_at >= start AND resolved_at < stop) AS resolved FROM days ORDER BY day`, [zone]);
+    `WITH days AS (SELECT d::date AS day FROM generate_series((now() AT TIME ZONE $1)::date - ${FLOW_DAYS - 1}, (now() AT TIME ZONE $1)::date, interval '1 day') d),
+     since AS (SELECT min(day)::timestamp AT TIME ZONE $1 AS at FROM days),
+     created AS (SELECT (created_at AT TIME ZONE $1)::date AS day, count(*)::int AS n FROM task WHERE created_at >= (SELECT at FROM since) GROUP BY 1),
+     resolved AS (SELECT (resolved_at AT TIME ZONE $1)::date AS day, count(*)::int AS n FROM task WHERE resolved_at >= (SELECT at FROM since) GROUP BY 1)
+     SELECT days.day::text, coalesce(c.n, 0) AS created, coalesce(r.n, 0) AS resolved FROM days LEFT JOIN created c ON c.day = days.day LEFT JOIN resolved r ON r.day = days.day ORDER BY days.day`, [zone]);
 
   // Altersgruppen in Kalendertagen: 0 = heute, 1 = bis 3 Tage, 2 = bis 7, 3 = bis 30, 4 = älter
   const backlog = await rows(c,

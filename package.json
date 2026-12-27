@@ -22,6 +22,7 @@
     "contracts": "npm run contracts -w @nexora/api",
     "build": "npm run build -w @nexora/web -w @nexora/portal",
     "lint": "eslint .",
+    "licenses": "node infra/licenses.mjs",
     "lint:ui5": "npm run lint -w @nexora/web -w @nexora/ui",
     "typecheck": "npm run typecheck -w @nexora/domain -w @nexora/api -w @nexora/ui -w @nexora/web -w @nexora/portal",
     "test": "vitest run",

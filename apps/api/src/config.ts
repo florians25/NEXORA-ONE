@@ -43,6 +43,11 @@ export interface Config {
   storage?: StorageConfig;
   /** Zustandsdateien der Betriebsüberwachung (infra/); ohne Eintrag gibt es keine Angaben zu Sicherung und Speicherplatz */
   stateDir?: string | undefined;
+  /** Kennzahlen auf eigenem Anschluss; ohne Eintrag gibt es ihn nicht */
+  metrics?: { token: string; host: string; port: number } | undefined;
+  /** Anfragen und Datenbankabfragen ab dieser Dauer protokollieren; 0 = aus */
+  slowRequestMs?: number;
+  slowQueryMs?: number;
   /** Mitteilungen an die App über Apple; ohne Eintrag registriert der Server keine Geräte */
   apns?: ApnsConfig | undefined;
   /** Prüfwerkzeuge für E-Rechnungen (infra/einvoice/fetch-validators.sh); ohne Eintrag bleibt jeder Beleg "nicht offiziell geprüft" */
@@ -87,6 +92,18 @@ function loadApns(env: NodeJS.ProcessEnv): ApnsConfig | undefined {
   return { key, keyId: required("APNS_KEY_ID"), teamId: required("APNS_TEAM_ID"), topic: required("APNS_TOPIC") };
 }
 
+/** Zugang zu den Kennzahlen; ein kurzer Schlüssel wäre erratbar, deshalb startet die Anwendung dann nicht. */
+function loadMetrics(env: NodeJS.ProcessEnv): Config["metrics"] {
+  if (!env.METRICS_TOKEN) return undefined;
+  if (!/^[\x21-\x7e]{32,}$/.test(env.METRICS_TOKEN)) throw new Error("METRICS_TOKEN braucht mindestens 32 Zeichen ohne Leerzeichen (openssl rand -hex 32)");
+  return { token: env.METRICS_TOKEN, host: env.METRICS_HOST || "127.0.0.1", port: Number(env.METRICS_PORT || 9464) };
+}
+function milliseconds(env: NodeJS.ProcessEnv, name: string, preset: number): number {
+  const value = Number(env[name] || preset);
+  if (!Number.isFinite(value) || value < 0) throw new Error(`${name} muss eine Zahl in Millisekunden sein (0 = aus)`);
+  return value;
+}
+
 function webLink(env: NodeJS.ProcessEnv, name: string): string | null {
   if (!env[name]) return null;
   const url = new URL(env[name]);
@@ -122,5 +139,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     storage: loadStorage(env),
     stateDir: env.STATE_DIR || undefined,
     apns: loadApns(env),
+    metrics: loadMetrics(env),
+    slowRequestMs: milliseconds(env, "SLOW_REQUEST_MS", 1000),
+    slowQueryMs: milliseconds(env, "SLOW_QUERY_MS", 500),
   };
 }

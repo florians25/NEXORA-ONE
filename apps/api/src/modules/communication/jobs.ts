@@ -2,12 +2,16 @@ import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import type { Config } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
+import { jobDuration, jobRuns } from "../../metrics.ts";
+import { runInTrace, startTrace, traceFields } from "../../trace.ts";
 import { requirePrincipal } from "../auth.ts";
 import type { Stores } from "./storage.ts";
 
 export interface Job {
   id: string; tenant_id: string; kind: string; key: string; ref_id: string | null; payload: Record<string, unknown>;
   attempts: number; max_attempts: number; lock_token: string; created_at: Date;
+  /** Vorgang, der die Aufgabe ausgelöst hat */
+  trace: string | null;
 }
 export interface JobContext { db: Database; config: Config; stores: Stores }
 /**
@@ -47,18 +51,26 @@ export const pulse = (db: Database) => db.pool.query("UPDATE worker_pulse SET at
 export class Worker {
   private context: JobContext;
   private handlers: Record<string, JobHandler>;
-  private log: Pick<FastifyBaseLogger, "error" | "warn">;
+  private log: Pick<FastifyBaseLogger, "error" | "warn" | "info">;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private active: Promise<unknown> = Promise.resolve();
   private stopped = true;
-  constructor(context: JobContext, handlers: Record<string, JobHandler>, log: Pick<FastifyBaseLogger, "error" | "warn">) {
+  constructor(context: JobContext, handlers: Record<string, JobHandler>, log: Pick<FastifyBaseLogger, "error" | "warn" | "info">) {
     this.context = context;
     this.handlers = handlers;
     this.log = log;
   }
 
-  private async execute(job: Job) {
-    const { db } = this.context;
+  private execute(job: Job) { return runInTrace(startTrace(job.trace), () => this.perform(job)); }
+  private async perform(job: Job) {
+    const { db } = this.context, start = performance.now();
+    const ended = (result: "done" | "retry" | "failed") => {
+      const ms = performance.now() - start;
+      // Unbekannte Arten stammen nicht aus dem Code und erhalten keine eigene Reihe
+      const kind = this.handlers[job.kind] ? job.kind : "(unbekannt)";
+      jobDuration.observe({ kind }, ms); jobRuns.add({ kind, result });
+      return Math.round(ms);
+    };
     const system = systemPrincipal(job.tenant_id);
     // Nur wer die Sperre noch hält, darf das Ergebnis eintragen
     const finish = async (c: Client) => {
@@ -71,9 +83,10 @@ export class Worker {
       if (!handler) throw new PermanentError(`Unbekannte Aufgabe ${job.kind}`);
       if ("tx" in handler) await db.asPrincipal(system, async (c) => { await handler.tx(c, job, this.context); await finish(c); });
       else { await handler.run(job, this.context); await db.asPrincipal(system, finish); }
+      this.log.info({ ...traceFields(), job: job.id, kind: job.kind, attempt: job.attempts, ms: ended("done") }, "Aufgabe erledigt");
     } catch (error) {
       const final = error instanceof PermanentError || job.attempts >= job.max_attempts;
-      this.log.warn({ job: job.id, kind: job.kind, attempt: job.attempts, final, reason: describe(error) }, "Aufgabe fehlgeschlagen");
+      this.log.warn({ ...traceFields(), job: job.id, kind: job.kind, attempt: job.attempts, ms: ended(final ? "failed" : "retry"), final, reason: describe(error) }, "Aufgabe fehlgeschlagen");
       await db.asPrincipal(system, (c) => c.query(
         `UPDATE job SET status = $3, last_error = $4, run_at = now() + make_interval(secs => $5), finished_at = CASE WHEN $3 = 'failed' THEN now() END, locked_until = NULL, lock_token = NULL
          WHERE id = $1 AND lock_token = $2`, [job.id, job.lock_token, final ? "failed" : "queued", describe(error), backoff(job.attempts)]));
