@@ -9,9 +9,9 @@
 					<Button id="next" text="{d>/nextText}" type="Emphasized" press=".onNext" enabled="{= !!${d>/nextOpen} }" visible="{= !!${d>/next} }"/>
 					<Button id="more" text="{i18n>rep.moreSteps}" ariaHasPopup="Menu" press=".onMore" visible="{= !!${d>/moreSteps} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/editable} }"/>
-					<Button id="template" text="{i18n>rep.tpl.apply}" press=".onTemplate" visible="{= !!${d>/editable} }"/>
 					<Button id="remindPickup" text="{i18n>rep.remindPickup}" press=".onRemindPickup" visible="{= !!${d>/write} &amp;&amp; ${d>/status} === 'ready' }"/>
 					<Button id="label" text="{i18n>pur.label}" icon="sap-icon://print" press=".onLabel"/>
+					<Button id="template" text="{i18n>rep.tpl.apply}" press=".onTemplate" visible="{= !!${d>/editable} }"/>
 					<Button id="recordDevice" text="{i18n>fd.record}" press=".onRecordDevice" visible="{= !!${d>/editable} &amp;&amp; !${d>/ciId} &amp;&amp; !!${session>/can/ci_write} }"/>
 					<Button id="intakePdf" text="{i18n>rep.intakePdf}" icon="sap-icon://pdf-attachment" press=".onIntakePdf"/>
 					<Button id="reportPdf" text="{i18n>rep.reportPdf}" icon="sap-icon://pdf-attachment" press=".onReportPdf" visible="{= ${d>/status} !== 'registered' &amp;&amp; ${d>/status} !== 'received' }"/>

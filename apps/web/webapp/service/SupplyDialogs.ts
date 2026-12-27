@@ -343,10 +343,12 @@ export default class SupplyDialogs {
 		}));
 		// Teile für eine Reparatur gleich bekleben, solange sie noch auf dem Tisch liegen
 		const received = id;
+		let label = false;
 		if (received) await this.owner.run(async () => {
-			const { items } = await request<{ items: { usedFor: string[] }[] }>("GET", `${R}/purchase/receipts/${received}`);
-			if (items.some((x) => x.usedFor.length)) await printLabels(this.owner, "receipts", [received]);
+			label = (await request<{ items: { usedFor: string[] }[] }>("GET", `${R}/purchase/receipts/${received}`)).items.some((x) => x.usedFor.length);
 		});
+		// Erst nach run: Solange es läuft, liegt die Warteanzeige über der Seite und dem Dialog
+		if (label && received) await printLabels(this.owner, "receipts", [received]);
 		return id;
 	}
 	/** Anlieferung ankündigen oder ändern; bucht keinen Bestand */

@@ -45,8 +45,8 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1134 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 245 Abläufe am 27.12. bestanden, in vier Gruppen mit frischen Demodaten; einer (Kostenaufteilung) erst im zweiten Anlauf |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1144 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | 246 von 248 Abläufen am 27.12. im ersten Durchgang bestanden; die zwei übrigen (Druckfenster unter der Warteanzeige, Knopf „Etikett“ im Mehr-Menü) nach der Korrektur, zusammen mit allen Abläufen zu Werkstatt, Etiketten und Einkauf |
 | CI auf GitHub | Prüfung, Tests, Installation und alle 245 Browserabläufe grün am 27.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52044255250)). In früheren Läufen desselben Tages fielen einzelne Abläufe aus; die gefundenen Ursachen sind behoben, die übrigen traten nicht wieder auf |
 | iOS-Oberfläche im Simulator | alle Gruppen bestanden am 27.12.2026, mit Unterschrift auf dem Kostenvoranschlag ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52031036490)); die Erfassung erst in der Wiederholung, weil auf dem langsamen Simulator eine Anmeldung nicht zustande kam |
 | Belegformulare | 15 Beispiele aus 13 Belegarten, dazu 5 mit Unterschrift oder als RMA-Schein, mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
