@@ -405,6 +405,21 @@ describe("Wartung", () => {
   const orders = (id: string) => all("SELECT o.*, o.due_on::text AS due, o.plan_day::text AS plan_day FROM service_order o WHERE plan_id = $1 ORDER BY o.plan_day", [id]);
   const rerun = async () => { await sys.owner.query("UPDATE job SET finished_at = now() - interval '2 hours' WHERE kind = 'maintenance.run'"); await sys.worker.drain(); };
 
+  test("verlangte Qualifikationen gehen vom Plan auf den Auftrag über; andere Mandanten und Unberechtigte kommen nicht heran", async () => {
+    const [first, second] = await Promise.all(["Klima", "Aufzug"].map(async (Name) => (await ok(nord.call("POST", `${O}/Qualifications`, { Name: `${Name} ${++count}` }))).ID as string)) as [string, string];
+    const p = await plan(), url = `${R}/maintenance-plans/${p.ID}/qualifications`;
+    await ok(nord.call("PUT", url, { qualificationIds: [first] }), 204);
+    await ok(nord.call("PUT", url, { qualificationIds: [first, second] }), 204);
+    expect((await ok(nord.get(`${R}/maintenance-plans/${p.ID}/details`), 200)).qualifications.map((q: Json) => q.id).sort()).toEqual([first, second].sort());
+    expect((await nord.call("PUT", url, { qualificationIds: [randomUUID()] })).status).toBe(422);
+    expect([(await tech.call("PUT", url, { qualificationIds: [] })).status, (await mara.call("PUT", url, { qualificationIds: [] })).status, (await sued.call("PUT", url, { qualificationIds: [] })).status]).toEqual([403, 403, 404]);
+    await rerun();
+    const [made] = await orders(p.ID);
+    expect((await all("SELECT qualification_id AS id FROM service_order_qualification WHERE order_id = $1", [made.id])).map((q) => q.id).sort()).toEqual([first, second].sort());
+    await ok(nord.call("PUT", url, { qualificationIds: [] }), 204);
+    expect(await all("SELECT 1 FROM service_order_qualification WHERE order_id = $1", [made.id])).toHaveLength(2);
+  });
+
   test("überfällig mit Teilebedarf: genau ein Auftrag, Reservierung, Bedarf und eine Eskalation, auch nach wiederholten Läufen", async () => {
     const part = await product();
     await opening(part, "1");

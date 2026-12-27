@@ -18,7 +18,8 @@ import VBox from "sap/m/VBox";
 import InvisibleText from "sap/ui/core/InvisibleText";
 import Item from "sap/ui/core/Item";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
-import { request } from "../service/Api";
+import { toDecimal, toInput } from "../model/supplyFormatter";
+import { ApiError, request } from "../service/Api";
 import { choices, enumOptions, etag, orNull, plain } from "../service/itsmTools";
 import { SetupTable, type SetupConfig } from "../service/setupTable";
 import ItsmBase from "./ItsmBase";
@@ -26,6 +27,14 @@ import { openRecord, type Values } from "./RecordDialog";
 
 const O = "/odata/v4", I = "/api/v1/itsm", TABS = ["queues", "rules", "priority", "templates", "events", "telephony"];
 const CI_TYPES = ["workstation", "server", "vm", "network", "printer", "mobile", "cloud_service", "domain", "certificate", "software", "service", "other"];
+/** Fristen werden in Stunden eingegeben und in Minuten gespeichert */
+const hours = (minutes: unknown) => (minutes ? toInput(String(Math.round((minutes as number) / 0.6) / 100)) : "");
+const minutesOf = (value: unknown, target: string, message: string) => {
+	if (!String(value ?? "").trim()) return null;
+	const minutes = Math.round(Number(toDecimal(value)) * 60);
+	if (!(minutes >= 1 && minutes <= 100_000)) throw new ApiError(422, "VALIDATION", message, [{ code: "INVALID_VALUE", target, message }]);
+	return minutes;
+};
 type Named = { Name?: string; DisplayName?: string } | null;
 interface Settings { version: number; priorityMatrix: number[]; autoCloseDays: number | null; expiryDays: number[] }
 interface TestResult { rules: { name: string; matches: boolean; applied: boolean; met: string[]; failed: string[] }[]; result: { queue: string | null; assignee: string | null; priority: number | null; tags: string[] } }
@@ -71,19 +80,25 @@ export default class ItsmSettings extends ItsmBase {
 	private name(value: unknown) { const v = value as Named; return v?.Name ?? v?.DisplayName ?? ""; }
 
 	// ── Warteschlangen und Tags ──
+	private targets(r: Values) {
+		return ([["takeover", r.TakeoverMinutes], ["completion", r.CompletionMinutes]] as const).filter(([, m]) => m).map(([key, m]) => this.text(`itm.ola.${key}In`, [this.formatter.duration(m as number)])).join(", ") || "–";
+	}
 	private queues(setup: (tab: string, config: Omit<SetupConfig, "write">) => void) {
 		type Member = { UserID: string; Agent: { DisplayName: string } };
 		setup("queues", {
 			id: "queueTable", set: "TicketQueues", query: "$expand=Members($expand=Agent($select=DisplayName))&$orderby=Name", title: "itm.queues", add: "itm.queue.add",
-			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => r.Description as string }, { label: "itm.members", text: (r) => (r.Members as Member[]).map((m) => m.Agent.DisplayName).sort().join(", ") }],
-			empty: { Name: "", Description: "", memberIds: [] },
+			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => r.Description as string }, { label: "itm.members", text: (r) => (r.Members as Member[]).map((m) => m.Agent.DisplayName).sort().join(", ") }, { label: "itm.ola.title", text: (r) => this.targets(r) }],
+			empty: { Name: "", Description: "", memberIds: [], takeover: "", completion: "" },
 			fields: async (row) => {
 				row.memberIds = ((row.Members as Member[] | undefined) ?? []).map((m) => m.UserID);
-				return [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Description", label: "description", maxLength: 1000 }, { name: "memberIds", label: "itm.members", type: "multi", options: await choices("Agents", false) }];
+				row.olaHint = this.text("itm.ola.hint");
+				[row.takeover, row.completion] = [hours(row.TakeoverMinutes), hours(row.CompletionMinutes)];
+				return [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Description", label: "description", maxLength: 1000 }, { name: "memberIds", label: "itm.members", type: "multi", options: await choices("Agents", false) },
+					{ name: "olaHint", label: "itm.ola.title", type: "strip", hint: "info" }, { name: "takeover", label: "itm.ola.takeoverHours", type: "number" }, { name: "completion", label: "itm.ola.completionHours", type: "number" }];
 			},
 			body: () => ({}),
 			save: async (d, row) => {
-				const body = { Name: d.Name, Description: d.Description, Active: d.Active };
+				const body = { Name: d.Name, Description: d.Description, Active: d.Active, TakeoverMinutes: minutesOf(d.takeover, "takeover", this.text("itm.ola.invalid")), CompletionMinutes: minutesOf(d.completion, "completion", this.text("itm.ola.invalid")) };
 				const { ID } = await (row ? request<{ ID: string }>("PATCH", `${O}/TicketQueues(${row.ID})`, body, { "If-Match": row["@odata.etag"] }) : request<{ ID: string }>("POST", `${O}/TicketQueues`, body));
 				await request("PUT", `${I}/queues/${ID}/members`, { userIds: d.memberIds });
 			}

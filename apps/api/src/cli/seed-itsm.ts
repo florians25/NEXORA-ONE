@@ -11,7 +11,7 @@ export async function seedItsm(db: Database, p: Principal, technicianId: string,
   const at = (day: string, hours: number) => new Date(startOfDay(day, tz) + hours * 3_600_000).toISOString();
 
   const support = await create(p, { Name: "Erste Hilfe", Description: "Neue Störungen und Anfragen" }, "TicketQueues");
-  const network = await create(p, { Name: "Infrastruktur", Description: "Server, Netzwerk und Datensicherung" }, "TicketQueues");
+  const network = await create(p, { Name: "Infrastruktur", Description: "Server, Netzwerk und Datensicherung", TakeoverMinutes: 120, CompletionMinutes: 960 }, "TicketQueues");
   await db.asPrincipal(p, (c) => c.query("INSERT INTO ticket_queue_member (tenant_id, queue_id, user_id) VALUES ($1,$2,$4), ($1,$2,$5), ($1,$3,$4)", [p.tenantId, support, network, technicianId, p.userId]));
   const urgent = await create(p, { Name: "Filialbetrieb" }, "TicketTags");
   await create(p, { Name: "Wartet auf Hersteller" }, "TicketTags");

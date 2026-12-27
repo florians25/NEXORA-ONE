@@ -1,3 +1,4 @@
+import { addBusinessTime, businessTimeBetween, type BusinessCalendar } from "./calendar.ts";
 import type { Issue } from "./validation.ts";
 
 type Rights = { permissions: ReadonlySet<string> };
@@ -196,4 +197,23 @@ export function parseAlert(body: unknown): { alert: AlertInput | null; issues: I
     title: text("title", 200, status === "firing"), description: text("description", 5000), device: text("device", 200), customer: text("customer", 50),
   };
   return issues.length ? { alert: null, issues } : { alert, issues };
+}
+
+// ── Interne Fristen der Teams (OLA) ──
+/** Aufenthalt eines Tickets in einer Warteschlange; Zeitpunkte in ms */
+export interface OlaClock {
+  takeoverMinutes: number | null; completionMinutes: number | null; calendar: BusinessCalendar;
+  startedAt: number; takenAt: number | null; endedAt: number | null; pausedAt: number | null; pauses: readonly (readonly [number, number])[];
+}
+export type OlaTarget = "takeover" | "completion";
+/** `open` läuft, `paused` angehalten, `late` läuft und ist überschritten, `met` und `missed` sind entschieden */
+export interface OlaState { state: "open" | "paused" | "late" | "met" | "missed"; dueAt: number; doneAt: number | null }
+/** Stand einer Frist. Wer weitergibt oder löst, hat das Ticket damit auch übernommen. Ohne Ziel null. */
+export function olaState(k: OlaClock, target: OlaTarget, now: number): OlaState | null {
+  const minutes = target === "takeover" ? k.takeoverMinutes : k.completionMinutes;
+  if (minutes === null) return null;
+  const doneAt = target === "takeover" ? k.takenAt ?? k.endedAt : k.endedAt, at = doneAt ?? k.pausedAt ?? now;
+  const paused = k.pauses.filter(([from]) => from < at).reduce((sum, [from, to]) => sum + businessTimeBetween(from, Math.min(to, at), k.calendar), 0);
+  const dueAt = addBusinessTime(k.startedAt, minutes * 60_000 + paused, k.calendar), late = at > dueAt;
+  return { state: doneAt !== null ? (late ? "missed" : "met") : late ? "late" : k.pausedAt !== null ? "paused" : "open", dueAt, doneAt };
 }

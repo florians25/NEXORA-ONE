@@ -1,6 +1,6 @@
 # Modul ITSM
 
-Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Servicequalität, Lizenzen und Ereigniseingang. Code: `apps/api/src/modules/itsm/`, Regeln ohne Datenbank: `packages/domain/src/itsm.ts`, Migration `0014_itsm.sql`.
+Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Servicequalität, Lizenzen und Ereigniseingang. Code: `apps/api/src/modules/itsm/`, Regeln ohne Datenbank: `packages/domain/src/itsm.ts`, Migrationen `0014_itsm.sql`, `0061_public_status.sql` und `0062_team_targets.sql`.
 
 ## Umfang
 
@@ -13,7 +13,8 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Major Incident | Ausrufen, Verantwortlicher, Tickets, Geräte und Kunden, Verlauf, Kunden-Update in alle verknüpften Tickets, gesammelt lösen, Zusammenfassung vor dem Abschluss. |
 | Problem | Ursache, Workaround, bekannter Fehler; am Ticket erscheinen passende bekannte Fehler. Verknüpft mit Tickets, Geräten, Changes und Major Incidents. |
 | Change | Standard, Normal, Notfall; Risikomatrix mit Begründung aus der CMDB, Genehmigung, Pläne, Wartungsfenster und Sperrzeiten, Kalender mit Konflikthinweis, Durchführung, Prüfung. |
-| Statusseite | Dienste, Störungen, geplante Wartungen, Updates, Abonnement in der Anwendung. |
+| Statusseite | Dienste, Störungen, geplante Wartungen, Updates, Abonnement in der Anwendung und auf Wunsch per E-Mail; auf Wunsch zusätzlich öffentlich ohne Anmeldung, siehe unten. |
+| Interne Fristen (OLA) | Ziel je Warteschlange für Übernahme und Abschluss, Stand am Ticket, Hinweis bei Überschreitung, Auswertung je Team; siehe unten. |
 | Qualität | Fristerfüllung, Erstlösung, Wiedereröffnung, Rückstand und Bewertung nach Monat, Kunde oder Kategorie; Absprung in die Ticketliste, CSV. |
 | CMDB | Lizenzen mit Zuweisung und Über-/Unterlizenzierung, Ablaufliste und Ablaufwarnung, Gerätevorlagen, Geräteimport und -export als CSV. Inventar der Kunden: `docs/module/inventar.md`. |
 | Ereigniseingang | Signierter Webhook für beliebige Überwachungssysteme, siehe unten. |
@@ -24,7 +25,7 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 
 ## Datenmodell
 
-`service_call` · `follow_up` · `task_watcher` · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.
+`service_call` · `follow_up` · `task_watcher` · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ola_clock` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.
 
 `task` erhält Warteschlange, übergeordnetes Ticket, führendes Ticket, Tags, Zähler für Wiedereröffnung und Weitergabe sowie das Ergebnis der beiden Fristen bei der Lösung.
 
@@ -37,6 +38,8 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Change lesen / schreiben / genehmigen, Change-Vorlagen | `change.read` / `change.write` / `change.approve` |
 | Lizenzen, Geräteimport / Ablaufliste, Export | `ci.write` / `ci.internal` |
 | Warteschlangen, Tags, Regeln, Vorlagen, Matrix, Dienste, Ereignisquellen verwalten | `tenant.write` |
+| Öffentliche Statusseite schalten, Adresse erneuern / Adresse sehen | `tenant.write` / `ticket.internal` |
+| Interne Fristen festlegen / sehen und auswerten | `tenant.write` / `ticket.internal`; Kunden nie |
 | Statusseite, Abonnement | `partner.read`; Kunden sehen allgemein freigegebene und eigene Einträge |
 | Bewertung | nur Kunden, einmal je Lösung |
 
@@ -55,6 +58,30 @@ Die Datenbank gibt externen Benutzern aus den internen Tabellen keine Zeile hera
 - **Unter-Tickets** haben eine Ebene, denselben Kunden und sind für ihn sichtbar. Das übergeordnete Ticket lässt sich erst lösen, wenn alle gelöst sind.
 - **Erstlösung** heißt: gelöst ohne Weitergabe und ohne Wiedereröffnung. Duplikate zählen im Bericht nicht.
 - **Ablaufwarnungen** gehen je Stufe genau einmal an alle mit `ci.write`, nur in der Anwendung. Was sich selbst verlängert, warnt nicht.
+
+## Öffentliche Statusseite
+
+Ab Werk aus. Unter „Statusseite“ einschalten; die Adresse erscheint dort und lässt sich kopieren und erneuern. Beim Erneuern gilt die alte Adresse sofort nicht mehr, beim Ausschalten bleibt sie für später erhalten.
+
+- **Inhalt:** nur Dienste und Meldungen mit dem Haken für die öffentliche Statusseite, Abgeschlossenes 30 Tage lang. Entwürfe, Meldungen für einzelne Kunden und Dienste eines Kunden lassen sich nicht öffentlich machen; die Datenbank und die Abfrage prüfen das zusätzlich. Freitext prüft niemand: Mit einer Meldung werden alle ihre Texte öffentlich, auch frühere Updates.
+- **Adresse:** `https://<Adresse>/portal/#/status-page/<Schlüssel>`. Der Schlüssel hat 43 Zeichen und ist aus dem Serverschlüssel abgeleitet; gespeichert ist nur seine Prüfsumme. Ein neuer `APP_ENCRYPTION_KEY` macht die Adresse ungültig; dann einmal erneuern.
+- **Als Daten:** `GET /api/v1/public/status/<Schlüssel>` liefert dasselbe als JSON, höchstens 120 Abrufe je Minute und Absenderadresse. Zustände: `operational`, `maintenance`, `degraded`, `partial`, `major`.
+- **Suchmaschinen** werden per Kopfzeile und Meta-Angabe gebeten, die Seite nicht aufzunehmen. Das ist eine Bitte, kein Schutz.
+- Die Seite läuft auf demselben Server wie die Anwendung. Fällt er aus, ist auch sie nicht erreichbar.
+
+## Statusmeldungen per E-Mail
+
+Ab Werk aus. Portalbenutzer schalten sie bei „Benachrichtigungen einstellen“ oder im Konto ein, Mitarbeitende in ihren Einstellungen. Für Ansprechpartner ohne Zugang setzt der Betrieb einen Haken am Ansprechpartner; hat die Person einen Zugang, gilt ihre eigene Einstellung. Es bekommt nur Nachricht, wer die Meldung auch sehen dürfte. Der Versand folgt dem Postausgang und ist damit ab Werk gesperrt. Vorlage: `customer_service_status`.
+
+## Interne Fristen (OLA)
+
+Unter ITSM-Einstellungen, Warteschlangen, je Team eintragen, binnen wie vieler Stunden ein Ticket übernommen und weitergegeben oder gelöst sein soll. Leer heißt: keine Frist.
+
+- Die Uhr beginnt, wenn das Ticket in die Warteschlange kommt, auch bei Wiedereröffnung. Übernommen ist es mit der ersten Zuweisung danach; war beim Eintreffen schon ein Mitglied des Teams zuständig, gilt es sofort als übernommen. Sie endet mit Wechsel der Warteschlange, Lösung oder Storno.
+- Gerechnet wird in der Geschäftszeit der Standard-SLA; deren Wartegründe halten auch diese Uhr an. Ziel und Regeln gelten so, wie sie beim Eintreffen waren.
+- Überschreitungen melden sich einmal in der Anwendung: fehlende Übernahme beim Team, fehlender Abschluss bei der zuständigen Person. Hat das Team keine Mitglieder, erfahren es alle mit `ticket.write`.
+- Die Auswertung steht unter Servicequalität und zählt Tickets, die im Zeitraum eintrafen. Sie gilt je Team, nicht je Person. Die Filter für Kunde und Kategorie wirken auf sie nicht.
+- Kunden sehen davon nichts; die Datenbank gibt ihnen keine Zeile heraus.
 
 ## Ereigniseingang
 
@@ -82,8 +109,9 @@ Der Eingang ist mit selbst signierten Anfragen getestet, nicht mit einem bestimm
 
 ## Was fehlt
 
-- Statusmeldungen und Ablaufwarnungen per E-Mail; es gibt sie nur im Benachrichtigungszentrum.
-- Öffentliche Statusseite ohne Anmeldung.
+- Ablaufwarnungen und Hinweise auf interne Fristen per E-Mail; es gibt sie nur im Benachrichtigungszentrum.
+- Öffentliche Statusseite auf einem eigenen Server und Anmeldung zu Statusmeldungen für Außenstehende.
+- Interne Fristen je Priorität oder mit eigener Geschäftszeit je Team.
 - Benutzerdefinierte Felder und mehrstufige Genehmigungen.
 - Automatische Inventarisierung und Abgleich von Lizenzen mit Herstellern.
 - Zertifikate und Domains werden nicht abgefragt; das Ablaufdatum wird von Hand oder per Import gepflegt.

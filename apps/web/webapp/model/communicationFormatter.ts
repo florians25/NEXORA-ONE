@@ -17,7 +17,7 @@ const bundle = (c: Controller) => (c.getOwnerComponent()!.getModel("i18n") as Re
 const lookup = (c: Controller, prefix: string, key: string | null | undefined) => (key ? (bundle(c).hasText(prefix + key) ? bundle(c).getText(prefix + key)! : key) : "");
 
 const NOTICE_ICONS: Record<string, string> = {
-	ticket_created: "add-document", supplier_notice: "shipping-status", expense_refund: "money-bills", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", mail_bounce: "email", mail_reauth: "locked", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
+	ticket_created: "add-document", supplier_notice: "shipping-status", expense_refund: "money-bills", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ola_overdue: "alert", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", mail_bounce: "email", mail_reauth: "locked", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
 	workflow_notice: "process", workflow_approval: "accept", workflow_failed: "error",
 	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", follow_up_due: "outgoing-call", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield", system_alert: "stethoscope",
 	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", report_ready: "pdf-attachment", visit: "appointment-2", inventory_due: "date-time"
@@ -30,6 +30,7 @@ function noticeText(this: Controller, event: string | null, data: Notice["data"]
 	if (event === "system_alert") return bundle(this).getText(data.resolved ? "ops.notice.resolved" : "ops.notice.open", [lookup(this, "ops.kind.", data.reason) + (data.subject ? `: ${lookup(this, "comm.job.", data.subject)}` : "")])!;
 	if (event === "security") return bundle(this).getText(`comm.notice.security.${data.kind}`, [data.detail])!;
 	if (event.startsWith("itsm_")) return itsmNotice(this, event, data);
+	if (event === "ola_overdue") return bundle(this).getText(`comm.notice.ola_${data.target}`, [data.queue])!;
 	if (event === "sla_escalation") return bundle(this).getText(data.overdue ? "comm.notice.overdue" : "comm.notice.due", [lookup(this, "slaTarget.", data.target), formatter.dateTime(data.due)])!;
 	if (event === "contract_alert") return `${lookup(this, "con.alert.", data.alert)}: ${describeAlert(this, data.alert, data)}`;
 	if (event === "ticket_created") return bundle(this).getText(data.partner ? "comm.notice.ticket_created" : "comm.notice.ticket_created_own", [data.actor, data.partner])!;

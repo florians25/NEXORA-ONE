@@ -19,7 +19,8 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "itsm_major", external: false, app: true, email: false, mailable: false },
   { key: "itsm_alert", external: false, app: true, email: false, mailable: false },
   { key: "itsm_expiry", external: false, app: true, email: false, mailable: false },
-  { key: "itsm_status", external: true, app: true, email: false, mailable: false },
+  { key: "itsm_status", external: true, app: true, email: false, mailable: true },
+  { key: "ola_overdue", external: false, app: true, email: false, mailable: false },
   { key: "follow_up_due", external: false, app: true, email: false, mailable: false },
   { key: "sales_decision", external: false, app: true, email: true, mailable: true },
   { key: "sales_followup", external: false, app: true, email: false, mailable: false },
@@ -67,6 +68,11 @@ const letter = (de: TemplateText, en: TemplateText) => ({
 const WHEN_DE = "{{visit.time}}\nOrt: {{visit.place}}\nAuftrag: {{order.number}} {{order.title}}", WHEN_EN = "{{visit.time}}\nPlace: {{visit.place}}\nOrder: {{order.number}} {{order.title}}";
 
 export const MAIL_TEMPLATES: readonly MailTemplate[] = [
+  {
+    key: "customer_service_status", audience: "customer", placeholders: ["recipient.name", "company.name", "status.title", "status.state", "message.text", "status.url"], ...letter(
+      { subject: "{{status.state}}: {{status.title}}", body: "zu „{{status.title}}“ gibt es Neues. Stand: {{status.state}}\n\n{{message.text}}\n\nAlle Meldungen: {{status.url}}\n\nSie erhalten diese Nachricht, weil Statusmeldungen per E-Mail für Sie eingeschaltet sind. Abschalten können Sie das im Kundenportal oder mit einer kurzen Nachricht an uns." },
+      { subject: "{{status.state}}: {{status.title}}", body: "there is news about “{{status.title}}”. Status: {{status.state}}\n\n{{message.text}}\n\nAll updates: {{status.url}}\n\nYou receive this message because status updates by email are switched on for you. You can switch them off in the customer portal or by sending us a short note." }),
+  },
   {
     key: "customer_created", audience: "customer", placeholders: [...COMMON, "ticket.description"],
     de: { subject: "{{ticket.number}} eingegangen: {{ticket.title}}", body: "Guten Tag {{recipient.name}},\n\nwir haben Ihre Meldung erhalten und unter {{ticket.number}} aufgenommen.\n\n{{ticket.title}}\n{{ticket.description}}\n\nStand und Antworten: {{ticket.url}}\n\n{{company.name}}" },

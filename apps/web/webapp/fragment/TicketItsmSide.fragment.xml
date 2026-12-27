@@ -5,6 +5,8 @@
 			<Title text="{i18n>itm.classification}" level="H2"/>
 			<Label text="{i18n>itm.queue}" labelFor="itmQueue"/>
 			<Select id="itmQueue" width="100%" selectedKey="{i>/queueId}" enabled="{= ${i>/may/write} &amp;&amp; ${i>/open} }" change=".onQueue" items="{path: 'i>/queues', templateShareable: false}"><core:Item key="{i>key}" text="{i>text}"/></Select>
+			<Label text="{i18n>itm.ola.title}" visible="{= ${i>/olaRows/length} > 0 }"/>
+			<VBox id="itmOla" renderType="Bare" visible="{= ${i>/olaRows/length} > 0 }" items="{path: 'i>/olaRows', templateShareable: false}"><ObjectStatus text="{i>text}" state="{i>state}"/></VBox>
 			<Label text="{i18n>itm.tags}" labelFor="itmTags"/>
 			<MultiComboBox id="itmTags" width="100%" selectedKeys="{i>/tagIds}" enabled="{i>/may/write}" selectionFinish=".onTags" items="{path: 'i>/tagOptions', templateShareable: false}"><core:Item key="{i>key}" text="{i>text}"/></MultiComboBox>
 			<Text class="nxMuted" text="{i>/counters}" visible="{= !!${i>/counters} }"/>

@@ -15,6 +15,7 @@
 				<Label text="{i18n>mobile}"/><Input value="{contact>/Mobile}" app:field="Mobile" type="Tel"/>
 				<Label text="{i18n>site}"/><Select selectedKey="{contact>/SiteID}" forceSelection="false" items="{path: 'contact>/sites', templateShareable: false}"><core:Item key="{contact>ID}" text="{contact>Name}"/></Select>
 				<Label text=""/><CheckBox text="{i18n>primaryContact}" selected="{contact>/IsPrimary}"/>
+				<Label text=""/><CheckBox id="statusMail" text="{i18n>itm.sp.contactMail}" selected="{contact>/StatusMail}" wrapping="true"/>
 			</form:SimpleForm>
 		</content>
 		<buttons>

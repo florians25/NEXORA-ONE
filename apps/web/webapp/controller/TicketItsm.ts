@@ -26,7 +26,9 @@ interface Data {
 	version: number; title: string; status: string; partnerId: string; queueId: string | null; tagIds: string[]; reopenCount: number; handoffCount: number; parent: TicketRow | null; duplicateOf: TicketRow | null;
 	steps: Step[]; children: TicketRow[]; duplicates: TicketRow[]; related: TicketRow[]; problems: Ref[]; changes: Ref[]; major: Ref | null; alerts: { title: string; status: string; occurrences: number; lastAt: string; source: string }[];
 	ratings: { score: number }[]; rules: { name: string; createdAt: string; queue: string | null; assignee: string | null; priority: number | null; tags: string | null }[]; suggestions: Known[];
+	ola: { queue: string; takeover: OlaStep | null; completion: OlaStep | null } | null;
 }
+interface OlaStep { state: string; dueAt: string; doneAt: string | null }
 interface LinkRow { relation: string; route: string; id: string; number: string; title: string; statusText: string; state: string; removable?: "related" | "parent" | "child" | "problem" | "change" | "major" }
 const FINAL = ["closed", "rejected", "cancelled"];
 
@@ -76,8 +78,13 @@ export default class TicketItsm {
 		const ticket = (relation: string, r: TicketRow, removable?: LinkRow["removable"]): LinkRow => ({ relation: t(relation), route: "ticket", id: r.id, number: r.number, title: r.title, statusText: t(`ticketStatus.${r.status}`), state: formatter.ticketStatusState(r.status), ...(removable ? { removable } : {}) });
 		const process = (relation: string, route: "problem" | "change" | "major", r: Ref): LinkRow => ({ relation: t(relation), route, id: r.id, number: r.number, title: r.title, statusText: t(`itm.state.${r.status}`), state: itm.state(r.status), ...(this.can(route === "major" ? "ticket.write" : `${route}.write`) && !["closed", "cancelled"].includes(r.status) ? { removable: route } : {}) });
 		const actions = (r: Data["rules"][number]) => [r.queue && `${t("itm.queue")}: ${r.queue}`, r.assignee && `${t("assignee")}: ${r.assignee}`, r.priority && `${t("priority")}: ${t(`priority.${r.priority}`)}`, r.tags && `${t("itm.tag")}: ${r.tags}`].filter(Boolean).join(", ");
+		// Interne Fristen des Teams, in Worten; steht das Ticket woanders, nennt die Zeile das Team
+		const olaRows = (["takeover", "completion"] as const).flatMap((key) => {
+			const s = data.ola?.[key];
+			return s ? [{ text: this.text(`itm.ola.${key}.${s.state}`, [formatter.dateTime(s.doneAt && s.state === "missed" ? s.doneAt : s.dueAt)]) + (data.ola!.queue === data.queueName ? "" : ` (${data.ola!.queue})`), state: itm.olaState(s.state) }] : [];
+		});
 		this.model.setData({
-			...data, queues, tagOptions: [...lists.tagOptions, ...gone.map((key, i) => ({ key, text: names[i] ?? key }))], stepTemplates: lists.stepTemplates, queueId: data.queueId ?? "", queueSaved: data.queueId ?? "", tagsSaved: [...data.tagIds], open,
+			...data, olaRows, queues, tagOptions: [...lists.tagOptions, ...gone.map((key, i) => ({ key, text: names[i] ?? key }))], stepTemplates: lists.stepTemplates, queueId: data.queueId ?? "", queueSaved: data.queueId ?? "", tagsSaved: [...data.tagIds], open,
 			may: { write: write && open, problem: this.can("problem.write") && open },
 			steps: data.steps.map((s) => ({ ...s, info: s.doneAt ? `${s.doneByName}, ${formatter.dateTime(s.doneAt)}` : [s.assigneeName, s.dueOn && this.text("itm.due", [formatter.day(s.dueOn)])].filter(Boolean).join(" · ") })), stepsDone: data.steps.filter((s) => s.doneAt).length,
 			counters: [data.reopenCount && this.text("itm.reopenedTimes", [String(data.reopenCount)]), data.handoffCount && this.text("itm.handedOver", [String(data.handoffCount)])].filter(Boolean).join(" · "),

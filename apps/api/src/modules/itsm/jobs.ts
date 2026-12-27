@@ -3,6 +3,7 @@ import type { Client } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { systemPrincipal, type Job, type JobHandler } from "../communication/jobs.ts";
 import { changeTicketStatus } from "../service-desk.ts";
+import { alertOla } from "./ola.ts";
 import { holders, notify, runNotify } from "./processes.ts";
 import { notifySubscribers } from "./status.ts";
 
@@ -36,4 +37,4 @@ export const EXPIRING = `WITH expiring AS (
   UNION ALL SELECT 'license', l.id, l.number, l.name, 'license', l.partner_id, b.name, l.expires_on::text, l.expires_on - (now() AT TIME ZONE n.time_zone)::date, l.auto_renew
   FROM license l JOIN business_partner b ON b.id = l.partner_id JOIN tenant n ON n.id = l.tenant_id WHERE l.expires_on IS NOT NULL AND l.active)`;
 
-export const itsmJobs: Record<string, JobHandler> = { "itsm.autoclose": { tx: autoClose }, "itsm.expiry": { tx: warnExpiry }, "itsm.notify": { tx: runNotify }, "itsm.status": { tx: notifySubscribers } };
+export const itsmJobs: Record<string, JobHandler> = { "itsm.autoclose": { tx: autoClose }, "itsm.expiry": { tx: warnExpiry }, "itsm.notify": { tx: runNotify }, "itsm.ola": { tx: alertOla }, "itsm.status": { tx: notifySubscribers } };

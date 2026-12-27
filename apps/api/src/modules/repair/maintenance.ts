@@ -43,6 +43,7 @@ async function createOrder(c: Client, p: Principal, plan: PlanRow, due: string, 
   const id = rows[0].id as string;
   if (plan.ci_id) await c.query("INSERT INTO service_order_ci (tenant_id, partner_id, order_id, ci_id) VALUES ($1,$2,$3,$4)", [p.tenantId, plan.partner_id, id, plan.ci_id]);
   if (plan.checklist_template_id) await applyTemplate(c, p, { id, partner_id: plan.partner_id }, plan.checklist_template_id);
+  await c.query("INSERT INTO service_order_qualification (tenant_id, partner_id, order_id, qualification_id) SELECT tenant_id, $2, $3, qualification_id FROM maintenance_plan_qualification WHERE plan_id = $1", [plan.id, plan.partner_id, id]);
   await coverPlanParts(c, p, plan, id, due);
   await logPlan(c, p, { planId: plan.id, orderId: id, kind: "generated", dueOn: due, meter });
   return id;
@@ -181,10 +182,11 @@ export async function maintenanceRoutes(app: FastifyInstance, { db }: { db: Data
       return (await c.query("SELECT version, next_due::text AS \"nextDue\", next_meter::text AS \"nextMeter\" FROM maintenance_plan WHERE id = $1", [x.id])).rows[0];
     });
   });
-  app.get("/api/v1/maintenance-plans/:id/details", { config: read, schema: meta("Bedarf, Verlauf und Aufträge eines Wartungsplans", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
+  app.get("/api/v1/maintenance-plans/:id/details", { config: read, schema: meta("Bedarf, verlangte Qualifikationen, Verlauf und Aufträge eines Wartungsplans", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
     if (!(await c.query("SELECT 1 FROM maintenance_plan WHERE id = $1", [idOf(req)])).rowCount) throw new AppError(404, "NOT_FOUND");
     const q = async (sql: string) => (await c.query(sql, [idOf(req)])).rows;
     return {
+      qualifications: await q("SELECT q.id, q.name FROM maintenance_plan_qualification x JOIN qualification q ON q.id = x.qualification_id WHERE x.plan_id = $1 ORDER BY lower(q.name)"),
       parts: await q(`SELECT x.id, x.version, x.product_id AS "productId", p.number AS "productNumber", p.name, x.quantity::text, p.unit FROM maintenance_plan_part x JOIN product p ON p.id = x.product_id WHERE x.plan_id = $1 ORDER BY p.name`),
       events: await q(`SELECT e.id, e.kind, e.due_on::text AS "dueOn", e.new_due_on::text AS "newDueOn", e.meter_value::text AS "meterValue", e.reason, e.created_by_name AS "createdBy", e.created_at AS "createdAt", o.id AS "orderId", o.number AS "orderNumber" FROM maintenance_event e LEFT JOIN service_order o ON o.id = e.service_order_id WHERE e.plan_id = $1 ORDER BY e.created_at DESC, e.id LIMIT 100`),
     };
@@ -199,6 +201,17 @@ export async function maintenanceRoutes(app: FastifyInstance, { db }: { db: Data
         if (!(await loadProduct(c, x.productId)).stocked) throw new AppError(409, "PRODUCT_NOT_STOCKED");
         await c.query("INSERT INTO maintenance_plan_part (tenant_id, plan_id, product_id, quantity) VALUES ($1,$2,$3,$4)", [p.tenantId, idOf(req), x.productId, x.quantity]);
       }
+    });
+    return reply.code(204).send();
+  });
+
+  app.put("/api/v1/maintenance-plans/:id/qualifications", { config: plan, schema: meta("Verlangte Qualifikationen eines Wartungsplans festlegen; ersetzt die bisherige Liste und gilt für künftige Aufträge", { params: idParams, body: object({ qualificationIds: { type: "array", maxItems: 50, uniqueItems: true, items: uuid } }, ["qualificationIds"]) }) }, async (req, reply) => {
+    const p = requirePrincipal(req), ids = (req.body as { qualificationIds: string[] }).qualificationIds, id = idOf(req);
+    await db.asPrincipal(p, async (c) => {
+      if (!(await c.query("SELECT 1 FROM maintenance_plan WHERE id = $1 FOR UPDATE", [id])).rowCount) throw new AppError(404, "NOT_FOUND");
+      if ((await c.query("SELECT 1 FROM qualification WHERE id = ANY($1)", [ids])).rowCount !== ids.length) throw invalid("qualificationIds");
+      await c.query("DELETE FROM maintenance_plan_qualification WHERE plan_id = $1 AND NOT qualification_id = ANY($2)", [id, ids]);
+      await c.query("INSERT INTO maintenance_plan_qualification (tenant_id, plan_id, qualification_id) SELECT $1, $2, unnest($3::uuid[]) ON CONFLICT DO NOTHING", [p.tenantId, id, ids]);
     });
     return reply.code(204).send();
   });

@@ -24,7 +24,7 @@ export default class ItsmQuality extends ItsmBase {
 	private ready: Promise<unknown> | undefined;
 
 	onInit() {
-		this.setJson("q", { ...this.period("90"), preset: "90", group: "month", partnerId: "", categoryId: "", rows: [], scoreRows: [], partners: [], categories: [] });
+		this.setJson("q", { ...this.period("90"), preset: "90", group: "month", partnerId: "", categoryId: "", rows: [], scoreRows: [], teams: [], partners: [], categories: [] });
 		this.router().getRoute("quality")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const query = ((event.getParameter("arguments") as { "?query"?: Partial<Query> })["?query"]) ?? {};
 			const preset = query.preset ?? "90";
@@ -59,11 +59,12 @@ export default class ItsmQuality extends ItsmBase {
 		const model = this.json("q"), wanted = this.params();
 		model.setProperty("/busy", true);
 		try {
-			const { total, rows, scores } = await request<Report>("GET", `/api/v1/itsm/quality?${wanted}`);
+			const own = this.query();
+			const [{ total, rows, scores }, teams] = await Promise.all([request<Report>("GET", `/api/v1/itsm/quality?${wanted}`), request<{ value: object[] }>("GET", `/api/v1/itsm/ola?from=${own.from}&to=${own.to}`)]);
 			if (wanted !== this.params()) return;
 			const { group, from, to } = this.query();
 			this.patch(model, {
-				rows: rows.map((r) => ({ ...r, label: r.label || this.text("itm.noCategory") })), tableTitle: this.text(`itm.by.${group}`), rowHeader: this.text(group === "month" ? "itm.month" : group === "partner" ? "customer" : "category"),
+				teams: teams.value, rows: rows.map((r) => ({ ...r, label: r.label || this.text("itm.noCategory") })), tableTitle: this.text(`itm.by.${group}`), rowHeader: this.text(group === "month" ? "itm.month" : group === "partner" ? "customer" : "category"),
 				scoreRows: scores.map((s): BarRow => ({ key: String(s.score), label: this.text(`itm.score.${s.score}`), segments: [{ value: s.count, css: "nxFill1", label: this.text("itm.count") }] }))
 			});
 			this.showKpis(total, from, to);
@@ -87,6 +88,8 @@ export default class ItsmQuality extends ItsmBase {
 	}
 	/** 90 % sind gut, unter 75 % ist auffällig; ohne Tickets neutral */
 	goal(met: number | null, all: number | null) { return !all ? "None" : (met ?? 0) / all >= 0.9 ? "Success" : (met ?? 0) / all >= 0.75 ? "Warning" : "Error"; }
+	/** „3 von 4 (75 %)“ */
+	partOf(met: number | null, all: number | null) { return all ? `${this.text("itm.partOf", [String(met), String(all)])} (${this.itm.percent(met, all)})` : "–"; }
 	score(value: string | null, count: number | null) {
 		if (value === null || value === undefined) return "–";
 		const text = new Intl.NumberFormat(document.documentElement.lang || "de", { minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(Number(value));

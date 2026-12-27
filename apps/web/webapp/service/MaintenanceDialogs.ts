@@ -27,16 +27,17 @@ export default class MaintenanceDialogs {
 	}
 	/** Plan mit Rhythmus oder Zählerstand und Teilebedarf anlegen oder ändern */
 	async plan(plan?: Plan): Promise<boolean> {
-		let options: Record<string, Option[]> = {}, parts: Values[] = [];
+		let options: Record<string, Option[]> = {}, parts: Values[] = [], qualificationIds: string[] = [];
 		if (!(await this.owner.run(async () => {
-			const [own, templates, detail] = await Promise.all([this.lists((plan?.PartnerID as string | undefined) ?? ""), request<{ value: { ID: string; Name: string }[] }>("GET", `${O}/ChecklistTemplates?$select=ID,Name&$filter=Active%20eq%20true`), plan ? request<{ parts: { productId: string; name: string; quantity: string }[] }>("GET", `${R}/maintenance-plans/${plan.ID}/details`) : undefined]);
-			options = { ...own, ChecklistTemplateID: [NONE, ...templates.value.map((t) => ({ key: t.ID, text: t.Name }))] };
+			const [own, templates, skills, detail] = await Promise.all([this.lists((plan?.PartnerID as string | undefined) ?? ""), request<{ value: { ID: string; Name: string }[] }>("GET", `${O}/ChecklistTemplates?$select=ID,Name&$filter=Active%20eq%20true`), request<{ value: { ID: string; Name: string }[] }>("GET", `${O}/Qualifications?$select=ID,Name&$orderby=Name&$top=500`), plan ? request<{ qualifications: { id: string }[]; parts: { productId: string; name: string; quantity: string }[] }>("GET", `${R}/maintenance-plans/${plan.ID}/details`) : undefined]);
+			options = { ...own, ChecklistTemplateID: [NONE, ...templates.value.map((t) => ({ key: t.ID, text: t.Name }))], qualificationIds: skills.value.map((s) => ({ key: s.ID, text: s.Name })) };
+			qualificationIds = (detail?.qualifications ?? []).map((q) => q.id);
 			parts = (detail?.parts ?? []).map((x) => ({ product: x.name, productId: x.productId, quantity: toInput(x.quantity) }));
 		}))) return false;
 		const meter = "${r>/Trigger} === 'meter'", calendar = "${r>/Trigger} !== 'meter'";
 		const fields: Field[] = [
 			{ name: "PartnerID", label: "customer", type: "partner", required: true, visible: "!!${r>/isNew}" }, { name: "Title", label: "order.title", required: true }, { name: "CiID", label: "rep.device", type: "select" }, { name: "SiteID", label: "site", type: "select" }, { name: "ContractID", label: "rep.contract", type: "select" },
-			{ name: "Description", label: "order.description", type: "area" }, { name: "ChecklistTemplateID", label: "order.template", type: "select" }, { name: "Trigger", label: "rep.triggerLabel", type: "select", options: this.options("rep.trigger.", ["calendar", "meter"]) },
+			{ name: "Description", label: "order.description", type: "area" }, { name: "ChecklistTemplateID", label: "order.template", type: "select" }, { name: "qualificationIds", label: "rep.planSkills", type: "multi" }, { name: "Trigger", label: "rep.triggerLabel", type: "select", options: this.options("rep.trigger.", ["calendar", "meter"]) },
 			{ name: "IntervalCount", label: "fs.intervalCount", type: "number", required: true, visible: calendar }, { name: "IntervalUnit", label: "fs.intervalUnit", type: "select", options: this.options("fs.unit.", ["week", "month", "year"]), visible: calendar }, { name: "FirstDue", label: "fs.firstDue", type: "date", required: true, visible: calendar }, { name: "LeadDays", label: "fs.leadDays", type: "number", required: true, visible: calendar },
 			{ name: "MeterUnit", label: "rep.meterUnit", required: true, maxLength: 20, hint: "rep.meterUnitHint", visible: meter }, { name: "MeterInterval", label: "rep.meterInterval", type: "number", required: true, visible: meter },
 			{ name: "PlannedMinutes", label: "order.plannedMinutes", type: "number", required: true }, { name: "Priority", label: "priority", type: "select", options: this.options("priority.", ["1", "2", "3", "4"]) }, { name: "EscalationDays", label: "rep.escalationDays", type: "number", required: true },
@@ -46,7 +47,7 @@ export default class MaintenanceDialogs {
 		const data: Values = plan ? Object.fromEntries(Object.entries(plan).map(([k, v]) => [k, v ?? ""])) : { PartnerID: "", Title: "", Description: "", CiID: "", SiteID: "", ContractID: "", ChecklistTemplateID: "", Trigger: "calendar", IntervalCount: 6, IntervalUnit: "month", FirstDue: "", LeadDays: 14, MeterUnit: "", MeterInterval: "", PlannedMinutes: 60, Priority: 3, EscalationDays: 3, Automatic: true, Active: true };
 		let id = plan?.ID ?? "", match = plan?.["@odata.etag"];
 		return openRecord(this.owner, {
-			title: this.text(plan ? "rep.planEdit" : "rep.planCreate"), wide: true, fields, data: { ...data, ...Object.fromEntries([...NUMBERS, "Priority"].map((k) => [k, String(data[k])])), MeterInterval: toInput(data.MeterInterval as string), isNew: !plan, options, parts },
+			title: this.text(plan ? "rep.planEdit" : "rep.planCreate"), wide: true, fields, data: { ...data, ...Object.fromEntries([...NUMBERS, "Priority"].map((k) => [k, String(data[k])])), MeterInterval: toInput(data.MeterInterval as string), isNew: !plan, options, parts, qualificationIds },
 			changed: async (name, model) => { if (name === "PartnerID") for (const [k, list] of Object.entries(await this.lists(model.getProperty("/PartnerID") as string))) { model.setProperty(`/${k}`, ""); model.setProperty(`/options/${k}`, list); } },
 			extra: [linesEditor(this.owner, { path: "parts", title: "rep.planParts", heading: "{r>product}", fields: line, removable: true, add: { text: this.text("rep.addPart"), line: () => ({ product: "", productId: "", quantity: "1" }) } })],
 			save: async (v) => {
@@ -61,6 +62,7 @@ export default class MaintenanceDialogs {
 				id ||= saved.ID;
 				match = saved?.["@odata.etag"] ?? "*";
 				await request("PUT", `${R}/maintenance-plans/${id}/parts`, { items: wanted });
+				await request("PUT", `${R}/maintenance-plans/${id}/qualifications`, { qualificationIds: v.qualificationIds });
 			}
 		});
 	}

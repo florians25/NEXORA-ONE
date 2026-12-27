@@ -189,6 +189,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   RULE_CONDITION: ["Bitte mindestens eine Bedingung angeben.", "Please enter at least one condition."],
   RULE_ACTION: ["Bitte mindestens eine Wirkung angeben.", "Please enter at least one action."],
   INVALID_MATRIX: ["Mehr Auswirkung oder Dringlichkeit darf keine niedrigere Priorität ergeben.", "Higher impact or urgency must not result in a lower priority."],
+  STATUS_PUBLIC_CUSTOMER: ["Öffentlich geht nur, was keinen einzelnen Kunden betrifft.", "Only items that do not concern an individual customer can be public."],
   STATUS_NO_AUDIENCE: ["Veröffentlicht wäre die Meldung für niemanden sichtbar. Bitte allgemein freigeben oder Kunden auswählen.", "Once published, nobody could see this. Please make it visible to everyone or select customers."],
   RATING_NOT_RESOLVED: ["Bewerten können Sie, sobald das Ticket gelöst ist.", "You can rate once the ticket is resolved."],
   RATING_EXISTS: ["Diese Lösung wurde bereits bewertet.", "This resolution has already been rated."],

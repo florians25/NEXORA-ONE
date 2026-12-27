@@ -24,6 +24,15 @@
 						<Text text="{parts: ['q>firstTime', 'q>resolved'], formatter: '.itm.percent'}"/><Text text="{parts: ['q>reopened', 'q>resolved'], formatter: '.itm.percent'}"/><Text text="{q>backlog}"/><Text text="{parts: ['q>averageScore', 'q>ratings'], formatter: '.score'}"/>
 					</ColumnListItem></items>
 				</Table>
+				<Table id="olaTable" autoPopinMode="true" ariaLabelledBy="olaTitle" visible="{= ${q>/teams/length} > 0 }" items="{path: 'q>/teams', templateShareable: false}">
+					<headerToolbar><Toolbar><Title id="olaTitle" text="{i18n>itm.ola.report}" level="H2"/></Toolbar></headerToolbar>
+					<columns><Column importance="High"><Text text="{i18n>itm.queue}"/></Column><Column importance="Medium" hAlign="End" width="8rem"><Text text="{i18n>itm.ola.received}"/></Column><Column importance="High" hAlign="End" width="10rem"><Text text="{i18n>itm.ola.takeoverMet}"/></Column><Column importance="High" hAlign="End" width="10rem"><Text text="{i18n>itm.ola.completionMet}"/></Column><Column importance="High" hAlign="End" width="9rem"><Text text="{i18n>itm.ola.lateNow}"/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{q>name}"/><Text text="{q>received}"/>
+						<ObjectStatus text="{parts: ['q>takeoverMet', 'q>takeoverTotal'], formatter: '.partOf'}" state="{parts: ['q>takeoverMet', 'q>takeoverTotal'], formatter: '.goal'}"/><ObjectStatus text="{parts: ['q>completionMet', 'q>completionTotal'], formatter: '.partOf'}" state="{parts: ['q>completionMet', 'q>completionTotal'], formatter: '.goal'}"/>
+						<ObjectStatus text="{q>late}" state="{= ${q>late} > 0 ? 'Error' : 'None' }"/>
+					</ColumnListItem></items>
+				</Table>
 				<VBox renderType="Bare" class="nxCard"><Title text="{i18n>itm.scoreDistribution}" level="H2"/><nx:BarList id="scores" rows="{q>/scoreRows}" caption="{i18n>itm.scoreDistribution}" rowHeader="{i18n>itm.rating}" endHeader="{i18n>itm.count}" rowPress=".onScore"/></VBox>
 				<Text class="nxMuted" text="{i18n>itm.qualityHint}"/>
 			</VBox>

@@ -13,6 +13,7 @@ import Localization from "./lib/localization";
 import { applyTheme, setSession } from "./lib/session";
 import { EnrollPage, InvitePage, LoginPage } from "./pages/Entry";
 import { DeliveryPage } from "./pages/Delivery";
+import { PublicStatusPage } from "./pages/PublicStatus";
 import { SignPage } from "./pages/Sign";
 
 /** Kundenportal: eigene Oberfläche für externe Benutzer. Sitzung und Schnittstelle teilt es mit der internen Anwendung. */
@@ -26,8 +27,10 @@ async function start() {
   if (signing) { applyTheme("auto"); show(<SignPage token={signing}/>); return; }
   const delivery = takeDelivery();
   if (delivery) { applyTheme("auto"); show(<DeliveryPage token={delivery}/>); return; }
-  // Derselbe Tab öffnet einen Link zum Unterschreiben: Die Adresse ändert sich dann nur hinter dem #
-  window.addEventListener("hashchange", () => { if (/^#\/(sign|delivery)\/[\w-]{43}$/.test(window.location.hash)) window.location.reload(); });
+  // Derselbe Tab öffnet einen solchen Link: Die Adresse ändert sich dann nur hinter dem #
+  window.addEventListener("hashchange", () => { if (/^#\/(sign|delivery|status-page)\/[\w-]{43}$/.test(window.location.hash)) window.location.reload(); });
+  const status = /^#\/status-page\/([\w-]{43})$/.exec(window.location.hash);
+  if (status) { applyTheme("auto"); show(<PublicStatusPage token={status[1]!}/>); return; }
   let session: Session;
   try { session = await request<Session>("GET", "/api/v1/me"); } catch (e) {
     applyTheme("auto");

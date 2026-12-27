@@ -52,6 +52,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Wiedereröffnen** nimmt offene Positionen aus dem Fakturavorrat zurück. Stehen sie schon auf einer Rechnung, lehnt der Server das Wiedereröffnen ab.
 - **Zustimmung im Portal** ist an die Prüfsumme des angezeigten PDF gebunden. Sie ist keine qualifizierte elektronische Signatur.
 - **Automatische Wartungsaufträge** erzeugt der Hintergrunddienst je Plan und Fälligkeit genau einmal. Pläne ohne diese Einstellung startet ein Mensch.
+- **Verlangte Qualifikationen** stehen am Wartungsplan (`maintenance_plan_qualification`, Migration `0062_team_targets.sql`) und gehen auf jeden daraus erzeugten Auftrag über. Die Disposition warnt, wenn sie jemandem fehlen. Schon erzeugte Aufträge ändern sich nicht.
 - **Beim ersten Mal behoben** heißt: Dasselbe Gerät kam innerhalb von 90 Tagen nicht erneut in die Werkstatt.
 
 - **Fremdgeräte** (`configuration_item.managed = false`, Migration `0032_foreign_devices.sql`) haben eine Akte mit allen Vorgängen, zählen aber weder zum Bestand noch zu Inventur, Berichten, Verträgen und Erinnerungen. „Ins Inventar übernehmen“ macht daraus ein betreutes Gerät. Kunden sehen im Portal nur betreute Geräte.
@@ -64,7 +65,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Meldungen an Kunden** gibt es zu Voranschlag, Abholbereitschaft und Rückgabe (siehe [Kommunikation](kommunikation.md)). Zu einer angefragten Datenlöschung steht der Hinweis nur im Kundenportal.
 - **Keine Offline-Erfassung im Web.** Etiketten liest die Kamera oder ein Handscanner; Handscanner arbeiten wie eine Tastatur; Fotos kommen über die Dateiauswahl des Geräts.
 - Keine Anbindung an Hersteller- oder Versandportale. RMA-Nummer und Sendungsdaten werden von Hand eingetragen.
-- Ausfallzeit und Qualifikation je Wartungsplan sind nicht abgebildet.
+- Ausfallzeit je Wartungsplan ist nicht abgebildet.
 
 ## Etiketten
 

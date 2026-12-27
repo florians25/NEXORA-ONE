@@ -93,7 +93,8 @@ export async function notify(c: Client, d: Notice) {
       await c.query(
         "INSERT INTO notification (tenant_id, user_id, event, event_key, task_id, data) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (tenant_id, user_id, event_key) DO NOTHING",
         [d.tenantId, person.userId, d.event, d.key, d.ticketId ?? null, JSON.stringify(d.data)]);
-    if (!d.template || !event.mailable || !(wants?.email ?? event.email)) continue;
+    // Ohne Zugang gibt es keine eigene Einstellung: Wer hier ankommt, soll die Nachricht erhalten
+    if (!d.template || !event.mailable || (person.userId && !(wants?.email ?? event.email))) continue;
     await queueMail(c, d.settings, d.config, {
       template: d.template, eventKey: d.key, recipient: { address: person.email, name: person.name, language: person.language }, task: d.task, partnerId: d.partnerId, messageId: d.messageId,
       values: d.values?.(person.language ?? d.settings.language) ?? {},

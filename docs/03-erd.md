@@ -66,8 +66,8 @@ erDiagram
   kb_article ||--o{ kb_version : Fassungen
 ```
 
-- Tickets: `task`, `incident`, `service_request`, `ticket_category`, `task_message`, `sla_policy`, `sla_clock`, `ticket_queue`, `ticket_queue_member`, `ticket_tag`, `task_tag`, `task_relation`, `task_step`, `step_template`, `reply_template`, `assignment_rule`, `assignment_log`, `ticket_rating`
-- Probleme, Changes, Störungen: `itsm_settings`, `problem`, `change_template`, `change_request`, `maintenance_window`, `major_incident`, `itsm_link`, `itsm_journal`, `status_component`, `status_event`, `status_event_scope`, `status_event_update`, `status_subscription`
+- Tickets: `task`, `incident`, `service_request`, `ticket_category`, `task_message`, `sla_policy`, `sla_clock`, `ticket_queue`, `ticket_queue_member`, `ola_clock` (0062), `ticket_tag`, `task_tag`, `task_relation`, `task_step`, `step_template`, `reply_template`, `assignment_rule`, `assignment_log`, `ticket_rating`
+- Probleme, Changes, Störungen: `itsm_settings`, `problem`, `change_template`, `change_request`, `maintenance_window`, `major_incident`, `itsm_link`, `itsm_journal`, `status_component`, `status_event`, `status_event_scope`, `status_event_update`, `status_subscription`; öffentliche Statusseite: Adresse als Prüfsumme in `itsm_settings` (0061)
 - Geräte und Lizenzen: `configuration_item` (ohne Kunde = eigenes Gerät, 0055), `ci_relation`, `task_ci`, `ci_template`, `license`, `license_assignment`, `event_source`, `event_alert`, `event_delivery`, Telefonanlage: `telephony_source`, `telephony_extension`, `live_call` (nur laufende Gespräche)
 - Wissen und Katalog: `kb_category`, `kb_article`, `kb_version`, `kb_publication`, `kb_audience`, `kb_feedback`, `task_article`, `catalog_category`, `catalog_service`, `catalog_audience`, `catalog_order`, `fulfillment_task`
 
@@ -193,7 +193,7 @@ erDiagram
 ```
 
 - Reparatur: `repair_settings`, `repair_fault_code`, `repair_order`, `repair_event`, `repair_check`, `repair_labor`, `repair_part`, `repair_old_part`, `repair_charge`, `repair_estimate`, `repair_estimate_item`, `repair_estimate_decision`, `repair_rma`, `repair_loan`, `repair_exchange`, `repair_erasure`, `repair_handover`, `repair_file`, `repair_paper`
-- Ersatzteile und Wartung: `spare_part`, `spare_part_model`, `spare_part_alternative`, `maintenance_plan_part`, `asset_meter_reading`, `maintenance_event`, `maintenance_protocol`
+- Ersatzteile und Wartung: `spare_part`, `spare_part_model`, `spare_part_alternative`, `maintenance_plan_part`, `maintenance_plan_qualification` (0062), `asset_meter_reading`, `maintenance_event`, `maintenance_protocol`
 
 ## Abläufe, Dokumente, Controlling (0019, 0020, 0021)
 

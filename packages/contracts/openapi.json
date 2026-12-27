@@ -11140,6 +11140,10 @@
                     "type": "boolean",
                     "description": "für alle Kunden sichtbar"
                   },
+                  "public": {
+                    "type": "boolean",
+                    "description": "auch auf der Statusseite ohne Anmeldung; nur für allgemein freigegebene Meldungen"
+                  },
                   "componentIds": {
                     "type": "array",
                     "maxItems": 500,
@@ -11250,6 +11254,10 @@
                     "type": "boolean",
                     "description": "für alle Kunden sichtbar"
                   },
+                  "public": {
+                    "type": "boolean",
+                    "description": "auch auf der Statusseite ohne Anmeldung; nur für allgemein freigegebene Meldungen"
+                  },
                   "componentIds": {
                     "type": "array",
                     "maxItems": 500,
@@ -11355,7 +11363,7 @@
     },
     "/api/v1/portal/status/subscription": {
       "put": {
-        "summary": "Eigenes Abonnement: alle sichtbaren Dienste oder einzelne",
+        "summary": "Eigenes Abonnement: alle sichtbaren Dienste oder einzelne, auf Wunsch auch per E-Mail",
         "tags": [
           "portal"
         ],
@@ -11382,6 +11390,10 @@
                       "type": "string",
                       "format": "uuid"
                     }
+                  },
+                  "byMail": {
+                    "type": "boolean",
+                    "description": "ohne Angabe bleibt die Einstellung, wie sie ist"
                   }
                 }
               }
@@ -11462,6 +11474,175 @@
         "responses": {
           "200": {
             "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/status-page": {
+      "get": {
+        "summary": "Öffentliche Statusseite: eingeschaltet oder nicht, und ihre Adresse",
+        "tags": [
+          "itsm"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Öffentliche Statusseite ein- oder ausschalten; mit renew entsteht eine neue Adresse und die alte gilt nicht mehr. Verlangt If-Match",
+        "tags": [
+          "itsm"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "enabled"
+                ],
+                "properties": {
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "renew": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/public/status/{token}": {
+      "get": {
+        "summary": "Öffentliche Statusseite als JSON, ohne Anmeldung",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "company": {
+                      "type": "string"
+                    },
+                    "overall": {
+                      "type": "string",
+                      "description": "operational, maintenance, degraded, partial oder major"
+                    },
+                    "checkedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "components": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string",
+                            "description": "wie overall"
+                          }
+                        }
+                      }
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "description": "incident oder maintenance"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string",
+                            "description": "investigating, identified, monitoring, resolved, scheduled, in_progress, completed oder cancelled"
+                          },
+                          "severity": {
+                            "type": "string"
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "endsAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "final": {
+                            "type": "boolean"
+                          },
+                          "components": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "updates": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "state": {
+                                  "type": "string"
+                                },
+                                "body": {
+                                  "type": "string"
+                                },
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }
@@ -11585,6 +11766,39 @@
             "in": "query",
             "name": "categoryId",
             "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/itsm/ola": {
+      "get": {
+        "summary": "Interne Fristen je Team: im Zeitraum eingetroffene Tickets, höchstens 366 Tage",
+        "tags": [
+          "itsm"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
           }
         ],
         "responses": {
@@ -32698,7 +32912,7 @@
     },
     "/api/v1/maintenance-plans/{id}/details": {
       "get": {
-        "summary": "Bedarf, Verlauf und Aufträge eines Wartungsplans",
+        "summary": "Bedarf, verlangte Qualifikationen, Verlauf und Aufträge eines Wartungsplans",
         "tags": [
           "maintenance"
         ],
@@ -32757,6 +32971,55 @@
                           "maxLength": 20
                         }
                       }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/maintenance-plans/{id}/qualifications": {
+      "put": {
+        "summary": "Verlangte Qualifikationen eines Wartungsplans festlegen; ersetzt die bisherige Liste und gilt für künftige Aufträge",
+        "tags": [
+          "maintenance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "qualificationIds"
+                ],
+                "properties": {
+                  "qualificationIds": {
+                    "type": "array",
+                    "maxItems": 50,
+                    "uniqueItems": true,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
                     }
                   }
                 }
@@ -43150,6 +43413,7 @@
             "schema": {
               "type": "string",
               "enum": [
+                "customer_service_status",
                 "customer_created",
                 "customer_reply",
                 "customer_status",
@@ -43222,6 +43486,7 @@
             "schema": {
               "type": "string",
               "enum": [
+                "customer_service_status",
                 "customer_created",
                 "customer_reply",
                 "customer_status",
@@ -43321,6 +43586,7 @@
             "schema": {
               "type": "string",
               "enum": [
+                "customer_service_status",
                 "customer_created",
                 "customer_reply",
                 "customer_status",
@@ -43672,6 +43938,7 @@
                 "itsm_alert",
                 "itsm_expiry",
                 "itsm_status",
+                "ola_overdue",
                 "follow_up_due",
                 "sales_decision",
                 "sales_followup",
@@ -43813,6 +44080,7 @@
                 "itsm_alert",
                 "itsm_expiry",
                 "itsm_status",
+                "ola_overdue",
                 "follow_up_due",
                 "sales_decision",
                 "sales_followup",

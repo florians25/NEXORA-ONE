@@ -499,6 +499,174 @@ describe("Ereigniseingang", () => {
   });
 });
 
+describe("Öffentliche Statusseite", () => {
+  const S = `${I}/status-page`;
+  /** Abruf ganz ohne Anmeldung */
+  const open = async (url: string) => sys.app.inject({ method: "GET", url: `/api/v1/public/status/${url.split("/").pop()!}` });
+  const put = async (body: object, client = owner) => client.call("PUT", S, body, { "if-match": `W/"${(await get(S)).version}"` });
+
+  test("ist ab Werk aus, nur Verwalter schalten sie, und nur die gültige Adresse öffnet sie", async () => {
+    expect(await get(S)).toMatchObject({ enabled: false, url: null });
+    expect((await mara.get(S)).status).toBe(403);
+    expect((await put({ enabled: true }, tech)).status).toBe(403);
+    expect((await owner.call("PUT", S, { enabled: true }, { "if-match": 'W/"999"' })).status).toBe(412);
+    const { body: on } = await put({ enabled: true });
+    expect(on.url).toMatch(/\/portal\/#\/status-page\/[\w-]{43}$/);
+    const page = await open(on.url);
+    expect([page.statusCode, page.headers["x-robots-tag"], page.headers["cache-control"]]).toEqual([200, "noindex, nofollow", "no-store"]);
+    for (const wrong of ["x", "A".repeat(43)]) expect((await open(wrong)).json().error.code).toBe("LINK_INVALID");
+    // Das Geheimnis selbst steht nicht in der Datenbank
+    expect(JSON.stringify((await sys.owner.query("SELECT * FROM itsm_settings")).rows)).not.toContain(on.url.split("/").pop());
+    expect((await get(S, sued))).toMatchObject({ enabled: false, url: null });
+
+    const { body: renewed } = await put({ enabled: true, renew: true });
+    expect(renewed.url).not.toBe(on.url);
+    expect([(await open(on.url)).statusCode, (await open(renewed.url)).statusCode]).toEqual([404, 200]);
+    expect((await put({ enabled: false })).body).toMatchObject({ enabled: false, url: null });
+    expect((await open(renewed.url)).statusCode).toBe(404);
+    expect((await put({ enabled: true })).body.url).toBe(renewed.url);
+  });
+
+  test("zeigt nur ausdrücklich Öffentliches und nie etwas über Kunden", async () => {
+    const shown = await create("StatusComponents", { Name: "Hosting offen", Description: "Webserver", Public: true });
+    const hidden = await create("StatusComponents", { Name: "Interner Dienst GEHEIM" }), own = await create("StatusComponents", { Name: "Kasse GEHEIM", PartnerID: lindental });
+    expect((await owner.call("PATCH", `${O}/StatusComponents(${own.ID})`, { Public: true }, any)).body.error.details[0].code).toBe("STATUS_PUBLIC_CUSTOMER");
+    const post = (body: object) => tech.call("POST", `${I}/status-events`, { kind: "incident", body: "Wir prüfen.", severity: "major", published: true, general: true, ...body });
+    expect((await post({ title: "x", public: true, partnerIds: [lindental] })).body.error.details[0].code).toBe("STATUS_PUBLIC_CUSTOMER");
+    expect((await post({ title: "x", public: true, componentIds: [own.ID] })).body.error.details[0].code).toBe("STATUS_PUBLIC_CUSTOMER");
+    const event = await post({ title: "Webserver langsam", public: true, componentIds: [shown.ID, hidden.ID] });
+    expect(event.status).toBe(201);
+    // Allgemein für alle Kunden heißt noch nicht öffentlich, und ein Entwurf ist es nie
+    expect((await post({ title: "Allgemein GEHEIM", componentIds: [shown.ID] })).status).toBe(201);
+    expect((await post({ title: "Nur Kunde GEHEIM", general: false, public: true, partnerIds: [lindental] })).status).toBe(201);
+    expect((await post({ title: "Entwurf GEHEIM", published: false, public: true, componentIds: [shown.ID] })).status).toBe(201);
+    expect((await tech.call("POST", `${I}/status-events/${event.body.id}/updates`, { state: "identified", body: "Ursache gefunden." })).status).toBe(201);
+
+    const { url } = await get(S), res = await open(url), page = res.json();
+    expect(res.body).not.toMatch(/GEHEIM|Lindental|Voss|Alex|INC-|[0-9a-f]{8}-[0-9a-f]{4}/);
+    expect(Object.keys(page).sort()).toEqual(["checkedAt", "company", "components", "events", "overall"]);
+    expect(page).toMatchObject({ overall: "major", components: [{ name: "Hosting offen", description: "Webserver", state: "major" }] });
+    expect(page.components).toHaveLength(1);
+    expect(page.events).toHaveLength(1);
+    expect(Object.keys(page.events[0]).sort()).toEqual(["components", "endsAt", "final", "kind", "severity", "startsAt", "state", "title", "updates"]);
+    expect(page.events[0]).toMatchObject({ title: "Webserver langsam", state: "identified", endsAt: null, components: ["Hosting offen"] });
+    expect(page.events[0].updates.map((u: Json) => Object.keys(u).sort())).toEqual([["at", "body", "state"], ["at", "body", "state"]]);
+
+    // Wird aus dem Dienst einer für einen Kunden, verschwindet die Meldung ganz, auch wenn sie noch als öffentlich gilt
+    await owner.call("PATCH", `${O}/StatusComponents(${hidden.ID})`, { PartnerID: lindental }, any);
+    expect((await open(url)).json().events).toEqual([]);
+    await owner.call("PATCH", `${O}/StatusComponents(${hidden.ID})`, { PartnerID: null }, any);
+    // Nicht mehr allgemein heißt nicht mehr öffentlich; die Kundensicht verrät die Kennzeichnung nicht
+    expect((await get("/api/v1/portal/status", mara)).events.every((e: Json) => !("public" in e))).toBe(true);
+    const { version } = (await get(`${I}/status-events`)).value.find((e: Json) => e.id === event.body.id);
+    expect((await tech.call("PUT", `${I}/status-events/${event.body.id}`, { title: "Webserver langsam", published: true, general: false, partnerIds: [kanzlei] }, { "if-match": `W/"${version}"` })).status).toBeLessThan(300);
+    expect((await open(url)).json()).toMatchObject({ overall: "operational", events: [] });
+  });
+
+  test("begrenzt die Abrufe", async () => {
+    const { url } = await get(S), codes = await Promise.all(Array.from({ length: 125 }, () => open(url).then((r) => r.statusCode)));
+    expect(codes).toContain(429);
+  });
+});
+
+test("Statusmeldungen per E-Mail bekommt nur, wer sie einschaltet und die Meldung sehen darf", async () => {
+  // Nur aufzeichnen, nichts versenden
+  const { version, smtpPasswordSet: _a, imapPasswordSet: _b, suspended: _c, fetch: _d, ...current } = await get("/api/v1/communication/settings");
+  expect((await owner.call("PUT", "/api/v1/communication/settings", { ...current, mode: "record", fromAddress: "service@nordlicht.example", smtpHost: "127.0.0.1" }, { "if-match": `W/"${version}"` })).status).toBeLessThan(300);
+  const mails = async (title: string) => { await sys.worker.drain(); return (await sys.owner.query("SELECT recipient, subject, body, status FROM mail_outbound WHERE subject LIKE '%' || $1 ORDER BY recipient", [title])).rows as Json[]; };
+  const contact = await create("Contacts", { PartnerID: kanzlei, LastName: "Statusleser", Email: "Status@voss-partner.example" });
+  expect(contact.StatusMail).toBe(false);
+  expect((await voss.get(`${O}/Contacts(${contact.ID})`)).body).not.toHaveProperty("StatusMail");
+  const post = async (title: string, body: object) => expect((await tech.call("POST", `${I}/status-events`, { kind: "incident", body: "Wir prüfen.", title, published: true, ...body })).status).toBe(201);
+  await mara.call("PUT", "/api/v1/portal/status/subscription", { all: true, componentIds: [] });
+  expect((await get("/api/v1/portal/status", mara)).byMail).toBe(false);
+  await post("Vor dem Einschalten", { general: true });
+  expect(await mails("Vor dem Einschalten")).toEqual([]);
+
+  expect((await mara.call("PUT", "/api/v1/portal/status/subscription", { all: true, componentIds: [], byMail: true })).status).toBe(204);
+  expect((await get("/api/v1/portal/status", mara)).byMail).toBe(true);
+  expect((await owner.call("PATCH", `${O}/Contacts(${contact.ID})`, { StatusMail: true }, any)).status).toBe(200);
+  // Hat jemand einen Zugang, gilt die eigene Einstellung und nicht der Haken am Ansprechpartner
+  await create("Contacts", { PartnerID: kanzlei, LastName: "Voss mit Zugang", Email: "h.voss@voss-partner.example", StatusMail: true });
+  await post("Für alle", { general: true });
+  const all = await mails("Für alle");
+  expect(all.map((m) => m.recipient)).toEqual(["mara@lindental.example", "status@voss-partner.example"]);
+  expect(all[0]).toMatchObject({ subject: "Wird untersucht: Für alle" });
+  expect(all[0].body).toMatch(/Wir prüfen\.[^]*\/portal\/#\/status/);
+  await post("Nur Kanzlei", { partnerIds: [kanzlei] });
+  expect((await mails("Nur Kanzlei")).map((m) => m.recipient)).toEqual(["status@voss-partner.example"]);
+  expect(new Set(all.map((m) => m.status))).toEqual(new Set(["recorded"]));
+  const own = await create("StatusComponents", { Name: "Nur für die Bäckerei", PartnerID: lindental });
+  await post("Nur Bäckerei", { componentIds: [own.ID] });
+  expect((await mails("Nur Bäckerei")).map((m) => m.recipient)).toEqual(["mara@lindental.example"]);
+});
+
+describe("Interne Fristen der Teams", () => {
+  const detail = async (id: string) => (await get(`${I}/tickets/${id}`, tech)).ola;
+  /** Verschiebt den Beginn in die Vergangenheit; die Uhr rechnet rund um die Uhr, damit der Test nicht vom Wochentag abhängt */
+  const age = (id: string, minutes: number) => sys.owner.query(
+    `UPDATE ola_clock SET started_at = started_at - make_interval(mins => $2), rules = rules || '{"hours":{"1":[["00:00","24:00"]],"2":[["00:00","24:00"]],"3":[["00:00","24:00"]],"4":[["00:00","24:00"]],"5":[["00:00","24:00"]],"6":[["00:00","24:00"]],"7":[["00:00","24:00"]]},"observeHolidays":false}' WHERE task_id = $1 AND ended_at IS NULL`, [id, minutes]);
+  const move = async (id: string, body: object) => expect((await tech.call("PATCH", `${O}/Tickets(${id})`, body, any)).status).toBe(200);
+  let team: string, plain: string;
+  beforeAll(async () => {
+    team = (await create("TicketQueues", { Name: "Netzwerkteam", TakeoverMinutes: 120, CompletionMinutes: 480 })).ID;
+    plain = (await create("TicketQueues", { Name: "Ohne Fristen" })).ID;
+    expect((await owner.call("PUT", `${I}/queues/${team}/members`, { userIds: [techId] })).status).toBe(204);
+  });
+
+  test("die Uhr folgt Warteschlange, Übernahme, Pause und Lösung", async () => {
+    expect((await owner.call("POST", `${O}/TicketQueues`, { Name: "Falsch", TakeoverMinutes: 0 })).body.error.details[0].target).toBe("TakeoverMinutes");
+    const t = await ticket();
+    await move(t.ID, { QueueID: plain, AssigneeID: null });
+    expect(await detail(t.ID)).toBeNull();
+    await move(t.ID, { QueueID: team });
+    expect(await detail(t.ID)).toMatchObject({ queue: "Netzwerkteam", takeover: { state: "open", doneAt: null }, completion: { state: "open" } });
+    await move(t.ID, { AssigneeID: techId });
+    expect(await detail(t.ID)).toMatchObject({ takeover: { state: "met" }, completion: { state: "open" } });
+    await status(t.ID, { status: "in_progress" });
+    expect((await status(t.ID, { status: "waiting", waitReason: "customer" })).status).toBeLessThan(300);
+    expect(await detail(t.ID)).toMatchObject({ completion: { state: "paused" } });
+    await status(t.ID, { status: "in_progress" });
+    expect((await sys.owner.query("SELECT jsonb_array_length(pauses) AS n, paused_at FROM ola_clock WHERE task_id = $1", [t.ID])).rows).toEqual([{ n: 1, paused_at: null }]);
+    await status(t.ID, { status: "resolved", resolution: "Fertig" });
+    expect(await detail(t.ID)).toMatchObject({ completion: { state: "met" } });
+    // Wieder geöffnet beginnt ein neuer Aufenthalt
+    await status(t.ID, { status: "in_progress", note: "Doch noch gestört" });
+    expect(await detail(t.ID)).toMatchObject({ takeover: { state: "met" }, completion: { state: "open" } });
+    await move(t.ID, { QueueID: plain });
+    expect((await sys.owner.query("SELECT count(*)::int AS n FROM ola_clock WHERE task_id = $1 AND ended_at IS NOT NULL", [t.ID])).rows[0].n).toBe(2);
+  });
+
+  test("überschrittene Fristen melden sich einmal beim Team und stehen in der Auswertung; Kunden sehen nichts davon", async () => {
+    const t = await ticket({}, mara);
+    await move(t.ID, { QueueID: team, AssigneeID: null });
+    await age(t.ID, 180);
+    expect(await detail(t.ID)).toMatchObject({ takeover: { state: "late" }, completion: { state: "open" } });
+    const mine = async (client: TestClient) => (await notices("ola_overdue", client)).filter((n: Json) => n.data.number === t.Number);
+    await sys.owner.query("SELECT schedule_itsm_jobs()");
+    expect(await mine(tech)).toHaveLength(1);
+    expect((await mine(tech))[0].data).toMatchObject({ queue: "Netzwerkteam", target: "takeover" });
+    expect(await mine(owner)).toHaveLength(0);
+    await sys.owner.query("UPDATE job SET finished_at = now() - interval '5 minutes' WHERE kind = 'itsm.ola'");
+    await age(t.ID, 400);
+    await sys.owner.query("SELECT schedule_itsm_jobs()");
+    expect((await mine(tech)).map((n: Json) => n.data.target).sort()).toEqual(["completion", "takeover"]);
+
+    const today = localDay(Date.now(), "Europe/Berlin"), from = localDay(Date.now() - 3 * 86_400_000, "Europe/Berlin"), report = `${I}/ola?from=${from}&to=${today}`;
+    const row = (await get(report)).value.find((x: Json) => x.id === team);
+    expect(row).toMatchObject({ name: "Netzwerkteam", received: 3, takeoverMet: 2, takeoverTotal: 3, completionMet: 2, completionTotal: 3, late: 1 });
+    expect((await owner.get(`${I}/ola?from=${today}&to=${from}`)).status).toBe(422);
+    expect((await get(report, sued)).value).toEqual([]);
+
+    // Kunden: weder Auswertung noch Einstellung, Hinweis oder ein Wort im eigenen Ticket
+    expect([(await mara.get(report)).status, (await mara.get(`${I}/tickets/${t.ID}`)).status, (await mara.get(`${O}/TicketQueues`)).status]).toEqual([403, 403, 403]);
+    expect(await mine(mara)).toHaveLength(0);
+    for (const url of [`${O}/Tickets(${t.ID})`, "/api/v1/notifications", "/api/v1/me/notification-preferences"]) expect(JSON.stringify(await get(url, mara))).not.toMatch(/ola|Netzwerkteam|takeover/i);
+    const tenantId = (await sys.owner.query("SELECT tenant_id FROM business_partner WHERE id = $1", [lindental])).rows[0].tenant_id;
+    await sys.db.asPrincipal({ tenantId, userId: "", membershipId: "", partnerId: lindental, permissions: new Set() }, async (c) => expect((await c.query("SELECT 1 FROM ola_clock")).rowCount).toBe(0));
+  });
+});
+
 test("Andere Mandanten und Kunden erreichen keine ITSM-Daten", async () => {
   const sets = ["Problems", "Changes", "MajorIncidents", "AssignmentRules", "AssignmentLogs", "TicketTags", "TicketSteps", "Licenses", "LicenseAssignments", "EventSources", "EventAlerts", "TicketRatings", "StatusComponents", "ReplyTemplates"];
   for (const set of sets) {
