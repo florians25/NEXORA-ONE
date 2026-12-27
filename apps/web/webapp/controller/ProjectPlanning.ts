@@ -4,7 +4,6 @@ import MessageToast from "sap/m/MessageToast";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
-import HashChanger from "sap/ui/core/routing/HashChanger";
 import type { GanttRow } from "../control/Gantt";
 import type { Dependency, Overview, Plan, PlanItem, PlanRow, ProjectHead, TaskCard } from "../model/projectTypes";
 import { request } from "../service/Api";
@@ -121,8 +120,10 @@ export default abstract class ProjectPlanning extends ProjectBase {
 		if (!this.json("ui").getProperty("/item")) return;
 		this.json("ui").setProperty("/item", "");
 		// Wer inzwischen weitergegangen ist, wird nicht zurückgeholt
-		if (HashChanger.getInstance().getHash().startsWith(`projects/${this.projectId}`)) this.onPlanView();
+		if (this.here()) this.onPlanView();
 	}
+	/** Die Adresszeile zählt: Der HashChanger erfährt einen Wechsel erst mit dem nächsten Ereignis. */
+	protected here() { return window.location.hash.startsWith(`#/projects/${this.projectId}`); }
 	onCloseItem() { (this.byId("projectItem") as Dialog).close(); }
 	onReportItem() { void this.after(this.reportItem(this.current())); }
 	onEditItem() { const i = this.current(); void this.after(this.editPlanItem(this.projectId, this.plan().items, i.kind, i)); }

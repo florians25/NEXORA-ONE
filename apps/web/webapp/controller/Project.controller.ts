@@ -43,7 +43,7 @@ export default class Project extends ProjectControlling {
 			await this.load();
 			void loadDocumentSection(this, "project", args.id, () => (this.json("p").getProperty("/head/PartnerID") as string | undefined) ?? null);
 			if (this.json("p").getProperty("/state") === "ready" && !this.json("p").getProperty("/template")) void (this.custom ??= new RecordExtras(this, "project", "page", () => this.load())).load(args.id); else this.custom?.hide();
-			if (q.item) this.showItem(q.item);
+			if (q.item && this.here()) this.showItem(q.item);
 		});
 	}
 	private async addSections() {
