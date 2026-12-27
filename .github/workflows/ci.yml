@@ -53,6 +53,8 @@ jobs:
       PUBLIC_URL: http://localhost:3000
       WEB_DIST: apps/web/dist
       PORTAL_DIST: apps/portal/dist
+      # Ersatzserver der Tests für Geräteabgleich und Telefonanlage
+      OUTBOUND_PRIVATE_HOSTS: 127.0.0.1:3198,127.0.0.1:3199
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
