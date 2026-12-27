@@ -5,7 +5,8 @@ import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts"
 
 // Gegen einen Ersatzserver mit den Feldern der eVatR-Schnittstelle; der amtliche Dienst selbst wird nie angefragt.
 let sys: TestSystem, stub: Server, owner: TestClient, other: TestClient, technician: TestClient, partnerId: string, tenant: string;
-let answer: (question: Record<string, string>) => { status: number; body: string }, asked: Record<string, string>[] = [];
+interface Answer { status: number; body: string }
+let answer: (question: Record<string, string>) => Answer | Promise<Answer>, asked: Record<string, string>[] = [];
 const F = "/api/v1/finance/partners", VAT = "ATU12345675";
 const reply = (status: string, more: object = {}, http = 200) => ({ status: http, body: JSON.stringify({ id: "vorgang-1", anfrageZeitpunkt: "2026-12-26T10:00:00Z", status, ...more }) });
 const match = (name: string, city = "A") => ({ ergFirmenname: name, ergOrt: city, ergPlz: "A", ergStrasse: "A" });
@@ -16,7 +17,7 @@ beforeAll(async () => {
   stub = createServer((req, res) => {
     let text = "";
     req.on("data", (d) => { text += d; });
-    req.on("end", () => { const question = JSON.parse(text) as Record<string, string>; asked.push(question); const a = answer(question); res.writeHead(a.status, { "content-type": "application/json" }).end(a.body); });
+    req.on("end", () => { const question = JSON.parse(text) as Record<string, string>; asked.push(question); void Promise.resolve(answer(question)).then((a) => res.writeHead(a.status, { "content-type": "application/json" }).end(a.body)); });
   });
   await new Promise<void>((done) => stub.listen(0, "127.0.0.1", done));
   const host = `127.0.0.1:${(stub.address() as AddressInfo).port}`;
@@ -70,7 +71,7 @@ test("Abweichender Name bestätigt nicht; nicht mitgeteilter Name schon; ungült
 test("Wechselt die Nummer während der Abfrage, gilt das Ergebnis nicht für die neue", async () => {
   await sys.owner.query("UPDATE partner_finance SET vat_status = 'unchecked', vat_checked_on = NULL WHERE partner_id = $1", [partnerId]);
   const changed = "ATU99999999";
-  answer = (q) => { if (q.firmenname) void sys.owner.query("UPDATE business_partner SET vat_id = $2 WHERE id = $1", [partnerId, changed]); return reply("evatr-0000", q.firmenname ? match("A") : {}); };
+  answer = async (q) => { if (q.firmenname) await sys.owner.query("UPDATE business_partner SET vat_id = $2 WHERE id = $1", [partnerId, changed]); return reply("evatr-0000", q.firmenname ? match("A") : {}); };
   const r = await check();
   expect(r.body.result).toBe("valid");
   const f = await finance();

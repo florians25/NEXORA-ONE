@@ -48,12 +48,12 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 | Prüfung | Ergebnis |
 |---|---|
 | `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1172 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 248 Abläufe am 27.12. auf GitHub in einem Durchgang bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52084165694)) |
-| CI auf GitHub | Prüfung, Tests, Installation und alle Browserabläufe grün am 27.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52084165694)); die Installation erst im zweiten Anlauf, weil der Download des KoSIT-Prüfwerkzeugs gedrosselt wurde |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 262 Abläufe am 27.12. auf GitHub in einem Durchgang bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52124151459)) |
+| CI auf GitHub | Prüfung, Installation, Einrichtung auf Debian 12/13 und Ubuntu 22.04/24.04 und alle Browserabläufe grün am 27.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52124151459)); in den Tests fiel einer von 1170 wegen eines Wettlaufs im Test selbst aus, inzwischen behoben |
 | iOS-Oberfläche im Simulator | alle Gruppen bestanden am 27.12.2026, mit Unterschrift auf dem Kostenvoranschlag ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52031036490)); die Erfassung erst in der Wiederholung, weil auf dem langsamen Simulator eine Anmeldung nicht zustande kam |
 | Belegformulare | 15 Beispiele aus 13 Belegarten, dazu 5 mit Unterschrift oder als RMA-Schein, mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
-| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | auf GitHub mit allen Migrationen bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52084165694)): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung mit S3-Anhängen, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container |
+| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | auf GitHub mit allen Migrationen bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52124151459)): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung mit S3-Anhängen, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container |
 
 Ausnahmen der axe-Prüfung sind im Test begründet: Kacheln der Startseite, Zeitleiste des Einsatzkalenders. Umgebrochene Tabellenspalten auf schmalen Breiten meldet axe als Abweichung von OpenUI5, siehe [Oberfläche](docs/module/oberflaeche.md).
 
