@@ -39,7 +39,7 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
 
   // Tickets samt Verlauf
   task: { refs: P, open: "x.status NOT IN ('closed', 'rejected', 'cancelled')", portal: true },
-  incident: PART, service_request: PART, task_message: PART, attachment: PART, sla_clock: PART, task_ci: PART, task_article: PART, task_tag: PART, task_step: PART,
+  incident: PART, service_request: PART, task_message: PART, attachment: PART, sla_clock: PART, ola_clock: PART, task_ci: PART, task_article: PART, task_tag: PART, task_step: PART,
   assignment_log: PART, ticket_rating: PART, ai_request: PART, mail_outbound: PART, mail_inbound: PART,
   // Bestellungen aus dem Servicekatalog sind mit Preis und Antworten festgeschrieben
   catalog_order: EVIDENCE, fulfillment_task: PART,

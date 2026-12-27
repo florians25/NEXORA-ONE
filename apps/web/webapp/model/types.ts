@@ -5,7 +5,7 @@ export interface Site {
 }
 export interface Contact {
 	ID?: string; "@odata.etag"?: string; SiteID: string | null; Salutation: string; FirstName: string; LastName: string; JobTitle: string;
-	Email: string; Phone: string; Mobile: string; IsPrimary: boolean;
+	Email: string; Phone: string; Mobile: string; IsPrimary: boolean; StatusMail?: boolean;
 }
 export interface Ticket {
 	ID: string; "@odata.etag"?: string; Number: string; Type: "incident" | "request"; PartnerID: string; SiteID: string | null; ContactID?: string | null; CategoryID?: string | null;

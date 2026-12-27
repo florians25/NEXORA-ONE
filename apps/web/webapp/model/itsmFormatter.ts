@@ -24,6 +24,7 @@ export default {
 	/** Übersetzt einen Schlüssel: parts: [{value: 'itm.state.'}, 'p>status'] */
 	text(this: Controller, prefix: string, key: string | number | null) { return key === null || key === undefined || key === "" ? "" : lookup(this, prefix + key); },
 	state: (value: string | null) => STATES[value ?? ""] ?? NONE,
+	olaState: (state: string) => (state === "met" ? GOOD : state === "missed" || state === "late" ? BAD : state === "paused" ? NONE : INFO),
 	/** 1 hoch, 2 mittel, 3 niedrig */
 	riskState: (risk: number | null) => (risk === 1 ? BAD : risk === 2 ? WARN : risk === 3 ? GOOD : NONE),
 	/** Schweregrad einer Meldung: 1 kritisch bis 4 gering */

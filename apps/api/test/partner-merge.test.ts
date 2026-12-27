@@ -87,7 +87,8 @@ test("Zusammenführen hängt Laufendes samt Verlauf um, übernimmt Felder und le
   const site = (await owner.get(`${O}/BusinessPartners(${source.ID})/Sites`)).body.value[0];
   const contact = await add("Contacts", { PartnerID: source.ID, SiteID: site.ID, LastName: "Moos", Email: "moos@moosbach.example", IsPrimary: true });
   const ci = await add("ConfigurationItems", { PartnerID: source.ID, SiteID: site.ID, Name: "Kasse", Type: "workstation" });
-  const ticket = await add("Tickets", { PartnerID: source.ID, SiteID: site.ID, ContactID: contact.ID, Type: "incident", Title: "Kasse druckt nicht", Description: "x", Impact: 2, Urgency: 2 });
+  const queue = await add("TicketQueues", { Name: "Zusammenführen", TakeoverMinutes: 60 });
+  const ticket = await add("Tickets", { PartnerID: source.ID, SiteID: site.ID, ContactID: contact.ID, QueueID: queue.ID, Type: "incident", Title: "Kasse druckt nicht", Description: "x", Impact: 2, Urgency: 2 });
   await add("TicketItems", { TicketID: ticket.ID, CiID: ci.ID });
   await add("TicketMessages", { TicketID: ticket.ID, Body: "Bitte prüfen", Visibility: "public" });
   const order = await add("ServiceOrders", { PartnerID: source.ID, SiteID: site.ID, Title: "Vor Ort" });
@@ -112,6 +113,7 @@ test("Zusammenführen hängt Laufendes samt Verlauf um, übernimmt Felder und le
   expect(t).toMatchObject({ Email: "post@moosbach.example", Phone: "+49 7531 100", IsSupplier: true, InternalNote: "Ziel\n\nQuelle", Status: "active" });
   expect(t.SupplierNumber).toBeTruthy();
   expect(s).toMatchObject({ Status: "archived", MergedIntoID: target.ID, Name: "Gaertnerei Moosbach" });
+  expect((await sys.owner.query("SELECT partner_id FROM ola_clock WHERE task_id = $1", [ticket.ID])).rows).toEqual([{ partner_id: target.ID }]);
   for (const [set, id] of [["Tickets", ticket.ID], ["ConfigurationItems", ci.ID], ["ServiceOrders", order.ID], ["Contacts", contact.ID]]) expect([set, (await owner.get(`${O}/${set}(${id})`)).body.PartnerID]).toEqual([set, target.ID]);
   expect(await one("SELECT count(*)::int AS n, count(*) FILTER (WHERE is_primary)::int AS main FROM site WHERE partner_id = $1", [target.ID])).toEqual({ n: 2, main: 1 });
   expect((await one("SELECT favorite FROM user_object WHERE partner_id = $1", [target.ID])).favorite).toBe(true);

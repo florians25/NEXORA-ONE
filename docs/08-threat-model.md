@@ -30,6 +30,7 @@ Stand 24.12.2026, alle Module. Schutzgüter: Stammdaten, Tickets und Dateien, Re
 | Preise und Margen im Portal | eigene Endpunkte und Feldrechte | `portal.test.ts`, `sales.test.ts` |
 | Weitergegebener oder erratener Link zum Unterschreiben | 256 Bit Zufall, nur Prüfsumme gespeichert, Ablauf, Zurückziehen, Geheimnis im Rumpf statt in der Adresse; wer den Link besitzt, kann unterschreiben | `signing.test.ts` |
 | Weitergegebener Lieferantenlink | Geheimnis aus dem Serverschlüssel abgeleitet, nur Prüfsumme gespeichert; gilt nur bei offener Bestellung, zeigt keine Preise, erzeugt nur eine Ankündigung ohne Bestand | `supplier-notice.test.ts` |
+| Öffentliche Statusseite verrät Internes | Ab Werk aus. Nur ausdrücklich öffentliche, allgemeine Dienste und Meldungen, geprüft in Datenbank, Befehl und Abfrage; die Antwort ist auf eine feste Feldliste ohne Kennungen beschränkt. Nicht erratbarer, erneuerbarer Schlüssel, nur als Prüfsumme gespeichert, 120 Abrufe je Minute, nicht im Zugriffsprotokoll der API, `noindex` | `itsm.test.ts` „Öffentliche Statusseite“ |
 | Skripte in Artikeln | eigenes, eng begrenztes Markdown, kein HTML | `knowledge.test.ts` |
 | Nachträglich geänderte Zeiten | Rohzeit unveränderlich, Korrektur als Folgeabschnitt | `time.test.ts` |
 | Datenverlust | verschlüsseltes Backup; Restore im Docker-Installationstest, zuletzt am 23.12.2026 vor den ERP-Modulen | [Betrieb](12-betrieb.md) |
@@ -42,6 +43,7 @@ Stand 24.12.2026, alle Module. Schutzgüter: Stammdaten, Tickets und Dateien, Re
 - **Firmenanmeldung:** Wer beim Anbieter gesperrt wird, behält eine laufende Sitzung bis zu deren Ende.
 - **Virenprüfung** nur mit eingerichtetem ClamAV; sonst sind neue Dateien ungeprüft abrufbar.
 - **Verlorenes Gerät:** Die App ist noch nie auf einem Gerät gelaufen; ihr lokaler Schutz ist nur im Kern getestet.
+- **Adresse der öffentlichen Statusseite:** Wer sie kennt, kann sie weitergeben. Beim JSON-Abruf steht der Schlüssel im Pfad und damit in Protokollen vorgeschalteter Server. Freitext in Meldungen prüft das Programm nicht auf Kundennamen.
 - **Sicherungen** liegen ab Werk auf demselben Server.
 - **Gefälschte Absender:** Ohne hinterlegten vertrauenswürdigen Prüfserver (DMARC-Ergebnis) kann eine gefälschte Kundenadresse ein neues Ticket erzeugen.
 - **Mail mindestens einmal:** Bei einem Abbruch im falschen Moment kann eine Nachricht doppelt ankommen.

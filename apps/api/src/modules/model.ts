@@ -141,6 +141,7 @@ export const model: Model = {
       Phone: text("phone", 50),
       Mobile: text("mobile", 50),
       IsPrimary: flag("is_primary"),
+      StatusMail: prop("status_mail", "Edm.Boolean", { permission: "partner.internal" }),
       ...stamps,
     },
     navigations: {

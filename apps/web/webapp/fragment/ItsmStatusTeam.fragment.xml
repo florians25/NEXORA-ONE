@@ -1,6 +1,19 @@
 <core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core">
 	<!-- Pflege der Statusseite; nur mit ticket.internal laden -->
 	<VBox renderType="Bare" class="nxStack">
+		<VBox id="publicPage" renderType="Bare" class="nxCard nxStack">
+			<HBox renderType="Bare" class="nxRow" justifyContent="SpaceBetween" alignItems="Center" wrap="Wrap">
+				<Title id="publicTitle" text="{i18n>itm.pub.title}" level="H2"/>
+				<ObjectStatus text="{= ${s>/page/enabled} ? ${i18n>itm.pub.on} : ${i18n>itm.pub.off} }" state="{= ${s>/page/enabled} ? 'Success' : 'None' }"/>
+			</HBox>
+			<Text class="nxMuted" text="{i18n>itm.pub.lead}"/>
+			<Link id="publicUrl" text="{s>/page/url}" href="{s>/page/url}" target="_blank" wrapping="true" visible="{= !!${s>/page/enabled} }"/>
+			<HBox renderType="Bare" class="nxRow" wrap="Wrap">
+				<Button id="publicCopy" text="{i18n>itm.pub.copy}" press=".onCopyPublic" visible="{= !!${s>/page/enabled} }"/>
+				<Button id="publicRenew" text="{i18n>itm.pub.renew}" type="Transparent" press=".onRenewPublic" visible="{= !!${s>/page/enabled} &amp;&amp; !!${session>/can/tenant_write} }"/>
+				<Button id="publicSwitch" text="{= ${s>/page/enabled} ? ${i18n>itm.pub.switchOff} : ${i18n>itm.pub.switchOn} }" type="{= ${s>/page/enabled} ? 'Transparent' : 'Default' }" press=".onSwitchPublic" visible="{= !!${session>/can/tenant_write} }"/>
+			</HBox>
+		</VBox>
 		<Table id="events" autoPopinMode="true" growing="true" growingThreshold="20" noDataText="{i18n>itm.nothingYet}" ariaLabelledBy="eventsTitle" items="{path: 's>/team', templateShareable: false}">
 			<headerToolbar><Toolbar><Title id="eventsTitle" text="{i18n>itm.sp.manage} ({s>/team/length})" level="H2"/></Toolbar></headerToolbar>
 			<columns><Column importance="High"><Text text="{i18n>itm.sp.title}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="Medium" width="11rem"><Text text="{i18n>itm.sp.visibility}"/></Column><Column importance="Low" width="16rem"><Text text="{i18n>itm.period}"/></Column><Column importance="High" width="14rem" hAlign="End"><HBox><Text text="{i18n>actions}"/></HBox></Column></columns>

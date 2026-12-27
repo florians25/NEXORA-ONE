@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   allowedChangeTransitions, allowedMajorTransitions, allowedProblemTransitions, applyRules, assessChange, canDecideChange, checkRule, componentState, DEFAULT_PRIORITY_MATRIX, expiryStep,
-  isValidPriorityMatrix, parseAlert, priorityFromMatrix, priorityOf, validateChangeStep, validateProblemChange, type AssignmentRule, type RuleTicket,
+  isValidPriorityMatrix, olaState, parseAlert, priorityFromMatrix, priorityOf, validateChangeStep, validateProblemChange, type AssignmentRule, type OlaClock, type RuleTicket,
 } from "../src/index.ts";
 
 const can = (...permissions: string[]) => ({ permissions: new Set(permissions) });
@@ -121,5 +121,29 @@ describe("Meldungen", () => {
     expect(parseAlert({ severity: "egal", title: 5, status: "?" }).issues.map((i) => i.field).sort()).toEqual(["key", "severity", "status", "title"]);
     expect(parseAlert([]).alert).toBeNull();
     expect(parseAlert({ key: "a\u0000b", title: "x".repeat(201) }).issues).toEqual([{ field: "title", code: "TOO_LONG" }]);
+  });
+});
+
+describe("Interne Fristen", () => {
+  const at = (t: string) => Date.parse(`2026-03-${t}:00+01:00`);
+  const days = Object.fromEntries([1, 2, 3, 4, 5].map((d) => [d, [["08:00", "17:00"]]])) as unknown as OlaClock["calendar"]["hours"];
+  // Freitag, 6. März 2026, 16 Uhr; zwei Stunden bis zur Übernahme, neun bis zum Abschluss
+  const clock: OlaClock = { takeoverMinutes: 120, completionMinutes: 540, calendar: { hours: days, timeZone: "Europe/Berlin", state: null, observeHolidays: true, closedDays: [] }, startedAt: at("06T16:00"), takenAt: null, endedAt: null, pausedAt: null, pauses: [] };
+  it("rechnen nach Geschäftszeit über das Wochenende", () => {
+    expect(olaState(clock, "takeover", at("09T08:30"))).toEqual({ state: "open", dueAt: at("09T09:00"), doneAt: null });
+    expect(olaState(clock, "takeover", at("09T09:01"))?.state).toBe("late");
+    expect(olaState({ ...clock, takenAt: at("09T09:00") }, "takeover", at("12T09:00"))?.state).toBe("met");
+    expect(olaState({ ...clock, takenAt: at("09T09:01") }, "takeover", at("12T09:00"))?.state).toBe("missed");
+    expect(olaState({ ...clock, takeoverMinutes: null }, "takeover", at("09T09:00"))).toBeNull();
+  });
+  it("Pausen verlängern die Frist, eine laufende Pause hält sie an, auch wenn sie schon überschritten ist, bleibt sie es", () => {
+    const paused = { ...clock, pauses: [[at("09T08:00"), at("09T10:00")]] as const };
+    expect(olaState(paused, "completion", at("09T12:00"))?.dueAt).toBe(at("10T09:00"));
+    expect(olaState({ ...clock, pausedAt: at("09T08:30") }, "takeover", at("12T09:00"))?.state).toBe("paused");
+    expect(olaState({ ...clock, pausedAt: at("09T10:30") }, "takeover", at("12T09:00"))?.state).toBe("late");
+  });
+  it("wer weitergibt oder löst, hat auch übernommen; eine Pause nach der Übernahme zählt für sie nicht", () => {
+    expect(olaState({ ...clock, endedAt: at("09T08:30") }, "takeover", at("12T09:00"))).toMatchObject({ state: "met", doneAt: at("09T08:30") });
+    expect(olaState({ ...clock, takenAt: at("09T09:30"), pauses: [[at("09T10:00"), at("09T12:00")]] }, "takeover", at("12T09:00"))?.state).toBe("missed");
   });
 });

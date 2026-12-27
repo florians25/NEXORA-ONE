@@ -158,16 +158,18 @@ export default class ItsmBase extends BaseController {
 			},
 			save: (d) => request("POST", `${I}/status-events`, {
 				kind: d.kind, title: d.title, ...(d.kind === "incident" ? { severity: d.severity } : {}), ...(toInstant(d.startsAt) ? { startsAt: toInstant(d.startsAt) } : {}), endsAt: d.kind === "maintenance" ? toInstant(d.endsAt) ?? null : null,
-				componentIds: d.componentIds, body: d.body, published: d.published, general: d.general, partnerIds: d.general ? [] : d.partnerIds, ...(preset.majorId ? { majorId: preset.majorId } : {}), ...(preset.changeId ? { changeId: preset.changeId } : {})
+				componentIds: d.componentIds, body: d.body, published: d.published, general: d.general, public: this.isPublic(d), partnerIds: d.general ? [] : d.partnerIds, ...(preset.majorId ? { majorId: preset.majorId } : {}), ...(preset.changeId ? { changeId: preset.changeId } : {})
 			})
 		});
 	}
 	protected audience(partners: { key: string; text: string }[]): Field[] {
 		return [
 			{ name: "published", label: "itm.sp.visibility", type: "check", hint: "itm.sp.published" }, { name: "general", label: "itm.sp.audience", type: "check", hint: "itm.sp.general", visible: "${r>/published}" },
+			{ name: "public", label: "itm.pub.title", type: "check", hint: "itm.pub.event", visible: "${r>/published} && ${r>/general}" },
 			{ name: "partnerIds", label: "itm.sp.partners", type: "multi", options: partners, visible: "${r>/published} && !${r>/general}" }
 		];
 	}
+	protected isPublic(d: Values) { return !!d.published && !!d.general && !!d.public; }
 	/** Kunden zur Auswahl; bereits gewählte bleiben auch jenseits der ersten Treffer erhalten */
 	protected async partnerChoices(keep: string[] = []) {
 		const value = await readAll<{ ID: string; Name: string; Status: string }>(`${O}/BusinessPartners?$select=ID,Name,Status&$filter=IsCustomer eq true&$orderby=Name`);

@@ -2,7 +2,7 @@
 
 ## Umfang
 
-- **Aufträge** aus Ticket, Partner oder frei: Art, Standort, Ansprechpartner, Geräte, Qualifikationen, Aufgaben und Checklisten, eigener Nummernkreis `SA-`, Statusautomat, Historie.
+- **Aufträge** aus Ticket, Partner oder frei: Art, Standort, Ansprechpartner, Geräte, Qualifikationen (aus einem Wartungsplan übernommen oder von Hand), Aufgaben und Checklisten, eigener Nummernkreis `SA-`, Statusautomat, Historie.
 - **Termine** mit mehreren Personen, Konfliktprüfung, begründeter Ausnahme, Absage, ICS-Download. Kunden bestätigen eigene Termine oder schlagen andere vor.
 - **Dispositionstafel** für Tag und Woche mit Ziehen, gleichwertigem Dialog, Auslastung und Filtern in der URL.
 - **Mein Tag** für unterwegs, **Timer** in der Kopfleiste, **Zeiten** mit Wochenübersicht, Nachtrag, Korrektur und Sammelfreigabe.

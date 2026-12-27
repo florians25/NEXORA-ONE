@@ -29,7 +29,7 @@ const REFERENCED = ["repair_order", "project", "task", "configuration_item", "se
 const isReferenced = REFERENCED.map((t) => `EXISTS (SELECT 1 FROM ${t} r WHERE r.contact_id = x.id)`).join(" OR ");
 /** Ein Partner, der eine Person ist, bleibt bestehen, solange Belege auf ihn zeigen */
 const hasDocuments = ["repair_order", "project", "invoice", "sales_document", "supplier_invoice", "contract", "delivery", "service_order", "payment"].map((t) => `EXISTS (SELECT 1 FROM ${t} r WHERE r.${t === "supplier_invoice" ? "supplier_id" : "partner_id"} = x.id)`).join(" OR ");
-const contactColumns = `x.id AS "_id", b.name AS "Partner", x.salutation AS "Anrede", x.first_name AS "Vorname", x.last_name AS "Nachname", x.job_title AS "Funktion", x.email AS "E-Mail", x.phone AS "Telefon", x.mobile AS "Mobil", x.created_at AS "Angelegt"`;
+const contactColumns = `x.id AS "_id", b.name AS "Partner", x.salutation AS "Anrede", x.first_name AS "Vorname", x.last_name AS "Nachname", x.job_title AS "Funktion", x.email AS "E-Mail", x.phone AS "Telefon", x.mobile AS "Mobil", CASE WHEN x.status_mail THEN 'ja' ELSE 'nein' END AS "Statusmeldungen per E-Mail", x.created_at AS "Angelegt"`;
 const contactFrom = "FROM s, contact x JOIN business_partner b ON b.id = x.partner_id WHERE x.id = ANY(s.contacts)";
 const partnerColumns = `x.id AS "_id", x.number AS "Nummer", x.name AS "Name", x.email AS "E-Mail", x.phone AS "Telefon", x.website AS "Internet", x.internal_note AS "Interne Notiz", x.created_at AS "Angelegt"`;
 const partnerFrom = "FROM s, business_partner x WHERE x.id = ANY(s.partners) AND x.kind = 'person'";

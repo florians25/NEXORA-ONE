@@ -38,8 +38,12 @@ async function openTask(c: Client, taskId: unknown) {
 
 /** OData-Entitäten des ITSM-Ausbaus. Statuswechsel, Entscheidungen und Verknüpfungen laufen über REST-Befehle. */
 export const itsm: Model = {
-  TicketQueues: setting("TicketQueues", "TicketQueue", "ticket_queue", { Name: text("name", 100), Description: text("description", 1000), Active: flag("active") },
-    { navigations: { Members: { target: "TicketQueueMembers", collection: true, local: "ID", remote: "QueueID" } } }),
+  TicketQueues: setting("TicketQueues", "TicketQueue", "ticket_queue", {
+    Name: text("name", 100), Description: text("description", 1000), TakeoverMinutes: number("takeover_minutes", nullable), CompletionMinutes: number("completion_minutes", nullable), Active: flag("active"),
+  }, {
+    navigations: { Members: { target: "TicketQueueMembers", collection: true, local: "ID", remote: "QueueID" } },
+    prepare(_c, _p, next) { defaults(next, { Active: true }); return [...required(next, "Name"), ...between(next, "TakeoverMinutes", 1, 100_000), ...between(next, "CompletionMinutes", 1, 100_000)]; },
+  }),
   TicketQueueMembers: {
     name: "TicketQueueMembers", type: "TicketQueueMember", table: "ticket_queue_member", versioned: true, permissions: { read: "ticket.internal" }, search: [], defaultOrder: "ID",
     properties: { ...id, QueueID: ref("queue_id", computed), UserID: ref("user_id", computed) }, navigations: { Agent: to("Agents", "UserID") },
@@ -206,10 +210,13 @@ export const itsm: Model = {
   },
 
   StatusComponents: setting("StatusComponents", "StatusComponent", "status_component", {
-    Name: text("name", 100), Description: text("description", 1000), Position: number("position"), PartnerID: ref("partner_id", nullable), Active: flag("active"),
+    Name: text("name", 100), Description: text("description", 1000), Position: number("position"), PartnerID: ref("partner_id", nullable), Public: flag("public"), Active: flag("active"),
   }, {
     navigations: { Partner: to("BusinessPartners", "PartnerID") }, defaultOrder: "Position",
-    prepare(_c, _p, next) { defaults(next, { Active: true, Description: "", Position: 10 }); return [...required(next, "Name"), ...between(next, "Position", 1, 9999)]; },
+    prepare(_c, _p, next) {
+      defaults(next, { Active: true, Description: "", Position: 10, Public: false });
+      return [...required(next, "Name"), ...between(next, "Position", 1, 9999), ...(next.Public && next.PartnerID ? [{ field: "Public", code: "STATUS_PUBLIC_CUSTOMER" }] : [])];
+    },
   }),
   TicketRatings: readonly("TicketRatings", "TicketRating", "ticket_rating", "ticket.internal", false, "CreatedAt desc", {
     TicketID: ref("task_id", computed), PartnerID: ref("partner_id", computed), Score: number("score", computed), Comment: text("comment", 2000, computed), RatedByName: text("rated_by_name", 200, computed), ResolvedAt: prop("resolved_at", "Edm.DateTimeOffset", computed), CreatedAt: stamps.CreatedAt,

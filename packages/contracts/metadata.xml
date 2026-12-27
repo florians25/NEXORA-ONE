@@ -78,6 +78,7 @@
         <Property Name="Phone" Type="Edm.String" Nullable="false" MaxLength="50"/>
         <Property Name="Mobile" Type="Edm.String" Nullable="false" MaxLength="50"/>
         <Property Name="IsPrimary" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="StatusMail" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
@@ -518,6 +519,8 @@
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="Description" Type="Edm.String" Nullable="false" MaxLength="1000"/>
+        <Property Name="TakeoverMinutes" Type="Edm.Int32"/>
+        <Property Name="CompletionMinutes" Type="Edm.Int32"/>
         <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
@@ -739,6 +742,7 @@
         <Property Name="Description" Type="Edm.String" Nullable="false" MaxLength="1000"/>
         <Property Name="Position" Type="Edm.Int32" Nullable="false"/>
         <Property Name="PartnerID" Type="Edm.Guid"/>
+        <Property Name="Public" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>

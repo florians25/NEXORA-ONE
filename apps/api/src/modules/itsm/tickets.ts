@@ -5,6 +5,7 @@ import { AppError, assertValid } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { changeTicketStatus } from "../service-desk.ts";
+import { ticketOla } from "./ola.ts";
 import { loadRules, RULE_TICKETS } from "./routing.ts";
 
 const nullableId = { type: ["string", "null"], format: "uuid" } as const;
@@ -66,6 +67,7 @@ export function ticketRoutes(app: FastifyInstance, { db }: { db: Database }) {
       return {
         ...task, tags: task.tags.split("|").filter(Boolean),
         tagIds: (await one("SELECT tag_id FROM task_tag WHERE task_id = $1")).map((r) => r.tag_id),
+        ola: await ticketOla(c, id),
         steps: await one(
           `SELECT s.id, s.version, s.position, s.title, s.assignee_id AS "assigneeId", (SELECT display_name FROM app_user u WHERE u.id = s.assignee_id) AS "assigneeName", s.due_on::text AS "dueOn", s.done_at AS "doneAt", s.done_by_name AS "doneByName",
                   s.done_at IS NULL AND s.due_on < (now() AT TIME ZONE (SELECT time_zone FROM tenant WHERE id = s.tenant_id))::date AS overdue FROM task_step s WHERE s.task_id = $1 ORDER BY s.position, s.created_at`),

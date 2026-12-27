@@ -11,7 +11,8 @@ export async function seedOrders(db: Database, p: Principal, technicianId: strin
   await create(p, { Name: "Kassensysteme" }, "Qualifications");
   await create(p, { UserID: technicianId, QualificationID: network }, "UserQualifications");
   const checklist = await create(p, { Name: "Serverwartung", Items: "!Datensicherung geprüft\n!Updates eingespielt\nSpeicherplatz kontrolliert\nEreignisprotokoll gesichtet" }, "ChecklistTemplates");
-  await create(p, { PartnerID: bakery, Title: "Quartalswartung Server", Description: "Regelmäßige Wartung des Warenwirtschaftsservers.", ChecklistTemplateID: checklist, IntervalUnit: "month", IntervalCount: 3, FirstDue: addDays(today, 10), PlannedMinutes: 120 }, "MaintenancePlans");
+  const plan = await create(p, { PartnerID: bakery, Title: "Quartalswartung Server", Description: "Regelmäßige Wartung des Warenwirtschaftsservers.", ChecklistTemplateID: checklist, IntervalUnit: "month", IntervalCount: 3, FirstDue: addDays(today, 10), PlannedMinutes: 120 }, "MaintenancePlans");
+  await db.asPrincipal(p, (c) => c.query("INSERT INTO maintenance_plan_qualification (tenant_id, plan_id, qualification_id) VALUES ($1,$2,$3)", [p.tenantId, plan, network]));
   const printer = await create(p, { PartnerID: bakery, TicketID: ticketId, Type: "onsite", Title: "Bondrucker in der Filiale prüfen", Description: "Drucker, Kabel und Treiber prüfen, bei Bedarf tauschen.", Priority: 2, PlannedMinutes: 120, LeadID: technicianId }, "ServiceOrders");
   for (const [Title, Required] of [["Fehlerbild vor Ort nachstellen", true], ["Testbon drucken", true], ["Kabelweg kontrollieren", false]] as const) await create(p, { OrderID: printer, Title, Required }, "ServiceOrderItems");
   const wifi = await create(p, { PartnerID: office, Type: "installation", Title: "WLAN im Besprechungsraum erweitern", Description: "Zusätzlichen Access Point montieren und einbinden.", PlannedMinutes: 180, DueOn: addDays(today, 14) }, "ServiceOrders");

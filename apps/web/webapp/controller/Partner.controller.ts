@@ -32,7 +32,7 @@ const newSite = (): Site => ({
 	Name: "", Street: "", AddressAddition: "", PostalCode: "", City: "", Country: "DE", FederalState: null, Phone: "", AccessNote: "", IsPrimary: false, IsBilling: false, IsDelivery: false
 });
 interface Undeliverable { id: string; address: string; code: string; since: string }
-const newContact = (): Contact => ({ SiteID: null, Salutation: "", FirstName: "", LastName: "", JobTitle: "", Email: "", Phone: "", Mobile: "", IsPrimary: false });
+const newContact = (): Contact => ({ SiteID: null, Salutation: "", FirstName: "", LastName: "", JobTitle: "", Email: "", Phone: "", Mobile: "", IsPrimary: false, StatusMail: false });
 
 /**
  * @namespace nexora.web.controller
