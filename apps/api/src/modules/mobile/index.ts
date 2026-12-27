@@ -19,8 +19,8 @@ export async function mobilePlugin(app: FastifyInstance, { db, config, model }: 
   app.addContentTypeParser("application/octet-stream", (_req, payload, done) => done(null, payload));
   snapshotRoutes(app, { db });
   stockRoutes(app, { db });
-  operationRoutes(app, { db, odata: new ODataService(model, db) });
   const stores = new Stores(storage);
+  operationRoutes(app, { db, odata: new ODataService(model, db), stores });
   photoRoutes(app, { db, stores, storage });
   mobileReceiptRoutes(app, { db, stores, storage });
   pushRoutes(app, { db, config });

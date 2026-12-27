@@ -35,6 +35,8 @@ export interface Form {
   gap(height?: number): void;
   paragraph(text: string, options?: { bold?: boolean; size?: number; color?: string }): void;
   section(text: string): void;
+  /** JPEG-Fotos in zwei Spalten mit Überschrift; was sich nicht lesen lässt, wird als solches genannt */
+  pictures(columns: { title: string; items: { file: Buffer; caption: string }[] }[]): void;
   /** Kopf mit Anschriftfenster, auf jeder Seite wiederholt */
   letterhead(letter: Letter): void;
   /** Kopf für Berichte ohne Anschrift; Folgeseiten tragen eine schmale Kopfzeile */
@@ -221,6 +223,26 @@ export function createForm(o: { title: string; number?: string; issuer: Issuer; 
   const form: Form = {
     doc, width, left: LEFT, room, gap,
     paragraph(text, { bold = false, size = 9, color = INK } = {}) { pen(text, size, bold, color).text(text, LEFT, doc.y, { width, lineGap: 1.2 }); },
+    pictures(columns) {
+      const gutter = 14, w = (width - gutter) / 2, tall = 172, x = (i: number) => LEFT + i * (w + gutter);
+      const heads = () => { const y = doc.y; columns.forEach((c, i) => line(c.title, x(i), y, 8.5, { bold: true, room: w })); doc.y = y + 14; };
+      const open = (file: Buffer) => { try { const i = (doc as unknown as { openImage(src: Buffer): { width: number; height: number; orientation?: number } }).openImage(file); return (i.orientation ?? 1) > 4 ? { image: i, w: i.height, h: i.width } : { image: i, w: i.width, h: i.height }; } catch { return null; } };
+      const count = Math.max(0, ...columns.map((c) => c.items.length));
+      for (let n = 0; n < count; n++) {
+        const cells = columns.map((c) => c.items[n] && { caption: c.items[n]!.caption, picture: open(c.items[n]!.file) });
+        const heights = cells.map((c) => (c?.picture ? c.picture.h * Math.min(w / c.picture.w, tall / c.picture.h) : c ? 24 : 0)), height = Math.max(...heights) + 14, page = doc.page;
+        room(height + (n ? 0 : 14));
+        if (!n || doc.page !== page) heads();
+        const top = doc.y;
+        cells.forEach((c, i) => {
+          if (!c) return;
+          if (c.picture) doc.image(c.picture.image as unknown as Buffer, x(i), top, { fit: [w, tall] });
+          else line("Das Foto lässt sich nicht lesen.", x(i), top + 8, 8, { room: w, color: MUTED });
+          if (c.caption) line(c.caption, x(i), top + heights[i]! + 3, 8, { room: w });
+        });
+        doc.y = top + height + 6; doc.x = LEFT;
+      }
+    },
     section(text) { room(dense ? 40 : 64); gap(dense ? 6 : 12); pen(text, dense ? 9 : 10, true).text(text, LEFT, doc.y, { width }); gap(dense ? 2.5 : 5); },
     letterhead(l) {
       const person = l.facts.some(([k, v]) => k === "Bearbeiter" && v), facts = person ? [...l.facts, ["Bearbeiter Tel", issuer.contactPhone] as Fact, ["Bearbeiter Mail", issuer.contactEmail] as Fact] : l.facts;

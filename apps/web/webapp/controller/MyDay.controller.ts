@@ -3,6 +3,7 @@ import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type { TimeEntry } from "../model/orderTypes";
 import { request } from "../service/Api";
+import { openCalendarFeed } from "../service/CalendarFeed";
 import OrderBase, { R } from "./OrderBase";
 import { toLocal } from "./RecordDialog";
 
@@ -53,7 +54,7 @@ export default class MyDay extends OrderBase {
 	}
 	onOpen(event: ListItemBase$PressEvent | Button$PressEvent) { this.router().navTo("order", { id: this.orderOf(event) }); }
 	onStart(event: Button$PressEvent) { void this.track({ orderId: this.orderOf(event), kind: event.getSource().data("kind") as "work" | "travel" }); }
-	onCalendar() { window.location.assign(`${R}/me/calendar`); }
+	onCalendar() { void openCalendarFeed(this); }
 	onAddTime() { void this.addTime({ label: this.text("time.internal") }).then((saved) => { if (saved) void this.load(); }); }
 	onTimes() { this.router().navTo("times", { "?query": { from: this.day() } }); }
 }

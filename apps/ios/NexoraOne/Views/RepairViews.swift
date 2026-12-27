@@ -96,7 +96,7 @@ struct RepairView: View {
                 case .issue(let part, let serial): IssuePartView(repair: r, part: part, serial: serial)
                 case .handover: RepairHandoverView(repair: r)
                 case .status(let step): RepairStepView(repair: r, step: step)
-                case .photo: PhotoCaptureView(asksForVisibility: true) { title, jpeg, visible in await model.addPhoto(of: r, title: title, jpeg: jpeg, visible: visible) }
+                case .photo: PhotoCaptureView(asksForVisibility: true) { title, jpeg, visible, _ in await model.addPhoto(of: r, title: title, jpeg: jpeg, visible: visible) }
                 }
             }
         }

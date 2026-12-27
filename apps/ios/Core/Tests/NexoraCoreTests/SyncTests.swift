@@ -237,12 +237,12 @@ private let operations = "/api/v1/mobile/operations", snapshotPath = "/api/v1/mo
     @Test func photosTravelAsFilesAndDisappearAfterwards() async throws {
         let rig = try await Rig.start(), clock = rig.clock
         let file = try await rig.engine.saveFile(Data("bild".utf8)), path = rig.root.appendingPathComponent("\(Fixture.account.key)/files/\(file)").path
-        let photo = try await rig.engine.capture { [try $0.photo(.order, id: Fixture.order, title: "Vorher & nachher", file: file, at: clock.now)] }[0]
+        let photo = try await rig.engine.capture { [try $0.photo(.order, id: Fixture.order, title: "Vorher & nachher", file: file, phase: "before", at: clock.now)] }[0]
         await rig.server.respond { r in r.url.path == "/api/v1/mobile/photos" ? ok(["id": .string(Fixture.item), "replayed": false], status: 201) : Fixture.snapshotResponse() }
         await rig.engine.sync()
         let request = try #require(await rig.server.requests.first { $0.url.path == "/api/v1/mobile/photos" })
         let query = Dictionary(uniqueKeysWithValues: URLComponents(url: request.url, resolvingAgainstBaseURL: false)!.queryItems!.map { ($0.name, $0.value!) })
-        #expect(query["operationId"] == photo.id && query["title"] == "Vorher & nachher" && query["object"] == "service_order")
+        #expect(query["operationId"] == photo.id && query["title"] == "Vorher & nachher" && query["object"] == "service_order" && query["phase"] == "before")
         #expect(!FileManager.default.fileExists(atPath: path))
     }
 

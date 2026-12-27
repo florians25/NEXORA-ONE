@@ -161,7 +161,7 @@ for (const scheme of ["light", "dark"] as const)
     await page.emulateMedia({ colorScheme: scheme });
     await login(page, "inhaber@nordlicht.example");
     const { value } = await (await page.request.get("/odata/v4/Repairs?$filter=DeviceName eq 'Kassenterminal K3'")).json() as { value: { ID: string }[] };
-    for (const [path, shown] of [["repairs", "Kassenterminal K3"], ["repairs?mode=table", "Belegscanner DS-20"], [`repairs/${value[0]!.ID}`, "Hauptplatine Kassenterminal K3"], ["maintenance", "In diesem Monat fällig"], ["maintenance?mode=orders", /^Wartungsaufträge \(\d/], ["maintenance?mode=plans", "Quartalswartung Server"], ["spare-parts", "Fixiereinheit MX 450"], ["analytics", "Häufige Fehler"]] as const) {
+    for (const [path, shown] of [["repairs", "Kassenterminal K3"], ["repairs?mode=table", "Belegscanner DS-20"], [`repairs/${value[0]!.ID}`, "Hauptplatine Kassenterminal K3"], ["maintenance", "In diesem Monat fällig"], ["maintenance?mode=orders", /^Wiederkehrende Aufträge \(\d/], ["maintenance?mode=plans", "Quartalswartung Server"], ["spare-parts", "Fixiereinheit MX 450"], ["analytics", "Häufige Fehler"]] as const) {
       await page.goto(`/#/workshop/${path}`);
       await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toBeVisible();
       await expect(page.getByText(shown).filter({ visible: true }).first()).toBeVisible();

@@ -312,8 +312,8 @@ public struct Workspace: Sendable, Equatable {
         return command(.confirmReport, target: report.id, data, at: now, context: try found(id).id)
     }
 
-    public func photo(_ object: Photo.Object, id: ObjectID, title: String, file: String, at now: Date) throws -> PendingOperation {
-        PendingOperation(capturedAt: now, request: .photo(Photo(object: object, objectId: resolve(id), title: String(title.prefix(200)), file: file)))
+    public func photo(_ object: Photo.Object, id: ObjectID, title: String, file: String, phase: String? = nil, at now: Date) throws -> PendingOperation {
+        PendingOperation(capturedAt: now, request: .photo(Photo(object: object, objectId: resolve(id), title: String(title.prefix(200)), file: file, phase: phase)))
     }
 
     public func receipt(paidWith: ReceiptUpload.Payment, note: String, order: ObjectID?, file: String, at now: Date) throws -> PendingOperation {

@@ -9,6 +9,7 @@ import { lockRepair, touch } from "../repair/core.ts";
 import { handOver, HANDOVER_BODY, type Handover } from "../repair/handover.ts";
 import { addChecks, addLabor, recordCheck, REPAIR_BODIES, setRepairStatus, takeIn, updateRepair, type RepairInput, type TakeIn } from "../repair/orders.ts";
 import { planPart } from "../repair/parts.ts";
+import type { Stores } from "../communication/storage.ts";
 import { confirmationBody, confirmReport, createReport, type Confirmation } from "../reports.ts";
 import { instant, uuid } from "../rest.ts";
 import { changeTicketStatus } from "../service-desk.ts";
@@ -19,7 +20,7 @@ import { countScan, countSet, COUNT_SCAN_BODY, COUNT_SET_BODY, type CountScan, t
 /** Kennungen und Änderungsstand; nie Inhalte, denn das Ergebnis bleibt für Wiederholungen gespeichert. */
 export interface OperationResult { id?: string; etag?: string; number?: string; sha256?: string; reportVersion?: number }
 interface Command { target: string | undefined; ifMatch: string | undefined; data: Record<string, unknown> }
-interface Context { c: Client; p: Principal; odata: ODataService }
+interface Context { c: Client; p: Principal; odata: ODataService; stores: Stores }
 interface Action {
   permission: string;
   /** weiteres Recht neben `permission` */
@@ -86,8 +87,8 @@ const ACTIONS: Record<string, Action> = {
   "position.create": viaOData("POST", "ServiceOrderPositions", "order.write"),
   "report.create": {
     permission: "order.write", target: true, schema: { type: "object", additionalProperties: false, properties: {} },
-    async run({ c, p }, { target, ifMatch }) {
-      const report = await createReport(c, p, target!, ifMatch);
+    async run({ c, p, stores }, { target, ifMatch }) {
+      const report = await createReport(c, p, stores, target!, ifMatch);
       return { id: report.id, sha256: report.sha256, reportVersion: report.version };
     },
   },
@@ -157,7 +158,7 @@ function assertData(req: FastifyRequest, schema: object, data: object) {
   throw new AppError(400, "BAD_REQUEST", { hint: `data${first?.instancePath ?? ""} ${first?.message ?? ""}`.trim() });
 }
 
-export function operationRoutes(app: FastifyInstance, { db, odata }: { db: Database; odata: ODataService }) {
+export function operationRoutes(app: FastifyInstance, { db, odata, stores }: { db: Database; odata: ODataService; stores: Stores }) {
   app.post("/api/v1/mobile/operations", {
     config: { permission: "order.internal", feature: "mobile_app" },
     schema: {
@@ -183,6 +184,6 @@ export function operationRoutes(app: FastifyInstance, { db, odata }: { db: Datab
     // Wie an den Routen der Werkstatt: Kennwörter und PINs gelangen in keinen Text der Reparaturakte
     const secrets = action.startsWith("repair.") ? secretIssues(data) : [];
     if (secrets.length) throw validationError(secrets);
-    return db.asPrincipal(p, (c) => onceMobile(c, p, { id, action, payload: { target, ifMatch, data }, capturedAt }, () => definition.run({ c, p, odata }, { target, ifMatch, data })));
+    return db.asPrincipal(p, (c) => onceMobile(c, p, { id, action, payload: { target, ifMatch, data }, capturedAt }, () => definition.run({ c, p, odata, stores }, { target, ifMatch, data })));
   });
 }

@@ -85,9 +85,10 @@ test("Fälligkeit rechnet vom Anfang: Monatsenden wandern nicht", () => {
   expect(dueOccurrence({ firstDue: "2026-12-28", unit: "week", count: 2 }, 1)).toBe("2027-01-11");
 });
 test("Zählerplan braucht Gerät, Einheit und Abstand", () => {
-  expect(validateMaintenancePlan({ Trigger: "meter" }).map((i) => i.field)).toEqual(["CiID", "MeterUnit", "MeterInterval"]);
-  expect(validateMaintenancePlan({ Trigger: "limit", CiID: "x", MeterUnit: "Akku %" }).map((i) => i.field)).toEqual(["LimitValue"]);
-  expect(validateMaintenancePlan({ Trigger: "limit", CiID: "x", MeterUnit: "Akku %", LimitValue: "0" })).toEqual([]);
+  expect(validateMaintenancePlan({ OrderType: "maintenance", Trigger: "meter" }).map((i) => i.field)).toEqual(["CiID", "MeterUnit", "MeterInterval"]);
+  expect(validateMaintenancePlan({ OrderType: "maintenance", Trigger: "limit", CiID: "x", MeterUnit: "Akku %" }).map((i) => i.field)).toEqual(["LimitValue"]);
+  expect(validateMaintenancePlan({ OrderType: "maintenance", Trigger: "limit", CiID: "x", MeterUnit: "Akku %", LimitValue: "0" })).toEqual([]);
   expect([["59.999", true], ["60", true], ["60", false], ["60.001", false]].map(([v, below]) => beyondLimit(v as string, "60", below as boolean))).toEqual([true, false, false, true]);
-  expect(validateMaintenancePlan({ Trigger: "calendar" })).toEqual([]);
+  expect(validateMaintenancePlan({ OrderType: "maintenance", Trigger: "calendar" })).toEqual([]);
+  expect(validateMaintenancePlan({ OrderType: "party", Trigger: "calendar", IntervalCount: 1, IntervalUnit: "month" }).map((i) => i.field)).toContain("OrderType");
 });

@@ -81,6 +81,11 @@ export default class Times extends OrderBase {
 		this.onFilterChange();
 	}
 	onThisWeek() { this.json("w").setProperty("/from", monday(today())); this.onFilterChange(); }
+	/** Dieselben Filter wie in der Liste */
+	onExport() {
+		const { tab, from, user, status, person } = this.w(), list = tab === "approval", who = list ? person : user;
+		window.location.assign(`${R}/time-entries/export?from=${from}&to=${list ? this.range()[1] : add(from, 6)}${list ? `&status=${status}` : ""}${who ? `&userId=${who}` : ""}`);
+	}
 	onAddTime() { void this.addTime({ label: this.text("time.internal") }).then((saved) => { if (saved) void this.load(); }); }
 
 	// ── Einzelne Buchung ──

@@ -83,8 +83,9 @@ public struct Photo: Codable, Sendable, Equatable {
     public var title: String
     /// Datei im geschützten Ordner der App
     public var file: String
-    /// nur Reparatur: Abschnitt der Akte und Sichtbarkeit für den Kunden
+    /// Reparatur: Abschnitt der Akte. Auftrag: before oder after im Leistungsnachweis
     public var phase: String?
+    /// nur Reparatur: Sichtbarkeit für den Kunden
     public var visible: Bool?
 }
 

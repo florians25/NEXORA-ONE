@@ -6084,6 +6084,66 @@
         }
       }
     },
+    "/api/v1/me/calendar-feed": {
+      "get": {
+        "summary": "Stand des eigenen Kalender-Abos; die Adresse selbst ist nicht abrufbar",
+        "tags": [
+          "scheduling"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Kalender-Abo einschalten oder Adresse erneuern. Die Adresse wird nur einmal genannt; eine frühere gilt sofort nicht mehr.",
+        "tags": [
+          "scheduling"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Kalender-Abo ausschalten",
+        "tags": [
+          "scheduling"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/calendar.ics": {
+      "get": {
+        "summary": "Abonnierter Kalender: Termine der letzten 30 und der nächsten 365 Tage; abgesagte entfallen",
+        "tags": [
+          "scheduling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[\\w-]{43}$"
+            },
+            "in": "query",
+            "name": "key",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/dispatch": {
       "get": {
         "summary": "Einsatzplan je Person mit Auslastung sowie Aufträge ohne Termin",
@@ -6699,6 +6759,63 @@
             "in": "path",
             "name": "id",
             "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/time-entries/export": {
+      "get": {
+        "summary": "Buchungen eines Zeitraums als CSV; ohne das Recht time.read nur die eigenen. Interne Notizen fehlen.",
+        "tags": [
+          "time"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "userId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "running",
+                "paused",
+                "recorded",
+                "rejected",
+                "released"
+              ]
+            },
+            "in": "query",
+            "name": "status",
+            "required": false
           }
         ],
         "responses": {
@@ -9495,6 +9612,147 @@
         }
       }
     },
+    "/api/v1/service-orders/{id}/photos": {
+      "get": {
+        "summary": "Fotos am Auftrag; phase before oder after steht im Leistungsnachweis, null bleibt intern. Verlangt auch document.read.",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Foto zum Auftrag ablegen (application/octet-stream, Größe über Content-Length)",
+        "tags": [
+          "orders"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "caption",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "before",
+                "after"
+              ]
+            },
+            "in": "query",
+            "name": "phase",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/service-orders/{id}/photos/{documentId}": {
+      "put": {
+        "summary": "Foto als Vorher oder Nachher in den Leistungsnachweis nehmen; null lässt es intern. Verlangt If-Match mit der Version des Fotos.",
+        "tags": [
+          "orders"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "phase"
+                ],
+                "properties": {
+                  "phase": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "before",
+                      "after",
+                      null
+                    ]
+                  },
+                  "caption": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "documentId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/service-orders/{id}/report-preview": {
       "get": {
         "summary": "Leistungsnachweis als Entwurf ansehen, ohne ihn zu speichern",
@@ -9525,6 +9783,87 @@
         "tags": [
           "reports"
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/service-orders/{id}/report-mails": {
+      "get": {
+        "summary": "Versandte Leistungsnachweise eines Auftrags und die vorgeschlagene Adresse: Ansprechpartner, sonst Kunde",
+        "tags": [
+          "reports"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/service-reports/{id}/mail": {
+      "post": {
+        "summary": "Neueste Fassung des Leistungsnachweises als PDF per E-Mail senden. operationId macht den Aufruf wiederholbar.",
+        "tags": [
+          "reports"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "recipient"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "recipient": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "confirmUndeliverable": {
+                    "type": "boolean",
+                    "description": "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit MAIL_UNDELIVERABLE"
+                  }
+                }
+              }
+            }
+          }
+        },
         "parameters": [
           {
             "schema": {
@@ -44833,6 +45172,7 @@
                 "dunning_notice",
                 "purchase_order_sent",
                 "supplier_inquiry_sent",
+                "service_report_sent",
                 "staff_workflow",
                 "customer_workflow",
                 "customer_visit_planned",
@@ -44907,6 +45247,7 @@
                 "dunning_notice",
                 "purchase_order_sent",
                 "supplier_inquiry_sent",
+                "service_report_sent",
                 "staff_workflow",
                 "customer_workflow",
                 "customer_visit_planned",
@@ -45008,6 +45349,7 @@
                 "dunning_notice",
                 "purchase_order_sent",
                 "supplier_inquiry_sent",
+                "service_report_sent",
                 "staff_workflow",
                 "customer_workflow",
                 "customer_visit_planned",
@@ -49479,13 +49821,15 @@
               "enum": [
                 "intake",
                 "work",
-                "handover"
+                "handover",
+                "before",
+                "after"
               ]
             },
             "in": "query",
             "name": "phase",
             "required": false,
-            "description": "nur Reparatur; Vorgabe work"
+            "description": "Reparatur: intake, work, handover; Vorgabe work. Auftrag: before oder after nimmt das Foto in den Leistungsnachweis (Recht order.write)."
           },
           {
             "schema": {

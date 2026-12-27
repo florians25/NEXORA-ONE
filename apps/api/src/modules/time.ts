@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
-import { addDays, billableMinutes, localDay, splitByDay, startOfDay, TIME_KINDS, type Issue, type TimeKind } from "@nexora/domain";
+import { addDays, billableMinutes, localDay, splitByDay, startOfDay, TIME_KINDS, toCsv, type Issue, type TimeKind } from "@nexora/domain";
 import type { Client, Database, Principal } from "../db.ts";
-import { AppError, assertValid, validationError } from "../errors.ts";
+import { AppError, assertValid, pickLang, validationError, type Lang } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
 import { reverseSettlement, settleTimeEntry } from "./contracts/settle.ts";
 import { lockOrder } from "./orders.ts";
@@ -401,6 +401,33 @@ export async function timePlugin(app: FastifyInstance, { db }: { db: Database })
         }), more, totals,
       };
     });
+  });
+
+  // ── Export ──
+  const STATUS: Record<string, [string, string]> = { running: ["läuft", "running"], paused: ["pausiert", "paused"], recorded: ["erfasst", "recorded"], rejected: ["abgelehnt", "rejected"], released: ["freigegeben", "released"] };
+  const HEADER: Record<Lang, string[]> = {
+    de: ["Person", "Tag", "Vorgang", "Bezeichnung", "Kunde", "Leistungsart", "Beschreibung", "Arbeit (Stunden)", "Anfahrt (Stunden)", "Pause (Stunden)", "Abrechenbar", "Abrechenbar (Stunden)", "Status"],
+    en: ["Person", "Day", "Reference", "Title", "Customer", "Activity", "Description", "Work (hours)", "Travel (hours)", "Break (hours)", "Billable", "Billable (hours)", "Status"],
+  };
+  app.get("/api/v1/time-entries/export", {
+    config: { permission: "order.internal" },
+    schema: {
+      tags: ["time"], summary: "Buchungen eines Zeitraums als CSV; ohne das Recht time.read nur die eigenen. Interne Notizen fehlen.",
+      querystring: { type: "object", additionalProperties: false, required: ["from", "to"], properties: { from: day, to: day, userId: uuid, status: { type: "string", enum: Object.keys(STATUS) } } },
+    },
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), q = req.query as { from: string; to: string; userId?: string; status?: string }, all = mayReadAll(p), lang = pickLang(req.headers["accept-language"]), i = lang === "en" ? 1 : 0;
+    if (q.userId && q.userId !== p.userId && !all) throw new AppError(403, "FORBIDDEN");
+    const rows = await db.asPrincipal(p, async (c) => (await c.query(
+      `${ENTRY} WHERE e.day BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR e.user_id = $3) AND ($4::text IS NULL OR e.status = $4) ORDER BY lower(u.display_name), e.day, e.created_at LIMIT 20001`,
+      [q.from, q.to, q.userId ?? (all ? null : p.userId), q.status ?? null])).rows);
+    if (rows.length > 20_000) throw new AppError(422, "TIMES_TOO_MANY");
+    const hours = (minutes: number) => { const n = (minutes / 60).toFixed(2); return i ? n : n.replace(".", ","); };
+    const csv = toCsv([HEADER[lang], ...rows.map((e) => [
+      e.userName, i ? e.day : e.day.split("-").reverse().join("."), e.orderNumber ?? e.ticketNumber ?? e.projectNumber ?? "", e.orderTitle ?? e.ticketTitle ?? [e.projectTitle, e.projectItemName].filter(Boolean).join(" · ") ?? "",
+      e.partner ?? "", e.activity, e.description, hours(e.workSeconds / 60), hours(e.travelSeconds / 60), hours(e.breakSeconds / 60), e.billable ? ["ja", "yes"][i]! : ["nein", "no"][i]!, hours(e.billableMinutes ?? 0), STATUS[e.status]![i]!,
+    ])]), name = `zeiten-${q.from}-${q.to}.csv`;
+    return reply.header("content-type", "text/csv; charset=utf-8").header("content-disposition", `attachment; filename="${name}"; filename*=UTF-8''${name}`).send(`\uFEFF${csv}`);
   });
 
   app.get("/api/v1/time/days", {

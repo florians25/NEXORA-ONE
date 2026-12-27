@@ -18,7 +18,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Durchgängiger Prozess Lead bis Reporting, eigene Identität, für kleine Betriebe | erfüllt | Alle Stationen sind vorhanden. Angebot bis bezahlte Rechnung (`scenario.test.ts`) und Portal-Ticket über mobilen Einsatz bis zur bezahlten Rechnung (`journey.test.ts`) laufen je als ein Test. |
 | Ticket ohne Angebot, Vertrag oder Pauschale verändert den Ablauf | erfüllt | Module `contracts/settle.ts`, `contracts.test.ts` |
 | Belegfluss mit Vorgänger, Nachfolger, Teilmengen | erfüllt | `document_flow` (0009), `document-flow.ts`, `erp.test.ts` |
-| Keine doppelte Dateneingabe | teilweise | Zahlung, Vertragsguthaben, Kostenaufteilung, Lieferung und Gerät sind verbunden; Lieferantenanfrage fehlt. |
+| Keine doppelte Dateneingabe | teilweise | Zahlung, Vertragsguthaben, Kostenaufteilung, Lieferung und Gerät und Lieferantenanfrage sind verbunden. |
 | Mandant, Kunde, Standort, externe Benutzer getrennt | erfüllt | Row Level Security, `isolation.test.ts`, `idor.test.ts` |
 
 ## 3 Technologiestack
@@ -31,7 +31,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Native iOS-App | teilweise | siehe Abschnitt 9 |
 | OIDC, PKCE, MFA, Passkeys, Entra ID | teilweise | umgesetzt und gegen lokale Gegenstellen getestet (`security.test.ts`, `sso.test.ts`); echtes Entra-Verzeichnis und echte Schlüsselgeräte ungeprüft (blockiert) |
 | Docker Compose, TLS, Healthchecks, CI/CD | teilweise | `infra/`, `./nexora`; Prüfung, Tests und Installationstest laufen auf GitHub grün. Der Release-Workflow (Abbilder, arm64) lief noch nie |
-| Monitoring | fehlt | nur `/healthz`, `/readyz` und JSON-Logs |
+| Monitoring | teilweise | Kennzahlen für Prometheus, Vorgangskennung, Störungsmeldungen, Seite „Systemzustand“ (`observability.ts`, [Betrieb](module/betrieb.md)); mit keinem echten Prometheus geprüft |
 | Monorepo, ADRs, gepinnte Versionen | erfüllt | `docs/adr`, `package-lock.json` |
 
 ## 4 Web-UX
@@ -84,10 +84,10 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Auftragsarten, Aufgaben, Qualifikation, Disposition, Konflikte, Auslastung, Material, Spesen, Leistungsnachweis mit Prüfsumme | erfüllt | 0007, 0011; `orders.test.ts`, `time.test.ts`, `supply.test.ts` |
 | Kunde und Team über Termine benachrichtigen | erfüllt | `modules/communication/notices.ts`, `notices.test.ts` |
-| Kalenderexport | teilweise | ICS-Datei zum Herunterladen, kein Abonnement |
-| Fotos, Vorher und Nachher | teilweise | über App und Dokumentenbereich; nicht im Leistungsnachweis und nicht als Vorher/Nachher gekennzeichnet |
+| Kalenderexport | erfüllt | ICS-Datei und Abo (`field-service.test.ts`); mit keinem echten Kalenderprogramm geprüft |
+| Fotos, Vorher und Nachher | erfüllt | Web und App, gekennzeichnet im Leistungsnachweis (0071; `field-service.test.ts`, `field-service.spec.ts`) |
 | Karten und Routen (optional) | teilweise | Navigationslink in der App, im Web nichts |
-| Wiederkehrende Aufträge | teilweise | als Wartungsplan, nicht für beliebige Auftragsarten |
+| Wiederkehrende Aufträge | erfüllt | über Wartungspläne für jede Auftragsart (`field-service.test.ts`) |
 
 ## 9 iOS-App
 
@@ -97,7 +97,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Oberfläche: Mein Tag, Timer, Material, Scan, Fotos, Unterschrift | teilweise | mit Xcode gebaut und im Simulator durchgespielt; auf keinem Gerät gelaufen, Kamera-Scan ungeprüft |
 | Reparatur und Kommissionierung in der App | erfüllt | auch ohne Verbindung (`WorkshopTests.swift`, `PickingTests.swift`, `mobile.test.ts`, `supply.test.ts`); Kamera nicht mit echtem Gerät geprüft |
 | Push | teilweise | Server getestet mit nachgestellter Gegenstelle; mit Apple ungeprüft, keine Termin-Mitteilung |
-| Versandbestätigung des Leistungsnachweises | teilweise | Vorschau und Teilen als PDF, kein Mailversand |
+| Versandbestätigung des Leistungsnachweises | teilweise | Versand per E-Mail mit Zustellstand im Web; in der App nur Teilen als PDF |
 | Signierung, TestFlight | blockiert | macOS, Xcode und Apple-Entwicklerkonto nötig |
 
 ## 10 Projekte und Zeiten
@@ -106,7 +106,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Strukturplan, Meilensteine, Abhängigkeiten, Budget, Festpreis und Aufwand, Risiken, Änderungen, Abnahme | erfüllt | 0018; `projects.test.ts` |
 | Zeiten mit Freigabe, Korrektur, Rundung, Mindestzeit, Zuschlägen, Sätzen, Kontingent; Rohzeit bleibt | erfüllt | `time.test.ts`, `contracts.test.ts` |
-| Export der Zeiten | teilweise | über Controlling-Berichte, kein eigener Zeitexport |
+| Export der Zeiten | erfüllt | CSV aus „Zeiten“ (`field-service.test.ts`) und Controlling-Berichte |
 | Persönliche Arbeitszeit getrennt von Abrechnung, Arbeitsrecht | teilweise | Kommen, Gehen, Pausen, Hinweise zu Höchstarbeitszeit, Ruhezeit und Pausen, Stundenkonto mit Übertrag, Monatsabschluss ([Modul](module/arbeitszeit.md)); Grenzwerte rechtlich ungeprüft |
 | Basisplan zum Vergleich | fehlt | nur aktueller Plan gegen Ist |
 
@@ -149,7 +149,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Forderung | Stand | Beleg oder Lücke |
 |---|---|---|
 | Bedarf, Bestellung, Genehmigung, Bestätigung, Teil- und Überlieferung, Direktlieferung | erfüllt | 0011; `supply.test.ts` |
-| Lieferantenanfrage, Angebotsvergleich | fehlt | kein Datenmodell |
+| Lieferantenanfrage, Angebotsvergleich | erfüllt | siehe [Einkauf und Lager](module/einkauf-und-lager.md) |
 | Abrufbestellung | umgesetzt | Rahmenvereinbarung mit Mengen, Preisen und Laufzeit; Abrufe verringern die offene Menge; [Modul](module/einkauf-und-lager.md) |
 | Bestellung an den Lieferanten senden | erfüllt | PDF per E-Mail mit Nachweis am Beleg; echter Versand nach Einrichtung des Postausgangs |
 | Wareneingang mit Qualität, Quarantäne, Serien, Chargen | erfüllt | `supply.test.ts` |
@@ -293,7 +293,7 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 | 14 | ✅ Arbeitszeit getrennt erfassen, Ruhe- und Höchstzeiten prüfen | 10 | groß |
 | 15 | ~~Geschäftspartner zusammenführen~~ erledigt | 5 | groß |
 | 16 | ✅ Eigene Betriebsmittel ohne Kunden; Lebenszyklus und Erinnerungen beim Kunden erledigt | 13.2 | mittel |
-| 17 | Lieferantenanfrage und Angebotsvergleich; Bestellung per E-Mail | 13 | mittel |
+| 17 | ~~Lieferantenanfrage und Angebotsvergleich; Bestellung per E-Mail~~ erledigt | 13 | mittel |
 | 18 | ~~Kamerascan im Web~~ erledigt, auf echten Telefonen ungeprüft; ~~Reparatur und Kommissionierung in App und Warteschlange~~ erledigt | 9, 13.3 | groß |
 | 19 | ~~Adapter für Überwachung und Microsoft 365, zustandsbasierte Wartung~~ gebaut, Prüfung am echten System offen | 7, 13.3 | klein |
 | 20 | ~~Lasttest, Tracing und Betriebskennzahlen~~ erledigt | 20 | – |

@@ -154,9 +154,12 @@ struct PhotoCaptureView: View {
     @State private var title = ""
     @State private var showsCamera = false
     @State private var isVisible = false
+    @State private var phase = "none"
     /// Bietet an, das Foto im Kundenportal zu zeigen
     var asksForVisibility = false
-    let save: @MainActor (_ title: String, _ jpeg: Data, _ isVisible: Bool) async -> Bool
+    /// Bietet an, das Foto als Vorher oder Nachher in den Leistungsnachweis zu nehmen
+    var asksForPhase = false
+    let save: @MainActor (_ title: String, _ jpeg: Data, _ isVisible: Bool, _ phase: String?) async -> Bool
 
     var body: some View {
         Form {
@@ -167,6 +170,7 @@ struct PhotoCaptureView: View {
             } footer: { Text(L(asksForVisibility ? "photo.hintVisible" : "photo.hint")) }
             Section {
                 Field(L("photo.title"), text: $title)
+                if asksForPhase { Picker(L("photo.phase"), selection: $phase) { ForEach(["none", "before", "after"], id: \.self) { key in Text(L("photo.phase.\(key)")).tag(key) } } }
                 if asksForVisibility { Toggle(L("photo.visible"), isOn: $isVisible) }
             }
         }
@@ -177,7 +181,7 @@ struct PhotoCaptureView: View {
         .fullScreenCover(isPresented: $showsCamera) { CameraView { image = $0 }.ignoresSafeArea() }
         .sheetActions(L("photo.add"), isValid: image != nil) {
             guard let image, let jpeg = PhotoFile.jpeg(image) else { model.notice = .key("photo.unreadable"); return }
-            if await save(title, jpeg, isVisible) { dismiss() }
+            if await save(title, jpeg, isVisible, phase == "none" ? nil : phase) { dismiss() }
         }
     }
     private func load(_ item: PhotosPickerItem) async {

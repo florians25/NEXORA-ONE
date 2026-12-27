@@ -35,7 +35,7 @@ struct OrderView: View {
                 case .manualTime: ManualTimeView(order: order.id)
                 case .material: MaterialView(order: order)
                 case .position: PositionView(order: order.id)
-                case .photo: PhotoCaptureView { title, jpeg, _ in await model.addPhoto(.order, id: order.id, title: title, jpeg: jpeg) }
+                case .photo: PhotoCaptureView(asksForPhase: model.workspace?.snapshot.may("order.write") == true) { title, jpeg, _, phase in await model.addPhoto(.order, id: order.id, title: title, jpeg: jpeg, phase: phase) }
                 case .receipt: ReceiptCaptureView(order: order.id)
                 case .status(let status): OrderStatusView(order: order, status: status)
                 case .item(let itemID): if let item = order.items.first(where: { $0.id == model.workspace?.resolve(itemID) }) { ItemView(order: order.id, item: item) }

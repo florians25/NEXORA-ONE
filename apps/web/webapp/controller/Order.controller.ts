@@ -19,6 +19,9 @@ import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { openRecord, toInstant, toLocal } from "./RecordDialog";
 import { RecordExtras } from "../service/recordExtras";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
+import { loadPhotos } from "../service/OrderPhotos";
+import { mailReport, type ReportMails } from "../service/ReportMail";
+import { mailState } from "../service/SupplyMail";
 
 const SETTLED = ["completed", "closed", "cancelled"];
 const decimal = (v: unknown) => String(v ?? "").trim().replace(",", ".");
@@ -36,6 +39,7 @@ export default class Order extends OrderBase {
 		this.setJson("o", { state: "loading" });
 		this.setJson("times", { value: [], totals: {} });
 		this.setJson("add", { item: "", required: false, template: "", templates: [], asset: "", assets: [] });
+		this.setJson("ph", { loading: true, value: [] });
 		this.material.prepare();
 		const sections = this.addPermittedSections();
 		if (this.may("time.track")) this.timer().onChange(() => { if (this.getView()!.getDomRef() && this.json("o").getProperty("/state") === "ready") void this.load(); });
@@ -45,14 +49,15 @@ export default class Order extends OrderBase {
 			this.orderId = id;
 			await sections;
 			void this.load();
-			void loadDocumentSection(this, "service_order", id, () => (this.json("o").getProperty("/PartnerID") as string | undefined) ?? null);
+			this.showDocuments(id);
 			void this.run(() => loadDocumentFlow(this, "service_order", id));
 		});
 	}
+	private showDocuments(id: string) { void loadDocumentSection(this, "service_order", id, () => (this.json("o").getProperty("/PartnerID") as string | undefined) ?? null); }
 	private async addPermittedSections() {
 		const page = this.byId("page") as ObjectPageLayout;
 		// Reihenfolge der Seite: Übersicht, Termine, dann nach Recht
-		for (const [permission, name] of [["order.internal", "OrderChecklist"], ["order.internal", "OrderTimes"], ["order.internal", "OrderPositions"], ["contract.read", "OrderCoverage"], ["stock.read", "OrderMaterial"], ["order.read", "OrderReports"], ["audit.read", "OrderHistory"]])
+		for (const [permission, name] of [["order.internal", "OrderChecklist"], ["order.internal", "OrderTimes"], ["order.internal", "OrderPositions"], ["contract.read", "OrderCoverage"], ["stock.read", "OrderMaterial"], ["document.read", "OrderPhotos"], ["order.read", "OrderReports"], ["audit.read", "OrderHistory"]])
 			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
 		await addDocumentSection(this);
 		await addFlowSection(this);
@@ -66,10 +71,11 @@ export default class Order extends OrderBase {
 		const expand = ["Partner($select=Name,Phone)", "Site", "Contact($select=FirstName,LastName,Phone,Mobile)", "Appointments($expand=Technicians)", "Reports($expand=Confirmation)", ...(this.may("ticket.read") ? ["Ticket($select=Number,Title)"] : []),
 			...(internal ? ["Items", "Positions", "Qualifications($expand=Qualification($select=Name))", ...(this.may("ticket.internal") ? ["Lead($select=DisplayName)"] : []), ...(this.may("ci.read") ? ["Assets($expand=Ci($select=Number,Name))"] : [])] : [])].join(",");
 		try {
-			const [order, transitions, times, history] = await Promise.all([
+			const [order, transitions, times, history, mails] = await Promise.all([
 				request<OrderData>("GET", `${O}/ServiceOrders(${id})?$expand=${expand}`), request<{ value: string[] }>("GET", `${R}/service-orders/${id}/transitions`),
 				internal ? request<{ value: TimeEntry[]; totals: { workSeconds: number; travelSeconds: number } }>("GET", `${R}/time-entries?orderId=${id}`) : undefined,
-				this.may("audit.read") ? request<List>("GET", `${O}/AuditEvents?$filter=EntityID eq ${id}&$top=50`) : undefined
+				this.may("audit.read") ? request<List>("GET", `${O}/AuditEvents?$filter=EntityID eq ${id}&$top=50`) : undefined,
+				internal ? request<ReportMails>("GET", `${R}/service-orders/${id}/report-mails`) : undefined
 			]);
 			if (id !== this.orderId) return;
 			const settled = SETTLED.includes(order.Status);
@@ -88,9 +94,11 @@ export default class Order extends OrderBase {
 					...a, people: a.Technicians?.map((t) => t.Name).join(", "), mayPlan: a.Status === "planned" && editable && this.may("schedule.write"),
 					mayAnswer: a.Status === "planned" && a.CustomerState !== "confirmed" && this.may("order.write")
 				})),
-				Reports: (order.Reports ?? []).map((r) => ({ ...r, outdated: r.ID !== latest, mayConfirm: r.ID === latest && !r.Confirmation && this.may("order.write") }))
+				Reports: (order.Reports ?? []).map((r) => ({ ...r, outdated: r.ID !== latest, mayConfirm: r.ID === latest && !r.Confirmation && this.may("order.write"), maySend: r.ID === latest && internal && this.may("order.write"),
+					mails: (mails?.value ?? []).filter((m) => m.reportId === r.ID).map((m) => ({ ...mailState(this, m), to: this.text("report.mailedTo", [m.recipient, this.formatter.dateTime(m.createdAt), m.createdBy]) })) })), mailTo: mails?.recipient ?? ""
 			});
 			if (editable) void this.loadPickers(order);
+			void this.run(() => loadPhotos(this, id, { mark: this.may("order.write"), open: !["closed", "cancelled"].includes(order.Status) }, () => { void this.load(); this.showDocuments(id); }));
 			void this.coverage.load("orderId", id);
 			void (this.custom ??= new RecordExtras(this, "order", "page", () => this.load())).load(id);
 			if (this.may("stock.read")) void this.material.show(id, order.Title).catch((e: unknown) => this.showError(e));
@@ -247,6 +255,7 @@ export default class Order extends OrderBase {
 	onPreview() { this.open(`${R}/service-orders/${this.orderId}/report-preview`); }
 	onCreateReport() { void this.change(() => request("POST", `${R}/service-orders/${this.orderId}/reports`, undefined, { "If-Match": this.order()["@odata.etag"]! })); }
 	onOpenReport(event: Button$PressEvent) { this.open(`${R}/service-reports/${this.row<Report>(event.getSource()).ID}/pdf`); }
+	onMailReport(event: Button$PressEvent) { void this.after(mailReport(this, this.row<Report>(event.getSource()), this.json("o").getProperty("/mailTo") as string)); }
 	onConfirmReport(event: Button$PressEvent) {
 		const report = this.row<Report>(event.getSource());
 		const pad = new SignaturePad();

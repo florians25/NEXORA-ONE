@@ -13,7 +13,7 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Kommunikation:** E-Mail zu Ticket und zurück, Vorlagen, Benachrichtigungen, Eskalation; Versand ist ab Werk gesperrt → [Modul](docs/module/kommunikation.md)
 - **Geräte (CMDB)** mit Beziehungen und Auswirkungsanalyse
 - **Wissen und Servicekatalog** mit Freigabe, Versionen, geführten Formularen und Erfüllungsaufgaben → [Modul](docs/module/wissen-und-katalog.md)
-- **Serviceaufträge:** Disposition mit Konfliktprüfung, Mein Tag, Timer, Zeitfreigabe, Leistungsnachweis als PDF, Wartungspläne → [Modul](docs/module/serviceauftraege.md)
+- **Serviceaufträge:** Disposition mit Konfliktprüfung, Mein Tag, Timer, Zeitfreigabe, Leistungsnachweis als PDF mit Vorher- und Nachher-Fotos und Versand per E-Mail, Kalender-Abo, Zeiten als CSV, Wartungspläne und andere wiederkehrende Aufträge → [Modul](docs/module/serviceauftraege.md)
 - **Arbeitszeit:** Kommen, Gehen und Pausen getrennt von der Abrechnung, Hinweise nach Arbeitszeitgesetz (Grenzwerte rechtlich ungeprüft), Stundenkonto mit Übertrag und Auszahlung, halbe Abwesenheitstage, Monatsabschluss, CSV → [Modul](docs/module/arbeitszeit.md)
 - **ITSM-Ausbau:** Probleme, Changes mit Genehmigung, größere Störungen, Warteschlangen mit Regeln, Schlagworte, Unter-Tickets, Statusseite (auf Wunsch öffentlich und mit E-Mail an Kunden), interne Fristen je Warteschlange, Bewertung, Lizenzen, Abläufe von Garantien und Zertifikaten, Eingang für Überwachungssysteme (signiert, Alertmanager, Grafana, Uptime Kuma), Geräteabgleich mit JSON-Liste oder Microsoft 365; Adapter nur gegen Ersatzserver geprüft → [Modul](docs/module/itsm.md)
 - **Kundenportal:** eigene Oberfläche in IBM Carbon unter `/portal/`, hell und dunkel, mit Anliegen, Leistungen, Terminen, Angeboten, Lieferungen, Rechnungen, Verträgen, Geräten, Statusseite und Benutzerverwaltung → [Modul](docs/module/kundenportal.md)
@@ -46,7 +46,7 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1155 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1164 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
 | `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 248 Abläufe am 27.12. auf GitHub in einem Durchgang bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52084165694)) |
 | CI auf GitHub | Prüfung, Tests, Installation und alle Browserabläufe grün am 27.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52084165694)); die Installation erst im zweiten Anlauf, weil der Download des KoSIT-Prüfwerkzeugs gedrosselt wurde |
 | iOS-Oberfläche im Simulator | alle Gruppen bestanden am 27.12.2026, mit Unterschrift auf dem Kostenvoranschlag ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52031036490)); die Erfassung erst in der Wiederholung, weil auf dem langsamen Simulator eine Anmeldung nicht zustande kam |
@@ -66,6 +66,7 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 - Abfrage der USt-IdNr. beim echten Dienst des Bundeszentralamts (nur Ersatzserver; Feldnamen aus freien Bibliotheken)
 - KI-Dienst und Webhooks gegen echte Gegenstellen (getestet nur gegen lokale Ersatzserver)
 - echtes Überwachungssystem am Meldungseingang
+- Kalender-Abo mit echten Kalenderprogrammen (Outlook, Apple, Google)
 - echtes Postfach (Microsoft 365, Google, Provider); getestet nur gegen lokale Testserver
 - öffentliches TLS-Zertifikat, realer Server, arm64, Release-Workflow, fertige Abbilder aus der Registry
 - Firmenanmeldung mit echtem Microsoft-Entra-Verzeichnis (getestet nur gegen einen lokalen Anbieter), Passkeys auf echten Geräten (getestet mit nachgebildetem Schlüssel)

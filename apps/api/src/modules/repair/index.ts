@@ -44,7 +44,7 @@ export const repairModel: Model = {
   }),
   MaintenanceOrders: listSet("MaintenanceOrders", "MaintenanceOrder", "maintenance_list", "order.internal", ["Number", "Title", "PartnerName", "CiName"], "DueOn,Title", {
     Number: str("number", 20), Version: prop("version", "Edm.Int32"), PlanID: guid("plan_id"), PartnerID: guid("partner_id"), PartnerName: str("partner_name"), Title: str("title"), Status: str("status", 20), Priority: int("priority"), PlanDay: day("plan_day"), DueOn: day("due_on"), CiID: guid("ci_id"), CiName: str("ci_name"),
-    Overdue: flag("overdue"), HasProtocol: flag("has_protocol"), Escalated: flag("escalated"),
+    Overdue: flag("overdue"), HasProtocol: flag("has_protocol"), Escalated: flag("escalated"), Type: str("type", 20),
   }),
   RepairFaultCodes: faultCodes,
 };

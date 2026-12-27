@@ -1,5 +1,6 @@
 import { createForm, germanDate, MUTED, type Column } from "./form.ts";
 import type { PaperTenant } from "./letterhead.ts";
+import type { ReportPhoto } from "./order-photos.ts";
 
 export interface ReportContent {
   /** null = Entwurf */
@@ -14,6 +15,7 @@ export interface ReportContent {
   assets: { number: string; name: string; serial: string }[];
   items: { title: string; state: string; result: string }[];
   times: { day: string; person: string; activity: string; description: string; work: number; travel: number }[];
+  photos: ReportPhoto[];
   positions: { kind: string; description: string; quantity: string; unit: string; day: string }[];
 }
 
@@ -49,6 +51,14 @@ export function renderReport(r: ReportContent): Promise<Buffer> {
       [...r.times.map((t) => ({ cells: [germanDate(t.day), t.person, t.activity, duration(t.work), duration(t.travel)], sub: t.description })), { cells: ["", "", "Summe", sum("work"), sum("travel")], bold: true }]);
   } else { form.section("Erfasste Zeiten"); form.paragraph("Keine Zeiten erfasst."); }
   list("Fahrten, Auslagen, Fremdleistungen und Material", [{ title: "Tag", width: 0.13 }, { title: "Art", width: 0.17 }, { title: "Beschreibung", width: 0.5 }, { title: "Menge", width: 0.2, align: right }], r.positions.map((p) => [germanDate(p.day), KINDS[p.kind] ?? p.kind, p.description, `${amount(p.quantity)} ${p.unit}`]));
+  if (r.photos.length) {
+    form.room(240);
+    form.section("Fotos");
+    // Gibt es nur eine Seite, füllt sie beide Spalten
+    const [before, after] = (["before", "after"] as const).map((phase) => r.photos.filter((p) => p.phase === phase)) as [ReportPhoto[], ReportPhoto[]];
+    if (before.length && after.length) form.pictures([{ title: "Vorher", items: before }, { title: "Nachher", items: after }]);
+    else { const all = [...before, ...after], title = before.length ? "Vorher" : "Nachher"; form.pictures([{ title, items: all.filter((_, i) => i % 2 === 0) }, { title: "", items: all.filter((_, i) => i % 2 === 1) }]); }
+  }
   form.room(50);
   form.gap(14);
   form.paragraph(r.version

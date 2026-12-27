@@ -1,10 +1,12 @@
+import { createHash, randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import {
   addDays, capacityOf, findConflicts, localDay, publicHolidays, SETTLED_ORDER_STATUSES, startOfDay, type BusinessCalendar, type ConflictCode, type TechnicianPlan, type WeeklyHours,
 } from "@nexora/domain";
+import type { Config } from "../config.ts";
 import { elevated, type Client, type Database, type Principal } from "../db.ts";
 import { AppError, assertValid, validationError } from "../errors.ts";
-import { requirePrincipal } from "./auth.ts";
+import { requirePrincipal, staffPrincipal } from "./auth.ts";
 import { appointmentsToIcs } from "./ics.ts";
 import { lockOrder } from "./orders.ts";
 import { assertVersion, day, idOf, idParams, instant, uuid } from "./rest.ts";
@@ -68,7 +70,7 @@ const planBody = {
   },
 } as const;
 
-export async function schedulingPlugin(app: FastifyInstance, { db }: { db: Database }) {
+export async function schedulingPlugin(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
   const plan = { permission: "schedule.write" };
 
   /** Prüft und schreibt einen Termin. Überschneidungen sichert zusätzlich ein Trigger gegen gleichzeitige Planung ab. */
@@ -217,6 +219,46 @@ export async function schedulingPlugin(app: FastifyInstance, { db }: { db: Datab
       `${ICS} WHERE a.status = 'planned' AND a.ends_at > now() AND a.starts_at < now() + interval '90 days'
          AND EXISTS (SELECT 1 FROM appointment_technician t WHERE t.appointment_id = a.id AND t.user_id = $1) ORDER BY a.starts_at`, [p.userId]));
     return send(reply, "termine", appointmentsToIcs(rows));
+  });
+
+  // Abo: Kalenderprogramme melden sich nicht an. Das Geheimnis steht deshalb in der Adresse, als Suchteil, den kein Protokoll festhält; gespeichert ist nur die Prüfsumme.
+  const digest = (key: string) => createHash("sha256").update(key).digest("hex");
+  const feed = { permission: "order.internal" } as const, feedState = async (c: Client, p: Principal) => (await c.query('SELECT created_at AS "createdAt", last_used_at AS "lastUsedAt" FROM calendar_feed WHERE user_id = $1', [p.userId])).rows[0] ?? null;
+  app.get("/api/v1/me/calendar-feed", { config: feed, schema: { tags: ["scheduling"], summary: "Stand des eigenen Kalender-Abos; die Adresse selbst ist nicht abrufbar" } }, async (req) => {
+    const p = requirePrincipal(req);
+    return { feed: await db.asPrincipal(p, (c) => feedState(c, p)) };
+  });
+  app.post("/api/v1/me/calendar-feed", { config: feed, schema: { tags: ["scheduling"], summary: "Kalender-Abo einschalten oder Adresse erneuern. Die Adresse wird nur einmal genannt; eine frühere gilt sofort nicht mehr." } }, async (req, reply) => {
+    const p = requirePrincipal(req), key = randomBytes(32).toString("base64url");
+    await db.asPrincipal(p, (c) => c.query(
+      `INSERT INTO calendar_feed (tenant_id, user_id, token_hash) VALUES ($1,$2,$3) ON CONFLICT (tenant_id, user_id) DO UPDATE SET token_hash = EXCLUDED.token_hash, created_at = now(), last_used_at = NULL`, [p.tenantId, p.userId, digest(key)]));
+    return reply.code(201).send({ url: new URL(`/api/v1/calendar.ics?key=${key}`, config.publicUrl).href });
+  });
+  app.delete("/api/v1/me/calendar-feed", { config: feed, schema: { tags: ["scheduling"], summary: "Kalender-Abo ausschalten" } }, async (req, reply) => {
+    const p = requirePrincipal(req);
+    await db.asPrincipal(p, (c) => c.query("DELETE FROM calendar_feed WHERE user_id = $1", [p.userId]));
+    return reply.code(204).send();
+  });
+  app.get("/api/v1/calendar.ics", {
+    config: { public: true, rateLimit: { max: 60, timeWindow: "1 minute" } },
+    schema: {
+      tags: ["scheduling"], security: [], summary: "Abonnierter Kalender: Termine der letzten 30 und der nächsten 365 Tage; abgesagte entfallen",
+      querystring: { type: "object", additionalProperties: false, required: ["key"], properties: { key: { type: "string", pattern: "^[\\w-]{43}$" } } },
+    },
+  }, async (req, reply) => {
+    const hash = digest((req.query as { key: string }).key), owner = (await db.pool.query("SELECT tenant_id, user_id FROM calendar_feed_owner($1)", [hash])).rows[0] as { tenant_id: string; user_id: string } | undefined;
+    if (!owner) throw new AppError(404, "NOT_FOUND");
+    const as = (permissions: Set<string>): Principal => ({ tenantId: owner.tenant_id, userId: owner.user_id, membershipId: "", partnerId: null, permissions });
+    // Es gelten die Rechte von jetzt: Wer gesperrt ist oder keine Aufträge mehr sehen darf, bekommt dieselbe Antwort wie bei einer falschen Adresse
+    const p = await db.asPrincipal(as(new Set()), (c) => staffPrincipal(c, owner.tenant_id, owner.user_id));
+    if (!p?.permissions.has("order.internal")) throw new AppError(404, "NOT_FOUND");
+    const [rows, company] = await db.asPrincipal(p, async (c) => {
+      await c.query("UPDATE calendar_feed SET last_used_at = now() WHERE token_hash = $1 AND (last_used_at IS NULL OR last_used_at < now() - interval '15 minutes')", [hash]);
+      return [(await c.query(
+        `${ICS} WHERE a.status <> 'cancelled' AND a.ends_at > now() - interval '30 days' AND a.starts_at < now() + interval '365 days'
+           AND EXISTS (SELECT 1 FROM appointment_technician t WHERE t.appointment_id = a.id AND t.user_id = $1) ORDER BY a.starts_at LIMIT 2000`, [p.userId])).rows, (await loadTenant(c, p)).name as string] as const;
+    });
+    return reply.header("content-type", "text/calendar; charset=utf-8").header("content-disposition", 'inline; filename="termine.ics"').send(appointmentsToIcs(rows, `Termine ${company}`));
   });
 
   // ── Dispositionstafel ──

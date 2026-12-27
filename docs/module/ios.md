@@ -21,7 +21,7 @@ Auf einem echten Gerät lief die App noch nicht.
 | --- | --- |
 | Mein Tag | laufender Timer, heutige Einsätze, offene Aufträge, dringende Tickets |
 | Einsätze | Kalender von gestern bis in 14 Tagen, alle eigenen Aufträge |
-| Auftrag | Checkliste, Arbeits- und Fahrtzeit, Zeit nachtragen, Material mit Charge und Seriennummer, Fotos, Notizen, Auslagen, Status, Route in Karten, Anruf |
+| Auftrag | Checkliste, Arbeits- und Fahrtzeit, Zeit nachtragen, Material mit Charge und Seriennummer, Fotos (auf Wunsch als Vorher oder Nachher im Leistungsnachweis), Notizen, Auslagen, Status, Route in Karten, Anruf |
 | Leistungsnachweis | Vorschau, Festschreiben, Bestätigung mit Name und freiwilliger Unterschrift, Teilen als PDF |
 | Belege | scannen mit der Dokumentkamera des Systems (findet die Ränder, entzerrt, mehrere Seiten), aus Fotos oder als PDF; Zahlweise, Zweck und Auftrag angeben, auch ohne Verbindung; „Meine Belege“ zeigt Gelesenes und Stand |
 | Tickets | eigene und freie Tickets, Nachricht intern oder an den Kunden, Status, Foto, Timer |
@@ -135,7 +135,7 @@ Alle Fallunterscheidungen stehen in `NexoraOne/App/Glass.swift`; `scripts/check.
 - Voranschlag erstellen, RMA, Leihgeräte und Altteile der Werkstatt nur in der Weboberfläche; Kommissionierung nur für Lieferungen aus Kundenaufträgen
 - Mitteilungen mit Apple; keine Mitteilungen über Termine, weil der Server dazu keine erzeugt
 - Übertragung nur bei geöffneter App; kein Hintergrundabgleich, keine Widgets
-- Kein Versand des Leistungsnachweises per E-Mail aus der App; nur Teilen als PDF
+- Kein Versand des Leistungsnachweises per E-Mail aus der App (im Web möglich); nur Teilen als PDF
 - Neu erfasste Geräte werden nicht automatisch mit dem Auftrag verknüpft
 - Die Dokumentkamera gibt es im Simulator nicht; Zuschneiden und Entzerren sind auf keinem Gerät geprüft. Der Oberflächentest nimmt ein Bild aus der Mediathek.
 - Fotos lassen sich hinzufügen, aber nicht in der App durchblättern

@@ -1,0 +1,16 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap" core:require="{photos: 'nexora/web/service/OrderPhotos'}">
+	<uxap:ObjectPageSection id="photoSection" titleUppercase="false" title="{i18n>photo.title}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<Table id="photoTable" contextualWidth="Auto" autoPopinMode="true" busy="{ph>/loading}" busyIndicatorDelay="400" noDataText="{i18n>photo.none}" ariaLabelledBy="photoTableTitle" items="{path: 'ph>/value', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title id="photoTableTitle" text="{i18n>photo.title} ({ph>/value/length})" level="H3"/><ToolbarSpacer/>
+				<Button id="addPhoto" text="{i18n>photo.add}" icon="sap-icon://camera" press="photos.onAdd($controller)" visible="{= !!${ph>/mayAdd} }"/></OverflowToolbar></headerToolbar>
+			<columns><Column importance="High" width="6rem"><Text text="{i18n>photo.photo}"/></Column><Column importance="High" width="14rem"><core:InvisibleText id="photoPhaseLabel" text="{i18n>photo.phase}"/><Text text="{i18n>photo.phase}"/></Column>
+				<Column importance="Medium"><core:InvisibleText id="photoCaptionLabel" text="{i18n>photo.caption}"/><Text text="{i18n>photo.caption}"/></Column><Column importance="Low" width="14rem"><Text text="{i18n>photo.taken}"/></Column></columns>
+			<items><ColumnListItem vAlign="Middle">
+				<Image src="{path: 'ph>', formatter: 'photos.thumbnail'}" alt="{i18n>photo.open}: {ph>title}" press="photos.onOpen($controller, $event)" lazyLoading="true" width="5rem" height="3.75rem" densityAware="false" class="nxThumb"/>
+				<Select selectedKey="{ph>choice}" width="100%" ariaLabelledBy="photoPhaseLabel" enabled="{= !!${ph>/mayMark} }" change="photos.onChange($controller, $event)"><core:Item key="none" text="{i18n>photo.phase.none}"/><core:Item key="before" text="{i18n>photo.phase.before}"/><core:Item key="after" text="{i18n>photo.phase.after}"/></Select>
+				<Input value="{ph>caption}" maxLength="200" ariaLabelledBy="photoCaptionLabel" editable="{= !!${ph>/mayMark} }" visible="{= ${ph>choice} !== 'none' }" change="photos.onChange($controller, $event)"/>
+				<Text text="{ph>createdBy}, {path: 'ph>createdAt', formatter: '.formatter.dateTime'}"/>
+			</ColumnListItem></items>
+		</Table>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

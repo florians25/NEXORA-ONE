@@ -105,6 +105,8 @@ async function concerned(c: Client, mail: { id: string; task_id: string | null; 
   if (supply) return {
     userIds: sender ? [sender.actor_id] : await staffWith(c, "purchase.write"), data: { title: mail.subject, actor, route: supply.order_id ? `purchase/orders/${supply.order_id}` : `purchase/inquiries/${supply.inquiry_id}` },
   };
+  const { rows: [report] } = await c.query("SELECT r.order_id FROM service_report_mail m JOIN service_report r ON r.id = m.report_id WHERE m.mail_id = $1", [mail.id]);
+  if (report) return { userIds: sender ? [sender.actor_id] : await staffWith(c, "order.write"), data: { title: mail.subject, actor, route: `orders/${report.order_id}` } };
   return {
     userIds: sender ? [sender.actor_id] : await staffWith(c, finance ? "invoice.issue" : document ? "sales.write" : "tenant.write"),
     data: { title: mail.subject, actor, route: invoice ? `finance/invoices/${invoice.id}` : document ? `${document.kind === "order" ? "sales-orders" : "quotes"}/${document.id}` : finance ? "finance/dunning" : sender || document ? undefined : "communication/outgoing" },

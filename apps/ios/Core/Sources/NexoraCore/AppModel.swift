@@ -232,11 +232,11 @@ public final class AppModel {
         } catch is CancellationError { return false } catch { notice = Notice(error); return false }
     }
 
-    public func addPhoto(_ object: Photo.Object, id: ObjectID, title: String, jpeg: Data) async -> Bool {
+    public func addPhoto(_ object: Photo.Object, id: ObjectID, title: String, jpeg: Data, phase: String? = nil) async -> Bool {
         guard let engine else { return false }
         do {
             let file = try await engine.saveFile(jpeg)
-            return await perform { w, now in try w.photo(object, id: id, title: title, file: file, at: now) } != nil
+            return await perform { w, now in try w.photo(object, id: id, title: title, file: file, phase: phase, at: now) } != nil
         } catch { notice = Notice(error); return false }
     }
 

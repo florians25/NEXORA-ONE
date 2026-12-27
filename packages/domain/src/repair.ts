@@ -1,6 +1,7 @@
 import { addDays } from "./time.ts";
 import { addMonths } from "./contracts.ts";
 import { compare, isDecimal } from "./money.ts";
+import { ORDER_TYPES } from "./orders.ts";
 import type { Issue } from "./validation.ts";
 
 // Regeln für Werkstatt und Wartung: Status, Pflichtangaben, Freigaben, Prüfwerte, Fälligkeiten. Beträge und Messwerte sind Zeichenketten.
@@ -223,6 +224,7 @@ export function nextOccurrence(rule: CalendarRule, from: string): string {
 
 export const validateMaintenancePlan = (p: Record<string, unknown>): Issue[] => {
   const issues: Issue[] = [];
+  if (!ORDER_TYPES.includes(p.OrderType as never)) issues.push({ field: "OrderType", code: "INVALID_VALUE" });
   if (!PLAN_TRIGGERS.includes(p.Trigger as never)) issues.push({ field: "Trigger", code: "INVALID_VALUE" });
   if (p.Trigger === "meter" || p.Trigger === "limit") {
     if (!p.CiID) issues.push({ field: "CiID", code: "REQUIRED" });

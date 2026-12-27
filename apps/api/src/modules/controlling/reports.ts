@@ -2,6 +2,7 @@ import { addMonths, compare, CTL_METRICS, ctlChange, ctlCompareRange, ctlFigures
 import type { FastifyInstance } from "fastify";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError, assertValid, validationError } from "../../errors.ts";
+import { staffPrincipal } from "../auth.ts";
 import { PermanentError, type Job, type JobContext } from "../communication/jobs.ts";
 import { loadSettings, queueMail } from "../communication/mail.ts";
 import { internalPrincipal, todayOf } from "../contracts/store.ts";
@@ -98,11 +99,6 @@ export async function exportReport(c: Client, p: Principal, report: Pick<Stored,
   return { name, mime: MIME.pdf, content: await renderTables({ title: report.name, subtitle: notes.join(" · "), tenant: tenant.name, createdAt: new Date(), timeZone: tenant.time_zone, sections: [{ title: "Ergebnis", sheet, empty: "Keine Daten im Zeitraum." }], notes: ["Beträge netto in Euro."] }) };
 }
 
-/** Rechte einer internen Person, wie sie jetzt gelten; null, wenn der Zugang fehlt oder gesperrt ist */
-async function principalOf(c: Client, tenantId: string, userId: string): Promise<Principal | null> {
-  const m = (await c.query("SELECT m.id, coalesce(array_agg(DISTINCT x) FILTER (WHERE x IS NOT NULL), '{}') AS permissions FROM membership m LEFT JOIN membership_role mr ON mr.membership_id = m.id LEFT JOIN role r ON r.id = mr.role_id LEFT JOIN LATERAL unnest(r.permissions) x ON true WHERE m.user_id = $1 AND m.active AND m.partner_id IS NULL GROUP BY m.id", [userId])).rows[0];
-  return m ? { tenantId, userId, membershipId: m.id, partnerId: null, permissions: new Set(m.permissions as string[]) } : null;
-}
 const needsOf = (r: Pick<Stored, "kind" | "definition">) => ["controlling.read", ...(r.kind === "monthly" ? [] : ctlReportNeeds(parseCtlReport(r.definition).report))];
 
 /** Aufgabe "controlling.report": rechnet je Empfänger mit dessen aktuellen Rechten; die Mail enthält nur den Hinweis mit Link, nie die Zahlen. */
@@ -113,7 +109,7 @@ export async function runScheduledReport(c: Client, job: Job, { config }: JobCon
   if (!/^\d{4}-\d\d-\d\d$/.test(due)) throw new PermanentError("Ungültiger Termin");
   for (const { user_id: userId, email, name, language, company } of (await c.query(
     "SELECT x.user_id, u.email, u.display_name AS name, u.language, n.name AS company FROM ctl_report_recipient x JOIN app_user u ON u.id = x.user_id JOIN tenant n ON n.id = x.tenant_id WHERE x.schedule_id = $1 ORDER BY x.user_id", [s.id])).rows) {
-    const person = await principalOf(c, job.tenant_id, userId);
+    const person = await staffPrincipal(c, job.tenant_id, userId);
     // Wer inzwischen kein Recht mehr hat oder den Bericht nicht sehen darf, erhält nichts
     if (!person || !(s.shared || s.owner_id === userId) || needsOf(s).some((x) => !person.permissions.has(x))) continue;
     const file = await exportReport(c, person, s, s.kind === "monthly" ? "pdf" : s.format, due);
@@ -220,7 +216,7 @@ export function reportRoutes(app: FastifyInstance, db: Database) {
       assertVersion(req.headers["if-match"], r.version);
       if (b.frequency === "weekly" && b.day > 7) throw validationError([{ field: "day", code: "INVALID_VALUE" }]);
       if (!r.shared && b.recipients.some((x) => x !== p.userId)) throw new AppError(409, "CTL_SCHEDULE_SHARED");
-      for (const userId of b.recipients) { const person = await principalOf(c, p.tenantId, userId); if (!person || needsOf(r).some((x) => !person.permissions.has(x))) throw new AppError(422, "CTL_RECIPIENT"); }
+      for (const userId of b.recipients) { const person = await staffPrincipal(c, p.tenantId, userId); if (!person || needsOf(r).some((x) => !person.permissions.has(x))) throw new AppError(422, "CTL_RECIPIENT"); }
       // Ein neuer Zeitplan gilt ab heute und holt keine alten Termine nach
       const s = (await c.query(`INSERT INTO ctl_report_schedule (tenant_id, report_id, frequency, day, format, active, active_from) VALUES ($1,$2,$3,$4,$5,$6,$7)
         ON CONFLICT (tenant_id, report_id) DO UPDATE SET frequency = $3, day = $4, format = $5, active = $6, active_from = $7 RETURNING id`, [p.tenantId, r.id, b.frequency, b.day, r.kind === "monthly" ? "pdf" : b.format, b.active, await todayOf(c, p)])).rows[0].id;

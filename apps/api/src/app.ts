@@ -34,6 +34,7 @@ import { ordersPlugin } from "./modules/orders.ts";
 import { portalPlugin } from "./modules/portal.ts";
 import { labelsPlugin } from "./modules/labels.ts";
 import { repairPlugin } from "./modules/repair/index.ts";
+import { orderPhotosPlugin } from "./modules/order-photos.ts";
 import { reportsPlugin } from "./modules/reports.ts";
 import { signingPlugin } from "./modules/signing.ts";
 import { projectsPlugin } from "./modules/projects/index.ts";
@@ -130,15 +131,17 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(knowledgePlugin, { db });
   await app.register(catalogPlugin, { db });
   await app.register(ordersPlugin, { db });
-  await app.register(schedulingPlugin, { db });
+  await app.register(schedulingPlugin, { db, config });
   await app.register(timePlugin, { db });
   await app.register(worktimePlugin, { db });
   await app.register(contractsPlugin, { db });
-  await app.register(reportsPlugin, { db });
+  const stores = new Stores(storageOf(config));
+  await app.register(orderPhotosPlugin, { db, stores, storage: storageOf(config) });
+  await app.register(reportsPlugin, { db, config, stores });
   await app.register(itsmPlugin, { db, config, model });
   await app.register(deskPlugin, { db, config, odata: new ODataService(model, db) });
   await app.register(workflowPlugin, { db, config, model });
-  await app.register(financePlugin, { db, config, stores: new Stores(storageOf(config)) });
+  await app.register(financePlugin, { db, config, stores });
   await app.register(supplyPlugin, { db, config });
   await app.register(repairPlugin, { db, config, odata: new ODataService(model, db) });
   await app.register(inventoryPlugin, { db });
@@ -153,7 +156,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(takeoverPlugin, { db, model });
   await app.register(communicationPlugin, { db, config, model });
   await app.register(portalPlugin, { db, config });
-  await app.register(documentsPlugin, { db, stores: new Stores(storageOf(config)), storage: storageOf(config), config });
+  await app.register(documentsPlugin, { db, stores, storage: storageOf(config), config });
   await app.register(operationsPlugin, { db, config });
   await app.register(mobilePlugin, { db, config, model });
 

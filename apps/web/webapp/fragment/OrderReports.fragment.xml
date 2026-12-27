@@ -13,7 +13,8 @@
 					<ObjectAttribute title="{i18n>report.confirmedBy}" text="{o>Confirmation/Name}, {path: 'o>Confirmation/CreatedAt', formatter: '.formatter.dateTime'}" visible="{= !!${o>Confirmation} }"/>
 					<ObjectAttribute title="{i18n>order.note}" text="{o>Confirmation/Note}" visible="{= !!${o>Confirmation/Note} }"/>
 					<VBox><Label text="SHA-256"/><Text text="{o>Sha256}" class="nxHash" wrappingType="Hyphenated"/></VBox>
-					<HBox wrap="Wrap" class="nxActions"><Button text="{i18n>report.show}" icon="sap-icon://pdf-attachment" press=".onOpenReport"/><Button text="{i18n>report.confirm}" type="Emphasized" press=".onConfirmReport" visible="{= !!${o>mayConfirm} }"/></HBox>
+					<VBox renderType="Bare" items="{path: 'o>mails', templateShareable: false}" visible="{= !!${o>mails/0} }"><VBox renderType="Bare"><ObjectStatus text="{o>text}" state="{o>state}"/><Text text="{o>to}"/></VBox></VBox>
+					<HBox wrap="Wrap" class="nxActions"><Button text="{i18n>report.show}" icon="sap-icon://pdf-attachment" press=".onOpenReport"/><Button text="{i18n>report.mail}" icon="sap-icon://email" press=".onMailReport" visible="{= !!${o>maySend} }"/><Button text="{i18n>report.confirm}" type="Emphasized" press=".onConfirmReport" visible="{= !!${o>mayConfirm} }"/></HBox>
 				</VBox>
 			</VBox>
 			<Text text="{i18n>report.legal}"/>

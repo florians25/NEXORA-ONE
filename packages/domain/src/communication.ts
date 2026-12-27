@@ -194,6 +194,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
       { subject: "Request for quotation {{document.number}} from {{company.name}}", body: "please find attached our request for quotation {{document.number}} as a PDF. Please send us your offer.\n\n{{message.text}}\n\n{{sender.name}}" }),
   },
   {
+    key: "service_report_sent", audience: "customer", placeholders: ["recipient.name", "company.name", "document.number", "order.number", "order.title", "message.text", "sender.name"], ...letter(
+      { subject: "Leistungsnachweis {{document.number}}: {{order.title}}", body: "anbei erhalten Sie den Leistungsnachweis {{document.number}} zu unserem Auftrag {{order.number}} „{{order.title}}“ als PDF.\n\n{{message.text}}\n\n{{sender.name}}" },
+      { subject: "Service report {{document.number}}: {{order.title}}", body: "please find attached the service report {{document.number}} for our order {{order.number}} “{{order.title}}” as a PDF.\n\n{{message.text}}\n\n{{sender.name}}" }),
+  },
+  {
     key: "staff_workflow", audience: "staff", placeholders: ["recipient.name", "company.name", "message.subject", "message.text", "record.number", "record.url"],
     de: { subject: "{{message.subject}}", body: "Guten Tag {{recipient.name}},\n\n{{message.text}}\n\n{{record.number}}: {{record.url}}\n\n{{company.name}}" },
     en: { subject: "{{message.subject}}", body: "Hello {{recipient.name}},\n\n{{message.text}}\n\n{{record.number}}: {{record.url}}\n\n{{company.name}}" },

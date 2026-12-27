@@ -269,3 +269,9 @@ export const authPlugin = fp(async (app: FastifyInstance, { db, config }: { db: 
   await app.register(ssoRoutes, context);
   await app.register(oauthRoutes, context);
 });
+
+/** Rechte einer internen Person, wie sie jetzt gelten; null, wenn der Zugang fehlt oder gesperrt ist */
+export async function staffPrincipal(c: Client, tenantId: string, userId: string): Promise<Principal | null> {
+  const m = (await c.query("SELECT m.id, coalesce(array_agg(DISTINCT x) FILTER (WHERE x IS NOT NULL), '{}') AS permissions FROM membership m LEFT JOIN membership_role mr ON mr.membership_id = m.id LEFT JOIN role r ON r.id = mr.role_id LEFT JOIN LATERAL unnest(r.permissions) x ON true WHERE m.user_id = $1 AND m.active AND m.partner_id IS NULL GROUP BY m.id", [userId])).rows[0];
+  return m ? { tenantId, userId, membershipId: m.id, partnerId: null, permissions: new Set(m.permissions as string[]) } : null;
+}

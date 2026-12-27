@@ -3,12 +3,14 @@
 ## Umfang
 
 - **Aufträge** aus Ticket, Partner oder frei: Art, Standort, Ansprechpartner, Geräte, Qualifikationen (aus einem Wartungsplan übernommen oder von Hand), Aufgaben und Checklisten, eigener Nummernkreis `SA-`, Statusautomat, Historie.
-- **Termine** mit mehreren Personen, Konfliktprüfung, begründeter Ausnahme, Absage, ICS-Download. Kunden bestätigen eigene Termine oder schlagen andere vor.
+- **Termine** mit mehreren Personen, Konfliktprüfung, begründeter Ausnahme, Absage, ICS-Download. Kunden bestätigen eigene Termine oder schlagen andere vor; das Team bekommt dazu eine Mitteilung.
+- **Kalender-Abo** der eigenen Termine (Mein Tag → „Termine im Kalender“): geheime Adresse für Outlook, Apple oder Google, die sich erneuern und abschalten lässt. Sie wird nur einmal angezeigt, gespeichert ist nur ihr Prüfwert. Wer die Adresse kennt, sieht die Termine mit Kunde und Ort; gesperrte Personen liefern nichts mehr.
 - **Dispositionstafel** für Tag und Woche mit Ziehen, gleichwertigem Dialog, Auslastung und Filtern in der URL.
-- **Mein Tag** für unterwegs, **Timer** in der Kopfleiste, **Zeiten** mit Wochenübersicht, Nachtrag, Korrektur und Sammelfreigabe.
+- **Mein Tag** für unterwegs, **Timer** in der Kopfleiste, **Zeiten** mit Wochenübersicht, Nachtrag, Korrektur, Sammelfreigabe und Ausgabe als CSV mit den Filtern der Liste.
 - **Positionen**: Fahrkilometer, Spesen, Fremdleistung, Material als Freitext. Sie buchen keinen Bestand und erzeugen keine Rechnung.
-- **Leistungsnachweis** als PDF mit Version, SHA-256 und Bestätigung durch den Kunden.
-- **Wartungspläne**, Vorlagen, Arbeitszeiten, Abwesenheiten, Leistungsarten und Rundung unter „Außendienst-Einstellungen“.
+- **Fotos** aus Web oder App: „Vorher“ und „Nachher“ stehen mit Beschriftung nebeneinander im Leistungsnachweis, alles andere bleibt intern. Höchstens 6 je Seite. Das Web verkleinert vor dem Hochladen und entfernt dabei Standortangaben; HEIC-Dateien liest der Browser nicht.
+- **Leistungsnachweis** als PDF mit Version, SHA-256 und Bestätigung durch den Kunden. **Versand per E-Mail** an den Ansprechpartner oder eine andere Adresse, nur für die neueste Version; Empfänger, Zeit und Zustellstand stehen am Nachweis.
+- **Wartungspläne** auch für andere wiederkehrende Aufträge (Vor Ort, Fernwartung, Installation, Projekteinsatz), auf Wunsch automatisch angelegt, siehe [Werkstatt und Wartung](werkstatt-und-wartung.md); Vorlagen, Arbeitszeiten, Abwesenheiten, Leistungsarten und Rundung unter „Außendienst-Einstellungen“.
 
 ## Datenmodell (Migration `0007_service_orders.sql`)
 
@@ -19,6 +21,8 @@
 | Termin | `appointment`, `appointment_technician` |
 | Zeit | `time_entry` (Buchung), `time_segment` (unveränderliche Rohzeit), `time_operation` (Wiederholschutz) |
 | Nachweis | `service_report`, `service_report_confirmation` |
+
+Migration `0071_field_service.sql` ergänzt `service_order_photo`, `service_report_mail`, `calendar_feed` und die Auftragsart am Wartungsplan.
 
 Alle Tabellen haben `tenant_id`, Row Level Security und zusammengesetzte Fremdschlüssel.
 
@@ -53,9 +57,8 @@ Alle Tabellen haben `tenant_id`, Row Level Security und zusammengesetzte Fremdsc
 
 - **Arbeitsrecht:** Diese Zeiten dienen der Abrechnung. Kommen, Gehen, Pausen und Hinweise zum Arbeitszeitgesetz: siehe [Arbeitszeit](arbeitszeit.md).
 - Stundensätze, Zuschläge und Übergabe an Rechnungen.
-- Schlägt der Kunde einen anderen Termin vor, wird das Team nicht benachrichtigt. Übrige Terminmeldungen: siehe [Kommunikation](kommunikation.md).
-- Wartungsaufträge entstehen auf Knopfdruck; es läuft kein Hintergrunddienst.
-- Kalender nur als Download, kein Abonnement.
+- Kalender-Abo mit keinem echten Kalenderprogramm geprüft. Wie oft Outlook oder Google nachsehen, bestimmt der Anbieter. Er braucht Zugriff auf den Server aus dem Internet.
 - Zeiterfassung ohne Verbindung: der Server nimmt nachträgliche Zeitpunkte an, die Oberfläche speichert Befehle aber nicht dauerhaft auf dem Gerät.
-- Fotos am Auftrag, Karten und Routen, Materialreservierung, Projekte, CSV-Export der Zeiten.
+- Karten und Routen im Web.
+- Ein Foto, das nach dem Erstellen des Nachweises dazukommt, erscheint erst in einer neuen Version.
 - Die automatische Barrierefreiheitsprüfung nimmt Zeitleiste und Zeilenliste des OpenUI5-Kalenders aus; deren Aufbau meldet axe als Abweichung. Der Dialog bietet dieselben Funktionen.

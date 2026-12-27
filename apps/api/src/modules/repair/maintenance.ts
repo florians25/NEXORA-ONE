@@ -17,7 +17,7 @@ import { readPaper, recipient, savePaper, sendPdf } from "./papers.ts";
 
 interface PlanRow {
   id: string; version: number; partner_id: string; site_id: string | null; ci_id: string | null; title: string; description: string; planned_minutes: number; checklist_template_id: string | null; due: string; first: string; interval_unit: CalendarRule["unit"]; interval_count: number;
-  occurrences: number; lead_days: number; priority: number; trigger_kind: "calendar" | "meter" | "limit"; meter_unit: string; meter_interval: string | null; next_meter: string | null; limit_value: string | null; limit_below: boolean; active: boolean;
+  occurrences: number; lead_days: number; priority: number; order_type: string; trigger_kind: "calendar" | "meter" | "limit"; meter_unit: string; meter_interval: string | null; next_meter: string | null; limit_value: string | null; limit_below: boolean; active: boolean;
 }
 const PLAN = "SELECT p.*, p.next_due::text AS due, p.first_due::text AS first, p.meter_interval::text AS meter_interval, p.next_meter::text AS next_meter, p.limit_value::text AS limit_value FROM maintenance_plan p";
 const ruleOf = (p: PlanRow): CalendarRule => ({ firstDue: p.first, unit: p.interval_unit, count: p.interval_count });
@@ -33,13 +33,13 @@ async function coverPlanParts(c: Client, p: Principal, plan: PlanRow, orderId: s
     const missing = subtract(x.quantity, reserved);
     if (compare(missing, "0") > 0)
       await c.query("INSERT INTO purchase_request (tenant_id, product_id, name, quantity, unit, needed_on, supplier_id, source, service_order_id, note) SELECT $1,$2,$3,$4,$5,$6,(SELECT supplier_id FROM product_supplier WHERE product_id = $2 AND NOT blocked ORDER BY preferred DESC, created_at LIMIT 1),'service_order',$7,$8",
-        [p.tenantId, product.id, product.name, missing, product.unit, dueOn, orderId, `Wartung: ${plan.title}`]);
+        [p.tenantId, product.id, product.name, missing, product.unit, dueOn, orderId, `Wiederkehrender Auftrag: ${plan.title}`]);
   }
 }
 async function createOrder(c: Client, p: Principal, plan: PlanRow, due: string, meter: string | null): Promise<string> {
   const { rows } = await c.query(
-    `INSERT INTO service_order (tenant_id, number, type, partner_id, site_id, title, description, planned_minutes, due_on, plan_id, plan_day, priority) VALUES ($1,$2,'maintenance',$3,$4,$5,$6,$7,$8,$9,$8,$10) RETURNING id`,
-    [p.tenantId, await nextNumber(c, "service_order"), plan.partner_id, plan.site_id, plan.title, plan.description, plan.planned_minutes, due, plan.id, plan.priority]);
+    `INSERT INTO service_order (tenant_id, number, type, partner_id, site_id, title, description, planned_minutes, due_on, plan_id, plan_day, priority) VALUES ($1,$2,$11,$3,$4,$5,$6,$7,$8,$9,$8,$10) RETURNING id`,
+    [p.tenantId, await nextNumber(c, "service_order"), plan.partner_id, plan.site_id, plan.title, plan.description, plan.planned_minutes, due, plan.id, plan.priority, plan.order_type]);
   const id = rows[0].id as string;
   if (plan.ci_id) await c.query("INSERT INTO service_order_ci (tenant_id, partner_id, order_id, ci_id) VALUES ($1,$2,$3,$4)", [p.tenantId, plan.partner_id, id, plan.ci_id]);
   if (plan.checklist_template_id) await applyTemplate(c, p, { id, partner_id: plan.partner_id }, plan.checklist_template_id);

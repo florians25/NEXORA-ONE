@@ -68,7 +68,7 @@ struct TicketView: View {
             .refreshable { await model.sync() }
             .sheet(item: $sheet) { sheet in
                 switch sheet {
-                case .photo: PhotoCaptureView { title, jpeg, _ in await model.addPhoto(.ticket, id: ticket.id, title: title, jpeg: jpeg) }
+                case .photo: PhotoCaptureView { title, jpeg, _, _ in await model.addPhoto(.ticket, id: ticket.id, title: title, jpeg: jpeg) }
                 case .timer: StartTimerView(ticket: ticket.id)
                 case .repair: RepairIntakeView(ticket: ticket) { opened = .repair($0) }
                 case .status(let status): TicketStatusView(ticket: ticket.id, status: status)

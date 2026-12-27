@@ -446,6 +446,7 @@
         <Property Name="LimitValue" Type="Edm.Decimal" Precision="15" Scale="3"/>
         <Property Name="LimitBelow" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Priority" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="OrderType" Type="Edm.String" Nullable="false" MaxLength="20"/>
         <Property Name="Automatic" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="EscalationDays" Type="Edm.Int32" Nullable="false"/>
         <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
@@ -2040,6 +2041,7 @@
         <Property Name="Overdue" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="HasProtocol" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Escalated" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="Type" Type="Edm.String" MaxLength="20"/>
       </EntityType>
       <EntityType Name="RepairFaultCode">
         <Key><PropertyRef Name="ID"/></Key>

@@ -17,8 +17,9 @@ function fold(line: string): string {
   return [...out, part].join("\r\n ");
 }
 
-export function appointmentsToIcs(rows: IcsAppointment[]): string {
-  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nexora One//Einsatzplanung//DE", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
+/** name: Name eines abonnierten Kalenders; Programme fragen ihn dann stündlich ab */
+export function appointmentsToIcs(rows: IcsAppointment[], name?: string): string {
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nexora One//Einsatzplanung//DE", "CALSCALE:GREGORIAN", "METHOD:PUBLISH", ...(name ? [`NAME:${escape(name)}`, `X-WR-CALNAME:${escape(name)}`, "REFRESH-INTERVAL;VALUE=DURATION:PT1H", "X-PUBLISHED-TTL:PT1H"] : [])];
   for (const a of rows)
     lines.push("BEGIN:VEVENT", `UID:${a.id}@nexora-one`, `SEQUENCE:${a.version}`, `DTSTAMP:${stamp(a.updated_at)}`, `DTSTART:${stamp(a.starts_at)}`, `DTEND:${stamp(a.ends_at)}`,
       `SUMMARY:${escape(`${a.number} ${a.title}`)}`, `LOCATION:${escape(a.location)}`, `DESCRIPTION:${escape([a.partner, a.note].filter(Boolean).join("\n"))}`,
