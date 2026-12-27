@@ -4,6 +4,7 @@ import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { Agreement, AgreementItem } from "../model/supplyTypes";
 import { request } from "../service/Api";
 import { etag } from "../service/SupplyDialogs";
+import { isOut, mailAgreement, mailRows } from "../service/SupplyMail";
 import { O, R } from "./OrderBase";
 import { openRecord } from "./RecordDialog";
 import SupplyBase from "./SupplyBase";
@@ -20,7 +21,7 @@ export default class PurchaseAgreement extends SupplyBase {
 			const write = this.may("purchase.write"), large = a.approvalLimit !== null && Number(a.total) >= Number(a.approvalLimit);
 			return {
 				draft: write && a.status === "draft", editable: write && a.status !== "closed", callOff: write && a.callable && a.items.some((i) => Number(i.open) > 0), needsApproval: a.status === "draft" && large && !this.may("purchase.approve"),
-				until: a.validTo ? this.of.day(a.validTo) : this.text("pur.rv.unlimited"),
+				mayMail: write && a.status === "active", mailed: a.mails.some(isOut), mailRows: mailRows(this, a.number, a.mails), until: a.validTo ? this.of.day(a.validTo) : this.text("pur.rv.unlimited"),
 				items: a.items.map((i) => ({ ...i, quantityInput: toInput(i.quantity), priceInput: toInput(i.unitPrice, 2), info: [i.productNumber, i.manufacturerNumber && this.text("pur.mpn", [i.manufacturerNumber]), i.description.split("\n")[0]].filter(Boolean).join(" · ") }))
 			};
 		}, "purchase_agreement");
@@ -34,6 +35,7 @@ export default class PurchaseAgreement extends SupplyBase {
 	async onEdit() { await this.after(this.supply.agreement(this.agreement())); }
 	async onActivate() { if (await this.confirm(this.text("pur.rv.activateConfirm"), this.text("pur.rv.activate"))) await this.change(() => this.act("activate")); }
 	onClose() { void this.after(this.supply.reason(this.text(this.agreement().status === "draft" ? "pur.rv.discard" : "pur.rv.close"), (reason) => this.act("close", { reason }), { hint: this.agreement().status === "draft" ? undefined : "pur.rv.closeHint" })); }
+	async onMail() { if (await mailAgreement(this, this.agreement())) await this.reload(); }
 	onPdf() { this.open(`${R}/purchase/agreements/${this.key}/pdf`); }
 	async onCallOff() { const id = await this.supply.callOff(this.agreement()); if (id) this.router().navTo("purchaseOrder", { id }); }
 

@@ -599,12 +599,14 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
        FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id JOIN purchase_order_list l ON l.id = o.id LEFT JOIN contact k ON k.id = o.contact_id LEFT JOIN payment_term t ON t.id = o.payment_term_id LEFT JOIN business_partner sb ON sb.id = o.ship_partner_id
        LEFT JOIN site ss ON ss.id = o.ship_site_id LEFT JOIN sales_document sd ON sd.id = o.sales_document_id WHERE o.id = $1`);
     if (!o) throw new AppError(404, "NOT_FOUND");
-    const items = await q(
+    const items = (await c.query(
         `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", coalesce(p.tracking, 'none') AS tracking, coalesce(p.stocked, false) AS stocked, i.supplier_number AS "supplierNumber", i.manufacturer_number AS "manufacturerNumber", i.name, i.description, i.quantity::text, i.unit, i.unit_price::text AS "unitPrice",
                 i.discount_percent::text AS "discountPercent", i.net_amount::text AS "netAmount", i.tax_class AS "taxClass", i.expected_on::text AS "expectedOn", i.confirmed_quantity::text AS "confirmedQuantity", i.confirmed_on::text AS "confirmedOn", i.confirmed_price::text AS "confirmedPrice",
-                i.closed_quantity::text AS "closedQuantity", i.close_reason AS "closeReason", i.sales_item_id AS "salesItemId", d.id AS "salesDocumentId", d.number AS "salesNumber", ai.agreement_id AS "agreementId", ag.number AS "agreementNumber", (SELECT coalesce(json_agg(json_build_object('kind', f.kind, 'id', f.document_id, 'number', f.number, 'partner', f.partner_name) ORDER BY f.number), '[]') FROM purchase_item_reference f WHERE f.order_item_id = i.id) AS "references", g.received::text, g.returned::text, g.open::text, i.cost_center_id AS "costCenterId", kc.code || ' · ' || kc.name AS "costCenter",
+                i.closed_quantity::text AS "closedQuantity", i.close_reason AS "closeReason", i.sales_item_id AS "salesItemId", d.id AS "salesDocumentId", d.number AS "salesNumber", ai.agreement_id AS "agreementId", ag.number AS "agreementNumber",
+                (SELECT json_build_object('id', y.id, 'number', y.number, 'unitPrice', x.unit_price::text) FROM purchase_agreement_item x JOIN purchase_agreement_progress u ON u.id = x.id JOIN purchase_agreement_list y ON y.id = x.agreement_id
+                  WHERE i.agreement_item_id IS NULL AND x.product_id = i.product_id AND y.supplier_id = $2 AND y.state IN ('active', 'expiring') AND u.open > 0 ORDER BY x.unit_price LIMIT 1) AS "agreementOffer", (SELECT coalesce(json_agg(json_build_object('kind', f.kind, 'id', f.document_id, 'number', f.number, 'partner', f.partner_name) ORDER BY f.number), '[]') FROM purchase_item_reference f WHERE f.order_item_id = i.id) AS "references", g.received::text, g.returned::text, g.open::text, i.cost_center_id AS "costCenterId", kc.code || ' · ' || kc.name AS "costCenter",
                 (SELECT coalesce(sum(CASE v.kind WHEN 'invoice' THEN x.quantity ELSE -x.quantity END), 0)::text FROM supplier_invoice_item x JOIN supplier_invoice v ON v.id = x.invoice_id WHERE x.order_item_id = i.id AND v.status NOT IN ('rejected', 'cancelled')) AS invoiced
-         FROM purchase_order_item i JOIN purchase_order_item_progress g ON g.id = i.id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN sales_item s ON s.id = i.sales_item_id LEFT JOIN sales_document d ON d.id = s.document_id LEFT JOIN cost_center kc ON kc.id = i.cost_center_id LEFT JOIN purchase_agreement_item ai ON ai.id = i.agreement_item_id LEFT JOIN purchase_agreement ag ON ag.id = ai.agreement_id WHERE i.order_id = $1 ORDER BY i.position`);
+         FROM purchase_order_item i JOIN purchase_order_item_progress g ON g.id = i.id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN sales_item s ON s.id = i.sales_item_id LEFT JOIN sales_document d ON d.id = s.document_id LEFT JOIN cost_center kc ON kc.id = i.cost_center_id LEFT JOIN purchase_agreement_item ai ON ai.id = i.agreement_item_id LEFT JOIN purchase_agreement ag ON ag.id = ai.agreement_id WHERE i.order_id = $1 ORDER BY i.position`, [o.id, o.supplierId])).rows;
     return {
       ...o, items, mails: (await supplyMails(c, "order_id", [o.id])).map(({ ref: _, ...x }) => x), totals: orderTotals(items.map((i) => ({ net: i.netAmount, taxClass: i.taxClass })), o.orderDate),
       inbound: await q(`${ORDER_INBOUND} WHERE d.order_id = $1 ORDER BY d.expected_on NULLS LAST, d.number`),
@@ -616,17 +618,18 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
   }));
 
   app.post("/api/v1/purchase/orders/:id/mail", {
-    config: write, schema: meta("Bestellung mit PDF per E-Mail an den Lieferanten. Ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten; verlangt If-Match", { params: idParams, body: operationBody(["recipient"], { recipient: { type: "string", maxLength: 254 }, message: mailText, noticeLink: { type: "boolean", description: "Link zum Melden der Lieferung anhängen" }, confirmUndeliverable: confirmSchema }) }),
+    config: write, schema: meta("Bestellung mit PDF per E-Mail an den Lieferanten; nach dem Stornieren die Absage dazu, ohne Anhang. Ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten; verlangt If-Match", { params: idParams, body: operationBody(["recipient"], { recipient: { type: "string", maxLength: 254 }, message: mailText, noticeLink: { type: "boolean", description: "Link zum Melden der Lieferung anhängen" }, confirmUndeliverable: confirmSchema }) }),
   }, async (req) => {
     const p = requirePrincipal(req), { noticeLink, ...b } = req.body as { noticeLink?: boolean; operationId: string; recipient: string; message?: string; confirmUndeliverable?: boolean };
     return db.asPrincipal(p, async (c) => {
       const order = await lockPurchase(c, idOf(req), req.headers["if-match"]);
-      inState(order, "ordered");
+      inState(order, "ordered", "cancelled");
+      const cancelled = order.status === "cancelled";
       const o = (await c.query(`SELECT o.supplier_id, o.revision, o.order_date::text AS day, coalesce(nullif(trim(k.first_name || ' ' || k.last_name), ''), b.name) AS name
         FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id LEFT JOIN contact k ON k.id = o.contact_id WHERE o.id = $1`, [order.id])).rows[0];
-      const message = [b.message?.trim(), noticeLink && `Bitte melden Sie uns Ihre Lieferung hier, ohne Anmeldung:\n${(await supplierLink(c, p, config, order.id)).url}`].filter(Boolean).join("\n\n");
+      const message = [b.message?.trim(), noticeLink && !cancelled && `Bitte melden Sie uns Ihre Lieferung hier, ohne Anmeldung:\n${(await supplierLink(c, p, config, order.id)).url}`].filter(Boolean).join("\n\n");
       return mailToSupplier(c, p, config, {
-        ...b, message, template: "purchase_order_sent", type: "purchase_order", documentId: order.id, supplierId: o.supplier_id, field: "recipient", name: o.name,
+        ...b, message, template: cancelled ? "purchase_order_cancelled" : "purchase_order_sent", type: "purchase_order", documentId: order.id, supplierId: o.supplier_id, field: "recipient", name: o.name,
         values: { "document.type": o.revision > 1 ? "geänderte Bestellung" : "Bestellung", "document.number": o.revision > 1 ? `${order.number}-${o.revision}` : order.number, "document.date": germanDay(o.day) },
       });
     });

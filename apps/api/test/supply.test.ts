@@ -962,6 +962,39 @@ describe("Lieferantenanfrage und Angebotsvergleich", () => {
   });
 });
 
+test("Lieferung ohne Kundenauftrag: ein Schritt bis zum Entwurf, danach wie jede andere; Auftrag schließt sich selbst", async () => {
+  const plain = await product(), serial = await product("serial"), poor = await product(), service = await product("none", { kind: "service", stocked: false });
+  await ok(opening(plain, "10")); await ok(opening(serial, "2", { quantity: "2", serials: ["D-1", "D-2"] }));
+  const direct = (items: object[], more: object = {}, who = nord) => who.call("POST", `${R}/deliveries/direct`, { operationId: randomUUID(), partnerId: bakery, items, ...more });
+  const order = async (id: string) => (await one("SELECT status, auto_completed AS auto, net_total::text AS net FROM sales_document WHERE id = $1", [id]));
+  const issue = async (call: ReturnType<typeof direct>) => { const r = await call; return [r.status, r.body.error?.details?.[0]?.target, r.body.error?.details?.[0]?.code]; };
+
+  // Fehlt Ware oder ist es keine, entsteht weder Auftrag noch Lieferung
+  const before = (await one("SELECT count(*)::int AS n FROM sales_document")).n;
+  expect(await issue(direct([{ productId: plain, quantity: "1" }, { productId: poor, quantity: "1" }]))).toEqual([422, "items/1/quantity", "STOCK_INSUFFICIENT"]);
+  expect(await issue(direct([{ productId: service, quantity: "1" }]))).toEqual([422, "items/0/productId", "PRODUCT_NOT_STOCKED"]);
+  expect(await issue(direct([{ productId: serial, quantity: "0.5" }]))).toEqual([422, "items/0/quantity", "INVALID_VALUE"]);
+  expect((await direct([{ productId: plain, quantity: "1" }], {}, mara)).status).toBe(403);
+  expect((await direct([{ productId: plain, quantity: "1" }], {}, sued)).status).toBe(422);
+  expect((await one("SELECT count(*)::int AS n FROM sales_document")).n).toBe(before);
+
+  const operationId = randomUUID(), made = await ok(direct([{ productId: plain, quantity: "3" }, { productId: serial, quantity: "1" }], { operationId }));
+  expect((await ok(direct([{ productId: plain, quantity: "3" }, { productId: serial, quantity: "1" }], { operationId }))).id).toBe(made.id);
+  expect(await order(made.salesDocumentId)).toEqual({ status: "open", auto: false, net: "600.00" });
+  await ok(act(nord, `deliveries/${made.id}/post`), 200);
+  expect(await order(made.salesDocumentId)).toMatchObject({ status: "completed", auto: true });
+  const view = await ok(nord.get(`${R}/deliveries/${made.id}`), 200);
+  expect((await billable("delivery_item", view.items[0].id)).net).toBe("450.00");
+  // Ersatz öffnet den Auftrag wieder, ohne Zutun
+  await ok(act(nord, `deliveries/${made.id}/returns`, { operationId: randomUUID(), replacement: true, reason: "defekt", items: [{ itemId: view.items[0].id, quantity: "1", locationId: main, state: "defective" }] }));
+  expect(await order(made.salesDocumentId)).toMatchObject({ status: "open", auto: false });
+
+  const gift = await ok(direct([{ productId: plain, quantity: "1" }], { free: true }));
+  expect((await order(gift.salesDocumentId)).net).toBe("0.00");
+  await ok(act(nord, `deliveries/${gift.id}/cancel`), 204);
+  expect((await order(gift.salesDocumentId)).status).toBe("cancelled");
+});
+
 describe("Rahmenvereinbarung und Abruf", () => {
   const A = `${R}/purchase/agreements`, day = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }), from = day.format(new Date()), until = day.format(new Date(Date.now() + 90 * 86400000));
   const load = (id: string) => ok(nord.get(`${A}/${id}`), 200);

@@ -8,6 +8,7 @@
 				<uxap:actions>
 					<Button id="send" text="{i18n>pur.inq.send}" type="Emphasized" press=".onSend" visible="{= !!${d>/draft} }"/>
 					<Button id="mail" text="{i18n>pur.mail.send}" type="{= ${d>/mailed} || ${d>/mayOrder} ? 'Default' : 'Emphasized' }" press=".onMail" visible="{= !!${d>/open} }"/>
+					<Button id="cancelMail" text="{i18n>pur.mail.cancelSend}" press=".onMail" visible="{= !!${d>/cancelMail} }"/>
 					<Button id="order" text="{i18n>pur.inq.order}" type="Emphasized" press=".onOrder" visible="{= !!${d>/mayOrder} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/draft} }"/>
 					<Button id="cancelInquiry" text="{i18n>pur.inq.cancel}" type="Transparent" press=".onCancel" visible="{= !!${d>/active} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>

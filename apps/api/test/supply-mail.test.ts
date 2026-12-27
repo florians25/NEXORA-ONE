@@ -140,6 +140,54 @@ describe("Bestellung per E-Mail", () => {
   });
 });
 
+test("Storno geht nur an, wer den Beleg hatte, und ohne Anhang", async () => {
+  await mode("live");
+  const quiet = await place(await draft());
+  await ok(act(nord, `orders/${quiet.id}/cancel`, { reason: "doppelt" }));
+  expect(await code(act(nord, `orders/${quiet.id}/mail`, letter()))).toEqual([409, "STATE_INVALID"]);
+  const po = await place(await draft());
+  await ok(act(nord, `orders/${po.id}/mail`, letter()));
+  await ok(act(nord, `orders/${po.id}/cancel`, { reason: "Kunde hat abgesagt" }));
+  await ok(act(nord, `orders/${po.id}/mail`, letter({ message: "Entschuldigung für die Umstände.", noticeLink: true })));
+  await sys.worker.drain();
+  const raw = sent.map((m) => m.raw).find((r) => textOf(r).includes("stornieren wir"))!;
+  expect(raw).not.toMatch(/application\/pdf/);
+  expect(textOf(raw)).toContain(`Bestellung ${po.number}`);
+  // Der interne Grund und der Meldelink gehen nicht hinaus
+  expect(textOf(raw)).not.toMatch(/Kunde hat abgesagt|Lieferung hier/);
+  expect((await view(po.id)).mails).toMatchObject([{ kind: "cancelled", status: "sent" }, { kind: "document" }]);
+
+  const { id } = await ok(nord.call("POST", `${R}/purchase/inquiries`, { supplierIds: [alpen, server], items: [{ name: "Lüfter", quantity: "3" }] }), 201);
+  await ok(act(nord, `inquiries/${id}/send`));
+  const [a, b] = (await ok(nord.get(`${R}/purchase/inquiries/${id}`))).suppliers;
+  await ok(act(nord, `inquiries/${id}/mail`, { operationId: randomUUID(), recipients: [{ invitationId: a.id, recipient: "a@alpen.example" }] }));
+  await ok(act(nord, `inquiries/${id}/cancel`));
+  expect(await code(act(nord, `inquiries/${id}/mail`, { operationId: randomUUID(), recipients: [{ invitationId: b.id, recipient: "b@serverwerk.example" }] }))).toEqual([409, "STATE_INVALID"]);
+  await ok(act(nord, `inquiries/${id}/mail`, { operationId: randomUUID(), recipients: [{ invitationId: a.id, recipient: "a@alpen.example" }] }));
+});
+
+test("Rahmenvereinbarung per E-Mail; eine Verlängerung ergibt eine neue Fassung, die Bestellung von Hand weist auf sie hin", async () => {
+  await mode("live");
+  const product = (await one("INSERT INTO product (tenant_id, number, kind, name, unit, stocked, tracking, sales_price) VALUES ($1,'RV-1','goods','Toner RV','Stück',true,'none','80') RETURNING id", [tenant])).id;
+  const today = new Date().toISOString().slice(0, 10), next = `${Number(today.slice(0, 4)) + 1}-12-31`, head = { supplierId: alpen, validFrom: "2026-01-01", validTo: next };
+  const { id } = await ok(nord.call("POST", `${R}/purchase/agreements`, { ...head, items: [{ productId: product, quantity: "20", unitPrice: "39.50" }] }), 201);
+  expect(await code(act(nord, `agreements/${id}/mail`, letter()))).toEqual([409, "STATE_INVALID"]);
+  await ok(act(nord, `agreements/${id}/activate`));
+  await ok(act(nord, `agreements/${id}/mail`, letter()));
+  await ok(nord.call("PUT", `${R}/purchase/agreements/${id}`, { ...head, validTo: next, internalNote: "nur intern" }, any));
+  await ok(nord.call("PUT", `${R}/purchase/agreements/${id}`, { ...head, validTo: null }, any));
+  await ok(act(nord, `agreements/${id}/mail`, letter()));
+  await sys.worker.drain();
+  const a = await ok(nord.get(`${R}/purchase/agreements/${id}`));
+  expect(a.mails.map((m: { revision: number }) => m.revision)).toEqual([2, 1]);
+  const raw = sent.map((m) => m.raw).find((r) => textOf(r).includes(`Rahmenvereinbarung ${a.number}`))!;
+  expect(pdfOf(raw).subarray(0, 4).toString()).toBe("%PDF");
+  expect((await act(tech, `agreements/${id}/mail`, letter())).status).toBe(403);
+  expect((await act(sued, `agreements/${id}/mail`, letter())).status).toBe(404);
+  const po = await view(await draft({ items: [{ productId: product, quantity: "2" }] }));
+  expect(po.items[0].agreementOffer).toEqual({ id, number: a.number, unitPrice: "39.5000" });
+});
+
 describe("Lieferantenanfrage per E-Mail", () => {
   const inquiry = async () => {
     const { id } = await ok(nord.call("POST", `${R}/purchase/inquiries`, { supplierIds: [alpen, server], items: [{ name: "Lüfter", manufacturerNumber: "FAN-120", quantity: "3" }] }), 201);

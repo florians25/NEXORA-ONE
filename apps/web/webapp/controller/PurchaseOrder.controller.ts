@@ -6,7 +6,7 @@ import { ApiError, request } from "../service/Api";
 import linesEditor, { lineOptions, type LineField } from "../service/LinesEditor";
 import { etag, splitSerials } from "../service/SupplyDialogs";
 import { showUrl } from "../service/Signing";
-import { isOut, mailOrder, mailState } from "../service/SupplyMail";
+import { isOut, mailOrder, mailRows, owesCancellation } from "../service/SupplyMail";
 import { newId } from "../service/Timer";
 import { R } from "./OrderBase";
 import PurchaseLines from "./PurchaseLines";
@@ -27,7 +27,8 @@ export default class PurchaseOrder extends SupplyBase {
 		this.lines = new PurchaseLines(this);
 		this.page("purchaseOrder", "purchase/orders", (o: Order) => ({
 			mailed: o.mails.some((m) => m.revision === o.revision && isOut(m)),
-			mailRows: o.mails.map((m) => ({ ...m, ...mailState(this, m), document: m.revision > 1 ? `${o.number}-${m.revision}` : o.number })),
+			mailRows: mailRows(this, o.number, o.mails), cancelMail: this.may("purchase.write") && owesCancellation(o.status, o.mails),
+			agreementOffers: o.status === "draft" ? [...new Map(o.items.flatMap((i) => (i.agreementOffer ? [[i.agreementOffer.id, i.agreementOffer] as const] : []))).values()] : [],
 			agreementId: o.items.find((i) => i.agreementId)?.agreementId, agreementNumbers: [...new Set(o.items.flatMap((i) => i.agreementNumber ?? []))].join(", "),
 			references: o.items.flatMap((i) => i.references), nextOn: o.announcedOn ?? o.confirmedOn ?? o.expectedOn, mayReturn: o.items.some((i) => i.stocked && toInput(i.received) !== toInput(i.returned)),
 			items: o.items.map((i) => ({
@@ -82,7 +83,12 @@ export default class PurchaseOrder extends SupplyBase {
 	async onPlace() { if (await this.confirm(this.text("pur.po.orderConfirm"), this.text("pur.po.order"))) await this.change(() => this.act("order")); }
 	async onMail() { if (await mailOrder(this, this.order())) await this.reload(); }
 	async onRevise() { if (await this.confirm(this.text("pur.po.reviseConfirm"), this.text("pur.po.revise"))) await this.change(() => this.act("revise")); }
-	onCancel() { void this.after(this.supply.reason(this.text("pur.po.cancel"), (reason) => this.act("cancel", { reason }))); }
+	async onCancel() {
+		await this.after(this.supply.reason(this.text("pur.po.cancel"), (reason) => this.act("cancel", { reason })));
+		// Wer die Bestellung bekommen hat, soll auch das Storno erfahren
+		if (owesCancellation(this.order().status, this.order().mails)) await this.onMail();
+	}
+	onOffer() { this.router().navTo("purchaseAgreement", { id: this.json("d").getProperty("/agreementOffers/0/id") as string }); }
 	onClose() { void this.after(this.supply.reason(this.text("pur.po.closeRest"), (reason) => this.act("close-items", { reason }), { hint: "pur.po.closeHint" })); }
 	onCloseSelected() {
 		const table = this.byId("items") as Table, itemIds = table.getSelectedItems().map((i) => this.row<PurchaseItem>(i)).filter((i) => !zero(i.open)).map((i) => i.id);

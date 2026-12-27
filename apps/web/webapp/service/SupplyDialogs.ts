@@ -229,6 +229,43 @@ export default class SupplyDialogs {
 		}));
 		return saved ? id : undefined;
 	}
+	/** Lieferung ohne vorherigen Kundenauftrag; liefert die Kennung des Entwurfs */
+	async direct(): Promise<string | undefined> {
+		const operationId = newId();
+		let id: string | undefined;
+		const blank = (): Values => ({ name: "", nameId: "", quantity: "1" });
+		await this.done(openRecord(this.owner, {
+			title: this.text("pur.direct.create"), saveText: this.text("pur.direct.save"), wide: true, data: { hint: this.text("pur.direct.hint"), partnerId: "", siteId: "", free: false, customerReference: "", items: [blank()] },
+			fields: [
+				{ name: "hint", label: "pur.note", type: "strip", hint: "info" }, { name: "partnerId", label: "customer", type: "partner", required: true }, { name: "siteId", label: "pur.direct.site", type: "select", options: [NONE] },
+				{ name: "customerReference", label: "pur.direct.reference", maxLength: 100 }, { name: "free", label: "pur.direct.free", type: "check" }
+			],
+			extra: [linesEditor(this.owner, {
+				path: "items", title: "pur.direct.items", heading: "{= ${r>name} || ${i18n>pur.newLine} }", removable: true, add: { text: this.text("pur.addLine"), line: blank },
+				fields: [{ name: "name", label: "pur.product", type: "product", required: true, wide: true }, { name: "quantity", label: "pur.quantity", type: "number", required: true }]
+			})],
+			changed: async (name, model) => {
+				if (name !== "partnerId") return;
+				const partner = model.getProperty("/partnerId") as string;
+				const sites = partner ? (await this.partnerLists(partner)).sites : [NONE];
+				model.setProperty("/options/siteId", sites);
+				model.setProperty("/siteId", sites[1]?.key ?? "");
+			},
+			save: async (v) => {
+				const items = v.items as Record<string, string>[];
+				if (!v.partnerId) throw this.invalid("partnerId");
+				if (!items.length) throw new ApiError(422, "VALIDATION", this.text("pur.noLines"));
+				for (const [i, x] of items.entries()) { if (!x.nameId) throw this.invalid(`items/${i}/name`); if (["", "0"].includes(toDecimal(x.quantity))) throw this.invalid(`items/${i}/quantity`); }
+				try {
+					id = (await request<{ id: string }>("POST", `${R}/deliveries/direct`, { operationId, partnerId: v.partnerId, siteId: v.siteId || null, free: v.free, customerReference: v.customerReference, items: items.map((x) => ({ productId: x.nameId, quantity: toDecimal(x.quantity) })) })).id;
+				} catch (e) {
+					if (e instanceof ApiError) for (const d of e.details) d.target = d.target.replace(/productId$/, "name");
+					throw e;
+				}
+			}
+		}));
+		return id;
+	}
 	/** Teilmengen abrufen; daraus wird ein Bestellentwurf */
 	async callOff(a: Agreement): Promise<string | undefined> {
 		const columns = ["pur.rv.agreed", "pur.openQuantity"], operationId = newId(), open = a.items.filter((i) => Number(i.open) > 0);

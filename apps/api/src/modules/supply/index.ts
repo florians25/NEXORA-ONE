@@ -21,7 +21,7 @@ export async function supplyPlugin(app: FastifyInstance, { db, config }: { db: D
   await app.register(inboundPlugin, { db });
   await app.register(supplierLinkPlugin, { db, config });
   await app.register(inquiryPlugin, { db, config });
-  await app.register(agreementPlugin, { db });
+  await app.register(agreementPlugin, { db, config });
   await app.register(deliveriesPlugin, { db });
   await app.register(supplierInvoicesPlugin, { db, stores: new Stores(storage), storage });
 }

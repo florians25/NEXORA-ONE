@@ -19,6 +19,7 @@
 - **Teillieferungen und Liefersplit**: mehrere geplante Lieferungen je Kundenauftrag nebeneinander, Aufteilung nach Menge oder Lagerort, geplanter Tag mit Überfälligkeit, Restmengen schließen und wieder öffnen, Vorgabe „nur komplett liefern“. Der Lieferschein nennt bei Teillieferungen bestellte, gelieferte und offene Menge.
 - **Sammellieferung**: ein Lieferschein für mehrere offene Aufträge desselben Kunden mit demselben Lieferziel. Beim Vorbereiten einer Lieferung stehen die Positionen der anderen Aufträge mit Menge 0 darunter; wer eine Menge einträgt, nimmt sie mit. Lieferschein, Portal und Lieferung nennen je Position den Auftrag.
 - **Belieferung** von Kundenaufträgen: Reservierung, Kommissionierung, Lieferschein, Versandangaben, Übergabe mit freiwilliger Unterschrift, Rücknahme.
+- **Lieferung ohne Kundenauftrag** („Ohne Auftrag liefern“ bei den Lieferungen): Kunde und Ware genügen. Der Auftrag für Preis und Rechnung entsteht im Hintergrund, auf Wunsch ohne Berechnung.
 - **Material am Serviceauftrag**: Entnahme, Rückgabe, Reservierung, Bedarf. Abrechenbares Material steht im Leistungsnachweis und im Fakturavorrat.
 - **Umlagerung, Inventur** (offen oder verdeckt), **Serienakte**, Gerät aus Seriennummer, QR-Etiketten als PDF, Suche nach Nummern.
 - **Eingangsrechnungen** mit Dreifachabgleich, Fracht, Dienstleistungen, Toleranz, begründeter Freigabe, Gutschriften und Originaldatei.
@@ -65,16 +66,19 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Direktlieferung**: Der Eingang bucht nach Transit und zugleich die Lieferung an den Kunden.
 - **Ware für einen Kundenauftrag** wird beim Eingang automatisch reserviert.
 - **Kommissionierung** nimmt je Position auch mehrere Entnahmeorte und andere Exemplare als geplant an. Weniger als geplant verlangt einen Grund; er steht in der internen Notiz, der Rest bleibt am Auftrag offen. Oberfläche und App nutzen dieselben Funktionen.
-- **Lieferungen** setzen einen Kundenauftrag voraus. Rabatte des Auftrags sind im abrechenbaren Einzelpreis enthalten.
+- **Jede Lieferung hat einen Kundenauftrag.** Wer ohne liefert, bekommt ihn im Hintergrund mit den hinterlegten Kundenpreisen; so laufen Bestand, Abrechnung und Rücknahme überall gleich. Das verlangt `stock.write` und `sales.write`. Wird der Lieferentwurf verworfen, ist auch dieser Auftrag storniert. Rabatte des Auftrags sind im abrechenbaren Einzelpreis enthalten.
 - **Eingeplante Mengen** offener Lieferentwürfe sind für weitere Lieferungen desselben Auftrags vergeben. Ohne genannten Lagerort nimmt der Server erst Reserviertes, dann freien Bestand.
 - **Sammellieferung**: Welche Aufträge dazugehören, steht allein an den Positionen (`delivery_item` → `sales_item`, Ansicht `delivery_order`); `delivery.sales_document_id` ist der Auftrag der ersten Position. Bestand, Reservierung, Fakturavorrat mit Auftragsrabatt, Belegfluss, Projektkosten und Rücknahme laufen je Position auf ihren eigenen Auftrag. „Nur komplett liefern“ gilt je Auftrag: Er darf ganz mitgehen oder ganz in eine eigene Lieferung wechseln. Alle beteiligten Aufträge werden in fester Reihenfolge gesperrt. Ein fremder Kunde wird abgelehnt.
+- **Kundenaufträge schließen sich selbst**, sobald alles geliefert oder geschlossen und jede Leistung übergeben ist. Eine Rücknahme mit Ersatz oder eine wieder geöffnete Restmenge öffnet sie wieder; von Hand abgeschlossene bleiben zu.
 - **Liefersplit** geht bis zur Buchung. Orte, Chargen und Seriennummern wandern mit; ohne Auswahl die letzten Exemplare. Kommissioniertes bleibt kommissioniert.
 - **Restmenge schließen** verlangt eine Begründung, gibt Reserviertes frei und lässt sich nur durch einen Gegeneintrag zurücknehmen. Die geschlossene Menge wird nicht berechnet, weil nur gelieferte Ware abrechenbar wird.
 - **Nur komplett liefern** wird beim Anlegen, Teilen und Buchen geprüft. Direktlieferungen des Lieferanten sind ausgenommen, weil die Ware dann schon unterwegs ist.
 - **Liefermeldung durch den Lieferanten**: „Link für den Lieferanten“ an der Bestellung oder als Zeile in der Bestell-E-Mail (abwählbar). Er meldet ohne Anmeldung Tag, Mengen, Lieferschein- und Sendungsnummer; daraus entsteht eine Anlieferung mit dem Vermerk „Vom Lieferanten gemeldet“, und das Lager bekommt eine Mitteilung. Er sieht Positionen und offene Mengen, nie Preise, Kunden oder interne Notizen. Der Link gilt, solange die Bestellung offen ist (`supplier_link`, nur Prüfsumme gespeichert); zurückziehen geht derzeit nur über die API.
 - **Anlieferungen** buchen keinen Bestand. Ein Wareneingang mit Bezug erledigt die Anlieferung, auch wenn weniger kam; der Rest bleibt an der Bestellung offen. Ohne Bezug verringert der Eingang die früheste Ankündigung. Storno des Eingangs öffnet sie wieder, eine neue Fassung oder das Ende der Bestellung verwirft sie.
 - **Lieferantenanfrage**: Positionen stehen fest, sobald sie als angefragt gilt; Lieferanten lassen sich danach noch ergänzen. Das PDF nennt weder andere Lieferanten noch den Kunden. Verglichen wird netto einschließlich Versandkosten. Als günstigstes Angebot gilt nur ein vollständiges, nicht abgelaufenes.
-- **Versand per E-Mail**: Bestellte Bestellungen und laufende Anfragen gehen mit genau dem festgeschriebenen PDF hinaus, jede Anfrage je Lieferant einzeln. Vorgeschlagen wird der Ansprechpartner der Bestellung, sonst die zuletzt genutzte Adresse des Lieferanten, sonst die aus seinen Stammdaten. Am Beleg steht, wann was an wen ging und ob es zurückkam. Ob wirklich gesendet wird, bestimmt die Versandart unter „Kommunikation"; ab Werk ist sie aus. Die Texte sind Vorlagen und lassen sich ändern.
+- **Versand per E-Mail**: Bestellte Bestellungen, laufende Anfragen und abgeschlossene Rahmenvereinbarungen gehen mit genau dem festgeschriebenen PDF hinaus, jede Anfrage je Lieferant einzeln. Vorgeschlagen wird der Ansprechpartner der Bestellung, sonst die zuletzt genutzte Adresse des Lieferanten, sonst die aus seinen Stammdaten. Am Beleg steht, wann was an wen ging und ob es zurückkam. Ob wirklich gesendet wird, bestimmt die Versandart unter „Kommunikation"; ab Werk ist sie aus. Die Texte sind Vorlagen und lassen sich ändern.
+- **Storno an den Lieferanten**: Wer die Bestellung oder Anfrage per E-Mail bekam, bekommt nach dem Stornieren oder Verwerfen die Absage angeboten, ohne Anhang und ohne den internen Grund. Ohne vorherigen Versand gibt es keine Absage.
+- **Verlängerte Rahmenvereinbarung**: Ein anderes Laufzeitende schreibt eine neue Fassung des PDF fest, die früheren bleiben erhalten. Bestellt jemand einen Artikel von Hand, für den eine Vereinbarung läuft, weist die Bestellung darauf hin.
 - **Herstellerteilenummer (MPN)** kommt aus dem Artikel und lässt sich an jeder Bestell- und Anfrageposition eintragen, auch ohne Artikel. Sie steht auf dem PDF und bleibt dort, wenn sich der Artikel ändert.
 - **Bestellen aus der Anfrage** legt je Lieferant einen Bestellentwurf mit den angebotenen Preisen an, Versandkosten als eigene Position. Was nicht bestellt wird, bleibt offener Bedarf. Solange ein Bedarf angefragt ist, lässt er sich nicht daneben bestellen; Verwerfen gibt ihn frei.
 - **Rücknahme** nimmt die Berechnung zurück, liefert Ersatz oder lässt sie bestehen. Ein vorhandenes Gerät zur Seriennummer wird ausgemustert.
@@ -86,13 +90,12 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 
 ## Offen
 
-- **Rahmenvereinbarungen**: Das PDF wird erzeugt, aber nicht aus der Anwendung versendet. Wer eine Bestellung von Hand anlegt, wird nicht auf eine passende Vereinbarung hingewiesen. Eine Verlängerung ändert das festgeschriebene PDF nicht. Ob eine Abnahmepflicht besteht, regelt der Vertragstext, nicht die Anwendung.
-- Stornieren einer Bestellung oder Verwerfen einer Anfrage benachrichtigt den Lieferanten nicht. Antworten der Lieferanten gehen an die sendende Person und erscheinen nicht in der Anwendung.
+- **Rahmenvereinbarungen**: Ob eine Abnahmepflicht besteht, regelt der Vertragstext, nicht die Anwendung.
+- Antworten der Lieferanten gehen an die sendende Person und erscheinen nicht in der Anwendung.
 - **Kamerascan im Web** braucht HTTPS und die Erlaubnis im Browser. Geprüft ist er mit einer nachgestellten Kamera in Chromium, nicht mit echten Telefonen und nicht in Safari. Gelesen werden QR, Data Matrix, Code 128, Code 39, EAN und UPC.
 - Angebote der Lieferanten werden von Hand erfasst; ihre Originaldatei hängt nicht an der Anfrage. Die Suche über alle Bereiche findet Anfragen nicht, die Suche in ihrer Liste schon.
 - Keine Anbindung an Versanddienste, keine Paketmarken, keine Sendungsverfolgung.
 - Keine Übernahme von Rechnungsdaten aus E-Rechnungen; das Original wird nur aufbewahrt.
-- Keine Bestandsbewertung, keine Lieferung ohne Kundenauftrag, keine Reparaturabwicklung.
-- Der Status des Kundenauftrags ändert sich durch Lieferungen nicht.
+- Keine Bestandsbewertung.
 - Lieferavise per EDI (DESADV) werden nicht empfangen; Lieferanten melden über ihren Link.
 - Beim Liefersplit in der Oberfläche lassen sich einzelne Seriennummern nicht auswählen; die Schnittstelle kann es.

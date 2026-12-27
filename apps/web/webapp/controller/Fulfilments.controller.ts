@@ -20,4 +20,5 @@ export default class Fulfilments extends SupplyList {
 		}, "fulfilment");
 		this.onShown("fulfilments", () => { this.list.refresh(); return Promise.resolve(); });
 	}
+	async onDirect() { const id = await this.supply.direct(); if (id) this.router().navTo("delivery", { id }); }
 }

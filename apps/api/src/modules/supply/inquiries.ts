@@ -249,20 +249,20 @@ export async function inquiryPlugin(app: FastifyInstance, { db, config }: { db: 
     });
   });
   app.post(`${path}/:id/mail`, {
-    config: write, schema: meta("Anfrage mit PDF per E-Mail: jeder Lieferant erhält eine eigene Nachricht und erfährt nichts von den anderen. Ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten; verlangt If-Match", { params: idParams, body: body(["operationId", "recipients"], {
+    config: write, schema: meta("Anfrage mit PDF per E-Mail, nach dem Verwerfen die Absage dazu ohne Anhang: jeder Lieferant erhält eine eigene Nachricht und erfährt nichts von den anderen. Ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten; verlangt If-Match", { params: idParams, body: body(["operationId", "recipients"], {
       operationId: uuid, message: mailText, confirmUndeliverable: confirmSchema,
       recipients: { type: "array", minItems: 1, maxItems: 50, items: body(["invitationId", "recipient"], { invitationId: uuid, recipient: { type: "string", maxLength: 254 } }) } }) }),
   }, async (req) => {
     const p = requirePrincipal(req), { recipients, ...b } = req.body as { operationId: string; message?: string; confirmUndeliverable?: boolean; recipients: { invitationId: string; recipient: string }[] };
     return db.asPrincipal(p, async (c) => {
-      const q = await lockInquiry(c, idOf(req), req.headers["if-match"], "open");
+      const q = await lockInquiry(c, idOf(req), req.headers["if-match"], "open", "cancelled"), cancelled = q.status === "cancelled";
       if (new Set(recipients.map((x) => x.invitationId)).size !== recipients.length) throw invalid("recipients", "DUPLICATE");
       const value: { status: string; recipient: string }[] = [];
       for (const [index, x] of recipients.entries()) {
         const s = (await c.query("SELECT s.id, s.supplier_id, b.name, (h.sent_at AT TIME ZONE 'Europe/Berlin')::date::text AS day FROM supplier_inquiry_supplier s JOIN supplier_inquiry h ON h.id = s.inquiry_id JOIN business_partner b ON b.id = s.supplier_id WHERE s.inquiry_id = $1 AND s.id = $2", [q.id, x.invitationId])).rows[0];
         if (!s) throw invalid(`recipients/${index}/invitationId`, "REFERENCE_INVALID");
         value.push(await mailToSupplier(c, p, config, {
-          ...b, template: "supplier_inquiry_sent", type: "supplier_inquiry", documentId: s.id, supplierId: s.supplier_id, recipient: x.recipient, field: `recipients/${index}/recipient`, name: s.name,
+          ...b, template: cancelled ? "supplier_inquiry_cancelled" : "supplier_inquiry_sent", type: "supplier_inquiry", documentId: s.id, supplierId: s.supplier_id, recipient: x.recipient, field: `recipients/${index}/recipient`, name: s.name,
           values: { "document.type": "Anfrage", "document.number": q.number, "document.date": germanDay(s.day) },
         }));
       }

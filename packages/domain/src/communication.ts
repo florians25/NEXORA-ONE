@@ -194,6 +194,21 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
       { subject: "Request for quotation {{document.number}} from {{company.name}}", body: "please find attached our request for quotation {{document.number}} as a PDF. Please send us your offer.\n\n{{message.text}}\n\n{{sender.name}}" }),
   },
   {
+    key: "purchase_agreement_sent", audience: "customer", placeholders: SUPPLIER_DOCUMENT, ...letter(
+      { subject: "{{document.type}} {{document.number}} von {{company.name}}", body: "anbei erhalten Sie unsere Rahmenvereinbarung {{document.number}} vom {{document.date}} als PDF. Wir rufen die Mengen in Teilen ab.\n\n{{message.text}}\n\nBitte bestätigen Sie uns die Vereinbarung.\n\n{{sender.name}}" },
+      { subject: "Framework agreement {{document.number}} from {{company.name}}", body: "please find attached our framework agreement {{document.number}} dated {{document.date}} as a PDF. We will call off the quantities in parts.\n\n{{message.text}}\n\nPlease confirm the agreement.\n\n{{sender.name}}" }),
+  },
+  {
+    key: "purchase_order_cancelled", audience: "customer", placeholders: SUPPLIER_DOCUMENT, ...letter(
+      { subject: "Storno: {{document.type}} {{document.number}} von {{company.name}}", body: "hiermit stornieren wir unsere {{document.type}} {{document.number}} vom {{document.date}}. Bitte liefern Sie nicht mehr.\n\n{{message.text}}\n\nBitte bestätigen Sie uns die Stornierung.\n\n{{sender.name}}" },
+      { subject: "Cancellation: purchase order {{document.number}} from {{company.name}}", body: "we hereby cancel our purchase order {{document.number}} dated {{document.date}}. Please do not deliver.\n\n{{message.text}}\n\nPlease confirm the cancellation.\n\n{{sender.name}}" }),
+  },
+  {
+    key: "supplier_inquiry_cancelled", audience: "customer", placeholders: SUPPLIER_DOCUMENT, ...letter(
+      { subject: "Anfrage {{document.number}} erledigt", body: "unsere Anfrage {{document.number}} vom {{document.date}} hat sich erledigt. Sie müssen uns kein Angebot mehr senden. Vielen Dank für Ihre Mühe.\n\n{{message.text}}\n\n{{sender.name}}" },
+      { subject: "Request for quotation {{document.number}} withdrawn", body: "our request for quotation {{document.number}} dated {{document.date}} is no longer needed. You do not have to send us an offer. Thank you for your time.\n\n{{message.text}}\n\n{{sender.name}}" }),
+  },
+  {
     key: "service_report_sent", audience: "customer", placeholders: ["recipient.name", "company.name", "document.number", "order.number", "order.title", "message.text", "sender.name"], ...letter(
       { subject: "Leistungsnachweis {{document.number}}: {{order.title}}", body: "anbei erhalten Sie den Leistungsnachweis {{document.number}} zu unserem Auftrag {{order.number}} „{{order.title}}“ als PDF.\n\n{{message.text}}\n\n{{sender.name}}" },
       { subject: "Service report {{document.number}}: {{order.title}}", body: "please find attached the service report {{document.number}} for our order {{order.number}} “{{order.title}}” as a PDF.\n\n{{message.text}}\n\n{{sender.name}}" }),

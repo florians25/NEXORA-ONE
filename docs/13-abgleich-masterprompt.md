@@ -154,7 +154,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Bestellung an den Lieferanten senden | erfüllt | PDF per E-Mail mit Nachweis am Beleg; echter Versand nach Einrichtung des Postausgangs |
 | Wareneingang mit Qualität, Quarantäne, Serien, Chargen | erfüllt | `supply.test.ts` |
 | Lagerorte, Technikerlager, Transit, Fremdeigentum, Inventur, Gegenbuchung, kein Minusbestand | erfüllt | `stock_movement`, `supply.test.ts` |
-| Pick, Pack, Lieferung, Übergabenachweis | erfüllt | Lieferung ohne Kundenauftrag fehlt |
+| Pick, Pack, Lieferung, Übergabenachweis | erfüllt | auch ohne vorherigen Kundenauftrag (0072) |
 | Drei-Wege-Abgleich mit Teilrechnungen, Fracht, Gutschrift | erfüllt | `packages/domain/test/supply.test.ts` |
 | Bestandsbewertung | fehlt | laut Auftrag erst nach fachlicher Entscheidung; diese steht aus |
 

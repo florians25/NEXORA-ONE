@@ -9,7 +9,10 @@ import { requirePrincipal } from "../auth.ts";
 import { withCiReason } from "../cmdb.ts";
 import { addBillable, linkDocuments } from "../erp.ts";
 import { flag, nextNumber } from "../fields.ts";
+import { paperText } from "../letterhead.ts";
 import { UNPRICED } from "../form.ts";
+import { complete, lockDocument, saveItems, settleOrder } from "../sales/documents.ts";
+import { priceFor } from "../sales/pricing.ts";
 import { assertVersion, idOf, idParams, instant, uuid } from "../rest.ts";
 import {
   actorName, at, batchId, batchSchema, book, creditBillable, day, findSerials, guid, int, invalid, listSet, loadProduct, lockReservation, noteSchema, nullableDay, nullableUuid, once, openReservations, percentSchema, priceSchema, quantitySchema,
@@ -179,6 +182,7 @@ async function post(c: Client, p: Principal, deliveryId: string, deliveredOn: st
   await c.query("UPDATE delivery SET status = 'posted', posted_at = now(), posted_by_name = $2, delivered_on = $3, address = $4 WHERE id = $1", [d.id, await actorName(c, p), deliveredOn, address]);
   for (const id of new Set(items.map((i) => i.sales_item_id as string))) await trimReservations(c, p, id);
   await storePaper(c, p, "delivery", d.id, 1, await paper(c, p, d.id, false));
+  for (const order of orders) await settleOrder(c, order.id);
 }
 
 const completeOnly = async (c: Client, documentId: string): Promise<boolean> => Boolean((await c.query("SELECT 1 FROM delivery_rule WHERE sales_document_id = $1 AND complete_only", [documentId])).rowCount);
@@ -225,6 +229,34 @@ async function splitDelivery(c: Client, p: Principal, deliveryId: string, ifMatc
   const old = (await c.query('SELECT site_id AS "siteId", contact_id AS "contactId", note, shipping, carrier FROM delivery WHERE id = $1', [d.id])).rows[0] as Head;
   await c.query("UPDATE delivery SET sales_document_id = $2, updated_at = now() WHERE id = $1", [d.id, stayOrders[0]]);
   return insertDraft(c, p, { id: goOrders[0]!, partner_id: d.partner_id }, { ...old, ...b }, go, { from: d.id, status: d.status });
+}
+
+interface DirectInput extends Head { partnerId: string; free?: boolean; customerReference?: string; items: { productId: string; quantity: string }[] }
+/**
+ * Lieferung ohne vorherigen Kundenauftrag: Der Auftrag entsteht im Hintergrund mit den Preisen des Kunden. So laufen Bestand, Lieferschein,
+ * Abrechnung und Rücknahme wie bei jeder anderen Lieferung. `free` liefert ohne Berechnung.
+ */
+async function directDelivery(c: Client, p: Principal, b: DirectInput): Promise<{ id: string; number: string; salesDocumentId: string }> {
+  const partner = (await c.query("SELECT payment_term_id FROM business_partner WHERE id = $1 AND status <> 'archived'", [b.partnerId])).rows[0], now = await today(c);
+  if (!partner) throw invalid("partnerId", "REFERENCE_INVALID");
+  if (b.siteId && !(await c.query("SELECT 1 FROM site WHERE id = $1 AND partner_id = $2", [b.siteId, b.partnerId])).rowCount) throw invalid("siteId", "REFERENCE_INVALID");
+  const lines = [];
+  for (const [index, x] of b.items.entries()) {
+    const product = await loadProduct(c, x.productId);
+    if (!product.stocked) throw invalid(`items/${index}/productId`, "PRODUCT_NOT_STOCKED");
+    if (!isQuantity(x.quantity) || compare(x.quantity, "0") <= 0 || (product.tracking === "serial" && !isWhole(x.quantity))) throw invalid(`items/${index}/quantity`);
+    const price = b.free ? { unitPrice: "0", discountPercent: "0" } : await priceFor(c, product, b.partnerId, x.quantity, now);
+    lines.push(complete({ kind: "item", productId: product.id, name: product.name, description: product.description, quantity: x.quantity, unit: product.unit, unitCode: product.unit_code, taxClass: product.tax_class, unitPrice: price.unitPrice, discountPercent: price.discountPercent }));
+  }
+  const text = await paperText(c, "order"), number = await nextNumber(c, "sales_order");
+  const id = (await c.query(
+    `INSERT INTO sales_document (tenant_id, kind, number, partner_id, contact_id, site_id, title, status, document_date, delivery_date, customer_reference, payment_term_id, owner_id, intro, closing, from_delivery)
+     VALUES ($1,'order',$2,$3,$4,$5,$6,'open',$7,$7,$8,$9,$10,$11,$12,true) RETURNING id`,
+    [p.tenantId, number, b.partnerId, b.contactId ?? null, b.siteId ?? null, b.free ? "Lieferung ohne Berechnung" : "Lieferung ohne Auftrag", now, b.customerReference?.trim() ?? "", partner.payment_term_id, p.userId, text.intro, text.closing])).rows[0].id as string;
+  await saveItems(c, p, await lockDocument(c, id, "order"), lines);
+  const items = (await c.query("SELECT id, quantity::text FROM sales_item WHERE document_id = $1 ORDER BY position", [id])).rows as { id: string; quantity: string }[];
+  const picked = await resolveLines(c, p, [id], items.map((i) => ({ salesItemId: i.id, quantity: i.quantity })));
+  return { ...await insertDraft(c, p, { id, partner_id: b.partnerId }, b, picked), salesDocumentId: id };
 }
 
 /** Lieferung in einem Schritt, z. B. bei Direktlieferung durch den Lieferanten */
@@ -328,6 +360,7 @@ async function returnDelivery(c: Client, p: Principal, deliveryId: string, b: Re
   await linkDocuments(c, p, { type: "delivery", id: d.id }, { type: "delivery", id });
   await c.query("UPDATE delivery SET status = 'posted', posted_at = now(), posted_by_name = $2, delivered_on = $3 WHERE id = $1", [id, await actorName(c, p), on]);
   await storePaper(c, p, "delivery", id, 1, await paper(c, p, id, false));
+  for (const order of orders) await settleOrder(c, order);
   return { id, number };
 }
 
@@ -599,6 +632,7 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
         await c.query("INSERT INTO delivery_closure (tenant_id, partner_id, sales_item_id, quantity, reason) VALUES ($1,$2,$3,$4,$5)", [p.tenantId, order.partner_id, x.salesItemId, x.quantity, b.reason.trim()]);
         await trimReservations(c, p, x.salesItemId);
       }
+      await settleOrder(c, order.id);
       return { closed: b.items.length };
     }));
   });
@@ -608,6 +642,7 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
     const p = requirePrincipal(req), { operationId, ...b } = req.body as { operationId: string; salesItemId: string; reason: string };
     if (!b.reason.trim()) throw invalid("reason", "REASON_REQUIRED");
     return db.asPrincipal(p, (c) => once(c, p, operationId, "fulfilment.reopen", { order: idOf(req), ...b }, async () => {
+      await c.query("UPDATE sales_document SET status = 'open', auto_completed = false WHERE id = $1 AND auto_completed AND status = 'completed'", [idOf(req)]);
       const order = await lockSales(c, idOf(req));
       const done = await c.query("INSERT INTO delivery_closure (tenant_id, partner_id, sales_item_id, quantity, reason) SELECT $1,$2,id,-closed,$5 FROM sales_item_supply WHERE id = $3 AND document_id = $4 AND closed > 0 RETURNING abs(quantity)::text AS reopened", [p.tenantId, order.partner_id, b.salesItemId, order.id, b.reason.trim()]);
       if (!done.rows[0]) throw new AppError(409, "STATE_INVALID");
@@ -639,6 +674,14 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
       for (const group of groups) created.push(await insertDraft(c, p, { id: orderOf(group[0]!), partner_id: order.partner_id }, head, group));
       return { ...created[0]!, deliveries: created };
     }));
+  });
+  app.post("/api/v1/deliveries/direct", {
+    config: write, schema: meta("Lieferung ohne vorherigen Kundenauftrag: legt Auftrag und Lieferentwurf in einem Schritt an, Preise wie für den Kunden hinterlegt, mit free ohne Berechnung. Verlangt zusätzlich sales.write", { body: op(["partnerId", "items"], {
+      partnerId: uuid, free: { type: "boolean" }, customerReference: { type: "string", maxLength: 100 }, items: { type: "array", minItems: 1, maxItems: 100, items: { type: "object", additionalProperties: false, required: ["productId", "quantity"], properties: { productId: uuid, quantity: quantitySchema } } }, ...headProperties }) }),
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), { operationId, ...b } = req.body as DirectInput & { operationId: string };
+    requirePermission(p, "sales.write");
+    return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "delivery.direct", b, () => directDelivery(c, p, b))));
   });
   app.post("/api/v1/deliveries/:id/split", {
     config: write, schema: meta("Liefersplit: Die genannten Mengen gehen in eine eigene Lieferung mit eigenem Tag, Ziel und Versand. Verlangt If-Match", { params: idParams, body: { type: "object", additionalProperties: false, required: ["items"], properties: {
@@ -700,6 +743,9 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
       const d = await lockDelivery(c, idOf(req), req.headers["if-match"]);
       if (!["draft", "picked"].includes(d.status)) throw new AppError(409, "DOCUMENT_FINAL");
       await c.query("UPDATE delivery SET status = 'cancelled' WHERE id = $1", [d.id]);
+      // Der im Hintergrund angelegte Auftrag hat ohne seine Lieferung keinen Zweck; bestätigte oder schon belieferte bleiben
+      await c.query(`UPDATE sales_document o SET status = 'cancelled', status_note = 'Lieferung verworfen' WHERE o.id = $1 AND o.from_delivery AND o.status = 'open' AND o.sent_at IS NULL
+        AND NOT EXISTS (SELECT 1 FROM delivery_order x JOIN delivery y ON y.id = x.delivery_id WHERE x.sales_document_id = o.id AND y.status <> 'cancelled')`, [d.sales_document_id]);
     });
     return reply.code(204).send();
   });

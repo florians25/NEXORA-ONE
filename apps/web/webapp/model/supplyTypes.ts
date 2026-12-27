@@ -6,16 +6,16 @@ export interface Serial {
 export interface PurchaseItem {
 	references: Reference[]; id: string; position: number; productId: string | null; productNumber: string | null; tracking: string; stocked: boolean; supplierNumber: string; manufacturerNumber: string; name: string; description: string; quantity: string; unit: string; unitPrice: string; discountPercent: string; taxClass: string;
 	expectedOn: string | null; confirmedQuantity: string | null; confirmedOn: string | null; confirmedPrice: string | null; salesItemId: string | null; received: string; returned: string; open: string; costCenterId: string | null; costCenter: string | null;
-	netAmount: string; invoiced: string; closedQuantity: string; closeReason: string; salesDocumentId: string | null; salesNumber: string | null; agreementId: string | null; agreementNumber: string | null;
+	netAmount: string; invoiced: string; closedQuantity: string; closeReason: string; salesDocumentId: string | null; salesNumber: string | null; agreementId: string | null; agreementNumber: string | null; agreementOffer: { id: string; number: string; unitPrice: string } | null;
 }
 /** Rahmenvereinbarung mit Fortschritt je Position; `phase` ist die Lage in Worten */
 export interface AgreementItem { id: string; position: number; productId: string | null; productNumber: string | null; name: string; description: string; manufacturerNumber: string; quantity: string; unit: string; unitPrice: string; netAmount: string; called: string; delivered: string; open: string }
 export interface Agreement {
 	id: string; version: number; number: string; status: string; phase: string; callable: boolean; supplierId: string; supplierName: string; supplierReference: string; validFrom: string; validTo: string | null; note: string; internalNote: string; closeReason: string; total: string; openTotal: string; approvalLimit: string | null;
-	items: AgreementItem[]; orders: { id: string; number: string; status: string }[];
+	items: AgreementItem[]; orders: { id: string; number: string; status: string }[]; mails: SupplierMail[]; supplierEmail: string;
 }
 /** Versandnachweis an Bestellung oder Anfrage; `revision`: versendete Fassung des Belegs */
-export interface SupplierMail { id: string; recipient: string; status: string; detail: string; bounce: string; sentAt: string | null; createdAt: string; createdBy: string; revision: number }
+export interface SupplierMail { id: string; recipient: string; status: string; detail: string; bounce: string; sentAt: string | null; createdAt: string; createdBy: string; revision: number; kind: "document" | "cancelled" }
 export interface PurchaseOrder {
 	mails: SupplierMail[]; supplierEmail: string;
 	id: string; number: string; revision: number; version: number; status: string; supplierId: string; supplierName: string; contactId: string | null; expectedOn: string | null; paymentTermId: string | null; note: string; internalNote: string; netTotal: string; orderDate: string; totals: { net: string; taxes: { rate: string; net: string; tax: string }[]; gross: string };

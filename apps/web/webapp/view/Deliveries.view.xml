@@ -3,6 +3,7 @@
 		<f:title>
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>pur.nav.deliveries}" level="H1"/></f:heading>
+				<f:actions><Button id="direct" text="{i18n>pur.direct.create}" press=".onDirect" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${session>/can/sales_write} }"/></f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:header>

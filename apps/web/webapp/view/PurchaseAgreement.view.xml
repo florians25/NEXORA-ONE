@@ -8,6 +8,7 @@
 				<uxap:actions>
 					<Button id="callOff" text="{i18n>pur.rv.callOff}" type="Emphasized" press=".onCallOff" visible="{= !!${d>/callOff} }"/>
 					<Button id="activate" text="{i18n>pur.rv.activate}" type="Emphasized" press=".onActivate" visible="{= !!${d>/draft} }" enabled="{= !${d>/needsApproval} }"/>
+					<Button id="mail" text="{i18n>pur.mail.send}" type="{= ${d>/mailed} || ${d>/callOff} ? 'Default' : 'Emphasized' }" press=".onMail" visible="{= !!${d>/mayMail} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${d>/editable} }"/>
 					<Button id="pdf" text="{i18n>pur.pdf}" icon="sap-icon://pdf-attachment" press=".onPdf"/>
 					<Button id="close" text="{= ${d>/status} === 'draft' ? ${i18n>pur.rv.discard} : ${i18n>pur.rv.close} }" type="Transparent" press=".onClose" visible="{= !!${d>/editable} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
@@ -61,6 +62,14 @@
 						<ObjectStatus text="{path: 'd>status', formatter: '.sf.orderStatus'}" state="{path: 'd>status', formatter: '.sf.orderState'}"/>
 					</ColumnListItem></items>
 				</Table></VBox>
+			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.mail.title}" visible="{= !!${d>/mailRows/0} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+				<Table id="mails" autoPopinMode="true" contextualWidth="Auto" items="{path: 'd>/mailRows', templateShareable: false}">
+					<columns><Column importance="High"><Text text="{i18n>pur.mail.recipient}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>pur.mail.document}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>pur.mail.when}"/></Column><Column importance="Medium"><Text text="{i18n>pur.by}"/></Column><Column importance="High" width="12rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem>
+						<Text text="{d>recipient}"/><Text text="{d>document}"/><Text text="{path: 'd>createdAt', formatter: '.formatter.dateTime'}"/><Text text="{d>createdBy}"/><ObjectStatus text="{d>text}" state="{d>state}"/>
+					</ColumnListItem></items>
+				</Table>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
 		</uxap:sections>
 	</uxap:ObjectPageLayout>

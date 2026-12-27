@@ -16,4 +16,5 @@ export default class Deliveries extends SupplyList {
 		}, "delivery");
 		this.onShown("deliveries", () => { this.list.refresh(); return Promise.resolve(); });
 	}
+	async onDirect() { const id = await this.supply.direct(); if (id) this.router().navTo("delivery", { id }); }
 }

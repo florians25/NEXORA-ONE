@@ -32,6 +32,7 @@ async function choose(page: Page, scope: ReturnType<typeof dialog>, label: strin
   await expect(scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).first()).toBeFocused();
 }
 
+const shot = (page: Page, name: string) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }) : undefined);
 /** Aktion im Seitenkopf; passt sie nicht nebeneinander, steht sie im Menü */
 const headAction = async (page: Page, name: string) => {
   const button = page.getByRole("button", { name, exact: true });
@@ -453,6 +454,17 @@ test("Bestellung: Herstellerteilenummer an der freien Position, per E-Mail sende
   const mails = page.locator("[id$='--mails']");
   await expect(mails.getByRole("row", { name: /einkauf@alpen\.example/ })).toContainText("Nur aufgezeichnet");
   await accessible(page);
+  // Wer die Bestellung hatte, soll auch das Storno erfahren: Der Versand schließt sich direkt an
+  await headAction(page, "Stornieren");
+  const why = dialog(page, "Stornieren");
+  await why.getByRole("textbox", { name: "Begründung" }).fill("Kunde hat abgesagt");
+  await why.getByRole("button", { name: "Stornieren" }).click();
+  const notice = dialog(page, /^Storno per E-Mail mitteilen/);
+  await expect(notice.getByText(/ohne Ihren internen Grund/)).toBeVisible();
+  await accessible(page);
+  await notice.getByRole("button", { name: "Senden", exact: true }).click();
+  await expect(mails.getByRole("row", { name: /Storno BE-/ })).toContainText("Nur aufgezeichnet");
+  await expect(page.getByRole("button", { name: "Storno per E-Mail mitteilen" })).toBeHidden();
   expectClean(page);
 });
 
@@ -616,6 +628,12 @@ test("Rahmenvereinbarung: Gesamtmenge vereinbaren, abschließen und in Teilen ab
   await expect(page.getByText("Noch nichts abgerufen.")).toBeVisible();
   await expect(row.getByRole("textbox")).toHaveCount(0);
   await accessible(page);
+  await mailMode(page, "record");
+  await headAction(page, "Per E-Mail senden");
+  const mail = dialog(page, /^Per E-Mail senden/);
+  await expect(mail.getByRole("textbox", { name: "E-Mail-Adresse" })).toHaveValue(/@alpen/);
+  await mail.getByRole("button", { name: "Senden", exact: true }).click();
+  await expect(page.locator("[id$='purchaseAgreement--mails']").getByRole("row", { name: /@alpen/ })).toContainText("Nur aufgezeichnet");
 
   await headAction(page, "Abrufen");
   const call = dialog(page, /^Abrufen: RV-/), quantity = call.getByRole("textbox", { name: "Jetzt abrufen" });
@@ -645,5 +663,27 @@ test("Rahmenvereinbarung: Gesamtmenge vereinbaren, abschließen und in Teilen ab
   await expect(row.getByRole("gridcell").last()).toHaveText(/35/);
   await expect(page.locator("[id$='purchaseAgreement--orders']")).toContainText("37,50");
   await accessible(page);
+  expectClean(page);
+});
+
+test("Ohne Auftrag liefern: Kunde und Ware genügen, der Auftrag schließt sich mit der Lieferung", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/stock/deliveries");
+  await page.getByRole("button", { name: "Ohne Auftrag liefern" }).click();
+  const form = dialog(page, "Ohne Auftrag liefern");
+  await expect(form.getByRole("button", { name: "Lieferung anlegen" })).toBeVisible();
+  await accessible(page);
+  await form.getByRole("button", { name: "Lieferung anlegen" }).click();
+  await expect(form.getByRole("textbox", { name: /^Kunde/ }).first()).toHaveAttribute("aria-invalid", "true");
+  await form.getByRole("textbox", { name: /^Kunde/ }).first().pressSequentially("Bäck");
+  await page.getByRole("option", { name: /Bäckerei/ }).first().click();
+  const product = form.getByRole("textbox", { name: "Position" }).or(form.getByRole("textbox", { name: "Artikel" })).first();
+  await product.pressSequentially("Patch");
+  await page.getByRole("option", { name: /Patch/ }).first().click();
+  await shot(page, "ohne-auftrag");
+  await form.getByRole("button", { name: "Lieferung anlegen" }).click();
+  await expect(page).toHaveURL(/stock\/deliveries\/[0-9a-f-]{36}/);
+  await accessible(page);
+  await shot(page, "ohne-auftrag-lieferung");
   expectClean(page);
 });

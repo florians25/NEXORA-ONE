@@ -13,7 +13,7 @@ import type { Inquiry, InquiryItem, InquirySupplier } from "../model/supplyTypes
 import { request } from "../service/Api";
 import { awardTable, priceTable } from "../service/InquiryTables";
 import { etag } from "../service/SupplyDialogs";
-import { isOut, mailInquiry, mailState } from "../service/SupplyMail";
+import { isOut, mailInquiry, mailState, owesCancellation } from "../service/SupplyMail";
 import { newId } from "../service/Timer";
 import { O, R } from "./OrderBase";
 import { openRecord, type Option } from "./RecordDialog";
@@ -32,7 +32,7 @@ export default class SupplierInquiry extends SupplyBase {
 		this.page("supplierInquiry", "purchase/inquiries", (q: Inquiry) => {
 			const write = this.may("purchase.write"), active = write && ["draft", "open"].includes(q.status);
 			return {
-				active, draft: write && q.status === "draft", open: write && q.status === "open", mayOrder: write && q.status === "open" && q.quotes > 0, compared: q.quotes > 0, references: q.items.flatMap((i) => i.references), mailed: q.suppliers.every((s) => s.status !== "invited" || s.mails.some(isOut)),
+				active, draft: write && q.status === "draft", open: write && q.status === "open", mayOrder: write && q.status === "open" && q.quotes > 0, compared: q.quotes > 0, references: q.items.flatMap((i) => i.references), cancelMail: write && q.suppliers.some((s) => owesCancellation(q.status, s.mails)), mailed: q.suppliers.every((s) => s.status !== "invited" || s.mails.some(isOut)),
 				suppliers: q.suppliers.map((s) => ({ ...s, mailText: s.mails[0] ? `${mailState(this, s.mails[0]).text}, ${this.formatter.dateTime(s.mails[0].createdAt)}` : q.status === "open" ? this.text("pur.mail.notYet") : "–", mailState: s.mails[0] ? mailState(this, s.mails[0]).state : "None", mailTo: s.mails[0]?.recipient ?? "" })),
 				items: q.items.map((i) => ({ ...i, entered: toInput(i.quantity), info: [i.productNumber, i.manufacturerNumber && this.text("pur.mpn", [i.manufacturerNumber]), i.description.split("\n")[0]].filter(Boolean).join(" · ") }))
 			};
@@ -76,7 +76,10 @@ export default class SupplierInquiry extends SupplyBase {
 	async onEdit() { await this.after(this.supply.inquiry(this.inquiry())); }
 	async onSend() { if (await this.confirm(this.text("pur.inq.sendConfirm"), this.text("pur.inq.send"))) await this.change(() => this.act("send")); }
 	async onMail() { if (await mailInquiry(this, this.inquiry())) await this.reload(); }
-	async onCancel() { if (await this.confirm(this.text("pur.inq.cancelConfirm"), this.text("pur.inq.cancel"))) await this.change(() => this.act("cancel")); }
+	async onCancel() {
+		if (await this.confirm(this.text("pur.inq.cancelConfirm"), this.text("pur.inq.cancel"))) await this.change(() => this.act("cancel"));
+		if (this.inquiry().suppliers.some((s) => owesCancellation(this.inquiry().status, s.mails))) await this.onMail();
+	}
 
 	// ── Positionen: jede Änderung wird gleich gesichert ──
 	private save(items: object[]) { return this.change(() => request("PUT", `${R}/purchase/inquiries/${this.key}/items`, { items }, etag(this.inquiry().version))); }

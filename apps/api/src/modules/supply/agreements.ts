@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { add, compare, isPrice, isQuantity, lineAmount } from "@nexora/domain";
+import type { Config } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
@@ -8,6 +9,7 @@ import { nextNumber } from "../fields.ts";
 import { UNTAXED } from "../form.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, at, day, guid, int, invalid, listSet, loadProduct, money, noteSchema, nullableDay, nullableUuid, once, priceSchema, quantitySchema, str } from "./core.ts";
+import { confirmSchema, mailText, mailToSupplier, supplierAddress, supplyMails } from "./mail.ts";
 import { germanDay, germanNumber, paperTenant, renderPaper, storedPaper, storePaper, type PaperContent } from "./pdf.ts";
 import { createPurchaseOrder } from "./purchasing.ts";
 
@@ -109,11 +111,11 @@ async function loadAgreement(c: Client, id: string) {
   const q = async (sql: string) => (await c.query(sql, [id])).rows;
   const [head] = await q(
     `SELECT l.id, l.version, l.number, l.status, l.state AS phase, l.supplier_id AS "supplierId", l.supplier_name AS "supplierName", l.supplier_reference AS "supplierReference", l.valid_from::text AS "validFrom", l.valid_to::text AS "validTo", h.note, h.internal_note AS "internalNote", h.close_reason AS "closeReason",
-            l.total::text, l.open_total::text AS "openTotal", l.called_percent AS "calledPercent", l.created_by_name AS "createdBy", l.created_at AS "createdAt", h.activated_by_name AS "activatedBy", h.activated_at AS "activatedAt", (SELECT approval_limit::text FROM supply_settings) AS "approvalLimit"
+            l.total::text, l.open_total::text AS "openTotal", l.called_percent AS "calledPercent", l.created_by_name AS "createdBy", l.created_at AS "createdAt", h.activated_by_name AS "activatedBy", h.activated_at AS "activatedAt", (SELECT approval_limit::text FROM supply_settings) AS "approvalLimit", ${supplierAddress("l.supplier_id")} AS "supplierEmail"
      FROM purchase_agreement_list l JOIN purchase_agreement h ON h.id = l.id WHERE l.id = $1`);
   if (!head) throw new AppError(404, "NOT_FOUND");
   return {
-    ...head, callable: ["active", "expiring"].includes(head.phase),
+    ...head, mails: (await supplyMails(c, "agreement_id", [id])).map(({ ref: _, ...x }) => x), callable: ["active", "expiring"].includes(head.phase),
     items: await q(
       `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", i.name, i.description, i.manufacturer_number AS "manufacturerNumber", i.quantity::text, i.unit, i.unit_price::text AS "unitPrice", round(i.quantity * i.unit_price, 2)::text AS "netAmount", g.called::text, g.delivered::text, g.open::text
        FROM purchase_agreement_item i JOIN purchase_agreement_progress g ON g.id = i.id LEFT JOIN product p ON p.id = i.product_id WHERE i.agreement_id = $1 ORDER BY i.position`),
@@ -126,7 +128,7 @@ async function loadAgreement(c: Client, id: string) {
 const itemsSchema = { type: "array", maxItems: 200, items: { type: "object", additionalProperties: false, required: ["quantity"], properties: { id: uuid, productId: nullableUuid, name: { type: "string", maxLength: 200 }, description: noteSchema, manufacturerNumber: { type: "string", maxLength: 100 }, quantity: quantitySchema, unit: { type: "string", maxLength: 20 }, unitPrice: priceSchema } } } as const;
 const headProperties = { supplierId: uuid, validFrom: { type: "string", format: "date" }, validTo: nullableDay, supplierReference: { type: "string", maxLength: 100 }, note: noteSchema, internalNote: noteSchema } as const;
 
-export async function agreementPlugin(app: FastifyInstance, { db }: { db: Database }) {
+export async function agreementPlugin(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
   const read = { permission: "purchase.read" }, write = { permission: "purchase.write" }, path = "/api/v1/purchase/agreements";
   const meta = (summary: string, more: object = {}) => ({ tags: ["purchasing"], summary, ...more });
   const body = (required: string[], properties: object) => ({ type: "object", additionalProperties: false, required, properties });
@@ -136,9 +138,17 @@ export async function agreementPlugin(app: FastifyInstance, { db }: { db: Databa
     return reply.code(201).send(await db.asPrincipal(p, (c) => createAgreement(c, p, req.body as Head & { items?: ItemInput[] })));
   });
   app.get(`${path}/:id`, { config: read, schema: meta("Rahmenvereinbarung mit vereinbarter, abgerufener, gelieferter und offener Menge je Position und allen Abrufen", { params: idParams }) }, async (req) => db.asPrincipal(requirePrincipal(req), (c) => loadAgreement(c, idOf(req))));
-  app.put(`${path}/:id`, { config: write, schema: meta("Kopf ändern. Nach dem Abschluss nur noch Laufzeitende, Zeichen des Lieferanten und interne Notiz; verlangt If-Match", { params: idParams, body: body(["supplierId", "validFrom"], headProperties) }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
+  app.put(`${path}/:id`, { config: write, schema: meta("Kopf ändern. Nach dem Abschluss nur noch Laufzeitende, Zeichen des Lieferanten und interne Notiz; ein anderes Laufzeitende schreibt eine neue Fassung des PDF fest. Verlangt If-Match", { params: idParams, body: body(["supplierId", "validFrom"], headProperties) }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
+    const p = requirePrincipal(req);
     const a = await lockAgreement(c, idOf(req), req.headers["if-match"], "draft", "active"), head = await checkHead(c, req.body as Head);
-    return (await c.query("UPDATE purchase_agreement SET supplier_id = $2, valid_from = $3, valid_to = $4, supplier_reference = $5, note = $6, internal_note = $7 WHERE id = $1 RETURNING version", [a.id, ...head])).rows[0];
+    const until = (await c.query("SELECT valid_to::text AS day FROM purchase_agreement WHERE id = $1", [a.id])).rows[0].day as string | null;
+    const saved = (await c.query("UPDATE purchase_agreement SET supplier_id = $2, valid_from = $3, valid_to = $4, supplier_reference = $5, note = $6, internal_note = $7 WHERE id = $1 RETURNING version, valid_to::text AS day", [a.id, ...head])).rows[0];
+    // Der Lieferant soll die geltende Laufzeit in der Hand haben; die früheren Fassungen bleiben erhalten
+    if (a.status === "active" && saved.day !== until) {
+      const { last } = (await c.query("SELECT max(revision) AS last FROM supply_pdf WHERE document_type = 'purchase_agreement' AND document_id = $1", [a.id])).rows[0];
+      await storePaper(c, p, "purchase_agreement", a.id, Number(last) + 1, await paper(c, p, a.id, false));
+    }
+    return { version: saved.version };
   }));
   app.put(`${path}/:id/items`, { config: write, schema: meta("Alle Positionen eines Entwurfs in der übergebenen Reihenfolge sichern; ohne Preis gilt der des Lieferanten. Verlangt If-Match", { params: idParams, body: body(["items"], { items: itemsSchema }) }) }, async (req) => {
     const p = requirePrincipal(req);
@@ -151,6 +161,17 @@ export async function agreementPlugin(app: FastifyInstance, { db }: { db: Databa
   app.post(`${path}/:id/activate`, { config: write, schema: meta("Abschließen: Mengen und Preise stehen fest, das PDF wird festgeschrieben. Ab der Freigabegrenze nur mit dem Recht purchase.approve. Verlangt If-Match", { params: idParams }) }, async (req) => {
     const p = requirePrincipal(req);
     return db.asPrincipal(p, async (c) => activateAgreement(c, p, (await lockAgreement(c, idOf(req), req.headers["if-match"], "draft")).id));
+  });
+  app.post(`${path}/:id/mail`, {
+    config: write, schema: meta("Abgeschlossene Rahmenvereinbarung mit PDF per E-Mail an den Lieferanten; ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten. Verlangt If-Match", { params: idParams, body: body(["operationId", "recipient"], {
+      operationId: uuid, recipient: { type: "string", maxLength: 254 }, message: mailText, confirmUndeliverable: confirmSchema }) }),
+  }, async (req) => {
+    const p = requirePrincipal(req), b = req.body as { operationId: string; recipient: string; message?: string; confirmUndeliverable?: boolean };
+    return db.asPrincipal(p, async (c) => {
+      const a = await lockAgreement(c, idOf(req), req.headers["if-match"], "active");
+      const { name, day } = (await c.query("SELECT b.name, (a.activated_at AT TIME ZONE 'Europe/Berlin')::date::text AS day FROM purchase_agreement a JOIN business_partner b ON b.id = a.supplier_id WHERE a.id = $1", [a.id])).rows[0];
+      return mailToSupplier(c, p, config, { ...b, template: "purchase_agreement_sent", type: "purchase_agreement", documentId: a.id, supplierId: a.supplier_id, field: "recipient", name, values: { "document.type": "Rahmenvereinbarung", "document.number": a.number, "document.date": germanDay(day) } });
+    });
   });
   app.post(`${path}/:id/close`, { config: write, schema: meta("Beenden oder einen Entwurf verwerfen, mit Begründung; bestehende Abrufe laufen weiter. Verlangt If-Match", { params: idParams, body: body(["reason"], { reason: { ...noteSchema, minLength: 1 } }) }) }, async (req) => db.asPrincipal(requirePrincipal(req), async (c) => {
     const reason = (req.body as { reason: string }).reason.trim();

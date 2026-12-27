@@ -16,7 +16,7 @@ import { loadProduct, today, unitCost } from "./pricing.ts";
 
 /** Zeile aus sales_document; Datumsangaben als Text. */
 export interface DocumentRow {
-  small_business: boolean;
+  small_business: boolean; auto_completed: boolean;
   id: string; tenant_id: string; kind: "quote" | "order"; /** Kostenvoranschlag statt Angebot */ estimate: boolean; source_id: string | null; number: string; revision: number; root_id: string | null; partner_id: string; contact_id: string | null; site_id: string | null; status: string; status_note: string; title: string;
   intro: string; closing: string; internal_note: string; customer_reference: string; document_date: string; valid_until: string | null; delivery_date: string | null; payment_term_id: string | null; owner_id: string | null; opportunity_id: string | null;
   currency: string; discount_percent: string; net_total: string; sent_at: Date | null; decided_at: Date | null; follow_up_on: string | null; created_by_name: string; created_at: Date; version: number;
@@ -326,7 +326,14 @@ export async function changeOrderStatus(c: Client, d: DocumentRow, status: Sales
     const open = (await loadItems(c, d.id)).some((i) => countsInTotal(i) && (i.stocked ? compare(i.delivered, i.quantity) < 0 : compare(openBilling(i), "0") > 0));
     if (open) throw new AppError(409, "SALES_OPEN_ITEMS");
   }
-  await c.query("UPDATE sales_document SET status = $2, status_note = $3 WHERE id = $1", [d.id, status, reason.trim()]);
+  await c.query("UPDATE sales_document SET status = $2, status_note = $3, auto_completed = false WHERE id = $1", [d.id, status, reason.trim()]);
+}
+/** Nach einer Lieferung oder Rücknahme: abschließen, sobald nichts mehr zu liefern oder zu übergeben ist; für Ersatz wieder öffnen, was so abgeschlossen wurde. */
+export async function settleOrder(c: Client, id: string) {
+  const d = await lockDocument(c, id, "order"), items = await loadItems(c, id);
+  const open = Boolean((await c.query("SELECT 1 FROM sales_item_supply WHERE document_id = $1 AND open > 0 LIMIT 1", [id])).rowCount);
+  if (d.status === "open" && !open && !items.some((i) => compare(openBilling(i), "0") > 0)) await c.query("UPDATE sales_document SET status = 'completed', status_note = '', auto_completed = true WHERE id = $1", [id]);
+  if (d.status === "completed" && open && d.auto_completed) await c.query("UPDATE sales_document SET status = 'open', auto_completed = false WHERE id = $1", [id]);
 }
 
 /** Offene Leistungen für einen Serviceauftrag; liefert Text und geplante Minuten. */
