@@ -28,6 +28,7 @@
 						<Label text="{i18n>doc.date}"/><Text text="{path: 'd>/x/documentDate', formatter: '.df.day'}"/>
 						<Label text="{i18n>doc.keywords}"/><Text text="{path: 'd>/x/keywords', formatter: '.df.list'}"/>
 						<Label text="{i18n>description}"/><Text text="{path: 'd>/x/description', formatter: '.df.orDash'}" renderWhitespace="true"/>
+						<Label text="{i18n>doc.fullText}" visible="{= !!${d>/x/textState} }"/><Text id="fullText" text="{path: 'd>/x/textState', formatter: '.df.textState'}" visible="{= !!${d>/x/textState} }"/>
 						<Label text="{i18n>doc.createdBy}"/><Text text="{d>/x/createdByName}, {path: 'd>/x/createdAt', formatter: '.df.dateTime'}"/>
 						<core:Title text="{i18n>doc.retention}"/>
 						<Label text="{i18n>doc.period}"/><Text text="{path: 'd>/x/years', formatter: '.df.years'}"/>

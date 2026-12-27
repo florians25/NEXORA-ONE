@@ -22,7 +22,7 @@ export default {
 	previewable: (mimeType: string | null, scanStatus: string | null) => PREVIEW.includes(mimeType ?? "") && fileFormatter.downloadable(scanStatus),
 	downloadable: fileFormatter.downloadable,
 	source: code("source"), object: code("object"), holdKind: code("holdKind"), holdScope: code("holdScope"), verification: code("verification"), period: code("period"),
-	verificationState: states({ official: good, unchecked: warn }),
+	textState: code("text"), verificationState: states({ official: good, unchecked: warn }),
 	run: code("run"), runState: states({ proposed: warn, approved: info, done: good }), result: code("result"), resultState: states({ deleted: good, blocked: warn }),
 	job: code("job"), jobState: states({ queued: info, ok: good, ready: good, deviation: bad, failed: bad }), trigger: code("trigger"),
 	area: code("area"), finding: code("finding"), chain: code("chain"),

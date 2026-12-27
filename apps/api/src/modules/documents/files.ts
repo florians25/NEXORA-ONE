@@ -171,7 +171,7 @@ export function fileRoutes(app: FastifyInstance, { db, stores, storage }: { db: 
            k.period_start AS "periodStart", k.years, k.basis, k.source_url AS "sourceUrl", k.verification,
            CASE WHEN k.years IS NULL OR (k.period_start = 'event' AND r.retention_from IS NULL) THEN NULL ELSE doc_period_end(greatest(r.retention_from, r.document_date), k.years)::text END AS "retentionEnd",
            doc_on_hold(r.tenant_id, r.class_id, r.partner_id, r.id) AS "onHold",
-           (SELECT state FROM doc_index i JOIN doc_version v ON v.id = i.source_id WHERE i.source = 'document' AND v.document_id = r.id AND v.version_no = r.current_version) AS "textState"
+           (SELECT CASE i.recognition WHEN 'open' THEN 'open' WHEN 'done' THEN CASE i.state WHEN 'done' THEN 'recognized' ELSE 'empty' END ELSE i.state END FROM doc_index i JOIN doc_version v ON v.id = i.source_id WHERE i.source = 'document' AND v.document_id = r.id AND v.version_no = r.current_version) AS "textState"
          FROM doc_record r JOIN doc_class_rule k ON k.id = r.class_id LEFT JOIN business_partner b ON b.id = r.partner_id WHERE r.id = $1`, [id])).rows[0];
       if (!row || (row.classKey === "privacy" && !p.permissions.has("privacy.manage"))) throw new AppError(404, "NOT_FOUND");
       const versions = (await c.query(

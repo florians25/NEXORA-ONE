@@ -33,45 +33,49 @@ export function imagePixels(b: Buffer): number | null {
 }
 
 /** Bilder der ersten Seiten eines PDF ohne Text, in einem abgeschotteten Thread */
-function scannedPages(content: Buffer): Promise<Buffer[]> {
+function scannedPages(content: Buffer, limit: number): Promise<Buffer[]> {
   return new Promise((resolve) => {
     const worker = new Worker(new URL("./extract-worker.ts", import.meta.url), { workerData: { nexoraExtract: true }, env: {}, stdout: true, stderr: true, resourceLimits: { maxOldGenerationSizeMb: 384, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 } });
     const end = (pages: Uint8Array[]) => { clearTimeout(timer); void worker.terminate(); resolve(pages.map((x) => Buffer.from(x))); }, timer = setTimeout(() => end([]), 30_000);
     worker.on("message", (m: { pages?: Uint8Array[] }) => end(m.pages ?? [])).on("error", () => end([])).on("exit", () => end([]));
-    worker.postMessage({ content, images: true });
+    worker.postMessage({ content, images: limit });
   });
 }
 
-async function recognize(images: Buffer[]): Promise<ExtractedText> {
+async function recognize(images: Buffer[], budget: number): Promise<ExtractedText> {
   if (images.some((i) => { const n = imagePixels(i); return n === null || n > MAX_PIXELS; })) return FAILED;
   let worker: Recognizer | undefined, timer: ReturnType<typeof setTimeout> | undefined;
   const work = async () => {
     // Ohne eigene Fehlerbehandlung würfe die Bibliothek außerhalb jeder Aufrufkette
     worker = await createWorker("deu", 1, { langPath: DATA, cacheMethod: "none", gzip: true, errorHandler: () => undefined });
-    const parts: string[] = [];
-    for (const image of images) parts.push((await worker.recognize(image)).data.text);
-    return parts.join("\n").toWellFormed().trim();
+    const parts: string[] = [], start = Date.now();
+    for (const image of images) {
+      // Lange Scans: nach der Zeitvorgabe bleibt es bei den gelesenen Seiten
+      if (parts.length && Date.now() - start > budget) break;
+      parts.push((await worker.recognize(image)).data.text);
+    }
+    return { text: parts.join("\n").toWellFormed().trim(), truncated: parts.length < images.length };
   };
   const running = work();
   running.catch(() => undefined);
   try {
-    const text = await Promise.race([running, new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Error("Zeitgrenze")), TIME_LIMIT); })]);
-    return { state: text ? "done" : "empty", text, truncated: false };
+    const { text, truncated } = await Promise.race([running, new Promise<never>((_, fail) => { timer = setTimeout(() => fail(new Error("Zeitgrenze")), TIME_LIMIT); })]);
+    return { state: text ? "done" : "empty", text, truncated };
   } catch { return FAILED; } finally { clearTimeout(timer); void running.catch(() => undefined).finally(() => worker?.terminate()); await worker?.terminate(); }
 }
 
 // Texterkennung lastet einen Kern aus und belegt viel Speicher: immer nur eine zugleich
 let queue: Promise<unknown> = Promise.resolve();
 /** Text aus Foto oder PDF; Schrift im PDF geht der Erkennung vor. */
-export async function readText(content: Buffer, mime: string, fileName: string): Promise<ExtractedText> {
+export async function readText(content: Buffer, mime: string, fileName: string, pages = 2): Promise<ExtractedText> {
   if (content.length > MAX_INPUT) return FAILED;
   if (mime === "application/pdf") {
     const direct = await extractText(content, mime, fileName);
     if (direct.state !== "empty") return direct;
   }
   const next = queue.then(async () => {
-    const images = mime === "application/pdf" ? await scannedPages(content) : [content];
-    return images.length ? recognize(images) : { state: "empty" as const, text: "", truncated: false };
+    const images = mime === "application/pdf" ? await scannedPages(content, pages) : [content];
+    return images.length ? recognize(images, 20_000) : { state: "empty" as const, text: "", truncated: false };
   });
   queue = next.catch(() => undefined);
   return next;

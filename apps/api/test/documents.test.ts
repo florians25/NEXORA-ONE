@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -156,6 +157,20 @@ describe("Ablage", () => {
     expect((await owner.get(`/api/v1/documents?q=${invoices.value[0].number}`)).body.count).toBeGreaterThan(0);
     expect((await sys.owner.query("SELECT 1 FROM job WHERE kind LIKE 'doc.%' AND status = 'failed'")).rowCount).toBe(0);
   }, 60_000);
+  test("Texterkennung: gescanntes PDF und Foto werden auffindbar, leere Seiten nur einmal versucht", async () => {
+    const photo = readFileSync(new URL("./fixtures/kassenbon.jpg", import.meta.url));
+    const scan = await new Promise<Buffer>((done) => { const d = new PDFDocument({ compress: false }), parts: Buffer[] = []; d.on("data", (x: Buffer) => parts.push(x)).on("end", () => done(Buffer.concat(parts))); d.image(photo, 0, 0, { width: 600 }); d.addPage().image(photo, 0, 0, { width: 600 }); d.end(); });
+    const a = await make(owner, { title: "Alter Vertrag" }, "vertrag.pdf", scan), b = await make(owner, { title: "Tafelbild" }, "tafel.jpg", photo), c = await make(owner, { title: "Leerseite" }, "leer.pdf", await pdf(""));
+    const state = async (d: { id: string }) => (await owner.get(`/api/v1/documents/${d.id}`)).body.textState;
+    await sys.worker.drain();
+    // Die Zeitvorgabe kann den Rest auf den nächsten Lauf verschieben
+    for (let i = 0; i < 3 && (await sys.owner.query("SELECT 1 FROM doc_index WHERE recognition = 'open'")).rowCount; i++) await sys.worker.drain();
+    expect([await state(a), await state(b), await state(c)]).toEqual(["recognized", "recognized", "empty"]);
+    const numbers = (await owner.get("/api/v1/documents?q=Druckerpapier")).body.value.map((x: { number: string }) => x.number);
+    expect(numbers).toEqual(expect.arrayContaining([a.number, b.number]));
+    expect((await sys.owner.query("SELECT 1 FROM job WHERE kind = 'doc.recognize' AND status <> 'done'")).rowCount).toBe(0);
+    expect((await foreign.get("/api/v1/documents?q=Druckerpapier")).body.value).toEqual([]);
+  }, 120_000);
   test("Vorschau: PDF nur in eigener Oberfläche, Text und Unbekanntes nie im Browser", async () => {
     const a = await make(owner, {}, "a.pdf", await pdf("x")), b = await make(owner, {}, "b.xml", "<html><script>alert(1)</script></html>");
     const show = await owner.raw("GET", `/api/v1/documents/${a.id}/versions/1/content?inline=true`);

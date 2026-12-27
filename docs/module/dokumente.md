@@ -7,6 +7,7 @@ Keine Rechtsberatung und kein zertifiziertes Verfahren. Fristen und Vorlagen sin
 - **Dokumentenablage**: Dokumente je Kunde, Gerät, Vertrag, Auftrag, Angebot, Rechnung oder Ticket, mit Klasse, Stichwörtern, Sichtbarkeit und unveränderlichen Fassungen samt SHA-256. Upload und Virenprüfung laufen über den vorhandenen Dateidienst.
 - **Gemeinsame Sicht** auf vorhandene Dateien ohne Kopie: Ticketanhänge, Leistungsnachweise, Vertriebsbelege, Lieferscheine und Bestellungen, Rechnungen, Mahnungen, eingehende E-Rechnungen, Eingangsrechnungen, Kontoauszüge, Zahlläufe. Jede Quelle verlangt das Recht ihres Moduls.
 - **Volltextsuche** auf Deutsch über Angaben und Text aus PDF, TXT, XML und DOCX.
+- **Texterkennung** für gescannte PDF und für Fotos (JPEG, PNG, WebP) der Dokumentenablage, im Hintergrund auf dem eigenen Server. Das Original bleibt unverändert; am Dokument steht, dass der Text aus dem Scan stammt und Lesefehler enthalten kann.
 - **Aufbewahrung**: Regeln je Klasse mit Quelle, Gültigkeit und Prüfstand, Löschsperren, Fristverlängerung, Löschlauf mit Freigabe und Protokoll.
 - **Integrität**: verkettete Prüfsummen für Änderungsprotokoll, Fassungen und Löschungen, täglicher Prüflauf mit Bericht und Hinweis bei Abweichung.
 - **Prüfexport** eines Zeitraums als ZIP: CSV, XML, Beschreibung, Dateien, Prüfsummen. Sieben Tage abrufbar, jeder Abruf gezählt.
@@ -93,7 +94,7 @@ Die Wiederholung läuft bewusst nicht von selbst. Einzelheiten: [Betrieb](betrie
 
 ## Offen
 
-- Texterkennung gibt es nur für Belege im Schnellbuchen; andere Scans sind nur über ihre Angaben auffindbar.
+- Texterkennung liest je Scan höchstens 10 Seiten und bricht nach etwa 20 Sekunden ab; Handschrift, HEIC-Bilder und Bilder außerhalb der Dokumentenablage liest sie nicht.
 - Amtliche Quellen prüfen, dann den Prüfstand der Regeln auf „amtlicher Text geprüft“ setzen.
 - Die Anwendung meldet nichts an Behörden und benachrichtigt keine Betroffenen; sie hält fest, was der Betrieb getan hat.
 - Exporte sind nicht zusätzlich verschlüsselt und auf 4 GB begrenzt.
