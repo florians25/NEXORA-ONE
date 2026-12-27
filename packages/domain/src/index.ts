@@ -33,6 +33,7 @@ export * from "./customfields.ts";
 export * from "./assistant.ts";
 export * from "./repair.ts";
 export * from "./projects.ts";
+export * from "./project-file.ts";
 export * from "./controlling.ts";
 export * from "./controlling-plus.ts";
 export * from "./receipt.ts";

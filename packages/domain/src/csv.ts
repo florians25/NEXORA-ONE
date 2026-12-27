@@ -16,7 +16,7 @@ export interface CsvLimits {
   maxColumns?: number;
   maxCellLength?: number;
 }
-export type CsvErrorCode = "CSV_EMPTY" | "CSV_QUOTE" | "CSV_TOO_MANY_ROWS" | "CSV_TOO_MANY_COLUMNS" | "CSV_CELL_TOO_LONG";
+export type CsvErrorCode = "CSV_EMPTY" | "CSV_QUOTE" | "CSV_TOO_MANY_ROWS" | "CSV_TOO_MANY_COLUMNS" | "CSV_CELL_TOO_LONG" | "IMPORT_COLUMN_TWICE" | "PLAN_NO_NAME";
 
 export class CsvError extends Error {
   code: CsvErrorCode;

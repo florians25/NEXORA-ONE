@@ -58,7 +58,7 @@ export default class Project extends ProjectControlling {
 		const id = this.projectId;
 		if (!/^[0-9a-f-]{36}$/i.test(id)) { this.json("p").setData({ state: "missing" }); return; }
 		try {
-			const [head, o, plan, billings] = await Promise.all([read<ProjectHead>(`${O}/Projects(${id})?$expand=Partner($select=Name),Lead($select=DisplayName)`), request<Overview>("GET", `${R}/projects/${id}/overview`), request<Plan>("GET", `${R}/projects/${id}/plan`), request<List<Rate>>("GET", `${R}/projects/${id}/billings`)]);
+			const [head, o, plan, compared, billings] = await Promise.all([read<ProjectHead>(`${O}/Projects(${id})?$expand=Partner($select=Name),Lead($select=DisplayName)`), request<Overview>("GET", `${R}/projects/${id}/overview`), request<Plan>("GET", `${R}/projects/${id}/plan`), this.loadComparison(id), request<List<Rate>>("GET", `${R}/projects/${id}/billings`)]);
 			if (id !== this.projectId) return;
 			const open = o.status !== "completed" && o.status !== "cancelled", prefix = { ticket: "ticketStatus.", service_order: "order.status." } as Record<string, string>;
 			this.patchModel("p", {
@@ -66,7 +66,7 @@ export default class Project extends ProjectControlling {
 				delayText: open && !o.template && (o.delayDays ?? 0) > 0 ? this.text("prj.delay", [String(o.delayDays), this.pf.day(head.DueDate)]) : "", links: o.links.map((l) => ({ ...l, statusText: this.text(prefix[l.type] + l.status) })),
 				acceptances: o.acceptances.map((a) => ({ ...a, detail: `${this.formatter.dateTime(a.createdAt)} · ${this.pf.channel.call(this, a.channel)}${a.channel === "portal" ? "" : ` · ${a.recordedBy}`}` })), reports: o.reports.map((r) => ({ ...r, name: `${head.Number}-S${r.number}`, detail: `${this.formatter.dateTime(r.createdAt)} · ${r.createdBy}` }))
 			});
-			this.showPlan(plan, o.status);
+			this.showPlan(plan, o.status, compared);
 			this.patchModel("m", { billings: billings.value.map((r) => this.billing(r)) });
 			await this.loadDetails(id, plan.today);
 		} catch (e) {

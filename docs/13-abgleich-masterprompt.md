@@ -108,7 +108,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Zeiten mit Freigabe, Korrektur, Rundung, Mindestzeit, Zuschlägen, Sätzen, Kontingent; Rohzeit bleibt | erfüllt | `time.test.ts`, `contracts.test.ts` |
 | Export der Zeiten | erfüllt | CSV aus „Zeiten“ (`field-service.test.ts`) und Controlling-Berichte |
 | Persönliche Arbeitszeit getrennt von Abrechnung, Arbeitsrecht | teilweise | Kommen, Gehen, Pausen, Hinweise zu Höchstarbeitszeit, Ruhezeit und Pausen, Stundenkonto mit Übertrag, Monatsabschluss ([Modul](module/arbeitszeit.md)); Grenzwerte rechtlich ungeprüft |
-| Basisplan zum Vergleich | fehlt | nur aktueller Plan gegen Ist |
+| Basisplan zum Vergleich | erfüllt | Planstände mit Vergleich in Balkenplan und Tabelle (0076; `projects.test.ts`) |
 
 ## 11 Vertrieb und Fakturierung
 

@@ -83,6 +83,7 @@ export default class KnowledgeEditor extends BaseController {
 		};
 	}
 	/** Bei veraltetem Stand neu laden, statt zu überschreiben. */
+	/** Die Wartesperre bleibt, bis der neue Stand geladen ist: Sonst träfe ein schneller Klick noch die alte Version. */
 	private async act(action: () => Promise<unknown>) {
 		const done = await this.run(async () => {
 			try { await action(); }
@@ -100,12 +101,12 @@ export default class KnowledgeEditor extends BaseController {
 		if (this.id === "new") {
 			let id = "";
 			if (await this.act(async () => { id = (await request<{ id: string }>("POST", `${K}/editorial`, this.body())).id; })) this.router().navTo("articleEdit", { id }, true);
-		} else if (await this.act(() => request("PUT", `${K}/editorial/${this.id}`, this.body(), this.match()))) await this.load();
+		} else await this.act(async () => { await request("PUT", `${K}/editorial/${this.id}`, this.body(), this.match()); await this.load(); });
 	}
 	onAction(event: Event) {
 		const action = (event.getSource() as Control).data("action") as string;
 		const send = async (note?: string) => {
-			if (await this.act(() => request("POST", `${K}/editorial/${this.id}/status`, { action, ...(note ? { note } : {}) }, this.match()))) await this.load();
+			await this.act(async () => { await request("POST", `${K}/editorial/${this.id}/status`, { action, ...(note ? { note } : {}) }, this.match()); await this.load(); });
 		};
 		if (action !== "reject") { void send(); return; }
 		const area = new TextArea({ width: "100%", rows: 4, maxLength: 500, placeholder: this.text("kb.rejectHint") });
@@ -141,7 +142,7 @@ export default class KnowledgeEditor extends BaseController {
 	}
 	onInsertFile(event: Event) { this.insert(this.fileOf(event)); }
 	onRemoveFile(event: Event) {
-		const file = this.fileOf(event), title = this.text("remove");
+		const file = this.fileOf(event), title = this.text("delete");
 		MessageBox.confirm(this.text("kb.fileRemove", [file.fileName]), {
 			title, actions: [title, MessageBox.Action.CANCEL], emphasizedAction: title,
 			onClose: (a: string | null) => {
@@ -161,6 +162,6 @@ export default class KnowledgeEditor extends BaseController {
 	}
 	async onRestore(event: Event) {
 		const { no } = (event.getSource() as Control).getBindingContext("m")!.getObject() as { no: number };
-		if (await this.act(() => request("POST", `${K}/editorial/${this.id}/restore`, { no }, this.match()))) await this.load();
+		await this.act(async () => { await request("POST", `${K}/editorial/${this.id}/restore`, { no }, this.match()); await this.load(); });
 	}
 }

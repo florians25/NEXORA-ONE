@@ -75,8 +75,17 @@ jobs:
           TEST_RUNNER_NEXORA_SHOTS: ${{ github.workspace }}/shots
         run: |
           mkdir -p shots
-          set -o pipefail
-          xcodebuild test-without-building -project apps/ios/NexoraOne.xcodeproj -scheme NexoraOne -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO ${{ matrix.tests }} 2>&1 | grep -E "error:|Test [Cc]ase|Test .* (passed|failed)|Executed|TEST|✘|✔" | tail -200
+          log="$RUNNER_TEMP/test.log"
+          run() { xcodebuild test-without-building -project apps/ios/NexoraOne.xcodeproj -scheme NexoraOne -destination "id=$DEVICE" -derivedDataPath "$RUNNER_TEMP/build" -parallel-testing-enabled NO ${{ matrix.tests }} > "$log" 2>&1; }
+          show() { grep -E "error:|Test [Cc]ase|Test .* (passed|failed)|Executed|TEST|✘|✔" "$log" | tail -200; }
+          if run; then show; exit 0; fi
+          show
+          # Startete kein einziger Oberflächentest, lag es am Simulator: Grund zeigen, neu starten, einmal wiederholen. Ein gescheiterter Test bleibt gescheitert.
+          grep -q "Test Case .* started" "$log" && exit 1
+          echo "Kein Test gestartet:"; tail -60 "$log"
+          xcrun simctl shutdown "$DEVICE" || true
+          xcrun simctl boot "$DEVICE"; xcrun simctl bootstatus "$DEVICE" -b
+          if run; then show; else show; tail -60 "$log"; exit 1; fi
       # Für Umgebungen, die nur das Protokoll lesen dürfen: verkleinerte Bilder (Beispieldaten) als Text
       - name: Bilder im Protokoll
         if: always()

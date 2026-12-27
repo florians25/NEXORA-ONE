@@ -47,7 +47,7 @@
 											<items><CustomListItem><HBox renderType="Bare" alignItems="Center" class="nxRow">
 												<VBox renderType="Bare" class="nxGrow"><Link text="{m>fileName}" href="{m>url}" target="_blank" wrapping="true"/><Text text="{path: 'm>size', formatter: '.file.size'}" class="nxHelp"/></VBox>
 												<Button text="{i18n>kb.fileInsert}" tooltip="{i18n>kb.fileInsert}: {m>fileName}" type="Transparent" press=".onInsertFile"/>
-												<Button icon="sap-icon://delete" tooltip="{i18n>remove}: {m>fileName}" type="Transparent" press=".onRemoveFile" enabled="{= ${m>/status} !== 'archived' }"/>
+												<Button icon="sap-icon://delete" tooltip="{i18n>delete}: {m>fileName}" type="Transparent" press=".onRemoveFile" enabled="{= ${m>/status} !== 'archived' }"/>
 											</HBox></CustomListItem></items>
 										</List>
 									</VBox>

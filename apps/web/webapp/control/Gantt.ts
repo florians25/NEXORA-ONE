@@ -3,7 +3,7 @@ import type RenderManager from "sap/ui/core/RenderManager";
 import Control from "sap/ui/core/Control";
 import { addDays } from "../service/dates";
 
-export interface GanttRow { id: string; name: string; depth: number; kind: "phase" | "package" | "task" | "milestone"; start: string | null; end: string | null; progress: number; critical: boolean; late: boolean; done: boolean; movable: boolean; dates: string; state: string; person: string }
+export interface GanttRow { id: string; name: string; depth: number; kind: "phase" | "package" | "task" | "milestone"; start: string | null; end: string | null; progress: number; critical: boolean; late: boolean; done: boolean; movable: boolean; dates: string; state: string; person: string; baseStart?: string | null; baseEnd?: string | null }
 export interface GanttEdge { from: string; to: string; type: string }
 export interface GanttText { task: string; dates: string; state: string; today: string; due: string; months: string[] }
 
@@ -65,6 +65,11 @@ export default class Gantt extends Control {
 				rm.openStart("button", `${gantt.getId()}-name-${r.id}`).attr("type", "button").attr("data-key", r.id).attr("tabindex", r.id === gantt.active ? "0" : "-1").attr("title", r.name).class("nxLink").style("padding-inline-start", `${r.depth * 0.875}rem`).openEnd().text(r.name).close("button").close("th");
 				for (const value of [r.dates, r.state]) rm.openStart("td").class("nxHidden").openEnd().text(value).close("td");
 				rm.openStart("td").attr("aria-hidden", "true").class("prjCell").openEnd();
+				// Festgehaltener Planstand als dünner Strich unter dem Balken
+				if (r.baseStart && r.baseEnd) {
+					const left = Math.max(0, x(r.baseStart)), right = Math.min(width, x(r.baseEnd) + px);
+					if (right > left) rm.openStart("span").class("prjBase").style("left", `${left}px`).style("width", `${right - left}px`).openEnd().close("span");
+				}
 				if (r.start && r.end) {
 					const left = x(r.start), size = Math.max(4, x(r.end) - left + px);
 					rm.openStart("span", `${gantt.getId()}-bar-${r.id}`).class("prjBar").class(`prjBar-${r.kind}`).attr("data-key", r.id).attr("title", `${r.name}\n${r.dates}\n${r.state}`);

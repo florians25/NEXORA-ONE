@@ -349,6 +349,7 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .prjBar-phase > i, .prjBar-package > i { background: var(--sapTextColor); }
 .prjBar-milestone { width: 16px; height: 16px; top: 10px; border-radius: 2px; transform: rotate(45deg); background: var(--sapGroup_ContentBackground); border: 2px solid var(--nx-p2); }
 .prjBar-milestone.prjBarCritical { border-color: var(--sapNegativeElementColor); } .prjBar-milestone.prjBarDone { background: var(--nx-good); border-color: var(--nx-good); }
+.prjBase { position: absolute; top: 29px; height: 4px; box-sizing: border-box; background: var(--sapContent_LabelColor); border-radius: 2px; }
 .prjBarText { position: absolute; top: 9px; line-height: 18px; background: var(--sapGroup_ContentBackground); border-radius: 3px; white-space: nowrap; z-index: 1; color: var(--sapContent_LabelColor); pointer-events: none; }
 .prjKey { display: inline-flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
 .prjCard .sapMObjectNumber { font-size: 1rem; }
@@ -368,7 +369,7 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .prjLoad .prjLoadHigh { background: var(--sapWarningBackground); border-color: var(--sapWarningBorderColor); }
 .prjLoad .prjLoadOver { background: var(--sapErrorBackground); border: 2px solid var(--sapErrorBorderColor); }
 @media (max-width: 599px) { .prjGantt .prjName { width: 9rem; min-width: 9rem; max-width: 9rem; } }
-@media (forced-colors: active) { .prjBar, .prjBar > i { forced-color-adjust: none; } }
+@media (forced-colors: active) { .prjBar, .prjBar > i, .prjBase { forced-color-adjust: none; } }
 
 /* Controlling */
 .ctlTrend { box-sizing: border-box; padding-inline-start: 4rem; }

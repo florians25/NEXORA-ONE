@@ -1,6 +1,6 @@
 import {
   add, countsInTotal, divide, isZero, localDay, multiply, planProject, projectNoteRequired, projectTransitions, publicHolidays, rollupProgress, shiftDay,
-  type DependencyType, type ProjectItemStatus, type ProjectStatus, type WeeklyHours,
+  type BaselineItem, type DependencyType, type ProjectItemStatus, type ProjectStatus, type WeeklyHours,
 } from "@nexora/domain";
 import type { Client, Principal } from "../../db.ts";
 import { signatureImage } from "../png.ts";
@@ -196,6 +196,16 @@ async function sourceOrder(c: Client, project: ProjectRow): Promise<string | nul
   return order.id;
 }
 
+export const snapshot = (i: ItemRow): BaselineItem => ({ id: i.id, kind: i.kind, name: i.name, start: i.start_date, end: i.end_date, effort: i.effort_minutes });
+/** Hält den errechneten Plan fest; ohne Vorgänge gibt es nichts festzuhalten. */
+export async function saveBaseline(c: Client, p: Principal, j: ProjectRow, name: string): Promise<string | null> {
+  const items = (await loadItems(c, j.id)).filter((i) => i.status !== "cancelled");
+  if (!items.length) return null;
+  return (await c.query(
+    `INSERT INTO project_baseline (tenant_id, project_id, number, name, planned_end, due_date, items)
+     VALUES ($1, $2, (SELECT coalesce(max(number), 0) + 1 FROM project_baseline WHERE project_id = $2), $3, $4, $5, $6) RETURNING id`, [p.tenantId, j.id, name, j.planned_end, j.due_date, JSON.stringify(items.map(snapshot))])).rows[0].id;
+}
+
 export async function changeStatus(c: Client, p: Principal, project: ProjectRow, status: ProjectStatus, note: string) {
   if (project.template || !projectTransitions(project.status).includes(status)) throw new AppError(409, "TRANSITION_INVALID");
   if (projectNoteRequired(project.status, status) && !note.trim()) throw validationError([{ field: "note", code: "REQUIRED" }]);
@@ -220,6 +230,8 @@ export async function changeStatus(c: Client, p: Principal, project: ProjectRow,
   if (status === "cancelled" && (await c.query("SELECT 1 FROM time_entry WHERE project_id = $1 AND status IN ('running', 'paused')", [project.id])).rowCount) throw new AppError(409, "PROJECT_OPEN_WORK");
   await c.query("UPDATE project SET status = $2, status_note = $3, source_document_id = $4, completed_at = CASE WHEN $2 = 'completed' THEN now() END WHERE id = $1", [project.id, status, note.trim(), documentId]);
   if (status === "active") await reschedule(c, p, project.id);
+  // Der Plan zum Start ist der erste Vergleichsstand
+  if (status === "active" && project.status === "draft") await saveBaseline(c, p, await lockProject(c, project.id), "Projektstart");
 }
 
 /** Die jüngste Abnahme gilt; Mängel hindern sie nicht, eine Ablehnung schon. */

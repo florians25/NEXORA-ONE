@@ -335,3 +335,60 @@ test("Mandanten: fremde Projekte und ihre Teile sind unsichtbar", async () => {
   const own = (await ok(sued.call("POST", `${R}/projects`, { title: "Eigenes", billingType: "internal" }), 201));
   expect(own.number).toBe("PR-100001");
 });
+
+describe("Planstände und Plan als Datei", () => {
+  test("Der Start hält den ersten Planstand fest; der Vergleich nennt Verschobenes, Neues und Entfallenes", async () => {
+    const p = await create({ title: "Vergleichsprobe", partnerId: partners["Kanzlei"], startDate: "2027-02-01" }), lists = async () => (await ok(owner.get(`${R}/projects/${p}/baselines`), 200)).value;
+    expect(await code(owner.call("POST", `${R}/projects/${p}/baselines`, { name: "leer" }))).toBe("409 STATE_INVALID");
+    const a = await item(p, "task", "A", { durationDays: 2, effortMinutes: 120 }), b = await item(p, "task", "B", { durationDays: 1 }), x = await item(p, "task", "X", { durationDays: 1 });
+    await ok(depend(p, a, b), 201);
+    await ok(status(p, "active"), 204);
+    const [first] = await lists();
+    expect(first).toMatchObject({ number: 1, name: "Projektstart", plannedEnd: "2027-02-03" });
+    await ok(owner.call("PATCH", `${R}/project-items/${a}`, { durationDays: 4 }, any), 204);
+    await ok(owner.call("DELETE", `${R}/project-items/${x}`, undefined, any), 204);
+    const n = await item(p, "milestone", "Neu");
+    const seen = await ok(owner.get(`${R}/projects/${p}/baselines/${first.id}/comparison`), 200);
+    expect(seen).toMatchObject({ days: 2, baseEnd: "2027-02-03", end: "2027-02-05", moved: 2, added: 1, removed: 1 });
+    expect(Object.fromEntries(seen.items.map((i: { id: string; change: string; days: number }) => [i.id, [i.change, i.days]]))).toEqual({ [a]: ["moved", 2], [b]: ["moved", 2], [n]: ["added", null], [x]: ["removed", null] });
+    await ok(owner.call("POST", `${R}/projects/${p}/baselines`, { name: " Nach Umplanung " }), 201);
+    expect((await lists()).map((r: { name: string }) => r.name)).toEqual(["Nach Umplanung", "Projektstart"]);
+    // Ein Planstand ändert sich nie und bleibt im Mandanten; Lesende halten keinen fest
+    await expect(sys.owner.query("UPDATE project_baseline SET name = 'x' WHERE id = $1", [first.id])).rejects.toThrow(/append-only/);
+    expect((await sued.get(`${R}/projects/${p}/baselines/${first.id}/comparison`)).status).toBe(404);
+    expect((await sued.get(`${R}/projects/${p}/baselines`)).status).toBe(404);
+    expect(await code(tech.call("POST", `${R}/projects/${p}/baselines`, { name: "x" }))).toBe("403 FORBIDDEN");
+    expect((await mara.get(`${R}/projects/${p}/baselines`)).status).toBe(403);
+    await ok(status(p, "cancelled", "Test"), 204);
+    expect(await code(owner.call("POST", `${R}/projects/${p}/baselines`, { name: "zu spät" }))).toBe("409 PROJECT_CLOSED");
+  });
+
+  test("Export und Import übertragen einen Plan; der Probelauf ändert nichts, Fehler verhindern alles", async () => {
+    const csv = { "content-type": "text/csv" }, from = await create({ title: "Quelle", partnerId: partners["Kanzlei"], startDate: "2027-02-01" }), to = await create({ title: "Ziel", partnerId: partners["Kanzlei"], startDate: "2027-03-01" });
+    const phase = await item(from, "phase", "Aufbau"), pack = await item(from, "package", "Netz", { parentId: phase }), a = await item(from, "task", "Kabel", { parentId: pack, durationDays: 3, effortMinutes: 450, assigneeId: people["Tom Berger"] ?? Object.values(people)[0] }), b = await item(from, "task", "Test", { parentId: phase }), m = await item(from, "milestone", "Fertig");
+    await ok(depend(from, a, b, { type: "SS", lagDays: 1 }), 201); await ok(depend(from, b, m), 201);
+    const file = await owner.get(`${R}/projects/${from}/plan.csv`);
+    expect([file.status, file.headers["content-disposition"]]).toEqual([200, expect.stringMatching(/^attachment; filename="PR-\d+-plan\.csv"$/)]);
+    const text = String(file.body), load = (body: string, dry: boolean, c = owner, project = to) => c.call("POST", `${R}/projects/${project}/plan-import?dryRun=${dry}&fileName=plan.csv`, Buffer.from(body), csv);
+    expect(text).toContain("3;3;Aufgabe;Kabel;;3;7,5;");
+    expect(await ok(load(text, true), 200)).toMatchObject({ dryRun: true, total: 5, created: 5, errors: 0, unknownColumns: [], importedAt: null });
+    expect(await plan(to)).toEqual([]);
+    expect(await ok(load(text, false), 200)).toMatchObject({ dryRun: false, created: 5 });
+    const shape = async (id: string) => { const x = await ok(owner.get(`${R}/projects/${id}/plan`), 200), name = (i: string | null) => x.items.find((r: { id: string }) => r.id === i)?.name ?? null; return { items: x.items.map((i: Record<string, unknown>) => [i.kind, i.name, name(i.parentId as string), i.durationDays, i.effortMinutes, i.assigneeId]).sort(), links: x.dependencies.map((d: { fromId: string; toId: string; type: string; lagDays: number }) => [name(d.fromId), name(d.toId), d.type, d.lagDays]).sort() }; };
+    expect(await shape(to)).toEqual(await shape(from));
+    expect((await plan(to)).find((i) => i.name === "Kabel")).toMatchObject({ start: "2027-03-01", end: "2027-03-03" });
+    expect((await ok(load(text, true), 200)).importedAt).not.toBeNull();
+    // Fehler stehen an ihrer Zeile, übernommen wird nichts
+    const bad = "Nr.;Ebene;Art;Vorgang;Vorgänger;Zuständig\n1;1;Aufgabe;Eins;2;\n2;1;Aufgabe;Zwei;1;\n3;2;Aufgabe;Unter Aufgabe;;\n4;1;Aufgabe;Vier;;Niemand Bekannt\n5;1;Phase;Fünf;1;";
+    const report = await ok(load(bad, true), 200);
+    expect(report.rows.map((r: { messages: { column: string }[] }) => r.messages.map((x) => x.column).join())).toEqual(["", "Vorgänger", "Ebene", "Zuständig", "Vorgänger"]);
+    const failed = await load(bad, false);
+    expect([failed.status, failed.body.error.code, failed.body.report.created]).toEqual([422, "IMPORT_HAS_ERRORS", 0]);
+    expect((await plan(to)).length).toBe(5);
+    expect(await code(load("Dauer\n1", true))).toBe("422 PLAN_NO_NAME");
+    expect((await load(text, true, tech)).status).toBe(403);
+    expect((await load(text, true, sued)).status).toBe(404);
+    expect((await sued.get(`${R}/projects/${from}/plan.csv`)).status).toBe(404);
+    expect((await sys.owner.query("SELECT count(*)::int AS n FROM project_plan_import WHERE project_id = $1", [to])).rows[0].n).toBe(1);
+  });
+});

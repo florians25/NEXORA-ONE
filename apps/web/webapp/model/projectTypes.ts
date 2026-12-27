@@ -2,9 +2,12 @@ export interface PlanItem {
 	id: string; etag: string; parentId: string | null; kind: "phase" | "package" | "task" | "milestone"; position: number; name: string; description: string; status: string; statusNote: string; progress: number; priority: number; assigneeId: string | null; assignee: string | null;
 	effortMinutes: number; actualMinutes: number; durationDays: number; notBefore: string | null; start: string | null; end: string | null; slack: number | null; critical: boolean; acceptanceRequired: boolean; portalVisible: boolean; acceptance: string | null;
 }
-export interface PlanRow extends PlanItem { depth: number; number: string; late: boolean; before: string; children: number }
+export interface PlanRow extends PlanItem { depth: number; number: string; late: boolean; before: string; children: number; difference: string; daysLate: number }
 export interface Dependency { id: string; etag: string; fromId: string; toId: string; type: string; lagDays: number }
 export interface Plan { start: string; due: string | null; plannedEnd: string | null; today: string; freeDays: string[]; items: PlanItem[]; dependencies: Dependency[] }
+export interface Baseline { id: string; number: number; name: string; createdAt: string }
+export interface ComparedItem { id: string; kind: string; name: string; change: "added" | "removed" | "moved" | "same"; baseStart: string | null; baseEnd: string | null; days: number | null }
+export interface Comparison { days: number | null; moved: number; added: number; removed: number; items: ComparedItem[] }
 export interface ProjectHead {
 	ID: string; "@odata.etag": string; Number: string; Title: string; Description: string; InternalNote: string; Template: boolean; PartnerID: string | null; SiteID: string | null; ContactID: string | null; LeadID: string | null; Status: string; StatusNote: string; BillingType: string; StartDate: string;
 	DueDate: string | null; PlannedEnd: string | null; Health: string; HealthReason: string; Progress: number; CostCenterID: string | null; WarnPercent?: number; AcceptanceRequired: boolean; PortalVisible: boolean; PortalNote: string;

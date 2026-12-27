@@ -8,7 +8,8 @@ import type { GanttRow } from "../control/Gantt";
 import type { Dependency, Overview, Plan, PlanItem, PlanRow, ProjectHead, TaskCard } from "../model/projectTypes";
 import { request } from "../service/Api";
 import { addDays } from "../service/dates";
-import ProjectBase, { etag, R } from "./ProjectBase";
+import { etag, R } from "./ProjectBase";
+import ProjectPlanFiles from "./ProjectPlanFiles";
 import type ProjectBoard from "./ProjectBoard";
 
 const FINAL = ["done", "cancelled"];
@@ -19,13 +20,11 @@ export type ProjectData = Overview & { head: ProjectHead; mayWrite: boolean; sta
  * Strukturplan der Projektseite: Balkenplan, Tabelle, Board und der Dialog eines Vorgangs.
  * @namespace nexora.web.controller
  */
-export default abstract class ProjectPlanning extends ProjectBase {
-	protected projectId = "";
+export default abstract class ProjectPlanning extends ProjectPlanFiles {
 	protected board: ProjectBoard | undefined;
 	private itemId = "";
 	private zoomed = "";
 
-	protected abstract load(): Promise<void>;
 	protected abstract acceptance(item?: PlanItem): Promise<void>;
 	protected data() { return this.json("p").getData() as ProjectData; }
 	protected plan() { return this.json("l").getData() as Plan & { rows: PlanRow[]; dependencies: Dependency[]; view: string }; }
@@ -36,11 +35,11 @@ export default abstract class ProjectPlanning extends ProjectBase {
 	}
 	protected async after(saved: Promise<boolean>) { if (await saved) await this.load(); }
 
-	protected showPlan(plan: Plan, status: string) {
+	protected showPlan(plan: Plan, status: string, compared: Awaited<ReturnType<ProjectPlanFiles["loadComparison"]>>) {
 		const running = status === "active" || status === "on_hold", byParent = (parent: string | null) => plan.items.filter((i) => i.parentId === parent), rows: PlanRow[] = [], name = new Map(plan.items.map((i) => [i.id, i.name]));
 		const walk = (parent: string | null, depth: number, prefix: string) => byParent(parent).forEach((i, n) => {
 			const number = `${prefix}${n + 1}`, late = running && !!i.end && !FINAL.includes(i.status) && i.end < plan.today;
-			rows.push({ ...i, depth, number, late, children: byParent(i.id).length, before: plan.dependencies.filter((d) => d.toId === i.id).map((d) => `${name.get(d.fromId)} (${this.text(`prj.depShort.${d.type}`)}${d.lagDays ? ` ${d.lagDays > 0 ? "+" : ""}${d.lagDays}` : ""})`).join(", ") });
+			rows.push({ ...i, difference: this.difference(compared.changes.get(i.id)), daysLate: compared.changes.get(i.id)?.days ?? 0, depth, number, late, children: byParent(i.id).length, before: plan.dependencies.filter((d) => d.toId === i.id).map((d) => `${name.get(d.fromId)} (${this.text(`prj.depShort.${d.type}`)}${d.lagDays ? ` ${d.lagDays > 0 ? "+" : ""}${d.lagDays}` : ""})`).join(", ") });
 			walk(i.id, depth + 1, `${number}.`);
 		});
 		walk(null, 0, "");
@@ -48,16 +47,17 @@ export default abstract class ProjectPlanning extends ProjectBase {
 		const gantt: GanttRow[] = rows.filter((r) => r.status !== "cancelled").map((r) => ({
 			id: r.id, name: r.name, depth: r.depth, kind: r.kind, start: r.start, end: r.end, progress: r.progress, critical: r.critical && r.status !== "done", late: r.late, done: r.status === "done", movable: write && (r.kind === "task" || r.kind === "milestone") && r.status !== "done", person: r.assignee ?? "",
 			dates: r.kind === "milestone" ? this.pf.day(r.end) : `${this.pf.day(r.start)} – ${this.pf.day(r.end)}`,
-			state: [this.pf.itemStatus.call(this, r.status), `${r.progress} %`, r.critical && r.status !== "done" ? this.text("prj.critical") : "", r.late ? this.text("prj.overdue") : "", r.before ? `${this.text("prj.dep.before")}: ${r.before}` : ""].filter(Boolean).join(", ")
+			baseStart: compared.changes.get(r.id)?.baseStart, baseEnd: compared.changes.get(r.id)?.baseEnd,
+			state: [r.difference, this.pf.itemStatus.call(this, r.status), `${r.progress} %`, r.critical && r.status !== "done" ? this.text("prj.critical") : "", r.late ? this.text("prj.overdue") : "", r.before ? `${this.text("prj.dep.before")}: ${r.before}` : ""].filter(Boolean).join(", ")
 		}));
-		const last = rows.reduce((d, r) => (r.end && r.end > d ? r.end : d), plan.due ?? plan.start), first = rows.reduce((d, r) => (r.start && r.start < d ? r.start : d), plan.start);
+		const last = rows.reduce((d, r) => (r.end && r.end > d ? r.end : d), plan.due ?? plan.start), first = [...rows.map((r) => r.start), ...[...compared.changes.values()].map((x) => x.baseStart)].reduce<string>((d, start) => (start && start < d ? start : d), plan.start);
 		// Liegt heute weit außerhalb, würde der Plan sonst zu einem Strich schrumpfen
 		const from = addDays(first, -3), to = addDays(plan.today > last && days(last, plan.today) < 60 ? plan.today : last, 28), span = days(from, to);
 		if (this.zoomed !== this.projectId) { this.zoomed = this.projectId; this.json("l").setProperty("/zoom", span <= 45 ? "day" : span <= 240 ? "week" : "month"); }
 		const cards = plan.items.filter((i) => i.kind === "task" && i.status !== "cancelled").map((i): TaskCard => ({ ...i, late: running && !!i.end && i.status !== "done" && i.end < plan.today, projectId: this.projectId, parent: i.parentId ? name.get(i.parentId) ?? null : null, mine: i.assigneeId === this.session().id }));
 		this.json("l").setSizeLimit(2000);
 		this.patchModel("l", {
-			...plan, due: plan.due ?? "", rows, gantt, milestones: rows.filter((r) => r.kind === "milestone" && r.status !== "cancelled"), edges: plan.dependencies.map((d) => ({ from: d.fromId, to: d.toId, type: d.type })), from, to,
+			...plan, baselines: compared.baselines, compare: compared.compare, compareText: compared.compareText, due: plan.due ?? "", rows, gantt, milestones: rows.filter((r) => r.kind === "milestone" && r.status !== "cancelled"), edges: plan.dependencies.map((d) => ({ from: d.fromId, to: d.toId, type: d.type })), from, to,
 			texts: { task: this.text("prj.item.name"), dates: this.text("prj.dates"), state: this.text("prj.state"), today: this.text("day.today"), due: this.text("prj.due"), months: Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(document.documentElement.lang || "de", { month: "long", timeZone: "UTC" }).format(Date.UTC(2026, i, 1))) }
 		});
 		this.board?.load(cards);

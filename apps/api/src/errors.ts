@@ -120,6 +120,8 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   IMPORT_WITHDRAWN: ["Dieser Import wurde schon zurückgenommen.", "This import has already been withdrawn."],
   IMPORT_IN_USE: ["Der Import lässt sich nicht mehr zurücknehmen: Ein Teil davon ist schon in Gebrauch, zum Beispiel bezahlt, gemahnt oder aktiviert.", "The import can no longer be withdrawn: part of it is already in use, for example paid, dunned or activated."],
   LEDGER_IMPORTED_ITEMS: ["Es gibt übernommene offene Posten ab diesem Tag. Bitte einen späteren Beginn wählen oder die Übernahme zurücknehmen.", "There are imported open items from this day on. Please choose a later start or withdraw the import."],
+  PLAN_NO_NAME: ["Die Datei braucht mindestens die Spalte „Vorgang“.", "The file needs at least the column “Task”."],
+  ASSIGNEE_UNKNOWN: ["Zu dieser Angabe gibt es keine eindeutige Person im Team. Bitte die E-Mail-Adresse verwenden.", "No single team member matches this value. Please use the e-mail address."],
   CSV_EMPTY: ["Die Datei enthält keine Daten.", "The file contains no data."],
   CSV_QUOTE: ["Die Anführungszeichen in der Datei sind fehlerhaft.", "The quotation marks in the file are malformed."],
   CSV_TOO_MANY_ROWS: ["Die Datei darf höchstens 2000 Datenzeilen enthalten.", "The file may contain at most 2000 data rows."],

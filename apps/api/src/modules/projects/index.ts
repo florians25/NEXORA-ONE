@@ -13,6 +13,7 @@ import { addRate, billRate, lockRate, withdrawRate, type RateInput } from "./bil
 import { projectBudget } from "./budget.ts";
 import { renderProjectReport } from "./pdf.ts";
 import { planRoutes } from "./plan.ts";
+import { planFileRoutes } from "./plan-files.ts";
 import { portalProjectRoutes } from "./portal.ts";
 import { workload } from "./resources.ts";
 import { changeStatus, CLOSED, createProject, lockProject, recordAcceptance, setTimeItem, todayOf, type AcceptanceInput, type ProjectInput, type ProjectRow, workdays } from "./store.ts";
@@ -99,6 +100,7 @@ async function createReport(c: Client, p: Principal, j: ProjectRow, x: { summary
 export async function projectsPlugin(app: FastifyInstance, { db }: { db: Database }) {
   const read = { permission: "project.read" }, write = { permission: "project.write" }, internal = { permission: "project.internal" };
   planRoutes(app, { db });
+  planFileRoutes(app, { db });
   portalProjectRoutes(app, { db });
   /** Führt einen Befehl am gesperrten Projekt aus; verlangt If-Match auf das Projekt. */
   const command = <T>(req: FastifyRequest, fn: (c: Client, p: Principal, j: ProjectRow) => Promise<T>): Promise<T> => {

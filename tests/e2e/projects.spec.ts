@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { expectClean, heading, login, portalLogin, unique, watch } from "./helpers.ts";
@@ -321,4 +322,57 @@ test("Projektseiten passen auf das Smartphone", async ({ page, baseURL }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   }
   await expectClean(page);
+});
+
+test("Planstand festhalten und vergleichen, Plan herunterladen und in ein anderes Projekt einlesen", async ({ page, baseURL }) => {
+  const title = unique("Umzug Rechenzentrum"), desk = await Desk.open(baseURL!), task = unique("Kabel ziehen");
+  const start = berlin(7), { id } = await desk.send<{ id: string }>("POST", `${R}/projects`, { title, billingType: "internal", startDate: start }), { id: target } = await desk.send<{ id: string }>("POST", `${R}/projects`, { title: `${title} Kopie`, billingType: "internal", startDate: start });
+  const { id: phase } = await desk.send<{ id: string }>("POST", `${R}/projects/${id}/items`, { kind: "phase", name: "Aufbau" });
+  await desk.send("POST", `${R}/projects/${id}/items`, { kind: "task", name: task, parentId: phase, durationDays: 2, effortMinutes: 90 });
+  await page.setViewportSize({ width: 1600, height: 1000 }); // ohne umgebrochene Tabellen, siehe docs/module/oberflaeche.md
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto(`/#/projects/${id}`);
+  await expect(heading(page, title)).toBeVisible();
+  await section(page, "Strukturplan");
+  const more = async (entry: string) => { await page.locator('[id$="--planMore"]').click(); await page.getByRole("menuitem", { name: entry }).click(); };
+  await more("Planstand festhalten");
+  const save = dialog(page, "Planstand festhalten");
+  await fill(save, "Name", "Vor Umplanung");
+  await press(save, SAVE);
+  await expect(save).toBeHidden();
+  await desk.send("POST", `${R}/projects/${id}/items`, { kind: "milestone", name: "Abnahme" });
+  await page.reload();
+  await section(page, "Strukturplan");
+  const plan = page.getByRole("table", { name: "Strukturplan" });
+  // Nach rechts geschoben: Der Vorgang liegt danach später als im Planstand
+  await plan.getByRole("button", { name: task }).focus();
+  for (let i = 0; i < 3; i++) { await page.keyboard.press("Alt+ArrowRight"); await expect(page.locator("#sap-ui-blocklayer-popup")).toBeHidden(); }
+  await page.locator('[id$="--compare"]').click();
+  await page.getByRole("option", { name: /Vor Umplanung/ }).click();
+  await expect(page.getByText(/Aufgaben und Meilensteine: 1 geändert, 1 neu, 0 entfallen/).first()).toBeVisible();
+  await expect(plan.getByRole("row", { name: new RegExp(task) })).toContainText(/Tage später/);
+  await expect(plan.locator(".prjBase")).toHaveCount(2);
+  await accessible(page);
+  await page.getByRole("option", { name: "Tabelle" }).click();
+  await expect(page.locator('[id$="--planTable"]').getByRole("row", { name: /Abnahme/ })).toContainText("neu");
+  await accessible(page);
+
+  const file = page.waitForEvent("download");
+  await more("Plan als Tabelle herunterladen");
+  const saved = await file, path = await saved.path();
+  expect(saved.suggestedFilename()).toMatch(/^PR-\d+-plan\.csv$/);
+  await page.goto(`/#/projects/${target}`);
+  await expect(heading(page, `${title} Kopie`)).toBeVisible();
+  await section(page, "Strukturplan");
+  await more("Plan aus Tabelle einlesen");
+  const load = dialog(page, "Plan aus Tabelle einlesen"), input = load.locator('input[type="file"]');
+  await input.setInputFiles({ name: "falsch.csv", mimeType: "text/csv", buffer: Buffer.from("Vorgang;Vorgänger\nEins;7\nZwei;1") });
+  await expect(load.getByText("1 von 2 Zeilen haben Fehler", { exact: false }).first()).toBeVisible();
+  await expect(load.getByRole("row", { name: /Eins/ })).toContainText("Vorgänger:");
+  await accessible(page);
+  await input.setInputFiles({ name: saved.suggestedFilename(), mimeType: "text/csv", buffer: readFileSync(path) });
+  await press(load, "3 Vorgänge übernehmen");
+  await expect(load).toBeHidden();
+  await expect(plan.getByRole("button", { name: task })).toBeVisible();
+  expectClean(page);
 });

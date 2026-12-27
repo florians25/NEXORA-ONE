@@ -1,6 +1,6 @@
 # Projekte
 
-Migration `0018_projects.sql`, Domänenregeln `packages/domain/src/projects.ts`, API `apps/api/src/modules/projects/`, Oberfläche `Projects`, `Project`, `ProjectTasks`, `ProjectWorkload`, `ProjectSettings`, im Portal `Projects` und `Project`.
+Migrationen `0018_projects.sql` und `0076_project_plans.sql`, Domänenregeln `packages/domain/src/projects.ts` und `project-file.ts`, API `apps/api/src/modules/projects/`, Oberfläche `Projects`, `Project`, `ProjectTasks`, `ProjectWorkload`, `ProjectSettings`, im Portal `Projects` und `Project`.
 
 **Abgrenzung:** Die Zeiterfassung dient Projektsteuerung und Abrechnung. Eine Arbeitszeiterfassung nach Arbeitsrecht (Höchstarbeitszeit, Ruhepausen, Ruhezeiten, Nachweispflichten) liegt getrennt im Modul [Arbeitszeit](arbeitszeit.md). Dieses Modul prüft solche Regeln nicht und ersetzt keinen Nachweis.
 
@@ -9,6 +9,8 @@ Migration `0018_projects.sql`, Domänenregeln `packages/domain/src/projects.ts`,
 - **Projekt** aus Kundenauftrag, Angebot, Vorlage, Kopie oder leer; für einen Kunden oder intern. Abrechnung Festpreis, nach Aufwand oder intern. Status mit geprüften Übergängen, Ampel mit Pflichtbegründung bei Gelb und Rot.
 - **Strukturplan:** Phasen, Arbeitspakete, Aufgaben, Meilensteine, vier Abhängigkeitsarten mit Abstand. Balkenplan, Tabelle und Board; „Meine Aufgaben“ über alle Projekte.
 - **Terminplan** in Arbeitstagen nach den Geschäftszeiten und Feiertagen des Mandanten, mit Puffer und kritischem Pfad.
+- **Planstände:** den Plan festhalten und später vergleichen. Der erste Stand entsteht beim Start von selbst. Der Vergleich zeigt im Balkenplan den alten Zeitraum, in der Tabelle die Abweichung in Tagen und nennt, was neu ist oder entfallen.
+- **Plan als Tabelle:** Download als CSV und Einlesen mit Probelauf und Fehlerliste je Zeile.
 - **Zeiten** über die vorhandene Zeiterfassung: Ziel ist Ticket, Auftrag, Projekt, Aufgabe oder interne Kostenstelle. Freigabe, Korrekturverlauf und Rohzeit neben Abrechnungszeit gelten unverändert.
 - **Raten** an Meilensteinen, auf Wunsch erst nach Abnahme durch den Kunden.
 - **Budget** je Phase: Plan, Ist, gebunden, Prognose, Erlös, Warnschwelle.
@@ -28,8 +30,14 @@ Migration `0018_projects.sql`, Domänenregeln `packages/domain/src/projects.ts`,
 | `project_billing` | Raten |
 | `project_risk`, `project_issue`, `project_change` | Steuerung |
 | `project_acceptance`, `project_report` | unveränderliche Abnahmen und Berichte |
+| `project_baseline` | unveränderliche Planstände |
+| `project_plan_import` | wer wann welche Datei eingelesen hat, mit Prüfsumme |
 
 Erweitert sind `time_entry` (Projekt, Vorgang), `service_settlement` (Projekt, Übergabe) und die Aufteilung von Eingangsrechnungen (Projekt, Phase). Alle neuen Tabellen haben Row Level Security, zusammengesetzte Fremdschlüssel und Audit-Trigger. Eigene SQLSTATE: NX181 Kreis in den Abhängigkeiten, NX182 Struktur passt nicht, NX183 Zeit passt nicht zum Projekt, NX184 abgeschlossen oder entschieden.
+
+### Aufbau der Tabelle
+
+Nötig ist nur die Spalte `Vorgang`. Weitere: `Nr.`, `Ebene` (1 bis 3), `Art` (Phase, Arbeitspaket, Aufgabe, Meilenstein), `Beschreibung`, `Dauer (Arbeitstage)`, `Aufwand (Stunden)`, `Frühestens ab`, `Zuständig` (Name oder E-Mail-Adresse), `Vorgänger`, `Priorität`. Vorgänger stehen als Nummer mit Art und Abstand, mehrere durch Semikolon getrennt: `3; 5AA+2` heißt „nach dem Ende von 3 und zwei Tage nach dem Beginn von 5“. Kürzel: EA, AA, EE, AE, englisch FS, SS, FF, SF. Beginn, Ende, Status und Fortschritt gibt der Download mit aus, beim Einlesen zählen sie nicht. Fehlt die Ebene, ergibt sie sich aus der Art.
 
 ## Rechte
 
@@ -55,6 +63,8 @@ Den Stand einer Aufgabe melden die zuständige Person und wer planen darf.
 - **Kosten** werden nicht geändert, sondern mit Gegenbuchung storniert.
 - **Abnahme** bezieht sich auf genau den gesehenen Stand (`If-Match`). Eine spätere Entscheidung ersetzt die frühere, beide bleiben stehen. Sie ist keine qualifizierte elektronische Signatur; ihre rechtliche Wirkung ist nicht geprüft.
 - **Statusbericht** enthält keine Kosten. Die Fassung für den Kunden zeigt nur Freigegebenes.
+- **Einlesen** ergänzt den Plan und überschreibt nichts. Enthält eine Zeile einen Fehler, wird nichts übernommen. Dieselbe Datei ein zweites Mal ist erlaubt, der Probelauf weist darauf hin.
+- **Laufende Nummer und Ebene** statt „1.2.3“, weil Tabellenprogramme daraus ein Datum machen.
 - **Balkenplan** ist ein eigenes Control auf Basis einer Tabelle: Vorlesehilfen lesen Name, Termine und Stand, alles geht mit der Tastatur; die Tabellenansicht ist gleichwertig.
 
 ## Abläufe und eigene Felder
@@ -63,7 +73,8 @@ Projekte sind eine Datensatzart in Abläufen: Anlage und Statuswechsel lösen au
 
 ## Was fehlt
 
-- Kein Export oder Import von Projektplänen, keine Basispläne zum Vergleich mehrerer Planstände.
+- Kein direkter Austausch mit Microsoft Project (MPP oder XML); die CSV-Spalten sind verwandt, aber nicht mit dem Programm geprüft.
+- Der Vergleich zeigt Termine und Aufwand, keine Kosten.
 - Keine automatische Verteilung bei Überlast.
 - Interne Stundensätze sind Annahmen des Betriebs, keine Übernahme aus der Lohnabrechnung.
 - Der Belegfluss behält eine gelöste Zuordnung, weil Einträge dort nie gelöscht werden.
