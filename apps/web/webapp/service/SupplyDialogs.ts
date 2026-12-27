@@ -70,7 +70,7 @@ export default class SupplyDialogs {
 			{ name: "toState", label: "pur.toState", type: "select", options: states, visible: `${incoming} || \${r>/kind} === 'transfer' || \${r>/kind} === 'state_change'` },
 			...(serial ? [
 				{ name: "picked", label: "pur.serials", type: "multi", options: serials, required: true, visible: `!(${incoming})` } satisfies Field,
-				{ name: "serials", label: "pur.serials", type: "area", required: true, hint: "pur.serialsHint", visible: incoming } satisfies Field
+				{ name: "serials", label: "pur.serials", type: "area", scan: true, required: true, hint: "pur.serialsHint", visible: incoming } satisfies Field
 			] : [{ name: "quantity", label: "pur.quantity", type: "number", required: true } satisfies Field]),
 			...(product.tracking === "batch" ? [{ name: "batch", label: "pur.batch", required: true } satisfies Field, { name: "expiresOn", label: "pur.expiresOn", type: "date", visible: incoming } satisfies Field] : []),
 			{ name: "ownerId", label: "pur.owner", type: "partner", required: true, visible: "${r>/kind} === 'custody_in' || ${r>/kind} === 'custody_out'" },
@@ -302,7 +302,7 @@ export default class SupplyDialogs {
 			{ name: "openText", label: "pur.openQuantity", type: "info" }, { name: "quantity", label: "pur.receivedNow", type: "number", required: true },
 			{ name: "condition", label: "pur.condition", type: "select", options: this.options("pur.condition.", o.direct ? ["ok"] : ["ok", "damaged", "wrong"]) }, { name: "inspect", label: "pur.inspect", type: "check", visible: `${stocked} && \${r>condition} === 'ok'` },
 			{ name: "locationId", label: "pur.putAway", type: "select", options: places, required: true, visible: `${stocked} && \${r>condition} === 'ok' && !\${r>inspect}` },
-			{ name: "serials", label: "pur.serials", type: "area", wide: true, required: true, hint: "pur.serialsHint", maxLength: 20000, visible: "${r>tracking} === 'serial'" },
+			{ name: "serials", label: "pur.serials", type: "area", scan: true, wide: true, required: true, hint: "pur.serialsHint", maxLength: 20000, visible: "${r>tracking} === 'serial'" },
 			{ name: "batchNumber", label: "pur.batch", required: true, visible: "${r>tracking} === 'batch'" }, { name: "expiresOn", label: "pur.expiresOn", type: "date", visible: "${r>tracking} === 'batch'" },
 			{ name: "warrantyUntil", label: "pur.warrantyUntil", type: "date", visible: "${r>tracking} === 'serial'" }, { name: "reason", label: "pur.remark", wide: true, hint: "pur.remarkHint" }
 		];

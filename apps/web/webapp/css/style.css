@@ -437,3 +437,18 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 /* Zweite Zeile in Tabellenzellen: Staffelpreise, letzter Einkauf */
 .salCellEnd { display: flex; flex-direction: column; align-items: flex-end; }
 .salCellNote.sapMText { font-size: var(--sapFontSmallSize); color: var(--sapContent_LabelColor); }
+
+/* Kamerascan und Zuschnitt */
+.nxCamera { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #000; border-radius: 0.5rem; }
+.nxCrop { overflow: hidden; padding: 1.25rem; text-align: center; background: var(--sapGroup_ContentBackground, #fff); }
+.nxCropStage { position: relative; display: inline-block; line-height: 0; }
+.nxCropStage > canvas { max-width: 100%; max-height: 50vh; }
+.nxCropFrame { position: absolute; outline: 2px solid var(--sapSelectedColor); box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5); pointer-events: none; }
+.nxCropCorner { position: absolute; width: 2.75rem; height: 2.75rem; padding: 0; border: 0; background: transparent; pointer-events: auto; touch-action: none; cursor: nwse-resize; }
+.nxCropCorner::after { content: ""; position: absolute; inset: 0.75rem; border-radius: 50%; background: var(--sapSelectedColor); border: 2px solid #fff; }
+.nxCropCorner:focus-visible { outline: none; }
+.nxCropCorner:focus-visible::after { box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff; }
+.nxCropCorner[data-corner="lt"] { left: -1.375rem; top: -1.375rem; }
+.nxCropCorner[data-corner="rt"] { right: -1.375rem; top: -1.375rem; cursor: nesw-resize; }
+.nxCropCorner[data-corner="lb"] { left: -1.375rem; bottom: -1.375rem; cursor: nesw-resize; }
+.nxCropCorner[data-corner="rb"] { right: -1.375rem; bottom: -1.375rem; }

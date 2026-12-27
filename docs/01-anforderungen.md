@@ -23,7 +23,7 @@ Priorität: **M** = Muss für den ersten produktiven Einsatz, **S** = Soll, **K*
 | S-02 | Service | E-Mail-to-Ticket mit sicherem Threading, OAuth 2 für Microsoft 365 und Google, Rückläufer ✅ gegen lokale Testserver; echtes Postfach offen (6, 17) | M | 2 | 🟡 |
 | S-03 | Service | Wissensbasis, Servicekatalog, mehrstufige Genehmigung (6) | S | 2/5 | ✅ |
 | S-04 | Service | Problem, Change, Major Incident, Statusseite für angemeldete Kunden (6) | S | 5 | ✅ |
-| X-01 | Assets | CMDB, Beziehungen, Auswirkung, Lizenzen, Etiketten, CSV ✅; Adapter und Kamerascan offen (7) | M | 2 | 🟡 |
+| X-01 | Assets | CMDB, Beziehungen, Auswirkung, Lizenzen, Etiketten, Kamerascan, CSV ✅; Adapter offen (7) | M | 2 | 🟡 |
 | X-02 | Assets | Seriennummern bis zum Kundengerät, IT-Inventar der Kunden mit Lebenszyklus, Übergabe und Inventur, eigene Geräte ohne Kunde (13.2) ✅ | S | 4/5 | ✅ |
 | P-01 | Connect | Kundenportal mit eigenem Rollenmodell (17) | M | 2 | ✅ |
 | F-01 | Field | Serviceaufträge, Disposition, Zeiten, Material, Leistungsnachweis, Terminbenachrichtigung, Arbeitszeit ✅; Fotos im Nachweis offen (8) | M | 3 | 🟡 |

@@ -6,6 +6,7 @@ import MessageToast from "sap/m/MessageToast";
 import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
 import { request } from "../service/Api";
+import { scanCodes } from "../service/camera";
 import { R } from "./OrderBase";
 import SupplyList from "./SupplyList";
 
@@ -33,7 +34,11 @@ export default class Stock extends SupplyList {
 	async onFind(event: SearchField$SearchEvent) {
 		const code = (event.getParameter("query") ?? "").trim();
 		if (event.getParameter("clearButtonPressed") || !code) { this.patchModel("sum", { found: [] }); return; }
-		await this.run(async () => {
+		await this.find(code);
+	}
+	onCamera() { void scanCodes(this, { onCode: async (code) => { await this.find(code); } }); }
+	private find(code: string) {
+		return this.run(async () => {
 			const { value } = await request<{ value: Found[] }>("GET", `${R}/stock/find?code=${encodeURIComponent(code)}`);
 			// Lagerorte haben keine eigene Seite, sie filtern die Bewegungen
 			if (value.length === 1) this.openFound(value[0]);

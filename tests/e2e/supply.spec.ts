@@ -80,6 +80,8 @@ test("Bestellpositionen: kompakte Zeilen, Details mit Konditionen, Gebinde und S
   await page.getByRole("button", { name: "Freie Position" }).click();
   const free = dialog(page, "Freie Position");
   await free.getByRole("textbox", { name: "Menge" }).fill("0");
+  await free.getByRole("textbox", { name: "Menge" }).press("Tab");
+  await page.waitForTimeout(600); // länger als die Verzögerung vor dem Nachrechnen
   await free.getByRole("button", { name: "Übernehmen", exact: true }).click();
   await expect(free.getByRole("textbox", { name: "Position" })).toHaveAttribute("aria-invalid", "true");
   await free.getByRole("textbox", { name: "Position" }).fill("Fracht");

@@ -87,7 +87,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 
 - **Rahmenvereinbarungen**: Das PDF wird erzeugt, aber nicht aus der Anwendung versendet. Wer eine Bestellung von Hand anlegt, wird nicht auf eine passende Vereinbarung hingewiesen. Eine Verlängerung ändert das festgeschriebene PDF nicht. Ob eine Abnahmepflicht besteht, regelt der Vertragstext, nicht die Anwendung.
 - Stornieren einer Bestellung oder Verwerfen einer Anfrage benachrichtigt den Lieferanten nicht. Antworten der Lieferanten gehen an die sendende Person und erscheinen nicht in der Anwendung.
-- **Kein Kamerascanner** in der Weboberfläche; die iOS-App scannt mit der Kamera. Handscanner arbeiten wie eine Tastatur; der QR-Code auf dem Etikett öffnet die Seite über die Kamera des Telefons.
+- **Kamerascan im Web** braucht HTTPS und die Erlaubnis im Browser. Geprüft ist er mit einer nachgestellten Kamera in Chromium, nicht mit echten Telefonen und nicht in Safari. Gelesen werden QR, Data Matrix, Code 128, Code 39, EAN und UPC.
 - Angebote der Lieferanten werden von Hand erfasst; ihre Originaldatei hängt nicht an der Anfrage. Die Suche über alle Bereiche findet Anfragen nicht, die Suche in ihrer Liste schon.
 - Keine Anbindung an Versanddienste, keine Paketmarken, keine Sendungsverfolgung.
 - Keine Übernahme von Rechnungsdaten aus E-Rechnungen; das Original wird nur aufbewahrt.

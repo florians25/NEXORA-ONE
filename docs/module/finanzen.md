@@ -124,7 +124,7 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - UBL-Rechnungen werden beim Empfang gelesen, aber nicht mit KoSIT geprüft.
 - Amtliche Voranmeldung samt Übermittlung, Jahresabschluss, EÜR, OSS-Verfahren, Fremdwährungen, Zahlungsdienstleister.
 - Vorsteuer nur mit 19 % und 7 %. § 13b auf der Eingangsseite wird nicht gebucht; die Auswertungen listen verdächtige Eingangsrechnungen zur Prüfung. Eingangsrechnungen landen ohne Kontierung auf einem Sammelkonto.
-- Belege lesen ist mit erzeugten Beispielen geprüft, nicht mit echten Kassenbons und Handyfotos; zerknittertes, blasses oder dunkles Papier wird schlechter gelesen. Zuschneiden und Entzerren nur in der iPhone-App, nicht im Web; HEIC nur nach Umwandlung durch das iPhone selbst.
+- Belege lesen ist mit erzeugten Beispielen geprüft, nicht mit echten Kassenbons und Handyfotos; zerknittertes, blasses oder dunkles Papier wird schlechter gelesen. Ein einzelnes Foto lässt sich im Web vor dem Hochladen zuschneiden und drehen, schräg fotografiertes Papier entzerrt nur die iPhone-App; HEIC nur nach Umwandlung durch das iPhone selbst.
 - Ob ein Foto das Papieroriginal ersetzt, regelt die Verfahrensdokumentation; die Software trifft dazu keine Aussage.
 - Kontonummern sind ungeprüfte Vorschläge.
 - Teilmengen einer Vorratszeile.

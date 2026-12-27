@@ -24,7 +24,7 @@
 				<VBox renderType="Bare" class="nxStack">
 					<VBox renderType="Bare" class="nxCard nxStack" visible="{= !!${d>/open} &amp;&amp; !!${session>/can/ci_write} }">
 						<FlexBox wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar">
-							<VBox><Label text="{i18n>inv.scanLabel}" labelFor="scan"/><SearchField id="scan" width="20rem" placeholder="{i18n>inv.scanHint}" search=".onScan"/></VBox>
+							<VBox><Label text="{i18n>inv.scanLabel}" labelFor="scan"/><HBox renderType="Bare" alignItems="Center"><SearchField id="scan" width="20rem" placeholder="{i18n>inv.scanHint}" search=".onScan"/><nx:ScanButton id="camera" type="Transparent" press=".onCamera"/></HBox></VBox>
 							<VBox><Label text="{i18n>inv.whereSite}" labelFor="whereSite"/><Select id="whereSite" width="14rem" selectedKey="{ui>/siteId}" items="{path: 'd>/siteOptions', templateShareable: false}"><core:Item key="{d>id}" text="{d>name}"/></Select></VBox>
 							<VBox><Label text="{i18n>inv.whereRoom}" labelFor="whereRoom"/><Input id="whereRoom" width="12rem" maxLength="100" value="{ui>/room}" placeholder="{i18n>inv.whereRoomHint}"/></VBox>
 							<Button id="addNew" text="{i18n>inv.addNew}" press=".onAdd"/>

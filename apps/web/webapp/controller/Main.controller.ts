@@ -2,6 +2,7 @@ import type { Button$PressEvent } from "sap/m/Button";
 import type { MenuItem$PressEvent } from "sap/m/MenuItem";
 import type Menu from "sap/m/Menu";
 import type { SearchField$SearchEvent, SearchField$SuggestEvent } from "sap/m/SearchField";
+import Device from "sap/ui/Device";
 import InstanceManager from "sap/m/InstanceManager";
 import type SearchField from "sap/m/SearchField";
 import type NavigationListGroup from "sap/tnt/NavigationListGroup";
@@ -12,6 +13,7 @@ import type ToolPage from "sap/tnt/ToolPage";
 import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import searchFormatter, { type Results } from "../model/searchFormatter";
 import { request } from "../service/Api";
+import { scanCodes } from "../service/camera";
 import { clearDrafts } from "../service/drafts";
 import BaseController from "./BaseController";
 import NotificationCenter from "./NotificationCenter";
@@ -110,7 +112,7 @@ export default class Main extends BaseController {
 		if (this.session().permissions.includes("time.track")) this.timerPanel = new TimerPanel(this);
 		const page = this.byId("toolPage") as ToolPage;
 		const narrow = window.matchMedia("(max-width: 700px)");
-		const layout = this.setJson("layout", { narrow: narrow.matches });
+		const layout = this.setJson("layout", { narrow: narrow.matches, camera: (Device.system.phone || Device.system.tablet) && !!navigator.mediaDevices });
 		narrow.addEventListener("change", () => { layout.setProperty("/narrow", narrow.matches); page.setSideExpanded(!narrow.matches); });
 		page.setSideExpanded(!narrow.matches);
 		this.restoreGroups();
@@ -175,6 +177,14 @@ export default class Main extends BaseController {
 		field.setValue("");
 	}
 
+	/** Eigene Etiketten führen direkt zur Seite, alles andere in die Suche */
+	onCamera() {
+		void scanCodes(this, { onCode: (code) => {
+			const own = `${window.location.origin}/#/`;
+			if (code.startsWith(own)) window.location.hash = code.slice(own.length - 1);
+			else this.router().navTo("search", { "?query": { q: code.slice(0, 100) } });
+		} });
+	}
 	onTimer(event: Button$PressEvent) { void this.timerPanel?.open(event.getSource()); }
 	async onUserMenu(event: Button$PressEvent) {
 		const button = event.getSource();

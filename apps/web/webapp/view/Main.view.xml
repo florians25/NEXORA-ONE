@@ -1,20 +1,21 @@
-<mvc:View controllerName="nexora.web.controller.Main" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:tnt="sap.tnt">
+<mvc:View controllerName="nexora.web.controller.Main" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:tnt="sap.tnt" xmlns:nx="nexora.web.control">
 	<tnt:ToolPage id="toolPage">
 		<tnt:header>
 			<tnt:ToolHeader class="nxHeader">
 				<Button id="toggle" icon="sap-icon://menu2" type="Transparent" press=".onToggleMenu" tooltip="{i18n>toggleMenu}">
 					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
 				</Button>
-				<Image src="logo.svg" width="1.75rem" height="1.75rem" decorative="true"/>
+				<Image src="logo.svg" width="1.75rem" height="1.75rem" decorative="true" visible="{= !(${layout>/narrow} &amp;&amp; ${layout>/camera}) }"/>
 				<Text text="NEXORA ONE" class="nxBrand" visible="{= !${layout>/narrow} }" wrapping="false">
 					<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
 				</Text>
 				<ToolbarSpacer/>
-				<SearchField id="globalSearch" width="{= ${layout>/narrow} ? '12rem' : '24rem' }" placeholder="{= ${layout>/narrow} ? ${i18n>search} : ${i18n>search.placeholder} }" ariaLabelledBy="searchLabel" enableSuggestions="true"
+				<SearchField id="globalSearch" width="{= ${layout>/narrow} ? (${layout>/camera} ? '8rem' : '12rem') : '24rem' }" placeholder="{= ${layout>/narrow} ? ${i18n>search} : ${i18n>search.placeholder} }" ariaLabelledBy="searchLabel" enableSuggestions="true"
 					suggest=".onSuggest" search=".onSearch" suggestionItems="{path: 'search>/value', templateShareable: false}">
 					<suggestionItems><SuggestionItem key="{parts: ['search>type', 'search>id', 'search>partnerId'], formatter: '.sf.key'}" text="{search>title}" description="{parts: ['search>type', 'search>subtitle'], formatter: '.sf.about'}" icon="{path: 'search>type', formatter: '.sf.icon'}"/></suggestionItems>
-					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow" shrinkable="true" minWidth="8rem"/></layoutData>
+					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow" shrinkable="true" minWidth="6rem"/></layoutData>
 				</SearchField>
+				<nx:ScanButton id="camera" type="Transparent" press=".onCamera" visible="{= !!${layout>/camera} }"><nx:layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></nx:layoutData></nx:ScanButton>
 				<core:InvisibleText id="searchLabel" text="{i18n>search.label}"/>
 				<ToolbarSpacer/>
 				<Text text="{session>/tenant/name}" class="nxTenant" visible="{= !${layout>/narrow} }" wrapping="false">

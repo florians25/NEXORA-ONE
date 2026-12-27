@@ -66,6 +66,9 @@ export default class PurchaseLineDialog extends LineDialog<PurchaseLines, Purcha
 	}
 	protected assign(row: PurchaseRow, f: Fields) { Object.assign(row, { ...f, name: f.name.trim(), unit: f.unit.trim() }); }
 	protected async evaluate(f: Fields, current: () => boolean) {
+		// Mit unbrauchbaren Zahlen gibt es nichts zu rechnen; die Meldung kommt beim Übernehmen
+		const errors = this.check(f);
+		if (errors.quantity || errors.unitPrice || errors.discountPercent) return;
 		const { nets, suggested } = await this.lines.calculateFor([this.lines.body({ ...this.row, ...f, name: f.name || "–", unit: f.unit || "–" })]);
 		if (!current()) return;
 		this.model.setProperty("/net", nets[0]);

@@ -60,7 +60,7 @@ Neue Rechte gibt es nicht. Der CSV-Bericht verlangt eine frische Anmeldung und s
 - Beginn der Zuordnung ist bei Geräten unbekannt, die vor der Migration schon eine Person hatten.
 - Lizenzen lassen sich gesammelt zurücknehmen, aber nicht über das Protokoll ausgeben.
 - Keine Restwerte und keine Abschreibung; ausgewiesen wird nur der Anschaffungswert.
-- Kein Kamerascanner und keine Inventur ohne Netz. Handscanner arbeiten wie eine Tastatur; mit echtem Gerät ist noch nicht geprüft.
+- Keine Inventur ohne Netz im Web. Der Kamerascan ist mit einer nachgestellten Kamera in Chromium geprüft, Handscanner arbeiten wie eine Tastatur; mit echten Geräten ist beides noch nicht geprüft.
 - Keine automatische Erfassung über Agenten oder MDM.
 - Aufbewahrungsfristen für Übergabeprotokolle sind nicht automatisiert.
 

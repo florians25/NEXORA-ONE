@@ -18,7 +18,9 @@ import type Context from "sap/ui/model/Context";
 import type JSONModel from "sap/ui/model/json/JSONModel";
 import type BaseController from "../controller/BaseController";
 import type { Option, Values } from "../controller/RecordDialog";
+import ScanButton from "../control/ScanButton";
 import { request } from "./Api";
+import { scanInto } from "./camera";
 
 export interface LineField {
 	/** Name wie im Rumpf der Schnittstelle: Feldfehler "items/0/quantity" erscheinen am Feld */
@@ -34,6 +36,8 @@ export interface LineField {
 	options?: Option[];
 	wide?: boolean;
 	hint?: string;
+	/** Textfeld mit Kamerascan: je Code eine Zeile */
+	scan?: boolean;
 	maxLength?: number;
 }
 export interface LinesOptions {
@@ -90,7 +94,11 @@ export default function linesEditor(owner: BaseController, options: LinesOptions
 			}
 		})();
 		const label = new Label({ text: f.type === "check" ? "" : text(f.label), required: f.required ?? false, ...(f.type === "check" || f.type === "info" ? {} : { labelFor: control }) });
-		const box = new VBox({ renderType: "Bare", items: [label, control], ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) });
+		const scan = f.scan ? [new ScanButton({ text: text("scan.open"), press: (event) => {
+			const at = (event.getSource() as Control).getBindingContext("r") as Context, model = at.getModel() as JSONModel, target = `${at.getPath()}/${f.name}`;
+			void scanInto(owner, () => (model.getProperty(target) as string) ?? "", (value) => model.setProperty(target, value));
+		} })] : [];
+		const box = new VBox({ renderType: "Bare", items: [label, control, ...scan], ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) });
 		box.addStyleClass("purCell");
 		if (f.wide) box.addStyleClass("purWide");
 		return box;

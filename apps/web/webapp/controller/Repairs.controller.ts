@@ -11,6 +11,7 @@ import type Context from "sap/ui/model/odata/v4/Context";
 import repairFormatter from "../model/repairFormatter";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import { request } from "../service/Api";
+import { scanCodes } from "../service/camera";
 import linesEditor, { type LineField } from "../service/LinesEditor";
 import QuickIntake from "../service/QuickIntake";
 import RepairDialogs from "../service/RepairDialogs";
@@ -88,9 +89,12 @@ export default class Repairs extends SupplyList {
 	async onScan(event: SearchField$SearchEvent) {
 		const field = event.getSource(), code = (event.getParameter("query") ?? "").trim();
 		if (event.getParameter("clearButtonPressed") || !code) return;
-		await this.run(async () => {
+		if (await this.find(code)) field.setValue("");
+	}
+	onCamera() { void scanCodes(this, { onCode: async (code) => { await this.find(code); } }); }
+	private find(code: string) {
+		return this.run(async () => {
 			const { value } = await request<{ value: { id: string }[] }>("GET", `${R}/repairs/find?code=${encodeURIComponent(code)}`);
-			field.setValue("");
 			if (value.length === 1) this.router().navTo("repair", { id: value[0].id });
 			else if (value.length) this.list.set({ mode: "table", q: code });
 			else MessageToast.show(this.text("pur.notFound", [code]));

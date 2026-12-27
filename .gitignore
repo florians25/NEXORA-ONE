@@ -16,3 +16,4 @@ infra/offsite/
 infra/.nexora.lock
 infra/compose.override.yaml
 /data/
+apps/web/webapp/thirdparty/

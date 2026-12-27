@@ -9,6 +9,7 @@ import type Control from "sap/ui/core/Control";
 import InvisibleMessage from "sap/ui/core/InvisibleMessage";
 import { InvisibleMessageMode } from "sap/ui/core/library";
 import inventoryFormatter from "../model/inventoryFormatter";
+import { scanCodes, type Said } from "../service/camera";
 import { request } from "../service/Api";
 import { INV, invalid } from "../service/InventoryDialogs";
 import { etag } from "../service/SupplyDialogs";
@@ -61,6 +62,7 @@ export default class InventoryCount extends SupplyBase {
 		await this.scan(code);
 		(this.byId("scan") as SearchField).focus();
 	}
+	onCamera() { void scanCodes(this, { many: true, onCode: async (code) => { await this.scan(code); const { message, state } = this.json("ui").getData() as { message: string; state: Said["state"] }; return { text: message, state }; } }); }
 	private async scan(code: string) {
 		let r: Scan | undefined;
 		if (!(await this.run(async () => { r = await request<Scan>("POST", `${INV}/counts/${this.key}/scan`, { code, ...this.place() }); }))) return;

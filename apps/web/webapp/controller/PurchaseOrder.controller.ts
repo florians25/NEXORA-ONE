@@ -118,7 +118,7 @@ export default class PurchaseOrder extends SupplyBase {
 		if (!(await this.run(async () => { places = await this.supply.locations(); }))) return;
 		const fields: LineField[] = [
 			{ name: "receivedText", label: "pur.received", type: "info" }, { name: "quantity", label: "pur.returnQuantity", type: "number", required: true }, { name: "locationId", label: "pur.from", type: "select", options: places, required: true }, { name: "state", label: "pur.stateLabel", type: "select", options: this.options("pur.state.", ["defective", "blocked", "available"]) },
-			{ name: "serials", label: "pur.serials", type: "area", required: true, wide: true, hint: "pur.serialsHint", maxLength: 20000, visible: "${r>tracking} === 'serial'" }, { name: "batchNumber", label: "pur.batch", required: true, visible: "${r>tracking} === 'batch'" }, { name: "reason", label: "pur.reason", required: true, wide: true }
+			{ name: "serials", label: "pur.serials", type: "area", scan: true, required: true, wide: true, hint: "pur.serialsHint", maxLength: 20000, visible: "${r>tracking} === 'serial'" }, { name: "batchNumber", label: "pur.batch", required: true, visible: "${r>tracking} === 'batch'" }, { name: "reason", label: "pur.reason", required: true, wide: true }
 		];
 		const saved = await openRecord(this, {
 			title: `${this.text("pur.supplierReturn")}: ${o.number}`, saveText: this.text("pur.book"), wide: true,

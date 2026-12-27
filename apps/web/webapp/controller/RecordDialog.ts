@@ -16,7 +16,9 @@ import Item from "sap/ui/core/Item";
 import ListItem from "sap/ui/core/ListItem";
 import SimpleForm from "sap/ui/layout/form/SimpleForm";
 import JSONModel from "sap/ui/model/json/JSONModel";
+import ScanButton from "../control/ScanButton";
 import { request } from "../service/Api";
+import { scanInto } from "../service/camera";
 import type BaseController from "./BaseController";
 
 export interface Option { key: string; text: string }
@@ -31,6 +33,8 @@ export interface Field {
 	visible?: string;
 	maxLength?: number;
 	hint?: string;
+	/** Textfeld mit Kamerascan: je Code eine Zeile */
+	scan?: boolean;
 	/** Beschriftung aus Daten statt aus den Texten */
 	caption?: string;
 }
@@ -120,7 +124,8 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 	const strips = options.wide ? options.fields.filter((f) => f.type === "strip").map((f) => control(f).addStyleClass("sapUiSmallMargin")) : [];
 	const content = options.fields.filter((f) => !options.wide || f.type !== "strip").flatMap((f) => {
 		const field = control(f);
-		return [new Label({ text: f.caption ?? text(f.label), wrapping: true, required: f.required ?? false, labelFor: field, ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) }), field];
+		return [new Label({ text: f.caption ?? text(f.label), wrapping: true, required: f.required ?? false, labelFor: field, ...(f.visible ? { visible: `{= ${f.visible} }` as const } : {}) }), field,
+			...(f.scan ? [new ScanButton({ text: text("scan.open"), press: () => void scanInto(owner, () => (model.getProperty(`/${f.name}`) as string) ?? "", (value) => model.setProperty(`/${f.name}`, value)) })] : [])];
 	});
 
 	return new Promise((resolve) => {

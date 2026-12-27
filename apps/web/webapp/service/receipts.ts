@@ -1,6 +1,7 @@
 import type BaseController from "../controller/BaseController";
 import docFormatter from "../model/docFormatter";
 import { request } from "./Api";
+import { cropImage } from "./cropImage";
 
 export const R = "/api/v1/finance/receipts";
 export interface ReceiptFile { id: string; version: number; number: string; fileName: string; mimeType: string }
@@ -16,9 +17,16 @@ function pick(camera: boolean): Promise<File[]> {
 		field.click();
 	});
 }
+/** Ein einzelnes Foto lässt sich vor dem Hochladen zuschneiden; mehrere auf einmal gehen direkt durch. */
+async function trimmed(owner: BaseController, files: File[]): Promise<File[]> {
+	const [file, more] = files;
+	if (!file || more || !file.type.startsWith("image/")) return files;
+	const cut = await cropImage(owner, file);
+	return cut ? [cut] : [];
+}
 /** Lädt gewählte Belege nacheinander hoch. Ein Fehler bei einer Datei hält die übrigen nicht auf. */
 export async function uploadReceipts(owner: BaseController, options: { camera?: boolean; entryId?: string } = {}): Promise<{ stored: number; problems: string[] }> {
-	const files = await pick(!!options.camera), problems: string[] = [];
+	const files = await trimmed(owner, await pick(!!options.camera)), problems: string[] = [];
 	let stored = 0;
 	for (const file of files) {
 		try {

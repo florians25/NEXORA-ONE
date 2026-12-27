@@ -32,7 +32,7 @@ export default class Delivery extends SupplyBase {
 
 	onPick() {
 		const d = this.doc<Doc>(), serial = d.items.filter((i) => i.tracking === "serial");
-		const fields: LineField[] = [{ name: "amount", label: "pur.quantity", type: "info" }, { name: "place", label: "pur.place", type: "info" }, { name: "serials", label: "pur.dl.scanned", type: "area", required: true, wide: true, hint: "pur.serialsHint", maxLength: 20000, visible: "${r>tracking} === 'serial'" }];
+		const fields: LineField[] = [{ name: "amount", label: "pur.quantity", type: "info" }, { name: "place", label: "pur.place", type: "info" }, { name: "serials", label: "pur.dl.scanned", type: "area", scan: true, required: true, wide: true, hint: "pur.serialsHint", maxLength: 20000, visible: "${r>tracking} === 'serial'" }];
 		void this.after(openRecord(this, {
 			title: `${this.text("pur.dl.pick")}: ${d.number}`, saveText: this.text("pur.dl.picked"), wide: true, data: { hint: this.text("pur.dl.pickHint"), items: d.items.map((i) => ({ ...i, amount: this.sf.amount(i.quantity, i.unit), place: [i.location, i.batch].filter(Boolean).join(" · "), serials: this.serialText(i) })) },
 			fields: [{ name: "hint", label: "pur.note", type: "strip" }], extra: [linesEditor(this, { path: "items", title: "positions", heading: "{r>position}. {r>name}", fields })],
@@ -77,7 +77,7 @@ export default class Delivery extends SupplyBase {
 		if (!(await this.run(async () => { [places, lists] = await Promise.all([this.supply.locations(), this.supply.partnerLists(d.partnerId)]); }))) return;
 		const fields: LineField[] = [
 			{ name: "quantity", label: "pur.quantity", type: "number", required: true }, { name: "locationId", label: "pur.from", type: "select", options: places, required: true }, { name: "batch", label: "pur.batch", visible: "${r>tracking} === 'batch'" },
-			{ name: "serials", label: "pur.serials", type: "area", wide: true, hint: "pur.serialsHint", maxLength: 20000, visible: "${r>tracking} === 'serial'" }
+			{ name: "serials", label: "pur.serials", type: "area", scan: true, wide: true, hint: "pur.serialsHint", maxLength: 20000, visible: "${r>tracking} === 'serial'" }
 		];
 		await this.after(openRecord(this, {
 			title: `${this.text("pur.dl.edit")}: ${d.number}`, wide: true,
@@ -146,7 +146,7 @@ export default class Delivery extends SupplyBase {
 		if (!(await this.run(async () => { places = await this.supply.locations(); }))) return;
 		const fields: LineField[] = [
 			{ name: "deliveredText", label: "pur.delivered", type: "info" }, { name: "quantity", label: "pur.returnQuantity", type: "number", required: true, visible: "${r>tracking} !== 'serial'" }, { name: "locationId", label: "pur.to", type: "select", options: places, required: true }, { name: "state", label: "pur.toState", type: "select", options: this.options("pur.state.", ["available", "blocked", "defective"]) },
-			{ name: "serials", label: "pur.returnedSerials", type: "area", wide: true, hint: "pur.serialsHint", maxLength: 20000, visible: "${r>tracking} === 'serial'" }
+			{ name: "serials", label: "pur.returnedSerials", type: "area", scan: true, wide: true, hint: "pur.serialsHint", maxLength: 20000, visible: "${r>tracking} === 'serial'" }
 		];
 		const saved = await openRecord(this, {
 			title: `${this.text("pur.dl.return")}: ${d.number}`, saveText: this.text("pur.book"), wide: true,

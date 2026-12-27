@@ -114,6 +114,7 @@ async function upload(page: Page, files: Parameters<FileChooser["setFiles"]>[0])
   const chooser = page.waitForEvent("filechooser");
   await press(page, "Belege hochladen");
   await (await chooser).setFiles(files);
+  await press(page.getByRole("dialog", { name: "Foto zuschneiden" }), "Hochladen");
 }
 test("Beleg: Foto ablegen, gelesene Werte prüfen, auf zwei Konten bar buchen, an der Buchung ansehen", async ({ page }) => {
   test.setTimeout(70_000);

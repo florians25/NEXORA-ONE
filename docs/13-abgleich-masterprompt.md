@@ -75,7 +75,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | CI-Arten, Beziehungen, Auswirkung, Vorlagen, Lizenzen, Ablaufwarnungen, Tresor-Verweis statt Passwort, CSV-Import | erfüllt | 0003, 0014; `cmdb.test.ts`, `itsm.test.ts`, `import.test.ts` |
 | Lebenszyklus, Besitzer, Zuständigkeit | erfüllt | sieben Zustände mit Verlauf, Eigentumsart, Benutzer und zuständige Person (0026), `inventory.test.ts` |
-| QR- und Barcode-Erfassung | teilweise | Etiketten mit QR- und Strichcode für Reparaturen, Geräte, Seriennummern und Artikel, Suche per Handscanner (`modules/labels.ts`); Kamerascan nur in der ungebauten App, nicht im Web |
+| QR- und Barcode-Erfassung | erfüllt | Etiketten mit QR- und Strichcode für Reparaturen, Geräte, Seriennummern und Artikel, Suche per Handscanner (`modules/labels.ts`); Kamerascan in App und Web (`camera.spec.ts`, nachgestellte Kamera), auf echten Telefonen ungeprüft |
 | Adapter RMM, MDM, Microsoft 365, Monitoring | fehlt | nur ein allgemeiner signierter Meldungseingang (`modules/itsm/events.ts`); konkrete Adapter brauchen Zugänge |
 
 ## 8 Serviceaufträge und Field Service
@@ -294,7 +294,7 @@ Reihenfolge nach Nutzen für den ersten echten Betrieb. Größe: klein = eng beg
 | 15 | ~~Geschäftspartner zusammenführen~~ erledigt | 5 | groß |
 | 16 | ✅ Eigene Betriebsmittel ohne Kunden; Lebenszyklus und Erinnerungen beim Kunden erledigt | 13.2 | mittel |
 | 17 | Lieferantenanfrage und Angebotsvergleich; Bestellung per E-Mail | 13 | mittel |
-| 18 | Kamerascan im Web; ~~Reparatur und Kommissionierung in App und Warteschlange~~ erledigt | 9, 13.3 | groß |
+| 18 | ~~Kamerascan im Web~~ erledigt, auf echten Telefonen ungeprüft; ~~Reparatur und Kommissionierung in App und Warteschlange~~ erledigt | 9, 13.3 | groß |
 | 19 | Konkrete Adapter für RMM, Monitoring und Microsoft 365, danach zustandsbasierte Wartung | 7, 13.3 | groß |
 | 20 | Lasttest, Tracing und Betriebskennzahlen | 20 | mittel |
 
