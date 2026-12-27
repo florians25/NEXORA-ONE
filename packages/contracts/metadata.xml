@@ -459,9 +459,11 @@
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="100"/>
         <Property Name="Billable" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="ProductID" Type="Edm.Guid"/>
         <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Product" Type="nexora.Product"/>
       </EntityType>
       <EntityType Name="ChecklistTemplate">
         <Key><PropertyRef Name="ID"/></Key>
@@ -1873,9 +1875,13 @@
         <Property Name="LastOn" Type="Edm.Date"/>
         <Property Name="CostCenterID" Type="Edm.Guid"/>
         <Property Name="Note" Type="Edm.String" Nullable="false" MaxLength="500"/>
+        <Property Name="CostType" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="TaxPercent" Type="Edm.Decimal" Nullable="false" Precision="15" Scale="2"/>
+        <Property Name="SupplierID" Type="Edm.Guid"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="CostCenter" Type="nexora.CostCenter"/>
+        <NavigationProperty Name="Supplier" Type="nexora.BusinessPartner"/>
       </EntityType>
       <EntityType Name="Repair">
         <Key><PropertyRef Name="ID"/></Key>
@@ -1993,7 +1999,7 @@
         <EntitySet Name="ServiceReportConfirmations" EntityType="nexora.ServiceReportConfirmation"></EntitySet>
         <EntitySet Name="MaintenancePlans" EntityType="nexora.MaintenancePlan"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Site" Target="Sites"/><NavigationPropertyBinding Path="ChecklistTemplate" Target="ChecklistTemplates"/><NavigationPropertyBinding Path="Orders" Target="ServiceOrders"/><NavigationPropertyBinding Path="Device" Target="ConfigurationItems"/></EntitySet>
         <EntitySet Name="Qualifications" EntityType="nexora.Qualification"></EntitySet>
-        <EntitySet Name="ActivityTypes" EntityType="nexora.ActivityType"></EntitySet>
+        <EntitySet Name="ActivityTypes" EntityType="nexora.ActivityType"><NavigationPropertyBinding Path="Product" Target="Products"/></EntitySet>
         <EntitySet Name="ChecklistTemplates" EntityType="nexora.ChecklistTemplate"></EntitySet>
         <EntitySet Name="UserQualifications" EntityType="nexora.UserQualification"><NavigationPropertyBinding Path="User" Target="Agents"/><NavigationPropertyBinding Path="Qualification" Target="Qualifications"/></EntitySet>
         <EntitySet Name="WorkSchedules" EntityType="nexora.WorkSchedule"><NavigationPropertyBinding Path="User" Target="Agents"/></EntitySet>
@@ -2071,7 +2077,7 @@
         <EntitySet Name="Fulfilments" EntityType="nexora.Fulfilment"></EntitySet>
         <EntitySet Name="Deliveries" EntityType="nexora.Delivery"></EntitySet>
         <EntitySet Name="SupplierInvoices" EntityType="nexora.SupplierInvoice"></EntitySet>
-        <EntitySet Name="RecurringCosts" EntityType="nexora.RecurringCost"><NavigationPropertyBinding Path="CostCenter" Target="CostCenters"/></EntitySet>
+        <EntitySet Name="RecurringCosts" EntityType="nexora.RecurringCost"><NavigationPropertyBinding Path="CostCenter" Target="CostCenters"/><NavigationPropertyBinding Path="Supplier" Target="BusinessPartners"/></EntitySet>
         <EntitySet Name="Repairs" EntityType="nexora.Repair"></EntitySet>
         <EntitySet Name="SpareParts" EntityType="nexora.SparePart"></EntitySet>
         <EntitySet Name="MaintenanceOrders" EntityType="nexora.MaintenanceOrder"></EntitySet>

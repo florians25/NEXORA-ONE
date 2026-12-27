@@ -30,7 +30,7 @@ export function abcRoutes(app: FastifyInstance, db: Database) {
   const parse = (x: CtlRange & Partial<AbcQuery>): AbcQuery => {
     const q = checkedRange({ from: x.from, to: x.to, basis: x.basis ?? "service", by: x.by ?? "partner", metric: x.metric ?? "revenue", a: x.a ?? "80", b: x.b ?? "95" });
     if (compare(q.a, "0") <= 0 || compare(q.a, q.b) >= 0 || compare(q.b, "100") > 0) throw validationError([{ field: "b", code: "INVALID_VALUE" }]);
-    // Zeit hängt an Kunden, nicht an Artikeln: ein DB II je Artikel wäre scheingenau
+    // Zeiten ohne Artikel blieben außen vor: Eine Rangfolge nach DB II wäre scheingenau. Die Ergebnisrechnung zeigt sie als „nicht zugeordnet“
     if (q.by === "product" && q.metric === "contribution") throw validationError([{ field: "metric", code: "INVALID_VALUE" }]);
     return q;
   };

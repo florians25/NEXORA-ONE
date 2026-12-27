@@ -222,7 +222,18 @@ export const orders: Model = {
     },
   },
   Qualifications: catalog("Qualifications", "Qualification", "qualification", manage),
-  ActivityTypes: catalog("ActivityTypes", "ActivityType", "activity_type", { read: "order.internal", create: "tenant.write", update: "tenant.write" }, { Billable: flag("billable") }, { Billable: true }),
+  ActivityTypes: {
+    ...catalog("ActivityTypes", "ActivityType", "activity_type", { read: "order.internal", create: "tenant.write", update: "tenant.write" }),
+    properties: { ...id, Name: text("name", 100), Billable: flag("billable"), ProductID: guid("product_id", nullable), Active: flag("active"), ...stamps },
+    navigations: { Product: one("Products", "ProductID") },
+    async prepare(c, _p, next, before) {
+      defaults(next, { Active: true, Billable: true });
+      const issues = required(next, "Name");
+      // Zeit ist Arbeit: nur ein aktiver Artikel für Leistungen; ein schon hinterlegter bleibt auch nach dem Stilllegen
+      if (next.ProductID && next.ProductID !== before?.ProductID && !(await c.query("SELECT 1 FROM product WHERE id = $1 AND kind IN ('service', 'flat') AND active", [next.ProductID])).rowCount) issues.push({ field: "ProductID", code: "INVALID_VALUE" });
+      return issues;
+    },
+  },
   ChecklistTemplates: catalog("ChecklistTemplates", "ChecklistTemplate", "checklist_template", manage, { Items: text("items", 20_000) }),
   UserQualifications: {
     name: "UserQualifications", type: "UserQualification", table: "user_qualification", versioned: true, permissions: { ...manage, delete: "schedule.write" }, search: [], defaultOrder: "CreatedAt",

@@ -97,6 +97,26 @@ export function ctlAccrued(amount: string, from: string, to: string, day: string
 export const ctlMonthShares = (amount: string, from: string, to: string, months: readonly string[]): string[] =>
   months.map((m) => subtract(ctlAccrued(amount, from, to, monthEnd(`${m}-01`)), ctlAccrued(amount, from, to, addDays(`${m}-01`, -1))));
 
+// ── Kostenprognose ──
+/** Kostenarten der Prognose; personnel umfasst Kundenzeit und interne Zeit */
+export const CTL_COST_KINDS = ["material", "external", "personnel", "overhead"] as const;
+export type CtlCostKind = (typeof CTL_COST_KINDS)[number];
+/** booked: gebucht; invoice, purchase_order, contract, recurring: vereinbart; backlog, plan: angenommen */
+export const CTL_COST_SOURCES = ["booked", "invoice", "purchase_order", "contract", "recurring", "backlog", "plan"] as const;
+export type CtlCostSource = (typeof CTL_COST_SOURCES)[number];
+export const ctlCostClass = (s: CtlCostSource) => (s === "booked" ? "booked" : s === "backlog" || s === "plan" ? "assumed" : "agreed");
+/** Vertrags- und Auftragskosten folgen der Gewichtung ihres Umsatzes, alles andere zählt voll */
+export const ctlWeighCost = (source: CtlCostSource, amount: string, s: CtlScenario): string => (source === "contract" || source === "backlog" ? percentOf(amount, s[source]) : add(amount));
+/**
+ * Was je Monat noch fehlt, ohne etwas doppelt zu zählen. Löhne zählen nur, soweit sie die gebuchte Zeit des Monats übersteigen; der Plan füllt nur auf,
+ * was weder gebucht noch vereinbart ist. Vergangene Monate (`open` = false) bleiben beim Gebuchten.
+ */
+export function ctlCostGaps(open: readonly boolean[], known: Record<CtlCostKind, readonly string[]>, wages: readonly string[], plan: Record<CtlCostKind, readonly string[]> | null): { wages: string[]; plan: Record<CtlCostKind, string[]> } {
+  const rest = (m: number, target: string, ...used: string[]) => { const gap = subtract(target, sumOf(used)); return open[m] && compare(gap, "0") > 0 ? gap : "0.00"; };
+  const own = open.map((_, m) => rest(m, wages[m]!, known.personnel[m]!));
+  return { wages: own, plan: Object.fromEntries(CTL_COST_KINDS.map((k) => [k, open.map((_, m) => (plan ? rest(m, plan[k][m]!, known[k][m]!, ...(k === "personnel" ? [own[m]!] : [])) : "0.00"))])) as Record<CtlCostKind, string[]> };
+}
+
 // ── ABC-Analyse ──
 export type CtlAbcClass = "A" | "B" | "C";
 export interface CtlAbcRow { id: string; amount: string; rank: number; share: string | null; cumulated: string | null; class: CtlAbcClass }

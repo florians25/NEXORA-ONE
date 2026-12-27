@@ -10,7 +10,7 @@ interface Cash {
 	opening: string; openingSource: string; openingOn: string | null; weeks: { week: string; incoming: Certainty; outgoing: Certainty; balance: string }[]; lowest: { week: string; balance: string }; lines: { type: string; id: string | null }[];
 	sources: { source: string; certainty: string; count: number; amount: string }[]; excluded: { doubtful: string; blockedPayables: string; blockedBillables: string; blockedCount: number }; settings: Settings;
 }
-interface Cost { ID: string; "@odata.etag": string; Name: string; Amount: string; IntervalMonths: number; FirstOn: string; LastOn: string | null; CostCenterID: string | null; Note: string }
+interface Cost { ID: string; "@odata.etag": string; Name: string; Amount: string; IntervalMonths: number; FirstOn: string; LastOn: string | null; CostCenterID: string | null; SupplierID: string | null; TaxPercent: string; Note: string }
 const COSTS = "/odata/v4/RecurringCosts";
 
 /**
@@ -52,14 +52,17 @@ export default class CtlCashflow extends CtlBase {
 	onAddCost() { void this.editCost(); }
 	onCost(event: { getSource(): Control }) { void this.editCost(this.row<Cost>(event, "d")); }
 	private async editCost(cost?: Cost) {
-		let centers: Option[] = [];
-		if (!(await this.run(async () => { centers = this.pick((await this.loadOptions()).costCenters, this.text("ctl.unassigned")); }))) return;
+		let centers: Option[] = [], suppliers: Option[] = [];
+		if (!(await this.run(async () => {
+			centers = this.pick((await this.loadOptions()).costCenters, this.text("ctl.unassigned"));
+			suppliers = [{ key: "", text: this.text("ctl.c.noSupplier") }, ...(await request<{ value: { ID: string; Name: string }[] }>("GET", "/odata/v4/BusinessPartners?$filter=IsSupplier eq true&$select=ID,Name&$orderby=Name&$top=500")).value.map((x) => ({ key: x.ID, text: x.Name }))];
+		}))) return;
 		const match = { "If-Match": cost?.["@odata.etag"] ?? "" };
 		if (await this.ask({
-			title: this.text(cost ? "ctl.c.costEdit" : "ctl.c.costAdd"), numbers: ["Amount"], data: { Name: "", IntervalMonths: "1", LastOn: "", CostCenterID: "", Note: "", ...cost, ...(cost ? { IntervalMonths: String(cost.IntervalMonths), CostCenterID: cost.CostCenterID ?? "", LastOn: cost.LastOn ?? "" } : {}), Amount: input(cost?.Amount), FirstOn: cost?.FirstOn ?? this.today() },
-			fields: [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Amount", label: "ctl.c.costAmount", type: "number", required: true }, { name: "IntervalMonths", label: "ctl.c.interval", type: "select", options: this.options("ctl.every.", ["1", "2", "3", "6", "12"]) }, { name: "FirstOn", label: "ctl.c.first", type: "date", required: true }, { name: "LastOn", label: "ctl.c.last", type: "date" }, { name: "CostCenterID", label: "ctl.f.costCenterId", type: "select", options: centers }, { name: "Note", label: "ctl.note", type: "area", maxLength: 500 }],
+			title: this.text(cost ? "ctl.c.costEdit" : "ctl.c.costAdd"), numbers: ["Amount", "TaxPercent"], data: { Name: "", IntervalMonths: "1", LastOn: "", CostCenterID: "", CostType: "overhead", SupplierID: "", Note: "", ...cost, ...(cost ? { IntervalMonths: String(cost.IntervalMonths), CostCenterID: cost.CostCenterID ?? "", SupplierID: cost.SupplierID ?? "", LastOn: cost.LastOn ?? "" } : {}), Amount: input(cost?.Amount), TaxPercent: input(cost?.TaxPercent) || "0", FirstOn: cost?.FirstOn ?? this.today() },
+			fields: [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Amount", label: "ctl.c.costAmount", type: "number", required: true }, { name: "CostType", label: "ctl.c.costType", type: "select", options: this.options("ctl.costType.", ["overhead", "personnel", "none", "open"]), hint: "ctl.c.costTypeHint" }, { name: "TaxPercent", label: "ctl.c.taxPercent", type: "number" }, { name: "SupplierID", label: "ctl.c.supplier", type: "select", options: suppliers, hint: "ctl.c.supplierHint" }, { name: "IntervalMonths", label: "ctl.c.interval", type: "select", options: this.options("ctl.every.", ["1", "2", "3", "6", "12"]) }, { name: "FirstOn", label: "ctl.c.first", type: "date", required: true }, { name: "LastOn", label: "ctl.c.last", type: "date" }, { name: "CostCenterID", label: "ctl.f.costCenterId", type: "select", options: centers }, { name: "Note", label: "ctl.note", type: "area", maxLength: 500 }],
 			save: (v) => {
-				const body = { Name: v.Name, Amount: v.Amount, IntervalMonths: Number(v.IntervalMonths), FirstOn: v.FirstOn, LastOn: v.LastOn || null, CostCenterID: v.CostCenterID || null, Note: v.Note };
+				const body = { Name: v.Name, Amount: v.Amount, IntervalMonths: Number(v.IntervalMonths), FirstOn: v.FirstOn, LastOn: v.LastOn || null, CostCenterID: v.CostCenterID || null, CostType: v.CostType, TaxPercent: v.TaxPercent || "0", SupplierID: v.SupplierID || null, Note: v.Note };
 				return cost ? request("PATCH", `${COSTS}(${cost.ID})`, body, match) : request("POST", COSTS, body);
 			}
 		})) { this.toast(); await this.load(); }

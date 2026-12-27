@@ -38,8 +38,8 @@
 				</Table>
 				<Table id="activities" items="{path: 'f>/activities', templateShareable: false}" autoPopinMode="true" noDataText="{i18n>fs.none}">
 					<headerToolbar><Toolbar><Title text="{i18n>fs.activities}" level="H2"/><ToolbarSpacer/><Button text="{i18n>fs.add}" type="Transparent" press=".onAdd" app:kind="activities" tooltip="{i18n>fs.activities}: {i18n>fs.add}" visible="{= !!${f>/catalog} }"/></Toolbar></headerToolbar>
-					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>time.billable}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>status}"/></Column></columns>
-					<items><ColumnListItem type="{= ${f>/catalog} ? 'Navigation' : 'Inactive' }" press=".onOpen" app:kind="activities"><ObjectIdentifier title="{f>Name}"/><Text text="{= ${f>Billable} ? ${i18n>bool.true} : ${i18n>bool.false} }"/><ObjectStatus text="{= ${f>Active} ? ${i18n>userActive} : ${i18n>userInactive} }" state="{= ${f>Active} ? 'Success' : 'None' }"/></ColumnListItem></items>
+					<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium"><Text text="{i18n>fs.product}"/></Column><Column importance="Medium" width="9rem"><Text text="{i18n>time.billable}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>status}"/></Column></columns>
+					<items><ColumnListItem type="{= ${f>/catalog} ? 'Navigation' : 'Inactive' }" press=".onOpen" app:kind="activities"><ObjectIdentifier title="{f>Name}"/><Text text="{= ${f>Product/Name} || '–' }"/><Text text="{= ${f>Billable} ? ${i18n>bool.true} : ${i18n>bool.false} }"/><ObjectStatus text="{= ${f>Active} ? ${i18n>userActive} : ${i18n>userInactive} }" state="{= ${f>Active} ? 'Success' : 'None' }"/></ColumnListItem></items>
 				</Table>
 				<Toolbar><Title text="{i18n>fs.rounding}" level="H2"/><ToolbarSpacer/><Button id="editRounding" text="{i18n>edit}" type="Transparent" press=".onEditSettings" visible="{= !!${f>/catalog} }"/></Toolbar>
 				<VBox renderType="Bare" class="nxTotals">

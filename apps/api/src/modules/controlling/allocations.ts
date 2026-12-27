@@ -1,4 +1,4 @@
-import { add, compare, CTL_ALLOC_BASES, ctlAllocate, isZero, subtract, sumOf, type CtlAllocBasis, type CtlAllocLine } from "@nexora/domain";
+import { add, compare, CTL_ALLOC_BASES, isZero, monthsOf, subtract, sumOf } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
@@ -6,6 +6,7 @@ import { internalPrincipal, todayOf, userName } from "../contracts/store.ts";
 import { exactNumber, hash, oneOf, percent, string } from "../finance/base.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { loadCenters, MONTH, rangeOf, validIn, type Center } from "./centers.ts";
+import { allocateMonth, cyclesIn, loadCycles, planAllocations, type Cycle, type Line } from "./cycles.ts";
 import type { Cell, Sheet } from "./export.ts";
 import { factPeriods } from "./facts.ts";
 import { EXPORT_FORMAT, sendSheet } from "./result.ts";
@@ -13,15 +14,7 @@ import { EXPORT_FORMAT, sendSheet } from "./result.ts";
 // Umlagen zwischen Kostenstellen und Betriebsabrechnungsbogen. Verteilt werden Gemeinkosten und interne Zeit; das Finanzjournal bleibt unberührt.
 
 const ETAG = `'W/"' || version || '"' AS etag`;
-export interface Cycle { id: string; name: string; position: number; senderId: string; percent: string; basis: CtlAllocBasis; statisticId: string | null; validFrom: string; validTo: string | null; active: boolean; note: string; receivers: { costCenterId: string; percent: string | null }[] }
-const loadCycles = async (c: Client): Promise<(Cycle & { etag: string; statistic: string | null; used: boolean })[]> => (await c.query(
-  `SELECT z.id, 'W/"' || z.version || '"' AS etag, z.name, z.position, z.sender_id AS "senderId", z.percent, z.basis, z.statistic_id AS "statisticId", s.name AS statistic, to_char(z.valid_from, 'YYYY-MM') AS "validFrom", to_char(z.valid_to, 'YYYY-MM') AS "validTo", z.active, z.note,
-     EXISTS (SELECT 1 FROM ctl_alloc_line l WHERE l.cycle_id = z.id) AS used,
-     (SELECT coalesce(jsonb_agg(jsonb_build_object('costCenterId', r.cost_center_id, 'percent', r.percent::text) ORDER BY k.code), '[]') FROM ctl_alloc_receiver r JOIN cost_center k ON k.id = r.cost_center_id WHERE r.cycle_id = z.id) AS receivers
-   FROM ctl_alloc_cycle z LEFT JOIN ctl_statistic s ON s.id = z.statistic_id ORDER BY z.position, z.name`)).rows;
-
 interface Primary { centerId: string | null; overhead: string; internal: string }
-interface Line extends CtlAllocLine { name: string; position: number; basis: CtlAllocBasis }
 /** Betriebsabrechnungsbogen: je Kostenstelle primäre Kosten, eine Spalte je Zyklus und Kosten nach Umlage */
 function sheetOf(centers: Center[], primary: Primary[], lines: Line[]) {
   const steps = [...Map.groupBy(lines, (l) => l.cycle).values()].map((l) => ({ id: l[0]!.cycle, name: l[0]!.name, position: l[0]!.position, basis: l[0]!.basis, senderId: l[0]!.sender, amount: sumOf(l.map((x) => x.amount)) })).sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
@@ -45,27 +38,23 @@ export interface Problem { key: "center" | "basis" | "unrated" | "uncosted"; cyc
 /** Rechnet die Umlage eines Monats aus den heutigen Kosten und Zyklen, ohne etwas zu speichern. */
 async function preview(c: Client, month: string) {
   const range = rangeOf(month), centers = await loadCenters(c), costs = await primaryOf(c, month), problems: Problem[] = [];
-  const cycles = (await loadCycles(c)).filter((x) => x.active && x.validFrom <= month && (!x.validTo || x.validTo >= month));
-  const values = new Map((await c.query(`SELECT DISTINCT ON (statistic_id, cost_center_id) statistic_id || '/' || cost_center_id AS key, value::text AS value FROM ctl_statistic_value WHERE valid_from <= $1 ORDER BY statistic_id, cost_center_id, valid_from DESC`, [range.from])).rows.map((r) => [r.key as string, r.value as string]));
-  const weight = (x: Cycle, r: Cycle["receivers"][number]) => {
-    const f = costs.groups.get(r.costCenterId);
-    switch (x.basis) {
-      case "percent": return r.percent!;
-      case "revenue": return f?.revenue ?? "0";
-      // Kunden- und interne Zeit in Minuten
-      case "hours": return add(f?.hours ?? "0", f?.hours_internal ?? "0");
-      case "statistic": return values.get(`${x.statisticId}/${r.costCenterId}`) ?? "0";
-    }
-  };
+  const cycles = cyclesIn(await loadCycles(c), month);
   for (const x of cycles) for (const id of [x.senderId, ...x.receivers.map((r) => r.costCenterId)]) {
     const center = centers.find((z) => z.id === id)!;
     if (!validIn(center, range)) problems.push({ key: "center", cycle: x.name, center: `${center.code} ${center.name}`, blocking: true });
   }
-  const done = ctlAllocate(new Map(costs.rows.map((r) => [r.centerId, add(r.overhead, r.internal)])), cycles.map((x) => ({ id: x.id, sender: x.senderId, percent: x.percent, receivers: x.receivers.map((r) => ({ center: r.costCenterId, weight: weight(x, r) })) })));
-  const byId = new Map(cycles.map((x) => [x.id, x])), lines = done.lines.map((l): Line => { const x = byId.get(l.cycle)!; return { ...l, name: x.name, position: x.position, basis: x.basis }; });
-  for (const id of done.empty) problems.push({ key: "basis", cycle: byId.get(id)!.name, center: "", blocking: false });
+  // Bezugsgröße Stunden: Kunden- und interne Zeit in Minuten
+  const { lines, empty } = await allocateMonth(c, month, cycles, new Map(costs.rows.map((r) => [r.centerId, add(r.overhead, r.internal)])), (id, basis) => { const f = costs.groups.get(id); return basis === "revenue" ? f?.revenue ?? "0" : add(f?.hours ?? "0", f?.hours_internal ?? "0"); });
+  for (const cycle of empty) problems.push({ key: "basis", cycle, center: "", blocking: false });
   for (const key of ["unrated", "uncosted"] as const) if (costs.issues[key]) problems.push({ key, cycle: "", center: String(costs.issues[key]), blocking: false });
   return { primary: costs.rows, lines, problems, cycles: cycles.length, sheet: sheetOf(centers, costs.rows, lines), fingerprint: hash(JSON.stringify([month, costs.rows, lines])) };
+}
+
+/** Umlage des freigegebenen Jahresplans: Planwerte je Kostenstelle vor und nach Umlage, die Summe bleibt gleich */
+async function planned(c: Client, year: string) {
+  const range = { from: `${year}-01-01`, to: `${year}-12-31` }, plan = (await c.query("SELECT name, revision FROM ctl_plan WHERE status = 'active' AND year = $1", [Number(year)])).rows[0] as { name: string; revision: number } | undefined, x = await planAllocations(c, monthsOf(range));
+  const primary = [...Map.groupBy(x.values, (v) => v.id)].map(([centerId, list]): Primary => ({ centerId, overhead: sumOf(list.map((v) => v.overhead)), internal: sumOf(list.map((v) => v.internal)) })).filter((r) => !isZero(r.overhead) || !isZero(r.internal));
+  return { year: Number(year), plan: plan ?? null, problems: [...x.empty.map((cycle) => ({ key: "basis", cycle })), ...x.hours.map((cycle) => ({ key: "hours", cycle }))], sheet: sheetOf(await loadCenters(c), primary, x.lines) };
 }
 
 const RUN = `id, ${ETAG}, version, to_char(month, 'YYYY-MM') AS month, revision, status, note, created_by_name AS "createdBy", created_at AS "createdAt", reversed_by_name AS "reversedBy", reversed_at AS "reversedAt", reverse_reason AS "reverseReason"`;
@@ -151,6 +140,7 @@ export function allocationRoutes(app: FastifyInstance, db: Database) {
   };
   const month4 = { querystring: object({ month: MONTH }, "month") };
   app.get(U, { config: read, schema: { tags, summary: "Betriebsabrechnungsbogen eines Monats: festgeschriebener Lauf oder Vorschau", ...month4 } }, async (req) => { const p = internalPrincipal(req); return db.asPrincipal(p, (c) => month(c, p, (req.query as { month: string }).month)); });
+  app.get(`${U}/plan`, { config: read, schema: { tags, summary: "Umlage der freigegebenen Planwerte eines Jahres, gerechnet wie im Ist", querystring: object({ year: { type: "string", pattern: "^20\\d\\d$" } }, "year") } }, async (req) => db.asPrincipal(internalPrincipal(req), (c) => planned(c, (req.query as { year: string }).year)));
   app.get(`${U}/export`, { config: read, schema: { tags, summary: "Betriebsabrechnungsbogen als CSV oder XLSX", querystring: object({ month: MONTH, format: EXPORT_FORMAT }, "month", "format") } }, async (req, reply) => {
     const p = internalPrincipal(req), q = req.query as { month: string; format: "csv" | "xlsx" };
     return sendSheet(reply, exportSheet(await db.asPrincipal(p, (c) => month(c, p, q.month))), q.format, `Betriebsabrechnungsbogen ${q.month}`);

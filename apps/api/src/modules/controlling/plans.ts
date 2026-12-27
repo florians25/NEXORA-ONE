@@ -1,4 +1,4 @@
-import { CTL_PLAN_METRICS, ctlResult, monthEnd, monthsOf, subtract, sumOf, type CtlPlanMetric, type CtlRange, type CtlResult } from "@nexora/domain";
+import { compare, CTL_PLAN_METRICS, ctlResult, monthEnd, monthsOf, subtract, sumOf, type CtlPlanMetric, type CtlRange, type CtlResult } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Client, Database } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
@@ -7,6 +7,7 @@ import { internalPrincipal, userName } from "../contracts/store.ts";
 import { id, defaults, prop, stamps, text } from "../fields.ts";
 import { money, oneOf, percent } from "../finance/base.ts";
 import { assertVersion, day, idOf, idParams, uuid } from "../rest.ts";
+import { netAllocations, planAllocations } from "./cycles.ts";
 
 const ETAG = `'W/"' || version || '"' AS etag`;
 export type PlanFigures = Record<CtlPlanMetric, string> & { gross_profit: string; contribution: string };
@@ -24,15 +25,21 @@ export async function planFigures(c: Client, range: CtlRange, costCenterId?: str
   return { revenue: of("revenue"), material: of("material"), external: of("external"), labour: of("labour"), overhead: of("overhead"), labour_internal: of("labour_internal"), gross_profit: gross, contribution: subtract(gross, of("labour")) };
 }
 
-/** Planwerte als Ergebnisrechnung je Monat oder Kostenstelle; null wie bei planFigures. Fehlende Schlüssel haben keinen Planwert. */
-export async function planResults(c: Client, range: CtlRange, group: "month" | "cost_center"): Promise<Map<string | null, CtlResult> | null> {
+/**
+ * Planwerte als Ergebnisrechnung je Monat oder Kostenstelle; null wie bei planFigures. Fehlende Schlüssel haben keinen Planwert.
+ * Je Kostenstelle enthält der Plan die Umlage der Monate, in denen auch das Ist umgelegt ist: Beide stehen auf derselben Stufe.
+ */
+export async function planResults(c: Client, range: CtlRange, group: "month" | "cost_center", allocated = group === "cost_center"): Promise<Map<string | null, CtlResult> | null> {
   if (!await planFigures(c, range)) return null;
   const rows = (await c.query(
     `SELECT ${group === "month" ? "p.year || '-' || lpad(v.month::text, 2, '0')" : "v.cost_center_id::text"} AS key, v.metric, sum(v.amount)::text AS amount FROM ctl_plan_value v JOIN ctl_plan p ON p.id = v.plan_id
      WHERE p.status = 'active' AND p.year || '-' || lpad(v.month::text, 2, '0') = ANY($1) GROUP BY 1, 2`, [monthsOf(range)])).rows as { key: string | null; metric: CtlPlanMetric; amount: string }[];
-  return new Map([...Map.groupBy(rows, (r) => r.key)].map(([key, list]) => {
+  const posted = allocated ? (await c.query("SELECT to_char(month, 'YYYY-MM') AS month FROM ctl_alloc_run WHERE status = 'posted' AND month BETWEEN $1 AND $2", [range.from, range.to])).rows.map((r) => r.month as string) : [];
+  const shares: Map<string | null, string> = posted.length ? netAllocations((await planAllocations(c, posted)).lines) : new Map(), groups = Map.groupBy(rows, (r) => r.key);
+  return new Map([...new Set([...groups.keys(), ...shares.keys()])].map((key) => {
+    const list = groups.get(key) ?? [];
     const of = (m: CtlPlanMetric) => list.find((r) => r.metric === m)?.amount ?? "0.00", gross = subtract(subtract(of("revenue"), of("material")), of("external"));
-    return [key, ctlResult({ revenue: of("revenue"), material: of("material"), external: of("external"), gross_profit: gross, labour: of("labour"), contribution: subtract(gross, of("labour")), overhead: of("overhead"), labour_internal: of("labour_internal") })];
+    return [key, ctlResult({ revenue: of("revenue"), material: of("material"), external: of("external"), gross_profit: gross, labour: of("labour"), contribution: subtract(gross, of("labour")), overhead: of("overhead"), labour_internal: of("labour_internal") }, shares.get(key))];
   }));
 }
 
@@ -43,15 +50,18 @@ export const controlling: Model = {
     permissions: { read: "controlling.read", create: "controlling.write", update: "controlling.write", delete: "controlling.write" },
     properties: {
       ...id, Name: text("name", 100), Amount: prop("amount", "Edm.Decimal", { scale: 2 }), IntervalMonths: prop("interval_months", "Edm.Int32"), FirstOn: prop("first_on", "Edm.Date"), LastOn: prop("last_on", "Edm.Date", { nullable: true }),
-      CostCenterID: prop("cost_center_id", "Edm.Guid", { nullable: true }), Note: text("note", 500), ...stamps,
+      CostCenterID: prop("cost_center_id", "Edm.Guid", { nullable: true }), Note: text("note", 500),
+      CostType: text("cost_type", 20), TaxPercent: prop("tax_percent", "Edm.Decimal", { scale: 2 }), SupplierID: prop("supplier_id", "Edm.Guid", { nullable: true }), ...stamps,
     },
-    navigations: { CostCenter: { target: "CostCenters", collection: false, local: "CostCenterID", remote: "ID" } },
+    navigations: { CostCenter: { target: "CostCenters", collection: false, local: "CostCenterID", remote: "ID" }, Supplier: { target: "BusinessPartners", collection: false, local: "SupplierID", remote: "ID" } },
     prepare: (_c, _p, next) => {
-      defaults(next, { IntervalMonths: 1, Note: "" });
+      defaults(next, { IntervalMonths: 1, Note: "", CostType: "open", TaxPercent: "0" });
       const issues = ["Name", "Amount", "FirstOn"].filter((f) => !next[f]).map((field) => ({ field, code: "REQUIRED" }));
       if (next.Amount && !(Number(next.Amount) > 0)) issues.push({ field: "Amount", code: "INVALID_VALUE" });
       if (![1, 2, 3, 6, 12].includes(next.IntervalMonths as number)) issues.push({ field: "IntervalMonths", code: "INVALID_VALUE" });
       if (next.LastOn && next.FirstOn && (next.LastOn as string) < (next.FirstOn as string)) issues.push({ field: "LastOn", code: "INVALID_VALUE" });
+      if (!["open", "overhead", "personnel", "none"].includes(next.CostType as string)) issues.push({ field: "CostType", code: "INVALID_VALUE" });
+      if (compare(String(next.TaxPercent), "0") < 0 || compare(String(next.TaxPercent), "30") > 0) issues.push({ field: "TaxPercent", code: "INVALID_VALUE" });
       return issues;
     },
   },

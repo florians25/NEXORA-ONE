@@ -1,9 +1,10 @@
 import type { FastifyInstance } from "fastify";
-import { addDays, addMonths, compare, contractTerm, isZero, marginPercent, multiply, NOTIFICATION_EVENTS, periodsUntil, subtract, sumOf, daysBetween, divide } from "@nexora/domain";
+import { addDays, addMonths, compare, contractTerm, marginPercent, multiply, NOTIFICATION_EVENTS, periodsUntil, subtract, sumOf, daysBetween, divide } from "@nexora/domain";
 import type { Client, Database } from "../../db.ts";
 import { systemPrincipal, type Job } from "../communication/jobs.ts";
+import { facts } from "../controlling/facts.ts";
 import { planContract } from "./billing.ts";
-import { COLUMNS, internalPrincipal, loadItems, refreshContract, termRule, todayOf, type ContractRow } from "./store.ts";
+import { COLUMNS, internalPrincipal, refreshContract, termRule, todayOf, type ContractRow, type ItemRow } from "./store.ts";
 
 export interface Alert { kind: string; key: string; severity: "high" | "medium"; contractId: string; number: string; partner: string; title: string; data: Record<string, string | null> }
 
@@ -13,22 +14,26 @@ const ACCOUNTS = `SELECT a.id, a.name, a.unit, a.contract_id AS "contractId", a.
   LEFT JOIN LATERAL (SELECT sum(amount) AS balance, sum(reserved) AS reserved, count(*) > 0 AS moved FROM contract_entry e WHERE e.account_id = a.id) s ON true
   WHERE a.active AND k.status IN ('active', 'paused', 'terminated')`;
 
+type PlannedItem = Omit<ItemRow, "versions" | "planned_cost"> & { planned_cost: string };
+/** Positionen mit geplanten Fremdkosten je Vertrag, ohne Preisfassungen */
+export const plannedItems = async (c: Client, contracts: string[]): Promise<Map<string, PlannedItem[]>> => Map.groupBy((await c.query(
+  "SELECT i.*, i.valid_from::text AS valid_from, i.valid_to::text AS valid_to FROM contract_item i WHERE contract_id = ANY($1::uuid[]) AND planned_cost > 0 ORDER BY position, created_at", [contracts])).rows as PlannedItem[], (i) => i.contract_id);
+
 /** Fehlende und auffällige Lieferantenrechnungen: je Position mit geplanten Kosten die abgeschlossenen Perioden der letzten zwölf Monate. */
 export async function plannedCosts(c: Client, contractId: string | null, today: string) {
   const contracts = (await c.query(`SELECT ${COLUMNS}, b.name AS partner FROM contract k JOIN business_partner b ON b.id = k.partner_id WHERE k.status NOT IN ('draft', 'cancelled') AND ($1::uuid IS NULL OR k.id = $1)
     AND EXISTS (SELECT 1 FROM contract_item i WHERE i.contract_id = k.id AND i.planned_cost > 0)`, [contractId])).rows as (ContractRow & { partner: string })[];
   const out: { contract: ContractRow & { partner: string }; itemId: string; name: string; supplierId: string | null; period: string; from: string; to: string; planned: string; actual: string; received: boolean }[] = [];
+  const ids = contracts.map((k) => k.id), items = await plannedItems(c, ids), actuals = Map.groupBy((await c.query(
+    `SELECT l.contract_item_id AS item, l.service_from::text AS day, l.amount FROM cost_allocation_line l JOIN cost_allocation a ON a.id = l.allocation_id AND a.status = 'approved' WHERE l.contract_id = ANY($1::uuid[]) AND l.contract_item_id IS NOT NULL`, [ids])).rows, (r) => r.item as string);
   for (const k of contracts) {
-    const actuals = (await c.query(
-      `SELECT l.contract_item_id AS item, l.service_from::text AS day, l.amount FROM cost_allocation_line l JOIN cost_allocation a ON a.id = l.allocation_id AND a.status = 'approved' WHERE l.contract_id = $1 AND l.contract_item_id IS NOT NULL`, [k.id])).rows;
-    for (const i of await loadItems(c, k.id)) {
-      if (!i.planned_cost || isZero(i.planned_cost)) continue;
+    for (const i of items.get(k.id) ?? []) {
       const end = [k.effective_end, i.valid_to].filter((d): d is string => !!d).sort()[0] ?? null;
       if (end && end < k.start_date) continue;
       const open = i.valid_from > k.billing_from ? i.valid_from : k.billing_from;
       for (const x of periodsUntil({ start: k.start_date, end, intervalMonths: i.interval_months, alignment: i.alignment }, today)) {
         if (x.to >= today || x.to < open || x.fullTo < addMonths(today, -12)) continue;
-        const own = actuals.filter((a) => a.item === i.id && a.day >= x.fullFrom && a.day <= x.fullTo).map((a) => a.amount as string);
+        const own = (actuals.get(i.id) ?? []).filter((a) => a.day >= x.fullFrom && a.day <= x.fullTo).map((a) => a.amount as string);
         out.push({ contract: k, itemId: i.id, name: i.name, supplierId: i.supplier_id, period: x.key, from: x.from, to: x.to, planned: i.planned_cost, actual: sumOf(own), received: own.length > 0 });
       }
     }
@@ -86,12 +91,12 @@ export async function watchContracts(c: Client, job: Job) {
 
 /** Umsatz und Kosten je Vertrag und Monat. Umsatz: abgerechnete Perioden einschließlich Kontoverbrauch; Kosten: freigegebene Aufteilungen. */
 export async function marginRows(c: Client, contractId: string | null, from: string) {
-  return (await c.query(
+  // Wie bei den Controllingfakten ohne verschachtelte Schleifen: Der Planer unterschätzt die Mengen unter Row Level Security
+  return facts<{ id: string; number: string; title: string; partner: string; month: string; revenue: string; cost: string }>(c,
     `SELECT k.id, k.number, k.title, b.name AS partner, x.month, sum(x.revenue)::numeric(14,2) AS revenue, sum(x.cost)::numeric(14,2) AS cost FROM (
        SELECT contract_id, to_char(section_from, 'YYYY-MM') AS month, amount AS revenue, 0 AS cost FROM billing_run_line WHERE status = 'done' AND withdrawn_at IS NULL AND item_id IS NOT NULL AND section_from >= $2
        UNION ALL SELECT l.contract_id, to_char(l.service_from, 'YYYY-MM'), 0, l.amount FROM cost_allocation_line l JOIN cost_allocation a ON a.id = l.allocation_id AND a.status = 'approved' WHERE l.contract_id IS NOT NULL AND l.service_from >= $2) x
-     JOIN contract k ON k.id = x.contract_id JOIN business_partner b ON b.id = k.partner_id WHERE $1::uuid IS NULL OR k.id = $1 GROUP BY k.id, k.number, k.title, b.name, x.month ORDER BY x.month, k.number`, [contractId, from])).rows as
-    { id: string; number: string; title: string; partner: string; month: string; revenue: string; cost: string }[];
+     JOIN contract k ON k.id = x.contract_id JOIN business_partner b ON b.id = k.partner_id WHERE $1::uuid IS NULL OR k.id = $1 GROUP BY k.id, k.number, k.title, b.name, x.month ORDER BY x.month, k.number`, [contractId, from]);
 }
 export const withMargin = (revenue: string, cost: string) => ({ revenue, cost, margin: subtract(revenue, cost), marginPercent: marginPercent(revenue, cost) });
 

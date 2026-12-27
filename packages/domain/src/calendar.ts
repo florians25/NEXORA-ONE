@@ -63,15 +63,25 @@ export function publicHolidays(year: number, state: string | null): Set<string> 
 }
 
 const formats = new Map<string, Intl.DateTimeFormat>();
-/** Ortszeit eines Zeitpunkts, als wäre sie UTC. */
+const offsets = new Map<string, number>(), QUARTER = 900_000;
+/** Ortszeit eines Zeitpunkts, als wäre sie UTC. Der Versatz ist je Viertelstunde fest und wird gemerkt: Intl ist für lange Auswertungen zu langsam. */
 export function localMs(at: number, timeZone: string): number {
+  const slot = Math.floor(at / QUARTER), key = `${timeZone}/${slot}`;
+  let offset = offsets.get(key);
+  if (offset === undefined) {
+    if (offsets.size > 50_000) offsets.clear();
+    offsets.set(key, offset = readLocal(slot * QUARTER, timeZone) - slot * QUARTER);
+  }
+  return at + offset;
+}
+function readLocal(at: number, timeZone: string): number {
   let format = formats.get(timeZone);
   if (!format)
     formats.set(timeZone, format = new Intl.DateTimeFormat("en-US", {
       timeZone, hourCycle: "h23", year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric",
     }));
   const p = Object.fromEntries(format.formatToParts(at).map((x) => [x.type, Number(x.value)]));
-  return Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!) + (((at % 1000) + 1000) % 1000);
+  return Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!);
 }
 /** Zeitpunkt zu einer Ortszeit. In der Umstellungslücke im Frühjahr gilt die Zeit nach dem Sprung. */
 export function toInstant(local: number, timeZone: string): number {

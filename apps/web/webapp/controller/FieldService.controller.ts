@@ -24,11 +24,12 @@ export default class FieldService extends OrderBase {
 	}
 	private async load() {
 		await this.run(async () => {
-			const sets = ["MaintenancePlans?$expand=Partner($select=Name),ChecklistTemplate($select=Name)", "ChecklistTemplates", "Qualifications", "UserQualifications?$expand=User,Qualification", "WorkSchedules?$expand=User", "Absences?$expand=User", "ActivityTypes", "TimeSettings"];
+			const sets = ["MaintenancePlans?$expand=Partner($select=Name),ChecklistTemplate($select=Name)", "ChecklistTemplates", "Qualifications", "UserQualifications?$expand=User,Qualification", "WorkSchedules?$expand=User", "Absences?$expand=User", "ActivityTypes?$expand=Product($select=Name)", "TimeSettings"];
 			const [plans, templates, qualifications, skills, schedules, absences, activities, settings] = (await Promise.all(sets.map((s) => request<List<Row>>("GET", `${O}/${s}`)))).map((r) => r.value);
 			const people = await this.pickList("Agents", "DisplayName");
+			const services = (await request<List<Row>>("GET", `${O}/Products?$filter=Active eq true and (Kind eq 'service' or Kind eq 'flat')&$select=ID,Name&$orderby=Name&$top=500`)).value.map((x) => ({ key: x.ID, text: x.Name as string }));
 			const pick = (rows: Row[]) => rows.filter((r) => r.Active).map((r) => ({ key: r.ID, text: r.Name as string }));
-			this.lists = { people, qualifications: pick(qualifications), templates: [{ key: "", text: "–" }, ...pick(templates)] };
+			this.lists = { people, services: [{ key: "", text: "–" }, ...services], qualifications: pick(qualifications), templates: [{ key: "", text: "–" }, ...pick(templates)] };
 			this.json("f").setData({
 				plans, qualifications, skills, activities, settings: settings[0], schedule: this.may("schedule.write"), catalog: this.may("tenant.write"),
 				templates: templates.map((t) => ({ ...t, count: (t.Items as string).split("\n").filter((l) => l.trim()).length })),
@@ -80,7 +81,9 @@ export default class FieldService extends OrderBase {
 				fields: [user, { name: "Kind", label: "fs.kind", type: "select", options: this.options("fs.absence.", ["vacation", "training", "unavailable"]) }, { name: "Part", label: "fs.part", type: "select", options: this.options("fs.part.", ["full", "am", "pm"]) }, { name: "FirstDay", label: "fs.firstDay", type: "date", required: true }, { name: "LastDay", label: "fs.lastDay", type: "date", visible: "${r>/Part} === 'full'" }],
 				toBody: (v) => ({ ...v, FirstDay: v.FirstDay || null, LastDay: (v.Part === "full" && v.LastDay) || v.FirstDay || null })
 			}),
-			activities: () => ({ set: "ActivityTypes", title: "time.activity", permission: "tenant.write", fresh: { Name: "", Billable: true, Active: true }, fields: [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Billable", label: "time.billable", type: "check" }, active] }),
+			activities: () => ({ set: "ActivityTypes", title: "time.activity", permission: "tenant.write", fresh: { Name: "", ProductID: "", Billable: true, Active: true },
+				fields: [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "ProductID", label: "fs.product", type: "select", options: this.lists.services, hint: "fs.productHint" }, { name: "Billable", label: "time.billable", type: "check" }, active],
+				toForm: (r) => ({ ...r, ProductID: r.ProductID ?? "" }), toBody: (v) => ({ ...v, ProductID: v.ProductID || null }) }),
 			settings: () => ({
 				set: "TimeSettings", title: "fs.rounding", permission: "tenant.write", fresh: {},
 				fields: [

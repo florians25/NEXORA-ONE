@@ -16,6 +16,8 @@ export async function seedSales(db: Database, p: Principal, partners: string[], 
   const hour = { Unit: "Stunde", UnitCode: "HUR", GroupID: services }, month = { Unit: "Monat", UnitCode: "MON" };
   const consulting = await product({ ...hour, Name: "IT-Beratung", Description: "Beratung und Konzeption durch Senior Consultant.", SalesPrice: "129", PurchasePrice: "68" });
   const technician = await product({ ...hour, Name: "Technikerstunde", Description: "Arbeiten vor Ort oder per Fernwartung.", SalesPrice: "98", PurchasePrice: "52" });
+  // Zeiten zählen in der Ergebnisrechnung nach Artikel zu diesen Leistungen
+  await db.asPrincipal(p, async (c) => { for (const [id, names] of [[consulting, ["Beratung"]], [technician, ["Service vor Ort", "Fernwartung", "Installation", "Wartung"]]] as const) await c.query("UPDATE activity_type SET product_id = $1 WHERE name = ANY($2)", [id, names]); });
   await product({ Name: "Einrichtung je Arbeitsplatz", Kind: "flat", PlannedMinutes: 90, Description: "Gerät auspacken, einrichten, Daten übernehmen und einweisen.", Unit: "pauschal", UnitCode: "LS", GroupID: services, SalesPrice: "149", PurchasePrice: "72" });
   const travel = await product({ Name: "Anfahrt Stadtgebiet", Kind: "flat", PlannedMinutes: 25, Unit: "pauschal", UnitCode: "LS", GroupID: services, SalesPrice: "39", PurchasePrice: "18" });
   const notebook = await product({ Kind: "goods", Name: "Notebook Business 14\"", Description: "16 GB RAM, 512 GB SSD, drei Jahre Vor-Ort-Service.", GroupID: hardware, SalesPrice: "1249", PurchasePrice: "985.50", Manufacturer: "Nordgerät", ManufacturerNumber: "NG-B14-512", Stocked: true, Tracking: "serial" });

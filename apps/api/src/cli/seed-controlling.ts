@@ -7,8 +7,8 @@ import { createDraft, issueInvoice } from "../modules/finance/invoices.ts";
 /** Erfundene Kostenstellen, Umlagen, Planwerte, Kalkulationen und Berichte für den Demo-Mandanten */
 export async function seedControlling(db: Database, p: Principal, technician: string, partners: string[], create: (p: Principal, body: object, set?: string) => Promise<string>) {
   const today = localDay(Date.now(), "Europe/Berlin"), year = Number(today.slice(0, 4)), next = `${addDays(`${today.slice(0, 7)}-01`, 40).slice(0, 7)}-01`;
-  for (const [Name, Amount, IntervalMonths, day] of [["Büromiete", "1190.00", 1, 0], ["Gehälter und Abgaben", "9800.00", 1, 26], ["Betriebshaftpflicht", "642.60", 12, 14]] as const)
-    await create(p, { Name, Amount, IntervalMonths, FirstOn: addDays(next, day), Note: "Demodaten" }, "RecurringCosts");
+  for (const [Name, Amount, IntervalMonths, day, CostType, TaxPercent] of [["Büromiete", "1190.00", 1, 0, "overhead", "19"], ["Gehälter und Abgaben", "9800.00", 1, 26, "personnel", "0"], ["Betriebshaftpflicht", "642.60", 12, 14, "overhead", "0"]] as const)
+    await create(p, { Name, Amount, IntervalMonths, FirstOn: addDays(next, day), CostType, TaxPercent, Note: "Demodaten" }, "RecurringCosts");
   const [, lawyers, , , hoster] = partners as [string, string, string, string, string], first = (n: number) => addMonths(`${today.slice(0, 7)}-01`, n), from = first(-3), to = monthEnd(first(-1));
   const center = async (code: string, name: string, kind: "main" | "auxiliary", parentId: string | null, responsibleId: string | null) => db.asPrincipal(p, async (c) => (await c.query(
     "INSERT INTO cost_center (tenant_id, code, name, kind, parent_id, responsible_id, valid_from) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id", [p.tenantId, code, name, kind, parentId, responsibleId, first(-24)])).rows[0].id as string);
