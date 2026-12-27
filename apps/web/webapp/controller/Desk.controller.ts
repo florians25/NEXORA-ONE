@@ -66,7 +66,8 @@ export default class Desk extends BaseController {
 		// Parameter verbrauchen: Neuladen und Zurück beginnen keinen zweiten Anruf
 		this.router().navTo("desk", {}, true);
 		if (!(await this.discard())) return;
-		if (number) await this.find(number);
+		if (number === "?") this.begin(); // Unterdrückte Rufnummer: nur die Uhr läuft
+		else if (number) await this.find(number);
 		else { this.begin(); await this.choose(query.partner!); }
 	}
 	private fresh(): Call {

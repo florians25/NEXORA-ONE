@@ -23,6 +23,7 @@
 					</IconTabFilter>
 					<IconTabFilter key="templates" text="{i18n>itm.templates}"><VBox id="templates-box" renderType="Bare" class="nxStack"/></IconTabFilter>
 					<IconTabFilter key="events" text="{i18n>itm.eventIntake}" visible="{m>/admin}"><VBox id="events-box" renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>itm.eventIntakeHint}"/></VBox></IconTabFilter>
+					<IconTabFilter key="telephony" text="{i18n>ph.system}" visible="{m>/admin}"><VBox id="telephony-box" renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>ph.hint}"/></VBox></IconTabFilter>
 				</items>
 			</IconTabBar>
 		</f:content>

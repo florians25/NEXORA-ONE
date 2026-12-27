@@ -47,7 +47,7 @@ const internal = (p: Principal) => { if (p.partnerId) throw new AppError(403, "F
 const may = (p: Principal, permission: string) => p.permissions.has(permission);
 
 /** Wer am Telefon ist: über die Nummer eindeutig, sonst über Name, Kundennummer oder E-Mail-Adresse. */
-async function findCallers(c: Client, q: string) {
+export async function findCallers(c: Client, q: string) {
   const text = q.trim().toLowerCase(), digits = /^[+\d\s()/.-]+$/.test(q) ? phoneKey(q) : "";
   if (text.length < 2) return [];
   const like = `%${text.replace(/[\\%_]/g, "\\$&")}%`;

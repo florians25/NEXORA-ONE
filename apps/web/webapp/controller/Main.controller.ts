@@ -17,6 +17,7 @@ import { scanCodes } from "../service/camera";
 import { clearDrafts } from "../service/drafts";
 import BaseController from "./BaseController";
 import NotificationCenter from "./NotificationCenter";
+import PhoneLine from "./PhoneLine";
 import TimerPanel from "./TimerPanel";
 
 const CLOSED_GROUPS = "nexora.nav.closed";
@@ -101,6 +102,7 @@ const PARENT: Record<string, string> = {
 export default class Main extends BaseController {
 	sf = searchFormatter;
 	notifications = new NotificationCenter(this);
+	phone = new PhoneLine(this);
 	private searchTimer: ReturnType<typeof setTimeout>;
 	private timerPanel: TimerPanel | undefined;
 	private menu: Promise<Menu> | undefined;
@@ -108,6 +110,7 @@ export default class Main extends BaseController {
 	onInit() {
 		this.setJson("search", { value: [] });
 		this.notifications.start();
+		this.phone.start();
 		document.addEventListener("keydown", this.onShortcut);
 		if (this.session().permissions.includes("time.track")) this.timerPanel = new TimerPanel(this);
 		const page = this.byId("toolPage") as ToolPage;

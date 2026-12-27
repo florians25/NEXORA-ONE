@@ -12727,6 +12727,286 @@
         }
       }
     },
+    "/api/v1/desk/incoming": {
+      "get": {
+        "summary": "Klingelnde und angenommene Anrufe an der eigenen Durchwahl oder an Durchwahlen ohne Person; enabled = Anlage angebunden, dial = Wählen möglich",
+        "tags": [
+          "desk"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/desk/incoming/{id}/take": {
+      "post": {
+        "summary": "Anruf übernehmen: er verschwindet bei den anderen und zählt nicht als verpasst",
+        "tags": [
+          "desk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/desk/dial": {
+      "post": {
+        "summary": "Wählen über die Anlage: erst klingelt das eigene Telefon, dann die Gegenstelle",
+        "tags": [
+          "desk"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "number"
+                ],
+                "properties": {
+                  "number": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/telephony/sources": {
+      "post": {
+        "summary": "Telefonanlage anlegen; der Schlüssel wird nur in dieser Antwort genannt",
+        "tags": [
+          "desk"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1
+                  },
+                  "missedCallback": {
+                    "type": "boolean"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "dialUrl": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "dialMethod": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "POST"
+                    ]
+                  },
+                  "dialBody": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "dialAuth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2000,
+                    "description": "Wert der Kopfzeile Authorization; wird verschlüsselt gespeichert und nie ausgegeben. Fehlt er, bleibt der gespeicherte; null entfernt ihn"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/telephony/sources/{id}": {
+      "put": {
+        "summary": "Telefonanlage ändern; verlangt If-Match",
+        "tags": [
+          "desk"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 100,
+                    "minLength": 1
+                  },
+                  "missedCallback": {
+                    "type": "boolean"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  },
+                  "dialUrl": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "dialMethod": {
+                    "type": "string",
+                    "enum": [
+                      "GET",
+                      "POST"
+                    ]
+                  },
+                  "dialBody": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "dialAuth": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2000,
+                    "description": "Wert der Kopfzeile Authorization; wird verschlüsselt gespeichert und nie ausgegeben. Fehlt er, bleibt der gespeicherte; null entfernt ihn"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/telephony/sources/{id}/key": {
+      "post": {
+        "summary": "Neuen Schlüssel ausstellen; der alte gilt sofort nicht mehr. Verlangt If-Match",
+        "tags": [
+          "desk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/telephony/{id}/events": {
+      "get": {
+        "summary": "Meldung der Telefonanlage. Angaben: event (ringing, answered, ended, missed), number, extension, call (Kennung der Anlage, empfohlen), key",
+        "tags": [
+          "desk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Meldung der Telefonanlage. Angaben: event (ringing, answered, ended, missed), number, extension, call (Kennung der Anlage, empfohlen), key",
+        "tags": [
+          "desk"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/workflows/catalog": {
       "get": {
         "summary": "Feste Kataloge: Datensatzarten, Felder, Ereignisse, Aktionen, Vorlagen und Auswahllisten",

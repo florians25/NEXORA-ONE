@@ -8,7 +8,7 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Tickets:** Störungen und Anfragen, Statuswechsel, Fristen nach Geschäftszeit mit Feiertagen, Genehmigung, interne Notizen, Dateien
 - **Briefpapier und Belege:** ein Formularaufbau für alle gedruckten Belege mit Logo, Hausfarbe, Übertrag, Unterschriftsfeldern und Geschäftsangaben → [Modul](docs/module/belege.md)
 - **Unterschrift** auf Angeboten und Kostenvoranschlägen: vor Ort, im Portal, per Link ohne Anmeldung und in der iPhone-App; einfache elektronische Signatur → [Modul](docs/module/belege.md#unterschrift)
-- **Telefonannahme:** Anrufer erkennen, Schnellvorlagen, ähnliche Tickets, Lösung am Telefon, Rückrufe und Wiedervorlagen, Beobachter, Ticket kopieren; ohne eigene Anbindung an Telefonanlagen → [Modul](docs/module/itsm.md)
+- **Telefonannahme:** Anrufer erkennen, Schnellvorlagen, ähnliche Tickets, Lösung am Telefon, Rückrufe und Wiedervorlagen, Beobachter, Ticket kopieren; Anrufe aus der Telefonanlage und Wählen per Klick über eine allgemeine Schnittstelle, nicht mit einer echten Anlage geprüft → [Modul](docs/module/itsm.md)
 - **Arbeitsplätze:** Startseite je Rolle mit Kennzahlen, Ticket-Board und geteilte Ansicht, gespeicherte Ansichten, Mehrfachaktionen, Kundenakte
 - **Kommunikation:** E-Mail zu Ticket und zurück, Vorlagen, Benachrichtigungen, Eskalation; Versand ist ab Werk gesperrt → [Modul](docs/module/kommunikation.md)
 - **Geräte (CMDB)** mit Beziehungen und Auswirkungsanalyse

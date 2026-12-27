@@ -449,6 +449,11 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   WF_MAIL_OFF: ["Der echte E-Mail-Versand ist nicht eingeschaltet; E-Mails werden nicht zugestellt.", "Live email delivery is not switched on; emails will not be delivered."],
   // Werkstatt und Wartung
   REPAIR_SETTLED: ["Die Reparatur ist abgeschlossen. Öffnen Sie sie zuerst wieder.", "The repair is completed. Reopen it first."],
+  CALL_TAKEN: ["Den Anruf hat schon jemand anderes übernommen.", "Someone else has already taken this call."],
+  DIAL_NOT_CONFIGURED: ["Für Sie ist keine Durchwahl zum Wählen eingerichtet.", "No extension is set up for you to dial from."],
+  DIAL_FAILED: ["Die Telefonanlage hat den Anruf nicht gestartet. Bitte am Telefon wählen.", "The phone system did not start the call. Please dial on your phone."],
+  DIAL_NUMBER_MISSING: ["Der Platzhalter {number} fehlt in Adresse oder Rumpf.", "The placeholder {number} is missing in the address or body."],
+  INVALID_JSON: ["Das ist kein gültiges JSON.", "This is not valid JSON."],
   FOLLOW_UP_CLOSED: ["Der Rückruf ist bereits erledigt.", "The follow-up is already closed."],
   FOLLOW_UP_CALL_ONLY: ["Nur bei Rückrufen gibt es weitere Versuche.", "Only callbacks have further attempts."],
   CUSTOMER_KNOWN: ["Es gibt bereits einen Kunden mit dieser E-Mail-Adresse oder Telefonnummer. Bitte wählen Sie ihn aus oder bestätigen Sie, dass es eine andere Person ist.", "A customer with this email address or phone number already exists. Please select them or confirm that this is someone else."],

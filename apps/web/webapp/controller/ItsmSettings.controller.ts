@@ -24,7 +24,7 @@ import { SetupTable, type SetupConfig } from "../service/setupTable";
 import ItsmBase from "./ItsmBase";
 import { openRecord, type Values } from "./RecordDialog";
 
-const O = "/odata/v4", I = "/api/v1/itsm", TABS = ["queues", "rules", "priority", "templates", "events"];
+const O = "/odata/v4", I = "/api/v1/itsm", TABS = ["queues", "rules", "priority", "templates", "events", "telephony"];
 const CI_TYPES = ["workstation", "server", "vm", "network", "printer", "mobile", "cloud_service", "domain", "certificate", "software", "service", "other"];
 type Named = { Name?: string; DisplayName?: string } | null;
 interface Settings { version: number; priorityMatrix: number[]; autoCloseDays: number | null; expiryDays: number[] }
@@ -51,11 +51,11 @@ export default class ItsmSettings extends ItsmBase {
 		this.queues(setup);
 		this.rules(setup);
 		this.templates(setup);
-		if (admin) this.events(setup);
+		if (admin) { this.events(setup); this.telephony(setup); }
 		this.buildMatrix(admin);
 		this.router().getRoute("itsmSettings")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const { tab } = event.getParameter("arguments") as { tab?: string };
-			this.json("m").setProperty("/tab", TABS.includes(tab ?? "") && (tab !== "events" || admin) ? tab : "queues");
+			this.json("m").setProperty("/tab", TABS.includes(tab ?? "") && (!["events", "telephony"].includes(tab!) || admin) ? tab : "queues");
 			void this.load();
 		});
 	}
@@ -262,6 +262,48 @@ export default class ItsmSettings extends ItsmBase {
 		});
 		(this.byId("events-box") as VBox).addItem(this.deliveries);
 	}
+	// ── Telefonanlage ──
+	private telephony(setup: (tab: string, config: Omit<SetupConfig, "write">) => void) {
+		const T = "/api/v1/telephony/sources", url = (id: string) => `${window.location.origin}/api/v1/telephony/${id}/events`;
+		setup("telephony", {
+			id: "phoneTable", set: "TelephonySources", query: "$orderby=Name", title: "ph.system", add: "ph.add",
+			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => url(r.ID) }, { label: "ph.dialling.column", width: "9rem", text: (r) => this.text(r.DialUrl ? "bool.true" : "bool.false") }, { label: "ph.lastEvent", width: "11rem", text: (r) => (r.LastEventAt ? this.formatter.dateTime(r.LastEventAt as string) : this.text("ph.never")) }],
+			empty: { Name: "", MissedCallback: true, DialUrl: "", DialMethod: "POST", DialBody: "", auth: "", renew: false },
+			fields: (row) => [
+				{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "MissedCallback", label: "ph.missed", type: "check", hint: "ph.missedHint" },
+				{ name: "DialUrl", label: "ph.dialUrl", maxLength: 1000, hint: "ph.dialUrlHint" },
+				{ name: "DialMethod", label: "ph.dialMethod", type: "select", options: [{ key: "POST", text: "POST" }, { key: "GET", text: "GET" }], visible: "!!${r>/DialUrl}" },
+				{ name: "DialBody", label: "ph.dialBody", type: "area", maxLength: 2000, hint: "ph.dialBodyHint", visible: "!!${r>/DialUrl} && ${r>/DialMethod} === 'POST'" },
+				{ name: "auth", label: "ph.dialAuth", maxLength: 2000, hint: row.ID ? "ph.dialAuthKeep" : "ph.dialAuthHint", visible: "!!${r>/DialUrl}" },
+				...(row.ID ? [{ name: "renew", label: "itm.source.key", type: "check" as const, hint: "itm.source.renew" }] : [])
+			],
+			body: () => ({}),
+			save: async (d, row) => {
+				const body = { name: d.Name, missedCallback: d.MissedCallback, active: d.Active, dialUrl: d.DialUrl, dialMethod: d.DialMethod, dialBody: d.DialBody, ...((d.auth as string).trim() ? { dialAuth: (d.auth as string).trim() } : {}) };
+				let issued: { id: string; key: string } | undefined;
+				if (!row) issued = await request("POST", T, body);
+				else {
+					const saved = await request<{ version: number }>("PUT", `${T}/${row.ID}`, body, { "If-Match": row["@odata.etag"] });
+					if (d.renew) issued = await request("POST", `${T}/${row.ID}/key`, undefined, etag(saved.version));
+				}
+				if (issued) setTimeout(() => this.showKey(`${url(issued!.id)}?key=${issued!.key}&event=ringing&number=`, issued!.key, "ph.howTo"), 300);
+			}
+		});
+		setup("telephony", {
+			id: "extensionTable", set: "TelephonyExtensions", query: "$expand=Source($select=Name),Agent($select=DisplayName)&$orderby=Extension", title: "ph.extensions", add: "ph.addExtension", active: false, remove: true,
+			columns: [{ label: "ph.extension", text: (r) => r.Extension as string }, { label: "ph.person", text: (r) => this.name(r.Agent) }, { label: "ph.system", low: true, text: (r) => this.name(r.Source) }],
+			empty: { SourceID: "", Extension: "", UserID: "" },
+			fields: async (row) => {
+				const [sources, agents] = await Promise.all([request<{ value: { ID: string; Name: string }[] }>("GET", `${O}/TelephonySources?$orderby=Name`), request<{ value: { ID: string; DisplayName: string }[] }>("GET", `${O}/Agents?$orderby=DisplayName`)]);
+				if (!row.SourceID && sources.value[0]) row.SourceID = sources.value[0].ID;
+				return [
+					...(row.ID ? [] : [{ name: "SourceID", label: "ph.system", type: "select" as const, required: true, options: sources.value.map((s) => ({ key: s.ID, text: s.Name })) }]),
+					{ name: "Extension", label: "ph.extension", required: true, maxLength: 50, hint: "ph.extensionHint" }, { name: "UserID", label: "ph.person", type: "select", required: true, options: [{ key: "", text: "–" }, ...agents.value.map((a) => ({ key: a.ID, text: a.DisplayName }))] }
+				];
+			},
+			body: (d, isNew) => ({ ...(isNew ? { SourceID: orNull(d.SourceID) } : {}), Extension: (d.Extension as string).trim(), UserID: orNull(d.UserID) })
+		});
+	}
 	private async loadDeliveries() {
 		if (!this.deliveries) return;
 		const { value } = await request<{ value: { CreatedAt: string; Result: string; Reason: string; Source: { Name: string }; Alert: { Title: string } | null }[] }>("GET", `${O}/EventDeliveries?$expand=Source($select=Name),Alert($select=Title)&$orderby=CreatedAt desc&$top=100`);
@@ -269,12 +311,12 @@ export default class ItsmSettings extends ItsmBase {
 		const reason = (r: string) => (r ? this.itm.text.call(this, "itm.reason.", r) : "").replace(/^itm\.reason\./, "");
 		for (const d of value) this.deliveries.addItem(new ColumnListItem({ cells: [new Text({ text: this.formatter.dateTime(d.CreatedAt) }), plain(d.Source.Name), new ObjectStatus({ text: this.text(`itm.delivery.${d.Result}`), state: this.itm.state(d.Result) }), plain([d.Alert?.Title, reason(d.Reason)].filter(Boolean).join(" · ") || "–")] }));
 	}
-	private showKey(url: string, key: string) {
+	private showKey(url: string, key: string, howTo = "itm.source.howTo") {
 		const field = (label: string, value: string) => { const input = new Input({ editable: false, width: "100%" }).setValue(value); return [new Label({ text: this.text(label), labelFor: input }), input]; };
 		this.show(this.text("itm.source.key"), [
 			new MessageStrip({ type: "Warning", showIcon: true, text: this.text("itm.source.keyOnce") }), ...field("itm.source.url", url), ...field("itm.source.key", key),
 			new Button({ text: this.text("itm.source.copy"), icon: "sap-icon://copy", press: () => { navigator.clipboard.writeText(key).then(() => this.toast("itm.source.copied"), () => MessageBox.information(this.text("itm.source.copyFailed"))); } }),
-			plain(this.text("itm.source.howTo"), "nxMuted")
+			plain(this.text(howTo), "nxMuted")
 		]);
 	}
 }

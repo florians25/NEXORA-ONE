@@ -261,6 +261,21 @@ export const itsm: Model = {
     navigations: { Partner: to("BusinessPartners", "PartnerID"), Queue: to("TicketQueues", "QueueID") },
     prepare: (_c, _p, next) => [...required(next, "Name"), ...between(next, "TicketSeverity", 1, 4)],
   },
+  TelephonySources: readonly("TelephonySources", "TelephonySource", "telephony_source", "tenant.write", true, "Name", {
+    Name: text("name", 100, computed), MissedCallback: prop("missed_callback", "Edm.Boolean", computed), DialUrl: text("dial_url", 1000, computed), DialMethod: text("dial_method", 4, computed), DialBody: text("dial_body", 2000, computed),
+    LastEventAt: instant("last_event_at", computed), Active: prop("active", "Edm.Boolean", computed),
+  }),
+  TelephonyExtensions: {
+    name: "TelephonyExtensions", type: "TelephonyExtension", table: "telephony_extension", versioned: true, permissions: { read: "tenant.write", create: "tenant.write", update: "tenant.write", delete: "tenant.write" }, search: ["Extension"], defaultOrder: "Extension",
+    properties: { ...id, SourceID: ref("source_id", immutable), Extension: text("extension", 50), UserID: ref("user_id"), ...stamps },
+    navigations: { Source: to("TelephonySources", "SourceID"), Agent: to("Agents", "UserID") },
+    async prepare(c, _p, next) {
+      const issues = required(next, "SourceID", "Extension", "UserID");
+      if (next.Extension && !/^[A-Za-z0-9._-]{1,50}$/.test(String(next.Extension))) issues.push({ field: "Extension", code: "INVALID_VALUE" });
+      if (!issues.length && !(await c.query("SELECT 1 FROM agent WHERE id = $1 AND active", [next.UserID])).rowCount) issues.push({ field: "UserID", code: "REFERENCE_INVALID" });
+      return issues;
+    },
+  },
   EventAlerts: readonly("EventAlerts", "EventAlert", "event_alert", "ticket.internal", true, "LastAt desc", {
     SourceID: ref("source_id", computed), Key: text("dedup_key", 200, computed), Status: text("status", 10, computed), Severity: number("severity", computed), Title: text("title", 200, computed), Description: text("description", 5000, computed),
     Device: text("device", 200, computed), PartnerID: ref("partner_id", { ...nullable, ...computed }), CiID: ref("ci_id", { ...nullable, ...computed }), TicketID: ref("task_id", { ...nullable, ...computed }), Occurrences: number("occurrences", computed),

@@ -26,6 +26,7 @@ Stand 24.12.2026, alle Module. Schutzgüter: Stammdaten, Tickets und Dateien, Re
 | Fremde Mail in ein Ticket einschleusen | signierte Referenz statt Betreff, Absenderprüfung, Prüfablage | `communication.test.ts` |
 | Mailversand aus Testsystemen | Versand ab Werk gesperrt, an die öffentliche Adresse gebunden | `communication.test.ts` |
 | Zugriff auf interne Netze über Mailserver, Webhooks, Anmeldeanbieter (SSRF) | private Adressen gesperrt, Umleitungen nicht verfolgt | `communication.test.ts`, `workflow.test.ts`, `sso.test.ts` |
+| Falsche Anrufmeldungen, Schlüssel der Telefonanlage in der Adresse | Schlüssel nur als Prüfwert, erneuerbar, erlaubt nur das Melden; Grenze je Absender; Zugangsdaten zum Wählen verschlüsselt und an den eingetragenen Rechner gebunden | `telephony.test.ts` |
 | Rechteausweitung über Abläufe | ein Ablauf darf nur, was veröffentlichende und startende Person dürfen; kein freier Code | `workflow.test.ts` |
 | Abfluss von Kundendaten an einen KI-Dienst | ab Werk aus, Vorschau, Schwärzung, keine internen Notizen, keine selbsttätige Änderung | `workflow.test.ts` |
 | Preise und Margen im Portal | eigene Endpunkte und Feldrechte | `portal.test.ts`, `sales.test.ts` |

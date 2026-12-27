@@ -18,13 +18,13 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | CMDB | Lizenzen mit Zuweisung und Über-/Unterlizenzierung, Ablaufliste und Ablaufwarnung, Gerätevorlagen, Geräteimport und -export als CSV. Inventar der Kunden: `docs/module/inventar.md`. |
 | Ereigniseingang | Signierter Webhook für beliebige Überwachungssysteme, siehe unten. |
 
-**Telefonanlage:** Softphones, die beim Klingeln eine Adresse öffnen können, rufen `https://<Adresse>/#/desk?number=<Rufnummer>` auf. Eine eigene Anbindung an eine Telefonanlage (CTI, Wählen aus der Anwendung, Aufzeichnung) gibt es nicht; `tel:`-Verweise öffnen das Telefonprogramm des Geräts.
+**Telefonanlage:** Meldet die Anlage Anrufe, erscheint der Anrufer in der Kopfzeile. Ein Klick übernimmt ihn in die Telefonannahme. Verpasste Anrufe stehen im Verlauf und auf Wunsch als Rückruf auf der Liste. Rufnummern wählen über die Anlage. Einrichtung: Abschnitt „Telefonanlage anbinden“. Ohne Anlage öffnen Rufnummern das Telefonprogramm des Geräts; Softphones können auch `https://<Adresse>/#/desk?number=<Rufnummer>` aufrufen. Gespräche werden nicht aufgezeichnet.
 
 **Datenschutz:** Rufnummer, Name und Notiz eines Anrufs stehen nicht im Änderungsprotokoll. Die Löschfrist „Anrufe und erledigte Rückrufe“ ist je Mandant einstellbar. Kennzahlen gelten für das Team, nicht je Person.
 
 ## Datenmodell
 
-`service_call` · `follow_up` · `task_watcher` · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery`.
+`service_call` · `follow_up` · `task_watcher` · `ticket_template` · `itsm_settings` · `ticket_queue` · `ticket_queue_member` · `ticket_tag` · `task_tag` · `task_relation` · `task_step` · `step_template` · `reply_template` · `assignment_rule` · `assignment_log` · `problem` · `change_template` · `change_request` · `maintenance_window` · `major_incident` · `itsm_link` · `itsm_journal` · `status_component` · `status_event` · `status_event_scope` · `status_event_update` · `status_subscription` · `ticket_rating` · `license` · `license_assignment` · `ci_template` · `event_source` · `event_alert` · `event_delivery` · `telephony_source` · `telephony_extension` · `live_call`.
 
 `task` erhält Warteschlange, übergeordnetes Ticket, führendes Ticket, Tags, Zähler für Wiedereröffnung und Weitergabe sowie das Ergebnis der beiden Fristen bei der Lösung.
 
@@ -88,3 +88,29 @@ Der Eingang ist mit selbst signierten Anfragen getestet, nicht mit einem bestimm
 - Automatische Inventarisierung und Abgleich von Lizenzen mit Herstellern.
 - Zertifikate und Domains werden nicht abgefragt; das Ablaufdatum wird von Hand oder per Import gepflegt.
 - Vertragsdeckung am Ticket kommt aus dem Vertragsmodul.
+
+## Telefonanlage anbinden
+
+Allgemeine Schnittstelle für jede Anlage und jedes Telefon, das beim Klingeln, Abheben und Auflegen eine Adresse aufrufen kann. Geprüft ist sie gegen eine Ersatzanlage im Test, **nicht gegen ein bestimmtes Produkt**.
+
+1. ITSM-Einstellungen, Telefonanlage, „Anlage anbinden“. Die Adresse samt Schlüssel erscheint einmal; gespeichert wird nur der Prüfwert.
+2. In der Anlage je Ereignis eine Adresse eintragen (GET, oder POST als Formular oder JSON):
+
+```
+https://<Adresse>/api/v1/telephony/<Anlage>/events?key=<Schlüssel>&event=ringing&number=<Rufnummer>&extension=<Durchwahl>&call=<Kennung>
+```
+
+| Angabe | Bedeutung |
+|---|---|
+| `event` | `ringing` klingelt, `answered` abgehoben, `ended` aufgelegt, `missed` verpasst |
+| `number` | Rufnummer des Anrufers, auch als SIP-Adresse; unterdrückte Nummern gelten als unbekannt |
+| `extension` | klingelnde Durchwahl; ohne Zuordnung zu einer Person sehen alle im Service Desk den Anruf |
+| `call` | Kennung des Gesprächs aus der Anlage. Empfohlen: ohne sie wird ein Anruf an der Rufnummer wiedererkannt |
+
+3. Durchwahlen den Personen zuordnen. Dann sieht nur diese Person den Anruf.
+4. Zum Wählen die Adresse der Anlage mit den Platzhaltern `{number}` und `{extension}` eintragen, in der Adresse oder im Inhalt. Erst klingelt das eigene Telefon, dann die Gegenstelle. Der Wert für `Authorization` wird verschlüsselt gespeichert und nie angezeigt. Anlagen im eigenen Netz gibt der Betreiber mit `OUTBOUND_PRIVATE_HOSTS` frei.
+
+- Klingelt es an mehreren Apparaten, zählt der Anruf nur als verpasst, wenn niemand abhebt und niemand ihn übernimmt. Je Rufnummer steht höchstens ein offener Rückruf auf der Liste.
+- Nur laufende Gespräche liegen in `live_call`; mit dem Auflegen verschwindet die Zeile. Ein Klingeln ohne weitere Meldung blendet sich nach zwei Minuten aus.
+- Der Schlüssel steht in der Adresse, weil Telefone meist nichts anderes können. Das eigene Protokoll enthält ihn nicht; vorgeschaltete Server sollten Parameter nicht mitschreiben. Mit dem Schlüssel lassen sich nur Anrufe melden, nichts lesen.
+- Die Oberfläche fragt alle drei Sekunden nach, solange das Fenster sichtbar ist.

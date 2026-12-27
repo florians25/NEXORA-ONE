@@ -22,7 +22,7 @@ Nur Offenes, Reihenfolge = Priorität; Erledigtes steht in [STATUS](../STATUS.md
 | 12 | Adapter für RMM, Monitoring, Microsoft 365; zustandsbasierte Wartung (X-01, R-01) | mindestens ein Adapter gegen ein echtes System geprüft |
 | 13 | Lasttest, Tracing, Kennzahlen (Q-02) | Grenzwerte dokumentiert |
 | 14 | OLA, konfigurierbare Statusmodelle, PDF-Vorlagen, Texterkennung außerhalb der Belege, öffentliche Statusseite | je Punkt eigene Freigabe |
-| 15 | Telefonanlage anbinden: Anruf erkennen und aus der Anwendung wählen (S-02) | gegen eine echte Anlage geprüft |
+| 15 | Telefonanlage: Schnittstelle steht (Anruf erkennen, verpasste Anrufe, Wählen); an der eigenen Anlage einrichten und prüfen (S-02) | gegen eine echte Anlage geprüft |
 | 16 | Profitcenter, Bestandsbewertung, EÜR oder Jahresabschluss, amtliche Voranmeldung (N-04) | erst nach Klärung von Rechtsform und Verfahren |
 | 17 | Belegscan auf einem echten iPhone prüfen (App, Einreichen und Buchen ✅, Kamera im Simulator nicht prüfbar) | Papierbon auf dem Gerät gescannt, im Schnellbuchen gebucht |
 | 18 | Controlling: Laufzeit mit großem Datensatz, Kostenprognose, Plan-Umlagen, Artikelbezug an Zeiten (N-04) | je Punkt eigene Freigabe |

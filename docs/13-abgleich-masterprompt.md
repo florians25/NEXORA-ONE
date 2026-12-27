@@ -62,7 +62,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Tickets: Prioritätsmatrix, Queue, Tags, Checklisten, Unter-Tickets, Duplikate, Beziehungen, Audit | erfüllt | `itsm.test.ts` |
 | Servicekatalog, Formulare, Fulfillment, Genehmigungsketten | erfüllt | 0006, 0019; `knowledge.test.ts`, `workflow.test.ts` |
 | Wissensbasis | teilweise | keine Bilder oder Anhänge in Artikeln, keine eigene FAQ-Ansicht |
-| Telefonannahme, Rückrufe, Schnellvorlagen, Beobachter | erfüllt | `desk.test.ts`, `desk.spec.ts`; ohne Anbindung an Telefonanlagen |
+| Telefonannahme, Rückrufe, Schnellvorlagen, Beobachter | erfüllt | `desk.test.ts`, `desk.spec.ts`; Telefonanlage über allgemeine Schnittstelle (`telephony.test.ts`, `telephony.spec.ts`), nicht mit einer echten Anlage geprüft |
 | E-Mail zu Ticket, Webhooks | teilweise | sicheres Threading, signierter Eingang, OAuth 2 und Rückläufer gegen lokale Ersatzserver getestet; kein echtes Postfach angebunden |
 | SLA mit Geschäftszeit, Feiertagen, Pausen, Eskalation, DST | erfüllt | `modules/sla.ts`, `packages/domain/test/tickets.test.ts` |
 | SLA mit Vertragsbezug | erfüllt | `modules/sla.ts`, Test „SLA aus dem Vertrag“ in `apps/api/test/contracts.test.ts` |

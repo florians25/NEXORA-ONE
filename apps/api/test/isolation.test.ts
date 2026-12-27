@@ -113,7 +113,7 @@ test("ITSM: Vorgänge, Vorlagen und Protokolle bleiben im Mandanten und für Kun
     const [own] = (await nord.get(`${O}/${set}?$top=1`)).body.value;
     expect([set, (await sued.get(`${O}/${set}(${own.ID})`)).status]).toEqual([set, 404]);
   }
-  for (const set of [...seeded, "TicketSteps", "AssignmentLogs", "MajorIncidents", "TicketRatings", "EventSources", "EventAlerts", "EventDeliveries"]) {
+  for (const set of [...seeded, "TicketSteps", "AssignmentLogs", "MajorIncidents", "TicketRatings", "EventSources", "EventAlerts", "EventDeliveries", "TelephonySources", "TelephonyExtensions"]) {
     expect([set, (await sued.get(`${O}/${set}`)).body.value]).toEqual([set, []]);
     expect([set, (await mara.get(`${O}/${set}`)).status]).toEqual([set, 403]);
   }
@@ -121,7 +121,7 @@ test("ITSM: Vorgänge, Vorlagen und Protokolle bleiben im Mandanten und für Kun
   const own = (await sys.owner.query("SELECT id, tenant_id FROM business_partner WHERE name = 'Bäckerei Lindental GmbH'")).rows[0];
   const internal = ["itsm_settings", "letterhead", "ticket_queue", "ticket_queue_member", "ticket_tag", "task_tag", "task_relation", "task_step", "step_template", "reply_template", "assignment_rule", "assignment_log", "problem", "change_template", "change_request", "maintenance_window",
     "major_incident", "itsm_link", "itsm_journal", "license", "license_assignment", "ci_template", "ci_lifecycle", "ci_holder", "ci_protocol", "ci_protocol_item", "ci_count", "ci_count_item", "ci_count_list", "event_source", "event_alert", "event_delivery",
-    "staff_manager", "approval_delegate", "approval_policy", "approval_stage", "workflow", "workflow_version", "workflow_run", "workflow_run_step", "workflow_endpoint", "workflow_delivery", "approval_request", "approval_request_stage", "approval_decision", "custom_field_version", "ai_settings", "ai_request", "notice_settings", "appointment_notice", "ci_reminder", "ticket_template", "service_call", "follow_up", "task_watcher",
+    "staff_manager", "approval_delegate", "approval_policy", "approval_stage", "workflow", "workflow_version", "workflow_run", "workflow_run_step", "workflow_endpoint", "workflow_delivery", "approval_request", "approval_request_stage", "approval_decision", "custom_field_version", "ai_settings", "ai_request", "notice_settings", "appointment_notice", "ci_reminder", "ticket_template", "service_call", "follow_up", "task_watcher", "telephony_source", "telephony_extension", "live_call",
     "delivery_closure", "delivery_rule", "inbound_delivery", "inbound_delivery_item", "inbound_delivery_list",
     "supplier_inquiry", "supplier_inquiry_item", "supplier_inquiry_supplier", "supplier_inquiry_price", "supplier_inquiry_list", "supplier_inquiry_reference", "supply_mail",
     "purchase_agreement", "purchase_agreement_item", "purchase_agreement_progress", "purchase_agreement_list",

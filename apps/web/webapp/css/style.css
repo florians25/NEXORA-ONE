@@ -6,6 +6,8 @@
 .nxHeader.nxHeader .sapMBtn:focus > .sapMBtnInner { background: #1f2937 !important; outline: 2px solid #f8fafc; outline-offset: -1px; }
 .nxHeader.nxHeader .sapMBtn .sapMBtnInner.sapMBtnActive { background: #1f2937 !important; border-color: #334155; }
 .nxHeader .sapMBtn .sapMBtnInner:hover { background: #1f2937; border-color: #334155; }
+/* Klingelnder Anruf: grün wie die Annehmen-Taste am Telefon, weiße Schrift mit Kontrast 5:1 */
+.nxHeader.nxHeader .nxIncoming > .sapMBtnInner, .nxHeader.nxHeader .nxIncoming > .sapMBtnInner:hover { background: #15803d !important; border-color: #15803d; }
 
 .nxAuth { background: #111827; }
 .nxAuthBox { width: min(24rem, calc(100vw - 2rem)); padding: 2rem; border-radius: 0.5rem; background: var(--sapTile_Background, #fff); box-sizing: border-box; }

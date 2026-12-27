@@ -21,6 +21,10 @@
 				<Text text="{session>/tenant/name}" class="nxTenant" visible="{= !${layout>/narrow} }" wrapping="false">
 					<layoutData><OverflowToolbarLayoutData priority="Low"/></layoutData>
 				</Text>
+				<Button id="incoming" icon="sap-icon://incoming-call" type="Emphasized" press=".phone.onTake" visible="{= !!${phone>/label} &amp;&amp; !!${session>/can/ticket_create} }" text="{= ${layout>/narrow} ? '' : ${phone>/text} }" tooltip="{phone>/label}" ariaLabelledBy="incomingLabel" class="nxIncoming">
+					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
+				</Button>
+				<core:InvisibleText id="incomingLabel" text="{phone>/label}"/>
 				<Button id="bell" icon="sap-icon://bell" type="Transparent" press=".notifications.onOpen" tooltip="{path: 'notices>/unread', formatter: '.notifications.formatter.bellLabel'}" ariaHasPopup="Dialog">
 					<customData><BadgeCustomData key="badge" value="{= '' + ${notices>/unread} }" visible="{= ${notices>/unread} > 0 }"/></customData>
 					<layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData>
