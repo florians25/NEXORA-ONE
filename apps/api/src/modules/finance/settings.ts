@@ -1,5 +1,5 @@
 import {
-  BASE_RATES, INVOICE_FORMATS, INVOICE_KINDS, isBic, isCreditorId, isEmail, isIban, normalizeIban, normalizeVatId, REVIEW_REASONS, groupsFor, TAX_KEYS, SMALL_BUSINESS_LIMITS, smallBusinessWatch, SUPPLY_KINDS, TAX_RULES, TAX_RULES_VERSION, TAX_TREATMENTS, INTEREST_MARGIN, type AccountType, type Issue,
+  BASE_RATES, RECIPIENT_TAXES, INVOICE_FORMATS, INVOICE_KINDS, isBic, isCreditorId, isEmail, isIban, normalizeIban, normalizeVatId, REVIEW_REASONS, groupsFor, TAX_KEYS, SMALL_BUSINESS_LIMITS, smallBusinessWatch, SUPPLY_KINDS, TAX_RULES, TAX_RULES_VERSION, TAX_TREATMENTS, INTEREST_MARGIN, type AccountType, type Issue,
 } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Config } from "../../config.ts";
@@ -36,7 +36,7 @@ async function view(c: Client, config: Config) {
     bankAccounts: await list(`SELECT id, version, name, holder, iban, bic, bank_name AS "bankName", is_default AS "isDefault", active FROM bank_account ORDER BY is_default DESC, name`),
     baseRates: await list(`SELECT id, valid_from::text AS "validFrom", rate, source FROM base_rate ORDER BY valid_from DESC`), dunningLevels: await list(`SELECT id, version, level, name, days_after_due AS "daysAfterDue", payment_days AS "paymentDays", text FROM dunning_level ORDER BY level`),
     accounts: s.ledgerChart ? await list(`SELECT id, version, role, number, name, type, active, tax_key AS "taxKey", cost_center_required AS "costCenterRequired", report_group AS "reportGroup" FROM ledger_account ORDER BY number`) : [],
-    rules: { version: TAX_RULES_VERSION, list: TAX_RULES, interest: INTEREST_MARGIN, knownBaseRates: BASE_RATES }, treatments: TAX_TREATMENTS, supplyKinds: SUPPLY_KINDS, reviewReasons: REVIEW_REASONS, invoiceKinds: INVOICE_KINDS,
+    rules: { version: TAX_RULES_VERSION, list: TAX_RULES, interest: INTEREST_MARGIN, knownBaseRates: BASE_RATES }, treatments: [...TAX_TREATMENTS, ...RECIPIENT_TAXES], supplyKinds: SUPPLY_KINDS, reviewReasons: REVIEW_REASONS, invoiceKinds: INVOICE_KINDS,
     smallBusiness: await smallBusinessState(c), tools,
   };
 }
@@ -110,7 +110,7 @@ export function settingsRoutes(app: FastifyInstance, { db, config }: { db: Datab
     config: { permission: "tenant.write" }, schema: {
       tags, summary: "Dokumentierte Freigabe der Steuerberatung eintragen (nur Inhaber); erst danach lassen sich Rechnungen festschreiben", body: {
         type: "object", additionalProperties: false, required: ["advisorName", "approvedOn", "scope", "scheme", "accounting", "treatments", "confirmed"], properties: {
-          advisorName: { type: "string", minLength: 3, maxLength: 200 }, approvedOn: dayType, scope: { type: "string", minLength: 10, maxLength: 4000 }, scheme, accounting, treatments: { type: "array", minItems: 1, uniqueItems: true, items: oneOf(TAX_TREATMENTS) }, confirmed: { type: "boolean", const: true },
+          advisorName: { type: "string", minLength: 3, maxLength: 200 }, approvedOn: dayType, scope: { type: "string", minLength: 10, maxLength: 4000 }, scheme, accounting, treatments: { type: "array", minItems: 1, uniqueItems: true, items: oneOf([...TAX_TREATMENTS, ...RECIPIENT_TAXES]) }, confirmed: { type: "boolean", const: true },
         },
       },
     },

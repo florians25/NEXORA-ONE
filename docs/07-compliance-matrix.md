@@ -14,7 +14,7 @@
 
 ## Umsatzsteuer und Rechnung
 
-Regelstand `2027-01.1` in `packages/domain/src/tax-decision.ts`. Tests: `packages/domain/test/finance.test.ts` (Regeln), `apps/api/test/finance.test.ts` und `apps/api/test/legal-2027.test.ts` (Belege). Einzelheiten: [Finanzen](module/finanzen.md).
+Regelstand `2027-01.2` in `packages/domain/src/tax-decision.ts`. Tests: `packages/domain/test/finance.test.ts` (Regeln), `apps/api/test/finance.test.ts` und `apps/api/test/legal-2027.test.ts` (Belege). Einzelheiten: [Finanzen](module/finanzen.md).
 
 | Regel | Quelle | Gültig ab | Prüfstand | Umsetzung |
 |---|---|---|---|---|
@@ -23,7 +23,9 @@ Regelstand `2027-01.1` in `packages/domain/src/tax-decision.ts`. Tests: `package
 | Grenzen 25.000 € (Vorjahr) und 100.000 € (laufendes Jahr) | § 19 UStG | 01.01.2025 | sekundär | Festschreiben ohne Steuer endet an der Grenze; die Umstellung bleibt eine Entscheidung; `legal-2027.test.ts` |
 | Reverse Charge für Geräte ab 5.000 € | § 13b Abs. 2 Nr. 10 UStG | 01.10.2014 | sekundär | getestet |
 | Kennzeichen „Mobilgerät, Tablet, Spielekonsole“ am Artikel | § 13b Abs. 2 Nr. 10 UStG | 01.10.2014 | sekundär | schlägt die Lieferart vor; `legal-2027.test.ts` |
-| Eingangsrechnung mit Steuerschuld des Empfängers | § 13b UStG | – | ungeprüft | nur Prüfliste in den Auswertungen, **keine Buchung**; `legal-2027.test.ts` |
+| Eingang: sonstige Leistung aus der EU, Leistung aus dem Drittland, Inland; Steuer 19 %, Vorsteuer in gleicher Höhe | § 13b Abs. 1, 2 und 5, § 15 Abs. 1 Nr. 4 UStG | 01.01.2010 (EU-Leistung) | sekundär | Person entscheidet je Rechnung, gebucht wird erst nach Freigabe des Falls durch die Steuerberatung; `finance-plus.test.ts`, `recipient-tax.test.ts` |
+| Eingang: Ware aus der EU (innergemeinschaftlicher Erwerb) | §§ 1a, 13 Abs. 1 Nr. 6, § 15 Abs. 1 Nr. 3 UStG | – | sekundär | wie oben |
+| Entstehung dieser Steuer: EU-Leistung mit Ausführung, sonst mit der Rechnung, spätestens Ende des Folgemonats | § 13b Abs. 1 und 2, § 13 Abs. 1 Nr. 6 UStG | – | sekundär | getestet; Anzahlungen und Dauerleistungen **nicht** abgebildet |
 | Bauleistungen | § 13b Abs. 2 Nr. 4 UStG | – | ungeprüft | **keine automatische Regel**: als Bauleistung gekennzeichnete Positionen an Unternehmen lassen sich erst nach begründeter Entscheidung festschreiben (getestet); nicht gekennzeichnete erkennt das System nicht |
 | Leistung an EU-Unternehmer | § 3a Abs. 2, § 14a Abs. 1 UStG | 01.01.2010 | sekundär | verlangt bestätigte USt-IdNr.; getestet |
 | Leistung an Nichtunternehmer | § 3a Abs. 1 UStG | 01.01.2010 | sekundär | elektronische Leistungen in der EU werden gesperrt; getestet |
@@ -51,7 +53,7 @@ In Angebot und Auftrag ist die Steuer nur eine Vorschau ([Vertrieb](module/vertr
 | XRechnung 3.0.2, Bundle 2026-08-31 | EN 16931, KoSIT | sekundär für den Zeitplan 4.0 (Frühjahr 2027) | am 23.12.2026 13 von 13 eigenen Fällen mit KoSIT Validator 1.6.3 angenommen; Ergebnis mit Version je Beleg gespeichert |
 | ZUGFeRD als PDF/A-3b | EN 16931 | sekundär | 13 von 13 Fällen mit veraPDF 1.28.2 bestanden |
 
-UBL wird beim Empfang gelesen, aber nicht mit KoSIT geprüft. In der Docker-Installation laufen die Prüfwerkzeuge nicht.
+UBL wird beim Empfang gelesen und mit KoSIT geprüft (EN 16931, am 27.12.2026 drei Beispiele des CEN angenommen), aber nicht erzeugt. In der Docker-Installation laufen die Prüfwerkzeuge nicht.
 
 ## Zahlung und Vertrag
 

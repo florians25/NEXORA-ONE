@@ -16838,7 +16838,11 @@
                         "third_country_service",
                         "export",
                         "exempt",
-                        "not_taxable"
+                        "not_taxable",
+                        "in_eu_service",
+                        "in_eu_acquisition",
+                        "in_foreign_service",
+                        "in_domestic"
                       ]
                     }
                   },
@@ -17662,6 +17666,74 @@
             }
           }
         },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/billables/{id}/split": {
+      "post": {
+        "summary": "Offene Leistung teilen: die Zeile behält die genannte Menge, der Rest wird eine eigene Zeile. Verlangt If-Match",
+        "tags": [
+          "invoices"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "quantity"
+                ],
+                "properties": {
+                  "quantity": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,3})?$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/billables/{id}/join": {
+      "post": {
+        "summary": "Offene Teile einer geteilten Leistung wieder zusammenführen; verlangt If-Match",
+        "tags": [
+          "invoices"
+        ],
         "parameters": [
           {
             "schema": {
@@ -21998,6 +22070,79 @@
         }
       }
     },
+    "/api/v1/finance/supplier-invoices/{id}/recipient-tax": {
+      "get": {
+        "summary": "Steuerschuld des Empfängers: Stand, Vorschlag und freigegebene Fälle",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "put": {
+        "summary": "Steuerschuld des Empfängers festlegen; gebucht wird mit der Freigabe der Rechnung. Verlangt If-Match und eine Freigabe der Steuerberatung für den Fall",
+        "tags": [
+          "finance"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "recipientTax"
+                ],
+                "properties": {
+                  "recipientTax": {
+                    "type": "string",
+                    "enum": [
+                      "none",
+                      "in_eu_service",
+                      "in_eu_acquisition",
+                      "in_foreign_service",
+                      "in_domestic"
+                    ],
+                    "description": "none = geprüft, keine Steuerschuld"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/finance/ledger/vat": {
       "get": {
         "summary": "Zahlen zur Umsatzsteuer-Voranmeldung aus den Steuerkonten; Vorbereitung ohne Übermittlung",
@@ -22986,6 +23131,43 @@
         "summary": "Eigene offene Posten mit Summe und Überfälligem; ohne Mahnvermerke und interne Hinweise",
         "tags": [
           "portal"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/open-items/pdf": {
+      "get": {
+        "summary": "Eigener Kontoauszug zum heutigen Tag als PDF",
+        "tags": [
+          "portal"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/partners/{id}/statement": {
+      "get": {
+        "summary": "Kontoauszug eines Kunden zum heutigen Tag als PDF, wie im Kundenportal",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
         ],
         "responses": {
           "200": {

@@ -1,4 +1,5 @@
 import MessageBox from "sap/m/MessageBox";
+import MessageToast from "sap/m/MessageToast";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import { request } from "../service/Api";
 import FinanceBase, { F, match, type List, type Versioned } from "./FinanceBase";
@@ -59,10 +60,11 @@ export default class FinInbound extends FinanceBase {
 	}
 	onAccept() {
 		const x = this.current();
+		let result = { matched: 0, lines: 0 };
 		void this.ask({
 			title: this.text("fin.acceptInvoice"), saveText: this.text("fin.acceptInvoice"), data: { hint: this.text("fin.acceptHint"), supplierId: x.supplierId ?? "", partnerName: x.supplierName ?? "" }, fields: [{ name: "supplierId", label: "fin.supplier", type: "partner", required: true }, { name: "hint", label: "fin.important", type: "strip" }],
-			save: (v) => request("POST", `${F}/einvoices/${x.id}/accept`, { supplierId: v.supplierId }, match(x))
-		}).then((ok) => { if (ok) { this.toast(); void this.load(); } });
+			save: async (v) => { result = await request<typeof result>("POST", `${F}/einvoices/${x.id}/accept`, { supplierId: v.supplierId }, match(x)); }
+		}).then((ok) => { if (!ok) return; if (result.matched) MessageToast.show(this.text("fin.matchedLines", [String(result.matched), String(result.lines)])); else this.toast(); void this.load(); });
 	}
 	onReject() { const x = this.current(); void this.reason(this.text("fin.rejectInvoice"), (reason) => request("POST", `${F}/einvoices/${x.id}/reject`, { reason }, match(x))).then((ok) => { if (ok) void this.load(); }); }
 }

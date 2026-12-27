@@ -6,7 +6,7 @@ Kunden wartet; Anliegen melden (drei Schritte, passende Hilfeartikel vor dem Abs
 verfolgen, beantworten, zurückziehen, Lösung bestätigen oder ablehnen, genehmigen; Leistungen bestellen; Hilfe mit Suche
 und Rückmeldung; Termine bestätigen oder anders vorschlagen, Kalenderdatei; Leistungsnachweise ansehen und mit Unterschrift
 bestätigen; Angebote und Kostenvoranschläge mit optionalen Positionen ansehen, annehmen oder ablehnen; Lieferungen mit Lieferschein,
-Seriennummern und noch Offenem; Rechnungen mit Zahlungsstand, Zahlungsweg, PDF und E-Rechnung (XML); Verträge mit
+Seriennummern und noch Offenem; Rechnungen mit Zahlungsstand, Zahlungsweg, PDF, E-Rechnung (XML) und Kontoauszug als PDF; Verträge mit
 Laufzeit, Kündigungstag, Guthaben und Kontingenten samt Verlauf; Geräte mit freigegebenen Inventarangaben und „Änderung melden“, Unternehmen, Konto, Benachrichtigungen; Portalbenutzer für Kunden-Admins.
 
 - Externe werden aus der internen Anwendung zur gleichen Sache im Portal umgeleitet (`portalAddress`), Interne aus
@@ -64,7 +64,7 @@ und offene Links; Anfragen begrenzt; alles im Audit.
 
 ## Was fehlt
 - Reparaturstatus und Wartung kommen aus anderen Modulen.
-- Keine Online-Zahlung und kein Kontoauszug als Datei.
+- Keine Online-Zahlung.
 - Listen enden bei 200 Angeboten, 200 Lieferungen und 500 Rechnungen, ohne Hinweis und ohne Nachladen.
 - In `apps/web` stehen noch Zweige für externe Benutzer (`session.external`). Sie sind unerreichbar, seit `Component.ts`
   Externe vor dem Start umleitet, und können in einem eigenen Schritt entfallen.

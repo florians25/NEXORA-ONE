@@ -95,7 +95,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Kamerascan im Web** braucht HTTPS und die Erlaubnis im Browser. Geprüft ist er mit einer nachgestellten Kamera in Chromium, nicht mit echten Telefonen und nicht in Safari. Gelesen werden QR, Data Matrix, Code 128, Code 39, EAN und UPC.
 - Angebote der Lieferanten werden von Hand erfasst; ihre Originaldatei hängt nicht an der Anfrage. Die Suche über alle Bereiche findet Anfragen nicht, die Suche in ihrer Liste schon.
 - Keine Anbindung an Versanddienste, keine Paketmarken, keine Sendungsverfolgung.
-- Keine Übernahme von Rechnungsdaten aus E-Rechnungen; das Original wird nur aufbewahrt.
+- E-Rechnungen übernimmt die Buchhaltung unter „E-Rechnungseingang“; die Positionen werden dabei der Bestellung zugeordnet, soweit das eindeutig ist.
 - Keine Bestandsbewertung.
 - Lieferavise per EDI (DESADV) werden nicht empfangen; Lieferanten melden über ihren Link.
 - Beim Liefersplit in der Oberfläche lassen sich einzelne Seriennummern nicht auswählen; die Schnittstelle kann es.

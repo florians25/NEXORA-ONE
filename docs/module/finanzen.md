@@ -17,6 +17,10 @@ Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Echte Rechnungen blei
 - **Anlagen**: Bestand, lineare Abschreibung oder Sofortabschreibung, Abschreibungsplan, Lauf mit Rücknahme, Abgang.
 - **Auswertungen**: vorläufige Ergebnisrechnung und Vermögensübersicht mit Vergleich und Monatsspalten, Umsatzsteuer als Vorbereitung mit Festhalten der auswärts erfolgten Abgabe.
 - **Monatsabschluss** mit Prüfliste; offene Fehler verlangen eine Begründung.
+- **Steuerschuld bei Eingangsrechnungen**: Steht auf einer Rechnung keine Umsatzsteuer, fragt „Steuerschuld prüfen“, ob der Betrieb sie selbst schuldet, und schlägt nach Land und Artikelart etwas vor. Eine Person entscheidet. Mit der Freigabe der Rechnung werden Steuer und Vorsteuer in den Monat gebucht, in dem die Steuer entsteht; ein Wechsel storniert und bucht neu, Skonto mindert beide Seiten. Bei Kleinunternehmern bleibt die Steuer Aufwand. Jeder Fall braucht vorher die eingetragene Freigabe der Steuerberatung. Offene Fälle stehen in den Umsatzsteuerzahlen und in der Prüfliste des Abschlusses.
+- **Teilmengen im Fakturavorrat**: „Teilen“ lässt eine Zeile mit der gewünschten Menge stehen und legt den Rest als eigene offene Zeile an, „Zusammenführen“ macht das rückgängig. Ein verworfener Entwurf führt nicht von selbst zusammen.
+- **Kontoauszug** als PDF mit allen offenen Belegen zum heutigen Tag: im Kundenportal unter „Rechnungen“ und bei den Finanzangaben des Partners; ohne Mahnvermerke.
+- **E-Rechnung zur Bestellung**: Beim Übernehmen ordnet das System Positionen über Bestell-, Artikel-, Hersteller- und EAN-Nummer oder den genauen Namen zu. Mehrdeutiges bleibt offen und wird im Einkauf von Hand zugeordnet.
 - **Oberfläche**: Finanzübersicht, Rechnungsliste und Objektseite mit Belegfluss, Fakturavorrat, offene Posten, Zahlungsabgleich, Zahlläufe, Mahnwesen, E-Rechnungseingang, Buchführung, Finanzangaben je Partner, Einstellungen.
 - **Kundenportal**: nur die Endpunkte `/api/v1/portal/invoices` und `/api/v1/portal/open-items` mit fester Spaltenliste.
 
@@ -85,7 +89,7 @@ Der Basiszinssatz ab 01.01.2027 ist nicht hinterlegt. Fehlt ein Satz, fordert di
 | KoSIT Validator | 1.6.3, XRechnung 3.0.2, Bundle 2026-08-31, Regeln 2.6.0, CEN 1.3.16 | 13 von 13 eigenen Belegfällen angenommen; verfälschte Bruttosumme abgelehnt (BR-CO-15) |
 | veraPDF | 1.28.2, Profil PDF/A-3b | 13 von 13 bestanden |
 
-Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht das veröffentlichte ZIP, und enthält nur die Szenarien für die Syntax CII.
+Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht das veröffentlichte ZIP, und enthält die Szenarien für CII und UBL. UBL wurde am 27.12.2026 mit drei Beispielen des CEN und einem eigenen Beleg geprüft; eine falsche Bruttosumme wird abgelehnt.
 
 ## Entscheidungen
 
@@ -121,9 +125,9 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 
 - Fachliche Freigabe durch eine Steuerberatung, auch für Kontenzuordnung und Texte.
 - Import der EXTF-Datei in DATEV und der SEPA-Dateien bei einer Bank sind ungetestet. Es besteht keine Verbindung zu Bank, DATEV oder ELSTER.
-- UBL-Rechnungen werden beim Empfang gelesen, aber nicht mit KoSIT geprüft.
+- UBL-Rechnungen werden gelesen und mit KoSIT geprüft, aber nicht erzeugt.
 - Amtliche Voranmeldung samt Übermittlung, Jahresabschluss, EÜR, OSS-Verfahren, Fremdwährungen, Zahlungsdienstleister.
-- Vorsteuer nur mit 19 % und 7 %. § 13b auf der Eingangsseite wird nicht gebucht; die Auswertungen listen verdächtige Eingangsrechnungen zur Prüfung. Eingangsrechnungen landen ohne Kontierung auf einem Sammelkonto.
+- Vorsteuer nur mit 19 % und 7 %. Selbst geschuldete Steuer nur mit 19 %, ohne Anzahlungen und Dauerleistungen über mehrere Jahre. Eingangsrechnungen landen ohne Kontierung auf einem Sammelkonto.
 - Belege lesen ist mit erzeugten Beispielen geprüft, nicht mit echten Kassenbons und Handyfotos; zerknittertes, blasses oder dunkles Papier wird schlechter gelesen. Ein einzelnes Foto lässt sich im Web vor dem Hochladen zuschneiden und drehen, schräg fotografiertes Papier entzerrt nur die iPhone-App; HEIC nur nach Umwandlung durch das iPhone selbst.
 - Ob ein Foto das Papieroriginal ersetzt, regelt die Verfahrensdokumentation; die Software trifft dazu keine Aussage.
 - Kontonummern sind ungeprüfte Vorschläge.

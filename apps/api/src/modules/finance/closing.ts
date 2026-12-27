@@ -4,7 +4,7 @@ import type { Client, Database } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { assertVersion, idOf, idParams } from "../rest.ts";
-import { templates } from "./accounting.ts";
+import { reverseChargeChecks, templates } from "./accounting.ts";
 import { actorName, oneOf, string, today } from "./base.ts";
 import { openDepreciation } from "./fixedassets.ts";
 import { taxPeriodOn } from "./invoices.ts";
@@ -30,9 +30,10 @@ export async function closeChecks(c: Client, month: string): Promise<CloseCheck[
   const vat = (await taxPeriodOn(c, to))?.scheme === "regular" && !(await c.query("SELECT 1 FROM vat_return WHERE period_from <= $1 AND period_to >= $2", params)).rowCount;
   const span = { from: month, to };
   return [
-    { key: "unposted", count: await n("SELECT count(*)::int AS n FROM supplier_invoice v WHERE v.status = 'approved' AND v.invoice_date BETWEEN $1 AND $2 AND v.invoice_date >= $3 AND NOT EXISTS (SELECT 1 FROM journal_entry e WHERE e.source_type = 'supplier_invoice' AND e.source_id = v.id)", [...params, start]), severity: "error", route: "supplierInvoices" },
+    { key: "unposted", count: await n("SELECT count(*)::int AS n FROM supplier_invoice v WHERE v.status = 'approved' AND v.invoice_date BETWEEN $1 AND $2 AND v.invoice_date >= $3 AND NOT EXISTS (SELECT 1 FROM journal_entry e WHERE e.source_type = 'supplier_invoice' AND e.source_id = v.id AND e.source_key NOT LIKE 'tax/%')", [...params, start]), severity: "error", route: "supplierInvoices" },
     { key: "undecided", count: await n("SELECT count(*)::int AS n FROM supplier_invoice WHERE status IN ('received', 'review') AND invoice_date BETWEEN $1 AND $2"), severity: "warning", route: "supplierInvoices" },
     { key: "unassigned", count: await n("SELECT count(DISTINCT e.id)::int AS n FROM journal_line l JOIN journal_entry e ON e.id = l.entry_id JOIN ledger_account a ON a.id = l.account_id AND a.role = 'purchase' WHERE e.source_type = 'supplier_invoice' AND e.posted_on BETWEEN $1 AND $2 AND NOT EXISTS (SELECT 1 FROM journal_entry r WHERE r.reverses_id = e.id)"), severity: "warning", route: "finCoding", query: span },
+    { key: "recipientTax", count: (await reverseChargeChecks(c, month, to)).length, severity: "warning", route: "finReports", query: { tab: "vat", ...span } },
     { key: "drafts", count: await n("SELECT count(*)::int AS n FROM invoice WHERE status = 'draft' AND coalesce(invoice_date, (created_at AT TIME ZONE 'Europe/Berlin')::date) BETWEEN $1 AND $2"), severity: "warning", route: "finInvoices", query: { status: "draft" } },
     { key: "bank", count: await n("SELECT count(*)::int AS n FROM bank_transaction WHERE status = 'open' AND booked_on BETWEEN $1 AND $2"), severity: "error", route: "finBank" },
     { key: "transit", count: isZero(transit) ? 0 : 1, amount: transit, severity: "warning", route: "finLedger", query: { tab: "balances", ...span } },

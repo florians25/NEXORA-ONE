@@ -28,7 +28,7 @@ export function InvoicesPage({ query }: PageProps) {
     const credits = open.value.filter((o) => !o.invoiceId), next = open.value.find((o) => o.state === "open" || o.state === "partial")?.dueOn;
     if (!value.length && !open.value.length) return <><Head title={t("por.title.invoices")}/><Empty icon={Receipt} title={t("por.noInvoices")} text={t("por.noInvoicesText")}/></>;
     return <>
-      <Head title={t("por.title.invoices")}/>
+      <Head title={t("por.title.invoices")}>{open.value.length > 0 && <Button kind="tertiary" renderIcon={DocumentPdf} onClick={() => { openTab("/api/v1/portal/open-items/pdf"); }}>{t("por.do.statementPdf")}</Button>}</Head>
       <Card><div className="nx-figures"><Facts row items={[[t("por.openTotal"), money(open.total), "invoices--total"], [t("por.overdueTotal"), <span key="o" className={open.overdue === "0.00" ? undefined : "nx-bad"}>{money(open.overdue)}</span>, "invoices--overdue"], [t("por.nextDue"), next && day(next)]]}/></div></Card>
       {credits.length > 0 && <Card><List title={t("por.credits")} items={credits}>{(c) => <span className="nx-split"><span><strong>{c.number}</strong><Muted>{day(c.date)}</Muted></span><strong className="nx-amount">{money(c.open)}</strong></span>}</List><Muted>{t("por.creditsText")}</Muted></Card>}
       <div className="nx-filter">

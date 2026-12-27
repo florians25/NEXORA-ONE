@@ -19,6 +19,7 @@ export * from "./sales.ts";
 export * from "./contracts.ts";
 export * from "./xml.ts";
 export * from "./tax-decision.ts";
+export * from "./recipient-tax.ts";
 export * from "./invoice.ts";
 export * from "./einvoice.ts";
 export * from "./banking.ts";

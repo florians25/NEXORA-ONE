@@ -1,6 +1,6 @@
-import { lineAmount, type TaxClass } from "@nexora/domain";
+import { compare, lineAmount, subtract, type TaxClass } from "@nexora/domain";
 import type { Client, Principal } from "../db.ts";
-import { AppError } from "../errors.ts";
+import { AppError, validationError } from "../errors.ts";
 import { nextNumber } from "./fields.ts";
 
 // Gemeinsame Bausteine der ERP-Module. Alle laufen in der Transaktion des Aufrufers und verlangen internen Zugriff.
@@ -51,6 +51,36 @@ export async function addBillable(c: Client, p: Principal, b: Billable): Promise
   if (rows[0]) return { id: rows[0].id, created: true };
   const known = (await c.query("SELECT id FROM billable_item WHERE source_type = $1 AND source_id = $2 AND source_key = $3", key)).rows[0];
   return { id: known.id, created: false };
+}
+
+/** Alle Teile einer Vorratszeile, gesperrt; abgeteilte Mengen verweisen auf die ursprüngliche Zeile. */
+export const billableParts = async (c: Client, ids: string[]) => (await c.query("SELECT id, status, coalesce(split_from, id) AS root, quantity::text FROM billable_item WHERE id = ANY($1) OR split_from = ANY($1) ORDER BY id FOR UPDATE", [ids])).rows as { id: string; status: string; root: string; quantity: string }[];
+/** Teilt eine offene Zeile: sie behält die genannte Menge, der Rest wird eine eigene offene Zeile. Beträge und Kosten gehen ohne Rundungsrest auf. */
+export async function splitBillable(c: Client, id: string, quantity: string): Promise<string> {
+  const b = (await c.query("SELECT quantity::text, unit_price::text AS price, discount_percent::text AS discount, net_amount::text AS net, cost_amount::text AS cost, status, coalesce(split_from, id) AS root FROM billable_item WHERE id = $1 FOR UPDATE", [id])).rows[0];
+  if (b.status !== "open") throw new AppError(409, "BILLABLE_TAKEN");
+  const rest = subtract(b.quantity, quantity);
+  if (compare(quantity, "0") <= 0 || compare(rest, "0") <= 0) throw validationError([{ field: "quantity", code: "BILLABLE_SPLIT" }]);
+  const net = lineAmount(quantity, b.price, b.discount), cost = b.cost === null ? null : (await c.query("SELECT round($1::numeric * $2 / $3, 2)::text AS n", [b.cost, quantity, b.quantity])).rows[0].n as string;
+  const parts = (await c.query("SELECT count(*)::int AS n FROM billable_item WHERE split_from = $1", [b.root])).rows[0].n as number;
+  const made = await c.query(
+    `INSERT INTO billable_item (tenant_id, partner_id, source_type, source_id, source_key, reference_type, reference_id, reference_label, product_id, cost_center_id, name, description, service_from, service_to, quantity, unit, unit_code, unit_price, discount_percent, net_amount, tax_class, cost_amount, split_from, created_at)
+     SELECT b.tenant_id, b.partner_id, r.source_type, r.source_id, r.source_key || $2, b.reference_type, b.reference_id, b.reference_label, b.product_id, b.cost_center_id, b.name, b.description, b.service_from, b.service_to, $3, b.unit, b.unit_code, b.unit_price, b.discount_percent, $4, b.tax_class, $5, r.id, b.created_at
+     FROM billable_item b JOIN billable_item r ON r.id = $6 WHERE b.id = $1 RETURNING id`, [id, `/teil${parts + 1}`, rest, subtract(b.net, net), cost === null ? null : subtract(b.cost, cost), b.root]);
+  await c.query("UPDATE billable_item SET quantity = $2, net_amount = $3, cost_amount = $4 WHERE id = $1", [id, quantity, net, cost]);
+  return made.rows[0].id;
+}
+/** Führt alle offenen Teile einer Leistung wieder zusammen; berechnete Teile bleiben. */
+export async function joinBillable(c: Client, id: string): Promise<void> {
+  const root = (await c.query("SELECT coalesce(split_from, id) AS root FROM billable_item WHERE id = $1", [id])).rows[0].root as string;
+  const open = (await billableParts(c, [root])).filter((x) => x.status === "open").map((x) => x.id);
+  if (!open.includes(id) || open.length < 2) throw new AppError(409, "BILLABLE_TAKEN");
+  // Ist die ursprüngliche Zeile noch offen, bleibt sie bestehen: Aufträge und Verträge verweisen auf sie
+  const target = open.includes(root) ? root : id, others = open.filter((x) => x !== target);
+  await c.query(
+    `UPDATE billable_item b SET quantity = b.quantity + s.quantity, net_amount = b.net_amount + s.net, cost_amount = b.cost_amount + s.cost
+     FROM (SELECT sum(quantity) AS quantity, sum(net_amount) AS net, sum(cost_amount) AS cost FROM billable_item WHERE id = ANY($2)) s WHERE b.id = $1`, [target, others]);
+  await c.query("UPDATE billable_item SET status = 'cancelled' WHERE id = ANY($1)", [others]);
 }
 
 export interface SupplierInvoiceInput {

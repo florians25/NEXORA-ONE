@@ -25,8 +25,8 @@ export const reportGroup = (a: { type: AccountType; reportGroup: string }): stri
 
 /** Zeile der Konten, die das Buchungsschema selbst anspricht; entspricht Migration 0036. */
 export function groupOfRole(role: string): string {
-  const fixed: Record<string, string> = { bank: "cash", transit: "clearing", receivable: "receivables", payable: "payables", advance: "advances", input_19: "tax_receivable", input_7: "tax_receivable", purchase: "unassigned", purchase_discount: "material", bank_fee: "interest", bad_debt: "other_cost" };
-  return fixed[role] ?? (role.startsWith("tax_") ? "tax_payable" : /^(revenue|discount)_/.test(role) ? "revenue" : "");
+  const fixed: Record<string, string> = { bank: "cash", transit: "clearing", receivable: "receivables", payable: "payables", advance: "advances", purchase: "unassigned", purchase_discount: "material", bank_fee: "interest", bad_debt: "other_cost" };
+  return fixed[role] ?? (role.startsWith("tax_") ? "tax_payable" : role.startsWith("input_") ? "tax_receivable" : /^(revenue|discount)_/.test(role) ? "revenue" : "");
 }
 
 /** Häufige Konten kleiner IT-Dienstleister als Vorschlag. Nummern ungeprüft: Die Steuerberatung bestätigt oder ändert sie. */

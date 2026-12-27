@@ -4,7 +4,7 @@
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{p>/name}" level="H1" wrapping="true"/></f:heading>
 				<f:snappedContent><Text text="{i18n>fin.finances}"/></f:snappedContent><f:expandedContent><Text text="{i18n>fin.finances}"/></f:expandedContent>
-				<f:actions><Button id="vatCheck" text="{i18n>vat.ask}" press=".onVatCheck" visible="{= !!${session>/can/finance_write} &amp;&amp; !!${p>/vatForeign} }"/><Button text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/finance_write} }"/><Button text="{i18n>fin.openPartner}" press=".onPartner" visible="{= !!${session>/can/partner_read} }"/></f:actions>
+				<f:actions><Button id="vatCheck" text="{i18n>vat.ask}" press=".onVatCheck" visible="{= !!${session>/can/finance_write} &amp;&amp; !!${p>/vatForeign} }"/><Button text="{i18n>edit}" type="Emphasized" press=".onEdit" visible="{= !!${session>/can/finance_write} }"/><Button id="statement" text="{i18n>fin.statement}" press=".onStatement"/><Button text="{i18n>fin.openPartner}" press=".onPartner" visible="{= !!${session>/can/partner_read} }"/></f:actions>
 			</f:DynamicPageTitle>
 		</f:title>
 		<f:content>

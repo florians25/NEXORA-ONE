@@ -331,6 +331,8 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   XML_LIMIT: ["Das XML ist zu groß oder zu tief verschachtelt.", "The XML is too large or nested too deeply."],
   EINVOICE_FORMAT: ["Das ist keine E-Rechnung im Format CII oder UBL.", "This is not an e-invoice in CII or UBL format."],
   EINVOICE_NONE: ["Es wurde keine E-Rechnung gefunden.", "No e-invoice was found."],
+  RECIPIENT_TAX_NONE: ["Eine Steuerschuld ist nur bei gültigen Rechnungen ohne ausgewiesene Steuer möglich.", "A tax liability is only possible for valid invoices without stated tax."],
+  BILLABLE_SPLIT: ["Die Teilmenge muss größer als null und kleiner als die offene Menge sein.", "The part must be greater than zero and less than the open quantity."],
   EINVOICE_DUPLICATE: ["Diese Rechnung des Lieferanten ist bereits erfasst.", "This supplier invoice has already been recorded."],
   EINVOICE_AMOUNT: ["Ein Betrag ist nicht lesbar.", "An amount cannot be read."],
   EINVOICE_NUMBER: ["Die Rechnungsnummer fehlt.", "The invoice number is missing."],

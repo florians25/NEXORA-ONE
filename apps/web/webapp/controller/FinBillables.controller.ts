@@ -1,7 +1,7 @@
 import { request } from "../service/Api";
 import FinanceBase, { F, I, match, total, type List } from "./FinanceBase";
 
-interface Item { id: string; version: number; name: string; description: string; netAmount: string; status: string; stateText?: string; blockReason: string; selected?: boolean; partnerId: string }
+interface Item { id: string; version: number; name: string; quantity: string; unit: string; negative?: boolean; description: string; netAmount: string; status: string; stateText?: string; blockReason: string; selected?: boolean; partnerId: string }
 interface Group { partnerId: string; partnerName: string; referenceType: string; referenceId: string | null; referenceLabel: string; openNet: string; items: Item[]; title: string }
 
 /**
@@ -19,7 +19,7 @@ export default class FinBillables extends FinanceBase {
 		this.json("b").setProperty("/loading", true);
 		await this.run(async () => {
 			this.all = (await request<List<Group>>("GET", `${F}/billables`)).value.map((g) => ({
-				...g, title: [g.partnerName, g.referenceLabel].filter(Boolean).join(" · "), items: g.items.map((i) => ({ ...i, partnerId: g.partnerId, selected: false, stateText: this.text(`fin.billable.${i.status}`) }))
+				...g, title: [g.partnerName, g.referenceLabel].filter(Boolean).join(" · "), items: g.items.map((i) => ({ ...i, partnerId: g.partnerId, selected: false, negative: i.quantity.startsWith("-"), stateText: this.text(`fin.billable.${i.status}`) }))
 			}));
 			this.json("b").setProperty("/openNet", total(this.all.map((g) => g.openNet)));
 			this.onSearch();
@@ -54,6 +54,16 @@ export default class FinBillables extends FinanceBase {
 			this.router().navTo("finInvoice", { id });
 		});
 	}
+	/** Nur einen Teil abrechnen: die Zeile behält die Teilmenge, der Rest bleibt als eigene Zeile offen */
+	onSplit(event: { getSource(): unknown }) {
+		const item = this.row<Item>(event, "b");
+		void this.ask({
+			title: this.text("fin.splitTitle", [item.name]), numbers: ["quantity"], saveText: this.text("fin.split"), data: { quantity: "", hint: this.text("fin.splitHint", [`${this.ff.quantity(item.quantity)} ${item.unit}`]) },
+			fields: [{ name: "hint", label: "fin.important", type: "strip", hint: "info" }, { name: "quantity", label: "fin.splitQuantity", type: "number", required: true }],
+			save: (v) => request("POST", `${F}/billables/${item.id}/split`, { quantity: v.quantity }, match(item))
+		}).then((ok) => { if (ok) void this.load(); });
+	}
+	onJoin(event: { getSource(): unknown }) { const item = this.row<Item>(event, "b"); void this.run(() => request("POST", `${F}/billables/${item.id}/join`, undefined, match(item))).then((ok) => { if (ok) void this.load(); }); }
 	onBlock(event: { getSource(): unknown }) {
 		const item = this.row<Item>(event, "b"), send = (reason: string) => request("POST", `${F}/billables/${item.id}/block`, { reason }, match(item));
 		if (item.status === "blocked") void this.run(() => send("")).then((ok) => { if (ok) void this.load(); });

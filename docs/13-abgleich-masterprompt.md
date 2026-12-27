@@ -185,7 +185,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Datierte Regeln, dokumentierte Entscheidung, Unklares sperrt | erfüllt | `packages/domain/src/tax-decision.ts`; `finance.test.ts` |
 | 19/7 %, § 19, EU, Drittland, Rundung, Rabatte, Schlussrechnung, lückenlose Nummern | erfüllt | `finance.test.ts` (API und Fachlogik) |
-| § 13b vollständig | teilweise | Nr. 10 (Geräte ab 5.000 €) als Regel; Bauleistungen (Nr. 4) am Artikel gekennzeichnet und zur Entscheidung vorgelegt. Übrige Fälle fehlen. |
+| § 13b vollständig | teilweise | Nr. 10 (Geräte ab 5.000 €) als Regel; Bauleistungen (Nr. 4) am Artikel gekennzeichnet und zur Entscheidung vorgelegt. Eingangsseite: EU-Leistung, EU-Ware, Drittland und Inland mit 19 % nach Freigabe; 7 % und Anzahlungen fehlen. |
 | OSS | fehlt | Fälle werden gesperrt statt berechnet; nur bei Bedarf nötig |
 | Freigabe, amtlicher Text geprüft | blockiert | Steuerberatung; Quellen bisher nur sekundär geprüft. Festschreiben ist bis zur eingetragenen Freigabe gesperrt. |
 
@@ -194,7 +194,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Forderung | Stand | Beleg oder Lücke |
 |---|---|---|
 | Erzeugung XRechnung (CII) und ZUGFeRD (PDF/A-3) | erfüllt | `packages/domain/src/einvoice.ts`; am 23.12.2026 13 eigene Fälle mit KoSIT und veraPDF geprüft, siehe [Finanzen](module/finanzen.md) |
-| UBL | teilweise | wird beim Empfang gelesen, nicht erzeugt und nicht mit KoSIT geprüft |
+| UBL | teilweise | wird beim Empfang gelesen und mit KoSIT geprüft, nicht erzeugt |
 | Offizielle Prüfung im Betrieb | erfüllt | im Docker-Abbild enthalten; `infra/test/einvoice-probe.mjs` prüft das im Installationstest |
 | Empfang per Upload und E-Mail, Schutz gegen XXE, Dubletten, Übernahme | teilweise | getestet; aus dem Postfach nur nach Auswahl von Hand (`finance/inbound.ts`) |
 | Versand per E-Mail, Wiederholung, Archiv | erfüllt | `finance.test.ts`; Rückläufer am Beleg (`mailbox.test.ts`) |

@@ -156,7 +156,7 @@ export interface ReceivedInvoice {
   serviceFrom: string | null; serviceTo: string | null;
   net: string; tax: string; gross: string; prepaid: string; payable: string;
   taxes: { category: string; rate: string; base: string; tax: string; reason: string }[];
-  lines: { name: string; description: string; quantity: string; unitCode: string; unitPrice: string; netAmount: string; category: string; rate: string }[];
+  lines: { name: string; description: string; /** Artikelnummern des Verkäufers und des Käufers, Hersteller-Nummer, GTIN */ sellerNumber?: string; buyerNumber?: string; manufacturerNumber?: string; gtin?: string; orderReference?: string; quantity: string; unitCode: string; unitPrice: string; netAmount: string; category: string; rate: string }[];
   issues: Issue[];
 }
 export class EInvoiceError extends Error {
@@ -210,6 +210,8 @@ export function readEInvoice(root: XmlNode): ReceivedInvoice {
       taxes: xmlAll(settle, "ApplicableTradeTax").map((t) => ({ category: xmlText(t, "CategoryCode"), rate: number(xmlText(t, "RateApplicablePercent"), 2, "0.00"), base: money(xmlText(t, "BasisAmount"), "taxes"), tax: money(xmlText(t, "CalculatedAmount"), "taxes"), reason: xmlText(t, "ExemptionReason") })),
       lines: xmlAll(trade, "IncludedSupplyChainTradeLineItem").map((l) => ({
         name: xmlText(l, "SpecifiedTradeProduct/Name"), description: xmlText(l, "SpecifiedTradeProduct/Description"),
+        sellerNumber: cut(xmlText(l, "SpecifiedTradeProduct/SellerAssignedID"), 100), buyerNumber: cut(xmlText(l, "SpecifiedTradeProduct/BuyerAssignedID"), 100), gtin: cut(xmlText(l, "SpecifiedTradeProduct/GlobalID"), 50),
+        orderReference: cut(xmlText(l, "SpecifiedLineTradeAgreement/BuyerOrderReferencedDocument/IssuerAssignedID"), 100),
         quantity: number(xmlText(l, "SpecifiedLineTradeDelivery/BilledQuantity"), 3, "1.000"), unitCode: xmlFind(l, "SpecifiedLineTradeDelivery/BilledQuantity")?.attributes.unitCode ?? "",
         unitPrice: number(xmlText(l, "SpecifiedLineTradeAgreement/NetPriceProductTradePrice/ChargeAmount"), 4, "0.0000"),
         netAmount: money(xmlText(l, "SpecifiedLineTradeSettlement/SpecifiedTradeSettlementLineMonetarySummation/LineTotalAmount"), "lines"),
@@ -240,7 +242,8 @@ export function readEInvoice(root: XmlNode): ReceivedInvoice {
       lines: xmlAll(root, credit ? "CreditNoteLine" : "InvoiceLine").map((l) => {
         const quantity = xmlFind(l, credit ? "CreditedQuantity" : "InvoicedQuantity");
         return {
-          name: xmlText(l, "Item/Name"), description: xmlText(l, "Item/Description"), quantity: number(xmlText(quantity), 3, "1.000"), unitCode: quantity?.attributes.unitCode ?? "",
+          name: xmlText(l, "Item/Name"), description: xmlText(l, "Item/Description"), sellerNumber: cut(xmlText(l, "Item/SellersItemIdentification/ID"), 100), buyerNumber: cut(xmlText(l, "Item/BuyersItemIdentification/ID"), 100),
+          manufacturerNumber: cut(xmlText(l, "Item/ManufacturersItemIdentification/ID"), 100), gtin: cut(xmlText(l, "Item/StandardItemIdentification/ID"), 50), orderReference: cut(xmlText(l, "OrderLineReference/OrderReference/ID"), 100), quantity: number(xmlText(quantity), 3, "1.000"), unitCode: quantity?.attributes.unitCode ?? "",
           unitPrice: number(xmlText(l, "Price/PriceAmount"), 4, "0.0000"), netAmount: money(xmlText(l, "LineExtensionAmount"), "lines"),
           category: xmlText(l, "Item/ClassifiedTaxCategory/ID"), rate: number(xmlText(l, "Item/ClassifiedTaxCategory/Percent"), 2, "0.00"),
         };
@@ -261,6 +264,29 @@ export function readEInvoice(root: XmlNode): ReceivedInvoice {
   need(near(r.tax, add("0", ...r.taxes.map((t) => t.tax))) && near(r.net, add("0", ...r.taxes.map((t) => t.base))), "taxes", "EINVOICE_SUM");
   need(r.taxes.every((t) => near(percentOf(t.base, t.rate), t.tax)), "taxes", "EINVOICE_TAX");
   return r;
+}
+export interface OrderCandidate { id: string; orderNumber: string; supplierNumber: string; productNumber: string; manufacturerNumber: string; gtin: string; name: string }
+/**
+ * Ordnet Rechnungspositionen offenen Bestellpositionen zu. Es zählt die erste Angabe, die passt: Artikelnummer des Lieferanten, eigene Nummer, GTIN, Hersteller-Nummer, gleicher Name.
+ * Nennt die Rechnung eine bekannte Bestellung, kommen nur deren Positionen infrage. Bei mehreren Treffern bleibt die Zeile offen; jede Bestellposition wird nur einmal vergeben.
+ */
+export function matchOrderLines(invoice: Pick<ReceivedInvoice, "orderReference" | "buyerReference" | "lines">, candidates: readonly OrderCandidate[]): (string | null)[] {
+  const norm = (v: string | undefined) => (v ?? "").toLowerCase().replace(/[\s.\-_/]/g, ""), taken = new Set<string>();
+  const numbers = [...new Set(candidates.map((x) => x.orderNumber))].sort((a, b) => b.length - a.length);
+  // Auch die geänderte Fassung einer Bestellung („BE-100012-2“) nennt die Bestellung
+  const orderOf = (...texts: (string | undefined)[]) => texts.map((t) => numbers.find((n) => new RegExp(`(^|[^A-Z0-9])${n.replace(/[^A-Z0-9]/gi, "\\$&")}($|[^0-9])`, "i").test(t ?? ""))).find(Boolean);
+  const whole = orderOf(invoice.orderReference, invoice.buyerReference);
+  return invoice.lines.map((l) => {
+    const order = orderOf(l.orderReference) ?? whole, pool = candidates.filter((x) => !taken.has(x.id) && (!order || x.orderNumber === order));
+    const same = (a: string | undefined, of: (x: OrderCandidate) => string) => { const v = norm(a); return v ? pool.filter((x) => norm(of(x)) === v) : []; };
+    for (const hits of [same(l.sellerNumber, (x) => x.supplierNumber), same(l.buyerNumber, (x) => x.productNumber), same(l.gtin, (x) => x.gtin), same(l.manufacturerNumber || l.sellerNumber, (x) => x.manufacturerNumber), same(l.name, (x) => x.name)]) {
+      if (!hits.length) continue;
+      if (hits.length > 1) return null;
+      taken.add(hits[0]!.id);
+      return hits[0]!.id;
+    }
+    return null;
+  });
 }
 /** Gutschriften (381) führen positive Beträge; für die Buchung zählt das Vorzeichen. */
 export const signedAmount = (r: Pick<ReceivedInvoice, "creditNote">, value: string) => (r.creditNote ? negate(value) : value);

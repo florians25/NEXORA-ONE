@@ -52,6 +52,7 @@ export default class FinPartner extends FinanceBase {
 		if (done.result === "valid") MessageToast.show(text); else MessageBox[done.result === "invalid" ? "error" : "warning"](text);
 	}
 	private after(saved: Promise<boolean>) { void saved.then((ok) => { if (ok) this.toast(); void this.load(); }); }
+	onStatement() { void this.openFile(`${F}/partners/${this.json("p").getProperty("/id") as string}/statement`); }
 	onPartner() { this.router().navTo("partner", { id: this.id }); }
 	onEdit() {
 		const p = this.data();

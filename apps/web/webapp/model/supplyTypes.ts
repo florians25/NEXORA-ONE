@@ -47,7 +47,7 @@ export interface InvoiceItem { category: string; productId: string | null; costC
 /** Stand der Kostenaufteilung einer Rechnungsposition */
 export interface InvoiceCost { itemId: string; name: string; cost: string; allocated: string; drafted: string; open: string; state: string; drafts: { id: string; total: string; version: number }[] }
 export interface SupplierInvoice {
-	id: string; number: string; version: number; kind: string; status: string; supplierId: string; supplierNumber: string; invoiceDate: string; receivedOn: string; dueOn: string | null; serviceFrom: string | null; serviceTo: string | null; netTotal: string; taxTotal: string; grossTotal: string;
+	id: string; number: string; version: number; kind: string; status: string; supplierId: string; supplierNumber: string; invoiceDate: string; receivedOn: string; dueOn: string | null; serviceFrom: string | null; serviceTo: string | null; netTotal: string; taxTotal: string; grossTotal: string; recipientTax: string;
 	correctsId: string | null; items: InvoiceItem[]; deviations: { code: string; position?: number }[]; files: { id: string; scanStatus: string }[]; maxBytes: number; costs: InvoiceCost[];
 }
 export interface Billable { id: string; orderNumber: string; position: number; productId: string | null; name: string; unit: string; unitPrice: string; netPrice: string; taxClass: string; stocked: boolean; costCenterId: string | null; received: string; open: string }

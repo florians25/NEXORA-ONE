@@ -5,7 +5,7 @@ import {
 } from "@nexora/domain";
 import type { Client, Principal } from "../../db.ts";
 import { AppError, assertValid } from "../../errors.ts";
-import { addBillable, linkDocuments } from "../erp.ts";
+import { addBillable, billableParts, linkDocuments } from "../erp.ts";
 import { nextNumber } from "../fields.ts";
 import { paperTenant, paperText } from "../letterhead.ts";
 import { assertVersion } from "../rest.ts";
@@ -106,7 +106,7 @@ export async function documentView(c: Client, p: Principal, id: string) {
       `SELECT d.id, d.number, d.revision, d.title, d.estimate FROM sales_document d WHERE d.id IN (SELECT from_id FROM document_flow WHERE to_type = 'order' AND to_id = $1 AND from_type = 'quote') LIMIT 1`, id))[0] ?? null : null,
     transfers: d.kind === "order" ? await list(
       `SELECT t.id, t.item_id AS "itemId", i.name, i.unit, t.quantity, t.percent, t.net_amount AS "netAmount", t.service_from::text AS "serviceFrom", t.service_to::text AS "serviceTo", t.created_by_name AS "createdBy", t.created_at AS "createdAt",
-              t.withdrawn_at AS "withdrawnAt", t.withdrawn_by_name AS "withdrawnBy", b.status AS "billableStatus"
+              t.withdrawn_at AS "withdrawnAt", t.withdrawn_by_name AS "withdrawnBy", billable_state(b.id) AS "billableStatus"
        FROM sales_transfer t JOIN sales_item i ON i.id = t.item_id LEFT JOIN billable_item b ON b.id = t.billable_id WHERE t.document_id = $1 ORDER BY t.created_at DESC, i.position`, id) : [],
   };
 }
@@ -406,8 +406,10 @@ export async function withdrawTransfer(c: Client, p: Principal, transferId: stri
   const d = await lockVersion(c, known.document_id, ifMatch, "order");
   if (d.status !== "open") throw new AppError(409, "SALES_LOCKED");
   const t = (await c.query("SELECT t.withdrawn_at, b.id, b.status FROM sales_transfer t JOIN billable_item b ON b.id = t.billable_id WHERE t.id = $1 FOR UPDATE", [transferId])).rows[0];
-  if (!t || t.withdrawn_at || !["open", "blocked"].includes(t.status)) throw new AppError(409, "STATE_INVALID");
-  await c.query("UPDATE billable_item SET status = 'cancelled' WHERE id = $1", [t.id]);
+  // Abgeteilte Mengen gehören dazu: Ist nur eine davon berechnet, bleibt die Übergabe
+  const parts = t ? await billableParts(c, [t.id]) : [], left = parts.filter((x) => x.status !== "cancelled");
+  if (!t || t.withdrawn_at || !left.length || left.some((x) => !["open", "blocked"].includes(x.status))) throw new AppError(409, "STATE_INVALID");
+  await c.query("UPDATE billable_item SET status = 'cancelled' WHERE id = ANY($1)", [left.map((x) => x.id)]);
   await c.query("UPDATE sales_transfer SET withdrawn_at = now(), withdrawn_by_name = coalesce((SELECT display_name FROM app_user WHERE id = $2), 'System') WHERE id = $1", [transferId, p.userId]);
   await touch(c, d.id);
 }

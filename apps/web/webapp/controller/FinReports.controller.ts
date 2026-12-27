@@ -7,13 +7,14 @@ import type Table from "sap/m/Table";
 import Text from "sap/m/Text";
 import { request } from "../service/Api";
 import { addDays } from "../service/dates";
+import { decideRecipientTax } from "../service/RecipientTax";
 import AccountingBase, { L } from "./AccountingBase";
 
 interface ReportRow { key: string; sum: boolean; values: string[]; percent?: (string | null)[]; accounts: { id: string; number: string; name: string; values: string[] }[] }
 interface Result { columns: { key: string; from: string; to: string }[]; rows: ReportRow[] }
 interface Balance { day: string; before: string; assets: ReportRow[]; liabilities: ReportRow[]; assetTotal: string[]; liabilityTotal: string[] }
 interface VatRow { key: string; base?: string; tax?: string; accountBase?: string | null; difference?: string | null }
-interface Vat { checks: unknown[]; accounting: string | null; taxed: VatRow[]; free: VatRow[]; input: VatRow[]; due: string; deductible: string; payable: string; returns: unknown[]; change: string | null }
+interface Vat { checks: unknown[]; accounting: string | null; taxed: VatRow[]; own: VatRow[]; free: VatRow[]; input: VatRow[]; due: string; deductible: string; payable: string; returns: unknown[]; change: string | null }
 interface State { tab: string; from: string; to: string; compare: string; details: boolean; preset: string }
 
 const first = (day: string, shift: number) => { const i = Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1 + shift; return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`; };
@@ -68,9 +69,10 @@ export default class FinReports extends AccountingBase {
 		});
 		this.json("d").setProperty("/loading", false);
 	}
+	onRecipientTax(event: { getSource(): unknown }) { const x = this.row<{ id: string; supplierNumber: string }>(event, "d"); void decideRecipientTax(this, (task) => this.run(task), { id: x.id, label: x.supplierNumber }).then((ok) => { if (ok) void this.load(); }); }
 	private showVat(v: Vat) {
 		const row = (r: VatRow) => ({ ...r, text: this.text(`acc.vat.${r.key}`), odd: !!r.difference && Math.abs(Number(r.difference)) >= 1 });
-		this.patch(this.json("d"), { vat: v, vatRows: [...v.taxed, ...v.free, ...v.input].map(row), refund: v.payable.startsWith("-"), payable: v.payable.replace("-", ""), changed: !!v.change && Number(v.change) !== 0, changedText: v.change ? this.text("acc.vatChanged", [this.ff.money(v.change)]) : "" });
+		this.patch(this.json("d"), { vat: v, vatRows: [...v.taxed, ...v.own, ...v.free, ...v.input].map(row), refund: v.payable.startsWith("-"), payable: v.payable.replace("-", ""), changed: !!v.change && Number(v.change) !== 0, changedText: v.change ? this.text("acc.vatChanged", [this.ff.money(v.change)]) : "" });
 	}
 	/** Die Zahl der Spalten hängt vom Vergleich ab, deshalb entsteht die Tabelle hier */
 	private render() {

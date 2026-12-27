@@ -823,8 +823,8 @@ export async function deliveriesPlugin(app: FastifyInstance, { db }: { db: Datab
       if (!order) throw new AppError(404, "NOT_FOUND");
       const movements = await q(
         `SELECT m.id, m.kind, m.product_id AS "productId", m.product_number AS "productNumber", m.product_name AS "productName", m.quantity::text, m.unit, coalesce(m.from_code, m.to_code) AS location, coalesce(m.from_location_id, m.to_location_id) AS "locationId", m.serial_id AS "serialId", m.serial_number AS serial, m.batch_number AS batch, m.reason,
-                m.created_by_name AS "createdBy", m.created_at AS "createdAt", m.unit_cost::text AS "unitCost", (SELECT coalesce(sum(x.quantity), 0)::text FROM stock_movement x WHERE x.origin_id = m.id) AS returned, b.status AS billing, b.net_amount::text AS "netAmount", a.ci_id AS "ciId"
-         FROM stock_movement_list m LEFT JOIN billable_item b ON b.source_type = 'stock_movement' AND b.source_id = m.id LEFT JOIN serial_asset a ON a.serial_id = m.serial_id AND a.ended_at IS NULL
+                m.created_by_name AS "createdBy", m.created_at AS "createdAt", m.unit_cost::text AS "unitCost", (SELECT coalesce(sum(x.quantity), 0)::text FROM stock_movement x WHERE x.origin_id = m.id) AS returned, billable_state(b.id) AS billing, coalesce((SELECT sum(x.net_amount) FROM billable_item x WHERE (x.id = b.id OR x.split_from = b.id) AND x.status <> 'cancelled'), b.net_amount)::text AS "netAmount", a.ci_id AS "ciId"
+         FROM stock_movement_list m LEFT JOIN billable_item b ON b.source_type = 'stock_movement' AND b.source_id = m.id AND b.split_from IS NULL LEFT JOIN serial_asset a ON a.serial_id = m.serial_id AND a.ended_at IS NULL
          WHERE m.document_type = 'service_order' AND m.document_id = $1 AND m.kind NOT IN ('reserve', 'release') ORDER BY m.seq DESC`);
       if (!p.permissions.has("purchase.read")) movements.forEach((m) => delete m.unitCost);
       if (!p.permissions.has("sales.read")) movements.forEach((m) => delete m.netAmount);

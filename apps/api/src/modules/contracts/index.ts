@@ -244,7 +244,7 @@ export async function contractsPlugin(app: FastifyInstance, { db }: { db: Databa
       const term = contractTerm(termRule(k), today);
       const lines = (await c.query(
         `SELECT l.id, l.item_id AS "itemId", l.kind, l.period_key::text AS "periodKey", l.revision, l.section_from::text AS "from", l.section_to::text AS "to", l.name, l.description, l.amount, l.excess_amount AS "excessAmount", l.settlement, l.withdrawn_at AS "withdrawnAt",
-                r.id AS "runId", r.number AS "runNumber", b.status AS "billableStatus", l.updated_at AS "bookedAt"
+                r.id AS "runId", r.number AS "runNumber", billable_state(b.id) AS "billableStatus", l.updated_at AS "bookedAt"
          FROM billing_run_line l JOIN billing_run r ON r.id = l.run_id LEFT JOIN billable_item b ON b.id = l.billable_id WHERE l.contract_id = $1 AND l.status = 'done' ORDER BY l.section_from DESC, l.name, l.revision LIMIT 500`, [k.id])).rows;
       const billedKeys = new Set(lines.filter((l) => !l.withdrawnAt).map((l) => `${l.itemId}/${l.periodKey}`));
       const horizon = addMonths(today, 12);
@@ -422,7 +422,7 @@ export async function contractsPlugin(app: FastifyInstance, { db }: { db: Databa
       if (!run) throw new AppError(404, "NOT_FOUND");
       const lines = (await c.query(
         `SELECT l.id, l.contract_id AS "contractId", k.number AS "contractNumber", b.name AS "partnerName", l.kind, l.period_key::text AS "periodKey", l.revision, l.section_from::text AS "from", l.section_to::text AS "to", l.name, l.description, l.quantity, l.unit_price AS "unitPrice",
-                l.discount_percent AS "discountPercent", l.amount, l.excess_amount AS "excessAmount", l.settlement, l.status, l.message, l.withdrawn_at AS "withdrawnAt", l.withdrawn_reason AS "withdrawnReason", f.status AS "billableStatus", coalesce(a.unit, 'money') AS unit
+                l.discount_percent AS "discountPercent", l.amount, l.excess_amount AS "excessAmount", l.settlement, l.status, l.message, l.withdrawn_at AS "withdrawnAt", l.withdrawn_reason AS "withdrawnReason", billable_state(f.id) AS "billableStatus", coalesce(a.unit, 'money') AS unit
          FROM billing_run_line l JOIN contract k ON k.id = l.contract_id JOIN business_partner b ON b.id = l.partner_id LEFT JOIN billable_item f ON f.id = l.billable_id LEFT JOIN contract_account a ON a.id = l.account_id
          WHERE l.run_id = $1 ORDER BY lower(b.name), k.number, l.section_from, l.name, l.revision`, [run.id])).rows;
       return { ...run, etag: `W/"${run.version}"`, lines };

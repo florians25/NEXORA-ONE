@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Readable } from "node:stream";
-import { add, compare, isQuantity, matchLine, multiply, netUnitPrice, percentOf, subtract, type Deviation } from "@nexora/domain";
+import { add, compare, isQuantity, matchLine, multiply, netUnitPrice, percentOf, subtract, type Deviation, type OrderCandidate } from "@nexora/domain";
 import type { StorageConfig } from "../../config.ts";
 import { audit, type Client, type Database, type Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -72,7 +72,7 @@ function checkInput(b: Input) {
     if (x.category === "goods" && x.serviceFrom) throw invalid(`items/${i}/serviceFrom`);
   }
 }
-async function afterWrite(c: Client, p: Principal, invoiceId: string, correctsId: string | null | undefined) {
+export async function afterWrite(c: Client, p: Principal, invoiceId: string, correctsId: string | null | undefined) {
   if (correctsId) {
     const done = await c.query("UPDATE supplier_invoice v SET corrects_id = o.id FROM supplier_invoice o WHERE v.id = $1 AND o.id = $2 AND o.supplier_id = v.supplier_id AND o.kind = 'invoice' AND v.kind = 'credit_note'", [invoiceId, correctsId]);
     if (!done.rowCount) throw invalid("correctsId", "REFERENCE_INVALID");
@@ -81,6 +81,14 @@ async function afterWrite(c: Client, p: Principal, invoiceId: string, correctsId
   for (const { order_id } of (await c.query("SELECT DISTINCT i.order_id FROM supplier_invoice_item x JOIN purchase_order_item i ON i.id = x.order_item_id WHERE x.invoice_id = $1", [invoiceId])).rows)
     await linkDocuments(c, p, { type: "purchase_order", id: order_id }, { type: "supplier_invoice", id: invoiceId });
 }
+
+/** Bestellpositionen eines Lieferanten, die noch zu berechnen sind, samt ihren Artikelnummern */
+export const openOrderLines = async (c: Client, supplierId: string) => (await c.query(
+  `SELECT i.id, o.number AS "orderNumber", i.supplier_number AS "supplierNumber", coalesce(p.number, '') AS "productNumber", coalesce(nullif(i.manufacturer_number, ''), p.manufacturer_number, '') AS "manufacturerNumber", coalesce(p.gtin, '') AS gtin, i.name,
+     i.product_id AS "productId", i.cost_center_id AS "costCenterId", coalesce(p.stocked, false) AS stocked
+   FROM purchase_order_item i JOIN purchase_order o ON o.id = i.order_id LEFT JOIN product p ON p.id = i.product_id JOIN purchase_order_item_progress g ON g.id = i.id CROSS JOIN LATERAL (
+     SELECT coalesce(sum(CASE v.kind WHEN 'invoice' THEN y.quantity ELSE -y.quantity END), 0) AS invoiced FROM supplier_invoice_item y JOIN supplier_invoice v ON v.id = y.invoice_id WHERE y.order_item_id = i.id AND v.status NOT IN ('rejected', 'cancelled')) x
+   WHERE o.supplier_id = $1 AND o.status IN ('ordered', 'completed') AND (g.received - g.returned > x.invoiced OR g.open > 0) ORDER BY o.number, i.position LIMIT 2000`, [supplierId])).rows as (OrderCandidate & { productId: string | null; costCenterId: string | null; stocked: boolean })[];
 
 /** Virenprüfung der Originaldatei, sofern ein Scanner eingerichtet ist */
 export async function scanInvoiceFile(job: Job, { db, config, stores }: JobContext) {
@@ -138,7 +146,7 @@ export async function supplierInvoicesPlugin(app: FastifyInstance, { db, stores,
       const accounts = (await c.query("SELECT i.position, i.name, x.account_id FROM supplier_invoice_account x JOIN supplier_invoice_item i ON i.id = x.invoice_item_id WHERE i.invoice_id = $1", [v.id])).rows;
       await c.query("DELETE FROM supplier_invoice_item WHERE invoice_id = $1", [v.id]);
       await c.query(
-        `UPDATE supplier_invoice SET kind = $2, supplier_id = $3, supplier_number = $4, invoice_date = $5, received_on = $6, due_on = $7, service_from = $8, service_to = $9, net_total = $10, tax_total = $11, gross_total = $12, corrects_id = NULL WHERE id = $1`,
+        `UPDATE supplier_invoice SET kind = $2, supplier_id = $3, supplier_number = $4, invoice_date = $5, received_on = $6, due_on = $7, service_from = $8, service_to = $9, net_total = $10, tax_total = $11, gross_total = $12, corrects_id = NULL, recipient_tax = CASE WHEN $11::numeric = 0 THEN recipient_tax ELSE '' END WHERE id = $1`,
         [v.id, b.kind ?? "invoice", b.supplierId, b.supplierNumber.trim(), b.invoiceDate, b.receivedOn, b.dueOn ?? null, b.serviceFrom ?? null, b.serviceTo ?? null, b.netTotal, b.taxTotal, b.grossTotal]);
       for (const [index, x] of b.items.entries()) await c.query(
         `INSERT INTO supplier_invoice_item (tenant_id, invoice_id, position, product_id, cost_center_id, name, description, quantity, unit, unit_price, net_amount, tax_rate, service_from, service_to, category, order_item_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
@@ -156,7 +164,7 @@ export async function supplierInvoicesPlugin(app: FastifyInstance, { db, stores,
     const m = await match(c, v), decided = ["approved", "rejected", "cancelled"].includes(v.status);
     return {
       id: v.id, number: v.number, version: v.version, kind: v.kind, status: v.status, statusNote: v.status_note, channel: v.channel, supplierId: v.supplier_id, supplierName: v.supplier, supplierNumber: v.supplier_number, invoiceDate: v.invoiceDate, receivedOn: v.receivedOn, dueOn: v.dueOn,
-      serviceFrom: v.serviceFrom, serviceTo: v.serviceTo, currency: v.currency, netTotal: v.net_total, taxTotal: v.tax_total, grossTotal: v.gross_total, correctsId: v.corrects_id, correctsNumber: v.corrects, createdBy: v.created_by_name, createdAt: v.created_at,
+      serviceFrom: v.serviceFrom, serviceTo: v.serviceTo, currency: v.currency, netTotal: v.net_total, taxTotal: v.tax_total, grossTotal: v.gross_total, recipientTax: v.recipient_tax, correctsId: v.corrects_id, correctsNumber: v.corrects, createdBy: v.created_by_name, createdAt: v.created_at,
       approvedBy: v.approved_by_name, approvedAt: v.approved_at, approvalKind: v.approval_kind, items: m.items,
       costs: ["rejected", "cancelled"].includes(v.status) ? [] : await invoiceCosts(c, v.id),
       // Nach der Entscheidung gilt der Stand, der ihr zugrunde lag

@@ -1,5 +1,5 @@
 import { inflateSync } from "node:zlib";
-import { compare, decodeXml, EInvoiceError, isZero, multiply, normalizeIban, normalizeVatId, parseXml, readEInvoice, XmlError, type Issue, type ReceivedInvoice, type XmlNode } from "@nexora/domain";
+import { compare, decodeXml, divide, EInvoiceError, isZero, matchOrderLines, multiply, normalizeIban, normalizeVatId, parseXml, readEInvoice, XmlError, type Issue, type ReceivedInvoice, type XmlNode } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Config } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
@@ -10,6 +10,7 @@ import { parseMail } from "../communication/inbound.ts";
 import type { Stores } from "../communication/storage.ts";
 import { createSupplierInvoice, linkDocuments } from "../erp.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
+import { afterWrite, openOrderLines } from "../supply/invoices.ts";
 import { bodyBuffer, hash, loadBlob, oneOf, sendBlob, storeBlob, string, today } from "./base.ts";
 
 // Empfang von E-Rechnungen: Original unverändert ablegen, lesen, prüfen, an die Eingangsrechnungen übergeben
@@ -140,19 +141,23 @@ export function inboundRoutes(app: FastifyInstance, { db, config, stores }: { db
       const missing = (e.issues as Issue[]).filter((i) => ["EINVOICE_NUMBER", "EINVOICE_DATE", "EINVOICE_CURRENCY", "EINVOICE_LINES", "EINVOICE_AMOUNT"].includes(i.code));
       if (missing.length) throw validationError(missing);
       if ((await c.query(DUPLICATE, [supplierId, r.number])).rowCount) throw new AppError(409, "EINVOICE_DUPLICATE");
+      const credit = r.creditNote || r.gross.startsWith("-");
+      // Gutschriften beziehen sich auf eine Rechnung, nicht auf offene Mengen einer Bestellung
+      const open = credit ? [] : await openOrderLines(c, supplierId), links = matchOrderLines(r, open).map((id) => open.find((x) => x.id === id));
       const invoice = await createSupplierInvoice(c, p, {
-        kind: r.creditNote || r.gross.startsWith("-") ? "credit_note" : "invoice", supplierId, supplierNumber: r.number, invoiceDate: r.date, receivedOn: today(), dueOn: r.dueOn && r.dueOn >= r.date ? r.dueOn : null, serviceFrom: r.serviceFrom, serviceTo: r.serviceTo && (!r.serviceFrom || r.serviceTo >= r.serviceFrom) ? r.serviceTo : r.serviceFrom,
+        kind: credit ? "credit_note" : "invoice", supplierId, supplierNumber: r.number, invoiceDate: r.date, receivedOn: today(), dueOn: r.dueOn && r.dueOn >= r.date ? r.dueOn : null, serviceFrom: r.serviceFrom, serviceTo: r.serviceTo && (!r.serviceFrom || r.serviceTo >= r.serviceFrom) ? r.serviceTo : r.serviceFrom,
         netTotal: r.net.replace("-", ""), taxTotal: r.tax.replace("-", ""), grossTotal: r.gross.replace("-", ""), channel: "e_invoice",
-        items: r.lines.map((l) => {
+        items: r.lines.map((l, n) => {
           const quantity = isZero(l.quantity) ? "1.000" : l.quantity;
           // Preis je Mengeneinheit nur, wenn er zum Positionsbetrag passt; sonst zählt der Betrag
-          const exact = compare(multiply([quantity, l.unitPrice]), l.netAmount) === 0;
-          return { name: (l.name || "Position").slice(0, 200), description: l.description.slice(0, 4000), quantity: exact ? quantity : "1", unit: exact ? UNITS[l.unitCode] ?? (l.unitCode || "Stück") : "pauschal", unitPrice: exact ? l.unitPrice : l.netAmount, netAmount: l.netAmount, taxRate: compare(l.rate, "100") > 0 || l.rate.startsWith("-") ? "0" : l.rate };
+          const price = compare(multiply([quantity, l.unitPrice]), l.netAmount) === 0 ? l.unitPrice : divide(l.netAmount, quantity, 4), exact = compare(multiply([quantity, price]), l.netAmount) === 0 && !price.startsWith("-") && !quantity.startsWith("-"), link = exact ? links[n] : undefined;
+          return { ...(link ? { orderItemId: link.id, productId: link.productId, costCenterId: link.costCenterId, category: link.stocked ? "goods" as const : "service" as const } : {}), name: (l.name || "Position").slice(0, 200), description: l.description.slice(0, 4000), quantity: exact ? quantity : "1", unit: exact ? UNITS[l.unitCode] ?? (l.unitCode || "Stück") : "pauschal", unitPrice: exact ? price : l.netAmount, netAmount: l.netAmount, taxRate: compare(l.rate, "100") > 0 || l.rate.startsWith("-") ? "0" : l.rate };
         }),
       });
       await c.query("UPDATE einvoice_inbound SET status = 'accepted', supplier_id = $2, supplier_invoice_id = $3 WHERE id = $1", [e.id, supplierId, invoice.id]);
       await linkDocuments(c, p, { type: "einvoice_inbound", id: e.id }, { type: "supplier_invoice", id: invoice.id });
-      return invoice;
+      await afterWrite(c, p, invoice.id, null);
+      return { ...invoice, matched: links.filter(Boolean).length, lines: r.lines.length };
     }));
   });
   app.post("/api/v1/finance/einvoices/:id/reject", { config: write, schema: { tags, summary: "E-Rechnung mit Begründung ablehnen; das Original bleibt abgelegt. Verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["reason"], properties: { reason: { ...string(1000), minLength: 3 } } } } }, async (req, reply) => {

@@ -28,7 +28,7 @@ export async function billTimeToOrder(c: Client, p: Principal, project: TimeProj
 
 /** Nimmt eine Übergabe des Projekts zurück; entworfene oder berechnete Leistung verlangt eine Rechnungskorrektur. */
 export async function withdrawProjectTransfer(c: Client, p: Principal, transferId: string) {
-  const t = (await c.query("SELECT b.status FROM sales_transfer t JOIN billable_item b ON b.id = t.billable_id WHERE t.id = $1 FOR UPDATE OF b", [transferId])).rows[0];
-  if (["drafted", "invoiced"].includes(t?.status)) throw new AppError(409, "ALREADY_INVOICED");
+  const { rows } = await c.query("SELECT b.status FROM sales_transfer t JOIN billable_item b ON b.id = t.billable_id OR b.split_from = t.billable_id WHERE t.id = $1 FOR UPDATE OF b", [transferId]);
+  if (rows.some((b) => ["drafted", "invoiced"].includes(b.status))) throw new AppError(409, "ALREADY_INVOICED");
   await withdrawTransfer(c, p, transferId, "*");
 }

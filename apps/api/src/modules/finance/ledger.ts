@@ -1,6 +1,6 @@
 import { crc32 } from "node:zlib";
 import {
-  ACCOUNT_SUGGESTIONS, ACCOUNT_TEMPLATES, add, allocate, CHARTS, compare, credit, debit, encodeWindows1252, expandTax, isBalanced, isZero, multiply, negate, pairLines, postInvoice, proportion, significant, subtract, TAX_KEYS, templateGroup, toCsv, writeExtf,
+  ACCOUNT_SUGGESTIONS, ACCOUNT_TEMPLATES, add, allocate, CHARTS, compare, credit, debit, encodeWindows1252, expandTax, isBalanced, isRecipientTax, isZero, multiply, negate, pairLines, postInvoice, proportion, recipientTaxAmount, recipientTaxDay, recipientTaxRoles, significant, subtract, TAX_KEYS, templateGroup, toCsv, writeExtf,
   type Chart, type InvoiceKind, type InvoicePostingLine, type JournalLine, type TaxTreatment,
 } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
@@ -32,11 +32,21 @@ export async function post(c: Client, p: Principal, x: Posting): Promise<string 
     `INSERT INTO journal_entry (tenant_id, entry_no, posted_on, source_type, source_id, source_key, document, text, reverses_id, created_by_name, document_date, note) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
     [p.tenantId, await nextNumber(c, "journal"), x.day, x.source, x.sourceId ?? null, x.sourceKey ?? "", x.document, x.text.slice(0, 200), x.reversesId ?? null, await actorName(c, p), x.documentDate ?? null, x.note ?? ""])).rows[0].id as string;
   for (const [i, l] of lines.entries()) {
-    const account = l.accountId ?? accounts.get(l.role);
+    const account = l.accountId ?? accounts.get(l.role) ?? await templateAccount(c, p, l.role);
     if (!account) throw new AppError(409, "LEDGER_ACCOUNT_MISSING");
     await c.query("INSERT INTO journal_line (tenant_id, entry_id, position, account_id, partner_id, cost_center_id, debit, credit, tax_key) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)", [p.tenantId, id, i + 1, account, l.partnerId ?? null, l.costCenterId ?? null, l.debit, l.credit, l.taxKey ?? ""]);
   }
   return id;
+}
+
+/** Legt ein Konto des Buchungsschemas an, das es beim Einschalten der Buchführung noch nicht gab. Eine schon vergebene Nummer wird übernommen, wenn sie frei von einer anderen Aufgabe ist. */
+async function templateAccount(c: Client, p: Principal, role: string): Promise<string | undefined> {
+  const chart = (await c.query("SELECT ledger_chart FROM finance_settings")).rows[0]?.ledger_chart as Chart | null, t = ACCOUNT_TEMPLATES.find((x) => x.role === role);
+  if (!chart || !t) return undefined;
+  return (await c.query(
+    `INSERT INTO ledger_account AS a (tenant_id, role, number, name, type, report_group) VALUES ($1,$2,$3,$4,$5,$6)
+     ON CONFLICT (tenant_id, number) DO UPDATE SET role = excluded.role, report_group = excluded.report_group, active = true, tax_key = '' WHERE a.role = '' AND a.type = excluded.type RETURNING id`,
+    [p.tenantId, role, t[chart], t.name, t.type, templateGroup(t)])).rows[0]?.id;
 }
 
 const rateRole = (prefix: string, rate: string, none: string) => (isZero(rate) ? none : compare(rate, "10") > 0 ? `${prefix}_19` : `${prefix}_7`);
@@ -79,7 +89,40 @@ async function supplierLines(c: Client, invoiceId: string) {
   for (const [n, i] of items.entries()) if (deductible && /^(19|7)(\.0+)?$/.test(i.tax_rate)) { const role = rateRole("input", i.tax_rate, ""); taxes.set(role, add(taxes.get(role) ?? "0", taxShares[n]!)); }
   const gross = sign(s.gross_total), signed = [...taxes].map(([role, tax]) => ({ role, tax: sign(tax) }));
   const cost = subtract(gross, add("0", ...signed.map((t) => t.tax))), costs = items.length ? share(cost, items.map((i) => i.net_amount)) : [cost];
-  return { s, gross, taxes: signed, costs: costs.map((amount, n) => ({ amount, costCenterId: (items[n]?.cost_center_id ?? null) as string | null, accountId: (items[n]?.account_id ?? null) as string | null })) };
+  return { s, gross, deductible, taxes: signed, costs: costs.map((amount, n) => ({ amount, costCenterId: (items[n]?.cost_center_id ?? null) as string | null, accountId: (items[n]?.account_id ?? null) as string | null })) };
+}
+/** Buchung der vom Empfänger geschuldeten Steuer; ohne Vorsteuerabzug bleibt sie als Aufwand. */
+const ACTIVE = "NOT EXISTS (SELECT 1 FROM journal_entry r WHERE r.reverses_id = e.id)", TAX_KEY = "tax/";
+const activeTax = async (c: Client, id: string) => (await c.query(
+  `SELECT e.id, e.posted_on::text AS day, (SELECT sum(l.credit - l.debit)::text FROM journal_line l JOIN ledger_account a ON a.id = l.account_id WHERE l.entry_id = e.id AND a.role LIKE 'tax\\_%') AS tax
+   FROM journal_entry e WHERE e.source_type = 'supplier_invoice' AND e.source_id = $1 AND e.source_key LIKE '${TAX_KEY}%' AND ${ACTIVE}`, [id])).rows[0] as { id: string; day: string; tax: string } | undefined;
+async function postRecipientTax(c: Client, p: Principal, id: string, known?: string) {
+  const { s, deductible, costs } = await supplierLines(c, id);
+  if (s.status !== "approved" || !isRecipientTax(s.recipient_tax) || !isZero(s.tax_total)) return;
+  const net = s.kind === "credit_note" ? negate(s.net_total.replace("-", "")) : s.net_total;
+  const tax = known ?? recipientTaxAmount(net);
+  const performed = (await c.query("SELECT greatest(v.service_to, (SELECT max(service_to) FROM supplier_invoice_item WHERE invoice_id = v.id))::text AS day FROM supplier_invoice v WHERE v.id = $1", [id])).rows[0].day as string | null;
+  const start = (await ledgerStart(c))!, wanted = recipientTaxDay(s.recipient_tax, s.day, performed), roles = recipientTaxRoles(s.recipient_tax), key = { taxKey: s.recipient_tax as string };
+  // Liegt die Rechnung schon in der Buchführung, die Leistung aber davor, gehört die Steuer in den ersten geführten Tag
+  const count = (await c.query("SELECT count(*)::int AS n FROM journal_entry WHERE source_type = 'supplier_invoice' AND source_id = $1 AND source_key LIKE $2", [id, `${TAX_KEY}%`])).rows[0].n;
+  const parts = share(tax, costs.map((x) => x.amount));
+  await post(c, p, {
+    day: await openDay(c, wanted < start && s.day >= start ? start : wanted), documentDate: s.day, source: "supplier_invoice", sourceId: id, sourceKey: `${TAX_KEY}${count + 1}`, document: s.supplier_number, text: `Steuerschuld des Empfängers ${s.number}`,
+    lines: [...(deductible ? [{ ...debit(roles.input, tax), ...key }] : costs.map((x, i) => ({ ...debit("purchase", parts[i]!, { costCenterId: x.costCenterId }), ...(x.accountId ? { accountId: x.accountId } : {}) }))), { ...credit(roles.tax, tax), ...key }],
+  });
+}
+/** Nach geänderter Entscheidung zur Steuerschuld: bisherige Buchung aufheben und neu buchen. Schon gewährtes Skonto mindert die Grundlage. */
+export async function changeRecipientTax(c: Client, p: Principal, id: string) {
+  if (!(await ledgerStart(c))) return;
+  const active = await activeTax(c, id);
+  const discount = (await c.query("SELECT coalesce(sum(a.discount), 0)::text AS n FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id WHERE o.supplier_invoice_id = $1", [id])).rows[0].n as string;
+  if (active) {
+    // Das Skonto hat die bisherige Steuer schon berichtigt; ein Wechsel ließe diese Berichtigung auf den falschen Konten
+    if (!isZero(discount)) throw new AppError(409, "DOCUMENT_IN_USE");
+    await reverseEntry(c, p, active.id, await openDay(c, active.day), "Steuerschuld geändert");
+  }
+  const v = (await c.query("SELECT kind, net_total FROM supplier_invoice WHERE id = $1", [id])).rows[0];
+  await postRecipientTax(c, p, id, isZero(discount) ? undefined : recipientTaxAmount(subtract(v.kind === "credit_note" ? negate(v.net_total.replace("-", "")) : v.net_total, discount)));
 }
 const supplierPosting = (costs: { amount: string; costCenterId: string | null; accountId: string | null }[], taxes: { role: string; tax: string }[], gross: string, partnerId: string): Line[] => [
   ...costs.map((x) => ({ ...debit("purchase", x.amount, { costCenterId: x.costCenterId }), ...(x.accountId ? { accountId: x.accountId } : {}) })), ...taxes.map((t) => debit(t.role, t.tax)), credit("payable", gross, { partnerId })];
@@ -87,7 +130,7 @@ export async function postSupplierInvoice(c: Client, p: Principal, id: string) {
   if (!(await ledgerStart(c))) return;
   const status = (await c.query("SELECT status, version FROM supplier_invoice WHERE id = $1 FOR UPDATE", [id])).rows[0];
   if (!status) return;
-  const active = (await c.query("SELECT e.id FROM journal_entry e WHERE e.source_type = 'supplier_invoice' AND e.source_id = $1 AND NOT EXISTS (SELECT 1 FROM journal_entry r WHERE r.reverses_id = e.id)", [id])).rows[0];
+  const active = (await c.query("SELECT e.id FROM journal_entry e WHERE e.source_type = 'supplier_invoice' AND e.source_id = $1 AND e.source_key NOT LIKE 'tax/%' AND NOT EXISTS (SELECT 1 FROM journal_entry r WHERE r.reverses_id = e.id)", [id])).rows[0];
   if (status.status === "approved" && !active) {
     const { s, gross, taxes, costs } = await supplierLines(c, id);
     await post(c, p, {
@@ -95,14 +138,19 @@ export async function postSupplierInvoice(c: Client, p: Principal, id: string) {
       lines: supplierPosting(costs, taxes, gross, s.supplier_id),
     });
   } else if (status.status !== "approved" && active) await reverseEntry(c, p, active.id, await openDay(c, today()), "Freigabe der Eingangsrechnung zurückgenommen");
+  const tax = await activeTax(c, id);
+  if (status.status === "approved" && !tax) await postRecipientTax(c, p, id);
+  else if (status.status !== "approved" && tax) await reverseEntry(c, p, tax.id, await openDay(c, today()), "Freigabe der Eingangsrechnung zurückgenommen");
 }
 /** Nach geänderter Kontierung: bisherige Buchung aufheben und neu buchen. Ohne Buchung bleibt es bei der Zuordnung. */
 export async function repostSupplierInvoice(c: Client, p: Principal, id: string): Promise<boolean> {
-  const { rows } = await c.query("SELECT e.id, e.posted_on::text AS day FROM journal_entry e WHERE e.source_type = 'supplier_invoice' AND e.source_id = $1 ORDER BY e.entry_no", [id]);
+  const { rows } = await c.query("SELECT e.id, e.posted_on::text AS day FROM journal_entry e WHERE e.source_type = 'supplier_invoice' AND e.source_id = $1 AND e.source_key NOT LIKE 'tax/%' ORDER BY e.entry_no", [id]);
   const active = (await c.query("SELECT e.id FROM journal_entry e WHERE e.id = ANY($1) AND NOT EXISTS (SELECT 1 FROM journal_entry r WHERE r.reverses_id = e.id)", [rows.map((r) => r.id)])).rows[0];
   if (!active) return false;
   await reverseEntry(c, p, active.id, await openDay(c, rows.find((r) => r.id === active.id)!.day), "Kontierung geändert");
-  const { s, gross, taxes, costs } = await supplierLines(c, id);
+  const { s, gross, taxes, costs, deductible } = await supplierLines(c, id), tax = deductible ? undefined : await activeTax(c, id);
+  // Ohne Vorsteuerabzug liegt die geschuldete Steuer auf denselben Aufwandskonten
+  if (tax) { await reverseEntry(c, p, tax.id, await openDay(c, tax.day), "Kontierung geändert"); await postRecipientTax(c, p, id, tax.tax); }
   await post(c, p, {
     day: await openDay(c, s.day), source: "supplier_invoice", sourceId: id, sourceKey: `${s.version}/${rows.length}`, document: s.supplier_number, text: `Eingangsrechnung ${s.number}`,
     lines: supplierPosting(costs, taxes, gross, s.supplier_id),
@@ -156,6 +204,11 @@ export async function postPaymentEntry(c: Client, p: Principal, x: { id: string;
       const source = known?.taxes ?? (a.imported && /^(19|7)(\.0+)?$/.test(a.imported.rate) ? [{ role: rateRole("input", a.imported.rate, ""), tax: a.imported.tax }] : []);
       const taxes = source.map((t) => ({ role: t.role, tax: proportion(t.tax, "0.00", a.discount, known?.gross ?? a.total) }));
       lines.push(credit("purchase_discount", subtract(a.discount, add("0", ...taxes.map((t) => t.tax)))), ...taxes.map((t) => credit(t.role, t.tax)));
+      // Skonto mindert auch die selbst geschuldete Steuer und ihren Abzug (§ 17 UStG)
+      if (known && isRecipientTax(known.s.recipient_tax) && isZero(known.s.tax_total)) {
+        const roles = recipientTaxRoles(known.s.recipient_tax), tax = recipientTaxAmount(a.discount), key = { taxKey: known.s.recipient_tax as string };
+        lines.push({ ...debit(roles.tax, tax), ...key }, known.deductible ? { ...credit(roles.input, tax), ...key } : credit("purchase_discount", tax));
+      }
     }
   }
   lines.push(credit("transit", rest));
@@ -165,8 +218,8 @@ export async function postPaymentEntry(c: Client, p: Principal, x: { id: string;
 function merge(lines: readonly Line[]): Line[] {
   const sums = new Map<string, Line>();
   for (const l of lines) {
-    const key = [l.role, l.partnerId ?? "", l.costCenterId ?? ""].join("|"), known = sums.get(key), value = subtract(l.debit, l.credit);
-    sums.set(key, debit(l.role, known ? add(subtract(known.debit, known.credit), value) : value, { partnerId: l.partnerId ?? null, costCenterId: l.costCenterId ?? null }));
+    const key = [l.role, l.partnerId ?? "", l.costCenterId ?? "", l.taxKey ?? ""].join("|"), known = sums.get(key), value = subtract(l.debit, l.credit);
+    sums.set(key, { ...debit(l.role, known ? add(subtract(known.debit, known.credit), value) : value, { partnerId: l.partnerId ?? null, costCenterId: l.costCenterId ?? null }), ...(l.taxKey ? { taxKey: l.taxKey } : {}) });
   }
   return [...sums.values()];
 }

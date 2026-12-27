@@ -4,7 +4,11 @@ import { elevated, type Client, type Database, type Principal } from "../../db.t
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { idOf, idParams } from "../rest.ts";
+import { createForm } from "../form.ts";
+import { loadIssuer, loadStyle } from "../letterhead.ts";
 import { loadBlob, sendBlob, today } from "./base.ts";
+import { day, euro, postal } from "./documents.ts";
+import { loadPartner } from "./invoices.ts";
 
 // Kundensicht auf Rechnungen und offene Posten: nur eigene festgeschriebene Belege, feste Spalten.
 // Mahnstufen, Mahnvermerke, Sperren, Ausbuchungen, interne Notizen und Kostenstellen gehören nie hinein.
@@ -26,6 +30,26 @@ export async function customerOpenItems(c: Client, partnerId: string, limit?: nu
   const sum = (list: { open: string }[]) => add("0", ...list.map((r) => r.open));
   return { total: sum(rows), overdue: sum(rows.filter((r) => r.state === "overdue")), count: rows.length, value: limit ? rows.slice(0, limit) : rows };
 }
+
+/** Kontoauszug zum heutigen Tag mit denselben festen Spalten wie die Liste; Mahnvermerke und interne Hinweise fehlen auch hier. */
+async function statementPdf(c: Client, p: Principal, partnerId: string) {
+  const { buyer } = await loadPartner(c, partnerId), seller = await loadIssuer(c, p), open = await customerOpenItems(c, partnerId), now = today(), right = "right" as const;
+  const rows = open.value as { number: string; date: string; dueOn: string; amount: string; open: string; state: string }[];
+  const form = createForm({ title: "Kontoauszug", issuer: seller, style: await loadStyle(c), created: new Date() });
+  form.letterhead({ recipient: postal(buyer), facts: [["Stand", day(now)], ["Kunden-Nummer", buyer.number], ["Offene Belege", String(open.count)]] });
+  form.paragraph(rows.length ? `Guten Tag,\n\ndiese Belege sind am ${day(now)} noch nicht ausgeglichen. Beträge mit Minus sind Guthaben zu Ihren Gunsten.` : `Guten Tag,\n\nam ${day(now)} sind alle Belege ausgeglichen.`);
+  form.gap(12);
+  if (rows.length) {
+    form.table([{ title: "Beleg", width: 0.24 }, { title: "Datum", width: 0.14 }, { title: "Fällig", width: 0.14 }, { title: "Stand", width: 0.16 }, { title: "Betrag", width: 0.16, align: right }, { title: "Offen", width: 0.16, align: right }],
+      rows.map((i) => ({ cells: [i.number, day(i.date), i.state === "credit" ? "" : day(i.dueOn), STATE[i.state] ?? "", i.state === "credit" ? "" : euro(i.amount), euro(i.open)], carry: i.open })));
+    form.gap(8);
+  }
+  form.totals([...(open.overdue === "0.00" ? [] : [["Davon überfällig", euro(open.overdue)]] as [string, string][]), [open.total.startsWith("-") ? "Guthaben" : "Offen gesamt", euro(open.total.startsWith("-") ? open.total.slice(1) : open.total)]]);
+  if (!open.total.startsWith("-") && open.total !== "0.00" && seller.iban) form.terms([["Bankverbindung", [seller.holder, `IBAN ${seller.iban.replace(/(.{4})(?=.)/g, "$1 ")}`, [seller.bic && `BIC ${seller.bic}`, seller.bankName].filter(Boolean).join(", ")].filter(Boolean).join("\n")], ["Verwendungszweck", "Bitte die Rechnungsnummern angeben."]]);
+  form.paragraph("Zahlungen der letzten Tage können noch fehlen.");
+  return { name: `Kontoauszug ${buyer.number} ${now}.pdf`, mime: "application/pdf", content: await form.finish(null) };
+}
+const STATE: Record<string, string> = { credit: "Guthaben", overdue: "überfällig", partial: "teilweise bezahlt", open: "offen" };
 
 export function portalInvoiceRoutes(app: FastifyInstance, { db }: { db: Database }) {
   const config = { permission: "invoice.read" }, tags = ["portal"];
@@ -63,4 +87,12 @@ export function portalInvoiceRoutes(app: FastifyInstance, { db }: { db: Database
 
   app.get("/api/v1/portal/open-items", { config, schema: { tags, summary: "Eigene offene Posten mit Summe und Überfälligem; ohne Mahnvermerke und interne Hinweise" } }, async (req) =>
     customer(requirePrincipal(req), (c, partner) => customerOpenItems(c, partner)));
+  app.get("/api/v1/portal/open-items/pdf", { config, schema: { tags, summary: "Eigener Kontoauszug zum heutigen Tag als PDF" } }, async (req, reply) => {
+    const p = requirePrincipal(req);
+    return sendBlob(reply, await customer(p, (c, partner) => statementPdf(c, p, partner)));
+  });
+  app.get("/api/v1/finance/partners/:id/statement", { config: { permission: "finance.read" }, schema: { tags: ["finance"], summary: "Kontoauszug eines Kunden zum heutigen Tag als PDF, wie im Kundenportal", params: idParams } }, async (req, reply) => {
+    const p = requirePrincipal(req);
+    return sendBlob(reply, await db.asPrincipal(p, (c) => statementPdf(c, p, idOf(req))));
+  });
 }

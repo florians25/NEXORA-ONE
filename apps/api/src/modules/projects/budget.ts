@@ -83,7 +83,7 @@ export async function projectBudget(c: Client, project: ProjectRow) {
   }, project.warn_percent);
   const revenue = (await query<{ billed: string; invoiced: string; blocked: string }>(
     `SELECT coalesce(sum(b.net_amount), 0)::numeric(14,2) AS billed, coalesce(sum(b.net_amount) FILTER (WHERE b.status = 'invoiced'), 0)::numeric(14,2) AS invoiced, coalesce(sum(b.net_amount) FILTER (WHERE b.status = 'blocked'), 0)::numeric(14,2) AS blocked
-     FROM billable_item b WHERE b.status <> 'cancelled' AND b.id IN (
+     FROM billable_item b WHERE b.status <> 'cancelled' AND coalesce(b.split_from, b.id) IN (
        SELECT id FROM billable_item WHERE reference_type = 'project' AND reference_id = $1
        UNION ALL SELECT x.id FROM billable_item x JOIN linked y ON x.reference_type = 'service_order' AND x.reference_id = y.order_id
        UNION ALL SELECT x.id FROM billable_item x JOIN project_link y ON x.reference_type = 'ticket' AND x.reference_id = y.task_id WHERE y.project_id = $1

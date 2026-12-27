@@ -1,5 +1,5 @@
 import { groupsFor,
-  ACCOUNT_SUGGESTIONS, add, addDays, balanceReport, baseOfTax, compare, divide, isZero, monthsOf, multiply, negate, nextPosting, reportGroup, resultReport, subtract, TAX_KEYS,
+  ACCOUNT_SUGGESTIONS, RECIPIENT_TAXES, suggestRecipientTax, add, addDays, balanceReport, baseOfTax, compare, divide, isZero, monthsOf, multiply, negate, nextPosting, reportGroup, resultReport, subtract, TAX_KEYS,
   type AccountSum, type Chart, type ReportRow,
 } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
@@ -9,8 +9,8 @@ import { requirePrincipal } from "../auth.ts";
 import { MIME, toCsvFile, toXlsxFile, type Cell, type Sheet } from "../controlling/export.ts";
 import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, hash, money, oneOf, sendBlob, string, today } from "./base.ts";
-import { taxPeriodOn } from "./invoices.ts";
-import { entryLines, ledgerStart, manualLines, post, repostSupplierInvoice, type EntryInput } from "./ledger.ts";
+import { assertReleased, taxPeriodOn } from "./invoices.ts";
+import { changeRecipientTax, entryLines, ledgerStart, manualLines, post, repostSupplierInvoice, type EntryInput } from "./ledger.ts";
 
 // Kontenplan, Kontoblätter, Kontierung, Vorlagen, Auswertungen und Umsatzsteuer. Gebucht wird ausschließlich über post().
 
@@ -56,16 +56,28 @@ function shift(day: string, months: number): string {
   return `${y}-${String(m).padStart(2, "0")}-${String(Math.min(Number(day.slice(8, 10)), new Date(Date.UTC(y, m, 0)).getUTCDate())).padStart(2, "0")}`;
 }
 
-/** Eingangsrechnungen aus dem Ausland ohne Steuer: Der Empfänger kann sie schulden, auch als Kleinunternehmer (§ 13b, § 1a UStG). Gebucht wird das nicht selbsttätig. */
-const reverseChargeChecks = async (c: Client, from: string, to: string) => (await c.query(
-  `SELECT i.id, i.number, i.supplier_number AS "supplierNumber", b.name AS supplier, s.country, i.invoice_date::text AS "invoiceDate", i.net_total::text AS net FROM supplier_invoice i JOIN business_partner b ON b.id = i.supplier_id
-   JOIN LATERAL (SELECT country FROM site s WHERE s.partner_id = b.id ORDER BY s.is_billing DESC, s.is_primary DESC, s.created_at LIMIT 1) s ON s.country <> 'DE'
-   WHERE i.tax_total = 0 AND i.net_total <> 0 AND i.status NOT IN ('rejected', 'cancelled') AND i.invoice_date BETWEEN $1 AND $2 ORDER BY i.invoice_date, i.number LIMIT 500`, [from, to])).rows;
+const BILLING_COUNTRY = "(SELECT country FROM site s WHERE s.partner_id = i.supplier_id ORDER BY s.is_billing DESC, s.is_primary DESC, s.created_at LIMIT 1)";
+/** Eingangsrechnungen aus dem Ausland ohne Steuer: Der Empfänger kann sie schulden, auch als Kleinunternehmer (§ 13b, § 1a UStG). Gebucht wird erst nach der Entscheidung. */
+export const reverseChargeChecks = async (c: Client, from: string, to: string) => (await c.query(
+  `SELECT i.id, i.version, i.number, i.supplier_number AS "supplierNumber", b.name AS supplier, s.country, i.invoice_date::text AS "invoiceDate", i.net_total::text AS net FROM supplier_invoice i JOIN business_partner b ON b.id = i.supplier_id
+   JOIN LATERAL ${BILLING_COUNTRY} s ON s.country <> 'DE'
+   WHERE i.recipient_tax = '' AND i.tax_total = 0 AND i.net_total <> 0 AND i.status NOT IN ('rejected', 'cancelled') AND i.invoice_date BETWEEN $1 AND $2 ORDER BY i.invoice_date, i.number LIMIT 500`, [from, to])).rows;
+/** Stand und Vorschlag zur Steuerschuld einer Eingangsrechnung */
+async function recipientTax(c: Client, id: string) {
+  const v = (await c.query(
+    `SELECT i.id, i.version, i.recipient_tax AS "recipientTax", i.recipient_tax_by_name AS "decidedBy", i.recipient_tax_at AS "decidedAt", i.tax_total = 0 AND i.net_total <> 0 AND i.status NOT IN ('rejected', 'cancelled') AS possible, coalesce(${BILLING_COUNTRY}, '') AS country,
+       EXISTS (SELECT 1 FROM supplier_invoice_item x WHERE x.invoice_id = i.id AND x.category = 'goods') AS goods,
+       coalesce((SELECT jsonb_path_query_array(e.content, '$.lines[*].category') FROM einvoice_inbound e WHERE e.supplier_invoice_id = i.id LIMIT 1), '[]') AS categories,
+       coalesce((SELECT json_agg(t) FROM (SELECT unnest(treatments) AS t FROM finance_release WHERE revoked_at IS NULL) r WHERE t LIKE 'in\\_%'), '[]') AS released
+     FROM supplier_invoice i WHERE i.id = $1`, [id])).rows[0];
+  if (!v) throw new AppError(404, "NOT_FOUND");
+  const { goods, categories, ...rest } = v;
+  return { ...rest, suggestion: v.possible ? suggestRecipientTax({ country: v.country, goods, categories }) : "" };
+}
 
 /** Zahlen für die Umsatzsteuer-Voranmeldung aus den Steuerkonten. Vorbereitung, keine Übermittlung. */
 export async function vatFigures(c: Client, from: string, to: string) {
   const period = await taxPeriodOn(c, to);
-  if (period?.scheme === "small_business") throw new AppError(409, "VAT_SMALL_BUSINESS");
   const sums = new Map((await c.query(
     `SELECT a.role, sum(l.credit - l.debit)::text AS n FROM journal_line l JOIN journal_entry e ON e.id = l.entry_id JOIN ledger_account a ON a.id = l.account_id WHERE a.role <> '' AND e.posted_on BETWEEN $1 AND $2 GROUP BY a.role`, [from, to])).rows.map((r) => [r.role as string, r.n as string]));
   const of = (role: string) => add(sums.get(role) ?? "0"), cash = period?.accounting === "cash";
@@ -75,9 +87,16 @@ export async function vatFigures(c: Client, from: string, to: string) {
     return { key: `rate_${rate}`, rate, base, tax, accountBase: cash ? null : accounts, difference: cash ? null : subtract(base, accounts) };
   });
   const free = ["eu_service", "eu_supply", "export", "third_country_service", "reverse_charge_domestic", "exempt", "not_taxable"].map((key) => ({ key, base: of(`revenue_${key}`) })).filter((r) => !isZero(r.base));
-  const input = (["19", "7"] as const).map((rate) => ({ key: `input_${rate}`, tax: negate(of(`input_${rate}`)) }));
-  const due = add("0", ...taxed.map((t) => t.tax)), deductible = add("0", ...input.map((t) => t.tax));
-  return { accounting: period?.accounting ?? null, taxed, free, input, due, deductible, payable: subtract(due, deductible), pending: add(of("tax_pending_19"), of("tax_pending_7")) };
+  const input: { key: string; tax: string }[] = (["19", "7"] as const).map((rate) => ({ key: `input_${rate}`, tax: negate(of(`input_${rate}`)) }));
+  // Selbst geschuldete Steuer je Fall; der Schlüssel der Buchungszeile trennt die Kennzahlen, das Konto nicht
+  const own = (await c.query(
+    `SELECT CASE WHEN l.tax_key LIKE 'in\\_%' THEN l.tax_key ELSE 'in_other' END AS key, sum(l.credit - l.debit)::text AS tax FROM journal_line l JOIN journal_entry e ON e.id = l.entry_id JOIN ledger_account a ON a.id = l.account_id
+     WHERE a.role IN ('tax_13b', 'tax_acquisition') AND e.posted_on BETWEEN $1 AND $2 GROUP BY 1 HAVING sum(l.credit - l.debit) <> 0 ORDER BY 1`, [from, to])).rows.map((r) => ({ key: r.key as string, base: baseOfTax(r.tax, "19"), tax: r.tax as string }));
+  // Kleinunternehmer melden nur die selbst geschuldete Steuer, ohne Vorsteuerabzug
+  if (period?.scheme === "small_business" && !own.length) throw new AppError(409, "VAT_SMALL_BUSINESS");
+  for (const key of ["input_13b", "input_acquisition"]) if (!isZero(of(key))) input.push({ key, tax: negate(of(key)) });
+  const due = add("0", ...taxed.map((t) => t.tax), ...own.map((t) => t.tax)), deductible = add("0", ...input.map((t) => t.tax));
+  return { accounting: period?.accounting ?? null, taxed, own, free, input, due, deductible, payable: subtract(due, deductible), pending: add(of("tax_pending_19"), of("tax_pending_7")) };
 }
 
 interface TemplateInput { name: string; text: string; document?: string; intervalMonths?: number | null; startOn?: string | null; endsOn?: string | null; active?: boolean; lines: EntryInput["lines"] }
@@ -343,6 +362,24 @@ export function accountingRoutes(app: FastifyInstance, { db }: { db: Database })
   app.get("/api/v1/finance/ledger/reverse-charge", { config: read, schema: { tags, summary: "Eingangsrechnungen aus dem Ausland ohne Steuer: Steuerschuld nach § 13b UStG prüfen; auch für Kleinunternehmer", querystring: range } }, async (req) => {
     const { from, to } = span(req);
     return db.asPrincipal(requirePrincipal(req), async (c) => ({ value: await reverseChargeChecks(c, from, to) }));
+  });
+  app.get("/api/v1/finance/supplier-invoices/:id/recipient-tax", { config: read, schema: { tags, summary: "Steuerschuld des Empfängers: Stand, Vorschlag und freigegebene Fälle", params: idParams } }, async (req) => db.asPrincipal(requirePrincipal(req), (c) => recipientTax(c, idOf(req))));
+  app.put("/api/v1/finance/supplier-invoices/:id/recipient-tax", {
+    config: write, schema: { tags, summary: "Steuerschuld des Empfängers festlegen; gebucht wird mit der Freigabe der Rechnung. Verlangt If-Match und eine Freigabe der Steuerberatung für den Fall", params: idParams, body: { type: "object", additionalProperties: false, required: ["recipientTax"], properties: { recipientTax: { ...oneOf(["none", ...RECIPIENT_TAXES]), description: "none = geprüft, keine Steuerschuld" } } } },
+  }, async (req) => {
+    const p = requirePrincipal(req), { recipientTax: value } = req.body as { recipientTax: string };
+    return db.asPrincipal(p, async (c) => {
+      const v = (await c.query("SELECT version, recipient_tax FROM supplier_invoice WHERE id = $1 FOR UPDATE", [idOf(req)])).rows[0];
+      if (!v) throw new AppError(404, "NOT_FOUND");
+      assertVersion(req.headers["if-match"], v.version);
+      if (!(await recipientTax(c, idOf(req))).possible) throw new AppError(409, "RECIPIENT_TAX_NONE");
+      if (value !== "none") await assertReleased(c, today(), [value]);
+      if (value !== v.recipient_tax) {
+        await c.query("UPDATE supplier_invoice SET recipient_tax = $2, recipient_tax_by_name = $3, recipient_tax_at = now() WHERE id = $1", [idOf(req), value, await actorName(c, p)]);
+        await changeRecipientTax(c, p, idOf(req));
+      }
+      return recipientTax(c, idOf(req));
+    });
   });
   app.get("/api/v1/finance/ledger/vat", { config: read, schema: { tags, summary: "Zahlen zur Umsatzsteuer-Voranmeldung aus den Steuerkonten; Vorbereitung ohne Übermittlung", querystring: range } }, async (req) => {
     const { from, to } = span(req);

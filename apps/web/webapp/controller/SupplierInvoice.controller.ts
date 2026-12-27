@@ -8,6 +8,7 @@ import type { InvoiceCost, InvoiceItem, SupplierInvoice as Invoice } from "../mo
 import { ApiError, upload } from "../service/Api";
 import { R } from "./OrderBase";
 import SupplyBase from "./SupplyBase";
+import { decideRecipientTax } from "../service/RecipientTax";
 import { RecordExtras } from "../service/recordExtras";
 
 /**
@@ -18,7 +19,7 @@ export default class SupplierInvoice extends SupplyBase {
 	private approval: RecordExtras | undefined;
 	onInit() {
 		this.page("supplierInvoice", "supplier-invoices", (v: Invoice) => ({
-			open: ["received", "review"].includes(v.status), items: v.items.map((i) => { const x = i as InvoiceItem & { expectedPrice: string | null }; return { ...i, expectedText: x.expectedPrice === null ? "" : `${this.text("pur.ordered")}: ${this.sf.price(x.expectedPrice)}` }; })
+			open: ["received", "review"].includes(v.status), untaxed: /^0(\.0+)?$/.test(v.taxTotal) && !["rejected", "cancelled"].includes(v.status), recipientTaxText: v.recipientTax ? this.text(`fin.tax.${v.recipientTax}`) : "", items: v.items.map((i) => { const x = i as InvoiceItem & { expectedPrice: string | null }; return { ...i, expectedText: x.expectedPrice === null ? "" : `${this.text("pur.ordered")}: ${this.sf.price(x.expectedPrice)}` }; })
 		}), "supplier_invoice");
 		const load = this.reload;
 		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") void (this.approval ??= new RecordExtras(this, "supplier_invoice", "page", () => this.reload())).load(this.key); };
@@ -26,6 +27,7 @@ export default class SupplierInvoice extends SupplyBase {
 	private decide(path: string, note?: string) { const v = this.doc<Invoice>(); return this.post(`supplier-invoices/${v.id}/${path}`, { ...(note ? { note } : {}) }, v.version); }
 	onNavBack() { this.router().navTo("supplierInvoices"); }
 	onCoding() { this.router().navTo("finCoding", { "?query": { invoice: this.doc<Invoice>().id } }); }
+	onRecipientTax() { const v = this.doc<Invoice>(); void decideRecipientTax(this, (task) => this.run(task), { id: v.id, label: v.supplierNumber }).then((ok) => { if (ok) void this.reload(); }); }
 	onSupplier() { this.go("partner", this.doc<Invoice>().supplierId); }
 	onCorrected() { this.go("supplier_invoice", this.doc<Invoice>().correctsId); }
 	onEdit() { void this.after(this.supply.invoice(this.doc<Invoice>())); }

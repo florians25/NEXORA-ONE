@@ -10,7 +10,7 @@ import { requirePrincipal } from "../auth.ts";
 import { enqueue } from "../communication/jobs.ts";
 import { assertDeliverable } from "../communication/bounce.ts";
 import { effectiveMode, loadSettings, queueMail } from "../communication/mail.ts";
-import { linkDocuments } from "../erp.ts";
+import { joinBillable, linkDocuments, splitBillable } from "../erp.ts";
 import { syncTopUps } from "../contracts/topup.ts";
 import { nextNumber } from "../fields.ts";
 import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts";
@@ -177,7 +177,7 @@ async function sealContent(c: Client, id: string): Promise<string> {
 const sealHash = (s: { chainNo: number; number: string; content: string; pdf: string; xml: string; previous: string }) => hash([s.previous, String(s.chainNo), s.number, s.content, s.pdf, s.xml].join("\n"));
 const GENESIS = "0".repeat(64);
 
-async function assertReleased(c: Client, date: string, treatments: (string | null)[]) {
+export async function assertReleased(c: Client, date: string, treatments: (string | null)[]) {
   const release = (await c.query("SELECT scheme, accounting, treatments, approved_on::text AS day FROM finance_release WHERE revoked_at IS NULL")).rows[0];
   if (!release) throw new AppError(409, "FINANCE_LOCKED");
   const period = await taxPeriodOn(c, date);
@@ -426,7 +426,7 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
       `SELECT b.partner_id AS "partnerId", p.name AS "partnerName", b.reference_type AS "referenceType", b.reference_id AS "referenceId", b.reference_label AS "referenceLabel", count(*) FILTER (WHERE b.status = 'open')::int AS "openCount",
               count(*) FILTER (WHERE b.status = 'blocked')::int AS "blockedCount", count(*) FILTER (WHERE b.status = 'drafted')::int AS "draftedCount", coalesce(sum(b.net_amount) FILTER (WHERE b.status = 'open'), 0)::text AS "openNet", min(b.service_from)::text AS "from", max(b.service_to)::text AS "to",
               json_agg(json_build_object('id', b.id, 'name', b.name, 'description', b.description, 'serviceFrom', b.service_from, 'serviceTo', b.service_to, 'quantity', b.quantity::text, 'unit', b.unit, 'unitPrice', b.unit_price::text, 'discountPercent', b.discount_percent::text,
-                'netAmount', b.net_amount::text, 'taxClass', b.tax_class, 'status', b.status, 'blockReason', b.block_reason, 'version', b.version, 'invoiceId', (SELECT x.invoice_id FROM invoice_item x WHERE x.billable_item_id = b.id)) ORDER BY b.service_from, b.created_at) AS items
+                'netAmount', b.net_amount::text, 'taxClass', b.tax_class, 'status', b.status, 'blockReason', b.block_reason, 'version', b.version, 'parts', (SELECT count(*) FROM billable_item y WHERE y.status = 'open' AND b.status = 'open' AND coalesce(y.split_from, y.id) = coalesce(b.split_from, b.id)), 'invoiceId', (SELECT x.invoice_id FROM invoice_item x WHERE x.billable_item_id = b.id)) ORDER BY b.service_from, b.created_at) AS items
        FROM billable_item b JOIN business_partner p ON p.id = b.partner_id WHERE b.status IN ('open', 'blocked', 'drafted')
        GROUP BY b.partner_id, p.name, b.reference_type, b.reference_id, b.reference_label ORDER BY lower(p.name), min(b.service_from) LIMIT 500`)).rows,
   })));
@@ -443,6 +443,18 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
     });
     return reply.code(204).send();
   });
+
+  const part = (id: string, ifMatch: string | undefined, p: Principal, run: (c: Client) => Promise<unknown>) => db.asPrincipal(p, async (c) => {
+    const b = (await c.query("SELECT version FROM billable_item WHERE id = $1 FOR UPDATE", [id])).rows[0];
+    if (!b) throw new AppError(404, "NOT_FOUND");
+    assertVersion(ifMatch, b.version);
+    await run(c);
+  });
+  app.post("/api/v1/finance/billables/:id/split", {
+    config: write, schema: { tags, summary: "Offene Leistung teilen: die Zeile behält die genannte Menge, der Rest wird eine eigene Zeile. Verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["quantity"], properties: { quantity: { type: "string", pattern: "^\\d{1,10}(\\.\\d{1,3})?$" } } } },
+  }, async (req, reply) => { await part(idOf(req), req.headers["if-match"], requirePrincipal(req), (c) => splitBillable(c, idOf(req), (req.body as { quantity: string }).quantity)); return reply.code(204).send(); });
+  app.post("/api/v1/finance/billables/:id/join", { config: write, schema: { tags, summary: "Offene Teile einer geteilten Leistung wieder zusammenführen; verlangt If-Match", params: idParams } },
+    async (req, reply) => { await part(idOf(req), req.headers["if-match"], requirePrincipal(req), (c) => joinBillable(c, idOf(req))); return reply.code(204).send(); });
 
   app.post("/api/v1/invoices", { config: write, schema: { tags, summary: "Entwurf anlegen, frei oder aus dem Fakturavorrat", body: { type: "object", additionalProperties: false, required: ["partnerId"], properties: draftBody } } }, async (req, reply) => {
     const p = requirePrincipal(req);

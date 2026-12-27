@@ -5,7 +5,7 @@ import { taxRateOn, type TaxClass } from "./tax.ts";
 // alles andere endet mit "review" und verlangt eine dokumentierte fachliche Entscheidung. Keine Steuerberatung.
 
 /** Bei jeder inhaltlichen Änderung erhöhen; der Stand wird mit jeder Entscheidung gespeichert. */
-export const TAX_RULES_VERSION = "2027-01.1";
+export const TAX_RULES_VERSION = "2027-01.2";
 
 export const TAX_TREATMENTS = ["standard", "reduced", "small_business", "reverse_charge_domestic", "eu_service", "eu_supply", "third_country_service", "export", "exempt", "not_taxable"] as const;
 export type TaxTreatment = (typeof TAX_TREATMENTS)[number];
@@ -33,6 +33,8 @@ export const TAX_RULES: readonly TaxRule[] = [
   rule("DE-RATE", "Regelsatz und ermäßigter Satz", "§ 12 Abs. 1 und 2 UStG", "ustg_1980/__12.html", "2021-01-01"),
   rule("DE-SMALL", "Steuerbefreiung für Kleinunternehmer mit Hinweis auf der Rechnung", "§ 19 Abs. 1 UStG, § 34a Satz 1 Nr. 5 UStDV", "ustdv_1980/__34a.html", "2025-01-01"),
   rule("DE-13B-10", "Mobilfunkgeräte, Tablets, Spielekonsolen und integrierte Schaltkreise ab 5.000 € an Unternehmer", "§ 13b Abs. 2 Nr. 10 UStG", "ustg_1980/__13b.html", "2014-10-01"),
+  rule("DE-13B-IN", "Steuerschuld des Leistungsempfängers bei Eingangsrechnungen ohne Steuer", "§ 13b Abs. 1, 2 und 5, § 15 Abs. 1 Nr. 4 UStG", "ustg_1980/__13b.html", "2010-07-01"),
+  rule("EU-ACQUISITION", "Innergemeinschaftlicher Erwerb, Steuer entsteht mit der Rechnung, spätestens im Folgemonat", "§ 1a, § 13 Abs. 1 Nr. 6, § 15 Abs. 1 Nr. 3 UStG", "ustg_1980/__1a.html", "1993-01-01"),
   rule("EU-SERVICE-B2B", "Sonstige Leistung an Unternehmer im übrigen Gemeinschaftsgebiet", "§ 3a Abs. 2, § 14a Abs. 1 UStG", "ustg_1980/__3a.html", "2010-01-01"),
   rule("EU-SERVICE-B2C", "Sonstige Leistung an Nichtunternehmer, Ort beim leistenden Unternehmer", "§ 3a Abs. 1 UStG", "ustg_1980/__3a.html", "2010-01-01"),
   rule("EU-SUPPLY", "Innergemeinschaftliche Lieferung mit gültiger USt-IdNr. des Abnehmers", "§ 4 Nr. 1 Buchst. b, § 6a, § 14a Abs. 3 UStG", "ustg_1980/__6a.html", "2020-01-01"),

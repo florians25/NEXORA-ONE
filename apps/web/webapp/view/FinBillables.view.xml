@@ -32,8 +32,12 @@
 								<VBox>
 									<Text text="{b>stateText}"/>
 									<Text class="nxMuted" text="{b>blockReason}" visible="{= !!${b>blockReason} }"/>
-									<Link text="{i18n>fin.openDraft}" visible="{= !!${b>invoiceId} }" press=".onOpenInvoice" app:id="{b>invoiceId}"/>
-									<Link text="{= ${b>status} === 'blocked' ? ${i18n>fin.unblock} : ${i18n>fin.block} }" visible="{= ${b>status} !== 'drafted' &amp;&amp; !!${session>/can/invoice_write} }" press=".onBlock"/>
+									<FlexBox class="nxLinks" wrap="Wrap" renderType="Bare">
+										<Link text="{i18n>fin.openDraft}" visible="{= !!${b>invoiceId} }" press=".onOpenInvoice" app:id="{b>invoiceId}"/>
+										<Link text="{i18n>fin.split}" visible="{= ${b>status} === 'open' &amp;&amp; !!${session>/can/invoice_write} &amp;&amp; !${b>negative} }" press=".onSplit"/>
+										<Link text="{i18n>fin.join}" visible="{= ${b>parts} > 1 &amp;&amp; !!${session>/can/invoice_write} }" press=".onJoin"/>
+										<Link text="{= ${b>status} === 'blocked' ? ${i18n>fin.unblock} : ${i18n>fin.block} }" visible="{= ${b>status} !== 'drafted' &amp;&amp; !!${session>/can/invoice_write} }" press=".onBlock"/>
+									</FlexBox>
 								</VBox>
 							</ColumnListItem></items>
 						</Table>

@@ -32,7 +32,7 @@ export async function checkXml(t: EInvoiceTools, xml: Buffer): Promise<CheckResu
     const report = await readFile(join(dir, "invoice-report.xml")), root = parseXml(decodeXml(report));
     const messages = deep(root, "message").map((m) => ({ code: m.attributes.code ?? "", level: m.attributes.level ?? "", text: m.text.trim().slice(0, 1000) })).filter((m) => m.text).slice(0, 100);
     const accepted = deep(root, "accept").length > 0, rejected = deep(root, "reject").length > 0;
-    // Ohne passendes Szenario (z. B. UBL) wurde nichts geprüft; das ist keine Ablehnung der Rechnung
+    // Ohne passendes Szenario (z. B. eine fremde Ausprägung) wurde nichts geprüft; das ist keine Ablehnung der Rechnung
     const unmatched = deep(root, "noScenarioMatched").length > 0;
     if (unmatched) messages.unshift({ code: "NO_SCENARIO", level: "error", text: "Für dieses Format liegen keine Prüfregeln vor." });
     return { target: "xml", tool: "KoSIT-Validator", toolVersion: versions.validator ?? "", rulesVersion: `${versions.configuration ?? ""}; Regeln ${versions.xrechnungRules ?? ""}, CEN ${versions.cenRules ?? ""}`, result: unmatched || accepted === rejected ? "error" : accepted ? "accepted" : "rejected", messages, report };

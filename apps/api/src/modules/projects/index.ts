@@ -366,7 +366,7 @@ export async function projectsPlugin(app: FastifyInstance, { db }: { db: Databas
     return db.asPrincipal(p, async (c) => ({
       value: (await c.query(
         `SELECT r.id, ${etag("r")}, r.item_id AS "itemId", r.name, r.percent, r.status, i.name AS milestone, i.status AS "milestoneStatus", i.end_date::text AS date, i.acceptance_required AS "acceptanceRequired", s.name AS "salesItem", r.billed_at AS "billedAt", r.billed_by_name AS "billedBy",
-                (SELECT a.result FROM project_acceptance a WHERE a.item_id = i.id ORDER BY a.seq DESC LIMIT 1) AS acceptance, coalesce(b.status, tb.status) AS "billableStatus",
+                (SELECT a.result FROM project_acceptance a WHERE a.item_id = i.id ORDER BY a.seq DESC LIMIT 1) AS acceptance, billable_state(coalesce(b.id, tb.id)) AS "billableStatus",
                 coalesce(r.amount, t.net_amount, round(s.net_amount * (100 - d.discount_percent) / 100 * r.percent / 100, 2))::numeric(14,2) AS amount
          FROM project_billing r JOIN project_item i ON i.id = r.item_id LEFT JOIN sales_item s ON s.id = r.sales_item_id LEFT JOIN sales_document d ON d.id = s.document_id LEFT JOIN billable_item b ON b.id = r.billable_id LEFT JOIN sales_transfer t ON t.id = r.transfer_id LEFT JOIN billable_item tb ON tb.id = t.billable_id
          WHERE r.project_id = $1 ORDER BY i.end_date NULLS LAST, r.created_at, r.id`, [idOf(req)])).rows.map(({ amount, ...r }) => (amounts ? { ...r, amount } : r)),

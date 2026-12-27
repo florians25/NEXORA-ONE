@@ -2,7 +2,7 @@ import { add, chargesFor, compare, costPlus, expiring, isDue, isZero, negate, pe
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError, toAppError } from "../../errors.ts";
 import { PermanentError, describe, systemPrincipal, type Job, type JobHandler } from "../communication/jobs.ts";
-import { addBillable, type Billable } from "../erp.ts";
+import { addBillable, billableParts, type Billable } from "../erp.ts";
 import { lockAccount, postEntry, reverseEntry, usableOn, type Account } from "./accounts.ts";
 import { dateDe, decimalDe, loadItems, loadPauses, lockContract, moneyDe, todayOf, type ContractRow, type ItemRow } from "./store.ts";
 
@@ -253,7 +253,7 @@ export async function withdrawLine(c: Client, p: Principal, lineId: string, reas
 
 /** Setzt offene Zeilen des Fakturavorrats auf storniert; entworfene oder berechnete bleiben und verlangen eine Rechnungskorrektur. */
 export async function cancelBillables(c: Client, ids: string[]) {
-  const { rows } = await c.query("SELECT id, status FROM billable_item WHERE id = ANY($1) FOR UPDATE", [ids]);
+  const rows = await billableParts(c, ids);
   if (rows.some((r) => ["drafted", "invoiced"].includes(r.status))) throw new AppError(409, "ALREADY_INVOICED");
-  await c.query("UPDATE billable_item SET status = 'cancelled' WHERE id = ANY($1) AND status IN ('open', 'blocked')", [ids]);
+  await c.query("UPDATE billable_item SET status = 'cancelled' WHERE id = ANY($1) AND status IN ('open', 'blocked')", [rows.map((r) => r.id)]);
 }

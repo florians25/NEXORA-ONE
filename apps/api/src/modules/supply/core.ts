@@ -269,10 +269,22 @@ export const totalCost = (booked: Booked[]): string | null =>
  * `source` ist die Herkunft der ursprünglichen Zeile, `counter` die der Rückgabe.
  */
 export async function creditBillable(c: Client, p: Principal, source: { type: string; id: string }, counter: { type: string; id: string }, quantity: string, day: string): Promise<"none" | "reduced" | "cancelled" | "credited"> {
-  const b = (await c.query(
+  const parts = (await c.query(
     `SELECT id, partner_id, status, reference_type, reference_id, reference_label, product_id, cost_center_id, name, description, quantity::text, unit, unit_code, unit_price::text, discount_percent::text, tax_class, cost_amount::text
-     FROM billable_item WHERE source_type = $1 AND source_id = $2 AND source_key = '' FOR UPDATE`, [source.type, source.id])).rows[0];
-  if (!b || b.status === "cancelled") return "none";
+     FROM billable_item WHERE source_type = $1 AND source_id = $2 AND (source_key = '' OR split_from IS NOT NULL) AND status <> 'cancelled' ORDER BY array_position(ARRAY['open', 'blocked', 'drafted', 'invoiced'], status), created_at, id FOR UPDATE`, [source.type, source.id])).rows;
+  if (!parts.length) return "none";
+  // Geteilte Leistung: zuerst offene Teile kürzen, erst der Rest wird gutgeschrieben
+  let left = quantity, result: "none" | "reduced" | "cancelled" | "credited" = "none";
+  for (const [n, b] of parts.entries()) {
+    if (compare(left, "0") <= 0) break;
+    const take = n === parts.length - 1 || compare(b.quantity, left) > 0 ? left : b.quantity as string;
+    const done = await creditPart(c, p, b, { ...counter, key: result === "credited" ? `teil${n}` : "" }, take, day);
+    result = done === "credited" || result === "none" ? done : result;
+    left = subtract(left, take);
+  }
+  return result;
+}
+async function creditPart(c: Client, p: Principal, b: Record<string, any>, counter: { type: string; id: string; key: string }, quantity: string, day: string): Promise<"reduced" | "cancelled" | "credited"> { // eslint-disable-line @typescript-eslint/no-explicit-any
   if (["open", "blocked"].includes(b.status)) {
     const rest = subtract(b.quantity, quantity);
     if (compare(rest, "0") <= 0) { await c.query("UPDATE billable_item SET status = 'cancelled' WHERE id = $1", [b.id]); return "cancelled"; }
