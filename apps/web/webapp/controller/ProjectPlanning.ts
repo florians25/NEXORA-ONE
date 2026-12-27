@@ -68,9 +68,14 @@ export default abstract class ProjectPlanning extends ProjectBase {
 	// ── Balkenplan ──
 	private item(id: string) { return this.plan().items.find((i) => i.id === id); }
 	onGanttOpen(event: Event<{ id: string }>) { this.showItem(event.getParameter("id")!); }
+	/** Schnelle Tastenfolgen laufen nacheinander, jede auf dem Stand, den die vorige hinterlassen hat */
+	private moving: Promise<void> = Promise.resolve();
+	private inTurn(step: () => Promise<void>) { this.moving = this.moving.then(step, step); }
+	onGanttMove(event: Event<{ id: string; days: number }>) { const { id, days } = event.getParameters() as { id: string; days: number }; this.inTurn(() => this.ganttMove(id, days)); }
+	onGanttResize(event: Event<{ id: string; days: number }>) { const { id, days } = event.getParameters() as { id: string; days: number }; this.inTurn(() => this.ganttResize(id, days)); }
 	/** Verschieben setzt „frühestens ab“; Vorgänger und Arbeitstage gelten weiterhin */
-	async onGanttMove(event: Event<{ id: string; days: number }>) {
-		const item = this.item(event.getParameter("id")!), by = event.getParameter("days")!;
+	private async ganttMove(id: string, by: number) {
+		const item = this.item(id);
 		if (!item?.start) return;
 		let wanted = addDays(item.start, by);
 		// Über arbeitsfreie Tage hinweg, sonst bliebe ein Schritt nach links am Wochenende hängen
@@ -80,8 +85,8 @@ export default abstract class ProjectPlanning extends ProjectBase {
 		const start = this.item(item.id)?.start;
 		MessageToast.show(start === wanted ? this.text("prj.gantt.moved", [item.name, this.pf.day(start)]) : this.text("prj.gantt.held", [item.name, this.pf.day(start)]), { duration: 5000 });
 	}
-	async onGanttResize(event: Event<{ id: string; days: number }>) {
-		const item = this.item(event.getParameter("id")!), by = event.getParameter("days")!;
+	private async ganttResize(id: string, by: number) {
+		const item = this.item(id);
 		if (!item?.start || !item.end) return;
 		let duration = item.durationDays;
 		if (Math.abs(by) === 1) duration += by;

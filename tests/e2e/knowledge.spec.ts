@@ -44,6 +44,7 @@ test("Wissen: Artikel schreiben, sicher anzeigen, freigeben; Kunde findet, liest
   await axe(page);
   await page.getByRole("textbox", { name: "Text (Markdown)" }).fill("## Schritte\n\n- Gerät einschalten\n- Treiber laden");
   await page.getByRole("button", { name: "Sichern" }).click();
+  await expect(page.getByRole("tab", { name: /Versionen/ })).toContainText("2"); // Erst mit der neuen Fassung vergleichen
   await page.getByRole("tab", { name: /Versionen/ }).click();
   await page.getByRole("button", { name: "Vergleichen" }).click();
   await expect(page.getByText("+ - Treiber laden")).toBeVisible();
