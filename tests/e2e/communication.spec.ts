@@ -209,12 +209,13 @@ test("Ereignisse: Einstellung sichern, Termin melden, Kunde öffnet ihn aus dem 
   await expect(alex).toHaveURL(new RegExp(`orders/${order.ID}`));
   await alex.context().close();
 
-  // Erst tippen, wenn der gesicherte Stand geladen ist; sonst überschreibt er die Eingabe
-  await Promise.all([page.waitForResponse((r) => r.url().endsWith("/communication/notices")), page.goto("/#/communication/notices")]);
-  await expect(settle).toHaveValue("0");
-  await page.waitForLoadState("networkidle");
-  await settle.fill("5");
-  await page.keyboard.press("Tab");
+  await page.goto("/#/communication/notices");
+  // Der gesicherte Stand lädt nach und kann eine zu frühe Eingabe überschreiben
+  await expect(async () => {
+    await settle.fill("5");
+    await page.keyboard.press("Tab");
+    await expect(save).toBeEnabled({ timeout: 1_000 });
+  }).toPass();
   await save.click();
   await expect(save).toBeDisabled();
   expectClean(page);
