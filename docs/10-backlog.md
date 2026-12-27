@@ -24,7 +24,7 @@ Nur Offenes, Reihenfolge = Priorität; Erledigtes steht in [STATUS](../STATUS.md
 | 15 | Telefonanlage: Schnittstelle steht (Anruf erkennen, verpasste Anrufe, Wählen); an der eigenen Anlage einrichten und prüfen (S-02) | gegen eine echte Anlage geprüft |
 | 16 | Profitcenter, Bestandsbewertung, EÜR oder Jahresabschluss, amtliche Voranmeldung (N-04) | erst nach Klärung von Rechtsform und Verfahren |
 | 17 | Belegscan auf einem echten iPhone prüfen (App, Einreichen und Buchen ✅, Kamera im Simulator nicht prüfbar) | Papierbon auf dem Gerät gescannt, im Schnellbuchen gebucht |
-| 18 | Controlling: Laufzeit mit großem Datensatz, Kostenprognose, Plan-Umlagen, Artikelbezug an Zeiten (N-04) | je Punkt eigene Freigabe |
+| 18 | Controlling: Abrechnungsvorschau je Vertrag bündeln. Sie rechnet mit sieben Abfragen je Vertrag und sperrt ihn auch bei reiner Anzeige (N-04) | Cockpit und Prognose lesen ohne Sperre; Grenzwerte des Lasttests gesenkt |
 
 ## Nur mit Hilfe von außen
 

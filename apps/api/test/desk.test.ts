@@ -75,7 +75,7 @@ describe("Gespräch abschließen", () => {
   });
 
   test("Am Telefon gelöst: Ticket ist gelöst, Zeit gebucht", async () => {
-    const activity = await one("SELECT id FROM activity_type WHERE active ORDER BY name LIMIT 1");
+    const activity = await one("SELECT id FROM activity_type WHERE active AND tenant_id = (SELECT tenant_id FROM business_partner WHERE id = $1) ORDER BY name LIMIT 1", [bakery]);
     const made = await ok(take(call({ partnerId: bakery, startedAt: at(-190), endedAt: at(-185), ticket: { type: "incident", title: "Kennwort vergessen" }, resolution: "Kennwort zurückgesetzt", time: { activityTypeId: activity.id } })));
     expect(made.outcome).toBe("solved");
     expect(await one("SELECT status, resolution, assignee_id IS NOT NULL AS mine FROM task WHERE id = $1", [made.taskId])).toEqual({ status: "resolved", resolution: "Kennwort zurückgesetzt", mine: true });
