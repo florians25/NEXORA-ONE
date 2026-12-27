@@ -72,7 +72,9 @@ export async function buildApp(config: Config, db: Database) {
 
   app.setErrorHandler((raw, req, reply) => {
     const error = toAppError(raw);
-    if (error.status >= 500) req.log.error({ err: raw }, "unerwarteter Fehler");
+    // Ohne Absender hat der Browser schon aufgelegt, bevor die Anfrage begann: nichts ausgeführt, kein Fehler des Systems
+    if (error.status >= 500 && (req.ip as string | undefined) === undefined) req.log.info("Verbindung vor Beginn getrennt");
+    else if (error.status >= 500) req.log.error({ err: raw }, "unerwarteter Fehler");
     const lang = pickLang(req.headers["accept-language"]);
     if (wantsPage(req)) return reply.code(error.status).type("text/html; charset=utf-8").send(errorPage(error, lang, req));
     return reply.code(error.status).send(errorBody(error, lang));

@@ -14,8 +14,12 @@ const number = (value: string) => Number(value.replace(/[^\d,-]/g, "").replace("
 const kpi = (page: Page, label: string) => page.locator(".nxKpi", { has: page.getByText(label, { exact: true }) }).filter({ visible: true }).locator(".nxKpiValue");
 const json = async <T>(page: Page, path: string) => (await (await page.request.get(`${C}/${path}`)).json()) as T;
 async function choose(page: Page, scope: Page | Locator, label: string, option: string) {
-  await scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).filter({ visible: true }).first().click({ force: true });
-  await page.getByRole("option", { name: option, exact: true }).click();
+  // Lädt die Seite gerade nach, schließt sich eine offene Liste wieder
+  await expect(async () => {
+    const wanted = page.getByRole("option", { name: option, exact: true });
+    if (!(await wanted.isVisible())) await scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).filter({ visible: true }).first().click({ force: true, timeout: 2_000 });
+    await wanted.click({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
   // Die Liste liegt beim Schließen noch kurz über dem nächsten Feld und finge dessen Klick ab
   await expect(page.locator(".sapMSltPicker, .sapMSltList").filter({ visible: true })).toHaveCount(0);
 }

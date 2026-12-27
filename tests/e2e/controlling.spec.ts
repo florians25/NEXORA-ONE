@@ -12,8 +12,12 @@ const ready = (form: Locator) => expect(form.locator(":focus")).toHaveCount(1);
 const text = (form: Locator, label: string) => form.getByRole("textbox", { name: new RegExp(`^${label}`) });
 const number = (value: string) => Number(value.replace(/[^\d,-]/g, "").replace(",", "."));
 async function choose(page: Page, scope: Page | Locator, label: string, option: string) {
-  await scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).filter({ visible: true }).first().click({ force: true });
-  await page.getByRole("option", { name: option, exact: true }).click();
+  // Lädt die Seite gerade nach, schließt sich eine offene Liste wieder
+  await expect(async () => {
+    const wanted = page.getByRole("option", { name: option, exact: true });
+    if (!(await wanted.isVisible())) await scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).filter({ visible: true }).first().click({ force: true, timeout: 2_000 });
+    await wanted.click({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
 }
 async function accessible(page: Page) {
   await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => undefined);
