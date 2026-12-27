@@ -21,10 +21,10 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Tablet Backstube"].firstMatch.waitForExistence(timeout: 20))
         press("Diagnose beginnen", in: app)
         XCTAssertTrue(text("In Diagnose", in: app).waitForExistence(timeout: 20))
-        press("Befund bearbeiten", in: app)
+        openSheet("Befund bearbeiten", in: app)
         write("Akku gewölbt, Anzeige in Ordnung.", into: "Diagnose", in: app)
         confirm("Sichern", in: app)
-        press("Teil einplanen", in: app)
+        openSheet("Teil einplanen", in: app)
         write("Wärmeleitpaste", into: "Artikel suchen", in: app)
         let product = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Wärmeleitpaste'")).firstMatch
         XCTAssertTrue(product.waitForExistence(timeout: 15))
@@ -34,10 +34,10 @@ import XCTest
         reach(app.buttons["Teil entnehmen"].firstMatch, in: app)
         XCTAssertFalse(app.buttons["Teil entnehmen"].firstMatch.isEnabled)
         for _ in 0..<4 { app.swipeDown() }
-        press("Es fehlt: Freigabe des Kunden", in: app)
+        openSheet("Es fehlt: Freigabe des Kunden", in: app)
         write("150", into: "Vom Kunden freigegeben bis (Euro netto)", in: app)
         confirm("Sichern", in: app)
-        press("Teil entnehmen", in: app)
+        openSheet("Teil entnehmen", in: app)
         XCTAssertTrue(text("WLP-2601", in: app).waitForExistence(timeout: 15))
         confirm("Sichern", in: app)
         for _ in 0..<4 { app.swipeDown() }

@@ -304,6 +304,9 @@ describe("Portalbenutzer", () => {
     const left = await sys.owner.query(
       "SELECT u.email FROM membership m JOIN app_user u ON u.id = m.user_id JOIN membership_role mr ON mr.membership_id = m.id JOIN role r ON r.id = mr.role_id WHERE m.id = ANY($1::uuid[]) AND r.key = 'customer_admin'", [[maraId, b.id]]);
     expect(left.rowCount).toBe(1);
+    // Wer gewinnt, ist offen: Unterlag Mara, gibt der andere ihr die Rolle für die folgenden Tests zurück
+    if (y.status === 204) expect((await patch(b.client, maraId, { roles: ["customer_admin"] })).status).toBe(204);
+    expect((await mara.get(USERS)).status).toBe(200);
   });
 });
 

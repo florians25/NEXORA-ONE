@@ -125,7 +125,7 @@ import XCTest
         press("Annahme bearbeiten", in: app)
         write("Wagen, Kiste 2", into: "Lagerplatz", in: app)
         confirm("Sichern", in: app)
-        press("Befund bearbeiten", in: app)
+        openSheet("Befund bearbeiten", in: app)
         write("Rolle liegt bei", into: "Interne Notiz", in: app)
         confirm("Sichern", in: app)
         app.terminate()
