@@ -40797,6 +40797,30 @@
         }
       }
     },
+    "/api/v1/controlling/allocations/plan": {
+      "get": {
+        "summary": "Umlage der freigegebenen Planwerte eines Jahres, gerechnet wie im Ist",
+        "tags": [
+          "controlling"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d$"
+            },
+            "in": "query",
+            "name": "year",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/controlling/allocations/export": {
       "get": {
         "summary": "Betriebsabrechnungsbogen als CSV oder XLSX",
@@ -41398,7 +41422,7 @@
     },
     "/api/v1/controlling/forecast": {
       "get": {
-        "summary": "Umsatzprognose des Jahres: gebucht, vereinbart und angenommen je Monat gegen Plan",
+        "summary": "Prognose des Jahres: Umsatz, Kosten und Ergebnis, gebucht, vereinbart und angenommen je Monat gegen Plan",
         "tags": [
           "controlling"
         ],
@@ -41425,6 +41449,19 @@
             "name": "scenario",
             "required": false
           }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/controlling/forecast/projects": {
+      "get": {
+        "summary": "Laufende Projekte bis Projektende: Kosten, Erlös und Ergebnis aus dem Projektbudget",
+        "tags": [
+          "controlling"
         ],
         "responses": {
           "200": {

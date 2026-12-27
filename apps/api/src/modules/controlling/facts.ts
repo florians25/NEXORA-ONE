@@ -38,7 +38,7 @@ function source(q: FactQuery) {
   return { values, where: where.join(" AND "), amount: q.basis === "service" ? "(ctl_accrued(f.amount, f.service_from, f.service_to, $2::date) - ctl_accrued(f.amount, f.service_from, f.service_to, $1::date - 1))" : "f.amount" };
 }
 
-type SumRow = CtlSum & { keys: (string | null)[]; issues: number };
+type SumRow = CtlSum & { keys: (string | null)[]; unrated: number; uncosted: number };
 /** Summen je Kombination der Gruppen */
 export async function factSums(c: Client, q: FactQuery, group: CtlDimension[]): Promise<SumRow[]> {
   const s = source(q), byMonth = group.includes("month");
@@ -51,14 +51,14 @@ export async function factSums(c: Client, q: FactQuery, group: CtlDimension[]): 
   const month = spread ? "to_char(m, 'YYYY-MM')" : "to_char(f.day, 'YYYY-MM')";
   const keys = group.map((g) => (g === "month" ? month : `f.${COLUMNS[g]}`));
   return facts(c,
-    `SELECT ARRAY[${keys.map((k) => `(${k})::text`).join(", ")}]::text[] AS keys, f.measure, sum(${amount})::text AS amount, sum(f.minutes)::int AS minutes, count(*) FILTER (WHERE f.issue <> '')::int AS issues
+    `SELECT ARRAY[${keys.map((k) => `(${k})::text`).join(", ")}]::text[] AS keys, f.measure, sum(${amount})::text AS amount, sum(f.minutes)::int AS minutes, count(*) FILTER (WHERE f.issue = 'unrated')::int AS unrated, count(*) FILTER (WHERE f.issue = 'uncosted')::int AS uncosted
      FROM ${from} WHERE ${s.where} GROUP BY ${[...keys, "f.measure"].join(", ")}`, s.values);
 }
 
 export interface GroupRow { keys: (string | null)[]; figures: CtlFigures; issues: number }
 export async function factGroups(c: Client, q: FactQuery, group: CtlDimension[]): Promise<GroupRow[]> {
   const rows = Map.groupBy(await factSums(c, q, group), (r) => JSON.stringify(r.keys));
-  return [...rows.values()].map((list) => ({ keys: list[0]!.keys, figures: ctlFigures(list, q.basis), issues: list.reduce((n, r) => n + r.issues, 0) }));
+  return [...rows.values()].map((list) => ({ keys: list[0]!.keys, figures: ctlFigures(list, q.basis), issues: list.reduce((n, r) => n + r.unrated + r.uncosted, 0) }));
 }
 export interface Total { figures: CtlFigures; issues: { unrated: number; uncosted: number } }
 type PeriodRow = CtlSum & { n: number; key: string | null; unrated: number; uncosted: number };

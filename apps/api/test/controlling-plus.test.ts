@@ -225,6 +225,30 @@ describe("Umlagen", () => {
   });
 });
 
+describe("Umlage im Plan", () => {
+  test("Planwerte je Kostenstelle nach Umlage: Summe null, Hilfskostenstellen entlastet, Istläufe unverändert", async () => {
+    const runs = await get("allocations/runs"), x = await get(`allocations/plan?year=${month(-1).slice(0, 4)}`);
+    expect(x.plan).toMatchObject({ revision: expect.any(Number) });
+    expect(x.sheet.steps.map((s: any) => s.name)).toContain("Verwaltung nach Kopfzahl");
+    expect(x.sheet.total.allocated).toBe("0.00");
+    expect(x.sheet.total.after).toBe(x.sheet.total.primary);
+    expect(compare(x.sheet.total.primary, "0")).toBe(1);
+    for (const r of x.sheet.rows) expect(r.after).toBe(add(r.primary, ...r.steps));
+    expect((await get("allocations/runs")).value).toEqual(runs.value);
+    expect(await get("allocations/plan?year=2001")).toMatchObject({ plan: null, sheet: { rows: [] } });
+  });
+  test("Plan und Ist stehen je Kostenstelle auf derselben Stufe, die Summe aller Kostenstellen bleibt null", async () => {
+    const y = month(-1).slice(0, 4), r = await get(`result?from=${first(-1)}&to=${monthEnd(first(-1))}&column=cost_center&top=99`), cells = r.columns.map((k: any) => k.cells.allocation);
+    expect(r.runs).toBe(1);
+    expect(sumOf(cells.map((v: any) => v.plan ?? "0"))).toBe("0.00");
+    expect(cells.some((v: any) => v.plan && Number(v.plan) !== 0)).toBe(true);
+    // Ohne festgeschriebenen Lauf bleibt auch der Plan ohne Umlage
+    const open = (await sys.owner.query("SELECT to_char(m, 'YYYY-MM-DD') AS m FROM generate_series($1::date, $2::date, '1 month') m WHERE NOT EXISTS (SELECT 1 FROM ctl_alloc_run a WHERE a.month = m AND a.status = 'posted') LIMIT 1", [`${y}-01-01`, `${y}-12-01`])).rows[0].m as string;
+    const bare = await get(`result?from=${open}&to=${monthEnd(open)}&column=cost_center&top=99`);
+    expect(bare.columns.every((k: any) => Number(k.cells.allocation.plan ?? 0) === 0)).toBe(true);
+  });
+});
+
 describe("Prognose", () => {
   const Y = Number(today.slice(0, 4)), total = (x: any) => sumOf(x.months.map((m: any) => m.total));
   test("Monate, Quellen und Szenarien gehen auf; gebucht ist der Umsatz nach Leistungszeitraum", async () => {
@@ -274,6 +298,121 @@ describe("Prognose", () => {
   });
 });
 
+describe("Kostenprognose", () => {
+  const Y = Number(today.slice(0, 4)), O = "/odata/v4", KIND = ["material", "external", "labour", "overhead", "labour_internal"];
+  let hoster: string, article: string;
+  const state = async (year = Y, scenario = "expected") => { const x = await get(`forecast?year=${year}&scenario=${scenario}`); return { ...x, now: x.scenarios.find((s: any) => s.key === scenario) }; };
+  const post = (url: string, body: object, who = owner) => who.call("POST", `${R}/${url}`, body, any);
+  const excluded = (x: any, key: string) => x.costExcluded.find((e: any) => e.key === key)?.amount ?? "0.00";
+  beforeAll(async () => {
+    hoster = (await sys.owner.query("SELECT id FROM business_partner WHERE tenant_id = $1 AND is_supplier ORDER BY name LIMIT 1", [p.tenantId])).rows[0].id;
+    article = (await ok(owner.call("POST", `${O}/Products`, { Name: "Prüflizenz", Kind: "license", Unit: "Stück", UnitCode: "H87", SalesPrice: "10", PurchasePrice: "8" }), 201)).ID;
+  });
+
+  test("gebucht ist die Kostenseite des Cockpits; Monate, Quellen, Posten und Ergebnis gehen in jedem Szenario auf", async () => {
+    const figures = (await get(`cockpit?from=${Y}-01-01&to=${Y}-12-31`)).figures;
+    for (const scenario of ["cautious", "expected", "optimistic"]) for (const y of [Y, Y + 1]) {
+      const x = await state(y, scenario), { costs } = x.now;
+      if (y === Y) expect(costs.sources.booked).toBe(sumOf(KIND.map((k) => figures[k])));
+      expect(sumOf(Object.values(costs.sources))).toBe(costs.total);
+      expect(sumOf(x.months.map((m: any) => m.costs.total))).toBe(costs.total);
+      expect(x.months.at(-1).costs.cumulated).toBe(costs.total);
+      expect(x.now.result.total).toBe(subtract(x.now.total, costs.total));
+      expect(x.months.at(-1).result.cumulated).toBe(x.now.result.total);
+      if (scenario === "expected" && x.now.contract === "100.00" && x.now.backlog === "100.00") expect(sumOf(x.costItems.map((i: any) => i.year))).toBe(subtract(costs.total, costs.sources.booked));
+      for (const i of x.costItems) expect(i.class).toBe(["backlog", "plan"].includes(i.source) ? "assumed" : "agreed");
+    }
+  });
+  test("Bestellung, Rechnung in Prüfung und freigegebene Rechnung zählen zusammen genau einmal", async () => {
+    const own = (x: any) => sumOf(x.costItems.filter((i: any) => i.label === "Prüflizenz").map((i: any) => i.amount)), start = await state(), plan = (x: any) => x.now.costs.sources.plan;
+    const { id } = await ok(post("purchase/orders", { supplierId: hoster, expectedOn: today, items: [{ productId: article, name: "Prüflizenz", quantity: "10", unitPrice: "80" }] }), 201);
+    expect(own(await state())).toBe("0.00");
+    if ((await ok(post(`purchase/orders/${id}/submit`, {}))).status === "approval") await ok(post(`purchase/orders/${id}/approve`, {}));
+    await ok(post(`purchase/orders/${id}/order`, {}));
+    const line = (await get(`../purchase/orders/${id}`)).items[0].id, ordered = await state();
+    expect(ordered.costItems.find((i: any) => i.id === id)).toMatchObject({ source: "purchase_order", class: "agreed", kind: "overhead", amount: "800.00", docType: "purchase_order" });
+    const bill = await ok(post("supplier-invoices", { supplierId: hoster, supplierNumber: "PROGNOSE-1", invoiceDate: today, receivedOn: today, netTotal: "320.00", taxTotal: "60.80", grossTotal: "380.80", items: [{ name: "Prüflizenz", orderItemId: line, productId: article, quantity: "4", unitPrice: "80", netAmount: "320.00", taxRate: "19" }] }), 201);
+    const review = await state();
+    expect(review.costItems.filter((i: any) => i.label === "Prüflizenz").map((i: any) => [i.source, i.amount]).sort()).toEqual([["invoice", "320.00"], ["purchase_order", "480.00"]]);
+    expect(review.now.costs.total).toBe(ordered.now.costs.total);
+    await ok(post(`supplier-invoices/${bill.id}/approve`, { note: "geprüft" }));
+    const approved = await state();
+    expect(own(approved)).toBe("480.00");
+    expect(subtract(approved.now.costs.sources.booked, start.now.costs.sources.booked)).toBe("320.00");
+    expect(approved.now.costs.total).toBe(ordered.now.costs.total);
+    // Höhere Kosten als bisher erwartet senken höchstens den Planrest, nie doppelt
+    expect(sumOf([start.now.costs.total, "800.00"])).toBe(sumOf([ordered.now.costs.total, subtract(plan(start), plan(ordered))]));
+  });
+  test("wiederkehrende Kosten: netto, nach Kostenart, einmal je Zeitraum und nicht neben der Rechnung des Lieferanten", async () => {
+    const day = `${Y + 1}-03-10`, make = async (more: object) => (await ok(books.call("POST", `${O}/RecurringCosts`, { Name: "Prognoseprobe", Amount: "119", TaxPercent: "19", IntervalMonths: 1, FirstOn: day, LastOn: `${Y + 1}-05-10`, ...more }), 201)).ID as string;
+    const items = async () => { const x = await state(Y + 1); return { x, list: x.costItems.filter((i: any) => i.label === "Prognoseprobe") }; }, before = await state(Y + 1), patch = (id: string, body: object) => ok(books.call("PATCH", `${O}/RecurringCosts(${id})`, body, any));
+    const id = await make({}), open = await items();
+    expect(open.list).toEqual([]);
+    expect(subtract(excluded(open.x, "unclassified"), excluded(before, "unclassified"))).toBe("300.00");
+    await patch(id, { CostType: "overhead" });
+    expect((await items()).list.map((i: any) => [i.source, i.kind, i.amount])).toEqual(Array(3).fill(["recurring", "overhead", "100.00"]));
+    await patch(id, { CostType: "none" });
+    const none = await items();
+    expect([none.list, excluded(none.x, "unclassified")]).toEqual([[], excluded(before, "unclassified")]);
+    await patch(id, { CostType: "overhead", SupplierID: hoster });
+    await ok(post("supplier-invoices", { supplierId: hoster, supplierNumber: "PROGNOSE-2", invoiceDate: today, receivedOn: today, netTotal: "95.00", taxTotal: "18.05", grossTotal: "113.05", items: [{ name: "Miete April", category: "service", quantity: "1", unitPrice: "95", netAmount: "95.00", taxRate: "19", serviceFrom: `${Y + 1}-04-01`, serviceTo: `${Y + 1}-04-30` }] }), 201);
+    const covered = await items();
+    expect(covered.list.map((i: any) => i.from.slice(5, 7))).toEqual(["03", "05"]);
+    expect(subtract(excluded(covered.x, "covered"), excluded(before, "covered"))).toBe("100.00");
+    // Löhne zählen als Lücke über der gebuchten Zeit, nicht als eigener Posten daneben
+    await patch(id, { CostType: "personnel", SupplierID: null });
+    const wages = await items();
+    expect(wages.list).toEqual([]);
+    expect(subtract(wages.x.now.costs.sources.recurring, none.x.now.costs.sources.recurring)).toBe("300.00");
+    for (const body of [{ CostType: "x" }, { TaxPercent: "31" }]) await fails(books.call("PATCH", `${O}/RecurringCosts(${id})`, body, any), 422, "VALIDATION");
+    expect((await sued.call("POST", `${O}/RecurringCosts`, { Name: "Fremd", Amount: "5", FirstOn: today, SupplierID: hoster })).status).toBeGreaterThanOrEqual(400);
+  });
+  test("vertragliche Fremdkosten je Periode, bis die Rechnung des Lieferanten sie belegt", async () => {
+    const item = (await sys.owner.query("SELECT i.id, i.name, i.contract_id FROM contract_item i JOIN contract k ON k.id = i.contract_id WHERE i.tenant_id = $1 AND k.status = 'active' AND k.effective_end IS NULL AND i.valid_to IS NULL AND i.interval_months = 1 LIMIT 1", [p.tenantId])).rows[0], own = async () => { const x = await state(Y + 1); return { x, list: x.costItems.filter((i: any) => i.source === "contract" && i.id === item.contract_id && i.label === item.name) }; };
+    await sys.owner.query("UPDATE contract_item SET planned_cost = 41, supplier_id = $2 WHERE id = $1", [item.id, hoster]);
+    const { list, x } = await own();
+    // Im April liegt schon eine Rechnung dieses Lieferanten
+    expect(list.map((i: any) => i.amount)).toEqual(Array(11).fill("41.00"));
+    expect(Number(excluded(x, "covered"))).toBeGreaterThanOrEqual(41);
+    await sys.owner.query("UPDATE contract_item SET planned_cost = 0, supplier_id = NULL WHERE id = $1", [item.id]);
+  });
+  test("laufende Projekte bis Projektende mit den Zahlen des Projektbudgets", async () => {
+    const { value } = await get("forecast/projects");
+    expect(value.length).toBeGreaterThan(1);
+    for (const j of value) {
+      expect(sumOf([j.booked, j.ordered, j.assumed])).toBe(j.costs);
+      if (j.result !== null) expect(j.result).toBe(subtract(j.revenue, j.costs));
+    }
+    expect((await get("forecast/projects", sued)).value).toEqual([]);
+  });
+});
+
+describe("Artikel an Zeiten", () => {
+  const O = "/odata/v4";
+  test("die Zeit übernimmt den Artikel der Leistungsart, frühere Zeiten bleiben stehen, DB II je Artikel zeigt die Zeitkosten", async () => {
+    const make = async (body: object) => (await ok(owner.call("POST", `${O}/Products`, { Unit: "Stunde", UnitCode: "HUR", SalesPrice: "90", ...body }), 201)).ID as string;
+    const service = await make({ Name: "Prüfstunde", Kind: "service" }), goods = await make({ Name: "Prüfware", Kind: "goods" });
+    await fails(owner.call("POST", `${O}/ActivityTypes`, { Name: "Prüfung falsch", ProductID: goods }), 422, "VALIDATION");
+    const activity = (await ok(owner.call("POST", `${O}/ActivityTypes`, { Name: "Prüfung" }), 201)).ID as string;
+    const job = (await sys.owner.query("SELECT id, partner_id FROM project WHERE tenant_id = $1 AND partner_id IS NOT NULL AND time_item_id IS NULL AND status = 'active' LIMIT 1", [p.tenantId])).rows[0];
+    const book = async () => (await sys.db.asPrincipal(p, (c) => c.query("INSERT INTO time_entry (tenant_id, user_id, partner_id, project_id, activity_type_id, description, billable, status, source, day, work_seconds) VALUES ($1,$2,$3,$4,$5,'Artikelprobe',true,'recorded','manual',$6,3600) RETURNING id, product_id", [p.tenantId, p.userId, job.partner_id, job.id, activity, addDays(first(-1), 3)]))).rows[0];
+    const old = await book();
+    expect(old.product_id).toBeNull();
+    await ok(owner.call("PATCH", `${O}/ActivityTypes(${activity})`, { ProductID: service }, any));
+    const entry = await book();
+    expect(entry.product_id).toBe(service);
+    expect((await sys.owner.query("SELECT product_id FROM time_entry WHERE id = $1", [old.id])).rows[0].product_id).toBeNull();
+    const r = await get(`result?from=${first(-1)}&to=${monthEnd(first(-1))}&column=product&top=99`), of = (key: string | null) => r.columns.find((k: any) => k.key === key)!.cells;
+    expect(of(service)).toMatchObject({ labour: { value: "68.00" }, contribution: { value: "-68.00" } });
+    expect(Number(of(null).labour.value)).toBeGreaterThanOrEqual(68);
+    // Ändert sich nur die Leistungsart, bleibt der Artikel an vorhandenen Zeiten
+    await ok(owner.call("PATCH", `${O}/ActivityTypes(${activity})`, { ProductID: null }, any));
+    expect((await sys.owner.query("SELECT product_id FROM time_entry WHERE id = $1", [entry.id])).rows[0].product_id).toBe(service);
+    const foreign = await owner.call("PATCH", `${O}/ActivityTypes(${activity})`, { ProductID: randomUUID() }, any);
+    expect(foreign.status).toBe(422);
+  });
+});
+
 describe("ABC-Analyse", () => {
   test("Summen, Klassen und Konzentration; Artikel nur nach Umsatz und DB I", async () => {
     const x = await get(`abc?${year}`), r = await get(`result?${year}&column=partner&top=99`), revenue = r.columns.filter((k: any) => k.key).map((k: any) => k.cells.revenue.value);
@@ -311,7 +450,7 @@ describe("Stundensatz-Kalkulation", () => {
 describe("Rechte", () => {
   test("nur Berechtigte lesen und schreiben; Fremdmandant sieht nichts", async () => {
     const run = (await get("allocations/runs")).value[0].id, scheme = (await get("rate-schemes")).value[0].id, cycle = (await get("allocations/cycles")).value[0].id;
-    const urls = [`result?${year}`, `cost-centers?month=${month(-1)}`, `cost-centers/${center["100"]}?month=${month(-1)}`, `allocations?month=${month(-1)}`, "allocations/runs", `allocations/runs/${run}`, "allocations/cycles", `forecast?year=${today.slice(0, 4)}`, `abc?${year}`, "rate-schemes", `result/export?${year}&format=csv`, `abc/export?${year}&format=csv`, `allocations/export?month=${month(-1)}&format=csv`];
+    const urls = [`result?${year}`, `cost-centers?month=${month(-1)}`, `cost-centers/${center["100"]}?month=${month(-1)}`, `allocations?month=${month(-1)}`, "allocations/runs", `allocations/runs/${run}`, "allocations/cycles", `forecast?year=${today.slice(0, 4)}`, "forecast/projects", `allocations/plan?year=${today.slice(0, 4)}`, `abc?${year}`, "rate-schemes", `result/export?${year}&format=csv`, `abc/export?${year}&format=csv`, `allocations/export?month=${month(-1)}&format=csv`];
     for (const who of [mara, tech, seller]) for (const url of urls) expect([url, (await who.get(`${C}/${url}`)).status]).toEqual([url, 403]);
     for (const url of [`cost-centers/${center["100"]}?month=${month(-1)}`, `allocations/runs/${run}`]) expect((await sued.get(`${C}/${url}`)).status).toBe(404);
     for (const url of ["allocations/runs", "allocations/cycles", "rate-schemes", `cost-centers?month=${month(-1)}`]) expect([url, (await get(url, sued)).value]).toEqual([url, []]);

@@ -28,10 +28,11 @@ export interface BudgetLine { kind: "material" | "external"; name: string; day: 
 
 export async function projectBudget(c: Client, project: ProjectRow) {
   const query = async <T>(sql: string): Promise<T[]> => (await c.query(`WITH ${BASE} ${sql}`, [project.id])).rows;
+  // Sätze einmal je Abfrage auflösen, nicht je Zeiteintrag
   const labour = await query<{ phase: string | null; minutes: number; cost: string; unrated: number }>(
-    `SELECT ${phaseOf("e.item")} AS phase, round(sum(e.work_seconds + e.travel_seconds) / 60.0)::int AS minutes,
+    `, rates AS MATERIALIZED (SELECT user_id, valid_from, valid_to, rate FROM internal_rate_span) SELECT ${phaseOf("e.item")} AS phase, round(sum(e.work_seconds + e.travel_seconds) / 60.0)::int AS minutes,
             coalesce(sum(round((e.work_seconds + e.travel_seconds) * r.rate / 3600, 2)), 0)::numeric(14,2) AS cost, count(*) FILTER (WHERE r.rate IS NULL AND e.work_seconds + e.travel_seconds > 0)::int AS unrated
-     FROM entries e LEFT JOIN internal_rate_span r ON r.user_id = e.user_id AND e.day >= r.valid_from AND (r.valid_to IS NULL OR e.day < r.valid_to) GROUP BY 1`);
+     FROM entries e LEFT JOIN rates r ON r.user_id = e.user_id AND e.day >= r.valid_from AND (r.valid_to IS NULL OR e.day < r.valid_to) GROUP BY 1`);
   const spent = await query<BudgetLine>(
     `SELECT 'material' AS kind, a.name, (m.created_at AT TIME ZONE 'Europe/Berlin')::date::text AS day, (m.unit_cost * (m.quantity - coalesce(b.quantity, 0)))::numeric(14,2) AS amount, 'stock' AS source, o.number AS reference, 'service_order' AS type, o.id, ${phaseOf("k.item")} AS phase
      FROM stock_movement m JOIN linked k ON k.order_id = m.document_id JOIN service_order o ON o.id = k.order_id JOIN product a ON a.id = m.product_id
@@ -45,7 +46,7 @@ export async function projectBudget(c: Client, project: ProjectRow) {
      FROM service_order_position x JOIN linked k ON k.order_id = x.order_id JOIN service_order o ON o.id = x.order_id WHERE x.cost IS NOT NULL
      UNION ALL SELECT CASE WHEN i.category = 'goods' THEN 'material' ELSE 'external' END, i.name, l.service_from::text, l.amount, 'invoice', s.number, 'supplier_invoice', s.id, ${phaseOf("coalesce(l.project_item_id, k.item)")}
      FROM cost_allocation_line l JOIN cost_allocation a ON a.id = l.allocation_id AND a.status = 'approved' JOIN supplier_invoice_item i ON i.id = a.invoice_item_id JOIN supplier_invoice s ON s.id = i.invoice_id
-       LEFT JOIN linked k ON k.order_id = l.order_id WHERE l.project_id = $1 OR (l.project_id IS NULL AND k.order_id IS NOT NULL)
+       LEFT JOIN linked k ON k.order_id = l.order_id WHERE l.id IN (SELECT id FROM cost_allocation_line WHERE project_id = $1 UNION ALL SELECT x.id FROM cost_allocation_line x JOIN linked y ON y.order_id = x.order_id WHERE x.project_id IS NULL)
      UNION ALL SELECT x.kind, x.name, x.day::text, x.amount, 'manual', '', 'project_cost', x.id, ${phaseOf("x.item_id")} FROM project_cost x WHERE x.project_id = $1
      ORDER BY 3 DESC, 2`);
   const ordered = await query<BudgetLine & { linkId: string; etag: string }>(
@@ -82,9 +83,11 @@ export async function projectBudget(c: Client, project: ProjectRow) {
   }, project.warn_percent);
   const revenue = (await query<{ billed: string; invoiced: string; blocked: string }>(
     `SELECT coalesce(sum(b.net_amount), 0)::numeric(14,2) AS billed, coalesce(sum(b.net_amount) FILTER (WHERE b.status = 'invoiced'), 0)::numeric(14,2) AS invoiced, coalesce(sum(b.net_amount) FILTER (WHERE b.status = 'blocked'), 0)::numeric(14,2) AS blocked
-     FROM billable_item b WHERE b.status <> 'cancelled' AND (
-       (b.reference_type = 'project' AND b.reference_id = $1) OR (b.reference_type = 'service_order' AND b.reference_id IN (SELECT order_id FROM linked)) OR (b.reference_type = 'ticket' AND b.reference_id IN (SELECT task_id FROM project_link WHERE project_id = $1))
-       OR b.id IN (SELECT t.billable_id FROM sales_transfer t WHERE t.withdrawn_at IS NULL AND (t.id IN (SELECT transfer_id FROM project_billing WHERE project_id = $1) OR t.id IN (SELECT transfer_id FROM service_settlement WHERE project_id = $1 AND status = 'active'))))`))[0]!;
+     FROM billable_item b WHERE b.status <> 'cancelled' AND b.id IN (
+       SELECT id FROM billable_item WHERE reference_type = 'project' AND reference_id = $1
+       UNION ALL SELECT x.id FROM billable_item x JOIN linked y ON x.reference_type = 'service_order' AND x.reference_id = y.order_id
+       UNION ALL SELECT x.id FROM billable_item x JOIN project_link y ON x.reference_type = 'ticket' AND x.reference_id = y.task_id WHERE y.project_id = $1
+       UNION ALL SELECT t.billable_id FROM sales_transfer t WHERE t.withdrawn_at IS NULL AND (t.id IN (SELECT transfer_id FROM project_billing WHERE project_id = $1) OR t.id IN (SELECT transfer_id FROM service_settlement WHERE project_id = $1 AND status = 'active')))`))[0]!;
   const plannedRevenue = add(sum((r) => r.revenue), change.revenue);
   return {
     rows, total: { ...total, revenue: plannedRevenue, billed: revenue.billed, invoiced: revenue.invoiced, blocked: revenue.blocked, margin: subtract(plannedRevenue, total.forecast), changeCost: change.cost, changeRevenue: change.revenue,

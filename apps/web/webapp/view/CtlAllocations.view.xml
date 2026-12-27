@@ -23,6 +23,14 @@
 						<items><ColumnListItem><Text text="{d>cycle}"/><Text text="{d>sender}"/><Text text="{d>receiver}"/><Text text="{path: 'd>basis', formatter: '.cf.key'}"/><Text textAlign="End" text="{parts: ['d>basis', 'd>weight'], formatter: '.cf.weight'}"/><ObjectNumber number="{path: 'd>amount', formatter: '.ff.money'}"/></ColumnListItem></items>
 					</Table></VBox>
 				</VBox></IconTabFilter>
+				<IconTabFilter key="plan" text="{i18n>ctl.planned}"><VBox renderType="Bare" class="nxStack nxTabContent">
+					<VBox renderType="Bare" class="nxStack" items="{path: 'd>/plan/problems', templateShareable: false}"><MessageStrip showIcon="true" type="{d>type}" text="{d>text}"/></VBox>
+					<VBox renderType="Bare" class="nxCard">
+						<HBox renderType="Bare" class="nxCardHead"><Title text="{d>/plan/title}" level="H2" wrapping="true"/><Text class="nxMuted" text="{d>/plan/info}"/></HBox>
+						<nx:Matrix id="planMatrix" columns="{d>/plan/columns}" rows="{d>/plan/rows}" caption="{d>/plan/title}" rowHeader="{i18n>ctl.f.costCenterId}" noDataText="{i18n>ctl.noPlanCosts}" rowPress=".onCenter"/>
+						<Text class="nxMuted" text="{i18n>ctl.planSheetHint}"/>
+					</VBox>
+				</VBox></IconTabFilter>
 				<IconTabFilter key="cycles" text="{i18n>ctl.cycles}"><VBox renderType="Bare" class="nxCard nxTabContent"><Table id="cycles" contextualWidth="Auto" autoPopinMode="true" popinLayout="GridSmall" noDataText="{i18n>ctl.cycle.none}" ariaLabelledBy="cyclesTitle" items="{path: 'd>/cycles', templateShareable: false}">
 					<headerToolbar><Toolbar><Title id="cyclesTitle" text="{i18n>ctl.cycles}" level="H2" wrapping="true"/><ToolbarSpacer/><Button id="addCycle" text="{i18n>ctl.cycle.add}" press=".onAddCycle" visible="{d>/write}" enabled="{= !!${d>/centersReady} }"/></Toolbar></headerToolbar>
 					<columns><Column importance="Medium" width="6rem" hAlign="End"><Text text="{i18n>ctl.cycle.position}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>name}"/></Column><Column importance="High" width="7.5rem"><Text text="{i18n>ctl.sender}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>ctl.key}"/></Column><Column importance="Medium" width="12rem"><Text text="{i18n>ctl.receiver}"/></Column><Column importance="Low" width="8rem"><Text text="{i18n>ctl.validity}"/></Column><Column importance="High" width="3.5rem" visible="{d>/write}"><core:InvisibleText text="{i18n>ctl.actionsColumn}"/></Column></columns>

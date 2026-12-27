@@ -111,6 +111,7 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
   product_supplier: { refs: S, unique: ["product_id"] },
   supplier_inquiry_supplier: { refs: S, fixed: "EXISTS (SELECT 1 FROM supplier_inquiry q WHERE q.id = x.inquiry_id AND q.status IN ('ordered', 'cancelled'))", open: "EXISTS (SELECT 1 FROM supplier_inquiry q WHERE q.id = x.inquiry_id AND q.status IN ('draft', 'open'))", unique: ["inquiry_id"] },
   supply_mail: { refs: S, fixed: true },
+  ctl_recurring_cost: { refs: S },
   purchase_agreement: { refs: S, fixed: "x.status <> 'draft'", open: "x.status IN ('draft', 'active')" },
   purchase_order: { refs: ["supplier_id", "ship_partner_id"], fixed: "x.status <> 'draft'", open: "x.status IN ('draft', 'approval', 'approved', 'ordered')" },
   purchase_request: { refs: S, fixed: "x.status <> 'open'", open: "x.status = 'open'" },

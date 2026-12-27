@@ -9,7 +9,7 @@ import { internalPrincipal } from "../contracts/store.ts";
 import { oneOf, sendBlob } from "../finance/base.ts";
 import { day } from "../rest.ts";
 import { MIME, toCsvFile, toXlsxFile, type Cell, type Sheet } from "./export.ts";
-import { factSums, factTotal, labelsOf } from "./facts.ts";
+import { factSums, labelsOf } from "./facts.ts";
 import { planResults } from "./plans.ts";
 
 // Mehrstufige Deckungsbeitragsrechnung: Umsatz − Material − Fremdkosten = DB I, − Kundenzeit = DB II, − Gemeinkosten, interne Zeit und Umlage = DB III.
@@ -31,8 +31,9 @@ export async function postedAllocations(c: Client, months: string[]): Promise<Ma
      WHERE r.status = 'posted' AND r.month = ANY($1::date[]) GROUP BY x.id`, [months.map((m) => `${m}-01`)])).rows.map((r) => [r.id as string, r.amount as string]));
 }
 
-async function groups(c: Client, q: Omit<ResultQuery, "top" | "compare">): Promise<Map<string | null, CtlResult>> {
-  const byGroup = q.column === "product_group", rows = await factSums(c, { ...q, filters: {} }, [q.column === "product_group" ? "product" : q.column]);
+const loadSums = (c: Client, q: Omit<ResultQuery, "top" | "compare">) => factSums(c, { ...q, filters: {} }, [q.column === "product_group" ? "product" : q.column]);
+async function groups(c: Client, q: Omit<ResultQuery, "top" | "compare">, rows: Awaited<ReturnType<typeof loadSums>>): Promise<Map<string | null, CtlResult>> {
+  const byGroup = q.column === "product_group";
   const groupOf = byGroup ? new Map((await c.query("SELECT id, group_id FROM product")).rows.map((r) => [r.id as string, r.group_id as string | null])) : null;
   const figures = new Map<string | null, CtlFigures>([...Map.groupBy(rows, (r) => (groupOf ? groupOf.get(r.keys[0] ?? "") ?? null : r.keys[0] ?? null))].map(([key, list]) => [key, ctlFigures(list, q.basis)]));
   if (q.column === "month") return new Map([...figures].map(([key, f]) => [key, ctlResult(f)]));
@@ -54,8 +55,8 @@ const LABELS = async (c: Client, column: CtlResultColumn, ids: (string | null)[]
 export interface ResultColumn { key: string | null; label: string; cells: Record<CtlResultRow, CtlCell> }
 export async function result(c: Client, q: ResultQuery) {
   if (q.column === "month" && monthsOf(q).length > 36) throw validationError([{ field: "to", code: "INVALID_VALUE" }]);
-  const other = ctlCompareRange(q, q.compare), now = await groups(c, q), before = await groups(c, { ...q, ...other });
-  const plan = q.column === "month" || q.column === "cost_center" ? await planResults(c, q, q.column) : null, planTotal = plan ?? await planResults(c, q, "month"), zero = ctlResult(ctlFigures([], q.basis));
+  const other = ctlCompareRange(q, q.compare), rows = await loadSums(c, q), now = await groups(c, q, rows), earlier = { ...q, ...other }, before = await groups(c, earlier, await loadSums(c, earlier));
+  const plan = q.column === "month" || q.column === "cost_center" ? await planResults(c, q, q.column, q.column === "cost_center" && q.basis === "service") : null, planTotal = plan ?? await planResults(c, q, "month"), zero = ctlResult(ctlFigures([], q.basis));
   // Ein Monat steht dem entsprechenden Monat des Vergleichszeitraums gegenüber; bei angebrochenen Monaten gibt es keinen eindeutigen
   const shift = q.compare === "year" ? 12 : monthsOf(q).length, comparable = q.column !== "month" || q.compare === "year" || wholeMonths(q);
   const past = q.column === "month" ? new Map([...before].map(([key, v]) => [addMonths(`${key}-01`, shift).slice(0, 7), v])) : before;
@@ -70,7 +71,7 @@ export async function result(c: Client, q: ResultQuery) {
   const cells = (list: typeof all) => ctlCells(sum(list, (x) => x.now)!, sum(list, (x) => x.before), plan && sum(list, (x) => x.plan));
   const runs = (await c.query("SELECT count(*)::int AS n FROM ctl_alloc_run WHERE status = 'posted' AND month BETWEEN $1 AND $2", [q.from, q.to])).rows[0].n as number;
   return {
-    range: { from: q.from, to: q.to }, compared: other, basis: q.basis, column: q.column, spread: q.spread, hasPlan: !!planTotal, months: monthsOf(q).length, runs, issues: (await factTotal(c, { ...q, filters: {} })).issues,
+    range: { from: q.from, to: q.to }, compared: other, basis: q.basis, column: q.column, spread: q.spread, hasPlan: !!planTotal, months: monthsOf(q).length, runs, issues: { unrated: rows.reduce((n, r) => n + r.unrated, 0), uncosted: rows.reduce((n, r) => n + r.uncosted, 0) },
     columns: shown.map((x): ResultColumn => ({ key: x.key, label: x.label, cells: ctlCells(x.now, x.before, x.plan) })),
     other: q.column !== "month" && rest.length ? { count: rest.length, cells: cells(rest) } : null,
     total: ctlCells(ctlResultSum(all.map((x) => x.now)), ctlResultSum([...before.values()]), planTotal && ctlResultSum([...planTotal.values()])),

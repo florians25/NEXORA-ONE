@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ctlAbc, ctlAccrued, ctlAllocate, ctlCells, ctlFigures, ctlMonthShares, ctlRate, ctlRateHints, ctlResult, ctlResultSum, ctlSpread, ctlWeigh, sumOf, type CtlRateInput, type CtlScenario } from "../src/index.ts";
+import { ctlAbc, ctlAccrued, ctlAllocate, ctlCells, ctlCostGaps, ctlFigures, ctlMonthShares, ctlRate, ctlRateHints, ctlResult, ctlResultSum, ctlSpread, ctlWeigh, ctlWeighCost, sumOf, type CtlRateInput, type CtlScenario } from "../src/index.ts";
 
 const figures = (x: Partial<Record<"revenue" | "material" | "external" | "labour" | "overhead" | "labour_internal", string>>) => ctlFigures(Object.entries(x).map(([measure, amount]) => ({ measure: measure as "revenue", amount: amount!, minutes: 0 })), "service");
 
@@ -67,6 +67,22 @@ describe("Prognose", () => {
     expect(sumOf(shares)).toBe("100.00");
     expect(shares[3]).toBe("0.00");
     expect(ctlMonthShares("50.00", "2026-03-05", "2026-03-05", ["2026-02", "2026-03"])).toEqual(["0.00", "50.00"]);
+  });
+});
+
+describe("Kostenprognose", () => {
+  const none = ["0.00", "0.00", "0.00"], known = { material: ["50.00", "0.00", "120.00"], external: none, personnel: ["0.00", "300.00", "0.00"], overhead: none };
+  it("füllt nur Lücken: Löhne über der gebuchten Zeit, Plan über Gebuchtem und Vereinbartem, Vergangenes nie", () => {
+    const r = ctlCostGaps([false, true, true], known, ["1000.00", "1000.00", "1000.00"], { material: ["100.00", "100.00", "100.00"], external: none, personnel: ["1200.00", "1200.00", "900.00"], overhead: ["10.00", "10.00", "10.00"] });
+    expect(r.wages).toEqual(["0.00", "700.00", "1000.00"]);
+    expect(r.plan.personnel).toEqual(["0.00", "200.00", "0.00"]);
+    expect(r.plan.material).toEqual(["0.00", "100.00", "0.00"]);
+    expect(r.plan.overhead).toEqual(["0.00", "10.00", "10.00"]);
+    expect(ctlCostGaps([true, true, true], known, none, null).plan.material).toEqual(none);
+  });
+  it("gewichtet Vertrags- und Auftragskosten wie ihren Umsatz, Bestelltes voll", () => {
+    const s: CtlScenario = { billable: "50", contract: "90", backlog: "80", pipeline: "100", minProbability: 0 };
+    expect((["contract", "backlog", "purchase_order", "recurring", "plan"] as const).map((k) => ctlWeighCost(k, "100.00", s))).toEqual(["90.00", "80.00", "100.00", "100.00", "100.00"]);
   });
 });
 

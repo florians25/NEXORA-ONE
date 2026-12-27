@@ -51,7 +51,7 @@ interface PriceLine { key: string; label: string; minutes: number; percent: stri
 /** Rechnet eine freigegebene Zeitbuchung ab. Läuft in der Transaktion der Freigabe: beides gilt oder nichts. */
 export async function settleTimeEntry(c: Client, p: Principal, entryId: string) {
   const e = (await c.query(
-    `SELECT e.id, e.user_id, e.partner_id, e.order_id, e.task_id, e.project_id, e.activity_type_id, e.billable, e.billable_minutes, e.day::text AS day, e.description, t.name AS activity, n.time_zone,
+    `SELECT e.id, e.user_id, e.partner_id, e.order_id, e.task_id, e.project_id, e.activity_type_id, e.billable, e.billable_minutes, e.product_id, e.day::text AS day, e.description, t.name AS activity, n.time_zone,
             coalesce(o.number, k.number, j.number) AS number, coalesce(s.federal_state, h.federal_state, n.federal_state) AS state
      FROM time_entry e JOIN activity_type t ON t.id = e.activity_type_id JOIN tenant n ON n.id = e.tenant_id
      LEFT JOIN service_order o ON o.id = e.order_id LEFT JOIN task k ON k.id = e.task_id LEFT JOIN project j ON j.id = e.project_id
@@ -76,7 +76,8 @@ export async function settleTimeEntry(c: Client, p: Principal, entryId: string) 
   const qualificationIds = (await c.query("SELECT qualification_id FROM user_qualification WHERE user_id = $1 AND (valid_until IS NULL OR valid_until >= $2)", [e.user_id, e.day])).rows.map((r) => r.qualification_id);
   const rates = await loadRates(c, e.partner_id);
   const rate = pickRate(rates, { day: e.day, contractId, partnerId: e.partner_id, qualificationIds, activityTypeId: e.activity_type_id });
-  const productId = rates.find((r) => r.id === rate?.id)?.productId ?? null;
+  // Artikel des Stundensatzes, sonst der an der Zeit: Erlös und Zeitkosten stehen beim selben Artikel
+  const productId = rates.find((r) => r.id === rate?.id)?.productId ?? e.product_id;
 
   const rules: SurchargeRule[] = (await c.query(
     `SELECT id, name, kind, percent, from_time AS "fromTime", to_time AS "toTime" FROM surcharge_rule WHERE valid_from <= $1 AND (valid_to IS NULL OR valid_to >= $1)`, [e.day])).rows;

@@ -220,8 +220,61 @@ test("Stundensatz kalkulieren, sichern, kopieren und löschen", async ({ page })
   await expect(row).toHaveCount(0);
 });
 
+test("Prognose: Kosten und Ergebnis gehen auf, wiederkehrende Kosten zählen nach ihrer Kostenart", async ({ page }) => {
+  const name = unique("Leasing"), next = new Date().getFullYear() + 1;
+  await login(page, OWNER);
+  await page.goto("/#/controlling/cashflow");
+  await page.locator("[id$='--addCost']").click();
+  const form = dialog(page, /Wiederkehrende Kosten/);
+  await ready(form);
+  await text(form, "Name").fill(name);
+  await text(form, "Zahlbetrag brutto").fill("238");
+  await text(form, "Enthaltene Vorsteuer in Prozent").fill("19");
+  await text(form, "Erste Zahlung").fill(`15.01.${next}`);
+  await choose(page, form, "Kostenart", "Gemeinkosten");
+  await press(form, "Sichern");
+  await expect(form).toBeHidden();
+  await page.goto(`/#/controlling/forecast?year=${next}`);
+  await choose(page, page, "Ansicht", "Kosten");
+  await expect(page).toHaveURL(/view=costs/);
+  const total = (label: string) => kpi(page, label).innerText().then(number);
+  await expect(kpi(page, "Kosten zum Jahresende")).toBeVisible();
+  const parts = await Promise.all(["Gebucht", "Vereinbart", "Angenommen"].map(total)), costs = await total("Kosten zum Jahresende");
+  expect(parts.reduce((a, b) => a + b, 0)).toBeCloseTo(costs, 2);
+  await expect(page.getByRole("grid", { name: "Einzelposten" }).getByRole("row").filter({ hasText: name }).first()).toContainText("200,00");
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-costs.png`, fullPage: true });
+  await choose(page, page, "Ansicht", "Ergebnis");
+  await expect(kpi(page, "Ergebnis zum Jahresende")).toBeVisible();
+  expect(await total("Ergebnis zum Jahresende")).toBeCloseTo((await total("Umsatz zum Jahresende")) - costs, 2);
+  await expect(page.getByRole("grid", { name: "Laufende Projekte bis Projektende" }).getByRole("row").nth(1)).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-result.png`, fullPage: true });
+  await page.goto("/#/controlling/cashflow");
+  await page.getByRole("button", { name: `Löschen: ${name}` }).click();
+  await press(page.getByRole("alertdialog"), "Löschen");
+  await expect(page.getByRole("button", { name: `Löschen: ${name}` })).toHaveCount(0);
+  expectClean(page);
+});
+
+test("Umlage im Plan: Summe über alle Kostenstellen null; Leistungsart nennt ihren Artikel", async ({ page }) => {
+  await login(page, OWNER);
+  await page.goto(`/#/controlling/allocations?month=${monthAgo(1)}&tab=plan`);
+  const region = page.getByRole("region", { name: /^Geplante Umlage/ });
+  await expect(region).toBeVisible();
+  await expect(region.getByRole("row", { name: /^Summe/ })).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-plan.png`, fullPage: true });
+  await page.goto("/#/field-service");
+  const row = page.locator("[id$='--activities']").getByRole("row").filter({ hasText: "Beratung" });
+  await expect(row).toContainText("IT-Beratung");
+  await row.click();
+  const form = page.getByRole("dialog");
+  await ready(form);
+  await expect(form.getByRole("combobox", { name: /^Artikel für Auswertung/ })).toContainText("IT-Beratung");
+  await press(form, "Abbrechen");
+  expectClean(page);
+});
+
 test("Rechte: Techniker sind gesperrt, die Buchhaltung kann auswerten und umlegen", async ({ page, browser, baseURL }) => {
-  const month = monthAgo(1), paths = ["result?from=2026-01-01&to=2026-12-31", `cost-centers?month=${month}`, `allocations?month=${month}`, "allocations/cycles", `forecast?year=${month.slice(0, 4)}`, "abc?from=2026-01-01&to=2026-12-31", "rate-schemes"];
+  const month = monthAgo(1), paths = ["result?from=2026-01-01&to=2026-12-31", `cost-centers?month=${month}`, `allocations?month=${month}`, "allocations/cycles", `forecast?year=${month.slice(0, 4)}`, "forecast/projects", `allocations/plan?year=${month.slice(0, 4)}`, "abc?from=2026-01-01&to=2026-12-31", "rate-schemes"];
   await login(page, "technik@nordlicht.example");
   for (const path of paths) expect((await page.request.get(`${C}/${path}`)).status(), path).toBe(403);
   const books = await (await browser.newContext({ baseURL, locale: "de-DE", reducedMotion: "reduce" })).newPage();
@@ -237,7 +290,7 @@ async function pages(page: Page): Promise<[string, RegExp][]> {
   const { value } = await json<{ value: { id: string; code: string }[] }>(page, `cost-centers?month=${monthAgo(2)}`), service = value.find((x) => x.code === "200")!.id;
   return [
     ["result?preset=year", /^Ergebnisrechnung$/], ["result?preset=year&column=partner&show=change", /^Ergebnisrechnung$/], [`cost-centers?month=${monthAgo(2)}`, /^Kostenstellen$/], [`cost-centers/${service}?month=${monthAgo(2)}`, /^200 Service$/], [`allocations?month=${monthAgo(2)}`, /^Umlagen$/],
-    [`allocations?month=${monthAgo(2)}&tab=cycles`, /^Umlagen$/], [`allocations?month=${monthAgo(2)}&tab=statistics`, /^Umlagen$/], [`allocations?month=${monthAgo(2)}&tab=runs`, /^Umlagen$/], ["forecast", /^Prognose$/], ["abc", /^ABC-Analyse$/], ["rates", /^Stundensätze$/]
+    [`allocations?month=${monthAgo(2)}&tab=cycles`, /^Umlagen$/], [`allocations?month=${monthAgo(2)}&tab=statistics`, /^Umlagen$/], [`allocations?month=${monthAgo(2)}&tab=runs`, /^Umlagen$/], ["forecast", /^Prognose$/], ["forecast?view=costs", /^Prognose$/], ["forecast?view=result", /^Prognose$/], [`allocations?month=${monthAgo(2)}&tab=plan`, /^Umlagen$/], ["abc", /^ABC-Analyse$/], ["rates", /^Stundensätze$/]
   ];
 }
 for (const scheme of ["light", "dark"] as const) {
