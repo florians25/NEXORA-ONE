@@ -9,6 +9,8 @@ Einrichten: [Installationsanleitung](../installation.md). Betriebskonzept: [Betr
 - **Störungsmeldungen in der Anwendung**: Glocke und E-Mail (Vorlage „Team: Störung im Betrieb“) an Personen mit `system.read`.
 - **Seite „Systemzustand“** und dieselben Angaben in `./nexora status` und `./nexora doctor`.
 - **Löschfristen** je Mandant für Postausgang, Prüfablage, Hinweise, Anrufe und erledigte Aufgaben (Datenschutzzentrale, „Löschfristen“).
+- **Kennzahlen, Vorgangskennung und Protokoll langsamer Vorgänge** (`metrics.ts`, `trace.ts`, `observability.ts`), beschrieben im [Betriebskonzept](../12-betrieb.md).
+- **Lasttest** `infra/test/load.mjs` und **Lizenzscan** `npm run licenses`.
 - **Personenlöschungen nach einem Restore** werden vorgemerkt und nach Ansicht wiederholt.
 
 ## Datenmodell (Migration `0030_operations.sql`)
@@ -20,6 +22,8 @@ Einrichten: [Installationsanleitung](../installation.md). Betriebskonzept: [Betr
 | `data_retention` | eine Zeile je Mandant; leer heißt keine Löschung |
 | `data_retention_run` | was wann gelöscht wurde, nur Anzahl; nicht änderbar |
 | `erasure_replay` | nach einem Restore zu wiederholende Personenlöschungen |
+
+Migration `0063_observability.sql`: `job.trace` (Vorgangskennung), `job_metrics()` (Zahlen der Warteschlange ohne Mandantenkontext, sonst leer) und Beschleunigungen aus dem Lasttest.
 
 Rechte: `system.read` (neu, Vorgabe nur Inhaber) für Seite und Meldungen, `privacy.manage` für Fristen und Wiederholung. Frist setzen und Löschung wiederholen verlangen eine frische Bestätigung der Anmeldung.
 
@@ -56,7 +60,8 @@ Je Störung gibt es eine Meldung und eine Entwarnung. Lässt sich etwas gerade n
 ## Was fehlt
 
 - Kein echter Anbieter für SFTP, S3, Webhook oder Totmannschalter wurde angebunden; geprüft ist gegen lokale Server.
-- Anhänge im S3-Speicher sind weder in der Sicherung noch in der Auslagerung enthalten.
+- Anhänge im S3-Speicher werden bei jeder Sicherung vollständig verpackt, nicht nur die Änderungen; für sehr große Bestände ungeeignet.
+- Kein Export an OpenTelemetry, keine fertigen Prometheus-Regeln oder Übersichten.
 - Weitere feste Löschungen bleiben ohne Einstellung: ITSM-Ereignisse, KI-Anfragen, Berichtsdateien (90 Tage), Geheimnisse in Einmal-Links (72 Stunden).
 - Personenlöschungen von vor Migration 0030 enthalten keine Prüfsumme der E-Mail-Adresse; wiederholt wird dann nur nach zugeordneter Person.
 - Ein Hinweis zu einem weiter offenen Vorgang kann nach Ablauf der Frist erneut erscheinen, weil der frühere gelöscht ist.

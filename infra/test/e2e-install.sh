@@ -51,9 +51,9 @@ cleanup() {
       docker logs --tail 25 "$c" 2>&1 || true
     done
   fi
+  remove_peers
   remove_project "$P"
   remove_project "$P-b"
-  remove_peers
   rm -rf "$WORK"
   exit "$code"
 }
@@ -95,7 +95,8 @@ csrf() { api -D - -o /dev/null -H 'x-csrf-token: Fetch' "$BASE/api/v1/me" | tr -
 create_partner() {
   api -H "x-csrf-token: $(csrf)" -H 'content-type: application/json' -d "{\"Name\":\"$1\",\"IsCustomer\":true}" "$BASE/odata/v4/BusinessPartners" >/dev/null
 }
-has_partner() { api "$BASE/odata/v4/BusinessPartners" | grep -q "$1"; }
+# grep -q hinter einer Pipe bräche den Sender ab und ließe den Test mit pipefail zufällig scheitern
+has_partner() { grep -q "$1" <<<"$(api "$BASE/odata/v4/BusinessPartners")"; }
 running_version() { api "$BASE/api/v1/version" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p'; }
 data_intact() { # <erwartete Version>
   login
@@ -254,7 +255,7 @@ docker exec -i "$P-ziel" sh -c 'mkdir -p /home/sicherung/.ssh && cat > /home/sic
 check "Verbindung zum zweiten Ort" "$APP/nexora" offsite test
 "$APP/nexora" backup
 backup=$(find "$APP/infra/backups" -name 'nexora-*.dump.gpg' | sort | tail -n 1)
-on_target() { "$APP/nexora" offsite list | grep -qxF "$1"; }
+on_target() { grep -qxF "$1" <<<"$("$APP/nexora" offsite list)"; }
 check "Sicherung liegt am zweiten Ort" on_target "$(basename "$backup")"
 check "Löschliste liegt am zweiten Ort" on_target "$(basename "${backup%.dump.gpg}").erasures.gpg"
 mkdir "$WORK/beiseite"
@@ -300,13 +301,13 @@ remove_peers
 
 step "Anhänge im S3-Speicher: mitgesichert und nach Verlust ergänzt"
 docker run -d --name "$P-s3" --network "${P}_egress" versity/versitygw:latest --access testzugang --secret nur-im-test-4711 posix /tmp >/dev/null
-s3=$(address "$P-s3")
-bucket() { docker run --rm --network "${P}_egress" -e RCLONE_CONFIG_Z_TYPE=s3 -e RCLONE_CONFIG_Z_PROVIDER=Other -e "RCLONE_CONFIG_Z_ENDPOINT=http://$s3:7070" -e RCLONE_CONFIG_Z_REGION=us-east-1 \
+docker network connect "${P}_edge" "$P-s3" # Anwendung und Sicherung liegen in verschiedenen Netzen
+bucket() { docker run --rm --network "${P}_egress" -e RCLONE_CONFIG_Z_TYPE=s3 -e RCLONE_CONFIG_Z_PROVIDER=Other -e "RCLONE_CONFIG_Z_ENDPOINT=http://$P-s3:7070" -e RCLONE_CONFIG_Z_REGION=us-east-1 \
   -e RCLONE_CONFIG_Z_ACCESS_KEY_ID=testzugang -e RCLONE_CONFIG_Z_SECRET_ACCESS_KEY=nur-im-test-4711 rclone/rclone:1.71.2 "$@"; }
 wait_for "S3-Server bereit" bucket mkdir z:anhaenge
 METRICS=$((PORT + 4))
 metrics_token=$(od -An -tx1 -N32 /dev/urandom | tr -d ' \n')
-printf 'S3_ENDPOINT=http://%s:7070\nS3_BUCKET=anhaenge\nS3_ACCESS_KEY=testzugang\nS3_SECRET_KEY=nur-im-test-4711\nMETRICS_TOKEN=%s\nMETRICS_PORT=%s\n' "$s3" "$metrics_token" "$METRICS" >>"$APP/infra/.env"
+printf 'S3_ENDPOINT=http://%s:7070\nS3_BUCKET=anhaenge\nS3_ACCESS_KEY=testzugang\nS3_SECRET_KEY=nur-im-test-4711\nMETRICS_TOKEN=%s\nMETRICS_PORT=%s\n' "$P-s3" "$metrics_token" "$METRICS" >>"$APP/infra/.env"
 "$APP/nexora" start
 login
 partner=$(sql "$APP" "SELECT id FROM business_partner LIMIT 1")

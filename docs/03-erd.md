@@ -73,7 +73,7 @@ erDiagram
 
 ## Kommunikation, Import, Oberfläche (0004, 0005, 0008, 0023)
 
-- `job`, `mail_settings`, `mail_oauth`, `mail_oauth_token`, `mail_cursor`, `mail_template`, `mail_outbound`, `mail_inbound`, `mail_undeliverable`, `notice_settings`, `appointment_notice`, `ci_reminder`, `notification`, `notification_preference`, `escalation_step`, `escalation_event`, `attachment`
+- `job` (mit `trace`: Vorgangskennung des Auslösers, 0063), `mail_settings`, `mail_oauth`, `mail_oauth_token`, `mail_cursor`, `mail_template`, `mail_outbound`, `mail_inbound`, `mail_undeliverable`, `notice_settings`, `appointment_notice`, `ci_reminder`, `notification`, `notification_preference`, `escalation_step`, `escalation_event`, `attachment`
 - `import_run`, `import_row`, `import_withdrawal`, `saved_view`, `user_preference`
 - App: `mobile_operation`, `push_device`
 
