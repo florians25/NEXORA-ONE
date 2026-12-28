@@ -1,3 +1,4 @@
+import { localDay } from "@nexora/domain";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { loadStorage, type StorageConfig } from "../config.ts";
@@ -83,7 +84,7 @@ export async function seed(ownerUrl: string | undefined, appUrl: string, storage
   await ticket({ Type: "request", PartnerID: ids[0], Title: "Notebook für neue Mitarbeiterin", Description: "Arbeitsbeginn zum Monatsersten, bitte mit Office einrichten." });
   await ticket({ Type: "incident", PartnerID: ids[1], Title: "Zugriff auf Aktenordner langsam", Description: "Das Öffnen großer Akten dauert mehrere Minuten.", Impact: 2, Urgency: 2 });
   const ci = (body: object) => create(principals.nord, { PartnerID: ids[0], ...body }, "ConfigurationItems");
-  const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  const inDays = (days: number) => localDay(Date.now() + days * 86_400_000, "Europe/Berlin");
   const server = await ci({ Name: "Warenwirtschaftsserver", Type: "server", Manufacturer: "Dell", Model: "PowerEdge T150", SerialNumber: "DL-7Q2K9", Criticality: 1, WarrantyUntil: inDays(400), Notes: "Steht im Büro hinter der Backstube.", SecretReference: "Tresor: Lindental / Server / Administrator" });
   const vm = await ci({ Name: "Kassen-VM", Type: "vm", Criticality: 1 });
   const till = await ci({ Name: "Kasse Filiale Potsdam", Type: "workstation", InventoryNumber: "BL-0007" });

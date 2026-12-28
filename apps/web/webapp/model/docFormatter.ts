@@ -3,6 +3,7 @@ import type Component from "sap/ui/core/Component";
 import { ValueState } from "sap/ui/core/library";
 import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import fileFormatter from "nexora/ui/model/fileFormatter";
+import { berlinDay } from "../service/dates";
 import financeFormatter from "./financeFormatter";
 
 interface Owner { getOwnerComponent(): Component | undefined }
@@ -38,7 +39,7 @@ export default {
 	retention(this: Owner, end: string | null, period: number | null, hold: boolean | null) {
 		return hold ? bundle(this).getText("doc.onHold")! : end ? bundle(this).getText("doc.until", [day(end)])! : bundle(this).getText(period ? "doc.periodOpen" : "doc.noPeriod")!;
 	},
-	retentionState: (end: string | null, hold: boolean | null) => (hold ? warn : end && end < new Date().toISOString().slice(0, 10) ? info : ValueState.None),
+	retentionState: (end: string | null, hold: boolean | null) => (hold ? warn : end && end < berlinDay() ? info : ValueState.None),
 	visibility(this: Owner, shared: boolean | null) { return bundle(this).getText(shared ? "doc.visibility.customer" : "doc.visibility.internal")!; },
 	/** Tage bis zur Frist, auch überschritten in Worten */
 	left(this: Owner, days: number | null, status: string | null) {

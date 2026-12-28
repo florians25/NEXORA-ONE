@@ -1,3 +1,4 @@
+import { localDay } from "@nexora/domain";
 import AxeBuilder from "@axe-core/playwright";
 import { devices, expect, type Page, test } from "@playwright/test";
 import { expectClean, heading, login, unique, watch } from "./helpers.ts";
@@ -19,7 +20,7 @@ const api = <T>(page: Page, method: string, url: string, body?: unknown) => page
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   return (await res.json()) as unknown;
 }, [method, url, body] as const) as Promise<T>;
-const inDays = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const inDays = (n: number) => localDay(Date.now() + n * 86_400_000, "Europe/Berlin");
 
 test("Lieferant meldet eine Teillieferung über den Link, die Bestellung zeigt sie an", async ({ page, browser, baseURL }) => {
   test.setTimeout(120_000);

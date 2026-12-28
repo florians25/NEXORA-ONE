@@ -82,7 +82,7 @@ export async function changeArticle(c: Client, p: Principal, id: string, action:
   if (action === "reject") assertValid(note.trim() ? [] : [{ field: "note", code: "REQUIRED" }]);
   await c.query(
     `UPDATE kb_article SET status = $2, review_note = $3, published_no = CASE WHEN $4 = 'publish' THEN latest_no WHEN $4 = 'archive' THEN NULL ELSE published_no END,
-            review_due = CASE WHEN $4 = 'publish' AND (review_due IS NULL OR review_due <= current_date) THEN current_date + 365 ELSE review_due END
+            review_due = CASE WHEN $4 = 'publish' AND (review_due IS NULL OR review_due <= (now() AT TIME ZONE 'Europe/Berlin')::date) THEN (now() AT TIME ZONE 'Europe/Berlin')::date + 365 ELSE review_due END
      WHERE id = $1`, [id, rule.to, action === "reject" ? note.trim() : "", action]);
   if (action === "submit") {
     const v = (await c.query("SELECT title FROM kb_version WHERE article_id = $1 AND no = $2", [id, a.latest_no])).rows[0];
@@ -177,7 +177,7 @@ export async function knowledgePlugin(app: FastifyInstance, { db, stores, storag
     const total = (await c.query("SELECT count(*)::int AS n FROM kb_publication")).rows[0].n;
     const editorial = p.permissions.has("knowledge.write") ? (await c.query(
       `SELECT count(*) FILTER (WHERE status = 'draft')::int AS draft, count(*) FILTER (WHERE status = 'review')::int AS review,
-              count(*) FILTER (WHERE status <> 'archived' AND review_due <= current_date)::int AS due FROM kb_article`)).rows[0] : null;
+              count(*) FILTER (WHERE status <> 'archived' AND review_due <= (now() AT TIME ZONE 'Europe/Berlin')::date)::int AS due FROM kb_article`)).rows[0] : null;
     return { categories, recent, helpful, total, editorial };
   }));
 
@@ -245,13 +245,13 @@ export async function knowledgePlugin(app: FastifyInstance, { db, stores, storag
     const q = req.query as { q?: string; status?: string; category?: string; due?: string };
     const { rows } = await c.query(
       `SELECT a.id, a.number, v.title, a.status, a.visibility, k.name AS category, a.latest_no AS "latestNo", a.published_no AS "publishedNo",
-              a.review_due::text AS "reviewDue", a.review_due <= current_date AND a.status <> 'archived' AS due, a.updated_at AS "updatedAt", a.version, v.author_name AS "authorName",
+              a.review_due::text AS "reviewDue", a.review_due <= (now() AT TIME ZONE 'Europe/Berlin')::date AND a.status <> 'archived' AS due, a.updated_at AS "updatedAt", a.version, v.author_name AS "authorName",
               (SELECT count(*)::int FROM kb_feedback f WHERE f.article_id = a.id AND f.helpful) AS yes,
               (SELECT count(*)::int FROM kb_feedback f WHERE f.article_id = a.id AND NOT f.helpful) AS no
        FROM kb_article a JOIN kb_version v ON v.article_id = a.id AND v.no = a.latest_no LEFT JOIN kb_category k ON k.id = a.category_id
        WHERE ($1::text IS NULL OR a.status = $1) AND ($2::uuid IS NULL OR a.category_id = $2)
          AND ($3::text IS NULL OR lower(v.title) LIKE $3 OR lower(a.number) LIKE $3 OR lower(kb_tags_text(v.tags)) LIKE $3)
-         AND ($4::boolean IS NOT TRUE OR (a.review_due <= current_date AND a.status <> 'archived'))
+         AND ($4::boolean IS NOT TRUE OR (a.review_due <= (now() AT TIME ZONE 'Europe/Berlin')::date AND a.status <> 'archived'))
        ORDER BY a.updated_at DESC, a.id LIMIT 500`,
       [q.status ?? null, q.category ?? null, q.q?.trim() ? `%${q.q.trim().toLowerCase().replace(/[\\%_]/g, "\\$&")}%` : null, q.due === "true"]);
     return { value: rows };

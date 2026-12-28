@@ -1,3 +1,4 @@
+import { localDay } from "@nexora/domain";
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
@@ -218,7 +219,7 @@ describe("Personenlöschung nach dem Einspielen einer Sicherung", () => {
     const person = async () => (await q("INSERT INTO contact (tenant_id, partner_id, first_name, last_name, email) VALUES ($1,$2,'Paula','Probst','paula.probst@example.org') RETURNING id", [tenant, partner])).rows[0].id as string;
     const lead = () => q("INSERT INTO sales_lead (tenant_id, number, company, last_name, email, source) VALUES ($1,'LE-R','Firma','Probst','Paula.Probst@example.org','email')", [tenant]);
     const contact = await person(); await lead();
-    const r = (await owner.call("POST", "/api/v1/privacy/requests", { kind: "erasure", personName: "Paula Probst", email: "paula.probst@example.org", receivedOn: new Date().toISOString().slice(0, 10), channel: "email" })).body;
+    const r = (await owner.call("POST", "/api/v1/privacy/requests", { kind: "erasure", personName: "Paula Probst", email: "paula.probst@example.org", receivedOn: localDay(Date.now(), "Europe/Berlin"), channel: "email" })).body;
     const call = async (method: "PATCH" | "POST", path: string, body: object) => owner.call(method, `/api/v1/privacy/requests/${r.id}${path}`, body, etag((await owner.get(`/api/v1/privacy/requests/${r.id}`)).body.version));
     await call("PATCH", "", { contactId: contact });
     await call("POST", "/identity", { status: "verified", method: "Rückruf unter bekannter Nummer" });

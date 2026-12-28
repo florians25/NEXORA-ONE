@@ -1,3 +1,4 @@
+import { localDay } from "@nexora/domain";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
@@ -262,7 +263,7 @@ describe("Übersicht, Bericht und Portal", () => {
     await boss.call("POST", `${O}/BusinessPartners(${bakery})/Contacts`, { FirstName: "Petra", LastName: "Löschfall" });
     const petra = (await one("SELECT id FROM contact WHERE last_name = 'Löschfall'")).id, a = await make("Datenschutzgerät");
     expect((await hand("issue", [a], { contactId: petra, signedName: "Petra Löschfall" })).status).toBe(201);
-    const V = "/api/v1/privacy/requests", r = (await boss.call("POST", V, { kind: "erasure", personName: "Petra Löschfall", receivedOn: new Date().toISOString().slice(0, 10), channel: "email" })).body;
+    const V = "/api/v1/privacy/requests", r = (await boss.call("POST", V, { kind: "erasure", personName: "Petra Löschfall", receivedOn: localDay(Date.now(), "Europe/Berlin"), channel: "email" })).body;
     const act = async (method: string, path: string, body: object) => { const res = await boss.call(method, `${V}/${r.id}${path}`, body, etag((await boss.get(`${V}/${r.id}`)).body.version)); expect(res.status, JSON.stringify(res.body)).toBeLessThan(300); return res; };
     await act("PATCH", "", { contactId: petra });
     await act("POST", "/identity", { status: "verified", method: "Persönlich bekannt" });

@@ -1,3 +1,4 @@
+import { localDay } from "@nexora/domain";
 import { createHash, randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { SMTPServer } from "smtp-server";
@@ -169,7 +170,7 @@ test("Storno geht nur an, wer den Beleg hatte, und ohne Anhang", async () => {
 test("Rahmenvereinbarung per E-Mail; eine Verlängerung ergibt eine neue Fassung, die Bestellung von Hand weist auf sie hin", async () => {
   await mode("live");
   const product = (await one("INSERT INTO product (tenant_id, number, kind, name, unit, stocked, tracking, sales_price) VALUES ($1,'RV-1','goods','Toner RV','Stück',true,'none','80') RETURNING id", [tenant])).id;
-  const today = new Date().toISOString().slice(0, 10), next = `${Number(today.slice(0, 4)) + 1}-12-31`, head = { supplierId: alpen, validFrom: "2026-01-01", validTo: next };
+  const today = localDay(Date.now(), "Europe/Berlin"), next = `${Number(today.slice(0, 4)) + 1}-12-31`, head = { supplierId: alpen, validFrom: "2026-01-01", validTo: next };
   const { id } = await ok(nord.call("POST", `${R}/purchase/agreements`, { ...head, items: [{ productId: product, quantity: "20", unitPrice: "39.50" }] }), 201);
   expect(await code(act(nord, `agreements/${id}/mail`, letter()))).toEqual([409, "STATE_INVALID"]);
   await ok(act(nord, `agreements/${id}/activate`));

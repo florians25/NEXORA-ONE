@@ -1,3 +1,4 @@
+import { localDay } from "@nexora/domain";
 import { readFileSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
@@ -294,7 +295,7 @@ describe("Aufbewahrung", () => {
 describe("Prüfsummen und Export", () => {
   const verify = async () => { const { body } = await owner.call("POST", "/api/v1/documents/integrity"); await sys.worker.drain(); return (await owner.get(`/api/v1/documents/integrity/${body.id}`)).body; };
   test("Prüfexport enthält Tabellen, Beschreibung, Dateien und stimmige Prüfsummen", async () => {
-    const from = (await sys.owner.query("SELECT min(invoice_date)::text AS d FROM invoice WHERE status = 'issued'")).rows[0].d as string, to = new Date().toISOString().slice(0, 10);
+    const from = (await sys.owner.query("SELECT min(invoice_date)::text AS d FROM invoice WHERE status = 'issued'")).rows[0].d as string, to = localDay(Date.now(), "Europe/Berlin");
     expect((await tech.call("POST", "/api/v1/documents/exports", { from, to })).status).toBe(403);
     const { body, status } = await owner.call("POST", "/api/v1/documents/exports", { from, to });
     expect(status).toBe(202);
@@ -377,7 +378,7 @@ describe("Prüfsummen und Export", () => {
 });
 
 describe("Datenschutz", () => {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDay(Date.now(), "Europe/Berlin");
   const request = async (fields: object) => (await owner.call("POST", "/api/v1/privacy/requests", { kind: "erasure", personName: "Petra Muster", receivedOn: today, channel: "email", ...fields })).body as { id: string; number: string };
   const read = async (id: string) => (await owner.get(`/api/v1/privacy/requests/${id}`)).body;
   const act = async (id: string, path: string, body: object) => owner.call("POST", `/api/v1/privacy/requests/${id}/${path}`, body, match((await read(id)).version));

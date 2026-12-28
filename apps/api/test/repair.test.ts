@@ -1,3 +1,4 @@
+import { localDay } from "@nexora/domain";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { code128 } from "../src/modules/code128.ts";
@@ -224,7 +225,7 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
 
   test("Zeiten aus der Zeiterfassung werden nicht doppelt berechnet", async () => {
     const order = await one("SELECT id, partner_id FROM service_order WHERE title LIKE 'Bondrucker%'"), type = await one("SELECT id FROM activity_type WHERE tenant_id = $1 AND billable LIMIT 1", [tenant]);
-    const entry = await one("INSERT INTO time_entry (tenant_id, user_id, partner_id, order_id, activity_type_id, billable, status, source, day, work_seconds, billable_minutes) VALUES ($1,$2,$3,$4,$5,true,'released','manual',current_date,3600,60) RETURNING id", [tenant, alex, order.partner_id, order.id, type.id]);
+    const entry = await one("INSERT INTO time_entry (tenant_id, user_id, partner_id, order_id, activity_type_id, billable, status, source, day, work_seconds, billable_minutes) VALUES ($1,$2,$3,$4,$5,true,'released','manual',(now() AT TIME ZONE 'Europe/Berlin')::date,3600,60) RETURNING id", [tenant, alex, order.partner_id, order.id, type.id]);
     const id = await diagnosed({ budgetLimit: "0" });
     await ok(post(tech, `repairs/${id}/labor`, { timeEntryId: entry.id }));
     expect((await load(id)).net).toBe("0.00");
@@ -313,7 +314,7 @@ describe("Teile und Geräte", () => {
     const model = await product("serial");
     await opening(model, "1", { serials: ["LEIH-1"] });
     const id = await diagnosed();
-    const due = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+    const due = localDay(Date.now() + 7 * 86_400_000, "Europe/Berlin");
     const loan = await ok(post(tech, `repairs/${id}/loans`, { operationId: randomUUID(), serial: "leih-1", dueOn: due, accessories: "Netzteil" }));
     expect((await one("SELECT state FROM stock_serial WHERE number = 'LEIH-1'")).state).toBe("blocked");
     expect(await code(post(tech, `repairs/${id}/loans`, { operationId: randomUUID(), serial: "LEIH-1", dueOn: due }))).toEqual([409, "STOCK_INSUFFICIENT"]);
@@ -400,7 +401,7 @@ test("Fotos: Ablage, Freigabe für den Kunden und Dubletten", async () => {
 });
 
 describe("Wartung", () => {
-  const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+  const day = (n: number) => localDay(Date.now() + n * 86_400_000, "Europe/Berlin");
   const plan = async (more: object = {}) => (await ok(nord.call("POST", `${O}/MaintenancePlans`, { PartnerID: bakery, Title: `Wartung ${++count}`, IntervalUnit: "month", IntervalCount: 1, FirstDue: day(-10), LeadDays: 0, Automatic: true, ...more }))) as Json;
   const orders = (id: string) => all("SELECT o.*, o.due_on::text AS due, o.plan_day::text AS plan_day FROM service_order o WHERE plan_id = $1 ORDER BY o.plan_day", [id]);
   const rerun = async () => { await sys.owner.query("UPDATE job SET finished_at = now() - interval '2 hours' WHERE kind = 'maintenance.run'"); await sys.worker.drain(); };
@@ -511,7 +512,7 @@ describe("Übersicht und Trennung", () => {
   test("Tafel und Auswertung mit Einzelnachweis; Kosten nur mit Recht", async () => {
     const board = await ok(tech.get(`${R}/repairs/board`), 200);
     expect(board.value.map((x: Json) => x.status)).toEqual(["registered", "received", "diagnosis", "waiting_approval", "parts", "in_repair", "external", "quality", "ready"]);
-    const today = new Date(), from = new Date(today.getTime() - 5 * 86_400_000).toISOString().slice(0, 10), to = new Date(today.getTime() + 86_400_000).toISOString().slice(0, 10);
+    const from = localDay(Date.now() - 5 * 86_400_000, "Europe/Berlin"), to = localDay(Date.now() + 86_400_000, "Europe/Berlin");
     const a = await ok(nord.get(`${R}/repairs/analytics?from=${from}&to=${to}`), 200);
     expect(a.finished).toBe(a.rows.length);
     expect(a.totals.withoutCost).toBe(0);

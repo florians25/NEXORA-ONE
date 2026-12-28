@@ -672,6 +672,9 @@ test("Ohne Auftrag liefern: Kunde und Ware genügen, der Auftrag schließt sich 
   await page.getByRole("button", { name: "Ohne Auftrag liefern" }).click();
   const form = dialog(page, "Ohne Auftrag liefern");
   await expect(form.getByRole("button", { name: "Lieferung anlegen" })).toBeVisible();
+  // Die Vorschläge öffnen sich, sobald das leere Feld den Fokus hat: mit offener Liste prüfen
+  await form.getByRole("textbox", { name: /^Kunde/ }).first().click();
+  await expect(page.getByRole("listbox", { name: "Verfügbare Werte" })).toBeVisible();
   await accessible(page);
   await form.getByRole("button", { name: "Lieferung anlegen" }).click();
   await expect(form.getByRole("textbox", { name: /^Kunde/ }).first()).toHaveAttribute("aria-invalid", "true");

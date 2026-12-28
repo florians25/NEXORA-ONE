@@ -63,17 +63,22 @@ export default class BaseController extends Controller {
 
 	/** Führt eine Aktion mit Wartezustand aus und zeigt Fehler an. Liefert false bei Misserfolg. */
 	async run(action: () => Promise<unknown>, dialog?: Dialog): Promise<boolean> {
-		const busy = (on: boolean) => (dialog ? dialog.setBusy(on) : on ? BusyIndicator.show(300) : BusyIndicator.hide());
-		if (dialog) this.clearFieldErrors(dialog);
-		busy(true);
+		const delay = dialog?.getBusyIndicatorDelay();
+		const release = () => { if (dialog) { dialog.setBusy(false); dialog.setBusyIndicatorDelay(delay!); } else BusyIndicator.hide(); };
+		if (dialog) {
+			this.clearFieldErrors(dialog);
+			// Ohne Verzögerung: Sonst sperrt OpenUI5 erst nach einer Sekunde, und ein schneller Klick träfe noch den alten Stand
+			dialog.setBusyIndicatorDelay(0);
+			dialog.setBusy(true);
+		} else BusyIndicator.show(300);
 		try {
 			await action();
+			release();
 			return true;
 		} catch (error) {
+			release(); // Vor der Meldung: Ein gesperrtes Feld nähme den Fokus nicht an, sein Hinweis bliebe zu
 			if (!(dialog && error instanceof ApiError && this.showFieldErrors(dialog, error))) this.showError(error);
 			return false;
-		} finally {
-			busy(false);
 		}
 	}
 

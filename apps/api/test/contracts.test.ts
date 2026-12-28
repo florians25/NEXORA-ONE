@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { sumOf } from "@nexora/domain";
+import { localDay, sumOf } from "@nexora/domain";
 import type { Principal } from "../src/db.ts";
 import { creditAccount, lockAccount, postEntry } from "../src/modules/contracts/accounts.ts";
 import { planContracts } from "../src/modules/contracts/billing.ts";
@@ -512,7 +512,7 @@ describe("Kontingent und Leistung", () => {
 
   test("Auftragspositionen bei Fertigstellung: Kilometer, Spesen, Fremdleistung; Material nicht; Wiederöffnen storniert", async () => {
     const partner = await customer(), o = await order(partner);
-    const day = new Date().toISOString().slice(0, 10);
+    const day = localDay(Date.now(), "Europe/Berlin");
     for (const [Kind, Description, Quantity, Unit, Cost, Billable] of [["mileage", "Anfahrt", 42, "km", null, true], ["expense", "Parkhaus", 1, "Beleg", 12.5, true], ["external", "Kranwagen", 1, "Einsatz", 100, true], ["material", "Kabel", 2, "Stück", 5, true], ["expense", "Eigenanteil", 1, "Beleg", 3, false]] as const)
       ok(await tech.call("POST", `${O}/ServiceOrderPositions`, { OrderID: o, Kind, Description, Quantity, Unit, Cost, Billable, IncurredOn: day }));
     const move = (status: string) => post(`service-orders/${o}/status`, { status, workSummary: "Fertig", note: "x" }, tech);

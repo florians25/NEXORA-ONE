@@ -1,3 +1,4 @@
+import { localDay } from "@nexora/domain";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import { randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
@@ -169,7 +170,7 @@ describe("Abläufe", () => {
   });
 
   test("Zeitplan erinnert je Datensatz und Datum nur einmal", async () => {
-    const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const day = (n: number) => localDay(Date.now() + n * 86_400_000, "Europe/Berlin");
     const o = await ok(tech.call("POST", `${O}/ServiceOrders`, { PartnerID: id.lindental, Title: "Fällige Wartung", Type: "maintenance", DueOn: day(3) }), 201); await sys.worker.drain();
     const w = await workflow("Fällig", { object: "order", trigger: { kind: "schedule", every: "day", time: "07:17", repeat: "once" }, condition: { all: [{ field: "dueOn", op: "within", value: "5" }, { field: "title", op: "contains", value: "Fällige Wartung" }] }, steps: [step("notify", { text: "{{number}}", recipients: [{ type: "user", id: id.tech }] })] });
     const tick = async () => { await sys.owner.query("UPDATE workflow SET next_run_at = date_trunc('second', now()) - interval '1 minute' WHERE id = $1", [w]); await sys.db.asPrincipal({ tenantId: id.tenant!, userId: "", membershipId: "", partnerId: null, permissions: new Set() }, (c) => c.query("SELECT schedule_workflow_jobs()")).catch(() => {}); await sys.worker.drain(); await new Promise((r) => setTimeout(r, 1100)); };
@@ -264,7 +265,7 @@ describe("Genehmigungen", () => {
     const t = await ticket({}, mara), r = await start(w, t.ID, tech), [a] = await mine(books);
     expect(await run(r)).toMatchObject({ status: "waiting", error: "" });
     expect(a.dueAt).not.toBeNull();
-    const today = new Date().toISOString().slice(0, 10);
+    const today = localDay(Date.now(), "Europe/Berlin");
     expect((await post("approval-delegates", { userId: id.books, delegateId: id.sales, fromDay: today, toDay: today }, sales)).status).toBe(403);
     const d = await ok(post("approval-delegates", { delegateId: id.sales, fromDay: "2020-01-01", toDay: "2099-01-01" }, books), 201);
     expect((await mine(sales)).map((x) => x.id)).toEqual([a.id]);
@@ -364,7 +365,7 @@ describe("Eigene Felder und Nummernkreise", () => {
     expect((await get(`${O}/BusinessPartners?$filter=contains(CustomValues,'gruppe=')&$select=ID`)).value).toEqual([]);
   });
   test("Projekte: eigene Felder, Anlage und Statuswechsel starten Abläufe, Vorlagen und Kunden nicht", async () => {
-    const day = new Date().toISOString().slice(0, 10);
+    const day = localDay(Date.now(), "Europe/Berlin");
     expect((await post("custom-fields", { object: "project", key: "extern", type: "text", labelDe: "Extern", customerVisible: true })).body.error.details[0].target).toBe("customerVisible");
     await ok(post("custom-fields", { object: "project", key: "gebaeude", type: "select", labelDe: "Gebäude", options: ["Nord", "Süd"] }), 201);
     const user = [{ type: "user", id: id.owner }];
@@ -373,7 +374,7 @@ describe("Eigene Felder und Nummernkreise", () => {
     const create = (body: object) => ok(post("projects", { title: "Umzug", billingType: "fixed", partnerId: id.lindental, startDate: day, ...body }), 201);
     const j = await create({}); await create({ billingType: "internal", partnerId: null, title: "Intern" }); await sys.worker.drain();
     expect((await get(`${R}/workflow-runs?workflow=${created}`)).value.map((r: Json) => [r.number, r.status])).toEqual([[(await one("SELECT number FROM project WHERE id = $1", [j.id])).number, "done"]]);
-    const template = (await one("INSERT INTO project (tenant_id, number, title, template, billing_type, start_date) VALUES ($1, 'PV-TEST', 'Vorlage', true, 'fixed', current_date) RETURNING id", [id.tenant])).id; await sys.worker.drain();
+    const template = (await one("INSERT INTO project (tenant_id, number, title, template, billing_type, start_date) VALUES ($1, 'PV-TEST', 'Vorlage', true, 'fixed', (now() AT TIME ZONE 'Europe/Berlin')::date) RETURNING id", [id.tenant])).id; await sys.worker.drain();
     expect((await get(`${R}/workflow-runs?workflow=${created}`)).value).toHaveLength(1);
     expect((await get(`${R}/workflows/records?object=project&search=PV-TEST`)).value).toEqual([]);
 

@@ -1,3 +1,4 @@
+import { localDay } from "@nexora/domain";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
@@ -14,7 +15,7 @@ beforeAll(async () => {
 afterAll(() => sys?.stop());
 
 test("Eigenes Gerät ohne Kunde: anlegen, finden, Zustand ändern; Kunden und andere Mandanten sehen es nicht", async () => {
-  const d = await make({ SerialNumber: "OWN-4711", WarrantyUntil: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10), ExpiresOn: new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10) });
+  const d = await make({ SerialNumber: "OWN-4711", WarrantyUntil: localDay(Date.now() + 5 * 86_400_000, "Europe/Berlin"), ExpiresOn: localDay(Date.now() + 5 * 86_400_000, "Europe/Berlin") });
   expect(d).toMatchObject({ PartnerID: null, Ownership: "provider", Present: true });
   expect((await tech.get(`${CI}?$filter=PartnerID eq null&$expand=Partner($select=Name)`)).body.value).toEqual([expect.objectContaining({ ID: d.ID, Partner: null })]);
   expect((await tech.get(`/api/v1/search?q=OWN-4711`)).body.value).toContainEqual(expect.objectContaining({ id: d.ID }));

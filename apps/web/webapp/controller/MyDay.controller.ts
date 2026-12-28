@@ -4,8 +4,8 @@ import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type { TimeEntry } from "../model/orderTypes";
 import { request } from "../service/Api";
 import { openCalendarFeed } from "../service/CalendarFeed";
+import { berlinDay } from "../service/dates";
 import OrderBase, { R } from "./OrderBase";
-import { toLocal } from "./RecordDialog";
 
 interface Visit { id: string; orderId: string; startsAt: string; endsAt: string; status: string; orderStatus: string }
 
@@ -18,7 +18,7 @@ export default class MyDay extends OrderBase {
 		if (this.may("time.track")) this.timer().onChange(() => { if (this.getView()!.getDomRef()) void this.load(); });
 		this.router().getRoute("myday")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const query = (event.getParameter("arguments") as Record<string, Record<string, string>>)["?query"] ?? {};
-			this.json("d").setProperty("/day", /^\d{4}-\d\d-\d\d$/.test(query.day ?? "") ? query.day : toLocal(new Date()).slice(0, 10));
+			this.json("d").setProperty("/day", /^\d{4}-\d\d-\d\d$/.test(query.day ?? "") ? query.day : berlinDay());
 			void this.load();
 		});
 	}
@@ -37,17 +37,17 @@ export default class MyDay extends OrderBase {
 				...a, now: new Date(a.startsAt).getTime() <= now && now < new Date(a.endsAt).getTime(),
 				mayTrack: track && !["completed", "closed", "cancelled"].includes(a.orderStatus)
 			}));
-			this.patchModel("d", { ...plan, appointments: visits, sum: sums.value[0], entries: entries.value, today: day === toLocal(new Date()).slice(0, 10) });
+			this.patchModel("d", { ...plan, appointments: visits, sum: sums.value[0], entries: entries.value, today: day === berlinDay() });
 		});
 		this.json("d").setProperty("/loading", false);
 	}
-	private go(day: string) { this.router().navTo("myday", day === toLocal(new Date()).slice(0, 10) ? {} : { "?query": { day } }, true); }
+	private go(day: string) { this.router().navTo("myday", day === berlinDay() ? {} : { "?query": { day } }, true); }
 	onShift(event: Button$PressEvent) {
 		const day = new Date(`${this.day()}T00:00:00Z`);
 		day.setUTCDate(day.getUTCDate() + Number(event.getSource().data("by")));
 		this.go(day.toISOString().slice(0, 10));
 	}
-	onToday() { this.go(toLocal(new Date()).slice(0, 10)); }
+	onToday() { this.go(berlinDay()); }
 	private orderOf(event: { getSource(): unknown }) {
 		const row = (event as Button$PressEvent).getSource().getBindingContext("d")!.getObject() as { orderId?: string; id: string };
 		return row.orderId ?? row.id;

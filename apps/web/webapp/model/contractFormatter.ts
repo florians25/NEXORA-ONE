@@ -3,6 +3,7 @@ import type ResourceModel from "sap/ui/model/resource/ResourceModel";
 import DateFormat from "sap/ui/core/format/DateFormat";
 import NumberFormat from "sap/ui/core/format/NumberFormat";
 import { ValueState } from "sap/ui/core/library";
+import { berlinDay } from "../service/dates";
 
 interface Owner { getOwnerComponent(): { getModel(name: string): unknown } | undefined }
 type Text = string | null | undefined;
@@ -93,5 +94,5 @@ export default {
 	/** Geltungsbereich eines Satzes, vom Vertrag zum allgemeinen Satz */
 	scope(this: Owner, contract: Text, partner: Text) { return [contract, partner].filter(Boolean).join(" · ") || t(this, "con.scope.all"); },
 	window(this: Owner, from: Text, to: Text) { return from && to ? `${from} – ${to}` : t(this, "con.wholeDay"); },
-	noticeState: (value: Text) => (!value ? ValueState.None : value <= new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10) ? ValueState.Error : value <= new Date(Date.now() + 45 * 86_400_000).toISOString().slice(0, 10) ? ValueState.Warning : ValueState.None)
+	noticeState: (value: Text) => (!value ? ValueState.None : value <= berlinDay(14) ? ValueState.Error : value <= berlinDay(45) ? ValueState.Warning : ValueState.None)
 };

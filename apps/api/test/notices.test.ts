@@ -1,7 +1,7 @@
 import type { AddressInfo } from "node:net";
 import { SMTPServer } from "smtp-server";
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "vitest";
-import { CUSTOMER_NOTICES } from "@nexora/domain";
+import { CUSTOMER_NOTICES, localDay } from "@nexora/domain";
 import { periodText } from "../src/modules/communication/notices.ts";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
 
@@ -299,7 +299,7 @@ describe("Reparatur", () => {
 });
 
 describe("Inventar", () => {
-  const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+  const day = (offset: number) => localDay(Date.now() + offset * 86_400_000, "Europe/Berlin");
   const asset = async (name: string, more: object) => ok(await nord.call("POST", `${O}/ConfigurationItems`, { PartnerID: bakery, Name: name, Type: "workstation", Status: "active", ...more })).ID as string;
   /** Der nächste Tag, ohne auf ihn zu warten */
   const nextRun = async () => { await sys.owner.query("INSERT INTO job (tenant_id, kind, key) SELECT $1::uuid, 'inventory.remind', 'inventory.remind:test:' || gen_random_uuid()", [tenant]); return (await mails()).filter((m) => m.template === "staff_inventory"); };

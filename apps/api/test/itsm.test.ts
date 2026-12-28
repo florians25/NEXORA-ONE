@@ -385,7 +385,7 @@ describe("Lizenzen, Ablauf und Import", () => {
   });
 
   test("Ablaufwarnung je Stufe genau einmal", async () => {
-    const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const inDays = (n: number) => localDay(Date.now() + n * 86_400_000, "Europe/Berlin");
     const cert = await create("ConfigurationItems", { PartnerID: lindental, Name: "Zertifikat Shop", Type: "certificate", ExpiresOn: inDays(6) }, tech);
     await create("Licenses", { PartnerID: lindental, Name: "Verlängert sich", Quantity: 5, ExpiresOn: inDays(3), AutoRenew: true }, tech);
     const run = async () => { await sys.owner.query("DELETE FROM job WHERE kind = 'itsm.expiry'"); await sys.owner.query("INSERT INTO job (tenant_id, kind, key) SELECT id, 'itsm.expiry', 'itsm.expiry:test' FROM tenant"); await sys.worker.drain(); };

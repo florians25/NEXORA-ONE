@@ -33,7 +33,7 @@ const product = async (tracking = "none", more: Record<string, unknown> = {}) =>
   return (await one(`INSERT INTO product (${keys.join(",")}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(",")}) RETURNING id`, Object.values(row))).id as string;
 };
 const sale = async (partner: string, items: { product: string; quantity: string; price?: string; discount?: string }[], more: { discount?: string } = {}) => {
-  const doc = (await one("INSERT INTO sales_document (tenant_id, kind, number, partner_id, status, title, document_date, discount_percent) VALUES ($1,'order',$2,$3,'open','Testauftrag',current_date,$4) RETURNING id", [tenant, `KT-${++count}`, partner, more.discount ?? "0"])).id as string;
+  const doc = (await one("INSERT INTO sales_document (tenant_id, kind, number, partner_id, status, title, document_date, discount_percent) VALUES ($1,'order',$2,$3,'open','Testauftrag',(now() AT TIME ZONE 'Europe/Berlin')::date,$4) RETURNING id", [tenant, `KT-${++count}`, partner, more.discount ?? "0"])).id as string;
   const ids: string[] = [];
   for (const [i, x] of items.entries())
     ids.push((await one("INSERT INTO sales_item (tenant_id, partner_id, document_id, position, product_id, name, quantity, unit_price, discount_percent) VALUES ($1,$2,$3,$4,$5,'Position',$6,$7,$8) RETURNING id", [tenant, partner, doc, i + 1, x.product, x.quantity, x.price ?? "150", x.discount ?? "0"])).id);
@@ -283,7 +283,7 @@ describe("Einkauf", () => {
     expect((await read()).items).toHaveLength(2);
 
     // Ein Projekt zeigt auf die Position: Sie darf nicht verschwinden
-    const project = (await one("INSERT INTO project (tenant_id, number, title, partner_id, billing_type, start_date) VALUES ($1,$2,'Testprojekt',$3,'time_material',current_date) RETURNING id", [tenant, `PT-${++count}`, bakery])).id;
+    const project = (await one("INSERT INTO project (tenant_id, number, title, partner_id, billing_type, start_date) VALUES ($1,$2,'Testprojekt',$3,'time_material',(now() AT TIME ZONE 'Europe/Berlin')::date) RETURNING id", [tenant, `PT-${++count}`, bakery])).id;
     await one("INSERT INTO project_commitment (tenant_id, project_id, order_item_id) VALUES ($1,$2,$3)", [tenant, project, first!.id]);
     expect(await code(put([]))).toEqual([409, "PURCHASE_ITEM_USED"]);
     await one("DELETE FROM project_commitment WHERE order_item_id = $1", [first!.id]);

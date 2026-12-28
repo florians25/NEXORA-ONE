@@ -1,3 +1,4 @@
+import { localDay } from "@nexora/domain";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { choose, login, portalLogin, unique, watch } from "./helpers.ts";
@@ -19,7 +20,7 @@ const api = (page: Page, method: string, url: string, body?: unknown, version?: 
 test("Eingangsrechnung ohne Steuer: Steuerschuld prüfen und entscheiden", async ({ page }) => {
   await login(page, "inhaber@nordlicht.example");
   const supplier = await api(page, "GET", "/odata/v4/BusinessPartners?$select=ID&$filter=startswith(Name,'Alpen')"), number = unique("AT");
-  const made = await api(page, "POST", "/api/v1/supplier-invoices", { supplierId: (supplier.body.value as { ID: string }[])[0]!.ID, supplierNumber: number, invoiceDate: new Date().toISOString().slice(0, 10), receivedOn: new Date().toISOString().slice(0, 10), netTotal: "100.00", taxTotal: "0.00", grossTotal: "100.00", items: [{ name: "Lizenz", quantity: "1", unitPrice: "100", netAmount: "100.00", taxRate: "0" }] });
+  const made = await api(page, "POST", "/api/v1/supplier-invoices", { supplierId: (supplier.body.value as { ID: string }[])[0]!.ID, supplierNumber: number, invoiceDate: localDay(Date.now(), "Europe/Berlin"), receivedOn: localDay(Date.now(), "Europe/Berlin"), netTotal: "100.00", taxTotal: "0.00", grossTotal: "100.00", items: [{ name: "Lizenz", quantity: "1", unitPrice: "100", netAmount: "100.00", taxRate: "0" }] });
   expect(made.status, JSON.stringify(made.body)).toBe(201);
   await page.goto(`/#/purchase/invoices/${made.body.id as string}`);
   await page.getByRole("button", { name: "Steuerschuld prüfen" }).click();

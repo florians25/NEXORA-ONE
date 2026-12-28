@@ -59,7 +59,7 @@ export async function projectBudget(c: Client, project: ProjectRow) {
     `SELECT ${phaseOf("i.id")} AS phase, coalesce(sum(ceil(i.effort_minutes * (100 - i.progress) / 100.0)), 0)::int AS minutes FROM project_item i WHERE i.project_id = $1 AND i.kind = 'task' AND i.status NOT IN ('done', 'cancelled') GROUP BY 1`);
   const phases = (await c.query("SELECT id, name FROM project_item WHERE project_id = $1 AND kind = 'phase' ORDER BY position, created_at", [project.id])).rows as { id: string; name: string }[];
   // Satz für den Restaufwand: der heute allgemein gültige
-  const rate = (await c.query("SELECT rate FROM internal_rate WHERE user_id IS NULL AND qualification_id IS NULL AND valid_from <= current_date ORDER BY valid_from DESC LIMIT 1")).rows[0]?.rate as string | undefined;
+  const rate = (await c.query("SELECT rate FROM internal_rate WHERE user_id IS NULL AND qualification_id IS NULL AND valid_from <= (now() AT TIME ZONE 'Europe/Berlin')::date ORDER BY valid_from DESC LIMIT 1")).rows[0]?.rate as string | undefined;
   const amountOf = (list: BudgetLine[], kind: string, phase: string | null) => sumOf(list.filter((x) => x.kind === kind && x.phase === phase).map((x) => x.amount ?? "0"));
 
   const row = (phaseId: string | null, name: string): BudgetRow => {

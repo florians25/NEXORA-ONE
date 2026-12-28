@@ -5,6 +5,7 @@ import DateFormat from "sap/ui/core/format/DateFormat";
 import NumberFormat from "sap/ui/core/format/NumberFormat";
 import { ValueState } from "sap/ui/core/library";
 import { day, span, time } from "nexora/ui/model/format";
+import { berlinDay } from "../service/dates";
 
 interface Owner { getOwnerComponent(): UIComponent | undefined }
 const t = (o: Owner, key: string, args?: string[]) => ((o.getOwnerComponent()!.getModel("i18n") as ResourceModel).getResourceBundle() as ResourceBundle).getText(key, args)!;
@@ -37,7 +38,7 @@ export default {
 	timeKind: code("time.kind."),
 	entryStatus: code("time.status."),
 	entryState: (s: string | null) => (s === "released" ? ValueState.Success : s === "rejected" ? ValueState.Error : s === "running" || s === "paused" ? ValueState.Information : ValueState.None),
-	dueState: (day: string | null, status: string | null) => (day && !["completed", "closed", "cancelled"].includes(status ?? "") && day < new Date().toISOString().slice(0, 10) ? ValueState.Error : ValueState.None),
+	dueState: (day: string | null, status: string | null) => (day && !["completed", "closed", "cancelled"].includes(status ?? "") && day < berlinDay() ? ValueState.Error : ValueState.None),
 	names: (list: { Name: string }[] | null) => (list ?? []).map((x) => x.Name).join(", ") || "–",
 	/** Wofür eine Zeit gebucht ist */
 	target(this: Owner, order: string | null, orderTitle: string | null, ticket: string | null, ticketTitle: string | null, project?: string | null, projectTitle?: string | null, item?: string | null, center?: string | null) {

@@ -6,11 +6,11 @@ import type Table from "sap/m/Table";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type { TimeEntry, TimeSegment } from "../model/orderTypes";
 import { ApiError, request } from "../service/Api";
+import { berlinDay } from "../service/dates";
 import OrderBase, { R } from "./OrderBase";
-import { openRecord, toLocal } from "./RecordDialog";
+import { openRecord } from "./RecordDialog";
 
 const ISO = /^\d{4}-\d\d-\d\d$/;
-const today = () => toLocal(new Date()).slice(0, 10);
 const add = (day: string, n: number) => { const d = new Date(`${day}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 /** Montag der Woche */
 const monday = (day: string) => add(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
@@ -23,7 +23,7 @@ export default class Times extends OrderBase {
 
 	onInit() {
 		this.setJson("w", {
-			tab: "week", from: monday(today()), to: "", user: this.session().id, own: true, days: [], entries: [], totals: {}, people: [], approvals: [], approvalTotals: {}, status: "recorded", period: "week", selected: 0,
+			tab: "week", from: monday(berlinDay()), to: "", user: this.session().id, own: true, days: [], entries: [], totals: {}, people: [], approvals: [], approvalTotals: {}, status: "recorded", period: "week", selected: 0,
 			statuses: this.options("time.status.", ["recorded", "released", "rejected"]), periods: this.options("time.period.", ["week", "month"])
 		});
 		this.setJson("e", {});
@@ -34,7 +34,7 @@ export default class Times extends OrderBase {
 			const all = this.may("time.read");
 			const user = all && /^[0-9a-f-]{36}$/i.test(q.user ?? "") ? q.user : this.session().id;
 			this.patchModel("w", {
-				tab: q.tab === "approval" && all ? "approval" : "week", from: monday(ISO.test(q.from ?? "") ? q.from : today()), user, own: user === this.session().id,
+				tab: q.tab === "approval" && all ? "approval" : "week", from: monday(ISO.test(q.from ?? "") ? q.from : berlinDay()), user, own: user === this.session().id,
 				status: ["released", "rejected"].includes(q.status) ? q.status : "recorded", period: q.period === "month" ? "month" : "week", person: q.person ?? ""
 			});
 			void this.load();
@@ -58,7 +58,7 @@ export default class Times extends OrderBase {
 				const [days, list] = await Promise.all([
 					request<{ value: { day: string }[] }>("GET", `${R}/time/days?from=${from}&userId=${user}`), request<{ value: TimeEntry[]; totals: object }>("GET", `${R}/time-entries?from=${from}&to=${add(from, 6)}&userId=${user}`)
 				]);
-				this.patchModel("w", { days: days.value.map((d) => ({ ...d, today: d.day === today() })), entries: list.value, totals: list.totals, to: add(from, 6) });
+				this.patchModel("w", { days: days.value.map((d) => ({ ...d, today: d.day === berlinDay() })), entries: list.value, totals: list.totals, to: add(from, 6) });
 				this.refreshEntry(list.value);
 			}
 		});
@@ -72,7 +72,7 @@ export default class Times extends OrderBase {
 
 	onFilterChange() {
 		const { tab, from, user, status, period, person } = this.w();
-		const query = { ...(tab === "approval" ? { tab, ...(status === "recorded" ? {} : { status }), ...(period === "week" ? {} : { period }), ...(person ? { person } : {}) } : user === this.session().id ? {} : { user }), ...(from === monday(today()) ? {} : { from }) };
+		const query = { ...(tab === "approval" ? { tab, ...(status === "recorded" ? {} : { status }), ...(period === "week" ? {} : { period }), ...(person ? { person } : {}) } : user === this.session().id ? {} : { user }), ...(from === monday(berlinDay()) ? {} : { from }) };
 		this.router().navTo("times", { "?query": query }, true);
 	}
 	onShift(event: Button$PressEvent) {
@@ -80,7 +80,7 @@ export default class Times extends OrderBase {
 		this.json("w").setProperty("/from", add(this.w().from, step * Number(event.getSource().data("by"))));
 		this.onFilterChange();
 	}
-	onThisWeek() { this.json("w").setProperty("/from", monday(today())); this.onFilterChange(); }
+	onThisWeek() { this.json("w").setProperty("/from", monday(berlinDay())); this.onFilterChange(); }
 	/** Dieselben Filter wie in der Liste */
 	onExport() {
 		const { tab, from, user, status, person } = this.w(), list = tab === "approval", who = list ? person : user;

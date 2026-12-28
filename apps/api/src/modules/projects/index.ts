@@ -35,7 +35,7 @@ async function overview(c: Client, p: Principal, id: string) {
   return {
     ...j, sourceNumber: sales ? j.sourceNumber : null, transitions: j.template ? [] : projectTransitions(j.status as ProjectStatus),
     counts: (await list(
-      `SELECT count(*) FILTER (WHERE kind = 'task' AND status NOT IN ('done', 'cancelled'))::int AS "openTasks", count(*) FILTER (WHERE kind = 'task' AND status NOT IN ('done', 'cancelled') AND end_date < current_date)::int AS overdue,
+      `SELECT count(*) FILTER (WHERE kind = 'task' AND status NOT IN ('done', 'cancelled'))::int AS "openTasks", count(*) FILTER (WHERE kind = 'task' AND status NOT IN ('done', 'cancelled') AND end_date < (now() AT TIME ZONE 'Europe/Berlin')::date)::int AS overdue,
               count(*) FILTER (WHERE kind = 'milestone' AND status = 'done')::int AS "milestonesDone", count(*) FILTER (WHERE kind = 'milestone' AND status <> 'cancelled')::int AS milestones, count(*) FILTER (WHERE status = 'blocked')::int AS blocked,
               coalesce(sum(effort_minutes) FILTER (WHERE status <> 'cancelled'), 0)::int AS "plannedMinutes",
               (SELECT count(*)::int FROM project_risk WHERE project_id = $1 AND status = 'open' AND kind = 'risk') AS "openRisks", (SELECT coalesce(max(score), 0) FROM project_risk WHERE project_id = $1 AND status = 'open' AND kind = 'risk') AS "topRisk",
@@ -178,7 +178,7 @@ export async function projectsPlugin(app: FastifyInstance, { db }: { db: Databas
     return db.asPrincipal(p, async (c) => (await c.query(
       `SELECT count(*) FILTER (WHERE status = 'active')::int AS active, count(*) FILTER (WHERE status = 'active' AND health = 'red')::int AS red, count(*) FILTER (WHERE status = 'active' AND health = 'yellow')::int AS yellow,
               count(*) FILTER (WHERE status = 'active' AND planned_end > due_date)::int AS late, count(*) FILTER (WHERE status = 'draft')::int AS draft,
-              (SELECT count(*)::int FROM project_item i JOIN project x ON x.id = i.project_id WHERE x.status = 'active' AND i.kind = 'milestone' AND i.status = 'open' AND i.end_date BETWEEN current_date AND current_date + 14) AS milestones FROM project WHERE NOT template`)).rows[0]);
+              (SELECT count(*)::int FROM project_item i JOIN project x ON x.id = i.project_id WHERE x.status = 'active' AND i.kind = 'milestone' AND i.status = 'open' AND i.end_date BETWEEN (now() AT TIME ZONE 'Europe/Berlin')::date AND (now() AT TIME ZONE 'Europe/Berlin')::date + 14) AS milestones FROM project WHERE NOT template`)).rows[0]);
   });
 
   app.get("/api/v1/projects/:id/overview", { config: read, schema: { tags, summary: "Mögliche Statuswechsel, Kennzahlen, Abnahmen, Berichte und verknüpfte Vorgänge", params: idParams } }, async (req) => { const p = internalPrincipal(req); return db.asPrincipal(p, (c) => overview(c, p, idOf(req))); });

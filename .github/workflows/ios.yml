@@ -19,7 +19,8 @@ jobs:
         include:
           - { id: einsatz, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-skip-testing:NexoraOneUITests/ShopUITests -skip-testing:NexoraOneUITests/TourUITests -skip-testing:NexoraOneUITests/CaptureUITests -skip-testing:NexoraOneUITests/PickingUITests -skip-testing:NexoraOneUITests/DeskUITests" }
           - { id: werkstatt, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/ShopUITests -only-testing:NexoraOneUITests/PickingUITests" }
-          - { id: erfassung, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/CaptureUITests -only-testing:NexoraOneUITests/DeskUITests" }
+          - { id: erfassung, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/CaptureUITests" }
+          - { id: annahme, device: iPhone 17 Pro, os: macos-26, appearance: light, tests: "-only-testing:NexoraOneUITests/DeskUITests" }
           - { id: ipad-dunkel, device: iPad Pro 11-inch (M5), os: macos-26, appearance: dark, tests: "-only-testing:NexoraOneUITests/TourUITests" }
           # Ohne Liquid Glass: gleicher Bau auf dem Vorgängersystem
           - { id: ios18, device: iPhone 16 Pro, os: macos-15, xcode: /Applications/Xcode_26.3.app, system: iOS-18-, appearance: light, tests: "-only-testing:NexoraOneUITests/TourUITests -only-testing:NexoraOneUITests/PickingUITests" }
@@ -86,6 +87,10 @@ jobs:
           xcrun simctl shutdown "$DEVICE" || true
           xcrun simctl boot "$DEVICE"; xcrun simctl bootstatus "$DEVICE" -b
           if run; then show; else show; tail -60 "$log"; exit 1; fi
+      # Bei Zeitüberschreitung bricht der Schritt davor ohne Ausgabe ab
+      - name: Testprotokoll nach Abbruch
+        if: cancelled()
+        run: tail -200 "$RUNNER_TEMP/test.log" || true
       # Für Umgebungen, die nur das Protokoll lesen dürfen: verkleinerte Bilder (Beispieldaten) als Text
       - name: Bilder im Protokoll
         if: always()

@@ -98,7 +98,7 @@ const work = {
   "Suche": (u) => u.json(`/api/v1/search?top=3&q=${encodeURIComponent(pick(WORDS))}`),
   "Rechnungsliste": (u) => Promise.all([u.json("/api/v1/views?list=invoices"),
     u.batch("Invoices?$count=true&$expand=OpenItem($select=DueOn,ID,OpenAmount),Partner($select=ID,Name)&$orderby=CreatedAt%20desc&$select=DueOn,GrossTotal,ID,InvoiceDate,Kind,NetTotal,Number,ReferenceLabel,Status,Title&$skip=0&$top=50")]),
-  "Dispositionstafel": (u) => u.json(`/api/v1/dispatch?from=${new Date().toISOString().slice(0, 10)}&days=7&q=`),
+  "Dispositionstafel": (u) => u.json(`/api/v1/dispatch?from=${new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format()}&days=7&q=`),
   "Portal Startseite": (u) => all(u, ["/api/v1/me", "/api/v1/portal/home", "/api/v1/auth/methods", "/api/v1/notifications/unread"]),
   async "Portal Ticket"(u) {
     const list = await u.json(`/odata/v4/Tickets?$select=ID,Number,Title,Status,WaitReason,UpdatedAt&$orderby=UpdatedAt%20desc&$top=25&$skip=0&$count=true&$filter=${OPEN}`), id = list?.value.length ? pick(list.value).ID : null;
