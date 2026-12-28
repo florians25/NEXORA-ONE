@@ -91,7 +91,7 @@ import XCTest
         // Der Nachweis geht als PDF an den Kunden; der Testserver zeichnet nur auf
         try await Office(environment["NEXORA_SERVER"]!).recordMails()
         app.buttons["Per E-Mail senden"].tap()
-        XCTAssertTrue(app.navigationBars["Per E-Mail senden"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["E-Mail"].waitForExistence(timeout: 10))
         write("Vielen Dank für Ihren Auftrag.", into: "Nachricht (freiwillig)", in: app)
         shoot("16b-per-e-mail")
         app.navigationBars.buttons["Senden"].tap()

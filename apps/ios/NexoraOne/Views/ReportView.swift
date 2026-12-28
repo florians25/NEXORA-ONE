@@ -117,7 +117,7 @@ private struct ReportMailView: View {
             Section { Field(L("report.mailTo"), text: $recipient).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled() } footer: { Text(L("report.mailText", report.number)) }
             Section { Field(L("report.mailMessage"), text: $message, axis: .vertical).lineLimit(3...8) }
         }
-        .sheetActions(L("report.mail"), confirm: L("action.send"), isValid: recipient.contains("@")) { await send() }
+        .sheetActions(L("partner.email"), confirm: L("action.send"), isValid: recipient.contains("@")) { await send() }
         .confirmationDialog(L("report.mailReturned"), isPresented: $asksAnyway, titleVisibility: .visible) {
             Button(L("report.mailAnyway")) { Task { await send(anyway: true) } }
         }
