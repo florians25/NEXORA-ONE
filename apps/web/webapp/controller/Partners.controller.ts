@@ -11,11 +11,12 @@ import type FileUploader from "sap/ui/unified/FileUploader";
 import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataListBinding";
 import { request } from "../service/Api";
 import { customFields } from "../service/customFilter";
+import { partnerActions } from "../service/listBulk";
+import { LISTS } from "../service/listFields";
 import ListSupport from "../service/ListSupport";
 import BaseController from "./BaseController";
 import { ensureConfirmed } from "nexora/ui/service/stepUp";
 
-const VIEWS: Record<string, string> = { customers: "IsCustomer", suppliers: "IsSupplier", prospects: "IsProspect" };
 const emptyForm = () => ({
 	Kind: "company", Name: "", FirstName: "", LastName: "", IsCustomer: true, IsSupplier: false, IsProspect: false, Email: "", Phone: "", VatID: "",
 	Street: "", PostalCode: "", City: "", Country: "DE", FederalState: "", duplicates: [] as { id: string; name: string; number: string }[]
@@ -39,20 +40,12 @@ export default class Partners extends BaseController {
 	onInit() {
 		this.setJson("create", emptyForm());
 		this.setJson("import", emptyImport());
-		const options = (prefix: string, keys: string[]) => keys.map((key) => ({ key, text: this.text(prefix + key) }));
 		this.list = new ListSupport(this, {
 			list: "partners", route: "partners", bar: "bar", table: "table", toolbar: "toolbar",
-			fields: [
-				{ key: "q", label: "search", kind: "search" },
-				{ key: "view", label: "role", kind: "select", initial: "all", options: options("view.", ["all", "customers", "prospects", "suppliers"]), filter: ([v]) => (VIEWS[v] ? new Filter(VIEWS[v], FilterOperator.EQ, true) : undefined) },
-				{ key: "status", label: "status", kind: "select", initial: "open", options: options("status.", ["open", "active", "blocked", "archived", "all"]), filter: ([v]) => (v === "all" ? undefined : new Filter("Status", v === "open" ? FilterOperator.NE : FilterOperator.EQ, v === "open" ? "archived" : v)) },
-				{ key: "kind", label: "ls.kind", kind: "select", initial: "all", path: "Kind", options: [{ key: "all", text: this.text("view.all") }, { key: "company", text: this.text("ls.kindCompany") }, { key: "person", text: this.text("ls.kindPerson") }] },
-				...(this.session().permissions.includes("partner.internal") ? [{ key: "walkIn", label: "fd.walkIn", kind: "check" as const, filter: ([v]: string[]) => (v === "1" ? new Filter("WalkIn", FilterOperator.EQ, true) : undefined) }] : []),
-				...customFields(this, "partner")
-			],
-			sorts: [{ key: "Name", label: "sort.Name" }, { key: "Number", label: "sort.Number" }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true }, { key: "CreatedAt", label: "sort.CreatedAt", desc: true }],
+			fields: LISTS.partners.fields(this, { custom: customFields(this, "partner") }), sorts: LISTS.partners.sorts(this),
 			groups: [{ key: "status", label: "status", path: "Status", text: (r) => this.formatter.status.call(this, r.getProperty("Status") as string) }]
 		});
+		partnerActions(this, this.list);
 	}
 	onDataReceived(event: ODataListBinding$DataReceivedEvent) {
 		const error = event.getParameter("error");

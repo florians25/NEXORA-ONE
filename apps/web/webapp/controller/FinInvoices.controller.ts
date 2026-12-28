@@ -1,10 +1,10 @@
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import { ValueState } from "sap/ui/core/library";
-import Filter from "sap/ui/model/Filter";
-import FilterOperator from "sap/ui/model/FilterOperator";
 import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataListBinding";
 import { request } from "../service/Api";
 import { berlinDay } from "../service/dates";
+import { invoiceActions } from "../service/listBulk";
+import { LISTS } from "../service/listFields";
 import ListSupport from "../service/ListSupport";
 import FinanceBase, { I } from "./FinanceBase";
 
@@ -15,21 +15,13 @@ export default class FinInvoices extends FinanceBase {
 	private list: ListSupport;
 
 	onInit() {
-		const all = { key: "all", text: this.text("status.all") }, partnerName = (r: { getProperty(path: string): unknown }) => r.getProperty("Partner/Name") as string;
+		const partnerName = (r: { getProperty(path: string): unknown }) => r.getProperty("Partner/Name") as string;
 		this.list = new ListSupport(this, {
 			list: "invoices", route: "finInvoices", bar: "bar", table: "table", toolbar: "toolbar",
-			fields: [
-				{ key: "q", label: "search", kind: "search" }, { key: "partner", label: "customer", kind: "partner", path: "PartnerID" },
-				{ key: "status", label: "status", kind: "select", initial: "all", path: "Status", options: [all, ...this.options("fin.status.", ["draft", "issued", "test"])] },
-				{ key: "kind", label: "fin.kind", kind: "multi", path: "Kind", options: this.options("fin.kind.", ["invoice", "advance", "partial", "final", "correction", "cancellation"]) },
-				{ key: "period", label: "fin.date", kind: "period", filter: ([value]) => {
-					const [from, to] = value.split("..");
-					return [from && new Filter("InvoiceDate", FilterOperator.GE, from), to && new Filter("InvoiceDate", FilterOperator.LE, to)].filter((x): x is Filter => !!x);
-				} }
-			],
-			sorts: [{ key: "CreatedAt", label: "fin.sort.created", desc: true }, { key: "Number", label: "number", desc: true, filter: new Filter("Number", FilterOperator.NE, null) }, { key: "InvoiceDate", label: "fin.date", desc: true, filter: new Filter("InvoiceDate", FilterOperator.NE, null) }, { key: "DueOn", label: "fin.due", filter: new Filter("DueOn", FilterOperator.NE, null) }, { key: "GrossTotal", label: "fin.gross", desc: true }],
+			fields: LISTS.invoices.fields(this, {}), sorts: LISTS.invoices.sorts(this),
 			groups: [{ key: "status", label: "status", path: "Status", text: (r) => this.ff.status.call(this, r.getProperty("Status") as string) }, { key: "partner", label: "customer", path: "Partner/Name", text: partnerName }]
 		});
+		invoiceActions(this, this.list);
 		this.onRoute("finInvoices", (_args, query) => {
 			if (!query.newFor) return;
 			// Parameter verbrauchen, damit Neuladen und Zurück den Dialog nicht erneut öffnen

@@ -5,7 +5,7 @@
 				<MessageStrip type="{= ${bulk>/failed} > 0 ? 'Warning' : 'Success' }" showIcon="true" text="{bulk>/summary}"/>
 				<List id="bulkRows" visible="{= ${bulk>/results}.length > 0 }" items="{path: 'bulk>/results', length: 1000, templateShareable: false}">
 					<StandardListItem title="{bulk>label}" description="{= ${bulk>ok} ? '' : ${bulk>message} }" wrapping="true"
-						info="{= ${bulk>ok} ? ${i18n>ls.bulkOk} : ${i18n>ls.bulkFailed} }" infoState="{= ${bulk>ok} ? 'Success' : 'Error' }"/>
+						info="{= ${bulk>ok} ? ${bulk>/ok} : ${bulk>/notOk} }" infoState="{= ${bulk>ok} ? 'Success' : 'Error' }"/>
 				</List>
 			</VBox>
 		</content>

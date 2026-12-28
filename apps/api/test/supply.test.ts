@@ -329,6 +329,12 @@ describe("Einkauf", () => {
     expect((await pdf()).rawPayload.equals((await pdf()).rawPayload)).toBe(true);
     expect(await code(nord.call("PUT", `${R}/purchase/orders/${large.id}`, { supplierId: supplier, items: [{ name: "Beratung", quantity: "2", unitPrice: "1" }] }, any))).toEqual([409, "DOCUMENT_FINAL"]);
     await expect(sys.owner.query("UPDATE purchase_order_item SET quantity = 9 WHERE order_id = $1", [large.id])).rejects.toThrow(/final/);
+    // Liste und Sammlung: Die Zeile kennt ihre Fassung für die Mehrfachaktion; Entwürfe und Freigegebenes haben noch kein festes PDF
+    const row = (await ok(nord.get(`${O}/PurchaseOrders?$filter=ID eq ${small.id}`), 200)).value[0], zip = (...ids: string[]) => `${R}/purchase/exports/orders?ids=${ids.join(",")}`;
+    expect(row.Version).toBe((await ok(nord.get(`${R}/purchase/orders/${small.id}`), 200)).version);
+    const files = await nord.raw("GET", zip(small.id, large.id)), number = (await one("SELECT number FROM purchase_order WHERE id = $1", [large.id])).number as string;
+    expect([files.statusCode, files.headers["content-type"], files.rawPayload.toString("latin1").split("PK\u0001\u0002").length - 1, files.rawPayload.includes(`${number}.pdf`)]).toEqual([200, "application/zip", 1, true]);
+    expect([(await nord.get(zip(small.id))).status, (await sued.get(zip(large.id))).status, (await mara.get(zip(large.id))).status]).toEqual([404, 404, 403]);
     await ok(act(nord, `purchase/orders/${large.id}/revise`), 200);
     expect(await ok(nord.get(`${R}/purchase/orders/${large.id}`), 200)).toMatchObject({ revision: 2, status: "draft", approvalKind: null });
     expect((await nord.call("POST", `${R}/purchase/orders/${large.id}/submit`)).status).toBe(428);

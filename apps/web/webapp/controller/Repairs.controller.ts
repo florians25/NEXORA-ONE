@@ -5,12 +5,12 @@ import type { SegmentedButton$SelectionChangeEvent } from "sap/m/SegmentedButton
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
-import Filter from "sap/ui/model/Filter";
-import FilterOperator from "sap/ui/model/FilterOperator";
 import type Context from "sap/ui/model/odata/v4/Context";
 import repairFormatter from "../model/repairFormatter";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import { request } from "../service/Api";
+import { repairActions } from "../service/listBulk";
+import { LISTS } from "../service/listFields";
 import { scanCodes } from "../service/camera";
 import linesEditor, { type LineField } from "../service/LinesEditor";
 import QuickIntake from "../service/QuickIntake";
@@ -21,8 +21,6 @@ import { O, R, type List } from "./OrderBase";
 import { openRecord } from "./RecordDialog";
 import SupplyList from "./SupplyList";
 
-const STATUSES = ["registered", "received", "diagnosis", "waiting_approval", "parts", "in_repair", "external", "quality", "ready", "handed_over", "closed", "cancelled"];
-const DONE = ["handed_over", "closed", "cancelled"];
 interface Card { id: string; since: string | null }
 interface Board { value: { status: string; items: Card[] }[]; overdue: number }
 interface Fault { ID: string; Code: string; Name: string; Active: boolean; "@odata.etag": string }
@@ -46,17 +44,13 @@ export default class Repairs extends SupplyList {
 	}
 	private startBoard() {
 		this.startList({
-			fields: [
-				this.search, { key: "status", label: "status", kind: "multi", path: "Status", options: this.options("rep.status.", STATUSES) }, { key: "partner", label: "customer", kind: "partner", path: "PartnerID" },
-				{ key: "assignee", label: "rep.assignee", kind: "multi", path: "AssigneeID", options: () => this.pickList("Agents", "DisplayName") }, { key: "billing", label: "rep.billingLabel", kind: "multi", path: "Billing", options: this.options("rep.billing.", ["effort", "flat", "warranty", "contract", "goodwill"]) },
-				{ key: "open", label: "rep.onlyOpen", kind: "check", filter: ([v]) => (v === "1" ? new Filter({ and: true, filters: DONE.map((s) => new Filter("Status", FilterOperator.NE, s)) }) : undefined) }, { key: "overdue", label: "rep.overdue", kind: "check", filter: ([v]) => (v === "1" ? new Filter("Overdue", FilterOperator.EQ, true) : undefined) }
-			],
-			sorts: [{ key: "CreatedAt", label: "pur.newestFirst", desc: true }, { key: "PromisedOn", label: "rep.promisedOn", filter: new Filter("PromisedOn", FilterOperator.NE, null) }, { key: "Priority", label: "priority" }, { key: "PartnerName", label: "customer" }],
+			fields: LISTS.repairs.fields(this, {}), sorts: LISTS.repairs.sorts(this),
 			groups: [{ key: "status", label: "status", path: "Status", text: (r: Context) => this.rf.status.call(this, r.getProperty("Status") as string) }, { key: "assignee", label: "rep.assignee", path: "AssigneeName", text: (r: Context) => (r.getProperty("AssigneeName") as string | null) ?? "–" }]
 		});
 	}
 	private startList(config: Pick<Parameters<SupplyList["start"]>[0], "fields" | "sorts" | "groups">) {
-		this.start({ list: "repairs", route: "repairs", ...config, extra: { mode: "board" }, tableActive: (s) => s.mode !== "board", onState: (s) => { if (s.mode === "board") void this.loadBoard(); } }, "repair");
+		this.start({ list: "repairs", route: "repairs", ...config, extra: LISTS.repairs.extra, tableActive: (s) => s.mode !== "board", onState: (s) => { if (s.mode === "board") void this.loadBoard(); } }, "repair");
+		repairActions(this, this.list);
 		this.onShown("repairs", () => { if (this.list.state.mode !== "board") this.list.refresh(); return Promise.resolve(); });
 	}
 	onMode(event: SegmentedButton$SelectionChangeEvent) { this.list.set({ mode: event.getParameter("item")!.getKey() }); }

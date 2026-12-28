@@ -2,11 +2,12 @@ import type { FastifyInstance } from "fastify";
 import type { Database } from "../db.ts";
 import { AppError, assertValid } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
+import { assertChoice } from "./period.ts";
 
 const LIST = { type: "string", pattern: "^[a-z][a-z-]{0,39}$" } as const;
 const idParams = { type: "object", required: ["id"], properties: { id: { type: "string", format: "uuid" } } } as const;
 const keyParams = { type: "object", required: ["key"], properties: { key: { type: "string", maxLength: 80, pattern: "^[a-z][a-z-]*(:[a-z][a-z-]*)?$" } } } as const;
-const VIEW = `v.id, v.name, v.shared, v.state, v.version, v.user_id = current_actor() AS own,
+const VIEW = `v.id, v.list, v.name, v.shared, v.state, v.version, v.user_id = current_actor() AS own,
   coalesce((SELECT display_name FROM app_user u WHERE u.id = v.user_id), '') AS author FROM saved_view v`;
 const body = {
   type: "object", additionalProperties: false, required: ["name", "shared", "state"],
@@ -20,12 +21,12 @@ interface ViewBody { name: string; shared: boolean; state: Record<string, string
 /** Gespeicherte Listenansichten und persönliche Einstellungen. `list` und `key` sind frei wählbar: neue Module brauchen hier nichts zu ergänzen. */
 export async function viewsPlugin(app: FastifyInstance, { db }: { db: Database }) {
   app.get("/api/v1/views", {
-    schema: { tags: ["workspace"], summary: "Eigene und geteilte Ansichten einer Liste samt persönlichem Standard", querystring: { type: "object", required: ["list"], additionalProperties: false, properties: { list: LIST } } },
+    schema: { tags: ["workspace"], summary: "Eigene und geteilte Ansichten einer Liste samt persönlichem Standard; ohne `list` alle Ansichten", querystring: { type: "object", additionalProperties: false, properties: { list: LIST } } },
   }, async (req) => {
-    const { list } = req.query as { list: string };
+    const { list = null } = req.query as { list?: string };
     return db.asPrincipal(requirePrincipal(req), async (c) => ({
-      value: (await c.query(`SELECT ${VIEW} WHERE v.list = $1 ORDER BY lower(v.name), v.id`, [list])).rows,
-      defaultId: (await c.query("SELECT value FROM user_preference WHERE user_id = current_actor() AND key = $1", [`view:${list}`])).rows[0]?.value ?? null,
+      value: (await c.query(`SELECT ${VIEW} WHERE $1::text IS NULL OR v.list = $1 ORDER BY v.list, lower(v.name), v.id`, [list])).rows,
+      defaultId: (await c.query("SELECT value FROM user_preference WHERE user_id = current_actor() AND key = $1", [`view:${list ?? ""}`])).rows[0]?.value ?? null,
     }));
   });
 
@@ -82,14 +83,15 @@ export async function viewsPlugin(app: FastifyInstance, { db }: { db: Database }
     })));
   app.put("/api/v1/me/preferences/:key", {
     bodyLimit: 20_000,
-    schema: { tags: ["workspace"], summary: "Persönliche Einstellung speichern", params: keyParams, body: { type: "object", additionalProperties: false, required: ["value"], properties: { value: {} } } },
+    schema: { tags: ["workspace"], summary: "Persönliche Einstellung speichern; `period:<Auswertung>` nimmt einen geprüften Zeitraum", params: keyParams, body: { type: "object", additionalProperties: false, required: ["value"], properties: { value: {} } } },
   }, async (req) => {
-    const p = requirePrincipal(req);
+    const p = requirePrincipal(req), { key } = req.params as { key: string };
+    if (key.startsWith("period:")) assertChoice(key.slice(7), (req.body as { value: unknown }).value);
     const value = JSON.stringify((req.body as { value: unknown }).value);
     return db.asPrincipal(p, async (c) => {
       await c.query(
         `INSERT INTO user_preference (tenant_id, key, value) VALUES ($1,$2,$3) ON CONFLICT (tenant_id, user_id, key) DO UPDATE SET value = excluded.value`,
-        [p.tenantId, (req.params as { key: string }).key, value]);
+        [p.tenantId, key, value]);
       return { value: JSON.parse(value) };
     });
   });

@@ -55,6 +55,9 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   VALIDATION: ["Bitte prüfen Sie Ihre Eingaben.", "Please check your input."],
   REQUIRED: ["Dieses Feld ist erforderlich.", "This field is required."],
   INVALID_VALUE: ["Dieser Wert ist nicht zulässig.", "This value is not allowed."],
+  HOME_TILE_LIMIT: ["Mehr als zwölf eigene Kennzahlen sind nicht möglich. Entfernen Sie zuerst eine andere.", "No more than twelve figures of your own are possible. Remove another one first."],
+  PERIOD_ORDER: ["Das Ende des Zeitraums liegt vor seinem Beginn.", "The end of the period is before its start."],
+  PERIOD_TOO_LONG: ["Der Zeitraum darf höchstens zwei Jahre umfassen.", "The period may cover two years at most."],
   INVALID_EMAIL: ["Bitte geben Sie eine gültige E-Mail-Adresse ein.", "Please enter a valid email address."],
   INVALID_URL: ["Bitte geben Sie eine Adresse mit https:// oder http:// ein.", "Please enter an address starting with https:// or http://."],
   LOGO_TYPE: ["Bitte ein unbeschädigtes PNG oder JPEG im Farbraum RGB verwenden.", "Please use an intact PNG or JPEG in RGB."],
@@ -264,6 +267,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   // Rechnungen und Finanzen
   INVOICE_ISSUED: ["Festgeschriebene Belege lassen sich nicht ändern. Erstellen Sie eine Korrektur oder ein Storno.", "Issued documents cannot be changed. Create a correction or a cancellation."],
   INVOICE_NOT_ISSUED: ["Das geht nur bei festgeschriebenen Rechnungen.", "This is only possible for issued invoices."],
+  INVOICE_SENT: ["Diese Rechnung wurde schon per E-Mail gesendet. Einzeln lässt sie sich in der Rechnung erneut senden.", "This invoice has already been sent by email. You can send it again from the invoice itself."],
   INVOICE_NOT_FINAL: ["Abschläge lassen sich nur in einer Schlussrechnung abziehen.", "Advance invoices can only be deducted in a final invoice."],
   INVOICE_CANCELLED: ["Die Rechnung ist bereits storniert.", "The invoice has already been cancelled."],
   INVOICE_FOLLOW_UP: ["Korrekturen und Stornos lassen sich nicht erneut berichtigen. Stellen Sie eine neue Rechnung aus.", "Corrections and cancellations cannot be corrected again. Issue a new invoice."],

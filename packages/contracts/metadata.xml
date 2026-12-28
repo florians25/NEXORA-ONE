@@ -1816,6 +1816,7 @@
         <Key><PropertyRef Name="ID"/></Key>
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="Number" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Version" Type="Edm.Int32" Nullable="false"/>
         <Property Name="Revision" Type="Edm.Int32" Nullable="false"/>
         <Property Name="SupplierID" Type="Edm.Guid"/>
         <Property Name="SupplierName" Type="Edm.String" MaxLength="200"/>
@@ -2016,6 +2017,7 @@
         <Key><PropertyRef Name="ID"/></Key>
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="Number" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Version" Type="Edm.Int32" Nullable="false"/>
         <Property Name="PartnerID" Type="Edm.Guid"/>
         <Property Name="PartnerName" Type="Edm.String" MaxLength="200"/>
         <Property Name="CiID" Type="Edm.Guid"/>

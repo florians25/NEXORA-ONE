@@ -5,13 +5,14 @@ import HashChanger from "sap/ui/core/routing/HashChanger";
 import type JSONModel from "sap/ui/model/json/JSONModel";
 import salesFormatter, { parseDecimal, showDecimal } from "../model/salesFormatter";
 import { ApiError, request, type FieldError } from "../service/Api";
+import { LEAD_SOURCES } from "../service/listFields";
 import OrderBase, { O, R, type List } from "./OrderBase";
 import { openRecord, toInstant, toLocal, type Field, type Option, type Values } from "./RecordDialog";
 
 export type Row = Record<string, unknown> & { ID: string; "@odata.etag": string };
 export interface Stage { ID: string; Name: string; Kind: "open" | "won" | "lost"; Probability: number; Position: number; Active: boolean; "@odata.etag": string }
 export const LOST = ["price", "competitor", "no_budget", "no_need", "timing", "no_answer", "other"];
-export const SOURCES = ["website", "phone", "email", "referral", "event", "campaign", "other"];
+export const SOURCES = LEAD_SOURCES;
 export const ACTIVITIES = ["call", "meeting", "task", "note", "email"];
 export const UNITS = [["C62", "Stück"], ["HUR", "Stunde"], ["DAY", "Tag"], ["MON", "Monat"], ["ANN", "Jahr"], ["LS", "pauschal"], ["MTR", "Meter"], ["KMT", "Kilometer"], ["KGM", "Kilogramm"], ["SET", "Set"]];
 const NONE: Option = { key: "", text: "–" };

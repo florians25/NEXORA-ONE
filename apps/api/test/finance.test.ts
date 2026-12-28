@@ -451,6 +451,12 @@ test("E-Mail: Rechnung geht nur bei eingerichtetem Versand hinaus und trägt den
   expect((await send()).body).toEqual({ status: "recorded", recipient: "info@lindental.example" });
   const { rows } = await sys.owner.query("SELECT m.subject, m.body, f.name FROM mail_file x JOIN mail_outbound m ON m.id = x.mail_id JOIN finance_file f ON f.id = x.file_id WHERE x.invoice_id = $1", [inv.id]);
   expect(rows).toEqual([{ subject: `Rechnung ${inv.number} von Nordlicht IT-Service GmbH`, body: expect.stringContaining("39,27 €"), name: `Rechnung ${inv.number}.pdf` }]);
+  // Mehrere auf einmal: Was schon hinausging, geht nicht ein zweites Mal; nur Aufgezeichnetes zählt nicht als gesendet
+  const unsent = async () => { const r = await accounting.call("POST", `/api/v1/invoices/${inv.id}/send`, { onlyUnsent: true }); return r.body.error?.code ?? r.body.status; };
+  expect(await unsent()).toBe("recorded");
+  await sys.owner.query("UPDATE mail_outbound SET status = 'sent' WHERE id IN (SELECT mail_id FROM mail_file WHERE invoice_id = $1)", [inv.id]);
+  expect(await unsent()).toBe("INVOICE_SENT");
+  expect((await send()).body.status).toBe("recorded"); // einzeln bleibt es möglich
   await sys.owner.query("UPDATE mail_settings SET mode = 'off' WHERE tenant_id = $1", [p.tenantId]);
 });
 
@@ -599,4 +605,19 @@ test("Übersicht rechnet aus Belegen", async () => {
   const { rows } = await sys.owner.query("SELECT sum(net_total)::text AS n FROM invoice WHERE status = 'issued' AND tenant_id = $1 AND invoice_date >= date_trunc('month', $2::date)", [p.tenantId, today]);
   expect(o.revenue.at(-1).net).toBe(rows[0].n);
   expect(o.counts.released).toBe(true);
+});
+
+test("PDF-Sammlung: nur festgeschriebene Rechnungen des Mandanten, höchstens 100, mit Eintrag im Protokoll", async () => {
+  const a = await issued(bakery, ["11"]), b = await issued(bakery, ["12"]), url = (...ids: string[]) => `${F}/exports/invoices?ids=${ids.join(",")}`;
+  const draft = (await sys.owner.query("SELECT id FROM invoice WHERE status = 'draft' LIMIT 1")).rows[0]?.id as string | undefined;
+  const zip = await accounting.raw("GET", url(a.id, b.id, ...(draft ? [draft] : [])));
+  expect([zip.statusCode, zip.headers["content-type"], zip.headers["content-disposition"]]).toEqual([200, "application/zip", expect.stringMatching(/Rechnungen_\d{4}-\d\d-\d\d\.zip/)]);
+  // Eintrag im Inhaltsverzeichnis der ZIP-Datei: Kennung, 42 Byte Kopf, Name
+  const names = zip.rawPayload.toString("latin1").split("PK\u0001\u0002").slice(1).map((entry) => entry.slice(42, entry.indexOf(".pdf") + 4));
+  expect(names).toEqual([`Rechnung ${a.number}.pdf`, `Rechnung ${b.number}.pdf`]);
+  expect((await sys.owner.query("SELECT changes FROM audit_event WHERE action = 'export' AND entity = 'invoice' ORDER BY seq DESC LIMIT 1")).rows[0].changes).toEqual({ files: { new: 2 } });
+  if (draft) expect((await accounting.get(url(draft))).status).toBe(404);
+  expect((await accounting.get(url(...Array.from({ length: 101 }, () => a.id)))).status).toBe(400);
+  expect((await technician.get(url(a.id))).status).toBe(403);
+  expect((await other.get(url(a.id))).status).toBe(404);
 });

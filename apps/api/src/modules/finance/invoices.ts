@@ -684,12 +684,14 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
 
   // ── Versand über das Kommunikationsmodul ──
   app.post("/api/v1/invoices/:id/send", {
-    config: write, schema: { tags, summary: "Festgeschriebene Rechnung per E-Mail bereitstellen. Ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten", params: idParams, body: { type: "object", additionalProperties: false, properties: { recipient: string(254), confirmUndeliverable: { type: "boolean", description: "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit 409 MAIL_UNDELIVERABLE" } } } },
+    config: write, schema: { tags, summary: "Festgeschriebene Rechnung per E-Mail bereitstellen. Ob wirklich gesendet wird, bestimmt der Versandmodus des Mandanten", params: idParams, body: { type: "object", additionalProperties: false, properties: { recipient: string(254), confirmUndeliverable: { type: "boolean", description: "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit 409 MAIL_UNDELIVERABLE" }, onlyUnsent: { type: "boolean", description: "nur senden, wenn noch keine E-Mail zu dieser Rechnung hinausging; sonst 409 INVOICE_SENT" } } } },
   }, async (req) => {
     const p = requirePrincipal(req);
     return db.asPrincipal(p, async (c) => {
       const inv = await lockInvoice(c, idOf(req), "issued");
-      const body = req.body as { recipient?: string; confirmUndeliverable?: boolean } | null;
+      const body = req.body as { recipient?: string; confirmUndeliverable?: boolean; onlyUnsent?: boolean } | null;
+      // Beim Versand vieler Rechnungen soll niemand dieselbe Rechnung ein zweites Mal bekommen. Nur aufgezeichnete E-Mails zählen nicht: Sie kamen nie an
+      if (body?.onlyUnsent && (await c.query("SELECT 1 FROM mail_file f JOIN mail_outbound m ON m.id = f.mail_id WHERE f.invoice_id = $1 AND m.status IN ('queued', 'sent') LIMIT 1", [inv.id])).rowCount) throw new AppError(409, "INVOICE_SENT");
       const recipient = (body?.recipient ?? inv.buyer!.email).trim().toLowerCase();
       if (!isEmail(recipient)) throw validationError([{ field: "recipient", code: "INVALID_EMAIL" }]);
       await assertDeliverable(c, recipient, body?.confirmUndeliverable);

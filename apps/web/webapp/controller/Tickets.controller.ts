@@ -10,8 +10,6 @@ import Text from "sap/m/Text";
 import CustomData from "sap/ui/core/CustomData";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type { AggregationBindingInfo } from "sap/ui/base/ManagedObject";
-import Filter from "sap/ui/model/Filter";
-import FilterOperator from "sap/ui/model/FilterOperator";
 import type JSONModel from "sap/ui/model/json/JSONModel";
 import type Context from "sap/ui/model/odata/v4/Context";
 import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataListBinding";
@@ -19,16 +17,13 @@ import itsmFormatter from "../model/itsmFormatter";
 import { request } from "../service/Api";
 import { runBulk } from "../service/bulk";
 import { Picker } from "../service/pick";
-import { berlinDay, berlinStart } from "../service/dates";
 import ListSupport, { type State } from "../service/ListSupport";
 import TicketActions, { type TicketRef } from "./TicketActions";
 import TicketBoard from "./TicketBoard";
 import { customFields } from "../service/customFilter";
+import { LISTS, myQueues } from "../service/listFields";
 
-const FINAL = ["resolved", "closed", "rejected", "cancelled"];
-const STATUSES = ["new", "approval", "in_progress", "waiting", ...FINAL];
 type Named = { value: { ID: string; Name?: string; DisplayName?: string; Active: boolean }[] };
-const eq = (path: string, value: unknown) => new Filter(path, FilterOperator.EQ, value);
 
 /**
  * @namespace nexora.web.controller
@@ -61,33 +56,11 @@ export default class Tickets extends TicketActions {
 				void this.openTicketForm(newFor === "me" ? undefined : newFor);
 			});
 		this.getOwnerComponent()!.getEventBus().subscribe("ticket", "changed", () => { this.list.refresh(); this.board?.refresh(); });
+		const rules = LISTS.tickets;
 		this.list = new ListSupport(this, {
 			list: "tickets", route: "tickets", detailRoute: "ticketSplit", bar: "bar", table: "table", toolbar: "toolbar",
 			extra: { mode: "table" },
-			fields: [
-				{ key: "q", label: "search", kind: "search" },
-				{ key: "view", label: "tk.scope", kind: "select", initial: "open", options: this.options("ticketView.", ["open", ...(this.internal ? ["mine", "myQueues", "unassigned", "overdue", "dueToday", "unanswered"] : []), "waiting", "approval", "resolved", "all"]), filter: ([v]) => this.scope(v) },
-				{ key: "status", label: "status", kind: "multi", path: "Status", options: this.options("ticketStatus.", STATUSES) },
-				{ key: "prio", label: "priority", kind: "multi", path: "Priority", numeric: true, options: this.options("priority.", ["1", "2", "3", "4"]) },
-				...(this.internal ? [
-					{ key: "partner", label: "customer", kind: "partner" as const, path: "PartnerID" },
-					{ key: "category", label: "category", kind: "multi" as const, options: () => this.names("TicketCategories?$select=ID,Name,Active"), filter: (ids: string[]) => this.anyOf("CategoryID", ids) },
-					{ key: "assignee", label: "assignee", kind: "multi" as const, options: () => this.names("Agents?$select=ID,DisplayName,Active"), filter: (ids: string[]) => this.anyOf("AssigneeID", ids) },
-					{ key: "own", label: "tk.ownState", kind: "multi" as const, options: () => this.names("TicketStates?$select=ID,Name,Active"), filter: (ids: string[]) => this.anyOf("StateID", ids) },
-					{ key: "queue", label: "itm.queue", kind: "multi" as const, options: () => this.names("TicketQueues?$select=ID,Name,Active"), filter: (ids: string[]) => this.anyOf("QueueID", ids) },
-					{ key: "tag", label: "itm.tag", kind: "multi" as const, options: async () => (await this.names("TicketTags?$select=ID,Name,Active")).slice(1).map((o) => ({ key: o.text, text: o.text })), filter: (names: string[]) => (names.length ? new Filter({ and: false, filters: names.map((n) => new Filter("Tags", FilterOperator.Contains, `|${n}|`)) }) : undefined) },
-					{ key: "quality", label: "itm.quality", kind: "select" as const, initial: "all", options: [{ key: "all", text: this.text("view.all") }, ...this.options("itm.qf.", ["unique", "responseMissed", "resolutionMissed", "firstTime", "reopened"])], filter: ([v]: string[]) => this.quality(v) },
-					...customFields(this, "ticket"),
-					{ key: "resolved", label: "itm.resolvedPeriod", kind: "period" as const, path: "ResolvedAt" }
-				] : []),
-				{ key: "type", label: "ticketType", kind: "select", initial: "all", path: "Type", options: [{ key: "all", text: this.text("view.all") }, ...this.options("ticketType.", ["incident", "request"])] },
-				{ key: "period", label: "tk.period", kind: "period", path: "CreatedAt" }
-			],
-			sorts: [
-				{ key: "CreatedAt", label: "sort.CreatedAt", desc: true },
-				...(this.internal ? [{ key: "DueAt", label: "sort.DueAt", filter: new Filter("DueAt", FilterOperator.NE, null) }] : []),
-				{ key: "Priority", label: "sort.Priority" }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true }, { key: "Partner", label: "customer", path: "Partner/Name" }
-			],
+			fields: rules.fields(this, { custom: customFields(this, "ticket"), queues: () => this.inMyQueues() }), sorts: rules.sorts(this),
 			groups: [
 				{ key: "status", label: "status", path: "Status", text: (r) => this.formatter.ticketStatus.call(this, r.getProperty("Status") as string, null) },
 				{ key: "prio", label: "priority", path: "Priority", text: (r) => this.formatter.priority.call(this, r.getProperty("Priority") as number) },
@@ -100,45 +73,15 @@ export default class Tickets extends TicketActions {
 	}
 
 	// ── Filter ──
-	private options(prefix: string, keys: string[]) { return keys.map((key) => ({ key, text: this.text(prefix + key) })); }
-	/** Auswahlliste mit „–“ für „nicht gesetzt“; Ausgeschiedene bleiben filterbar, stehen aber hinten. */
-	private async names(url: string) {
-		const { value } = await request<Named>("GET", `/odata/v4/${url}`);
-		return [{ key: "none", text: this.text("tk.none") }, ...value.sort((a, b) => Number(b.Active) - Number(a.Active)).map((x) => ({ key: x.ID, text: x.Name ?? x.DisplayName! }))];
-	}
-	private anyOf(path: string, ids: string[]) {
-		return ids.length ? new Filter({ and: false, filters: ids.map((id) => eq(path, id === "none" ? null : id)) }) : undefined;
-	}
-	/** Dieselben Bedingungen wie im Qualitätsbericht; Duplikate zählen dort nicht */
-	private quality(value: string): Filter[] {
-		if (value === "all") return [];
-		const zero = [eq("ReopenCount", 0), eq("HandoffCount", 0)];
-		return [eq("DuplicateOfID", null), ...({ responseMissed: [eq("ResponseMet", false)], resolutionMissed: [eq("ResolutionMet", false)], firstTime: zero, reopened: [new Filter("ReopenCount", FilterOperator.GT, 0)] }[value] ?? [])];
-	}
 	private async loadQueues() {
-		this.myQueues = (await request<{ value: { id: string; mine: boolean }[] }>("GET", "/api/v1/itsm/queues")).value.filter((q) => q.mine).map((q) => q.id);
+		this.myQueues = await myQueues();
 		if (this.list.state.view !== "myQueues") return;
 		if (this.list.state.mode === "board") this.showMode(this.list.state);
 		else this.list.load();
 	}
 	private inMyQueues() {
 		if (!this.myQueues) void this.loadQueues().catch((e: unknown) => this.showError(e));
-		// Ohne Mitgliedschaft bleibt die Liste leer
-		return this.anyOf("QueueID", this.myQueues?.length ? this.myQueues : ["00000000-0000-0000-0000-000000000000"])!;
-	}
-	private scope(view: string): Filter[] {
-		// Am Board bestimmen die Spalten den Status; „Gelöst“ soll dort nicht leer bleiben
-		const open = this.list.state.mode === "board" ? [] : FINAL.map((s) => new Filter("Status", FilterOperator.NE, s));
-		// Ein ausdrücklich gewählter Status hat Vorrang vor der Voreinstellung „Offen“
-		if (view === "open") return this.list.state.status ? [] : open;
-		return ({
-			all: [], waiting: [eq("Status", "waiting")], approval: [eq("Status", "approval")], resolved: [eq("Status", "resolved")],
-			...(this.internal ? {
-				mine: [...open, eq("AssigneeID", this.session().id)], ...(view === "myQueues" ? { myQueues: [...open, this.inMyQueues()] } : {}), unassigned: [...open, eq("AssigneeID", null)], unanswered: [...open, eq("Unanswered", true)],
-				overdue: [new Filter("DueAt", FilterOperator.LT, new Date().toISOString())],
-				dueToday: [new Filter("DueAt", FilterOperator.GE, new Date().toISOString()), new Filter("DueAt", FilterOperator.LT, berlinStart(berlinDay(1)))]
-			} : {})
-		} as Record<string, Filter[]>)[view] ?? open;
+		return this.myQueues;
 	}
 
 	/** Frist, Zuständigkeit und Kategorie nur mit Recht binden; die Bindung allein würde sonst abgelehnte Anfragen auslösen. */

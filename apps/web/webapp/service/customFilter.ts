@@ -23,12 +23,14 @@ export function customFilters(owner: BaseController, object: string) {
 	const options = fields.then((f) => optionsOf(owner, f));
 	return { options, hasText: fields.then((f) => f.some((x) => x.type !== "boolean" && x.type !== "select")) };
 }
+/** Nur die Bedingungen: genügt, um eine gespeicherte Ansicht zu zählen */
+export const customRules: ListField[] = [
+	{ key: "custom", label: "wf.customFields", kind: "multi", filter: customFilter },
+	{ key: "customText", label: "wf.customText", kind: "search", filter: ([v]) => (v.trim() ? new Filter("CustomValues", FilterOperator.Contains, v.trim()) : undefined) }
+];
 /** Zwei Felder für ListSupport */
 export function customFields(owner: BaseController, object: string): ListField[] {
 	if (!owner.session().permissions.includes(READ[object])) return [];
 	const { options, hasText } = customFilters(owner, object);
-	return [
-		{ key: "custom", label: "wf.customFields", kind: "multi", options: () => options, filter: customFilter, available: options.then((o) => o.length > 0) },
-		{ key: "customText", label: "wf.customText", kind: "search", filter: ([v]) => (v.trim() ? new Filter("CustomValues", FilterOperator.Contains, v.trim()) : undefined), available: hasText }
-	];
+	return [{ ...customRules[0], options: () => options, available: options.then((o) => o.length > 0) }, { ...customRules[1], available: hasText }];
 }

@@ -13,7 +13,7 @@
 		</f:header>
 		<f:content>
 			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.noOrders}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
-				items="{path: '/PurchaseOrders', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				items="{path: '/PurchaseOrders', suspended: true, parameters: {$count: true, $select: 'Version'}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>pur.nav.orders} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 				<columns>
 					<Column importance="High" app:key="number"><Text text="{i18n>number}"/></Column>

@@ -1,8 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import { toCsv } from "@nexora/domain";
 import { audit, type Client, type Database } from "../../db.ts";
-import { assertValid, pickLang } from "../../errors.ts";
+import { pickLang } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
+import { assertPeriod } from "../period.ts";
 import { day, uuid } from "../rest.ts";
 
 type Query = { from: string; to: string; group?: "month" | "partner" | "category"; partnerId?: string; categoryId?: string };
@@ -52,8 +53,7 @@ async function report(c: Client, q: Query) {
   return { group, range, total, rows, scores: [5, 4, 3, 2, 1].map((score) => ({ score, count: scores.find((s) => s.score === score)?.n ?? 0 })) };
 }
 function check(q: Query) {
-  const days = (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000;
-  if (days < 0 || days > 1100) assertValid([{ field: "to", code: "INVALID_VALUE" }]);
+  assertPeriod(q.from, q.to);
 }
 
 export function qualityRoutes(app: FastifyInstance, { db }: { db: Database }) {

@@ -1,7 +1,7 @@
 <mvc:View controllerName="nexora.web.controller.WfCenter" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f">
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>wf.title}" level="H1"/></f:heading><f:actions><Button id="create" text="{i18n>wf.create}" type="Emphasized" press=".onCreate" visible="{= !!${session>/can/workflow_write} }"/></f:actions></f:DynamicPageTitle></f:title>
-		<f:header><f:DynamicPageHeader pinnable="false"><VBox id="kpis" renderType="Bare" class="nxKpis"/></f:DynamicPageHeader></f:header>
+		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare" class="nxStack"><VBox id="kpis" renderType="Bare" class="nxKpis"/><FlexBox id="period" wrap="Wrap" class="nxTiles"/></VBox></f:DynamicPageHeader></f:header>
 		<f:content>
 			<IconTabBar id="tabs" expandable="false" backgroundDesign="Transparent" selectedKey="{m>/tab}" select=".onTab">
 				<items>

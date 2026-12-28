@@ -4,12 +4,13 @@ import contractFormatter from "../model/contractFormatter";
 import type { ContractHead, ContractItem } from "../model/contractTypes";
 import { ApiError, request } from "../service/Api";
 import { berlinDay } from "../service/dates";
+import { CONTRACT_KINDS } from "../service/listFields";
 import OrderBase, { O, R, type List } from "./OrderBase";
 import { openRecord, type Option, type Values } from "./RecordDialog";
 
 export { O, R, type List };
 export const NONE: Option = { key: "", text: "–" };
-export const KINDS = ["managed_services", "support", "maintenance", "hosting", "cloud_license", "backup", "device_rental", "retainer", "hour_quota", "sla"];
+export const KINDS = CONTRACT_KINDS;
 /** Liest über OData. Ohne die Kennung kämen Beträge als Gleitkommazahl an. */
 export const read = <T>(url: string) => request<T>("GET", url, undefined, { Accept: "application/json;IEEE754Compatible=true" });
 /** Eingaben mit Komma oder Punkt; Beträge bleiben Zeichenketten. "1.234,50", "1.234" (Tausender) und "1234.50" sind erlaubt. */

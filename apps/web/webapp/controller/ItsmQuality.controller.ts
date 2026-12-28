@@ -1,5 +1,4 @@
 import { URLHelper } from "sap/m/library";
-import type { DatePicker$ChangeEvent } from "sap/m/DatePicker";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type VBox from "sap/m/VBox";
 import type Event from "sap/ui/base/Event";
@@ -7,8 +6,9 @@ import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import type { BarRow } from "../control/BarList";
 import Kpi from "../control/Kpi";
 import { request } from "../service/Api";
-import { addDays, berlinDay } from "../service/dates";
+import { berlinDay } from "../service/dates";
 import { choices } from "../service/itsmTools";
+import { type Period, PeriodPicker, periodOf, validPeriod } from "../service/period";
 import ItsmBase from "./ItsmBase";
 
 interface Metrics { created: number; resolved: number; responseTotal: number; responseMet: number; resolutionTotal: number; resolutionMet: number; firstTime: number; reopened: number; backlog: number; ratings: number; averageScore: string | null }
@@ -22,37 +22,38 @@ type Query = { preset: string; from: string; to: string; group: string; partnerI
  */
 export default class ItsmQuality extends ItsmBase {
 	private ready: Promise<unknown> | undefined;
+	private period: PeriodPicker;
 
 	onInit() {
-		this.setJson("q", { ...this.period("90"), preset: "90", group: "month", partnerId: "", categoryId: "", rows: [], scoreRows: [], teams: [], partners: [], categories: [] });
+		this.setJson("q", { ...periodOf({ preset: "90" }), group: "month", partnerId: "", categoryId: "", rows: [], scoreRows: [], teams: [], partners: [], categories: [] });
+		this.period = new PeriodPicker(this, "period", { name: "quality", about: this.text("itm.period"), label: true, preset: "90", months: true, dates: true, changed: (p) => { this.patch(this.json("q"), p); this.onFilter(); } });
 		this.router().getRoute("quality")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const query = ((event.getParameter("arguments") as { "?query"?: Partial<Query> })["?query"]) ?? {};
-			const preset = query.preset ?? "90";
-			const own = preset === "own" && [query.from, query.to].every((d) => /^\d{4}-\d\d-\d\d$/.test(d ?? ""));
-			this.patch(this.json("q"), { preset, ...(own ? { from: query.from, to: query.to } : this.period(preset)), group: query.group ?? "month", partnerId: query.partnerId ?? "", categoryId: query.categoryId ?? "" });
+			this.patch(this.json("q"), { group: query.group ?? "month", partnerId: query.partnerId ?? "", categoryId: query.categoryId ?? "" });
 			this.ready ??= this.run(async () => {
 				const [partners, categories] = await Promise.all([this.partnerChoices(), choices("TicketCategories")]);
 				categories[0].text = this.text("view.all");
 				this.patch(this.json("q"), { partners, categories });
 			});
-			void this.ready.then(() => this.load());
+			void this.ready.then(() => this.run(async () => { this.patch(this.json("q"), await this.chosen(query)); })).then(() => this.load());
 		});
 	}
-	private period(preset: string) {
-		const to = berlinDay();
-		const year = Number(to.slice(0, 4));
-		return { to, from: preset === "30" ? addDays(to, -29) : preset === "year" ? `${year}-01-01` : preset === "12m" ? addDays(`${year - 1}${to.slice(4).replace("02-29", "02-28")}`, 1) : addDays(to, -89) };
+	/** Die Adresse geht vor, sonst gilt der zuletzt gewählte Zeitraum */
+	private async chosen({ preset, from, to }: Partial<Query>): Promise<Period> {
+		const known = preset === "own" ? validPeriod(from, to) : ["7", "14", "30", "60", "90", "year", "12m"].includes(preset ?? "");
+		if (!known) return this.period.load();
+		const period = periodOf({ preset: preset!, from, to });
+		this.period.show(period);
+		return period;
 	}
 	private query() { return this.json("q").getData() as Query; }
 	private params() {
 		const { from, to, group, partnerId, categoryId } = this.query();
 		return new URLSearchParams({ from, to, group, ...(partnerId ? { partnerId } : {}), ...(categoryId ? { categoryId } : {}) }).toString();
 	}
-	onPreset() { this.onFilter(); }
-	onDates(event: DatePicker$ChangeEvent) { if (!event.getParameter("valid") || !this.query().from || !this.query().to) return; this.json("q").setProperty("/preset", "own"); this.onFilter(); }
 	onFilter() {
 		const { preset, from, to, group, partnerId, categoryId } = this.query();
-		this.router().navTo("quality", { "?query": { ...(preset === "90" ? {} : { preset }), ...(preset === "own" ? { from, to } : {}), ...(group === "month" ? {} : { group }), ...(partnerId ? { partnerId } : {}), ...(categoryId ? { categoryId } : {}) } }, true);
+		this.router().navTo("quality", { "?query": { preset, ...(preset === "own" ? { from, to } : {}), ...(group === "month" ? {} : { group }), ...(partnerId ? { partnerId } : {}), ...(categoryId ? { categoryId } : {}) } }, true);
 	}
 
 	private async load() {

@@ -3,14 +3,14 @@ import {
   ACCOUNT_SUGGESTIONS, ACCOUNT_TEMPLATES, add, allocate, CHARTS, compare, credit, debit, encodeWindows1252, expandTax, isBalanced, isRecipientTax, isZero, multiply, negate, pairLines, postInvoice, proportion, recipientTaxAmount, recipientTaxDay, recipientTaxRoles, significant, subtract, TAX_KEYS, templateGroup, toCsv, writeExtf,
   type Chart, type InvoiceKind, type InvoicePostingLine, type JournalLine, type TaxTreatment,
 } from "@nexora/domain";
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import { audit, type Client, type Database, type Principal } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import type { Job } from "../communication/jobs.ts";
 import { systemPrincipal } from "../communication/jobs.ts";
 import { nextNumber } from "../fields.ts";
-import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts";
+import { assertVersion, day as dayType, idList, idOf, idParams, uuid } from "../rest.ts";
 import { loadTenant } from "../scheduling.ts";
 import { actorName, exactNumber, hash, oneOf, sendBlob, string, today } from "./base.ts";
 import { taxPeriodOn } from "./invoices.ts";
@@ -289,6 +289,12 @@ export function zipFiles(files: { name: string; content: Buffer }[], at: Date): 
 }
 
 const MAX_EXPORT_BYTES = 200 * 1024 * 1024;
+/** Ausgewählte festgeschriebene Belege als eine Datei. Ohne einen einzigen fertigen Beleg gibt es nichts zu laden. */
+export function pdfCollection(reply: FastifyReply, title: string, files: { name: string; content: Buffer }[]) {
+  if (!files.length) throw new AppError(404, "NOT_FOUND");
+  const safe = files.map((f) => ({ name: f.name.replace(/[^\p{L}\p{N}. _-]/gu, "_"), content: f.content }));
+  return sendBlob(reply, { name: `${title}_${today()}.zip`, mime: "application/zip", content: zipFiles(safe, new Date()) });
+}
 /** Tabellen des Prüfexports: Rechnungen, Positionen, Zahlungen, Journal, Salden. Auch Teil des Prüfexports der Dokumentenablage. */
 export async function auditTables(c: Client, from: string, to: string): Promise<{ name: string; content: Buffer }[]> {
   const files: { name: string; content: Buffer }[] = [];
@@ -422,6 +428,15 @@ export function ledgerRoutes(app: FastifyInstance, { db }: { db: Database }) {
       return Buffer.from(encodeWindows1252(writeExtf({ createdAt: new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 17), consultant: s.consultant_number, client: s.client_number, fiscalYearStart: `${from.slice(0, 4)}-01-01`, accountLength: 4, from, to, name: `Nexora ${from.slice(0, 7)}`, locked }, rows)));
     });
     return sendBlob(reply, { name: `EXTF_Buchungsstapel_${from}_${to}.csv`, mime: "text/csv; charset=windows-1252", content });
+  });
+  app.get("/api/v1/finance/exports/invoices", { config: { permission: "invoice.internal" }, schema: { tags, summary: "Festgeschriebene Rechnungen als PDF in einer ZIP-Datei, höchstens 100; Entwürfe bleiben außen vor", querystring: idList } }, async (req, reply) => {
+    const p = requirePrincipal(req), ids = (req.query as { ids: string }).ids.split(",");
+    return pdfCollection(reply, "Rechnungen", await db.asPrincipal(p, async (c) => {
+      const { rows } = await c.query("SELECT f.id, f.name, f.size FROM invoice i JOIN finance_file f ON f.id = i.pdf_file_id WHERE i.id = ANY($1::uuid[]) AND i.status = 'issued' ORDER BY i.number", [ids]);
+      if (rows.reduce((sum, f) => sum + f.size, 0) > MAX_EXPORT_BYTES) throw new AppError(422, "EXPORT_TOO_LARGE");
+      if (rows.length) await audit(c, p.tenantId, p.userId, "export", "invoice", null, { files: { new: rows.length } });
+      return (await c.query("SELECT f.name, f.content FROM finance_file f WHERE f.id = ANY($1::uuid[]) ORDER BY f.name", [rows.map((f) => f.id)])).rows;
+    }));
   });
   app.get("/api/v1/finance/exports/audit", { config: read, schema: { tags, summary: "Prüfexport als ZIP: Belege, Positionen, Zahlungen, Journal, Salden und Prüfsummen", querystring: range } }, async (req, reply) => {
     const p = requirePrincipal(req), { from, to } = span(req);

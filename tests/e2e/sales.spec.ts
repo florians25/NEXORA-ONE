@@ -424,7 +424,7 @@ test("Alle Vertriebsseiten sind barrierefrei und fehlerfrei", async ({ page }) =
   await page.getByText("Rahmenvertrag").click();
   await expect(heading(page, "Rahmenvertrag")).toBeVisible();
   await accessible(page);
-  await page.goto("/#/leads?status=all");
+  await page.goto("/#/leads?status=all&q=Musikschule");
   await page.getByRole("row").filter({ hasText: "Musikschule Klangraum" }).click();
   await expect(heading(page, "Musikschule Klangraum")).toBeVisible();
   await accessible(page);

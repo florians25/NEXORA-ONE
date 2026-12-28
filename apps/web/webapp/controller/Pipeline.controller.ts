@@ -12,6 +12,7 @@ import { sumMoney } from "../model/salesFormatter";
 import { berlinDay, berlinStart } from "../service/dates";
 import type { State } from "../service/ListSupport";
 import type { Row, Stage } from "./SalesBase";
+import { type Period, PeriodPicker, periodText } from "../service/period";
 import SalesList from "./SalesList";
 
 /** Geschlossene Chancen bleiben so viele Tage auf dem Board sichtbar */
@@ -24,9 +25,11 @@ interface Column { stage: Stage; name: string; kind: string; sum: string; count:
 export default class Pipeline extends SalesList {
 	private stageList: Stage[] = [];
 	private turn = 0;
+	private period: PeriodPicker;
 
 	onInit() {
 		this.setJson("kpi", { tiles: [] });
+		this.period = new PeriodPicker(this, "period", { name: "pipeline", about: this.text("per.winRate"), label: true, preset: "90", changed: () => this.loadKpis() });
 		this.setJson("b", { columns: [], loading: false, truncated: false });
 		this.startList({
 			list: "pipeline", route: "pipeline", extra: { mode: "board" }, tableActive: (s) => s.mode !== "board",
@@ -42,13 +45,14 @@ export default class Pipeline extends SalesList {
 	}
 	protected entered() { this.loadKpis(); }
 	private loadKpis() {
-		this.overview<{ pipeline: { open: number; value: string | null; weighted: string | null; overdue: number; won: number; lost: number } }>().then(({ pipeline: p }) => {
+		this.overview<{ period: Period; pipeline: { open: number; value: string | null; weighted: string | null; overdue: number; won: number; lost: number } }>().then(({ period, pipeline: p }) => {
+			this.period.show(period);
 			const done = p.won + p.lost;
 			this.json("kpi").setProperty("/tiles", [
 				{ label: this.text("sal.kpi.openChances"), value: String(p.open), hint: "", state: "None", view: "open" },
 				...(p.value === null ? [] : [{ label: this.text("sal.kpi.pipelineValue"), value: this.sf.whole(p.value), hint: "", state: "None", view: "open" }, { label: this.text("sal.kpi.weighted"), value: this.sf.whole(p.weighted), hint: this.text("sal.kpi.weightedHint"), state: "None", view: "open" }]),
 				{ label: this.text("sal.kpi.overdueChances"), value: String(p.overdue), hint: "", state: p.overdue ? "Warning" : "None", view: "overdueChance" },
-				{ label: this.text("sal.kpi.winRate"), value: done ? `${Math.round((100 * p.won) / done)} %` : "–", hint: this.text("sal.kpi.winRateHint", [String(p.won), String(done)]), state: "None", view: "closed" }
+				{ label: this.text("sal.kpi.winRate"), value: done ? `${Math.round((100 * p.won) / done)} %` : "–", hint: this.text("sal.kpi.winRateHint", [String(p.won), String(done), periodText(this, period)]), state: "None", view: "closed" }
 			]);
 		}, (e) => this.showError(e));
 	}

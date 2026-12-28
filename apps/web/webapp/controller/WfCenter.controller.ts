@@ -9,6 +9,7 @@ import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import Kpi from "../control/Kpi";
 import { ApiError, request } from "../service/Api";
 import { etag, plain } from "../service/itsmTools";
+import { type Period, PeriodPicker, periodText } from "../service/period";
 import { type Catalog, Describe, Grid, type Trigger } from "../service/workflowTools";
 import { openRecord } from "./RecordDialog";
 import WfBase, { R } from "./WfBase";
@@ -32,9 +33,11 @@ export default class WfCenter extends WfBase {
 	private rows: Row[] = [];
 	private mark: (rows: RunRow[]) => void;
 	private timer: ReturnType<typeof setTimeout>;
+	private period: PeriodPicker;
 
 	onInit() {
 		const write = this.may("workflow.write"), admin = this.may("tenant.write");
+		this.period = new PeriodPicker(this, "period", { name: "workflows", about: this.text("per.runs"), label: true, preset: "30", changed: () => void this.load() });
 		this.setJson("m", { tab: "workflows", admin, q: "", state: "", status: "", workflow: "", names: [] });
 		const grid = (tab: string, options: ConstructorParameters<typeof Grid>[2]) => { this.grids[tab] = new Grid(this, `${tab}Table`, options); (this.byId(`${tab}-box`) as VBox).addItem(this.grids[tab].table); };
 		grid("workflows", { title: "wf.workflows", noData: "wf.noWorkflows", columns: [{ label: "name" }, { label: "wf.starts" }, { label: "status", width: "10rem" }, { label: "wf.runs", width: "8rem", low: true }, { label: "wf.kpi.last", width: "10.5rem", low: true }] });
@@ -59,7 +62,9 @@ export default class WfCenter extends WfBase {
 		const tab = this.m("tab");
 		await this.run(async () => {
 			this.cat ??= await this.catalog();
-			this.rows = (await request<{ value: Row[] }>("GET", `${R}/workflows`)).value;
+			const { value, period } = await request<{ value: Row[]; period: Period }>("GET", `${R}/workflows`);
+			this.rows = value;
+			this.period.show(period);
 			this.json("m").setProperty("/names", [{ key: "", text: this.text("wf.all") }, ...this.rows.map((w) => ({ key: w.id, text: w.name }))]);
 			this.kpis();
 			if (tab === "workflows") this.showWorkflows();
@@ -73,7 +78,7 @@ export default class WfCenter extends WfBase {
 		box.destroyItems();
 		const add = (label: string, value: number, press: () => void, state = "None", hint = "") => box.addItem(new Kpi({ label: this.text(label), value: String(value), hint, state, press } as object));
 		add("wf.kpi.active", this.rows.filter((w) => w.active).length, () => this.navigate("workflows", { state: "live" }), stuck ? "Warning" : "None", stuck ? this.text("wf.kpi.withoutPublisher", [String(stuck)]) : "");
-		add("wf.kpi.runs", sum("runs"), () => this.navigate("runs", {}), "None", this.text("wf.kpi.30days")); add("wf.kpi.open", sum("open"), () => this.navigate("runs", { status: "waiting" })); add("wf.kpi.failed", failed, () => this.navigate("runs", { status: "failed" }), failed ? "Error" : "None");
+		add("wf.kpi.runs", sum("runs"), () => this.navigate("runs", {}), "None", periodText(this, this.period.value)); add("wf.kpi.open", sum("open"), () => this.navigate("runs", { status: "waiting" })); add("wf.kpi.failed", failed, () => this.navigate("runs", { status: "failed" }), failed ? "Error" : "None");
 	}
 	private showWorkflows() {
 		const q = this.m("q").toLowerCase(), state = this.m("state");

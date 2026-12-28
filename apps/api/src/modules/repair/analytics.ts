@@ -3,8 +3,8 @@ import { REPAIR_FLOW } from "@nexora/domain";
 import type { Database } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
+import { assertPeriod } from "../period.ts";
 import { day } from "../rest.ts";
-import { invalid } from "../supply/core.ts";
 
 // Werkstatttafel und Auswertung. Der Zeitraum bezieht sich auf den Tag der Fertigstellung in Europe/Berlin.
 
@@ -31,7 +31,7 @@ export async function repairAnalyticsRoutes(app: FastifyInstance, { db }: { db: 
   }, async (req) => {
     const p = requirePrincipal(req), { from, to } = req.query as { from: string; to: string };
     if (p.partnerId) throw new AppError(403, "FORBIDDEN");
-    if (to < from) throw invalid("to");
+    assertPeriod(from, to);
     return db.asPrincipal(p, async (c) => {
       const q = async (sql: string) => (await c.query(sql, [from, to])).rows;
       const DONE = `done AS (SELECT o.*, (o.finished_at AT TIME ZONE 'Europe/Berlin')::date AS day, extract(epoch FROM o.finished_at - o.received_at) / 86400 AS days FROM repair_order o WHERE o.finished_at IS NOT NULL AND (o.finished_at AT TIME ZONE 'Europe/Berlin')::date BETWEEN $1 AND $2)`;

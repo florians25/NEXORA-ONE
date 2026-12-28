@@ -2,16 +2,14 @@ import type { Button$PressEvent } from "sap/m/Button";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import type Table from "sap/m/Table";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
-import Filter from "sap/ui/model/Filter";
-import FilterOperator from "sap/ui/model/FilterOperator";
 import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataListBinding";
 import { request } from "../service/Api";
 import { Picker } from "../service/pick";
 import { runBulk } from "../service/bulk";
-import { addDays, berlinDay } from "../service/dates";
 import { customFields } from "../service/customFilter";
+import { LISTS } from "../service/listFields";
 import ListSupport from "../service/ListSupport";
-import ContractBase, { etag, KINDS, NONE, O, R } from "./ContractBase";
+import ContractBase, { etag, NONE, O, R } from "./ContractBase";
 import { openRecord } from "./RecordDialog";
 
 /**
@@ -23,22 +21,9 @@ export default class Contracts extends ContractBase {
 
 	onInit() {
 		this.setJson("sum", { ready: false });
-		const all = { key: "all", text: this.text("view.all") };
-		const soon = (path: string, days: number) => [new Filter(path, FilterOperator.GE, berlinDay()), new Filter(path, FilterOperator.LE, addDays(berlinDay(), days))];
 		this.list = new ListSupport(this, {
 			list: "contracts", route: "contracts", bar: "bar", table: "table", toolbar: "toolbar",
-			fields: [
-				{ key: "q", label: "search", kind: "search" },
-				{
-					key: "status", label: "status", kind: "select", initial: "open", options: this.options("con.view.", ["open"]).concat(this.options("con.status.", ["draft", "active", "paused", "terminated", "ended", "cancelled"]), all),
-					filter: ([v]) => (v === "all" ? undefined : v === "open" ? ["ended", "cancelled"].map((s) => new Filter("Status", FilterOperator.NE, s)) : new Filter("Status", FilterOperator.EQ, v))
-				},
-				{ key: "kind", label: "con.kind", kind: "multi", path: "Kind", options: this.options("con.kind.", KINDS) }, { key: "partner", label: "customer", kind: "partner", path: "PartnerID" },
-				...(this.may("ticket.internal") ? [{ key: "owner", label: "con.owner", kind: "select" as const, initial: "all", path: "OwnerID", options: async () => [all, ...await this.pickList("Agents", "DisplayName")] }] : []),
-				{ key: "notice", label: "con.noticeSoon", kind: "check", filter: ([v]) => (v ? soon("NoticeBy", 90) : undefined) }, { key: "consumer", label: "con.consumer", kind: "check", path: "Consumer" },
-				...customFields(this, "contract")
-			],
-			sorts: [{ key: "Number", label: "sort.Number", desc: true }, { key: "Title", label: "con.title" }, { key: "MonthlyValue", label: "con.monthly", desc: true }, { key: "NoticeBy", label: "con.noticeBy", filter: new Filter("NoticeBy", FilterOperator.NE, null) }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true }],
+			fields: LISTS.contracts.fields(this, { custom: customFields(this, "contract") }), sorts: LISTS.contracts.sorts(this),
 			groups: [{ key: "status", label: "status", path: "Status", text: (r) => this.cf.status.call(this, r.getProperty("Status") as string) }, { key: "kind", label: "con.kind", path: "Kind", text: (r) => this.cf.kind.call(this, r.getProperty("Kind") as string) }]
 		});
 		this.picker = new Picker(this, this.list, "toolbar", (count) => this.json("filter").setProperty("/selected", count));

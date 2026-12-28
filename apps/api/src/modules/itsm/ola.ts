@@ -1,11 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { olaState, type OlaClock, type OlaState } from "@nexora/domain";
 import type { Client, Database } from "../../db.ts";
-import { assertValid } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import type { Job, JobContext } from "../communication/jobs.ts";
 import { loadSettings } from "../communication/mail.ts";
 import { deliver, loadTicket, pick, user, withPermission, type Person } from "../communication/notify.ts";
+import { assertPeriod } from "../period.ts";
 import { day } from "../rest.ts";
 
 // Interne Fristen der Teams. Die Datenbank hält fest, wann ein Ticket in eine Warteschlange kam, übernommen wurde und sie verließ (Migration 0062);
@@ -67,10 +67,10 @@ export async function alertOla(c: Client, _job: Job, { config }: JobContext) {
 export function olaRoutes(app: FastifyInstance, { db }: { db: Database }) {
   app.get("/api/v1/itsm/ola", {
     config: { permission: "ticket.internal" },
-    schema: { tags: ["itsm"], summary: "Interne Fristen je Team: im Zeitraum eingetroffene Tickets, höchstens 366 Tage", querystring: { type: "object", additionalProperties: false, required: ["from", "to"], properties: { from: day, to: day } } },
+    schema: { tags: ["itsm"], summary: "Interne Fristen je Team: im Zeitraum eingetroffene Tickets, höchstens zwei Jahre", querystring: { type: "object", additionalProperties: false, required: ["from", "to"], properties: { from: day, to: day } } },
   }, async (req) => {
-    const { from, to } = req.query as { from: string; to: string }, days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
-    if (days < 0 || days > 366) assertValid([{ field: "to", code: "INVALID_VALUE" }]);
+    const { from, to } = req.query as { from: string; to: string };
+    assertPeriod(from, to);
     const rows = (await db.asPrincipal(requirePrincipal(req), (c) => c.query(
       `SELECT ${FIELDS}, k.queue_id, q.name AS queue FROM ola_clock k JOIN ticket_queue q ON q.id = k.queue_id JOIN tenant n ON n.id = k.tenant_id
        WHERE num_nonnulls(k.takeover_minutes, k.completion_minutes) > 0 AND k.started_at >= $1::date::timestamp AT TIME ZONE n.time_zone AND k.started_at < ($2::date + 1)::timestamp AT TIME ZONE n.time_zone ORDER BY lower(q.name), k.started_at`, [from, to]))).rows as (Row & { queue_id: string; queue: string })[];

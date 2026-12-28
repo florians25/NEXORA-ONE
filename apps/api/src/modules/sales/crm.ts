@@ -5,6 +5,7 @@ import { AppError, validationError } from "../../errors.ts";
 import type { Model, Row } from "../../odata/edm.ts";
 import { ODataService } from "../../odata/service.ts";
 import { requirePrincipal } from "../auth.ts";
+import { loadPeriod } from "../period.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { today } from "./pricing.ts";
 
@@ -24,7 +25,7 @@ export async function createVia(service: ODataService, c: Client, p: Principal, 
 
 /** Kennzahlen des Vertriebs. Beträge nur mit sales.internal. */
 export async function salesOverview(c: Client, p: Principal) {
-  const internal = p.permissions.has("sales.internal"), day = today();
+  const internal = p.permissions.has("sales.internal"), day = today(), period = await loadPeriod(c, "pipeline");
   const money = (sql: string) => (internal ? sql : "NULL");
   const stages = await rows(c,
     `SELECT s.id, s.name, s.probability, s.kind, count(o.id)::int AS count, ${money("coalesce(sum(o.expected_value), 0)::numeric(16,2)::text")} AS value,
@@ -34,8 +35,8 @@ export async function salesOverview(c: Client, p: Principal) {
     `SELECT count(*) FILTER (WHERE closed_at IS NULL)::int AS open, ${money("coalesce(sum(expected_value) FILTER (WHERE closed_at IS NULL), 0)::numeric(16,2)::text")} AS value,
             ${money("coalesce(sum(round(expected_value * o.probability / 100, 2)) FILTER (WHERE closed_at IS NULL), 0)::numeric(16,2)::text")} AS weighted,
             count(*) FILTER (WHERE closed_at IS NULL AND expected_on < $1::date)::int AS overdue,
-            count(*) FILTER (WHERE closed_at >= now() - interval '90 days' AND s.kind = 'won')::int AS won, count(*) FILTER (WHERE closed_at >= now() - interval '90 days' AND s.kind = 'lost')::int AS lost
-     FROM opportunity o JOIN pipeline_stage s ON s.id = o.stage_id`, [day]);
+            count(*) FILTER (WHERE (closed_at AT TIME ZONE 'Europe/Berlin')::date BETWEEN $2::date AND $3::date AND s.kind = 'won')::int AS won, count(*) FILTER (WHERE (closed_at AT TIME ZONE 'Europe/Berlin')::date BETWEEN $2::date AND $3::date AND s.kind = 'lost')::int AS lost
+     FROM opportunity o JOIN pipeline_stage s ON s.id = o.stage_id`, [day, period.from, period.to]);
   const [quotes] = await rows(c,
     `SELECT count(*) FILTER (WHERE status = 'draft')::int AS drafts, count(*) FILTER (WHERE status = 'sent')::int AS waiting, ${money("coalesce(sum(net_total) FILTER (WHERE status = 'sent'), 0)::numeric(16,2)::text")} AS value,
             count(*) FILTER (WHERE status = 'sent' AND valid_until BETWEEN $1::date AND $2::date)::int AS expiring, count(*) FILTER (WHERE status = 'sent' AND follow_up_on <= $1::date)::int AS "followUp"
@@ -54,7 +55,7 @@ export async function salesOverview(c: Client, p: Principal) {
     `SELECT d.id, d.number || CASE WHEN d.revision > 1 THEN '-F' || d.revision ELSE '' END AS number, d.title, b.name AS partner, d.valid_until::text AS "validUntil", d.follow_up_on::text AS "followUpOn", d.sent_at AS "sentAt", d.net_total AS net,
             d.valid_until <= $1::date AS expiring FROM sales_document d JOIN business_partner b ON b.id = d.partner_id
      WHERE d.kind = 'quote' AND d.status = 'sent' ORDER BY least(d.follow_up_on, d.valid_until), d.sent_at LIMIT 8`, [addDays(day, 7)]);
-  return { day, pipeline: { ...pipeline, stages }, quotes, orders, activities, leads, due, waiting };
+  return { day, period, pipeline: { ...pipeline, stages }, quotes, orders, activities, leads, due, waiting };
 }
 
 export function crmRoutes(app: FastifyInstance, { db, model }: { db: Database; model: Model }) {

@@ -47,8 +47,8 @@ export interface ListField {
 	path?: string;
 	/** Ganzzahlige Eigenschaft */
 	numeric?: boolean;
-	/** Eigener Filter statt `path` */
-	filter?: (values: string[]) => Filter | Filter[] | undefined;
+	/** Eigener Filter statt `path`; `state` ist der Zustand der ganzen Liste */
+	filter?: (values: string[], state: State) => Filter | Filter[] | undefined;
 	/** Steht erst nach einer Anfrage fest: Bis dahin und bei nein bleibt das Feld ausgeblendet */
 	available?: Promise<boolean>;
 	/** Auslieferungswert, z. B. "open" bei select */
@@ -83,6 +83,32 @@ interface SavedView { id: string; name: string; shared: boolean; own: boolean; a
 /** Alle Bedingungen müssen gelten. Ohne diese Klammer verknüpft OpenUI5 Filter auf demselben Feld mit ODER. */
 export const all = (filters: Filter[]) => (filters.length ? [new Filter({ filters, and: true })] : []);
 
+/** Auslieferungszustand einer Liste */
+export const defaultsOf = (fields: ListField[], sorts: ListSort[], extra: State = {}): State => ({
+	...Object.fromEntries(fields.map((f) => [f.key, f.initial ?? ""])), ...extra, sort: sorts[0].key, dir: "", group: "", cols: "", v: ""
+});
+/** Volltextsuche des Servers */
+export function searchOf(fields: ListField[], state: State): string | undefined {
+	const field = fields.find((f) => f.kind === "search" && !f.filter);
+	return (field && state[field.key].trim()) || undefined;
+}
+/** Bedingungen eines Listenzustands. Hängt nur von den Angaben ab, nicht von einer offenen Seite. */
+export function filtersOf(fields: ListField[], state: State): Filter[] {
+	return fields.flatMap((f) => {
+		const value = state[f.key];
+		if ((f.kind === "search" && !f.filter) || (!value && !f.initial)) return [];
+		const values = f.kind === "multi" ? value.split(",").filter(Boolean) : [value];
+		if (f.filter) return f.filter(values, state) ?? [];
+		if (!f.path || !values.length || value === "all") return [];
+		if (f.kind === "period") {
+			const [from, to] = value.split("..");
+			return [from && new Filter(f.path, FilterOperator.GE, berlinStart(from)), to && new Filter(f.path, FilterOperator.LT, berlinStart(addDays(to, 1)))].filter((x): x is Filter => !!x);
+		}
+		const equal = values.map((v) => new Filter(f.path!, FilterOperator.EQ, f.kind === "check" ? true : f.numeric ? Number(v) : v));
+		return equal.length === 1 ? equal : new Filter({ filters: equal, and: false });
+	});
+}
+
 const STANDARD = "std";
 const RESERVED = ["v", "newFor"];
 
@@ -108,10 +134,7 @@ export default class ListSupport {
 		this.owner = owner;
 		this.config = config;
 		this.current = { route: config.route };
-		this.defaults = {
-			...Object.fromEntries(config.fields.map((f) => [f.key, f.initial ?? ""])),
-			...config.extra, sort: config.sorts[0].key, dir: "", group: "", cols: "", v: ""
-		};
+		this.defaults = defaultsOf(config.fields, config.sorts, config.extra);
 		this.state = { ...this.defaults };
 		owner.setJson("filter", { ...this.defaults, count: 0 });
 		this.columnDefaults = this.columns().filter((c) => c.column.getVisible()).map((c) => c.key);
@@ -161,25 +184,8 @@ export default class ListSupport {
 	}
 
 	// ── Laden ──
-	search(): string | undefined {
-		const field = this.config.fields.find((f) => f.kind === "search" && !f.filter);
-		return (field && this.state[field.key].trim()) || undefined;
-	}
-	filters(): Filter[] {
-		return this.config.fields.flatMap((f) => {
-			const value = this.state[f.key];
-			if ((f.kind === "search" && !f.filter) || (!value && !f.initial)) return [];
-			const values = f.kind === "multi" ? value.split(",").filter(Boolean) : [value];
-			if (f.filter) return f.filter(values) ?? [];
-			if (!f.path || !values.length || value === "all") return [];
-			if (f.kind === "period") {
-				const [from, to] = value.split("..");
-				return [from && new Filter(f.path, FilterOperator.GE, berlinStart(from)), to && new Filter(f.path, FilterOperator.LT, berlinStart(addDays(to, 1)))].filter((x): x is Filter => !!x);
-			}
-			const equal = values.map((v) => new Filter(f.path!, FilterOperator.EQ, f.kind === "check" ? true : f.numeric ? Number(v) : v));
-			return equal.length === 1 ? equal : new Filter({ filters: equal, and: false });
-		});
-	}
+	search(): string | undefined { return searchOf(this.config.fields, this.state); }
+	filters(): Filter[] { return filtersOf(this.config.fields, this.state); }
 	/** Sortierung mit Richtung; `extra` sind Filter, die sie voraussetzt (z. B. nur Einträge mit Frist). */
 	order(): { sorters: Sorter[]; extra: Filter[] } {
 		const sort = this.config.sorts.find((s) => s.key === this.state.sort) ?? this.config.sorts[0];

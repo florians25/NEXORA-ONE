@@ -8,13 +8,13 @@ export interface DaySeries { css: string; label: string; values: number[] }
 const HEIGHT = 150, TOP = 14, BASE = 126;
 
 /**
- * Säulen je Tag für bis zu zwei Reihen, als SVG ohne Skalierung (Schrift bleibt lesbar). Die Werte stehen zusätzlich als aufklappbare Tabelle bereit.
+ * Säulen je Tag, Woche oder Monat für bis zu zwei Reihen, als SVG ohne Skalierung (Schrift bleibt lesbar). Die Werte stehen zusätzlich als aufklappbare Tabelle bereit.
  * @namespace nexora.web.control
  */
 export default class DayBars extends Control {
 	static readonly metadata: MetadataOptions = {
 		properties: {
-			/** string[]: Beschriftung je Tag */
+			/** string[]: Beschriftung je Säulengruppe */
 			days: { type: "object", defaultValue: null },
 			/** DaySeries[] */
 			series: { type: "object", defaultValue: null },
@@ -52,7 +52,7 @@ export default class DayBars extends Control {
 					if (s.values[i]) rm.openStart("rect").class(s.css).attr("x", at(i, 0.16 + n * 0.36)).attr("y", y(s.values[i])).attr("width", `${(94 / days.length) * 0.32}%`).attr("height", BASE - y(s.values[i])).attr("rx", 2).openEnd().close("rect");
 				});
 				rm.close("g");
-				if ((days.length - 1 - i) % 2 === 0) text(at(i, 0.5), HEIGHT - 6, "middle", day);
+				if ((days.length - 1 - i) % Math.ceil(days.length / 7) === 0) text(at(i, 0.5), HEIGHT - 6, "middle", day);
 			});
 			rm.close("svg");
 			rm.openStart("details").openEnd().openStart("summary").openEnd().text(chart.getProperty("tableText") as string).close("summary");

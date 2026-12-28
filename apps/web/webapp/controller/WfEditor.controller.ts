@@ -13,6 +13,7 @@ import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
 import Kpi from "../control/Kpi";
 import { ApiError, request } from "../service/Api";
 import { etag, plain } from "../service/itsmTools";
+import { type Period, periodText } from "../service/period";
 import { ConditionEditor } from "../service/conditionEditor";
 import { branches, type Catalog, type Definition, Describe, Grid, type Issue, newId, type Place, places, type Step } from "../service/workflowTools";
 import { openRecord } from "./RecordDialog";
@@ -23,7 +24,7 @@ import { editStep, editTrigger } from "./WfStepDialog";
 interface Version { number: number; note: string; publishedByName: string; createdAt: string; definition: Definition }
 interface Data {
 	id: string; version: number; name: string; description: string; active: boolean; archived: boolean; currentVersion: number | null; changed: boolean | null; nextRunAt: string | null; runs: number; failed: number; open: number; lastRunAt: string | null; publisherActive: boolean;
-	definition: Definition; issues: Issue[]; versions: Version[];
+	period: Period; definition: Definition; issues: Issue[]; versions: Version[];
 }
 
 /**
@@ -80,7 +81,7 @@ export default class WfEditor extends WfBase {
 		const kpis = this.byId("kpis") as VBox, runs = (status?: string) => () => this.router().navTo("wfCenter", { tab: "runs", "?query": { workflow: d.id, ...(status ? { status } : {}) } });
 		kpis.destroyItems();
 		const add = (label: string, value: string, hint = "", state = "None", press?: () => void) => kpis.addItem(new Kpi({ label: this.text(label), value, hint, state, ...(press ? { press } : {}) } as object));
-		add("wf.kpi.runs", String(d.runs), this.text("wf.kpi.30days"), "None", runs()); add("wf.kpi.open", String(d.open), "", "None", runs("waiting")); add("wf.kpi.failed", String(d.failed), "", d.failed ? "Error" : "None", runs("failed"));
+		add("wf.kpi.runs", String(d.runs), periodText(this, d.period), "None", runs()); add("wf.kpi.open", String(d.open), "", "None", runs("waiting")); add("wf.kpi.failed", String(d.failed), "", d.failed ? "Error" : "None", runs("failed"));
 		if (d.nextRunAt && d.active) add("wf.kpi.next", this.formatter.dateTime(d.nextRunAt)); else add("wf.kpi.last", d.lastRunAt ? this.formatter.dateTime(d.lastRunAt) : "–");
 	}
 	private rowActions(p: Place, n: number, editable: boolean) {

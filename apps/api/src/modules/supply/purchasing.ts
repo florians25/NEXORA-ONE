@@ -7,9 +7,10 @@ import { AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { requirePrincipal } from "../auth.ts";
 import { type DocumentRef, linkDocuments } from "../erp.ts";
-import { flag, nextNumber } from "../fields.ts";
+import { flag, nextNumber, prop } from "../fields.ts";
+import { pdfCollection } from "../finance/ledger.ts";
 import { PRICED } from "../form.ts";
-import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
+import { assertVersion, idList, idOf, idParams, uuid } from "../rest.ts";
 import { requestDocumentApproval } from "../workflow/approvals.ts";
 import {
   actorName, at, batchId, batchSchema, book, day, findSerials, guid, int, invalid, listSet, loadProduct, locationOfKind, money, newSerials, noteSchema, nullableDay, nullableUuid, once, openReservations, percentSchema, priceSchema, qty,
@@ -26,7 +27,7 @@ import { germanDay, germanNumber, paperTenant, renderPaper, storedPaper, storePa
 
 export const purchasingModel: Model = {
   PurchaseOrders: listSet("PurchaseOrders", "PurchaseOrder", "purchase_order_list", "purchase.read", ["Number", "SupplierName", "Reference"], "CreatedAt desc", {
-    Number: str("number", 20), Revision: int("revision"), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"), Status: str("status", 20), OrderDate: day("order_date"), ExpectedOn: day("expected_on"), ConfirmedOn: day("confirmed_on"),
+    Number: str("number", 20), Version: prop("version", "Edm.Int32"), Revision: int("revision"), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"), Status: str("status", 20), OrderDate: day("order_date"), ExpectedOn: day("expected_on"), ConfirmedOn: day("confirmed_on"),
     AnnouncedOn: day("announced_on"), NetTotal: money("net_total"), Currency: str("currency", 3), CreatedByName: str("created_by_name"), Direct: flag("direct"), Items: int("items"), OpenItems: int("open_items"), ReceivedPercent: int("received_percent"),
     Overdue: flag("overdue"), Reference: str("reference"), NewReplies: int("new_replies"), CreatedAt: at("created_at"), UpdatedAt: at("updated_at"),
   }),
@@ -695,6 +696,16 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
     if (!done.rowCount) throw new AppError(409, "STATE_INVALID");
     await c.query("UPDATE purchase_order SET updated_at = now() WHERE id = $1", [order.id]);
     await refreshOrder(c, order.id);
+  });
+  app.get("/api/v1/purchase/exports/orders", { config: read, schema: meta("Festgeschriebene Bestellungen als PDF in einer ZIP-Datei, höchstens 100; Entwürfe bleiben außen vor", { querystring: idList }) }, async (req, reply) => {
+    const p = requirePrincipal(req), ids = (req.query as { ids: string }).ids.split(",");
+    return pdfCollection(reply, "Bestellungen", await db.asPrincipal(p, async (c) => {
+      const { rows } = await c.query(
+        `SELECT f.number || '.pdf' AS name, f.file AS content FROM purchase_order o CROSS JOIN LATERAL (SELECT number, file FROM supply_pdf WHERE document_type = 'purchase_order' AND document_id = o.id ORDER BY revision DESC LIMIT 1) f
+         WHERE o.id = ANY($1::uuid[]) AND o.status IN ('ordered', 'completed', 'cancelled') ORDER BY f.number`, [ids]);
+      if (rows.length) await audit(c, p.tenantId, p.userId, "export", "purchase_order", null, { files: { new: rows.length } });
+      return rows;
+    }));
   });
   app.get("/api/v1/purchase/orders/:id/pdf", { config: read, schema: meta("Festgeschriebene Bestellung, vorher als Entwurf", { params: idParams }) }, async (req, reply) => {
     const p = requirePrincipal(req);

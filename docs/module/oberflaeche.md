@@ -3,6 +3,22 @@
 ## Umfang
 
 - **Startseite** je nach Rechten: Service Desk, Technik, Büro oder Kundenportal. Kennzahlen mit Sprung in die passend gefilterte Liste, Diagramme (Eingang und Lösung je Tag, offene Tickets nach Alter und Priorität, eingehaltene Fristen, Auslastung), dringendste Fristen, „Wartet auf mich“, ablaufende Garantien und Laufzeiten, Aktivitäten. Bereiche lassen sich ausblenden und umsortieren.
+- **Eigene Kennzahlen** (Startseite, „Eigene Kennzahlen“): Jede Person wählt eine gespeicherte Listenansicht, gibt eine Bezeichnung und auf Wunsch eine Schwelle an. Die Zeile zeigt die Zahl der Treffer, ein Klick öffnet die Liste mit genau dieser Ansicht. Höchstens zwölf, mit Umordnen, Ändern und Entfernen.
+- **Zeitraum der Auswertungen:** letzte 7, 14, 30, 60 oder 90 Tage, dieses Jahr oder ein eigener Zeitraum bis zwei Jahre. Die Wahl gilt je Person und Auswertung.
+- **Mehrfachaktionen**, jeweils mit „Alle … auswählen“ und Ergebnis je Eintrag:
+
+| Liste | Aktionen |
+|---|---|
+| Geschäftspartner | Status |
+| Serviceaufträge | Verantwortliche, Priorität |
+| Reparaturen (Tabelle) | Techniker, Priorität, Etiketten |
+| Bestellungen | Abschließen, PDFs als ZIP |
+| Ausgangsrechnungen | Per E-Mail senden, PDFs als ZIP; kein Festschreiben und kein Storno |
+| Angebote | Zuständige, Nachfassen am |
+| Kundenaufträge | Zuständige |
+| Leads | Zuständige, Status (Neu, Kontaktiert, Qualifiziert) |
+
+  Tickets, Inventar, Artikel, Wiedervorlagen, Projekte und Verträge haben ihre bisherigen Aktionen.
 - **Tickets** als Tabelle, Board nach Status oder Liste mit Ticket daneben. Mehrfachaktionen für Zuständigkeit, Kategorie und Priorität mit Ergebnis je Ticket.
 - **Ticketseite** mit laufenden Fristen, gemeinsamem Verlauf aus Nachrichten und Wechseln, Kunde, Ansprechpartner, verknüpften Geräten und weiteren offenen Tickets, „Mir zuweisen“, Tastenkürzeln und lokalem Entwurf.
 - **Kundenakte** mit Kennzahlen im Kopf und Geräteliste, **Gerät** mit Service-Map und gleichwertiger Liste.
@@ -15,14 +31,15 @@
 - **Bereiche** (`nxCard`) haben eine feine Linie und kleine Ecken, keinen Schatten.
 - **Belegpositionen** (`salLines`) belegen eine Zeile. Die Zeile führt in die Details, seltene Aktionen stehen im Menü der Zeile. Auf dem Telefon steht die Kurzfassung unter der Bezeichnung. Genutzt in Angeboten, Kostenvoranschlägen, Kundenaufträgen und Rechnungen.
 
-## Datenmodell (Migration 0008)
+## Datenmodell (Migrationen 0008 und 0089)
 
 | Tabelle | Inhalt |
 |---|---|
 | `saved_view` | gespeicherte Ansicht je Benutzer und Liste: Name, geteilt ja/nein, Zustand als Textpaare, Version für `If-Match` |
-| `user_preference` | persönliche Einstellung: `home` (Reihenfolge, ausgeblendete Bereiche), `view:<liste>` (Standardansicht) |
+| `user_preference` | persönliche Einstellung: `home` (Reihenfolge, ausgeblendete Bereiche), `view:<liste>` (Standardansicht), `period:<auswertung>` (Zeitraum) |
+| `home_tile` | eigene Kennzahl: Liste, Ansicht, Bezeichnung, Schwelle, Reihenfolge. Nur für die Person selbst sichtbar, nicht für Externe; wird die Ansicht gelöscht, bleibt die Zeile ohne Ansicht stehen |
 
-Beide haben `tenant_id`, zusammengesetzte Fremdschlüssel, Row Level Security und Audit-Trigger. Der Inhalt (`state`, `value`) steht nicht im Protokoll. Alle übrigen Zahlen werden bei jedem Aufruf aus den Fachtabellen berechnet; es gibt keine Zwischenspeicherung.
+Alle haben `tenant_id`, zusammengesetzte Fremdschlüssel, Row Level Security und Audit-Trigger. Der Inhalt (`state`, `value`, Bezeichnung) steht nicht im Protokoll. Alle übrigen Zahlen werden bei jedem Aufruf aus den Fachtabellen berechnet; es gibt keine Zwischenspeicherung.
 
 ## Schnittstellen
 
@@ -32,7 +49,10 @@ Beide haben `tenant_id`, zusammengesetzte Fremdschlüssel, Row Level Security un
 | `GET /api/v1/partners/:id/summary` | `partner.read` | Kennzahlen der Kundenakte |
 | `GET /api/v1/tickets/:id/timeline` | `ticket.read` | Wechsel von Status und Priorität; Zuständigkeit nur intern |
 | `GET /api/v1/configuration-items/:id/map` | `ci.read` | Nachbarn bis zwei Schritte, höchstens 40 |
-| `/api/v1/views`, `/api/v1/me/preferences/:key` | angemeldet | Ansichten und Einstellungen |
+| `/api/v1/views`, `/api/v1/me/preferences/:key` | angemeldet | Ansichten und Einstellungen; ohne `list` alle sichtbaren Ansichten |
+| `/api/v1/me/home-tiles`, `…/:id`, `…/order` | angemeldet, nur intern | eigene Kennzahlen; Ändern und Entfernen mit `If-Match`, Umordnen nennt alle Zeilen mit Fassung |
+| `GET /api/v1/finance/exports/invoices?ids=` | `invoice.internal` | bis zu 100 festgeschriebene Rechnungen als ZIP, mit erneuter Bestätigung der Person und Eintrag im Protokoll |
+| `GET /api/v1/purchase/exports/orders?ids=` | `purchase.read` | ebenso für festgeschriebene Bestellungen |
 
 OData `$orderby` versteht zusätzlich einwertige Verknüpfungen wie `Partner/Name`; Rechte auf Ziel und Feld werden geprüft.
 
@@ -76,10 +96,15 @@ updateCount() { this.list.updateCount(); }
 - Filter mit interner Wirkung nur aufnehmen, wenn das Recht besteht. Zustandswerte sind immer Text.
 - Sprünge von außen setzen `v: "std"`, damit die persönliche Standardansicht nicht dazwischenkommt.
 
-Weitere Bausteine: `service/bulk.ts` (Mehrfachaktion mit Ergebnisdialog), `service/pick.ts` (Auswahl, auch über alle Treffer), `service/personalize.ts` (Anordnen-Dialog), `control/Kpi`, `BarList`, `DayBars`, `Countdown`, `ServiceMap`, die CSS-Klassen `nxCard`, `nxKpis`, `nxMuted`.
+Felder und Sortierungen der zwölf Listen, aus denen Kennzahlen entstehen, stehen in `service/listFields.ts` (`LISTS`). Liste und Kennzahl nutzen dieselbe Beschreibung, deshalb stimmen Zahl und Treffer überein. Eine weitere Liste wird dort eingetragen und im Controller mit `LISTS.<name>.fields(this, {})` verwendet.
+
+Weitere Bausteine: `service/listBulk.ts` (Auswahl und Aktionen einer Liste), `service/period.ts` (Auswahl des Zeitraums), `service/homeTiles.ts`, `service/bulk.ts` (Mehrfachaktion mit Ergebnisdialog), `service/pick.ts` (Auswahl, auch über alle Treffer), `service/personalize.ts` (Anordnen-Dialog), `control/Kpi`, `BarList`, `DayBars`, `Countdown`, `ServiceMap`, die CSS-Klassen `nxCard`, `nxKpis`, `nxMuted`.
 
 ## Entscheidungen
 
+- **Zeiträume** zählen beide Randtage und richten sich nach Europe/Berlin. Die Vorperiode ist gleich lang und endet am Tag davor. Vorgaben bleiben 14 Tage (Eingang und Lösung), 30 Tage (Fristen, Abläufe), 60 Tage voraus (Laufzeiten) und 90 Tage (Service Management, Werkstatt, Abschlussquote). Lange Zeiträume zeigt das Diagramm je Woche oder Monat.
+- **Eigene Kennzahlen speichern keine Zahl.** Gezählt wird beim Anzeigen mit den Rechten der Person. Fehlt das Recht oder die Ansicht, steht der Grund da. Eine erreichte Schwelle steht auch in Worten da.
+- **Rechnungen senden** überspringt in der Mehrfachaktion, was schon versandt ist oder wartet (`onlyUnsent`), und meldet Adressen mit früherem Rückläufer, statt sie stillschweigend anzuschreiben.
 - **Zustand in der Adresse.** Ansicht, Filter, Spalten und Darstellung sind verlinkbar; gespeicherte Ansichten enthalten dieselben Parameter.
 - **Diagramme als eigene Controls.** OpenUI5 enthält keine Diagrammbibliothek. Balken sind echte Tabellen, das Tagesdiagramm hat eine aufklappbare Tabelle; keine Aussage hängt allein an der Farbe.
 - **Board nutzt den vorhandenen Statusbefehl.** Erlaubte Wechsel kommen vom Server, Pflichtangaben werden abgefragt, `If-Match` verhindert Überschreiben. „Verschieben“ ist die gleichwertige Alternative zum Ziehen.
@@ -92,9 +117,10 @@ Weitere Bausteine: `service/bulk.ts` (Mehrfachaktion mit Ergebnisdialog), `servi
 ## Was fehlt
 
 - Die offene Startseite lädt alle zwei Minuten nach, solange sie zu sehen ist und kein Dialog offen steht; sofortige Meldungen gibt es nicht.
-- Fristerfüllung und Zeitraum der Auswertungen sind fest (14, 30 und 60 Tage).
+- Feste Zeiträume haben noch die Kennzahlen der Kundenakte (30 und 60 Tage) und der Filter ablaufender Lizenzen (60 Tage). Finanzen, Vertragsauswertung und Controlling rechnen in Monaten und haben ihre eigene Auswahl.
+- Eigene Kennzahlen gibt es für Tickets, Geschäftspartner, Inventar, Verträge, Projekte, Serviceaufträge, Reparaturen, Bestellungen, Rechnungen, Angebote, Kundenaufträge und Leads; gezählt werden Treffer, keine Summen.
 - Board: höchstens 20 Karten je Spalte vor dem Nachladen; Gruppierung und Spaltenauswahl gelten nur für Tabellen.
-- Mehrfachaktionen ändern höchstens 500 Einträge auf einmal, Etiketten und Übergabeprotokolle höchstens 100. Auf anderen Listen als Tickets, Inventar, Artikel, Wiedervorlagen, Projekten und Verträgen gibt es keine Auswahl aller Treffer.
+- Mehrfachaktionen ändern höchstens 500 Einträge auf einmal, Etiketten, Übergabeprotokolle und PDF-Sammlungen höchstens 100. Weitere Listen, etwa Verkaufschancen, Lagerbewegungen und Eingangsrechnungen, haben keine Auswahl aller Treffer.
 - Die Service-Map ist nicht verschiebbar oder zoombar.
 
 ## Bekannte Einschränkung der Barrierefreiheit

@@ -6,6 +6,7 @@ import type { Config } from "../config.ts";
 import type { Client, Database, Principal } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
+import { idList } from "./rest.ts";
 import { code128 } from "./code128.ts";
 import { paperTenant } from "./supply/pdf.ts";
 
@@ -175,7 +176,7 @@ export async function labelsPlugin(app: FastifyInstance, { db, config }: { db: D
   for (const [name, kind] of Object.entries(KINDS))
     app.get(`/api/v1/labels/${name}`, {
       config: { permission: kind.permission }, schema: { tags: ["labels"], summary: `${kind.summary}, als PDF für Etikettendrucker`, querystring: { type: "object", additionalProperties: false, required: ["ids"], properties: {
-        ids: { type: "string", pattern: "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$" }, format: { type: "string", pattern: FORMAT, default: "62x29", description: `Breite x Höhe in mm, ${WIDTH.join(" bis ")} x ${HEIGHT.join(" bis ")}; unter ${TAPE} mm Höhe als Schriftband ohne Strichcode` }, copies: { type: "string", pattern: "^([1-9]|10)$", default: "1" } } } },
+        ids: idList.properties.ids, format: { type: "string", pattern: FORMAT, default: "62x29", description: `Breite x Höhe in mm, ${WIDTH.join(" bis ")} x ${HEIGHT.join(" bis ")}; unter ${TAPE} mm Höhe als Schriftband ohne Strichcode` }, copies: { type: "string", pattern: "^([1-9]|10)$", default: "1" } } } },
     }, async (req, reply) => {
       const p = requirePrincipal(req), q = req.query as { ids: string; format: string; copies: string }, size = labelSize(q.format);
       // Etiketten sind Arbeitsmittel des Betriebs, nicht des Kundenportals

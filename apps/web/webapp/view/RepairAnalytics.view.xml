@@ -1,7 +1,7 @@
 <mvc:View controllerName="nexora.web.controller.RepairAnalytics" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
 	<f:DynamicPage id="page">
 		<f:title><f:DynamicPageTitle><f:heading><Title text="{i18n>rep.analytics}" level="H1"/></f:heading></f:DynamicPageTitle></f:title>
-		<f:header><f:DynamicPageHeader pinnable="false"><VBox renderType="Bare"><Label text="{i18n>rep.finishedBetween}" labelFor="range"/><DateRangeSelection id="range" dateValue="{range>/from}" secondDateValue="{range>/to}" change=".onRange" width="17rem"/></VBox></f:DynamicPageHeader></f:header>
+		<f:header><f:DynamicPageHeader pinnable="false"><FlexBox id="period" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxStack" visible="{= !!${a>/ready} }">
 			<HBox renderType="Bare" class="nxKpis">
 				<nx:Kpi label="{i18n>rep.finishedCount}" value="{a>/finished}"/><nx:Kpi label="{i18n>rep.leadTime}" value="{path: 'a>/averageDays', formatter: '.rf.days'}" hint="{i18n>rep.median}: {path: 'a>/medianDays', formatter: '.rf.days'}"/>

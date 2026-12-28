@@ -44,6 +44,7 @@ import { salesPlugin } from "./modules/sales/index.ts";
 import { schedulingPlugin } from "./modules/scheduling.ts";
 import { securityPlugin } from "./modules/security/index.ts";
 import { serviceDeskPlugin } from "./modules/service-desk.ts";
+import { homeTilesPlugin } from "./modules/home-tiles.ts";
 import { viewsPlugin } from "./modules/views.ts";
 import { supplyPlugin } from "./modules/supply/index.ts";
 import { timePlugin } from "./modules/time.ts";
@@ -122,6 +123,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(partnerMergePlugin, { db, model });
   await app.register(cockpitPlugin, { db });
   await app.register(viewsPlugin, { db });
+  await app.register(homeTilesPlugin, { db });
   await app.register(serviceDeskPlugin, { db });
   await app.register(cmdbPlugin, { db });
   await app.register(catalogPlugin, { db });

@@ -2,10 +2,7 @@ import { customFields } from "../service/customFilter";
 import { printLabels } from "../service/labels";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import { URLHelper } from "sap/m/library";
-import Filter from "sap/ui/model/Filter";
-import FilterOperator from "sap/ui/model/FilterOperator";
 import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataListBinding";
-import { berlinDay } from "../service/dates";
 import { ensureConfirmed } from "nexora/ui/service/stepUp";
 import type Select from "sap/m/Select";
 import type ComboBox from "sap/m/ComboBox";
@@ -16,19 +13,18 @@ import financeFormatter from "../model/financeFormatter";
 import { request } from "../service/Api";
 import { runBulk } from "../service/bulk";
 import { Picker } from "../service/pick";
-import { INV, openHandover, openStatus, placesOf, sendStatus, startCount, STATUSES, type StatusChange } from "../service/InventoryDialogs";
+import { INV, openHandover, openStatus, placesOf, sendStatus, startCount, type StatusChange } from "../service/InventoryDialogs";
+import { assetsUntil, LISTS } from "../service/listFields";
 import ListSupport, { type State } from "../service/ListSupport";
 import { openRecord, type Option, type Values } from "./RecordDialog";
 import AssetBase, { emptyAsset } from "./AssetBase";
 import AssetImport from "./AssetImport";
 
-const PERSONAL = ["workstation", "mobile"], HARDWARE = ["workstation", "server", "network", "printer", "mobile"], GAPS = ["noPerson", "noSite", "noSerial", "warrantyOver", "warrantyDue", "replaceDue", "ownershipDue"];
 interface Overview {
 	partner: string; total: number; value: string; noValue: number; noPerson: number; noSite: number; noSerial: number; warrantyOver: number; warrantyDue: number; replaceDue: number; ownershipDue: number;
 	types: { key: string; count: number }[]; ages: { key: string; count: number }[]; sites: { id: string; name: string }[]; rooms: string[]; people: { id: string; name: string }[]; openCounts: { id: string; number: string; site: string }[];
 }
 const versionOf = (tag: string) => Number(/\d+/.exec(tag)![0]);
-const TYPES = ["workstation", "server", "vm", "network", "printer", "mobile", "cloud_service", "domain", "certificate", "software", "service", "other"];
 
 /**
  * @namespace nexora.web.controller
@@ -43,25 +39,9 @@ export default class Assets extends AssetBase {
 		this.setJson("ci", emptyAsset());
 		this.setJson("ui", { selected: false });
 		this.setJson("o", {});
-		const options = (prefix: string, keys: string[]) => [{ key: "all", text: this.text("status.all") }, ...keys.map((key) => ({ key, text: this.text(prefix + key) }))];
 		this.list = new ListSupport(this, {
 			list: "assets", route: "assets", bar: "bar", table: "table", toolbar: "toolbar",
-			fields: [
-				{ key: "q", label: "search", kind: "search" },
-				{ key: "partner", label: "partner", kind: "partner" as const, filter: ([v]: string[]) => (v ? this.scope(v) : undefined) },
-				{ key: "type", label: "assetType", kind: "select", initial: "all", path: "Type", options: options("ciType.", TYPES) },
-				{ key: "status", label: "status", kind: "select", initial: "all", filter: ([v]) => (v === "all" ? undefined : v === "present" ? new Filter("Present", FilterOperator.EQ, true) : new Filter("Status", FilterOperator.EQ, v)), options: [...options("status.", ["present", ...STATUSES])] },
-				{ key: "managed", label: "fd.care", kind: "select", initial: "managed", filter: ([v]) => (v === "all" ? undefined : v === "own" ? new Filter("PartnerID", FilterOperator.EQ, null) : new Filter("Managed", FilterOperator.EQ, v === "managed")), options: [{ key: "managed", text: this.text("fd.managed") }, { key: "own", text: this.text("own.devices") }, { key: "foreign", text: this.text("fd.foreignPlural") }, { key: "all", text: this.text("status.all") }] },
-				{ key: "gap", label: "inv.gap", kind: "select" as const, initial: "all", filter: ([v]: string[]) => this.gap(v), options: options("inv.gap.", GAPS) },
-				{ key: "expiring", label: "expiringSoon", kind: "check", filter: ([v]) => (v === "1" ? this.expiring() : undefined) },
-				...customFields(this, "asset")
-			],
-			sorts: [
-				{ key: "Name", label: "sort.Name" }, { key: "Number", label: "sort.Number" }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true },
-				{ key: "ExpiresOn", label: "expiresOn", filter: new Filter("ExpiresOn", FilterOperator.NE, null) }, { key: "WarrantyUntil", label: "warrantyUntil", filter: new Filter("WarrantyUntil", FilterOperator.NE, null) },
-				{ key: "ReplaceOn", label: "inv.replaceOn", filter: new Filter("ReplaceOn", FilterOperator.NE, null) }
-			],
-			extra: { site: "", room: "", person: "", months: "6" },
+			fields: LISTS.assets.fields(this, { custom: customFields(this, "asset") }), sorts: LISTS.assets.sorts(this), extra: LISTS.assets.extra,
 			onState: (state) => { this.picker.clear(); void this.loadOverview(state); },
 			groups: [
 				{ key: "type", label: "assetType", path: "Type", text: (r) => this.formatter.ciType.call(this, r.getProperty("Type") as string) },
@@ -71,29 +51,10 @@ export default class Assets extends AssetBase {
 		});
 		this.picker = new Picker(this, this.list, "toolbar", (count) => this.json("ui").setProperty("/selected", count > 0));
 	}
-	/** Kunde, eingegrenzt auf Standort, Raum und Person */
-	private scope(partner: string) {
-		const { site, room, person } = this.list.state;
-		return [new Filter("PartnerID", FilterOperator.EQ, partner), ...(site ? [new Filter("SiteID", FilterOperator.EQ, site)] : []), ...(room ? [new Filter("Room", FilterOperator.EQ, room)] : []), ...(person ? [new Filter("ContactID", FilterOperator.EQ, person)] : [])];
-	}
-	/** Ende des gewählten Zeitraums */
-	private until() { const day = new Date(`${berlinDay()}T00:00:00Z`); day.setUTCMonth(day.getUTCMonth() + (Number(this.list?.state.months) || 6)); return day.toISOString().slice(0, 10); }
-	/** Lücken und fällige Geräte; dieselben Regeln wie die Kennzahlen des Servers */
-	private gap(key: string): Filter[] | undefined {
-		const is = (path: string, value: unknown) => new Filter(path, FilterOperator.EQ, value), types = (keys: string[]) => new Filter({ and: false, filters: keys.map((k) => is("Type", k)) });
-		const due = (path: string) => [new Filter(path, FilterOperator.NE, null), new Filter(path, FilterOperator.LE, this.until())];
-		const rules: Record<string, () => Filter[]> = {
-			noPerson: () => [is("ContactID", null), types(PERSONAL)], noSite: () => [is("SiteID", null), types(HARDWARE)], noSerial: () => [is("SerialNumber", ""), types(HARDWARE)],
-			warrantyOver: () => [new Filter("WarrantyUntil", FilterOperator.NE, null), new Filter("WarrantyUntil", FilterOperator.LT, berlinDay())], warrantyDue: () => [new Filter("WarrantyUntil", FilterOperator.GE, berlinDay()), ...due("WarrantyUntil")],
-			replaceDue: () => due("ReplaceOn"), ownershipDue: () => due("OwnershipUntil")
-		};
-		return rules[key] ? [is("Present", true), new Filter({ and: true, filters: rules[key]() })] : undefined;
-	}
-
 	// ── Übersicht des Kunden ──
 	private async loadOverview({ partner, site, room, months }: State) {
 		if (!partner || !this.session().permissions.includes("ci.internal")) { this.json("o").setData({}); this.loaded = ""; return; }
-		const query = new URLSearchParams({ partnerId: partner, ...(site ? { siteId: site } : {}), until: this.until() }).toString();
+		const query = new URLSearchParams({ partnerId: partner, ...(site ? { siteId: site } : {}), until: assetsUntil(months) }).toString();
 		try {
 			const o = await request<Overview>("GET", `${INV}/overview?${query}`);
 			if (this.list.state.partner !== partner || this.list.state.site !== site || this.list.state.months !== months) return;
@@ -161,13 +122,6 @@ export default class Assets extends AssetBase {
 	}
 	private done() { this.picker.clear(); this.list.refresh(); void this.loadOverview(this.list.state); }
 
-	/** Ablauf (auch bereits abgelaufen) oder Garantieende innerhalb von 60 Tagen */
-	private expiring() {
-		return new Filter({ and: false, filters: [
-			new Filter("ExpiresOn", FilterOperator.LE, berlinDay(60)),
-			new Filter({ and: true, filters: [new Filter("WarrantyUntil", FilterOperator.GE, berlinDay(0)), new Filter("WarrantyUntil", FilterOperator.LE, berlinDay(60))] })
-		] });
-	}
 	onDataReceived(event: ODataListBinding$DataReceivedEvent) {
 		const error = event.getParameter("error");
 		if (error) this.showError(error);

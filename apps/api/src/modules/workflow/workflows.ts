@@ -8,6 +8,7 @@ import type { Model } from "../../odata/edm.ts";
 import { ODataService } from "../../odata/service.ts";
 import { OutboundError, parseOutboundUrl } from "../../outbound.ts";
 import { requirePrincipal } from "../auth.ts";
+import { loadPeriod } from "../period.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { checkDefinition, simulate } from "./check.ts";
 import { cancelRun, endpointContext, matches, nextRunAt, retryRun, sendWebhook, startRun } from "./engine.ts";
@@ -34,7 +35,7 @@ const readable = (p: Principal) => WF_OBJECTS.filter((o) => p.permissions.has(WF
 const LIST = `SELECT w.id, w.version, w.name, w.description, w.active, w.archived, w.current_version AS "currentVersion", w.draft ->> 'object' AS object, w.draft -> 'trigger' AS trigger, w.next_run_at AS "nextRunAt", w.created_by_name AS "createdByName", w.updated_at AS "updatedAt",
     v.published_by_name AS "publishedByName", v.created_at AS "publishedAt", v.definition IS NOT NULL AND v.definition <> w.draft AS changed,
     v.published_by IS NULL OR EXISTS (SELECT 1 FROM membership m WHERE m.user_id = v.published_by AND m.active) AS "publisherActive",
-    (SELECT count(*)::int FROM workflow_run r WHERE r.workflow_id = w.id AND r.created_at > now() - interval '30 days' AND r.status <> 'skipped') AS runs,
+    (SELECT count(*)::int FROM workflow_run r WHERE r.workflow_id = w.id AND (r.created_at AT TIME ZONE 'Europe/Berlin')::date BETWEEN $2::date AND $3::date AND r.status <> 'skipped') AS runs,
     (SELECT count(*)::int FROM workflow_run r WHERE r.workflow_id = w.id AND r.status = 'failed') AS failed,
     (SELECT count(*)::int FROM workflow_run r WHERE r.workflow_id = w.id AND r.status IN ('running', 'waiting')) AS open, (SELECT max(r.created_at) FROM workflow_run r WHERE r.workflow_id = w.id) AS "lastRunAt"
   FROM workflow w LEFT JOIN workflow_version v ON v.workflow_id = w.id AND v.number = w.current_version`;
@@ -78,9 +79,12 @@ export function workflowRoutes(app: FastifyInstance, { db, config, model }: { db
     });
   });
 
-  app.get("/api/v1/workflows", { config: read, schema: { tags, summary: "Abläufe mit Kennzahlen der letzten 30 Tage" } }, async (req) => {
+  app.get("/api/v1/workflows", { config: read, schema: { tags, summary: "Abläufe mit Kennzahlen; die Zahl der Läufe gilt für den gewählten Zeitraum (`period:workflows`)" } }, async (req) => {
     const p = requirePrincipal(req);
-    return db.asPrincipal(p, async (c) => ({ value: (await c.query(`${LIST} WHERE w.draft ->> 'object' = ANY($1) ORDER BY w.archived, lower(w.name)`, [readable(p)])).rows }));
+    return db.asPrincipal(p, async (c) => {
+      const period = await loadPeriod(c, "workflows");
+      return { period, value: (await c.query(`${LIST} WHERE w.draft ->> 'object' = ANY($1) ORDER BY w.archived, lower(w.name)`, [readable(p), period.from, period.to])).rows };
+    });
   });
   app.post("/api/v1/workflows", { config: write, schema: { tags, summary: "Ablauf anlegen, leer oder aus einer Vorlage", body: body({ name: { ...short(100), minLength: 1 }, description: short(1000), template: short(40), definition: definitionSchema }, ["name"]) } }, async (req, reply) => {
     const p = requirePrincipal(req), b = req.body as { name: string; description?: string; template?: string; definition?: WfDefinition }, l = lang2(pickLang(req.headers["accept-language"]));
@@ -95,11 +99,11 @@ export function workflowRoutes(app: FastifyInstance, { db, config, model }: { db
   app.get("/api/v1/workflows/:id", { config: read, schema: { tags, summary: "Ablauf mit Arbeitsstand, Prüfung und Fassungen", params: idParams } }, async (req) => {
     const p = requirePrincipal(req), lang = pickLang(req.headers["accept-language"]);
     return db.asPrincipal(p, async (c) => {
-      const w = (await c.query(`${LIST} WHERE w.id = $1`, [idOf(req)])).rows[0];
+      const period = await loadPeriod(c, "workflows"), w = (await c.query(`${LIST} WHERE w.id = $1`, [idOf(req), period.from, period.to])).rows[0];
       if (!w || !readable(p).includes(w.object)) throw new AppError(404, "NOT_FOUND");
       const { draft } = (await c.query("SELECT draft FROM workflow WHERE id = $1", [w.id])).rows[0];
       return {
-        ...w, definition: draft, issues: withText(await checkDefinition(c, p, config, draft), lang),
+        ...w, period, definition: draft, issues: withText(await checkDefinition(c, p, config, draft), lang),
         versions: (await c.query(`SELECT number, note, published_by_name AS "publishedByName", created_at AS "createdAt", definition FROM workflow_version WHERE workflow_id = $1 ORDER BY number DESC`, [w.id])).rows,
       };
     });

@@ -17,3 +17,5 @@ export const PAGE = 100;
 export const pageQuery = { type: "object", additionalProperties: false, properties: { skip: { type: "string", pattern: "^\\d{1,6}$" } } } as const;
 export const pageSql = (req: { query: unknown }, size = PAGE) => `LIMIT ${size + 1} OFFSET ${Number((req.query as { skip?: string }).skip ?? 0)}`;
 export const paged = <T>(rows: T[], size = PAGE) => ({ value: rows.slice(0, size), more: rows.length > size });
+/** Auswahl aus einer Liste: Kennungen mit Komma, höchstens 100 */
+export const idList = { type: "object", additionalProperties: false, required: ["ids"], properties: { ids: { type: "string", pattern: "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$" } } } as const;

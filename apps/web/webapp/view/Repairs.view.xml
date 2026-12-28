@@ -39,7 +39,7 @@
 				</HBox>
 			</VBox>
 			<Table id="table" visible="{= ${filter>/mode} !== 'board' }" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.noRepairs}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
-				items="{path: '/Repairs', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
+				items="{path: '/Repairs', suspended: true, parameters: {$count: true, $select: 'Version'}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>rep.repairs} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 				<columns>
 					<Column importance="High" app:key="device"><Text text="{i18n>rep.device}"/></Column><Column importance="High" app:key="partner"><Text text="{i18n>customer}"/></Column><Column importance="Medium" app:key="symptom"><Text text="{i18n>rep.symptom}"/></Column>

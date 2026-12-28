@@ -3284,7 +3284,7 @@
     },
     "/api/v1/cockpit": {
       "get": {
-        "summary": "Startseite: Kennzahlen und Listen passend zu den Rechten; Externe nur eigene Daten",
+        "summary": "Startseite: Kennzahlen und Listen passend zu den Rechten; Externe nur eigene Daten. Zeiträume folgen den Einstellungen `period:home-flow`, `period:home-sla` und `period:home-expiring`",
         "tags": [
           "workspace"
         ],
@@ -3369,7 +3369,7 @@
     },
     "/api/v1/views": {
       "get": {
-        "summary": "Eigene und geteilte Ansichten einer Liste samt persönlichem Standard",
+        "summary": "Eigene und geteilte Ansichten einer Liste samt persönlichem Standard; ohne `list` alle Ansichten",
         "tags": [
           "workspace"
         ],
@@ -3381,7 +3381,7 @@
             },
             "in": "query",
             "name": "list",
-            "required": true
+            "required": false
           }
         ],
         "responses": {
@@ -3554,7 +3554,7 @@
         }
       },
       "put": {
-        "summary": "Persönliche Einstellung speichern",
+        "summary": "Persönliche Einstellung speichern; `period:<Auswertung>` nimmt einen geprüften Zeitraum",
         "tags": [
           "workspace"
         ],
@@ -3587,6 +3587,196 @@
             "required": true
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/home-tiles": {
+      "get": {
+        "summary": "Eigene Kennzahlen der Startseite; `view` ist null, wenn die Ansicht gelöscht oder nicht mehr geteilt ist",
+        "tags": [
+          "workspace"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Kennzahl aus einer gespeicherten Ansicht anlegen, höchstens 12",
+        "tags": [
+          "workspace"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "viewId"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "viewId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "eigene oder geteilte Ansicht; bestimmt auch die Liste"
+                  },
+                  "threshold": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 1000000,
+                    "description": "ab dieser Zahl ist die Kachel hervorgehoben"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/home-tiles/{id}": {
+      "put": {
+        "summary": "Bezeichnung, Ansicht und Schwelle ändern; verlangt If-Match",
+        "tags": [
+          "workspace"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "viewId"
+                ],
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "viewId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "eigene oder geteilte Ansicht; bestimmt auch die Liste"
+                  },
+                  "threshold": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 1000000,
+                    "description": "ab dieser Zahl ist die Kachel hervorgehoben"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Kennzahl entfernen; die Ansicht bleibt. Verlangt If-Match",
+        "tags": [
+          "workspace"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/me/home-tiles/order": {
+      "post": {
+        "summary": "Reihenfolge festlegen: alle Kennzahlen mit ihrer Version. Fehlt eine oder ist eine Version überholt, bleibt alles unverändert (412)",
+        "tags": [
+          "workspace"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "tiles"
+                ],
+                "properties": {
+                  "tiles": {
+                    "type": "array",
+                    "maxItems": 12,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "id",
+                        "version"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "version": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Default Response"
@@ -12809,7 +12999,7 @@
     },
     "/api/v1/itsm/ola": {
       "get": {
-        "summary": "Interne Fristen je Team: im Zeitraum eingetroffene Tickets, höchstens 366 Tage",
+        "summary": "Interne Fristen je Team: im Zeitraum eingetroffene Tickets, höchstens zwei Jahre",
         "tags": [
           "itsm"
         ],
@@ -14685,7 +14875,7 @@
     },
     "/api/v1/workflows": {
       "get": {
-        "summary": "Abläufe mit Kennzahlen der letzten 30 Tage",
+        "summary": "Abläufe mit Kennzahlen; die Zahl der Läufe gilt für den gewählten Zeitraum (`period:workflows`)",
         "tags": [
           "workflow"
         ],
@@ -19370,6 +19560,10 @@
                   "confirmUndeliverable": {
                     "type": "boolean",
                     "description": "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit 409 MAIL_UNDELIVERABLE"
+                  },
+                  "onlyUnsent": {
+                    "type": "boolean",
+                    "description": "nur senden, wenn noch keine E-Mail zu dieser Rechnung hinausging; sonst 409 INVOICE_SENT"
                   }
                 }
               }
@@ -21810,6 +22004,30 @@
             },
             "in": "query",
             "name": "to",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/finance/exports/invoices": {
+      "get": {
+        "summary": "Festgeschriebene Rechnungen als PDF in einer ZIP-Datei, höchstens 100; Entwürfe bleiben außen vor",
+        "tags": [
+          "finance"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$"
+            },
+            "in": "query",
+            "name": "ids",
             "required": true
           }
         ],
@@ -26021,6 +26239,30 @@
             },
             "in": "path",
             "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/purchase/exports/orders": {
+      "get": {
+        "summary": "Festgeschriebene Bestellungen als PDF in einer ZIP-Datei, höchstens 100; Entwürfe bleiben außen vor",
+        "tags": [
+          "purchasing"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$"
+            },
+            "in": "query",
+            "name": "ids",
             "required": true
           }
         ],
