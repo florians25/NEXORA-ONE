@@ -7,6 +7,8 @@ import { AppError, toAppError, validationError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { enqueue } from "../communication/jobs.ts";
 import { parseMail } from "../communication/inbound.ts";
+import { loadSettings } from "../communication/mail.ts";
+import { notify, withPermission } from "../communication/notify.ts";
 import type { Stores } from "../communication/storage.ts";
 import { createSupplierInvoice, linkDocuments } from "../erp.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
@@ -77,6 +79,31 @@ export async function receive(c: Client, p: Principal, config: Config, d: { name
       invoice.currency.slice(0, 10), JSON.stringify({ ...invoice, issues: undefined }), JSON.stringify(issues), supplier]);
   if (config.einvoiceTools) await enqueue(c, p.tenantId, "finance.check", `finance.check:${rows[0].id}`, rows[0].id, { inbound: true }, 3);
   return { id: rows[0].id, created: true };
+}
+
+/** Anhänge einer Nachricht, die lesbare Rechnungen an uns sind. Eigene Belege, die Kunden zurückschicken, gehören nicht dazu. */
+export async function mailedInvoices(c: Client, files: { name: string; content: Buffer }[]): Promise<{ name: string; content: Buffer }[]> {
+  const own = (await c.query("SELECT vat_id, ARRAY[lower(trim(name)), lower(trim(legal_name))] AS names FROM tenant")).rows[0], vatId = normalizeVatId(own.vat_id ?? "");
+  return files.filter((f) => {
+    if (!/\.(xml|pdf)$/i.test(f.name) || f.content.length > MAX_FILE) return false;
+    try {
+      const { seller } = parseInvoiceFile(f.content).invoice;
+      return !(vatId && seller.vatId && normalizeVatId(seller.vatId) === vatId) && !own.names.includes(seller.name.trim().toLowerCase());
+    } catch (e) { if (toAppError(e as Error).status >= 500) throw e; return false; }
+  });
+}
+/** Legt Rechnungen aus dem Postfach in den Eingang und meldet neue. Übernehmen und freigeben muss immer eine Person. */
+export async function receiveMailed(c: Client, p: Principal, config: Config, mailId: string, files: { name: string; content: Buffer }[]) {
+  const settings = await loadSettings(c);
+  for (const f of files) {
+    const { id, created } = await receive(c, p, config, { ...f, channel: "email", mailId });
+    const e = (await c.query("SELECT number, seller_name, supplier_id FROM einvoice_inbound WHERE id = $1", [id])).rows[0];
+    if (e.supplier_id) await c.query("UPDATE mail_inbound SET partner_id = $2 WHERE id = $1 AND partner_id IS NULL", [mailId, e.supplier_id]);
+    if (created) await notify(c, {
+      event: "einvoice_received", key: `einvoice:${id}`, tenantId: p.tenantId, people: await withPermission(c, "purchase.write"), settings, config,
+      data: { number: e.number, title: e.seller_name, route: `finance/e-invoices?id=${id}` },
+    });
+  }
 }
 
 const LIST = `SELECT e.id, e.version, e.channel, e.container, e.syntax, e.profile, e.number, e.invoice_date::text AS date, e.due_on::text AS "dueOn", e.seller_name AS "sellerName", e.seller_vat_id AS "sellerVatId", e.gross_total AS gross, e.currency, e.supplier_id AS "supplierId", b.name AS "supplierName",

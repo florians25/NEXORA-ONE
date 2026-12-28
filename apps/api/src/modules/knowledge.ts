@@ -20,7 +20,7 @@ export const found = <T>(row: T | undefined): T => { if (!row) throw new AppErro
 
 export interface ArticleInput {
   title: string; summary?: string; body?: string; tags?: string[]; note?: string;
-  categoryId?: string | null; visibility?: "internal" | "customers" | "selected"; partnerIds?: string[]; reviewDue?: string | null;
+  categoryId?: string | null; visibility?: "internal" | "customers" | "selected"; partnerIds?: string[]; reviewDue?: string | null; faq?: boolean;
 }
 const articleBody = {
   type: "object", additionalProperties: false, required: ["title"],
@@ -29,6 +29,7 @@ const articleBody = {
     tags: { type: "array", maxItems: 15, items: { type: "string", maxLength: 40 } }, note: { type: "string", maxLength: 500 },
     categoryId: { type: ["string", "null"], format: "uuid" }, visibility: { type: "string", enum: ["internal", "customers", "selected"] },
     partnerIds: { type: "array", maxItems: 500, uniqueItems: true, items: uuid }, reviewDue: { type: ["string", "null"], format: "date" },
+    faq: { type: "boolean", description: "unter den häufigen Fragen zeigen" },
   },
 } as const;
 
@@ -54,8 +55,8 @@ async function addVersion(c: Client, p: Principal, articleId: string, no: number
 export async function createArticle(c: Client, p: Principal, input: ArticleInput): Promise<string> {
   const v = clean(input);
   const number = await nextNumber(c, "kb");
-  const { rows } = await c.query("INSERT INTO kb_article (tenant_id, number, category_id, visibility, review_due) VALUES ($1,$2,$3,$4,$5) RETURNING id",
-    [p.tenantId, number, input.categoryId ?? null, input.visibility ?? "internal", input.reviewDue ?? null]);
+  const { rows } = await c.query("INSERT INTO kb_article (tenant_id, number, category_id, visibility, review_due, faq) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id",
+    [p.tenantId, number, input.categoryId ?? null, input.visibility ?? "internal", input.reviewDue ?? null, input.faq ?? false]);
   const id: string = rows[0].id;
   await addVersion(c, p, id, 1, v);
   await setAudience(c, p, id, input.partnerIds ?? []);
@@ -91,11 +92,11 @@ export async function changeArticle(c: Client, p: Principal, id: string, action:
   if (action === "archive") await c.query("DELETE FROM kb_publication WHERE id = $1", [id]);
   if (action === "publish")
     await c.query(
-      `INSERT INTO kb_publication (id, tenant_id, number, category_id, visibility, version_no, title, summary, body, tags, file_ids)
-       SELECT a.id, a.tenant_id, a.number, a.category_id, a.visibility, v.no, v.title, v.summary, v.body, v.tags, ARRAY(SELECT f.id FROM kb_file f WHERE f.article_id = a.id AND f.removed_at IS NULL)
+      `INSERT INTO kb_publication (id, tenant_id, number, category_id, visibility, version_no, title, summary, body, tags, file_ids, faq)
+       SELECT a.id, a.tenant_id, a.number, a.category_id, a.visibility, v.no, v.title, v.summary, v.body, v.tags, ARRAY(SELECT f.id FROM kb_file f WHERE f.article_id = a.id AND f.removed_at IS NULL), a.faq
        FROM kb_article a JOIN kb_version v ON v.article_id = a.id AND v.no = a.latest_no WHERE a.id = $1
        ON CONFLICT (id) DO UPDATE SET category_id = excluded.category_id, visibility = excluded.visibility, version_no = excluded.version_no,
-         title = excluded.title, summary = excluded.summary, body = excluded.body, tags = excluded.tags, file_ids = excluded.file_ids, published_at = now()`, [id]);
+         title = excluded.title, summary = excluded.summary, body = excluded.body, tags = excluded.tags, file_ids = excluded.file_ids, faq = excluded.faq, published_at = now()`, [id]);
   if (action === "publish" || action === "archive") await dropUnused(c, p.tenantId, id);
 }
 
@@ -109,6 +110,7 @@ async function saveArticle(c: Client, p: Principal, id: string, input: ArticleIn
   const changed = JSON.stringify([v.title, v.summary, v.body, v.tags]) !== JSON.stringify([current.title, current.summary, current.body, current.tags]);
   const categoryId = input.categoryId === undefined ? a.category_id : input.categoryId;
   const visibility = input.visibility ?? a.visibility;
+  const faq = input.faq ?? (a.faq as boolean);
   const before = (await c.query("SELECT partner_id FROM kb_audience WHERE article_id = $1 ORDER BY 1", [id])).rows.map((r) => r.partner_id as string);
   const partnerIds = input.partnerIds ? [...input.partnerIds].sort() : before;
   const exposure = visibility !== a.visibility || (visibility === "selected" && partnerIds.join() !== before.join());
@@ -116,10 +118,10 @@ async function saveArticle(c: Client, p: Principal, id: string, input: ArticleIn
   if (a.published_no !== null && exposure) assertMay(p, "knowledge.publish");
   if (changed) await addVersion(c, p, id, a.latest_no + 1, v);
   await c.query(
-    `UPDATE kb_article SET category_id = $2, visibility = $3, review_due = $4, latest_no = $5, status = $6 WHERE id = $1`,
-    [id, categoryId, visibility, input.reviewDue === undefined ? a.due : input.reviewDue, a.latest_no + (changed ? 1 : 0), changed ? "draft" : a.status]);
+    `UPDATE kb_article SET category_id = $2, visibility = $3, review_due = $4, latest_no = $5, status = $6, faq = $7 WHERE id = $1`,
+    [id, categoryId, visibility, input.reviewDue === undefined ? a.due : input.reviewDue, a.latest_no + (changed ? 1 : 0), changed ? "draft" : a.status, faq]);
   await setAudience(c, p, id, partnerIds);
-  await c.query("UPDATE kb_publication SET category_id = $2, visibility = $3 WHERE id = $1 AND (category_id, visibility) IS DISTINCT FROM ($2::uuid, $3)", [id, categoryId, visibility]);
+  await c.query("UPDATE kb_publication SET category_id = $2, visibility = $3, faq = $4 WHERE id = $1 AND (category_id, visibility, faq) IS DISTINCT FROM ($2::uuid, $3, $4)", [id, categoryId, visibility, faq]);
 }
 
 /** Markiert Treffer mit <strong>, alles andere ist maskiert. */
@@ -230,6 +232,12 @@ export async function knowledgePlugin(app: FastifyInstance, { db, stores, storag
     return reply.code(204).send();
   });
 
+  app.get(`${base}/faq`, { config: read, schema: { tags, summary: "Häufige Fragen, nach Kategorie geordnet; die Antwort steht im Artikel" } }, (req) => run(req, async (c) => ({
+    value: (await c.query(
+      `SELECT p.id, p.title, p.summary, k.name AS category FROM kb_publication p LEFT JOIN kb_category k ON k.id = p.category_id
+       WHERE p.faq ORDER BY lower(k.name) NULLS LAST, lower(p.title), p.id LIMIT 200`)).rows,
+  })));
+
   // ── Redaktion: nur intern; Externe haben das Recht nicht und die Datenbank zeigt ihnen nichts ──
   app.post(`${base}/preview`, {
     config: write, schema: { tags, summary: "Markdown sicher darstellen, mit den Bildern des Artikels", body: { type: "object", required: ["body"], additionalProperties: false, properties: { body: { type: "string", maxLength: 50_000 }, articleId: uuid } } },
@@ -260,7 +268,7 @@ export async function knowledgePlugin(app: FastifyInstance, { db, stores, storag
   app.get(`${base}/editorial/:id`, { config: write, schema: { tags, summary: "Arbeitsfassung mit Versionen", params: idParams } }, async (req, reply) => {
     const data = await run(req, async (c, p) => {
       const a = found((await c.query(
-        `SELECT a.id, a.number, a.status, a.visibility, a.category_id AS "categoryId", a.review_due::text AS "reviewDue", a.review_note AS "reviewNote",
+        `SELECT a.id, a.number, a.status, a.visibility, a.category_id AS "categoryId", a.review_due::text AS "reviewDue", a.review_note AS "reviewNote", a.faq,
                 a.latest_no AS "latestNo", a.published_no AS "publishedNo", a.version, v.title, v.summary, v.body, v.tags
          FROM kb_article a JOIN kb_version v ON v.article_id = a.id AND v.no = a.latest_no WHERE a.id = $1`, [param(req)])).rows[0]);
       const partners = (await c.query("SELECT b.id, b.name FROM kb_audience x JOIN business_partner b ON b.id = x.partner_id WHERE x.article_id = $1 ORDER BY lower(b.name)", [a.id])).rows;

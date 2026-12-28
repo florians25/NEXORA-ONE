@@ -63,6 +63,7 @@
 								<Label text="{i18n>kb.audience}" visible="{= ${m>/visibility} === 'selected' }"/>
 								<MultiComboBox id="audience" visible="{= ${m>/visibility} === 'selected' }" selectedKeys="{m>/partnerIds}" items="{path: 'm>/customers', templateShareable: false}"><core:Item key="{m>ID}" text="{m>Name}"/></MultiComboBox>
 								<Label text="{i18n>kb.tags}"/><Input id="tags" value="{m>/tagText}" placeholder="{i18n>kb.tagsHint}"/>
+								<Label text="{i18n>kb.faq}"/><CheckBox id="faq" text="{i18n>kb.faqHint}" selected="{m>/faq}" wrapping="true"/>
 								<Label text="{i18n>kb.reviewDue}"/><DatePicker id="reviewDue" value="{m>/reviewDue}" valueFormat="yyyy-MM-dd" displayFormat="medium"/>
 							</form:SimpleForm>
 						</IconTabFilter>

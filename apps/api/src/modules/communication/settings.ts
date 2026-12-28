@@ -24,7 +24,7 @@ export function assertVersion(ifMatch: string | undefined, version: number) {
 const FIELDS = {
   mode: "mode", authMethod: "auth_method", redirectTo: "redirect_to", allowedDomains: "allowed_domains", language: "language", fromName: "from_name", fromAddress: "from_address",
   smtpHost: "smtp_host", smtpPort: "smtp_port", smtpSecurity: "smtp_security", smtpUser: "smtp_user",
-  inboundEnabled: "inbound_enabled", inboundAddress: "inbound_address", plusAddressing: "plus_addressing", autoCreate: "auto_create", trustedAuthserv: "trusted_authserv",
+  inboundEnabled: "inbound_enabled", inboundAddress: "inbound_address", plusAddressing: "plus_addressing", autoCreate: "auto_create", autoEinvoice: "auto_einvoice", trustedAuthserv: "trusted_authserv",
   imapHost: "imap_host", imapPort: "imap_port", imapSecurity: "imap_security", imapUser: "imap_user", imapFolder: "imap_folder", pollMinutes: "poll_minutes",
 } as const;
 type Field = keyof typeof FIELDS;
@@ -34,7 +34,7 @@ const settingsBody = {
   properties: {
     mode: { type: "string", enum: ["off", "record", "redirect", "live"] }, authMethod: { type: "string", enum: ["password", "oauth"], description: "Anmeldung an SMTP und IMAP" }, redirectTo: text(254), allowedDomains: { type: "array", maxItems: 200, items: text(253) }, language: { type: "string", enum: ["de", "en"] },
     fromName: text(200), fromAddress: text(254), smtpHost: text(253), smtpPort: port, smtpSecurity: security, smtpUser: text(254), smtpPassword: { ...text(500), description: "Fehlt = unverändert, leer = entfernen. Wird nie ausgeliefert." },
-    inboundEnabled: { type: "boolean" }, inboundAddress: text(254), plusAddressing: { type: "boolean" }, autoCreate: { type: "boolean" }, trustedAuthserv: text(253),
+    inboundEnabled: { type: "boolean" }, inboundAddress: text(254), plusAddressing: { type: "boolean" }, autoCreate: { type: "boolean" }, autoEinvoice: { type: "boolean", description: "Lesbare E-Rechnungen in den E-Rechnungseingang übernehmen" }, trustedAuthserv: text(253),
     imapHost: text(253), imapPort: port, imapSecurity: security, imapUser: text(254), imapPassword: text(500), imapFolder: text(200), pollMinutes: { type: "integer", minimum: 1, maximum: 60 },
   },
 } as const;

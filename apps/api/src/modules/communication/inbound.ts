@@ -8,6 +8,7 @@ import { elevated, type Client, type Database, type Principal } from "../../db.t
 import { AppError } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { ODataService } from "../../odata/service.ts";
+import { mailedInvoices, receiveMailed } from "../finance/inbound.ts";
 import { applyReport, readReport, type DeliveryReport } from "./bounce.ts";
 import { insertAttachment, storeFile, type StoredFile } from "./attachments.ts";
 import { PermanentError, systemPrincipal, type Job, type JobContext } from "./jobs.ts";
@@ -98,6 +99,16 @@ async function decide(c: Client, s: MailSettings, config: Config, mail: Incoming
   return { status: "accepted", reason: "", partnerId: partner };
 }
 
+/** Rechnungen von Lieferanten kommen oft von automatischen Absendern; geantwortet wird darauf nie, eine Schleife ist also ausgeschlossen. */
+async function invoicesIn(c: Client, s: MailSettings, mail: Incoming, d: Decision): Promise<Incoming["files"]> {
+  if (!s.auto_einvoice || mail.report || d.taskId || !isEmail(mail.from) || ["own_address", "auto_sender", "invalid_token", "sender_mismatch", "rate"].includes(d.reason)) return [];
+  if (s.trusted_authserv && !isAuthenticated(mail, s.trusted_authserv)) return [];
+  // Leitet ein Kunde eine fremde Rechnung weiter, ist das eine Anfrage und kein Beleg an uns
+  if (d.partnerId && !(await c.query("SELECT 1 FROM business_partner WHERE id = $1 AND is_supplier", [d.partnerId])).rowCount) return [];
+  if ((await c.query("SELECT count(*)::int AS n FROM mail_inbound WHERE from_address = $1 AND created_at > now() - interval '1 hour'", [mail.from])).rows[0].n >= MAX_PER_HOUR) return [];
+  return mailedInvoices(c, mail.files);
+}
+
 /** Schreibt als Kunde ohne Konto: dieselbe Logik und dieselben Grenzen wie im Portal, der Absender steht als Verfasser. */
 async function writeTicket(c: Client, p: Principal, ctx: InboundContext, mail: Incoming, partnerId: string, taskId: string | undefined, files: StoredFile[], skipped: string[]) {
   const service = new ODataService(ctx.model, ctx.db);
@@ -143,18 +154,27 @@ async function record(c: Client, tenantId: string, mail: Incoming, d: Decision, 
     [tenantId, mail.messageRef, mail.from, mail.fromName, mail.subject, d.status === "ignored" ? "" : mail.body, mail.size, mail.files.length, mail.receivedAt, d.status, d.reason,
       d.partnerId ?? null, d.taskId ?? null, more.messageId ?? null, d.suggestedTaskId ?? null, more.raw?.storage ?? null, more.raw?.key ?? null]);
   if (rows[0] && d.status === "review") await notifyReview(c, tenantId, rows[0].id, mail.fromName || mail.from, mail.subject);
-  return Boolean(rows[0]);
+  return (rows[0]?.id as string | undefined) ?? null;
 }
 
 /** Verarbeitet eine Nachricht genau einmal; `after` läuft in derselben Transaktion (Lesestand). */
 export async function receive(ctx: InboundContext, tenantId: string, mail: Incoming, raw: Buffer | null, after: (c: Client) => Promise<void> = async () => {}, forced?: Decision): Promise<string> {
   const system = systemPrincipal(tenantId);
-  const { known, decision } = await ctx.db.asPrincipal(system, async (c) => {
-    if ((await c.query("SELECT 1 FROM mail_inbound WHERE message_ref = $1", [mail.messageRef])).rowCount) { await after(c); return { known: true, decision: null }; }
-    return { known: false, decision: forced ?? await decide(c, await loadSettings(c), ctx.config, mail) };
+  const { known, decision, invoices } = await ctx.db.asPrincipal(system, async (c) => {
+    if ((await c.query("SELECT 1 FROM mail_inbound WHERE message_ref = $1", [mail.messageRef])).rowCount) { await after(c); return { known: true, decision: null, invoices: [] }; }
+    const s = await loadSettings(c), decision = forced ?? await decide(c, s, ctx.config, mail);
+    return { known: false, decision, invoices: forced ? [] : await invoicesIn(c, s, mail, decision) };
   });
   if (known || !decision) return "duplicate";
 
+  if (invoices.length) {
+    return ctx.db.asPrincipal(system, async (c) => {
+      const id = await record(c, tenantId, mail, { status: "accepted", reason: "einvoice", ...(decision.partnerId ? { partnerId: decision.partnerId } : {}) });
+      if (id) await receiveMailed(c, system, ctx.config, id, invoices);
+      await after(c);
+      return id ? "accepted" : "duplicate";
+    });
+  }
   if (decision.status === "accepted") {
     const { files, skipped } = await storeFiles(ctx, tenantId, mail);
     const p = customer(tenantId, decision.partnerId!);

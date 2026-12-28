@@ -6,7 +6,7 @@ Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Echte Rechnungen blei
 
 - **Freigabe-Tor**: Name, Datum, Umfang, Steuermodus und freigegebene Steuerfälle. Vorher gibt es nur Entwürfe und Testbelege mit Aufdruck „ENTWURF/TEST – keine Rechnung“ in eigenem Nummernkreis.
 - **Ausgangsrechnungen** frei oder aus dem Fakturavorrat: Rechnung, Abschlags-, Teil- und Schlussrechnung, Korrektur, Storno. Festschreiben vergibt Nummer, PDF/A-3, XML, offenen Posten, Buchung und Siegel in einer Transaktion.
-- **E-Rechnung** erzeugen (XRechnung, ZUGFeRD) und empfangen (Upload, Anhang einer eingegangenen E-Mail), mit Dublettenprüfung und Übergabe an die Eingangsrechnungen.
+- **E-Rechnung** erzeugen (XRechnung, ZUGFeRD) und empfangen (Upload, Anhang einer eingegangenen E-Mail, auf Wunsch [automatisch aus dem Postfach](kommunikation.md#e-rechnungen-aus-dem-postfach)), mit Dublettenprüfung und Übergabe an die Eingangsrechnungen.
 - **Offene Posten und Zahlungen**: Teilzahlung, Skonto, Ausbuchung, Guthaben, Verrechnung, Rücklastschrift, Einlesen von CAMT.053 und CSV mit Vorschlägen, SEPA-Dateien pain.001 und pain.008.
 - **Mahnwesen**: Vorschlagslauf, Mahnsperre, Verzugszinsen, Schreiben als PDF, Versand über das Kommunikationsmodul.
 - **Buchführung**, wahlweise: SKR03 oder SKR04, Journal, Summen- und Saldenliste, Buchungsstapel im EXTF-Format, Prüfexport.
@@ -131,4 +131,3 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 - Belege lesen ist mit erzeugten Beispielen geprüft, nicht mit echten Kassenbons und Handyfotos; zerknittertes, blasses oder dunkles Papier wird schlechter gelesen. Ein einzelnes Foto lässt sich im Web vor dem Hochladen zuschneiden und drehen, schräg fotografiertes Papier entzerrt nur die iPhone-App; HEIC nur nach Umwandlung durch das iPhone selbst.
 - Ob ein Foto das Papieroriginal ersetzt, regelt die Verfahrensdokumentation; die Software trifft dazu keine Aussage.
 - Kontonummern sind ungeprüfte Vorschläge.
-- Teilmengen einer Vorratszeile.

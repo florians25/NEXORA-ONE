@@ -109,6 +109,13 @@ private actor Unreliable: HTTPTransport {
         await engine.sync()
         #expect(await engine.current().workspace?.order(order)?.reports.first?.confirmedBy == "Jonas Kern")
         #expect(await engine.current().open.isEmpty)
+        // Ohne eingeschalteten Versand lehnt der Server ab, statt etwas vorzutäuschen
+        let onServer = try #require(await engine.current().workspace?.order(order)?.id), mails = try await session.api.reportMails(order: onServer)
+        do {
+            let state = try await session.api.mailReport(report.id, to: "kunde@example.org", message: "", operation: UUID())
+            #expect(state != .failed)
+            #expect(try await session.api.reportMails(order: onServer).value.count == mails.value.count + 1)
+        } catch let error as ServerError { #expect(error.code == "MAIL_OFF") }
         #expect(try await session.signOut().revoked)
     }
 

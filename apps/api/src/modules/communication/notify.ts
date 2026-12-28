@@ -105,7 +105,7 @@ export async function notify(c: Client, d: Notice) {
 }
 
 interface Delivery extends Audience { ticket: Ticket; data?: Record<string, unknown>; values?: ((language: MailLanguage) => Record<string, string>) | undefined }
-async function deliver(c: Client, { ticket: t, data, values, ...d }: Delivery) {
+export async function deliver(c: Client, { ticket: t, data, values, ...d }: Delivery) {
   await notify(c, {
     ...d, tenantId: t.tenant_id, ticketId: t.id, task: { id: t.id, partnerId: t.partner_id }, data: { number: t.number, title: t.title, ...data },
     values: (language) => ({

@@ -4,6 +4,7 @@
 			<f:DynamicPageTitle>
 				<f:heading><Title text="{i18n>kb.title}" level="H1"/></f:heading>
 				<f:actions>
+					<Button id="faq" text="{i18n>kb.faq}" icon="sap-icon://sys-help" press=".onFaq"/>
 					<Button id="editorial" text="{i18n>kb.editorial}" press=".onEditorial" visible="{= !!${session>/can/knowledge_write} }"/>
 					<Button id="newArticle" text="{i18n>kb.new}" type="Emphasized" press=".onNew" visible="{= !!${session>/can/knowledge_write} }"/>
 				</f:actions>

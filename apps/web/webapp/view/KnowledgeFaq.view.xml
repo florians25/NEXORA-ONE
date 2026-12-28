@@ -1,0 +1,33 @@
+<mvc:View controllerName="nexora.web.controller.KnowledgeFaq" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:f="sap.f" xmlns:nx="nexora.web.control">
+	<f:DynamicPage id="page">
+		<f:title>
+			<f:DynamicPageTitle>
+				<f:breadcrumbs><Breadcrumbs><Link text="{i18n>kb.title}" press=".onBack"/></Breadcrumbs></f:breadcrumbs>
+				<f:heading><Title text="{i18n>kb.faq}" level="H1"/></f:heading>
+			</f:DynamicPageTitle>
+		</f:title>
+		<f:header>
+			<f:DynamicPageHeader pinnable="false">
+				<VBox><Label text="{i18n>kb.faqSearch}" labelFor="faqSearch"/><SearchField id="faqSearch" liveChange=".onSearch" width="32rem" class="nxSearch"/></VBox>
+			</f:DynamicPageHeader>
+		</f:header>
+		<f:content>
+			<VBox renderType="Bare" class="nxStack" busy="{m>/loading}">
+				<IllustratedMessage visible="{= !${m>/loading} &amp;&amp; ${m>/groups}.length === 0 }" illustrationType="sapIllus-NoSearchResults" title="{= ${m>/all}.length ? ${i18n>kb.noResults} : ${i18n>kb.faqEmpty} }" description="{= ${m>/all}.length ? ${i18n>kb.faqNoResultsHint} : ${i18n>kb.faqEmptyHint} }"/>
+				<VBox id="faqGroups" renderType="Bare" class="nxStack" items="{path: 'm>/groups', templateShareable: false}">
+					<VBox renderType="Bare">
+						<Title text="{m>name}" level="H2" titleStyle="H3" class="sapUiSmallMarginBottom"/>
+						<VBox renderType="Bare" items="{path: 'm>items', templateShareable: false}">
+							<Panel expandable="true" expanded="{m>open}" headerText="{m>title}" expand=".onExpand" accessibleRole="Region" busy="{m>busy}">
+								<VBox renderType="Bare" class="nxStack">
+									<nx:ArticleText html="{m>html}"/>
+									<Link text="{i18n>kb.faqOpen}" press=".onOpen"/>
+								</VBox>
+							</Panel>
+						</VBox>
+					</VBox>
+				</VBox>
+			</VBox>
+		</f:content>
+	</f:DynamicPage>
+</mvc:View>

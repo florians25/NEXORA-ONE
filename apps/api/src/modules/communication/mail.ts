@@ -16,7 +16,7 @@ type Security = "tls" | "starttls" | "none";
 export interface MailSettings {
   id: string; tenant_id: string; version: number; mode: MailMode; bound_origin: string; redirect_to: string; allowed_domains: string[]; language: MailLanguage;
   from_name: string; from_address: string; smtp_host: string; smtp_port: number; smtp_security: Security; smtp_user: string; smtp_password: string | null;
-  inbound_enabled: boolean; inbound_address: string; plus_addressing: boolean; auto_create: boolean; trusted_authserv: string;
+  inbound_enabled: boolean; inbound_address: string; plus_addressing: boolean; auto_create: boolean; auto_einvoice: boolean; trusted_authserv: string;
   imap_host: string; imap_port: number; imap_security: Security; imap_user: string; imap_password: string | null; imap_folder: string; poll_minutes: number;
   auth_method: "password" | "oauth";
 }

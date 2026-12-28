@@ -9104,6 +9104,19 @@
         }
       }
     },
+    "/api/v1/knowledge/faq": {
+      "get": {
+        "summary": "Häufige Fragen, nach Kategorie geordnet; die Antwort steht im Artikel",
+        "tags": [
+          "knowledge"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/knowledge/preview": {
       "post": {
         "summary": "Markdown sicher darstellen, mit den Bildern des Artikels",
@@ -9268,6 +9281,10 @@
                       "null"
                     ],
                     "format": "date"
+                  },
+                  "faq": {
+                    "type": "boolean",
+                    "description": "unter den häufigen Fragen zeigen"
                   }
                 }
               }
@@ -9374,6 +9391,10 @@
                       "null"
                     ],
                     "format": "date"
+                  },
+                  "faq": {
+                    "type": "boolean",
+                    "description": "unter den häufigen Fragen zeigen"
                   }
                 }
               }
@@ -45698,6 +45719,7 @@
                   "inboundAddress",
                   "plusAddressing",
                   "autoCreate",
+                  "autoEinvoice",
                   "trustedAuthserv",
                   "imapHost",
                   "imapPort",
@@ -45789,6 +45811,10 @@
                   },
                   "autoCreate": {
                     "type": "boolean"
+                  },
+                  "autoEinvoice": {
+                    "type": "boolean",
+                    "description": "Lesbare E-Rechnungen in den E-Rechnungseingang übernehmen"
                   },
                   "trustedAuthserv": {
                     "type": "string",
@@ -45972,6 +45998,7 @@
                 "staff_status",
                 "staff_assigned",
                 "staff_escalation",
+                "staff_ola",
                 "customer_quote",
                 "customer_quote_reminder",
                 "customer_estimate",
@@ -46053,6 +46080,7 @@
                 "staff_status",
                 "staff_assigned",
                 "staff_escalation",
+                "staff_ola",
                 "customer_quote",
                 "customer_quote_reminder",
                 "customer_estimate",
@@ -46161,6 +46189,7 @@
                 "staff_status",
                 "staff_assigned",
                 "staff_escalation",
+                "staff_ola",
                 "customer_quote",
                 "customer_quote_reminder",
                 "customer_estimate",
@@ -46512,6 +46541,7 @@
                 "itsm_expiry",
                 "itsm_status",
                 "ola_overdue",
+                "einvoice_received",
                 "follow_up_due",
                 "sales_decision",
                 "sales_followup",
@@ -46657,6 +46687,7 @@
                 "itsm_expiry",
                 "itsm_status",
                 "ola_overdue",
+                "einvoice_received",
                 "follow_up_due",
                 "sales_decision",
                 "sales_followup",

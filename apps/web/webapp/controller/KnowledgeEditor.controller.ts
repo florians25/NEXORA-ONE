@@ -15,7 +15,7 @@ import BaseController from "./BaseController";
 const K = "/api/v1/knowledge";
 interface ArticleFile { id: string; fileName: string; mimeType: string; url: string }
 const EMPTY = {
-	id: "", number: "", title: "", summary: "", body: "", html: "", note: "", categoryId: "", visibility: "internal", partnerIds: [] as string[], tagText: "", reviewDue: "",
+	id: "", number: "", title: "", summary: "", body: "", html: "", note: "", categoryId: "", visibility: "internal", partnerIds: [] as string[], tagText: "", reviewDue: "", faq: false,
 	status: "draft", latestNo: 0, publishedNo: 0, reviewNote: "", version: 0, actions: [] as string[], files: [] as ArticleFile[], versions: [] as object[], diff: [] as object[], feedback: [] as object[], tickets: [] as object[], from: "", to: "", tab: "content"
 };
 type Data = typeof EMPTY & { options: object[]; customers: object[]; loading: boolean };
@@ -79,7 +79,7 @@ export default class KnowledgeEditor extends BaseController {
 		const d = this.data();
 		return {
 			title: d.title, summary: d.summary, body: d.body, note: d.note, categoryId: d.categoryId || null, visibility: d.visibility,
-			partnerIds: d.visibility === "selected" ? d.partnerIds : [], tags: d.tagText.split(",").map((t) => t.trim()).filter(Boolean), reviewDue: d.reviewDue || null
+			partnerIds: d.visibility === "selected" ? d.partnerIds : [], tags: d.tagText.split(",").map((t) => t.trim()).filter(Boolean), reviewDue: d.reviewDue || null, faq: d.faq
 		};
 	}
 	/** Bei veraltetem Stand neu laden, statt zu überschreiben. */

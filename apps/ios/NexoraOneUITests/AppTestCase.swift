@@ -260,7 +260,15 @@ import XCTest
         let etag = try XCTUnwrap(seen.value(forHTTPHeaderField: "etag"))
         _ = try await call("PATCH", "/api/v1/repairs/\(id)", fields, ["if-match": etag])
     }
-    private func call(_ method: String, _ path: String, _ body: [String: String]? = nil, _ headers: [String: String] = [:]) async throws -> (json: [String: Any], response: HTTPURLResponse) {
+    /// Versand einschalten, aber nur aufzeichnen: Aus dem Test geht keine Nachricht hinaus.
+    func recordMails() async throws {
+        let path = "/api/v1/communication/settings", seen = try await call("GET", path).json
+        var settings = seen.filter { !["version", "smtpPasswordSet", "imapPasswordSet", "suspended", "fetch"].contains($0.key) }
+        settings["mode"] = "record"
+        settings["fromAddress"] = "service@nordlicht.example"
+        _ = try await call("PUT", path, settings, ["if-match": "W/\"\(seen["version"] ?? 0)\""])
+    }
+    private func call(_ method: String, _ path: String, _ body: [String: Any]? = nil, _ headers: [String: String] = [:]) async throws -> (json: [String: Any], response: HTTPURLResponse) {
         var request = URLRequest(url: URL(string: server + path)!)
         request.httpMethod = method
         for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }

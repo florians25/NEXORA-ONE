@@ -61,12 +61,12 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Incident, Request, Problem, Known Error, Major Incident, Change mit Risiko, Kalender, Wartungsfenster, Rückfallplan, Review | erfüllt | 0002, 0014; `tickets.test.ts`, `itsm.test.ts` |
 | Tickets: Prioritätsmatrix, Queue, Tags, Checklisten, Unter-Tickets, Duplikate, Beziehungen, Audit | erfüllt | `itsm.test.ts` |
 | Servicekatalog, Formulare, Fulfillment, Genehmigungsketten | erfüllt | 0006, 0019; `knowledge.test.ts`, `workflow.test.ts` |
-| Wissensbasis | teilweise | mit Tabellen, Bildern und Dateien (0075; `knowledge.test.ts`); keine eigene FAQ-Ansicht |
+| Wissensbasis | erfüllt | mit Tabellen, Bildern, Dateien und häufigen Fragen (0075, 0080; `knowledge.test.ts`, `mail-and-faq.spec.ts`) |
 | Telefonannahme, Rückrufe, Schnellvorlagen, Beobachter | erfüllt | `desk.test.ts`, `desk.spec.ts`; Telefonanlage über allgemeine Schnittstelle (`telephony.test.ts`, `telephony.spec.ts`), nicht mit einer echten Anlage geprüft |
 | E-Mail zu Ticket, Webhooks | teilweise | sicheres Threading, signierter Eingang, OAuth 2 und Rückläufer gegen lokale Ersatzserver getestet; kein echtes Postfach angebunden |
 | SLA mit Geschäftszeit, Feiertagen, Pausen, Eskalation, DST | erfüllt | `modules/sla.ts`, `packages/domain/test/tickets.test.ts` |
 | SLA mit Vertragsbezug | erfüllt | `modules/sla.ts`, Test „SLA aus dem Vertrag“ in `apps/api/test/contracts.test.ts` |
-| OLA | erfüllt | Übernahme- und Erledigungsfrist je Warteschlange (`ola_clock`, 0062, `service-targets.spec.ts`) |
+| OLA | erfüllt | Übernahme- und Erledigungsfrist je Warteschlange, Hinweis auch per E-Mail (`ola_clock`, 0062, `service-targets.spec.ts`) |
 | Service Map, Statusseite, Ankündigungen, Zufriedenheit, Qualitätsberichte | erfüllt | Statusseite auf Wunsch öffentlich, Meldungen auf Wunsch per E-Mail; echter Versand ungeprüft |
 
 ## 7 CMDB und Lizenzen
@@ -97,7 +97,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Oberfläche: Mein Tag, Timer, Material, Scan, Fotos, Unterschrift | teilweise | mit Xcode gebaut und im Simulator durchgespielt; auf keinem Gerät gelaufen, Kamera-Scan ungeprüft |
 | Reparatur und Kommissionierung in der App | erfüllt | auch ohne Verbindung (`WorkshopTests.swift`, `PickingTests.swift`, `mobile.test.ts`, `supply.test.ts`); Kamera nicht mit echtem Gerät geprüft |
 | Push | teilweise | Server getestet mit nachgestellter Gegenstelle; mit Apple ungeprüft, keine Termin-Mitteilung |
-| Versandbestätigung des Leistungsnachweises | teilweise | Versand per E-Mail mit Zustellstand im Web; in der App nur Teilen als PDF |
+| Versandbestätigung des Leistungsnachweises | erfüllt | Versand per E-Mail mit Zustellstand in Web und App; echter Versand nach Einrichtung des Postausgangs |
 | Signierung, TestFlight | blockiert | macOS, Xcode und Apple-Entwicklerkonto nötig |
 
 ## 10 Projekte und Zeiten
@@ -196,7 +196,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Erzeugung XRechnung (CII) und ZUGFeRD (PDF/A-3) | erfüllt | `packages/domain/src/einvoice.ts`; am 23.12.2026 13 eigene Fälle mit KoSIT und veraPDF geprüft, siehe [Finanzen](module/finanzen.md) |
 | UBL | teilweise | wird beim Empfang gelesen und mit KoSIT geprüft, nicht erzeugt |
 | Offizielle Prüfung im Betrieb | erfüllt | im Docker-Abbild enthalten; `infra/test/einvoice-probe.mjs` prüft das im Installationstest |
-| Empfang per Upload und E-Mail, Schutz gegen XXE, Dubletten, Übernahme | teilweise | getestet; aus dem Postfach nur nach Auswahl von Hand (`finance/inbound.ts`) |
+| Empfang per Upload und E-Mail, Schutz gegen XXE, Dubletten, Übernahme | erfüllt | auf Wunsch automatisch aus dem Postfach in den Eingang, Übernahme immer durch eine Person (`mail-and-faq.test.ts`); mit echtem Postfach ungeprüft |
 | Versand per E-Mail, Wiederholung, Archiv | erfüllt | `finance.test.ts`; Rückläufer am Beleg (`mailbox.test.ts`) |
 | Peppol (optional) | fehlt | braucht zudem einen Zugangsanbieter |
 

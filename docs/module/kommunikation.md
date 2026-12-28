@@ -14,6 +14,7 @@ E-Mail, Benachrichtigungen, Anhänge und Hintergrundaufgaben. Code: `apps/api/sr
 | Postausgang | SMTP mit vier Versandarten: aus (Vorgabe), nur aufzeichnen, alles umleiten, echt. Freigabeliste für Domains, Vorlagen in Deutsch und Englisch mit Vorschau. Auch Leistungsnachweise, Bestellungen und Anfragen an Lieferanten gehen hierüber; ihre Nachweise nimmt die Löschfrist aus. |
 | Eskalation | Stufen vor und nach `sla_clock.due_at`; je Stufe und Uhr genau eine Meldung. |
 | Posteingang | IMAP-Abruf, Zuordnung zu Tickets, Prüfablage für alles Zweifelhafte. |
+| E-Rechnungen aus dem Postfach | Auf Wunsch gehen lesbare E-Rechnungen von Lieferanten direkt in den E-Rechnungseingang statt in die Prüfablage, siehe unten. |
 | Postfach verbinden | Anmeldung an Microsoft 365 oder Google mit OAuth 2 statt Benutzer und Kennwort, siehe unten. |
 | Rückläufer | Unzustellbarkeitsnachrichten im Posteingang werden der gesendeten Nachricht zugeordnet, siehe unten. |
 | Anhänge | Am Ticket oder an einer Nachricht, intern oder öffentlich, lokal oder S3-kompatibel, optional mit clamd. |
@@ -50,6 +51,16 @@ Unter *Verwaltung → Kommunikation → Postausgang*. Am besten ein eigenes Post
 - **ALL-INKL.COM** verlangt als Anmeldenamen den Namen des Postfachs statt der Adresse; dafür „Serverdaten selbst eintragen“ ankreuzen.
 
 Serverdaten, nachgeschlagen im Dezember 2026 über Suchauszüge: [IONOS](https://www.ionos.de/hilfe/e-mail/allgemeine-themen/serverinformationen-fuer-imap-pop3-und-smtp/), [STRATO](https://www.strato.de/faq/article/259/Die-STRATO-E-Mail-Server.html), [Hetzner](https://docs.hetzner.com/de/konsoleh/account-management/email/setting-up-an-email-account/), [ALL-INKL.COM](https://all-inkl.com/en/support/tutorials/software/email/updating-an-ssl-certificate-email-settings/email-settings-for-a-secure-connection-via-ssltlsstarttls_384.html), [mailbox.org](https://kb.mailbox.org/en/private/e-mail/e-mail-configuration/), [mail.de](https://mail.de/en/help/messages/external_e-mail_clients/pop3-imap_settings), [Telekom](https://www.telekom.de/hilfe/apps-dienste/e-mail/einstellungen/posteingang-postausgang-server); GMX und WEB.DE nur nach [teltarif.de](https://www.teltarif.de/internet/email-adresse.html). Die MX-Endungen der Anbieter sind nicht an einer Quelle geprüft; passt eine nicht, erscheinen die Serverfelder. Angemeldet wurde sich an keinem davon.
+
+## E-Rechnungen aus dem Postfach
+
+*Verwaltung → Kommunikation → Posteingang → „E-Rechnungen übernehmen“*, ab Werk aus (Migration 0080). Hängt an einer Nachricht eine lesbare E-Rechnung (XML oder PDF mit eingebettetem XML), liegt sie danach mit Stand „neu“ im E-Rechnungseingang, und alle mit `purchase.write` bekommen einen Hinweis. **Übernehmen und freigeben muss immer eine Person.**
+
+- Das gilt auch für automatische Absender wie `noreply@…`, die sonst übergangen werden. Geantwortet wird darauf nie.
+- Dieselbe Datei kommt nur einmal in den Eingang, auch wenn sie in mehreren Nachrichten steckt.
+- Nicht übernommen werden eigene Rechnungen, die ein Kunde zurückschickt, Weiterleitungen von Kunden, die keine Lieferanten sind (daraus wird wie bisher ein Ticket), Antworten auf ein Ticket, Nachrichten ohne bestandene DMARC-Prüfung, sofern ein vertrauter Prüfserver eingetragen ist, und mehr als 20 Nachrichten eines Absenders je Stunde.
+- Text und andere Anhänge der Nachricht wandern nicht mit. Die Nachricht selbst bleibt im Postfach liegen.
+- Ohne vertrauten Prüfserver ist der Absender nicht belegt. Die Bankverbindung einer Rechnung deshalb vor der ersten Zahlung prüfen.
 
 ## Postfach mit OAuth 2
 

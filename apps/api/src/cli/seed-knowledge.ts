@@ -5,7 +5,7 @@ import { changeArticle, createArticle, type ArticleInput } from "../modules/know
 const ARTICLES: (ArticleInput & { category: string; publish: boolean })[] = [
   { category: "Anleitungen", publish: true, visibility: "customers", title: "Drucker neu verbinden", summary: "So verbinden Sie einen Netzwerkdrucker wieder mit Ihrem Arbeitsplatz.", tags: ["Drucker", "Netzwerk"],
     body: "## Vorbereitung\n\n- Drucker einschalten und Display prüfen\n- Netzwerkkabel oder WLAN kontrollieren\n\n## Verbindung herstellen\n\n1. Öffnen Sie die **Einstellungen**\n2. Wählen Sie `Bluetooth und Geräte`\n3. Entfernen Sie den Drucker und fügen Sie ihn neu hinzu\n\n## Wenn es nicht klappt\n\nMelden Sie ein Ticket mit dem Namen des Druckers." },
-  { category: "Häufige Fragen", publish: true, visibility: "customers", title: "Passwort für das E-Mail-Postfach ändern", summary: "Sichere Passwörter wählen und auf allen Geräten aktualisieren.", tags: ["E-Mail", "Passwort"],
+  { category: "Anleitungen", publish: true, faq: true, visibility: "customers", title: "Passwort für das E-Mail-Postfach ändern", summary: "Sichere Passwörter wählen und auf allen Geräten aktualisieren.", tags: ["E-Mail", "Passwort"],
     body: "## Passwort ändern\n\nÄndern Sie das Passwort im Webzugang unter *Konto*.\n\n## Danach\n\nTragen Sie das neue Passwort auch auf Mobilgeräten ein." },
   { category: "Intern", publish: true, visibility: "internal", title: "Ablauf bei Ausfall des Warenwirtschaftsservers", summary: "Interne Schritte für den Technikdienst.", tags: ["Server", "Notfall"],
     body: "## Prüfen\n\n1. Erreichbarkeit der Management-Konsole\n2. Freier Speicher\n\n## Eskalation\n\nNach 30 Minuten die Inhaberin informieren." },

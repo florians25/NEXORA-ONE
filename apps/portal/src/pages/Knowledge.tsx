@@ -24,19 +24,23 @@ const Report = () => <Button kind="tertiary" renderIcon={Add} onClick={() => { g
 export function KnowledgePage({ query }: PageProps) {
   const { q = "", category = "" } = query;
   const page = usePage(async () => {
-    const [home, found] = await Promise.all([
+    const [home, found, faq] = await Promise.all([
       request<{ categories: { id: string; name: string; count: number }[] }>("GET", `${K}/home`),
       request<{ value: Hit[] }>("GET", `${K}/search?${new URLSearchParams({ ...(q ? { q } : {}), ...(category ? { category } : {}) }).toString()}`),
+      q || category ? { value: [] } : request<{ value: Hit[] }>("GET", `${K}/faq`),
     ]);
-    return { value: found.value, categories: home.categories.filter((c) => c.count > 0) };
+    const often = new Set(faq.value.map((a) => a.id));
+    return { value: found.value.filter((a) => !often.has(a.id)), faq: faq.value, categories: home.categories.filter((c) => c.count > 0) };
   }, { key: `${q} ${category}` });
   const filter = (values: { q?: string; category?: string }) => { go("knowledge", { q, category, ...values }, true); };
-  return <Page page={page} narrow>{({ value, categories }) => <>
+  return <Page page={page} narrow>{({ value, faq, categories }) => <>
     <Head title={t("por.title.knowledge")}/>
     <p>{t("por.knowledgeLead")}</p>
     <SearchBox value={q} label={t("por.searchKnowledge")} onSearch={(v) => { filter({ q: v }); }}/>
     {categories.length > 0 && <div className="nx-chips">{[{ id: "", name: t("por.show.all") }, ...categories].map((c) => <Button key={c.id} size="sm" kind={c.id === category ? "primary" : "tertiary"} aria-pressed={c.id === category} onClick={() => { filter({ category: c.id }); }}>{c.name}</Button>)}</div>}
-    <p className="nx-muted" id="knowledge--count" role="status">{value.length ? t(value.length === 1 ? "por.foundOne" : "por.found", [value.length]) : t("por.foundNone")}</p>
+    {faq.length > 0 && <section className="nx-stack" id="knowledge--faq"><h2>{t("por.faq")}</h2><Accordion size="lg">{faq.map((a) => <Answer key={a.id} hit={a}/>)}</Accordion></section>}
+    {faq.length > 0 && value.length > 0 && <h2>{t("por.moreHelp")}</h2>}
+    {faq.length === 0 && <p className="nx-muted" id="knowledge--count" role="status">{value.length ? t(value.length === 1 ? "por.foundOne" : "por.found", [value.length]) : t("por.foundNone")}</p>}
     <Accordion size="lg">{value.map((a) => <Answer key={a.id} hit={a}/>)}</Accordion>
     {may("ticket.create") && <div className="nx-hint"><p>{t("por.notFoundHelp")}</p><Report/></div>}
   </>}</Page>;

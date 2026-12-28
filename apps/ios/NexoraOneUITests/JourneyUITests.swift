@@ -3,7 +3,7 @@ import XCTest
 /// Ein Einsatz von der Anmeldung bis zur Unterschrift, gegen einen laufenden Server mit Beispieldaten.
 /// Nur mit NEXORA_SERVER; der Test verändert Daten. Mit NEXORA_SHOTS legt er Bildschirmfotos in diesem Ordner ab.
 @MainActor final class JourneyUITests: AppTestCase {
-    func testJobFromSignInToSignature() throws {
+    func testJobFromSignInToSignature() async throws {
         let app = try launch()
         signIn(app, showing: true)
 
@@ -87,6 +87,16 @@ import XCTest
         app.navigationBars.buttons["Bestätigen lassen"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Bestätigt von Mara Lindental'")).firstMatch.waitForExistence(timeout: 30))
         shoot("16-bestaetigt")
+
+        // Der Nachweis geht als PDF an den Kunden; der Testserver zeichnet nur auf
+        try await Office(environment["NEXORA_SERVER"]!).recordMails()
+        app.buttons["Per E-Mail senden"].tap()
+        XCTAssertTrue(app.navigationBars["Per E-Mail senden"].waitForExistence(timeout: 10))
+        write("Vielen Dank für Ihren Auftrag.", into: "Nachricht (freiwillig)", in: app)
+        shoot("16b-per-e-mail")
+        app.navigationBars.buttons["Senden"].tap()
+        XCTAssertTrue(text("nur aufgezeichnet", in: app).waitForExistence(timeout: 30))
+        shoot("16c-gesendet")
 
         open(tab: "Mehr", in: app)
         XCTAssertTrue(app.navigationBars["Mehr"].waitForExistence(timeout: 10))

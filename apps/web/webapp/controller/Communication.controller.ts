@@ -29,7 +29,7 @@ interface Settings { [key: string]: unknown; version: number; allowedDomains: st
 interface Account { provider: string; directory: string; clientId: string; clientSecret: string; account: string; version: number; redirectUri: string; status: string; dirty?: boolean }
 /** Rückmeldungen nach der Rückkehr vom Mailanbieter; alles andere in der Adresse wird übergangen */
 const RETURNED = ["ok", "expired", "denied", "secret", "refused", "unreachable", "scope", "offline"];
-interface Inbound { id: string; version: number; status: string; ticketId: string | null; partnerId: string | null; suggestedTicketId: string | null; suggestedPartnerId: string | null }
+interface Inbound { id: string; version: number; status: string; ticketId: string | null; einvoiceId: string | null; partnerId: string | null; suggestedTicketId: string | null; suggestedPartnerId: string | null }
 interface Template { key: string; language: string; subject: string; body: string; version: number; custom: boolean; placeholders: string[] }
 interface Step { id?: string; version?: number; target: string; offsetMinutes: number; recipients: string[]; active: boolean }
 interface Notices { version: number; events: { key: string; active: boolean }[]; settleMinutes: number; reminderHours: number; replaceDays: number; leaseDays: number; warrantyDays: number }
@@ -237,7 +237,11 @@ export default class Communication extends BaseController {
 	// ── Prüfablage ──
 	async onOpenInbound(event: ListItemBase$PressEvent) {
 		const mail = event.getSource().getBindingContext("c")!.getObject() as Inbound;
-		if (mail.status !== "review") { if (mail.ticketId) this.router().navTo("ticket", { id: mail.ticketId }); return; }
+		if (mail.status !== "review") {
+			if (mail.ticketId) this.router().navTo("ticket", { id: mail.ticketId });
+			else if (mail.einvoiceId) this.router().navTo("finInbound", { "?query": { id: mail.einvoiceId } });
+			return;
+		}
 		if (!(await this.run(async () => {
 			const partners = await request<List<object>>("GET", "/odata/v4/BusinessPartners?$select=ID,Name&$filter=IsCustomer eq true and Status eq 'active'&$orderby=Name&$top=1000");
 			this.json("in").setSizeLimit(1000);

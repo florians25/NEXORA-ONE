@@ -57,6 +57,7 @@ export default class Knowledge extends BaseController {
 		const status = (event.getSource() as Control).data("status") as string;
 		this.router().navTo("editorial", { "?query": status === "due" ? { due: "true" } : { status } });
 	}
+	onFaq() { this.router().navTo("faq"); }
 	onEditorial() { this.router().navTo("editorial"); }
 	onNew() { this.router().navTo("articleEdit", { id: "new" }); }
 }

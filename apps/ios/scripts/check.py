@@ -115,7 +115,7 @@ shop = {
     "repair.outcome": "no_fault not_repairable declined", "repair.backup": "customer provider not_needed", "repair.access": "not_needed customer_present on_request vault", "repair.kind": "diagnosis repair quality", "repair.phase": "diagnosis quality",
     "worktime": "in break resume out", "rma.status": "requested approved shipped at_supplier returning received closed rejected cancelled", "rma.step": "approved shipped at_supplier returning received closed rejected cancelled",
     "rma.reaction": "repaired replaced rejected quoted", "rma.costBearer": "supplier own customer",
-    "receipt.paid": "company cash private", "estimate.status": "sent accepted rejected superseded expired",
+    "receipt.paid": "company cash private", "report.mail": "queued sent recorded failed suppressed returned", "estimate.status": "sent accepted rejected superseded expired",
     "repair.filePhase": "intake work handover", "photo.phase": "none before after", "check": "passed failed not_applicable open", "handover.way": "pickup delivery shipping disposed", "device.status": "planned stock active in_repair lost retired disposed",
     "device.kind": "ticket repair order delivery issue return status",
     "device.carrier": "erased destroyed retained none", "device.spec": "os cpu ram storage hostname ip mac firmware phone imei url registrar nameserver issuer release", "count.set": "found missing open",

@@ -20,7 +20,8 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "itsm_alert", external: false, app: true, email: false, mailable: false },
   { key: "itsm_expiry", external: false, app: true, email: true, mailable: true },
   { key: "itsm_status", external: true, app: true, email: false, mailable: true },
-  { key: "ola_overdue", external: false, app: true, email: false, mailable: false },
+  { key: "ola_overdue", external: false, app: true, email: true, mailable: true },
+  { key: "einvoice_received", external: false, app: true, email: false, mailable: false },
   { key: "follow_up_due", external: false, app: true, email: false, mailable: false },
   { key: "sales_decision", external: false, app: true, email: true, mailable: true },
   { key: "sales_followup", external: false, app: true, email: false, mailable: false },
@@ -120,6 +121,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "staff_escalation", audience: "staff", placeholders: [...COMMON, "customer.name", "sla.target", "sla.due", "sla.state"],
     de: { subject: "{{sla.target}} {{sla.state}}: {{ticket.number}} {{ticket.title}}", body: "{{sla.target}} für {{ticket.number}} „{{ticket.title}}“ ({{customer.name}}) ist {{sla.state}}.\n\nFrist: {{sla.due}}\nPriorität: {{ticket.priority}}\nStatus: {{ticket.status}}\n\n{{ticket.url}}" },
     en: { subject: "{{sla.target}} {{sla.state}}: {{ticket.number}} {{ticket.title}}", body: "{{sla.target}} for {{ticket.number}} “{{ticket.title}}” ({{customer.name}}) is {{sla.state}}.\n\nDue: {{sla.due}}\nPriority: {{ticket.priority}}\nStatus: {{ticket.status}}\n\n{{ticket.url}}" },
+  },
+  {
+    key: "staff_ola", audience: "staff", placeholders: [...COMMON, "customer.name", "team.name", "ola.target"],
+    de: { subject: "Interne Frist überschritten: {{ticket.number}} {{ticket.title}}", body: "{{ticket.number}} „{{ticket.title}}“ ({{customer.name}}) liegt länger als vereinbart bei {{team.name}}: {{ola.target}}.\n\nPriorität: {{ticket.priority}}\nStatus: {{ticket.status}}\n\n{{ticket.url}}" },
+    en: { subject: "Internal deadline missed: {{ticket.number}} {{ticket.title}}", body: "{{ticket.number}} “{{ticket.title}}” ({{customer.name}}) has been with {{team.name}} longer than agreed: {{ola.target}}.\n\nPriority: {{ticket.priority}}\nStatus: {{ticket.status}}\n\n{{ticket.url}}" },
   },
   {
     key: "customer_quote", audience: "customer", placeholders: [...SALES_DOCUMENT, "document.valid"],

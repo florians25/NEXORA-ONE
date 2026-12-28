@@ -74,7 +74,7 @@ export async function communicationPlugin(app: FastifyInstance, { db, config, mo
     value: (await c.query(
       `SELECT i.id, i.version, i.from_address AS "from", i.from_name AS "fromName", i.subject, i.body, i.size_bytes::int AS size, i.attachment_count AS "attachmentCount", i.received_at AS "receivedAt", i.status, i.reason,
               i.partner_id AS "partnerId", b.name AS "partnerName", i.task_id AS "ticketId", t.number AS "ticketNumber", i.suggested_task_id AS "suggestedTicketId", s.number AS "suggestedNumber", s.partner_id AS "suggestedPartnerId",
-              i.handled_at AS "handledAt", (SELECT display_name FROM app_user u WHERE u.id = i.handled_by) AS "handledBy"
+              (SELECT e.id FROM einvoice_inbound e WHERE e.mail_id = i.id ORDER BY e.received_at, e.id LIMIT 1) AS "einvoiceId", i.handled_at AS "handledAt", (SELECT display_name FROM app_user u WHERE u.id = i.handled_by) AS "handledBy"
        FROM mail_inbound i LEFT JOIN business_partner b ON b.id = i.partner_id LEFT JOIN task t ON t.id = i.task_id LEFT JOIN task s ON s.id = i.suggested_task_id
        WHERE $1::text IS NULL OR i.status = $1 ORDER BY i.created_at DESC, i.id LIMIT 200`, [(req.query as { status?: string }).status ?? null])).rows,
   })));

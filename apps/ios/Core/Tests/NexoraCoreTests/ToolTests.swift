@@ -56,6 +56,26 @@ import Testing
     }
 }
 
+@Suite struct ReportMailTests {
+    @Test func mailsStateInWordsAndRepeatsTheSameOperation() async throws {
+        let entry: JSONValue = ["id": .string(Fixture.item), "reportId": .string(Fixture.order), "recipient": "a@b.example", "status": "sent", "bounce": "", "sentAt": nil, "createdAt": "2026-03-02T09:00:00.000Z", "createdBy": "Jonas"]
+        let returned: JSONValue = ["id": .string(Fixture.activity), "reportId": .string(Fixture.order), "recipient": "c@b.example", "status": "sent", "bounce": "failed", "sentAt": nil, "createdAt": "2026-03-02T09:00:00.000Z", "createdBy": "Jonas"]
+        let fake = FakeServer { request in
+            if request.method == "GET" { return ok(["recipient": "a@b.example", "value": [entry, returned]]) }
+            if request.json?["confirmUndeliverable"] == nil { return HTTPResponse(status: 409, headers: [:], body: Data(#"{"error":{"code":"MAIL_UNDELIVERABLE","message":"Zurück"}}"#.utf8)) }
+            return ok(["status": "recorded", "recipient": "a@b.example"])
+        }
+        let api = try client(fake), operation = UUID()
+        let mails = try await api.reportMails(order: Fixture.order)
+        #expect(mails.recipient == "a@b.example" && mails.value.map(\.state) == [.sent, .returned])
+        do { _ = try await api.mailReport(Fixture.order, to: " a@b.example ", message: "Hallo", operation: operation); Issue.record("abgelehnt erwartet") } catch let error as ServerError { #expect(error.isUndeliverableAddress) }
+        #expect(try await api.mailReport(Fixture.order, to: "a@b.example", message: "Hallo", operation: operation, evenIfUndeliverable: true) == .recorded)
+        let sent = await fake.requests.suffix(2)
+        #expect(Set(sent.compactMap { $0.json?["operationId"]?.stringValue }) == [operation.uuidString.lowercased()])
+        #expect(sent.allSatisfy { $0.json?["recipient"] == "a@b.example" && $0.url.path == "/api/v1/service-reports/\(Fixture.order)/mail" })
+    }
+}
+
 @Suite struct TimerTests {
     let start = Wire.date("2026-03-02T08:00:00Z")!
     func command(_ action: TimerCommand.Action, _ minutes: Double, _ kind: TimeKind? = nil, order: String? = Fixture.order) -> TimerCommand {

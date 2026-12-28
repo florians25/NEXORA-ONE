@@ -5,7 +5,7 @@ import { assertValid } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import type { Job, JobContext } from "../communication/jobs.ts";
 import { loadSettings } from "../communication/mail.ts";
-import { notify, user, withPermission, type Person } from "../communication/notify.ts";
+import { deliver, loadTicket, pick, user, withPermission, type Person } from "../communication/notify.ts";
 import { day } from "../rest.ts";
 
 // Interne Fristen der Teams. Die Datenbank hält fest, wann ein Ticket in eine Warteschlange kam, übernommen wurde und sie verließ (Migration 0062);
@@ -15,6 +15,7 @@ interface Row {
   id: string; takeover_minutes: number | null; completion_minutes: number | null; rules: OlaClock["calendar"];
   started_at: Date; taken_at: Date | null; paused_at: Date | null; pauses: [string, string][]; ended_at: Date | null; now: Date;
 }
+const TARGET: Record<string, [string, string]> = { takeover: ["noch nicht übernommen", "not taken over yet"], completion: ["noch nicht weitergegeben oder gelöst", "not passed on or resolved yet"] };
 const FIELDS = "k.id, k.takeover_minutes, k.completion_minutes, k.rules, k.started_at, k.taken_at, k.paused_at, k.pauses, k.ended_at, now() AS now";
 function evaluate(r: Row) {
   const ms = (d: Date | null) => d?.getTime() ?? null;
@@ -35,7 +36,7 @@ export async function ticketOla(c: Client, taskId: string) {
 }
 
 /** Meldet jede überschrittene Frist einmal: die Übernahme dem Team, den Abschluss der zuständigen Person. Ohne Mitglieder erfahren es alle, die Tickets bearbeiten. */
-export async function alertOla(c: Client, job: Job, { config }: JobContext) {
+export async function alertOla(c: Client, _job: Job, { config }: JobContext) {
   const { rows } = await c.query(
     `SELECT ${FIELDS}, k.queue_id, k.takeover_alerted, k.completion_alerted, k.task_id, t.number, t.title, t.assignee_id, q.name AS queue
      FROM ola_clock k JOIN task t ON t.id = k.task_id JOIN ticket_queue q ON q.id = k.queue_id
@@ -52,7 +53,10 @@ export async function alertOla(c: Client, job: Job, { config }: JobContext) {
         const team = await withPermission(c, "ticket.write"), own = team.filter((x) => members.includes(x.userId!));
         people = own.length ? own : team;
       }
-      await notify(c, { event: "ola_overdue", key: `ola:${r.id}:${target}`, tenantId: job.tenant_id, people, settings, config, ticketId: r.task_id, data: { number: r.number, title: r.title, queue: r.queue, target } });
+      await deliver(c, {
+        event: "ola_overdue", key: `ola:${r.id}:${target}`, ticket: await loadTicket(c, r.task_id), people, settings, config, template: "staff_ola", data: { queue: r.queue, target },
+        values: (language) => ({ "team.name": r.queue, "ola.target": pick(TARGET[target], language) }),
+      });
       await c.query(`UPDATE ola_clock SET ${target}_alerted = true WHERE id = $1`, [r.id]);
     }
   }

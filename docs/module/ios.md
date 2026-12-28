@@ -22,7 +22,7 @@ Auf einem echten Gerät lief die App noch nicht.
 | Mein Tag | Arbeitszeit stempeln (Kommen, Pause, Weiter, Gehen, auch ohne Verbindung), laufender Timer, heutige Einsätze, offene Aufträge, dringende Tickets |
 | Einsätze | Kalender von gestern bis in 14 Tagen, alle eigenen Aufträge |
 | Auftrag | Checkliste, Arbeits- und Fahrtzeit, Zeit nachtragen, Material mit Charge und Seriennummer, Fotos (auf Wunsch als Vorher oder Nachher im Leistungsnachweis), Fotos durchblättern, Geräte verknüpfen oder neu anlegen, Notizen, Auslagen, Status, Route in Karten, Anruf |
-| Leistungsnachweis | Vorschau, Festschreiben, Bestätigung mit Name und freiwilliger Unterschrift, Teilen als PDF |
+| Leistungsnachweis | Vorschau, Festschreiben, Bestätigung mit Name und freiwilliger Unterschrift, Teilen als PDF, Senden per E-Mail mit Zustellstand |
 | Belege | scannen mit der Dokumentkamera des Systems (findet die Ränder, entzerrt, mehrere Seiten), aus Fotos oder als PDF; Zahlweise, Zweck und Auftrag angeben, auch ohne Verbindung; „Meine Belege“ zeigt Gelesenes und Stand |
 | Tickets | eigene und freie Tickets, Nachricht intern oder an den Kunden, Status, Foto, Timer |
 | Schnellerfassung | Kunde, Ticket, Auftrag, Gerät |
@@ -63,7 +63,7 @@ Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}
 - **Offline angelegte Objekte** lassen sich sofort bearbeiten; die Warteschlange setzt Kennung und Stand vor dem Senden ein. Wird ein Vorgang abgelehnt, warten nur die darauf aufbauenden.
 - **Stempel tragen die Uhr des Telefons.** Der Server nimmt sie bis zu 7 Tage rückwirkend an, nie in der Zukunft und nie vor dem, was die Schicht schon enthält. Wann der Stempel ankam, hält er unveränderlich fest und zeigt es an der Schicht. Ein abgelehnter Stempel steht unter „Übertragung“ und hält spätere nicht auf.
 - **Die Erneuerung läuft einzeln.** Ein Erneuerungstoken gilt einmal; doppelte Vorlage trennt das Gerät.
-- **Leistungsnachweis braucht Verbindung.** Das Dokument entsteht nur auf dem Server, die Bestätigung bindet sich an dessen Prüfsumme.
+- **Leistungsnachweis braucht Verbindung.** Das Dokument entsteht nur auf dem Server, die Bestätigung bindet sich an dessen Prüfsumme. Auch die E-Mail verschickt der Server; bricht die Verbindung ab, sendet eine Wiederholung nicht doppelt. Ist der Versand nicht eingerichtet, sagt die App das.
 - **Werkstatt und Lager gehen auch ohne Verbindung.** Annahme, Befund, Prüfungen, Arbeitszeit, Teile, Fotos, Schritte, Übergabe und Umlagern laufen über dieselbe Warteschlange wie Einsätze. Der Server führt sie mit denselben Funktionen aus wie die Weboberfläche.
 - **Zwei Fassungen der Regeln, eine Prüfung.** Damit die App ohne Netz sagt, welcher Schritt geht und was fehlt, stehen die Statusregeln der Reparatur auch in `RepairRules.swift`. Beide Seiten prüfen gegen dieselbe Datei `Fixtures/repair-steps.json` (neu erzeugen mit `UPDATE_FIXTURES=1`). Verbindlich bleibt der Server: Er prüft beim Übertragen erneut, eine Ablehnung steht dann unter „Übertragung“.
 - **Freigabe und Bestand sind ohne Netz der letzte bekannte Stand.** Die App rechnet eigene Entnahmen ein, kennt aber weder fremde Buchungen noch die Kosten einzelner Positionen. Ob das Limit des Kunden reicht, entscheidet endgültig der Server.
@@ -138,7 +138,6 @@ Alle Fallunterscheidungen stehen in `NexoraOne/App/Glass.swift`; `scripts/check.
 - Altteile und Gutschriften zu RMA-Vorgängen nur in der Weboberfläche; Kommissionierung nur für Lieferungen aus Kundenaufträgen
 - Mitteilungen mit Apple; keine Mitteilungen über Termine, weil der Server dazu keine erzeugt
 - Übertragung nur bei geöffneter App; kein Hintergrundabgleich, keine Widgets
-- Kein Versand des Leistungsnachweises per E-Mail aus der App (im Web möglich); nur Teilen als PDF
 - Geräte aus der Schnellerfassung gehören zu keinem Auftrag; am Auftrag selbst angelegte werden verknüpft
 - Die Dokumentkamera gibt es im Simulator nicht; Zuschneiden und Entzerren sind auf keinem Gerät geprüft. Der Oberflächentest nimmt ein Bild aus der Mediathek.
 - Fotos lassen sich durchblättern, aber nicht vergrößern
