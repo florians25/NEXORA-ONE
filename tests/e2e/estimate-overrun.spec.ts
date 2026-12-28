@@ -4,6 +4,8 @@ import { expectClean, login, portalLogin, unique, watch } from "./helpers.ts";
 
 watch();
 test.slow();
+// Nacheinander: Ein Test stellt die Schwelle des Betriebs um, die der andere voraussetzt
+test.describe.configure({ mode: "default" });
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = any;
 const shot = async (page: Page, name: string) => { if (process.env.SHOT) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.SHOT}-${name}.png`, fullPage: true }); } };

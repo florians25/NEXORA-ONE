@@ -70,6 +70,13 @@ export default class Communication extends BaseController {
 	private tab() { return this.json("c").getProperty("/tab") as string; }
 	private set(path: string, value: unknown) { this.json("c").setProperty(`/${path}`, value); }
 
+	/** Lädt nur, solange nichts Ungesichertes dasteht; auch eine Eingabe, die während des Ladens begann, bleibt stehen. */
+	private async fresh<T>(model: string, dirty: string, path: string, show: (data: T) => void) {
+		const touched = () => !!this.json(model).getProperty(dirty);
+		if (touched()) return;
+		const data = await request<T>("GET", `${API}/${path}`);
+		if (!touched()) show(data);
+	}
 	private async load() {
 		const tab = this.tab();
 		const status = this.json("c").getProperty("/status") as string;
@@ -77,18 +84,18 @@ export default class Communication extends BaseController {
 		try {
 			if (tab === "outgoing" || tab === "incoming") {
 				// Nicht gesicherte Eingaben überstehen Aktualisieren und den Wechsel zwischen den beiden Reitern
-				if (!this.json("c").getProperty("/dirty")) this.show(await request<Settings>("GET", `${API}/settings`));
+				await this.fresh<Settings>("c", "/dirty", "settings", (s) => this.show(s));
 				const list = await request<List<Inbound>>("GET", `${API}/${tab === "outgoing" ? "outbound" : "inbound"}${query}`);
 				this.set(tab === "outgoing" ? "outbound" : "inbound", list.value);
 				if (list.counts) this.set("reviewCount", list.counts.review ?? 0);
 			} else if (tab === "account") {
-				if (!this.json("oa").getProperty("/dirty")) this.showAccount(await request<Account>("GET", `${API}/oauth`));
+				await this.fresh<Account>("oa", "/dirty", "oauth", (a) => this.showAccount(a));
 			} else if (tab === "review") {
 				const list = await request<List<Inbound>>("GET", `${API}/inbound?status=review`);
 				this.set("review", list.value);
 				this.set("reviewCount", list.counts?.review ?? 0);
 			} else if (tab === "notices") {
-				if (!this.json("c").getProperty("/noticesDirty")) this.showNotices(await request<Notices>("GET", `${API}/notices`));
+				await this.fresh<Notices>("c", "/noticesDirty", "notices", (n) => this.showNotices(n));
 			} else if (tab === "templates") {
 				if (!this.templates.length || !this.json("tpl").getProperty("/dirty")) await this.loadTemplates();
 			} else if (tab === "escalation") this.set("steps", (await request<List<Step>>("GET", `${API}/escalations`)).value);
