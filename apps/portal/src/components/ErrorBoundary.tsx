@@ -10,6 +10,6 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   override render() {
     if (!this.state.failed) return this.props.children;
     return <div className="nx-page nx-narrow"><Card><div className="nx-stack" role="alert"><h1>{t("por.err.title")}</h1><p>{t("por.err.text")}</p>
-      <div className="nx-actions"><Button onClick={() => { window.location.reload(); }}>{t("por.mnt.reload")}</Button><Button kind="ghost" href="/portal/" onClick={() => { window.location.hash = "#/"; }}>{t("por.toHome")}</Button></div></div></Card></div>;
+      <div className="nx-actions"><Button onClick={() => { window.location.reload(); }}>{t("por.mnt.reload")}</Button><Button kind="ghost" href="./" onClick={() => { window.location.hash = "#/"; }}>{t("por.toHome")}</Button></div></div></Card></div>;
   }
 }

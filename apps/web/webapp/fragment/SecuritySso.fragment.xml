@@ -5,6 +5,7 @@
 			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" justifyContent="SpaceBetween" class="nxRow"><Title text="{i18n>sec.sso.title}" level="H2" titleStyle="H4"/><Button id="addProvider" text="{i18n>sec.sso.add}" type="Emphasized" press=".sso.onAdd"/></HBox>
 			<Text text="{i18n>sec.sso.hint}" class="nxMuted"/>
 			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow"><ObjectAttribute title="{i18n>sec.sso.redirect}" text="{s>/redirectUri}"/><Button icon="sap-icon://copy" type="Transparent" tooltip="{i18n>sec.copyValue}: {i18n>sec.sso.redirect}" press=".sso.onCopy" app:value="{s>/redirectUri}"/></HBox>
+			<HBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxRow" visible="{= !!${s>/portalRedirectUri} }"><ObjectAttribute title="{i18n>sec.sso.portalRedirect}" text="{s>/portalRedirectUri}"/><Button icon="sap-icon://copy" type="Transparent" tooltip="{i18n>sec.copyValue}: {i18n>sec.sso.portalRedirect}" press=".sso.onCopy" app:value="{s>/portalRedirectUri}"/></HBox>
 			<Text text="{i18n>sec.sso.none}" visible="{= ${s>/providers}.length === 0 &amp;&amp; !${s>/loading} }"/>
 		</VBox>
 		<VBox id="providers" renderType="Bare" class="nxStack" items="{path: 's>/providers', templateShareable: false}">

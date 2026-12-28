@@ -72,7 +72,11 @@ jobs:
           export REQUESTS_PER_MINUTE=10000
           npm run start -w @nexora/api &
           timeout 30 sh -c 'until curl -sf localhost:3000/readyz; do sleep 1; done'
-          npm run test:e2e
+          # Dasselbe mit getrenntem Kundenportal: zweite Anwendung mit PORTAL_URL, davor der Portaldienst
+          PORT=3010 PUBLIC_URL=http://localhost:3010 PORTAL_URL=http://localhost:3012 PORTAL_API_PORT=3011 npm run start -w @nexora/api &
+          PORT=3012 PORTAL_URL=http://localhost:3012 PORTAL_API_URL=http://127.0.0.1:3011 node apps/api/src/portal/main.ts &
+          timeout 30 sh -c 'until curl -sf localhost:3012/readyz; do sleep 1; done'
+          E2E_PORTAL_URL=http://localhost:3012 npm run test:e2e
       # Was auf der Seite stand, gleich im Protokoll
       - if: failure()
         run: for f in test-results/*/error-context.md; do echo "== $f"; sed -n '/^```yaml/,/^```$/p' "$f" | head -400; done
@@ -97,6 +101,7 @@ jobs:
           python3 -m http.server 3000 >/dev/null 2>&1 &
           sudo NEXORA_REPO="$PWD" ./install.sh --local --tenant-name Testfirma --owner-name "Kim Beispiel" --owner-email kim@example.org --yes | sed 's#/invite/.*#/invite/(ausgeblendet)#'
           curl -fsS http://localhost:3001/readyz
+          curl -fsS http://localhost:3002/readyz # Kundenportal
           sudo nexora status
           sudo nexora update | grep "Bereits aktuell"
           sudo ./install.sh | grep "schon installiert"

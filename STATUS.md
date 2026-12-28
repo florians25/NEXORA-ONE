@@ -16,7 +16,7 @@ Stand: 28.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Serviceaufträge:** Disposition mit Konfliktprüfung, Mein Tag, Timer, Zeitfreigabe, Leistungsnachweis als PDF mit Vorher- und Nachher-Fotos und Versand per E-Mail aus Web und App, Kalender-Abo, Zeiten als CSV, Wartungspläne und andere wiederkehrende Aufträge → [Modul](docs/module/serviceauftraege.md)
 - **Arbeitszeit:** Kommen, Gehen und Pausen getrennt von der Abrechnung, Hinweise nach Arbeitszeitgesetz (Grenzwerte rechtlich ungeprüft), Stundenkonto mit Übertrag und Auszahlung, halbe Abwesenheitstage, letzter Arbeitstag, Monatsabschluss, CSV → [Modul](docs/module/arbeitszeit.md)
 - **ITSM-Ausbau:** Probleme, Changes mit Genehmigung, größere Störungen, Warteschlangen mit Regeln, Schlagworte, Unter-Tickets, Statusseite (auf Wunsch öffentlich und mit E-Mail an Kunden), interne Fristen je Warteschlange und Priorität mit Hinweis per E-Mail, Bewertung, Lizenzen, Abläufe von Garantien und Zertifikaten, Eingang für Überwachungssysteme (signiert, Alertmanager, Grafana, Uptime Kuma), Geräteabgleich mit JSON-Liste oder Microsoft 365, auf Wunsch nach Zeitplan; Adapter nur gegen Ersatzserver geprüft → [Modul](docs/module/itsm.md)
-- **Kundenportal:** eigene Oberfläche in IBM Carbon unter `/portal/`, hell und dunkel, mit Anliegen, Leistungen, Terminen, Angeboten, Lieferungen, Rechnungen, Verträgen, Geräten, Statusseite und Benutzerverwaltung → [Modul](docs/module/kundenportal.md)
+- **Kundenportal:** eigene Oberfläche in IBM Carbon unter `/portal/`, hell und dunkel, mit Anliegen, Leistungen, Terminen, Angeboten, Lieferungen, Rechnungen, Verträgen, Geräten, Statusseite und Benutzerverwaltung; auf Wunsch eigener Dienst mit eigener Adresse und eigenem Port, ohne Zugang zu Datenbank und Schlüsseln → [Modul](docs/module/kundenportal.md)
 - **Vertrieb:** Leads, Verkaufschancen, Artikelstamm mit Dienstleistungen, Pauschalen, Handelsware und Ersatzteilen, Preislisten, Angebote und Kostenvoranschläge als PDF mit Optionen und Annahme im Portal, Kundenaufträge → [Modul](docs/module/vertrieb.md)
 - **Einkauf und Lager:** Bestellungen fürs Lager, für einen Kundenauftrag oder eine Reparatur, Lieferantenanfragen mit Angebotsvergleich und Angebot als Datei, Rahmenvereinbarungen mit Abrufen, Versand und Storno an Lieferanten per E-Mail, Lieferung ohne Kundenauftrag, Anlieferungen (auch vom Lieferanten per Link gemeldet), Wareneingang, Seriennummern, Teillieferungen, Liefersplit (auch nach Seriennummer) und Sammellieferung für mehrere Aufträge, Übergabe, Rücknahme, Inventur, Eingangsrechnungen → [Modul](docs/module/einkauf-und-lager.md)
 - **Verträge:** Kontingente, Abrechnungsläufe, Preisanpassung, Kündigung, Kostenaufteilung; die SLA des Vertrags bestimmt die Ticketfristen → [Modul](docs/module/vertraege.md)
@@ -41,7 +41,7 @@ Stand: 28.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Kommissionierung** mit mehreren Entnahmeorten, Grund bei Fehlmengen und App-Ablauf per Scan bis zur Unterschrift, auch ohne Verbindung (Kern gegen das laufende API getestet; im Simulator liefen beide Abläufe durch, mit und ohne Verbindung)
 - **Kamerascan im Browser** für Suche, Werkstatt, Lager, Inventur beim Kunden und Seriennummern; braucht HTTPS
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
-- **Installation auf Debian und Ubuntu** mit einem Befehl (`install.sh`) samt Docker und Assistent, der freie Ports findet und empfiehlt, Update mit `nexora update`: Sicherung, Rückweg, Vorwarnung, Wartungsseite. Noch auf keinem echten Server mit eigener Domain ausprobiert → [Anleitung](docs/installation.md)
+- **Installation auf Debian und Ubuntu** mit einem Befehl (`install.sh`) samt Docker und Assistent, der freie Ports zeigt und für einen Proxy Manager einrichtet, Update mit `nexora update`: Sicherung, Rückweg, Vorwarnung, Wartungsseite. Noch auf keinem echten Server mit eigener Domain ausprobiert → [Anleitung](docs/installation.md)
 
 ## Testnachweis (28.12.2026, Entwicklungsumgebung und GitHub Actions)
 
@@ -71,6 +71,7 @@ Am 28.12. behoben, weil seltene Testfehler darauf hinwiesen: Absturz von Node be
 - echtes Überwachungssystem am Meldungseingang
 - Kalender-Abo mit echten Kalenderprogrammen (Outlook, Apple, Google)
 - echtes Postfach (Microsoft 365, Google, Provider); getestet nur gegen lokale Testserver
+- echter Nginx Proxy Manager vor Anwendung und Kundenportal (geprüft ist nur, dass er sie aus seinem Docker-Netz erreicht)
 - öffentliches TLS-Zertifikat, realer Server, arm64, Release-Workflow, fertige Abbilder aus der Registry
 - Firmenanmeldung mit echtem Microsoft-Entra-Verzeichnis (getestet nur gegen einen lokalen Anbieter), Passkeys auf echten Geräten (getestet mit nachgebildetem Schlüssel)
 - S3-Speicher und ClamAV im Dauerbetrieb; zweiter Sicherungsort, Webhook und Totmannschalter bei einem echten Anbieter

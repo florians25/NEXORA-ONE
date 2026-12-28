@@ -5,8 +5,9 @@ import { defineConfig } from "vite";
 const path = (url) => fileURLToPath(new URL(url, import.meta.url));
 const api = "http://127.0.0.1:3000";
 
-export default defineConfig({
-  base: "/portal/",
+export default defineConfig(({ command }) => ({
+  // Relativ: Das Portal liegt unter /portal/ der Anwendung oder, getrennt betrieben, an der Wurzel seiner eigenen Adresse
+  base: command === "build" ? "./" : "/portal/",
   plugins: [react()],
   resolve: {
     alias: [
@@ -18,4 +19,4 @@ export default defineConfig({
   },
   build: { target: "es2022", modulePreload: { polyfill: false }, chunkSizeWarningLimit: 1200 },
   server: { port: 8081, proxy: { "/api": api, "/odata": api } },
-});
+}));

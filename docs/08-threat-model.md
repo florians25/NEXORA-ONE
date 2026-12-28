@@ -6,6 +6,7 @@ Stand 24.12.2026, alle Module. Schutzgüter: Stammdaten, Tickets und Dateien, Re
 |---|---|---|
 | Zugriff auf fremde Mandanten oder Kunden (IDOR) | Row Level Security, zusammengesetzte Fremdschlüssel, 404 statt 403; jede Route wird mit fremden Kennungen aufgerufen | `isolation.test.ts`, `idor.test.ts` |
 | Auslesen interner Felder über Filter oder Sortierung | Feldrechte im OData-Modell | `isolation.test.ts` |
+| Angriff aus dem Internet über das Kundenportal | auf Wunsch eigener Container ohne Datenbank und Schlüssel, Freigabeliste, Teamzugänge dort gesperrt | `portal-gateway.test.ts`, `portal-apart.spec.ts` |
 | SQL-Injection | gebundene Parameter, Namen nur aus dem Modell, eigener Filter-Parser | `odata.test.ts` |
 | Rechteausweitung durch Benutzerverwalter | Vergabe und Verwaltung nur im Rahmen eigener Rechte, auch bei eigenen Rollen und im Portal | `auth.test.ts`, `security.test.ts`, `portal.test.ts` |
 | „Passwort vergessen“ verrät Zugänge oder öffnet sie | gleiche Antwort und Dauer mit und ohne Zugang, höchstens ein Link in 5 Minuten, 60 Minuten und einmal gültig, zweiter Faktor bleibt, Hinweis an die Person; kein Link bei mehreren Mandanten | `communication.test.ts` |

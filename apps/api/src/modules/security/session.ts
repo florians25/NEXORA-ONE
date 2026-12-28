@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from "fastify";
 import { createHmac, hkdfSync } from "node:crypto";
 import net from "node:net";
-import type { Config } from "../../config.ts";
+import { siteUrl, type Config } from "../../config.ts";
 import { newToken, sha256 } from "../../crypto.ts";
 import type { Client, Database } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -36,10 +36,15 @@ function networkOf(ip: string): string {
 }
 
 export function createSessions(db: Database, config: Config) {
-  const secure = config.publicUrl.protocol === "https:";
+  // Getrenntes Portal: hier nur Kunden (true), dort nur Mitarbeitende (false); gemeinsam betrieben gilt beides (null)
+  const customersOnly = config.portalAddress ? config.site === "portal" : null;
+  const isWelcome = (partnerId: string | null) => customersOnly === null || customersOnly === (partnerId !== null);
+  const secure = siteUrl(config).protocol === "https:";
   const prefix = secure ? "__Host-" : "";
-  const cookieName = `${prefix}nexora`;
-  const deviceCookie = `${prefix}nexora-device`;
+  // Cookies gelten je Rechnername, nicht je Port: Ohne eigenen Namen überschrieben sich beide Anmeldungen
+  const base = `${prefix}nexora${config.site === "portal" ? "-portal" : ""}`;
+  const cookieName = base;
+  const deviceCookie = `${base}-device`;
   const cookieOptions = { path: "/", httpOnly: true, sameSite: "strict", secure } as const;
   const networkKey = Buffer.from(hkdfSync("sha256", config.encryptionKey, "", "nexora known device", 32));
 
@@ -67,7 +72,7 @@ export function createSessions(db: Database, config: Config) {
          WHERE s.token_hash = $1 AND (s.grant_id IS NOT NULL) = $2 AND s.${ACTIVE_SESSION.replace("last_seen_at", "s.last_seen_at")}`,
         values: [sha256(token), bearer, FRESH_MINUTES] });
       const s = rows[0];
-      if (!s) return;
+      if (!s || !isWelcome(s.partner_id)) return;
       const features = effectiveFeatures(s.features);
       if ((s.partner_id && !features.has("customer_portal")) || (bearer && !features.has("mobile_app"))) return;
       if (s.stale && !req.routeOptions.config.background) await c.query("UPDATE app_session SET last_seen_at = now() WHERE id = $1", [s.id]);
@@ -100,6 +105,7 @@ export function createSessions(db: Database, config: Config) {
 
   async function start(c: Client, req: FastifyRequest, reply: FastifyReply, s: NewSession) {
     const member = (await c.query("SELECT tenant_id, partner_id FROM membership WHERE id = $1", [s.membershipId])).rows[0];
+    if (!isWelcome(member.partner_id)) throw new AppError(403, member.partner_id ? "LOGIN_PORTAL" : "LOGIN_STAFF");
     if (member.partner_id) requireFeature(await tenantFeatures(c, member.tenant_id), "customer_portal");
     const token = newToken();
     await c.query("DELETE FROM app_session WHERE user_id = $1 AND expires_at < now()", [s.userId]);
@@ -113,7 +119,7 @@ export function createSessions(db: Database, config: Config) {
   }
 
   return {
-    secure, prefix, tokenOf, load, start,
+    secure, base, customersOnly, tokenOf, load, start,
     clear: (reply: FastifyReply) => reply.clearCookie(cookieName, cookieOptions),
   };
 }

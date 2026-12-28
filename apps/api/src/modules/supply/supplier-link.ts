@@ -1,7 +1,7 @@
 import { createHash, createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { addDays, compare, localDay } from "@nexora/domain";
-import type { Config } from "../../config.ts";
+import { portalUrl, type Config } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
@@ -18,7 +18,7 @@ import { paperTenant } from "./pdf.ts";
 
 const secretOf = (config: Config, id: string) => createHmac("sha256", config.encryptionKey).update(`supplier-link:${id}`).digest("base64url");
 const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
-const urlOf = (config: Config, id: string) => new URL(`/portal/#/delivery/${secretOf(config, id)}`, config.publicUrl).href;
+const urlOf = (config: Config, id: string) => portalUrl(config, `delivery/${secretOf(config, id)}`);
 
 /** Offener Link der Bestellung; legt ihn beim ersten Mal an */
 export async function supplierLink(c: Client, p: Principal, config: Config, orderId: string): Promise<{ id: string; url: string }> {

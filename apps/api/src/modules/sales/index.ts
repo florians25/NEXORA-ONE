@@ -62,7 +62,7 @@ export async function salesPlugin(app: FastifyInstance, { db, config, model }: {
       template, eventKey: key, recipient: { address: to.address, name: to.name, language: null }, sales: { partnerId: d.partner_id, fileId },
       values: {
         "company.name": to.company, "customer.name": to.customer, "document.number": documentNumber(d), "document.title": d.title, "document.total": `${germanNumber(totals.gross, 2)} €`, "document.valid": d.valid_until?.split("-").reverse().join(".") ?? "",
-        "portal.url": config.publicUrl.href,
+        "portal.url": (config.portalAddress ?? config.publicUrl).href,
       },
     });
   }

@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import * as oidc from "openid-client";
-import type { Config } from "../../config.ts";
+import { siteUrl, type Config } from "../../config.ts";
 import { decrypt, encrypt, newToken, sha256 } from "../../crypto.ts";
 import { audit, type Client } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -23,7 +23,7 @@ interface Flow { id: string; provider_id: string; mode: Mode; nonce: string; ver
 
 const secretContext = (tenantId: string) => `${tenantId}:sso`;
 export const sealSecret = (value: string, tenantId: string, config: Config) => encrypt(value, config.encryptionKey, secretContext(tenantId));
-export const callbackUrl = (config: Config) => new URL("/api/v1/auth/sso/callback", config.publicUrl).href;
+export const callbackUrl = (config: Config) => new URL("/api/v1/auth/sso/callback", siteUrl(config)).href;
 export const entraIssuer = (directoryId: string) => `https://login.microsoftonline.com/${directoryId}/v2.0`;
 
 /** Lädt die Beschreibung des Anbieters und richtet den Client ein. Wirft SSO_UNREACHABLE ohne Einzelheiten aus fremden Antworten. */
@@ -62,7 +62,7 @@ function identityOf(provider: Provider, claims: oidc.IDToken): Identity {
 
 export async function ssoRoutes(app: FastifyInstance, { db, config, sessions }: SecurityContext) {
   const tags = ["auth"];
-  const cookieName = `${sessions.prefix}nexora-sso`;
+  const cookieName = `${sessions.base}-sso`;
   // Lax: die Rückkehr vom Anbieter ist ein Seitenwechsel von einer fremden Adresse
   const cookieOptions = { path: "/", httpOnly: true, sameSite: "lax", secure: sessions.secure, maxAge: FLOW_MINUTES * 60 } as const;
 
@@ -173,7 +173,7 @@ export async function ssoRoutes(app: FastifyInstance, { db, config, sessions }: 
 
   async function finish(req: FastifyRequest, reply: FastifyReply, flow: Flow, provider: Provider, state: string): Promise<string> {
     const client = await connect(provider, config);
-    const current = new URL(req.url, config.publicUrl);
+    const current = new URL(req.url, siteUrl(config));
     const tokens = await oidc.authorizationCodeGrant(client, current, {
       expectedState: state, expectedNonce: flow.nonce, pkceCodeVerifier: decrypt(flow.verifier, config.encryptionKey, `sso-flow:${provider.id}`), idTokenExpected: true,
       ...(flow.mode === "confirm" ? { maxAge: CONFIRM_SECONDS } : {}),

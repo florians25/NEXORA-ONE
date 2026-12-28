@@ -6,7 +6,7 @@ Maschinenlesbar in `packages/contracts`: `metadata.xml` (OData-CSDL) und `openap
 |---|---|---|
 | OData V4 | `/odata/v4/` | Fachdaten lesen, filtern und bearbeiten: Stammdaten, Tickets, Geräte, Aufträge, Vertrieb, Verträge, Lager, Rechnungen, Reparaturen, Projekte, Protokoll |
 | REST | `/api/v1/` | Anmeldung, Befehle wie Statuswechsel, Buchungen, Läufe und Freigaben, Auswertungen, Dateien, Import und Export |
-| Kundenportal | `/api/v1/portal/` | eigene Endpunkte, nur mit Kundenzugang |
+| Kundenportal | `/api/v1/portal/` | eigene Endpunkte, nur mit Kundenzugang; getrennt betrieben gilt die [Freigabeliste](adr/0009-kundenportal-als-eigener-dienst.md) |
 | App | `/api/v1/mobile/`, `/oauth/` | Datenauszug, Vorgänge mit UUID, Mitteilungen; Anmeldung mit PKCE, siehe [iOS](module/ios.md) |
 | Meldungseingang | siehe [ITSM](module/itsm.md) | signierte Meldungen aus Überwachungssystemen |
 | Betrieb | `/healthz`, `/readyz` | Prozess lebt / Datenbank ist erreichbar und migriert |

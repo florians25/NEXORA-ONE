@@ -4,8 +4,11 @@ import { resolve } from "node:path";
 import type { MailProvider, ProviderEndpoints } from "./modules/communication/oauth.ts";
 import type { ApnsConfig } from "./modules/mobile/apns.ts";
 
-/** Adresse im Portal für Kunden. Beide Oberflächen laufen unter derselben Herkunft und teilen die Sitzung. */
-export const portalUrl = (config: Pick<Config, "publicUrl">, route: string) => new URL(`/portal/#/${route}`, config.publicUrl).href;
+/** Adresse im Portal für Kunden: unter /portal/ der Anwendung oder, getrennt betrieben, unter eigener Adresse */
+export const portalUrl = (config: Pick<Config, "publicUrl" | "portalAddress">, route: string) =>
+  config.portalAddress ? new URL(`/#/${route}`, config.portalAddress).href : new URL(`/portal/#/${route}`, config.publicUrl).href;
+/** Adresse, unter der diese Instanz antwortet: Herkunft, Cookies, Passkeys und Firmenanmeldung richten sich danach */
+export const siteUrl = (config: Config) => (config.site === "portal" ? config.portalAddress! : config.publicUrl);
 
 /** Relative Pfade in .env beziehen sich auf das Repository, nicht auf das Arbeitsverzeichnis. */
 const REPO_ROOT = resolve(import.meta.dirname, "../../..");
@@ -14,10 +17,16 @@ export interface Config {
   databaseUrl: string;
   encryptionKey: Buffer;
   publicUrl: URL;
+  /** Eigene Adresse des Kundenportals (PORTAL_URL). Dann melden sich Kunden nur dort an und Mitarbeitende nur an publicUrl. */
+  portalAddress?: URL | undefined;
+  /** Hier hört die Portal-Schnittstelle, wenn portalAddress gesetzt ist; nur der Portaldienst darf sie erreichen */
+  portalApiPort?: number;
+  /** "portal" = diese Instanz bedient nur den Portaldienst */
+  site?: "portal";
   host: string;
   port: number;
   /** Adressen des Reverse-Proxys, z. B. "uniquelocal" oder CIDR; false = X-Forwarded-For ignorieren */
-  trustProxy: string | false;
+  trustProxy: string | false | ((address: string, hop: number) => boolean);
   webDist: string | undefined;
   /** Kundenportal unter /portal/; wird nur zusammen mit webDist ausgeliefert */
   portalDist?: string | undefined;
@@ -110,6 +119,14 @@ function milliseconds(env: NodeJS.ProcessEnv, name: string, preset: number): num
   return value;
 }
 
+function loadPortalAddress(env: NodeJS.ProcessEnv, publicUrl: URL): URL | undefined {
+  if (!env.PORTAL_URL) return undefined;
+  const url = new URL(env.PORTAL_URL);
+  if (env.NODE_ENV === "production" && url.protocol !== "https:" && url.hostname !== "localhost") throw new Error("PORTAL_URL muss in Produktion https verwenden");
+  if (url.origin === publicUrl.origin) throw new Error("PORTAL_URL braucht eine andere Adresse oder einen anderen Port als PUBLIC_URL");
+  return url;
+}
+
 function requestLimit(env: NodeJS.ProcessEnv): number {
   const value = Number(env.REQUESTS_PER_MINUTE || 1200);
   if (!Number.isInteger(value) || value < 100) throw new Error("REQUESTS_PER_MINUTE muss eine ganze Zahl ab 100 sein");
@@ -134,6 +151,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: required("DATABASE_URL"),
     encryptionKey,
     publicUrl,
+    portalAddress: loadPortalAddress(env, publicUrl),
+    portalApiPort: Number(env.PORTAL_API_PORT || 3001),
     host: env.HOST ?? "127.0.0.1",
     port: Number(env.PORT ?? 3000),
     trustProxy: env.TRUST_PROXY || false,

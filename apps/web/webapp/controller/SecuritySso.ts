@@ -16,8 +16,8 @@ export default class SecuritySso {
 
 	async load() {
 		if (!this.host.json("s").getProperty("/owner")) return;
-		const data = await request<{ value: Provider[]; redirectUri: string }>("GET", P);
-		this.host.patch(this.host.json("s"), { providers: data.value, redirectUri: data.redirectUri });
+		const data = await request<{ value: Provider[]; redirectUri: string; portalRedirectUri: string | null }>("GET", P);
+		this.host.patch(this.host.json("s"), { providers: data.value, redirectUri: data.redirectUri, portalRedirectUri: data.portalRedirectUri });
 	}
 	private row(event: Button$PressEvent) { return event.getSource().getBindingContext("s")!.getObject() as Provider; }
 	private async changed(saved: Promise<boolean>) { if (await saved) { MessageToast.show(this.host.text("saved")); await this.host.load(); } }

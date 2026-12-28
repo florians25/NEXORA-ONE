@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { germanNumber, salesTotals } from "@nexora/domain";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFString, type PDFPage } from "pdf-lib";
 import PDFKitDocument from "pdfkit";
-import type { Config } from "../config.ts";
+import { portalUrl, type Config } from "../config.ts";
 import { elevated, type Client, type Database, type Principal } from "../db.ts";
 import { AppError } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
@@ -154,7 +154,7 @@ export async function signingPlugin(app: FastifyInstance, { db, config }: { db: 
         if (b.mail && !email) throw invalid("email", "REQUIRED");
         if (b.mail) await assertDeliverable(c, email, b.confirmUndeliverable);
         await c.query(`UPDATE signature_request SET status = 'withdrawn' WHERE ${column[kind]} = $1 AND status = 'open'`, [s.id]);
-        const token = randomBytes(32).toString("base64url"), url = new URL(`/portal/#/sign/${token}`, config.publicUrl).href;
+        const token = randomBytes(32).toString("base64url"), url = portalUrl(config, `sign/${token}`);
         const { rows } = await c.query(
           `INSERT INTO signature_request (tenant_id, ${column[kind]}, document_sha256, token_hash, recipient_name, recipient_email, expires_at) VALUES ($1,$2,$3,$4,$5,$6,(($7::date + 1)::timestamp AT TIME ZONE 'Europe/Berlin')) RETURNING id, expires_at`,
           [p.tenantId, s.id, s.sha256, sha256(token), name, email, s.validUntil]);

@@ -18,6 +18,11 @@ Laufzeit, Kündigungstag, Guthaben und Kontingenten samt Verlauf; Geräte mit fr
 - Links in E-Mails an Kunden und Einladungen externer Benutzer führen ins Portal.
 - **Unterschreiben ohne Anmeldung:** `#/sign` zeigt ein Angebot oder einen Kostenvoranschlag zum persönlichen Link, siehe [Belege](belege.md#unterschrift).
 
+## Eigener Dienst
+Mit `PORTAL_URL` läuft das Portal getrennt ([ADR 0009](../adr/0009-kundenportal-als-eigener-dienst.md), Einrichtung in der [Anleitung](../installation.md#kundenportal-getrennt-betreiben)).
+Neue API-Aufrufe in `apps/api/src/portal/routes.ts` freigeben. Während einer Wartung zeigt der Dienst selbst die Wartungsseite.
+Nicht geprüft: Firmenanmeldung und Passkeys von Kunden über die getrennte Adresse mit echten Anbietern und Geräten.
+
 ## Datenmodell und Rechte
 Keine Migration, keine neue Tabelle, kein neues Recht.
 

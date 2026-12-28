@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import fp from "fastify-plugin";
 import { validatePassword } from "@nexora/domain";
-import { portalUrl, type Config } from "../config.ts";
+import { portalUrl, siteUrl, type Config } from "../config.ts";
 import { csrfToken, hashPassword, safeEqual, sha256, verifyPassword } from "../crypto.ts";
 import { audit, type Client, type Database, type Principal } from "../db.ts";
 import { AppError, assertValid, errorBody, pickLang } from "../errors.ts";
@@ -53,7 +53,7 @@ export const authPlugin = fp(async (app: FastifyInstance, { db, config }: { db: 
   app.addHook("onRequest", async (req, reply) => {
     const isMutation = !["GET", "HEAD", "OPTIONS"].includes(req.method);
     const origin = req.headers.origin;
-    if (isMutation && ((origin && origin !== config.publicUrl.origin) || req.headers["sec-fetch-site"] === "cross-site"))
+    if (isMutation && ((origin && origin !== siteUrl(config).origin) || req.headers["sec-fetch-site"] === "cross-site"))
       throw new AppError(403, "CSRF");
 
     const sent = sessions.tokenOf(req);
@@ -106,7 +106,7 @@ export const authPlugin = fp(async (app: FastifyInstance, { db, config }: { db: 
 
     const ok = await db.asAuth(async (c) => {
       let verified = passwordOk, how = "password";
-      const memberships = user ? (await c.query("SELECT id, tenant_id FROM membership WHERE user_id = $1 AND active ORDER BY created_at", [user.id])).rows : [];
+      const memberships = user ? (await c.query("SELECT id, tenant_id FROM membership WHERE user_id = $1 AND active ORDER BY ($2::boolean IS NOT NULL AND (partner_id IS NOT NULL) = $2) DESC, created_at", [user.id, sessions.customersOnly])).rows : [];
       const home = memberships[0];
       if (passwordOk && hasFactor(user!)) {
         if (passkey) {
@@ -142,7 +142,7 @@ export const authPlugin = fp(async (app: FastifyInstance, { db, config }: { db: 
     // Eine Ablehnung muss gespeichert bleiben, deshalb Ergebnis statt Ausnahme innerhalb der Transaktion
     const error = await db.asAuth(async (c): Promise<string | null> => {
       const result = await verifyPasskey(c, config, "login", req.body as PasskeyAnswer, null, null);
-      const home = result.userId && (await c.query("SELECT m.id, m.tenant_id FROM membership m WHERE m.user_id = $1 AND m.active ORDER BY m.created_at LIMIT 1", [result.userId])).rows[0];
+      const home = result.userId && (await c.query("SELECT m.id, m.tenant_id FROM membership m WHERE m.user_id = $1 AND m.active ORDER BY ($2::boolean IS NOT NULL AND (m.partner_id IS NOT NULL) = $2) DESC, m.created_at LIMIT 1", [result.userId, sessions.customersOnly])).rows[0];
       if ("refused" in result) {
         if (home) {
           await record(c, home.tenant_id, null, result.refused === "counter" ? "passkey_counter" : "login_failed", "app_user", result.userId, { method: "passkey" });

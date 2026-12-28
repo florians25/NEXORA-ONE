@@ -16,12 +16,15 @@ await assertSchemaMatches(db.pool).catch((error: Error) => {
   process.exit(1);
 });
 const app = await buildApp(config, db);
+// Zweite Instanz für den getrennten Portaldienst: eigene Herkunft, eigene Cookies, nur Kundenzugänge. Davor steht immer mindestens er.
+const portal = config.portalAddress ? await buildApp({ ...config, site: "portal", trustProxy: config.trustProxy || ((_address, hop) => hop === 0), webDist: undefined }, db) : null;
 const worker = createWorker(db, config, model, app.log);
 const monitor = startMonitor(db, config, app.log);
 const metrics = await startMetrics(db, config);
 for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.once(signal, async () => {
     metrics?.close();
+    await portal?.close();
     await app.close();
     await monitor.stop();
     await worker.stop(); // laufende Aufgaben beenden, bevor die Datenbank schließt
@@ -30,4 +33,5 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
   });
 app.log.info(buildInfo, "Nexora One startet");
 await app.listen({ host: config.host, port: config.port });
+await portal?.listen({ host: config.host, port: config.portalApiPort! });
 if (config.worker !== false) worker.start();

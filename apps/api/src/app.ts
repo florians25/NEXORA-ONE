@@ -5,7 +5,8 @@ import rateLimit from "@fastify/rate-limit";
 import staticFiles from "@fastify/static";
 import swagger from "@fastify/swagger";
 import Fastify from "fastify";
-import type { Config } from "./config.ts";
+import { portalUrl, siteUrl, type Config } from "./config.ts";
+import { helmetOptions } from "./security-headers.ts";
 import type { Database } from "./db.ts";
 import { AppError, errorBody, pickLang, toAppError } from "./errors.ts";
 import { adminPlugin } from "./modules/admin.ts";
@@ -80,18 +81,7 @@ export async function buildApp(config: Config, db: Database) {
     return reply.code(error.status).send(errorBody(error, lang));
   });
 
-  await app.register(helmet, {
-    contentSecurityPolicy: {
-      useDefaults: false,
-      directives: {
-        defaultSrc: ["'self'"], objectSrc: ["'none'"], baseUri: ["'none'"], frameAncestors: ["'none'"], formAction: ["'self'"],
-        // OpenUI5 und Carbon setzen Inline-Styles; Skripte bleiben auf eigene Dateien beschränkt
-        styleSrc: ["'self'", "'unsafe-inline'"], imgSrc: ["'self'", "data:"], fontSrc: ["'self'", "data:"],
-      },
-    },
-    strictTransportSecurity: config.publicUrl.protocol === "https:" ? { maxAge: 31_536_000 } : false,
-    referrerPolicy: { policy: "no-referrer" },
-  });
+  await app.register(helmet, helmetOptions(siteUrl(config).protocol === "https:"));
   await app.register(rateLimit, { max: config.requestsPerMinute ?? 1200, timeWindow: "1 minute" });
   await app.register(cookie);
   await app.register(swagger, {
@@ -171,7 +161,12 @@ export async function buildApp(config: Config, db: Database) {
     const file = (req: { params: unknown }) => (req.params as { "*": string })["*"] || "index.html";
     app.get("/*", page, (req, reply) => reply.header("cache-control", "no-cache").sendFile(file(req)));
     const { portalDist } = config;
-    if (portalDist) {
+    if (config.portalAddress) {
+      // Alte Links führen ins getrennte Portal; was hinter # steht, nimmt der Browser mit
+      const away = portalUrl(config, "").split("#")[0]!;
+      app.get("/portal", page, (_req, reply) => reply.redirect(away, 302));
+      app.get("/portal/*", page, (_req, reply) => reply.redirect(away, 302));
+    } else if (portalDist) {
       // Namen unter assets/ enthalten eine Prüfsumme des Inhalts und ändern sich mit ihm
       app.get("/portal", page, (_req, reply) => reply.redirect("/portal/", 308));
       app.get("/portal/*", page, (req, reply) => reply.header("cache-control", file(req).startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache").sendFile(file(req), portalDist));

@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { isEmail } from "@nexora/domain";
+import { portalUrl } from "../config.ts";
 import { audit } from "../db.ts";
 import { addMembership, createTenant, issueInvite } from "../modules/provisioning.ts";
 import { asOwner } from "./owner.ts";
@@ -14,7 +15,9 @@ const { positionals, values } = parseArgs({
   allowPositionals: true, options: { name: { type: "string" }, email: { type: "string" }, user: { type: "string" } },
 });
 const publicUrl = process.env.PUBLIC_URL ?? "http://localhost:3000";
-const link = (token: string, external = false) => console.log(`Einmal-Link (72 Stunden gültig):\n${new URL(`${external ? "/portal" : ""}/#/invite/${token}`, publicUrl).href}`);
+const portalAddress = process.env.PORTAL_URL ? new URL(process.env.PORTAL_URL) : undefined;
+const link = (token: string, external = false) =>
+  console.log(`Einmal-Link (72 Stunden gültig):\n${external ? portalUrl({ publicUrl: new URL(publicUrl), portalAddress }, `invite/${token}`) : new URL(`/#/invite/${token}`, publicUrl).href}`);
 const email = values.email?.trim().toLowerCase() ?? "";
 
 if (positionals[0] === "create-tenant" && values.name && isEmail(email)) {

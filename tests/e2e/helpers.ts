@@ -1,6 +1,7 @@
 import { mkdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { allowed } from "../../apps/api/src/portal/routes.ts";
 import { expect, type Locator, type Page, test } from "@playwright/test";
 
 export const PASSWORD = "Demo-Zugang-2026!";
@@ -13,6 +14,11 @@ export const watch = () => test.beforeEach(({ page }) => {
   problems.set(page, list);
   page.on("pageerror", (e) => list.push(e.message));
   page.on("console", (m) => { if (m.type() === "error" && !/unload is not allowed|Failed to load resource/.test(m.text())) list.push(m.text()); });
+  // Läuft das Kundenportal als eigener Dienst, kommen nur freigegebene Aufrufe durch: Hier fällt jeder auf, der in der Liste fehlt
+  page.on("request", (r) => {
+    const path = r.url().replace(/^https?:\/\/[^/]+/, "");
+    if (/^\/(api|odata)\//.test(path) && page.url().includes("/portal/") && !allowed(r.method(), path)) list.push(`Nicht für das Kundenportal freigegeben: ${r.method()} ${path}`);
+  });
   page.on("response", (r) => { if (r.status() >= 400 && r.status() !== 401) list.push(`${r.status()} ${r.url()}`); });
 });
 export const expectClean = (page: Page) => expect(problems.get(page)).toEqual([]);

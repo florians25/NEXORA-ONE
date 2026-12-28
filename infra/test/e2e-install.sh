@@ -203,6 +203,24 @@ accept_invite "$out"
 login
 create_partner "Bestandskunde"
 data_intact 0.1.0
+PORTAL="http://localhost:$((PORT + 1))"
+portal_code() { curl -s -o /dev/null --max-time 5 -w '%{http_code}' "$PORTAL$1"; }
+portal_page() { [ "$(portal_code /)" = "$1" ] && grep -q "<title>$2" <<<"$(curl -s --max-time 5 "$PORTAL/")"; }
+portal_env() { docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(dc "$APP" -f "$APP/infra/compose.portal.yaml" ps -q portal)"; }
+check "Kundenportal läuft auf eigenem Port" test "$(portal_code /readyz)" = 200
+check "Kundenportal kennt keine Zugangsdaten" test "$(portal_env | grep -cE 'DATABASE|PASSWORD|ENCRYPTION|SECRET|KEY')" = 0
+check "Kundenportal erreicht die Datenbank nicht" test -z "$(dc "$APP" -f "$APP/infra/compose.portal.yaml" exec -T portal node -e 'require("dns").lookup("db", (e) => { if (!e) console.log("erreichbar"); })' </dev/null)"
+check "Interne Schnittstelle gibt es dort nicht" test "$(portal_code /api/v1/users)" = 404
+check "Zugang der Inhaberin wird dort abgewiesen" grep -q LOGIN_STAFF <<<"$(curl -s -H 'content-type: application/json' -d "{\"email\":\"chef@example.org\",\"password\":\"$PASSWORD\"}" "$PORTAL/api/v1/auth/login")"
+check "Alte Adresse leitet weiter" grep -qi "^location: $PORTAL/" <<<"$(curl -sI "$BASE/portal/" | tr -d '\r')"
+"$APP/nexora" maintenance on
+check "Wartungsseite auch im Kundenportal" portal_page 503 Wartung
+"$APP/nexora" maintenance off
+check "Kundenportal ist wieder da" test "$(portal_code /)" = 200
+"$APP/nexora" portal off
+check "Ohne eigenen Dienst liegt das Portal unter /portal/" test "$(status_code /portal/)$(portal_code /)" = 200000
+"$APP/nexora" portal on --port "$((PORT + 1))"
+check "Kundenportal wieder auf eigenem Port" test "$(portal_code /readyz)" = 200
 check "Geheimnisse sind stark und verschieden" test "$(grep -E '^(DB_.*PASSWORD|BACKUP_PASSPHRASE)=' "$APP/infra/.env" | cut -d= -f2 | grep -cE '^[0-9a-f]{48}$')" = 4
 dc "$APP" exec -T app sh -c 'echo anhang > /data/files/probe.txt' </dev/null
 check "Anwendungscontainer ist schreibgeschützt" test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$(dc "$APP" ps -q app)")" = true
@@ -224,6 +242,7 @@ check "Neue Version wird angezeigt" grep -q "0.2.0" <<<"$("$APP/nexora" update -
 observe &
 observer=$!
 "$APP/nexora" update --message "Neue Funktionen"
+check "Kundenportal läuft nach dem Update" test "$(portal_code /readyz)" = 200
 touch "$WORK/stopp"
 wait "$observer"
 check "Vorher angekündigt" grep -q '"state":"planned".*Neue Funktionen' "$WORK/gesehen"
@@ -281,6 +300,7 @@ step "Dasselbe ohne Erlaubnis zum Rückspielen: bleibt gestoppt, dann von Hand z
 NEXORA_HEALTH_TIMEOUT=60 expect_exit 6 "Fehlschlag, Eingriff nötig" "$APP/nexora" update
 check "Anwendung ist gestoppt" test -z "$(dc "$APP" ps -q app)"
 check "Besucher sehen die Wartungsseite" wait_page
+check "Kunden sehen sie auch" portal_page 503 Wartung
 step "Ältere Anwendung verweigert den Start auf neuerem Schema"
 old_start=$(NEXORA_IMAGE=$P NEXORA_VERSION=rollback dc "$APP" run --rm -T --no-deps app </dev/null 2>&1) && die "alte Anwendung ist gestartet"
 check "klare Meldung" grep -q "neuer als diese Anwendung" <<<"$old_start"

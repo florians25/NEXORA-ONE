@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import { componentState, FINAL_STATUS_STATES } from "@nexora/domain";
-import type { Config } from "../../config.ts";
+import { portalUrl, type Config } from "../../config.ts";
 import type { Client, Database } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
@@ -50,7 +50,7 @@ export function publicStatusRoutes(app: FastifyInstance, { db, config }: { db: D
   const tags = ["itsm"], manage = { permission: "tenant.write" };
   const view = async (c: Client) => {
     const s = (await c.query(SETTINGS)).rows[0] as { version: number; enabled: boolean; link: string | null };
-    return { version: s.version, enabled: s.enabled, url: s.enabled ? new URL(`/portal/#/status-page/${secretOf(config, s.link!)}`, config.publicUrl).href : null };
+    return { version: s.version, enabled: s.enabled, url: s.enabled ? portalUrl(config, `status-page/${secretOf(config, s.link!)}`) : null };
   };
   app.get("/api/v1/itsm/status-page", { config: { permission: "ticket.internal" }, schema: { tags, summary: "Öffentliche Statusseite: eingeschaltet oder nicht, und ihre Adresse" } }, async (req) => db.asPrincipal(requirePrincipal(req), view));
   app.put("/api/v1/itsm/status-page", {

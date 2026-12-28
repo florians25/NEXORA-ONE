@@ -19,6 +19,7 @@ Nexora One: modularer Monolith für kleine IT-Dienstleister. Vor der Arbeit STAT
 ## Technik
 
 - API-TypeScript läuft direkt in Node (Type Stripping): keine Enums, keine Parameter-Properties, Importe mit `.ts`.
+- Neuer API-Aufruf im Kundenportal: in `apps/api/src/portal/routes.ts` freigeben ([ADR 0009](docs/adr/0009-kundenportal-als-eigener-dienst.md)).
 - Neue OData-Entität: Tabelle migrieren → `modules/model.ts` → `npm run contracts` → Tests.
 - Vor dem Commit: `npm run lint && npm run lint:ui5 && npm run typecheck && npm test`, bei UI-Änderungen auch `npm run test:e2e`.
 - Definition of Done: Datenmodell, Migration, API, UI, Rechte, Validierung, Audit, Fehlerzustände, Tests, Doku.

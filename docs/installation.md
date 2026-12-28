@@ -11,8 +11,8 @@ curl -fsSL https://raw.githubusercontent.com/florians25/nexora-one/HEAD/install.
 Er richtet Docker aus der offiziellen Paketquelle ein (vorhandenes Docker bleibt unverändert), holt Nexora One nach
 `/opt/nexora`, legt den Befehl `nexora` an und startet den **Installationsassistenten**. Der fragt in drei Schritten:
 
-1. Wie erreichbar? Eigene Domain mit automatischem HTTPS, hinter einem vorhandenen Webserver oder nur zum Ausprobieren.
-   Dabei sucht er freie Ports, nennt das Programm auf einem belegten und schlägt einen freien vor (siehe [Ports](#ports)).
+1. Wie erreichbar? Hinter einem Proxy Manager (empfohlen), ohne Proxy mit automatischem HTTPS oder nur zum Ausprobieren.
+   Dabei zeigt er, welche [Ports](#ports) frei sind, und schlägt je einen für Anwendung und Kundenportal vor.
 2. Firma, Ihr Name und Ihre E-Mail-Adresse
 3. Jede Nacht sichern?
 
@@ -31,7 +31,7 @@ Ohne den darin stehenden Schlüssel und die Passphrase sind Sicherungen nicht le
 Ohne Rückfragen, zum Beispiel aus einem Skript:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/florians25/nexora-one/HEAD/install.sh | sudo bash -s -- --domain nexora.meinefirma.de --tenant-name "Meine Firma" --owner-name "Vorname Nachname" --owner-email chef@meinefirma.de --yes
+curl -fsSL https://raw.githubusercontent.com/florians25/nexora-one/HEAD/install.sh | sudo bash -s -- --behind-proxy service.meinefirma.de --portal-domain portal.meinefirma.de --tenant-name "Meine Firma" --owner-name "Vorname Nachname" --owner-email chef@meinefirma.de --yes
 ```
 
 In dieser Anleitung steht überall `./nexora` für den Aufruf im Projektverzeichnis. Nach der Installation mit `install.sh`
@@ -42,7 +42,7 @@ heißt es stattdessen `sudo nexora`, egal in welchem Verzeichnis. `nexora help` 
 - Debian oder Ubuntu wie oben, oder ein anderer Linux-Server mit [Docker Engine](https://docs.docker.com/engine/install/) und Compose ab 2.20, dazu `git`
 - mindestens 2 GB Arbeitsspeicher (zum Bauen und mit E-Rechnungsprüfung besser 4 GB) und 5 GB freier Speicherplatz
 - der Benutzer darf Docker verwenden (Gruppe `docker` oder `sudo`; immer denselben Weg nehmen)
-- für den Betrieb im Internet: eine Domain, die auf den Server zeigt, offene Ports 80 und 443
+- für den Betrieb im Internet: eine Domain und ein Proxy Manager oder offene Ports 80 und 443; mit getrenntem Kundenportal zwei Domains
 - für personenbezogene Daten: Anbieter in der EU mit AV-Vertrag
 
 ## Von Hand mit vorhandenem Docker
@@ -63,21 +63,27 @@ Ohne Rückfragen, zum Beispiel:
 ./nexora install --domain nexora.meinefirma.de --tenant-name "Meine Firma" --owner-name "Vorname Nachname" --owner-email chef@meinefirma.de --yes
 ```
 
-**Nur ausprobieren** (ohne Domain): `./nexora install --local`, dann <http://localhost:3000>. Von einem anderen
+**Nur ausprobieren** (ohne Domain): `./nexora install --local`, dann <http://localhost:3000>, Kundenportal unter <http://localhost:3001>. Von einem anderen
 Rechner aus per SSH-Tunnel: `ssh -L 3000:localhost:3000 benutzer@server`.
 
 Ein zweiter Aufruf von `install` ändert keine Passwörter und löscht nichts.
 
 ## Ports
 
-| Betriebsart | Port | wenn belegt |
-|---|---|---|
-| Eigene Domain | 80 und 443 | Der Assistent empfiehlt, Nexora One hinter dem vorhandenen Webserver zu betreiben. Oder er nimmt freie Ports ab 8080 und 8443; dann muss Ihr Router 80 und 443 dorthin leiten, sonst gibt es kein Zertifikat. |
-| Hinter eigenem Webserver, nur zum Ausprobieren | 3000 | Der nächste freie ist vorgeschlagen, zum Beispiel 3001. |
+Belegte und freie Ports zeigen, auch schon vor der Installation:
 
-Ohne Rückfragen (`--yes`) nimmt die Installation bei `--local` und `--behind-proxy` selbst den nächsten freien Port und nennt ihn.
-Mit eigener Domain und bei einem ausdrücklich gewünschten `--port` bricht sie ab und nennt einen freien.
-Nachträglich ändern: `APP_PORT` in `infra/.env`, bei „nur zum Ausprobieren“ auch in `PUBLIC_URL`, danach `./nexora start`.
+```bash
+sudo nexora ports
+```
+
+| Betriebsart | Ports | wenn belegt |
+|---|---|---|
+| Hinter einem Proxy Manager, nur zum Ausprobieren | 3000 Anwendung, 3001 Kundenportal | Die nächsten freien sind vorgeschlagen. |
+| Ohne Proxy, eigene Domain | 80 und 443 | Der Assistent empfiehlt den Betrieb hinter dem vorhandenen Webserver. Oder er nimmt freie Ports ab 8080 und 8443; dann muss Ihr Router 80 und 443 dorthin leiten, sonst gibt es kein Zertifikat. |
+
+Ohne Rückfragen (`--yes`) nimmt die Installation hinter einem Proxy und bei `--local` selbst die nächsten freien Ports und nennt sie.
+Ist ein ausdrücklich gewünschter Port (`--port`, `--portal-port`) belegt, bricht sie ab und nennt einen freien.
+Nachträglich ändern: `APP_PORT` und `PORTAL_PORT` in `infra/.env`, bei „nur zum Ausprobieren“ auch in `PUBLIC_URL` und `PORTAL_URL`, danach `./nexora start`.
 
 ## TLS-Zertifikat
 
@@ -112,14 +118,34 @@ services:
 
 Die Zertifikatsdateien müssen `root` gehören (der Proxy hat keine Sonderrechte). Danach `./nexora start`.
 
-## Hinter einem vorhandenen Reverse Proxy
+## Hinter einem Proxy Manager oder Reverse Proxy
+
+Der Assistent fragt zwei Domains ab, eine für Ihr Team und eine für das Kundenportal, und zeigt am Ende, was einzutragen ist. Ohne Rückfragen:
 
 ```bash
-./nexora install --behind-proxy nexora.meinefirma.de --port 3000
+./nexora install --behind-proxy service.meinefirma.de --portal-domain portal.meinefirma.de
 ```
 
-Ohne `--port` wählt die Installation den ersten freien ab 3000. Die Anwendung hört dann nur auf `127.0.0.1:3000`; der mitgelieferte Proxy bleibt aus. Beispiel für nginx
-(TLS richtet Ihr Proxy ein, die Adresse muss `https` sein):
+**Nginx Proxy Manager:** zwei „Proxy Hosts“ anlegen, die Werte nennt die Installation (später: `./nexora portal status`).
+
+| Domain | Schema | Forward Hostname | Port |
+|---|---|---|---|
+| service.meinefirma.de | http | 172.17.0.1 | 3000 |
+| portal.meinefirma.de | http | 172.17.0.1 | 3001 |
+
+Bei beiden unter „SSL“ ein Zertifikat anfordern und „Force SSL“ einschalten. Unter „Advanced“ `client_max_body_size 30m;` eintragen, sonst scheitern größere Dateien.
+
+**Auf welcher Adresse die Ports offen sind** (`--bind` oder `APP_BIND` in `infra/.env`):
+
+| Der Proxy läuft … | Adresse | |
+|---|---|---|
+| in Docker auf diesem Server | `172.17.0.1` | `127.0.0.1` wäre für ihn sein eigener Container. Von außen ist die Adresse nicht erreichbar. |
+| direkt auf diesem Server | `127.0.0.1` | |
+| auf einem anderen Rechner | `0.0.0.0` | Die Ports sind im ganzen Netz offen, auch an `ufw` vorbei. Nie im Router freigeben. Besser die interne Adresse des Servers eintragen. |
+
+Einen Proxy in Docker erkennt die Installation am Namen seines Abbilds. Sonst fragt der Assistent, ohne Rückfragen gilt `127.0.0.1`.
+
+Beispiel für nginx (TLS richtet Ihr Proxy ein, die Adresse muss `https` sein; für das Portal dasselbe mit Port 3001):
 
 ```nginx
 location / {
@@ -131,8 +157,28 @@ location / {
 }
 ```
 
-Läuft Ihr Proxy auf einem anderen Rechner, in `infra/.env` `APP_BIND` auf die interne Adresse setzen und den Port
-mit der Firewall nur für den Proxy öffnen. Die Anwendung vertraut Proxy-Angaben nur aus privaten Netzen.
+Die Anwendung vertraut Proxy-Angaben nur aus privaten Netzen.
+
+## Kundenportal getrennt betreiben
+
+Mit eigener Domain läuft das Kundenportal als eigener Container. Er kennt weder Datenbank noch Schlüssel und reicht nur
+eine feste Liste von API-Aufrufen an die Anwendung weiter. Kunden melden sich nur dort an, Ihr Team nur in der Anwendung.
+Die Anwendung selbst muss dann nicht aus dem Internet erreichbar sein: Ihre Domain können Sie auf Firmennetz oder VPN
+beschränken. Dann erreichen allerdings auch iPhone-App, Kalender-Abo und der Meldungseingang sie nur von dort.
+
+Neue Installationen hinter einem Proxy richten das gleich ein. Bei einer vorhandenen nach dem Update:
+
+```bash
+sudo nexora portal on --domain portal.meinefirma.de
+```
+
+Zurück unter `/portal/` geht es mit `nexora portal off`. Beim Umstellen beachten:
+
+- Kunden melden sich einmal neu an. Alte Links leitet die Anwendung um, solange sie erreichbar ist.
+- Passkeys gelten nur für eine Domain. Kunden richten sie unter der neuen Adresse neu ein; Passwort und Codes gelten weiter.
+- Firmenanmeldung für Kunden: Beim Anbieter die zweite Umleitungsadresse eintragen. Sie steht in den Einstellungen zur Firmenanmeldung.
+
+Ohne Proxy (`--domain`) liegt das Portal wie bisher unter `/portal/`.
 
 ## Update
 

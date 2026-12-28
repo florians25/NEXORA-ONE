@@ -3,7 +3,7 @@ import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
   type AuthenticationResponseJSON, type AuthenticatorTransport, type RegistrationResponseJSON,
 } from "@simplewebauthn/server";
-import type { Config } from "../../config.ts";
+import { siteUrl, type Config } from "../../config.ts";
 import type { Client } from "../../db.ts";
 import { AppError, validationError } from "../../errors.ts";
 import { idOf, idParams } from "../rest.ts";
@@ -29,7 +29,7 @@ export const passkeyResponse = {
 } as const;
 export interface PasskeyAnswer { challengeId: string; response: AuthenticationResponseJSON }
 
-const rp = (config: Config) => ({ id: config.publicUrl.hostname, origin: config.publicUrl.origin });
+const rp = (config: Config) => ({ id: siteUrl(config).hostname, origin: siteUrl(config).origin });
 
 async function storeChallenge(c: Client, purpose: Purpose, challenge: string, userId: string | null, sessionId: string | null): Promise<string> {
   await c.query("DELETE FROM auth_challenge WHERE expires_at < now()");

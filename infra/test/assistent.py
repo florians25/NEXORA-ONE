@@ -20,23 +20,27 @@ RUN = r"""
 set -euo pipefail
 die() { shift; echo "ABGEBROCHEN: $*"; exit 1; }
 self() { printf nexora; }
-new_mode="" domain="" app_port="" tenant="" owner="" email="" skip_tenant=0 autobackup="" http_port="" https_port="" forwarded=0
+new_mode="" domain="" portal_domain="" portal_port="" bind="" app_port="" tenant="" owner="" email="" skip_tenant=0 autobackup="" http_port="" https_port="" forwarded=0
+domain_only() { local d=${1#http://}; d=${d#https://}; printf '%s' "${d%%/*}"; }
 . "$1/infra/ports.sh"
 . "$1/infra/assistent.sh"
 # Belegt ist, was der Test vorgibt, unabhängig vom Rechner
 port_busy() { case " $BUSY " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
 port_owner() { printf ' (nginx)'; }
+docker() { case $1 in ps) [ -z "$NPM" ] || echo "npm-app jc21/nginx-proxy-manager:latest" ;; network) echo 172.17.0.1 ;; esac; }
+hostname() { echo 192.0.2.10; }
 assistant
 printf 'ERGEBNIS|%s|%s|%s|%s|%s|%s|%s|\n' "$new_mode" "$domain" "$app_port" "$tenant" "$owner" "$email" "$autobackup"
 printf 'PORTS|%s|%s|%s|\n' "$http_port" "$https_port" "$forwarded"
+printf 'PORTAL|%s|%s|%s|\n' "$portal_domain" "$portal_port" "$bind"
 """
 
 
-def run(answers, plain, busy=""):
+def run(answers, plain, busy="", npm=""):
     """answers: Liste aus (Muster im Bild, Eingabe)"""
     pid, fd = pty.fork()
     if pid == 0:
-        os.environ.update(BUSY=busy, NEXORA_PLAIN="1" if plain else "0", TERM="xterm", LINES="30", COLUMNS="100", LC_ALL="C.UTF-8")
+        os.environ.update(BUSY=busy, NPM=npm, NEXORA_PLAIN="1" if plain else "0", TERM="xterm", LINES="30", COLUMNS="100", LC_ALL="C.UTF-8")
         os.execvp("bash", ["bash", "-c", RUN, "test", ROOT])
     seen, fresh, end = "", "", time.time() + 30
     answers = list(answers)
@@ -74,38 +78,50 @@ def lines(*pairs):
 
 FIRMA = lines(("Name der Firma", 'Muster & Söhne "IT"'), ("Nachname", "Kim Beispiel"), ("zum Anmelden", "kim@example.org"))
 
+ENDE = lines(("Jede Nacht", "ja"), ("Jetzt installieren", "ja"))
 seen, rest = run(lines(
-    ("Auswahl", "9"), ("von 1 bis 3", "1"), ("Unter welcher Domain", "falsch"), ("keine vollständige Domain", "https://service.nordlicht.invalid/x"),
+    ("Auswahl", "9"), ("von 1 bis 3", "2"), ("Domain der Anwendung", "falsch"), ("keine vollständige Domain", "https://service.nordlicht.invalid/x"),
     ("DNS-Eintrag", "ja"), ("Name der Firma", ""), ("Bitte einen Namen", 'Muster & Söhne "IT"'), ("Nachname", "Kim Beispiel"), ("zum Anmelden", "kim"),
-    ("keine vollständige E-Mail", "kim@example.org"), ("Jede Nacht", "ja"), ("Jetzt installieren", "ja")), True)
+    ("keine vollständige E-Mail", "kim@example.org")) + ENDE, True)
 expect("Text: Domain, Falscheingaben werden erneut gefragt", seen, rest, 'ERGEBNIS|domain|service.nordlicht.invalid||Muster & Söhne "IT"|Kim Beispiel|kim@example.org|1|')
 
-seen, rest = run(lines(("Auswahl", "2"), ("Unter welcher Domain", "service.example.org"), ("Port 3000 ist frei", "")) + FIRMA + lines(
-    ("Jede Nacht", "nein"), ("Jetzt installieren", "nein"), ("Noch einmal von vorn", "ja"), (r"Auswahl \[2\]", "3"), (r"\[3000\]", ""),
-    ("Name der Firma", ""), ("Nachname", ""), ("zum Anmelden", ""), ("Jede Nacht", ""), ("Jetzt installieren", "")), True)
-expect("Text: zurück und ändern, Eingaben bleiben vorbelegt", seen, rest, 'ERGEBNIS|local|service.example.org|3000|Muster & Söhne "IT"|Kim Beispiel|kim@example.org|1|')
+# Der übliche Fall: Nginx Proxy Manager in Docker, alles mit Eingabetaste bestätigt
+NPM = lines((r"Auswahl \[1\]", ""), ("Domain der Anwendung", "service.example.org"), (r"Kundenportals.*\[portal\.example\.org\]", ""), (r"Container npm-app.*Auswahl \[1\]", ""))
+seen, rest = run(NPM + lines((r"sind frei: 3000, 3001, 3002.*die Anwendung\? \[3000\]", ""), (r"das Kundenportal\? \[3001\]", "")) + FIRMA + lines(
+    ("Jede Nacht", ""), (r"https://service\.example\.org → 172\.17\.0\.1:3000 .*https://portal\.example\.org → 172\.17\.0\.1:3001", "")), True, npm="1")
+expect("Text: hinter dem Proxy Manager in Docker", seen, rest, "ERGEBNIS|proxy|service.example.org|3000|")
+expect("Text: Kundenportal auf eigenem Port", seen, rest, "PORTAL|portal.example.org|3001|172.17.0.1|")
 
-seen, rest = run(lines(("Auswahl", "3"), ("Welchen Port", "")) + FIRMA + lines(("Jede Nacht", "ja"), ("Jetzt installieren", "nein"), ("Noch einmal von vorn", "nein")), True)
+# Belegte Ports fehlen in der Liste; falsche, belegte und doppelte Eingaben werden erneut gefragt
+seen, rest = run(NPM + lines((r"sind frei: 3002, 3003, 3005.*\[3002\]", "abc"), ("1 bis 65535", "5432"), (r"5432 ist belegt \(nginx\)\. Frei und empfohlen: 5433", "3003"),
+    (r"das Kundenportal\? \[3005\]", "3003"), (r"nimmt schon die Anwendung\. Frei und empfohlen: 3005", "")) + FIRMA + ENDE, True, "3000 3001 3004 5432", npm="1")
+expect("Text: belegte Ports", seen, rest, "ERGEBNIS|proxy|service.example.org|3003|")
+expect("Text: belegte Ports, Kundenportal", seen, rest, "PORTAL|portal.example.org|3005|172.17.0.1|")
+
+seen, rest = run(lines(("Auswahl", "1"), ("Domain der Anwendung", "example.org"), (r"\[portal\.example\.org\]", "example.org"), ("eigene Domain", "kunden.example.org"),
+    (r"Wo läuft.*Auswahl \[2\]", "3"), (r"\[3000\]", ""), (r"\[3001\]", "")) + FIRMA + lines(("Jede Nacht", "nein"), (r"192\.0\.2\.10:3000", "nein"), ("Noch einmal von vorn", "ja"),
+    (r"Auswahl \[1\]", ""), (r"\[example\.org\]", ""), (r"\[kunden\.example\.org\]", ""), (r"Auswahl \[3\]", "2"), (r"\[3000\]", ""), (r"\[3001\]", ""),
+    ("Name der Firma", ""), ("Nachname", ""), ("zum Anmelden", ""), ("Jede Nacht", ""), (r"127\.0\.0\.1:3001", "")), True)
+expect("Text: zurück und ändern, Eingaben bleiben vorbelegt", seen, rest, 'ERGEBNIS|proxy|example.org|3000|Muster & Söhne "IT"|Kim Beispiel|kim@example.org|1|')
+expect("Text: Proxy ohne Docker", seen, rest, "PORTAL|kunden.example.org|3001|127.0.0.1|")
+
+LOKAL = lines(("Auswahl", "3"), (r"\[3000\]", ""), (r"\[3001\]", ""))
+seen, rest = run(LOKAL + FIRMA + ENDE, True)
+expect("Text: Ausprobieren", seen, rest, "ERGEBNIS|local||3000|")
+expect("Text: Ausprobieren, Kundenportal", seen, rest, "PORTAL||3001||")
+seen, rest = run(LOKAL + FIRMA + lines(("Jede Nacht", "ja"), ("Jetzt installieren", "nein"), ("Noch einmal von vorn", "nein")), True)
 expect("Text: Abbruch richtet nichts ein", seen, rest, "ABGEBROCHEN: Abgebrochen. Es wurde nichts eingerichtet.")
 
-# Belegte Ports: der nächste freie ist vorgeschlagen, falsche Eingaben werden erneut gefragt
-seen, rest = run(lines(("Auswahl", "3"), (r"3000 ist belegt \(nginx\)\. Frei und empfohlen: 3002\..*\[3002\]", "abc"), ("1 bis 65535", "5432"),
-    (r"5432 ist belegt.*empfohlen: 5433", "")) + FIRMA + lines(("Jede Nacht", "ja"), ("Jetzt installieren", "ja")), True, "3000 3001 5432")
-expect("Text: belegter Port, freier wird empfohlen", seen, rest, 'ERGEBNIS|local||5433|')
-
-seen, rest = run(lines(("Auswahl", "1"), (r"Port 80 ist belegt \(nginx\)\. Port 443 ist belegt.*Auswahl \[1\]", ""), ("Unter welcher Domain", "service.example.org"),
-    ("Port 3000 ist frei", "")) + FIRMA + lines(("Jede Nacht", "ja"), ("Ihr Webserver leitet an 127.0.0.1:3000", "ja")), True, "80 443")
-expect("Text: 80 und 443 belegt, dahinter betreiben", seen, rest, "ERGEBNIS|proxy|service.example.org|3000|")
-
-ROUTER = lines(("Auswahl", "1"), ("Port 80 ist belegt.*Ports 8081 und 443", "3"), ("Port 80 ist belegt.*Ports 8081 und 443", "2"), ("Unter welcher Domain", "service.nordlicht.invalid"), ("DNS-Eintrag", "ja"))
+ROUTER = lines(("Auswahl", "2"), (r"Port 80 ist belegt \(nginx\).*Ports 8081 und 443", "3"), ("Port 80 ist belegt.*Ports 8081 und 443", "2"), ("Domain der Anwendung", "service.nordlicht.invalid"), ("DNS-Eintrag", "ja"))
 seen, rest = run(ROUTER + FIRMA + lines(("Jede Nacht", "ja"), ("Port 80 auf 8081 und 443 auf 443", "ja")), True, "80 8080")
 expect("Text: andere Ports mit Weiterleitung", seen, rest, "PORTS|8081|443|1|")
 
 if shutil.which("whiptail"):
-    seen, rest = run([("Wie soll", "\r"), (r"nginx.*Was soll", "\r"), ("Unter welcher Domain", "service.example.org\r"), ("Welchen Port", "\r"), ("Name der Firma", "Testfirma\r"), ("Nachname", "Kim Beispiel\r"),
-        ("zum Anmelden", "kim@example.org\r"), ("Jede Nacht", "\r"), ("Jetzt installieren", "\r")], False, "80 443 3000")
-    expect("Dialoge: 80 und 443 belegt", seen, rest, "ERGEBNIS|proxy|service.example.org|3001|")
-    seen, rest = run([("Wie soll", "\x1bOB\x1bOB\r"), ("Welchen Port", "\r"), ("Name der Firma", "Testfirma\r"), ("Nachname", "Kim Beispiel\r"), ("zum Anmelden", "kim@example.org\r"), ("Jede Nacht", "\r"), ("Jetzt installieren", "\r")], False)
+    WER = [("Name der Firma", "Testfirma\r"), ("Nachname", "Kim Beispiel\r"), ("zum Anmelden", "kim@example.org\r"), ("Jede Nacht", "\r"), ("Jetzt installieren", "\r")]
+    seen, rest = run([("Wie soll", "\r"), ("Domain der Anwendung", "service.example.org\r"), ("Domain des Kundenportals", "\r"), ("Container npm-app", "\r"), ("Port für die Anwendung", "\r"), ("Port für das Kundenportal", "\r")] + WER, False, "80 443 3000", npm="1")
+    expect("Dialoge: hinter dem Proxy Manager", seen, rest, "ERGEBNIS|proxy|service.example.org|3001|")
+    expect("Dialoge: Kundenportal", seen, rest, "PORTAL|portal.example.org|3002|172.17.0.1|")
+    seen, rest = run([("Wie soll", "\x1bOB\x1bOB\r"), ("Port für die Anwendung", "\r"), ("Port für das Kundenportal", "\r")] + WER, False)
     expect("Dialoge: Ausprobieren", seen, rest, "ERGEBNIS|local||3000|Testfirma|Kim Beispiel|kim@example.org|1|")
     seen, rest = run([("Wie soll", "\t\t\r")], False)
     expect("Dialoge: Abbrechen", seen, rest, "ABGEBROCHEN: Abgebrochen. Es wurde nichts eingerichtet.")
@@ -169,16 +185,30 @@ def held(port):
     return s
 
 
-with held(3000), held(443):
+with held(3000):
     code, text, env = install("--local")
-    port = re.search(r"Verwendet wird der nächste freie: (\d+)", text)
-    if not port or int(port[1]) <= 3000 or f"APP_PORT={port[1]}\n" not in env or f"PUBLIC_URL=http://localhost:{port[1]}\n" not in env:
+    port = re.search(r"Die Anwendung nimmt den nächsten freien: (\d+)", text)
+    portal = re.search(r"PORTAL_PORT=(\d+)", env)
+    if not port or not portal or not 3000 < int(port[1]) < int(portal[1]) or f"APP_PORT={port[1]}\n" not in env or f"PUBLIC_URL=http://localhost:{port[1]}\n" not in env or f"PORTAL_URL=http://localhost:{portal[1]}\n" not in env:
         sys.exit(f"TEST FEHLGESCHLAGEN: ohne Rückfragen den freien Port nehmen\n{text}")
     print("ok: ohne Rückfragen, freier Port wird genommen und genannt")
+    code, text, env = install("--behind-proxy", "https://service.example.org/", "--portal-domain", "portal.example.org", "--port", "3990", "--bind", "0.0.0.0")
+    if any(f"{line}\n" not in env for line in ("DOMAIN=service.example.org", "PORTAL_URL=https://portal.example.org", "APP_PORT=3990", "PORTAL_PORT=3991", "APP_BIND=0.0.0.0")):
+        sys.exit(f"TEST FEHLGESCHLAGEN: hinter Proxy ohne Rückfragen\n{text}\n{env}")
+    code, text, env = install("--behind-proxy", "service.example.org", "--port", "3990")
+    if "PORTAL_" in env or "APP_BIND=127.0.0.1\n" not in env:
+        sys.exit(f"TEST FEHLGESCHLAGEN: ohne Portaldomain bleibt das Portal unter /portal/\n{text}\n{env}")
+    print("ok: ohne Rückfragen, hinter einem Proxy mit und ohne Portaldomain")
+    listed = subprocess.run([f"{ROOT}/nexora", "ports"], capture_output=True, text=True).stdout
+    if not re.search(r"^  3000\b", listed, re.M) or not re.search(r"^Frei zum Beispiel: \d+, \d+", listed, re.M) or re.search(r"Frei.*\b3000\b", listed):
+        sys.exit(f"TEST FEHLGESCHLAGEN: nexora ports\n{listed}")
+    print("ok: nexora ports")
     for args, code_wanted, message in (
+        (["--behind-proxy", "a.example.org", "--portal-domain", "a.example.org"], 2, "eigene Domain"),
+        (["--local", "--port", "3990", "--portal-port", "3990"], 2, "verschiedene Ports"),
         (["--local", "--port", "3000"], 3, r"Port 3000 ist belegt.*--port \d+"),
         (["--local", "--port", "70000"], 2, "Ungültiger Port: 70000"),
-        (["--domain", "service.example.org", "--http-port", "65321"], 3, r"Port 443 ist belegt.*--behind-proxy service\.example\.org --port \d+"),
+        (["--domain", "service.example.org", "--http-port", "65321", "--https-port", "3000"], 3, r"Port 3000 ist belegt.*--behind-proxy service\.example\.org --port \d+"),
     ):
         code, text, env = install(*args)
         if code != code_wanted or not re.search(message, text) or env:

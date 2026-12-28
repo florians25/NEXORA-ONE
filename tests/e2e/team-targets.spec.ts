@@ -60,7 +60,7 @@ test("Alle Treffer auswählen: Wiedervorlagen erledigen, auch die noch nicht gel
   await shot(page, "auswahl");
   await accessible(page);
   // Eine Zeile abgewählt: Es geht wieder nur um die gewählten
-  await page.getByRole("row", { name: new RegExp(`${label} 01`) }).getByRole("checkbox").click();
+  await page.getByRole("row", { name: new RegExp(label) }).first().getByRole("checkbox").click();
   await expect(all).toHaveCount(0);
   await select.click();
   await all.click();

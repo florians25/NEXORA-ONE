@@ -34,7 +34,7 @@ export async function ssoAdminRoutes(app: FastifyInstance, { db, config }: Pick<
       `SELECT s.id, s.kind, s.name, s.issuer, s.directory_id AS "directoryId", s.client_id AS "clientId", s.trust_mfa AS "trustMfa", s.active, s.version, (SELECT count(*)::int FROM user_identity i WHERE i.provider_id = s.id) AS linked
        FROM sso_provider s ORDER BY s.name`);
     return {
-      redirectUri: callbackUrl(config),
+      redirectUri: callbackUrl(config), portalRedirectUri: config.portalAddress ? callbackUrl({ ...config, site: "portal" }) : null,
       value: rows.map((r) => ({ ...r, startUrl: new URL(`/api/v1/auth/sso/${r.id}/start`, config.publicUrl).href,
         domains: domains.filter((d) => d.provider_id === r.id).map(({ provider_id: _p, token, ...d }) => ({ ...d, txtName: txtName(d.domain), txtValue: txtValue(token) })) })),
     };
