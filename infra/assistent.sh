@@ -2,7 +2,7 @@
 # shellcheck disable=SC2034,SC2154
 # Installationsassistent: wird von ./nexora install eingelesen und fragt nur, was wirklich nötig ist.
 # Mit whiptail (auf Debian und Ubuntu vorhanden) als Dialoge, sonst als einfache Fragen im Text.
-# Setzt die Variablen new_mode, domain, app_port, tenant, owner, email, skip_tenant und autobackup von cmd_install.
+# Braucht infra/ports.sh. Setzt die Variablen new_mode, domain, app_port, http_port, https_port, forwarded, tenant, owner, email, skip_tenant und autobackup von cmd_install.
 
 wiz_dialogs() { [ "${NEXORA_PLAIN:-0}" = 0 ] && [ "${TERM:-dumb}" != dumb ] && command -v whiptail >/dev/null 2>&1; }
 wiz_cancel() { die 1 "Abgebrochen. Es wurde nichts eingerichtet. Später weiter mit: $(self) install"; }
@@ -29,7 +29,7 @@ wiz_note() {
 wiz_choice() { # <Titel> <Frage> <Vorgabe> <Schlüssel Text>... → Schlüssel
   local title=$1 text=$2 preset=$3 answer i=0 n=1
   shift 3
-  if wiz_dialogs; then wiz_box --title "$title" --notags --default-item "$preset" --menu "\n$text" 15 76 $(($# / 2)) "$@" || return 1; return; fi
+  if wiz_dialogs; then wiz_box --title "$title" --notags --default-item "$preset" --menu "\n$text" "$(wiz_rows "$text" 14)" 76 $(($# / 2)) "$@" || return 1; return; fi
   printf '\n%s\n%s\n' "$title" "$text" >&2
   local keys=()
   while [ $# -gt 0 ]; do
@@ -59,15 +59,57 @@ wiz_dns_ok() {
   return 1
 }
 
+# Port der Anwendung: der erste freie ist vorgeschlagen
+wiz_app_port() {
+  local text preset=${app_port:-3000} answer
+  if ! port_busy "$preset"; then text="Port $preset ist frei."
+  else
+    text="Port $preset ist belegt$(port_owner "$preset")."
+    preset=$(port_free "$preset") || preset=""
+    [ -z "$preset" ] || text="$text Frei und empfohlen: $preset."
+  fi
+  while :; do
+    answer=$(wiz_text "Schritt 1 von 3: Port" "$text Welchen Port verwenden?" "$preset") || wiz_cancel
+    if ! port_valid "$answer"; then text="Bitte eine Zahl von 1 bis 65535 eingeben."
+    elif port_busy "$answer"; then
+      text="Port $answer ist belegt$(port_owner "$answer")."
+      preset=$(port_free "$answer") || preset=""
+      [ -z "$preset" ] || text="$text Frei und empfohlen: $preset."
+    else app_port=$answer; return; fi
+  done
+}
+# Eigene Domain: Sind 80 und 443 frei? Sonst dahinter betreiben, andere Ports mit Weiterleitung oder neu prüfen. Setzt how.
+wiz_web_ports() {
+  local busy http https answer
+  while :; do
+    http=${http_port:-80} https=${https_port:-443} busy=""
+    ! port_busy "$http" || busy="Port $http ist belegt$(port_owner "$http"). "
+    ! port_busy "$https" udp || busy="${busy}Port $https ist belegt$(port_owner "$https"). "
+    [ -n "$busy" ] || return 0
+    ! port_busy "$http" || http=$(port_free 8080) || http=8080
+    ! port_busy "$https" udp || https=$(port_free 8443 udp) || https=8443
+    answer=$(wiz_choice "Schritt 1 von 3: Ports" "${busy}Für HTTPS mit eigener Domain werden beide gebraucht. Was soll geschehen?" proxy \
+      proxy "Hinter dem vorhandenen Webserver betreiben (empfohlen)" \
+      other "Ports $http und $https nehmen; der Router leitet 80 und 443 dorthin" \
+      again "Ich habe das andere Programm beendet: erneut prüfen") || wiz_cancel
+    case $answer in
+      proxy) how=proxy; return 0 ;;
+      other) http_port=$http https_port=$https forwarded=1; return 0 ;;
+    esac
+  done
+}
+
 assistant() {
   local answer how summary
   # Vorgaben aus der Befehlszeile und aus dem vorigen Durchgang bleiben stehen
   how=domain
   while :; do
+    [ "$forwarded" = 0 ] || { http_port="" https_port="" forwarded=0; }
     how=$(wiz_choice "Schritt 1 von 3: Erreichbarkeit" "Wie soll Nexora One erreichbar sein?" "$how" \
       domain "Im Internet unter eigener Domain, HTTPS automatisch" \
       proxy "Hinter einem vorhandenen Webserver (nginx, Traefik ...)" \
       local "Nur auf diesem Rechner, zum Ausprobieren") || wiz_cancel
+    [ "$how" != domain ] || wiz_web_ports
     if [ "$how" != local ]; then
       while :; do
         answer=$(wiz_text "Schritt 1 von 3: Domain" "Unter welcher Domain? Zum Beispiel service.ihre-firma.de" "$domain") || wiz_cancel
@@ -79,7 +121,7 @@ assistant() {
         else break; fi
       done
     fi
-    [ "$how" = domain ] || app_port=${app_port:-3000}
+    [ "$how" = domain ] || wiz_app_port
 
     if [ "$skip_tenant" = 0 ]; then
       while :; do
@@ -108,6 +150,8 @@ assistant() {
       proxy) summary="Adresse:    https://$domain (Ihr Webserver leitet an 127.0.0.1:$app_port weiter)" ;;
       local) summary="Adresse:    http://localhost:$app_port (nur dieser Rechner)" ;;
     esac
+    [ "$how" != domain ] || [ "$forwarded" = 0 ] || summary="$summary
+Router:     Port 80 auf $http_port und 443 auf $https_port weiterleiten"
     [ "$skip_tenant" = 1 ] || summary="$summary
 Firma:      $tenant
 Zugang:     $owner, $email"

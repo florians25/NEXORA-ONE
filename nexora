@@ -154,8 +154,26 @@ check_memory() {
     warn "Nur $((kb / 1024)) MB Arbeitsspeicher. Empfohlen sind mindestens 2 GB (beim Bauen 4 GB oder Swap)."
   fi
 }
-port_busy() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
-check_port() { if port_busy "$1"; then die 3 "Port $1 ist bereits belegt. Anderes Programm beenden oder einen anderen Port wählen."; fi; }
+# Port der Anwendung: der gewünschte, sonst der erste freie ab 3000
+choose_app_port() { # setzt app_port von cmd_install
+  local free
+  if [ -n "$app_port" ]; then
+    port_busy "$app_port" || return 0
+    free=$(port_free "$app_port") || free=$(port_free 3000) || die 3 "Port $app_port ist belegt$(port_owner "$app_port"). Bitte einen anderen angeben: --port NUMMER"
+    die 3 "Port $app_port ist belegt$(port_owner "$app_port"). Frei ist zum Beispiel $free: --port $free"
+  fi
+  app_port=$(port_free 3000) || die 3 "Zwischen 3000 und 3199 ist kein Port frei. Bitte einen angeben: --port NUMMER"
+  [ "$app_port" = 3000 ] || say "Port 3000 ist belegt$(port_owner 3000). Verwendet wird der nächste freie: $app_port"
+}
+# Für das Zertifikat braucht der eigene Proxy 80 und 443; ausweichen hilft hier nur mit einer Weiterleitung davor
+check_web_ports() {
+  local port free
+  for port in "${http_port:-80}" "${https_port:-443}"; do
+    port_busy "$port" "$([ "$port" != "${https_port:-443}" ] || echo udp)" || continue
+    free=$(port_free 3000) || free=3000
+    die 3 "Port $port ist belegt$(port_owner "$port"). Läuft dort ein Webserver, Nexora One dahinter betreiben: --behind-proxy $domain --port $free. Sonst das andere Programm beenden."
+  done
+}
 
 lock() {
   command -v flock >/dev/null 2>&1 || die 3 "Das Programm \"flock\" fehlt (Paket util-linux)."
@@ -481,7 +499,7 @@ readable() {
 }
 
 cmd_install() {
-  local new_mode="" domain="" app_port="" http_port="" https_port="" tenant="" owner="" email="" skip_tenant=0 autobackup="" version="" registry=""
+  local new_mode="" domain="" app_port="" http_port="" https_port="" tenant="" owner="" email="" skip_tenant=0 autobackup="" version="" registry="" forwarded=0 port
   while [ $# -gt 0 ]; do
     case $1 in
       --domain) new_mode=domain; domain=${2:?}; shift 2 ;;
@@ -504,6 +522,11 @@ cmd_install() {
     esac
   done
   [ -z "$registry" ] || [ -n "$version" ] || die 2 "Zu --image/--from-registry gehört --version."
+  # shellcheck source=infra/ports.sh
+  . "$ROOT/infra/ports.sh"
+  for port in "$app_port" "$http_port" "$https_port"; do
+    [ -z "$port" ] || port_valid "$port" || die 2 "Ungültiger Port: $port (möglich sind 1 bis 65535)"
+  done
 
   step "Voraussetzungen prüfen"
   need_docker
@@ -524,12 +547,7 @@ cmd_install() {
     domain=${domain#https://}
     domain=${domain%/}
     [ "$new_mode" = local ] || [[ $domain =~ ^[A-Za-z0-9.-]+$ ]] || die 2 "Ungültige Domain: $domain"
-    if [ "$new_mode" = domain ]; then
-      check_port "${http_port:-80}"
-      check_port "${https_port:-443}"
-    else
-      check_port "${app_port:-3000}"
-    fi
+    if [ "$new_mode" = domain ]; then check_web_ports; else choose_app_port; fi
     autobackup=${autobackup:-1}
 
     step "Konfiguration mit neuen Geheimnissen erzeugen (infra/.env, nur für diesen Benutzer lesbar)"
@@ -541,18 +559,19 @@ cmd_install() {
         env_set DOMAIN "$domain"
         [ -z "$http_port" ] || env_set HTTP_PORT "$http_port"
         [ -z "$https_port" ] || env_set HTTPS_PORT "$https_port"
-        [ -z "$https_port" ] || [ "$https_port" = 443 ] || env_set PUBLIC_URL "https://$domain:$https_port"
+        # Mit Weiterleitung davor bleibt die Adresse ohne Port
+        [ -z "$https_port" ] || [ "$https_port" = 443 ] || [ "$forwarded" = 1 ] || env_set PUBLIC_URL "https://$domain:$https_port"
         ;;
       proxy)
         env_set DOMAIN "$domain"
         env_set PROXY_REPLICAS 0
-        env_set APP_PORT "${app_port:-3000}"
+        env_set APP_PORT "$app_port"
         ;;
       local)
         env_set DOMAIN localhost
-        env_set PUBLIC_URL "http://localhost:${app_port:-3000}"
+        env_set PUBLIC_URL "http://localhost:$app_port"
         env_set PROXY_REPLICAS 0
-        env_set APP_PORT "${app_port:-3000}"
+        env_set APP_PORT "$app_port"
         env_set TRUST_PROXY "" # kein Proxy davor: X-Forwarded-For nicht glauben
         ;;
     esac
@@ -617,6 +636,7 @@ cmd_install() {
   say "Nexora One läuft: $(public_url)"
   say "Neue Versionen einspielen: $(self) update"
   [ "$(mode)" != proxy ] || say "Ihren Reverse Proxy auf http://127.0.0.1:$(env_get APP_PORT) zeigen lassen (docs/installation.md)."
+  [ "$forwarded" = 0 ] || say "Am Router weiterleiten: Port 80 auf ${http_port:-80} und Port 443 auf ${https_port:-443}. Erst dann gibt es ein Zertifikat."
   say "Wichtig: infra/.env (Schlüssel und Passphrase) an einem sicheren Ort außerhalb dieses Servers aufbewahren."
 }
 

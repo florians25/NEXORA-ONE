@@ -12,6 +12,7 @@ Er richtet Docker aus der offiziellen Paketquelle ein (vorhandenes Docker bleibt
 `/opt/nexora`, legt den Befehl `nexora` an und startet den **Installationsassistenten**. Der fragt in drei Schritten:
 
 1. Wie erreichbar? Eigene Domain mit automatischem HTTPS, hinter einem vorhandenen Webserver oder nur zum Ausprobieren.
+   Dabei sucht er freie Ports, nennt das Programm auf einem belegten und schlägt einen freien vor (siehe [Ports](#ports)).
 2. Firma, Ihr Name und Ihre E-Mail-Adresse
 3. Jede Nacht sichern?
 
@@ -67,6 +68,17 @@ Rechner aus per SSH-Tunnel: `ssh -L 3000:localhost:3000 benutzer@server`.
 
 Ein zweiter Aufruf von `install` ändert keine Passwörter und löscht nichts.
 
+## Ports
+
+| Betriebsart | Port | wenn belegt |
+|---|---|---|
+| Eigene Domain | 80 und 443 | Der Assistent empfiehlt, Nexora One hinter dem vorhandenen Webserver zu betreiben. Oder er nimmt freie Ports ab 8080 und 8443; dann muss Ihr Router 80 und 443 dorthin leiten, sonst gibt es kein Zertifikat. |
+| Hinter eigenem Webserver, nur zum Ausprobieren | 3000 | Der nächste freie ist vorgeschlagen, zum Beispiel 3001. |
+
+Ohne Rückfragen (`--yes`) nimmt die Installation bei `--local` und `--behind-proxy` selbst den nächsten freien Port und nennt ihn.
+Mit eigener Domain und bei einem ausdrücklich gewünschten `--port` bricht sie ab und nennt einen freien.
+Nachträglich ändern: `APP_PORT` in `infra/.env`, bei „nur zum Ausprobieren“ auch in `PUBLIC_URL`, danach `./nexora start`.
+
 ## TLS-Zertifikat
 
 Mit `--domain` holt der mitgelieferte Proxy (Caddy) das Zertifikat selbst und erneuert es.
@@ -106,7 +118,7 @@ Die Zertifikatsdateien müssen `root` gehören (der Proxy hat keine Sonderrechte
 ./nexora install --behind-proxy nexora.meinefirma.de --port 3000
 ```
 
-Die Anwendung hört dann nur auf `127.0.0.1:3000`; der mitgelieferte Proxy bleibt aus. Beispiel für nginx
+Ohne `--port` wählt die Installation den ersten freien ab 3000. Die Anwendung hört dann nur auf `127.0.0.1:3000`; der mitgelieferte Proxy bleibt aus. Beispiel für nginx
 (TLS richtet Ihr Proxy ein, die Adresse muss `https` sein):
 
 ```nginx
@@ -292,7 +304,7 @@ Zuerst `./nexora doctor`, dann `./nexora status` und `./nexora logs app`.
 | Meldung oder Problem | Abhilfe |
 |---|---|
 | Docker läuft nicht / keine Berechtigung | `sudo systemctl start docker`; Benutzer in die Gruppe `docker` aufnehmen und neu anmelden |
-| Port 80 oder 443 belegt | anderes Programm beenden oder `--behind-proxy` verwenden |
+| Port belegt | siehe [Ports](#ports) |
 | Zertifikat wird nicht ausgestellt | DNS zeigt auf den Server? Ports 80/443 von außen offen? `./nexora logs proxy` |
 | Bauen bricht ab (Speicher) | Swap einrichten oder mehr RAM; `./nexora cleanup` entfernt alte Versionen |
 | „Datenbank ist neuer als diese Anwendung“ | `./nexora update` oder passende Sicherung zurückspielen |

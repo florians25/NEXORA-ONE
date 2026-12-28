@@ -17,7 +17,11 @@ Keine neuen Tabellen oder Migrationen. `GET /api/v1/version` nur angemeldet (all
   Aufrufe von `docker compose up` ihn weiterhin starten.
 - Anhänge: Volume `files` unter `/data/files` (in der Anwendung `ATTACHMENT_DIR`), Teil der Sicherung.
 
+- Belegte Ports (`infra/ports.sh`): gelesen aus `/proc/net`, dazu von Docker veröffentlichte. So zählt auch, was nicht auf
+  127.0.0.1 lauscht. Mit eigener Domain weicht die Installation nie von selbst aus, weil Let's Encrypt 80 oder 443 braucht.
+
 ## Was fehlt
+- Geprüft wird nur der Server selbst, nicht Firewall oder Router davor. Angehaltene Programme und Container zählen als frei.
 - Kein veröffentlichtes Abbild; Release-Workflow ist nicht ausgeführt. arm64 nicht gebaut.
 - Öffentliches Zertifikat (Let's Encrypt) und echter Server nicht geprüft.
 - Auslagerung und Alarmierung: siehe [Betrieb](betrieb.md); nur gegen lokale Testserver geprüft.

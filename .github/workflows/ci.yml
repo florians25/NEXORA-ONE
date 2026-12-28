@@ -93,8 +93,10 @@ jobs:
       - name: install.sh
         run: |
           git checkout -q -B main
+          # Port 3000 ist belegt: Die Installation nimmt den nächsten freien
+          python3 -m http.server 3000 >/dev/null 2>&1 &
           sudo NEXORA_REPO="$PWD" ./install.sh --local --tenant-name Testfirma --owner-name "Kim Beispiel" --owner-email kim@example.org --yes | sed 's#/invite/.*#/invite/(ausgeblendet)#'
-          curl -fsS http://localhost:3000/readyz
+          curl -fsS http://localhost:3001/readyz
           sudo nexora status
           sudo nexora update | grep "Bereits aktuell"
           sudo ./install.sh | grep "schon installiert"
