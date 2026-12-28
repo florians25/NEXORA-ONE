@@ -9,7 +9,7 @@ Native App für den Außendienst mit SwiftUI, ohne WebView und ohne fremde Bibli
 | Schnittstelle `modules/mobile` | gebaut und getestet |
 | Kern `apps/ios/Core` (Anmeldung, Speicher, Warteschlange, Konflikte, Timer, Zustand der Oberfläche) | unter Linux (Swift 6.2) und macOS getestet, unter Linux auch gegen das laufende API |
 | Oberfläche `apps/ios/NexoraOne` | mit Xcode auf einem GitHub-Mac gebaut, läuft im iPhone-Simulator |
-| Unit- und UI-Tests der App, Workflow `ios.yml` | alle sechs App-Gruppen und der Kern bestanden am 28.12.2026 ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52208659790)); die Erfassung (5 Abläufe) erst in der Wiederholung, weil der Simulator zuvor nicht mehr antwortete |
+| Unit- und UI-Tests der App, Workflow `ios.yml` | alle sechs App-Gruppen und der Kern bestanden am 28.12.2026 ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52379258642)) |
 | Signatur, Gerät, TestFlight, App Store | nicht begonnen; braucht Mac und Apple-Entwicklerkonto |
 | Mitteilungen über Apple | gegen einen eigenen HTTP/2-Server getestet, **nicht mit Apple** |
 
@@ -135,7 +135,7 @@ Alle Fallunterscheidungen stehen in `NexoraOne/App/Glass.swift`; `scripts/check.
 
 - Test auf einem Gerät, VoiceOver; Dynamic Type nur auf der Anmeldeseite geprüft, auf „Mein Tag“ meldet Apples Prüfung eine Schrift, die sich nicht anpasst
 - Scannen mit der Kamera: der Simulator hat keine, dort wird der Code eingetippt
-- Altteile und die Gutschrift am RMA-Vorgang: Kern unter Linux geprüft, Ansichten bisher nur auf Schreibweise geprüft, nicht kompiliert; der Schritt in `DeskUITests` lief noch nicht
+- Verknüpfen der Lieferantengutschrift am RMA-Vorgang: gebaut und im Kern geprüft, im Simulator nicht durchgespielt (Altteile schon)
 - Kommissionierung nur für Lieferungen aus Kundenaufträgen
 - Mitteilungen mit Apple; keine Mitteilungen über Termine, weil der Server dazu keine erzeugt
 - Übertragung nur bei geöffneter App; kein Hintergrundabgleich, keine Widgets
