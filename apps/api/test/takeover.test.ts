@@ -353,7 +353,7 @@ describe("Vertragsguthaben", () => {
 
   test("Verbrauchtes Guthaben hält die Übernahme fest; Fehler je Zeile", async () => {
     expect((await send("contract-balances", good().replace("Prepaid", "Prepaid neu").replace("Stundenpaket", "Paket neu"), true)).status).toBe(200);
-    const account = await one("SELECT a.*, now()::date::text AS day FROM contract_account a WHERE name = 'Prepaid neu'");
+    const account = await one("SELECT a.*, (now() AT TIME ZONE 'Europe/Berlin')::date::text AS day FROM contract_account a WHERE name = 'Prepaid neu'");
     await sys.owner.query("INSERT INTO contract_entry (tenant_id, partner_id, contract_id, account_id, type, amount, key, rule, booked_on) VALUES ($1,$2,$3,$4,'consumption',-10,'test/1','hourly_price',$5)", [tenant, account.partner_id, account.contract_id, account.id, account.day]);
     expect(code(await withdraw((await lastRun()).id))).toBe("IMPORT_IN_USE");
     expect(await balance("Prepaid neu")).toBe("1490.00");

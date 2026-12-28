@@ -134,7 +134,7 @@ test("Wartungsplan: Qualifikation in der Planliste, am erzeugten Auftrag und als
   await login(page, "inhaber@nordlicht.example");
   const call = await caller(page), skill = unique("Klimatechnik"), title = unique("Wartung Klima");
   await call("POST", `${O}/Qualifications`, { Name: skill });
-  const due = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
+  const due = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date(Date.now() - 5 * 86_400_000));
   await call("POST", `${O}/MaintenancePlans`, { PartnerID: await bakery(call), Title: title, IntervalUnit: "year", IntervalCount: 1, FirstDue: due, LeadDays: 0, Automatic: false });
   await page.goto("/#/workshop/maintenance");
   await page.getByRole("option", { name: "Wartungspläne" }).click();
