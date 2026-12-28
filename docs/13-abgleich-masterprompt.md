@@ -173,7 +173,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 |---|---|---|
 | Annahme, Diagnose, Voranschlag, Freigabe, Teile, Tausch, RMA, Prüfung, Übergabe | erfüllt | 0017; `repair.test.ts` |
 | Wartung nach Kalender und Zähler, idempotente Aufträge, Reservierung, Eskalation, Protokoll | erfüllt | `repair/maintenance.ts`, `repair.test.ts` |
-| Qualifikation, Wartungsfenster und SLA je Plan | teilweise | Checkliste und Teile ja; Qualifikation je Plan fehlt |
+| Qualifikation, Wartungsfenster und SLA je Plan | teilweise | Checkliste, Teile und nötige Qualifikation je Plan (`0062`, Anzeige in der Planliste) ja |
 | Zustandsbasierte Wartung | teilweise | Auslöser bei Grenzwert, Messwerte von Hand oder über die Schnittstelle; kein echtes Messgerät geprüft |
 | Berichte | erfüllt | Durchlaufzeit, Erstlösung, Garantiequote, Kosten, Ausfallzeit je Wartungsplan (0075; `repair.test.ts`) |
 | Benachrichtigung des Kunden | erfüllt | Portal und E-Mail bei Voranschlag, Abholbereitschaft und Rückgabe (`notices.test.ts`) |
@@ -194,7 +194,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Forderung | Stand | Beleg oder Lücke |
 |---|---|---|
 | Erzeugung XRechnung (CII) und ZUGFeRD (PDF/A-3) | erfüllt | `packages/domain/src/einvoice.ts`; am 23.12.2026 13 eigene Fälle mit KoSIT und veraPDF geprüft, siehe [Finanzen](module/finanzen.md) |
-| UBL | teilweise | wird beim Empfang gelesen und mit KoSIT geprüft, nicht erzeugt |
+| UBL | erfüllt | wird gelesen und als XRechnung UBL 2.1 erzeugt; `packages/domain/src/einvoice.ts`, 12 eigene Fälle am 28.12.2026 mit KoSIT geprüft |
 | Offizielle Prüfung im Betrieb | erfüllt | im Docker-Abbild enthalten; `infra/test/einvoice-probe.mjs` prüft das im Installationstest |
 | Empfang per Upload und E-Mail, Schutz gegen XXE, Dubletten, Übernahme | erfüllt | auf Wunsch automatisch aus dem Postfach in den Eingang, Übernahme immer durch eine Person (`mail-and-faq.test.ts`); mit echtem Postfach ungeprüft |
 | Versand per E-Mail, Wiederholung, Archiv | erfüllt | `finance.test.ts`; Rückläufer am Beleg (`mailbox.test.ts`) |
