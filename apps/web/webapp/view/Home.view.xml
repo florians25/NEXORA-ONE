@@ -7,7 +7,7 @@
 				<f:expandedContent><Text text="{home>/subtitle}"/></f:expandedContent>
 				<f:actions>
 					<Button id="report" text="{i18n>createTicket}" type="Emphasized" press=".onReport" visible="{= !!${session>/can/ticket_create} }"/>
-					<Button id="manageTiles" text="{i18n>hm.section.tiles}" type="Transparent" press=".onTiles" visible="{= !${session>/partner} }"/>
+					<Button id="manageTiles" text="{i18n>hm.section.tiles}" type="Transparent" press=".onTiles"/>
 					<Button id="arrange" icon="sap-icon://action-settings" type="Transparent" tooltip="{i18n>hm.arrange}" press=".onArrange"/>
 					<Button id="refresh" icon="sap-icon://refresh" type="Transparent" tooltip="{i18n>hm.refresh}" press=".onRefresh"/>
 				</f:actions>
