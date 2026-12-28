@@ -6,7 +6,7 @@
 				<Text text="{i18n>tko.hint}"/>
 				<VBox renderType="Bare">
 					<Label text="{i18n>tko.what}" labelFor="kind"/>
-					<SegmentedButton id="kind" selectedKey="{t>/kind}" selectionChange=".onKind" items="{path: 't>/kinds', templateShareable: false}"><items><SegmentedButtonItem key="{t>key}" text="{t>text}"/></items></SegmentedButton>
+					<Select id="kind" selectedKey="{t>/kind}" change=".onKind" width="100%" class="nxNarrow" items="{path: 't>/kinds', templateShareable: false}"><core:Item key="{t>key}" text="{t>text}"/></Select>
 				</VBox>
 				<Text id="about" text="{t>/about}"/>
 				<FlexBox wrap="Wrap" alignItems="Center" class="nxTiles">

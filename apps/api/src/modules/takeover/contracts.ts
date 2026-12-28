@@ -12,7 +12,7 @@ const KIND = {
 } as const;
 const TIMING = { advance: ["im Voraus", "voraus", "vorschüssig"], arrears: ["nachträglich", "nachschüssig"] } as const;
 const PRORATION: Record<Proration, readonly string[]> = { daily: ["taggenau", "tagegenau"], thirtieth: ["30 Tage je Monat", "Dreißigstel"], full: ["volle Periode", "voll"], free: ["angebrochene Periode frei", "frei"] };
-const TAX = { standard: ["Regelsatz", "19", "19 %"], reduced: ["Ermäßigt", "7", "7 %"], exempt: ["Steuerfrei", "0", "0 %"] } as const;
+export const TAX = { standard: ["Regelsatz", "19", "19 %"], reduced: ["Ermäßigt", "7", "7 %"], exempt: ["Steuerfrei", "0", "0 %"] } as const;
 /** Angaben zum Vertrag; stehen sie in mehreren Zeilen, müssen sie gleich sein. */
 const HEAD = ["Partner", "Kind", "Title", "Start", "End", "BillingFrom", "MinTerm", "Renewal", "Notice"] as const;
 /** Feld der Vertragsprüfung → Spalte der Datei */

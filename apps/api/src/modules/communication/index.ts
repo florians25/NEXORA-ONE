@@ -31,6 +31,7 @@ import { repairHandlers } from "../repair/index.ts";
 import { scanInvoiceFile } from "../supply/invoices.ts";
 import { workflowJobs } from "../workflow/engine.ts";
 import { onQuoteDecision, onSalesDue } from "../sales/reminders.ts";
+import { worktimeJobs } from "../worktime.ts";
 
 export const storageOf = (config: Config): StorageConfig => config.storage ?? { directory: resolve("data/attachments"), maxBytes: 25 * 1024 * 1024 };
 
@@ -46,7 +47,7 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
     "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile }, ...financeHandlers,
     ...repairHandlers,
     "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...deviceJobs, ...recurringJobs(model), ...deskJobs, ...documentJobs, ...mobileJobs, ...workflowJobs(model), ...retentionJobs,
-    "controlling.report": { tx: runScheduledReport }, ...noticeJobs, ...decisionJobs, "kb_file.scan": { run: scanArticleFile },
+    "controlling.report": { tx: runScheduledReport }, ...noticeJobs, ...decisionJobs, ...worktimeJobs, "kb_file.scan": { run: scanArticleFile },
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);
 }

@@ -8,15 +8,18 @@ import FinanceBase from "./FinanceBase";
 const W = "/api/v1/worktime";
 type State = "out" | "in" | "break";
 interface Hint { code: string; minutes?: number; limit?: number }
-interface Row { day: string; shiftId: string | null; startedAt: string | null; endedAt: string | null; breakMinutes: number; workMinutes: number | null; running: boolean; corrected: boolean; note: string; part: string; missing: boolean; hints: Hint[] }
+interface Row { day: string; shiftId: string | null; startedAt: string | null; endedAt: string | null; breakMinutes: number; workMinutes: number | null; running: boolean; corrected: boolean; note: string; part: string; span: string; missing: boolean; hints: Hint[] }
 interface Now { state: State; shiftId?: string; since?: string; breakSince?: string | null; workMinutes?: number; breakMinutes?: number; forgotten?: boolean }
 interface Sums { target: number; work: number; break: number; balance: number }
 interface Month {
-	person: { id: string; name: string }; month: string; etag: string; status: string; over: boolean; ready: boolean; started: boolean; through: string | null; totals: Sums; account: { carry: number; paidOut: number; balance: number } | null; payouts: Payout[]; rows: Row[]; average: Hint | null; hintsOff: boolean;
+	person: { id: string; name: string }; month: string; etag: string; status: string; over: boolean; ready: boolean; started: boolean; through: string | null; totals: Sums; account: { carry: number; paidOut: number; balance: number } | null; payouts: Payout[]; rule: Rule | null; outlook: Outlook[]; reductions: Reduction[]; rows: Row[]; average: Hint | null; hintsOff: boolean;
 	event: { kind: string; at: string; by: string; reason: string } | null; settings: { hints: boolean; hintsNote: string; plannedBreak: number; openingMinutes: number; openingFixed: boolean; leftOn: string | null; version: number } | null; can: Record<string, boolean>; now: Now | null;
 }
+interface Outlook { kind: "cap" | "expiry"; month: string; minutes: number }
+interface Reduction { kind: "cap" | "expiry"; minutes: number; limit: number | null; origin: string | null; after: number | null; withdrawn: boolean }
+interface Rule { cap: { cut: boolean; minutes: number } | null; expiry: { months: number } | null }
 interface Payout { id: string; day: string; minutes: number; note: string; by: string; withdrawnReason: string }
-interface Person extends Sums { account: number; id: string; name: string; started: boolean; status: string; running: boolean; hints: number }
+interface Person extends Sums { account: number; outlook: Outlook[]; id: string; name: string; started: boolean; status: string; running: boolean; hints: number }
 interface Times { from: string; to: string }
 interface Detail extends Times2 { id: string; day: string; version: number; stamps: { kind: string; at: string; receivedAt: string | null }[]; corrections: (Times2 & { removed: boolean; reason: string; at: string; by: string })[] }
 interface Times2 { startedAt: string; endedAt: string | null; breaks: Times[] }
@@ -74,10 +77,10 @@ export default class Worktime extends FinanceBase {
 			this.patch(model, {
 				people: [...people.filter((p) => p.key === own), { key: "all", text: this.text("wt.all") }, ...people.filter((p) => p.key !== own)], data, loadedAt: Date.now(),
 				overview: (overview?.value ?? []).map((p) => ({
-					...p, targetText: p.started ? clock(p.target) : "–", workText: p.started ? clock(p.work) : "–", balanceText: p.started ? signed(p.balance) : "–", accountText: p.started ? signed(p.account) : "–", hintsText: p.hints ? String(p.hints) : "–",
+					...p, targetText: p.started ? clock(p.target) : "–", workText: p.started ? clock(p.work) : "–", balanceText: p.started ? signed(p.balance) : "–", accountText: p.started ? signed(p.account) + (p.outlook.some((o) => o.kind === "cap") ? ` (${this.text("wt.overLimit")})` : "") : "–", accountState: p.outlook.some((o) => o.kind === "cap") ? "Warning" : "None", hintsText: p.hints ? String(p.hints) : "–",
 					statusText: this.text(p.started ? `wt.status.${p.status}` : "wt.none"), statusState: p.status === "closed" ? "Success" : p.status === "confirmed" ? "Information" : "None"
 				})),
-				...(data ? this.present(data) : { balance: "", account: "", stateText: "", average: "", rows: [], payouts: [] })
+				...(data ? this.present(data) : { balance: "", account: "", stateText: "", average: "", rows: [], payouts: [], reductions: [], outlook: "" })
 			});
 			this.showNow();
 		});
@@ -92,11 +95,13 @@ export default class Worktime extends FinanceBase {
 	/** Uhrzeit; liegt sie an einem anderen Tag als erwartet, mit Datum */
 	private time(at: string | null, day: string) { return !at ? "" : berlinDay(0, at) === day ? berlinTime(at) : `${berlinTime(at)} (${orderFormatter.shortDay(berlinDay(0, at))})`; }
 	private present(m: Month) {
-		const t = m.totals, e = m.event, by = e ? [e.by, this.ff.dateTime(e.at)] : [];
+		const t = m.totals, e = m.event, by = e ? [e.by, this.ff.dateTime(e.at)] : [], cut = m.reductions.filter((r) => !r.withdrawn).reduce((n, r) => n + r.minutes, 0);
 		const state = m.status !== "open" ? m.status : e?.kind === "changed" || e?.kind === "reopened" ? e.kind : "";
 		return {
 			balance: m.through ? this.text("wt.balanceLine", [clock(t.target), clock(t.work), clock(t.break), signed(t.balance), orderFormatter.shortDay(m.through)]) : "",
-			account: m.account ? this.text(m.account.paidOut ? "wt.accountPaid" : "wt.accountLine", [signed(m.account.carry), signed(m.account.balance), clock(m.account.paidOut)]) : "",
+			account: m.account ? [this.text(m.account.paidOut ? "wt.accountPaid" : "wt.accountLine", [signed(m.account.carry), signed(m.account.balance), clock(m.account.paidOut)]), cut && this.text("wt.accountCut", [clock(cut)])].filter(Boolean).join(" ") : "",
+			outlook: m.outlook.length ? [...m.outlook.map((o) => this.text(o.kind === "expiry" ? "wt.outlook.expiry" : m.rule!.cap!.cut ? "wt.outlook.cut" : "wt.outlook.report", [clock(o.minutes), this.monthName(o.month), clock(m.rule?.cap?.minutes ?? 0)])), this.text("wt.overtimeLegal")].join("\n") : "",
+			reductions: m.reductions.map((r) => ({ text: [this.text(`wt.reduction.${r.kind}${r.after === 1 ? "One" : ""}`, r.kind === "cap" ? [clock(r.minutes), clock(r.limit!)] : [clock(r.minutes), this.monthName(r.origin!), String(r.after)]), r.withdrawn && this.text("wt.reductionWithdrawn")].filter(Boolean).join(" · ") })),
 			payouts: m.payouts.map((o) => ({ ...o, text: [this.text("wt.payoutLine", [orderFormatter.shortDay(o.day), clock(o.minutes), o.by]), o.note, o.withdrawnReason && this.text("wt.payoutWithdrawn", [o.withdrawnReason])].filter(Boolean).join(" · ") })),
 			stateText: state ? [this.text(`wt.state.${state}`, by), e!.reason].filter(Boolean).join(" ") : "",
 			stateType: state === "closed" || state === "confirmed" ? "Success" : "Warning",
@@ -105,7 +110,7 @@ export default class Worktime extends FinanceBase {
 				...r, open: !!r.shiftId || m.can.edit, dayText: orderFormatter.shortDay(r.day), in: this.time(r.startedAt, r.day) || "–", out: r.running ? this.text("wt.running") : this.time(r.endedAt, r.day) || "–",
 				break: r.shiftId ? clock(r.breakMinutes) : "–", work: r.shiftId && r.workMinutes !== null ? clock(r.workMinutes) : "–",
 				short: r.shiftId && r.workMinutes !== null ? this.text("wt.short", [clock(r.workMinutes), clock(r.breakMinutes)]) : "",
-				hint: [r.note && this.text(`wt.note.${r.note}`) + (r.part && ` (${this.text(`fs.part.${r.part}`)})`), r.missing && this.text("wt.none"), ...r.hints.map((h) => this.hint(h)), r.corrected && this.text("wt.corrected")].filter(Boolean).join("\n"),
+				hint: [r.note && this.text(`wt.note.${r.note}`) + (r.part && ` (${this.text(`fs.part.${r.part}`)})`) + (r.span && ` (${r.span})`), r.missing && this.text("wt.none"), ...r.hints.map((h) => this.hint(h)), r.corrected && this.text("wt.corrected")].filter(Boolean).join("\n"),
 				hintState: r.hints.some((h) => SERIOUS.includes(h.code)) ? "Warning" : r.missing || r.hints.length ? "Information" : "None"
 			}))
 		};
@@ -199,8 +204,10 @@ export default class Worktime extends FinanceBase {
 	}
 	async onCloseMonth() {
 		const m = this.data(), name = [m.person.name, this.monthName(this.month)];
-		if (m.status === "confirmed") { if (await this.confirm(this.text("wt.closeText", name), this.text("wt.close"))) await this.finish(this.run(() => this.step("close"))); }
-		else await this.finish(this.ask({ title: this.text("wt.close"), saveText: this.text("wt.close"), data: { hint: this.text("wt.closeUnconfirmed", name), reason: "" }, fields: [{ name: "hint", label: "fin.important", type: "strip" }, { name: "reason", label: "wt.reason", type: "area", required: true, maxLength: 500 }], save: (v) => this.step("close", v.reason as string) }));
+		// Was der Abschluss kürzt, steht vor dem Bestätigen da
+		const due = m.outlook.filter((o) => o.month === m.month && (o.kind === "expiry" || m.rule!.cap!.cut)).reduce((n, o) => n + o.minutes, 0), cuts = due ? ` ${this.text("wt.closeCuts", [clock(due)])} ${this.text("wt.overtimeLegal")}` : "";
+		if (m.status === "confirmed") { if (await this.confirm(this.text("wt.closeText", name) + cuts, this.text("wt.close"))) await this.finish(this.run(() => this.step("close"))); }
+		else await this.finish(this.ask({ title: this.text("wt.close"), saveText: this.text("wt.close"), data: { hint: this.text("wt.closeUnconfirmed", name) + cuts, reason: "" }, fields: [{ name: "hint", label: "fin.important", type: "strip" }, { name: "reason", label: "wt.reason", type: "area", required: true, maxLength: 500 }], save: (v) => this.step("close", v.reason as string) }));
 	}
 	onReopen() { void this.finish(this.reason(this.text("wt.reopen"), (reason) => this.step("reopen", reason), "wt.reason")); }
 	onPayout() {

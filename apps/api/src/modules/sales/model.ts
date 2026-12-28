@@ -232,9 +232,9 @@ export const salesModel: Model = {
     },
   },
   SalesDocuments: {
-    name: "SalesDocuments", type: "SalesDocument", table: "sales_document", versioned: true, permissions: sales, search: ["Number", "Title", "CustomerReference"], defaultOrder: "DocumentDate desc,Number desc",
+    name: "SalesDocuments", type: "SalesDocument", table: "sales_document", versioned: true, permissions: sales, search: ["Number", "PreviousNumber", "Title", "CustomerReference"], defaultOrder: "DocumentDate desc,Number desc",
     properties: {
-      ...id, Kind: text("kind", 10, immutable), Number: text("number", 20, computed), Revision: int("revision", computed), RootID: guid("root_id", { ...nullable, ...computed }), Estimate: prop("estimate", "Edm.Boolean", immutable), SourceID: guid("source_id", { ...nullable, ...computed }), PartnerID: guid("partner_id", immutable),
+      ...id, Kind: text("kind", 10, immutable), Number: text("number", 20, computed), PreviousNumber: text("previous_number", 50, computed), Revision: int("revision", computed), RootID: guid("root_id", { ...nullable, ...computed }), Estimate: prop("estimate", "Edm.Boolean", immutable), SourceID: guid("source_id", { ...nullable, ...computed }), PartnerID: guid("partner_id", immutable),
       ContactID: guid("contact_id", nullable), SiteID: guid("site_id", nullable), Status: text("status", 20, computed), StatusNote: text("status_note", 2000, { ...computed, ...internal }), Title: text("title", 200), Intro: text("intro", 5000),
       Closing: text("closing", 5000), InternalNote: text("internal_note", 5000, internal), CustomerReference: text("customer_reference", 200), DocumentDate: date("document_date"), ValidUntil: date("valid_until", nullable),
       DeliveryDate: date("delivery_date", nullable), PaymentTermID: guid("payment_term_id", nullable), OwnerID: guid("owner_id", nullable), OpportunityID: guid("opportunity_id", nullable), Currency: text("currency", 3, immutable),

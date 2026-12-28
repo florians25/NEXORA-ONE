@@ -55,6 +55,14 @@ test("Import: fehlerhafte Zeile, korrigierte Datei, importieren und exportieren"
   expect(problems).toEqual([]);
 });
 
+/** Auswahl per Tastatur: Der sichtbare Text liegt über dem eigentlichen Listenfeld */
+async function choose(page: Page, name: string) {
+  await page.getByRole("combobox", { name: "Was übernehmen Sie?" }).focus();
+  await page.keyboard.press("F4");
+  await page.getByRole("option", { name, exact: true }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+}
+
 test("Datenübernahme: offene Posten prüfen, berichtigen, übernehmen und zurücknehmen", async ({ page }) => {
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(e.message));
@@ -100,9 +108,51 @@ test("Datenübernahme: offene Posten prüfen, berichtigen, übernehmen und zurü
 
   // Vorlagen je Art
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByRole("option", { name: "Verträge" }).click();
+  await choose(page, "Verträge");
   await expect(page.getByText("Verträge gleich aktivieren")).toBeVisible();
-  await page.getByRole("option", { name: "Bestände" }).click();
+  await choose(page, "Bestände");
   await expect(page.getByText("Anfangsbestand je Artikel und Lagerort.")).toBeVisible();
+  expect(problems).toEqual([]);
+});
+
+test("Datenübernahme: Angebot, Ticket und Vertragsguthaben sind übernommen und über die alte Nummer zu finden", async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  const id = `${Date.now().toString(36)}${Math.floor(Math.random() * 1000)}`.toUpperCase();
+  const run = async (kind: string, head: string, ...lines: string[]) => {
+    await page.goto("/#/takeover");
+    await choose(page, kind);
+    const chooser = page.waitForEvent("filechooser");
+    await page.locator(".sapUiFupBrowseIcon").click();
+    await (await chooser).setFiles({ name: `${kind}-${id}.csv`, mimeType: "text/csv", buffer: Buffer.from(`${head}\r\n${lines.join("\r\n")}\r\n`) });
+    await expect(page.getByText(/^Alles in Ordnung/)).toBeVisible();
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-${kind}.png` });
+    await page.getByRole("button", { name: "Jetzt übernehmen" }).click();
+    await expect(page.getByRole("row").filter({ hasText: `${kind}-${id}.csv` }).getByText("Übernommen")).toBeVisible();
+    await page.getByRole("row").filter({ hasText: `${kind}-${id}.csv` }).getByText(`${kind}-${id}.csv`).click();
+    await page.getByRole("dialog").getByRole("link").first().click();
+  };
+  await login(page, "inhaber@nordlicht.example");
+
+  await run("Offene Angebote", "Angebotsnummer;Kunde;Titel;Angebotsdatum;Gültig bis;Position;Menge;Einzelpreis netto;Steuersatz", `AN-${id};10001;Neue Kasse ${id};02.02.2026;01.04.2026;Kasse;2;100;19`, `AN-${id};10001;;;;Einrichtung;1;80;19`);
+  await expect(page.getByRole("heading", { name: `Neue Kasse ${id}` })).toBeVisible();
+  await expect(page.getByText("Entwurf").filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByText(`bisherige Nummer AN-${id}`)).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-angebot.png`, fullPage: true });
+
+  await run("Offene Tickets", "Ticketnummer;Kunde;Titel;Priorität;Erstellt am;Bisheriger Verlauf", `T-${id};10001;Drucker ${id};Hoch;02.02.2026;Patrone bestellt`);
+  await expect(page.getByRole("heading", { name: `Drucker ${id}` })).toBeVisible();
+  await expect(page.getByText(`bisherige Nummer T-${id}`)).toBeVisible();
+  await expect(page.getByText(/Patrone bestellt/)).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-ticket.png` });
+
+  await run("Verträge", "Vertragsnummer;Kunde;Bezeichnung;Art;Beginn;Abrechnen ab;Position;Menge;Einzelpreis;Intervall;Zahlweise;Angebrochene Perioden", `V-${id};10001;Betreuung ${id};Support;01.01.2025;01.01.2030;Betreuung;1;50;1;im Voraus;taggenau`);
+  await run("Vertragsguthaben", "Vertragsnummer;Kunde;Konto;Guthaben Stunden;Stand am", `V-${id};10001;Stundenpaket;12:30;02.02.2026`);
+  await expect(page.getByRole("heading", { name: `Betreuung ${id}` })).toBeVisible();
+  await page.getByText("Guthaben und Kontingente").filter({ visible: true }).first().click();
+  await expect(page.getByText("Anfangsbestand aus der Datenübernahme").first()).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-konto.png` });
+  expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations.map((v) => [v.id, v.nodes.map((n) => n.target.join(" "))])).toEqual([]);
   expect(problems).toEqual([]);
 });

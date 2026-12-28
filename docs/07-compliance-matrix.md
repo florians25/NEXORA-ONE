@@ -122,6 +122,7 @@ Tests: `packages/domain/test/accounting.test.ts`, `packages/domain/test/quickboo
 | Arbeitszeit: Pausen, Dauer | §§ 3, 4 ArbZG | ungeprüft | nur Hinweise, keine Sperre: über 6 h 30 min, über 9 h 45 min, Abschnitte ab 15 min, höchstens 6 h am Stück; über 8 h, über 10 h und Schnitt über 24 Wochen; `packages/domain/test/worktime.test.ts` |
 | Arbeitszeit: Ruhezeit, Sonn- und Feiertage | §§ 5, 9 ArbZG | ungeprüft | nur Hinweise unter 11 h und bei Arbeit von 0 bis 24 Uhr; Ausnahmen und Ersatzruhetage kennt das System nicht; ebenda |
 | Arbeitszeit: Aufzeichnung | § 16 Abs. 2 ArbZG, § 3 ArbSchG | ungeprüft | Beginn, Ende und Pausen mit unveränderlichen Rohstempeln, keine automatische Löschung; Aufbewahrungsfrist festlegen; `worktime.test.ts` |
+| Arbeitszeit: Obergrenze und Verfall von Überstunden | Arbeits-, Tarifvertrag oder Betriebsvereinbarung; ggf. § 307 BGB, § 87 BetrVG | ungeprüft | ab Werk aus; Zulässigkeit klärt der Betrieb, Hinweis in Oberfläche und Doku; wirkt frühestens ab dem nächsten Monat, mit Vorwarnung und eigener Buchung; `packages/domain/test/worktime.test.ts`, `apps/api/test/worktime.test.ts` |
 | Arbeitszeit: geplante Reform | noch nicht in Kraft | ungeprüft | Grenzwerte tragen ein Gültig-ab-Datum (`worktime_rule`), Tagesgrenzen lassen sich durch eine Wochengrenze ersetzen |
 | Feiertage | Feiertagsgesetze der Länder | sekundär | `packages/domain/test/tickets.test.ts`; Orts- und Einmalfeiertage von Hand |
 

@@ -117,12 +117,27 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   IMPORT_CONTRACT_DIFFERS: ["Der Wert weicht von der ersten Zeile dieses Vertrags ab.", "The value differs from the first row of this contract."],
   IMPORT_CONTRACT_KNOWN: ["Dieser Vertrag wurde bereits übernommen.", "This contract has already been taken over."],
   IMPORT_CONTRACT_DRAFT: ["Privatkunde: Der Vertrag bleibt Entwurf, bis Sie die Hinweise am Vertrag bestätigen.", "Consumer: the contract stays a draft until you confirm the notes on the contract."],
+  IMPORT_DOCUMENT_DIFFERS: ["Der Wert weicht von der ersten Zeile dieses Belegs ab.", "The value differs from the first row of this document."],
+  IMPORT_DOCUMENT_KNOWN: ["Dieser Beleg wurde bereits übernommen.", "This document has already been taken over."],
+  IMPORT_NOTHING_OPEN: ["Hier ist nichts mehr offen. Bitte die Zeile weglassen: Geliefertes bleibt im bisherigen Programm.", "Nothing is open here. Please leave out the row: delivered items stay in the previous system."],
+  IMPORT_TOTAL_DIFFERS: ["Die Positionen ergeben eine andere Nettosumme.", "The items add up to a different net total."],
+  IMPORT_QUOTE_LAPSED: ["Die Gültigkeit ist abgelaufen. Bitte vor dem Senden ein neues Datum eintragen.", "The validity has passed. Please enter a new date before sending."],
+  IMPORT_TICKET_KNOWN: ["Dieses Ticket wurde bereits übernommen.", "This ticket has already been taken over."],
+  IMPORT_PERSON_UNKNOWN: ["Diese Person gibt es nicht oder nicht eindeutig. Bitte die E-Mail-Adresse verwenden.", "This person does not exist or is not unique. Please use the email address."],
+  IMPORT_CONTRACT_UNKNOWN: ["Bei diesem Kunden gibt es keinen Vertrag mit dieser Nummer. Bitte zuerst die Verträge übernehmen.", "This customer has no contract with this number. Please take over the contracts first."],
+  IMPORT_CONTRACT_AMBIGUOUS: ["Mehrere Verträge haben diese Nummer. Bitte die neue Vertragsnummer verwenden.", "Several contracts have this number. Please use the new contract number."],
+  IMPORT_ONE_BALANCE: ["Bitte entweder einen Betrag oder Stunden angeben.", "Please enter either an amount or hours."],
+  IMPORT_ACCOUNT_UNCLEAR: ["Bitte den Namen des Vertragskontos angeben.", "Please enter the name of the contract account."],
+  IMPORT_ACCOUNT_UNIT: ["Dieses Konto führt eine andere Einheit: Geld und Stunden lassen sich nicht mischen.", "This account uses another unit: money and hours cannot be mixed."],
+  IMPORT_ACCOUNT_CREATED: ["Das Vertragskonto gibt es noch nicht. Es wird angelegt.", "The contract account does not exist yet. It will be created."],
+  IMPORT_ACCOUNT_USED: ["Auf diesem Konto ist schon etwas gebucht. Bitte prüfen, ob das Guthaben dazukommt.", "This account already has entries. Please check whether the balance is additional."],
+  IMPORT_BALANCE_KNOWN: ["Dieses Konto hat schon einen Anfangsbestand.", "This account already has an opening balance."],
   IMPORT_LOCATION_AMBIGUOUS: ["Mehrere Lagerorte heißen so. Bitte den Code verwenden.", "Several locations have this name. Please use the code."],
   IMPORT_STOCK_KNOWN: ["Für diesen Artikel gibt es an diesem Lagerort schon Bestand.", "This product already has stock at this location."],
   IMPORT_STOCK_TWICE: ["Artikel und Lagerort kommen in der Datei doppelt vor.", "Product and location appear twice in the file."],
   IMPORT_NO_COST: ["Ohne Wert je Stück gilt der letzte bekannte Einkaufspreis, sonst null Euro.", "Without a unit cost the last known purchase price applies, otherwise zero euros."],
   IMPORT_WITHDRAWN: ["Dieser Import wurde schon zurückgenommen.", "This import has already been withdrawn."],
-  IMPORT_IN_USE: ["Der Import lässt sich nicht mehr zurücknehmen: Ein Teil davon ist schon in Gebrauch, zum Beispiel bezahlt, gemahnt oder aktiviert.", "The import can no longer be withdrawn: part of it is already in use, for example paid, dunned or activated."],
+  IMPORT_IN_USE: ["Der Import lässt sich nicht mehr zurücknehmen: Ein Teil davon ist schon in Gebrauch, zum Beispiel bezahlt, gemahnt, aktiviert, gesendet oder bearbeitet.", "The import can no longer be withdrawn: part of it is already in use, for example paid, dunned, activated, sent or worked on."],
   LEDGER_IMPORTED_ITEMS: ["Es gibt übernommene offene Posten ab diesem Tag. Bitte einen späteren Beginn wählen oder die Übernahme zurücknehmen.", "There are imported open items from this day on. Please choose a later start or withdraw the import."],
   PLAN_NO_NAME: ["Die Datei braucht mindestens die Spalte „Vorgang“.", "The file needs at least the column “Task”."],
   ASSIGNEE_UNKNOWN: ["Zu dieser Angabe gibt es keine eindeutige Person im Team. Bitte die E-Mail-Adresse verwenden.", "No single team member matches this value. Please use the e-mail address."],
@@ -183,6 +198,8 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   WORKTIME_OPENING_FIXED: ["Der Anfangssaldo lässt sich nur ändern, solange kein Monat abgeschlossen ist.", "The opening balance can only be changed while no month is closed."],
   WORKTIME_LEFT_CLOSED: ["Nach diesem Tag ist schon ein Monat abgeschlossen. Bitte öffnen Sie ihn zuerst wieder.", "A month after this day is already closed. Please reopen it first."],
   ABSENCE_HALF_DAY: ["Ein halber Tag gilt nur für einen einzelnen Tag.", "A half day applies to a single day only."],
+  ABSENCE_TIME_ORDER: ["Das Ende muss nach dem Beginn liegen.", "The end must be after the start."],
+  ABSENCE_OVERLAP: ["In dieser Zeit ist für die Person schon eine Abwesenheit eingetragen.", "An absence is already recorded for this person at that time."],
   WORKTIME_STATE: ["Der Stand hat sich inzwischen geändert. Bitte neu laden.", "The state has changed in the meantime. Please reload."],
   WORKTIME_OVERLAP: ["In dieser Zeit ist schon Arbeitszeit erfasst.", "Working time is already recorded for this period."],
   WORKTIME_FORGOTTEN: ["Die Schicht läuft schon über 24 Stunden. Bitte das Gehen nachtragen.", "The shift has been running for more than 24 hours. Please add the time you left."],
@@ -635,6 +652,7 @@ export function toAppError(error: unknown): AppError {
     case "NX536": return new AppError(409, "WORKTIME_LATER_CLOSED");
     case "NX537": return new AppError(409, "WORKTIME_OPENING_FIXED");
     case "NX538": return new AppError(409, "WORKTIME_LEFT_CLOSED");
+    case "NX539": return new AppError(409, "ABSENCE_OVERLAP");
     case "NX152": return new AppError(409, "IMPORT_IN_USE");
     case "NX126": return new AppError(409, "DOCUMENT_IN_USE");
     // Trigger aus 0011_supply.sql

@@ -1,12 +1,14 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
-  addDays, averageHint, awayShare, breakMinutes, lacksBreak, localDay, localMs, monthDays, publicHolidays, targetMinutes, toCsv, worktimeHints, workMinutes, WORKTIME_STAMPS,
-  type Absence, type HintCode, type Issue, type WeeklyHours, type WorktimeHint, type WorktimeRule, type WorktimeShift, type WorktimeStamp,
+  addDays, averageHint, awayMinutes, awayPart, awayShare, breakMinutes, lacksBreak, localDay, localMs, monthDays, overtimeLots, overtimeReductions, publicHolidays, targetMinutes, toCsv, worktimeHints, workMinutes, WORKTIME_STAMPS,
+  type Absence, type HintCode, type Issue, type OvertimeMonth, type OvertimeRule, type WeeklyHours, type WorktimeHint, type WorktimeRule, type WorktimeShift, type WorktimeStamp,
 } from "@nexora/domain";
 import type { Client, Database, Principal } from "../db.ts";
 import { AppError, assertValid, pickLang, validationError, type Lang } from "../errors.ts";
 import { requirePermission, requirePrincipal } from "./auth.ts";
+import { systemPrincipal, type Job, type JobHandler } from "./communication/jobs.ts";
+import { notifyStaff } from "./repair/maintenance.ts";
 import { assertVersion, day, idOf, idParams, instant, uuid } from "./rest.ts";
 import { loadTenant, type Tenant } from "./scheduling.ts";
 
@@ -17,17 +19,20 @@ const CLOCK_SKEW = 2 * 60_000, DAY = 86_400_000;
 const FORGOTTEN = 16 * 3_600_000;
 
 interface ShiftRow { id: string; user_id: string; day: string; started_at: Date; ended_at: Date | null; breaks: { from: string; to: string }[]; break_started_at: Date | null; corrected: boolean; removed: boolean; version: number }
-interface EventRow { user_id: string; month: string; account: number | null; kind: "confirmed" | "changed" | "closed" | "reopened"; reason: string; targets: Record<string, number> | null; created_at: Date; by: string }
+interface EventRow { user_id: string; month: string; account: number | null; balance: number | null; kind: "confirmed" | "changed" | "closed" | "reopened"; reason: string; targets: Record<string, number> | null; created_at: Date; by: string }
 interface Settings { hints: boolean; hintsNote: string; plannedBreak: number; openingMinutes: number; leftOn: string | null; version: number }
 type Kind = "vacation" | "training" | "unavailable";
 /** `fixed`: Ein Monat ist abgeschlossen, der Anfangssaldo steht damit fest */
 interface PersonRow { id: string; name: string; first: string | null; fixed: boolean }
 interface Payout { id: string; user_id: string; day: string; minutes: number; note: string; at: Date; by: string; withdrawnReason: string }
-interface Basis { payouts: Payout[]; tenant: Tenant; now: number; today: string; shifts: ShiftRow[]; events: EventRow[]; absences: (Absence & { kind: Kind })[]; hours: WeeklyHours; settings: Settings }
+interface Reduction { id: string; user_id: string; month: string; kind: "cap" | "expiry"; minutes: number; limit: number | null; origin: string | null; after: number | null; at: Date; withdrawn: boolean }
+/** Regelspalten einer Zeile des Arbeitszeitmodells; `default` übernimmt die Vorgabe des Betriebs */
+interface Schedule { user_id: string | null; hours: WeeklyHours; cap_mode: string; cap_minutes: number | null; cap_from: string | null; expiry_mode: string; expiry_months: number | null; expiry_from: string | null }
+interface Basis { payouts: Payout[]; reductions: Reduction[]; rule: OvertimeRule; tenant: Tenant; now: number; today: string; shifts: ShiftRow[]; events: EventRow[]; absences: (Absence & { kind: Kind })[]; hours: WeeklyHours; settings: Settings }
 interface Row {
   day: string; shiftId: string | null; version: number; startedAt: Date | null; endedAt: Date | null; breakMinutes: number; workMinutes: number | null; running: boolean; corrected: boolean;
-  /** Feiertag oder Abwesenheit; `part` nur bei einem halben Tag. `missing`: gearbeitet werden sollte, erfasst ist nichts */
-  note: "" | "holiday" | Kind; part: "" | "am" | "pm"; missing: boolean; hints: WorktimeHint[];
+  /** Feiertag oder Abwesenheit; `part` nur bei einem halben Tag, `span` nur bei einzelnen Stunden (10:00–12:00). `missing`: gearbeitet werden sollte, erfasst ist nichts */
+  note: "" | "holiday" | Kind; part: "" | "am" | "pm"; span: string; missing: boolean; hints: WorktimeHint[];
 }
 
 const BREAKS = "coalesce((SELECT json_agg(json_build_object('from', lower(r), 'to', upper(r)) ORDER BY r) FROM unnest(s.breaks) r), '[]')";
@@ -43,6 +48,16 @@ async function loadRules(c: Client): Promise<WorktimeRule[]> {
   return (await c.query(
     `SELECT valid_from::text AS "validFrom", source, break_after AS "breakAfter", break_minutes AS "breakMinutes", long_break_after AS "longBreakAfter", long_break_minutes AS "longBreakMinutes", break_part AS "breakPart", max_stretch AS "maxStretch",
             day_normal AS "dayNormal", day_max AS "dayMax", week_max AS "weekMax", average_weeks AS "averageWeeks", rest_minutes AS "restMinutes" FROM worktime_rule ORDER BY valid_from`)).rows;
+}
+
+/** Geltende Obergrenze und geltender Verfall. Wer von einer eigenen Regel zur Vorgabe wechselt, hat bis zum nächsten Monat Zeit. */
+function ruleOf(own: Schedule | undefined, standard: Schedule): OvertimeRule {
+  const from = (a: string | null | undefined, b: string | null) => [a ?? "", b ?? ""].sort().at(-1)!.slice(0, 7);
+  const cap = own && own.cap_mode !== "default" ? own : standard, expiry = own && own.expiry_mode !== "default" ? own : standard;
+  return {
+    cap: ["report", "cut"].includes(cap.cap_mode) ? { cut: cap.cap_mode === "cut", minutes: cap.cap_minutes!, from: from(own?.cap_from, cap.cap_from) } : null,
+    expiry: expiry.expiry_mode === "on" ? { months: expiry.expiry_months!, from: from(own?.expiry_from, expiry.expiry_from) } : null,
+  };
 }
 
 /** Monat einer oder aller Personen. Ohne `userId` alle, die Arbeitszeit erfassen dürfen oder erfasst haben. */
@@ -62,19 +77,22 @@ async function loadMonth(c: Client, p: Principal, month: string, userId?: string
   if (userId && !people.length) throw new AppError(404, "NOT_FOUND");
   const ids = people.map((x) => x.id);
   const events = (await c.query(
-    `SELECT e.user_id, to_char(e.month, 'YYYY-MM') AS month, e.account_minutes AS account, e.kind, e.reason, e.targets, e.created_at, u.display_name AS by FROM worktime_month_event e JOIN app_user u ON u.id = e.created_by WHERE e.user_id = ANY($1) AND e.month <= $2 ORDER BY e.seq`, [ids, first])).rows as EventRow[];
+    `SELECT e.user_id, to_char(e.month, 'YYYY-MM') AS month, e.account_minutes AS account, e.work_minutes - e.target_minutes AS balance, e.kind, e.reason, e.targets, e.created_at, u.display_name AS by FROM worktime_month_event e JOIN app_user u ON u.id = e.created_by WHERE e.user_id = ANY($1) AND e.month <= $2 ORDER BY e.seq`, [ids, first])).rows as EventRow[];
   // Der Übertrag rechnet ab dem letzten Abschluss weiter, sonst ab dem ersten erfassten Tag
   const since = people.map((x) => { const from = carryFrom(x, events.filter((e) => e.user_id === x.id), month).month; return from && `${from}-01` < back ? `${from}-01` : back; });
   const oldest = since.reduce((a, b) => (a < b ? a : b), back);
   const shifts = (await c.query(`${SHIFT} JOIN unnest($1::uuid[], $2::date[]) n(id, since) ON n.id = s.user_id WHERE s.day BETWEEN n.since AND $3 ORDER BY s.started_at`, [ids, since, last])).rows as ShiftRow[];
   const payouts = (await c.query(
     `SELECT x.id, x.user_id, x.day::text, x.minutes, x.note, x.created_at AS at, u.display_name AS by, x.withdrawn_reason AS "withdrawnReason" FROM worktime_payout x JOIN app_user u ON u.id = x.created_by WHERE x.user_id = ANY($1) AND x.day <= $2 ORDER BY x.day, x.created_at`, [ids, last])).rows as Payout[];
-  const schedules = (await c.query("SELECT user_id, hours FROM work_schedule")).rows as { user_id: string | null; hours: WeeklyHours }[];
-  const absences = (await c.query(`SELECT user_id, kind, first_day::text AS "from", last_day::text AS "to", part FROM absence WHERE user_id = ANY($1) AND last_day >= $2 AND first_day <= $3 ORDER BY first_day`, [ids, oldest, last])).rows as (Absence & { user_id: string; kind: Kind })[];
+  const reductions = (await c.query(
+    `SELECT id, user_id, to_char(month, 'YYYY-MM') AS month, kind, minutes, limit_minutes AS "limit", to_char(origin_month, 'YYYY-MM') AS origin, after_months AS after, created_at AS at, withdrawn_at IS NOT NULL AS withdrawn FROM worktime_reduction WHERE user_id = ANY($1) AND month <= $2 ORDER BY created_at, kind DESC, origin_month`, [ids, first])).rows as Reduction[];
+  const schedules = (await c.query("SELECT user_id, hours, cap_mode, cap_minutes, cap_from::text, expiry_mode, expiry_months, expiry_from::text FROM work_schedule")).rows as Schedule[], standard = schedules.find((s) => s.user_id === null)!;
+  const absences = (await c.query(`SELECT user_id, kind, first_day::text AS "from", last_day::text AS "to", part, from_time AS "fromTime", to_time AS "toTime" FROM absence WHERE user_id = ANY($1) AND last_day >= $2 AND first_day <= $3 ORDER BY first_day, from_time`, [ids, oldest, last])).rows as (Absence & { user_id: string; kind: Kind })[];
   const settings = new Map((await c.query(`SELECT user_id, hints, hints_note AS "hintsNote", planned_break AS "plannedBreak", opening_minutes AS "openingMinutes", left_on::text AS "leftOn", version FROM worktime_person WHERE user_id = ANY($1)`, [ids])).rows.map(({ user_id, ...x }) => [user_id as string, x as Settings]));
+  const scheduleOf = (id: string) => schedules.find((s) => s.user_id === id);
   return people.map((person) => monthOf(person, {
     tenant, now, today, days, rules, shifts: shifts.filter((s) => s.user_id === person.id), events: events.filter((e) => e.user_id === person.id), payouts: payouts.filter((o) => o.user_id === person.id), absences: absences.filter((a) => a.user_id === person.id),
-    hours: (schedules.find((s) => s.user_id === person.id) ?? schedules.find((s) => s.user_id === null)!).hours, settings: settings.get(person.id) ?? { hints: true, hintsNote: "", plannedBreak: 0, openingMinutes: 0, leftOn: null, version: 0 },
+    reductions: reductions.filter((r) => r.user_id === person.id), hours: (scheduleOf(person.id) ?? standard).hours, rule: ruleOf(scheduleOf(person.id), standard), settings: settings.get(person.id) ?? { hints: true, hintsNote: "", plannedBreak: 0, openingMinutes: 0, leftOn: null, version: 0 },
   }));
 }
 export type WorktimeMonth = ReturnType<typeof monthOf>;
@@ -94,20 +112,22 @@ function sumsOf(person: PersonRow, days: string[], x: Basis) {
   const events = x.events.filter((e) => e.month === first.slice(0, 7)), event = events.at(-1), closed = event?.kind === "closed" ? event : undefined, open = valid.find((s) => !s.ended_at);
   const holiday = (day: string) => publicHolidays(Number(day.slice(0, 4)), x.tenant.federal_state).has(day);
   const planned = (day: string) => targetMinutes(day, x.hours, x.settings.plannedBreak);
+  // Halbe Tage mindern das Soll zur Hälfte, einzelne Stunden um genau diese Zeit
+  const due = (day: string) => Math.max(0, Math.round(planned(day) * (1 - awayShare(x.absences, day))) - awayMinutes(x.absences, day, x.hours));
   // Soll zählt ab dem ersten erfassten Tag bis zum Austritt. Beim Abschluss festgehaltenes Soll ändert sich nicht mehr.
-  const target = (day: string) => (closed ? closed.targets![day] ?? 0 : !person.first || day < person.first || gone(x, day) || holiday(day) ? 0 : Math.round(planned(day) * (1 - awayShare(x.absences, day))));
+  const target = (day: string) => (closed ? closed.targets![day] ?? 0 : !person.first || day < person.first || gone(x, day) || holiday(day) ? 0 : due(day));
   // Heute zählt erst mit, wenn die Schicht beendet ist
   let through = last < x.today ? last : own.some((s) => s.day === x.today) ? x.today : addDays(x.today, -1);
   if (open && open.day <= through) through = addDays(open.day, -1);
   const counted = own.filter((s) => s.day <= through).map((s) => toShift(s, x.now));
   const targets = Object.fromEntries(days.filter((d) => d <= through && target(d)).map((d) => [d, target(d)]));
   const totals = { target: Object.values(targets).reduce((a, b) => a + b, 0), work: counted.reduce((a, s) => a + workMinutes(s), 0), break: counted.reduce((a, s) => a + breakMinutes(s), 0) };
-  return { valid, own, events, event, closed, holiday, planned, through, targets, totals: { ...totals, balance: totals.work - totals.target } };
+  return { valid, own, events, event, closed, holiday, planned, due, through, targets, totals: { ...totals, balance: totals.work - totals.target } };
 }
 
 function monthOf(person: PersonRow, x: Basis & { days: string[]; rules: WorktimeRule[] }) {
   const first = x.days[0]!, last = x.days.at(-1)!, month = first.slice(0, 7), state = x.tenant.federal_state, started = !!person.first && person.first <= last;
-  const { valid, own, events, event, closed, holiday, planned, through, targets, totals } = sumsOf(person, x.days, x);
+  const { valid, own, events, event, closed, holiday, planned, due, through, targets, totals } = sumsOf(person, x.days, x);
   // Übertrag: Stand am Ende des Vormonats
   const begin = carryFrom(person, x.events, month);
   let carry = begin.account ?? x.settings.openingMinutes;
@@ -116,27 +136,50 @@ function monthOf(person: PersonRow, x: Basis & { days: string[]; rules: Worktime
   carry -= paid(begin.account === null ? "" : `${begin.month!}-01`, first);
   if (started) for (let m = begin.month!; m < month; m = nextMonth(m)) carry += sumsOf(person, monthDays(m), x).totals.balance;
   const payouts = x.payouts.filter((o) => o.day >= first), paidOut = paid(first, "9999");
+  const reducedIn = (m: string) => x.reductions.filter((r) => !r.withdrawn && r.month === m).reduce((sum, r) => sum + r.minutes, 0);
+  const balance = carry + totals.balance - paidOut - reducedIn(month);
+  // Nach dem Austritt wird nichts mehr gekürzt: Was dann noch auf dem Konto steht, ist auszuzahlen
+  const rule: OvertimeRule = x.settings.leftOn && x.settings.leftOn <= last ? { cap: null, expiry: null } : x.rule, lots = started && !closed && (rule.cap || rule.expiry) ? overtimeLots(ledger(person, month, x, paid, reducedIn)) : [];
+  const cut = overtimeReductions(lots, month, rule), after = overtimeReductions(lots, nextMonth(month), rule), sum = (list: typeof lots) => list.reduce((n, l) => n + l.minutes, 0);
+  // Vorwarnung: was beim Abschluss dieses und des nächsten Monats wegfiele, wenn nichts mehr abgebaut wird
+  const outlook = [
+    ...(sum(cut.expiry) ? [{ kind: "expiry" as const, month, minutes: sum(cut.expiry) }] : []),
+    ...(sum(after.expiry) > sum(cut.expiry) ? [{ kind: "expiry" as const, month: nextMonth(month), minutes: sum(after.expiry) - sum(cut.expiry) }] : []),
+    ...(cut.over || after.over ? [{ kind: "cap" as const, month: cut.over ? month : nextMonth(month), minutes: cut.over || after.over }] : []),
+  ];
   const calc = valid.map((s) => toShift(s, x.now));
   const hints = x.settings.hints ? worktimeHints(calc, x.rules, { timeZone: x.tenant.time_zone, state }) : new Map<string, WorktimeHint[]>();
-  const average = x.settings.hints && through >= first ? averageHint(calc, through, person.first, x.rules, state, (d) => awayShare(x.absences, d)) : null;
+  const average = x.settings.hints && through >= first ? averageHint(calc, through, person.first, x.rules, state, (d) => awayPart(x.absences, d, x.hours)) : null;
 
   const rows = x.days.filter((d) => d <= x.today).flatMap((day): Row[] => {
     const list = own.filter((s) => s.day === day);
-    const due = !!person.first && day >= person.first && !gone(x, day) && !!planned(day), share = awayShare(x.absences, day), away = x.absences.find((a) => a.from <= day && day <= a.to);
-    const why: Pick<Row, "note" | "part"> = !due ? { note: "", part: "" } : holiday(day) ? { note: "holiday", part: "" } : { note: away?.kind ?? "", part: share === 0.5 ? away!.part as "am" | "pm" : "" };
-    if (list.length) return list.map((s, i) => { const t = toShift(s, x.now); return { day, shiftId: s.id, version: s.version, startedAt: s.started_at, endedAt: s.ended_at, breakMinutes: breakMinutes(t), workMinutes: s.ended_at ? workMinutes(t) : null, running: !s.ended_at, corrected: s.corrected, ...(i || why.note === "holiday" ? { note: "", part: "" } : why), missing: false, hints: i ? [] : hints.get(day) ?? [] }; });
-    const missing = due && !holiday(day) && share < 1 && day < x.today;
+    const workday = !!person.first && day >= person.first && !gone(x, day) && !!planned(day), away = x.absences.filter((a) => a.from <= day && day <= a.to), half = away.find((a) => a.part === "am" || a.part === "pm"), hours = away.filter((a) => a.part === "hours");
+    const why: Pick<Row, "note" | "part" | "span"> = !workday ? { note: "", part: "", span: "" } : holiday(day) ? { note: "holiday", part: "", span: "" }
+      : { note: away[0]?.kind ?? "", part: awayShare(x.absences, day) === 0.5 ? half!.part as "am" | "pm" : "", span: hours.map((a) => `${a.fromTime!}–${a.toTime!}`).join(", ") };
+    if (list.length) return list.map((s, i) => { const t = toShift(s, x.now); return { day, shiftId: s.id, version: s.version, startedAt: s.started_at, endedAt: s.ended_at, breakMinutes: breakMinutes(t), workMinutes: s.ended_at ? workMinutes(t) : null, running: !s.ended_at, corrected: s.corrected, ...(i || why.note === "holiday" ? { note: "", part: "", span: "" } : why), missing: false, hints: i ? [] : hints.get(day) ?? [] }; });
+    const missing = workday && !holiday(day) && due(day) > 0 && day < x.today;
     return why.note || missing ? [{ day, shiftId: null, version: 0, startedAt: null, endedAt: null, breakMinutes: 0, workMinutes: 0, running: false, corrected: false, ...why, missing, hints: [] }] : [];
   });
   const status = closed ? "closed" : event?.kind === "confirmed" ? "confirmed" : "open", over = last < x.today, ready = over && !own.some((s) => !s.ended_at);
   // Bestätigt und abgeschlossen wird genau der gezeigte Stand
-  const etag = createHash("sha256").update(JSON.stringify([events.length, carry, paidOut, totals, own.map((s) => [s.id, s.version])])).digest("hex").slice(0, 16);
+  const etag = createHash("sha256").update(JSON.stringify([events.length, carry, paidOut, totals, own.map((s) => [s.id, s.version]), cut])).digest("hex").slice(0, 16);
   return {
     person: { id: person.id, name: person.name }, month, etag, status, over, ready, started,
-    through: through >= first && !!person.first && person.first <= through ? through : null, totals, account: started ? { carry, paidOut, balance: carry + totals.balance - paidOut } : null, payouts: payouts.map(({ user_id: _, ...o }) => o), targets, rows, average, hintsOff: !x.settings.hints,
+    through: through >= first && !!person.first && person.first <= through ? through : null, totals, account: started ? { carry, paidOut, balance } : null, payouts: payouts.map(({ user_id: _, ...o }) => o),
+    rule: rule.cap || rule.expiry ? rule : null, outlook, reductions: x.reductions.filter((r) => r.month === month).map(({ user_id: _, ...r }) => r), cut, targets, rows, average, hintsOff: !x.settings.hints,
     event: event ? { kind: event.kind, at: event.created_at, by: event.by, reason: event.reason } : null,
     leftOn: x.settings.leftOn, settings: { ...x.settings, openingFixed: person.fixed, lacksBreak: lacksBreak(x.hours) && !x.settings.plannedBreak },
   };
+}
+
+/** Stundenkonto Monat für Monat bis `month`; der Anfangssaldo zählt als im Monat vor der ersten Erfassung entstanden. */
+function ledger(person: PersonRow, month: string, x: Basis, paid: (from: string, to: string) => number, reducedIn: (month: string) => number): OvertimeMonth[] {
+  const start = person.first!.slice(0, 7), out: OvertimeMonth[] = [{ month: addDays(`${start}-01`, -1).slice(0, 7), earned: x.settings.openingMinutes, used: paid("", `${start}-01`) }];
+  for (let m = start; m <= month; m = nextMonth(m)) {
+    const event = x.events.filter((e) => e.month === m).at(-1);
+    out.push({ month: m, earned: event?.kind === "closed" ? event.balance! : sumsOf(person, monthDays(m), x).totals.balance, used: paid(`${m}-01`, `${nextMonth(m)}-01`) + reducedIn(m) });
+  }
+  return out;
 }
 
 /** Jetziger Stand der angemeldeten Person */
@@ -183,6 +226,7 @@ const HINT_TEXT: Record<HintCode, [string, string]> = {
 };
 const NOTE_TEXT: Record<Row["note"], [string, string]> = { "": ["", ""], holiday: ["Feiertag", "Public holiday"], vacation: ["Urlaub", "Vacation"], training: ["Schulung", "Training"], unavailable: ["Abwesend", "Absent"] };
 const PART_TEXT: Record<Row["part"], [string, string]> = { "": ["", ""], am: [" (vormittags)", " (morning)"], pm: [" (nachmittags)", " (afternoon)"] };
+const hoursText = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 const HEADER: Record<Lang, string[]> = {
   de: ["Person", "Tag", "Kommen", "Gehen", "Pause (Minuten)", "Arbeitszeit (Minuten)", "Soll (Minuten)", "Hinweis", "Korrigiert"],
   en: ["Person", "Day", "In", "Out", "Break (minutes)", "Working time (minutes)", "Target (minutes)", "Note", "Corrected"],
@@ -190,13 +234,26 @@ const HEADER: Record<Lang, string[]> = {
 function toRows(m: WorktimeMonth, lang: Lang, timeZone: string): string[][] {
   const i = lang === "en" ? 1 : 0, iso = (at: Date) => new Date(localMs(at.getTime(), timeZone)).toISOString(), german = (day: string) => day.split("-").reverse().join(".");
   const time = (at: Date | null) => (at ? `${german(iso(at).slice(0, 10))} ${iso(at).slice(11, 16)}` : "");
-  const paid = m.payouts.filter((o) => !o.withdrawnReason).map((o) => [m.person.name, german(o.day), "", "", "", "", "", `${["Überstunden ausgezahlt", "Overtime paid out"][i]}: ${Math.floor(o.minutes / 60)}:${String(o.minutes % 60).padStart(2, "0")}`, ""]);
+  const paid = m.payouts.filter((o) => !o.withdrawnReason).map((o) => [m.person.name, german(o.day), "", "", "", "", "", `${["Überstunden ausgezahlt", "Overtime paid out"][i]}: ${hoursText(o.minutes)}`, ""]);
+  const reduced = m.reductions.filter((r) => !r.withdrawn).map((r) => [m.person.name, german(monthDays(m.month).at(-1)!), "", "", "", "", "", r.kind === "cap"
+    ? `${["Überstunden über der Obergrenze gekappt", "Overtime above the limit cut"][i]} (${hoursText(r.limit!)}): ${hoursText(r.minutes)}` : `${["Überstunden verfallen, entstanden", "Overtime expired, earned"][i]} ${r.origin!.slice(5)}/${r.origin!.slice(0, 4)}: ${hoursText(r.minutes)}`, ""]);
   return [...m.rows.map((r, n) => [
     m.person.name, german(r.day), time(r.startedAt), time(r.endedAt), r.shiftId ? String(r.breakMinutes) : "", r.shiftId && r.workMinutes !== null ? String(r.workMinutes) : "",
     // Das Soll gilt je Tag und steht deshalb nur in dessen erster Zeile
-    m.rows[n - 1]?.day === r.day ? "" : String(m.targets[r.day] ?? 0), [NOTE_TEXT[r.note][i] + PART_TEXT[r.part][i], r.missing ? ["Nichts erfasst", "Nothing recorded"][i] : "", ...r.hints.map((h) => HINT_TEXT[h.code][i])].filter(Boolean).join(", "), r.corrected ? ["ja", "yes"][i]! : "",
-  ]), ...paid];
+    m.rows[n - 1]?.day === r.day ? "" : String(m.targets[r.day] ?? 0), [NOTE_TEXT[r.note][i] + PART_TEXT[r.part][i] + (r.span && ` (${r.span})`), r.missing ? ["Nichts erfasst", "Nothing recorded"][i] : "", ...r.hints.map((h) => HINT_TEXT[h.code][i])].filter(Boolean).join(", "), r.corrected ? ["ja", "yes"][i]! : "",
+  ]), ...paid, ...reduced];
 }
+
+/** Täglich, wo eine Regel gilt: Hinweis an die Person, bevor Stunden verfallen oder gekappt werden; einmal je Monat und Art. Ist nur Melden eingestellt, erfährt es auch die Leitung. */
+async function warnOvertime(c: Client, job: Job) {
+  const p = systemPrincipal(job.tenant_id), today = localDay(Date.now(), (await loadTenant(c, p)).time_zone);
+  for (const m of await loadMonth(c, p, today.slice(0, 7))) for (const o of m.outlook) {
+    const { id, name } = m.person, data = { number: "", title: "", kind: o.kind === "cap" && !m.rule!.cap!.cut ? "report" : o.kind, minutes: o.minutes, month: o.month }, key = `worktime-overtime:${id}:${o.kind}:${o.month}`;
+    await notifyStaff(c, job.tenant_id, id, "", "worktime_overtime", key, { ...data, route: "worktime" });
+    if (data.kind === "report") await notifyStaff(c, job.tenant_id, null, "worktime.manage", "worktime_overtime", `${key}:lead`, { ...data, kind: "lead", title: name, route: `worktime?user=${id}` });
+  }
+}
+export const worktimeJobs: Record<string, JobHandler> = { "worktime.warn": { tx: warnOvertime } };
 
 const month = { type: "string", pattern: "^20\\d{2}-(0[1-9]|1[0-2])$", description: "YYYY-MM" } as const;
 const reason = { type: "string", minLength: 1, maxLength: 500, pattern: "\\S" } as const;
@@ -215,7 +272,7 @@ export async function worktimePlugin(app: FastifyInstance, { db }: { db: Databas
     return p;
   };
   const view = (p: Principal, m: WorktimeMonth) => {
-    const self = p.userId === m.person.id, lead = p.permissions.has("worktime.manage"), { targets: _, settings, ...rest } = m;
+    const self = p.userId === m.person.id, lead = p.permissions.has("worktime.manage"), { targets: _, cut: _cut, settings, ...rest } = m;
     return { ...rest, settings: lead ? settings : null, can: { edit: m.status !== "closed" && (lead || p.permissions.has("worktime.own")), confirm: self && p.permissions.has("worktime.own") && m.ready && m.started && m.status === "open", close: lead && m.ready && m.started && m.status !== "closed", reopen: lead && m.status === "closed", payout: lead && m.started && m.status !== "closed" } };
   };
 
@@ -231,7 +288,7 @@ export async function worktimePlugin(app: FastifyInstance, { db }: { db: Databas
   app.get("/api/v1/worktime/overview", { config: manage, schema: { tags, summary: "Monat aller Personen", querystring: { type: "object", additionalProperties: false, required: ["month"], properties: { month } } } }, async (req) => {
     const p = access(req);
     return db.asPrincipal(p, async (c) => ({
-      value: (await loadMonth(c, p, (req.query as { month: string }).month)).map((m) => ({ id: m.person.id, name: m.person.name, started: m.started, status: m.status, running: m.rows.some((r) => r.running), hints: m.rows.reduce((n, r) => n + r.hints.length, m.average ? 1 : 0), ...m.totals, account: m.account?.balance ?? 0 })),
+      value: (await loadMonth(c, p, (req.query as { month: string }).month)).map((m) => ({ id: m.person.id, name: m.person.name, started: m.started, status: m.status, running: m.rows.some((r) => r.running), hints: m.rows.reduce((n, r) => n + r.hints.length, m.average ? 1 : 0), ...m.totals, account: m.account?.balance ?? 0, outlook: m.outlook })),
     }));
   });
   app.get("/api/v1/worktime/export", {
@@ -329,7 +386,10 @@ export async function worktimePlugin(app: FastifyInstance, { db }: { db: Databas
       }
       // Ohne Bestätigung der Person verlangt der Abschluss eine Begründung
       if (!note && (action === "reopen" || (action === "close" && m.status !== "confirmed"))) assertValid([{ field: "reason", code: "REQUIRED" }]);
-      const { totals: t } = m, sums = action === "reopen" ? [null, null, null, null, null] : [t.target, t.work, t.break, ...(action === "close" ? [JSON.stringify(m.targets), m.account?.balance ?? m.settings.openingMinutes] : [null, null])];
+      // Kürzungen stehen als eigene Buchungen neben dem Abschluss; das Konto endet nach ihnen
+      const cuts = action !== "close" ? [] : [...m.cut.expiry.map((l) => ({ kind: "expiry", minutes: l.minutes, limit: null as number | null, origin: `${l.month}-01` as string | null, after: m.rule!.expiry!.months as number | null })), ...(m.cut.over && m.rule!.cap!.cut ? [{ kind: "cap", minutes: m.cut.over, limit: m.rule!.cap!.minutes, origin: null, after: null }] : [])];
+      for (const r of cuts) await c.query("INSERT INTO worktime_reduction (tenant_id, user_id, month, kind, minutes, limit_minutes, origin_month, after_months) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)", [p.tenantId, userId, `${value}-01`, r.kind, r.minutes, r.limit, r.origin, r.after]);
+      const { totals: t } = m, sums = action === "reopen" ? [null, null, null, null, null] : [t.target, t.work, t.break, ...(action === "close" ? [JSON.stringify(m.targets), (m.account?.balance ?? m.settings.openingMinutes) - cuts.reduce((sum, r) => sum + r.minutes, 0)] : [null, null])];
       await c.query("INSERT INTO worktime_month_event (tenant_id, user_id, month, kind, reason, target_minutes, work_minutes, break_minutes, targets, account_minutes) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
         [p.tenantId, userId, `${value}-01`, { confirm: "confirmed", close: "closed", reopen: "reopened" }[action], note, ...sums]);
     });

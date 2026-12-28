@@ -120,7 +120,7 @@ export default abstract class OrderBase extends BaseController {
 	}
 
 	// ── Termin ──
-	private conflictText = (c: Conflict) => `${c.name}: ${this.text(`appt.conflict.${c.code}`)} (${/^\d{4}-\d\d-\d\d/.test(c.detail) ? c.detail.split(" – ").map((d) => orderFormatter.day(d)).join(" – ") : c.detail})`;
+	private conflictText = (c: Conflict) => `${c.name}: ${this.text(`appt.conflict.${c.code}`)} (${/^\d{4}-\d\d-\d\d/.test(c.detail) ? c.detail.split(" – ").map((d) => [orderFormatter.day(d.slice(0, 10)), d.slice(11)].filter(Boolean).join(", ")).join(" – ") : c.detail})`;
 	protected planBody(p: PlanInput) {
 		return { startsAt: p.startsAt.toISOString(), endsAt: p.endsAt.toISOString(), technicianIds: p.technicianIds, ...(p.note === undefined ? {} : { note: p.note }), ...(p.overrideReason ? { overrideReason: p.overrideReason } : {}) };
 	}

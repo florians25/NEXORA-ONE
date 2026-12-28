@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { expectClean, heading, login, watch } from "./helpers.ts";
+import { expectClean, heading, login, problems, watch } from "./helpers.ts";
 
 watch();
 const axe = async (page: Page) => {
@@ -170,7 +170,7 @@ test("Halber Urlaubstag: nur ein Tag, in der Liste mit Tageshälfte", async ({ p
     await expect(page.getByRole("listbox")).toHaveCount(0); // erst prüfen, wenn die Liste ganz zu ist
   };
   await choose("Person", "Alex Brandt");
-  await choose("Halber oder ganzer Tag", "nachmittags");
+  await choose("Umfang", "nachmittags");
   await expect(last).toHaveCount(0);
   const day = `${row}${month.slice(0, 4)}`, date = dialog.getByRole("combobox", { name: "Erster Tag" }).or(dialog.getByRole("textbox", { name: "Erster Tag" }));
   await date.fill(day);
@@ -186,5 +186,97 @@ test("Halber Urlaubstag: nur ein Tag, in der Liste mit Tageshälfte", async ({ p
   const sure = page.getByRole("alertdialog").getByRole("button", { name: "Löschen" });
   if (await sure.isVisible().catch(() => false)) await sure.click();
   await expect(line).toHaveCount(0);
+  expectClean(page);
+});
+
+/** Auswahl im Dialog per Tastatur */
+async function pick(page: Page, label: string, option: string) {
+  await page.getByRole("dialog").getByRole("combobox", { name: label }).focus();
+  await page.keyboard.press("F4");
+  await page.getByRole("option", { name: option, exact: true }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+}
+
+test("Stundenweise Abwesenheit: von–bis an einem Tag, Überschneidung wird abgelehnt", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/field-service");
+  // Ein Tag, den die übrigen Prüfungen nicht nutzen
+  const friday = new Date(tuesday.getTime() + 3 * 86_400_000), day = `${String(friday.getUTCDate()).padStart(2, "0")}.${month.slice(5)}.${month.slice(0, 4)}`;
+  const dialog = page.getByRole("dialog"), field = (name: string) => dialog.locator(`xpath=.//*[contains(@class,"sapMLabel")][.//bdi[starts-with(text(),"${name}")]]/following::input[1]`);
+  const open = async (from: string, to: string) => {
+    await page.locator('[id$="--absences"]').getByRole("button", { name: "Hinzufügen" }).click();
+    await pick(page, "Person", "Alex Brandt");
+    await pick(page, "Umfang", "Einzelne Stunden");
+    for (const [name, value] of [["Erster Tag", day], ["Von (Uhrzeit)", from], ["Bis (Uhrzeit)", to]] as const) { await field(name).fill(value); await field(name).press("Tab"); }
+  };
+  await open("10:00", "11:30");
+  await shot(page, "stunden");
+  await axe(page);
+  await button(page, "Sichern").click();
+  const line = page.getByRole("row").filter({ hasText: `${day}, 10:00–11:30` });
+  await expect(line).toBeVisible();
+  await open("11:00", "12:00");
+  await button(page, "Sichern").click();
+  await expect(page.getByText("In dieser Zeit ist für die Person schon eine Abwesenheit eingetragen.").filter({ visible: true }).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  if (await button(page, "Abbrechen").isVisible().catch(() => false)) await button(page, "Abbrechen").click();
+  await expect(dialog).toHaveCount(0);
+  await line.click();
+  await button(page, "Löschen").click();
+  const sure = page.getByRole("alertdialog").getByRole("button", { name: "Löschen" });
+  if (await sure.isVisible().catch(() => false)) await sure.click();
+  await expect(line).toHaveCount(0);
+  // Die Ablehnung selbst meldet der Browser als 409
+  expect(problems.get(page)!.filter((x) => !x.startsWith("409 "))).toEqual([]);
+});
+
+test("Obergrenze und Verfall: ab Werk aus, in Worten eingestellt, mit Vorwarnung im Konto", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/field-service");
+  const line = page.locator('[id$="--schedules"]').getByRole("row").filter({ hasText: "Alle" }), dialog = page.getByRole("dialog");
+  await expect(line).not.toContainText("Überstunden");
+  await line.click();
+  await expect(dialog.getByText("Die Regel ist rechtlich ungeprüft.")).toHaveCount(0);
+  await pick(page, "Obergrenze für Überstunden", "Beim Monatsabschluss kappen");
+  await pick(page, "Verfall von Überstunden", "Nach einer Frist, älteste zuerst");
+  await expect(dialog.getByText(/Ob Kappung oder Verfall arbeitsrechtlich zulässig ist, muss Ihr Betrieb klären/)).toBeVisible();
+  const hours = dialog.getByRole("textbox", { name: "Höchstens Stunden auf dem Konto" });
+  await axe(page);
+  await hours.fill("viele");
+  await button(page, "Sichern").click();
+  await expect(hours).toHaveAttribute("aria-invalid", "true");
+  await hours.fill("5:00");
+  await dialog.getByText(/Ob Kappung oder Verfall/).scrollIntoViewIfNeeded();
+  await shot(page, "regel");
+  await button(page, "Sichern").click();
+  await expect(line).toContainText("Überstunden höchstens 5:00 · Verfall nach 3 Monaten");
+  await shot(page, "regel-liste");
+
+  // Konto mit vielen alten Stunden: Der Anfangssaldo verfällt zuerst, der Rest liegt über der Obergrenze
+  await page.goto("/#/worktime?user=all");
+  await page.getByRole("row").filter({ hasText: "Alex Brandt" }).click();
+  await button(page, "Einstellungen").click();
+  const opening = dialog.getByRole("textbox", { name: "Anfangssaldo in Stunden" });
+  await opening.fill("+900:00");
+  await button(page, "Sichern").click();
+  const warning = page.locator('[id$="--outlook"]');
+  await expect(warning).toContainText(/werden sie gekappt, wenn sie bis dahin nicht abgebaut sind/);
+  await expect(warning).toContainText("Die Regel ist rechtlich ungeprüft.");
+  await shot(page, "vorwarnung");
+  await axe(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, "vorwarnung-390");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  // Aufräumen
+  await button(page, "Einstellungen").click();
+  await opening.fill("");
+  await button(page, "Sichern").click();
+  await expect(warning).toBeHidden();
+  await page.goto("/#/field-service");
+  await line.click();
+  await pick(page, "Obergrenze für Überstunden", "Keine");
+  await pick(page, "Verfall von Überstunden", "Kein Verfall");
+  await button(page, "Sichern").click();
+  await expect(line).not.toContainText("Überstunden");
   expectClean(page);
 });

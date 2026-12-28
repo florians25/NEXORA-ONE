@@ -6,11 +6,11 @@ import { ApiError, request } from "../service/Api";
 import FinanceBase, { type List } from "./FinanceBase";
 
 const U = "/api/v1/imports", MAX_BYTES = 2 * 1024 * 1024;
-const KINDS = [["open_items", "open-items", "finance.write"], ["contracts", "contracts", "contract.write"], ["stock", "stock", "stock.write"]] as const;
+const KINDS = [["open_items", "open-items", "finance.write"], ["contracts", "contracts", "contract.write"], ["balances", "contract-balances", "billing.run"], ["quotes", "quotes", "sales.write"], ["sales_orders", "sales-orders", "sales.write"], ["tickets", "tickets", "ticket.write"], ["stock", "stock", "stock.write"]] as const;
 interface Row { line: number; status: string; number: string; name: string; messages: { column: string; message: string }[]; hints: string[] }
 interface Report { total: number; created: number; errors: number; unknownColumns: string[]; totals: Record<string, string | number>; rows: Row[] }
 interface Run { id: string; kind: string; fileName: string; created: number; createdBy: string; createdAt: string; withdrawnAt: string | null; withdrawnReason: string }
-interface Origin { line: number; label: string; name: string; created: string; open: string | null; partnerId: string | null; productId: string | null; contractId: string | null; ciId: string | null }
+interface Origin { line: number; label: string; name: string; created: string; open: string | null; partnerId: string | null; productId: string | null; contractId: string | null; ciId: string | null; salesDocumentId: string | null; salesKind: string | null; ticketId: string | null }
 const empty = () => ({ report: null as Report | null, rows: [] as object[], summary: "", unknown: "", totals: "" });
 
 /**
@@ -76,7 +76,7 @@ export default class Takeover extends FinanceBase {
 		model.setProperty("/busy", false);
 	}
 	private show(report: Report) {
-		const money = ["receivable", "payable", "monthly", "value"], totals = Object.entries(report.totals).map(([key, v]) => this.text(`tko.total.${key}`, [money.includes(key) ? this.ff.money(String(v)) : String(v).replace(".", ",")]));
+		const money = ["receivable", "payable", "monthly", "value", "net", "credit"], totals = Object.entries(report.totals).map(([key, v]) => this.text(`tko.total.${key}`, [money.includes(key) ? this.ff.money(String(v)) : String(v).replace(".", ",")]));
 		this.patch(this.json("t"), {
 			// Nur Zeilen mit Hinweis: Was in Ordnung ist, steht in der Zusammenfassung
 			report, rows: report.rows.filter((r) => r.messages.length || r.hints.length).map((r) => ({ ...r, detail: [...r.messages.map((m) => (m.column ? `${m.column}: ${m.message}` : m.message)), ...r.hints].join("\n") })),
@@ -109,7 +109,9 @@ export default class Takeover extends FinanceBase {
 	}
 	onTarget(event: { getSource(): Control }) {
 		const r = this.row<Origin>(event, "x");
-		if (r.contractId) this.router().navTo("contract", { id: r.contractId });
+		if (r.salesDocumentId) this.router().navTo(r.salesKind === "order" ? "salesOrder" : "quote", { id: r.salesDocumentId });
+		else if (r.ticketId) this.router().navTo("ticket", { id: r.ticketId });
+		else if (r.contractId) this.router().navTo("contract", { id: r.contractId });
 		else if (r.ciId) this.router().navTo("asset", { id: r.ciId });
 		else if (r.productId) this.router().navTo("stockProduct", { id: r.productId });
 		else if (r.open !== null) this.router().navTo("finPartner", { id: r.partnerId! });

@@ -113,6 +113,7 @@
         <Key><PropertyRef Name="ID"/></Key>
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="Number" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="PreviousNumber" Type="Edm.String" Nullable="false" MaxLength="50"/>
         <Property Name="Type" Type="Edm.String" Nullable="false" MaxLength="10"/>
         <Property Name="PartnerID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="SiteID" Type="Edm.Guid"/>
@@ -504,6 +505,12 @@
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="UserID" Type="Edm.Guid"/>
         <Property Name="Hours" Type="Edm.String" Nullable="false"/>
+        <Property Name="CapMode" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="CapMinutes" Type="Edm.Int32"/>
+        <Property Name="CapFrom" Type="Edm.Date"/>
+        <Property Name="ExpiryMode" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="ExpiryMonths" Type="Edm.Int32"/>
+        <Property Name="ExpiryFrom" Type="Edm.Date"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="User" Type="nexora.Agent"/>
@@ -515,7 +522,9 @@
         <Property Name="Kind" Type="Edm.String" Nullable="false" MaxLength="20"/>
         <Property Name="FirstDay" Type="Edm.Date" Nullable="false"/>
         <Property Name="LastDay" Type="Edm.Date" Nullable="false"/>
-        <Property Name="Part" Type="Edm.String" Nullable="false" MaxLength="4"/>
+        <Property Name="Part" Type="Edm.String" Nullable="false" MaxLength="5"/>
+        <Property Name="FromTime" Type="Edm.String" MaxLength="5"/>
+        <Property Name="ToTime" Type="Edm.String" MaxLength="5"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="User" Type="nexora.Agent"/>
@@ -1228,6 +1237,7 @@
         <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
         <Property Name="Kind" Type="Edm.String" Nullable="false" MaxLength="10"/>
         <Property Name="Number" Type="Edm.String" Nullable="false" MaxLength="20"/>
+        <Property Name="PreviousNumber" Type="Edm.String" Nullable="false" MaxLength="50"/>
         <Property Name="Revision" Type="Edm.Int32" Nullable="false"/>
         <Property Name="RootID" Type="Edm.Guid"/>
         <Property Name="Estimate" Type="Edm.Boolean" Nullable="false"/>
@@ -2226,6 +2236,7 @@
       <Annotations Target="nexora.AuditEvent/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Ticket/PreviousNumber"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/Type"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/PartnerID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/Status"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2397,6 +2408,8 @@
       <Annotations Target="nexora.UserQualification/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.WorkSchedule/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.WorkSchedule/UserID"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
+      <Annotations Target="nexora.WorkSchedule/CapFrom"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.WorkSchedule/ExpiryFrom"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.WorkSchedule/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.WorkSchedule/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Absence/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2675,6 +2688,7 @@
       <Annotations Target="nexora.SalesDocument/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.SalesDocument/Kind"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>
       <Annotations Target="nexora.SalesDocument/Number"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.SalesDocument/PreviousNumber"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.SalesDocument/Revision"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.SalesDocument/RootID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.SalesDocument/Estimate"><Annotation Term="Org.OData.Core.V1.Immutable" Bool="true"/></Annotations>

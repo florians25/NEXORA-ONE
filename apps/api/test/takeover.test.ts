@@ -198,18 +198,182 @@ describe("Bestände", () => {
   });
 });
 
+/** Ein Ablauf je Ereignis hört zu; die Übernahme darf keinen wecken. */
+const listen = async () => {
+  for (const event of ["ticket.created", "ticket.status", "quote.created", "quote.status"]) {
+    const { id } = await one("INSERT INTO workflow (tenant_id, name, trigger_kind, trigger_event, draft) VALUES ($1, $2, 'event', $2, '{}') RETURNING id", [tenant, event]);
+    await sys.owner.query("INSERT INTO workflow_version (tenant_id, workflow_id, number, definition, published_by) SELECT $1, $2, 1, '{}', id FROM app_user WHERE email = 'inhaber@nordlicht.example'", [tenant, id]);
+    await sys.owner.query("UPDATE workflow SET current_version = 1, active = true WHERE id = $1", [id]);
+  }
+};
+const noise = () => one(`SELECT (SELECT count(*) FROM job)::int AS jobs, (SELECT count(*) FROM notification)::int AS notes, (SELECT count(*) FROM mail_outbound)::int AS mails, (SELECT count(*) FROM sla_clock)::int AS sla, (SELECT count(*) FROM ola_clock)::int AS ola,
+  (SELECT count(*) FROM stock_movement)::int AS moves, (SELECT count(*) FROM stock_reservation)::int AS held, (SELECT count(*) FROM invoice)::int AS invoices, (SELECT count(*) FROM billable_item)::int AS billable, (SELECT count(*) FROM journal_entry)::int AS postings`);
+
+describe("Angebote und Aufträge", () => {
+  const QUOTE = "Angebotsnummer;Kunde;Titel;Angebotsdatum;Gültig bis;Kundenreferenz;Position;Artikelnummer;Menge;Einheit;Einzelpreis netto;Rabatt %;Steuersatz;Nettosumme offen";
+  const ORDER = "Auftragsnummer;Kunde;Titel;Auftragsdatum;Liefertermin;Kundenreferenz;Position;Artikelnummer;Offene Menge;Einheit;Einzelpreis netto;Rabatt %;Steuersatz;Nettosumme offen";
+  let cable: string;
+  beforeAll(async () => {
+    cable = (await one("SELECT number FROM product WHERE tenant_id = $1 AND stocked AND tracking = 'none' AND active ORDER BY number LIMIT 1", [tenant])).number;
+    await listen();
+  });
+  const quotes = () => csv(QUOTE, `AN-ALT-1;Bäckerei Lindental GmbH;Neue Kasse;${german(old(40))};${german(old(10))};B-77;Kassensystem;;2;Stück;1.249,9950;10;19;2.369,99`, `AN-ALT-1;Bäckerei Lindental GmbH;;;;;Fachbuch;;1;;120;;7;`, `AN-ALT-2;10002;;${old(5)};${addDays(today, 20)};;Beratung;;1,5;Std;100;;19;150,00`);
+  const orders = () => csv(ORDER, `AB-ALT-1;10001;Verkabelung;${old(30)};${addDays(today, 14)};;;${cable};40;;2,3456;;19;853,82`, `AB-ALT-1;10001;;;;;Montage;;8;Std;95;;19;`);
+
+  test("Angebot als Entwurf, Auftrag offen mit Restmenge; niemand wird benachrichtigt, nichts wird gebucht", async () => {
+    const before = await state(), quiet = await noise(), dry = await send("quotes", quotes());
+    expect(problems(dry.body)).toEqual([]);
+    expect(dry.body).toMatchObject({ total: 3, created: 3, totals: { quotes: 2, net: "2519.99" } });
+    expect(dry.body.rows[0].hints[0]).toMatch(/Gültigkeit ist abgelaufen/);
+    expect([await state(), await noise()]).toEqual([before, quiet]);
+    expect((await send("quotes", quotes(), true)).status).toBe(200);
+    const real = await send("sales-orders", orders(), true);
+    expect(real.status, JSON.stringify(real.body)).toBe(200);
+    expect(real.body.totals).toEqual({ orders: 1, net: "853.82" });
+    expect(await noise()).toEqual(quiet);
+    const list = (await owner.get("/odata/v4/SalesDocuments?$search=ALT-1")).body.value;
+    expect(list.map((x: { Kind: string; Status: string; PreviousNumber: string; SentAt: string | null }) => [x.Kind, x.Status, x.PreviousNumber, x.SentAt]).sort()).toEqual([["order", "open", "AB-ALT-1", null], ["quote", "draft", "AN-ALT-1", null]]);
+    const id = (kind: string) => list.find((x: { Kind: string }) => x.Kind === kind).ID;
+    const quote = (await owner.get(`/api/v1/sales/documents/${id("quote")}`)).body, order = (await owner.get(`/api/v1/sales/documents/${id("order")}`)).body;
+    expect(quote).toMatchObject({ previousNumber: "AN-ALT-1", customerReference: "B-77", documentDate: old(40), netTotal: "2369.99", items: [{ name: "Kassensystem", quantity: "2.000", unitPrice: "1249.9950", discountPercent: "10.00", taxClass: "standard" }, { name: "Fachbuch", taxClass: "reduced" }] });
+    expect(order).toMatchObject({ previousNumber: "AB-ALT-1", deliveryDate: addDays(today, 14), items: [{ productNumber: cable, stocked: true, quantity: "40.000", delivered: "0", unitPrice: "2.3456" }, { name: "Montage", openSchedule: "8.000" }] });
+    // Die globale Suche findet die alte Nummer
+    expect(JSON.stringify((await owner.get("/api/v1/search?q=AB-ALT-1")).body)).toContain(order.number);
+    expect(JSON.stringify((await customer.get("/api/v1/portal/quotes")).body)).not.toContain(quote.number);
+  });
+
+  test("Keine doppelte Übernahme; Fehler je Zeile", async () => {
+    expect(problems((await send("quotes", `${quotes()}\r\n;;;`)).body).map(([line, column]) => `${line} ${column}`)).toEqual(["2 Angebotsnummer", "4 Angebotsnummer"]);
+    expect(problems((await send("sales-orders", `${orders()}\r\n;;;`)).body).map(([line, column]) => `${line} ${column}`)).toEqual(["2 Auftragsnummer"]);
+    const r = await send("sales-orders", csv(ORDER,
+      `X-1;10001;A;${old(9)};;;Eins;;0;;1;;19;`, `X-1;10001;B;;;;Zwei;FEHLT;1;;1;;19;`, `X-2;10001;;${addDays(today, 2)};;;Drei;;1;;;;16;`, `X-3;Serverwerk Hosting GmbH;;${old(9)};;;Vier;;1;;1;;19;`, `X-4;10001;;${old(9)};;;Fünf;;2;;10;;19;21,00`, `X-5;10001;;${old(9)};;;;;1;;1;101;19;`, `X-6;10001;;${old(9)};;;Sechs;;1;;1;101;19;`));
+    expect(problems(r.body).map(([line, column]) => `${line} ${column}`)).toEqual(["2 Offene Menge", "3 Titel", "3 Artikelnummer", "4 Einzelpreis netto", "4 Steuersatz", "4 Auftragsdatum", "5 Kunde", "6 Nettosumme offen", "7 Position", "8 Rabatt %"]);
+    // „Menge“ allein genügt beim Auftrag nicht
+    expect((await send("sales-orders", csv(ORDER.replace("Offene Menge", "Menge"), `X-1;10001;A;${old(9)};;;Eins;;5;;1;;19;`))).body).toMatchObject({ unknownColumns: ["Menge"], errors: 1 });
+  });
+
+  test("Rücknahme, solange nichts darauf aufbaut; danach geht dieselbe Datei wieder", async () => {
+    const runs = (await owner.get(U)).body.value as { id: string; kind: string }[], run = (kind: string) => runs.find((x) => x.kind === kind)!.id, quiet = await noise();
+    const rows = (await owner.get(`${U}/${run("quotes")}`)).body.rows;
+    expect(rows).toMatchObject([{ line: 2, label: "AN-ALT-1", salesKind: "quote" }, { line: 3 }, { line: 4, label: "AN-ALT-2" }]);
+    expect((await withdraw(run("quotes"))).status).toBe(204);
+    const gone = (await owner.get(`/api/v1/sales/documents/${rows[0].salesDocumentId}`)).body;
+    expect([gone.status, gone.statusNote]).toEqual(["superseded", "Übernahme zurückgenommen: Falsche Datei"]);
+    expect(await noise()).toEqual(quiet);
+    expect((await send("quotes", quotes(), true)).status).toBe(200);
+    const again = (await owner.get(`${U}/${(await lastRun()).id}`)).body.rows, draft = (await owner.get(`/api/v1/sales/documents/${again[2].salesDocumentId}`)).body;
+    // Löschen lässt die Herkunft stehen
+    expect((await owner.call("DELETE", `/api/v1/sales/documents/${draft.id}`, undefined, etag(draft))).status).toBe(204);
+    expect((await owner.get(`/api/v1/sales/documents/${draft.id}`)).body.status).toBe("superseded");
+    // Ein gesendetes Angebot hält den Lauf fest
+    const first = (await owner.get(`/api/v1/sales/documents/${again[0].salesDocumentId}`)).body;
+    await owner.call("PATCH", `/odata/v4/SalesDocuments(${first.id})`, { ValidUntil: addDays(today, 30) }, etag(first));
+    const ready = (await owner.get(`/api/v1/sales/documents/${first.id}`)).body, sent = await owner.call("POST", `/api/v1/sales/documents/${first.id}/send`, {}, etag(ready));
+    expect(sent.status, JSON.stringify(sent.body)).toBeLessThan(300);
+    expect(code(await withdraw((await lastRun()).id))).toBe("IMPORT_IN_USE");
+    // Aus dem Auftrag ist ein Projekt entstanden: erst danach blockiert er
+    const order = (await owner.get(`${U}/${run("sales_orders")}`)).body.rows[0].salesDocumentId;
+    await sys.owner.query("INSERT INTO document_flow (tenant_id, from_type, from_id, to_type, to_id) VALUES ($1, 'order', $2, 'invoice', gen_random_uuid())", [tenant, order]);
+    expect(code(await withdraw(run("sales_orders")))).toBe("IMPORT_IN_USE");
+    await sys.owner.query("DELETE FROM document_flow WHERE from_id = $1", [order]);
+    expect((await withdraw(run("sales_orders"))).status).toBe(204);
+    expect((await owner.get(`/api/v1/sales/documents/${order}`)).body.status).toBe("cancelled");
+  });
+});
+
+describe("Tickets", () => {
+  const HEAD = "Ticketnummer;Kunde;Titel;Beschreibung;Art;Priorität;Status;Erstellt am;Zuständig;Bisheriger Verlauf";
+  const good = () => csv(HEAD, `T-1;Bäckerei Lindental GmbH;Drucker druckt nicht;Fehler 5B00;Störung;Hoch;In Bearbeitung;${german(old(50))};technik@nordlicht.example;"Teil bestellt\nKunde informiert"`, `T-2;10001;Neues Konto;;Anfrage;;Wartet auf Kunde;${old(3)};;`);
+
+  test("Priorität, Zustand, Datum und Verlauf bleiben; keine Fristen, E-Mails, Abläufe; Suche über die alte Nummer", async () => {
+    const quiet = await noise(), dry = await send("tickets", good());
+    expect(problems(dry.body)).toEqual([]);
+    expect(dry.body).toMatchObject({ created: 2, totals: { tickets: 2, urgent: 1 } });
+    expect((await send("tickets", good(), true)).status).toBe(200);
+    expect(await noise()).toEqual(quiet);
+    const [t] = (await technician.get("/odata/v4/Tickets?$search=T-1&$filter=PreviousNumber eq 'T-1'")).body.value;
+    expect(t).toMatchObject({ Type: "incident", Priority: 2, Status: "in_progress", Description: "Fehler 5B00", AssigneeID: expect.any(String), DueAt: null, Unanswered: false });
+    expect(t.CreatedAt.slice(0, 10)).toBe(old(50));
+    const notes = (await technician.get(`/odata/v4/TicketMessages?$filter=TicketID eq ${t.ID}`)).body.value;
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toMatchObject({ Visibility: "internal", Body: expect.stringMatching(/Ticket T-1 [\s\S]*Teil bestellt\nKunde informiert/) });
+    // Der Kunde sieht sein Ticket, aber nicht den Verlauf
+    expect((await customer.get(`/odata/v4/TicketMessages?$filter=TicketID eq ${t.ID}`)).body.value).toEqual([]);
+    await sys.worker.drain();
+    expect((await noise()).mails).toBe(quiet.mails);
+    expect(problems((await send("tickets", `${good()}\r\n;;;`)).body).map((x) => x[1])).toEqual(["Ticketnummer", "Ticketnummer"]);
+  });
+
+  test("Fehler je Zeile; Rücknahme nur, solange niemand am Ticket gearbeitet hat", async () => {
+    const bad = await send("tickets", csv(HEAD, `;10001;;;Unfug;5;Geschlossen;${addDays(today, 1)};Niemand;`));
+    expect(problems(bad.body).map((x) => x[1])).toEqual(["Ticketnummer", "Titel", "Art", "Priorität", "Status", "Zuständig", "Erstellt am"]);
+    const run = await lastRun(), rows = (await owner.get(`${U}/${run.id}`)).body.rows as { ticketId: string }[], quiet = await noise();
+    await technician.call("POST", "/odata/v4/TicketMessages", { TicketID: rows[1]!.ticketId, Visibility: "internal", Body: "Rückruf vereinbart" });
+    expect(code(await withdraw(run.id))).toBe("IMPORT_IN_USE");
+    expect((await send("tickets", good().replaceAll("T-", "U-"), true)).status).toBe(200);
+    const second = await lastRun();
+    await sys.worker.drain();
+    const before = await noise();
+    expect((await withdraw(second.id)).status).toBe(204);
+    expect((await one("SELECT array_agg(DISTINCT status) AS s FROM task WHERE import_id = $1", [second.id])).s).toEqual(["cancelled"]);
+    expect(await noise()).toEqual(before);
+    expect(before.mails).toBe(quiet.mails);
+    expect((await send("tickets", good().replaceAll("T-", "U-"), true)).status).toBe(200);
+    // Danach ist es ein gewöhnliches Ticket: Eine Änderung meldet sich wieder
+    const { ticketId } = (await owner.get(`${U}/${(await lastRun()).id}`)).body.rows[0], jobs = (await noise()).jobs;
+    expect((await technician.call("POST", "/odata/v4/TicketMessages", { TicketID: ticketId, Body: "Wir kommen morgen." })).status).toBe(201);
+    expect((await noise()).jobs).toBeGreaterThan(jobs);
+  });
+});
+
+describe("Vertragsguthaben", () => {
+  const HEAD = "Vertragsnummer;Kunde;Konto;Guthaben netto;Guthaben Stunden;Stand am;Hinweis";
+  const good = () => csv(HEAD, `V-1;10001;Stundenpaket;;12:30;${old(1)};laut Liste`, `V-1;10001;Prepaid;1.500,00;;${old(1)};`);
+  const balance = async (name: string) => (await one("SELECT coalesce(sum(e.amount), 0)::text AS n FROM contract_account a LEFT JOIN contract_entry e ON e.account_id = a.id WHERE a.name = $1 AND a.active AND a.tenant_id = $2", [name, tenant])).n;
+
+  test("Anfangsbestand ohne Zahlung, Rechnung und Steuer; doppelt geht nicht; Storno als eigene Buchung", async () => {
+    const quiet = await noise(), payments = (await one("SELECT count(*)::int AS n FROM payment")).n, dry = await send("contract-balances", good());
+    expect(problems(dry.body)).toEqual([]);
+    expect(dry.body).toMatchObject({ created: 2, totals: { credit: "1500.00", hours: "12:30" } });
+    expect(dry.body.rows[0].hints[0]).toMatch(/wird angelegt/);
+    // Ein fehlendes Konto legt nur an, wer Verträge bearbeiten darf
+    expect((await send("contract-balances", good(), false, accounting)).body).toMatchObject({ errors: 2 });
+    expect((await send("contract-balances", good(), true)).status).toBe(200);
+    expect([await noise(), (await one("SELECT count(*)::int AS n FROM payment")).n]).toEqual([quiet, payments]);
+    expect([await balance("Stundenpaket"), await balance("Prepaid")]).toEqual(["750.00", "1500.00"]);
+    const entry = (await owner.get("/odata/v4/ContractEntries?$filter=Rule eq 'import_opening'&$orderby=Sequence")).body.value[0];
+    expect(entry).toMatchObject({ Type: "opening", BookedOn: old(1), DocumentLabel: "alt.csv, Zeile 2", Note: "laut Liste" });
+    expect(problems((await send("contract-balances", `${good()}\r\n;;;`)).body).map((x) => x[1])).toEqual(["Vertragsnummer", "Vertragsnummer"]);
+    const run = await lastRun(accounting);
+    expect((await accounting.get(`${U}/${run.id}`)).body.rows[0]).toMatchObject({ label: "V-1", contractId: expect.any(String) });
+    expect((await withdraw(run.id, accounting)).status).toBe(204);
+    expect((await one("SELECT count(*)::int AS n FROM contract_entry WHERE key LIKE 'import/%'")).n).toBe(2);
+    expect((await one("SELECT count(*)::int AS n FROM contract_account WHERE name IN ('Stundenpaket', 'Prepaid') AND active")).n).toBe(0);
+  });
+
+  test("Verbrauchtes Guthaben hält die Übernahme fest; Fehler je Zeile", async () => {
+    expect((await send("contract-balances", good().replace("Prepaid", "Prepaid neu").replace("Stundenpaket", "Paket neu"), true)).status).toBe(200);
+    const account = await one("SELECT a.*, now()::date::text AS day FROM contract_account a WHERE name = 'Prepaid neu'");
+    await sys.owner.query("INSERT INTO contract_entry (tenant_id, partner_id, contract_id, account_id, type, amount, key, rule, booked_on) VALUES ($1,$2,$3,$4,'consumption',-10,'test/1','hourly_price',$5)", [tenant, account.partner_id, account.contract_id, account.id, account.day]);
+    expect(code(await withdraw((await lastRun()).id))).toBe("IMPORT_IN_USE");
+    expect(await balance("Prepaid neu")).toBe("1490.00");
+    const r = await send("contract-balances", csv(HEAD, `V-1;10001;;5;;${old(1)};`, `V-1;10001;Prepaid neu;;3;${old(1)};`, `V-0;10001;X;5;;${old(1)};`, `V-1;10001;X;5;1;${old(1)};`, `V-1;10001;X;0;;${old(1)};`, `V-1;10001;X;;;${addDays(today, 1)};`));
+    expect(problems(r.body).map(([line, column]) => `${line} ${column}`)).toEqual(["2 Vertragsnummer", "3 Guthaben Stunden", "4 Vertragsnummer", "5 Guthaben netto", "6 Guthaben netto", "7 Stand am", "7 Guthaben netto"].sort((a, b) => (a === "7 Stand am" ? 1 : b === "7 Stand am" ? -1 : 0)));
+  });
+});
+
 test("Rechte, Mandanten, Vorlagen und Unveränderlichkeit", async () => {
-  for (const kind of ["open-items", "contracts"]) expect([kind, (await send(kind, "a", false, technician)).status, (await technician.get(`${U}/${kind}/template`)).status]).toEqual([kind, 403, 403]);
+  for (const kind of ["open-items", "contracts", "quotes", "sales-orders", "contract-balances"]) expect([kind, (await send(kind, "a", false, technician)).status, (await technician.get(`${U}/${kind}/template`)).status]).toEqual([kind, 403, 403]);
   expect((await send("open-items", "a", false, customer)).status).toBe(403);
   const { id } = await lastRun();
   expect((await other.get(`${U}/${id}`)).status).toBe(404);
   expect((await withdraw(id, other)).status).toBe(404);
   expect(((await technician.get(U)).body.value ?? []).filter((x: { kind: string }) => ["open_items", "contracts"].includes(x.kind))).toEqual([]);
-  for (const kind of ["open-items", "contracts", "stock"]) {
+  for (const kind of ["open-items", "contracts", "stock", "quotes", "sales-orders", "tickets", "contract-balances"]) {
     const file = (await owner.raw("GET", `${U}/${kind}/template`)).payload;
     // Die Beispielzeile passt zu den Spalten und scheitert nur am erfundenen Partner oder Artikel
     const r = await send(kind, file.replace(/^\uFEFF/, ""));
-    expect([kind, r.body.unknownColumns, problems(r.body).map((x) => x[1])]).toEqual([kind, [], [kind === "open-items" ? "Partner" : kind === "contracts" ? "Kunde" : "Artikelnummer"]]);
+    expect([kind, r.body.unknownColumns, problems(r.body).map((x) => x[1])]).toEqual([kind, [], [kind === "open-items" ? "Partner" : kind === "stock" ? "Artikelnummer" : "Kunde"]]);
   }
   await expect(sys.owner.query("UPDATE import_withdrawal SET reason = 'x'")).rejects.toThrow(/append-only/);
   await expect(sys.owner.query("UPDATE open_item SET open_amount = 0 WHERE import_id IS NOT NULL AND open_amount <> 0")).rejects.toMatchObject({ code: "NX123" });

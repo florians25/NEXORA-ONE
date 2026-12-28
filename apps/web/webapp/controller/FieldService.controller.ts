@@ -1,7 +1,7 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import MessageToast from "sap/m/MessageToast";
-import { request } from "../service/Api";
+import { ApiError, request } from "../service/Api";
 import OrderBase, { O, R, type List } from "./OrderBase";
 import { openRecord, type Field, type Option, type Values } from "./RecordDialog";
 
@@ -10,6 +10,8 @@ interface Kind { set: string; title: string; expand?: string; permission: string
 
 const DAYS = ["1", "2", "3", "4", "5", "6", "7"];
 const int = (v: unknown) => Number.parseInt(String(v), 10) || 0;
+const clock = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+const capped = (v: Values) => v.CapMode === "report" || v.CapMode === "cut";
 const PLAN_NUMBERS = ["PlannedMinutes", "IntervalCount", "LeadDays"];
 
 /** Stammdaten für Aufträge, Planung und Zeiten.
@@ -33,8 +35,8 @@ export default class FieldService extends OrderBase {
 			this.json("f").setData({
 				plans, qualifications, skills, activities, settings: settings[0], schedule: this.may("schedule.write"), catalog: this.may("tenant.write"),
 				templates: templates.map((t) => ({ ...t, count: (t.Items as string).split("\n").filter((l) => l.trim()).length })),
-				absences: absences.map((a) => ({ ...a, firstText: `${this.of.day(a.FirstDay as string)}${a.Part === "full" ? "" : `, ${this.text(`fs.part.${a.Part as string}`)}`}` })),
-				schedules: schedules.map((s) => ({ ...s, hours: this.hoursText(JSON.parse(s.Hours as string) as Record<string, string[][]>) }))
+				absences: absences.map((a) => ({ ...a, firstText: `${this.of.day(a.FirstDay as string)}${a.Part === "full" ? "" : a.Part === "hours" ? `, ${a.FromTime as string}–${a.ToTime as string}` : `, ${this.text(`fs.part.${a.Part as string}`)}`}` })),
+				schedules: schedules.map((s) => ({ ...s, hours: [this.hoursText(JSON.parse(s.Hours as string) as Record<string, string[][]>), ...this.overtimeText(s)].join(" · ") }))
 			});
 		});
 		this.json("f").setProperty("/loading", false);
@@ -43,7 +45,25 @@ export default class FieldService extends OrderBase {
 		return DAYS.filter((d) => hours[d]?.length).map((d) => `${this.text(`weekday.${d}`).slice(0, 2)} ${hours[d].map((w) => w.join("–")).join(", ")}`).join(" · ");
 	}
 
-	private kind(name: string): Kind {
+	/** Eigene Regel zu Überstunden in Worten; „Wie Vorgabe“ und „Keine“ bleiben ungenannt */
+	private overtimeText(s: Row): string[] {
+		return [capped(s) && this.text(s.CapMode === "cut" ? "fs.overtimeCap" : "fs.overtimeReport", [clock(Number(s.CapMinutes))]), s.ExpiryMode === "on" && this.text(s.ExpiryMonths === 1 ? "fs.overtimeExpiryOne" : "fs.overtimeExpiry", [String(s.ExpiryMonths)])].filter((x): x is string => !!x);
+	}
+	private minutes(value: unknown, target: string): number {
+		const m = /^(\d{1,3})(?::([0-5]\d))?$/.exec(String(value).trim()), message = this.text("fs.capWrong");
+		if (!m) throw new ApiError(422, "VALIDATION", message, [{ code: "INVALID_VALUE", message, target }]);
+		return Number(m[1]) * 60 + Number(m[2] ?? 0);
+	}
+
+	private kind(name: string, row?: Row): Kind {
+		const lead = this.may("worktime.manage"), standard = !!row && !row.UserID, choice = (prefix: string, keys: string[]) => this.options(prefix, standard ? keys.filter((k) => k !== "default") : keys);
+		const overtime: Field[] = [
+			{ name: "CapMode", label: "fs.cap", type: "select", options: choice("fs.cap.", ["default", "off", "report", "cut"]) },
+			{ name: "CapMinutes", label: "fs.capHours", required: true, maxLength: 6, hint: "fs.capHint", visible: "${r>/CapMode} === 'cut' || ${r>/CapMode} === 'report'" },
+			{ name: "ExpiryMode", label: "fs.expiry", type: "select", options: choice("fs.expiry.", ["default", "off", "on"]) },
+			{ name: "ExpiryMonths", label: "fs.expiryMonths", type: "number", required: true, visible: "${r>/ExpiryMode} === 'on'" },
+			{ name: "overtimeInfo", label: "fin.important", type: "strip", hint: "info", visible: "${r>/CapMode} === 'cut' || ${r>/CapMode} === 'report' || ${r>/ExpiryMode} === 'on'" }
+		];
 		const active: Field = { name: "Active", label: "fs.active", type: "check" };
 		const user: Field = { name: "UserID", label: "time.person", type: "select", required: true, options: this.lists.people, visible: "!!${r>/isNew}" };
 		const kinds: Record<string, () => Kind> = {
@@ -66,20 +86,23 @@ export default class FieldService extends OrderBase {
 				fields: [user, { name: "QualificationID", label: "fs.qualification", type: "select", required: true, options: this.lists.qualifications, visible: "!!${r>/isNew}" }, { name: "ValidUntil", label: "fs.validUntil", type: "date" }],
 				toForm: (r) => ({ ...r, ValidUntil: r.ValidUntil ?? "" }), toBody: (v) => ({ ...v, ValidUntil: v.ValidUntil || null })
 			}),
+			// Obergrenze und Verfall kürzen Stundenkonten: Die Felder gibt es nur für die Leitung
 			schedules: () => ({
 				set: "WorkSchedules", title: "fs.schedule", permission: "schedule.write", removable: true,
-				fresh: { UserID: "", ...Object.fromEntries(DAYS.map((d) => [`d${d}`, Number(d) < 6 ? "08:00-12:00, 13:00-17:00" : ""])), Hours: "" },
-				fields: [user, { name: "Hours", label: "fs.hours", type: "strip", visible: "false" }, ...DAYS.map((d): Field => ({ name: `d${d}`, label: `weekday.${d}`, hint: "fs.hoursHint" }))],
-				toForm: (r) => { const hours = JSON.parse(r.Hours as string) as Record<string, string[][]>; return { ...r, ...Object.fromEntries(DAYS.map((d) => [`d${d}`, (hours[d] ?? []).map((w) => w.join("-")).join(", ")])) }; },
+				fresh: { ...(lead ? { CapMode: "default", CapMinutes: "", ExpiryMode: "default", ExpiryMonths: "3", overtimeInfo: this.text("fs.overtimeInfo") } : {}), UserID: "", ...Object.fromEntries(DAYS.map((d) => [`d${d}`, Number(d) < 6 ? "08:00-12:00, 13:00-17:00" : ""])), Hours: "" },
+				fields: [user, { name: "Hours", label: "fs.hours", type: "strip", visible: "false" }, ...DAYS.map((d): Field => ({ name: `d${d}`, label: `weekday.${d}`, hint: "fs.hoursHint" })), ...(lead ? overtime : [])],
+				toForm: (r) => { const hours = JSON.parse(r.Hours as string) as Record<string, string[][]>; return { ...r, CapMinutes: r.CapMinutes === null ? "" : clock(Number(r.CapMinutes)), ExpiryMonths: r.ExpiryMonths ?? "3", overtimeInfo: this.text("fs.overtimeInfo"), ...Object.fromEntries(DAYS.map((d) => [`d${d}`, (hours[d] ?? []).map((w) => w.join("-")).join(", ")])) }; },
 				toBody: (v) => ({
-					UserID: v.UserID,
+					UserID: v.UserID, ...(lead ? { CapMode: v.CapMode, CapMinutes: capped(v) ? this.minutes(v.CapMinutes, "CapMinutes") : null, ExpiryMode: v.ExpiryMode, ExpiryMonths: v.ExpiryMode === "on" ? int(v.ExpiryMonths) : null } : {}),
 					Hours: JSON.stringify(Object.fromEntries(DAYS.filter((d) => (v[`d${d}`] as string).trim()).map((d) => [d, (v[`d${d}`] as string).split(",").map((w) => w.trim().split(/\s*[-–]\s*/).map((x) => x.padStart(5, "0")))])))
 				})
 			}),
 			absences: () => ({
-				set: "Absences", title: "fs.absence", permission: "schedule.write", removable: true, fresh: { UserID: "", Kind: "vacation", Part: "full", FirstDay: "", LastDay: "" },
-				fields: [user, { name: "Kind", label: "fs.kind", type: "select", options: this.options("fs.absence.", ["vacation", "training", "unavailable"]) }, { name: "Part", label: "fs.part", type: "select", options: this.options("fs.part.", ["full", "am", "pm"]) }, { name: "FirstDay", label: "fs.firstDay", type: "date", required: true }, { name: "LastDay", label: "fs.lastDay", type: "date", visible: "${r>/Part} === 'full'" }],
-				toBody: (v) => ({ ...v, FirstDay: v.FirstDay || null, LastDay: (v.Part === "full" && v.LastDay) || v.FirstDay || null })
+				set: "Absences", title: "fs.absence", permission: "schedule.write", removable: true, fresh: { UserID: "", Kind: "vacation", Part: "full", FirstDay: "", LastDay: "", FromTime: "", ToTime: "" },
+				fields: [user, { name: "Kind", label: "fs.kind", type: "select", options: this.options("fs.absence.", ["vacation", "training", "unavailable"]) }, { name: "Part", label: "fs.part", type: "select", options: this.options("fs.part.", ["full", "am", "pm", "hours"]) }, { name: "FirstDay", label: "fs.firstDay", type: "date", required: true }, { name: "LastDay", label: "fs.lastDay", type: "date", visible: "${r>/Part} === 'full'" },
+					{ name: "FromTime", label: "fs.fromTime", type: "time", required: true, visible: "${r>/Part} === 'hours'" }, { name: "ToTime", label: "fs.toTime", type: "time", required: true, visible: "${r>/Part} === 'hours'" }],
+				toForm: (r) => ({ ...r, FromTime: r.FromTime ?? "", ToTime: r.ToTime ?? "" }),
+				toBody: (v) => ({ ...v, FirstDay: v.FirstDay || null, LastDay: (v.Part === "full" && v.LastDay) || v.FirstDay || null, FromTime: (v.Part === "hours" && v.FromTime) || null, ToTime: (v.Part === "hours" && v.ToTime) || null })
 			}),
 			activities: () => ({ set: "ActivityTypes", title: "time.activity", permission: "tenant.write", fresh: { Name: "", ProductID: "", Billable: true, Active: true },
 				fields: [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "ProductID", label: "fs.product", type: "select", options: this.lists.services, hint: "fs.productHint" }, { name: "Billable", label: "time.billable", type: "check" }, active],
@@ -100,7 +123,7 @@ export default class FieldService extends OrderBase {
 	onEditSettings() { void this.edit("settings", this.json("f").getProperty("/settings") as Row); }
 
 	private async edit(name: string, row?: Row) {
-		const kind = this.kind(name);
+		const kind = this.kind(name, row);
 		if (!this.may(kind.permission)) return;
 		const match = { "If-Match": row?.["@odata.etag"] ?? "" };
 		const saved = await openRecord(this, {

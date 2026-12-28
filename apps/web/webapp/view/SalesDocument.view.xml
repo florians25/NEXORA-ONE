@@ -43,6 +43,7 @@
 					<ObjectAttribute title="{i18n>customer}" text="{o>/partner/name}" active="{= !!${session>/can/partner_read} }" press=".onOpenPartner"/>
 					<ObjectAttribute title="{i18n>contact}" text="{= ${o>/contact/name} || '–' }"/>
 					<ObjectAttribute title="{i18n>sal.owner}" text="{= ${o>/owner/name} || '–' }"/>
+					<ObjectAttribute id="previousNumber" title="{i18n>tko.importedAs}" text="{i18n>tko.previousWas} {o>/previousNumber}" visible="{= !!${o>/previousNumber} }"/>
 					<ObjectAttribute title="{i18n>sal.opportunity}" text="{o>/opportunity/number}" visible="{= !!${o>/opportunity} }" active="true" press=".onOpenOpportunity"/>
 					<ObjectAttribute title="{= ${o>/quote/estimate} ? ${i18n>sal.fromEstimate} : ${i18n>sal.fromQuote} }" text="{parts: ['o>/quote/number', 'o>/quote/revision'], formatter: '.sf.number'}" visible="{= !!${o>/quote} }" active="true" press=".onOpenQuote"/>
 				</FlexBox>

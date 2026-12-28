@@ -10,6 +10,7 @@ import MessageStrip from "sap/m/MessageStrip";
 import MultiComboBox from "sap/m/MultiComboBox";
 import Select from "sap/m/Select";
 import TextArea from "sap/m/TextArea";
+import TimePicker from "sap/m/TimePicker";
 import type Control from "sap/ui/core/Control";
 import CustomData from "sap/ui/core/CustomData";
 import Item from "sap/ui/core/Item";
@@ -26,7 +27,7 @@ export interface Field {
 	name: string;
 	/** i18n-Schlüssel */
 	label: string;
-	type?: "text" | "area" | "number" | "check" | "select" | "multi" | "date" | "month" | "datetime" | "partner" | "product" | "strip" | "secret";
+	type?: "text" | "area" | "number" | "check" | "select" | "multi" | "date" | "month" | "time" | "datetime" | "partner" | "product" | "strip" | "secret";
 	required?: boolean;
 	options?: Option[];
 	/** Ausdruck über das Modell r, z. B. "${r>/ID} === ''" */
@@ -85,6 +86,7 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 			case "multi": return new MultiComboBox({ ...common, selectedKeys: `{${path}}`, width: "100%", items, selectionFinish: change });
 			case "date": return new DatePicker({ ...common, value: `{${path}}`, valueFormat: "yyyy-MM-dd", displayFormat: "medium", change });
 			case "month": return new DatePicker({ ...common, value: `{${path}}`, valueFormat: "yyyy-MM", displayFormat: "MM.yyyy", change });
+			case "time": return new TimePicker({ ...common, value: `{${path}}`, valueFormat: "HH:mm", displayFormat: "HH:mm", change });
 			case "datetime": return new DateTimePicker({ ...common, value: `{${path}}`, valueFormat: "yyyy-MM-dd'T'HH:mm", displayFormat: "EEE, dd.MM.yyyy HH:mm", change });
 			case "strip": return new MessageStrip({ ...common, text: `{${path}}`, type: f.hint === "info" ? "Information" : "Warning", showIcon: true });
 			case "partner": return new Input({

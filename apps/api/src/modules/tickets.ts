@@ -17,11 +17,12 @@ export const serviceDesk: Model = {
     table: "task",
     versioned: true,
     permissions: { read: "ticket.read", create: "ticket.create", update: "ticket.write" },
-    search: ["Number", "Title", "Description"],
+    search: ["Number", "PreviousNumber", "Title", "Description"],
     defaultOrder: "CreatedAt desc",
     properties: {
       ...id,
       Number: text("number", 20, computed),
+      PreviousNumber: text("previous_number", 50, computed),
       Type: text("type", 10, { immutable: true }),
       PartnerID: prop("partner_id", "Edm.Guid", { immutable: true }),
       SiteID: prop("site_id", "Edm.Guid", { nullable: true }),

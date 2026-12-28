@@ -35,6 +35,12 @@
 							<Text text="{w>text}"/><Button text="{i18n>wt.withdraw}" type="Transparent" press=".onPayoutWithdraw" visible="{= ${w>/data/can/payout} &amp;&amp; !${w>withdrawnReason} }"/>
 						</HBox></CustomListItem>
 					</List>
+					<Title id="reductionsTitle" text="{i18n>wt.reductions}" level="H3" titleStyle="H5" visible="{= ${w>/reductions}.length > 0 }"/>
+					<List id="reductions" ariaLabelledBy="reductionsTitle" items="{path: 'w>/reductions', templateShareable: false}" visible="{= ${w>/reductions}.length > 0 }">
+						<CustomListItem><Text text="{w>text}"/></CustomListItem>
+					</List>
+					<Text class="nxMuted" text="{i18n>wt.overtimeLegal}" visible="{= ${w>/reductions}.length > 0 }"/>
+					<MessageStrip id="outlook" type="Warning" showIcon="true" text="{w>/outlook}" visible="{= !!${w>/outlook} }"/>
 					<MessageStrip id="state" type="{w>/stateType}" showIcon="true" text="{w>/stateText}" visible="{= !!${w>/stateText} }"/>
 					<MessageStrip type="Warning" showIcon="true" text="{w>/average}" visible="{= !!${w>/average} }"/>
 					<MessageStrip type="Information" showIcon="true" text="{i18n>wt.lacksBreak}" visible="{= !!${w>/data/settings/lacksBreak} }"/>
@@ -68,7 +74,7 @@
 							<Column importance="Medium" width="6rem" hAlign="End" visible="{= !${layout>/narrow} }"><Text text="{i18n>wt.balance}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>wt.account}"/></Column><Column importance="Medium" width="6rem" hAlign="End" visible="{= !${layout>/narrow} }"><Text text="{i18n>wt.hints}"/></Column><Column importance="Medium" width="9rem" popinDisplay="WithoutHeader"><Text text="{i18n>status}"/></Column>
 						</columns>
 						<items><ColumnListItem type="Navigation" press=".onOpenPerson">
-							<Text text="{w>name}"/><Text text="{w>targetText}"/><Text text="{w>workText}"/><Text text="{w>balanceText}"/><Text text="{w>accountText}"/><Text text="{w>hintsText}"/><ObjectStatus text="{w>statusText}" state="{w>statusState}"/>
+							<Text text="{w>name}"/><Text text="{w>targetText}"/><Text text="{w>workText}"/><Text text="{w>balanceText}"/><ObjectStatus text="{w>accountText}" state="{w>accountState}"/><Text text="{w>hintsText}"/><ObjectStatus text="{w>statusText}" state="{w>statusState}"/>
 						</ColumnListItem></items>
 					</Table>
 					<HBox class="nxActions"><Button id="csvAll" text="{i18n>wt.csvAll}" press=".onExport"/></HBox>

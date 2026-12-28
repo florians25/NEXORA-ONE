@@ -6,11 +6,11 @@ import { parseAmount } from "../sales/product-import.ts";
 // Gemeinsames Lesen der Übernahmedateien: Überschriften erkennen, Werte je Zeile prüfen, Meldungen sammeln.
 
 export const MAX_ROWS = 2000, MAX_BYTES = 2 * 1024 * 1024;
-export type Kind = "open_items" | "contracts" | "stock";
+export type Kind = "open_items" | "contracts" | "stock" | "quotes" | "sales_orders" | "tickets" | "balances";
 /** Deutsche Überschrift, Feld, weitere akzeptierte Überschriften */
 export type Column = readonly [header: string, field: string, ...aliases: string[]];
 export interface Message { field: string; column: string; message: string }
-export interface Reference { partnerId?: string; productId?: string; openItemId?: string; contractId?: string; stockDocumentId?: string }
+export interface Reference { partnerId?: string; productId?: string; openItemId?: string; contractId?: string; stockDocumentId?: string; salesDocumentId?: string; taskId?: string; contractEntryId?: string }
 
 /** Eine Zeile der Datei. Jede Leseart meldet ihren Fehler selbst und liefert dann null. */
 export class Line {

@@ -45527,6 +45527,202 @@
         }
       }
     },
+    "/api/v1/imports/contract-balances": {
+      "post": {
+        "summary": "Guthaben auf Vertragskonten aus CSV (text/csv) oder JSON (Liste von Objekten) übernehmen; standardmäßig nur Probelauf. Ein Fehler verwirft alles.",
+        "tags": [
+          "import"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "dryRun",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/contract-balances/template": {
+      "get": {
+        "summary": "Leere Vorlage mit allen Spalten und einer Beispielzeile",
+        "tags": [
+          "import"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/quotes": {
+      "post": {
+        "summary": "Offene Angebote aus CSV (text/csv) oder JSON (Liste von Objekten) übernehmen; standardmäßig nur Probelauf. Ein Fehler verwirft alles.",
+        "tags": [
+          "import"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "dryRun",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/quotes/template": {
+      "get": {
+        "summary": "Leere Vorlage mit allen Spalten und einer Beispielzeile",
+        "tags": [
+          "import"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/sales-orders": {
+      "post": {
+        "summary": "Offene Kundenaufträge aus CSV (text/csv) oder JSON (Liste von Objekten) übernehmen; standardmäßig nur Probelauf. Ein Fehler verwirft alles.",
+        "tags": [
+          "import"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "dryRun",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/sales-orders/template": {
+      "get": {
+        "summary": "Leere Vorlage mit allen Spalten und einer Beispielzeile",
+        "tags": [
+          "import"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/tickets": {
+      "post": {
+        "summary": "Offene Tickets aus CSV (text/csv) oder JSON (Liste von Objekten) übernehmen; standardmäßig nur Probelauf. Ein Fehler verwirft alles.",
+        "tags": [
+          "import"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "in": "query",
+            "name": "dryRun",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "in": "query",
+            "name": "fileName",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/imports/tickets/template": {
+      "get": {
+        "summary": "Leere Vorlage mit allen Spalten und einer Beispielzeile",
+        "tags": [
+          "import"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/imports/stock": {
       "post": {
         "summary": "Anfangsbestände aus CSV (text/csv) oder JSON (Liste von Objekten) übernehmen; standardmäßig nur Probelauf. Ein Fehler verwirft alles.",
@@ -46982,6 +47178,7 @@
                 "maintenance_overdue",
                 "supplier_notice",
                 "expense_refund",
+                "worktime_overtime",
                 "project_acceptance",
                 "contract_alert",
                 "workflow_notice",
@@ -47130,6 +47327,7 @@
                 "maintenance_overdue",
                 "supplier_notice",
                 "expense_refund",
+                "worktime_overtime",
                 "project_acceptance",
                 "contract_alert",
                 "workflow_notice",

@@ -1,4 +1,4 @@
-import { businessTimeBetween, localMs, type BusinessCalendar } from "./calendar.ts";
+import { businessTimeBetween, localMs, type BusinessCalendar, type WeeklyHours } from "./calendar.ts";
 import { addDays, startOfDay } from "./time.ts";
 import type { Issue } from "./validation.ts";
 
@@ -58,17 +58,34 @@ export const validatePlan = (p: Record<string, unknown>): Issue[] => [
 
 // ── Planungskonflikte ──
 export type ConflictCode = "OVERLAP" | "ABSENCE" | "OUTSIDE_HOURS" | "QUALIFICATION";
-export const ABSENCE_PARTS = ["full", "am", "pm"] as const;
-/** Kalendertage YYYY-MM-DD, einschließlich. `am` und `pm` sind ein halber Tag, getrennt um 12 Uhr. */
-export interface Absence { from: string; to: string; part?: (typeof ABSENCE_PARTS)[number] }
-/** Abwesender Teil eines Tages: 0, ein halber oder ein ganzer. Vor- und Nachmittag zusammen sind ein ganzer Tag. */
+export const ABSENCE_PARTS = ["full", "am", "pm", "hours"] as const;
+/** Kalendertage YYYY-MM-DD, einschließlich. `am` und `pm` sind ein halber Tag, getrennt um 12 Uhr; `hours` gilt an einem Tag von `fromTime` bis `toTime` (Ortszeit). */
+export interface Absence { from: string; to: string; part?: (typeof ABSENCE_PARTS)[number]; fromTime?: string | null; toTime?: string | null }
+/** Abwesender Teil eines Tages: 0, ein halber oder ein ganzer. Vor- und Nachmittag zusammen sind ein ganzer Tag. Einzelne Stunden zählt `awayMinutes`. */
 export function awayShare(absences: readonly Absence[], day: string): 0 | 0.5 | 1 {
-  const parts = new Set(absences.filter((a) => a.from <= day && day <= a.to).map((a) => a.part ?? "full"));
+  const parts = new Set(absences.filter((a) => a.from <= day && day <= a.to && a.part !== "hours").map((a) => a.part ?? "full"));
   return parts.has("full") || parts.size === 2 ? 1 : parts.size ? 0.5 : 0;
 }
-/** Arbeitszeit in Millisekunden abzüglich Abwesenheiten. `days` sind ganze Tage; ein halber Tag zählt zur Hälfte. */
+/** Ist an diesem Tag irgendeine Abwesenheit eingetragen? */
+export const isAway = (absences: readonly Absence[], day: string): boolean => absences.some((a) => a.from <= day && day <= a.to);
+const clock = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+const windowsOf = (day: string, hours: WeeklyHours) => (hours[String(new Date(`${day}T00:00:00Z`).getUTCDay() || 7)] ?? []).map(([from, to]) => [clock(from), clock(to)] as const);
+/** Minuten der stundenweisen Abwesenheiten, die in die Zeiten des Arbeitszeitmodells fallen. Außerhalb davon mindern sie nichts. */
+export function awayMinutes(absences: readonly Absence[], day: string, hours: WeeklyHours): number {
+  const windows = windowsOf(day, hours);
+  return absences.filter((a) => a.part === "hours" && a.from === day).reduce((sum, a) => sum + windows.reduce((n, [from, to]) => n + Math.max(0, Math.min(to, clock(a.toTime!)) - Math.max(from, clock(a.fromTime!))), 0), 0);
+}
+/** Abwesender Teil eines Arbeitstags zwischen 0 und 1, einzelne Stunden im Verhältnis zur Länge des Tages */
+export function awayPart(absences: readonly Absence[], day: string, hours: WeeklyHours): number {
+  const length = windowsOf(day, hours).reduce((sum, [from, to]) => sum + to - from, 0);
+  return Math.min(1, awayShare(absences, day) + (length ? awayMinutes(absences, day, hours) / length : 0));
+}
+/** Arbeitszeit in Millisekunden abzüglich Abwesenheiten. `days` sind ganze Tage; ein halber Tag zählt zur Hälfte, einzelne Stunden zählen genau. */
 export function capacityOf(days: readonly string[], calendar: BusinessCalendar, absences: readonly Absence[]): number {
-  return days.reduce((sum, day) => sum + (1 - awayShare(absences, day)) * businessTimeBetween(startOfDay(day, calendar.timeZone), startOfDay(addDays(day, 1), calendar.timeZone), calendar), 0);
+  return days.reduce((sum, day) => {
+    const full = businessTimeBetween(startOfDay(day, calendar.timeZone), startOfDay(addDays(day, 1), calendar.timeZone), calendar);
+    return sum + Math.max(0, (1 - awayShare(absences, day)) * full - awayMinutes(absences, day, calendar.hours) * 60_000);
+  }, 0);
 }
 export interface TechnicianPlan {
   calendar: BusinessCalendar;
@@ -88,10 +105,10 @@ export function findConflicts(slot: Slot, plan: TechnicianPlan): { code: Conflic
   for (const a of plan.appointments) if (a.id !== slot.id && a.startsAt < slot.endsAt && slot.startsAt < a.endsAt) out.push({ code: "OVERLAP", detail: a.label });
   const [from, to] = [localMs(slot.startsAt, tz), localMs(slot.endsAt, tz)];
   const meets = (a: Absence) => {
-    const noon = Date.parse(`${a.from}T12:00:00Z`);
-    return a.from <= last && first <= a.to && (a.part === "am" ? from < noon : a.part === "pm" ? to > noon : true);
+    const at = (time: string) => Date.parse(`${a.from}T${time}:00Z`);
+    return a.from <= last && first <= a.to && (a.part === "am" ? from < at("12:00") : a.part === "pm" ? to > at("12:00") : a.part === "hours" ? from < at(a.toTime!) && to > at(a.fromTime!) : true);
   };
-  for (const a of plan.absences) if (meets(a)) out.push({ code: "ABSENCE", detail: a.from === a.to ? a.from : `${a.from} – ${a.to}` });
+  for (const a of plan.absences) if (meets(a)) out.push({ code: "ABSENCE", detail: a.part === "hours" ? `${a.from} ${a.fromTime!}–${a.toTime!}` : a.from === a.to ? a.from : `${a.from} – ${a.to}` });
   if (businessTimeBetween(slot.startsAt, slot.endsAt, plan.calendar) < slot.endsAt - slot.startsAt) out.push({ code: "OUTSIDE_HOURS", detail: first });
   for (const q of slot.qualifications) if (!plan.qualifications.some((own) => own.id === q.id && (!own.validUntil || own.validUntil >= last))) out.push({ code: "QUALIFICATION", detail: q.name });
   return out;

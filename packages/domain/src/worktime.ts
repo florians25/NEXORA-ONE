@@ -1,4 +1,5 @@
 import { publicHolidays, type WeeklyHours } from "./calendar.ts";
+import { addMonths } from "./contracts.ts";
 import { addDays, splitByDay } from "./time.ts";
 
 /**
@@ -81,7 +82,7 @@ export function worktimeHints(shifts: readonly WorktimeShift[], rules: readonly 
 }
 
 /**
- * Durchschnitt je Werktag (Montag bis Samstag ohne Feiertage und Abwesenheiten, halbe Tage zur Hälfte) im Ausgleichszeitraum bis `until`.
+ * Durchschnitt je Werktag (Montag bis Samstag ohne Feiertage und Abwesenheiten, halbe Tage zur Hälfte, Stunden anteilig) im Ausgleichszeitraum bis `until`.
  * Erst wenn so lange erfasst wurde; vorher ließe sich über den Ausgleich nichts sagen.
  */
 export function averageHint(shifts: readonly WorktimeShift[], until: string, firstDay: string | null, rules: readonly WorktimeRule[], state: string | null, away: (day: string) => number): WorktimeHint | null {
@@ -110,3 +111,35 @@ export const monthDays = (month: string): string[] => {
   for (let d = `${month}-01`; d.startsWith(month); d = addDays(d, 1)) days.push(d);
   return days;
 };
+
+// ── Obergrenze und Verfall von Überstunden ──
+// Rechnen nur, was der Betrieb eingestellt hat. Ob eine Kappung oder ein Verfall zulässig ist, ist arbeitsrechtlich ungeprüft.
+
+/** Ein Monat (YYYY-MM) des Stundenkontos: `earned` ist sein Saldo, `used` sind Auszahlungen und Kürzungen */
+export interface OvertimeMonth { month: string; earned: number; used: number }
+/** Noch nicht abgebaute Überstunden eines Monats */
+export interface OvertimeLot { month: string; minutes: number }
+export const CAP_MODES = ["default", "off", "report", "cut"] as const;
+export const EXPIRY_MODES = ["default", "off", "on"] as const;
+/** `from` ist der erste Monat, dessen Abschluss kürzen darf */
+export interface OvertimeRule { cap: { cut: boolean; minutes: number; from: string } | null; expiry: { months: number; from: string } | null }
+
+/** Überstunden nach Herkunftsmonat, älteste zuerst. Minusmonate, Auszahlungen und Kürzungen verbrauchen immer die ältesten; ein Minus trägt zuerst der nächste Überschuss ab. */
+export function overtimeLots(months: readonly OvertimeMonth[]): OvertimeLot[] {
+  let lots: OvertimeLot[] = [], debt = 0;
+  for (const m of months) {
+    if (m.earned > 0) { const rest = Math.max(0, m.earned - debt); debt = Math.max(0, debt - m.earned); if (rest) lots.push({ month: m.month, minutes: rest }); }
+    let need = m.used - Math.min(0, m.earned);
+    lots = lots.flatMap((l) => { const taken = Math.min(need, l.minutes); need -= taken; return l.minutes > taken ? [{ ...l, minutes: l.minutes - taken }] : []; });
+    debt += need;
+  }
+  return lots;
+}
+
+/** Was beim Abschluss von `month` verfällt und danach über der Obergrenze liegt. Zuerst der Verfall, die Obergrenze gilt für den Rest. */
+export function overtimeReductions(lots: readonly OvertimeLot[], month: string, rule: OvertimeRule): { expiry: OvertimeLot[]; over: number } {
+  const { cap, expiry } = rule;
+  const old = expiry && month >= expiry.from ? lots.filter((l) => l.month <= addMonths(`${month}-01`, -expiry.months).slice(0, 7)) : [];
+  const rest = lots.reduce((sum, l) => sum + l.minutes, 0) - old.reduce((sum, l) => sum + l.minutes, 0);
+  return { expiry: old, over: cap && month >= cap.from ? Math.max(0, rest - cap.minutes) : 0 };
+}

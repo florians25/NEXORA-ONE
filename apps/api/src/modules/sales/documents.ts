@@ -21,6 +21,7 @@ export interface DocumentRow {
   id: string; tenant_id: string; kind: "quote" | "order"; /** Kostenvoranschlag statt Angebot */ estimate: boolean; source_id: string | null; number: string; revision: number; root_id: string | null; partner_id: string; contact_id: string | null; site_id: string | null; status: string; status_note: string; title: string;
   intro: string; closing: string; internal_note: string; customer_reference: string; document_date: string; valid_until: string | null; delivery_date: string | null; payment_term_id: string | null; owner_id: string | null; opportunity_id: string | null;
   currency: string; discount_percent: string; net_total: string; sent_at: Date | null; decided_at: Date | null; follow_up_on: string | null; created_by_name: string; created_at: Date; version: number;
+  /** Nummer im Altsystem und Lauf der Datenübernahme */ previous_number: string; import_id: string | null;
 }
 export interface ItemRow {
   id: string; position: number; kind: "item" | "text"; product_id: string | null; name: string; description: string; quantity: string; unit: string; unit_code: string; unit_price: string; discount_percent: string; net_amount: string; tax_class: TaxClass;
@@ -82,7 +83,7 @@ export async function documentView(c: Client, p: Principal, id: string) {
   const root = d.root_id ?? d.id;
   const files = await list("SELECT id, kind, number, sequence, size, sha256, created_by_name AS \"createdBy\", created_at AS \"createdAt\" FROM sales_file WHERE document_id = $1 ORDER BY created_at DESC, sequence DESC", id);
   return {
-    id: d.id, version: d.version, kind: d.kind, estimate: d.estimate, number: d.number, revision: d.revision, status: d.status, title: d.title, intro: d.intro, closing: d.closing, customerReference: d.customer_reference, documentDate: d.document_date,
+    id: d.id, version: d.version, kind: d.kind, estimate: d.estimate, number: d.number, previousNumber: d.previous_number, importId: d.import_id, revision: d.revision, status: d.status, title: d.title, intro: d.intro, closing: d.closing, customerReference: d.customer_reference, documentDate: d.document_date,
     validUntil: d.valid_until, deliveryDate: d.delivery_date, currency: d.currency, discountPercent: d.discount_percent, netTotal: d.net_total, sentAt: d.sent_at, decidedAt: d.decided_at, followUpOn: d.follow_up_on, createdBy: d.created_by_name, createdAt: d.created_at,
     partner: { id: d.partner_id, name: d.partner_name, number: d.partner_number, email: d.partner_email, status: d.partner_status },
     contact: d.contact_id && { id: d.contact_id, name: d.contact_name, email: d.contact_email }, site: d.site_id && { id: d.site_id, name: d.site_name, city: d.site_city },
@@ -254,6 +255,12 @@ export async function copyToQuote(c: Client, d: DocumentRow, estimate = d.estima
 }
 export async function deleteDraft(c: Client, d: DocumentRow) {
   if (d.kind !== "quote" || d.status !== "draft") throw new AppError(409, "SALES_LOCKED");
+  if (d.import_id) {
+    // Herkunft bleibt nachvollziehbar: Ein übernommener Entwurf verschwindet nicht, er gilt als abgelöst
+    await c.query("SELECT set_config('app.import', 'on', true)");
+    await c.query("UPDATE sales_document SET status = 'superseded', follow_up_on = NULL WHERE id = $1", [d.id]);
+    return;
+  }
   await c.query("DELETE FROM sales_item WHERE document_id = $1", [d.id]);
   await c.query("DELETE FROM sales_document WHERE id = $1", [d.id]).catch((e: { code?: string }) => { throw e.code === "23503" ? new AppError(409, "IN_USE") : e; });
 }

@@ -296,6 +296,44 @@ describe("Monat", () => {
     expect((await load(sales)).totals.target).toBe(before - 480);
   });
 
+  test("Stundenweise Abwesenheit: Soll um genau diese Zeit, auch neben einem halben Tag; Überschneidungen abgelehnt", async () => {
+    const [day, second] = [workdays[5]!, workdays[8]!], before = (await load(sales)).totals.target;
+    const absent = (values: object, client = owner) => client.call("POST", "/odata/v4/Absences", { UserID: users.vertrieb, Kind: "unavailable", FirstDay: day, Part: "hours", ...values });
+    expect(code(await absent({ FromTime: "10:00" }))).toBe("REQUIRED");
+    expect(code(await absent({ FromTime: "12:00", ToTime: "10:00" }))).toBe("ABSENCE_TIME_ORDER");
+    expect(code(await absent({ FromTime: "8 Uhr", ToTime: "10:00" }))).toBe("INVALID_VALUE");
+    expect(code(await absent({ FromTime: "08:00", ToTime: "10:00", LastDay: addDays(day, 1) }))).toBe("ABSENCE_HALF_DAY");
+    const made = await absent({ FromTime: "10:00", ToTime: "11:30" });
+    expect(made.status).toBe(201);
+    let m = await load(sales);
+    expect(m.totals.target).toBe(before - 90);
+    expect(m.rows.find((r: { day: string }) => r.day === day)).toMatchObject({ note: "unavailable", part: "", span: "10:00–11:30", missing: true });
+    expect(String((await sales.get(`${W}/export?month=${month}`)).body)).toContain("Abwesend (10:00–11:30)");
+    // Angrenzend geht, überschneidend nicht: Stunden mit Stunden, halben und ganzen Tagen, in beide Richtungen
+    expect(code(await absent({ FromTime: "11:00", ToTime: "12:00" }))).toBe("ABSENCE_OVERLAP");
+    for (const Part of ["am", "full"]) expect(code(await absent({ Part }))).toBe("ABSENCE_OVERLAP");
+    expect((await absent({ Part: "pm" })).status).toBe(201);
+    expect(code(await absent({ FromTime: "13:00", ToTime: "14:00" }))).toBe("ABSENCE_OVERLAP");
+    expect((await absent({ FromTime: "11:30", ToTime: "12:00" })).status).toBe(201);
+    expect((await load(sales)).totals.target).toBe(before - 240 - 120);
+    // Zwei gleichzeitige Einträge: nur einer gewinnt
+    expect((await Promise.all([absent({ FirstDay: second, FromTime: "08:00", ToTime: "09:00" }), absent({ FirstDay: second, FromTime: "08:30", ToTime: "09:30" })])).map((r) => r.status).sort()).toEqual([201, 409]);
+    // Aus Stunden wird ein ganzer Tag: Die Uhrzeiten verschwinden
+    const other = (await one("SELECT id FROM absence WHERE user_id = $1 AND first_day = $2", [users.vertrieb, second])).id;
+    expect((await owner.call("PATCH", `/odata/v4/Absences(${other})`, { Part: "full" }, { "if-match": "*" })).status).toBeLessThan(300);
+    expect(await one("SELECT part, from_time, to_time FROM absence WHERE id = $1", [other])).toEqual({ part: "full", from_time: null, to_time: null });
+    // Außerhalb des Arbeitszeitmodells zählt nichts, und mehr als das Soll fällt nicht weg
+    m = await load(sales);
+    const third = workdays[9]!;
+    expect((await absent({ FirstDay: third, FromTime: "17:00", ToTime: "19:00" })).status).toBe(201);
+    expect((await load(sales)).totals.target).toBe(m.totals.target);
+    expect((await absent({ FirstDay: third, FromTime: "06:00", ToTime: "17:00" })).status).toBe(201);
+    m = { before: m.totals.target, ...(await load(sales)) };
+    expect(m.before - m.totals.target).toBe(480);
+    expect(m.rows.find((r: { day: string; missing: boolean }) => r.day === third).missing).toBe(false);
+    expect((await absent({ FromTime: "15:00", ToTime: "16:00" }, sales)).status).toBe(403);
+  });
+
   test("Übersicht und CSV", async () => {
     const { value } = (await owner.get(`${W}/overview?month=${month}`)).body, row = value.find((x: { id: string }) => x.id === users.technik);
     expect(row).toMatchObject({ started: true, status: "open", running: false });
@@ -306,6 +344,111 @@ describe("Monat", () => {
     const german = (d: string) => d.split("-").reverse().join(".");
     expect(lines).toContainEqual(expect.stringContaining(`;${german(workdays[6]!)};${german(workdays[6]!)} 08:00;${german(workdays[6]!)} 16:30;30;480;`));
     expect(String((await owner.get(`${W}/export?month=${month}&all=true`)).body)).toContain("Kim Petersen");
+  });
+
+  test("Obergrenze und Verfall: ab Werk aus, wirken erst ab dem nächsten Monat, mit Vorwarnung", async () => {
+    const soonest = addDays(`${today.slice(0, 7)}-28`, 5).slice(0, 7), list = async (client = owner) => (await client.get("/odata/v4/WorkSchedules")).body.value as Record<string, unknown>[];
+    const standard = (await list()).find((x) => !x.UserID)!;
+    expect(standard).toMatchObject({ CapMode: "off", ExpiryMode: "off", CapFrom: null });
+    expect(Object.keys((await list(technician))[0]!)).not.toContain("CapMode");
+    const patch = (values: object, client = owner) => client.call("PATCH", `/odata/v4/WorkSchedules(${String(standard.ID)})`, values, { "if-match": "*" });
+    expect(code(await patch({ CapMode: "cut" }))).toBe("REQUIRED");
+    expect(code(await patch({ ExpiryMode: "on", ExpiryMonths: 40 }))).toBe("INVALID_VALUE");
+    expect(code(await patch({ CapMode: "default" }))).toBe("INVALID_VALUE");
+    const id = users.buchhaltung!, tenant = (await one("SELECT tenant_id FROM membership WHERE user_id = $1", [id])).tenant_id;
+    // Eigenes Modell ohne Soll: Jede Schicht ist Mehrarbeit. Die Regel kommt von der Vorgabe.
+    await sys.owner.query("INSERT INTO work_schedule (tenant_id, user_id, hours) VALUES ($1, $2, '{}')", [tenant, id]);
+    await owner.call("PUT", `${W}/people/${id}`, { hints: false, hintsNote: "Test", plannedBreak: 0, openingMinutes: 600 }, { "if-match": "*" });
+    expect((await owner.call("POST", `${W}/shifts`, { ...body(workdays[0]!, "08:00", "16:00", []), userId: id })).status).toBe(201);
+    expect(await load(owner, month, id)).toMatchObject({ rule: null, outlook: [], reductions: [] });
+    expect((await patch({ CapMode: "cut", CapMinutes: 300, ExpiryMode: "on", ExpiryMonths: 1 })).status).toBeLessThan(300);
+    expect((await list()).find((x) => !x.UserID)).toMatchObject({ CapFrom: `${soonest}-01`, ExpiryFrom: `${soonest}-01` });
+    // Gilt noch nicht: Der alte Monat lässt sich ungekürzt abschließen, der laufende warnt schon
+    expect((await load(owner, month, id)).outlook).toEqual([]);
+    const now = await load(accounting, today.slice(0, 7));
+    expect(now).toMatchObject({ rule: { cap: { cut: true, minutes: 300, from: soonest }, expiry: { months: 1, from: soonest } }, outlook: [{ kind: "expiry", month: soonest, minutes: now.account.balance }] });
+    expect(now.account.balance).toBeGreaterThanOrEqual(1080);
+    await sys.owner.query("DELETE FROM job WHERE kind = 'worktime.warn'");
+    await sys.owner.query("INSERT INTO job (tenant_id, kind, key) VALUES ($1, 'worktime.warn', 'worktime.warn:test')", [tenant]);
+    await sys.worker.drain();
+    const bell = (client: TestClient) => client.get("/api/v1/notifications").then((r) => r.body.value.filter((x: { event: string }) => x.event === "worktime_overtime"));
+    expect(await bell(accounting)).toMatchObject([{ data: { kind: "expiry", minutes: now.account.balance, month: soonest, route: "worktime" } }]);
+    await sys.owner.query("INSERT INTO job (tenant_id, kind, key) VALUES ($1, 'worktime.warn', 'worktime.warn:test2')", [tenant]);
+    await sys.worker.drain();
+    expect((await bell(accounting)).length).toBe(1); // je Monat und Art nur einmal
+  });
+
+  test("Obergrenze und Verfall: eigene Buchungen beim Abschluss, älteste zuerst, mit Auszahlung und Übertrag; Wiederöffnen nimmt sie zurück", async () => {
+    const id = users.buchhaltung!, next = addDays(past, 31).slice(0, 7), account = async (m: string) => (await load(owner, m, id)).account;
+    // Als gälte die Regel schon länger
+    await sys.owner.query("UPDATE work_schedule SET cap_from = $1, expiry_from = $1 WHERE user_id IS NULL", [past]);
+    const paid = await owner.call("POST", `${W}/payouts`, { userId: id, day: workdays[2], minutes: 100 });
+    expect(paid.status).toBe(201);
+    let m = await load(owner, month, id);
+    // 600 aus dem Anfangssaldo minus 100 Auszahlung verfallen, von 480 bleiben 300
+    expect(m).toMatchObject({ account: { carry: 600, paidOut: 100, balance: 980 }, outlook: [{ kind: "expiry", month, minutes: 500 }, { kind: "expiry", month: next, minutes: 480 }, { kind: "cap", month, minutes: 180 }] });
+    expect(m.cut).toBeUndefined();
+    // Eine geänderte Regel macht den gezeigten Stand ungültig
+    await sys.owner.query("UPDATE work_schedule SET cap_minutes = 301, cap_from = $1 WHERE user_id IS NULL", [past]);
+    await sys.owner.query("UPDATE work_schedule SET cap_from = $1 WHERE user_id IS NULL", [past]);
+    expect((await step(owner, id, "close", m.etag, "Test")).status).toBe(412);
+    await sys.owner.query("UPDATE work_schedule SET cap_minutes = 300 WHERE user_id IS NULL");
+    await sys.owner.query("UPDATE work_schedule SET cap_from = $1 WHERE user_id IS NULL", [past]);
+    expect((await step(owner, id, "close", m.etag, "Test")).status).toBe(204);
+    m = await load(accounting);
+    expect(m).toMatchObject({ status: "closed", account: { carry: 600, paidOut: 100, balance: 300 }, outlook: [] });
+    expect(m.reductions).toMatchObject([{ kind: "expiry", minutes: 500, after: 1, origin: addDays(past, -1).slice(0, 7), withdrawn: false }, { kind: "cap", minutes: 180, limit: 300, withdrawn: false }]);
+    expect((await one("SELECT account_minutes FROM worktime_month_event WHERE user_id = $1 AND kind = 'closed'", [id])).account_minutes).toBe(300);
+    expect(String((await accounting.get(`${W}/export?month=${month}`)).body)).toMatch(/Überstunden verfallen, entstanden \d\d\/\d{4}: 8:20[\s\S]*Obergrenze gekappt \(5:00\): 3:00/);
+    // Der Folgemonat rechnet vom gekürzten Stand weiter; dort verfällt der Rest
+    expect(await load(owner, next, id)).toMatchObject({ account: { carry: 300, paidOut: 0, balance: 300 }, outlook: [{ kind: "expiry", month: next, minutes: 300 }] });
+    // Abgeschlossene Monate bleiben, auch wenn die Regel fällt
+    await sys.owner.query("UPDATE work_schedule SET cap_mode = 'off', expiry_mode = 'off' WHERE user_id IS NULL");
+    expect(await account(month)).toEqual(m.account);
+    expect(await load(owner, next, id)).toMatchObject({ rule: null, outlook: [] });
+    // Unveränderlich, nur zusammen mit dem Abschluss, ohne Minuten im Protokoll
+    await expect(sys.owner.query("UPDATE worktime_reduction SET minutes = 1")).rejects.toMatchObject({ code: "23514" });
+    await expect(sys.owner.query("DELETE FROM worktime_reduction")).rejects.toThrow(/append-only/);
+    const p = { tenantId: (await one("SELECT tenant_id FROM membership WHERE user_id = $1", [id])).tenant_id, userId: users["inhaber@nordlicht.example"]!, membershipId: "", partnerId: null, permissions: new Set<string>() };
+    await expect(sys.db.asPrincipal(p, (c) => c.query("INSERT INTO worktime_reduction (tenant_id, user_id, month, kind, minutes, limit_minutes) VALUES (current_tenant(), $1, $2, 'cap', 5, 5)", [id, `${next}-01`]))).rejects.toMatchObject({ code: "NX532" });
+    const audit = (await sys.owner.query("SELECT changes FROM audit_event WHERE entity = 'worktime_reduction'")).rows;
+    expect(audit.length).toBe(2);
+    expect(JSON.stringify(audit)).not.toMatch(/minutes/);
+    // Wieder öffnen: Die Kürzung ist zurückgenommen, bleibt aber sichtbar
+    expect((await step(owner, id, "reopen", (await load(owner, month, id)).etag, "Regel war falsch")).status).toBe(204);
+    m = await load(accounting);
+    expect(m.account.balance).toBe(980);
+    expect(m.reductions.map((r: { withdrawn: boolean }) => r.withdrawn)).toEqual([true, true]);
+    expect((await step(owner, id, "close", m.etag, "Test")).status).toBe(204);
+    expect((await account(next)).carry).toBe(980);
+  });
+
+  test("Obergrenze nur melden: Hinweis an Person und Leitung, das Konto bleibt; nach dem Austritt nie kürzen", async () => {
+    const id = users.buchhaltung!, next = addDays(past, 31).slice(0, 7), tenant = (await one("SELECT tenant_id FROM membership WHERE user_id = $1", [id])).tenant_id;
+    // Die eigene Regel geht der Vorgabe vor
+    await sys.owner.query("UPDATE work_schedule SET cap_mode = 'cut', cap_minutes = 60 WHERE user_id IS NULL");
+    await sys.owner.query("UPDATE work_schedule SET cap_mode = 'report', cap_minutes = 600 WHERE user_id = $1", [id]);
+    await sys.owner.query("UPDATE work_schedule SET cap_from = $1", [past]);
+    let m = await load(owner, next, id);
+    expect(m).toMatchObject({ rule: { cap: { cut: false, minutes: 600 }, expiry: null }, outlook: [{ kind: "cap", month: next, minutes: 380 }] });
+    expect((await owner.get(`${W}/overview?month=${next}`)).body.value.find((x: { id: string }) => x.id === id).outlook).toEqual(m.outlook);
+    await sys.owner.query("INSERT INTO job (tenant_id, kind, key) VALUES ($1, 'worktime.warn', 'worktime.warn:test3')", [tenant]);
+    await sys.worker.drain();
+    const kinds = async (client: TestClient) => (await client.get("/api/v1/notifications")).body.value.filter((x: { event: string }) => x.event === "worktime_overtime").map((x: { data: { kind: string; title: string } }) => [x.data.kind, x.data.title]);
+    expect(await kinds(accounting)).toContainEqual(["report", ""]);
+    expect(await kinds(owner)).toContainEqual(["lead", m.person.name]);
+    expect((await step(owner, id, "close", m.etag, "Test", next)).status).toBe(204);
+    m = await load(owner, next, id);
+    expect(m).toMatchObject({ account: { balance: 980 }, reductions: [] });
+    expect((await step(owner, id, "reopen", m.etag, "Test", next)).status).toBe(204);
+    await sys.owner.query("UPDATE work_schedule SET cap_mode = 'cut' WHERE user_id = $1", [id]);
+    await sys.owner.query("UPDATE work_schedule SET cap_from = $1", [past]);
+    expect((await load(owner, next, id)).outlook.length).toBe(1);
+    await owner.call("PUT", `${W}/people/${id}`, { hints: false, hintsNote: "Test", plannedBreak: 0, leftOn: `${next}-15` }, { "if-match": "*" });
+    m = await load(owner, next, id);
+    expect(m).toMatchObject({ rule: null, outlook: [] });
+    expect((await step(owner, id, "close", m.etag, "Test", next)).status).toBe(204);
+    expect((await load(owner, next, id)).account.balance).toBe(980);
   });
 
   test("Grenzwerte tragen Gültigkeit und Quelle je Mandant", async () => {

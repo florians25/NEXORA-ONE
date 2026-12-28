@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import {
-  ABSENCE_KINDS, ABSENCE_PARTS, add, allowedOrderTransitions, isValidWeeklyHours, ITEM_STATES, ORDER_STATUSES, SETTLED_ORDER_STATUSES, validateMaintenancePlan, validateOrder, validateOrderChange, validatePlan, validatePosition,
+  ABSENCE_KINDS, ABSENCE_PARTS, add, CAP_MODES, EXPIRY_MODES, allowedOrderTransitions, isValidWeeklyHours, ITEM_STATES, ORDER_STATUSES, SETTLED_ORDER_STATUSES, validateMaintenancePlan, validateOrder, validateOrderChange, validatePlan, validatePosition,
   type Issue, type OrderChange, type OrderStatus,
 } from "@nexora/domain";
 import type { Client, Database, Principal } from "../db.ts";
@@ -16,6 +16,8 @@ const computed = { computed: true };
 const immutable = { immutable: true };
 const nullable = { nullable: true };
 const internal = { permission: "order.internal" };
+/** Regeln, die Stundenkonten kürzen, sieht und ändert nur, wer Arbeitszeiten führt */
+const lead = { permission: "worktime.manage" };
 const guid = (column: string, more: object = {}) => prop(column, "Edm.Guid", more);
 const int = (column: string, more: object = {}) => prop(column, "Edm.Int32", more);
 const at = (column: string, more: object = {}) => prop(column, "Edm.DateTimeOffset", { ...computed, ...more });
@@ -248,24 +250,38 @@ export const orders: Model = {
   },
   WorkSchedules: {
     name: "WorkSchedules", type: "WorkSchedule", table: "work_schedule", versioned: true, permissions: { ...manage, delete: "schedule.write" }, search: [], defaultOrder: "CreatedAt",
-    properties: { ...id, UserID: guid("user_id", { ...nullable, ...immutable }), Hours: prop("hours", "Edm.String"), ...stamps },
+    properties: { ...id, UserID: guid("user_id", { ...nullable, ...immutable }), Hours: prop("hours", "Edm.String"),
+      // Obergrenze und Verfall von Überstunden kürzen Stundenkonten: nur für die Leitung
+      CapMode: text("cap_mode", 10, lead), CapMinutes: int("cap_minutes", { ...nullable, ...lead }), CapFrom: date("cap_from", { ...nullable, ...lead, computed: true }),
+      ExpiryMode: text("expiry_mode", 10, lead), ExpiryMonths: int("expiry_months", { ...nullable, ...lead }), ExpiryFrom: date("expiry_from", { ...nullable, ...lead, computed: true }), ...stamps },
     navigations: { User: one("Agents", "UserID") },
     prepare(_c, _p, next, before) {
       if (!before && !next.UserID) return [{ field: "UserID", code: "REQUIRED" }];
+      const issues: Issue[] = [], standard = before && !before.UserID;
+      defaults(next, { CapMode: standard ? "off" : "default", ExpiryMode: standard ? "off" : "default" });
+      const range = (field: string, min: number, max: number) => { if (next[field] === null || next[field] === undefined) issues.push({ field, code: "REQUIRED" }); else if (Number(next[field]) < min || Number(next[field]) > max) issues.push({ field, code: "INVALID_VALUE" }); };
+      if (!CAP_MODES.includes(next.CapMode as never) || (standard && next.CapMode === "default")) issues.push({ field: "CapMode", code: "INVALID_VALUE" });
+      if (!EXPIRY_MODES.includes(next.ExpiryMode as never) || (standard && next.ExpiryMode === "default")) issues.push({ field: "ExpiryMode", code: "INVALID_VALUE" });
+      if (["report", "cut"].includes(String(next.CapMode))) range("CapMinutes", 0, 60_000); else next.CapMinutes = null;
+      if (next.ExpiryMode === "on") range("ExpiryMonths", 1, 36); else next.ExpiryMonths = null;
       let hours: unknown;
       try { hours = JSON.parse(String(next.Hours)); } catch { /* unten gemeldet */ }
-      return isValidWeeklyHours(hours) ? [] : [{ field: "Hours", code: "INVALID_HOURS" }];
+      return isValidWeeklyHours(hours) ? issues : [{ field: "Hours", code: "INVALID_HOURS" }, ...issues];
     },
   },
   Absences: {
     name: "Absences", type: "Absence", table: "absence", versioned: true, permissions: { ...manage, delete: "schedule.write" }, search: [], defaultOrder: "FirstDay desc",
-    properties: { ...id, UserID: guid("user_id", immutable), Kind: text("kind", 20, { permission: "schedule.write" }), FirstDay: date("first_day"), LastDay: date("last_day"), Part: text("part", 4), ...stamps },
+    properties: { ...id, UserID: guid("user_id", immutable), Kind: text("kind", 20, { permission: "schedule.write" }), FirstDay: date("first_day"), LastDay: date("last_day"), Part: text("part", 5), FromTime: text("from_time", 5, nullable), ToTime: text("to_time", 5, nullable), ...stamps },
     navigations: { User: one("Agents", "UserID") },
     prepare(_c, _p, next) {
       defaults(next, { Kind: "unavailable", LastDay: next.FirstDay, Part: "full" });
       const issues = required(next, "UserID", "FirstDay");
       if (!ABSENCE_KINDS.includes(next.Kind as never)) issues.push({ field: "Kind", code: "INVALID_VALUE" });
       if (!ABSENCE_PARTS.includes(next.Part as never)) issues.push({ field: "Part", code: "INVALID_VALUE" });
+      // Uhrzeiten gelten nur bei einzelnen Stunden; „Ganzer Tag“ räumt sie wieder ab
+      if (next.Part !== "hours") next.FromTime = next.ToTime = null;
+      else for (const field of ["FromTime", "ToTime"] as const) if (!next[field]) issues.push({ field, code: "REQUIRED" }); else if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(next[field]))) issues.push({ field, code: "INVALID_VALUE" });
+      if (!issues.length && next.Part === "hours" && String(next.ToTime) <= String(next.FromTime)) issues.push({ field: "ToTime", code: "ABSENCE_TIME_ORDER" });
       if (!issues.length && next.Part !== "full" && next.LastDay !== next.FirstDay) issues.push({ field: "LastDay", code: "ABSENCE_HALF_DAY" });
       if (!issues.length && String(next.LastDay) < String(next.FirstDay)) issues.push({ field: "LastDay", code: "INVALID_VALUE" });
       return issues;

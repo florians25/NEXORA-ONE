@@ -97,7 +97,7 @@ erDiagram
 - Aufträge: `service_order`, `service_order_item`, `service_order_ci`, `service_order_qualification`, `service_order_position`, `checklist_template`, `maintenance_plan`, `appointment`, `appointment_technician`, `service_report`, `service_report_confirmation`
 - Briefpapier: `paper_text` (0065, eigene Texte je Belegart), `letterhead` (0035), höchstens eine Zeile je Mandant
 - Personal und Zeiten: `qualification`, `user_qualification`, `work_schedule`, `absence`, `activity_type`, `time_settings`, `time_entry`, `time_segment`, `time_operation`; `activity_type` und `time_entry` verweisen seit 0059 auf `product` (beim Erfassen gestempelt)
-- Arbeitszeit (0053): `worktime_shift` (geltender Stand), `worktime_stamp` (Rohstempel), `worktime_correction`, `worktime_month_event`, `worktime_person`, `worktime_payout` (0058), `worktime_rule` (Grenzwerte mit Gültigkeit und Quelle); ohne Bezug zu `time_entry`
+- Arbeitszeit (0053): `worktime_shift` (geltender Stand), `worktime_stamp` (Rohstempel), `worktime_correction`, `worktime_month_event`, `worktime_person`, `worktime_payout` (0058), `worktime_reduction` (0085), `worktime_rule` (Grenzwerte mit Gültigkeit und Quelle); ohne Bezug zu `time_entry`
 - Projekte: `project`, `project_member`, `project_item`, `project_dependency`, `project_link`, `internal_rate`, `project_budget`, `project_cost`, `project_commitment`, `project_risk`, `project_issue`, `project_change`, `project_acceptance`, `project_report`, `project_billing`
 
 ## Vertrieb und gemeinsame Belege (0009, 0010)

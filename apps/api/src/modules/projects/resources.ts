@@ -1,4 +1,4 @@
-import { addDays, awayShare, capacityOf, loadPercent, publicHolidays, spreadEffort, startOfDay } from "@nexora/domain";
+import { addDays, capacityOf, isAway, loadPercent, publicHolidays, spreadEffort, startOfDay } from "@nexora/domain";
 import type { Client, Principal } from "../../db.ts";
 import { loadPeople, loadTenant } from "../scheduling.ts";
 import { todayOf } from "./store.ts";
@@ -16,7 +16,7 @@ export async function workload(c: Client, p: Principal, from: string, weeks: num
     `SELECT i.assignee_id, i.start_date::text AS start_date, i.end_date::text AS end_date, ceil(i.effort_minutes * (100 - i.progress) / 100.0)::int AS minutes, j.id, j.number, j.title
      FROM project_item i JOIN project j ON j.id = i.project_id WHERE i.kind = 'task' AND i.assignee_id = ANY($1) AND i.status NOT IN ('done', 'cancelled') AND j.status IN ('active', 'draft') AND NOT j.template AND i.start_date IS NOT NULL`, [people.map((x) => x.id)])).rows;
   const value = people.map((u) => {
-    const isWorkday = (day: string) => !!u.hours[String(new Date(`${day}T00:00:00Z`).getUTCDay() || 7)]?.length && awayShare(u.absences, day) < 1 && !publicHolidays(Number(day.slice(0, 4)), tenant.federal_state).has(day);
+    const isWorkday = (day: string) => !!u.hours[String(new Date(`${day}T00:00:00Z`).getUTCDay() || 7)]?.length && capacityOf([day], u.calendar, u.absences) > 0 && !publicHolidays(Number(day.slice(0, 4)), tenant.federal_state).has(day);
     const own = tasks.filter((t) => t.assignee_id === u.id).map((t) => ({ ...t, days: spreadEffort(t.minutes, t.start_date, t.end_date, today, isWorkday) }));
     const cells: LoadCell[] = starts.map((week) => {
       const end = addDays(week, 7), days = Array.from({ length: 7 }, (_, i) => addDays(week, i)), [a, b] = [startOfDay(week, tz), startOfDay(end, tz)];
@@ -26,7 +26,7 @@ export async function workload(c: Client, p: Principal, from: string, weeks: num
       for (const t of own)
         for (const [day, minutes] of t.days) if (day >= week && day < end) { const x = projects.get(t.id) ?? { id: t.id, number: t.number, title: t.title, minutes: 0 }; x.minutes += minutes; projects.set(t.id, x); }
       const planned = [...projects.values()].reduce((n, x) => n + x.minutes, 0), percent = loadPercent(planned + appointments, capacity);
-      return { week, capacity, appointments, planned, percent, overload: planned + appointments > capacity, absent: days.some((d) => awayShare(u.absences, d) > 0), projects: [...projects.values()] };
+      return { week, capacity, appointments, planned, percent, overload: planned + appointments > capacity, absent: days.some((d) => isAway(u.absences, d)), projects: [...projects.values()] };
     });
     return { id: u.id, name: u.name, cells };
   });
