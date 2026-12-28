@@ -26,6 +26,12 @@ test("Texte der gemeinsamen Bibliothek nexora.ui sind in apps/web vorhanden", ()
   expect(keys.filter((k) => !de.includes(k))).toEqual([]);
 });
 
+/** Kunden arbeiten nur im Portal. Die interne Anwendung kennt sie an einer Stelle: dem Umleiten in Component.ts. */
+test("apps/web hat keine Ansichten für Kunden", () => {
+  const found = globSync("{apps/web/webapp,packages/ui/src}/**/*.{xml,ts}", { cwd: root }).filter((f) => /session\.external|session>\/(external|partner)/.test(text(f)));
+  expect(found.map((f) => f.replaceAll("\\", "/"))).toEqual(["apps/web/webapp/Component.ts"]);
+});
+
 /** Alles, was im Portal wie ein Schlüssel aussieht, auch in Bedingungen, Tabellen und Eigenschaften; Präfixe enden mit einem Punkt. */
 test("Texte: das Portal verwendet nur vorhandene Schlüssel", () => {
   const de = read("portal", "i18n.properties");

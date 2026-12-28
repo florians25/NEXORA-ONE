@@ -166,7 +166,7 @@ eine feste Liste von API-Aufrufen an die Anwendung weiter. Kunden melden sich nu
 Die Anwendung selbst muss dann nicht aus dem Internet erreichbar sein: Ihre Domain können Sie auf Firmennetz oder VPN
 beschränken. Dann erreichen allerdings auch iPhone-App, Kalender-Abo und der Meldungseingang sie nur von dort.
 
-Neue Installationen hinter einem Proxy richten das gleich ein. Bei einer vorhandenen nach dem Update:
+Neue Installationen richten das gleich ein. Bei einer vorhandenen nach dem Update:
 
 ```bash
 sudo nexora portal on --domain portal.meinefirma.de
@@ -178,7 +178,7 @@ Zurück unter `/portal/` geht es mit `nexora portal off`. Beim Umstellen beachte
 - Passkeys gelten nur für eine Domain. Kunden richten sie unter der neuen Adresse neu ein; Passwort und Codes gelten weiter.
 - Firmenanmeldung für Kunden: Beim Anbieter die zweite Umleitungsadresse eintragen. Sie steht in den Einstellungen zur Firmenanmeldung.
 
-Ohne Proxy (`--domain`) liegt das Portal wie bisher unter `/portal/`.
+Ohne Proxy (`--domain`) geht es genauso: Der mitgelieferte Proxy holt für beide Domains ein Zertifikat, einen eigenen Port braucht das Portal dann nicht. Auch die zweite Domain muss auf den Server zeigen. Ohne `--portal-domain` liegt das Portal wie bisher unter `/portal/`.
 
 ## Update
 

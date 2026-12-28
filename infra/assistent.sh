@@ -92,6 +92,15 @@ wiz_domain() { # <Variable> <Frage> <Vorgabe>
     else return 0; fi
   done
 }
+# Ohne eigenen Proxy muss die Domain für das Zertifikat hierher zeigen. Nutzt how von assistant.
+wiz_reachable() { # <Variable> <Frage> <Vorgabe>
+  local -n reached=$1
+  while :; do
+    wiz_domain "$1" "$2" "$3"
+    if [ "$how" != domain ] || wiz_dns_ok "$reached"; then return 0; fi
+    ! wiz_yes "Domain prüfen" "$WIZ_DNS Ohne passenden Eintrag gibt es kein HTTPS-Zertifikat. Hinter einem Router ist das normal, wenn er die Ports 80 und 443 weiterleitet. Trotzdem weiter?" || return 0
+  done
+}
 # Wo läuft der Proxy? Danach richtet sich, auf welcher Adresse die Ports offen sind. Setzt place und bind.
 wiz_place() {
   local found text="Wo läuft Ihr Proxy Manager?"
@@ -137,21 +146,15 @@ assistant() {
       local "Nur auf diesem Rechner, zum Ausprobieren") || wiz_cancel
     [ "$how" != domain ] || wiz_web_ports
     if [ "$how" != local ]; then
+      wiz_reachable domain "Domain der Anwendung für Ihr Team? Zum Beispiel service.ihre-firma.de" ""
       while :; do
-        wiz_domain domain "Domain der Anwendung für Ihr Team? Zum Beispiel service.ihre-firma.de" ""
-        if [ "$how" != domain ] || wiz_dns_ok "$domain"; then break; fi
-        ! wiz_yes "Domain prüfen" "$WIZ_DNS Ohne passenden Eintrag gibt es kein HTTPS-Zertifikat. Hinter einem Router ist das normal, wenn er die Ports 80 und 443 weiterleitet. Trotzdem weiter?" || break
-      done
-    fi
-    if [ "$how" = proxy ]; then
-      while :; do
-        wiz_domain portal_domain "Domain des Kundenportals? Es läuft aus Sicherheitsgründen getrennt." "$(wiz_portal_name "$domain")"
+        wiz_reachable portal_domain "Domain des Kundenportals? Es läuft aus Sicherheitsgründen getrennt." "$(wiz_portal_name "$domain")"
         [ "$portal_domain" = "$domain" ] || break
         wiz_note "Domain prüfen" "Das Kundenportal braucht eine eigene Domain."
         portal_domain=""
       done
-      wiz_place
     fi
+    [ "$how" != proxy ] || wiz_place
     if [ "$how" != domain ]; then
       wiz_port app_port "die Anwendung" 3000
       wiz_port portal_port "das Kundenportal" $((app_port + 1)) "$app_port"
@@ -180,7 +183,10 @@ assistant() {
     fi
 
     case $how in
-      domain) summary="Adresse:    https://$domain" ;;
+      domain)
+        summary="Anwendung:  https://$domain
+Portal:     https://$portal_domain"
+        ;;
       proxy)
         target=$(bind_target "$bind")
         summary="Anwendung:  https://$domain → $target:$app_port
@@ -204,6 +210,6 @@ Jetzt installieren? Das dauert etwa 5 bis 15 Minuten."
     if ! wiz_yes "Eingaben ändern" "Noch einmal von vorn? Ihre Eingaben sind vorbelegt."; then wiz_cancel; fi
     autobackup=""
   done
-  [ "$how" = proxy ] || portal_domain=""
+  [ "$how" != local ] || portal_domain=""
   new_mode=$how
 }

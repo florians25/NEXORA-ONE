@@ -177,6 +177,21 @@ check "Wartungsseite über den TLS-Proxy" wait_page
 check "Schnittstelle meldet Wartung" grep -q '"code":"MAINTENANCE"' <<<"$(curl -s "${CURL_OPTS[@]}" "$BASE/api/v1/me")"
 "$OLD/nexora" maintenance off
 check "Anwendung ist wieder da" test "$(status_code /)" = 200
+"$OLD/nexora" portal on --domain portal.localhost
+KUNDEN="https://portal.localhost:$HTTPS"
+kunden() { curl -s --max-time 5 --cacert "$WORK/caddy-root.crt" --resolve "portal.localhost:$HTTPS:127.0.0.1" "$@"; }
+kunden_code() { kunden -o /dev/null -w '%{http_code}' "$KUNDEN$1"; }
+for _ in $(seq 30); do [ "$(kunden_code /readyz)" != 200 ] || break; sleep 1; done
+check "Portal unter eigener Domain mit dem mitgelieferten HTTPS" test "$(kunden_code /readyz)" = 200
+check "Zugang des Teams wird dort abgewiesen" grep -q LOGIN_STAFF <<<"$(kunden -H 'content-type: application/json' -d "{\"email\":\"chef@example.org\",\"password\":\"$PASSWORD\"}" "$KUNDEN/api/v1/auth/login")"
+check "Portal hat keinen offenen Port" test -z "$(docker port "$P-portal-1")"
+login
+check "Anwendung läuft daneben weiter" has_partner "Bestandskunde"
+"$OLD/nexora" maintenance on
+check "Wartungsseite auch unter der Portaldomain" test "$(kunden_code /)" = 503
+"$OLD/nexora" maintenance off
+"$OLD/nexora" portal off
+check "Danach wieder unter /portal/" test "$(status_code /portal/)" = 200
 dc "$OLD" stop app
 check "Ohne Wartung heißt es: Störung" grep -q '"code":"UNAVAILABLE"' <<<"$(curl -s "${CURL_OPTS[@]}" "$BASE/api/v1/me")"
 "$OLD/nexora" start

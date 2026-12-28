@@ -1,0 +1,8 @@
+# Eigene Adresse des Kundenportals am mitgelieferten TLS-Proxy (compose.portal-domain.yaml)
+{$PORTAL_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy portal:3000
+	handle_errors 502 503 504 {
+		import wartung
+	}
+}

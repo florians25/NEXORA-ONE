@@ -1,0 +1,5 @@
+# Kundenportal auf eigenem Port: hinter einem Reverse Proxy oder nur lokal
+services:
+  portal:
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${PORTAL_PORT:-3001}:3000"

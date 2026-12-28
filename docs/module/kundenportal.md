@@ -70,6 +70,4 @@ und offene Links; Anfragen begrenzt; alles im Audit.
 ## Was fehlt
 - Reparaturstatus und Wartung kommen aus anderen Modulen.
 - Keine Online-Zahlung.
-- In `apps/web` stehen noch Zweige für externe Benutzer (`session.external`). Sie sind unerreichbar, seit `Component.ts`
-  Externe vor dem Start umleitet, und können in einem eigenen Schritt entfallen.
 - Kein Test mit echten Vorleseprogrammen und echten Smartphones, nur axe und Chromium-Emulation.

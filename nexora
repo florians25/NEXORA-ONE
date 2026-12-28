@@ -18,7 +18,7 @@ ASSUME_YES=0
 
 # Gleichnamige Variablen aus der Shell würden die Werte in infra/.env überstimmen
 # shellcheck disable=SC2086
-unset DOMAIN PUBLIC_URL PORTAL_URL PORTAL_PORT DB_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD APP_ENCRYPTION_KEY BACKUP_PASSPHRASE \
+unset DOMAIN PUBLIC_URL PORTAL_URL PORTAL_DOMAIN PORTAL_PORT DB_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD APP_ENCRYPTION_KEY BACKUP_PASSPHRASE \
   NEXORA_IMAGE NEXORA_VERSION NEXORA_BUILD_VERSION NEXORA_COMMIT BACKUP_DIR HTTP_PORT HTTPS_PORT APP_PORT APP_BIND TRUST_PROXY \
   PROXY_REPLICAS LOG_LEVEL DB_VOLUME_SUFFIX PG_MAJOR AUTOBACKUP BACKUP_MAX_AGE_HOURS OUTBOUND_PRIVATE_HOSTS \
   ${!OFFSITE_@} ${!ALERT_@} ${!S3_@} ${!METRICS_@} ${!SLOW_@}
@@ -98,6 +98,15 @@ public_url() {
 }
 # Kundenportal als eigener Dienst auf eigenem Port; ohne PORTAL_URL liegt es unter /portal/
 portal_apart() { [ -n "$(env_get PORTAL_URL)" ]; }
+# Adresse des Portals am mitgelieferten TLS-Proxy; ein abweichender Port gilt für beide
+portal_address() { # <Domain>
+  local port
+  port=$(env_get PUBLIC_URL)
+  port=${port#https://}
+  case $port in *:*) port=":${port##*:}" ;; *) port="" ;; esac
+  env_set PORTAL_DOMAIN "$1"
+  env_set PORTAL_URL "https://$1$port"
+}
 portal_url() { if portal_apart; then env_get PORTAL_URL; else printf '%s/portal/' "$(public_url)"; fi; }
 volume_name() { printf '%s_db%s' "$(project)" "$(env_get DB_VOLUME_SUFFIX)"; }
 # Anhänge im S3-Speicher werden mitgesichert, außer S3_BACKUP=off
@@ -109,10 +118,12 @@ volume_exists() { docker volume inspect "$(volume_name)" >/dev/null 2>&1; }
 
 compose() {
   local args=(-f "$ROOT/infra/compose.yaml") extra
-  NEXORA_PROXY_SUM=$(cat "$ROOT/infra/Caddyfile" "$ROOT/infra/wartung.caddy" 2>/dev/null | cksum | cut -d' ' -f1)
+  NEXORA_PROXY_SUM=$(cat "$ROOT/infra/Caddyfile" "$ROOT/infra/wartung.caddy" "$ROOT/infra/portal.caddy" 2>/dev/null | cksum | cut -d' ' -f1)
   export NEXORA_PROXY_SUM
   case $(mode) in local | proxy) args+=(-f "$ROOT/infra/compose.port.yaml") ;; esac
-  ! portal_apart || args+=(-f "$ROOT/infra/compose.portal.yaml")
+  if portal_apart; then
+    args+=(-f "$ROOT/infra/compose.portal.yaml" -f "$ROOT/infra/compose.portal-$([ "$(mode)" = domain ] && echo domain || echo port).yaml")
+  fi
   [ -z "$(env_get METRICS_TOKEN)" ] || args+=(-f "$ROOT/infra/compose.metrics.yaml")
   ! s3_backup || args+=(-f "$ROOT/infra/compose.s3.yaml")
   [ ! -f "$ROOT/infra/compose.override.yaml" ] || args+=(-f "$ROOT/infra/compose.override.yaml")
@@ -513,7 +524,7 @@ tenant_count() { psql_db -d nexora -c "SELECT count(*) FROM tenant"; }
 
 # Die Container lesen diese Dateien als anderer Benutzer; auch nach einem Update mit strenger umask
 readable() {
-  chmod a+r "$ROOT"/infra/db-init.sh "$ROOT"/infra/db-roles.sql "$ROOT"/infra/{Caddyfile,Caddyfile.wartung,wartung.caddy,wartung/index.html} "$ROOT"/infra/{backup,backup-loop,restore,restore-files,restore-erasures,offsite}.sh
+  chmod a+r "$ROOT"/infra/db-init.sh "$ROOT"/infra/db-roles.sql "$ROOT"/infra/{Caddyfile,Caddyfile.wartung,wartung.caddy,portal.caddy,wartung/index.html} "$ROOT"/infra/{backup,backup-loop,restore,restore-files,restore-erasures,offsite}.sh
   chmod a+rx "$ROOT/infra/wartung"
 }
 
@@ -570,7 +581,7 @@ cmd_install() {
     [ "$new_mode" = local ] || domain_valid "$domain" || die 2 "Ungültige Domain: $domain"
     [ -z "$portal_domain" ] || domain_valid "$portal_domain" || die 2 "Ungültige Domain für das Kundenportal: $portal_domain"
     [ -z "$portal_domain" ] || [ "$portal_domain" != "$domain" ] || die 2 "Das Kundenportal braucht eine eigene Domain, zum Beispiel portal.$domain"
-    [ "$new_mode" = proxy ] || [ -z "$portal_domain" ] || die 2 "--portal-domain gehört zu --behind-proxy."
+    [ "$new_mode" != local ] || [ -z "$portal_domain" ] || die 2 "--portal-domain gehört zu --domain oder --behind-proxy."
     [ -z "$bind" ] || [[ $bind =~ ^[0-9.]+$ ]] || die 2 "Ungültige Adresse: $bind (z. B. 127.0.0.1 oder 0.0.0.0)"
     if [ "$new_mode" = domain ]; then check_web_ports
     else
@@ -594,6 +605,7 @@ cmd_install() {
         [ -z "$https_port" ] || env_set HTTPS_PORT "$https_port"
         # Mit Weiterleitung davor bleibt die Adresse ohne Port
         [ -z "$https_port" ] || [ "$https_port" = 443 ] || [ "$forwarded" = 1 ] || env_set PUBLIC_URL "https://$domain:$https_port"
+        [ -z "$portal_domain" ] || portal_address "$portal_domain"
         ;;
       proxy)
         env_set DOMAIN "$domain"
@@ -1018,7 +1030,6 @@ cmd_portal() {
     off) ;;
     on)
       shift
-      [ "$(mode)" != domain ] || die 2 "Der eigene Port ist für den Betrieb hinter einem Reverse Proxy gedacht. Hier liegt das Portal unter $(portal_url)"
       while [ $# -gt 0 ]; do
         case $1 in
           --domain) domain=$(domain_only "${2:?}"); shift 2 ;;
@@ -1027,7 +1038,8 @@ cmd_portal() {
         esac
       done
       [ -z "$port" ] || port_valid "$port" || die 2 "Ungültiger Port: $port (möglich sind 1 bis 65535)"
-      if [ "$(mode)" = proxy ]; then
+      [ -z "$port" ] || [ "$(mode)" != domain ] || die 2 "Mit dem mitgelieferten HTTPS braucht das Portal keinen eigenen Port, nur --domain."
+      if [ "$(mode)" != local ]; then
         [ -n "$domain" ] || die 2 "Bitte die Domain des Portals angeben: ./nexora portal on --domain portal.$(env_get DOMAIN)"
         domain_valid "$domain" && [ "$domain" != "$(env_get DOMAIN)" ] || die 2 "Das Kundenportal braucht eine eigene Domain, zum Beispiel portal.$(env_get DOMAIN)"
       fi
@@ -1039,6 +1051,7 @@ cmd_portal() {
     portal_apart || { say "Das Kundenportal liegt schon unter $(portal_url)"; return; }
     compose_all rm -sf portal >/dev/null 2>&1 || true
     env_set PORTAL_URL ""
+  elif [ "$(mode)" = domain ]; then portal_address "$domain"
   else
     # Der eigene, schon laufende Dienst zählt nicht als belegt
     if ! portal_apart || { [ -n "$port" ] && [ "$port" != "$(env_get PORTAL_PORT)" ]; }; then
@@ -1137,12 +1150,12 @@ usage() {
 Aufruf: ./nexora <Befehl>
 
   install     Installationsassistent (ohne Rückfragen z. B.:
-              --behind-proxy NAME --portal-domain NAME | --domain NAME | --local, --tenant-name, --owner-name, --owner-email, --yes)
+              --behind-proxy NAME --portal-domain NAME | --domain NAME --portal-domain NAME | --local, --tenant-name, --owner-name, --owner-email, --yes)
   update      Neue Version einspielen: holen, sichern, umstellen, starten. Alle sehen vorher einen Hinweis, dann eine Wartungsseite.
               --in 15 (Minuten Vorlauf)  --message "Text"  --check (nur nachsehen)  [version] [--restore-on-failure] [--force] [--no-fetch]
   maintenance Wartung von Hand  announce "22:00" | on | off | status  [--message "Text"]
   ports       Zeigt belegte und freie Ports dieses Servers
-  portal      Kundenportal auf eigener Domain und eigenem Port  on --domain NAME [--port N] | off | status
+  portal      Kundenportal auf eigener Domain und eigenem Port  on --domain NAME [--port N, nur hinter Proxy] | off | status
   backup      Sofort sichern (verschlüsselt)
   offsite     Zweiter Ort für Sicherungen  setup | test | run | list | fetch <datei>
   alarm-test  Testmeldung an Webhook und Totmannschalter

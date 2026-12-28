@@ -81,9 +81,10 @@ FIRMA = lines(("Name der Firma", 'Muster & Söhne "IT"'), ("Nachname", "Kim Beis
 ENDE = lines(("Jede Nacht", "ja"), ("Jetzt installieren", "ja"))
 seen, rest = run(lines(
     ("Auswahl", "9"), ("von 1 bis 3", "2"), ("Domain der Anwendung", "falsch"), ("keine vollständige Domain", "https://service.nordlicht.invalid/x"),
-    ("DNS-Eintrag", "ja"), ("Name der Firma", ""), ("Bitte einen Namen", 'Muster & Söhne "IT"'), ("Nachname", "Kim Beispiel"), ("zum Anmelden", "kim"),
+    ("Zu service.*DNS-Eintrag", "ja"), (r"\[portal\.nordlicht\.invalid\]", ""), ("Zu portal.*DNS-Eintrag", "ja"), ("Name der Firma", ""), ("Bitte einen Namen", 'Muster & Söhne "IT"'), ("Nachname", "Kim Beispiel"), ("zum Anmelden", "kim"),
     ("keine vollständige E-Mail", "kim@example.org")) + ENDE, True)
 expect("Text: Domain, Falscheingaben werden erneut gefragt", seen, rest, 'ERGEBNIS|domain|service.nordlicht.invalid||Muster & Söhne "IT"|Kim Beispiel|kim@example.org|1|')
+expect("Text: Domain, Kundenportal", seen, rest, "PORTAL|portal.nordlicht.invalid|||")
 
 # Der übliche Fall: Nginx Proxy Manager in Docker, alles mit Eingabetaste bestätigt
 NPM = lines((r"Auswahl \[1\]", ""), ("Domain der Anwendung", "service.example.org"), (r"Kundenportals.*\[portal\.example\.org\]", ""), (r"Container npm-app.*Auswahl \[1\]", ""))
@@ -112,7 +113,7 @@ expect("Text: Ausprobieren, Kundenportal", seen, rest, "PORTAL||3001||")
 seen, rest = run(LOKAL + FIRMA + lines(("Jede Nacht", "ja"), ("Jetzt installieren", "nein"), ("Noch einmal von vorn", "nein")), True)
 expect("Text: Abbruch richtet nichts ein", seen, rest, "ABGEBROCHEN: Abgebrochen. Es wurde nichts eingerichtet.")
 
-ROUTER = lines(("Auswahl", "2"), (r"Port 80 ist belegt \(nginx\).*Ports 8081 und 443", "3"), ("Port 80 ist belegt.*Ports 8081 und 443", "2"), ("Domain der Anwendung", "service.nordlicht.invalid"), ("DNS-Eintrag", "ja"))
+ROUTER = lines(("Auswahl", "2"), (r"Port 80 ist belegt \(nginx\).*Ports 8081 und 443", "3"), ("Port 80 ist belegt.*Ports 8081 und 443", "2"), ("Domain der Anwendung", "service.nordlicht.invalid"), ("DNS-Eintrag", "ja"), ("Kundenportals", ""), ("DNS-Eintrag", "ja"))
 seen, rest = run(ROUTER + FIRMA + lines(("Jede Nacht", "ja"), ("Port 80 auf 8081 und 443 auf 443", "ja")), True, "80 8080")
 expect("Text: andere Ports mit Weiterleitung", seen, rest, "PORTS|8081|443|1|")
 
@@ -199,6 +200,10 @@ with held(3000):
     if "PORTAL_" in env or "APP_BIND=127.0.0.1\n" not in env:
         sys.exit(f"TEST FEHLGESCHLAGEN: ohne Portaldomain bleibt das Portal unter /portal/\n{text}\n{env}")
     print("ok: ohne Rückfragen, hinter einem Proxy mit und ohne Portaldomain")
+    code, text, env = install("--domain", "service.example.org", "--portal-domain", "portal.example.org", "--http-port", "3988", "--https-port", "3989")
+    if any(f"{line}\n" not in env for line in ("PORTAL_DOMAIN=portal.example.org", "PORTAL_URL=https://portal.example.org:3989")) or "PORTAL_PORT" in env:
+        sys.exit(f"TEST FEHLGESCHLAGEN: eigene Domain ohne Proxy\n{text}\n{env}")
+    print("ok: ohne Rückfragen, eigene Domain für das Portal ohne Proxy")
     listed = subprocess.run([f"{ROOT}/nexora", "ports"], capture_output=True, text=True).stdout
     if not re.search(r"^  3000\b", listed, re.M) or not re.search(r"^Frei zum Beispiel: \d+, \d+", listed, re.M) or re.search(r"Frei.*\b3000\b", listed):
         sys.exit(f"TEST FEHLGESCHLAGEN: nexora ports\n{listed}")
@@ -206,6 +211,7 @@ with held(3000):
     for args, code_wanted, message in (
         (["--behind-proxy", "a.example.org", "--portal-domain", "a.example.org"], 2, "eigene Domain"),
         (["--local", "--port", "3990", "--portal-port", "3990"], 2, "verschiedene Ports"),
+        (["--local", "--portal-domain", "portal.example.org"], 2, "gehört zu --domain"),
         (["--local", "--port", "3000"], 3, r"Port 3000 ist belegt.*--port \d+"),
         (["--local", "--port", "70000"], 2, "Ungültiger Port: 70000"),
         (["--domain", "service.example.org", "--http-port", "65321", "--https-port", "3000"], 3, r"Port 3000 ist belegt.*--behind-proxy service\.example\.org --port \d+"),

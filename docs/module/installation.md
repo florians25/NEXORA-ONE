@@ -18,13 +18,12 @@ Keine neuen Tabellen oder Migrationen. `GET /api/v1/version` nur angemeldet (all
 - Anhänge: Volume `files` unter `/data/files` (in der Anwendung `ATTACHMENT_DIR`), Teil der Sicherung.
 
 - Hinter einem Proxy ist der Normalfall: Der Assistent erkennt einen Proxy Manager in Docker und bindet die Ports an die Docker-Brücke (`172.17.0.1`). Mit echten Containern geprüft: `127.0.0.1` erreicht er nicht.
-- Kundenportal als eigener Dienst: `infra/compose.portal.yaml`, eingebunden sobald `PORTAL_URL` gesetzt ist. Er läuft bei einer Wartung weiter und zeigt deren Seite.
+- Kundenportal als eigener Dienst: `infra/compose.portal.yaml` mit eigenem Port oder eigener Domain am mitgelieferten TLS-Proxy, eingebunden sobald `PORTAL_URL` gesetzt ist. Er läuft bei einer Wartung weiter und zeigt deren Seite.
 - Belegte Ports (`infra/ports.sh`): gelesen aus `/proc/net`, dazu von Docker veröffentlichte. So zählt auch, was nicht auf
   127.0.0.1 lauscht. Mit eigener Domain weicht die Installation nie von selbst aus, weil Let's Encrypt 80 oder 443 braucht.
 
 ## Was fehlt
 - Kein echter Nginx Proxy Manager geprüft, nur das Erreichen aus einem fremden Docker-Netz.
-- Ohne Proxy (eigener TLS-Proxy) gibt es das getrennte Portal noch nicht.
 - Geprüft wird nur der Server selbst, nicht Firewall oder Router davor. Angehaltene Programme und Container zählen als frei.
 - Kein veröffentlichtes Abbild; Release-Workflow ist nicht ausgeführt. arm64 nicht gebaut.
 - Öffentliches Zertifikat (Let's Encrypt) und echter Server nicht geprüft.

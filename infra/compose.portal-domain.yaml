@@ -1,0 +1,8 @@
+# Kundenportal unter eigener Domain am mitgelieferten TLS-Proxy
+services:
+  proxy:
+    environment:
+      PORTAL_DOMAIN: ${PORTAL_DOMAIN}
+    volumes:
+      - ./portal.caddy:/etc/caddy/portal.caddy:ro
+    networks: [portal]

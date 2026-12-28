@@ -1,4 +1,6 @@
 import /etc/caddy/wartung.caddy
+# Nur vorhanden, wenn das Kundenportal eine eigene Domain hat
+import /etc/caddy/portal*.caddy
 
 {$DOMAIN} {
 	encode zstd gzip
