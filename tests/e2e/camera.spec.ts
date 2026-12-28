@@ -11,7 +11,7 @@ watch();
 const serial = `SNCAM${process.pid}${Date.now() % 100000}`, video = join(tmpdir(), `nexora-kamera-${process.pid}.y4m`);
 {
   const w = 640, h = 480, qr = QRCode.create(serial, { errorCorrectionLevel: "M" }).modules;
-  // Wie in der Hand wechselt der Abstand: Ein starres Bild ist für einzelne Codes nie lesbar
+  // Wie in der Hand wechselt der Abstand
   const frames = [10, 9, 8, 7].map((cell) => {
     const luma = Buffer.alloc(w * h, 225), x0 = (w - qr.size * cell) >> 1, y0 = (h - qr.size * cell) >> 1;
     for (let y = 0; y < qr.size * cell; y++) for (let x = 0; x < qr.size * cell; x++) if (qr.get(Math.floor(y / cell), Math.floor(x / cell))) luma[(y0 + y) * w + x0 + x] = 25;

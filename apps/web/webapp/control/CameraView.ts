@@ -21,13 +21,23 @@ export default class CameraView extends Control {
 		video.srcObject = stream;
 		await video.play();
 	}
-	frame(edge: number): HTMLCanvasElement | undefined {
+	frame(edge: number, turned = false): HTMLCanvasElement | undefined {
 		const video = this.video();
 		if (!video?.videoWidth) return undefined;
 		const scale = Math.min(1, edge / Math.max(video.videoWidth, video.videoHeight));
-		this.canvas.width = Math.round(video.videoWidth * scale);
-		this.canvas.height = Math.round(video.videoHeight * scale);
-		this.canvas.getContext("2d", { willReadFrequently: true })!.drawImage(video, 0, 0, this.canvas.width, this.canvas.height);
+		const width = Math.round(video.videoWidth * scale), height = Math.round(video.videoHeight * scale), side = Math.ceil(Math.hypot(width, height));
+		this.canvas.width = turned ? side : width;
+		this.canvas.height = turned ? side : height;
+		const pen = this.canvas.getContext("2d", { willReadFrequently: true })!;
+		if (turned) {
+			// Heller Rand, damit die Ecken nicht als dunkle Flächen zählen
+			pen.fillStyle = "#fff";
+			pen.fillRect(0, 0, side, side);
+			pen.translate(side / 2, side / 2);
+			pen.rotate(Math.PI / 4);
+			pen.translate(-width / 2, -height / 2);
+		}
+		pen.drawImage(video, 0, 0, width, height);
 		return this.canvas;
 	}
 }

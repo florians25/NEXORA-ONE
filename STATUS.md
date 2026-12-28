@@ -61,6 +61,10 @@ Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“
 
 Am 28.12. behoben, weil seltene Testfehler darauf hinwiesen: Absturz von Node beim Lesen von Dokumenten (läuft jetzt in eigenem Prozess, 120 Läufe unter Last ohne Absturz) und verlorene Eingaben in eben geöffneten Dialogen.
 
+Ebenfalls am 28.12. behoben: Der Kamerascan im Web las rund jeden vierzigsten QR-Code in genau gerader Lage nicht (Fehler der Bibliothek). Er prüft jetzt auch um 45° gedrehte Bilder; ein fester Test hält einen solchen Code nach.
+
+Ungeklärt: Der Ablauf „Bericht zusammenstellen, sichern …“ im Controlling fiel auf GitHub einmal aus, weil die Zeile eines gelöschten Berichts 15 Sekunden stehen blieb ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52398114051/attempts/1)). Der Bericht war gelöscht; in der Wiederholung und lokal unter Last trat es nicht auf.
+
 ## Noch nicht geprüft
 
 - Import in DATEV und bei einer Bank; es besteht keine Verbindung zu DATEV, ELSTER oder einer Bank

@@ -63,12 +63,12 @@ export async function scanCodes(owner: BaseController, options: ScanOptions): Pr
 		if (!open) return stop();
 		await view.show(media);
 		hint.setText(owner.text(options.many ? "scan.hintMany" : "scan.hint"));
-		let last = "", seen = 0, small = false;
+		let last = "", seen = 0, round = 0;
 		while (open) {
 			await new Promise((done) => setTimeout(done, 120));
-			// Manche Codes liest die Bibliothek nur in einer der beiden Größen
-			small = !small;
-			const frame = view.frame(small ? 640 : 1280), found = frame && open ? read(frame) : "", now = Date.now();
+			// Manche Codes liest die Bibliothek nur in einer der beiden Größen; rund jeden vierzigsten QR-Code in genau gerader Lage gar nicht, um 45° gedreht schon
+			round = (round + 1) % 3;
+			const frame = view.frame(round === 1 ? 1280 : 640, round === 2), found = frame && open ? read(frame) : "", now = Date.now();
 			// Derselbe Code zählt erst wieder, wenn er kurz aus dem Bild war
 			if (!found || (found === last && now - seen < 1500)) { if (found) seen = now; continue; }
 			last = found; seen = now;
