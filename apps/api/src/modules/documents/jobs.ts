@@ -42,7 +42,7 @@ async function indexFiles(job: Job, { db, stores }: JobContext) {
       }
       if (rows.length < BATCH) break;
     }
-  } finally { await extractor.close(); }
+  } finally { extractor.close(); }
   if (problem) throw problem;
 }
 

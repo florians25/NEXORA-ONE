@@ -87,7 +87,7 @@ Die Wiederholung läuft bewusst nicht von selbst. Einzelheiten: [Betrieb](betrie
 - **Regeln gelten ab ihrem Datum** und werden nicht geändert, sondern abgelöst. Eine kürzere Regel verlangt Quelle und Bemerkung.
 - **Löschprotokoll ohne Inhalt**: Nummer, Klasse, Grundlage, Prüfsumme und Ergebnis, kein Titel.
 - **Protokollkette in Abschnitten**: Das Änderungsprotokoll hatte keine Kette. Neue Einträge werden im Hintergrund gesammelt gesiegelt; bis dahin zeigt die Oberfläche die Zahl offener Einträge. Wer Datenbank und Kette zugleich neu schreiben kann, ist damit nicht erkennbar. Dafür das letzte Kettenglied regelmäßig außerhalb notieren.
-- **Textauszug** in eigenem Thread mit 20 Sekunden, 30 MB und Speichergrenze, ohne externe Entitäten. Ein Fehler lässt das Dokument ohne Suchtext.
+- **Textauszug und Texterkennung** in einem eigenen Prozess ohne Zugangsdaten, mit Zeitgrenze (20 und 60 Sekunden), 30 MB und Speichergrenze, ohne externe Entitäten. Ein Fehler oder Absturz lässt nur das Dokument ohne Suchtext. Kein Thread: Node 24 stürzte dabei selten mit dem ganzen Dienst ab (V8 gab WebAssembly-Code zu früh frei).
 - **Vorschau** nur für PDF und Bilder, eingebettet nur in die eigene Oberfläche, ohne Skripte. Alles andere wird heruntergeladen.
 - **Identität vor Auskunft und Löschung.** Festgehalten wird das Vorgehen, keine Ausweiskopie.
 - **Datenschutzunterlagen** sieht nur, wer `privacy.manage` hat, auch in der Suche.

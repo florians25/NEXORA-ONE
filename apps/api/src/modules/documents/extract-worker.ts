@@ -1,8 +1,9 @@
-import { parentPort, workerData } from "node:worker_threads";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
 import { inflateRawSync } from "node:zlib";
 import { decodeXml, parseXml, type XmlNode } from "@nexora/domain";
 
-// Läuft abgeschottet in einem eigenen Thread mit Speicher- und Zeitgrenze (extract.ts). Kein Netz, keine Datenbank.
+// Läuft als eigener Prozess mit Speicher- und Zeitgrenze (extract.ts). Kein Netz, keine Datenbank.
 
 export const MAX_TEXT = 300_000; // darunter bleibt ein tsvector sicher unter seiner Grenze von 1 MB
 const MAX_PART = 20 * 1024 * 1024, MAX_ENTRIES = 5000, MAX_PAGES = 300;
@@ -90,10 +91,25 @@ export async function scannedPages(content: Buffer, limit: number): Promise<Uint
   return pages;
 }
 
-if (parentPort && workerData?.nexoraExtract) {
-  const port = parentPort;
-  port.on("message", ({ content, mime, fileName, images }: { content: Uint8Array; mime: string; fileName: string; images?: number }) => {
-    if (images) { void scannedPages(Buffer.from(content), images).catch((): Uint8Array[] => []).then((pages) => port.postMessage({ pages })); return; }
-    void extract(Buffer.from(content), mime, fileName).catch((): Extracted => ({ state: "failed", text: "", truncated: false })).then((r) => port.postMessage(r));
-  });
+/** Texterkennung mit mitgelieferten Sprachdaten; nach der Zeitvorgabe bleibt es bei den gelesenen Seiten. */
+async function recognize(images: Uint8Array[], budget: number): Promise<Extracted> {
+  const { createWorker } = await import("tesseract.js");
+  const langPath = join(dirname(createRequire(import.meta.url).resolve("@tesseract.js-data/deu/package.json")), "4.0.0_best_int");
+  const worker = await createWorker("deu", 1, { langPath, cacheMethod: "none", gzip: true, errorHandler: () => undefined });
+  const parts: string[] = [], start = Date.now();
+  for (const image of images) {
+    if (parts.length && Date.now() - start > budget) break;
+    parts.push((await worker.recognize(Buffer.from(image))).data.text);
+  }
+  const text = parts.join("\n").toWellFormed().trim();
+  return { state: text ? "done" : "empty", text, truncated: parts.length < images.length };
+}
+
+export type ReaderTask = { kind: "text"; content: Buffer; mime: string; fileName: string } | { kind: "pages"; content: Buffer; limit: number } | { kind: "recognize"; images: Uint8Array[]; budget: number };
+const perform = (t: ReaderTask) => t.kind === "text" ? extract(t.content, t.mime, t.fileName) : t.kind === "pages" ? scannedPages(t.content, t.limit) : recognize(t.images, t.budget);
+
+if (process.argv[2] === "nexora-reader" && process.send) {
+  const send = process.send.bind(process);
+  // Ohne Antwort endet der Prozess; der Dienst wertet das als unlesbare Datei
+  process.on("message", (task: ReaderTask) => { perform(task).then((r) => send(r), () => process.exit(1)); });
 }

@@ -1,4 +1,5 @@
 import { localDay } from "@nexora/domain";
+import type { ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
@@ -69,11 +70,24 @@ describe("Textauszug", () => {
     expect(() => readZipEntry(zip({ "word/document.xml": "0".repeat(25 * 1024 * 1024) }), "word/document.xml")).toThrow();
     expect((await extractText(Buffer.from("%PDF-1.7 kaputt"), "application/pdf", "a.pdf")).state).toBe("failed");
     expect((await extractText(await pdf("x"), "application/pdf", "a.pdf", 1)).state).toBe("failed");
-    // Ein Thread für viele Dateien; nach einem Fehler geht es mit der nächsten weiter
+    // Ein Prozess für viele Dateien; nach einem Fehler geht es mit der nächsten weiter
     const extractor = new Extractor(), states: string[] = [];
     for (const [content, mime] of [[await pdf("eins"), "application/pdf"], [await pdf("zwei"), "application/pdf"], [Buffer.from(evil), "application/xml"], [Buffer.from("drei"), "text/plain"]] as const) states.push((await extractor.read(content, mime, "a")).text || "–");
-    await extractor.close();
+    extractor.close();
     expect(states).toEqual(["eins", "zwei", "–", "drei"]);
+  });
+  test("ein Absturz beim Lesen trifft nur die Datei, nicht den Dienst; der Leseprozess kennt keine Zugangsdaten", async () => {
+    const extractor = new Extractor(), slow = extractor.read(await pdf("lang"), "application/pdf", "a.pdf");
+    const child = (extractor as unknown as { reader: { child: ChildProcess } }).reader.child;
+    expect(child.spawnargs.join(" ")).not.toContain("postgres");
+    if (process.platform === "linux") {
+      const env = readFileSync(`/proc/${child.pid}/environ`, "utf8").split("\0").filter(Boolean).map((x) => x.split("=")[0]!);
+      expect(env.filter((x) => !x.startsWith("NODE_CHANNEL"))).toEqual([]);
+    }
+    child.kill("SIGSEGV");
+    expect((await slow).state).toBe("failed");
+    expect((await extractor.read(Buffer.from("danach"), "text/plain", "b.txt")).text).toBe("danach");
+    extractor.close();
   });
 });
 
