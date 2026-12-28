@@ -85,7 +85,7 @@ Weitere Bausteine: `service/bulk.ts` (Mehrfachaktion mit Ergebnisdialog), `servi
 - **Board nutzt den vorhandenen Statusbefehl.** Erlaubte Wechsel kommen vom Server, Pflichtangaben werden abgefragt, `If-Match` verhindert Überschreiben. „Verschieben“ ist die gleichwertige Alternative zum Ziehen.
 - **Countdown rechnet keine Geschäftszeit.** Er zählt die Uhrzeit bis zum Zeitpunkt, den der Server berechnet hat. Der Balken zeigt deshalb verstrichene Uhrzeit, nicht verbrauchte Geschäftszeit.
 - **Mehrfachaktionen laufen je Eintrag einzeln** mit dessen Version (Artikel gemeinsam: alle oder keiner). Teilerfolge sind möglich und werden benannt.
-- **„Alle … auswählen“** erscheint, wenn alle geladenen Zeilen markiert sind und der Filter mehr Treffer hat. Welche Einträge gemeint sind, steht in diesem Moment fest; ändert jemand einen davon, bevor die Aktion läuft, wird er nicht überschrieben, sondern gemeldet. Ein neuer Filter hebt die Auswahl auf.
+- **„Alle … auswählen“** erscheint, wenn alle geladenen Zeilen markiert sind und der Filter mehr Treffer hat. Welche Einträge gemeint sind, steht in diesem Moment fest; ändert jemand einen davon, bevor die Aktion läuft, wird er nicht überschrieben, sondern gemeldet. Ein neuer Filter hebt die Auswahl auf. Lehnt der Server wegen zu vieler Anfragen ab, wartet die Aktion und macht dann weiter.
 - **Entwürfe bleiben im Browser**, getrennt nach Benutzer und Ticket, samt Sichtbarkeit. Beim Abmelden werden sie gelöscht; läuft die Sitzung nur ab, bleiben sie liegen.
 - **Fokus beim Öffnen von Dialogen.** OpenUI5 setzt den Anfangsfokus nach der Öffnungsbewegung ein zweites Mal. `service/dialogFocus.ts` hält ihn in dem Feld, das inzwischen gewählt wurde; schnelle Eingaben landen sonst im ersten Feld.
 

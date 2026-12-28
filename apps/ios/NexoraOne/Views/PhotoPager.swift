@@ -89,6 +89,7 @@ final class ZoomView: UIScrollView, UIScrollViewDelegate {
         addGestureRecognizer(twice)
         isAccessibilityElement = true
         accessibilityLabel = label
+        accessibilityIdentifier = "foto"
         accessibilityTraits = .image
         describe()
     }

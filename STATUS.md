@@ -47,7 +47,7 @@ Stand: 28.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1232 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`); ein Lauf mit auf 0:20 Uhr gestellter Uhr bestand ebenfalls |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1233 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`); ein Lauf mit auf 0:20 Uhr gestellter Uhr bestand ebenfalls |
 | `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 281 Abläufe am 28.12. auf GitHub in einem Durchgang bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52279799590)) |
 | CI auf GitHub | Prüfung, Tests, Installation, Einrichtung auf Debian 12/13 und Ubuntu 22.04/24.04 und alle Browserabläufe grün am 28.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52279799590)) |
 | iOS-Oberfläche im Simulator | alle Gruppen bestanden am 28.12.2026, auch der Versand des Leistungsnachweises (nur aufgezeichnet) ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52279802313)); Einsatz und Annahme erst in der Wiederholung, weil im ersten Versuch einmal die Anmeldung nicht zustande kam und einmal der Simulator nicht rechtzeitig antwortete |

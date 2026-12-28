@@ -92,7 +92,7 @@ export async function buildApp(config: Config, db: Database) {
     strictTransportSecurity: config.publicUrl.protocol === "https:" ? { maxAge: 31_536_000 } : false,
     referrerPolicy: { policy: "no-referrer" },
   });
-  await app.register(rateLimit, { max: 1200, timeWindow: "1 minute" });
+  await app.register(rateLimit, { max: config.requestsPerMinute ?? 1200, timeWindow: "1 minute" });
   await app.register(cookie);
   await app.register(swagger, {
     openapi: {

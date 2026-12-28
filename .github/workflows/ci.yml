@@ -68,6 +68,8 @@ jobs:
       - run: |
           APP_ENCRYPTION_KEY=$(openssl rand -base64 32)
           export APP_ENCRYPTION_KEY
+          # Alle Browser der Tests teilen sich eine Adresse; die Grenze selbst prüft security-limits.test.ts
+          export REQUESTS_PER_MINUTE=10000
           npm run start -w @nexora/api &
           timeout 30 sh -c 'until curl -sf localhost:3000/readyz; do sleep 1; done'
           npm run test:e2e

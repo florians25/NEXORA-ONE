@@ -155,6 +155,7 @@ services:
       METRICS_TOKEN: ${METRICS_TOKEN:-}
       METRICS_HOST: 0.0.0.0
       SLOW_REQUEST_MS: ${SLOW_REQUEST_MS:-}
+      REQUESTS_PER_MINUTE: ${REQUESTS_PER_MINUTE:-}
       SLOW_QUERY_MS: ${SLOW_QUERY_MS:-}
       # Zustand von Sicherung und Auslagerung, geschrieben von den Diensten backup, offsite und watch
       STATE_DIR: /state

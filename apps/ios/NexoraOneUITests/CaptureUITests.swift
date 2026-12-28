@@ -84,6 +84,19 @@ import XCTest
         XCTAssertTrue(file.waitForExistence(timeout: 60))
         reach(file, in: app)
         shoot("97-foto-in-der-akte")
+        // Doppelt tippen vergrößert, noch einmal zeigt wieder das ganze Foto
+        press("Fotos ansehen (1)", in: app)
+        let picture = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'foto'")).firstMatch
+        XCTAssertTrue(picture.waitForExistence(timeout: 60))
+        pause(2)
+        shoot("97a-foto")
+        picture.doubleTap()
+        pause(2)
+        shoot("97b-foto-gross")
+        XCTAssertEqual(picture.value as? String, "Vergrößert")
+        picture.doubleTap()
+        pause(2)
+        XCTAssertNotEqual(picture.value as? String, "Vergrößert")
     }
 
     func testIssueDeviceToPerson() throws {

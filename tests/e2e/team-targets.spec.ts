@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { expectClean, login, unique, watch } from "./helpers.ts";
+import { expectClean, login, problems, unique, watch } from "./helpers.ts";
 
 // Interne Fristen je Priorität einstellen; Mehrfachaktionen über alle Treffer eines Filters
 watch();
@@ -66,15 +66,20 @@ test("Alle Treffer auswählen: Wiedervorlagen erledigen, auch die noch nicht gel
   await all.click();
   await expect(all).toHaveCount(0);
   await button(page, "Auswahl erledigen").click();
+  // Der Server lehnt zwischendurch ab: Die Aktion wartet und macht weiter
+  let refused = 0;
+  await page.route("**/odata/v4/Activities(*)", (route) => route.request().method() === "PATCH" && refused < 3
+    ? (refused++, route.fulfill({ status: 429, json: { error: { code: "RATE_LIMITED", message: "Zu viele Anfragen." } } })) : route.continue());
   const ask = page.getByRole("alertdialog");
   await expect(ask).toContainText("55 Wiedervorlagen");
   await ask.getByRole("button", { name: "Erledigen" }).click();
-  await expect(dialog(page)).toContainText("55 von 55 geändert");
+  await expect(dialog(page)).toContainText("55 von 55 geändert", { timeout: 30_000 });
+  expect(refused).toBe(3);
   await expect(dialog(page).getByRole("listitem")).toHaveCount(0);
   await shot(page, "ergebnis");
   await button(page, "Schließen").click();
   await expect(page.getByRole("heading", { name: /\(0\)/ })).toBeVisible();
-  expectClean(page);
+  expect(problems.get(page)).toEqual([1, 2, 3].map(() => expect.stringMatching(/^429 .*Activities/)));
 });
 
 test("Alle Treffer auswählen: Artikel gemeinsam ändern", async ({ page }) => {

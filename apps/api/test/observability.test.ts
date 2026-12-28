@@ -79,9 +79,11 @@ describe("Langsame Vorgänge", () => {
   });
   test("Schwellen und Zugangsschlüssel werden beim Start geprüft", () => {
     const base = { DATABASE_URL: "postgres://x", APP_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"), PUBLIC_URL: "https://x.example" };
-    expect(loadConfig(base)).toMatchObject({ metrics: undefined, slowRequestMs: 1000, slowQueryMs: 500 });
+    expect(loadConfig(base)).toMatchObject({ metrics: undefined, slowRequestMs: 1000, slowQueryMs: 500, requestsPerMinute: 1200 });
     expect(loadConfig({ ...base, SLOW_QUERY_MS: "0", METRICS_TOKEN: TOKEN })).toMatchObject({ slowQueryMs: 0, metrics: { host: "127.0.0.1", port: 9464 } });
     expect(() => loadConfig({ ...base, METRICS_TOKEN: "kurz" })).toThrow(/METRICS_TOKEN/);
+    expect(loadConfig({ ...base, REQUESTS_PER_MINUTE: "5000" }).requestsPerMinute).toBe(5000);
+    for (const value of ["0", "viel", "150.5"]) expect(() => loadConfig({ ...base, REQUESTS_PER_MINUTE: value })).toThrow(/REQUESTS_PER_MINUTE/);
     expect(() => loadConfig({ ...base, SLOW_QUERY_MS: "viel" })).toThrow(/SLOW_QUERY_MS/);
   });
 });

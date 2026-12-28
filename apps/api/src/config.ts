@@ -51,6 +51,8 @@ export interface Config {
   metrics?: { token: string; host: string; port: number } | undefined;
   /** Anfragen und Datenbankabfragen ab dieser Dauer protokollieren; 0 = aus */
   slowRequestMs?: number;
+  /** Anfragen je Minute und Adresse; Anmeldung und andere heikle Wege haben eigene, feste Grenzen */
+  requestsPerMinute?: number;
   slowQueryMs?: number;
   /** Mitteilungen an die App über Apple; ohne Eintrag registriert der Server keine Geräte */
   apns?: ApnsConfig | undefined;
@@ -108,6 +110,12 @@ function milliseconds(env: NodeJS.ProcessEnv, name: string, preset: number): num
   return value;
 }
 
+function requestLimit(env: NodeJS.ProcessEnv): number {
+  const value = Number(env.REQUESTS_PER_MINUTE || 1200);
+  if (!Number.isInteger(value) || value < 100) throw new Error("REQUESTS_PER_MINUTE muss eine ganze Zahl ab 100 sein");
+  return value;
+}
+
 function webLink(env: NodeJS.ProcessEnv, name: string): string | null {
   if (!env[name]) return null;
   const url = new URL(env[name]);
@@ -145,6 +153,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     maintenanceDir: env.MAINTENANCE_DIR || undefined,
     apns: loadApns(env),
     metrics: loadMetrics(env),
+    requestsPerMinute: requestLimit(env),
     slowRequestMs: milliseconds(env, "SLOW_REQUEST_MS", 1000),
     slowQueryMs: milliseconds(env, "SLOW_QUERY_MS", 500),
   };

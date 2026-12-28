@@ -326,6 +326,7 @@ METRICS_PORT=9464
 
 Prüfen: `curl -H "Authorization: Bearer …" http://127.0.0.1:9464/metrics`. Der TLS-Proxy reicht diesen Anschluss nicht weiter.
 `SLOW_REQUEST_MS` (1000) und `SLOW_QUERY_MS` (500) bestimmen, ab wann Langsames im Protokoll steht; 0 schaltet ab.
+`REQUESTS_PER_MINUTE` (1200) begrenzt Anfragen je Internetadresse. Ein Büro teilt sich meist eine; erscheint dort „Zu viele Anfragen“, den Wert erhöhen. Anmeldung und andere heikle Wege haben eigene, feste Grenzen.
 
 `/healthz` (Prozess läuft) und `/readyz` (Datenbank erreichbar und migriert) von außen überwachen. Die installierte
 Version steht in `./nexora version` und angemeldet unter Benutzermenü → „Über Nexora One“. Die Anwendung fragt
