@@ -24,6 +24,7 @@ import { request } from "../service/Api";
 import BaseController from "./BaseController";
 import { openRecord } from "./RecordDialog";
 import PartnerSales from "./PartnerSales";
+import PartnerTimes from "./PartnerTimes";
 import { RecordExtras } from "../service/recordExtras";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
 
@@ -44,6 +45,7 @@ export default class Partner extends BaseController {
 	of = orderFormatter;
 	private partnerId: string;
 	sales: PartnerSales | undefined;
+	times: PartnerTimes | undefined;
 
 	onInit() {
 		this.setJson("ui", { edit: false, found: true, siteCount: 0, contactCount: 0 });
@@ -54,6 +56,7 @@ export default class Partner extends BaseController {
 		this.setJson("summary", { tiles: [] });
 		if (this.may("partner.internal")) request<object>("GET", "/api/v1/sla-policies").then((r) => this.json("sla").setData(r), (e) => this.showError(e));
 		if (this.may("sales.read")) this.sales = new PartnerSales(this);
+		if (this.may("time.read")) this.times = new PartnerTimes(this);
 		const sections = this.addPermittedSections();
 		this.router().getRoute("partner")!.attachPatternMatched(async (event: Route$PatternMatchedEvent) => {
 			const { id } = event.getParameter("arguments") as { id: string };
@@ -67,6 +70,7 @@ export default class Partner extends BaseController {
 		for (const [permission, name] of [["ticket.read", "PartnerTickets"], ["order.read", "PartnerOrders"], ["contract.read", "PartnerContracts"], ["project.read", "PartnerProjects"], ["ci.read", "PartnerAssets"], ["partner.internal", "PartnerInternal"], ["audit.read", "PartnerHistory"]])
 			if (this.may(permission)) page.addSection(await this.loadFragment({ name: `nexora.web.fragment.${name}`, addToDependents: false }) as ObjectPageSection);
 		if (this.sales) page.insertSection(await this.loadFragment({ name: "nexora.web.fragment.PartnerSales", addToDependents: false }) as ObjectPageSection, page.getSections().length - (this.may("audit.read") ? 1 : 0));
+		if (this.times) page.insertSection(await this.loadFragment({ name: "nexora.web.fragment.PartnerTimes", addToDependents: false }) as ObjectPageSection, page.getSections().length - (this.may("audit.read") ? 1 : 0));
 		await addDocumentSection(this, this.may("audit.read") ? 1 : 0); // vor der Historie
 	}
 	private odata() { return this.getOwnerComponent()!.getModel() as ODataModel; }
@@ -92,6 +96,7 @@ export default class Partner extends BaseController {
 		void this.loadUndeliverable(id);
 		void (this.custom ??= new RecordExtras(this, "partner", "page", () => this.custom!.load(this.partnerId))).load(id);
 		void this.sales?.load(id);
+		void this.times?.load(id);
 		void loadDocumentSection(this, "partner", id, () => id);
 		if (this.may("audit.read")) {
 			const history = (this.byId("history") as Table).getBinding("items") as ODataListBinding;

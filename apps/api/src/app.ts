@@ -37,6 +37,7 @@ import { labelsPlugin } from "./modules/labels.ts";
 import { repairPlugin } from "./modules/repair/index.ts";
 import { orderPhotosPlugin } from "./modules/order-photos.ts";
 import { reportsPlugin } from "./modules/reports.ts";
+import { timeSheetPlugin } from "./modules/time-sheet.ts";
 import { signingPlugin } from "./modules/signing.ts";
 import { projectsPlugin } from "./modules/projects/index.ts";
 import { salesPlugin } from "./modules/sales/index.ts";
@@ -133,6 +134,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(knowledgePlugin, { db, stores, storage: storageOf(config) });
   await app.register(orderPhotosPlugin, { db, stores, storage: storageOf(config) });
   await app.register(reportsPlugin, { db, config, stores });
+  await app.register(timeSheetPlugin, { db, config });
   await app.register(itsmPlugin, { db, config, model });
   await app.register(deskPlugin, { db, config, odata: new ODataService(model, db) });
   await app.register(workflowPlugin, { db, config, model });

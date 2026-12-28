@@ -65,7 +65,7 @@ export const MERGE_RULES: Readonly<Record<string, MergeRule>> = {
   // Serviceaufträge und Zeiten
   service_order: { refs: P, fixed: orderDone, open: `NOT (${orderDone})`, portal: true },
   service_order_ci: PART, service_order_item: PART, service_order_position: PART, service_order_qualification: PART, appointment: PART, appointment_technician: PART,
-  service_report: EVIDENCE, service_report_confirmation: EVIDENCE, time_entry: PART,
+  service_report: EVIDENCE, service_report_confirmation: EVIDENCE, time_entry: PART, time_sheet: EVIDENCE, time_sheet_line: PART,
 
   // Werkstatt
   repair_order: {

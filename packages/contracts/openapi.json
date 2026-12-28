@@ -10151,6 +10151,338 @@
         }
       }
     },
+    "/api/v1/partners/{id}/time-sheet": {
+      "get": {
+        "summary": "Arbeitszeitblatt eines Kunden für einen Monat (JJJJ-MM) mit Summen, noch nicht freigegebenen Zeiten und bisherigem Versand",
+        "tags": [
+          "time"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d{2}-(0[1-9]|1[0-2])$"
+            },
+            "in": "query",
+            "name": "month",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/partners/{id}/time-sheet/pdf": {
+      "get": {
+        "summary": "Arbeitszeitblatt des Monats nach heutigem Stand als PDF",
+        "tags": [
+          "time"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d{2}-(0[1-9]|1[0-2])$"
+            },
+            "in": "query",
+            "name": "month",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/partners/{id}/time-sheet/mail": {
+      "post": {
+        "summary": "Arbeitszeitblatt als PDF per E-Mail senden und genau diese Fassung aufbewahren. operationId macht den Aufruf wiederholbar.",
+        "tags": [
+          "time"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "operationId",
+                  "month",
+                  "recipient"
+                ],
+                "properties": {
+                  "operationId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "month": {
+                    "type": "string",
+                    "pattern": "^20\\d{2}-(0[1-9]|1[0-2])$"
+                  },
+                  "recipient": {
+                    "type": "string",
+                    "maxLength": 254
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 2000
+                  },
+                  "confirmUndeliverable": {
+                    "type": "boolean",
+                    "description": "trotz früherem Rückläufer an diese Adresse senden; ohne die Angabe antwortet der Server mit MAIL_UNDELIVERABLE"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/time-sheets/{id}/pdf": {
+      "get": {
+        "summary": "Versendete Fassung eines Arbeitszeitblatts",
+        "tags": [
+          "time"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/partners/{id}/time-sheet/lines": {
+      "post": {
+        "summary": "Eintrag von Hand ergänzen. Er steht nur auf dem Arbeitszeitblatt und wird weder abgerechnet noch als Arbeitszeit gezählt.",
+        "tags": [
+          "time"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "day",
+                  "description",
+                  "workMinutes"
+                ],
+                "properties": {
+                  "day": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "person": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "from": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "to": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "erscheint auf dem Blatt"
+                  },
+                  "workMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60000
+                  },
+                  "travelMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/time-sheet-lines/{id}": {
+      "put": {
+        "summary": "Von Hand ergänzten Eintrag ändern; verlangt If-Match",
+        "tags": [
+          "time"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "day",
+                  "description",
+                  "workMinutes"
+                ],
+                "properties": {
+                  "day": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "person": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "from": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "to": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "description": "erscheint auf dem Blatt"
+                  },
+                  "workMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60000
+                  },
+                  "travelMinutes": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 60000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Von Hand ergänzten Eintrag entfernen; verlangt If-Match",
+        "tags": [
+          "time"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/itsm/tickets/{id}": {
       "get": {
         "summary": "Alles rund um ein Ticket: Warteschlange, Tags, Aufgaben, verknüpfte Vorgänge, Bewertungen und Regelprotokoll",
@@ -46019,6 +46351,7 @@
                 "purchase_order_cancelled",
                 "supplier_inquiry_cancelled",
                 "service_report_sent",
+                "time_sheet_sent",
                 "staff_workflow",
                 "customer_workflow",
                 "customer_visit_planned",
@@ -46102,6 +46435,7 @@
                 "purchase_order_cancelled",
                 "supplier_inquiry_cancelled",
                 "service_report_sent",
+                "time_sheet_sent",
                 "staff_workflow",
                 "customer_workflow",
                 "customer_visit_planned",
@@ -46212,6 +46546,7 @@
                 "purchase_order_cancelled",
                 "supplier_inquiry_cancelled",
                 "service_report_sent",
+                "time_sheet_sent",
                 "staff_workflow",
                 "customer_workflow",
                 "customer_visit_planned",

@@ -1,0 +1,30 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection id="partnerTimes" titleUppercase="false" title="{i18n>ts.title}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<VBox renderType="Bare" class="nxStack">
+			<OverflowToolbar>
+				<Button icon="sap-icon://navigation-left-arrow" type="Transparent" tooltip="{i18n>wt.previous}" press=".times.onPrevious"/>
+				<DatePicker id="sheetMonth" width="9rem" value="{ts>/month}" valueFormat="yyyy-MM" displayFormat="MM.yyyy" change=".times.onMonth" ariaLabelledBy="sheetMonthLabel"/>
+				<core:InvisibleText id="sheetMonthLabel" text="{i18n>ts.month}"/>
+				<Button icon="sap-icon://navigation-right-arrow" type="Transparent" tooltip="{i18n>wt.next}" press=".times.onNext"/>
+				<ToolbarSpacer/>
+				<Button text="{i18n>ts.add}" press=".times.onAdd" visible="{= !!${session>/can/time_approve} }"/>
+				<Button text="{i18n>ts.pdf}" press=".times.onPdf"/>
+				<Button text="{i18n>report.mail}" press=".times.onSend" enabled="{= ${ts>/value}.length > 0 }" visible="{= !!${session>/can/time_approve} }"/>
+			</OverflowToolbar>
+			<MessageStrip id="sheetHint" type="Warning" showIcon="true" text="{ts>/hint}" visible="{= !!${ts>/hint} }"/>
+			<Table id="sheetRows" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>ts.none}" growing="true" growingThreshold="50" ariaLabelledBy="sheetRowsTitle" items="{path: 'ts>/value', templateShareable: false}">
+				<headerToolbar><Toolbar><Title id="sheetRowsTitle" text="{ts>/total}" level="H3"/></Toolbar></headerToolbar>
+				<columns><Column importance="High" width="7.5rem"><Text text="{i18n>time.day}"/></Column><Column importance="Medium" width="10rem"><Text text="{i18n>ts.person}"/></Column><Column importance="Low" width="8.5rem"><Text text="{i18n>ts.span}"/></Column><Column importance="High"><Text text="{i18n>ts.what}"/></Column><Column importance="High" width="5.5rem" hAlign="End"><Text text="{i18n>ts.work}"/></Column><Column importance="Medium" width="5.5rem" hAlign="End"><Text text="{i18n>ts.travel}"/></Column><Column importance="High" width="3.5rem"><core:InvisibleText text="{i18n>ts.edit}"/></Column></columns>
+				<items><ColumnListItem>
+					<Text text="{path: 'ts>day', formatter: '.pf.day'}"/><Text text="{ts>person}"/><Text text="{parts: ['ts>from', 'ts>to'], formatter: '.times.span'}"/>
+					<ObjectIdentifier title="{parts: ['ts>reference', 'ts>activity', 'ts>description'], formatter: '.times.titleOf'}" text="{parts: ['ts>id', 'ts>reference', 'ts>activity', 'ts>description'], formatter: '.times.noteOf'}"/>
+					<Text text="{path: 'ts>workMinutes', formatter: '.times.hours'}"/><Text text="{path: 'ts>travelMinutes', formatter: '.times.hours'}"/>
+					<Button icon="sap-icon://edit" type="Transparent" tooltip="{i18n>ts.edit}" press=".times.onEdit" visible="{= !!${ts>id} &amp;&amp; !!${session>/can/time_approve} }"/>
+				</ColumnListItem></items>
+			</Table>
+			<List id="sheetSent" headerText="{i18n>ts.sent}" visible="{= ${ts>/sent}.length > 0 }" items="{path: 'ts>/sent', templateShareable: false}">
+				<CustomListItem><HBox renderType="Bare" class="sapUiTinyMargin" alignItems="Center" wrap="Wrap"><Link text="{ts>number}" press=".times.onSentPdf" class="sapUiSmallMarginEnd"/><Text text="{ts>line}" class="sapUiSmallMarginEnd"/><ObjectStatus text="{ts>text}" state="{ts>state}"/></HBox></CustomListItem>
+			</List>
+		</VBox>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

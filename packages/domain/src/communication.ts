@@ -229,6 +229,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
       { subject: "Service report {{document.number}}: {{order.title}}", body: "please find attached the service report {{document.number}} for our order {{order.number}} “{{order.title}}” as a PDF.\n\n{{message.text}}\n\n{{sender.name}}" }),
   },
   {
+    key: "time_sheet_sent", audience: "customer", placeholders: ["recipient.name", "company.name", "document.number", "sheet.month", "message.text", "sender.name"], ...letter(
+      { subject: "Arbeitszeitblatt {{sheet.month}} von {{company.name}}", body: "anbei erhalten Sie das Arbeitszeitblatt für {{sheet.month}} als PDF.\n\n{{message.text}}\n\n{{sender.name}}" },
+      { subject: "Time sheet {{sheet.month}} from {{company.name}}", body: "please find attached the time sheet for {{sheet.month}} as a PDF.\n\n{{message.text}}\n\n{{sender.name}}" }),
+  },
+  {
     key: "staff_workflow", audience: "staff", placeholders: ["recipient.name", "company.name", "message.subject", "message.text", "record.number", "record.url"],
     de: { subject: "{{message.subject}}", body: "Guten Tag {{recipient.name}},\n\n{{message.text}}\n\n{{record.number}}: {{record.url}}\n\n{{company.name}}" },
     en: { subject: "{{message.subject}}", body: "Hello {{recipient.name}},\n\n{{message.text}}\n\n{{record.number}}: {{record.url}}\n\n{{company.name}}" },
