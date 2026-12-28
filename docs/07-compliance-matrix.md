@@ -51,9 +51,10 @@ In Angebot und Auftrag ist die Steuer nur eine Vorschau ([Vertrieb](module/vertr
 | Ausstellung ab 01.01.2027 bei Vorjahresumsatz über 800.000 €, sonst ab 01.01.2028; Ausnahmen u. a. Kleinunternehmer, bis 250 €, Verbraucher | §§ 14, 27 UStG, §§ 33, 34a UStDV | sekundär | Festschreiben als PDF wird gesperrt; ohne Angabe des Vorjahresumsatzes ebenfalls; `legal-2027.test.ts` |
 | Nachlauf für Umsätze aus 2025 und 2026 bis 30.06.2027 | BMF-FAQ, Frage 11 | sekundär und **widersprüchlich** | nicht abgebildet; das System verlangt die E-Rechnung ohne Nachlauf |
 | XRechnung 3.0.2, Bundle 2026-08-31 | EN 16931, KoSIT | sekundär für den Zeitplan 4.0 (Frühjahr 2027) | am 23.12.2026 13 von 13 eigenen Fällen mit KoSIT Validator 1.6.3 angenommen; Ergebnis mit Version je Beleg gespeichert |
+| XRechnung 3.0.2 in der Schreibweise UBL 2.1, je Kunde wählbar; gleiches Bundle, gleicher Geltungszeitraum | EN 16931, [KoSIT-Konfiguration](https://github.com/itplr-kosit/validator-configuration-xrechnung) | sekundär, siehe Zeile darüber | am 28.12.2026 12 von 12 eigenen Fällen mit KoSIT Validator 1.6.3 angenommen; `einvoice-ubl.test.ts` (Domäne und API) |
 | ZUGFeRD als PDF/A-3b | EN 16931 | sekundär | 13 von 13 Fällen mit veraPDF 1.28.2 bestanden |
 
-UBL wird beim Empfang gelesen und mit KoSIT geprüft (EN 16931, am 27.12.2026 drei Beispiele des CEN angenommen), aber nicht erzeugt. In der Docker-Installation laufen die Prüfwerkzeuge nicht.
+UBL wird beim Empfang gelesen und mit KoSIT geprüft (EN 16931, am 27.12.2026 drei Beispiele des CEN angenommen). In der Docker-Installation laufen die Prüfwerkzeuge nicht.
 
 ## Zahlung und Vertrag
 

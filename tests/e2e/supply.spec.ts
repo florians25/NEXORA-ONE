@@ -690,3 +690,56 @@ test("Ohne Auftrag liefern: Kunde und Ware genügen, der Auftrag schließt sich 
   await shot(page, "ohne-auftrag-lieferung");
   expectClean(page);
 });
+
+test("Antworten der Lieferanten: Hinweis in der Liste, Nachrichten am Beleg, Prüfung und Angebot ablegen", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  await login(page, "inhaber@nordlicht.example");
+  const desk = await Desk.open(baseURL!), supplier = await id(page, "BusinessPartners", "startswith(Name,'Alpen Distribution')");
+  const inquiry = await desk.send<{ id: string }>("POST", "/api/v1/purchase/inquiries", { supplierIds: [supplier], items: [{ name: "Lüfter", quantity: "3" }] });
+  await desk.close();
+  // Den Weg vom Postfach bis hierher prüft supplier-replies.test.ts; hier stehen zwei Nachrichten im Beleg
+  const url = `**/api/v1/purchase/inquiries/${inquiry.id}`, file = { id: randomUUID(), fileName: "angebot.pdf", mimeType: "application/pdf", size: 2048, scanStatus: "clean", documentId: null as string | null, documentNumber: null as string | null };
+  const reply = { id: randomUUID(), version: 1, from: "eva@alpen.example", fromName: "Eva Kern", subject: "AW: Anfrage", body: "Anbei unser Angebot.\n<b>Lieferzeit</b> 3 Tage", automatic: false, receivedAt: "2026-12-01T09:00:00Z", readAt: null as string | null, readBy: "", files: [file] };
+  let pending = [{ id: randomUUID(), version: 1, from: "neu@anderswo.example", fromName: "", subject: "Anfrage", body: "Ich vertrete Frau Kern.", reason: "sender_mismatch", attachmentCount: 1, receivedAt: "2026-12-02T09:00:00Z" }];
+  const calls: string[] = [];
+  await page.route(url, async (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    const res = await route.fetch(), body = await res.json() as { suppliers: { id: string }[] }, ref = body.suppliers[0]!.id;
+    return route.fulfill({ response: res, json: { ...body, replies: [{ ...reply, ref }], pendingReplies: pending.map((m) => ({ ...m, ref })) } });
+  });
+  await page.route("**/api/v1/purchase/replies/**", (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/.*replies\//, "").replace(/[0-9a-f-]{36}/, "#");
+    calls.push(`${path} ${route.request().postData() ?? ""}`.trim());
+    if (path === "files/#/quote") { Object.assign(file, { documentId: randomUUID(), documentNumber: "DOK-1" }); return route.fulfill({ status: 201, json: { id: file.documentId, number: "DOK-1" } }); }
+    if (path === "#/read") { reply.readAt = "2026-12-02T10:00:00Z"; return route.fulfill({ status: 204 }); }
+    pending = [];
+    return route.fulfill({ json: { id: randomUUID() } });
+  });
+  await page.goto(`/#/purchase/inquiries/${inquiry.id}`);
+  await page.getByRole("button", { name: "2 neue Antworten" }).click();
+  const list = page.locator("[id$='--replies']"), messages = list.getByRole("listitem");
+  await expect(messages).toHaveCount(2);
+  await expect(messages.nth(0)).toContainText("Diese Adresse ist beim Lieferanten nicht hinterlegt");
+  await expect(messages.nth(1)).toContainText("<b>Lieferzeit</b> 3 Tage");
+  await expect(messages.nth(1)).toContainText("Alpen Distribution");
+  await accessible(page);
+  await shot(page, "antworten");
+
+  await messages.nth(1).getByRole("button", { name: "Als Angebot ablegen" }).click();
+  await expect(messages.nth(1)).toContainText("Abgelegt als DOK-1");
+  await messages.nth(1).getByRole("button", { name: "Als gelesen markieren" }).click();
+  await expect(page.getByRole("button", { name: "Neue Antwort" })).toBeVisible();
+  await messages.nth(0).getByRole("button", { name: "Übernehmen" }).click();
+  const accept = dialog(page, "Übernehmen");
+  await expect(accept).toContainText("neu@anderswo.example");
+  await accept.getByRole("checkbox").click();
+  await accessible(page);
+  await accept.getByRole("button", { name: "Übernehmen" }).click();
+  await expect(messages).toHaveCount(1);
+  expect(calls).toEqual(["files/#/quote", "#/read", 'pending/#/accept {"createContact":true}']);
+
+  await page.goto("/#/purchase/inquiries");
+  await expect(page.getByRole("checkbox", { name: "Neue Antwort" }).or(page.getByText("Neue Antwort")).first()).toBeVisible();
+  await accessible(page);
+  expectClean(page);
+});

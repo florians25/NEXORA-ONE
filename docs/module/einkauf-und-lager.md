@@ -39,7 +39,7 @@
 | Teillieferung | `delivery_closure` (nur anfügen), `delivery_rule` |
 | Anlieferung | `inbound_delivery`, `inbound_delivery_item` |
 | Rechnung | `supplier_invoice` und `supplier_invoice_item` (Migration 0009, nur ergänzt), `supplier_invoice_file` |
-| Technik | `supply_operation` (Wiederholschutz), `supply_pdf` (festgeschriebene Belege), `supply_mail` (Versandnachweise) |
+| Technik | `supply_operation` (Wiederholschutz), `supply_pdf` (festgeschriebene Belege), `supply_mail` (Versandnachweise), `supply_reply` und `supply_reply_file` (Antworten der Lieferanten, Migration 0086) |
 
 Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschlüssel und Audit-Trigger.
 
@@ -77,6 +77,10 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Anlieferungen** buchen keinen Bestand. Ein Wareneingang mit Bezug erledigt die Anlieferung, auch wenn weniger kam; der Rest bleibt an der Bestellung offen. Ohne Bezug verringert der Eingang die früheste Ankündigung. Storno des Eingangs öffnet sie wieder, eine neue Fassung oder das Ende der Bestellung verwirft sie.
 - **Lieferantenanfrage**: Positionen stehen fest, sobald sie als angefragt gilt; Lieferanten lassen sich danach noch ergänzen. Das PDF nennt weder andere Lieferanten noch den Kunden. Verglichen wird netto einschließlich Versandkosten. Als günstigstes Angebot gilt nur ein vollständiges, nicht abgelaufenes.
 - **Versand per E-Mail**: Bestellte Bestellungen, laufende Anfragen und abgeschlossene Rahmenvereinbarungen gehen mit genau dem festgeschriebenen PDF hinaus, jede Anfrage je Lieferant einzeln. Vorgeschlagen wird der Ansprechpartner der Bestellung, sonst die zuletzt genutzte Adresse des Lieferanten, sonst die aus seinen Stammdaten. Am Beleg steht, wann was an wen ging und ob es zurückkam. Ob wirklich gesendet wird, bestimmt die Versandart unter „Kommunikation"; ab Werk ist sie aus. Die Texte sind Vorlagen und lassen sich ändern.
+- **Antworten der Lieferanten** stehen als Verlauf „Nachrichten“ an Bestellung, Anfrage und Rahmenvereinbarung, sobald der Postfachabruf unter „Kommunikation" eingerichtet ist. Dann trägt die gesendete Nachricht eine Antwortadresse mit signierter Kennung; ohne Abruf bleibt es bei der Adresse der sendenden Person, und die Antwort erscheint nicht in der Anwendung.
+  - Von selbst zugeordnet wird nur, was eine gültige Kennung trägt und von einer Adresse kommt, die beim Lieferanten steht oder an die der Beleg ging. Alles andere steht mit Grund als „Bitte prüfen“ am vermuteten Beleg und in der Prüfablage: „Übernehmen“ oder „Verwerfen“, auf Wunsch wird der Absender Ansprechpartner. Ein Ticket entsteht nie von selbst.
+  - Text und Anhänge sind danach unveränderlich. Gelesen ist eine Antwort, wenn jemand sie so markiert, erneut sendet oder das Angebot erfasst. Bis dahin zeigen die Listen „Neue Antwort“, auch als Filter; die Glocke meldet sich bei der Person, die den Beleg zuletzt gesendet hat.
+  - „Als Angebot ablegen“ legt eine Kopie des Anhangs in die Dokumentenablage der Anfrage, beim Lieferanten. Die Preise trägt weiterhin jemand ein. Verlangt `purchase.write` und `document.write`.
 - **Storno an den Lieferanten**: Wer die Bestellung oder Anfrage per E-Mail bekam, bekommt nach dem Stornieren oder Verwerfen die Absage angeboten, ohne Anhang und ohne den internen Grund. Ohne vorherigen Versand gibt es keine Absage.
 - **Verlängerte Rahmenvereinbarung**: Ein anderes Laufzeitende schreibt eine neue Fassung des PDF fest, die früheren bleiben erhalten. Bestellt jemand einen Artikel von Hand, für den eine Vereinbarung läuft, weist die Bestellung darauf hin.
 - **Herstellerteilenummer (MPN)** kommt aus dem Artikel und lässt sich an jeder Bestell- und Anfrageposition eintragen, auch ohne Artikel. Sie steht auf dem PDF und bleibt dort, wenn sich der Artikel ändert.
@@ -91,7 +95,7 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 ## Offen
 
 - **Rahmenvereinbarungen**: Ob eine Abnahmepflicht besteht, regelt der Vertragstext, nicht die Anwendung.
-- Antworten der Lieferanten gehen an die sendende Person und erscheinen nicht in der Anwendung.
+- **Rücksendungen (RMA)** werden nicht aus der Anwendung per E-Mail versendet; Antworten dazu lassen sich deshalb nicht zuordnen.
 - **Kamerascan im Web** braucht HTTPS und die Erlaubnis im Browser. Geprüft ist er mit einer nachgestellten Kamera in Chromium, nicht mit echten Telefonen und nicht in Safari. Gelesen werden QR, Data Matrix, Code 128, Code 39, EAN und UPC.
 - Preise aus Angeboten der Lieferanten werden von Hand erfasst; das Original lässt sich je Lieferant als Datei an der Anfrage ablegen (Klammer in der Zeile, braucht `document.write`).
 - Keine Anbindung an Versanddienste, keine Paketmarken, keine Sendungsverfolgung.

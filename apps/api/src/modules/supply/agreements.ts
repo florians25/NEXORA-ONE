@@ -10,13 +10,14 @@ import { UNTAXED } from "../form.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, at, day, guid, int, invalid, listSet, loadProduct, money, noteSchema, nullableDay, nullableUuid, once, priceSchema, quantitySchema, str } from "./core.ts";
 import { confirmSchema, mailText, mailToSupplier, supplierAddress, supplyMails } from "./mail.ts";
+import { loadReplies } from "./replies.ts";
 import { germanDay, germanNumber, paperTenant, renderPaper, storedPaper, storePaper, type PaperContent } from "./pdf.ts";
 import { createPurchaseOrder } from "./purchasing.ts";
 
 export const agreementModel: Model = {
   PurchaseAgreements: listSet("PurchaseAgreements", "PurchaseAgreement", "purchase_agreement_list", "purchase.read", ["Number", "SupplierName", "SupplierReference", "Contents"], "CreatedAt desc", {
     Number: str("number", 20), State: str("state", 20), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"), SupplierReference: str("supplier_reference"), Contents: str("contents"), Items: int("items"), ValidFrom: day("valid_from"), ValidTo: day("valid_to"),
-    Total: money("total"), OpenTotal: money("open_total"), CalledPercent: int("called_percent"), CreatedByName: str("created_by_name"), CreatedAt: at("created_at"),
+    Total: money("total"), OpenTotal: money("open_total"), CalledPercent: int("called_percent"), NewReplies: int("new_replies"), CreatedByName: str("created_by_name"), CreatedAt: at("created_at"),
   }),
 };
 
@@ -115,7 +116,7 @@ async function loadAgreement(c: Client, id: string) {
      FROM purchase_agreement_list l JOIN purchase_agreement h ON h.id = l.id WHERE l.id = $1`);
   if (!head) throw new AppError(404, "NOT_FOUND");
   return {
-    ...head, mails: (await supplyMails(c, "agreement_id", [id])).map(({ ref: _, ...x }) => x), callable: ["active", "expiring"].includes(head.phase),
+    ...head, mails: (await supplyMails(c, "agreement_id", [id])).map(({ ref: _, ...x }) => x), ...(await loadReplies(c, "agreement_id", [id])), callable: ["active", "expiring"].includes(head.phase),
     items: await q(
       `SELECT i.id, i.position, i.product_id AS "productId", p.number AS "productNumber", i.name, i.description, i.manufacturer_number AS "manufacturerNumber", i.quantity::text, i.unit, i.unit_price::text AS "unitPrice", round(i.quantity * i.unit_price, 2)::text AS "netAmount", g.called::text, g.delivered::text, g.open::text
        FROM purchase_agreement_item i JOIN purchase_agreement_progress g ON g.id = i.id LEFT JOIN product p ON p.id = i.product_id WHERE i.agreement_id = $1 ORDER BY i.position`),

@@ -13,7 +13,7 @@ E-Mail, Benachrichtigungen, Anhänge und Hintergrundaufgaben. Code: `apps/api/sr
 | Ereignisse an das Team | Einsatz zugewiesen, geändert, abgesagt; anderer Terminvorschlag des Kunden (an alle, die disponieren); Entscheidung zu Angebot, Voranschlag und Datenlöschung; Aufwand über dem angenommenen Kostenvoranschlag; Fristen im Inventar, bei Lizenzen und Zertifikaten; Freigabe nötig (Artikel, Bestellungen); Artikel zur Wiedervorlage. Glocke und E-Mail nach eigener Einstellung. |
 | Postausgang | SMTP mit vier Versandarten: aus (Vorgabe), nur aufzeichnen, alles umleiten, echt. Freigabeliste für Domains, Vorlagen in Deutsch und Englisch mit Vorschau. Auch Leistungsnachweise, Bestellungen und Anfragen an Lieferanten gehen hierüber; ihre Nachweise nimmt die Löschfrist aus. |
 | Eskalation | Stufen vor und nach `sla_clock.due_at`; je Stufe und Uhr genau eine Meldung. |
-| Posteingang | IMAP-Abruf, Zuordnung zu Tickets, Prüfablage für alles Zweifelhafte. |
+| Posteingang | IMAP-Abruf, Zuordnung zu Tickets, Antworten von Lieferanten zum [Einkaufsbeleg](einkauf-und-lager.md#entscheidungen), Prüfablage für alles Zweifelhafte. |
 | E-Rechnungen aus dem Postfach | Auf Wunsch gehen lesbare E-Rechnungen von Lieferanten direkt in den E-Rechnungseingang statt in die Prüfablage, siehe unten. |
 | Postfach verbinden | Anmeldung an Microsoft 365 oder Google mit OAuth 2 statt Benutzer und Kennwort, siehe unten. |
 | Rückläufer | Unzustellbarkeitsnachrichten im Posteingang werden der gesendeten Nachricht zugeordnet, siehe unten. |
@@ -110,6 +110,7 @@ Voraussetzung ist ein eingeschalteter Posteingang, in dem die Meldungen ankommen
 - **Kopierte Datenbank:** Die Einstellungen gelten nur für die `PUBLIC_URL`, unter der sie gesichert wurden. Eine Testkopie versendet nichts.
 - **Mailserver in privaten Netzen**, andere Ports und unverschlüsselte Verbindungen sind gesperrt, solange `MAIL_PRIVATE_HOSTS` nicht `true` ist (Schutz vor Zugriffen auf interne Dienste).
 - **Zuordnung eingehender Mails:** signierter Token in Antwortadresse oder Message-ID, dazu muss der Absender zum Kunden des Tickets gehören. Der Betreff ist nur ein Vorschlag in der Prüfablage. Automatische Antworten, Verteiler und eigene Adressen werden übergangen, Dubletten über die Message-ID erkannt.
+- **Antworten von Lieferanten:** dasselbe Verfahren mit eigener Kennung, die für Tickets nicht gilt. Der Absender muss beim Lieferanten stehen oder den Beleg bekommen haben. Passt etwas nicht, bleibt die Nachricht in der Prüfablage und zeigt auf den vermuteten Beleg; übernommen wird dort mit `purchase.write`. Automatische Antworten mit gültiger Kennung stehen gekennzeichnet am Beleg. Hängt eine E-Rechnung an und ist deren Übernahme eingeschaltet, geht sie zusätzlich in den E-Rechnungseingang.
 - **Absender sind fälschbar.** Wer `trusted_authserv` setzt, übernimmt nur Nachrichten mit bestandener DMARC-Prüfung automatisch. Ohne diese Angabe kann jemand mit gefälschter Kundenadresse ein Ticket anlegen; an ein bestehendes Ticket gelangt er nur mit gültigem Token.
 - **Erster Abruf** merkt sich nur den Stand; vorhandene Mails werden nicht zu Tickets.
 - **Anhänge:** Typ nach Inhalt und Endung, kein HTML oder SVG. Ohne clamd steht „Ungeprüft" an jeder Datei. Mit clamd ist sie erst nach der Prüfung abrufbar. Dateien von Mitarbeitern sind im Dateibereich intern, bis „Für den Kunden sichtbar" gewählt ist.
@@ -131,7 +132,7 @@ Voraussetzung ist ein eingeschalteter Posteingang, in dem die Meldungen ankommen
 
 ## Geprüft
 
-SMTP und IMAP gegen lokale Testserver, S3 gegen versitygw, Virenprüfung gegen clamd 1.5.5 mit eigener Testsignatur. Die Prüfung mit S3 läuft nur, wenn `TEST_S3_ENDPOINT`, `TEST_S3_ACCESS_KEY` und `TEST_S3_SECRET_KEY` gesetzt sind; clamd wurde einmalig von Hand geprüft. OAuth 2 mit Ersatzservern für Autorisierung, SMTP und IMAP, Rückläufer mit selbst erzeugten Meldungen (beides `apps/api/test/mailbox.test.ts`). Einrichten und Prüfen gegen lokale Server, die Nachrichten wirklich zustellen, DNS-Antworten nachgestellt (`apps/api/test/mailbox-setup.test.ts`).
+SMTP und IMAP gegen lokale Testserver, S3 gegen versitygw, Virenprüfung gegen clamd 1.5.5 mit eigener Testsignatur. Die Prüfung mit S3 läuft nur, wenn `TEST_S3_ENDPOINT`, `TEST_S3_ACCESS_KEY` und `TEST_S3_SECRET_KEY` gesetzt sind; clamd wurde einmalig von Hand geprüft. OAuth 2 mit Ersatzservern für Autorisierung, SMTP und IMAP, Rückläufer mit selbst erzeugten Meldungen (beides `apps/api/test/mailbox.test.ts`). Einrichten und Prüfen gegen lokale Server, die Nachrichten wirklich zustellen, DNS-Antworten nachgestellt (`apps/api/test/mailbox-setup.test.ts`). Antworten von Lieferanten vom versendeten Beleg bis zur Ablage als Angebot (`apps/api/test/supplier-replies.test.ts`).
 
 ## Was fehlt
 

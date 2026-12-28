@@ -66,7 +66,7 @@ export function InvoicePage({ id }: PageProps) {
       <Back to="#/invoices">{t("por.backToInvoices")}</Back>
       <div className="nx-head"><div><h1>{`${lookup("por.invoiceKind.", i.kind)} ${i.number}`}</h1><Meta><Status id="invoice--status" {...payState(i.state)}/>{i.title && <Muted>{i.title}</Muted>}</Meta></div>
         <Actions>{i.hasPdf && <Button renderIcon={DocumentPdf} onClick={() => { openTab(`${I}/${id}/pdf`); }}>{t("por.do.invoicePdf")}</Button>}{i.hasXml && <Button kind="tertiary" renderIcon={Download} onClick={() => { download(`${I}/${id}/xml`); }}>{t("por.do.invoiceXml")}</Button>}</Actions></div>
-      {i.hasXml && ["xrechnung", "zugferd"].includes(i.format) && <Muted id="invoice--formatHint">{t(`por.format.${i.format}`)}</Muted>}
+      {i.hasXml && ["xrechnung", "xrechnung_ubl", "zugferd"].includes(i.format) && <Muted id="invoice--formatHint">{t(`por.format.${i.format}`)}</Muted>}
       {i.corrects && <div className="nx-hint"><p>{t(i.kind === "cancellation" ? "por.cancels" : "por.corrects")} <a className="cds--link" href={`#/invoices/${i.correctsId}`}>{i.corrects}</a></p></div>}
       {i.corrections.length > 0 && <div className="nx-hint"><p>{t("por.correctedBy")}</p><ul>{i.corrections.map((c) => <li key={c.id}><a className="cds--link" href={`#/invoices/${c.id}`}>{`${lookup("por.invoiceKind.", c.kind)} ${c.number}`}</a></li>)}</ul></div>}
       <Card><Facts row items={[[t("por.invoiceDate"), day(i.date)], [t("por.servicePeriod"), period(i.serviceFrom, i.serviceTo)], [t("por.dueDate"), i.dueOn && !["settled", "credit"].includes(i.state) && day(i.dueOn)], [t("por.gross"), <strong key="g">{money(i.gross)}</strong>], [t("por.stillOpen"), <strong key="o">{money(i.open)}</strong>, "invoice--open"]]}/></Card>

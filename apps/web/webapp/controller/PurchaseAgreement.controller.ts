@@ -20,7 +20,7 @@ export default class PurchaseAgreement extends SupplyBase {
 		this.page("purchaseAgreement", "purchase/agreements", (a: Agreement) => {
 			const write = this.may("purchase.write"), large = a.approvalLimit !== null && Number(a.total) >= Number(a.approvalLimit);
 			return {
-				draft: write && a.status === "draft", editable: write && a.status !== "closed", callOff: write && a.callable && a.items.some((i) => Number(i.open) > 0), needsApproval: a.status === "draft" && large && !this.may("purchase.approve"),
+				...this.messages(a), draft: write && a.status === "draft", editable: write && a.status !== "closed", callOff: write && a.callable && a.items.some((i) => Number(i.open) > 0), needsApproval: a.status === "draft" && large && !this.may("purchase.approve"),
 				mayMail: write && a.status === "active", mailed: a.mails.some(isOut), mailRows: mailRows(this, a.number, a.mails), until: a.validTo ? this.of.day(a.validTo) : this.text("pur.rv.unlimited"),
 				items: a.items.map((i) => ({ ...i, quantityInput: toInput(i.quantity), priceInput: toInput(i.unitPrice, 2), info: [i.productNumber, i.manufacturerNumber && this.text("pur.mpn", [i.manufacturerNumber]), i.description.split("\n")[0]].filter(Boolean).join(" · ") }))
 			};

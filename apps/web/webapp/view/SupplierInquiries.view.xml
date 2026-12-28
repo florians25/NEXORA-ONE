@@ -30,7 +30,7 @@
 						<ObjectStatus text="{path: 'DueOn', targetType: 'any', formatter: '.of.day'}" state="{= ${path: 'Overdue', targetType: 'any'} ? 'Error' : 'None' }"/>
 						<Text text="{parts: [{path: 'i18n>pur.inq.quotesOf'}, {path: 'Quotes', targetType: 'any'}, {path: 'Suppliers', targetType: 'any'}], formatter: '.sf.filled'}"/>
 						<Text text="{CreatedByName}"/>
-						<ObjectStatus text="{path: 'Status', formatter: '.sf.inquiryStatus'}" state="{path: 'Status', formatter: '.sf.inquiryState'}"/>
+						<VBox renderType="Bare"><ObjectStatus text="{path: 'Status', formatter: '.sf.inquiryStatus'}" state="{path: 'Status', formatter: '.sf.inquiryState'}"/><ObjectStatus text="{i18n>pur.reply.new}" state="Information" icon="sap-icon://email" visible="{= ${path: 'NewReplies', targetType: 'any'} > 0 }"/></VBox>
 					</ColumnListItem>
 				</items>
 			</Table>

@@ -11,13 +11,14 @@ import { UNPRICED } from "../form.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, at, day, int, invalid, listSet, loadProduct, noteSchema, nullableDay, nullableUuid, once, priceSchema, quantitySchema, str, today } from "./core.ts";
 import { confirmSchema, mailText, mailToSupplier, supplierAddress, supplyMails } from "./mail.ts";
+import { loadReplies, markRead } from "./replies.ts";
 import { germanDay, germanNumber, paperTenant, renderPaper, storedPaper, storePaper, type PaperContent } from "./pdf.ts";
 import { createPurchaseOrder, IN_INQUIRY, purchaseNeeds } from "./purchasing.ts";
 
 export const inquiryModel: Model = {
   SupplierInquiries: listSet("SupplierInquiries", "SupplierInquiry", "supplier_inquiry_list", "purchase.read", ["Number", "SupplierNames", "Reference"], "CreatedAt desc", {
     Number: str("number", 20), Status: str("status", 20), DueOn: day("due_on"), NeededOn: day("needed_on"), Items: int("items"), Suppliers: int("suppliers"), SupplierNames: str("supplier_names"), Quotes: int("quotes"),
-    Overdue: flag("overdue"), Reference: str("reference"), CreatedByName: str("created_by_name"), CreatedAt: at("created_at"),
+    Overdue: flag("overdue"), Reference: str("reference"), NewReplies: int("new_replies"), CreatedByName: str("created_by_name"), CreatedAt: at("created_at"),
   }),
 };
 
@@ -159,6 +160,7 @@ async function loadInquiry(c: Client, id: string) {
      FROM supplier_inquiry_item i LEFT JOIN product p ON p.id = i.product_id WHERE i.inquiry_id = $1 ORDER BY i.position`);
   const prices = await q(`SELECT invitation_id AS invitation, item_id AS "itemId", unit_price::text AS "unitPrice", net_amount::text AS net, available_on::text AS "availableOn", awarded FROM supplier_inquiry_price WHERE inquiry_id = $1`) as (Price & { invitation: string })[];
   const mails = await supplyMails(c, "invitation_id", (await q("SELECT id FROM supplier_inquiry_supplier WHERE inquiry_id = $1")).map((s) => s.id));
+  const messages = await loadReplies(c, "invitation_id", (await q("SELECT id FROM supplier_inquiry_supplier WHERE inquiry_id = $1")).map((s) => s.id));
   const suppliers = (await q(
     `SELECT s.id, s.supplier_id AS "supplierId", b.name, ${supplierAddress("s.supplier_id")} AS email, s.status, s.quote_number AS "quoteNumber", s.valid_until::text AS "validUntil", coalesce(s.valid_until < (now() AT TIME ZONE 'Europe/Berlin')::date, false) AS expired, s.shipping_cost::text AS "shippingCost", s.note, s.order_id AS "orderId", o.number AS "orderNumber"
      FROM supplier_inquiry_supplier s JOIN business_partner b ON b.id = s.supplier_id LEFT JOIN purchase_order o ON o.id = s.order_id WHERE s.inquiry_id = $1 ORDER BY lower(b.name), s.id`)).map((s) => {
@@ -168,7 +170,7 @@ async function loadInquiry(c: Client, id: string) {
   const complete = suppliers.filter((s) => s.complete && !s.expired), lowest = complete.reduce<string | null>((min, s) => (min === null || compare(s.total, min) < 0 ? s.total : min), null);
   if (suppliers.filter((s) => s.offered).length > 1) for (const s of complete) s.best = s.total === lowest;
   return {
-    ...head, suppliers,
+    ...head, suppliers, ...messages,
     items: items.map((i) => {
       const offers = prices.filter((x) => x.itemId === i.id), min = offers.reduce<string | null>((m, x) => (m === null || compare(x.unitPrice, m) < 0 ? x.unitPrice : m), null);
       return { ...i, cheapest: offers.length > 1 ? offers.filter((x) => compare(x.unitPrice, min!) === 0).map((x) => x.invitation) : [] };
@@ -289,6 +291,7 @@ export async function inquiryPlugin(app: FastifyInstance, { db, config }: { db: 
     return db.asPrincipal(p, async (c) => {
       const q = await lockInquiry(c, idOf(req), req.headers["if-match"], "open"), invitation = invitationOf(req);
       await writeQuote(c, p, q.id, invitation, b);
+      await markRead(c, p, "invitation_id", invitation);
       return touch(c, q.id);
     });
   });

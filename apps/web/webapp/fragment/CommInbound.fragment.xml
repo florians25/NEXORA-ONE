@@ -7,6 +7,7 @@
 				<Label text="{i18n>col.received_at}"/><Text text="{path: 'in>/receivedAt', formatter: '.formatter.dateTime'}"/>
 				<Label text="{i18n>comm.files}" visible="{= ${in>/attachmentCount} > 0 }"/><Text text="{in>/attachmentCount}" visible="{= ${in>/attachmentCount} > 0 }"/>
 				<Label text="{i18n>message}"/><Text text="{= ${in>/body} || '–' }" renderWhitespace="true"/>
+				<Label text="{i18n>comm.supplyDocument}" visible="{= !!${in>/documentId} }"/><Link id="inboundDocument" text="{in>/documentNumber}" press=".onInboundDocument" enabled="{= !!${session>/can/purchase_read} }" visible="{= !!${in>/documentId} }"/>
 				<core:Title text="{i18n>comm.assign}"/>
 				<Label text="{i18n>customer}" required="true"/><ComboBox id="inboundPartner" selectedKey="{in>/partnerId}" change=".onInboundPartner" items="{path: 'in>/partners', templateShareable: false}" placeholder="{i18n>comm.choosePartner}"><core:Item key="{in>ID}" text="{in>Name}"/></ComboBox>
 				<Label text="{i18n>comm.target}"/><Select id="inboundTicket" selectedKey="{in>/target}" items="{path: 'in>/tickets', templateShareable: false}" enabled="{= !!${in>/partnerId} }"><core:Item key="{in>key}" text="{in>text}"/></Select>

@@ -72,8 +72,11 @@ export interface InvoiceCheckInput {
   /** Gesamtumsatz des Kalenderjahres vor dem Rechnungsdatum; null = nicht bekannt */
   priorTurnover: string | null;
 }
-export const INVOICE_FORMATS = ["pdf", "zugferd", "xrechnung"] as const;
+/** xrechnung = Syntax CII, xrechnung_ubl = Syntax UBL 2.1 */
+export const INVOICE_FORMATS = ["pdf", "zugferd", "xrechnung", "xrechnung_ubl"] as const;
 export type InvoiceFormat = (typeof INVOICE_FORMATS)[number];
+/** Bei XRechnung ist die XML-Datei die Rechnung, unabhängig von der Syntax. */
+export const isXRechnung = (format: InvoiceFormat) => format === "xrechnung" || format === "xrechnung_ubl";
 
 export const E_INVOICE_TURNOVER = "800000", SMALL_AMOUNT = "250";
 /**
@@ -129,7 +132,7 @@ export function checkInvoice(i: InvoiceCheckInput): Issue[] {
     need(!outside || outside === used.size, "lines", "INVOICE_MIXED_OUTSIDE_SCOPE");
     need(i.iban || compare(i.gross, "0") <= 0, "iban", "INVOICE_IBAN");
   }
-  if (i.format === "xrechnung") {
+  if (isXRechnung(i.format)) {
     need(i.buyer.reference.trim(), "buyerReference", "INVOICE_BUYER_REFERENCE");
     need(i.sellerContact.name.trim() && i.sellerContact.phone.trim() && i.sellerContact.email.trim(), "sellerContact", "INVOICE_SELLER_CONTACT");
     need(i.buyerEmail, "buyerEmail", "INVOICE_BUYER_EMAIL");

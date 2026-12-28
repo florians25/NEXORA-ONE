@@ -4,7 +4,7 @@ import type { TaxCategory } from "./tax-decision.ts";
 import type { Issue } from "./validation.ts";
 import { el, xmlAll, xmlFind, xmlText, type XmlContent, type XmlNode } from "./xml.ts";
 
-// E-Rechnung nach EN 16931: Schreiben als UN/CEFACT CII D16B (XRechnung und ZUGFeRD/Factur-X), Lesen von CII und UBL 2.1.
+// E-Rechnung nach EN 16931: Schreiben als UN/CEFACT CII D16B (XRechnung und ZUGFeRD/Factur-X) oder UBL 2.1 (XRechnung), Lesen von CII und UBL 2.1.
 
 export const EINVOICE_PROFILES = {
   /** ZUGFeRD/Factur-X-Profil EN 16931 */
@@ -60,8 +60,22 @@ function party(tag: string, p: EParty, outsideScope: boolean): string {
     el("ram:SpecifiedTaxRegistration", [el("ram:ID", p.taxNumber, { schemeID: "FC" })]),
   ]);
 }
-/** ApplicableTradeTax verlangt beide Angaben auch bei null Prozent; O trägt keinen Satz. */
+/** Position und Rabatt: Satz auch bei null Prozent, bei O verboten (BR-O-05, BR-O-06). Die Aufstellung je Steuergruppe nennt ihn immer (BR-DE-14). */
 const rateOf = (category: TaxCategory, rate: string) => (category === "O" ? "" : el("ram:RateApplicablePercent", round(rate)));
+
+/** Angaben, die beide Syntaxen gleich ableiten */
+function common(i: EInvoice) {
+  const days = i.lines.flatMap((l) => [l.serviceFrom, l.serviceTo]).filter((d): d is string => !!d).sort();
+  // XRechnung kennt für Skonto eine eigene Zeichenfolge in den Zahlungsbedingungen (BR-DE-18)
+  const skonto = i.profile === "xrechnung" && i.discount ? `#SKONTO#TAGE=${i.discount.days}#PROZENT=${round(i.discount.percent)}#\n` : "";
+  return {
+    days, terms: [i.termsText.replaceAll("#", ""), skonto].filter(Boolean).join("\n"), debit: i.payment.method === "direct_debit",
+    // Zahlungsangaben sind in XRechnung Pflicht (BR-DE-1), auch wenn nichts zu zahlen ist; 1 = Zahlungsart nicht festgelegt
+    owed: compare(i.totals.gross, "0") > 0,
+  };
+}
+/** Ohne USt-IdNr. im Beleg braucht der Empfänger eine andere Kennung des Verkäufers (BR-CO-26) */
+const sellerOf = (i: EInvoice, outside: boolean): EParty => (outside || !i.seller.vatId ? { ...i.seller, id: i.seller.id || i.seller.taxNumber || i.seller.vatId || "" } : i.seller);
 
 export function writeCii(i: EInvoice): string {
   const outside = i.lines.some((l) => l.category === "O");
@@ -85,13 +99,7 @@ export function writeCii(i: EInvoice): string {
       ]),
     ]);
   });
-  const days = i.lines.flatMap((l) => [l.serviceFrom, l.serviceTo]).filter((d): d is string => !!d).sort();
-  // XRechnung kennt für Skonto eine eigene Zeichenfolge in den Zahlungsbedingungen (BR-DE-18)
-  const skonto = i.profile === "xrechnung" && i.discount ? `#SKONTO#TAGE=${i.discount.days}#PROZENT=${round(i.discount.percent)}#\n` : "";
-  const terms = [i.termsText.replaceAll("#", ""), skonto].filter(Boolean).join("\n");
-  const debit = i.payment.method === "direct_debit";
-  // Zahlungsangaben sind in XRechnung Pflicht (BR-DE-1), auch wenn nichts zu zahlen ist; 1 = Zahlungsart nicht festgelegt
-  const owed = compare(t.gross, "0") > 0;
+  const { days, terms, debit, owed } = common(i);
   const body: XmlContent = [
     el("rsm:ExchangedDocumentContext", [
       el("ram:BusinessProcessSpecifiedDocumentContextParameter", [el("ram:ID", "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0")]),
@@ -105,8 +113,7 @@ export function writeCii(i: EInvoice): string {
       ...lines,
       el("ram:ApplicableHeaderTradeAgreement", [
         el("ram:BuyerReference", i.buyerReference),
-        // Ohne USt-IdNr. braucht der Empfänger eine andere Kennung des Verkäufers (BR-CO-26)
-        party("ram:SellerTradeParty", outside || !i.seller.vatId ? { ...i.seller, id: i.seller.id || i.seller.taxNumber || i.seller.vatId || "" } : i.seller, outside),
+        party("ram:SellerTradeParty", sellerOf(i, outside), outside),
         party("ram:BuyerTradeParty", i.buyer, outside),
         el("ram:BuyerOrderReferencedDocument", [el("ram:IssuerAssignedID", i.orderReference)]),
       ]),
@@ -125,7 +132,7 @@ export function writeCii(i: EInvoice): string {
             el("ram:PayeeSpecifiedCreditorFinancialInstitution", [el("ram:BICID", i.payment.bic)])]),
         ...t.groups.map((g) => el("ram:ApplicableTradeTax", [
           el("ram:CalculatedAmount", g.tax), el("ram:TypeCode", "VAT"), el("ram:ExemptionReason", g.category === "S" ? null : i.exemptionReasons[g.category]),
-          el("ram:BasisAmount", g.base), el("ram:CategoryCode", g.category), el("ram:ExemptionReasonCode", VATEX[g.category]), rateOf(g.category, g.rate)])),
+          el("ram:BasisAmount", g.base), el("ram:CategoryCode", g.category), el("ram:ExemptionReasonCode", VATEX[g.category]), el("ram:RateApplicablePercent", round(g.rate))])),
         days.length && days[0] !== days.at(-1) ? el("ram:BillingSpecifiedPeriod", [date("ram:StartDateTime", days[0]), date("ram:EndDateTime", days.at(-1))]) : "",
         ...t.groups.filter((g) => !isZero(g.discount)).map((g) => el("ram:SpecifiedTradeAllowanceCharge", [
           el("ram:ChargeIndicator", [el("udt:Indicator", "false")]), el("ram:ActualAmount", g.discount), el("ram:ReasonCode", "95"), el("ram:Reason", `Rabatt ${round(i.discountPercent)} %`),
@@ -143,6 +150,78 @@ export function writeCii(i: EInvoice): string {
     "xmlns:ram": "urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100",
     "xmlns:qdt": "urn:un:unece:uncefact:data:standard:QualifiedDataType:100",
     "xmlns:udt": "urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100",
+  })}`;
+}
+
+function ublParty(tag: string, p: EParty, outsideScope: boolean, creditorId?: string): string {
+  const registration = (id: string | undefined, scheme: string) => (id ? el("cac:PartyTaxScheme", [el("cbc:CompanyID", id), el("cac:TaxScheme", [el("cbc:ID", scheme)])]) : "");
+  return el(tag, [el("cac:Party", [
+    el("cbc:EndpointID", p.email, { schemeID: "EM" }),
+    el("cac:PartyIdentification", [el("cbc:ID", p.id)]),
+    // Gläubiger-Identifikationsnummer der Lastschrift (BT-90)
+    el("cac:PartyIdentification", [el("cbc:ID", creditorId, { schemeID: "SEPA" })]),
+    el("cac:PostalAddress", ublAddress(p)),
+    // Bei nicht steuerbaren Umsätzen dürfen keine USt-IdNrn. stehen (BR-O-02)
+    outsideScope ? "" : registration(p.vatId, "VAT"),
+    registration(p.taxNumber, "FC"),
+    el("cac:PartyLegalEntity", [el("cbc:RegistrationName", p.name)]),
+    p.contact ? el("cac:Contact", [el("cbc:Name", p.contact.name), el("cbc:Telephone", p.contact.phone), el("cbc:ElectronicMail", p.contact.email)]) : "",
+  ])]);
+}
+const ublAddress = (a: { street: string; addition?: string; postalCode: string; city: string; country: string }) => [
+  el("cbc:StreetName", a.street), el("cbc:AdditionalStreetName", a.addition), el("cbc:CityName", a.city), el("cbc:PostalZone", a.postalCode), el("cac:Country", [el("cbc:IdentificationCode", a.country)])];
+
+/** XRechnung in der Syntax UBL 2.1. Typ 381 wird zur CreditNote, alles andere (auch Korrektur 384 mit negativen Mengen) zur Invoice. */
+export function writeUbl(i: EInvoice): string {
+  const credit = i.typeCode === "381", kind = credit ? "CreditNote" : "Invoice", outside = i.lines.some((l) => l.category === "O");
+  const { days, terms, debit, owed } = common(i), t = i.totals;
+  const money = (name: string, value: string | null) => el(name, value, { currencyID: i.currency });
+  const taxCategory = (tag: string, category: TaxCategory, rate: string, reason?: string[]) => el(tag, [
+    el("cbc:ID", category), category === "O" && !reason ? "" : el("cbc:Percent", round(rate)), ...(reason ?? []), el("cac:TaxScheme", [el("cbc:ID", "VAT")])]);
+  const lines = i.lines.map((l, n) => {
+    const gross = multiply([l.quantity, l.unitPrice]), allowance = subtract(gross, l.netAmount), percent = !isZero(l.discountPercent);
+    return el(`cac:${kind}Line`, [
+      el("cbc:ID", String(n + 1)),
+      el(credit ? "cbc:CreditedQuantity" : "cbc:InvoicedQuantity", price(l.quantity), { unitCode: l.unitCode }),
+      money("cbc:LineExtensionAmount", l.netAmount),
+      el("cac:InvoicePeriod", [el("cbc:StartDate", l.serviceFrom), el("cbc:EndDate", l.serviceTo)]),
+      isZero(allowance) ? "" : el("cac:AllowanceCharge", [
+        el("cbc:ChargeIndicator", "false"), el("cbc:AllowanceChargeReasonCode", "95"), el("cbc:AllowanceChargeReason", "Rabatt"), percent ? el("cbc:MultiplierFactorNumeric", round(l.discountPercent)) : "",
+        money("cbc:Amount", allowance), percent ? money("cbc:BaseAmount", gross) : ""]),
+      el("cac:Item", [el("cbc:Description", l.description), el("cbc:Name", l.name), el("cac:SellersItemIdentification", [el("cbc:ID", l.articleNumber)]), taxCategory("cac:ClassifiedTaxCategory", l.category, l.rate)]),
+      el("cac:Price", [money("cbc:PriceAmount", price(l.unitPrice))]),
+    ]);
+  });
+  const body: XmlContent = [
+    el("cbc:CustomizationID", EINVOICE_PROFILES[i.profile]), el("cbc:ProfileID", "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0"),
+    el("cbc:ID", i.number), el("cbc:IssueDate", i.date), credit ? "" : el("cbc:DueDate", i.dueOn), el(`cbc:${kind}TypeCode`, i.typeCode),
+    ...i.notes.filter(Boolean).map((n) => el("cbc:Note", n)),
+    el("cbc:DocumentCurrencyCode", i.currency), el("cbc:BuyerReference", i.buyerReference),
+    days.length && days[0] !== days.at(-1) ? el("cac:InvoicePeriod", [el("cbc:StartDate", days[0]), el("cbc:EndDate", days.at(-1))]) : "",
+    el("cac:OrderReference", [el("cbc:ID", i.orderReference)]),
+    ...i.preceding.map((r) => el("cac:BillingReference", [el("cac:InvoiceDocumentReference", [el("cbc:ID", r.number), el("cbc:IssueDate", r.date)])])),
+    ublParty("cac:AccountingSupplierParty", sellerOf(i, outside), outside, debit && owed ? i.payment.creditorId : undefined),
+    ublParty("cac:AccountingCustomerParty", i.buyer, outside),
+    el("cac:Delivery", [el("cbc:ActualDeliveryDate", days.at(-1)), i.shipTo ? el("cac:DeliveryLocation", [el("cac:Address", ublAddress(i.shipTo))]) : "",
+      i.shipTo ? el("cac:DeliveryParty", [el("cac:PartyName", [el("cbc:Name", i.shipTo.name)])]) : ""]),
+    el("cac:PaymentMeans", [
+      el("cbc:PaymentMeansCode", !owed ? "1" : debit ? "59" : "58"), credit ? el("cbc:PaymentDueDate", i.dueOn) : "", el("cbc:PaymentID", i.number),
+      owed && !debit ? el("cac:PayeeFinancialAccount", [el("cbc:ID", i.payment.iban), el("cbc:Name", i.payment.holder), el("cac:FinancialInstitutionBranch", [el("cbc:ID", i.payment.bic)])]) : "",
+      owed && debit ? el("cac:PaymentMandate", [el("cbc:ID", i.payment.mandateReference), el("cac:PayerFinancialAccount", [el("cbc:ID", i.payment.debtorIban)])]) : ""]),
+    el("cac:PaymentTerms", [el("cbc:Note", terms || null)]),
+    ...t.groups.filter((g) => !isZero(g.discount)).map((g) => el("cac:AllowanceCharge", [
+      el("cbc:ChargeIndicator", "false"), el("cbc:AllowanceChargeReasonCode", "95"), el("cbc:AllowanceChargeReason", `Rabatt ${round(i.discountPercent)} %`), money("cbc:Amount", g.discount), taxCategory("cac:TaxCategory", g.category, g.rate)])),
+    el("cac:TaxTotal", [money("cbc:TaxAmount", t.tax), ...t.groups.map((g) => el("cac:TaxSubtotal", [
+      money("cbc:TaxableAmount", g.base), money("cbc:TaxAmount", g.tax),
+      taxCategory("cac:TaxCategory", g.category, g.rate, [el("cbc:TaxExemptionReasonCode", VATEX[g.category]), el("cbc:TaxExemptionReason", g.category === "S" ? null : i.exemptionReasons[g.category])])]))]),
+    el("cac:LegalMonetaryTotal", [money("cbc:LineExtensionAmount", t.lineTotal), money("cbc:TaxExclusiveAmount", t.net), money("cbc:TaxInclusiveAmount", t.gross),
+      isZero(t.discount) ? "" : money("cbc:AllowanceTotalAmount", t.discount), money("cbc:PayableAmount", t.gross)]),
+    ...lines,
+  ];
+  return `<?xml version="1.0" encoding="UTF-8"?>\n${el(kind, body, {
+    xmlns: `urn:oasis:names:specification:ubl:schema:xsd:${kind}-2`,
+    "xmlns:cac": "urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2",
+    "xmlns:cbc": "urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2",
   })}`;
 }
 

@@ -1,0 +1,35 @@
+<core:FragmentDefinition xmlns="sap.m" xmlns:core="sap.ui.core" xmlns:uxap="sap.uxap">
+	<uxap:ObjectPageSection id="messages" titleUppercase="false" showTitle="false" title="{i18n>pur.reply.title}" visible="{= !!${d>/messages/0} }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
+		<List id="replies" items="{path: 'd>/messages', templateShareable: false}">
+			<headerToolbar><OverflowToolbar><Title text="{i18n>pur.reply.title}" level="H2"/></OverflowToolbar></headerToolbar>
+			<items><CustomListItem>
+				<VBox renderType="Bare" class="nxStack sapUiSmallMargin">
+					<FlexBox renderType="Bare" wrap="Wrap" alignItems="Baseline" class="nxTiles">
+						<Title text="{d>person}" level="H3" titleStyle="H6" wrapping="true"/>
+						<Text class="nxMuted" text="{d>info}"/>
+						<ObjectStatus text="{d>mark}" state="{d>markState}" visible="{= !!${d>mark} }"/>
+						<ObjectStatus text="{i18n>pur.reply.automatic}" visible="{= !!${d>automatic} }"/>
+					</FlexBox>
+					<ObjectStatus text="{d>problem}" state="Warning" icon="sap-icon://alert" visible="{= !!${d>problem} }"/>
+					<Text class="salStrong" text="{d>subject}" visible="{= !!${d>subject} }"/>
+					<Text text="{= ${d>body} || '–' }" renderWhitespace="true"/>
+					<VBox renderType="Bare" class="nxStack" items="{path: 'd>files', templateShareable: false}" visible="{= ${d>files/length} > 0 }">
+						<FlexBox renderType="Bare" wrap="Wrap" alignItems="Center" class="nxTiles">
+							<Link text="{d>fileName}" wrapping="true" press=".onReplyFile" enabled="{path: 'd>scanStatus', formatter: '.replyFiles.downloadable'}"/>
+							<Text class="nxMuted" text="{path: 'd>size', formatter: '.replyFiles.size'}"/>
+							<ObjectStatus text="{path: 'd>scanStatus', formatter: '.replyFiles.scanText'}" state="{path: 'd>scanStatus', formatter: '.replyFiles.scanState'}"/>
+							<Button text="{i18n>pur.reply.asQuote}" type="Transparent" icon="sap-icon://attachment" tooltip="{i18n>pur.reply.asQuote}: {d>fileName}" press=".onReplyQuote" visible="{= !!${d>mayQuote} }"/>
+							<Text text="{i18n>pur.reply.filed} {d>documentNumber}" visible="{= !!${d>documentId} }"/>
+						</FlexBox>
+					</VBox>
+					<Text class="nxMuted" text="{d>held}" visible="{= !!${d>held} }"/>
+					<FlexBox renderType="Bare" wrap="Wrap" class="nxTiles" visible="{= !!${d>mayRead} || !!${d>mayDecide} }">
+						<Button text="{i18n>pur.reply.markRead}" press=".onReplyRead" visible="{= !!${d>mayRead} }"/>
+						<Button text="{i18n>pur.reply.accept}" press=".onReplyAccept" visible="{= !!${d>mayDecide} }"/>
+						<Button text="{i18n>comm.discard}" type="Transparent" press=".onReplyDiscard" visible="{= !!${d>mayDecide} }"/>
+					</FlexBox>
+				</VBox>
+			</CustomListItem></items>
+		</List>
+	</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+</core:FragmentDefinition>

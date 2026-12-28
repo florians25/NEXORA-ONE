@@ -1,6 +1,6 @@
 import {
   add, compare, checkInvoice, decideTax, E_INVOICE_TURNOVER, invoiceTotals, isEmail, isZero, lineAmount, negate, normalizeVatId, paymentDates, SUPPLY_KINDS, TAX_CATEGORY, TAX_CLASSES, TAX_NOTES, TAX_RULES, TAX_RULES_VERSION, TAX_TREATMENTS,
-  checkRoutingId, INVOICE_FORMATS, SMALL_AMOUNT, SMALL_BUSINESS_LIMITS, type InvoiceFormat, type InvoiceKind, type Issue, type SupplyKind, type TaxClass, type TaxScheme, type TaxTreatment, type VatIdStatus,
+  checkRoutingId, INVOICE_FORMATS, isXRechnung, SMALL_AMOUNT, SMALL_BUSINESS_LIMITS, type InvoiceFormat, type InvoiceKind, type Issue, type SupplyKind, type TaxClass, type TaxScheme, type TaxTreatment, type VatIdStatus,
 } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import { audit, type Client, type Database, type Principal } from "../../db.ts";
@@ -156,7 +156,7 @@ async function assemble(c: Client, p: Principal, inv: InvoiceRow, mode: InvoiceD
     lines: items.map((i) => ({ name: i.name, quantity: i.quantity, unit: i.unit, serviceFrom: i.from, serviceTo: i.to, treatment: i.treatment })),
     business: partner.business, priorTurnover: inv.format === "pdf" ? await priorTurnover(c, Number(date.slice(0, 4))) : null,
   });
-  if (inv.format === "xrechnung" && checkRoutingId(doc.buyerReference) === false) issues.push({ field: "buyerReference", code: "INVOICE_ROUTING_ID" });
+  if (isXRechnung(inv.format) && checkRoutingId(doc.buyerReference) === false) issues.push({ field: "buyerReference", code: "INVOICE_ROUTING_ID" });
   if (inv.payment_method === "direct_debit" && (!mandate || mandate.status !== "active" || !seller.creditorId)) issues.push({ field: "mandateId", code: "INVOICE_MANDATE" });
   return { doc, items, issues, business: partner.business, accounting: period?.accounting ?? null, notice };
 }
@@ -696,7 +696,7 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
       return queueWithFiles(c, p, config, {
         template: "invoice_sent", eventKey: `invoice:${inv.id}:${(await c.query("SELECT count(*)::int AS n FROM mail_file WHERE invoice_id = $1 AND file_id = $2", [inv.id, inv.pdf_file_id])).rows[0].n + 1}`, recipient, name: inv.buyer!.name,
         // XRechnung ist die Rechnung selbst, bei ZUGFeRD steckt sie im PDF
-        files: [inv.pdf_file_id!, ...(inv.format === "xrechnung" && inv.xml_file_id ? [inv.xml_file_id] : [])], invoiceId: inv.id,
+        files: [inv.pdf_file_id!, ...(isXRechnung(inv.format) && inv.xml_file_id ? [inv.xml_file_id] : [])], invoiceId: inv.id,
         values: { "document.type": TITLES[inv.kind], "document.number": inv.number!, "document.date": day(inv.day!), "document.total": euro(inv.gross_total), "document.due": inv.gross_total.startsWith("-") ? "–" : day(inv.due!), "company.name": inv.seller!.name },
       });
     });

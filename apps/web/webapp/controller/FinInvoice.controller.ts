@@ -93,7 +93,7 @@ export default class FinInvoice extends FinanceBase {
 		this.edit(this.text("fin.editHead"), [
 			{ name: "title", label: "fin.subject" }, ...(correctsId ? [{ name: "correctionReason", label: "fin.reason", type: "area" as const, required: true }] : [{ name: "kind", label: "fin.kind", type: "select" as const, options: this.options("fin.kind.", ["invoice", "advance", "partial", "final"]) }]),
 			{ name: "date", label: "fin.date", type: "date", hint: "fin.dateHint" }, { name: "orderReference", label: "fin.orderReference", maxLength: 100 }, { name: "buyerReference", label: "fin.buyerReference", maxLength: 100, hint: "fin.buyerReferenceHint" },
-			{ name: "format", label: "fin.format", type: "select", options: this.options("fin.format.", ["zugferd", "xrechnung", "pdf"]) }, { name: "shipToCountry", label: "fin.shipToCountry", maxLength: 2, hint: "fin.shipToHint" }
+			{ name: "format", label: "fin.format", type: "select", options: this.options("fin.format.", ["zugferd", "xrechnung", "xrechnung_ubl", "pdf"]) }, { name: "shipToCountry", label: "fin.shipToCountry", maxLength: 2, hint: "fin.shipToHint" }
 		], ["title", correctsId ? "correctionReason" : "kind", "date", "orderReference", "buyerReference", "format", "shipToCountry"], (v) => ({ ...v, date: nothing(v.date), shipToCountry: nothing(String(v.shipToCountry).toUpperCase()) }));
 	}
 	onEditTerms() {

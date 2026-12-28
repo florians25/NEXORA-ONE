@@ -6,7 +6,7 @@ Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Echte Rechnungen blei
 
 - **Freigabe-Tor**: Name, Datum, Umfang, Steuermodus und freigegebene Steuerfälle. Vorher gibt es nur Entwürfe und Testbelege mit Aufdruck „ENTWURF/TEST – keine Rechnung“ in eigenem Nummernkreis.
 - **Ausgangsrechnungen** frei oder aus dem Fakturavorrat: Rechnung, Abschlags-, Teil- und Schlussrechnung, Korrektur, Storno. Festschreiben vergibt Nummer, PDF/A-3, XML, offenen Posten, Buchung und Siegel in einer Transaktion.
-- **E-Rechnung** erzeugen (XRechnung, ZUGFeRD) und empfangen (Upload, Anhang einer eingegangenen E-Mail, auf Wunsch [automatisch aus dem Postfach](kommunikation.md#e-rechnungen-aus-dem-postfach)), mit Dublettenprüfung und Übergabe an die Eingangsrechnungen.
+- **E-Rechnung** erzeugen (XRechnung als CII oder UBL, ZUGFeRD; je Kunde in den Finanzangaben wählbar) und empfangen (Upload, Anhang einer eingegangenen E-Mail, auf Wunsch [automatisch aus dem Postfach](kommunikation.md#e-rechnungen-aus-dem-postfach)), mit Dublettenprüfung und Übergabe an die Eingangsrechnungen.
 - **Offene Posten und Zahlungen**: Teilzahlung, Skonto, Ausbuchung, Guthaben, Verrechnung, Rücklastschrift, Einlesen von CAMT.053 und CSV mit Vorschlägen, SEPA-Dateien pain.001 und pain.008.
 - **Mahnwesen**: Vorschlagslauf, Mahnsperre, Verzugszinsen, Schreiben als PDF, Versand über das Kommunikationsmodul.
 - **Buchführung**, wahlweise: SKR03 oder SKR04, Journal, Summen- und Saldenliste, Buchungsstapel im EXTF-Format, Prüfexport.
@@ -91,10 +91,12 @@ Der Basiszinssatz ab 01.01.2027 ist nicht hinterlegt. Fehlt ein Satz, fordert di
 
 Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht das veröffentlichte ZIP, und enthält die Szenarien für CII und UBL. UBL wurde am 27.12.2026 mit drei Beispielen des CEN und einem eigenen Beleg geprüft; eine falsche Bruttosumme wird abgelehnt.
 
+Erzeugtes UBL wurde am 28.12.2026 geprüft: 12 von 12 eigenen Fällen (`packages/domain/test/ubl-cases.ts`) und eine festgeschriebene Rechnung angenommen, eine verfälschte abgelehnt; zusätzlich liest der eigene Leser jede Datei zurück. Dabei fiel auf, dass die XRechnung als CII bei „nicht steuerbar“ mangels Steuersatz abgelehnt wurde (BR-DE-14); neue Belege nennen ihn.
+
 ## Entscheidungen
 
 - **Steuerermittlung** ist eine reine Funktion mit Regelstand. Unklares blockiert das Festschreiben und verlangt eine Entscheidung mit Begründung; sie bleibt mit Name und Zeit am Beleg.
-- **Ein Format**: UN/CEFACT CII im Profil EN 16931 für XRechnung und ZUGFeRD. Abschlags- und Teilrechnung tragen Typ 326, Korrektur und Storno 384 mit negativen Mengen.
+- **Zwei Schreibweisen, ein Inhalt**: UN/CEFACT CII im Profil EN 16931 für XRechnung und ZUGFeRD, UBL 2.1 für XRechnung UBL. Beide entstehen aus demselben Belegmodell. Beim Festschreiben entsteht genau eine Datei im eingestellten Format; sie wird mit dem PDF versiegelt, versendet und im Portal angeboten. Ein späterer Wechsel beim Kunden gilt für neue Rechnungen, Korrektur und Storno behalten das Format des Originals. Abschlags- und Teilrechnung tragen Typ 326, Korrektur und Storno 384 mit negativen Mengen.
 - **Siegelkette**: Jedes Siegel umfasst das vorige, Nummer, Inhalt, PDF und XML. Die Prüfung in den Einstellungen findet Lücken und Änderungen. Das ist keine Zertifizierung.
 - **Rechnungsdatum** liegt nie in der Zukunft und nie vor dem letzten Beleg.
 - **Doppelte Abrechnung** verhindert die Datenbank. Nach einem Storno entsteht eine neue offene Vorratszeile, die alte bleibt berechnet.
@@ -125,7 +127,6 @@ Die Konfiguration ist aus den offiziellen Git-Quellen selbst übersetzt, nicht d
 
 - Fachliche Freigabe durch eine Steuerberatung, auch für Kontenzuordnung und Texte.
 - Import der EXTF-Datei in DATEV und der SEPA-Dateien bei einer Bank sind ungetestet. Es besteht keine Verbindung zu Bank, DATEV oder ELSTER.
-- UBL-Rechnungen werden gelesen und mit KoSIT geprüft, aber nicht erzeugt.
 - Amtliche Voranmeldung samt Übermittlung, Jahresabschluss, EÜR, OSS-Verfahren, Fremdwährungen, Zahlungsdienstleister.
 - Vorsteuer nur mit 19 % und 7 %. Selbst geschuldete Steuer nur mit 19 %, ohne Anzahlungen und Dauerleistungen über mehrere Jahre. Eingangsrechnungen landen ohne Kontierung auf einem Sammelkonto.
 - Belege lesen ist mit erzeugten Beispielen geprüft, nicht mit echten Kassenbons und Handyfotos; zerknittertes, blasses oder dunkles Papier wird schlechter gelesen. Ein einzelnes Foto lässt sich im Web vor dem Hochladen zuschneiden und drehen, schräg fotografiertes Papier entzerrt nur die iPhone-App; HEIC nur nach Umwandlung durch das iPhone selbst.

@@ -4,7 +4,7 @@
 			<uxap:ObjectPageDynamicHeaderTitle>
 				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.agreements}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:content><ObjectStatus text="{path: 'd>/phase', formatter: '.sf.agreementState'}" state="{path: 'd>/phase', formatter: '.sf.agreementColor'}"/></uxap:content>
+				<uxap:content><ObjectStatus text="{path: 'd>/phase', formatter: '.sf.agreementState'}" state="{path: 'd>/phase', formatter: '.sf.agreementColor'}"/><ObjectStatus id="newMessages" class="sapUiSmallMarginBegin" text="{d>/newMessages}" state="Information" active="true" press=".onShowMessages" visible="{= !!${d>/newMessages} }"/></uxap:content>
 				<uxap:actions>
 					<Button id="callOff" text="{i18n>pur.rv.callOff}" type="Emphasized" press=".onCallOff" visible="{= !!${d>/callOff} }"/>
 					<Button id="activate" text="{i18n>pur.rv.activate}" type="Emphasized" press=".onActivate" visible="{= !!${d>/draft} }" enabled="{= !${d>/needsApproval} }"/>
@@ -50,6 +50,7 @@
 					</Table>
 				</VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<core:Fragment fragmentName="nexora.web.fragment.SupplyReplies" type="XML"/>
 			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.rv.callOffs}" visible="{= ${d>/status} !== 'draft' }"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<VBox renderType="Bare" class="nxStack"><Table id="orders" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.rv.noCallOffs}" items="{path: 'd>/orders', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.rv.callOffs}" level="H2"/></OverflowToolbar></headerToolbar>

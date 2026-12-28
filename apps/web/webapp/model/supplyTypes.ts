@@ -10,13 +10,19 @@ export interface PurchaseItem {
 }
 /** Rahmenvereinbarung mit Fortschritt je Position; `phase` ist die Lage in Worten */
 export interface AgreementItem { id: string; position: number; productId: string | null; productNumber: string | null; name: string; description: string; manufacturerNumber: string; quantity: string; unit: string; unitPrice: string; netAmount: string; called: string; delivered: string; open: string }
-export interface Agreement {
+export interface Agreement extends Replies {
 	id: string; version: number; number: string; status: string; phase: string; callable: boolean; supplierId: string; supplierName: string; supplierReference: string; validFrom: string; validTo: string | null; note: string; internalNote: string; closeReason: string; total: string; openTotal: string; approvalLimit: string | null;
 	items: AgreementItem[]; orders: { id: string; number: string; status: string }[]; mails: SupplierMail[]; supplierEmail: string;
 }
 /** Versandnachweis an Bestellung oder Anfrage; `revision`: versendete Fassung des Belegs */
 export interface SupplierMail { id: string; recipient: string; status: string; detail: string; bounce: string; sentAt: string | null; createdAt: string; createdBy: string; revision: number; kind: "document" | "cancelled" }
-export interface PurchaseOrder {
+/** Antwort eines Lieferanten; `ref` nennt bei Anfragen den angefragten Lieferanten */
+export interface ReplyFile { id: string; fileName: string; mimeType: string; size: number; scanStatus: string; documentId: string | null; documentNumber: string | null }
+export interface SupplierReply { id: string; version: number; ref: string; from: string; fromName: string; subject: string; body: string; automatic: boolean; receivedAt: string; readAt: string | null; readBy: string; files: ReplyFile[] }
+/** Nachricht, die erst nach einer Entscheidung am Beleg steht */
+export interface PendingReply { id: string; version: number; ref: string; from: string; fromName: string; subject: string; body: string; reason: string; attachmentCount: number; receivedAt: string }
+export interface Replies { replies: SupplierReply[]; pendingReplies: PendingReply[] }
+export interface PurchaseOrder extends Replies {
 	mails: SupplierMail[]; supplierEmail: string;
 	id: string; number: string; revision: number; version: number; status: string; supplierId: string; supplierName: string; contactId: string | null; expectedOn: string | null; paymentTermId: string | null; note: string; internalNote: string; netTotal: string; orderDate: string; totals: { net: string; taxes: { rate: string; net: string; tax: string }[]; gross: string };
 	shipPartnerId: string | null; shipPartnerName: string | null; shipSiteId: string | null; salesDocumentId: string | null; salesNumber: string | null; confirmationNumber: string; confirmedOn: string | null; announcedOn: string | null; createdBy: string;
@@ -61,4 +67,4 @@ export interface InquirySupplier {
 	id: string; supplierId: string; name: string; status: string; quoteNumber: string; validUntil: string | null; expired: boolean; shippingCost: string; note: string; orderId: string | null; orderNumber: string | null; goods: string; total: string; offered: number; complete: boolean; best: boolean;
 	prices: { itemId: string; unitPrice: string; net: string; availableOn: string | null; awarded: boolean }[];
 }
-export interface Inquiry { id: string; version: number; number: string; status: string; dueOn: string | null; neededOn: string | null; note: string; awardNote: string; quotes: number; items: InquiryItem[]; suppliers: InquirySupplier[] }
+export interface Inquiry extends Replies { id: string; version: number; number: string; status: string; dueOn: string | null; neededOn: string | null; note: string; awardNote: string; quotes: number; items: InquiryItem[]; suppliers: InquirySupplier[] }

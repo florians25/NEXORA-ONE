@@ -1833,6 +1833,7 @@
         <Property Name="ReceivedPercent" Type="Edm.Int32" Nullable="false"/>
         <Property Name="Overdue" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Reference" Type="Edm.String" MaxLength="200"/>
+        <Property Name="NewReplies" Type="Edm.Int32" Nullable="false"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
       </EntityType>
@@ -1910,6 +1911,7 @@
         <Property Name="Quotes" Type="Edm.Int32" Nullable="false"/>
         <Property Name="Overdue" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="Reference" Type="Edm.String" MaxLength="200"/>
+        <Property Name="NewReplies" Type="Edm.Int32" Nullable="false"/>
         <Property Name="CreatedByName" Type="Edm.String" MaxLength="200"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
       </EntityType>
@@ -1928,6 +1930,7 @@
         <Property Name="Total" Type="Edm.Decimal" Precision="15" Scale="2"/>
         <Property Name="OpenTotal" Type="Edm.Decimal" Precision="15" Scale="2"/>
         <Property Name="CalledPercent" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="NewReplies" Type="Edm.Int32" Nullable="false"/>
         <Property Name="CreatedByName" Type="Edm.String" MaxLength="200"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
       </EntityType>

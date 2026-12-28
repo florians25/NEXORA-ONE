@@ -30,7 +30,7 @@
 						<Text text="{= ${path: 'ValidTo', targetType: 'any'} ? ${path: 'ValidTo', targetType: 'any', formatter: '.of.day'} : ${i18n>pur.rv.unlimited} }"/>
 						<Text text="{path: 'CalledPercent', targetType: 'any'} %"/>
 						<Text text="{path: 'OpenTotal', targetType: 'any', formatter: '.of.money'}"/>
-						<ObjectStatus text="{path: 'State', formatter: '.sf.agreementState'}" state="{path: 'State', formatter: '.sf.agreementColor'}"/>
+						<VBox renderType="Bare"><ObjectStatus text="{path: 'State', formatter: '.sf.agreementState'}" state="{path: 'State', formatter: '.sf.agreementColor'}"/><ObjectStatus text="{i18n>pur.reply.new}" state="Information" icon="sap-icon://email" visible="{= ${path: 'NewReplies', targetType: 'any'} > 0 }"/></VBox>
 					</ColumnListItem>
 				</items>
 			</Table>

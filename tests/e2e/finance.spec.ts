@@ -291,6 +291,18 @@ test("Finanzangaben des Partners pflegen und Steuerfall dokumentiert entscheiden
   await press(edit, "Sichern");
   await expect(edit).toBeHidden();
   await expect(page.getByText("rechnung@lindental.example")).toBeVisible();
+  // Neue Rechnungen dieses Kunden entstehen im gewählten Format, danach gilt wieder der Standard
+  for (const wanted of ["XRechnung UBL (XML)", "Standard"]) {
+    await press(page, "Bearbeiten");
+    const option = page.getByRole("option", { name: wanted, exact: true });
+    await expect(async () => {
+      if (!(await option.isVisible())) await edit.getByRole("combobox", { name: "Rechnungsformat" }).click({ force: true });
+      await option.click({ timeout: 1_000 });
+    }).toPass();
+    await press(edit, "Sichern");
+    await expect(edit).toBeHidden();
+    await expect(page.getByText("XRechnung UBL (XML)").filter({ visible: true })).toHaveCount(wanted === "Standard" ? 0 : 1);
+  }
   expectClean(page);
 });
 

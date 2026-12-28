@@ -10,6 +10,7 @@ import type { Model } from "../../odata/edm.ts";
 import { ODataService } from "../../odata/service.ts";
 import { mailedInvoices, receiveMailed } from "../finance/inbound.ts";
 import { applyReport, readReport, type DeliveryReport } from "./bounce.ts";
+import { insertReply, isSupplierAddress, mentionedSupply, notifySupply, supplyTarget, type SupplyColumn, type SupplyTarget } from "./supplier-reply.ts";
 import { insertAttachment, storeFile, type StoredFile } from "./attachments.ts";
 import { PermanentError, systemPrincipal, type Job, type JobContext } from "./jobs.ts";
 import { connection, isBound, loadSettings, readToken, type MailSettings } from "./mail.ts";
@@ -25,7 +26,7 @@ const PER_RUN = 50;
 
 export interface InboundContext { db: Database; config: Config; stores: Stores; storage: StorageConfig; model: Model }
 export interface Incoming { messageRef: string; from: string; fromName: string; subject: string; body: string; full: string; size: number; receivedAt: Date; email: Email | null; files: { name: string; content: Buffer }[]; report?: DeliveryReport | null }
-interface Decision { status: "accepted" | "review" | "ignored"; reason: string; partnerId?: string; taskId?: string; suggestedTaskId?: string }
+interface Decision { status: "accepted" | "review" | "ignored"; reason: string; partnerId?: string; taskId?: string; suggestedTaskId?: string; /** Einkaufsbeleg: angenommen heißt am Beleg abgelegt, sonst Vorschlag für die Prüfung */ supply?: SupplyTarget; automatic?: boolean }
 
 const bytes = (content: ArrayBuffer | Uint8Array | string) => (typeof content === "string" ? Buffer.from(content) : content instanceof Uint8Array ? Buffer.from(content) : Buffer.from(content));
 
@@ -66,14 +67,47 @@ export function isAuthenticated(mail: Incoming, authserv: string): boolean {
   return value.split(";")[0]!.trim().split(/\s+/)[0]!.toLowerCase() === authserv.toLowerCase() && /(^|[;\s])dmarc=pass\b/i.test(value);
 }
 
+const isBusy = async (c: Client, address: string) => (await c.query("SELECT count(*)::int AS n FROM mail_inbound WHERE from_address = $1 AND created_at > now() - interval '1 hour'", [address])).rows[0].n >= MAX_PER_HOUR;
+/** Aus dem Mailsystem des Lieferanten kommen Auftragsbestätigungen und Abwesenheiten; Unzustellbarkeitsmeldungen und Verteiler zählen nicht als Antwort. */
+const isAutoReply = (mail: Incoming, loop: string | null) => loop === "auto_submitted" && !/^multipart\/report/i.test(header(mail, "content-type"));
+
+/**
+ * Antwort eines Lieferanten auf einen versendeten Einkaufsbeleg: dieselben Regeln wie beim Ticket. Nur eine gültige Kennung und ein Absender,
+ * der zum Lieferanten passt, legen sie am Beleg ab. Alles andere mit Bezug zu einem Beleg geht in die Prüfung; ein Ticket entsteht daraus nie von selbst.
+ */
+async function decideSupply(c: Client, s: MailSettings, config: Config, mail: Incoming, addressed: string, loop: string | null): Promise<Decision | null> {
+  const automatic = isAutoReply(mail, loop);
+  if ((loop && !automatic) || !isEmail(mail.from)) return null;
+  const token = readToken(addressed, s.tenant_id, config, "nv");
+  const target = token && token !== "invalid" ? await supplyTarget(c, token) : null;
+  const supply = target ?? (automatic ? null : await mentionedSupply(c, mail.subject, mail.from));
+  if (!supply) return token && !loop ? { status: "review", reason: "invalid_token" } : null;
+  const review = (reason: string): Decision => ({ status: "review", reason, supply });
+  if (token === "invalid") return review("invalid_token");
+  if ((await c.query("SELECT 1 FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id IS NULL AND u.email = $1", [mail.from])).rowCount) return review("staff_sender");
+  if (!target) {
+    // Die Nummer allein beweist nichts; gibt es dazu ein Ticket, entscheidet der Weg für Tickets
+    const number = /\b[A-Z]{2,5}-\d{6}\b/.exec(mail.subject)?.[0];
+    return number && (await c.query("SELECT 1 FROM task WHERE number = $1", [number])).rowCount ? null : review("subject_only");
+  }
+  if (!(await isSupplierAddress(c, target, mail.from))) return review("sender_mismatch");
+  if (s.trusted_authserv && !isAuthenticated(mail, s.trusted_authserv)) return review("not_authenticated");
+  if (await isBusy(c, mail.from)) return review("rate");
+  return { status: "accepted", reason: "", partnerId: target.supplierId, supply: target, automatic };
+}
+
 /** Zuordnung über Token und Absender. Der Betreff ist höchstens ein Vorschlag für die Prüfung. */
 async function decide(c: Client, s: MailSettings, config: Config, mail: Incoming): Promise<Decision> {
   if (mail.report) return { status: "ignored", reason: "bounce" }; // wirkt erst in receive, zusammen mit dem Eintrag
   const loop = loopReason(mail, s);
-  if (loop) return { status: "ignored", reason: loop };
-  if (!isEmail(mail.from)) return { status: "review", reason: "unknown_sender" };
   const addressed = ["to", "cc", "delivered-to", "x-original-to", "envelope-to", "in-reply-to", "references"].map((h) => mail.email!.headers.filter((x) => x.key === h).map((x) => x.value).join(" ")).join(" ");
   const token = readToken(addressed.slice(0, 50_000), s.tenant_id, config);
+  if (!token || token === "invalid") {
+    const supplier = await decideSupply(c, s, config, mail, addressed.slice(0, 50_000), loop);
+    if (supplier) return supplier;
+  }
+  if (loop) return { status: "ignored", reason: loop };
+  if (!isEmail(mail.from)) return { status: "review", reason: "unknown_sender" };
   const partners = (await c.query(
     `SELECT DISTINCT b.id, b.status FROM business_partner b WHERE b.merged_into_id IS NULL AND (lower(b.email) = $1
        OR EXISTS (SELECT 1 FROM contact k WHERE k.partner_id = b.id AND lower(k.email) = $1)
@@ -91,7 +125,7 @@ async function decide(c: Client, s: MailSettings, config: Config, mail: Incoming
   if (token === "invalid") return review("invalid_token");
   if (task && !partners.some((p) => p.id === task.partner_id)) return review("sender_mismatch");
   if (s.trusted_authserv && !isAuthenticated(mail, s.trusted_authserv)) return review("not_authenticated");
-  if ((await c.query("SELECT count(*)::int AS n FROM mail_inbound WHERE from_address = $1 AND created_at > now() - interval '1 hour'", [mail.from])).rows[0].n >= MAX_PER_HOUR) return review("rate");
+  if (await isBusy(c, mail.from)) return review("rate");
   if (task) return FINAL_STATUSES.includes(task.status as TicketStatus) ? review("ticket_closed") : { status: "accepted", reason: "", partnerId: task.partner_id, taskId: task.id };
   if (mentioned) return review("subject_only");
   if (!partner) return review("ambiguous_sender");
@@ -105,7 +139,7 @@ async function invoicesIn(c: Client, s: MailSettings, mail: Incoming, d: Decisio
   if (s.trusted_authserv && !isAuthenticated(mail, s.trusted_authserv)) return [];
   // Leitet ein Kunde eine fremde Rechnung weiter, ist das eine Anfrage und kein Beleg an uns
   if (d.partnerId && !(await c.query("SELECT 1 FROM business_partner WHERE id = $1 AND is_supplier", [d.partnerId])).rowCount) return [];
-  if ((await c.query("SELECT count(*)::int AS n FROM mail_inbound WHERE from_address = $1 AND created_at > now() - interval '1 hour'", [mail.from])).rows[0].n >= MAX_PER_HOUR) return [];
+  if (await isBusy(c, mail.from)) return [];
   return mailedInvoices(c, mail.files);
 }
 
@@ -149,11 +183,13 @@ const dropFiles = (ctx: InboundContext, files: StoredFile[]) => Promise.allSettl
 
 async function record(c: Client, tenantId: string, mail: Incoming, d: Decision, more: { messageId?: string | null; raw?: { storage: string; key: string } | null } = {}) {
   const { rows } = await c.query(
-    `INSERT INTO mail_inbound (tenant_id, message_ref, from_address, from_name, subject, body, size_bytes, attachment_count, received_at, status, reason, partner_id, task_id, message_id, suggested_task_id, raw_storage, raw_key)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT (tenant_id, message_ref) DO NOTHING RETURNING id`,
+    `INSERT INTO mail_inbound (tenant_id, message_ref, from_address, from_name, subject, body, size_bytes, attachment_count, received_at, status, reason, partner_id, task_id, message_id, suggested_task_id, raw_storage, raw_key, suggested_order_id, suggested_invitation_id, suggested_agreement_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) ON CONFLICT (tenant_id, message_ref) DO NOTHING RETURNING id`,
     [tenantId, mail.messageRef, mail.from, mail.fromName, mail.subject, d.status === "ignored" ? "" : mail.body, mail.size, mail.files.length, mail.receivedAt, d.status, d.reason,
-      d.partnerId ?? null, d.taskId ?? null, more.messageId ?? null, d.suggestedTaskId ?? null, more.raw?.storage ?? null, more.raw?.key ?? null]);
-  if (rows[0] && d.status === "review") await notifyReview(c, tenantId, rows[0].id, mail.fromName || mail.from, mail.subject);
+      d.partnerId ?? null, d.taskId ?? null, more.messageId ?? null, d.suggestedTaskId ?? null, more.raw?.storage ?? null, more.raw?.key ?? null,
+      ...(["order_id", "invitation_id", "agreement_id"] as const).map((column) => (d.status === "review" && d.supply?.column === column ? d.supply.id : null))]);
+  if (rows[0] && d.supply) await notifySupply(c, tenantId, rows[0].id, d.supply, mail.fromName || mail.from, d.status === "review");
+  else if (rows[0] && d.status === "review") await notifyReview(c, tenantId, rows[0].id, mail.fromName || mail.from, mail.subject);
   return (rows[0]?.id as string | undefined) ?? null;
 }
 
@@ -167,6 +203,21 @@ export async function receive(ctx: InboundContext, tenantId: string, mail: Incom
   });
   if (known || !decision) return "duplicate";
 
+  if (decision.status === "accepted" && decision.supply) {
+    const target = decision.supply, { files, skipped } = await storeFiles(ctx, tenantId, mail);
+    try {
+      const id = await ctx.db.asPrincipal(system, async (c) => {
+        const id = await record(c, tenantId, mail, decision);
+        if (id) await insertReply(c, tenantId, ctx.storage, id, target, { ...mail, automatic: Boolean(decision.automatic) }, files, skipped);
+        // Eine angehängte E-Rechnung geht wie sonst auch in den Rechnungseingang; die Nachricht bleibt am Beleg lesbar
+        if (id && invoices.length) await receiveMailed(c, system, ctx.config, id, invoices);
+        await after(c);
+        return id;
+      });
+      if (!id) await dropFiles(ctx, files);
+      return id ? "accepted" : "duplicate";
+    } catch (e) { await dropFiles(ctx, files); throw e; }
+  }
   if (invoices.length) {
     return ctx.db.asPrincipal(system, async (c) => {
       const id = await record(c, tenantId, mail, { status: "accepted", reason: "einvoice", ...(decision.partnerId ? { partnerId: decision.partnerId } : {}) });
@@ -214,6 +265,51 @@ function personName(mail: Incoming): [string, string] {
   return [parts.slice(0, -1).join(" ").slice(0, 100), (parts.at(-1) ?? mail.from).slice(0, 100)];
 }
 
+interface KeptRow { message_ref: string; from_address: string; from_name: string; subject: string; body: string; received_at: Date; raw_storage: string | null; raw_key: string | null }
+async function originalOf(ctx: InboundContext, row: KeptRow): Promise<Incoming> {
+  const chunks: Buffer[] = [];
+  if (row.raw_key) for await (const chunk of await ctx.stores.at(row.raw_storage!).get(row.raw_key)) chunks.push(chunk as Buffer);
+  return chunks.length ? parseMail(Buffer.concat(chunks))
+    : { messageRef: row.message_ref, from: row.from_address, fromName: row.from_name, subject: row.subject, body: row.body, full: row.body, size: 0, receivedAt: row.received_at, email: null, files: [] };
+}
+const addContact = (c: Client, tenantId: string, partnerId: string, mail: Incoming) => c.query(
+  `INSERT INTO contact (tenant_id, partner_id, first_name, last_name, email) SELECT $1,$2,$3,$4,$5
+   WHERE NOT EXISTS (SELECT 1 FROM contact WHERE partner_id = $2 AND lower(email) = $5)`, [tenantId, partnerId, ...personName(mail), mail.from]);
+
+/** Vorgeschlagener Einkaufsbeleg einer Nachricht in der Prüfung; ohne Vorschlag gibt es für den Einkauf nichts zu entscheiden. */
+async function pendingSupply(c: Client, id: string, version: number, lock = ""): Promise<KeptRow & { target: SupplyTarget }> {
+  const row = (await c.query(
+    `SELECT m.*, coalesce(o.supplier_id, i.supplier_id, a.supplier_id) AS supplier FROM mail_inbound m LEFT JOIN purchase_order o ON o.id = m.suggested_order_id LEFT JOIN supplier_inquiry_supplier i ON i.id = m.suggested_invitation_id
+     LEFT JOIN purchase_agreement a ON a.id = m.suggested_agreement_id WHERE m.id = $1 AND m.status = 'review' AND coalesce(m.suggested_order_id, m.suggested_invitation_id, m.suggested_agreement_id) IS NOT NULL ${lock}`, [id])).rows[0];
+  if (!row) throw new AppError(404, "NOT_FOUND");
+  if (row.version !== version) throw new AppError(412, "CONFLICT_VERSION");
+  const column = (["order_id", "invitation_id", "agreement_id"] as const).find((x) => row[`suggested_${x}`]) as SupplyColumn;
+  return { ...row, target: { column, id: row[`suggested_${column}`], supplierId: row.supplier } };
+}
+/** Legt eine geprüfte Nachricht auf Entscheidung des Einkaufs an dem Beleg ab, zu dem sie vorgeschlagen ist. */
+export async function approveSupply(ctx: InboundContext, p: Principal, id: string, version: number, createContact: boolean): Promise<string> {
+  const row = await ctx.db.asPrincipal(p, (c) => pendingSupply(c, id, version)), mail = await originalOf(ctx, row), { files, skipped } = await storeFiles(ctx, p.tenantId, mail);
+  let reply: string;
+  try {
+    reply = await ctx.db.asPrincipal(p, async (c) => {
+      const { target } = await pendingSupply(c, id, version, "FOR UPDATE OF m");
+      if (createContact) await addContact(c, p.tenantId, target.supplierId, mail);
+      await c.query("UPDATE mail_inbound SET status = 'accepted', partner_id = $2, raw_storage = NULL, raw_key = NULL, handled_by = $3, handled_at = now() WHERE id = $1", [id, target.supplierId, p.userId]);
+      return insertReply(c, p.tenantId, ctx.storage, id, target, { ...mail, messageRef: row.message_ref, receivedAt: row.received_at, automatic: false }, files, skipped);
+    });
+  } catch (e) { await dropFiles(ctx, files); throw e; }
+  if (row.raw_key) await ctx.stores.at(row.raw_storage!).remove(row.raw_key).catch(() => {});
+  return reply;
+}
+export async function discardSupply(ctx: InboundContext, p: Principal, id: string, version: number) {
+  const row = await ctx.db.asPrincipal(p, async (c) => {
+    const kept = await pendingSupply(c, id, version, "FOR UPDATE OF m");
+    await c.query("UPDATE mail_inbound SET status = 'discarded', body = '', raw_storage = NULL, raw_key = NULL, handled_by = $2, handled_at = now() WHERE id = $1", [id, p.userId]);
+    return kept;
+  });
+  if (row.raw_key) await ctx.stores.at(row.raw_storage!).remove(row.raw_key).catch(() => {});
+}
+
 /** Übernimmt eine geprüfte Nachricht aus der Ablage auf Entscheidung eines Mitarbeiters. */
 export async function approve(ctx: InboundContext, p: Principal, id: string, version: number | null, target: { partnerId: string; taskId?: string | undefined; createContact?: boolean | undefined }) {
   const load = async (c: Client, lock = "") => {
@@ -230,20 +326,14 @@ export async function approve(ctx: InboundContext, p: Principal, id: string, ver
     } else if (!(await c.query("SELECT 1 FROM business_partner WHERE id = $1 AND is_customer", [target.partnerId])).rowCount) throw new AppError(409, "REFERENCE_INVALID");
     return load(c);
   });
-  const chunks: Buffer[] = [];
-  if (row.raw_key) for await (const chunk of await ctx.stores.at(row.raw_storage).get(row.raw_key)) chunks.push(chunk as Buffer);
-  const mail: Incoming = chunks.length ? await parseMail(Buffer.concat(chunks))
-    : { messageRef: row.message_ref, from: row.from_address, fromName: row.from_name, subject: row.subject, body: row.body, full: row.body, size: 0, receivedAt: row.received_at, email: null, files: [] };
+  const mail = await originalOf(ctx, row);
   const { files, skipped } = await storeFiles(ctx, p.tenantId, mail);
   const acting = customer(p.tenantId, target.partnerId);
   try {
     const written = await ctx.db.asPrincipal(acting, async (c) => {
       await elevated(c, acting, () => load(c, "FOR UPDATE"));
       if (target.createContact)
-        await elevated(c, acting, () => c.query(
-          `INSERT INTO contact (tenant_id, partner_id, first_name, last_name, email) SELECT $1,$2,$3,$4,$5
-           WHERE NOT EXISTS (SELECT 1 FROM contact WHERE partner_id = $2 AND lower(email) = $5)`,
-          [p.tenantId, target.partnerId, ...personName(mail), mail.from]));
+        await elevated(c, acting, () => addContact(c, p.tenantId, target.partnerId, mail));
       const result = await writeTicket(c, acting, ctx, mail, target.partnerId, target.taskId, files, skipped);
       await elevated(c, acting, async () => {
         await c.query("SELECT set_config('app.user_id', $1, true)", [p.userId]); // Entscheidung im Protokoll dem Mitarbeiter zuordnen

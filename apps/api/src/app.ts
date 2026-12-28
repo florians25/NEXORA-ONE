@@ -139,7 +139,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(deskPlugin, { db, config, odata: new ODataService(model, db) });
   await app.register(workflowPlugin, { db, config, model });
   await app.register(financePlugin, { db, config, stores });
-  await app.register(supplyPlugin, { db, config });
+  await app.register(supplyPlugin, { db, config, model });
   await app.register(repairPlugin, { db, config, odata: new ODataService(model, db) });
   await app.register(inventoryPlugin, { db });
   await app.register(labelsPlugin, { db, config });

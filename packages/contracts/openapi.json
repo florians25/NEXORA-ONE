@@ -17190,7 +17190,8 @@
                     "enum": [
                       "pdf",
                       "zugferd",
-                      "xrechnung"
+                      "xrechnung",
+                      "xrechnung_ubl"
                     ]
                   },
                   "defaultNotice": {
@@ -17907,6 +17908,7 @@
                       "pdf",
                       "zugferd",
                       "xrechnung",
+                      "xrechnung_ubl",
                       null
                     ]
                   },
@@ -18515,7 +18517,8 @@
                     "enum": [
                       "pdf",
                       "zugferd",
-                      "xrechnung"
+                      "xrechnung",
+                      "xrechnung_ubl"
                     ]
                   },
                   "shipToCountry": {
@@ -29858,6 +29861,153 @@
             }
           }
         },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/purchase/replies/{id}/read": {
+      "post": {
+        "summary": "Antwort eines Lieferanten als gelesen markieren; verlangt If-Match",
+        "tags": [
+          "purchasing"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/purchase/replies/files/{id}/content": {
+      "get": {
+        "summary": "Anhang einer Antwort; ungeprüfte und befallene Dateien bleiben gesperrt. inline=true nur für PDF und Bilder",
+        "tags": [
+          "purchasing"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true"
+              ]
+            },
+            "in": "query",
+            "name": "inline",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/purchase/replies/files/{id}/quote": {
+      "post": {
+        "summary": "Anhang als Angebot des Lieferanten in der Dokumentenablage der Anfrage ablegen; ein zweiter Aufruf liefert dasselbe Dokument. Verlangt zusätzlich document.write",
+        "tags": [
+          "purchasing"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/purchase/replies/pending/{id}/accept": {
+      "post": {
+        "summary": "Zu prüfende Nachricht am vorgeschlagenen Beleg ablegen; createContact trägt den Absender als Ansprechpartner des Lieferanten ein und verlangt partner.write. Verlangt If-Match",
+        "tags": [
+          "purchasing"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "createContact": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/purchase/replies/pending/{id}/discard": {
+      "post": {
+        "summary": "Zu prüfende Nachricht verwerfen; verlangt If-Match",
+        "tags": [
+          "purchasing"
+        ],
         "parameters": [
           {
             "schema": {
@@ -47177,6 +47327,7 @@
                 "estimate_overrun",
                 "maintenance_overdue",
                 "supplier_notice",
+                "supplier_reply",
                 "expense_refund",
                 "worktime_overtime",
                 "project_acceptance",
@@ -47326,6 +47477,7 @@
                 "estimate_overrun",
                 "maintenance_overdue",
                 "supplier_notice",
+                "supplier_reply",
                 "expense_refund",
                 "worktime_overtime",
                 "project_acceptance",
@@ -47942,6 +48094,7 @@
                 "dunning",
                 "einvoice_inbound",
                 "supplier_invoice_file",
+                "supply_reply_file",
                 "bank_statement",
                 "payment_run",
                 "receipt"
@@ -48171,6 +48324,7 @@
                 "dunning",
                 "einvoice_inbound",
                 "supplier_invoice_file",
+                "supply_reply_file",
                 "bank_statement",
                 "payment_run",
                 "receipt"
@@ -48601,6 +48755,7 @@
                 "dunning",
                 "einvoice_inbound",
                 "supplier_invoice_file",
+                "supply_reply_file",
                 "bank_statement",
                 "payment_run",
                 "receipt"

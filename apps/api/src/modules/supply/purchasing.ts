@@ -21,13 +21,14 @@ import { dropAnnounced, expectedInbound, ORDER_INBOUND, reopenInbound, settleInb
 import { logEvent, touch } from "../repair/core.ts";
 import { supplierLink } from "./supplier-link.ts";
 import { confirmSchema, mailText, mailToSupplier, supplierAddress, supplyMails } from "./mail.ts";
+import { loadReplies } from "./replies.ts";
 import { germanDay, germanNumber, paperTenant, renderPaper, storedPaper, storePaper, type PaperContent } from "./pdf.ts";
 
 export const purchasingModel: Model = {
   PurchaseOrders: listSet("PurchaseOrders", "PurchaseOrder", "purchase_order_list", "purchase.read", ["Number", "SupplierName", "Reference"], "CreatedAt desc", {
     Number: str("number", 20), Revision: int("revision"), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"), Status: str("status", 20), OrderDate: day("order_date"), ExpectedOn: day("expected_on"), ConfirmedOn: day("confirmed_on"),
     AnnouncedOn: day("announced_on"), NetTotal: money("net_total"), Currency: str("currency", 3), CreatedByName: str("created_by_name"), Direct: flag("direct"), Items: int("items"), OpenItems: int("open_items"), ReceivedPercent: int("received_percent"),
-    Overdue: flag("overdue"), Reference: str("reference"), CreatedAt: at("created_at"), UpdatedAt: at("updated_at"),
+    Overdue: flag("overdue"), Reference: str("reference"), NewReplies: int("new_replies"), CreatedAt: at("created_at"), UpdatedAt: at("updated_at"),
   }),
   PurchaseRequests: listSet("PurchaseRequests", "PurchaseRequest", "purchase_request_list", "stock.read", ["Name", "ProductNumber", "SupplierName", "Reference", "Note"], "CreatedAt desc", {
     ProductID: guid("product_id"), ProductNumber: str("product_number", 20), Name: str("name"), Quantity: qty("quantity"), Unit: str("unit", 20), NeededOn: day("needed_on"), SupplierID: guid("supplier_id"), SupplierName: str("supplier_name"),
@@ -608,7 +609,7 @@ export async function purchasingPlugin(app: FastifyInstance, { db, config }: { d
                 (SELECT coalesce(sum(CASE v.kind WHEN 'invoice' THEN x.quantity ELSE -x.quantity END), 0)::text FROM supplier_invoice_item x JOIN supplier_invoice v ON v.id = x.invoice_id WHERE x.order_item_id = i.id AND v.status NOT IN ('rejected', 'cancelled')) AS invoiced
          FROM purchase_order_item i JOIN purchase_order_item_progress g ON g.id = i.id LEFT JOIN product p ON p.id = i.product_id LEFT JOIN sales_item s ON s.id = i.sales_item_id LEFT JOIN sales_document d ON d.id = s.document_id LEFT JOIN cost_center kc ON kc.id = i.cost_center_id LEFT JOIN purchase_agreement_item ai ON ai.id = i.agreement_item_id LEFT JOIN purchase_agreement ag ON ag.id = ai.agreement_id WHERE i.order_id = $1 ORDER BY i.position`, [o.id, o.supplierId])).rows;
     return {
-      ...o, items, mails: (await supplyMails(c, "order_id", [o.id])).map(({ ref: _, ...x }) => x), totals: orderTotals(items.map((i) => ({ net: i.netAmount, taxClass: i.taxClass })), o.orderDate),
+      ...o, items, mails: (await supplyMails(c, "order_id", [o.id])).map(({ ref: _, ...x }) => x), ...(await loadReplies(c, "order_id", [o.id])), totals: orderTotals(items.map((i) => ({ net: i.netAmount, taxClass: i.taxClass })), o.orderDate),
       inbound: await q(`${ORDER_INBOUND} WHERE d.order_id = $1 ORDER BY d.expected_on NULLS LAST, d.number`),
       receipts: await q(
         `SELECT r.id, r.number, r.kind, r.supplier_note AS "supplierNote", r.delivered_on::text AS "deliveredOn", r.reversed, r.pending, r.items, r.created_by_name AS "createdBy", r.created_at AS "createdAt" FROM goods_receipt_list r WHERE r.order_id = $1 ORDER BY r.created_at`),

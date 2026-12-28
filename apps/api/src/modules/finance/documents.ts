@@ -1,4 +1,4 @@
-import { add, INVOICE_TYPE_CODE, percentOf, writeCii, type EInvoiceProfile, type InvoiceFormat, type InvoiceKind, type InvoiceTotals, type TaxCategory, type TaxTreatment } from "@nexora/domain";
+import { add, INVOICE_TYPE_CODE, isXRechnung, percentOf, writeCii, writeUbl, type EInvoiceProfile, type InvoiceFormat, type InvoiceKind, type InvoiceTotals, type TaxCategory, type TaxTreatment } from "@nexora/domain";
 import { createForm, germanDate, PRICED, UNTAXED, type FormStyle, type Issuer } from "../form.ts";
 
 // Darstellung einer Ausgangsrechnung: dieselben Daten ergeben PDF und XML
@@ -56,11 +56,11 @@ export const paymentText = (d: InvoiceDocument): string => {
 /** XML nach EN 16931; null bei reinem PDF. */
 export function invoiceXml(d: InvoiceDocument): string | null {
   if (d.format === "pdf") return null;
-  const profile: EInvoiceProfile = d.format === "xrechnung" ? "xrechnung" : "zugferd";
+  const profile: EInvoiceProfile = isXRechnung(d.format) ? "xrechnung" : "zugferd";
   const reasons: Partial<Record<TaxCategory, string>> = {};
   for (const l of d.lines) if (l.category !== "S" && l.note) reasons[l.category] ??= l.note;
   const { seller, buyer } = d;
-  return writeCii({
+  return (d.format === "xrechnung_ubl" ? writeUbl : writeCii)({
     profile, number: d.number, typeCode: INVOICE_TYPE_CODE[d.kind], date: d.date, dueOn: d.totals.gross.startsWith("-") ? null : d.dueOn, currency: "EUR",
     // Ohne Käuferreferenz verweist die Kundennummer auf den Vorgang; XRechnung verlangt die echte Referenz (checkInvoice)
     buyerReference: d.buyerReference || buyer.number, orderReference: d.orderReference,

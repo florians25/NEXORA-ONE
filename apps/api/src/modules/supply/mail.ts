@@ -4,6 +4,7 @@ import type { Client, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { assertDeliverable } from "../communication/bounce.ts";
 import { effectiveMode, loadSettings, queueMail } from "../communication/mail.ts";
+import { markRead } from "./replies.ts";
 import { actorName, invalid } from "./core.ts";
 import { paperTenant } from "./pdf.ts";
 
@@ -23,7 +24,7 @@ interface Letter {
   template: "purchase_order_sent" | "purchase_order_cancelled" | "supplier_inquiry_sent" | "supplier_inquiry_cancelled" | "purchase_agreement_sent"; type: "purchase_order" | "supplier_inquiry" | "purchase_agreement"; documentId: string; supplierId: string;
   recipient: string; field: string; name: string; operationId: string; message?: string; confirmUndeliverable?: boolean; values: Record<string, string>;
 }
-/** Legt das festgeschriebene PDF als E-Mail an den Lieferanten ab; Stornos gehen ohne Anhang hinaus und nur, wenn der Beleg vorher versendet wurde. Antworten gehen an die Person, die sendet; derselbe Vorgang sendet nur einmal. */
+/** Legt das festgeschriebene PDF als E-Mail an den Lieferanten ab; Stornos gehen ohne Anhang hinaus und nur, wenn der Beleg vorher versendet wurde. Antworten gehen in das Postfach der Anwendung, wenn der Abruf eingerichtet ist, sonst an die Person, die sendet; derselbe Vorgang sendet nur einmal. */
 export async function mailToSupplier(c: Client, p: Principal, config: Config, m: Letter): Promise<{ status: string; recipient: string }> {
   const settings = await loadSettings(c), recipient = m.recipient.trim().toLowerCase();
   if (effectiveMode(settings, config) === "off") throw new AppError(409, "MAIL_OFF");
@@ -39,12 +40,13 @@ export async function mailToSupplier(c: Client, p: Principal, config: Config, m:
   if (kind === "cancelled" && !(await c.query("SELECT 1 FROM supply_mail WHERE pdf_id IN (SELECT id FROM supply_pdf WHERE document_type = $1 AND document_id = $2) AND kind = 'document' LIMIT 1", [m.type, m.documentId])).rowCount) throw new AppError(409, "STATE_INVALID");
   const replyTo = (await c.query("SELECT email FROM app_user WHERE id = $1", [p.userId])).rows[0]?.email as string | undefined;
   await queueMail(c, settings, config, {
-    template: m.template, eventKey, recipient: { address: recipient, name: m.name, language: null }, ...(replyTo ? { replyTo } : {}),
+    template: m.template, eventKey, recipient: { address: recipient, name: m.name, language: null }, ...(replyTo ? { replyTo } : {}), supplyId: m.documentId,
     values: { ...m.values, "company.name": (await paperTenant(c, p)).name, "sender.name": await actorName(c, p), "message.text": m.message?.trim() ?? "" },
   });
   const mail = await queued();
   await c.query("INSERT INTO supply_mail (tenant_id, mail_id, pdf_id, supplier_id, order_id, invitation_id, agreement_id, kind) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
     [p.tenantId, mail.id, pdf.id, m.supplierId, m.type === "purchase_order" ? m.documentId : null, m.type === "supplier_inquiry" ? m.documentId : null, m.type === "purchase_agreement" ? m.documentId : null, kind]);
+  await markRead(c, p, m.type === "purchase_order" ? "order_id" : m.type === "supplier_inquiry" ? "invitation_id" : "agreement_id", m.documentId);
   return { status: mail.status, recipient };
 }
 export const mailText = { type: "string", maxLength: 2000 } as const;

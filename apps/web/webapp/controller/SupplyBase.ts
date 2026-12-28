@@ -1,11 +1,17 @@
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
+import type ObjectPageLayout from "sap/uxap/ObjectPageLayout";
 import type Control from "sap/ui/core/Control";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
+import fileFormatter from "nexora/ui/model/fileFormatter";
+import docFormatter from "../model/docFormatter";
 import supplyFormatter from "../model/supplyFormatter";
+import type { PendingReply, Replies, ReplyFile } from "../model/supplyTypes";
 import { ApiError, request } from "../service/Api";
 import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
+import { download, preview } from "../service/documents";
 import SupplyDialogs, { etag } from "../service/SupplyDialogs";
 import OrderBase, { R } from "./OrderBase";
+import { openRecord } from "./RecordDialog";
 
 /** Belegarten und ihre Seiten; das nötige Leserecht entscheidet, ob ein Verweis führt. */
 export const PAGES: Record<string, { route: string; permission: string }> = {
@@ -20,6 +26,7 @@ export const PAGES: Record<string, { route: string; permission: string }> = {
  */
 export default abstract class SupplyBase extends OrderBase {
 	sf = supplyFormatter;
+	replyFiles = fileFormatter;
 	supply = new SupplyDialogs(this);
 	protected key = "";
 
@@ -69,6 +76,41 @@ export default abstract class SupplyBase extends OrderBase {
 		try { await this.reload(); } finally { view.setBusy(false); }
 	}
 	protected post(path: string, body?: object, version?: number) { return request("POST", `${R}/${path}`, body, version === undefined ? {} : etag(version)); }
+
+	// ── Nachrichten: Antworten des Lieferanten und solche, die erst geprüft werden ──
+	/** Zeilen für das Fragment SupplyReplies; `names` nennt bei Anfragen den Lieferanten je Einladung. */
+	protected messages(x: Replies, names?: Record<string, string>) {
+		const write = this.may("purchase.write"), quote = !!names && write && this.may("document.write");
+		const line = (m: { ref: string; from: string; fromName: string; receivedAt: string }) => ({ person: m.fromName || m.from, info: [names?.[m.ref], m.fromName ? m.from : "", this.formatter.dateTime(m.receivedAt)].filter(Boolean).join(" · ") });
+		const reason = (key: string) => (["sender_mismatch", "invalid_token", "subject_only"].includes(key) ? this.text(`pur.reply.reason.${key}`) : this.text(`comm.reason.${key}`));
+		const fresh = x.replies.filter((r) => !r.readAt).length + x.pendingReplies.length;
+		return {
+			newMessages: fresh ? this.text(fresh === 1 ? "pur.reply.new" : "pur.reply.newCount", [String(fresh)]) : "",
+			messages: [
+				...x.pendingReplies.map((m) => ({ ...m, ...line(m), mark: this.text("pur.reply.check"), markState: "Warning", problem: reason(m.reason), files: [], held: m.attachmentCount ? this.text("pur.reply.held", [String(m.attachmentCount)]) : "", mayDecide: write })),
+				...x.replies.map((r) => ({ ...r, ...line(r), mark: r.readAt ? "" : this.text("pur.reply.new"), markState: "Information", mayRead: write && !r.readAt, files: r.files.map((f) => ({ ...f, mayQuote: quote && !f.documentId && fileFormatter.downloadable(f.scanStatus) })) }))
+			]
+		};
+	}
+	onShowMessages() { (this.byId("page") as ObjectPageLayout).scrollToSection(this.byId("messages")!.getId()); }
+	onReplyFile(event: { getSource(): Control }) {
+		const f = this.row<ReplyFile>(event.getSource()), url = `${R}/purchase/replies/files/${f.id}/content`;
+		if (docFormatter.previewable(f.mimeType, f.scanStatus)) preview(this, { ...f, title: f.fileName }, url); else download(url);
+	}
+	onReplyQuote(event: { getSource(): Control }) { const f = this.row<ReplyFile>(event.getSource()); void this.change(() => this.post(`purchase/replies/files/${f.id}/quote`)); }
+	onReplyRead(event: { getSource(): Control }) { const r = this.row<PendingReply>(event.getSource()); void this.change(() => this.post(`purchase/replies/${r.id}/read`, undefined, r.version)); }
+	onReplyAccept(event: { getSource(): Control }) {
+		const m = this.row<PendingReply & { problem: string }>(event.getSource());
+		void this.after(openRecord(this, {
+			title: this.text("pur.reply.accept"), saveText: this.text("pur.reply.accept"), data: { strip: this.text("pur.reply.acceptHint", [m.from]), createContact: false },
+			fields: [{ name: "strip", label: "pur.note", type: "strip" }, ...(this.may("partner.write") ? [{ name: "createContact", label: "contact", type: "check" as const, hint: "pur.reply.createContact" }] : [])],
+			save: (v) => this.post(`purchase/replies/pending/${m.id}/accept`, { createContact: v.createContact === true }, m.version)
+		}));
+	}
+	async onReplyDiscard(event: { getSource(): Control }) {
+		const m = this.row<PendingReply>(event.getSource());
+		if (await this.confirm(this.text("comm.discardConfirm"), this.text("comm.discard"))) await this.change(() => this.post(`purchase/replies/pending/${m.id}/discard`, undefined, m.version));
+	}
 	go(type: string, id: string | null | undefined) {
 		const page = PAGES[type];
 		if (page && id && this.may(page.permission)) this.router().navTo(page.route, { id });

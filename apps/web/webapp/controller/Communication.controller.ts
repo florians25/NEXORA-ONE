@@ -7,6 +7,7 @@ import MessageToast from "sap/m/MessageToast";
 import type Table from "sap/m/Table";
 import type TextArea from "sap/m/TextArea";
 import type { Route$PatternMatchedEvent } from "sap/ui/core/routing/Route";
+import HashChanger from "sap/ui/core/routing/HashChanger";
 import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
 import type ListBinding from "sap/ui/model/ListBinding";
@@ -29,7 +30,7 @@ interface Settings { [key: string]: unknown; version: number; allowedDomains: st
 interface Account { provider: string; directory: string; clientId: string; clientSecret: string; account: string; version: number; redirectUri: string; status: string; dirty?: boolean }
 /** Rückmeldungen nach der Rückkehr vom Mailanbieter; alles andere in der Adresse wird übergangen */
 const RETURNED = ["ok", "expired", "denied", "secret", "refused", "unreachable", "scope", "offline"];
-interface Inbound { id: string; version: number; status: string; ticketId: string | null; einvoiceId: string | null; partnerId: string | null; suggestedTicketId: string | null; suggestedPartnerId: string | null }
+interface Inbound { id: string; version: number; status: string; ticketId: string | null; einvoiceId: string | null; partnerId: string | null; suggestedTicketId: string | null; suggestedPartnerId: string | null; documentKind: string | null; documentId: string | null }
 interface Template { key: string; language: string; subject: string; body: string; version: number; custom: boolean; placeholders: string[] }
 interface Step { id?: string; version?: number; target: string; offsetMinutes: number; recipients: string[]; active: boolean }
 interface Notices { version: number; events: { key: string; active: boolean }[]; settleMinutes: number; reminderHours: number; replaceDays: number; leaseDays: number; warrantyDays: number }
@@ -239,6 +240,7 @@ export default class Communication extends BaseController {
 		const mail = event.getSource().getBindingContext("c")!.getObject() as Inbound;
 		if (mail.status !== "review") {
 			if (mail.ticketId) this.router().navTo("ticket", { id: mail.ticketId });
+			else if (mail.documentId && this.may("purchase.read")) this.toDocument(mail);
 			else if (mail.einvoiceId) this.router().navTo("finInbound", { "?query": { id: mail.einvoiceId } });
 			return;
 		}
@@ -258,6 +260,9 @@ export default class Communication extends BaseController {
 		model.setProperty("/tickets", [{ key: "", text: this.text("comm.newTicket") }, ...tickets.map((t) => ({ key: t.ID, text: `${t.Number} · ${t.Title}` }))]);
 		model.setProperty("/target", tickets.some((t) => t.ID === selected) ? selected : "");
 	}
+	/** Antworten von Lieferanten werden am Beleg entschieden, nicht als Ticket */
+	private toDocument(mail: Inbound) { HashChanger.getInstance().setHash(`purchase/${mail.documentKind}/${mail.documentId}`); }
+	onInboundDocument() { (this.byId("inboundDialog") as Dialog).close(); this.toDocument(this.json("in").getData() as Inbound); }
 	onInboundPartner() { void this.run(() => this.loadTickets()); }
 	private async decide(action: "accept" | "discard") {
 		const mail = this.json("in").getData() as Inbound & { target: string; createContact: boolean };

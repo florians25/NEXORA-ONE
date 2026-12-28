@@ -36,7 +36,7 @@
 						<Text text="{path: 'NetTotal', targetType: 'any', formatter: '.of.money'}"/>
 						<Text text="{= ${path: 'Direct', targetType: 'any'} ? ${i18n>bool.true} : ${i18n>bool.false} }"/>
 						<Text text="{CreatedByName}"/>
-						<ObjectStatus text="{path: 'Status', formatter: '.sf.orderStatus'}" state="{path: 'Status', formatter: '.sf.orderState'}"/>
+						<VBox renderType="Bare"><ObjectStatus text="{path: 'Status', formatter: '.sf.orderStatus'}" state="{path: 'Status', formatter: '.sf.orderState'}"/><ObjectStatus text="{i18n>pur.reply.new}" state="Information" icon="sap-icon://email" visible="{= ${path: 'NewReplies', targetType: 'any'} > 0 }"/></VBox>
 					</ColumnListItem>
 				</items>
 			</Table>

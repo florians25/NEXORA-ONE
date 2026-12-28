@@ -26,7 +26,7 @@ export default class PurchaseOrder extends SupplyBase {
 	onInit() {
 		this.lines = new PurchaseLines(this);
 		this.page("purchaseOrder", "purchase/orders", (o: Order) => ({
-			mailed: o.mails.some((m) => m.revision === o.revision && isOut(m)),
+			...this.messages(o), mailed: o.mails.some((m) => m.revision === o.revision && isOut(m)),
 			mailRows: mailRows(this, o.number, o.mails), cancelMail: this.may("purchase.write") && owesCancellation(o.status, o.mails),
 			agreementOffers: o.status === "draft" ? [...new Map(o.items.flatMap((i) => (i.agreementOffer ? [[i.agreementOffer.id, i.agreementOffer] as const] : []))).values()] : [],
 			agreementId: o.items.find((i) => i.agreementId)?.agreementId, agreementNumbers: [...new Set(o.items.flatMap((i) => i.agreementNumber ?? []))].join(", "),

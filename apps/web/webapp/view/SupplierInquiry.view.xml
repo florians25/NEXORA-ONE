@@ -4,7 +4,7 @@
 			<uxap:ObjectPageDynamicHeaderTitle>
 				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.inquiries}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.inquiryStatus'}" state="{path: 'd>/status', formatter: '.sf.inquiryState'}"/></uxap:content>
+				<uxap:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.inquiryStatus'}" state="{path: 'd>/status', formatter: '.sf.inquiryState'}"/><ObjectStatus id="newMessages" class="sapUiSmallMarginBegin" text="{d>/newMessages}" state="Information" active="true" press=".onShowMessages" visible="{= !!${d>/newMessages} }"/></uxap:content>
 				<uxap:actions>
 					<Button id="send" text="{i18n>pur.inq.send}" type="Emphasized" press=".onSend" visible="{= !!${d>/draft} }"/>
 					<Button id="mail" text="{i18n>pur.mail.send}" type="{= ${d>/mailed} || ${d>/mayOrder} ? 'Default' : 'Emphasized' }" press=".onMail" visible="{= !!${d>/open} }"/>
@@ -43,6 +43,7 @@
 					<Table id="compare" class="salLines purCompare" visible="{= !!${d>/compared} }" contextualWidth="Auto" fixedLayout="false"><headerToolbar><OverflowToolbar><Title text="{i18n>pur.inq.compare}" level="H2"/></OverflowToolbar></headerToolbar></Table>
 				</VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<core:Fragment fragmentName="nexora.web.fragment.SupplyReplies" type="XML"/>
 			<uxap:ObjectPageSection titleUppercase="false" showTitle="false" title="{i18n>pur.inq.suppliers}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<VBox renderType="Bare" class="nxStack"><Table id="suppliers" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.inq.noSuppliers}" items="{path: 'd>/suppliers', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.inq.suppliers}" level="H2"/><ToolbarSpacer/><Button id="addSupplier" text="{i18n>pur.inq.addSupplier}" type="Transparent" press=".onAddSupplier" visible="{= !!${d>/active} }"/></OverflowToolbar></headerToolbar>

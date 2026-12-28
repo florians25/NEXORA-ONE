@@ -4,7 +4,7 @@
 			<uxap:ObjectPageDynamicHeaderTitle>
 				<uxap:breadcrumbs><Breadcrumbs><Link text="{i18n>pur.nav.orders}" press=".onNavBack"/></Breadcrumbs></uxap:breadcrumbs>
 				<uxap:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></uxap:heading>
-				<uxap:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.orderStatus'}" state="{path: 'd>/status', formatter: '.sf.orderState'}"/></uxap:content>
+				<uxap:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.orderStatus'}" state="{path: 'd>/status', formatter: '.sf.orderState'}"/><ObjectStatus id="newMessages" class="sapUiSmallMarginBegin" text="{d>/newMessages}" state="Information" active="true" press=".onShowMessages" visible="{= !!${d>/newMessages} }"/></uxap:content>
 				<uxap:actions>
 					<Button id="submit" text="{i18n>pur.po.submit}" type="Emphasized" press=".onSubmit" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'draft') }"/>
 					<Button id="approve" text="{i18n>pur.po.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/purchase_approve} &amp;&amp; (${d>/status} === 'approval') }"/>
@@ -114,6 +114,7 @@
 					</VBox></FlexBox>
 				</VBox>
 			</uxap:blocks></uxap:ObjectPageSubSection></uxap:subSections></uxap:ObjectPageSection>
+			<core:Fragment fragmentName="nexora.web.fragment.SupplyReplies" type="XML"/>
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>pur.receiptsInvoices}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<VBox renderType="Bare" class="nxStack"><Table id="inbound" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>pur.inbound.none.yet}" visible="{= ${d>/status} === 'ordered' || !!${d>/inbound/0} }" items="{path: 'd>/inbound', templateShareable: false}">
 					<headerToolbar><OverflowToolbar><Title text="{i18n>pur.inbound.title}" level="H3"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>

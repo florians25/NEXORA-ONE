@@ -62,7 +62,7 @@ export default class FinPartner extends FinanceBase {
 				{ name: "business", label: "fin.recipientType", type: "select", options: [{ key: "", text: this.text("fin.auto") }, { key: "true", text: this.text("fin.business") }, { key: "false", text: this.text("fin.consumer") }] },
 				{ name: "vatStatus", label: "fin.vatCheck", type: "select", options: this.options("fin.vat.", ["unchecked", "confirmed", "invalid"]) }, { name: "vatCheckedOn", label: "fin.vatCheckedOn", type: "date", visible: "${r>/vatStatus} !== 'unchecked'" },
 				{ name: "vatNote", label: "fin.vatNote", hint: "fin.vatNoteHint", maxLength: 1000 }, { name: "evidence", label: "fin.evidence", type: "area", hint: "fin.evidenceHint" }, { name: "hint", label: "fin.important", type: "strip" },
-				{ name: "invoiceFormat", label: "fin.format", type: "select", options: [{ key: "", text: this.text("fin.standard") }, ...this.options("fin.format.", ["zugferd", "xrechnung", "pdf"])] }, { name: "invoiceEmail", label: "fin.invoiceEmail", maxLength: 254 },
+				{ name: "invoiceFormat", label: "fin.format", type: "select", options: [{ key: "", text: this.text("fin.standard") }, ...this.options("fin.format.", ["zugferd", "xrechnung", "xrechnung_ubl", "pdf"])], hint: "fin.formatHint" }, { name: "invoiceEmail", label: "fin.invoiceEmail", maxLength: 254 },
 				{ name: "dunningBlocked", label: "fin.dunning", type: "check", hint: "fin.dunningBlocked" }, { name: "dunningNote", label: "fin.dunningNote", visible: "${r>/dunningBlocked}" }
 			],
 			save: (v) => request("PUT", `${F}/partners/${this.id}`, {

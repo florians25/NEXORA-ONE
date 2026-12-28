@@ -39,21 +39,25 @@ function base32(bytes: Uint8Array): string {
   bits <<= BigInt(length * 5 - bytes.length * 8);
   return Array.from({ length }, (_, i) => ALPHABET[Number((bits >> BigInt((length - 1 - i) * 5)) & 31n)]).join("");
 }
-function signature(taskId: string, tenantId: string, config: Config) {
-  const key = Buffer.from(hkdfSync("sha256", config.encryptionKey, "", "nexora mail token", 32));
-  return base32(createHmac("sha256", key).update(`${tenantId}|${taskId}`).digest().subarray(0, 10));
+/** nx = Ticket, nv = Bestellung, Einladung einer Anfrage oder Rahmenvereinbarung. Jede Art hat ihre eigene Signatur, eine Kennung gilt nie für die andere. */
+type TokenKind = "nx" | "nv";
+function signature(kind: TokenKind, id: string, tenantId: string, config: Config) {
+  const key = Buffer.from(hkdfSync("sha256", config.encryptionKey, "", kind === "nx" ? "nexora mail token" : "nexora supply mail token", 32));
+  return base32(createHmac("sha256", key).update(`${tenantId}|${id}`).digest().subarray(0, 10));
 }
-export const ticketToken = (taskId: string, tenantId: string, config: Config) => `nx${base32(Buffer.from(taskId.replaceAll("-", ""), "hex"))}${signature(taskId, tenantId, config)}`;
+const tokenFor = (kind: TokenKind, id: string, tenantId: string, config: Config) => `${kind}${base32(Buffer.from(id.replaceAll("-", ""), "hex"))}${signature(kind, id, tenantId, config)}`;
+export const ticketToken = (taskId: string, tenantId: string, config: Config) => tokenFor("nx", taskId, tenantId, config);
+export const supplyToken = (documentId: string, tenantId: string, config: Config) => tokenFor("nv", documentId, tenantId, config);
 
-/** Ticket zum ersten gültigen Token im Text; "invalid", wenn nur gefälschte oder fremde vorkommen. */
-export function readToken(text: string, tenantId: string, config: Config): string | "invalid" | null {
-  const found = text.toLowerCase().match(/nx[a-z2-7]{42}(?![a-z2-7])/g);
+/** Ticket oder Einkaufsbeleg zum ersten gültigen Token im Text; "invalid", wenn nur gefälschte oder fremde vorkommen. */
+export function readToken(text: string, tenantId: string, config: Config, kind: TokenKind = "nx"): string | "invalid" | null {
+  const found = text.toLowerCase().match(kind === "nx" ? /nx[a-z2-7]{42}(?![a-z2-7])/g : /nv[a-z2-7]{42}(?![a-z2-7])/g);
   if (!found) return null;
   for (const token of found.slice(0, 50)) {
     let bits = 0n;
     for (const ch of token.slice(2, 28)) bits = (bits << 5n) | BigInt(ALPHABET.indexOf(ch));
     const id = (bits >> 2n).toString(16).padStart(32, "0").replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5");
-    if (safeEqual(token.slice(28), signature(id, tenantId, config))) return id;
+    if (safeEqual(token.slice(28), signature(kind, id, tenantId, config))) return id;
   }
   return "invalid";
 }
@@ -100,6 +104,8 @@ export interface OutboundMail {
   sales?: { partnerId: string; fileId: string };
   /** Antworten gehen an diese Adresse statt in das Ticketpostfach */
   replyTo?: string;
+  /** Einkaufsbeleg: Ist der Abruf eingerichtet, gehen Antworten in das Postfach und tragen seine Kennung, sonst an `replyTo` */
+  supplyId?: string;
   /** Text enthält ein Geheimnis: verschlüsselt ablegen, nur an echte Empfänger, danach löschen */
   secret?: boolean;
 }
@@ -122,19 +128,20 @@ export async function queueMail(c: Client, settings: MailSettings, config: Confi
   const blocked = mode === "live" && settings.allowed_domains.length > 0 && !settings.allowed_domains.includes(domainOf(recipient));
   const status = mode === "record" ? "recorded" : blocked ? "suppressed" : "queued";
 
-  const token = mail.task && ticketToken(mail.task.id, settings.tenant_id, config);
   const domain = domainOf(settings.from_address);
   const inbox = (settings.inbound_enabled && settings.inbound_address) || "";
+  const token = mail.task ? ticketToken(mail.task.id, settings.tenant_id, config) : mail.supplyId && inbox ? supplyToken(mail.supplyId, settings.tenant_id, config) : undefined;
   const [local, inboxDomain] = [inbox.slice(0, inbox.lastIndexOf("@")), domainOf(inbox)];
   // Länger als 64 Zeichen darf der Teil vor dem @ nicht sein; dann trägt nur die Message-ID den Bezug
   const replyTo = token && inbox && settings.plus_addressing && local.length + token.length + 1 <= 64 ? `${local}+${token}@${inboxDomain}` : inbox;
-  const lastInbound = mail.task && (await c.query("SELECT message_ref FROM mail_inbound WHERE task_id = $1 AND from_address = $2 ORDER BY created_at DESC LIMIT 1", [mail.task.id, recipient])).rows[0]?.message_ref;
+  const lastInbound = mail.task ? (await c.query("SELECT message_ref FROM mail_inbound WHERE task_id = $1 AND from_address = $2 ORDER BY created_at DESC LIMIT 1", [mail.task.id, recipient])).rows[0]?.message_ref
+    : token && mail.supplyId ? (await c.query("SELECT message_ref FROM supply_reply WHERE coalesce(order_id, invitation_id, agreement_id) = $1 AND from_address = $2 ORDER BY received_at DESC LIMIT 1", [mail.supplyId, recipient])).rows[0]?.message_ref : undefined;
   const { rows } = await c.query(
     `INSERT INTO mail_outbound (tenant_id, partner_id, task_id, message_id, template, audience, event_key, recipient, recipient_name, subject, body, sealed_body, message_ref, reply_to, thread_refs, status, detail, sales_file_id)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) ON CONFLICT (tenant_id, event_key, recipient) DO NOTHING RETURNING id`,
     [settings.tenant_id, mail.task?.partnerId ?? mail.sales?.partnerId ?? mail.partnerId ?? null, mail.task?.id ?? null, mail.messageId ?? null, mail.template, template.audience, mail.eventKey, recipient, singleLine(mail.recipient.name),
       subject, mail.secret ? "(Einmal-Link, nicht gespeichert)" : body, mail.secret ? seal(body, settings.tenant_id, "body", config) : null,
-      `<${randomBytes(12).toString("hex")}${token ? `.${token}` : ""}@${domain}>`, mail.replyTo ?? replyTo,
+      `<${randomBytes(12).toString("hex")}${token ? `.${token}` : ""}@${domain}>`, token && mail.supplyId ? replyTo : mail.replyTo ?? replyTo,
       [...(token ? [`<${token}@${domain}>`] : []), ...(lastInbound ? [lastInbound] : [])], status, blocked ? "domain" : "", mail.sales?.fileId ?? null]);
   if (rows[0] && status === "queued") await enqueue(c, settings.tenant_id, "mail.send", `mail.send:${rows[0].id}`, rows[0].id);
   return Boolean(rows[0]) && status === "queued";

@@ -28,6 +28,7 @@ import { assertVersion, notificationRoutes, settingsRoutes } from "./settings.ts
 import { Stores } from "./storage.ts";
 import { retentionJobs } from "../operations/retention.ts";
 import { repairHandlers } from "../repair/index.ts";
+import { scanReplyFile } from "./supplier-reply.ts";
 import { scanInvoiceFile } from "../supply/invoices.ts";
 import { workflowJobs } from "../workflow/engine.ts";
 import { onQuoteDecision, onSalesDue } from "../sales/reminders.ts";
@@ -46,7 +47,7 @@ export function createWorker(db: Database, base: Config, model: Model, log: Pick
     "contract.billing": billingJob, "contract.watch": { tx: watchContracts },
     "attachment.scan": { run: scanAttachment }, "file.remove": { run: removeFile }, ...financeHandlers,
     ...repairHandlers,
-    "supplier_file.scan": { run: scanInvoiceFile }, ...itsmJobs, ...deviceJobs, ...recurringJobs(model), ...deskJobs, ...documentJobs, ...mobileJobs, ...workflowJobs(model), ...retentionJobs,
+    "supplier_file.scan": { run: scanInvoiceFile }, "supply_reply.scan": { run: scanReplyFile }, ...itsmJobs, ...deviceJobs, ...recurringJobs(model), ...deskJobs, ...documentJobs, ...mobileJobs, ...workflowJobs(model), ...retentionJobs,
     "controlling.report": { tx: runScheduledReport }, ...noticeJobs, ...decisionJobs, ...worktimeJobs, "kb_file.scan": { run: scanArticleFile },
   };
   return new Worker({ db, config, stores: new Stores(storage) }, handlers, log);
@@ -75,8 +76,12 @@ export async function communicationPlugin(app: FastifyInstance, { db, config, mo
     value: (await c.query(
       `SELECT i.id, i.version, i.from_address AS "from", i.from_name AS "fromName", i.subject, i.body, i.size_bytes::int AS size, i.attachment_count AS "attachmentCount", i.received_at AS "receivedAt", i.status, i.reason,
               i.partner_id AS "partnerId", b.name AS "partnerName", i.task_id AS "ticketId", t.number AS "ticketNumber", i.suggested_task_id AS "suggestedTicketId", s.number AS "suggestedNumber", s.partner_id AS "suggestedPartnerId",
-              (SELECT e.id FROM einvoice_inbound e WHERE e.mail_id = i.id ORDER BY e.received_at, e.id LIMIT 1) AS "einvoiceId", i.handled_at AS "handledAt", (SELECT display_name FROM app_user u WHERE u.id = i.handled_by) AS "handledBy"
+              (SELECT e.id FROM einvoice_inbound e WHERE e.mail_id = i.id ORDER BY e.received_at, e.id LIMIT 1) AS "einvoiceId",
+              d.kind AS "documentKind", d.id AS "documentId", d.number AS "documentNumber", i.handled_at AS "handledAt", (SELECT display_name FROM app_user u WHERE u.id = i.handled_by) AS "handledBy"
        FROM mail_inbound i LEFT JOIN business_partner b ON b.id = i.partner_id LEFT JOIN task t ON t.id = i.task_id LEFT JOIN task s ON s.id = i.suggested_task_id
+       LEFT JOIN supply_reply r ON r.inbound_id = i.id LEFT JOIN supplier_inquiry_supplier v ON v.id = coalesce(r.invitation_id, i.suggested_invitation_id)
+       LEFT JOIN LATERAL (SELECT 'orders' AS kind, o.id, o.number FROM purchase_order o WHERE o.id = coalesce(r.order_id, i.suggested_order_id) UNION ALL SELECT 'inquiries', q.id, q.number FROM supplier_inquiry q WHERE q.id = v.inquiry_id
+         UNION ALL SELECT 'agreements', a.id, a.number FROM purchase_agreement a WHERE a.id = coalesce(r.agreement_id, i.suggested_agreement_id)) d ON true
        WHERE $1::text IS NULL OR i.status = $1 ORDER BY i.created_at DESC, i.id LIMIT 200`, [(req.query as { status?: string }).status ?? null])).rows,
   })));
   app.post("/api/v1/communication/inbound/:id/accept", {

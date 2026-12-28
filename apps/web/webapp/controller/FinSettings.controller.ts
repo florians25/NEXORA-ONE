@@ -68,7 +68,7 @@ export default class FinSettings extends FinanceBase {
 		this.after(this.ask({
 			title: this.text("fin.tab.invoice"), numbers: ["priorTurnover"], data: { ...Object.fromEntries(names.map((n) => [n, s[n]])), priorTurnover: input(s.priorTurnover as string | null) },
 			fields: [
-				{ name: "contactName", label: "fin.contactName" }, { name: "contactPhone", label: "phone", maxLength: 50 }, { name: "contactEmail", label: "email", maxLength: 254 }, { name: "defaultFormat", label: "fin.format", type: "select", options: this.options("fin.format.", ["zugferd", "xrechnung", "pdf"]) },
+				{ name: "contactName", label: "fin.contactName" }, { name: "contactPhone", label: "phone", maxLength: 50 }, { name: "contactEmail", label: "email", maxLength: 254 }, { name: "defaultFormat", label: "fin.format", type: "select", options: this.options("fin.format.", ["zugferd", "xrechnung", "xrechnung_ubl", "pdf"]) },
 				{ name: "invoiceIntro", label: "fin.intro", type: "area" }, { name: "invoiceClosing", label: "fin.closing", type: "area" }, { name: "legalFooter", label: "fin.legalFooter", type: "area", maxLength: 500, hint: "fin.legalFooterHint" }, { name: "defaultNotice", label: "fin.defaultNotice", type: "check", hint: "fin.defaultNoticeHint" },
 				{ name: "creditorId", label: "fin.creditorId", maxLength: 35 }, { name: "priorTurnover", label: this.text("fin.priorTurnover", [String(s.priorTurnoverYear)]), type: "number", hint: "fin.priorTurnoverHint" }
 			] as Field[],
