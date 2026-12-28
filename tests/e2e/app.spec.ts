@@ -169,6 +169,23 @@ test("Eigener Text je Belegart: hinterlegen und wieder entfernen", async ({ page
   await expect(row).toContainText("Kein eigener Text");
 });
 
+test("Ein eben geöffneter Dialog holt den Fokus nicht aus dem schon gewählten Feld zurück", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await login(page, "inhaber@nordlicht.example");
+  await page.goto("/#/company");
+  const row = page.getByRole("row").filter({ hasText: "Auftragsbestätigung" }), dialog = page.getByRole("dialog", { name: "Auftragsbestätigung" });
+  for (const _ of [1, 2]) {
+    await expect(row).toBeVisible();
+    // Sofort nach dem Erscheinen in das zweite Feld gehen, noch während sich der Dialog öffnet
+    await page.evaluate(() => new MutationObserver((_, o) => { const field = document.querySelectorAll<HTMLElement>("[role=dialog] textarea")[1]; if (field) { o.disconnect(); setTimeout(() => field.focus(), 20); } }).observe(document, { childList: true, subtree: true }));
+    await row.click();
+    await page.waitForTimeout(700); // OpenUI5 setzt den Fokus nach 0,3 s ein zweites Mal
+    await expect(dialog.getByRole("textbox", { name: "Schlusstext" })).toBeFocused();
+    await dialog.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(dialog).toBeHidden();
+  }
+});
+
 // In zwei Hälften je Darstellung, damit sie parallel laufen
 const AREAS = {
   Stammdaten: [["partners", "Geschäftspartner"], ["partners", "Autohaus Bergblick GmbH", "row"], ["users", "Benutzer"], ["audit", "Änderungsprotokoll"], ["profile", "Mein Profil"], ["company", "Firmendaten"]],

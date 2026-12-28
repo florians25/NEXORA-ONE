@@ -11,6 +11,7 @@ import { startMaintenance } from "nexora/ui/service/maintenance";
 import { installStepUp } from "nexora/ui/service/stepUp";
 import { ApiError, request } from "./service/Api";
 import { showMaintenance } from "./service/MaintenanceNotice";
+import { keepDialogFocus } from "./service/dialogFocus";
 import { nameSuggestionLists } from "./service/suggestions";
 
 /**
@@ -23,6 +24,7 @@ export default class Component extends UIComponent {
 		super.init();
 		showMaintenance(this);
 		nameSuggestionLists();
+		keepDialogFocus();
 		// Größere Bedienflächen für die Arbeit mit dem Finger
 		if (Device.system.phone) document.body.classList.replace("sapUiSizeCompact", "sapUiSizeCozy");
 		this.start().catch((e: unknown) => {

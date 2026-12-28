@@ -86,6 +86,7 @@ Weitere Bausteine: `service/bulk.ts` (Mehrfachaktion mit Ergebnisdialog), `servi
 - **Countdown rechnet keine Geschäftszeit.** Er zählt die Uhrzeit bis zum Zeitpunkt, den der Server berechnet hat. Der Balken zeigt deshalb verstrichene Uhrzeit, nicht verbrauchte Geschäftszeit.
 - **Mehrfachaktionen laufen je Ticket einzeln** mit dessen Version. Teilerfolge sind möglich und werden benannt.
 - **Entwürfe bleiben im Browser**, getrennt nach Benutzer und Ticket, samt Sichtbarkeit. Beim Abmelden werden sie gelöscht; läuft die Sitzung nur ab, bleiben sie liegen.
+- **Fokus beim Öffnen von Dialogen.** OpenUI5 setzt den Anfangsfokus nach der Öffnungsbewegung ein zweites Mal. `service/dialogFocus.ts` hält ihn in dem Feld, das inzwischen gewählt wurde; schnelle Eingaben landen sonst im ersten Feld.
 
 ## Was fehlt
 
