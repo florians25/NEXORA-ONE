@@ -123,7 +123,7 @@ test("Listen, Preise und Auswertung sind barrierefrei; Filter stehen in der Adre
   await expect(page.getByText("Heimarbeitsplatz-Betreuung")).toBeVisible();
   await accessible(page);
   await page.getByRole("checkbox", { name: "Verbrauchervertrag" }).click();
-  await expect(page.getByText("Managed Services Bäckerei Lindental")).toBeHidden();
+  await expect(page.getByRole("gridcell", { name: /Managed Services Bäckerei Lindental/ })).toBeHidden();
   await expect(page).toHaveURL(/consumer=/);
   await page.getByText("Heimarbeitsplatz-Betreuung").click();
   await expect(page.getByText(/§ 312k BGB/)).toBeVisible();
