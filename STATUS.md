@@ -47,15 +47,15 @@ Stand: 28.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1233 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`); ein Lauf mit auf 0:20 Uhr gestellter Uhr bestand ebenfalls |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 281 Abläufe am 28.12. auf GitHub in einem Durchgang bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52279799590)) |
-| CI auf GitHub | Prüfung, Tests, Installation, Einrichtung auf Debian 12/13 und Ubuntu 22.04/24.04 und alle Browserabläufe grün am 28.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52279799590)) |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | auf GitHub 1306 bestanden, 20 übersprungen ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52387459228)). Übersprungen wird, was den E-Rechnungsprüfer der KoSIT oder einen S3-Speicher braucht; mit dem Prüfer bestanden lokal alle E-Rechnungsfälle in CII und UBL |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 299 Abläufe am 28.12. auf GitHub in einem Durchgang bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52387459228)) |
+| CI auf GitHub | Prüfung, Tests, Installation, Einrichtung auf Debian 12/13 und Ubuntu 22.04/24.04 und alle Browserabläufe grün am 28.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52387459228)) |
 | iOS-Oberfläche im Simulator | alle Gruppen bestanden am 28.12.2026, auch der Versand des Leistungsnachweises (nur aufgezeichnet) ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52279802313)); Einsatz und Annahme erst in der Wiederholung, weil im ersten Versuch einmal die Anmeldung nicht zustande kam und einmal der Simulator nicht rechtzeitig antwortete |
 | Belegformulare | 15 Beispiele aus 13 Belegarten, dazu 5 mit Unterschrift oder als RMA-Schein, mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
-| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | auf GitHub mit allen Migrationen bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52279799590)): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung mit S3-Anhängen, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container, Aufräumen alter Abbilder |
+| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | auf GitHub mit allen Migrationen bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52387459228)): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung mit S3-Anhängen, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container, Aufräumen alter Abbilder |
 
-Ausnahmen der axe-Prüfung sind im Test begründet: Kacheln der Startseite, Zeitleiste des Einsatzkalenders. Umgebrochene Tabellenspalten auf schmalen Breiten meldet axe als Abweichung von OpenUI5, siehe [Oberfläche](docs/module/oberflaeche.md).
+Ausnahmen der axe-Prüfung sind im Test begründet: Kacheln der Startseite, Zeitleiste des Einsatzkalenders, Schaltfläche „Mehr“ unter langen Listen (OpenUI5 benennt sie anders, als sie beschriftet ist). Umgebrochene Tabellenspalten auf schmalen Breiten meldet axe als Abweichung von OpenUI5, siehe [Oberfläche](docs/module/oberflaeche.md).
 
 Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“ leer gespeichert war. Das Feld übernimmt Eingaben jetzt sofort; danach trat der Fehler nicht mehr auf. Die Ursache ist nicht abschließend belegt.
 
