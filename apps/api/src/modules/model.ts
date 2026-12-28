@@ -29,7 +29,7 @@ export const model: Model = {
     table: "business_partner",
     versioned: true,
     permissions: { read: "partner.read", create: "partner.write", update: "partner.write" },
-    search: ["Name", "NameAddition", "Number", "CustomerNumber", "SupplierNumber", "Email"],
+    search: ["Name", "NameAddition", "Number", "CustomerNumber", "SupplierNumber", "LegacyNumber", "Email"],
     defaultOrder: "Name",
     properties: {
       ...id,
@@ -40,6 +40,8 @@ export const model: Model = {
       IsProspect: flag("is_prospect"),
       CustomerNumber: text("customer_number", 20, { computed: true, nullable: true }),
       SupplierNumber: text("supplier_number", 20, { computed: true, nullable: true }),
+      /** Nummer aus dem Altsystem; nicht eindeutig */
+      LegacyNumber: text("legacy_number", 40),
       Name: text("name", 200),
       NameAddition: text("name_addition", 200),
       FirstName: text("first_name", 100),

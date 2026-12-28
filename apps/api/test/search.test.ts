@@ -13,14 +13,15 @@ const search = async (who: TestClient, q: string, extra = "") => (await who.get(
 
 const TABLES: Record<string, [table: string, where: string]> = {
   partner: ["business_partner", "true"], ticket: ["task", "true"], order: ["service_order", "true"], project: ["project", "NOT template"], repair: ["repair_order", "true"], asset: ["configuration_item", "true"],
-  quote: ["sales_document", "kind = 'quote'"], salesOrder: ["sales_document", "kind = 'order'"], contract: ["contract", "true"], invoice: ["invoice", "number IS NOT NULL"], purchaseOrder: ["purchase_order", "true"],
+  quote: ["sales_document", "kind = 'quote'"], salesOrder: ["sales_document", "kind = 'order'"], contract: ["contract", "true"], invoice: ["invoice", "number IS NOT NULL"], purchaseOrder: ["purchase_order", "true"], supplierInquiry: ["supplier_inquiry", "true"],
   product: ["product", "true"], document: ["doc_record", "true"], article: ["kb_article", "true"],
 };
 
 test("Jede Art findet ihre Nummer genau und zuerst; andere Mandanten und Kunden finden sie nicht", async () => {
   const nord = (await sys.owner.query("SELECT tenant_id FROM business_partner WHERE name LIKE 'Bäckerei Lindental%'")).rows[0].tenant_id;
   const own = (await sys.owner.query("SELECT id FROM business_partner WHERE name LIKE 'Bäckerei Lindental%'")).rows[0].id;
-  const missing: string[] = [];
+  const missing: string[] = [], supplier = (await sys.owner.query("SELECT id FROM business_partner WHERE name LIKE 'Serverwerk%'")).rows[0].id;
+  expect((await owner.call("POST", "/api/v1/purchase/inquiries", { supplierIds: [supplier], items: [{ name: "Netzteil", quantity: "1", unit: "Stück" }] })).status).toBe(201);
   expect((await owner.call("POST", "/api/v1/documents", { title: "Netzplan Zentrale", classKey: "technical", partnerId: own })).status).toBe(201);
   for (const [type, [table, where]] of Object.entries(TABLES)) {
     const row = (await sys.owner.query(`SELECT id, number FROM ${table} WHERE tenant_id = $1 AND ${where} ORDER BY number LIMIT 1`, [nord])).rows[0];

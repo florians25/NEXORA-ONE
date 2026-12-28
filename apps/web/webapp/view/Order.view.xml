@@ -52,6 +52,7 @@
 			<uxap:ObjectPageSection titleUppercase="false" title="{i18n>order.overview}"><uxap:subSections><uxap:ObjectPageSubSection><uxap:blocks>
 				<VBox renderType="Bare" class="nxStack">
 					<MessageStrip type="Success" showIcon="true" visible="{= !!${o>/WorkSummary} &amp;&amp; !!${o>/settled} }" text="{i18n>order.workSummary}: {o>/WorkSummary}"/>
+					<MessageStrip id="reach" type="Warning" showIcon="true" text="{o>/reach}" visible="{= !!${o>/reach} }"/>
 					<MessageStrip type="Warning" showIcon="true" visible="{= !!${o>/StatusNote} }" text="{path: 'o>/Status', formatter: '.of.status'}: {o>/StatusNote}"/>
 					<form:SimpleForm layout="ResponsiveGridLayout" labelSpanL="4" labelSpanM="4" labelSpanS="12" columnsXL="2" columnsL="2" columnsM="1">
 						<core:Title text="{i18n>order.scope}"/>

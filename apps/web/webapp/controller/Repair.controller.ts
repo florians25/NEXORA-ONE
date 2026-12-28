@@ -12,6 +12,7 @@ import type { Repair as Doc, Transition } from "../model/repairTypes";
 import { toDecimal } from "../model/supplyFormatter";
 import { request } from "../service/Api";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
+import { reachText } from "../service/undeliverable";
 import { signatureText } from "../service/Signing";
 import { describe, loadTemplates, type RepairTemplate } from "../service/RepairTemplates";
 import RepairDialogs from "../service/RepairDialogs";
@@ -46,7 +47,11 @@ export default class Repair extends RepairService {
 			};
 		}, "repair");
 		const load = this.reload;
-		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") void loadDocumentSection(this, "repair", this.key, () => this.repair().partnerId); };
+		this.reload = async () => { await load(); if (this.json("d").getProperty("/state") === "ready") { void loadDocumentSection(this, "repair", this.key, () => this.repair().partnerId); void this.showReach(); } };
+	}
+	private async showReach() {
+		const id = this.key, text = ["closed", "cancelled"].includes(this.repair().status) ? "" : await reachText(this, "repairId", id);
+		if (id === this.key) this.json("d").setProperty("/reach", text);
 	}
 	/** Üblicher nächster Schritt; alle anderen stehen im Menü */
 	private following(o: Doc) {

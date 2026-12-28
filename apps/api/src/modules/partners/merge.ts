@@ -16,7 +16,7 @@ const COPIED = ["contact", "site"] as const;
 /** Vergleichbare Angaben; `take` nennt die Schlüssel, deren Wert vom aufgegebenen Partner kommt. */
 const FIELDS: readonly { key: string; columns: readonly string[]; internal?: true }[] = [
   { key: "Name", columns: ["Kind", "Name", "FirstName", "LastName"] },
-  { key: "NameAddition", columns: ["NameAddition"] }, { key: "Email", columns: ["Email"] }, { key: "Phone", columns: ["Phone"] }, { key: "Website", columns: ["Website"] },
+  { key: "NameAddition", columns: ["NameAddition"] }, { key: "Email", columns: ["Email"] }, { key: "Phone", columns: ["Phone"] }, { key: "Website", columns: ["Website"] }, { key: "LegacyNumber", columns: ["LegacyNumber"] },
   { key: "VatID", columns: ["VatID"] }, { key: "TaxNumber", columns: ["TaxNumber"], internal: true }, { key: "BuyerReference", columns: ["BuyerReference"] },
   { key: "PaymentTermID", columns: ["PaymentTermID"], internal: true }, { key: "SlaPolicyID", columns: ["SlaPolicyID"], internal: true }, { key: "InternalNote", columns: ["InternalNote"], internal: true },
 ];

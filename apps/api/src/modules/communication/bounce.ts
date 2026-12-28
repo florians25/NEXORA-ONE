@@ -113,9 +113,11 @@ async function concerned(c: Client, mail: { id: string; task_id: string | null; 
   };
 }
 
+/** Die Adresse wurde zuletzt als nicht vorhanden gemeldet. */
+export const isUndeliverable = async (c: Client, address: string): Promise<boolean> => Boolean((await c.query("SELECT 1 FROM mail_undeliverable WHERE address = $1", [address.trim().toLowerCase()])).rowCount);
 /** Vor einem Versand von Hand: Rückfrage, wenn die Adresse zuletzt als nicht vorhanden gemeldet wurde. */
 export async function assertDeliverable(c: Client, recipient: string, confirmed: boolean | undefined) {
-  if (!confirmed && (await c.query("SELECT 1 FROM mail_undeliverable WHERE address = $1", [recipient.trim().toLowerCase()])).rowCount) throw new AppError(409, "MAIL_UNDELIVERABLE");
+  if (!confirmed && await isUndeliverable(c, recipient)) throw new AppError(409, "MAIL_UNDELIVERABLE");
 }
 
 export function bounceRoutes(app: FastifyInstance, { db }: { db: Database }) {

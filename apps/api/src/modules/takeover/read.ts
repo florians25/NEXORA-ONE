@@ -117,14 +117,15 @@ export function readDocument(input: unknown, columns: readonly Column[], lang: L
 }
 
 export interface Partner { id: string; name: string; customer: boolean; supplier: boolean; person: boolean }
-/** Sucht Geschäftspartner über Nummer oder genauen Namen; ein mehrfach vergebener Name ist nicht eindeutig. */
+/** Sucht Geschäftspartner über Nummer, bisherige Nummer oder genauen Namen; ein mehrfach vergebener Name ist nicht eindeutig. */
 export async function partnerFinder(c: Client) {
-  const { rows } = await c.query("SELECT id, name, is_customer AS customer, is_supplier AS supplier, kind = 'person' AS person, lower(name) AS key, ARRAY[lower(number), lower(coalesce(customer_number, '')), lower(coalesce(supplier_number, ''))] AS numbers FROM business_partner WHERE status <> 'archived'");
+  const { rows } = await c.query("SELECT id, name, is_customer AS customer, is_supplier AS supplier, kind = 'person' AS person, lower(name) AS key, ARRAY[lower(number), lower(coalesce(customer_number, '')), lower(coalesce(supplier_number, ''))] AS numbers, lower(legacy_number) AS legacy FROM business_partner WHERE status <> 'archived'");
   const numbers = Map.groupBy(rows.flatMap((r) => (r.numbers as string[]).filter(Boolean).map((n) => ({ n, r: r as Partner }))), (x) => x.n), names = Map.groupBy(rows as (Partner & { key: string })[], (r) => r.key);
+  const legacy = Map.groupBy((rows as (Partner & { legacy: string })[]).filter((r) => r.legacy), (r) => r.legacy);
   return (row: Line): Partner | null => {
     const wanted = row.required("Partner").toLowerCase();
     if (!wanted) return null;
-    const list = new Map((numbers.get(wanted)?.map((x) => x.r) ?? names.get(wanted) ?? []).map((x) => [x.id, x]));
+    const list = new Map((numbers.get(wanted)?.map((x) => x.r) ?? legacy.get(wanted) ?? names.get(wanted) ?? []).map((x) => [x.id, x]));
     return list.size === 1 ? [...list.values()][0]! : row.problem("Partner", list.size ? "IMPORT_PARTNER_AMBIGUOUS" : "IMPORT_PARTNER_UNKNOWN");
   };
 }

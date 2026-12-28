@@ -2,7 +2,7 @@
 
 ## Globale Suche
 
-`GET /api/v1/search?q=&type=&top=` (`modules/search.ts`) durchsucht Partner, Ansprechpartner, Standorte, Tickets, Serviceaufträge, Projekte, Reparaturen, Geräte, Angebote, Kundenaufträge, Verträge, Rechnungen, Bestellungen, Artikel, Dokumente (Titel und Nummer) und Wissensartikel. In der Kopfzeile erscheinen Vorschläge, die Eingabetaste öffnet die Ergebnisseite `#/search?q=…&type=…`, Strg+K (Befehl+K) führt von überall ins Suchfeld.
+`GET /api/v1/search?q=&type=&top=` (`modules/search.ts`) durchsucht Partner, Ansprechpartner, Standorte, Tickets, Serviceaufträge, Projekte, Reparaturen, Geräte, Angebote, Kundenaufträge, Verträge, Rechnungen, Bestellungen, Lieferantenanfragen, Artikel, Dokumente (Titel und Nummer) und Wissensartikel. In der Kopfzeile erscheinen Vorschläge, die Eingabetaste öffnet die Ergebnisseite `#/search?q=…&type=…`, Strg+K (Befehl+K) führt von überall ins Suchfeld.
 
 - **Rechte je Art.** Jede Art verlangt ihr Leserecht, Rechnungen zusätzlich `invoice.internal`. Datenschutzunterlagen findet nur `privacy.manage`. Kundenzugänge finden allein eigene Partnerdaten, Tickets, Serviceaufträge und Geräte.
 - **Reihenfolge.** Genaue Nummer, Nummernanfang, Titelanfang, Text. Alle Wörter müssen vorkommen.

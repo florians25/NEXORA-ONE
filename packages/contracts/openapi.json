@@ -2962,6 +2962,7 @@
                 "contract",
                 "invoice",
                 "purchaseOrder",
+                "supplierInquiry",
                 "product",
                 "document",
                 "article"
@@ -3022,6 +3023,7 @@
                 "contract",
                 "invoice",
                 "purchaseOrder",
+                "supplierInquiry",
                 "product",
                 "document",
                 "article"
@@ -3213,7 +3215,7 @@
                     "type": "array",
                     "uniqueItems": true,
                     "default": [],
-                    "maxItems": 11,
+                    "maxItems": 12,
                     "items": {
                       "type": "string",
                       "enum": [
@@ -3222,6 +3224,7 @@
                         "Email",
                         "Phone",
                         "Website",
+                        "LegacyNumber",
                         "VatID",
                         "TaxNumber",
                         "BuyerReference",
@@ -6735,7 +6738,7 @@
     },
     "/api/v1/worktime/people/{id}": {
       "put": {
-        "summary": "Hinweise, eingeplante Pause und Anfangssaldo einer Person; verlangt If-Match",
+        "summary": "Hinweise, eingeplante Pause, Anfangssaldo und letzter Arbeitstag einer Person; verlangt If-Match",
         "tags": [
           "worktime"
         ],
@@ -6769,6 +6772,14 @@
                     "minimum": -60000,
                     "maximum": 60000,
                     "description": "Stundenkonto vor dem ersten erfassten Tag; fest, sobald ein Monat abgeschlossen ist"
+                  },
+                  "leftOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date",
+                    "description": "Letzter Arbeitstag; danach zählt kein Soll mehr"
                   }
                 }
               }
@@ -46682,6 +46693,39 @@
         }
       }
     },
+    "/api/v1/communication/reach": {
+      "get": {
+        "summary": "Ob den Kunden E-Mails zu einem Auftrag oder einer Reparatur erreichen: no_address ohne E-Mail-Adresse, undeliverable bei zuletzt unzustellbarer",
+        "tags": [
+          "communication"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "orderId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "repairId",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/communication/notices": {
       "get": {
         "summary": "Welche Ereignisse Kunden gemeldet werden, Ruhezeit und Vorläufe",
@@ -47396,7 +47440,8 @@
                           "ticket",
                           "invoice",
                           "project",
-                          "repair"
+                          "repair",
+                          "supplier_inquiry"
                         ]
                       },
                       "id": {
@@ -47731,7 +47776,8 @@
                       "ticket",
                       "invoice",
                       "project",
-                      "repair"
+                      "repair",
+                      "supplier_inquiry"
                     ]
                   },
                   "id": {
@@ -47796,7 +47842,7 @@
     },
     "/api/v1/documents/objects": {
       "get": {
-        "summary": "Vorgänge eines Kunden zum Verknüpfen suchen",
+        "summary": "Vorgänge eines Geschäftspartners zum Verknüpfen suchen",
         "tags": [
           "documents"
         ],
@@ -47812,7 +47858,8 @@
                 "ticket",
                 "invoice",
                 "project",
-                "repair"
+                "repair",
+                "supplier_inquiry"
               ]
             },
             "in": "query",

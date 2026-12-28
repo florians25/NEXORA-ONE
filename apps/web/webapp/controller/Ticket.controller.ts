@@ -6,6 +6,7 @@ import FeedListItemAction from "sap/m/FeedListItemAction";
 import HBox from "sap/m/HBox";
 import type { ListBase$DeleteEvent } from "sap/m/ListBase";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
+import Link from "sap/m/Link";
 import MessageToast from "sap/m/MessageToast";
 import type Popover from "sap/m/Popover";
 import type SelectDialog from "sap/m/SelectDialog";
@@ -25,7 +26,7 @@ import { type Draft, readDraft, writeDraft } from "../service/drafts";
 import TicketDesk from "./TicketDesk";
 import { openRecord } from "./RecordDialog";
 import TicketActions from "./TicketActions";
-import TicketAttachments from "./TicketAttachments";
+import TicketAttachments, { type Attachment } from "./TicketAttachments";
 import CoverageCard from "./CoverageCard";
 import TicketExtras from "./TicketExtras";
 import TicketItsm from "./TicketItsm";
@@ -40,7 +41,7 @@ interface Change<T> { old: T; new: T }
 interface OwnState { ID: string; Name: string; Status: string; WaitReason: string | null }
 interface TimelineEvent { ownState?: string; at: string; actor: string; status: Change<string> | null; waitReason: string | null; priority: Change<number> | null; assignee?: { new: string | null } }
 interface Message { ID: string; CreatedAt: string; AuthorName: string; Body: string; Visibility: string; FromCustomer: boolean }
-interface Entry { at: string; actor: string; text: string; kind: "message" | "note" | "event"; info: string; icon: string; split?: string }
+interface Entry { at: string; actor: string; text: string; kind: "message" | "note" | "event" | "files"; info: string; icon: string; split?: string; id?: string; files?: Attachment[] }
 type Loaded = TicketData & { StateID?: string | null; ownStates: OwnState[] | null; state: string; events: Entry[]; all: Entry[]; show: string; editable?: boolean; assignable?: boolean; CreatedAt: string; CreatedByName: string; Messages: Message[] };
 
 /**
@@ -64,6 +65,8 @@ export default class Ticket extends TicketActions {
 		this.setJson("change", {});
 		this.setJson("picker", { value: [] });
 		this.files.init();
+		// Dateien kommen getrennt vom Verlauf und stehen dann unter ihrer Nachricht
+		this.json("files").bindList("/value").attachChange(() => { if (this.json("t").getProperty("/state") === "ready") this.onShow(); });
 		this.custom = new RecordExtras(this, "ticket", "side", () => this.load());
 		this.assistant = new TicketAssistant(this, "side", {
 			draft: (text, visibility) => { const old = (this.json("reply").getData() as Draft).Body.trim(); this.setReply({ Body: old ? `${old}\n\n${text}` : text, Visibility: visibility }); this.onDraft(); this.onFocusReply(); },
@@ -182,14 +185,17 @@ export default class Ticket extends TicketActions {
 		}));
 		const canSplit = this.may("ticket.internal") && this.may("ticket.write");
 		const messages = ticket.Messages.map((m): Entry => ({
-			...(canSplit && m.Visibility !== "internal" ? { split: m.ID } : {}), at: m.CreatedAt, actor: m.AuthorName, text: m.Body, kind: m.Visibility === "internal" ? "note" : "message", icon: "", info: this.formatter.messageKind.call(this, m.Visibility, m.FromCustomer)
+			...(canSplit && m.Visibility !== "internal" ? { split: m.ID } : {}), id: m.ID, at: m.CreatedAt, actor: m.AuthorName, text: m.Body, kind: m.Visibility === "internal" ? "note" : "message", icon: "", info: this.formatter.messageKind.call(this, m.Visibility, m.FromCustomer)
 		}));
 		return [...changes, ...messages].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
 			.concat({ at: ticket.CreatedAt, actor: ticket.CreatedByName, text: ticket.Description, kind: "message", icon: "", info: this.text("originalReport") });
 	}
 	onShow() {
 		const { show, all } = this.ticket();
-		this.json("t").setProperty("/events", all.filter((e) => show === "all" || (show === "notes" ? e.kind === "note" : e.kind !== "event")));
+		this.json("t").setProperty("/events", all.filter((e) => show === "all" || (show === "notes" ? e.kind === "note" : e.kind !== "event")).flatMap((e): Entry[] => {
+			const files = e.id ? this.files.of(e.id) : [];
+			return files.length ? [e, { ...e, kind: "files", files }] : [e];
+		}));
 	}
 	timelineItem(id: string, context: Context) {
 		const entry = context.getObject() as Entry;
@@ -199,6 +205,10 @@ export default class Ticket extends TicketActions {
 			const text = new Text();
 			text.setText(`${entry.text} (${[entry.actor, at].filter(Boolean).join(", ")})`);
 			return new CustomListItem(id, { content: [new HBox({ renderType: "Bare", alignItems: "Center", items: [new Icon({ src: entry.icon, decorative: true }), text] }).addStyleClass("nxEvent")] });
+		}
+		if (entry.kind === "files") {
+			const links = entry.files!.map((f) => (this.files.formatter.downloadable(f.scanStatus) ? new Link({ wrapping: true, press: () => this.files.open(f) }).setText(f.fileName) : new Text().setText(f.fileName)));
+			return new CustomListItem(id, { content: [new HBox({ renderType: "Bare", wrap: "Wrap", alignItems: "Center", items: [new Icon({ src: "sap-icon://attachment", alt: this.text("comm.files") }), ...links] }).addStyleClass("nxEvent nxFeedFiles")] }).addStyleClass("nxFeedFilesRow");
 		}
 		const item = new FeedListItem(id, { senderActive: false, showIcon: false, convertLinksToAnchorTags: "None", maxCharacters: 4000 });
 		item.setSender(entry.actor).setText(entry.text).setTimestamp(at).setInfo(entry.info);

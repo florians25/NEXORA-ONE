@@ -1,5 +1,6 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
+import InstanceManager from "sap/m/InstanceManager";
 import type VBox from "sap/m/VBox";
 import type Control from "sap/ui/core/Control";
 import type Event from "sap/ui/base/Event";
@@ -22,6 +23,8 @@ interface Cockpit {
 
 /** Zeilen in den langen Listen; „Alle anzeigen“ führt zum Rest */
 const SHORT = 6;
+/** So alt darf der Stand werden, bevor die offene Seite nachlädt */
+const REFRESH = 120_000;
 
 /** Bereiche und ihre Reihenfolge je Arbeitsplatz; persönliche Anpassungen liegen beim Benutzer. */
 const LAYOUT: Record<Cockpit["workspace"], string[]> = {
@@ -39,35 +42,55 @@ export default class Home extends BaseController {
 	find = searchFormatter;
 	private layoutOf: { order: string[]; hidden: string[] } = { order: [], hidden: [] };
 	private available: string[] = [];
+	private timer: ReturnType<typeof setInterval> | undefined;
+	private loadedAt = 0;
+	private shown = "";
 
 	onInit() {
 		this.setJson("home", { loading: true, kpis: [], partners: [], favorites: [], recent: [] });
 		this.router().getRoute("home")!.attachPatternMatched(() => void this.load());
+		this.timer = setInterval(this.onVisible, REFRESH / 4);
+		document.addEventListener("visibilitychange", this.onVisible);
 	}
+	onExit() { clearInterval(this.timer); document.removeEventListener("visibilitychange", this.onVisible); }
 	onRefresh() { void this.load(); }
+	private readonly onVisible = () => { this.refreshIfStale(); };
+	/** Nur wenn die Seite zu sehen ist und nichts darüber offen steht; sonst spränge der Inhalt unter der Hand weg. */
+	private refreshIfStale() {
+		if (document.hidden || this.router().getHashChanger().getHash() !== "" || InstanceManager.hasOpenDialog() || InstanceManager.hasOpenPopover() || Date.now() - this.loadedAt < REFRESH) return;
+		void this.load(true);
+	}
 
-	private async load() {
+	/** `quiet`: von selbst, ohne Ladeanzeige und ohne Fehlermeldung; unveränderte Zahlen werden nicht neu gezeichnet */
+	private async load(quiet = false) {
 		const model = this.json("home");
-		model.setProperty("/loading", true);
+		this.loadedAt = Date.now();
+		if (!quiet) model.setProperty("/loading", true);
 		try {
 			const [home, data, sales] = await Promise.all([
 				request<{ counts: Record<string, number>; favorites: object[]; recent: object[] }>("GET", "/api/v1/home"),
 				request<Cockpit>("GET", "/api/v1/cockpit"), this.may("sales.read") ? request<Parameters<typeof salesCards>[1]>("GET", "/api/v1/sales/overview") : null
 			]);
+			const shown = JSON.stringify([home, { ...data, generatedAt: "" }, sales]);
+			if (quiet && shown === this.shown) { model.setProperty("/stand", this.stand(data)); return; }
+			this.shown = shown;
 			const cards = salesCards(this, sales);
 			model.setData({
 				...data, due: data.due?.slice(0, SHORT), activity: data.activity?.slice(0, SHORT), favorites: home.favorites, recent: home.recent, failed: false, kpis: this.kpis(data), partners: this.partnerKpis(home.counts),
-				withoutBilling: home.counts.withoutBillingAddress, stand: this.text("hm.stand", [this.formatter.dateTime(data.generatedAt)]), subtitle: this.text(`hm.workspace.${data.workspace}`),
+				withoutBilling: home.counts.withoutBillingAddress, stand: this.stand(data), subtitle: this.text(`hm.workspace.${data.workspace}`),
 				flowTitle: this.text("hm.flowTitle", [String(data.flowDays)]), slaTitle: this.text("hm.slaTitle", [String(data.slaDays)]), expiringTitle: this.text("hm.expiringTitle", [String(data.expiryDays)]), ...this.charts(data), ...cards
 			});
 			const present: Record<string, unknown> = { ...data, ...cards, favorites: true, recent: true, partners: true };
 			this.available = LAYOUT[data.workspace].filter((key) => present[key]);
 			this.showLayout(data.layout);
 		} catch (e) {
+			if (quiet) return;
 			model.setProperty("/failed", true);
 			this.showError(e);
 		} finally { model.setProperty("/loading", false); }
 	}
+
+	private stand(data: Cockpit) { return this.text("hm.stand", [this.formatter.dateTime(data.generatedAt)]); }
 
 	// ── Kennzahlen ──
 	private kpis({ counts, devices, workspace }: Cockpit): Kpi[] {

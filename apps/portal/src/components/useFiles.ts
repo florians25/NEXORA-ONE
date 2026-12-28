@@ -4,7 +4,7 @@ import { showError } from "../lib/feedback";
 import { size } from "../lib/format";
 import { t } from "../lib/i18n";
 
-export interface Attachment { id: string; fileName: string; mimeType: string; size: number; scanStatus: string; uploadedByName: string; createdAt: string }
+export interface Attachment { id: string; fileName: string; mimeType: string; size: number; scanStatus: string; uploadedByName: string; createdAt: string; messageId: string | null }
 export interface Upload { id: number; file: File; percent: number; error: string; messageId?: string }
 interface Stored { value: Attachment[]; maxBytes: number; scanning: boolean }
 

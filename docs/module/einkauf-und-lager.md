@@ -93,9 +93,8 @@ Alle Tabellen haben `tenant_id`, Row Level Security, zusammengesetzte Fremdschl�
 - **Rahmenvereinbarungen**: Ob eine Abnahmepflicht besteht, regelt der Vertragstext, nicht die Anwendung.
 - Antworten der Lieferanten gehen an die sendende Person und erscheinen nicht in der Anwendung.
 - **Kamerascan im Web** braucht HTTPS und die Erlaubnis im Browser. Geprüft ist er mit einer nachgestellten Kamera in Chromium, nicht mit echten Telefonen und nicht in Safari. Gelesen werden QR, Data Matrix, Code 128, Code 39, EAN und UPC.
-- Angebote der Lieferanten werden von Hand erfasst; ihre Originaldatei hängt nicht an der Anfrage. Die Suche über alle Bereiche findet Anfragen nicht, die Suche in ihrer Liste schon.
+- Preise aus Angeboten der Lieferanten werden von Hand erfasst; das Original lässt sich je Lieferant als Datei an der Anfrage ablegen (Klammer in der Zeile, braucht `document.write`).
 - Keine Anbindung an Versanddienste, keine Paketmarken, keine Sendungsverfolgung.
 - E-Rechnungen übernimmt die Buchhaltung unter „E-Rechnungseingang“; die Positionen werden dabei der Bestellung zugeordnet, soweit das eindeutig ist.
 - Keine Bestandsbewertung.
 - Lieferavise per EDI (DESADV) werden nicht empfangen; Lieferanten melden über ihren Link.
-- Beim Liefersplit in der Oberfläche lassen sich einzelne Seriennummern nicht auswählen; die Schnittstelle kann es.

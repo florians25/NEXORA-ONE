@@ -137,7 +137,8 @@ a.nx-row .nx-row-text { flex-basis: 0; }
 // ── Anliegen ──
 .nx-talk { display: flex; flex-direction: column; gap: $spacing-04; list-style: none; }
 .nx-bubble { display: flex; flex-direction: column; gap: $spacing-02; padding: $spacing-04 $spacing-05; max-inline-size: 85%; align-self: flex-start; background: $layer-02; }
-.nx-own { align-self: flex-end; background: $highlight; .nx-muted { color: $text-primary; } }
+.nx-own { align-self: flex-end; background: $highlight; .nx-muted { color: $text-primary; } .nx-linkbutton { color: $link-primary-hover; } }
+.nx-attached { display: flex; flex-direction: column; gap: $spacing-02; list-style: none; li { display: flex; align-items: center; gap: $spacing-03; overflow-wrap: anywhere; } }
 .nx-event { align-self: center; text-align: center; color: $text-secondary; @include type-style("label-01"); }
 .nx-star { display: inline-flex; }
 .nx-star svg, .nx-stars svg { fill: $icon-interactive; }

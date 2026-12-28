@@ -7,7 +7,7 @@ import {
 import type { Client, Database, Principal } from "../db.ts";
 import { AppError, assertValid, pickLang, validationError, type Lang } from "../errors.ts";
 import { requirePermission, requirePrincipal } from "./auth.ts";
-import { assertVersion, idOf, idParams, instant, uuid } from "./rest.ts";
+import { assertVersion, day, idOf, idParams, instant, uuid } from "./rest.ts";
 import { loadTenant, type Tenant } from "./scheduling.ts";
 
 // Arbeitszeit einer Person: Kommen, Gehen, Pausen, Monat. Getrennt von der abrechenbaren Zeit (time.ts).
@@ -18,7 +18,7 @@ const FORGOTTEN = 16 * 3_600_000;
 
 interface ShiftRow { id: string; user_id: string; day: string; started_at: Date; ended_at: Date | null; breaks: { from: string; to: string }[]; break_started_at: Date | null; corrected: boolean; removed: boolean; version: number }
 interface EventRow { user_id: string; month: string; account: number | null; kind: "confirmed" | "changed" | "closed" | "reopened"; reason: string; targets: Record<string, number> | null; created_at: Date; by: string }
-interface Settings { hints: boolean; hintsNote: string; plannedBreak: number; openingMinutes: number; version: number }
+interface Settings { hints: boolean; hintsNote: string; plannedBreak: number; openingMinutes: number; leftOn: string | null; version: number }
 type Kind = "vacation" | "training" | "unavailable";
 /** `fixed`: Ein Monat ist abgeschlossen, der Anfangssaldo steht damit fest */
 interface PersonRow { id: string; name: string; first: string | null; fixed: boolean }
@@ -56,7 +56,8 @@ async function loadMonth(c: Client, p: Principal, month: string, userId?: string
             worktime_closed_until(m.tenant_id, u.id) IS NOT NULL AS fixed
      FROM membership m JOIN app_user u ON u.id = m.user_id WHERE m.partner_id IS NULL AND CASE WHEN $1::uuid IS NOT NULL THEN u.id = $1
        ELSE EXISTS (SELECT 1 FROM worktime_shift s WHERE s.user_id = u.id AND s.day BETWEEN $2 AND $3)
-         OR (m.active AND EXISTS (SELECT 1 FROM membership_role r JOIN role o ON o.id = r.role_id WHERE r.membership_id = m.id AND 'worktime.own' = ANY(o.permissions))) END
+         OR EXISTS (SELECT 1 FROM worktime_payout o WHERE o.user_id = u.id AND o.withdrawn_at IS NULL AND o.day BETWEEN $2 AND $3)
+         OR (m.active AND NOT EXISTS (SELECT 1 FROM worktime_person w WHERE w.user_id = u.id AND w.left_on < $2) AND EXISTS (SELECT 1 FROM membership_role r JOIN role o ON o.id = r.role_id WHERE r.membership_id = m.id AND 'worktime.own' = ANY(o.permissions))) END
      ORDER BY lower(u.display_name), u.id`, [userId ?? null, first, last])).rows as PersonRow[];
   if (userId && !people.length) throw new AppError(404, "NOT_FOUND");
   const ids = people.map((x) => x.id);
@@ -70,10 +71,10 @@ async function loadMonth(c: Client, p: Principal, month: string, userId?: string
     `SELECT x.id, x.user_id, x.day::text, x.minutes, x.note, x.created_at AS at, u.display_name AS by, x.withdrawn_reason AS "withdrawnReason" FROM worktime_payout x JOIN app_user u ON u.id = x.created_by WHERE x.user_id = ANY($1) AND x.day <= $2 ORDER BY x.day, x.created_at`, [ids, last])).rows as Payout[];
   const schedules = (await c.query("SELECT user_id, hours FROM work_schedule")).rows as { user_id: string | null; hours: WeeklyHours }[];
   const absences = (await c.query(`SELECT user_id, kind, first_day::text AS "from", last_day::text AS "to", part FROM absence WHERE user_id = ANY($1) AND last_day >= $2 AND first_day <= $3 ORDER BY first_day`, [ids, oldest, last])).rows as (Absence & { user_id: string; kind: Kind })[];
-  const settings = new Map((await c.query(`SELECT user_id, hints, hints_note AS "hintsNote", planned_break AS "plannedBreak", opening_minutes AS "openingMinutes", version FROM worktime_person WHERE user_id = ANY($1)`, [ids])).rows.map(({ user_id, ...x }) => [user_id as string, x as Settings]));
+  const settings = new Map((await c.query(`SELECT user_id, hints, hints_note AS "hintsNote", planned_break AS "plannedBreak", opening_minutes AS "openingMinutes", left_on::text AS "leftOn", version FROM worktime_person WHERE user_id = ANY($1)`, [ids])).rows.map(({ user_id, ...x }) => [user_id as string, x as Settings]));
   return people.map((person) => monthOf(person, {
     tenant, now, today, days, rules, shifts: shifts.filter((s) => s.user_id === person.id), events: events.filter((e) => e.user_id === person.id), payouts: payouts.filter((o) => o.user_id === person.id), absences: absences.filter((a) => a.user_id === person.id),
-    hours: (schedules.find((s) => s.user_id === person.id) ?? schedules.find((s) => s.user_id === null)!).hours, settings: settings.get(person.id) ?? { hints: true, hintsNote: "", plannedBreak: 0, openingMinutes: 0, version: 0 },
+    hours: (schedules.find((s) => s.user_id === person.id) ?? schedules.find((s) => s.user_id === null)!).hours, settings: settings.get(person.id) ?? { hints: true, hintsNote: "", plannedBreak: 0, openingMinutes: 0, leftOn: null, version: 0 },
   }));
 }
 export type WorktimeMonth = ReturnType<typeof monthOf>;
@@ -86,14 +87,15 @@ function carryFrom(person: PersonRow, events: EventRow[], month: string): { mont
   return closed ? { month: nextMonth(closed.month), account: closed.account } : { month: person.first?.slice(0, 7) ?? null, account: null };
 }
 
+const gone = (x: Basis, day: string) => !!x.settings.leftOn && day > x.settings.leftOn;
 /** Soll, Arbeitszeit und Saldo eines Monats bis zum letzten beendeten Tag */
 function sumsOf(person: PersonRow, days: string[], x: Basis) {
   const first = days[0]!, last = days.at(-1)!, valid = x.shifts.filter((s) => !s.removed), own = valid.filter((s) => s.day >= first && s.day <= last);
   const events = x.events.filter((e) => e.month === first.slice(0, 7)), event = events.at(-1), closed = event?.kind === "closed" ? event : undefined, open = valid.find((s) => !s.ended_at);
   const holiday = (day: string) => publicHolidays(Number(day.slice(0, 4)), x.tenant.federal_state).has(day);
   const planned = (day: string) => targetMinutes(day, x.hours, x.settings.plannedBreak);
-  // Soll zählt ab dem ersten erfassten Tag. Beim Abschluss festgehaltenes Soll ändert sich nicht mehr.
-  const target = (day: string) => (closed ? closed.targets![day] ?? 0 : !person.first || day < person.first || holiday(day) ? 0 : Math.round(planned(day) * (1 - awayShare(x.absences, day))));
+  // Soll zählt ab dem ersten erfassten Tag bis zum Austritt. Beim Abschluss festgehaltenes Soll ändert sich nicht mehr.
+  const target = (day: string) => (closed ? closed.targets![day] ?? 0 : !person.first || day < person.first || gone(x, day) || holiday(day) ? 0 : Math.round(planned(day) * (1 - awayShare(x.absences, day))));
   // Heute zählt erst mit, wenn die Schicht beendet ist
   let through = last < x.today ? last : own.some((s) => s.day === x.today) ? x.today : addDays(x.today, -1);
   if (open && open.day <= through) through = addDays(open.day, -1);
@@ -120,7 +122,7 @@ function monthOf(person: PersonRow, x: Basis & { days: string[]; rules: Worktime
 
   const rows = x.days.filter((d) => d <= x.today).flatMap((day): Row[] => {
     const list = own.filter((s) => s.day === day);
-    const due = !!person.first && day >= person.first && !!planned(day), share = awayShare(x.absences, day), away = x.absences.find((a) => a.from <= day && day <= a.to);
+    const due = !!person.first && day >= person.first && !gone(x, day) && !!planned(day), share = awayShare(x.absences, day), away = x.absences.find((a) => a.from <= day && day <= a.to);
     const why: Pick<Row, "note" | "part"> = !due ? { note: "", part: "" } : holiday(day) ? { note: "holiday", part: "" } : { note: away?.kind ?? "", part: share === 0.5 ? away!.part as "am" | "pm" : "" };
     if (list.length) return list.map((s, i) => { const t = toShift(s, x.now); return { day, shiftId: s.id, version: s.version, startedAt: s.started_at, endedAt: s.ended_at, breakMinutes: breakMinutes(t), workMinutes: s.ended_at ? workMinutes(t) : null, running: !s.ended_at, corrected: s.corrected, ...(i || why.note === "holiday" ? { note: "", part: "" } : why), missing: false, hints: i ? [] : hints.get(day) ?? [] }; });
     const missing = due && !holiday(day) && share < 1 && day < x.today;
@@ -133,7 +135,7 @@ function monthOf(person: PersonRow, x: Basis & { days: string[]; rules: Worktime
     person: { id: person.id, name: person.name }, month, etag, status, over, ready, started,
     through: through >= first && !!person.first && person.first <= through ? through : null, totals, account: started ? { carry, paidOut, balance: carry + totals.balance - paidOut } : null, payouts: payouts.map(({ user_id: _, ...o }) => o), targets, rows, average, hintsOff: !x.settings.hints,
     event: event ? { kind: event.kind, at: event.created_at, by: event.by, reason: event.reason } : null,
-    settings: { ...x.settings, openingFixed: person.fixed, lacksBreak: lacksBreak(x.hours) && !x.settings.plannedBreak },
+    leftOn: x.settings.leftOn, settings: { ...x.settings, openingFixed: person.fixed, lacksBreak: lacksBreak(x.hours) && !x.settings.plannedBreak },
   };
 }
 
@@ -365,17 +367,17 @@ export async function worktimePlugin(app: FastifyInstance, { db }: { db: Databas
   });
 
   app.put("/api/v1/worktime/people/:id", {
-    config: manage, schema: { tags, summary: "Hinweise, eingeplante Pause und Anfangssaldo einer Person; verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["hints", "plannedBreak"], properties: { hints: { type: "boolean" }, hintsNote: { type: "string", maxLength: 500, description: "Pflicht, wenn die Hinweise aus sind" }, plannedBreak: { type: "integer", minimum: 0, maximum: 240 }, openingMinutes: { type: "integer", minimum: -60000, maximum: 60000, description: "Stundenkonto vor dem ersten erfassten Tag; fest, sobald ein Monat abgeschlossen ist" } } } },
+    config: manage, schema: { tags, summary: "Hinweise, eingeplante Pause, Anfangssaldo und letzter Arbeitstag einer Person; verlangt If-Match", params: idParams, body: { type: "object", additionalProperties: false, required: ["hints", "plannedBreak"], properties: { hints: { type: "boolean" }, hintsNote: { type: "string", maxLength: 500, description: "Pflicht, wenn die Hinweise aus sind" }, plannedBreak: { type: "integer", minimum: 0, maximum: 240 }, openingMinutes: { type: "integer", minimum: -60000, maximum: 60000, description: "Stundenkonto vor dem ersten erfassten Tag; fest, sobald ein Monat abgeschlossen ist" }, leftOn: { ...day, type: ["string", "null"], description: "Letzter Arbeitstag; danach zählt kein Soll mehr" } } } },
   }, async (req, reply) => {
-    const p = access(req), b = req.body as { hints: boolean; hintsNote?: string; plannedBreak: number; openingMinutes?: number }, note = b.hintsNote?.trim() ?? "";
+    const p = access(req), b = req.body as { hints: boolean; hintsNote?: string; plannedBreak: number; openingMinutes?: number; leftOn?: string | null }, note = b.hintsNote?.trim() ?? "";
     if (!b.hints && !note) assertValid([{ field: "hintsNote", code: "REQUIRED" }]);
     await db.asPrincipal(p, async (c) => {
       if (!(await c.query("SELECT 1 FROM membership WHERE user_id = $1 AND partner_id IS NULL", [idOf(req)])).rowCount) throw new AppError(404, "NOT_FOUND");
       await c.query("SELECT worktime_lock($1, $2)", [p.tenantId, idOf(req)]);
       assertVersion(req.headers["if-match"], (await c.query("SELECT version FROM worktime_person WHERE user_id = $1", [idOf(req)])).rows[0]?.version ?? 0);
       await c.query(
-        `INSERT INTO worktime_person (tenant_id, user_id, hints, hints_note, planned_break, opening_minutes) VALUES ($1,$2,$3,$4,$5,coalesce($6, 0))
-         ON CONFLICT (tenant_id, user_id) DO UPDATE SET hints = EXCLUDED.hints, hints_note = EXCLUDED.hints_note, planned_break = EXCLUDED.planned_break, opening_minutes = coalesce($6, worktime_person.opening_minutes)`, [p.tenantId, idOf(req), b.hints, note, b.plannedBreak, b.openingMinutes ?? null]);
+        `INSERT INTO worktime_person (tenant_id, user_id, hints, hints_note, planned_break, opening_minutes, left_on) VALUES ($1,$2,$3,$4,$5,coalesce($6, 0),$7)
+         ON CONFLICT (tenant_id, user_id) DO UPDATE SET hints = EXCLUDED.hints, hints_note = EXCLUDED.hints_note, planned_break = EXCLUDED.planned_break, opening_minutes = coalesce($6, worktime_person.opening_minutes), left_on = CASE WHEN $8 THEN $7::date ELSE worktime_person.left_on END`, [p.tenantId, idOf(req), b.hints, note, b.plannedBreak, b.openingMinutes ?? null, b.leftOn ?? null, b.leftOn !== undefined]);
     });
     return reply.code(204).send();
   });

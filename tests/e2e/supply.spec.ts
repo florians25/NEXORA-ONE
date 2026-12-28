@@ -537,8 +537,8 @@ test("Lieferantenanfrage: anfragen, Angebote erfassen, vergleichen und je Artike
   await accessible(page);
   await award.getByRole("button", { name: "Bestellentwurf anlegen" }).click();
   await expect(award).toBeHidden();
-  await expect(page.locator("[id$='--suppliers']").getByRole("link", { name: /^BE-/ })).toHaveCount(2);
-  await page.locator("[id$='--suppliers']").getByRole("link", { name: /^BE-/ }).first().click();
+  await expect(page.locator("[id$='--suppliers']").getByRole("link", { name: /^Bestellung BE-/ })).toHaveCount(2);
+  await page.locator("[id$='--suppliers']").getByRole("link", { name: /^Bestellung BE-/ }).first().click();
   await expect(page.locator("[id$='--lines']").getByText("Versandkosten", { exact: true })).toBeVisible();
   expectClean(page);
 });

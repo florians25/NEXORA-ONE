@@ -1,12 +1,12 @@
 import { Button, RadioButton, RadioButtonGroup } from "@carbon/react";
-import { Chat, Checkmark, CloseOutline, Send, Star, StarFilled } from "@carbon/icons-react";
+import { Attachment as AttachmentIcon, Chat, Checkmark, CloseOutline, Send, Star, StarFilled } from "@carbon/icons-react";
 import { request } from "nexora/ui/service/Api";
 import { readDraft, writeDraft } from "nexora/ui/service/drafts";
 import { useState } from "react";
 import { Actions, Back, Card, Facts, List, Meta, Muted, Page, Prose, Status, Steps } from "../components/base";
-import { Chosen, DropZone, FileList } from "../components/Files";
+import { Chosen, DropZone, FileList, FileName } from "../components/Files";
 import { Dialog, LongText, PickFiles } from "../components/form";
-import { useFiles } from "../components/useFiles";
+import { useFiles, type Attachment } from "../components/useFiles";
 import { announce, run } from "../lib/feedback";
 import { dateTime, day, ticketStatus } from "../lib/format";
 import { lookup, t } from "../lib/i18n";
@@ -17,10 +17,10 @@ import { usePage, type PageProps } from "../lib/usePage";
 const O = "/odata/v4", FINAL = ["closed", "rejected", "cancelled"];
 interface Data {
   ID: string; Number: string; Title: string; Description: string; Resolution: string | null; Status: string; WaitReason: string | null; Type: string; CreatedAt: string; CreatedByName: string; "@odata.etag": string;
-  Site: { Name: string } | null; Messages: { CreatedAt: string; AuthorName: string; Body: string; FromCustomer: boolean }[];
+  Site: { Name: string } | null; Messages: { ID: string; CreatedAt: string; AuthorName: string; Body: string; FromCustomer: boolean }[];
 }
 interface Event { at: string; actor: string; status: { old: string; new: string } | null; waitReason: string | null }
-interface Entry { at: string; actor: string; text: string; kind: "own" | "team" | "event" }
+interface Entry { at: string; actor: string; text: string; kind: "own" | "team" | "event"; id?: string }
 interface Extras { order: { serviceName: string; answers: { label: string; display: string }[] } | null; articles: { id: string; title: string }[] }
 interface Rating { possible: boolean; rating: { score: number; comment: string } | null }
 interface Reason { action: string; status: string }
@@ -51,10 +51,13 @@ function progress(status: string, events: Event[]) {
 }
 function entries(ticket: Data, events: Event[]): Entry[] {
   const changes = events.filter((e) => e.status).map((e): Entry => ({ at: e.at, actor: e.actor, kind: "event", text: t("por.statusNow", [ticketStatus(e.status!.new, e.waitReason).text]) }));
-  const messages = ticket.Messages.map((m): Entry => ({ at: m.CreatedAt, actor: m.AuthorName, text: m.Body, kind: m.FromCustomer ? "own" : "team" }));
+  const messages = ticket.Messages.map((m): Entry => ({ id: m.ID, at: m.CreatedAt, actor: m.AuthorName, text: m.Body, kind: m.FromCustomer ? "own" : "team" }));
   return [{ at: ticket.CreatedAt, actor: ticket.CreatedByName, text: ticket.Description, kind: "own" }, ...[...changes, ...messages].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))];
 }
 const custom = (f: { type: string; value: string }) => (f.type === "boolean" ? t(f.value === "true" ? "wf.yes" : "wf.no") : f.type === "date" ? day(f.value) : f.type === "number" ? f.value.replace(".", ",") : f.value);
+
+/** Dateien, die mit einer Nachricht kamen */
+const Attached = ({ files }: { files: Attachment[] | undefined }) => (files?.length ? <ul className="nx-attached" role="list" aria-label={t("comm.files")}>{files.map((f) => <li key={f.id}><AttachmentIcon aria-hidden/><FileName file={f}/></li>)}</ul> : null);
 
 function RatingCard({ id, data, onDone }: { id: string; data: Rating; onDone: () => Promise<void> }) {
   const [score, setScore] = useState(0), [comment, setComment] = useState("");
@@ -118,7 +121,7 @@ export function TicketPage({ id }: PageProps) {
         <Card title={t("por.conversation")} titleId="talk-title">
           <ul className="nx-talk" role="list" aria-labelledby="talk-title">{entries(ticket, events).map((e, i) => (e.kind === "event"
             ? <li key={i} className="nx-event">{`${e.text} (${dateTime(e.at)})`}</li>
-            : <li key={i} className={e.kind === "own" ? "nx-bubble nx-own" : "nx-bubble"}><Muted>{`${e.actor}, ${dateTime(e.at)}`}</Muted><Prose>{e.text}</Prose></li>))}</ul>
+            : <li key={i} className={e.kind === "own" ? "nx-bubble nx-own" : "nx-bubble"}><Muted>{`${e.actor}, ${dateTime(e.at)}`}</Muted><Prose>{e.text}</Prose><Attached files={e.id ? files.stored?.value.filter((f) => f.messageId === e.id) : undefined}/></li>))}</ul>
           {canReply ? <DropZone enabled onFiles={files.addPending}>
             <LongText id="ticket--reply" label={t("por.reply")} value={body} onValue={write} maxLength={10_000}/>
             <Chosen label={t("comm.pending")} items={files.pending.map((u) => ({ id: u.id, name: u.file.name, error: u.error }))} onRemove={files.removePending}/>

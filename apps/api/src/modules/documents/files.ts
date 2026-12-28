@@ -12,7 +12,7 @@ import { oneOf, string, today } from "../finance/base.ts";
 import { assertVersion, day, idOf, idParams, uuid } from "../rest.ts";
 import { FILE_COLUMNS, loadBlobRow, openStored, sendFile, type FileRow } from "./store.ts";
 
-export const LINK_TYPES = ["asset", "contract", "service_order", "sales_document", "ticket", "invoice", "project", "repair"] as const;
+export const LINK_TYPES = ["asset", "contract", "service_order", "sales_document", "ticket", "invoice", "project", "repair", "supplier_inquiry"] as const;
 export const SOURCES = ["document", "attachment", "service_report", "sales_file", "supply_pdf", "invoice", "dunning", "einvoice_inbound", "supplier_invoice_file", "bank_statement", "payment_run", "receipt"] as const;
 const PAGE = 50;
 
@@ -262,11 +262,11 @@ export function fileRoutes(app: FastifyInstance, { db, stores, storage }: { db: 
     return reply.code(204).send();
   });
   app.get("/api/v1/documents/objects", {
-    config: read, schema: { tags, summary: "Vorgänge eines Kunden zum Verknüpfen suchen", querystring: { type: "object", additionalProperties: false, required: ["type", "partnerId"], properties: { type: oneOf(LINK_TYPES), partnerId: uuid, q: string(100) } } },
+    config: read, schema: { tags, summary: "Vorgänge eines Geschäftspartners zum Verknüpfen suchen", querystring: { type: "object", additionalProperties: false, required: ["type", "partnerId"], properties: { type: oneOf(LINK_TYPES), partnerId: uuid, q: string(100) } } },
   }, async (req) => {
     const p = internal(requirePrincipal(req)), { type, partnerId, q = "" } = req.query as { type: string; partnerId: string; q?: string }, o = OBJECTS[type];
     if (!o || !p.permissions.has(o.permission)) return { value: [] };
-    return db.asPrincipal(p, async (c) => ({ value: (await c.query(`SELECT id, number, ${o.title} AS title FROM ${o.table} WHERE partner_id = $1 AND ($2 = '' OR position(lower($2) IN lower(number || ' ' || ${o.title})) > 0) ORDER BY created_at DESC LIMIT 50`, [partnerId, q.trim()])).rows }));
+    return db.asPrincipal(p, async (c) => ({ value: (await c.query(`SELECT id, number, ${o.title} AS title FROM ${o.table} x WHERE ${o.owner ?? "partner_id = $1"} AND ($2 = '' OR position(lower($2) IN lower(number || ' ' || ${o.title})) > 0) ORDER BY created_at DESC LIMIT 50`, [partnerId, q.trim()])).rows }));
   });
 
   // ── Kundenportal: feste Spalten, nur freigegebene eigene Dateien ──
@@ -300,10 +300,10 @@ export function fileRoutes(app: FastifyInstance, { db, stores, storage }: { db: 
 }
 
 // Feste Tabellen- und Spaltennamen; nichts davon stammt aus der Anfrage
-const OBJECTS: Record<string, { table: string; title: string; permission: string }> = {
+const OBJECTS: Record<string, { table: string; title: string; permission: string; /** Bezug zum Geschäftspartner $1, wenn er nicht am Vorgang selbst steht */ owner?: string }> = {
   asset: { table: "configuration_item", title: "name", permission: "ci.read" }, contract: { table: "contract", title: "title", permission: "contract.read" }, service_order: { table: "service_order", title: "title", permission: "order.read" },
   sales_document: { table: "sales_document", title: "title", permission: "sales.read" }, project: { table: "project", title: "title", permission: "project.read" }, ticket: { table: "task", title: "title", permission: "ticket.read" }, invoice: { table: "invoice", title: "title", permission: "invoice.internal" },
-  repair: { table: "repair_order", title: "device_name", permission: "repair.read" },
+  repair: { table: "repair_order", title: "device_name", permission: "repair.read" }, supplier_inquiry: { table: "supplier_inquiry", title: "note", permission: "purchase.read", owner: "EXISTS (SELECT 1 FROM supplier_inquiry_supplier s WHERE s.inquiry_id = x.id AND s.supplier_id = $1)" },
 };
 async function describeObject(c: Client, p: Principal, type: string, id: string): Promise<{ number: string; title: string; kind?: string }> {
   const o = OBJECTS[type];

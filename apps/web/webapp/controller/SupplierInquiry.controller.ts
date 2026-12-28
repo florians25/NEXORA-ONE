@@ -11,6 +11,8 @@ import type Control from "sap/ui/core/Control";
 import { toDecimal, toInput } from "../model/supplyFormatter";
 import type { Inquiry, InquiryItem, InquirySupplier } from "../model/supplyTypes";
 import { request } from "../service/Api";
+import docFormatter from "../model/docFormatter";
+import { download, fileUrl, preview, quickDocument, type FileRow } from "../service/documents";
 import { awardTable, priceTable } from "../service/InquiryTables";
 import { etag } from "../service/SupplyDialogs";
 import { isOut, mailInquiry, mailState, owesCancellation } from "../service/SupplyMail";
@@ -20,20 +22,23 @@ import { openRecord, type Option } from "./RecordDialog";
 import SupplyBase from "./SupplyBase";
 
 type Line = Record<string, string>;
+type OfferFile = FileRow & { partnerId: string; scanStatus: string };
 
 /**
  * Lieferantenanfrage: Positionen, angefragte Lieferanten, Angebotsvergleich und Bestellung daraus.
  * @namespace nexora.web.controller
  */
 export default class SupplierInquiry extends SupplyBase {
+	fileFormatter = docFormatter;
 	private suggestion: ReturnType<typeof setTimeout> | undefined;
 	onInit() {
 		this.setJson("l", { term: "", products: [] });
-		this.page("supplierInquiry", "purchase/inquiries", (q: Inquiry) => {
+		this.page("supplierInquiry", "purchase/inquiries", async (q: Inquiry) => {
+			const files = this.may("document.read") ? (await request<{ value: OfferFile[] }>("GET", `${R}/documents?objectId=${q.id}`)).value.filter((f) => f.source === "document") : [];
 			const write = this.may("purchase.write"), active = write && ["draft", "open"].includes(q.status);
 			return {
 				active, draft: write && q.status === "draft", open: write && q.status === "open", mayOrder: write && q.status === "open" && q.quotes > 0, compared: q.quotes > 0, references: q.items.flatMap((i) => i.references), cancelMail: write && q.suppliers.some((s) => owesCancellation(q.status, s.mails)), mailed: q.suppliers.every((s) => s.status !== "invited" || s.mails.some(isOut)),
-				suppliers: q.suppliers.map((s) => ({ ...s, mailText: s.mails[0] ? `${mailState(this, s.mails[0]).text}, ${this.formatter.dateTime(s.mails[0].createdAt)}` : q.status === "open" ? this.text("pur.mail.notYet") : "–", mailState: s.mails[0] ? mailState(this, s.mails[0]).state : "None", mailTo: s.mails[0]?.recipient ?? "" })),
+				suppliers: q.suppliers.map((s) => ({ ...s, files: files.filter((f) => f.partnerId === s.supplierId), mayFile: q.status !== "draft" && this.may("document.write"), mailText: s.mails[0] ? `${mailState(this, s.mails[0]).text}, ${this.formatter.dateTime(s.mails[0].createdAt)}` : q.status === "open" ? this.text("pur.mail.notYet") : "–", mailState: s.mails[0] ? mailState(this, s.mails[0]).state : "None", mailTo: s.mails[0]?.recipient ?? "" })),
 				items: q.items.map((i) => ({ ...i, entered: toInput(i.quantity), info: [i.productNumber, i.manufacturerNumber && this.text("pur.mpn", [i.manufacturerNumber]), i.description.split("\n")[0]].filter(Boolean).join(" · ") }))
 			};
 		}, "supplier_inquiry");
@@ -125,6 +130,15 @@ export default class SupplierInquiry extends SupplyBase {
 		})();
 	}
 	onRemoveSupplier(event: Button$PressEvent) { const s = this.row<InquirySupplier>(event.getSource()); void this.change(() => request("DELETE", `${R}/purchase/inquiries/${this.key}/suppliers/${s.id}`, undefined, etag(this.inquiry().version))); }
+	/** Angebot des Lieferanten als Datei zur Anfrage legen */
+	onFile(event: Button$PressEvent) {
+		const s = this.row<InquirySupplier>(event.getSource()), q = this.inquiry();
+		void quickDocument(this, { title: this.text("pur.inq.fileTitle", [s.name, q.number]).slice(0, 200), classKey: "business_letter", partnerId: s.supplierId, link: { type: "supplier_inquiry", id: q.id } }).then((ok) => { if (ok) void this.reload(); });
+	}
+	onOpenFile(event: { getSource(): unknown }) {
+		const f = this.row<OfferFile>(event.getSource() as Control);
+		if (docFormatter.previewable(f.mimeType, f.scanStatus)) preview(this, f, fileUrl(f)); else download(fileUrl(f));
+	}
 	onPdf(event: Button$PressEvent) { this.open(`${R}/purchase/inquiries/${this.key}/suppliers/${this.row<InquirySupplier>(event.getSource()).id}/pdf`); }
 	onQuote(event: Button$PressEvent) {
 		const s = this.row<InquirySupplier>(event.getSource()), q = this.inquiry(), days = [...new Set(s.prices.map((p) => p.availableOn ?? ""))], shared = days.length === 1 ? days[0] : "";

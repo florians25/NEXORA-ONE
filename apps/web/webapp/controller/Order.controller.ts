@@ -19,6 +19,7 @@ import { addFlowSection, loadDocumentFlow } from "../service/documentFlow";
 import { openRecord, toInstant, toLocal } from "./RecordDialog";
 import { RecordExtras } from "../service/recordExtras";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
+import { reachText } from "../service/undeliverable";
 import { loadPhotos } from "../service/OrderPhotos";
 import { mailReport, type ReportMails } from "../service/ReportMail";
 import { mailState } from "../service/SupplyMail";
@@ -97,6 +98,7 @@ export default class Order extends OrderBase {
 				Reports: (order.Reports ?? []).map((r) => ({ ...r, outdated: r.ID !== latest, mayConfirm: r.ID === latest && !r.Confirmation && this.may("order.write"), maySend: r.ID === latest && internal && this.may("order.write"),
 					mails: (mails?.value ?? []).filter((m) => m.reportId === r.ID).map((m) => ({ ...mailState(this, m), to: this.text("report.mailedTo", [m.recipient, this.formatter.dateTime(m.createdAt), m.createdBy]) })) })), mailTo: mails?.recipient ?? ""
 			});
+			if (internal && !settled) void reachText(this, "orderId", id).then((text) => { if (id === this.orderId) this.json("o").setProperty("/reach", text); });
 			if (editable) void this.loadPickers(order);
 			void this.run(() => loadPhotos(this, id, { mark: this.may("order.write"), open: !["closed", "cancelled"].includes(order.Status) }, () => { void this.load(); this.showDocuments(id); }));
 			void this.coverage.load("orderId", id);

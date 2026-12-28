@@ -11,7 +11,7 @@ import formatter from "../model/fileFormatter";
 import { ApiError, request, upload } from "../service/Api";
 import type BaseController from "./BaseController";
 
-interface Attachment { id: string; fileName: string; mimeType: string; size: number; scanStatus: string }
+export interface Attachment { id: string; fileName: string; mimeType: string; size: number; scanStatus: string; messageId: string | null }
 interface Upload { file: File; name: string; size: number; percent: number; error: string; visibility: string; messageId?: string }
 
 /**
@@ -149,9 +149,14 @@ export default class TicketAttachments {
 
 	// ── Vorhandene Dateien ──
 	onPreview = (event: Link$PressEvent) => {
-		const file = event.getSource().getBindingContext("files")!.getObject() as Attachment;
-		const url = `/api/v1/attachments/${file.id}/content`;
 		event.preventDefault();
+		this.open(event.getSource().getBindingContext("files")!.getObject() as Attachment);
+	};
+	/** Dateien, die mit dieser Nachricht kamen */
+	of(messageId: string) { return (this.model().getProperty("/value") as Attachment[]).filter((f) => f.messageId === messageId); }
+	/** Bild zeigen, alles andere herunterladen */
+	open(file: Attachment) {
+		const url = `/api/v1/attachments/${file.id}/content`;
 		if (!formatter.isImage(file.mimeType, file.scanStatus)) {
 			// Als Download statt Seitenwechsel: ein Fehler verlässt die Anwendung nicht
 			const link = document.createElement("a");
@@ -162,7 +167,7 @@ export default class TicketAttachments {
 		}
 		const box = new LightBox({ imageContent: [new LightBoxItem({ imageSrc: url, alt: file.fileName, title: file.fileName, subtitle: formatter.size(file.size) })] });
 		box.open();
-	};
+	}
 	onDelete = (event: Button$PressEvent) => {
 		const file = event.getSource().getBindingContext("files")!.getObject() as Attachment;
 		MessageBox.confirm(this.host.text("comm.deleteFileConfirm", [file.fileName]), {

@@ -176,6 +176,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   WORKTIME_LATER_CLOSED: ["Ein späterer Monat ist schon abgeschlossen. Er muss zuerst wieder geöffnet werden.", "A later month is already closed. It must be reopened first."],
   WORKTIME_PAYOUT_TOO_HIGH: ["So viele Stunden sind an diesem Tag oder heute nicht auf dem Konto.", "The account does not hold that many hours on that day or today."],
   WORKTIME_OPENING_FIXED: ["Der Anfangssaldo lässt sich nur ändern, solange kein Monat abgeschlossen ist.", "The opening balance can only be changed while no month is closed."],
+  WORKTIME_LEFT_CLOSED: ["Nach diesem Tag ist schon ein Monat abgeschlossen. Bitte öffnen Sie ihn zuerst wieder.", "A month after this day is already closed. Please reopen it first."],
   ABSENCE_HALF_DAY: ["Ein halber Tag gilt nur für einen einzelnen Tag.", "A half day applies to a single day only."],
   WORKTIME_STATE: ["Der Stand hat sich inzwischen geändert. Bitte neu laden.", "The state has changed in the meantime. Please reload."],
   WORKTIME_OVERLAP: ["In dieser Zeit ist schon Arbeitszeit erfasst.", "Working time is already recorded for this period."],
@@ -626,6 +627,7 @@ export function toAppError(error: unknown): AppError {
     case "NX535": return new AppError(409, "WORKTIME_EARLIER_OPEN");
     case "NX536": return new AppError(409, "WORKTIME_LATER_CLOSED");
     case "NX537": return new AppError(409, "WORKTIME_OPENING_FIXED");
+    case "NX538": return new AppError(409, "WORKTIME_LEFT_CLOSED");
     case "NX152": return new AppError(409, "IMPORT_IN_USE");
     case "NX126": return new AppError(409, "DOCUMENT_IN_USE");
     // Trigger aus 0011_supply.sql

@@ -107,11 +107,11 @@ export default class Delivery extends SupplyBase {
 		let id = "";
 		const saved = await openRecord(this, {
 			title: `${this.text("pur.split")}: ${d.number}`, saveText: this.text("pur.split"), wide: true,
-			data: { hint: this.text(d.items.some((i) => i.serials.length) ? "pur.split.serialHint" : "pur.split.hint"), plannedOn: "", items: quantityRows(this, columns, d.items.map((i) => ({ itemId: i.id, name: i.name, info: [i.location, i.batch].filter(Boolean).join(" · "), unit: i.unit, maximum: i.quantity, quantity: "0", values: [`${toInput(i.quantity)} ${i.unit}`] }))) },
+			data: { hint: this.text(d.items.some((i) => i.serials.length) ? "pur.split.serialHint" : "pur.split.hint"), plannedOn: "", items: quantityRows(this, columns, d.items.map((i) => ({ itemId: i.id, name: i.name, info: [i.location, i.batch].filter(Boolean).join(" · "), unit: i.unit, maximum: i.quantity, quantity: "0", values: [`${toInput(i.quantity)} ${i.unit}`], serials: i.serials.map((s) => s.number), picked: [] }))) },
 			fields: [{ name: "hint", label: "pur.note", type: "strip", hint: "info" }, { name: "plannedOn", label: "pur.plannedOn", type: "date" }], extra: [quantityTable(this, { title: "positions", columns, quantity: "pur.split.move" })],
 			save: async (v) => {
-				const { rows, items } = this.supply.quantities<{ itemId: string }>(v.items);
-				await this.supply.mapped(rows, async () => { id = (await request<{ id: string }>("POST", `${R}/deliveries/${d.id}/split`, { plannedOn: v.plannedOn || null, items: items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })) }, etag(d.version))).id; });
+				const { rows, items } = this.supply.quantities<{ itemId: string; picked: string[] }>(v.items);
+				await this.supply.mapped(rows, async () => { id = (await request<{ id: string }>("POST", `${R}/deliveries/${d.id}/split`, { plannedOn: v.plannedOn || null, items: items.map((i) => ({ itemId: i.itemId, quantity: i.quantity, ...(i.picked.length ? { serials: i.picked } : {}) })) }, etag(d.version))).id; });
 			}
 		});
 		if (saved) this.router().navTo("delivery", { id });

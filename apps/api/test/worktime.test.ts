@@ -253,6 +253,32 @@ describe("Monat", () => {
     await owner.call("PUT", `${W}/people/${id}`, { hints: true, plannedBreak: 60, openingMinutes: 0 }, { "if-match": "*" });
   });
 
+  test("Austritt: danach kein Soll, kein Eintrag in späteren Monaten; abgeschlossene Monate sind geschützt", async () => {
+    const id = users.vertrieb!, next = addDays(past, 31).slice(0, 7), put = (leftOn?: string | null) => owner.call("PUT", `${W}/people/${id}`, { hints: true, plannedBreak: 60, ...(leftOn === undefined ? {} : { leftOn }) }, { "if-match": "*" });
+    const names = async (m: string) => (await owner.get(`${W}/overview?month=${m}`)).body.value.map((x: { id: string }) => x.id);
+    const before = await load(owner, month, id), last = workdays[4]!;
+    expect((await put(last)).status).toBe(204);
+    const after = await load(sales), days = Object.keys(before.targets ?? {});
+    expect(days).toEqual([]); // das Soll je Tag bleibt intern
+    expect(after).toMatchObject({ leftOn: last, settings: null });
+    expect(after.totals.target).toBeLessThan(before.totals.target);
+    expect(after.rows.filter((r: { day: string; missing: boolean }) => r.day > last && r.missing)).toEqual([]);
+    expect((await load(owner, next, id)).totals.target).toBe(0);
+    expect(await names(month)).toContain(id);
+    const worked = await one("SELECT count(*)::int AS n FROM worktime_shift WHERE user_id = $1 AND to_char(day, 'YYYY-MM') = $2 AND NOT removed", [id, next]);
+    expect((await names(next)).includes(id)).toBe(worked.n > 0);
+    // Ohne Angabe bleibt der Tag stehen, null nimmt ihn zurück
+    expect((await put()).status).toBe(204);
+    expect((await load(owner, month, id)).settings.leftOn).toBe(last);
+    expect((await put("2027-02-31")).status).toBe(400);
+    expect((await step(owner, id, "close", (await load(owner, month, id)).etag, "Test")).status).toBe(204);
+    expect(code(await put(null))).toBe("WORKTIME_LEFT_CLOSED");
+    expect(code(await put(workdays[2]))).toBe("WORKTIME_LEFT_CLOSED");
+    expect((await step(owner, id, "reopen", (await load(owner, month, id)).etag, "Test")).status).toBe(204);
+    expect((await put(null)).status).toBe(204);
+    expect((await load(owner, month, id)).totals).toEqual(before.totals);
+  });
+
   test("Halber Abwesenheitstag: halbes Soll, Hinweis am Tag, nur für einen einzelnen Tag", async () => {
     const day = workdays[3]!, before = (await load(sales)).totals.target, absent = (values: object) => owner.call("POST", "/odata/v4/Absences", { UserID: users.vertrieb, Kind: "vacation", FirstDay: day, ...values });
     expect(code(await absent({ Part: "am", LastDay: addDays(day, 1) }))).toBe("ABSENCE_HALF_DAY");

@@ -58,7 +58,7 @@ export async function communicationPlugin(app: FastifyInstance, { db, config, mo
   settingsRoutes(app, { db, config });
   bounceRoutes(app, { db });
   notificationRoutes(app, { db });
-  noticeRoutes(app, db);
+  noticeRoutes(app, db, config);
   jobRoutes(app, db);
 
   // ── Prüfablage für eingegangene E-Mails ──

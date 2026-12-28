@@ -2,7 +2,10 @@ import type { FastifyInstance } from "fastify";
 import { CUSTOMER_NOTICES, germanNumber, type CustomerNotice, type MailLanguage } from "@nexora/domain";
 import { portalUrl, type Config } from "../../config.ts";
 import type { Client, Database } from "../../db.ts";
-import { requirePrincipal } from "../auth.ts";
+import { AppError } from "../../errors.ts";
+import { requirePermission, requirePrincipal } from "../auth.ts";
+import { uuid } from "../rest.ts";
+import { isUndeliverable } from "./bounce.ts";
 import type { Job, JobContext, JobHandler } from "./jobs.ts";
 import { effectiveMode, loadSettings } from "./mail.ts";
 import { contactPerson, customerAccount, notify, pick, user, withPermission, type Person } from "./notify.ts";
@@ -39,6 +42,13 @@ async function customerOf(c: Client, x: { partner_id: string; contact_id: string
   if (!person?.userId) return { people: person ? [person] : [], mailOnly: null };
   const may = (await c.query("SELECT 1 FROM membership m JOIN membership_role mr ON mr.membership_id = m.id JOIN role r ON r.id = mr.role_id WHERE m.user_id = $1 AND m.partner_id = $2 AND $3 = ANY(r.permissions)", [person.userId, x.partner_id, permission])).rowCount;
   return { people: [person], mailOnly: may ? null : person.userId };
+}
+
+/** Ob den Kunden E-Mails zu einem Auftrag oder einer Reparatur erreichen; leer, solange der Versand ausgeschaltet ist */
+export async function mailReach(c: Client, config: Config, x: { partner_id: string; contact_id: string | null; task_id: string | null }): Promise<{ reason: "" | "no_address" | "undeliverable"; recipient: string }> {
+  if (effectiveMode(await loadSettings(c), config) === "off") return { reason: "", recipient: "" };
+  const recipient = (await customerOf(c, x, "order.read")).people[0]?.email ?? "";
+  return { recipient, reason: !recipient ? "no_address" : await isUndeliverable(c, recipient) ? "undeliverable" : "" };
 }
 
 // ── Termine ──
@@ -259,13 +269,26 @@ export const noticeJobs: Record<string, JobHandler> = {
 };
 
 // ── Einstellungen ──
-export function noticeRoutes(app: FastifyInstance, db: Database) {
+export function noticeRoutes(app: FastifyInstance, db: Database, appConfig: Config) {
   const config = { permission: "tenant.write" }, days = { type: "integer", minimum: 0, maximum: 365 } as const;
   const NUMBERS = { settleMinutes: "settle_minutes", reminderHours: "reminder_hours", replaceDays: "replace_days", leaseDays: "lease_days", warrantyDays: "warranty_days" } as const;
   const load = async (c: Client) => {
     const s = (await c.query("SELECT * FROM notice_settings")).rows[0];
     return { version: s.version as number, events: CUSTOMER_NOTICES.map((key) => ({ key, active: !s.disabled_events.includes(key) })), ...Object.fromEntries(Object.entries(NUMBERS).map(([k, column]) => [k, s[column] as number])) };
   };
+  app.get("/api/v1/communication/reach", {
+    config: { permission: "partner.read" },
+    schema: { tags: ["communication"], summary: "Ob den Kunden E-Mails zu einem Auftrag oder einer Reparatur erreichen: no_address ohne E-Mail-Adresse, undeliverable bei zuletzt unzustellbarer", querystring: { type: "object", additionalProperties: false, minProperties: 1, maxProperties: 1, properties: { orderId: uuid, repairId: uuid } } },
+  }, async (req) => {
+    const p = requirePrincipal(req), { orderId, repairId } = req.query as { orderId?: string; repairId?: string };
+    requirePermission(p, orderId ? "order.internal" : "repair.read");
+    if (p.partnerId) throw new AppError(403, "FORBIDDEN");
+    return db.asPrincipal(p, async (c) => {
+      const row = (await c.query(`SELECT partner_id, contact_id, task_id FROM ${orderId ? "service_order" : "repair_order"} WHERE id = $1`, [orderId ?? repairId])).rows[0];
+      if (!row) throw new AppError(404, "NOT_FOUND");
+      return mailReach(c, appConfig, row);
+    });
+  });
   app.get("/api/v1/communication/notices", { config, schema: { tags: ["communication"], summary: "Welche Ereignisse Kunden gemeldet werden, Ruhezeit und Vorläufe" } }, async (req) => db.asPrincipal(requirePrincipal(req), load));
   app.put("/api/v1/communication/notices", {
     config, schema: {

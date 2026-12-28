@@ -17,7 +17,7 @@ CSV in UTF-8 oder Windows-1252, oder JSON als Liste von Objekten mit denselben �
 | Verträge | Vertragsnummer, Kunde, Bezeichnung, Art, Beginn, Abrechnen ab; je Position Position oder Artikelnummer, Menge, Einzelpreis (ohne Artikel), Intervall, Zahlweise, Angebrochene Perioden | `contract.write` |
 | Bestände | Artikelnummer, Lagerort, Menge oder Seriennummern; Charge bei Chargenartikeln | `stock.write`, Wert je Stück zusätzlich `purchase.read` |
 
-Partner werden über Nummer oder genauen Namen gefunden. Mehrdeutige Beträge wie „1.234“ werden abgelehnt; „1.234,00“ ist eindeutig.
+Partner werden über die eigene Nummer, dann die bisherige Nummer, dann den genauen Namen gefunden; ist das nicht eindeutig, wird die Zeile abgelehnt. Die bisherige Nummer kommt mit dem Partnerimport (Spalte „Bisherige Nummer“ oder „Kundennummer“), steht am Partner und wird von der Suche gefunden. Mehrdeutige Beträge wie „1.234“ werden abgelehnt; „1.234,00“ ist eindeutig.
 
 ## Datenmodell
 
@@ -39,5 +39,4 @@ Partner werden über Nummer oder genauen Namen gefunden. Mehrdeutige Beträge wi
 
 ## Offen
 
-- Kundennummern des Altsystems werden nicht gespeichert; bei gleichen Namen hilft nur die neue Nummer.
 - Vertragskonten mit Guthaben, Vertragsdeckung und zugeordnete Geräte, Buchungsjournal, offene Angebote und Aufträge, Tickets.

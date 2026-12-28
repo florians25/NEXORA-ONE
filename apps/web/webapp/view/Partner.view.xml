@@ -33,6 +33,7 @@
 					<core:Title text="{i18n>general}"/>
 					<Label text="{i18n>companyName}" visible="{= ${path: 'Kind', targetType: 'any'} !== 'person' }"/><Input id="name" value="{Name}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} !== 'person' }" />
 					<Label text="{i18n>nameAddition}"/><Input value="{NameAddition}" editable="{ui>/edit}" />
+					<Label text="{i18n>legacyNumber}" visible="{= ${ui>/edit} || !!${path: 'LegacyNumber', targetType: 'any'} }"/><Input id="legacyNumber" value="{LegacyNumber}" maxLength="40" editable="{ui>/edit}" visible="{= ${ui>/edit} || !!${path: 'LegacyNumber', targetType: 'any'} }"/>
 					<Label text="{i18n>firstName}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }"/><Input value="{FirstName}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }" />
 					<Label text="{i18n>lastName}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }"/><Input value="{LastName}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} === 'person' }" />
 					<Label text="{i18n>role}"/>

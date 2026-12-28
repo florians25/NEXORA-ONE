@@ -29,7 +29,7 @@ Für eine Verwaltungskraft legt der Inhaber unter Sicherheit eine eigene Rolle m
 | `worktime_correction` | Nachtrag, Korrektur oder Entfernen: vollständiger neuer Stand mit Grund und Urheber, unveränderlich |
 | `worktime_shift` | geltender Stand; die Anwendung darf nur lesen, Trigger führen ihn nach |
 | `worktime_month_event` | bestätigt, geändert, abgeschlossen, wieder geöffnet; hält beim Abschluss das Soll je Tag und den Stand des Stundenkontos fest |
-| `worktime_person` | Hinweise an oder aus mit Grund, eingeplante Pause, Anfangssaldo |
+| `worktime_person` | Hinweise an oder aus mit Grund, eingeplante Pause, Anfangssaldo, letzter Arbeitstag |
 | `worktime_payout` | ausgezahlte Überstunden in Minuten, mit einmaliger Rücknahme (`0058_worktime_payout.sql`) |
 | `worktime_rule` | Grenzwerte mit Gültig-ab-Datum und Quelle |
 
@@ -56,6 +56,7 @@ Hinweise sperren nichts. Für Personen, für die das Gesetz nicht gilt (etwa Inh
 - **Reihenfolge:** Abgeschlossen wird vom ältesten Monat an, wieder geöffnet vom jüngsten. Vor einem abgeschlossenen Monat lässt sich nichts nachtragen. Das erzwingt die Datenbank, sonst stimmte der Übertrag nicht.
 - **Auszahlung** („Überstunden auszahlen“, nur Leitung): zieht Stunden an ihrem Tag vom Konto ab, höchstens was dann und heute darauf steht. Reine Aufzeichnung ohne Geldbetrag und Buchung; das Geld läuft über die Lohnabrechnung. Unveränderlich, Rücknahme mit Grund, beides nur in offenen Monaten. Die Person sieht den Eintrag, die CSV enthält ihn. Eine Vier-Augen-Prüfung gibt es nicht.
 - **Anfangssaldo** je Person unter „Einstellungen“, etwa aus der bisherigen Zeiterfassung; fest, sobald ein Monat abgeschlossen ist. Er steht im Änderungsprotokoll.
+- **Letzter Arbeitstag** je Person unter „Einstellungen“ bei Austritt: Danach zählt kein Soll, und die Person fehlt in späteren Monaten, sofern dort nichts erfasst oder ausgezahlt ist. Ist ein Monat ab dem alten oder neuen Tag schon abgeschlossen, muss er zuerst wieder geöffnet werden.
 - **Halbe Abwesenheitstage:** Vormittag oder Nachmittag, getrennt um 12 Uhr, nur für einen einzelnen Tag. Das Soll und die verfügbare Zeit in Disposition, Projekten und Controlling sinken um die Hälfte, unabhängig von der Länge der Tageshälfte. Die Disposition warnt nur, wenn der Termin in die betroffene Hälfte fällt.
 - **Saldo** läuft bis zum letzten abgeschlossenen Tag. Der heutige Tag zählt erst nach dem Gehen.
 - **Vergessenes Gehen** stoppt nichts automatisch. Nach 16 Stunden fragt die Seite nach, über 24 Stunden geht nur noch der Nachtrag.
@@ -72,6 +73,5 @@ Hinweise sperren nichts. Für Personen, für die das Gesetz nicht gilt (etwa Inh
 
 - Verfall und Obergrenze von Überstunden, Übergabe der Auszahlungen an die Lohnabrechnung; stundenweise Abwesenheiten.
 - Ersatzruhetage, Ausnahmen für einzelne Branchen, Tarifverträge, Nachtarbeit und Jugendliche.
-- Austrittsdatum: Das Soll läuft weiter, bis die Person gesperrt ist und im Monat nichts erfasst hat.
 - Stempeln am Terminal.
 - Ein geändertes Arbeitszeitmodell wirkt auf alle noch nicht abgeschlossenen Monate.

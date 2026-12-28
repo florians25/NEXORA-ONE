@@ -35,6 +35,7 @@
 				</FlexBox>
 				<VBox renderType="Bare" class="nxStack" visible="{= !!${d>/rework} }"><MessageStrip id="rework" type="Information" showIcon="true" text="{d>/rework}"/>
 					<HBox renderType="Bare" wrap="Wrap" class="nxChips"><Button id="reworkSet" text="{= ${d>/reworkOf} ? ${i18n>rep.reworkUndo} : ${i18n>rep.reworkSet} }" press=".onRework" visible="{= !!${d>/editable} }"/><Button id="reworkOpen" text="{i18n>rep.reworkOpen}" type="Transparent" press=".onOpenRework"/></HBox></VBox>
+				<MessageStrip id="reach" type="Warning" showIcon="true" text="{d>/reach}" visible="{= !!${d>/reach} }"/>
 				<MessageStrip id="missing" type="Information" showIcon="true" text="{d>/missing}" visible="{= !!${d>/missing} &amp;&amp; !!${d>/write} }"/>
 			</VBox>
 		</uxap:headerContent>

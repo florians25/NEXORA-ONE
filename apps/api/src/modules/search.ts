@@ -18,7 +18,7 @@ const PARTNER = "LEFT JOIN business_partner b ON b.id = x.partner_id";
 export const SEARCH_TYPES: readonly SearchType[] = [
   { key: "partner", permissions: ["partner.read"], external: true,
     // Ein zusammengeführter Partner führt zu seinem Ziel
-    sql: `SELECT coalesce(m.id, x.id), x.number, x.name, concat_ws(' · ', x.number, x.customer_number, CASE WHEN m.id IS NOT NULL THEN '→ ' || m.number || ' ' || m.name END), x.status FROM business_partner x LEFT JOIN business_partner m ON m.id = x.merged_into_id` },
+    sql: `SELECT coalesce(m.id, x.id), x.number, x.name, concat_ws(' · ', x.number, x.customer_number, nullif(x.legacy_number, ''), CASE WHEN m.id IS NOT NULL THEN '→ ' || m.number || ' ' || m.name END), x.status FROM business_partner x LEFT JOIN business_partner m ON m.id = x.merged_into_id` },
   { key: "contact", permissions: ["partner.read"], external: true, sql: `SELECT x.partner_id, '', trim(x.first_name || ' ' || x.last_name), concat_ws(' · ', b.name, nullif(x.job_title, '')), '' FROM contact x ${PARTNER}` },
   { key: "site", permissions: ["partner.read"], external: true, sql: `SELECT x.partner_id, '', x.name, concat_ws(' · ', b.name, nullif(trim(x.street || ', ' || x.postal_code || ' ' || x.city, ', '), '')), '' FROM site x ${PARTNER}` },
   { key: "ticket", permissions: ["ticket.read"], external: true, sql: `SELECT x.partner_id, x.number, x.title, concat_ws(' · ', x.number, b.name), x.status FROM task x ${PARTNER}` },
@@ -32,6 +32,7 @@ export const SEARCH_TYPES: readonly SearchType[] = [
   // Entwürfe und interne Angaben gehören zur Rechnungsansicht der eigenen Mitarbeiter
   { key: "invoice", permissions: ["invoice.read", "invoice.internal"], sql: `SELECT x.partner_id, coalesce(x.number, ''), coalesce(nullif(x.title, ''), x.number, ''), concat_ws(' · ', x.number, b.name), x.status FROM invoice x ${PARTNER}` },
   { key: "purchaseOrder", permissions: ["purchase.read"], sql: `SELECT x.supplier_id, x.number, b.name, concat_ws(' · ', x.number, nullif(x.confirmation_number, '')), x.status FROM purchase_order x JOIN business_partner b ON b.id = x.supplier_id` },
+  { key: "supplierInquiry", permissions: ["purchase.read"], sql: `SELECT NULL::uuid, x.number, coalesce(nullif((SELECT string_agg(b.name, ', ' ORDER BY b.name) FROM supplier_inquiry_supplier s JOIN business_partner b ON b.id = s.supplier_id WHERE s.inquiry_id = x.id), ''), x.number), concat_ws(' · ', x.number, nullif(left(x.note, 80), '')), x.status FROM supplier_inquiry x` },
   { key: "product", permissions: ["product.read"], sql: "SELECT NULL::uuid, x.number, x.name, concat_ws(' · ', x.number, nullif(x.manufacturer_number, '')), '' FROM product x" },
   { key: "document", permissions: ["document.read"], sql: `SELECT x.partner_id, x.number, x.title, concat_ws(' · ', x.number, b.name), '' FROM doc_record x ${PARTNER}` },
   { key: "article", permissions: ["knowledge.read"], sql: "SELECT NULL::uuid, x.number, v.title, x.number, x.status FROM kb_article x JOIN kb_version v ON v.article_id = x.id AND v.no = x.latest_no" },

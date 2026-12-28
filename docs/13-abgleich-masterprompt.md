@@ -39,7 +39,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Forderung | Stand | Beleg oder Lücke |
 |---|---|---|
 | Navigation, Dunkelmodus, Benachrichtigungen, gespeicherte Ansichten, Spaltenwahl, Kalender, Board, Tastatur, Deutsch und Englisch | erfüllt | `app.spec.ts`, `workspaces.spec.ts`, `i18n.test.ts` |
-| Globale Suche | erfüllt | 16 Arten je nach Recht, `modules/search.ts`, `search.test.ts` |
+| Globale Suche | erfüllt | 17 Arten je nach Recht, `modules/search.ts`, `search.test.ts` |
 | Favoriten, zuletzt geöffnet | erfüllt | Stern auf jeder Detailseite der 14 Arten mit eigener Seite, Startseite zeigt Favoriten und Verlauf (`user_shortcut`, `search.test.ts`) |
 | Konfigurierbare Dashboards | teilweise | Bereiche ausblenden und umordnen, keine eigenen Kacheln |
 | Mehrfachaktionen, personalisierte Spalten überall | teilweise | vollständig bei Tickets, sonst nicht in jeder Liste |

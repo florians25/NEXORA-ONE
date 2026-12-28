@@ -13,7 +13,7 @@ interface Now { state: State; shiftId?: string; since?: string; breakSince?: str
 interface Sums { target: number; work: number; break: number; balance: number }
 interface Month {
 	person: { id: string; name: string }; month: string; etag: string; status: string; over: boolean; ready: boolean; started: boolean; through: string | null; totals: Sums; account: { carry: number; paidOut: number; balance: number } | null; payouts: Payout[]; rows: Row[]; average: Hint | null; hintsOff: boolean;
-	event: { kind: string; at: string; by: string; reason: string } | null; settings: { hints: boolean; hintsNote: string; plannedBreak: number; openingMinutes: number; openingFixed: boolean; version: number } | null; can: Record<string, boolean>; now: Now | null;
+	event: { kind: string; at: string; by: string; reason: string } | null; settings: { hints: boolean; hintsNote: string; plannedBreak: number; openingMinutes: number; openingFixed: boolean; leftOn: string | null; version: number } | null; can: Record<string, boolean>; now: Now | null;
 }
 interface Payout { id: string; day: string; minutes: number; note: string; by: string; withdrawnReason: string }
 interface Person extends Sums { account: number; id: string; name: string; started: boolean; status: string; running: boolean; hints: number }
@@ -222,16 +222,17 @@ export default class Worktime extends FinanceBase {
 	onSettings() {
 		const { person, settings: s } = this.data();
 		void this.finish(this.ask({
-			title: `${this.text("wt.settings")} · ${person.name}`, data: { off: !s!.hints, hintsNote: s!.hintsNote, plannedBreak: String(s!.plannedBreak), opening: s!.openingMinutes ? signed(s!.openingMinutes) : "" },
+			title: `${this.text("wt.settings")} · ${person.name}`, data: { off: !s!.hints, hintsNote: s!.hintsNote, plannedBreak: String(s!.plannedBreak), opening: s!.openingMinutes ? signed(s!.openingMinutes) : "", leftOn: s!.leftOn ?? "" },
 			fields: [
 				{ name: "plannedBreak", label: "wt.plannedBreak", type: "select", options: [...new Set([0, 15, 30, 45, 60, 75, 90, 120, s!.plannedBreak])].sort((a, b) => a - b).map((n) => ({ key: String(n), text: n ? this.text("wt.minutes", [String(n)]) : this.text("wt.noBreak") })) },
 				...(s!.openingFixed ? [] : [{ name: "opening", label: "wt.opening", hint: "wt.openingHint", maxLength: 7 }]),
+				{ name: "leftOn", label: "wt.leftOn", type: "date", hint: "wt.leftOnHint" },
 				{ name: "off", label: "wt.hintsLabel", type: "check", hint: "wt.hintsSwitch" }, { name: "hintsNote", label: "wt.hintsNote", maxLength: 500, visible: "${r>/off} === true" }
 			],
 			save: (v) => {
 				const opening = duration((v.opening as string) || "0");
 				if (opening === null) throw new ApiError(422, "VALIDATION", this.text("wt.openingWrong"), [{ code: "INVALID_VALUE", message: this.text("wt.openingWrong"), target: "opening" }]);
-				return request("PUT", `${W}/people/${person.id}`, { hints: !v.off, hintsNote: v.off ? v.hintsNote : "", plannedBreak: Number(v.plannedBreak), ...(s!.openingFixed ? {} : { openingMinutes: opening }) }, { "If-Match": `W/"${String(s!.version)}"` });
+				return request("PUT", `${W}/people/${person.id}`, { hints: !v.off, hintsNote: v.off ? v.hintsNote : "", plannedBreak: Number(v.plannedBreak), leftOn: (v.leftOn as string) || null, ...(s!.openingFixed ? {} : { openingMinutes: opening }) }, { "If-Match": `W/"${String(s!.version)}"` });
 			}
 		}));
 	}

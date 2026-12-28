@@ -4,6 +4,7 @@ import type { Config } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
+import { isUndeliverable } from "../communication/bounce.ts";
 import { nextNumber } from "../fields.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, loadBlob, sendBlob, storeBlob, today } from "./base.ts";
@@ -33,6 +34,8 @@ async function itemInterest(c: Client, itemId: string, to: string): Promise<{ fr
   return { from: start.from, ...defaultInterest(balance, to, consumer, rates), consumer };
 }
 
+/** Warum ein Schreiben nicht per E-Mail ankäme */
+const mailHints = async (c: Client, email: string) => (!isEmail(email) ? ["NO_EMAIL"] : await isUndeliverable(c, email) ? ["MAIL_UNDELIVERABLE"] : []);
 async function propose(c: Client, p: Principal): Promise<string> {
   const now = today(), settings = (await c.query("SELECT dunning_interest FROM finance_settings")).rows[0];
   const levels = (await c.query(`SELECT level, days_after_due AS "daysAfterDue", payment_days AS "paymentDays" FROM dunning_level ORDER BY level`)).rows;
@@ -50,7 +53,7 @@ async function propose(c: Client, p: Principal): Promise<string> {
     const partner = await loadPartner(c, partnerId), computed = [];
     for (const o of own) computed.push({ o, interest: await itemInterest(c, o.id, now) });
     if (computed.some((x) => x.interest.missingFrom)) hints.push("BASE_RATE_MISSING");
-    if (!partner.buyer.email) hints.push("NO_EMAIL");
+    hints.push(...await mailHints(c, partner.buyer.email));
     if ((await c.query("SELECT 1 FROM open_item WHERE partner_id = $1 AND side = 'receivable' AND open_amount < 0", [partnerId])).rowCount) hints.push("CREDIT_AVAILABLE");
     if (!partner.business && computed.some((x) => !x.interest.from)) hints.push("CONSUMER_NOTICE");
     // Unvollständige Zinsen werden nicht gefordert
@@ -158,8 +161,9 @@ export function dunningRoutes(app: FastifyInstance, { db, config }: { db: Databa
       const notices = (await c.query("SELECT id FROM dunning_notice WHERE run_id = $1 AND selected ORDER BY created_at", [run.id])).rows;
       for (const n of notices) {
         const x = await noticePdf(c, p, n.id, false), file = await storeBlob(c, p, `${x.title} ${run.number} ${x.buyer.number}.pdf`, "application/pdf", x.content);
-        const mail = send && isEmail(x.buyer.email);
-        await c.query("UPDATE dunning_notice SET file_id = $2, sent_to = $3 WHERE id = $1", [n.id, file.id, mail ? x.buyer.email : ""]);
+        // Seit dem Vorschlag kann sich die Adresse geändert haben
+        const problems = await mailHints(c, x.buyer.email), mail = send && !problems.length;
+        await c.query("UPDATE dunning_notice SET file_id = $2, sent_to = $3, hints = array_remove(array_remove(hints, 'NO_EMAIL'), 'MAIL_UNDELIVERABLE') || $4::text[] WHERE id = $1", [n.id, file.id, mail ? x.buyer.email : "", problems]);
         if (mail)
           await queueWithFiles(c, p, config, {
             template: "dunning_notice", eventKey: `dunning:${n.id}`, recipient: x.buyer.email, name: x.buyer.name, files: [file.id], noticeId: n.id,

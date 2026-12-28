@@ -24,6 +24,7 @@ const COLUMNS: [header: string, field: string, ...aliases: string[]][] = [
   ["Telefon", "Phone", "Phone"],
   ["Webseite", "Website", "Website"],
   ["USt-IdNr.", "VatID", "VAT ID"],
+  ["Bisherige Nummer", "LegacyNumber", "Previous number", "Alte Nummer", "Kundennummer", "Kunden-Nr.", "KdNr", "Customer number"],
   ["Straße", "Street", "Strasse", "Street"],
   ["PLZ", "PostalCode", "Postal code", "ZIP"],
   ["Ort", "City", "City"],
@@ -62,7 +63,7 @@ class Rollback extends Error {
 
 const normalizeName = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
-/** Vergleichsschlüssel für Dubletten: USt-IdNr., E-Mail oder Name mit Postleitzahl. */
+/** Vergleichsschlüssel für Dubletten: USt-IdNr., E-Mail oder Name mit Postleitzahl. Die bisherige Nummer taugt nicht dazu: Kunden und Lieferanten zählen im Altsystem oft getrennt. */
 function keys(vatId: string, email: string, name: string, postalCodes: string[]): string[] {
   const n = normalizeName(name);
   return [
@@ -98,7 +99,7 @@ function toPartner(values: Record<string, string>, lang: Lang) {
   const body: Row = {
     Kind: kind, Name: v("Name"), NameAddition: v("NameAddition"), FirstName: v("FirstName"), LastName: v("LastName"),
     IsCustomer: flag("IsCustomer"), IsSupplier: flag("IsSupplier"), IsProspect: flag("IsProspect"),
-    Email: v("Email"), Phone: v("Phone"), Website: v("Website"), VatID: v("VatID") || null,
+    Email: v("Email"), Phone: v("Phone"), Website: v("Website"), VatID: v("VatID") || null, LegacyNumber: v("LegacyNumber"),
   };
   if (v("Street") || v("PostalCode") || v("City") || state || country !== "DE")
     body.Sites = [{
@@ -228,7 +229,7 @@ export async function importPlugin(app: FastifyInstance, { db, model }: { db: Da
                 CASE b.kind WHEN 'person' THEN '' ELSE b.name END AS "Name",
                 b.name_addition AS "NameAddition", b.first_name AS "FirstName", b.last_name AS "LastName",
                 b.is_customer AS "IsCustomer", b.is_supplier AS "IsSupplier", b.is_prospect AS "IsProspect",
-                b.email AS "Email", b.phone AS "Phone", b.website AS "Website", b.vat_id AS "VatID",
+                b.email AS "Email", b.phone AS "Phone", b.website AS "Website", b.vat_id AS "VatID", b.legacy_number AS "LegacyNumber",
                 s.street AS "Street", s.postal_code AS "PostalCode", s.city AS "City", s.country::text AS "Country", s.federal_state AS "FederalState"
          FROM business_partner b LEFT JOIN site s ON s.partner_id = b.id AND s.is_primary
          WHERE b.status <> 'archived' ORDER BY lower(b.name) COLLATE "de-x-icu", b.id`);

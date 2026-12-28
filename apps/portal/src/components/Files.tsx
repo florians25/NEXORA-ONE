@@ -24,16 +24,24 @@ export function DropZone({ enabled, onFiles, children }: { enabled: boolean; onF
     onDrop={(e) => { e.preventDefault(); setOver(false); take(e, e.dataTransfer.files); }} onPaste={(e) => { take(e, e.clipboardData.files); }}>{children}</div>;
 }
 
+/** Dateiname: Bilder öffnen sich in der Seite, alles andere wird heruntergeladen. */
+export function FileName({ file: f }: { file: Attachment }) {
+  const [shown, setShown] = useState(false);
+  if (!loadable(f)) return <>{f.fileName}</>;
+  if (!isImage(f)) return <a href={content(f)} download={f.fileName} className="cds--link">{f.fileName}</a>;
+  return <><button type="button" className="cds--link nx-linkbutton" onClick={() => { setShown(true); }}>{f.fileName}</button>
+    {shown && <Dialog title={f.fileName} size="md" onClose={() => { setShown(false); }}><img src={content(f)} alt={f.fileName} className="nx-preview"/></Dialog>}</>;
+}
+
 /** Vorhandene Dateien und laufende Übertragungen */
 export function FileList({ files, canUpload }: { files: Files; canUpload: boolean }) {
-  const [shown, setShown] = useState<Attachment>();
   const { stored, uploads } = files;
   const value = stored?.value ?? [];
   return <DropZone enabled={canUpload} onFiles={files.add}>
     <List id="files" title={`${t("comm.files")} (${value.length})`} items={value} empty={stored ? t("comm.noFiles") : ""} icon={(f) => (isImage(f) && f.size < 3_000_000 ? undefined : fileIcon(f.mimeType))}>{(f) => <span className="nx-file">
       {isImage(f) && f.size < 3_000_000 && <img src={content(f)} alt="" loading="lazy" className="nx-thumb"/>}
       <span>
-        {!loadable(f) ? f.fileName : isImage(f) ? <button type="button" className="cds--link nx-linkbutton" onClick={() => { setShown(f); }}>{f.fileName}</button> : <a href={content(f)} download={f.fileName} className="cds--link">{f.fileName}</a>}
+        <FileName file={f}/>
         <Meta><Muted>{size(f.size)}</Muted><Muted>{f.uploadedByName}</Muted><Muted>{dateTime(f.createdAt)}</Muted><Status text={t(`comm.scan.${f.scanStatus}`)} tone={SCAN[f.scanStatus] ?? "none"}/></Meta>
       </span>
     </span>}</List>
@@ -42,7 +50,6 @@ export function FileList({ files, canUpload }: { files: Files; canUpload: boolea
       {(u) => (u.error ? <>{u.file.name}<br/><span className="nx-error">{u.error}</span></> : <ProgressBar label={u.file.name} helperText={`${u.percent} %`} value={u.percent}/>)}
     </List>}
     {canUpload && <div className="nx-actions"><PickFiles id="ticket--filePicker" label={t("comm.chooseFiles")} onFiles={files.add}/><Muted>{t("comm.dropHint")}</Muted></div>}
-    {shown && <Dialog title={shown.fileName} size="md" onClose={() => { setShown(undefined); }}><img src={content(shown)} alt={shown.fileName} className="nx-preview"/></Dialog>}
   </DropZone>;
 }
 

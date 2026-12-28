@@ -122,6 +122,9 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .nxTimeline .nxFeed.sapMLIB { background: var(--sapTile_Background); border: 1px solid var(--sapTile_BorderColor, var(--sapGroup_ContentBorderColor)); border-radius: 0.25rem; margin-bottom: 0.5rem; }
 .nxTimeline .nxFeedNote.sapMLIB { background: var(--sapWarningBackground); border-color: var(--sapCriticalBorderColor); }
 .nxEvent { gap: 0.625rem; padding: 0.375rem 1rem; }
+/* gehört zur Nachricht darüber: gleiche Fläche, gleicher Einzug */
+.sapMLIB.nxFeedFilesRow { margin: -0.5rem 0 0.5rem; }
+.nxFeedFiles { gap: 0.375rem 1rem; padding: 0 2rem 0.75rem; background: var(--sapList_Background); }
 .nxEvent .sapMText, .nxEvent .sapUiIcon { color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize); }
 
 /* ── Service-Map ── */

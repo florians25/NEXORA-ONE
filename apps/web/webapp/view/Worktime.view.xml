@@ -57,6 +57,7 @@
 							<VBox renderType="Bare"><Text text="{w>short}" visible="{= !!${layout>/narrow} &amp;&amp; !!${w>short} }"/><ObjectStatus text="{w>hint}" state="{w>hintState}" visible="{= !!${w>hint} }"/></VBox>
 						</ColumnListItem></items>
 					</Table>
+					<Text id="left" text="{i18n>wt.leftOn}: {path: 'w>/data/leftOn', formatter: '.formatter.day'}" visible="{= !!${w>/data/leftOn} }"/>
 					<Text class="nxMuted" text="{= ${w>/data/hintsOff} ? ${i18n>wt.hintsOff} : ${i18n>wt.legal} }"/>
 				</VBox>
 

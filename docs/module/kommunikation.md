@@ -125,10 +125,9 @@ SMTP und IMAP gegen lokale Testserver, S3 gegen versitygw, Virenprüfung gegen c
 ## Was fehlt
 
 - Als geändert gilt ein Einsatz nur bei neuer Zeit oder Besetzung, nicht bei geändertem Ort oder Betreff.
-- Hat ein Auftrag oder eine Reparatur keinen Ansprechpartner mit E-Mail-Adresse, geht keine Nachricht hinaus; die Oberfläche weist nicht darauf hin.
+- Hat ein Auftrag oder eine Reparatur keinen Ansprechpartner mit E-Mail-Adresse, geht keine Nachricht hinaus. Auftrag und Reparatur weisen darauf hin, ebenso auf eine unzustellbare Adresse, solange der Versand eingeschaltet ist.
 - Kein öffentlicher Mailanbieter wurde angebunden oder getestet, auch Microsoft 365 und Google nicht. Eigene Anwendungen mit Dienstkonto oder Zertifikat statt Geheimnis werden nicht unterstützt.
-- Rückläufer ohne maschinenlesbaren Teil werden nicht ausgewertet. Der Mahnlauf warnt nicht vor unzustellbaren Adressen; der Rückläufer erscheint erst danach.
+- Rückläufer ohne maschinenlesbaren Teil werden nicht ausgewertet. Der Mahnlauf warnt vor Adressen, die schon als unzustellbar gelten, und sendet dorthin nicht; ein neuer Rückläufer erscheint erst nach dem Versand.
 - Eine Kennzeichnung läuft nicht von selbst ab, auch nicht nach einer erfolgreichen Zustellung.
 - Fristen für Postausgang und Prüfablage sind einstellbar ([Betrieb](betrieb.md)); ohne Einstellung wird nichts gelöscht. Welche Frist zulässig ist, klärt der Betrieb.
-- Anhänge erscheinen gesammelt im Dateibereich, nicht unter der einzelnen Nachricht.
 - Kein Push-Kanal: Neues erscheint nach höchstens 30 Sekunden.

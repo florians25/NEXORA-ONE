@@ -90,7 +90,7 @@ Weitere Bausteine: `service/bulk.ts` (Mehrfachaktion mit Ergebnisdialog), `servi
 
 ## Was fehlt
 
-- Die Startseite aktualisiert sich beim Öffnen und auf Knopfdruck, nicht von selbst.
+- Die offene Startseite lädt alle zwei Minuten nach, solange sie zu sehen ist und kein Dialog offen steht; sofortige Meldungen gibt es nicht.
 - Fristerfüllung und Zeitraum der Auswertungen sind fest (14, 30 und 60 Tage).
 - Board: höchstens 20 Karten je Spalte vor dem Nachladen; Gruppierung und Spaltenauswahl gelten nur für Tabellen.
 - Mehrfachaktionen gelten für ausgewählte, geladene Zeilen, nicht für das ganze Filterergebnis.
