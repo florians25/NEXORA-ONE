@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  add, discountedUnitPrice, findPrice, germanNumber, isGtin, netAfterDiscount, percentHandover, quoteCanBecome, salesOrderCanBecome, salesTotals, validateLead, validateOpportunity, validatePriceEntry, validateProduct,
+  add, discountedUnitPrice, estimateOverrun, findPrice, germanNumber, isGtin, netAfterDiscount, percentHandover, quoteCanBecome, salesOrderCanBecome, salesTotals, validateLead, validateOpportunity, validatePriceEntry, validateProduct,
   validateSalesHeader, validateSalesLine, weighted, type PriceEntry, type SalesLine,
 } from "../src/index.ts";
 
@@ -95,6 +95,17 @@ test("Statuswechsel", () => {
   expect(salesOrderCanBecome("completed", "open")).toBe(true);
   expect(salesOrderCanBecome("cancelled", "open")).toBe(false);
   expect(weighted("12500.00", 35)).toBe("4375.00");
+});
+
+test("Kostenvoranschlag: Warnung erst über der Schwelle, nach der Information erst bei erneutem Anstieg", () => {
+  const at = (current: string, informed: string | null = null, accepted = "500.00") => estimateOverrun({ accepted, current, threshold: 15, informed });
+  expect(at("480.00")).toEqual({ excess: "0.00", percent: "0", warn: false });
+  expect(at("575.00")).toEqual({ excess: "75.00", percent: "15", warn: false });
+  expect(at("575.01")).toEqual({ excess: "75.01", percent: "15", warn: true });
+  // Kunde weiß von 620: ruhig bis 695
+  expect(at("695.00", "620.00")).toEqual({ excess: "195.00", percent: "39", warn: false });
+  expect(at("695.01", "620.00").warn).toBe(true);
+  expect(at("0.01", null, "0.00")).toEqual({ excess: "0.01", percent: null, warn: true });
 });
 
 test("Prüfungen", () => {

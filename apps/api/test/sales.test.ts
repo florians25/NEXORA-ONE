@@ -208,6 +208,51 @@ describe("Kostenvoranschlag", () => {
     expect((await sales.call("DELETE", `${R}/sales/documents/${fixed.id}`, undefined, tag(fixed))).status).toBe(204);
     expect((await sales.get(`${R}/document-flow/quote/${d.id}`)).body.nodes).toHaveLength(1);
   });
+  test("Aufwand über der Annahme: Warnung am Auftrag, ein Hinweis, Kunde informiert, im Portal nichts", async () => {
+    const q = await accepted([item("Installation", { quantity: "2", unit: "Stunde", unitCode: "HUR", unitPrice: "50" }), item("Festpreis", { unitPrice: "100" })], { Estimate: true, Title: "Umzug mit Mehraufwand" });
+    expect(q.overrun).toMatchObject({ accepted: "200.00", current: "0.00", warn: false });
+    const made = await view((await post(q, "order")).body.id, owner);
+    expect(made.overrun).toMatchObject({ accepted: "200.00", current: "200.00", excess: "0.00", threshold: 15, warn: false, informed: null });
+    const service = (await owner.call("POST", `${R}/sales/documents/${made.id}/service-orders`, { title: "Umzug", items: [{ id: made.items[0]!.id, quantity: "2" }] }, tag(made))).body.id as string;
+    const type = (await sys.owner.query("SELECT t.id, t.tenant_id, u.id AS user_id FROM activity_type t JOIN business_partner b ON b.tenant_id = t.tenant_id, app_user u WHERE t.name = 'Installation' AND b.id = $1 AND u.email = 'technik@nordlicht.example'", [bakery])).rows[0];
+    const work = async (hours: number) => (await sys.owner.query(
+      "INSERT INTO time_entry (tenant_id, user_id, partner_id, order_id, activity_type_id, billable, status, source, day, work_seconds) VALUES ($1,$2,$3,$4,$5,true,'recorded','manual',$6,$7) RETURNING id", [type.tenant_id, type.user_id, bakery, service, type.id, today, hours * 3600])).rows[0].id as string;
+    const state = async (id = made.id) => (await view(id, owner)).overrun;
+    const check = async () => { await sys.owner.query("UPDATE job SET status = 'done', finished_at = now() - interval '1 hour' WHERE key = 'estimate.check'"); await sys.worker.drain(); };
+    const notices = async () => (await sys.owner.query("SELECT u.email, n.data FROM notification n JOIN app_user u ON u.id = n.user_id WHERE n.event = 'estimate_overrun' AND n.data->>'route' = $1", [`sales-orders/${made.id}`])).rows;
+    // Weniger als vereinbart: es bleibt bei der Vereinbarung
+    const short = await work(0.25);
+    expect((await state()).current).toBe("200.00");
+    // Vier Stunden statt zwei: der höhere Aufwand ersetzt die geplante Leistung, erfasst wie freigegeben derselbe Betrag
+    await work(4);
+    const recorded = await state();
+    expect(recorded).toMatchObject({ warn: true });
+    expect(Number(recorded.current)).toBeGreaterThan(300);
+    expect((await state(q.id)).current).toBe(recorded.current);
+    await check(); await check();
+    const told = await notices();
+    expect(told.length).toBeGreaterThan(0);
+    expect(new Set(told.map((n) => n.email)).size).toBe(told.length);
+    expect(told[0].data).toMatchObject({ title: "Umzug mit Mehraufwand", percent: recorded.percent });
+    expect(JSON.stringify(told)).not.toContain(recorded.current);
+    expect((await owner.call("POST", `${R}/time-entries/${short}/decision`, { decision: "release" }, { "if-match": "*" })).status).toBe(204);
+
+    const inform = (by: TestClient, headers: Record<string, string> = { "if-match": "*" }) => by.call("POST", `${R}/sales/documents/${made.id}/estimate-overrun/informed`, { note: "Angerufen" }, headers);
+    expect([(await inform(technician)).status, (await inform(mara)).status, (await inform(sued)).status, (await inform(sales, {})).status]).toEqual([403, 403, 404, 428]);
+    const done = await inform(sales);
+    expect(done.status, JSON.stringify(done.body)).toBe(200);
+    expect(done.body.document.overrun).toMatchObject({ warn: false, informed: { note: "Angerufen", by: expect.stringMatching(/\S/) } });
+    await check();
+    expect(await notices()).toHaveLength(told.length);
+    // Deutlich mehr als dem Kunden genannt
+    await work(2);
+    await check();
+    expect([(await state()).warn, (await notices()).length]).toEqual([true, told.length * 2]);
+    expect(JSON.stringify((await mara.get(`${R}/portal/quotes/${q.id}`)).body)).not.toContain("overrun");
+    // Angebote zum Festpreis kennen das nicht
+    const fixed = await accepted([item("Fest")]);
+    expect((await view((await post(fixed, "order")).body.id)).overrun).toBeNull();
+  });
   test("Kunde sieht die Art, nimmt an und der Vertrieb legt daraus den Auftrag an", async () => {
     const d = await sent([item("Umzug", { unitCost: "42.42" })], { Estimate: true });
     const waiting = (await mara.get(`${R}/portal/home`)).body.waiting as { id: string; kind: string }[];

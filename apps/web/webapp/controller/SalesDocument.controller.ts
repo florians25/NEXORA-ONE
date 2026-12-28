@@ -6,6 +6,7 @@ import { signatureText, signByLink, signHere, withdrawLink, type Signable, type 
 import { showDecimal } from "../model/salesFormatter";
 import { request } from "../service/Api";
 import { berlinDay } from "../service/dates";
+import { informOverrun, overrunTexts, type Overrun } from "../service/estimateOverrun";
 import { isUndeliverable, sendAnyway } from "../service/undeliverable";
 import { loadDocumentFlow } from "../service/documentFlow";
 import { R } from "./OrderBase";
@@ -21,7 +22,7 @@ export interface Item extends Line { id: string; ordered: string; scheduled: str
 export interface Doc {
 	id: string; version: number; kind: "quote" | "order"; estimate: boolean; number: string; revision: number; status: string; title: string; documentDate: string; validUntil: string | null; followUpOn: string | null; discountPercent: string; netTotal: string; expired: boolean;
 	partner: Ref & { number: string; email: string; status: string }; contact: (Ref & { email: string }) | null; opportunity: (Ref & { number: string; title: string }) | null; items: Item[]; totals: { net: string; gross: string; margin?: string };
-	signature?: Signature; files: { id: string; sha256: string }[]; orders: { id: string }[]; quote: Ref | null; transfers: { withdrawnAt: string | null }[]; revisions: { id: string; status: string }[];
+	signature?: Signature; overrun?: Overrun | null; files: { id: string; sha256: string }[]; orders: { id: string }[]; quote: Ref | null; transfers: { withdrawnAt: string | null }[]; revisions: { id: string; status: string }[];
 }
 const has = (value: string | null | undefined) => /[1-9]/.test(value ?? "") && !value!.startsWith("-");
 
@@ -52,14 +53,14 @@ export default class SalesDocument extends SalesObject {
 		const may = {
 			edit: write && status === (quote ? "draft" : "open"), send: quote && write && status === "draft" && items.length > 0, decide: quote && write && status === "sent" && !doc.expired, sign: quote && write && status === "sent" && !doc.expired && doc.files.length > 0, remind: quote && write && status === "sent" && !doc.expired,
 			revise: quote && write && ["sent", "rejected", "expired"].includes(status) && !doc.revisions.some((r) => r.status === "draft"), remove: quote && write && status === "draft", convert: quote && write && !["draft", "superseded"].includes(status), follow: quote && write && status === "sent",
-			order: quote && write && status === "accepted" && counted.some((i) => has(i.openOrder)), copy: write,
+			order: quote && write && status === "accepted" && counted.some((i) => has(i.openOrder)), copy: write, inform: write,
 			confirm: !quote && write && status === "open" && items.length > 0, service: !quote && this.may("order.write") && status === "open" && items.some((i) => has(i.openSchedule)),
 			transfer: !quote && status === "open" && (write || this.may("billing.run")) && items.some((i) => has(i.openBilling)), withdraw: status === "open" && (write || this.may("billing.run")),
 			complete: !quote && write && status === "open" && items.length > 0, cancel: !quote && write && status === "open" && !doc.transfers.some((t) => !t.withdrawnAt), reopen: !quote && write && status === "completed"
 		};
 		const billed = sum(items.filter((i) => !i.stocked).map((i) => i.openBilling));
 		return {
-			...doc, activities, history, may, internal: this.internal(), isQuote: quote, items: undefined, all: doc.items,
+			...doc, ...overrunTexts(this, doc.overrun), activities, history, may, internal: this.internal(), isQuote: quote, items: undefined, all: doc.items,
 			progress: items.map((i) => ({ ...i, billedText: has(i.billedPercent) ? `${showDecimal(i.billedPercent)} %` : this.sf.amount(i.billedQuantity, i.unit), billedShare: has(i.billedPercent) ? this.sf.share(i.billedPercent, "100") : this.sf.share(i.billedQuantity, i.quantity) })),
 			openBilling: billed, openText: this.text("sal.openLines", [String(billed), String(items.filter((i) => !i.stocked).length)]), next: this.hint(doc), signatureText: signatureText(this, doc.signature)
 		} as object;
@@ -132,6 +133,9 @@ export default class SalesDocument extends SalesObject {
 			title: this.text("sal.followUp"), data: { FollowUpOn: d.followUpOn ?? "" }, fields: [{ name: "FollowUpOn", label: "sal.followUpOn", type: "date", hint: "sal.followUpHint" }],
 			save: (v) => this.write("SalesDocuments", { FollowUpOn: v.FollowUpOn || null }, { ID: d.id, "@odata.etag": `W/"${d.version}"` } as Row)
 		}));
+	}
+	async onOverrunInformed() {
+		if (await this.settled()) await this.after(informOverrun(this, (body) => this.command("estimate-overrun/informed", body)));
 	}
 	private async create(action: string, question: string, label: string, body?: object) {
 		if (!(await this.settled()) || !(await this.confirm(this.text(question), this.text(label)))) return;

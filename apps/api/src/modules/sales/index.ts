@@ -13,10 +13,11 @@ import { smallBusinessOn } from "../finance/invoices.ts";
 import { day, idOf, idParams, uuid } from "../rest.ts";
 import { crmRoutes, createVia, requireInternal } from "./crm.ts";
 import {
-  changeOrderStatus, complete, confirmOrder, copyToQuote, DATES, decideQuote, deleteDraft, documentNumber, documentView, lineIssues, lockVersion, orderFromQuote, pdfContent, planService, reviseQuote, saveItems, sendQuote, transferItems, withdrawTransfer,
+  changeOrderStatus, complete, confirmOrder, copyToQuote, DATES, decideQuote, deleteDraft, documentNumber, documentView, lineIssues, lockVersion, orderFromQuote, pdfContent, planService, reviseQuote, saveItems, sendQuote, touch, transferItems, withdrawTransfer,
   type Decision, type DocumentRow, type ItemInput, type TransferInput,
 } from "./documents.ts";
 import { renderSalesDocument } from "./pdf.ts";
+import { informSales } from "../repair/overrun.ts";
 import { portalQuoteRoutes } from "./portal.ts";
 import { loadProduct, priceFor, productLines, today } from "./pricing.ts";
 import { productImportPlugin } from "./product-import.ts";
@@ -180,6 +181,14 @@ export async function salesPlugin(app: FastifyInstance, { db, config, model }: {
       body: { type: "object", additionalProperties: false, properties: { items: picked, customerReference: { type: "string", maxLength: 200 }, deliveryDate: { type: ["string", "null"], format: "date" } } },
     },
   }, command("quote", async (c, p, d, body: { items?: { id: string; quantity: string }[]; customerReference?: string; deliveryDate?: string | null }) => ({ id: await orderFromQuote(c, p, d, body) })));
+
+  app.post("/api/v1/sales/documents/:id/estimate-overrun/informed", {
+    config: write,
+    schema: {
+      tags, summary: "Festhalten, dass der Kunde über den Mehraufwand gegenüber dem angenommenen Kostenvoranschlag informiert ist; mit Zeitpunkt, Person und Betrag. Verschickt nichts. Verlangt If-Match", params: idParams,
+      body: { type: ["object", "null"], additionalProperties: false, properties: { note: { type: "string", maxLength: 2000 } } },
+    },
+  }, command(undefined, async (c, p, d, body: { note?: string }) => { await informSales(c, p, d.id, body.note ?? ""); await touch(c, d.id); }));
 
   // ── Kundenauftrag ──
   app.post("/api/v1/sales/documents/:id/confirmation", { config: write, schema: { tags, summary: "Auftragsbestätigung festschreiben; jeder Aufruf erzeugt eine neue. Verlangt If-Match.", params: idParams, body: mailBody } },

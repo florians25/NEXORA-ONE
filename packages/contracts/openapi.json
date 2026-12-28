@@ -1598,6 +1598,12 @@
                     "minimum": 1,
                     "maximum": 12
                   },
+                  "estimateOverrunPercent": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "description": "Ab wie viel Prozent über dem angenommenen Kostenvoranschlag gewarnt wird; Voreinstellung des Betriebs"
+                  },
                   "name": {
                     "type": [
                       "string",
@@ -33074,6 +33080,50 @@
         }
       }
     },
+    "/api/v1/repairs/{id}/estimate-overrun/informed": {
+      "post": {
+        "summary": "Festhalten, dass der Kunde über den Mehraufwand gegenüber dem angenommenen Voranschlag informiert ist; mit Zeitpunkt, Person und Betrag. Verschickt nichts. Verlangt If-Match",
+        "tags": [
+          "repair"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/repair-estimates/{id}/pdf": {
       "get": {
         "summary": "Voranschlag als PDF, genau die ausgestellte Fassung",
@@ -38134,6 +38184,50 @@
                       "null"
                     ],
                     "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/sales/documents/{id}/estimate-overrun/informed": {
+      "post": {
+        "summary": "Festhalten, dass der Kunde über den Mehraufwand gegenüber dem angenommenen Kostenvoranschlag informiert ist; mit Zeitpunkt, Person und Betrag. Verschickt nichts. Verlangt If-Match",
+        "tags": [
+          "sales"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "maxLength": 2000
                   }
                 }
               }
@@ -46884,6 +46978,7 @@
                 "sales_decision",
                 "sales_followup",
                 "repair_decision",
+                "estimate_overrun",
                 "maintenance_overdue",
                 "supplier_notice",
                 "expense_refund",
@@ -47031,6 +47126,7 @@
                 "sales_decision",
                 "sales_followup",
                 "repair_decision",
+                "estimate_overrun",
                 "maintenance_overdue",
                 "supplier_notice",
                 "expense_refund",

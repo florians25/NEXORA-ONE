@@ -83,6 +83,8 @@ struct RmasView: View {
             if !r.rmaNumber.isEmpty { LabeledContent(L("rma.number"), value: r.rmaNumber) }
             if !r.trackingNumber.isEmpty { LabeledContent(L("handover.tracking"), value: [r.carrier, r.trackingNumber].filter { !$0.isEmpty }.joined(separator: " ")) }
             if let day = r.shippedOn { LabeledContent(L("rma.shippedOn"), value: Format.day(iso: day)) }
+            if let result = r.reaction { LabeledContent(L("rma.reaction"), value: L("rma.reaction.\(result)")) }
+            if let number = r.creditNumber { LabeledContent(L("rma.credit"), value: number) }
             Text(r.reason).font(.subheadline)
             NavigationLink { DocumentView(title: L("rma.paper")) { try await model.api.rmaPaper(r.id) } } label: { Label(L("rma.paper"), systemImage: "doc.text") }
             if model.workspace?.snapshot.may("repair.write") == true, !r.transitions.isEmpty {
@@ -154,6 +156,7 @@ private struct RmaStepView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var step: RmaStep
+    @State private var credits: [CreditNote]?
     private let rma: Rma
     private let done: @MainActor () async -> Void
 
@@ -161,6 +164,9 @@ private struct RmaStepView: View {
         (self.rma, self.done) = (rma, done)
         _step = State(initialValue: RmaStep(rma, to: to))
     }
+    /// Gutschriften stehen im Einkauf; ohne dieses Recht verknüpft sie das Büro
+    private var linksCredits: Bool { model.workspace?.snapshot.may("purchase.read") == true }
+
     var body: some View {
         Form {
             Section {
@@ -171,22 +177,143 @@ private struct RmaStepView: View {
                     Field(L("handover.tracking"), text: $step.trackingNumber).autocorrectionDisabled()
                 }
                 if step.closes {
-                    Picker(L("rma.reaction"), selection: $step.reaction) { choices(["repaired", "replaced", "rejected", "quoted"], "rma.reaction") }
+                    Picker(L("rma.reaction"), selection: $step.reaction) { choices(["repaired", "replaced"] + (linksCredits ? ["credited"] : []) + ["rejected", "quoted"], "rma.reaction") }
                     if step.reaction == "replaced" { Field(L("rma.replacementSerial"), text: $step.replacementSerial).textInputAutocapitalization(.characters).autocorrectionDisabled() }
+                    if step.reaction == "credited" { creditPicker }
                     Picker(L("rma.costBearer"), selection: $step.costBearer) { choices(["supplier", "own", "customer"], "rma.costBearer") }
                 }
                 if step.closes || step.status == "rejected" { Field(L("rma.costNote"), text: $step.costNote, axis: .vertical).lineLimit(1...5) }
-            } footer: { if step.status == "shipped" { Text(L("rma.shippedHint")) } else if step.closes { Text(L("rma.creditHint")) } }
+            } footer: { if step.status == "shipped" { Text(L("rma.shippedHint")) } else if step.closes, !linksCredits { Text(L("rma.creditHint")) } }
         }
+        .task { if step.closes, linksCredits, credits == nil { _ = await model.attempt { credits = try await model.api.creditNotes(of: rma.supplierId) } } }
         .sheetActions(L("rma.step.\(step.status)"), isValid: step.isComplete) {
             guard await model.attempt({ try await model.api.advance(rma, step) }) else { return }
             dismiss()
             await done()
         }
     }
+    @ViewBuilder private var creditPicker: some View {
+        if credits?.isEmpty == true { Text(L("rma.noCredit")).foregroundStyle(.secondary) } else {
+            Picker(L("rma.credit"), selection: $step.creditInvoiceID) {
+                Text(L("capture.choose")).tag("")
+                ForEach(credits ?? []) { Text([$0.number, $0.supplierNumber].filter { !$0.isEmpty }.joined(separator: " · ")).tag($0.id) }
+            }
+        }
+    }
     private func choices(_ values: [String], _ prefix: String) -> some View {
         Group { Text(L("capture.choose")).tag(""); ForEach(values, id: \.self) { Text(L("\(prefix).\($0)")).tag($0) } }
     }
+}
+
+// ── Altteile ──
+
+struct OldPartsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var isAdding = false
+    @State private var settling: OldPart?
+    let repairID: ObjectID
+    let isOpen: Bool
+
+    var body: some View {
+        RemoteView { try await model.api.desk(of: repairID) } content: { desk, reload in
+            let refresh: @MainActor () async -> Void = { await reload(); await model.sync() }
+            List {
+                if desk.oldParts.isEmpty { Section { Text(L("oldPart.none")).foregroundStyle(.secondary) } }
+                ForEach(desk.oldParts) { row($0, settles: desk.settlesOldParts && model.workspace?.snapshot.may("repair.write") == true) }
+                if isOpen { Section { Button(L("oldPart.new"), systemImage: "plus") { isAdding = true } } }
+            }
+            .sheet(isPresented: $isAdding) { NewOldPartView(repairID: repairID, parts: desk.parts, done: refresh) }
+            .sheet(item: $settling) { SettleOldPartView(part: $0, done: refresh) }
+        }
+        .navigationTitle(L("oldPart.title"))
+        .navigationBarTitleDisplayMode(.inline)
+    }
+    private func row(_ part: OldPart, settles: Bool) -> some View {
+        Section(part.name) {
+            if let at = part.settledAt { StatusLabel(L("oldPart.settled", Format.dateTime(at), part.settledBy), symbol: "checkmark.circle", color: Theme.good) }
+            else { StatusLabel(L("oldPart.open"), symbol: "clock", color: Theme.wait) }
+            LabeledContent(L("oldPart.disposition"), value: L("oldPart.disposition.\(part.disposition)"))
+            if !part.serialNumber.isEmpty { LabeledContent(L("asset.serial"), value: part.serialNumber) }
+            if let day = part.returnDueOn { LabeledContent(L("oldPart.returnDueOn"), value: Format.day(iso: day)) }
+            if let deposit = part.depositAmount { LabeledContent(L("oldPart.deposit"), value: Format.euro(deposit)) }
+            if part.hasData { Label(L("oldPart.hasData"), systemImage: "externaldrive") }
+            if !part.condition.isEmpty { Text(part.condition).font(.subheadline) }
+            if !part.settledNote.isEmpty { Text(part.settledNote).font(.subheadline) }
+            if settles, part.settledAt == nil { Button(L("oldPart.settle"), systemImage: "checkmark") { settling = part } }
+        }
+    }
+}
+
+private struct NewOldPartView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft = OldPartDraft()
+    @State private var hasDue = false
+    @State private var due = Date()
+    let repairID: ObjectID
+    let parts: [RepairDesk.Part]
+    let done: @MainActor () async -> Void
+
+    var body: some View {
+        Form {
+            Section {
+                Field(L("oldPart.name"), text: $draft.name)
+                Field(L("asset.serial"), text: $draft.serialNumber).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                Field(L("repair.condition"), text: $draft.condition, axis: .vertical).lineLimit(1...4)
+                if !parts.isEmpty {
+                    Picker(L("oldPart.replacedBy"), selection: $draft.partID) { Text("–").tag(""); ForEach(parts) { Text($0.name).tag($0.id) } }
+                }
+            }
+            Section {
+                DispositionPicker(selection: $draft.disposition)
+                if draft.goesBack {
+                    Toggle(L("oldPart.hasDue"), isOn: $hasDue)
+                    if hasDue { DatePicker(L("oldPart.returnDueOn"), selection: $due, displayedComponents: .date) }
+                    HStack { Text(L("oldPart.deposit")); TextField(L("oldPart.deposit"), text: $draft.deposit).keyboardType(.decimalPad).multilineTextAlignment(.trailing) }
+                }
+            }
+            Section { Toggle(L("oldPart.hasData"), isOn: $draft.hasData) } footer: { Text(L("oldPart.hasDataHint")) }
+        }
+        .sheetActions(L("oldPart.new"), isValid: draft.isComplete) {
+            var draft = draft
+            draft.returnDueOn = hasDue ? model.workspace?.day(of: due) : nil
+            guard await model.attempt({ [draft] in try await model.api.recordOldPart(for: repairID, draft) }) else { return }
+            dismiss()
+            await done()
+        }
+    }
+}
+
+private struct SettleOldPartView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var disposition: String
+    @State private var note = ""
+    private let part: OldPart
+    private let done: @MainActor () async -> Void
+
+    init(part: OldPart, done: @escaping @MainActor () async -> Void) {
+        (self.part, self.done) = (part, done)
+        _disposition = State(initialValue: part.disposition)
+    }
+    var body: some View {
+        Form {
+            Section {
+                LabeledContent(L("oldPart.name"), value: part.name)
+                DispositionPicker(selection: $disposition)
+                Field(L("rma.costNote"), text: $note, axis: .vertical).lineLimit(1...5)
+            } footer: { if part.hasData { Text(L("oldPart.hasDataHint")) } }
+        }
+        .sheetActions(L("oldPart.settle")) {
+            guard await model.attempt({ try await model.api.settle(part, disposition: disposition, note: note) }) else { return }
+            dismiss()
+            await done()
+        }
+    }
+}
+private struct DispositionPicker: View {
+    @Binding var selection: String
+    var body: some View { Picker(L("oldPart.disposition"), selection: $selection) { ForEach(OldPart.dispositions, id: \.self) { Text(L("oldPart.disposition.\($0)")).tag($0) } } }
 }
 
 // ── Leihgeräte ──

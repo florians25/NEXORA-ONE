@@ -8,6 +8,7 @@ import { smallBusinessOn } from "../finance/invoices.ts";
 import { idOf, idParams } from "../rest.ts";
 import { invalid, noteSchema, nullableDay, priceSchema, quantitySchema, today } from "../supply/core.ts";
 import { approval, changeStatus, costLines, laborRate, loadRepair, lockRepair, logEvent, touch, type RepairRow } from "./core.ts";
+import { informRepair } from "./overrun.ts";
 import { estimatePaper, readPaper, savePaper, sendPdf } from "./papers.ts";
 
 // Kostenvoranschlag: jede Fassung ist mit ihrem PDF festgeschrieben, die Entscheidung hängt an dessen Prüfsumme.
@@ -88,6 +89,17 @@ export async function repairEstimateRoutes(app: FastifyInstance, { db }: { db: D
   }, async (req, reply) => {
     const p = requirePrincipal(req);
     return reply.code(201).send(await db.asPrincipal(p, async (c) => sendEstimate(c, p, await lockRepair(c, idOf(req), req.headers["if-match"]), req.body as { items: EstimateItem[] })));
+  });
+  app.post("/api/v1/repairs/:id/estimate-overrun/informed", {
+    config: write, schema: meta("Festhalten, dass der Kunde über den Mehraufwand gegenüber dem angenommenen Voranschlag informiert ist; mit Zeitpunkt, Person und Betrag. Verschickt nichts. Verlangt If-Match", { params: idParams, body: { type: ["object", "null"], additionalProperties: false, properties: { note: noteSchema } } }),
+  }, async (req) => {
+    const p = requirePrincipal(req);
+    return db.asPrincipal(p, async (c) => {
+      const o = await lockRepair(c, idOf(req), req.headers["if-match"]);
+      await informRepair(c, p, o, (req.body as { note?: string } | null)?.note ?? "");
+      await logEvent(c, p, o.id, "estimate", "Kunde über den Mehraufwand informiert");
+      return { version: await touch(c, o.id) };
+    });
   });
   app.get("/api/v1/repair-estimates/:id/pdf", { config: read, schema: meta("Voranschlag als PDF, genau die ausgestellte Fassung", { params: idParams }) }, async (req, reply) => {
     const file = await db.asPrincipal(requirePrincipal(req), (c) => readPaper(c, "estimate", idOf(req)));

@@ -35,6 +35,9 @@
 				</FlexBox>
 				<VBox renderType="Bare" class="nxStack" visible="{= !!${d>/rework} }"><MessageStrip id="rework" type="Information" showIcon="true" text="{d>/rework}"/>
 					<HBox renderType="Bare" wrap="Wrap" class="nxChips"><Button id="reworkSet" text="{= ${d>/reworkOf} ? ${i18n>rep.reworkUndo} : ${i18n>rep.reworkSet} }" press=".onRework" visible="{= !!${d>/editable} }"/><Button id="reworkOpen" text="{i18n>rep.reworkOpen}" type="Transparent" press=".onOpenRework"/></HBox></VBox>
+				<VBox renderType="Bare" class="nxStack" visible="{= !!${d>/overrunWarn} }"><MessageStrip id="overrun" type="Warning" showIcon="true" text="{d>/overrunWarn}"/>
+					<HBox renderType="Bare" class="nxChips"><Button id="overrunInform" text="{i18n>est.over.inform}" press=".onOverrunInformed" visible="{= !!${d>/write} }"/></HBox></VBox>
+				<MessageStrip id="overrunInformed" type="Information" showIcon="true" text="{d>/overrunInformed}" visible="{= !!${d>/overrunInformed} }"/>
 				<MessageStrip id="reach" type="Warning" showIcon="true" text="{d>/reach}" visible="{= !!${d>/reach} }"/>
 				<MessageStrip id="missing" type="Information" showIcon="true" text="{d>/missing}" visible="{= !!${d>/missing} &amp;&amp; !!${d>/write} }"/>
 			</VBox>

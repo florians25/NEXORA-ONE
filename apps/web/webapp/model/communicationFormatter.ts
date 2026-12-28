@@ -20,7 +20,7 @@ const NOTICE_ICONS: Record<string, string> = {
 	ticket_created: "add-document", supplier_notice: "shipping-status", expense_refund: "money-bills", device_sync: "synchronize", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ola_overdue: "alert", einvoice_received: "receipt", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", mail_bounce: "email", mail_reauth: "locked", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
 	workflow_notice: "process", workflow_approval: "accept", workflow_failed: "error",
 	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", follow_up_due: "outgoing-call", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield", system_alert: "stethoscope",
-	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", report_ready: "pdf-attachment", visit: "appointment-2", inventory_due: "date-time", decision_needed: "accept", order_ready: "cart-approval", knowledge_due: "education"
+	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", estimate_overrun: "alert", report_ready: "pdf-attachment", visit: "appointment-2", inventory_due: "date-time", decision_needed: "accept", order_ready: "cart-approval", knowledge_due: "education"
 };
 
 function noticeText(this: Controller, event: string | null, data: Notice["data"] | null): string {
@@ -44,6 +44,7 @@ function noticeText(this: Controller, event: string | null, data: Notice["data"]
 	if (event === "device_sync") return data.error ? bundle(this).getText("comm.notice.device_sync_failed", [lookup(this, "dev.error.", data.error)])! : bundle(this).getText(Number(data.count) === 1 ? "comm.notice.device_sync_one" : "comm.notice.device_sync", [data.count])!;
 	if (event === "supplier_notice") return bundle(this).getText("comm.notice.supplier_notice", [data.partner, data.title])!;
 	if (event === "expense_refund") return bundle(this).getText("comm.notice.expense_refund", [financeFormatter.money(String(data.total ?? "")), financeFormatter.day(String(data.day ?? ""))])!;
+	if (event === "estimate_overrun") return data.percent ? bundle(this).getText("comm.notice.estimate_overrun", [data.percent])! : bundle(this).getText("comm.notice.estimate_overrun_plain")!;
 	if (event === "maintenance_overdue") return bundle(this).getText("comm.notice.maintenance_overdue", [data.partner])!;
 	if (event === "project_acceptance") return bundle(this).getText(`comm.notice.project_${data.result === "accepted" ? "accepted" : data.result === "rejected" ? "rejected" : "defects"}`, [data.partner])!;
 	if (event === "report_ready") return bundle(this).getText("comm.notice.report_ready")!;

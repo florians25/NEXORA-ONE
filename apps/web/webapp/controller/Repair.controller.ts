@@ -12,6 +12,7 @@ import type { Repair as Doc, Transition } from "../model/repairTypes";
 import { toDecimal } from "../model/supplyFormatter";
 import { request } from "../service/Api";
 import { addDocumentSection, loadDocumentSection } from "../service/documents";
+import { informOverrun, overrunTexts } from "../service/estimateOverrun";
 import { reachText } from "../service/undeliverable";
 import { signatureText } from "../service/Signing";
 import { describe, loadTemplates, type RepairTemplate } from "../service/RepairTemplates";
@@ -39,6 +40,7 @@ export default class Repair extends RepairService {
 			const next = o.transitions.find((t) => t.to === this.following(o));
 			const settled = SETTLED.includes(o.status), write = this.may("repair.write");
 			return {
+				...overrunTexts(this, o.overrun),
 				estimates: o.estimates.map((e) => ({ ...e, signatureText: signatureText(this, e.signature) })), parts: o.parts.map((x) => ({ ...x, ...this.partStanding(x) })), mayBuy: write && !settled && this.may("purchase.write") && o.parts.some((x) => Number(x.missing) > 0 && Number(x.requested) > 0 && !x.orders.length), settled, write, editable: write && !settled, partsEditable: write && !settled && o.status !== "registered", next: write && next ? next.to : "", nextOpen: !!next && (!next.issues.length || next.to === "waiting_approval"), nextText: next ? this.text(`rep.do.${next.to}`) : "", moreSteps: write && o.transitions.length > 1,
 				missing: next?.issues.length ? this.text("rep.missingFor", [this.rf.status.call(this, next.to), next.issues.map((i) => this.text(`rep.issue.${i}`)).join(" · ")]) : "",
 				pickup: o.status === "ready" ? [this.rf.readySince.call(this, o.finishedAt), o.pickupReminders ? this.text("rep.remindedTimes", [String(o.pickupReminders), this.formatter.dateTime(o.pickupRemindedAt!)]) : ""].filter(Boolean).join(", ") : "",
@@ -82,6 +84,7 @@ export default class Repair extends RepairService {
 		}));
 	}
 	onRework() { const o = this.repair(); void this.after(this.run(() => this.post(`repairs/${o.id}/rework`, { orderId: o.reworkOf ? null : o.reworkCandidate!.id }, o.version))); }
+	onOverrunInformed() { const o = this.repair(); void this.after(informOverrun(this, (body) => this.post(`repairs/${o.id}/estimate-overrun/informed`, body, o.version))); }
 	onOpenRework() { const o = this.repair(); this.router().navTo("repair", { id: (o.reworkOf ?? o.reworkCandidate)!.id }); }
 	onRemindPickup() { const o = this.repair(); void this.after(this.run(() => this.post(`repairs/${o.id}/pickup-reminder`, {}, o.version))); }
 	onRecordDevice() {

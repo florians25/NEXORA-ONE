@@ -14,6 +14,7 @@ Migrationen `0010_sales.sql` und `0034_cost_estimates.sql`, API unter `apps/api/
 - **Angebot:** Positionen als einzeilige Tabelle, Menge, Preis und Rabatt direkt in der Zeile; ein Klick öffnet die Positionsdetails (Beschreibung, Einheit, Steuerklasse, Optional, intern Kosten, Marge und Preisherkunft) mit Blättern und „Übernehmen und weitere“; Reihenfolge per Ziehen oder Menü, Steuervorschau je Klasse, Kosten und Marge intern, Fassungen, Ablauf, PDF, Versand über das Kommunikationsmodul, Nachfassen, Annahme durch Kunden oder erfasst durch Mitarbeiter.
 - **Kostenvoranschlag:** zweite Form desselben Belegs (`sales_document.estimate`) mit eigenem Nummernkreis `KV-`, eigenem PDF und eigenen E-Mail-Vorlagen. Er nennt geschätzte Kosten und ist kein Festpreis. Fassungen, Versand, Annahme, Portal und Auftrag laufen wie beim Angebot. „Als Angebot übernehmen" legt einen neuen Beleg mit denselben Positionen an, auch umgekehrt; die Herkunft steht im Belegfluss. Kostenvoranschläge zu Reparaturen entstehen weiterhin in der [Werkstatt](werkstatt-und-wartung.md).
 - **Kundenauftrag:** aus Angebot (auch Teilmengen) oder direkt, Auftragsbestätigung als PDF, Serviceaufträge aus Positionen, Übergabe an den Fakturavorrat nach Menge oder Prozent, Rücknahme, Storno, Abschluss.
+- **Warnung bei Mehraufwand:** Liegt der bisherige Aufwand deutlich über dem angenommenen Kostenvoranschlag, steht das in einem Satz am Kundenauftrag und am Voranschlag; Zuständige erhalten einmal je Überschreitung einen Hinweis in der Glocke. „Kunde informiert" hält Zeitpunkt, Person und Betrag fest, danach bleibt die Warnung still, bis die Summe erneut um die Schwelle steigt. Die Schwelle steht unter Firmendaten (Voreinstellung 15 %). Sie ist eine Einstellung des Betriebs und sagt nicht, wann eine Überschreitung rechtlich wesentlich ist. An Kunden geht nichts, das Portal zeigt nichts davon.
 - **Unterschrift** auf Angebot und Kostenvoranschlag vor Ort, im Portal oder per Link, siehe [Belege](belege.md#unterschrift).
 - **Belegfluss:** `GET /api/v1/document-flow/:type/:id`, Fragment `DocumentFlow` mit `service/documentFlow.ts`.
 - **Startseite:** Kennzahlen, Wiedervorlagen, Angebote ohne Antwort und Chancen je Phase.
@@ -40,6 +41,7 @@ Externe erreichen Angebote ausschließlich über `/api/v1/portal/quotes…` mit 
 
 - Eine Position wird entweder nach Menge oder nach Prozent abgerechnet. Der letzte Schritt übergibt den Rest, damit keine Rundungsdifferenz bleibt.
 - Lagerartikel übergibt der Vertrieb nie an die Abrechnung, das folgt aus der Lieferung. Pakete mit Lagerartikeln werden deshalb beim Einfügen aufgelöst.
+- **Bisheriger Aufwand** eines Auftrags aus einem Kostenvoranschlag (`repair/overrun.ts`, Migration `0082_repair_followups.sql`): Positionen zählen voll. Wo dazu ein Serviceauftrag oder ein Projekt läuft, gilt der höhere Betrag aus Vereinbarung und dem, was dafür berechnet wird. Noch nicht freigegebene Zeiten sind mit Satz und Rundung geschätzt. Laufende Timer zählen ab dem Stopp, Fahrt und Spesen mit dem Abschluss des Serviceauftrags; Zuschläge kommen mit der Freigabe hinzu, vom Vertrag gedeckte Zeiten zählen nicht.
 - Die Form steht mit der Nummer fest. Kennzahlen, Freigaberegeln und Abläufe behandeln Kostenvoranschläge wie Angebote.
 - Mit dem Versand ist eine Fassung fest. Die Annahme hält Name, Zeitpunkt, Fassung, gewählte Optionen und SHA-256 des PDF fest; stimmt die Prüfsumme nicht, wird sie abgelehnt.
 - Die Annahme setzt die verknüpfte Verkaufschance auf gewonnen.
@@ -56,5 +58,5 @@ Externe erreichen Angebote ausschließlich über `/api/v1/portal/quotes…` mit 
 
 ## Nicht enthalten
 
-- Warnung, wenn Aufwand oder Auftrag den angenommenen Kostenvoranschlag wesentlich überschreiten. Die Anzeige beim Kunden (§ 649 BGB) bleibt Aufgabe des Teams.
+- Eine Nachricht an den Kunden bei Mehraufwand. Die Anzeige einer wesentlichen Überschreitung (§ 649 BGB) bleibt Aufgabe des Teams.
 - Fremdwährungen, Provisionen, Kampagnen, qualifizierte elektronische Signatur.

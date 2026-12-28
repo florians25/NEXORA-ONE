@@ -205,6 +205,8 @@ export const orders: Model = {
       CiID: guid("ci_id", nullable), ContractID: guid("contract_id", nullable), Trigger: text("trigger_kind", 10), MeterUnit: text("meter_unit", 20), MeterInterval: prop("meter_interval", "Edm.Decimal", { scale: 3, nullable: true }), NextMeter: prop("next_meter", "Edm.Decimal", { scale: 3, nullable: true, computed: true }),
       LimitValue: prop("limit_value", "Edm.Decimal", { scale: 3, nullable: true }), LimitBelow: flag("limit_below"),
       Priority: int("priority"), OrderType: text("order_type", 20), DowntimeMinutes: int("downtime_minutes", nullable), Automatic: flag("automatic"), EscalationDays: int("escalation_days"),
+      // Verlangte Qualifikationen als Text für die Liste; gepflegt über /maintenance-plans/:id/qualifications
+      QualificationNames: { column: "id", expression: "(SELECT string_agg(q.name, ', ' ORDER BY lower(q.name)) FROM maintenance_plan_qualification x JOIN qualification q ON q.id = x.qualification_id WHERE x.plan_id = t.id)", type: "Edm.String", nullable: true, computed: true },
     },
     navigations: { Partner: one("BusinessPartners", "PartnerID"), Site: one("Sites", "SiteID"), ChecklistTemplate: one("ChecklistTemplates", "ChecklistTemplateID"), Orders: many("ServiceOrders", "PlanID"), Device: one("ConfigurationItems", "CiID") },
     async prepare(c, _p, next, before) {

@@ -17,6 +17,7 @@ import { refreshSla } from "../sla.ts";
 import { reworkState } from "./extras.ts";
 import { signatureState } from "../signature-state.ts";
 import { isConsumer } from "../consumer.ts";
+import { repairOverrun } from "./overrun.ts";
 import { intakePaper, readPaper, reportPaper, savePaper, sendPdf } from "./papers.ts";
 import { renderPaper } from "../supply/pdf.ts";
 
@@ -99,7 +100,7 @@ async function detail(c: Client, p: Principal, o: RepairRow) {
   return {
     id: o.id, version: o.version, number: o.number, status: o.status, outcome: o.outcome, partnerId: o.partner_id, serviceOrderId: o.service_order_id, ...Object.fromEntries((Object.entries(FIELDS) as [Field, readonly [keyof RepairRow, object]][]).map(([k, [column]]) => [k, o[column]])),
     ...names, receivedAt: o.received_at, finishedAt: o.finished_at, closedAt: o.closed_at, releasedBy: o.released_by_name, releasedAt: o.released_at, createdBy: o.created_by_name, createdAt: o.created_at, ...transitionsOf(o, f, p),
-    approval: f.approval, net: netOf(lines), costLines: lines.map(({ cost: _cost, source: _source, ...l }) => l), ...(costs ? { costs } : {}),
+    approval: f.approval, overrun: await repairOverrun(c, o), net: netOf(lines), costLines: lines.map(({ cost: _cost, source: _source, ...l }) => l), ...(costs ? { costs } : {}),
     checks: await q(`SELECT id, version, phase, position, title, required, unit, min_value::text AS "minValue", max_value::text AS "maxValue", measured::text, result, note, done_by_name AS "doneBy", done_at AS "doneAt" FROM repair_check WHERE order_id = $1 ORDER BY phase, position, created_at, id`),
     labor: await q(`SELECT l.id, l.version, l.user_id AS "userId", u.display_name AS "userName", l.kind, l.description, l.work_on::text AS "workOn", l.minutes, l.hourly_rate::text AS "hourlyRate", l.time_entry_id AS "timeEntryId" FROM repair_labor l JOIN app_user u ON u.id = l.user_id WHERE l.order_id = $1 ORDER BY l.work_on, l.created_at`),
     charges: await q(`SELECT x.id, x.version, x.kind, x.name, x.charge_on::text AS "chargeOn", x.amount::text, ${may("sales.internal") ? "x.cost_amount::text" : "NULL"} AS "costAmount", x.supplier_id AS "supplierId", b.name AS "supplierName" FROM repair_charge x LEFT JOIN business_partner b ON b.id = x.supplier_id WHERE x.order_id = $1 ORDER BY x.charge_on, x.created_at`),

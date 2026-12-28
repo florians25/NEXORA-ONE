@@ -10,6 +10,7 @@ import { nextNumber } from "../fields.ts";
 import { paperTenant, paperText } from "../letterhead.ts";
 import { assertVersion } from "../rest.ts";
 import { assertOnlineContract, isConsumer } from "../consumer.ts";
+import { salesOverrun } from "../repair/overrun.ts";
 import { signatureState } from "../signature-state.ts";
 import { renderSalesDocument, type SalesPdf } from "./pdf.ts";
 import { loadProduct, today, unitCost } from "./pricing.ts";
@@ -42,7 +43,7 @@ export async function lockVersion(c: Client, id: string, ifMatch: string | undef
   return d;
 }
 /** Neue Fassungsnummer der Zeile, damit ältere If-Match-Werte nach jedem Teilschritt ungültig sind. */
-const touch = (c: Client, id: string) => c.query("UPDATE sales_document SET updated_at = now() WHERE id = $1", [id]);
+export const touch = (c: Client, id: string) => c.query("UPDATE sales_document SET updated_at = now() WHERE id = $1", [id]);
 
 export const loadItems = async (c: Client, documentId: string): Promise<ItemRow[]> => (await c.query(
   `SELECT i.*, a.number AS product_number, coalesce(a.stocked, false) AS stocked, p.ordered, p.scheduled, p.delivered, p.billed_quantity, p.billed_percent, p.billed_amount
@@ -104,6 +105,7 @@ export async function documentView(c: Client, p: Principal, id: string) {
        WHERE d.id IN (SELECT to_id FROM document_flow WHERE from_type = 'quote' AND from_id = $1 AND to_type = 'order') ORDER BY d.created_at`, id) : [],
     quote: d.kind === "order" ? (await list(
       `SELECT d.id, d.number, d.revision, d.title, d.estimate FROM sales_document d WHERE d.id IN (SELECT from_id FROM document_flow WHERE to_type = 'order' AND to_id = $1 AND from_type = 'quote') LIMIT 1`, id))[0] ?? null : null,
+    ...(p.permissions.has("sales.read") && !p.partnerId ? { overrun: await salesOverrun(c, id) } : {}),
     transfers: d.kind === "order" ? await list(
       `SELECT t.id, t.item_id AS "itemId", i.name, i.unit, t.quantity, t.percent, t.net_amount AS "netAmount", t.service_from::text AS "serviceFrom", t.service_to::text AS "serviceTo", t.created_by_name AS "createdBy", t.created_at AS "createdAt",
               t.withdrawn_at AS "withdrawnAt", t.withdrawn_by_name AS "withdrawnBy", billable_state(b.id) AS "billableStatus"

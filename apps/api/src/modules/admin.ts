@@ -144,7 +144,7 @@ export async function adminPlugin(app: FastifyInstance, { db, config }: { db: Da
   // ── Mandant ──
   const TENANT_FIELDS = {
     name: "name", legalName: "legal_name", street: "street", postalCode: "postal_code", city: "city", country: "country",
-    federalState: "federal_state", email: "email", phone: "phone", vatId: "vat_id", taxNumber: "tax_number", fiscalYearStartMonth: "fiscal_year_start_month",
+    federalState: "federal_state", email: "email", phone: "phone", vatId: "vat_id", taxNumber: "tax_number", fiscalYearStartMonth: "fiscal_year_start_month", estimateOverrunPercent: "estimate_overrun_percent",
   } as const;
   const tenantSelect = `SELECT ${Object.entries(TENANT_FIELDS).map(([k, v]) => `${v} AS "${k}"`).join(", ")}, currency, time_zone AS "timeZone", version FROM tenant WHERE id = current_tenant()`;
 
@@ -159,7 +159,8 @@ export async function adminPlugin(app: FastifyInstance, { db, config }: { db: Da
         type: "object", required: ["version"], additionalProperties: false,
         properties: {
           version: { type: "integer" }, fiscalYearStartMonth: { type: "integer", minimum: 1, maximum: 12 },
-          ...Object.fromEntries(Object.keys(TENANT_FIELDS).filter((k) => k !== "fiscalYearStartMonth").map((k) => [k, { type: "string", maxLength: 200, nullable: true }])),
+          estimateOverrunPercent: { type: "integer", minimum: 1, maximum: 100, description: "Ab wie viel Prozent über dem angenommenen Kostenvoranschlag gewarnt wird; Voreinstellung des Betriebs" },
+          ...Object.fromEntries(Object.keys(TENANT_FIELDS).filter((k) => k !== "fiscalYearStartMonth" && k !== "estimateOverrunPercent").map((k) => [k, { type: "string", maxLength: 200, nullable: true }])),
         },
       },
     },

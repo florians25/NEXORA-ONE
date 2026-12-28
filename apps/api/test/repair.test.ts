@@ -234,6 +234,80 @@ describe("Reparatur mit Voranschlag, Freigabe, Teilen, Qualitätsprüfung und Ab
   });
 });
 
+describe("Aufwand über dem angenommenen Voranschlag", () => {
+  const accepted = async (id: string) => {
+    const e = (await load(id)).estimates[0];
+    await ok(post(tech, `repair-estimates/${e.id}/decision`, { decision: "accept", name: "Mara Lindental", sha256: e.sha256, channel: "phone" }), 200);
+  };
+  const notices = async (id: string) => (await all("SELECT user_id, data FROM notification WHERE event = 'estimate_overrun' AND data->>'route' = $1", [`workshop/repairs/${id}`]));
+  const inform = (id: string, body: object = {}, who = tech, headers: Record<string, string> = any) => who.call("POST", `${R}/repairs/${id}/estimate-overrun/informed`, body, headers);
+
+  test("warnt einmal über der Schwelle, schweigt nach „Kunde informiert“ und meldet sich bei erneutem Anstieg", async () => {
+    const id = await diagnosed();
+    expect((await load(id)).overrun).toBeNull();
+    await estimate(id, [{ kind: "flat", name: "Reparatur", quantity: "1", unitPrice: "100" }]);
+    await accepted(id);
+    expect((await load(id)).overrun).toMatchObject({ accepted: "100.00", current: "0.00", excess: "0.00", threshold: 15, warn: false, informed: null });
+    expect(await code(inform(id))).toEqual([409, "ESTIMATE_NOT_OVER"]);
+    const charge = (amount: string) => ok(post(tech, `repairs/${id}/charges`, { kind: "shipping", name: "Versand", amount }));
+    await charge("115");
+    expect((await load(id)).overrun).toMatchObject({ current: "115.00", percent: "15", warn: false });
+    await sys.worker.drain();
+    expect(await notices(id)).toEqual([]);
+
+    await charge("5.50");
+    expect((await load(id)).overrun).toMatchObject({ current: "120.50", excess: "20.50", percent: "20", warn: true });
+    await sys.worker.drain();
+    await charge("1");
+    await sys.worker.drain();
+    const first = await notices(id);
+    expect(first).toEqual([{ user_id: alex, data: { number: expect.stringMatching(/^RA-/), title: "Notebook", percent: "20", route: `workshop/repairs/${id}` } }]);
+
+    // Rechte, Stand und Mandant
+    expect([(await mara.call("POST", `${R}/repairs/${id}/estimate-overrun/informed`, {}, any)).status, (await inform(id, {}, sued)).status, (await inform(id, {}, tech, {})).status, (await inform(id, {}, tech, { "if-match": 'W/"1"' })).status]).toEqual([403, 404, 428, 412]);
+    await ok(inform(id, { note: "Telefonat, einverstanden" }), 200);
+    const now = await load(id);
+    expect(now.overrun).toMatchObject({ warn: false, current: "121.50", informed: { net: "121.50", note: "Telefonat, einverstanden", by: expect.stringMatching(/\S/), at: expect.any(String) } });
+    // Der Verlauf nennt den Schritt ohne Betrag: Er geht auch auf die Geräte der Techniker
+    expect(now.events.find((e: Json) => e.note.startsWith("Kunde über"))).toMatchObject({ kind: "estimate", note: "Kunde über den Mehraufwand informiert" });
+    await charge("15");
+    await sys.worker.drain();
+    expect([(await load(id)).overrun.warn, (await notices(id)).length]).toEqual([false, 1]);
+    await charge("0.01");
+    await sys.worker.drain();
+    expect([(await load(id)).overrun.warn, (await notices(id)).length]).toEqual([true, 2]);
+
+    // Der Nachweis bleibt, wie er ist; im Portal steht nichts davon
+    await expect(sys.owner.query("UPDATE estimate_overrun SET note = 'x' WHERE informed_at IS NOT NULL")).rejects.toThrow(/append-only/);
+    const seen = JSON.stringify(await ok(mara.get(`${R}/portal/repairs/${id}`), 200));
+    for (const hidden of ["overrun", "121.50", "136.51", "Mehraufwand"]) expect(seen).not.toContain(hidden);
+    expect((await one("SELECT count(*)::int AS n FROM mail_outbound WHERE body ILIKE '%Mehraufwand%'")).n).toBe(0);
+  });
+
+  test("gesondert berechnete Zeiten zählen mit, auch bei zurückgenommener Freigabe; die Schwelle stellt der Betrieb ein", async () => {
+    const order = await one("SELECT id, partner_id FROM service_order WHERE title LIKE 'Bondrucker%'"), type = await one("SELECT id FROM activity_type WHERE tenant_id = $1 AND name = 'Installation'", [tenant]);
+    const entry = await one("INSERT INTO time_entry (tenant_id, user_id, partner_id, order_id, activity_type_id, billable, status, source, day, work_seconds) VALUES ($1,$2,$3,$4,$5,true,'recorded','manual',(now() AT TIME ZONE 'Europe/Berlin')::date,3600) RETURNING id", [tenant, alex, order.partner_id, order.id, type.id]);
+    const id = await diagnosed();
+    await estimate(id, [{ kind: "flat", name: "Reparatur", quantity: "1", unitPrice: "80" }]);
+    await accepted(id);
+    const decide = (decision: string) => ok(nord.call("POST", `${R}/time-entries/${entry.id}/decision`, { decision, note: "Prüfung" }, any), 204);
+    await decide("release");
+    await ok(post(tech, `repairs/${id}/labor`, { timeEntryId: entry.id }));
+    const billedNet = (await one("SELECT sum(net_amount)::text AS n FROM billable_item WHERE source_type = 'time_entry' AND source_id = $1 AND status <> 'cancelled'", [entry.id])).n;
+    expect(Number(billedNet)).toBeGreaterThan(80);
+    expect((await load(id)).overrun.current).toBe(billedNet);
+    await decide("withdraw");
+    expect((await load(id)).overrun.current).toBe(billedNet);
+
+    const own = await ok(nord.get(`${R}/tenant`), 200), set = (estimateOverrunPercent: unknown, who = nord, version = own.version) => who.call("PATCH", `${R}/tenant`, { version, estimateOverrunPercent });
+    expect(own.estimateOverrunPercent).toBe(15);
+    expect([(await set(0)).status, (await set(101)).status, (await set(50, tech)).status]).toEqual([400, 400, 403]);
+    const saved = await ok(set(100), 200);
+    expect((await load(id)).overrun).toMatchObject({ threshold: 100, warn: false });
+    await ok(set(15, nord, saved.version), 200);
+  });
+});
+
 describe("Teile und Geräte", () => {
   test("bestellte Teile: Teilmengen gehen der Reihe nach an die Reparaturen, Storno nimmt sie zurück", async () => {
     const part = await product("serial"), first = await diagnosed(), second = await diagnosed();
@@ -417,6 +491,14 @@ describe("Wartung", () => {
     await rerun();
     const [made] = await orders(p.ID);
     expect((await all("SELECT qualification_id AS id FROM service_order_qualification WHERE order_id = $1", [made.id])).map((q) => q.id).sort()).toEqual([first, second].sort());
+    // Die Planliste nennt sie, und die Disposition prüft den erzeugten Auftrag wie jeden anderen
+    expect((await ok(nord.get(`${O}/MaintenancePlans(${p.ID})`), 200)).QualificationNames).toMatch(/^Aufzug \d+, Klima \d+$/);
+    const slot = { startsAt: `${day(400)}T09:00:00Z`, endsAt: `${day(400)}T10:00:00Z` };
+    const found = async () => (await ok(nord.call("POST", `${R}/appointments/check`, { orderId: made.id, technicianIds: [alex], ...slot }), 200)).value.filter((x: Json) => x.code === "QUALIFICATION");
+    expect(await found()).toHaveLength(2);
+    expect(await code(nord.call("POST", `${R}/service-orders/${made.id}/appointments`, { technicianIds: [alex], ...slot }))).toEqual([409, "APPOINTMENT_CONFLICT"]);
+    for (const QualificationID of [first, second]) await ok(nord.call("POST", `${O}/UserQualifications`, { UserID: alex, QualificationID }));
+    expect(await found()).toEqual([]);
     await ok(nord.call("PUT", url, { qualificationIds: [] }), 204);
     expect(await all("SELECT 1 FROM service_order_qualification WHERE order_id = $1", [made.id])).toHaveLength(2);
   });

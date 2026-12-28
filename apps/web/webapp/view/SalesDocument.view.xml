@@ -47,6 +47,9 @@
 					<ObjectAttribute title="{= ${o>/quote/estimate} ? ${i18n>sal.fromEstimate} : ${i18n>sal.fromQuote} }" text="{parts: ['o>/quote/number', 'o>/quote/revision'], formatter: '.sf.number'}" visible="{= !!${o>/quote} }" active="true" press=".onOpenQuote"/>
 				</FlexBox>
 				<MessageStrip text="{o>/next}" showIcon="true" visible="{= !!${o>/next} }" type="{= ${o>/status} === 'expired' || ${o>/expired} ? 'Warning' : 'Information' }"/>
+				<VBox renderType="Bare" class="nxStack" visible="{= !!${o>/overrunWarn} }"><MessageStrip id="overrun" type="Warning" showIcon="true" text="{o>/overrunWarn}"/>
+					<HBox renderType="Bare" class="nxChips"><Button id="overrunInform" text="{i18n>est.over.inform}" press=".onOverrunInformed" visible="{= !!${o>/may/inform} }"/></HBox></VBox>
+				<MessageStrip id="overrunInformed" type="Information" showIcon="true" text="{o>/overrunInformed}" visible="{= !!${o>/overrunInformed} }"/>
 				<MessageStrip id="signature" text="{o>/signatureText}" showIcon="true" visible="{= !!${o>/signatureText} }"/>
 				<MessageStrip text="{path: 'o>/status', formatter: '.sf.status'}: {o>/statusNote}" type="Warning" showIcon="true" visible="{= !!${o>/statusNote} }"/>
 			</VBox>

@@ -159,6 +159,21 @@ export function percentHandover(state: HandoverState, percent: string): { amount
 /** Einzelpreis nach Belegrabatt für die Übergabe nach Menge. */
 export const discountedUnitPrice = (unitPrice: string, documentDiscount: string) => multiply([unitPrice, subtract("100", documentDiscount), "0.01"], 4);
 
+// ── Kostenvoranschlag: Aufwand gegen Annahme ──
+export interface EstimateOverrun { /** Betrag über der Annahme, nie negativ */ excess: string; /** ganze Prozent der Annahme, abgerundet; null ohne Bezugsbetrag */ percent: string | null; warn: boolean }
+/**
+ * Liegt der bisherige Aufwand deutlich über dem angenommenen Betrag? `threshold` ist der Anteil der Annahme in Prozent, den der Betrieb festlegt.
+ * Wurde der Kunde informiert, zählt ab dem damals genannten Betrag: gewarnt wird erst nach einem weiteren Anstieg um denselben Anteil.
+ */
+export function estimateOverrun(x: { accepted: string; current: string; threshold: number; informed?: string | null }): EstimateOverrun {
+  const over = subtract(x.current, x.accepted), excess = compare(over, "0") > 0 ? add(over, "0.00") : "0.00";
+  const base = x.informed && compare(x.informed, x.accepted) > 0 ? x.informed : x.accepted;
+  return {
+    excess, percent: isZero(x.accepted) ? null : divide(multiply([excess, "100"], 2), x.accepted, 4).replace(/\..*$/, ""),
+    warn: compare(x.current, add(base, multiply([x.accepted, String(x.threshold), "0.01"], 4))) > 0,
+  };
+}
+
 // ── Status ──
 export type QuoteStatus = "draft" | "sent" | "accepted" | "rejected" | "expired" | "superseded";
 export type SalesOrderStatus = "open" | "completed" | "cancelled";

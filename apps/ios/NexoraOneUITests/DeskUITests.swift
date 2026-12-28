@@ -1,6 +1,6 @@
 import XCTest
 
-/// Arbeitszeit, Voranschlag, RMA, Leihgerät, Fotos und Geräte am Auftrag
+/// Arbeitszeit, Voranschlag, RMA, Altteil, Leihgerät, Fotos und Geräte am Auftrag
 @MainActor final class DeskUITests: AppTestCase {
     func testWorkingTime() throws {
         let app = try launch()
@@ -45,6 +45,21 @@ import XCTest
         confirm("Sichern", in: app)
         XCTAssertTrue(text("Angefragt", in: app).waitForExistence(timeout: 20))
         shoot("73-rma")
+        app.navigationBars.buttons.firstMatch.tap()
+        press("Altteile", in: app)
+        XCTAssertTrue(app.navigationBars["Altteile"].waitForExistence(timeout: 20))
+        openSheet("Altteil erfassen", in: app)
+        write("Altes Anzeigemodul", into: "Bezeichnung des Altteils", in: app)
+        choose("Zurück an den Lieferanten", for: "Verbleib", in: app)
+        replace("15,50", into: "Pfand", in: app)
+        shoot("73a-altteil-erfassen")
+        confirm("Sichern", in: app)
+        XCTAssertTrue(text("Altes Anzeigemodul", in: app).waitForExistence(timeout: 20))
+        XCTAssertTrue(text("Verbleib offen", in: app).exists)
+        openSheet("Verbleib abschließen", in: app)
+        confirm("Sichern", in: app)
+        XCTAssertTrue(text("Erledigt am", in: app).waitForExistence(timeout: 20))
+        shoot("73b-altteile")
         app.navigationBars.buttons.firstMatch.tap()
         press("Leihgeräte", in: app)
         openSheet("Leihgerät ausgeben", in: app)

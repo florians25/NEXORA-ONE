@@ -10,6 +10,7 @@ import { storageOf } from "../communication/index.ts";
 import { Stores } from "../communication/storage.ts";
 import { defaults, flag, id, prop, stamps, text } from "../fields.ts";
 import { at, day, guid, int, listSet, money, qty, str } from "../supply/core.ts";
+import { onEstimateCheck } from "./overrun.ts";
 import { repairAnalyticsRoutes } from "./analytics.ts";
 import { repairEstimateRoutes } from "./estimates.ts";
 import { repairExtraRoutes } from "./extras.ts";
@@ -49,7 +50,7 @@ export const repairModel: Model = {
   RepairFaultCodes: faultCodes,
 };
 
-export const repairHandlers: Record<string, JobHandler> = { "maintenance.run": { tx: onMaintenanceRun }, "repair.decision": { tx: onRepairDecision }, "repair_file.scan": { run: scanRepairFile } };
+export const repairHandlers: Record<string, JobHandler> = { "maintenance.run": { tx: onMaintenanceRun }, "repair.decision": { tx: onRepairDecision }, "estimate.check": { tx: onEstimateCheck }, "repair_file.scan": { run: scanRepairFile } };
 
 /** Werkstatt und Wartung */
 export async function repairPlugin(app: FastifyInstance, { db, config, odata }: { db: Database; config: Config; odata: ODataService }) {

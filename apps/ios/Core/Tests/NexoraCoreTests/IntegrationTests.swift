@@ -246,6 +246,23 @@ extension IntegrationTests {
         try await api.advance(rma, step)
         #expect(try await api.desk(of: repair.id).rmas.first { $0.id == rma.id }?.status == "shipped")
         #expect(try await api.rmaPaper(rma.id).starts(with: Data("%PDF".utf8)))
+        // Gutschriften gehören zum Einkauf: Technik darf sie nicht lesen, die App bietet das Ergebnis dort nicht an
+        #expect(!workspace.snapshot.may("purchase.read"))
+        await #expect(throws: ServerError.self) { try await api.creditNotes(of: supplier.id) }
+        let office = try await signIn("inhaber@nordlicht.example")
+        #expect(await office.1.current().workspace?.snapshot.may("purchase.read") == true)
+        _ = try await office.0.api.creditNotes(of: supplier.id)
+
+        var old = OldPartDraft()
+        (old.name, old.disposition, old.deposit) = ("Altteil \(UUID().uuidString.prefix(6))", "supplier", "15,50")
+        old.returnDueOn = workspace.day(of: now)
+        let recorded = old
+        try await api.recordOldPart(for: repair.id, recorded)
+        let part = try #require(try await api.desk(of: repair.id).oldParts.first { $0.name == recorded.name })
+        #expect(part.depositAmount == "15.50" && part.returnDueOn == recorded.returnDueOn && part.settledAt == nil)
+        try await api.settle(part, disposition: "dispose", note: "Test")
+        let gone = try await api.desk(of: repair.id).oldParts.first { $0.id == part.id }
+        #expect(gone?.settledAt != nil && gone?.settledBy.isEmpty == false && gone?.disposition == "dispose")
 
         let kind = try #require(workspace.snapshot.worktime?.stamps.last)
         try await engine.capture { [try $0.stamp(kind, at: now)] }

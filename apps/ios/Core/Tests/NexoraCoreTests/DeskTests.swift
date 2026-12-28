@@ -89,7 +89,7 @@ private let id = "00000000-0000-4000-8000-0000000000a1"
 
     @Test func rmaAsksForWhatTheStepNeeds() async throws {
         let fake = FakeServer { r in
-            r.method == "PATCH" ? ok(["version": 3]) : ok(["loans": [], "rmas": [["id": .string(id), "version": 2, "supplierName": "Großhandel", "rmaNumber": "", "itemName": "Netzteil", "serialNumber": "", "reason": "defekt", "status": "requested", "carrier": "", "trackingNumber": "", "shippedOn": nil, "expectedOn": nil, "reaction": nil, "replacementSerial": "", "costBearer": nil, "costNote": "", "transitions": ["approved", "shipped", "rejected", "cancelled"]]]])
+            r.method == "PATCH" ? ok(["version": 3]) : ok(["status": "external", "parts": [], "oldParts": [], "loans": [], "rmas": [["id": .string(id), "version": 2, "supplierId": .string(id), "creditInvoiceId": nil, "creditNumber": nil, "supplierName": "Großhandel", "rmaNumber": "", "itemName": "Netzteil", "serialNumber": "", "reason": "defekt", "status": "requested", "carrier": "", "trackingNumber": "", "shippedOn": nil, "expectedOn": nil, "reaction": nil, "replacementSerial": "", "costBearer": nil, "costNote": "", "transitions": ["approved", "shipped", "rejected", "cancelled"]]]])
         }
         let api = try client(fake), rma = try #require(try await api.desk(of: id).rmas.first)
         var step = RmaStep(rma, to: "shipped")
@@ -105,6 +105,53 @@ private let id = "00000000-0000-4000-8000-0000000000a1"
         #expect(!close.isComplete)
         close.replacementSerial = "N2"
         #expect(close.isComplete && !RmaStep(rma, to: "rejected").isComplete && RmaStep(rma, to: "received").isComplete)
+        // Gutgeschrieben gilt erst mit der Gutschrift; bei jedem anderen Ergebnis geht keine mit
+        close.reaction = "credited"
+        #expect(!close.isComplete)
+        close.creditInvoiceID = Fixture.partner
+        #expect(close.isComplete)
+        try await api.advance(rma, close)
+        #expect(await fake.requests.last?.json?["creditInvoiceId"] == .string(Fixture.partner))
+        close.reaction = "replaced"
+        try await api.advance(rma, close)
+        #expect(await fake.requests.last?.json?["creditInvoiceId"] == nil)
+    }
+
+    @Test func creditNotesOfOneSupplier() async throws {
+        let fake = FakeServer { _ in ok(["value": [["ID": .string(id), "Number": "ER-000007", "SupplierNumber": "GS-1"]]]) }
+        #expect(try await client(fake).creditNotes(of: Fixture.partner) == [CreditNote(id: id, number: "ER-000007", supplierNumber: "GS-1")])
+        let url = try #require(await fake.requests.last?.url), query = url.query(percentEncoded: false) ?? ""
+        #expect(url.path == "/odata/v4/SupplierInvoices" && query.contains("SupplierID eq \(Fixture.partner) and Kind eq 'credit_note'") && query.contains("Status ne 'cancelled'"))
+    }
+
+    @Test func oldPartsKeepTheirWhereabouts() async throws {
+        let fake = FakeServer { r in
+            r.method == "POST" ? ok(["version": 9], status: 201) : ok(["status": "ready", "loans": [], "rmas": [], "parts": [["id": .string(id), "name": "Netzteil 65 W"]], "oldParts": [["id": .string(id), "version": 4, "name": "Altes Netzteil", "serialNumber": "", "condition": "", "hasData": true, "disposition": "supplier", "returnDueOn": "2027-01-31", "depositAmount": "15.00", "settledAt": nil, "settledBy": "", "settledNote": ""]]])
+        }
+        let api = try client(fake), desk = try await api.desk(of: id), part = try #require(desk.oldParts.first)
+        #expect(desk.settlesOldParts && desk.parts.map(\.name) == ["Netzteil 65 W"] && part.settledAt == nil)
+        try await api.settle(part, disposition: "dispose", note: " Wertstoffhof ")
+        let settled = try #require(await fake.requests.last)
+        #expect(settled.url.path == "/api/v1/repair-old-parts/\(id)/settle" && settled.headers["if-match"] == "W/\"4\"" && settled.json == ["disposition": "dispose", "note": "Wertstoffhof"])
+
+        var draft = OldPartDraft()
+        #expect(!draft.isComplete)
+        (draft.name, draft.returnDueOn, draft.deposit) = (" Altes Netzteil ", "2027-01-31", "x")
+        // Frist und Pfand gelten nur für die Rückgabe an den Lieferanten
+        #expect(draft.isComplete)
+        try await api.recordOldPart(for: id, draft)
+        #expect(await fake.requests.last?.json == ["name": "Altes Netzteil", "serialNumber": "", "condition": "", "hasData": false, "disposition": "dispose"])
+        draft.disposition = "supplier"
+        #expect(!draft.isComplete)
+        (draft.deposit, draft.partID) = ("15,5", id)
+        #expect(draft.isComplete)
+        try await api.recordOldPart(for: id, draft)
+        let sent = await fake.requests.last?.json
+        #expect(sent?["depositAmount"] == "15.5" && sent?["returnDueOn"] == "2027-01-31" && sent?["partId"] == .string(id))
+        draft.deposit = ""
+        #expect(draft.isComplete)
+        try await api.recordOldPart(for: id, draft)
+        #expect(await fake.requests.last?.json?["depositAmount"] == nil)
     }
 
     @Test func onlyCleanPicturesAreShown() throws {

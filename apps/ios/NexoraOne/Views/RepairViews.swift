@@ -246,6 +246,7 @@ struct RepairView: View {
         if !Reference.isPending(r.id) { Section(L("repair.papers")) {
             NavigationLink { EstimatesView(repairID: r.id) } label: { Label(L("estimate.title"), systemImage: "signature") }
             NavigationLink { RmasView(repairID: r.id, isOpen: open) } label: { Label(r.open.rma > 0 ? L("rma.titleOpen", r.open.rma) : L("rma.title"), systemImage: "shippingbox.and.arrow.backward") }
+            NavigationLink { OldPartsView(repairID: r.id, isOpen: open) } label: { Label(r.open.oldParts > 0 ? L("oldPart.titleOpen", r.open.oldParts) : L("oldPart.title"), systemImage: "arrow.3.trianglepath") }
             NavigationLink { LoansView(repairID: r.id, isOpen: lends) } label: { Label(r.open.loans > 0 ? L("loan.titleOpen", r.open.loans) : L("loan.title"), systemImage: "laptopcomputer.and.arrow.down") }
             NavigationLink { DocumentView(title: L("repair.intakePaper")) { try await model.api.repairPaper(r.id, "intake") } } label: { Label(L("repair.intakePaper"), systemImage: "doc.text") }
             NavigationLink { DocumentView(title: L("repair.reportPaper")) { try await model.api.repairPaper(r.id, "report") } } label: { Label(L("repair.reportPaper"), systemImage: "doc.text") }

@@ -1,3 +1,4 @@
+import type { Overrun } from "../service/estimateOverrun";
 import type { Signature } from "../service/Signing";
 export interface Transition { to: string; issues: string[] }
 export interface Part { id: string; version: number; productId: string; productNumber: string; tracking: string; name: string; unit: string; quantity: string; unitPrice: string | null; reserved: string; issued: string; requested: string; missing: string; orders: { id: string; number: string; status: string; open: string; expectedOn: string | null }[] }
@@ -14,7 +15,7 @@ export interface Repair {
 	deviceName: string; manufacturer: string; model: string; serialNumber: string; serialMissingReason: string; ownerName: string; symptom: string; accessories: string; condition: string; backupDuty: string | null; accessDuty: string | null; vaultReference: string; internalNote: string; priority: number; storagePlace: string;
 	desiredOn: string | null; promisedOn: string | null; diagnosis: string; workSummary: string; billing: string; billingReason: string; flatPrice: string | null; diagnosisFee: string; feeCredited: boolean; budgetLimit: string | null; receivedAt: string | null; finishedAt: string | null;
 	reworkOf: Earlier | null; reworkCandidate: Earlier | null; pickupRemindedAt: string | null; pickupReminders: number;
-	transitions: Transition[]; signer: { name: string; email: string }; remoteSignature: boolean; approval: { limit: string | null; total: string; authorised: boolean; overBudget: boolean }; net: string; checks: Check[]; parts: Part[]; movements: Movement[]; oldParts: OldPart[]; estimates: Estimate[]; rmas: Rma[]; loans: Loan[]; erasures: Erasure[];
+	transitions: Transition[]; signer: { name: string; email: string }; remoteSignature: boolean; approval: { limit: string | null; total: string; authorised: boolean; overBudget: boolean }; overrun: Overrun | null; net: string; checks: Check[]; parts: Part[]; movements: Movement[]; oldParts: OldPart[]; estimates: Estimate[]; rmas: Rma[]; loans: Loan[]; erasures: Erasure[];
 	labor: { id: string; version: number; timeEntryId: string | null }[]; charges: { id: string; version: number }[]; files: { id: string; customerVisible: boolean }[]; exchange: object | null; handover: object | null; state?: string;
 }
 export interface MaintenanceRow { ID: string; Version: number; Title: string; Number: string; Status: string; DueOn: string; HasProtocol: boolean }

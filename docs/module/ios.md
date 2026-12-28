@@ -31,7 +31,7 @@ Auf einem echten Gerät lief die App noch nicht.
 | Werkstatt | Übersicht nach Status, Annahme am Tresen, zu einem Gerät oder aus einem Ticket; Befund, Prüfungen mit Messwert, Arbeitszeit, Teile planen und entnehmen, Fotos, nächster Schritt mit fehlenden Angaben, Übergabe mit Unterschrift, Belege als PDF |
 | Serien-Scan | Lagerplatz setzen oder nächster Schritt für viele Geräte, ein Scan je Gerät |
 | Kostenvoranschlag | Aus Zeit, Teilen und Kosten vorschlagen lassen, Zeilen ändern und ausstellen; an der Reparatur ansehen, vor Ort unterschreiben lassen, Link zum Unterschreiben weitergeben, unterschriebene Fassung öffnen und teilen; nur mit Verbindung. Angebote werden bewusst nur im Web, im Portal oder per Link unterschrieben |
-| RMA und Leihgeräte | An der Reparatur: Vorgang beim Hersteller anlegen und fortschreiben, Begleitschein; eigenes Gerät ausgeben und zurücknehmen, Leihschein; nur mit Verbindung |
+| RMA, Altteile und Leihgeräte | An der Reparatur: Vorgang beim Hersteller anlegen und fortschreiben, Begleitschein, Gutschrift des Lieferanten verknüpfen (mit Einsicht in den Einkauf); Altteil mit Verbleib, Rücksendefrist und Pfand erfassen und abschließen; eigenes Gerät ausgeben und zurücknehmen, Leihschein; nur mit Verbindung |
 | Inventur beim Kunden | Stichtagsliste je Kunde oder Standort, fortlaufend scannen, unbekannte Geräte aufnehmen, Abweichungen gezielt übernehmen, Protokoll als PDF |
 | Gerätekarte | Person, Ort, Garantie, technische Angaben, Verlauf mit allen Vorgängen; Zustand ändern, ausgeben und zurücknehmen mit Unterschrift |
 | Lager | Bestand und Reservierungen, Umlagern, Seriennummer mit Bewegungen, Lagerinventur auf Wunsch ohne Sollmengen |
@@ -69,7 +69,7 @@ Zeiten (`/time/operations`, `/time-entries`) und Material (`/service-orders/{id}
 - **Freigabe und Bestand sind ohne Netz der letzte bekannte Stand.** Die App rechnet eigene Entnahmen ein, kennt aber weder fremde Buchungen noch die Kosten einzelner Positionen. Ob das Limit des Kunden reicht, entscheidet endgültig der Server.
 - **Übergabe ohne Netz:** Unterschrift und Zeitpunkt entstehen auf dem Gerät, der Reparaturbericht erst beim Übertragen auf dem Server. Der Kunde bestätigt damit die Rückgabe, nicht den Wortlaut des Berichts.
 - **Lagerinventur zählt ohne Netz weiter**, wenn die Liste vorher geöffnet war. Jede Zählung trägt eine eigene Kennung und wirkt genau einmal. Beginnen, Buchen und Abbrechen brauchen Verbindung.
-- **Nur mit Verbindung:** PDF-Belege, Voranschlag, RMA, Leihgeräte, Fotos ansehen, Gerätekarte, Ausgabe und Rücknahme von Geräten, Lebenslauf einer Seriennummer, abgeschlossene Reparaturen.
+- **Nur mit Verbindung:** PDF-Belege, Voranschlag, RMA, Altteile, Leihgeräte, Fotos ansehen, Gerätekarte, Ausgabe und Rücknahme von Geräten, Lebenslauf einer Seriennummer, abgeschlossene Reparaturen.
 - **Kommissionierung:** Fach und Ware scannen, je Scan ein Stück; Exemplare zählen einmal und kommen von dort, wo sie laut Bestand liegen. Fehlt Ware, verlangt die App einen Grund, der Rest bleibt am Auftrag offen. Melden, Buchen und Übergabe mit Unterschrift gehen ohne Netz, wenn die Lieferung einmal geöffnet war. Lehnt der Server einen Abschluss ab, bleibt er samt Unterschrift liegen, bis jemand neu sendet oder verwirft. Beginnen und Verwerfen brauchen Verbindung.
 - **Inventur beim Kunden zählt auch ohne Netz weiter.** Scans liegen mit Dateischutz auf dem Gerät und gehen später in derselben Reihenfolge hinaus. Voraussetzung ist, dass die Inventur vorher geöffnet war. Abmelden warnt, weil es sie löscht.
 - **Ein Scan löst nichts Endgültiges aus.** Serien-Scans gehen höchstens einen Schritt weiter und nur, wenn nichts fehlt; Übergabe, Abschluss und Buchung verlangen eine eigene Bestätigung.
@@ -126,16 +126,17 @@ Alle Fallunterscheidungen stehen in `NexoraOne/App/Glass.swift`; `scripts/check.
 | --- | --- |
 | `apps/api/test/mobile.test.ts` | 18 Tests: Belege einreichen, Reparatur und Lagerzählung über die Warteschlange, Bestand ohne Preise, Wiederholung und Gleichzeitigkeit, Konflikte, Rechte, Mandanten, Einsatz bis zur Unterschrift, Offline-Zeiten, Fotos, Mitteilungen mit Prüfung der Signatur |
 | `apps/api/test/mobile-desk.test.ts` | 4 Tests: Stempel mit Uhrzeit des Geräts, Grenzen und Rechte, Gerät am Auftrag, RMA-Schritte |
-| `apps/ios/Core` unter Linux | 83 Tests, davon 11 gegen das laufende API mit Beispieldaten: Reparatur ohne Netz von der Annahme bis zur Übergabe mit verlorenen Antworten, Statusregeln in 480 Lagen gleich wie auf dem Server, Inventur beim Kunden, Lagerinventur mit Umlagerung, ein Einsatz ohne Netz, bei dem jede Antwort einmal verloren geht, Konflikt zweier Geräte, mehrere eigene Eingaben neben fremden Änderungen, gleichzeitige Erneuerung, Abrufe |
+| `apps/ios/Core` unter Linux | 86 Tests, davon 12 gegen das laufende API mit Beispieldaten: Reparatur ohne Netz von der Annahme bis zur Übergabe mit verlorenen Antworten, Statusregeln in 480 Lagen gleich wie auf dem Server, Inventur beim Kunden, Lagerinventur mit Umlagerung, ein Einsatz ohne Netz, bei dem jede Antwort einmal verloren geht, Konflikt zweier Geräte, mehrere eigene Eingaben neben fremden Änderungen, gleichzeitige Erneuerung, Abrufe |
 | Oberfläche im Simulator | `JourneyUITests`: ein Einsatz gegen den echten Server mit Beispieldaten, von der Anmeldung über Timer, Checkliste, Materialbuchung, Foto und Abschluss bis zu Unterschrift und Abmeldung; `ShopUITests`: Reparatur vom Code bis zum Bericht, Serien-Scan, Inventur mit Protokoll, Rücknahme eines Geräts, Lagerinventur, Umlagern, große Schrift; `OfflineUITests`: ohne Verbindung Befund, Freigabelimit, Teileentnahme, Geräteannahme und Zählung, danach Neustart mit Verbindung und vollständige Übertragung; `CaptureUITests`: Schnellerfassung von Kunde, Ticket, Auftrag und Gerät samt abgelehnter Eingabe, Foto zur Reparatur mit Freigabe für das Portal, Ausgabe eines Geräts mit Protokoll, Beleg einreichen, zwei Konflikte mit einer Änderung aus dem Büro; `PickingUITests`: Kommissionierung vom Auftrag bis zur Unterschrift und ohne Netz; `TourUITests`: Rundgang auf dem iPad in dunkler Darstellung; dazu Anmeldeseite mit Apples Prüfung der Bedienungshilfen und 5 Tests der Plattform (Schlüsselbund, Fotos, Unterschrift) |
-| `scripts/check.py` | Projektdatei, Verweise, Schema, plist, Symbol, Begründungen, 998 Texte in beiden Sprachen |
+| `scripts/check.py` | Projektdatei, Verweise, Schema, plist, Symbol, Begründungen, 1036 Texte in beiden Sprachen |
 | Projektdatei | zusätzlich mit der Bibliothek `xcodeproj` geöffnet: drei Ziele, Paket und Konfigurationen aufgelöst |
 
 ## Offen
 
 - Test auf einem Gerät, VoiceOver; Dynamic Type nur auf der Anmeldeseite geprüft, auf „Mein Tag“ meldet Apples Prüfung eine Schrift, die sich nicht anpasst
 - Scannen mit der Kamera: der Simulator hat keine, dort wird der Code eingetippt
-- Altteile und Gutschriften zu RMA-Vorgängen nur in der Weboberfläche; Kommissionierung nur für Lieferungen aus Kundenaufträgen
+- Altteile und die Gutschrift am RMA-Vorgang: Kern unter Linux geprüft, Ansichten bisher nur auf Schreibweise geprüft, nicht kompiliert; der Schritt in `DeskUITests` lief noch nicht
+- Kommissionierung nur für Lieferungen aus Kundenaufträgen
 - Mitteilungen mit Apple; keine Mitteilungen über Termine, weil der Server dazu keine erzeugt
 - Übertragung nur bei geöffneter App; kein Hintergrundabgleich, keine Widgets
 - Geräte aus der Schnellerfassung gehören zu keinem Auftrag; am Auftrag selbst angelegte werden verknüpft

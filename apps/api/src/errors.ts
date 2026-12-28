@@ -508,6 +508,7 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   REPAIR_ERASURE_OPEN: ["Eine Datenlöschung oder Entsorgung ist noch offen.", "A data erasure or disposal is still open."],
   REPAIR_OUTCOME_REQUIRED: ["Ohne Reparatur ist ein Ergebnis nötig, z. B. kein Fehler gefunden.", "Without a repair an outcome is required, e.g. no fault found."],
   REPAIR_TIME_BILLED: ["Diese Zeit wird bereits gesondert berechnet.", "This time is already billed separately."],
+  ESTIMATE_NOT_OVER: ["Der Aufwand liegt nicht über dem angenommenen Betrag. Es gibt nichts festzuhalten.", "The effort does not exceed the accepted amount. There is nothing to record."],
   ESTIMATE_FINAL: ["Diese Fassung des Voranschlags ist entschieden oder ersetzt.", "This version of the estimate is decided or superseded."],
   ESTIMATE_EXPIRED: ["Der Voranschlag ist abgelaufen.", "The estimate has expired."],
   ESTIMATE_OUTDATED: ["Der Voranschlag wurde geändert. Bitte laden Sie die Seite neu.", "The estimate has changed. Please reload the page."],

@@ -1,0 +1,166 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { expectClean, login, portalLogin, unique, watch } from "./helpers.ts";
+
+watch();
+test.slow();
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = any;
+const shot = async (page: Page, name: string) => { if (process.env.SHOT) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.SHOT}-${name}.png`, fullPage: true }); } };
+const axe = async (page: Page) => {
+  await expect(page.locator(".sapUiLocalBusyIndicator").filter({ visible: true })).toHaveCount(0);
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations.map((v) => [v.id, v.nodes.map((n) => n.target.join(" ")).slice(0, 4)])).toEqual([]);
+};
+const dialog = (page: Page) => page.getByRole("dialog").last();
+/** Vorbereitung über die Schnittstelle, mit derselben Anmeldung wie im Browser */
+async function caller(page: Page) {
+  const token = (await page.request.get("/api/v1/me", { headers: { "X-CSRF-Token": "Fetch" } })).headers()["x-csrf-token"]!;
+  return async (method: string, url: string, data?: object): Promise<Json> => {
+    const res = await page.request.fetch(url, { method, headers: { accept: "application/json", "x-csrf-token": token, origin: new URL(page.url()).origin, "if-match": "*" }, ...(data ? { data } : {}) });
+    expect(res.ok(), `${method} ${url}: ${res.status()} ${await res.text()}`).toBe(true);
+    return res.status() === 204 ? null : res.json();
+  };
+}
+const R = "/api/v1", O = "/odata/v4";
+const bakery = async (call: Awaited<ReturnType<typeof caller>>) => (await call("GET", `${O}/BusinessPartners?$filter=${encodeURIComponent("startswith(Name,'Bäckerei Lindental')")}`)).value[0].ID as string;
+const inform = async (page: Page, note: string) => {
+  await page.getByRole("button", { name: "Kunde informiert", exact: true }).click();
+  await expect(dialog(page).getByText(/Nexora One verschickt nichts.*§ 649 BGB/)).toBeVisible();
+  await dialog(page).getByRole("textbox", { name: /^Notiz/ }).fill(note);
+  await shot(page, "informieren");
+  await axe(page);
+  await dialog(page).getByRole("button", { name: "Kunde informiert" }).click();
+  await expect(page.getByText(new RegExp(`Kunde über den Mehraufwand informiert am .* von .*, damals .*${note}`))).toBeVisible();
+};
+
+test("Reparatur: Aufwand über dem Voranschlag, Hinweis in der Glocke, Kunde informiert, im Portal nichts", async ({ page, browser }) => {
+  await login(page, "inhaber@nordlicht.example");
+  const call = await caller(page), device = unique("Notebook");
+  const { id } = await call("POST", `${R}/repairs`, { partnerId: await bakery(call), deviceName: device, serialNumber: unique("SN").replace(" ", "-"), symptom: "startet nicht", accessories: "Netzteil", condition: "gut", backupDuty: "not_needed", accessDuty: "not_needed", receive: true });
+  await call("POST", `${R}/repairs/${id}/status`, { status: "diagnosis" });
+  await call("PATCH", `${R}/repairs/${id}`, { diagnosis: "Hauptplatine defekt" });
+  await call("POST", `${R}/repairs/${id}/estimates`, { items: [{ kind: "flat", name: "Reparatur", quantity: "1", unitPrice: "500" }] });
+  const estimate = (await call("GET", `${R}/repairs/${id}`)).estimates[0];
+  await call("POST", `${R}/repair-estimates/${estimate.id}/decision`, { decision: "accept", name: "Mara Lindental", sha256: estimate.sha256, channel: "phone" });
+  await call("POST", `${R}/repairs/${id}/charges`, { kind: "external", name: "Datenrettung", amount: "560" });
+  await page.goto(`/#/workshop/repairs/${id}`);
+  await expect(page.getByRole("heading", { level: 1, name: new RegExp(device) })).toBeVisible();
+  await expect(page.getByText(/Angenommen waren/)).toHaveCount(0); // 12 % liegen unter der Schwelle
+
+  await call("POST", `${R}/repairs/${id}/charges`, { kind: "shipping", name: "Versand", amount: "60" });
+  await page.reload();
+  await expect(page.getByText(/Angenommen waren 500,00\s€, bisher sind es 620,00\s€: 120,00\s€ mehr als im Kostenvoranschlag \(24 %\)\./)).toBeVisible();
+  await shot(page, "reparatur");
+  await axe(page);
+
+  // Der Hinweis kommt aus dem Hintergrund und führt zur Reparatur
+  const mine = async () => (await call("GET", `${R}/notifications`)).value.filter((n: Json) => n.event === "estimate_overrun" && n.data.title === device);
+  await expect.poll(async () => (await mine()).length, { timeout: 60_000 }).toBe(1);
+  await page.reload();
+  await page.locator("button[id$=main--bell]").click();
+  const notice = page.getByText(new RegExp(device)).filter({ visible: true }).last();
+  await expect(page.getByText(/Aufwand liegt 24 % über dem angenommenen Kostenvoranschlag/).first()).toBeVisible();
+  await shot(page, "glocke");
+  await notice.click();
+  await expect(page).toHaveURL(new RegExp(`workshop/repairs/${id}`));
+  await page.keyboard.press("Escape");
+
+  await inform(page, "Telefonat mit Frau Lindental");
+  await expect(page.getByText(/Angenommen waren/)).toHaveCount(0);
+  await expect(page.getByText(/Bisher sind es 620,00\s€, angenommen waren 500,00\s€/)).toBeVisible();
+  await shot(page, "reparatur-informiert");
+  await axe(page);
+  await call("POST", `${R}/repairs/${id}/charges`, { kind: "shipping", name: "Express", amount: "80" });
+  await page.reload();
+  await expect(page.getByText(/bisher sind es 700,00\s€: 200,00\s€ mehr als im Kostenvoranschlag \(40 %\)/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Kunde informiert", exact: true })).toBeVisible();
+
+  const mara = await (await browser.newContext({ locale: "de-DE" })).newPage();
+  await portalLogin(mara, "mara@lindental.example");
+  await mara.goto(`/portal/#/repairs/${id}`);
+  await expect(mara.getByText(device).first()).toBeVisible();
+  await expect(mara.getByText(/Angenommen waren|Mehraufwand|620,00|700,00/)).toHaveCount(0);
+  await mara.context().close();
+  expectClean(page);
+});
+
+test("Kundenauftrag aus Kostenvoranschlag: Warnung am Auftrag und am Voranschlag, Schwelle unter Firmendaten", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  const call = await caller(page), title = unique("Umzug Kasse");
+  const line = (name: string, unitPrice: string) => ({ kind: "item", name, quantity: "1", unitPrice });
+  const quote = (await call("POST", `${O}/SalesDocuments`, { PartnerID: await bakery(call), Title: title, Estimate: true })).ID as string;
+  await call("PUT", `${R}/sales/documents/${quote}/items`, { items: [line("Umzug", "400")] });
+  await call("POST", `${R}/sales/documents/${quote}/send`, {});
+  await call("POST", `${R}/sales/documents/${quote}/decision`, { decision: "accept", name: "Mara Lindental", channel: "phone" });
+  const order = (await call("POST", `${R}/sales/documents/${quote}/order`, {})).id as string;
+  await page.goto(`/#/sales-orders/${order}`);
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  await expect(page.getByText(/Angenommen waren/)).toHaveCount(0);
+  const [item] = (await call("GET", `${R}/sales/documents/${order}`)).items;
+  await call("PUT", `${R}/sales/documents/${order}/items`, { items: [{ ...line("Umzug", "400"), id: item.id }, line("Zweite Anfahrt", "90")] });
+  await page.reload();
+  await expect(page.getByText(/Angenommen waren 400,00\s€, bisher sind es 490,00\s€: 90,00\s€ mehr als im Kostenvoranschlag \(22 %\)\./)).toBeVisible();
+  await shot(page, "auftrag");
+  await axe(page);
+
+  // Der Betrieb stellt die Schwelle selbst ein
+  const threshold = async (value: string) => {
+    await page.goto("/#/company");
+    await page.getByRole("button", { name: "Bearbeiten", exact: true }).click();
+    const input = page.getByRole("spinbutton", { name: "Warnen bei Mehraufwand ab" });
+    await input.fill(value);
+    await input.press("Tab");
+    await shot(page, "schwelle");
+    await page.getByRole("button", { name: "Sichern", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Bearbeiten", exact: true })).toBeVisible();
+  };
+  await threshold("30");
+  await axe(page);
+  await page.goto(`/#/sales-orders/${order}`);
+  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
+  await expect(page.getByText(/Angenommen waren/)).toHaveCount(0);
+  await threshold("15");
+
+  await page.goto(`/#/quotes/${quote}`);
+  await expect(page.getByText(/bisher sind es 490,00\s€/)).toBeVisible();
+  await page.goto(`/#/sales-orders/${order}`);
+  await inform(page, "Per Telefon");
+  await expect(page.getByText(/Angenommen waren/)).toHaveCount(0);
+  expectClean(page);
+});
+
+test("Wartungsplan: Qualifikation in der Planliste, am erzeugten Auftrag und als Warnung beim Einplanen", async ({ page }) => {
+  await login(page, "inhaber@nordlicht.example");
+  const call = await caller(page), skill = unique("Klimatechnik"), title = unique("Wartung Klima");
+  await call("POST", `${O}/Qualifications`, { Name: skill });
+  const due = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
+  await call("POST", `${O}/MaintenancePlans`, { PartnerID: await bakery(call), Title: title, IntervalUnit: "year", IntervalCount: 1, FirstDue: due, LeadDays: 0, Automatic: false });
+  await page.goto("/#/workshop/maintenance");
+  await page.getByRole("option", { name: "Wartungspläne" }).click();
+  await page.getByRole("button", { name: `Bearbeiten: ${title}` }).click();
+  await dialog(page).getByRole("combobox", { name: "Verlangte Qualifikationen" }).fill(skill);
+  await page.getByRole("option", { name: skill }).click();
+  await page.keyboard.press("Tab");
+  await dialog(page).getByRole("button", { name: "Sichern" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("row", { name: new RegExp(title) }).getByText(`Verlangt: ${skill}`)).toBeVisible();
+  await shot(page, "planliste");
+  await axe(page);
+
+  await page.getByRole("button", { name: "Fällige Aufträge erzeugen" }).click();
+  const order = async () => (await call("GET", `${O}/ServiceOrders?$filter=${encodeURIComponent(`Title eq '${title}'`)}`)).value[0]?.ID as string | undefined;
+  await expect.poll(order).toBeTruthy();
+  await page.goto(`/#/orders/${await order()}`);
+  await expect(page.getByRole("listitem").filter({ hasText: skill, visible: true })).toBeVisible();
+  await page.getByRole("button", { name: "Termin planen" }).click();
+  const plan = dialog(page);
+  await plan.getByRole("combobox", { name: "Einsatzteam" }).fill("Alex");
+  await page.getByRole("option", { name: /Alex/ }).click();
+  await page.keyboard.press("Tab");
+  await expect(plan.getByText(new RegExp(`Qualifikation fehlt \\(${skill}\\)`))).toBeVisible();
+  await expect(plan.getByRole("textbox", { name: /Begründung/ })).toBeVisible();
+  await shot(page, "einplanen");
+  await axe(page);
+  expectClean(page);
+});

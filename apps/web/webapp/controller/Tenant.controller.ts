@@ -92,7 +92,7 @@ export default class Tenant extends BaseController {
 		const { currency: _c, timeZone: _t, ...body } = this.json("tenant").getData() as Record<string, unknown>;
 		// Die Seite verhält sich für Feldfehler wie ein Dialog
 		const page = this.byId("page") as unknown as Dialog;
-		if (await this.run(async () => this.json("tenant").setData(await request<object>("PATCH", "/api/v1/tenant", { ...body, fiscalYearStartMonth: Number(body.fiscalYearStartMonth) })), page)) {
+		if (await this.run(async () => this.json("tenant").setData(await request<object>("PATCH", "/api/v1/tenant", { ...body, fiscalYearStartMonth: Number(body.fiscalYearStartMonth), estimateOverrunPercent: Number(body.estimateOverrunPercent) })), page)) {
 			this.json("ui").setProperty("/edit", false);
 			MessageToast.show(this.text("saved"));
 		}

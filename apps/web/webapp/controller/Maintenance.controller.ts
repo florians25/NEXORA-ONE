@@ -90,6 +90,7 @@ export default class Maintenance extends SupplyList {
 	}
 
 	// ── Pläne ──
+	needs(names: string | null) { return names ? this.text("rep.planNeeds", [names]) : ""; }
 	private async loadPlans() {
 		try { this.json("p").setProperty("/plans", (await request<List<Plan>>("GET", `${O}/MaintenancePlans?$expand=Partner($select=Name),Device($select=Name)&$orderby=NextDue`)).value); } catch (e) { this.showError(e); }
 	}

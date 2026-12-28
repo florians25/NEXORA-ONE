@@ -454,6 +454,7 @@
         <Property Name="DowntimeMinutes" Type="Edm.Int32"/>
         <Property Name="Automatic" Type="Edm.Boolean" Nullable="false"/>
         <Property Name="EscalationDays" Type="Edm.Int32" Nullable="false"/>
+        <Property Name="QualificationNames" Type="Edm.String"/>
         <NavigationProperty Name="Partner" Type="nexora.BusinessPartner"/>
         <NavigationProperty Name="Site" Type="nexora.Site"/>
         <NavigationProperty Name="ChecklistTemplate" Type="nexora.ChecklistTemplate"/>
@@ -2380,6 +2381,7 @@
       <Annotations Target="nexora.MaintenancePlan/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.MaintenancePlan/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.MaintenancePlan/NextMeter"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.MaintenancePlan/QualificationNames"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Qualification/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Qualification/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Qualification/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
