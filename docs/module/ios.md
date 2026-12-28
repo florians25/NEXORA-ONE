@@ -9,7 +9,7 @@ Native App für den Außendienst mit SwiftUI, ohne WebView und ohne fremde Bibli
 | Schnittstelle `modules/mobile` | gebaut und getestet |
 | Kern `apps/ios/Core` (Anmeldung, Speicher, Warteschlange, Konflikte, Timer, Zustand der Oberfläche) | unter Linux (Swift 6.2) und macOS getestet, unter Linux auch gegen das laufende API |
 | Oberfläche `apps/ios/NexoraOne` | mit Xcode auf einem GitHub-Mac gebaut, läuft im iPhone-Simulator |
-| Unit- und UI-Tests der App, Workflow `ios.yml` | 20 von 20 Abläufen bestanden am 26.12.2026, mit Belegscan ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/51951574563)); die Werkstatt-Gruppe (7 Abläufe) erst in der Wiederholung, weil Xcode den Simulator zuvor nicht fand |
+| Unit- und UI-Tests der App, Workflow `ios.yml` | alle sechs App-Gruppen und der Kern bestanden am 28.12.2026 ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52208659790)); die Erfassung (5 Abläufe) erst in der Wiederholung, weil der Simulator zuvor nicht mehr antwortete |
 | Signatur, Gerät, TestFlight, App Store | nicht begonnen; braucht Mac und Apple-Entwicklerkonto |
 | Mitteilungen über Apple | gegen einen eigenen HTTP/2-Server getestet, **nicht mit Apple** |
 

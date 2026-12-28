@@ -1,6 +1,6 @@
 # Projektstatus
 
-Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App läuft im Simulator, noch nicht auf einem Gerät · noch kein Produktiveinsatz
+Stand: 28.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager, Verträge, Finanzen, Projekte, Sicherheit, Werkstatt, Dokumente, Controlling, Abläufe und Kundeninventar umgesetzt · iOS-App läuft im Simulator, noch nicht auf einem Gerät · noch kein Produktiveinsatz
 
 ## Fertig und geprüft
 
@@ -43,21 +43,23 @@ Stand: 27.12.2026 · Fundament, ITSM, Kundenportal, Vertrieb, Einkauf und Lager,
 - **Belegfluss** über alle Belegarten als Karte mit gleichwertiger Tabelle
 - **Installation auf Debian und Ubuntu** mit einem Befehl (`install.sh`) samt Docker und Assistent, Update mit `nexora update`: Sicherung, Rückweg, Vorwarnung, Wartungsseite. Noch auf keinem echten Server mit eigener Domain ausprobiert → [Anleitung](docs/installation.md)
 
-## Testnachweis (27.12.2026, Entwicklungsumgebung und GitHub Actions)
+## Testnachweis (28.12.2026, Entwicklungsumgebung und GitHub Actions)
 
 | Prüfung | Ergebnis |
 |---|---|
-| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1212 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`) |
-| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 262 Abläufe am 27.12. auf GitHub in einem Durchgang bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52135129792)) |
-| CI auf GitHub | Prüfung, Tests, Installation, Einrichtung auf Debian 12/13 und Ubuntu 22.04/24.04 und alle Browserabläufe grün am 27.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52135129792)) |
-| iOS-Oberfläche im Simulator | alle Gruppen bestanden am 27.12.2026, mit Unterschrift auf dem Kostenvoranschlag ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52031036490)); die Erfassung erst in der Wiederholung, weil auf dem langsamen Simulator eine Anmeldung nicht zustande kam |
+| `npm test` (Fachlogik und API gegen PostgreSQL 16) | 1214 bestanden, 3 übersprungen (S3-Speicher braucht `TEST_S3_*`); ein Lauf mit auf 0:20 Uhr gestellter Uhr bestand ebenfalls |
+| `npm run test:e2e` (Chromium, inkl. axe WCAG 2.2 AA hell und dunkel) | alle 272 Abläufe am 28.12. auf GitHub in einem Durchgang bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52235239911)) |
+| CI auf GitHub | Prüfung, Tests, Installation, Einrichtung auf Debian 12/13 und Ubuntu 22.04/24.04 und alle Browserabläufe grün am 28.12. ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52235239911)) |
+| iOS-Oberfläche im Simulator | alle Gruppen bestanden am 28.12.2026, auch die Werkstatt ohne Netz ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52208659790)); die Erfassung erst in der Wiederholung, weil der Simulator zuvor nicht mehr antwortete |
 | Belegformulare | 15 Beispiele aus 13 Belegarten, dazu 5 mit Unterschrift oder als RMA-Schein, mit veraPDF 1.28.2 als PDF/A-3b angenommen; ein mehrseitiger Härtefall gesichtet. Nicht auf Papier gedruckt |
 | `lint`, `lint:ui5`, `typecheck` | ohne Befund |
-| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | auf GitHub mit allen Migrationen bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52135129792)): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung mit S3-Anhängen, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container |
+| `infra/test/e2e-install.sh` (Docker, PostgreSQL 17) | auf GitHub mit allen Migrationen bestanden ([Lauf](https://github.com/florians25/NEXORA-ONE/actions/runs/52235239911)): Installation, Update, fehlgeschlagenes Update, Rückkehr, Sicherung mit S3-Anhängen, zweiter Sicherungsort, Störungsmeldung, Personenlöschung, Umzug, E-Rechnungsprüfung im Container, Aufräumen alter Abbilder |
 
 Ausnahmen der axe-Prüfung sind im Test begründet: Kacheln der Startseite, Zeitleiste des Einsatzkalenders. Umgebrochene Tabellenspalten auf schmalen Breiten meldet axe als Abweichung von OpenUI5, siehe [Oberfläche](docs/module/oberflaeche.md).
 
 Ein Test zu Servicevereinbarungen fiel einmal aus, weil „Weitere freie Tage“ leer gespeichert war. Das Feld übernimmt Eingaben jetzt sofort; danach trat der Fehler nicht mehr auf. Die Ursache ist nicht abschließend belegt.
+
+Am 28.12. behoben, weil seltene Testfehler darauf hinwiesen: Absturz von Node beim Lesen von Dokumenten (läuft jetzt in eigenem Prozess, 120 Läufe unter Last ohne Absturz) und verlorene Eingaben in eben geöffneten Dialogen.
 
 ## Noch nicht geprüft
 
