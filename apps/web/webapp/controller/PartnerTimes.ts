@@ -1,7 +1,9 @@
 import MessageToast from "sap/m/MessageToast";
 import type { Button$PressEvent } from "sap/m/Button";
+import type { CheckBox$SelectEvent } from "sap/m/CheckBox";
 import type Control from "sap/ui/core/Control";
 import JSONModel from "sap/ui/model/json/JSONModel";
+import { monthText } from "../model/communicationFormatter";
 import formatter from "../model/formatter";
 import type { SupplierMail } from "../model/supplyTypes";
 import { ApiError, request } from "../service/Api";
@@ -17,13 +19,13 @@ import { openRecord, type Field } from "./RecordDialog";
 const R = "/api/v1";
 interface Row { id: string | null; version: number | null; day: string; person: string; from: string | null; to: string | null; reference: string; activity: string; description: string; workMinutes: number; travelMinutes: number; reviewed: boolean }
 type Sent = SupplierMail & { number: string };
-interface Sheet { value: Row[]; totals: { workMinutes: number; travelMinutes: number }; unreviewed: number; running: number; sent: Sent[]; recipient: string; person: string }
+interface Sheet { value: Row[]; totals: { workMinutes: number; travelMinutes: number }; unreviewed: number; running: number; sent: Sent[]; recipient: string; person: string; reminder: boolean; due: string | null; version: number }
 
 const clock = (minutes: number) => `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 
 /** Arbeitszeitblatt der Kundenakte: ein Monat, seine Zeiten, eigene Einträge, PDF und Versand. */
 export default class PartnerTimes {
-	readonly model = new JSONModel({ month: berlinDay().slice(0, 7), value: [], sent: [], hint: "", total: "" });
+	readonly model = new JSONModel({ month: berlinDay().slice(0, 7), value: [], sent: [], hint: "", total: "", reminder: false, due: null, dueText: "" });
 	private readonly host: BaseController;
 	private id = "";
 
@@ -42,7 +44,7 @@ export default class PartnerTimes {
 			const sheet = await request<Sheet>("GET", `${this.url}?month=${month}`);
 			if (id !== this.id || month !== this.month) return;
 			const t = sheet.totals, hints = [...(sheet.unreviewed ? [this.host.text("ts.unreviewed", [String(sheet.unreviewed)])] : []), ...(sheet.running ? [this.host.text("ts.running", [String(sheet.running)])] : [])];
-			this.model.setData({ ...sheet, sent: sheet.sent.map((s) => ({ ...s, ...mailState(this.host, s), line: `${formatter.dateTime(s.createdAt)} · ${s.recipient}` })), month, hint: hints.join(" "), total: this.host.text("ts.total", [clock(t.workMinutes), clock(t.travelMinutes)]) });
+			this.model.setData({ ...sheet, sent: sheet.sent.map((s) => ({ ...s, ...mailState(this.host, s), line: `${formatter.dateTime(s.createdAt)} · ${s.recipient}` })), month, dueText: sheet.due ? this.host.text("ts.due", [monthText(sheet.due)]) : "", hint: hints.join(" "), total: this.host.text("ts.total", [clock(t.workMinutes), clock(t.travelMinutes)]) });
 		} catch (e) { if ((e as { status?: number }).status !== 404) this.host.showError(e); }
 	}
 	private after(saved: Promise<boolean>) { void saved.then((ok) => { if (ok) void this.load(this.id); }); }
@@ -61,6 +63,17 @@ export default class PartnerTimes {
 	}
 	onPrevious = () => this.step(-1);
 	onNext = () => this.step(1);
+	onDue = () => { this.model.setProperty("/month", this.model.getProperty("/due")); void this.load(this.id); };
+	onReminder = async (event: CheckBox$SelectEvent) => {
+		const active = event.getParameter("selected")!, box = event.getSource();
+		try {
+			await request("PUT", `${this.url}/reminder`, { active }, { "If-Match": `W/"${this.model.getProperty("/version")}"` });
+			MessageToast.show(this.host.text(active ? "ts.reminderOn" : "ts.reminderOff"));
+			// Die Fassung des Geschäftspartners hat sich geändert; die Kopfdaten müssen sie kennen
+			this.host.getView()!.getElementBinding()?.refresh();
+		} catch (e) { box.setSelected(!active); this.host.showError(e); }
+		await this.load(this.id);
+	};
 	onPdf = () => download(`${this.url}/pdf?month=${this.month}`);
 	onSentPdf = (event: Button$PressEvent) => download(`${R}/time-sheets/${this.row<Sent>(event).id}/pdf`);
 

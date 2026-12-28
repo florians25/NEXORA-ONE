@@ -66,6 +66,15 @@ test("Arbeitszeitblatt in der Kundenakte: Monat wählen, Eintrag ergänzen, PDF,
     problems.get(page)!.splice(0); // die Ablehnung selbst
   } else await expect(page.getByText(/buero@lindental\.example/).first()).toBeVisible();
 
+  // Erinnerung merken; der Schalter bleibt nach dem Neuladen
+  const remind = page.getByRole("checkbox", { name: "Monatlich erinnern" });
+  await remind.click();
+  await expect(page.getByText("Sie werden ab Anfang des nächsten Monats erinnert.")).toBeVisible();
+  await expect(remind).toBeChecked();
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/zeitblatt-erinnern.png` });
+  await remind.click();
+  await expect(remind).not.toBeChecked();
+
   // Entfernen räumt den Monat wieder leer
   await page.getByRole("button", { name: "Eintrag bearbeiten" }).click();
   await edit.getByRole("button", { name: "Löschen" }).click();

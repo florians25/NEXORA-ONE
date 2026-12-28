@@ -32,6 +32,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "supplier_reply", external: false, app: true, email: false, mailable: false },
   { key: "expense_refund", external: false, app: true, email: false, mailable: false },
   { key: "worktime_overtime", external: false, app: true, email: false, mailable: false },
+  { key: "time_sheet_due", external: false, app: true, email: false, mailable: false },
   { key: "project_acceptance", external: false, app: true, email: false, mailable: false },
   { key: "contract_alert", external: false, app: true, email: false, mailable: false },
   { key: "workflow_notice", external: false, app: true, email: true, mailable: true },

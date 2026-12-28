@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { addDays, localDay } from "@nexora/domain";
 import { PDFDocument } from "pdf-lib";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { startTestSystem, type TestClient, type TestSystem } from "./harness.ts";
@@ -117,4 +118,47 @@ test("PDF und Versand: die gesendete Fassung bleibt unverändert, derselbe Vorga
   const due = await sys.db.asPrincipal({ tenantId: tenant, userId: "", membershipId: "", partnerId: null, permissions: new Set<string>() }, async (c) => (await c.query("SELECT id FROM retention_due('mail_outbound', now() + interval '1 day')")).rows.map((r: { id: string }) => r.id));
   const sent = (await sys.owner.query("SELECT mail_id FROM time_sheet")).rows.map((r) => r.mail_id as string);
   expect(due.filter((id: string) => sent.includes(id))).toEqual([]);
+});
+
+test("Erinnerung: einmal je Monat an alle, die senden dürfen; nur mit Zeiten, ab dem Einschalten und bis zum Versand", async () => {
+  const today = localDay(Date.now(), "Europe/Berlin"), last = addDays(`${today.slice(0, 7)}-01`, -1), month = last.slice(0, 7);
+  const put = async (active: boolean, who = nord, version?: number) => who.call("PUT", `${url}/reminder`, { active }, { "if-match": `W/"${version ?? (await sheet(month)).version}"` });
+  const run = async () => { await sys.owner.query("DELETE FROM job WHERE kind = 'time_sheet.due'"); await sys.owner.query("INSERT INTO job (tenant_id, kind, key) SELECT tenant_id, 'time_sheet.due', 'time_sheet.due:test' FROM business_partner WHERE id = $1", [bakery]); await sys.worker.drain(); };
+  const notices = async () => (await sys.owner.query("SELECT u.email, n.data FROM notification n JOIN app_user u ON u.id = n.user_id WHERE n.event = 'time_sheet_due' ORDER BY 1")).rows;
+  await sys.owner.query("DELETE FROM time_sheet_line WHERE partner_id = $1 AND day >= $2", [bakery, `${month}-01`]);
+  expect(await sheet(month)).toMatchObject({ reminder: false, due: null });
+  for (const who of [tech, books, mara]) expect((await put(true, who)).status).toBe(403);
+  expect((await put(true, sued)).status).toBe(404);
+  expect((await nord.call("PUT", `${url}/reminder`, { active: true })).status).toBe(428);
+  expect((await put(true, nord, 999)).status).toBe(412);
+  expect((await put(true)).status).toBe(204);
+  expect((await one("SELECT time_sheet_since::text AS d FROM business_partner WHERE id = $1", [bakery])).d).toBe(today);
+  const { id } = await ok(nord.call("POST", `${url}/lines`, line({ day: last })), 201);
+  await run();
+  expect([(await sheet(month)).due, await notices()]).toEqual([null, []]); // eben erst eingeschaltet
+
+  await sys.owner.query("UPDATE business_partner SET time_sheet_since = $2 WHERE id = $1", [bakery, last]);
+  await run(); await run();
+  expect((await sheet(month)).due).toBe(month);
+  const sent = await notices();
+  expect(sent.map((n) => n.email)).toContain("inhaber@nordlicht.example");
+  expect(new Set(sent.map((n) => n.email)).size).toBe(sent.length);
+  expect(sent.map((n) => n.email)).not.toContain("technik@nordlicht.example");
+  expect(sent[0].data).toMatchObject({ month, route: `partners/${bakery}` });
+
+  // Versendet: nichts mehr fällig
+  await mode("record");
+  await ok(nord.call("POST", `${url}/mail`, { operationId: randomUUID(), month, recipient: "buero@lindental.example" }));
+  await sys.owner.query("DELETE FROM notification WHERE event = 'time_sheet_due'");
+  await run();
+  expect([(await sheet(month)).due, await notices()]).toEqual([null, []]);
+  expect((await put(false)).status).toBe(204);
+  expect(await sheet(month)).toMatchObject({ reminder: false, due: null });
+  expect((await one("SELECT count(*)::int AS n FROM time_sheet_line WHERE id = $1", [id])).n).toBe(1);
+
+  // Der Tageslauf wird nur angelegt, wo jemand das Blatt verlangt
+  const planned = async () => { await sys.owner.query("DELETE FROM job WHERE kind = 'time_sheet.due'"); await sys.owner.query("SELECT schedule_time_sheet_jobs()"); return (await one("SELECT count(*)::int AS n FROM job WHERE kind = 'time_sheet.due'")).n; };
+  expect(await planned()).toBe(0);
+  await sys.owner.query("UPDATE business_partner SET time_sheet_since = $2 WHERE id = $1", [bakery, last]);
+  expect(await planned()).toBe(Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", hour: "2-digit", hourCycle: "h23" }).format(new Date())) >= 6 ? 1 : 0);
 });

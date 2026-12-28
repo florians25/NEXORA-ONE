@@ -234,6 +234,7 @@ async function merge(c: Client, p: Principal, service: ODataService, x: MergeInp
   for (const f of take) for (const column of f.columns) change[column] = plan.source[column] ?? null;
   if (change.InternalNote && plan.target.InternalNote) change.InternalNote = `${String(plan.target.InternalNote)}\n\n${String(change.InternalNote)}`;
   if (Object.keys(change).length) await service.execute({ method: "PATCH", url: `BusinessPartners(${x.targetId})`, headers: { "if-match": String(plan.target["@odata.etag"]) }, body: change }, p, c);
+  await c.query("UPDATE business_partner t SET time_sheet_since = s.time_sheet_since FROM business_partner s WHERE t.id = $2 AND s.id = $1 AND t.time_sheet_since IS NULL AND s.time_sheet_since IS NOT NULL", [x.sourceId, x.targetId]);
   await c.query("UPDATE business_partner SET status = 'archived', merged_into_id = $2 WHERE id = $1", [x.sourceId, x.targetId]);
   const note = { source: plan.source.Number, target: plan.target.Number };
   await audit(c, p.tenantId, p.userId, "merge", "partner_merge", result, note);

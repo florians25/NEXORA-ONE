@@ -92,7 +92,7 @@ export async function escalateMaintenance(c: Client, p: Principal) {
   }
 }
 /** Hinweis an eine Person oder, wenn niemand zuständig ist, an alle mit dem Recht. */
-export async function notifyStaff(c: Client, tenantId: string, userId: string | null, permission: string, event: "maintenance_overdue" | "supplier_notice" | "expense_refund" | "estimate_overrun" | "worktime_overtime", key: string, data: { number: string; title: string; route: string; [more: string]: unknown }) {
+export async function notifyStaff(c: Client, tenantId: string, userId: string | null, permission: string, event: "maintenance_overdue" | "supplier_notice" | "expense_refund" | "estimate_overrun" | "worktime_overtime" | "time_sheet_due", key: string, data: { number: string; title: string; route: string; [more: string]: unknown }) {
   await c.query(
     `INSERT INTO notification (tenant_id, user_id, event, event_key, data)
      SELECT DISTINCT m.tenant_id, m.user_id, $4, $5, $6::jsonb FROM membership m WHERE m.tenant_id = $1 AND m.active AND m.partner_id IS NULL

@@ -93,6 +93,7 @@ test("Zusammenführen hängt Laufendes samt Verlauf um, übernimmt Felder und le
   await add("TicketMessages", { TicketID: ticket.ID, Body: "Bitte prüfen", Visibility: "public" });
   const order = await add("ServiceOrders", { PartnerID: source.ID, SiteID: site.ID, Title: "Vor Ort" });
   await owner.call("PUT", `/api/v1/me/objects/partner/${source.ID}`, { favorite: true });
+  await sys.owner.query("UPDATE business_partner SET time_sheet_since = '2026-01-01' WHERE id = $1", [source.ID]);
   const log = async (ids: string[]) => (await sys.owner.query("SELECT to_jsonb(e) AS e FROM audit_event e WHERE id = ANY($1) ORDER BY id", [ids])).rows;
   const ids = (await sys.owner.query("SELECT id FROM audit_event WHERE partner_id = $1", [source.ID])).rows.map((r) => r.id as string), logged = await log(ids);
   expect(ids.length).toBeGreaterThan(5);
@@ -107,6 +108,8 @@ test("Zusammenführen hängt Laufendes samt Verlauf um, übernimmt Felder und le
   expect((await merge(source.ID, target.ID, p.token)).body.error.code).toBe("PARTNER_MERGE_CHANGED");
   const again = (await preview(source.ID, target.ID)).body;
   const done = await merge(source.ID, target.ID, again.token, { take: ["Email", "InternalNote"] });
+  // Die Erinnerung an das Arbeitszeitblatt geht mit
+  expect((await sys.owner.query("SELECT time_sheet_since::text AS d FROM business_partner WHERE id = $1", [target.ID])).rows[0].d).toBe("2026-01-01");
   expect([done.status, done.body.error]).toEqual([200, undefined]);
 
   const t = (await owner.get(`${O}/BusinessPartners(${target.ID})`)).body, s = (await owner.get(`${O}/BusinessPartners(${source.ID})`)).body;

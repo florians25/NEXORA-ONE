@@ -10380,6 +10380,49 @@
         }
       }
     },
+    "/api/v1/partners/{id}/time-sheet/reminder": {
+      "put": {
+        "summary": "Monatliche Erinnerung an das Arbeitszeitblatt ein- oder ausschalten; verlangt If-Match mit der Fassung des Geschäftspartners. Versendet wird nichts von selbst.",
+        "tags": [
+          "time"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "active"
+                ],
+                "properties": {
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/partners/{id}/time-sheet/pdf": {
       "get": {
         "summary": "Arbeitszeitblatt des Monats nach heutigem Stand als PDF",
@@ -47572,6 +47615,7 @@
                 "supplier_reply",
                 "expense_refund",
                 "worktime_overtime",
+                "time_sheet_due",
                 "project_acceptance",
                 "contract_alert",
                 "workflow_notice",
@@ -47722,6 +47766,7 @@
                 "supplier_reply",
                 "expense_refund",
                 "worktime_overtime",
+                "time_sheet_due",
                 "project_acceptance",
                 "contract_alert",
                 "workflow_notice",

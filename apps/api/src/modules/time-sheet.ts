@@ -1,14 +1,16 @@
 import { createHash } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { addDays, isEmail } from "@nexora/domain";
+import { addDays, isEmail, localDay } from "@nexora/domain";
 import type { Config } from "../config.ts";
 import type { Client, Database, Principal } from "../db.ts";
 import { AppError, validationError } from "../errors.ts";
 import { requirePrincipal } from "./auth.ts";
 import { assertDeliverable } from "./communication/bounce.ts";
+import { systemPrincipal, type Job, type JobHandler } from "./communication/jobs.ts";
 import { effectiveMode, loadSettings, queueMail } from "./communication/mail.ts";
 import { createForm, germanDate, MUTED } from "./form.ts";
 import { paperTenant } from "./letterhead.ts";
+import { notifyStaff } from "./repair/maintenance.ts";
 import { assertVersion, day, idOf, idParams, uuid } from "./rest.ts";
 import { actorName, invalid } from "./supply/core.ts";
 import { confirmSchema, mailText } from "./supply/mail.ts";
@@ -26,9 +28,9 @@ interface Row {
 interface Line { day: string; person?: string; from?: string | null; to?: string | null; description: string; workMinutes: number; travelMinutes?: number }
 
 const partnerOf = async (c: Client, id: string) => {
-  const { rows: [b] } = await c.query("SELECT id, name, number, customer_number, email FROM business_partner WHERE id = $1", [id]);
+  const { rows: [b] } = await c.query("SELECT id, name, number, customer_number, email, version, time_sheet_since::text AS since FROM business_partner WHERE id = $1", [id]);
   if (!b) throw new AppError(404, "NOT_FOUND");
-  return b as { id: string; name: string; number: string; customer_number: string | null; email: string };
+  return b as { id: string; name: string; number: string; customer_number: string | null; email: string; version: number; since: string | null };
 };
 
 /**
@@ -57,6 +59,23 @@ async function collect(c: Client, p: Principal, partnerId: string, m: string) {
 }
 type Sheet = Awaited<ReturnType<typeof collect>>;
 type Partner = Awaited<ReturnType<typeof partnerOf>>;
+
+/** Der vergangene Monat, solange sein Blatt verlangt, nicht leer und noch nicht versendet ist. */
+async function dueMonth(c: Client, p: Principal, partner: Pick<Partner, "id" | "since">): Promise<string | null> {
+  if (!partner.since) return null;
+  const first = `${localDay(Date.now(), (await paperTenant(c, p)).timeZone).slice(0, 7)}-01`, last = addDays(first, -1), m = last.slice(0, 7);
+  if (last < partner.since || (await c.query("SELECT 1 FROM time_sheet WHERE partner_id = $1 AND month = $2 LIMIT 1", [partner.id, `${m}-01`])).rowCount) return null;
+  return (await collect(c, p, partner.id, m)).value.length ? m : null;
+}
+/** Täglich, wo Kunden das Blatt verlangen: ein Hinweis je Kunde und Monat an alle, die es senden dürfen. */
+async function remind(c: Client, job: Job) {
+  const p = systemPrincipal(job.tenant_id);
+  for (const b of (await c.query("SELECT id, name, time_sheet_since::text AS since FROM business_partner WHERE time_sheet_since IS NOT NULL AND status <> 'archived' ORDER BY name")).rows as Partner[]) {
+    const m = await dueMonth(c, p, b);
+    if (m) await notifyStaff(c, job.tenant_id, null, "time.approve", "time_sheet_due", `time-sheet-due:${b.id}:${m}`, { number: "", title: b.name, month: m, route: `partners/${b.id}` });
+  }
+}
+export const timeSheetJobs: Record<string, JobHandler> = { "time_sheet.due": { tx: remind } };
 
 const numberOf = (partner: Partner, m: string, revision = 1) => `AZ-${partner.customer_number ?? partner.number}-${m}${revision > 1 ? `-${revision}` : ""}`;
 
@@ -110,8 +129,26 @@ export async function timeSheetPlugin(app: FastifyInstance, { db, config }: { db
       const sent = (await c.query(
         `SELECT s.id, s.number, m.recipient, m.status, m.detail, m.bounce, m.sent_at AS "sentAt", s.created_at AS "createdAt", s.created_by_name AS "createdBy" FROM time_sheet s JOIN mail_outbound m ON m.id = s.mail_id WHERE s.partner_id = $1 AND s.month = $2 ORDER BY s.revision DESC`, [partner.id, `${m}-01`])).rows;
       const last = (await c.query("SELECT m.recipient FROM time_sheet s JOIN mail_outbound m ON m.id = s.mail_id WHERE s.partner_id = $1 ORDER BY s.created_at DESC LIMIT 1", [partner.id])).rows[0];
-      return { month: m, value, totals, unreviewed, running, sent, recipient: last?.recipient ?? partner.email, person: await actorName(c, p) };
+      return { month: m, value, totals, unreviewed, running, sent, recipient: last?.recipient ?? partner.email, person: await actorName(c, p), reminder: !!partner.since, due: await dueMonth(c, p, partner), version: partner.version };
     });
+  });
+
+  app.put(`${R}/partners/:id/time-sheet/reminder`, {
+    config: write,
+    schema: {
+      tags: TAGS, summary: "Monatliche Erinnerung an das Arbeitszeitblatt ein- oder ausschalten; verlangt If-Match mit der Fassung des Geschäftspartners. Versendet wird nichts von selbst.", params: idParams,
+      body: { type: "object", additionalProperties: false, required: ["active"], properties: { active: { type: "boolean" } } },
+    },
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), { active } = req.body as { active: boolean };
+    await db.asPrincipal(p, async (c) => {
+      await c.query("SELECT 1 FROM business_partner WHERE id = $1 FOR UPDATE", [idOf(req)]);
+      const partner = await partnerOf(c, idOf(req));
+      assertVersion(req.headers["if-match"], partner.version);
+      // Ab heute: Für Monate vor dem Einschalten wird nicht erinnert
+      if (active !== !!partner.since) await c.query("UPDATE business_partner SET time_sheet_since = $2 WHERE id = $1", [partner.id, active ? localDay(Date.now(), (await paperTenant(c, p)).timeZone) : null]);
+    });
+    return reply.code(204).send();
   });
 
   app.get(`${R}/partners/:id/time-sheet/pdf`, {
