@@ -6,6 +6,7 @@ import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
 import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataListBinding";
 import { request } from "../service/Api";
+import { Picker } from "../service/pick";
 import { runBulk } from "../service/bulk";
 import { addDays, berlinDay } from "../service/dates";
 import { customFields } from "../service/customFilter";
@@ -18,6 +19,7 @@ import { openRecord } from "./RecordDialog";
  */
 export default class Contracts extends ContractBase {
 	private list: ListSupport;
+	private picker: Picker;
 
 	onInit() {
 		this.setJson("sum", { ready: false });
@@ -39,6 +41,7 @@ export default class Contracts extends ContractBase {
 			sorts: [{ key: "Number", label: "sort.Number", desc: true }, { key: "Title", label: "con.title" }, { key: "MonthlyValue", label: "con.monthly", desc: true }, { key: "NoticeBy", label: "con.noticeBy", filter: new Filter("NoticeBy", FilterOperator.NE, null) }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true }],
 			groups: [{ key: "status", label: "status", path: "Status", text: (r) => this.cf.status.call(this, r.getProperty("Status") as string) }, { key: "kind", label: "con.kind", path: "Kind", text: (r) => this.cf.kind.call(this, r.getProperty("Kind") as string) }]
 		});
+		this.picker = new Picker(this, this.list, "toolbar", (count) => this.json("filter").setProperty("/selected", count));
 		(this.byId("table") as Table).setMode(this.may("contract.write") ? "MultiSelect" : "None");
 		this.router().getRoute("contracts")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const query = (event.getParameter("arguments") as Record<string, Record<string, string>>)["?query"] ?? {};
@@ -54,8 +57,7 @@ export default class Contracts extends ContractBase {
 		if (error) this.showError(error);
 		this.updateCount();
 	}
-	updateCount() { this.list.updateCount(); this.onSelection(); }
-	onSelection() { this.json("filter").setProperty("/selected", (this.byId("table") as Table).getSelectedItems().length); }
+	updateCount() { this.list.updateCount(); }
 	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("contract", { id: event.getSource().getBindingContext()!.getProperty("ID") as string }); }
 	onCreate() { if (this.may("contract.write")) void this.create(); }
 	private async create(partner?: string) {
@@ -69,13 +71,12 @@ export default class Contracts extends ContractBase {
 
 	/** Verantwortliche für mehrere Verträge setzen; jeder Vertrag behält seine eigene Versionsprüfung */
 	async onAssign(_event: Button$PressEvent) {
-		const table = this.byId("table") as Table;
-		const items = table.getSelectedItems().map((i) => i.getBindingContext()!.getObject() as Record<string, string>).map((k) => ({ id: k.ID, label: `${k.Number} ${k.Title}`, etag: k["@odata.etag"] }));
+		const items = this.picker.rows().map((k) => ({ id: k.ID, label: `${k.Number as string} ${k.Title as string}`, etag: k["@odata.etag"] }));
 		let owners = [NONE], OwnerID = "";
 		if (!(await this.run(async () => { owners = [NONE, ...await this.pickList("Agents", "DisplayName")]; }))) return;
 		if (!(await openRecord(this, { title: this.text("con.assign"), data: { OwnerID: this.session().id }, fields: [{ name: "OwnerID", label: "con.owner", type: "select", options: owners }], save: async (v) => { OwnerID = v.OwnerID as string; } }))) return;
 		await runBulk(this, this.text("con.assign"), items, (i) => request("PATCH", `${O}/Contracts(${i.id})`, { OwnerID: OwnerID || null }, etag(i.etag)));
-		table.removeSelections(true);
+		this.picker.clear();
 		this.list.refresh();
 	}
 }

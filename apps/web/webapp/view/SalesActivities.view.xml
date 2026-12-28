@@ -10,7 +10,7 @@
 			<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
-			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>sal.noFollowUps}" updateFinished=".updateCount" ariaLabelledBy="tableTitle" mode="{= !!${session>/can/sales_write} ? 'MultiSelect' : 'None' }" selectionChange=".onSelection"
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>sal.noFollowUps}" updateFinished=".updateCount" ariaLabelledBy="tableTitle" mode="{= !!${session>/can/sales_write} ? 'MultiSelect' : 'None' }"
 				items="{path: '/Activities', suspended: true, parameters: {$count: true, $expand: {Lead: {$select: 'ID,Company,FirstName,LastName'}}, $select: 'ID,PartnerID,LeadID,OpportunityID,DocumentID,ContactID,OwnerID,Body,Result,DoneAt,Kind'}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>sal.followUps} ({filter>/count})" level="H2"/><ToolbarSpacer/><Button id="bulkDone" text="{i18n>sal.completeSelected}" press=".onBulkComplete" enabled="{= ${ui>/selected} > 0 }" visible="{= !!${session>/can/sales_write} }"/></OverflowToolbar></headerToolbar>
 				<columns>

@@ -76,7 +76,7 @@ updateCount() { this.list.updateCount(); }
 - Filter mit interner Wirkung nur aufnehmen, wenn das Recht besteht. Zustandswerte sind immer Text.
 - Sprünge von außen setzen `v: "std"`, damit die persönliche Standardansicht nicht dazwischenkommt.
 
-Weitere Bausteine: `service/bulk.ts` (Mehrfachaktion mit Ergebnisdialog), `service/personalize.ts` (Anordnen-Dialog), `control/Kpi`, `BarList`, `DayBars`, `Countdown`, `ServiceMap`, die CSS-Klassen `nxCard`, `nxKpis`, `nxMuted`.
+Weitere Bausteine: `service/bulk.ts` (Mehrfachaktion mit Ergebnisdialog), `service/pick.ts` (Auswahl, auch über alle Treffer), `service/personalize.ts` (Anordnen-Dialog), `control/Kpi`, `BarList`, `DayBars`, `Countdown`, `ServiceMap`, die CSS-Klassen `nxCard`, `nxKpis`, `nxMuted`.
 
 ## Entscheidungen
 
@@ -84,7 +84,8 @@ Weitere Bausteine: `service/bulk.ts` (Mehrfachaktion mit Ergebnisdialog), `servi
 - **Diagramme als eigene Controls.** OpenUI5 enthält keine Diagrammbibliothek. Balken sind echte Tabellen, das Tagesdiagramm hat eine aufklappbare Tabelle; keine Aussage hängt allein an der Farbe.
 - **Board nutzt den vorhandenen Statusbefehl.** Erlaubte Wechsel kommen vom Server, Pflichtangaben werden abgefragt, `If-Match` verhindert Überschreiben. „Verschieben“ ist die gleichwertige Alternative zum Ziehen.
 - **Countdown rechnet keine Geschäftszeit.** Er zählt die Uhrzeit bis zum Zeitpunkt, den der Server berechnet hat. Der Balken zeigt deshalb verstrichene Uhrzeit, nicht verbrauchte Geschäftszeit.
-- **Mehrfachaktionen laufen je Ticket einzeln** mit dessen Version. Teilerfolge sind möglich und werden benannt.
+- **Mehrfachaktionen laufen je Eintrag einzeln** mit dessen Version (Artikel gemeinsam: alle oder keiner). Teilerfolge sind möglich und werden benannt.
+- **„Alle … auswählen“** erscheint, wenn alle geladenen Zeilen markiert sind und der Filter mehr Treffer hat. Welche Einträge gemeint sind, steht in diesem Moment fest; ändert jemand einen davon, bevor die Aktion läuft, wird er nicht überschrieben, sondern gemeldet. Ein neuer Filter hebt die Auswahl auf.
 - **Entwürfe bleiben im Browser**, getrennt nach Benutzer und Ticket, samt Sichtbarkeit. Beim Abmelden werden sie gelöscht; läuft die Sitzung nur ab, bleiben sie liegen.
 - **Fokus beim Öffnen von Dialogen.** OpenUI5 setzt den Anfangsfokus nach der Öffnungsbewegung ein zweites Mal. `service/dialogFocus.ts` hält ihn in dem Feld, das inzwischen gewählt wurde; schnelle Eingaben landen sonst im ersten Feld.
 
@@ -93,7 +94,7 @@ Weitere Bausteine: `service/bulk.ts` (Mehrfachaktion mit Ergebnisdialog), `servi
 - Die offene Startseite lädt alle zwei Minuten nach, solange sie zu sehen ist und kein Dialog offen steht; sofortige Meldungen gibt es nicht.
 - Fristerfüllung und Zeitraum der Auswertungen sind fest (14, 30 und 60 Tage).
 - Board: höchstens 20 Karten je Spalte vor dem Nachladen; Gruppierung und Spaltenauswahl gelten nur für Tabellen.
-- Mehrfachaktionen gelten für ausgewählte, geladene Zeilen, nicht für das ganze Filterergebnis.
+- Mehrfachaktionen ändern höchstens 500 Einträge auf einmal, Etiketten und Übergabeprotokolle höchstens 100. Auf anderen Listen als Tickets, Inventar, Artikel, Wiedervorlagen, Projekten und Verträgen gibt es keine Auswahl aller Treffer.
 - Die Service-Map ist nicht verschiebbar oder zoombar.
 
 ## Bekannte Einschränkung der Barrierefreiheit

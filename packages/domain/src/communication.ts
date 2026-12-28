@@ -41,6 +41,7 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "repair_update", external: true, app: true, email: true, mailable: true, customerOnly: true },
   { key: "inventory_due", external: false, app: true, email: true, mailable: true },
   { key: "decision_needed", external: false, app: true, email: true, mailable: true },
+  { key: "order_ready", external: false, app: true, email: true, mailable: true },
   { key: "knowledge_due", external: false, app: true, email: true, mailable: true },
   { key: "device_sync", external: false, app: true, email: false, mailable: false },
   { key: "system_alert", external: false, app: true, email: true, mailable: true },
@@ -126,6 +127,11 @@ export const MAIL_TEMPLATES: readonly MailTemplate[] = [
     key: "staff_ola", audience: "staff", placeholders: [...COMMON, "customer.name", "team.name", "ola.target"],
     de: { subject: "Interne Frist überschritten: {{ticket.number}} {{ticket.title}}", body: "{{ticket.number}} „{{ticket.title}}“ ({{customer.name}}) liegt länger als vereinbart bei {{team.name}}: {{ola.target}}.\n\nPriorität: {{ticket.priority}}\nStatus: {{ticket.status}}\n\n{{ticket.url}}" },
     en: { subject: "Internal deadline missed: {{ticket.number}} {{ticket.title}}", body: "{{ticket.number}} “{{ticket.title}}” ({{customer.name}}) has been with {{team.name}} longer than agreed: {{ola.target}}.\n\nPriority: {{ticket.priority}}\nStatus: {{ticket.status}}\n\n{{ticket.url}}" },
+  },
+  {
+    key: "staff_order_ready", audience: "staff", placeholders: [...COMMON, "customer.name", "order.tasks"],
+    de: { subject: "Bestellung bearbeiten: {{ticket.number}} {{ticket.title}}", body: "Die Bestellung {{ticket.number}} „{{ticket.title}}“ von {{customer.name}} kann bearbeitet werden.\n\nIhre Aufgaben:\n{{order.tasks}}\n\n{{ticket.url}}" },
+    en: { subject: "Order to fulfil: {{ticket.number}} {{ticket.title}}", body: "Order {{ticket.number}} “{{ticket.title}}” from {{customer.name}} is ready to be worked on.\n\nYour tasks:\n{{order.tasks}}\n\n{{ticket.url}}" },
   },
   {
     key: "customer_quote", audience: "customer", placeholders: [...SALES_DOCUMENT, "document.valid"],

@@ -537,6 +537,15 @@
         <Property Name="TakeoverMinutes" Type="Edm.Int32"/>
         <Property Name="CompletionMinutes" Type="Edm.Int32"/>
         <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="TakeoverP1" Type="Edm.Int32"/>
+        <Property Name="TakeoverP2" Type="Edm.Int32"/>
+        <Property Name="TakeoverP3" Type="Edm.Int32"/>
+        <Property Name="TakeoverP4" Type="Edm.Int32"/>
+        <Property Name="CompletionP1" Type="Edm.Int32"/>
+        <Property Name="CompletionP2" Type="Edm.Int32"/>
+        <Property Name="CompletionP3" Type="Edm.Int32"/>
+        <Property Name="CompletionP4" Type="Edm.Int32"/>
+        <Property Name="HoursPolicyID" Type="Edm.Guid"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="Members" Type="Collection(nexora.TicketQueueMember)"/>

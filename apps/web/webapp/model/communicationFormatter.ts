@@ -20,7 +20,7 @@ const NOTICE_ICONS: Record<string, string> = {
 	ticket_created: "add-document", supplier_notice: "shipping-status", expense_refund: "money-bills", device_sync: "synchronize", ticket_reply: "discussion-2", ticket_status: "status-in-process", ticket_assigned: "employee", sla_escalation: "alert", ola_overdue: "alert", einvoice_received: "receipt", ticket_note: "notes", ticket_file: "attachment", mail_review: "email", mail_bounce: "email", mail_reauth: "locked", contract_alert: "document-text", sales_decision: "sales-quote", sales_followup: "appointment",
 	workflow_notice: "process", workflow_approval: "accept", workflow_failed: "error",
 	itsm_change: "accept", itsm_major: "alert", itsm_alert: "marketing-campaign", itsm_expiry: "date-time", follow_up_due: "outgoing-call", itsm_status: "status-in-process", doc_alarm: "alert", doc_privacy: "shield", system_alert: "stethoscope",
-	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", report_ready: "pdf-attachment", visit: "appointment-2", inventory_due: "date-time", decision_needed: "accept", knowledge_due: "education"
+	project_acceptance: "accept", security: "locked", repair_decision: "wrench", maintenance_overdue: "alert", report_ready: "pdf-attachment", visit: "appointment-2", inventory_due: "date-time", decision_needed: "accept", order_ready: "cart-approval", knowledge_due: "education"
 };
 
 function noticeText(this: Controller, event: string | null, data: Notice["data"] | null): string {
@@ -39,6 +39,7 @@ function noticeText(this: Controller, event: string | null, data: Notice["data"]
 	if (event === "visit") return bundle(this).getText(`comm.notice.visit.${data.kind}`, [data.partner, berlinSpan(data.startsAt, data.endsAt)])!;
 	if (event === "inventory_due") return ["replace", "lease", "warranty"].filter((k) => data[k]).map((k) => bundle(this).getText(`ntf.due.${k}`, [data[k]])!).join(", ");
 	if (event === "decision_needed") return bundle(this).getText(`comm.notice.decision_${data.type}`, [data.actor, data.partner ?? ""])!;
+	if (event === "order_ready") return bundle(this).getText(Number(data.count) > 1 ? "comm.notice.order_ready_more" : Number(data.count) === 1 ? "comm.notice.order_ready" : "comm.notice.order_ready_none", [data.partner, data.task, Number(data.count) - 1])!;
 	if (event === "knowledge_due") return bundle(this).getText(Number(data.count) === 1 ? "comm.notice.knowledge_due_one" : "comm.notice.knowledge_due", [data.count])!;
 	if (event === "device_sync") return data.error ? bundle(this).getText("comm.notice.device_sync_failed", [lookup(this, "dev.error.", data.error)])! : bundle(this).getText(Number(data.count) === 1 ? "comm.notice.device_sync_one" : "comm.notice.device_sync", [data.count])!;
 	if (event === "supplier_notice") return bundle(this).getText("comm.notice.supplier_notice", [data.partner, data.title])!;

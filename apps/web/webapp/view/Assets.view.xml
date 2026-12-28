@@ -27,7 +27,7 @@
 				<MessageStrip type="Information" showIcon="true" visible="{= !!${o>/openCount} }" text="{o>/openCount/text}"><link><Link text="{i18n>inv.openCount}" press=".onOpenCount"/></link></MessageStrip>
 				<HBox renderType="Bare" class="nxCards"><VBox renderType="Bare" class="nxStack"><Title text="{i18n>inv.byType}" level="H3" titleStyle="H6"/><nx:BarList id="types" rows="{o>/typeRows}" caption="{i18n>inv.byType}" rowHeader="{i18n>assetType}" endHeader="{i18n>itm.count}" rowPress=".onType"/></VBox><VBox renderType="Bare" class="nxStack"><Title text="{i18n>inv.byAge}" level="H3" titleStyle="H6"/><nx:BarList rows="{o>/ageRows}" caption="{i18n>inv.byAge}" rowHeader="{i18n>inv.age}" endHeader="{i18n>itm.count}"/></VBox></HBox>
 			</VBox>
-			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>noAssets}" updateFinished=".updateCount" ariaLabelledBy="tableTitle" mode="{= ${session>/can/ci_internal} ? 'MultiSelect' : 'None' }" selectionChange=".onSelect"
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>noAssets}" updateFinished=".updateCount" ariaLabelledBy="tableTitle" mode="{= ${session>/can/ci_internal} ? 'MultiSelect' : 'None' }"
 				items="{path: '/ConfigurationItems', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>assets} ({filter>/count})" level="H2"/><ToolbarSpacer/><Button id="issueSelected" text="{i18n>inv.issue}" press=".onIssueSelected" enabled="{ui>/selected}" visible="{= !!${session>/can/ci_write} }"/><Button id="changeSelected" text="{i18n>inv.bulkChange}" press=".onChangeSelected" enabled="{ui>/selected}" visible="{= !!${session>/can/ci_write} }"/><Button id="labels" text="{i18n>pur.labels}" icon="sap-icon://print" press=".onLabels" enabled="{ui>/selected}" visible="{= !!${session>/can/ci_internal} }"/></OverflowToolbar></headerToolbar>
 				<columns>
@@ -47,7 +47,7 @@
 					<Column importance="Low" app:key="criticality" visible="false"><Text text="{i18n>criticality}"/></Column>
 				</columns>
 				<items>
-					<ColumnListItem type="Navigation" press=".onOpen" app:partner="{PartnerID}" app:holder="{ContactID}">
+					<ColumnListItem type="Navigation" press=".onOpen" app:holder="{ContactID}">
 						<ObjectIdentifier title="{Name}" text="{Number}"/>
 						<Text text="{path: 'Type', formatter: '.formatter.ciType'}"/>
 						<Text text="{= %{PartnerID} === null ? ${i18n>own.device} : ${Partner/Name} }"/>

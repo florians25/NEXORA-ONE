@@ -42,7 +42,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | Globale Suche | erfüllt | 17 Arten je nach Recht, `modules/search.ts`, `search.test.ts` |
 | Favoriten, zuletzt geöffnet | erfüllt | Stern auf jeder Detailseite der 14 Arten mit eigener Seite, Startseite zeigt Favoriten und Verlauf (`user_shortcut`, `search.test.ts`) |
 | Konfigurierbare Dashboards | teilweise | Bereiche ausblenden und umordnen, keine eigenen Kacheln |
-| Mehrfachaktionen, personalisierte Spalten überall | teilweise | vollständig bei Tickets, sonst nicht in jeder Liste |
+| Mehrfachaktionen, personalisierte Spalten überall | teilweise | bei Tickets, Inventar, Artikeln, Wiedervorlagen, Projekten und Verträgen auch für alle Treffer (`team-targets.spec.ts`), sonst nicht in jeder Liste |
 | WCAG 2.2 AA | teilweise | axe hell und dunkel in Browser-Tests, begründete Ausnahmen; kein Test mit Vorleseprogramm, Safari oder Firefox |
 
 ## 5 CRM
@@ -66,7 +66,7 @@ Pfade ohne Verzeichnis: Tests `*.test.ts` in `apps/api/test` oder `packages/doma
 | E-Mail zu Ticket, Webhooks | teilweise | sicheres Threading, signierter Eingang, OAuth 2 und Rückläufer gegen lokale Ersatzserver getestet; kein echtes Postfach angebunden |
 | SLA mit Geschäftszeit, Feiertagen, Pausen, Eskalation, DST | erfüllt | `modules/sla.ts`, `packages/domain/test/tickets.test.ts` |
 | SLA mit Vertragsbezug | erfüllt | `modules/sla.ts`, Test „SLA aus dem Vertrag“ in `apps/api/test/contracts.test.ts` |
-| OLA | erfüllt | Übernahme- und Erledigungsfrist je Warteschlange, Hinweis auch per E-Mail (`ola_clock`, 0062, `service-targets.spec.ts`) |
+| OLA | erfüllt | Übernahme- und Erledigungsfrist je Warteschlange, Priorität und Geschäftszeit des Teams, Hinweis auch per E-Mail (`ola_clock`, 0062, 0081, `team-targets.test.ts`) |
 | Service Map, Statusseite, Ankündigungen, Zufriedenheit, Qualitätsberichte | erfüllt | Statusseite auf Wunsch öffentlich, Meldungen auf Wunsch per E-Mail; echter Versand ungeprüft |
 
 ## 7 CMDB und Lizenzen

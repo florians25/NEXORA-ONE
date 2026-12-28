@@ -40,9 +40,12 @@ async function openTask(c: Client, taskId: unknown) {
 export const itsm: Model = {
   TicketQueues: setting("TicketQueues", "TicketQueue", "ticket_queue", {
     Name: text("name", 100), Description: text("description", 1000), TakeoverMinutes: number("takeover_minutes", nullable), CompletionMinutes: number("completion_minutes", nullable), Active: flag("active"),
+    // Abweichende Ziele je Priorität; leer gilt der Wert für alle
+    TakeoverP1: number("takeover_p1", nullable), TakeoverP2: number("takeover_p2", nullable), TakeoverP3: number("takeover_p3", nullable), TakeoverP4: number("takeover_p4", nullable), CompletionP1: number("completion_p1", nullable), CompletionP2: number("completion_p2", nullable), CompletionP3: number("completion_p3", nullable), CompletionP4: number("completion_p4", nullable),
+    HoursPolicyID: ref("hours_policy_id", nullable),
   }, {
     navigations: { Members: { target: "TicketQueueMembers", collection: true, local: "ID", remote: "QueueID" } },
-    prepare(_c, _p, next) { defaults(next, { Active: true }); return [...required(next, "Name"), ...between(next, "TakeoverMinutes", 1, 100_000), ...between(next, "CompletionMinutes", 1, 100_000)]; },
+    prepare(_c, _p, next) { defaults(next, { Active: true }); return [...required(next, "Name"), ...["Takeover", "Completion"].flatMap((t) => [`${t}Minutes`, `${t}P1`, `${t}P2`, `${t}P3`, `${t}P4`].flatMap((name) => between(next, name, 1, 100_000)))]; },
   }),
   TicketQueueMembers: {
     name: "TicketQueueMembers", type: "TicketQueueMember", table: "ticket_queue_member", versioned: true, permissions: { read: "ticket.internal" }, search: [], defaultOrder: "ID",

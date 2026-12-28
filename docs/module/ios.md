@@ -21,7 +21,7 @@ Auf einem echten Gerät lief die App noch nicht.
 | --- | --- |
 | Mein Tag | Arbeitszeit stempeln (Kommen, Pause, Weiter, Gehen, auch ohne Verbindung), laufender Timer, heutige Einsätze, offene Aufträge, dringende Tickets |
 | Einsätze | Kalender von gestern bis in 14 Tagen, alle eigenen Aufträge |
-| Auftrag | Checkliste, Arbeits- und Fahrtzeit, Zeit nachtragen, Material mit Charge und Seriennummer, Fotos (auf Wunsch als Vorher oder Nachher im Leistungsnachweis), Fotos durchblättern, Geräte verknüpfen oder neu anlegen, Notizen, Auslagen, Status, Route in Karten, Anruf |
+| Auftrag | Checkliste, Arbeits- und Fahrtzeit, Zeit nachtragen, Material mit Charge und Seriennummer, Fotos (auf Wunsch als Vorher oder Nachher im Leistungsnachweis), Fotos durchblättern und vergrößern (zwei Finger oder doppelt tippen), Geräte verknüpfen oder neu anlegen, Notizen, Auslagen, Status, Route in Karten, Anruf |
 | Leistungsnachweis | Vorschau, Festschreiben, Bestätigung mit Name und freiwilliger Unterschrift, Teilen als PDF, Senden per E-Mail mit Zustellstand |
 | Belege | scannen mit der Dokumentkamera des Systems (findet die Ränder, entzerrt, mehrere Seiten), aus Fotos oder als PDF; Zahlweise, Zweck und Auftrag angeben, auch ohne Verbindung; „Meine Belege“ zeigt Gelesenes und Stand |
 | Tickets | eigene und freie Tickets, Nachricht intern oder an den Kunden, Status, Foto, Timer |
@@ -140,6 +140,5 @@ Alle Fallunterscheidungen stehen in `NexoraOne/App/Glass.swift`; `scripts/check.
 - Übertragung nur bei geöffneter App; kein Hintergrundabgleich, keine Widgets
 - Geräte aus der Schnellerfassung gehören zu keinem Auftrag; am Auftrag selbst angelegte werden verknüpft
 - Die Dokumentkamera gibt es im Simulator nicht; Zuschneiden und Entzerren sind auf keinem Gerät geprüft. Der Oberflächentest nimmt ein Bild aus der Mediathek.
-- Fotos lassen sich durchblättern, aber nicht vergrößern
 - iPad: nutzt dieselben Ansichten in größerer Breite, keine mehrspaltige Aufteilung
 - Bewusst ohne Mikrofon und Standort: Diktat über die Systemtastatur, Route über Karten. Deshalb gibt es dafür auch keine Begründung in `Info.plist`.

@@ -1,5 +1,4 @@
 import type Dialog from "sap/m/Dialog";
-import type { ListBase$SelectionChangeEvent } from "sap/m/ListBase";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
 import MessageToast from "sap/m/MessageToast";
 import type ColumnListItem from "sap/m/ColumnListItem";
@@ -14,6 +13,7 @@ import type FileUploader from "sap/ui/unified/FileUploader";
 import type { FileUploader$ChangeEvent } from "sap/ui/unified/FileUploader";
 import { customFields } from "../service/customFilter";
 import { ApiError, request } from "../service/Api";
+import { Picker } from "../service/pick";
 import { bulkEdit } from "../service/ProductBulk";
 import { editProduct, PRODUCT_TYPES } from "./ProductForm";
 import SalesList from "./SalesList";
@@ -30,6 +30,7 @@ const empty = () => ({ report: null as Report | null, rows: [] as (ImportRow & {
  */
 export default class Products extends SalesList {
 	private file: File | undefined;
+	private picker: Picker;
 
 	onInit() {
 		this.setJson("import", empty());
@@ -52,6 +53,7 @@ export default class Products extends SalesList {
 			sorts: [{ key: "Name", label: "sort.Name" }, { key: "Number", label: "sort.Number" }, { key: "SalesPrice", label: "sal.salesPrice", desc: true }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true }],
 			groups: [{ key: "group", label: "sal.group", path: "GroupName", text: (r) => (r.getProperty("GroupName") as string | null) ?? this.text("sal.noGroup") }, { key: "kind", label: "sal.productKind", path: "Type", text: (r) => this.sf.kind.call(this, r.getProperty("Type") as string) }]
 		});
+		this.picker = new Picker(this, this.list, "toolbar", (count) => this.json("sel").setProperty("/count", count));
 	}
 	/** Spalten mit Einkaufswerten entstehen nur mit dem passenden Recht; gebunden fragte die Liste sie sonst an. */
 	private addColumn(key: string, label: string, path: string, formatter: (value: unknown) => string, width?: string) {
@@ -60,11 +62,9 @@ export default class Products extends SalesList {
 		table.addColumn(column);
 		((table.getBindingInfo("items") as unknown as { template: ColumnListItem }).template).addCell(new Text({ text: { path, targetType: "any", formatter } }));
 	}
-	onSelection(event: ListBase$SelectionChangeEvent) { this.json("sel").setProperty("/count", (event.getSource() as Table).getSelectedContexts().length); }
 	onBulk() {
-		const table = this.byId("table") as Table;
-		const items = table.getSelectedContexts().map((x) => ({ id: x.getProperty("ID") as string, version: Number(/\d+/.exec(x.getProperty("@odata.etag") as string)?.[0]) }));
-		if (items.length) void bulkEdit(this, items).then((ok) => { if (!ok) return; table.removeSelections(true); this.json("sel").setProperty("/count", 0); this.toast(); this.list.refresh(); });
+		const items = this.picker.rows().map((r) => ({ id: r.ID, version: Number(/\d+/.exec(r["@odata.etag"])?.[0]) }));
+		if (items.length) void bulkEdit(this, items).then((ok) => { if (!ok) return; this.picker.clear(); this.toast(); this.list.refresh(); });
 	}
 	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("product", { id: this.rowId(event) }); }
 	onCreate() { if (this.may("product.write")) void editProduct(this).then((id) => { if (id) this.router().navTo("product", { id }); }); }

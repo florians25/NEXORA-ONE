@@ -29,7 +29,7 @@
 					<Button id="assign" text="{i18n>con.assign}" press=".onAssign" visible="{= ${filter>/selected} > 0 }"/>
 					<ToolbarSpacer/>
 				</OverflowToolbar>
-				<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.none}" updateFinished=".updateCount" selectionChange=".onSelection" ariaLabelledBy="tableTitle"
+				<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>con.none}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
 					items="{path: '/Contracts', suspended: true, parameters: {$count: true, $expand: 'Partner($select=Name)'}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 					<columns>
 						<Column importance="High" autoPopinWidth="14" app:key="title"><Text text="{i18n>con.title}"/></Column>

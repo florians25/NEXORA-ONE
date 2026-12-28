@@ -10,7 +10,7 @@
 			<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
-			<Table id="table" contextualWidth="Auto" mode="{= !!${session>/can/product_write} ? 'MultiSelect' : 'None' }" selectionChange=".onSelection" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>sal.noProducts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+			<Table id="table" contextualWidth="Auto" mode="{= !!${session>/can/product_write} ? 'MultiSelect' : 'None' }" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>sal.noProducts}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
 				items="{path: '/ProductList', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>sal.products} ({filter>/count})" level="H2"/><ToolbarSpacer/><Button id="bulk" text="{i18n>sal.bulk}" press=".onBulk" enabled="{= ${sel>/count} > 0 }" visible="{= !!${session>/can/product_write} }"/></OverflowToolbar></headerToolbar>
 				<columns>

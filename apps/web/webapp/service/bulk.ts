@@ -6,6 +6,7 @@ export interface BulkResult { label: string; ok: boolean; message: string }
 
 /**
  * Führt eine Änderung für viele Einträge einzeln aus und zeigt je Eintrag das tatsächliche Ergebnis.
+ * Bei vielen Einträgen stehen nur die einzeln da, die nicht geklappt haben.
  * Jeder Eintrag hat seine eigene Versionsprüfung: ein Konflikt verhindert die übrigen nicht.
  */
 export async function runBulk(owner: BaseController, title: string, items: BulkItem[], action: (item: BulkItem) => Promise<unknown>) {
@@ -27,7 +28,7 @@ export async function runBulk(owner: BaseController, title: string, items: BulkI
 		await Promise.all([1, 2, 3, 4].map(worker));
 	});
 	const failed = results.filter((r) => !r.ok).length;
-	owner.setJson("bulk", { title, results, failed, summary: owner.text("ls.bulkSummary", [String(results.length - failed), String(results.length)]) });
+	owner.setJson("bulk", { title, results: [...results.filter((r) => !r.ok), ...(results.length > 20 ? [] : results.filter((r) => r.ok))], failed, summary: owner.text("ls.bulkSummary", [String(results.length - failed), String(results.length)]) });
 	await owner.openDialog("BulkResult");
 	return results;
 }

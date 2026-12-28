@@ -1,4 +1,4 @@
-import { askForDecision } from "./communication/decisions.ts";
+import { askForDecision, orderReady } from "./communication/decisions.ts";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { add, percentOf, taxRateOn, validateAnswers, validateForm, type Answers, type FormField, type Issue } from "@nexora/domain";
 import { elevated, type Client, type Database, type Principal } from "../db.ts";
@@ -178,6 +178,7 @@ export async function catalogPlugin(app: FastifyInstance, { db }: { db: Database
         await askForDecision(c, p, `order:${orderId}`, { permission: "ticket.approve", type: "order", number: ticket.Number, title: s.name, route: `tickets/${ticket.ID}`, partner: name });
       }
       else if (s.approval_customer) await askCustomer(c, ticket.ID);
+      else await orderReady(c, p.tenantId, ticket.ID);
     });
     return { ticketId: ticket.ID, number: ticket.Number };
   }
@@ -229,7 +230,10 @@ export async function catalogPlugin(app: FastifyInstance, { db }: { db: Database
         await c.query("UPDATE service_request SET approval = 'rejected', approval_by = current_actor(), approval_at = now(), approval_by_name = (SELECT display_name FROM app_user WHERE id = current_actor()) WHERE id = $1", [o.task_id]);
         await syncClocks(c, o.task_id);
       } else if (o.approval_customer) await askCustomer(c, o.task_id);
-      else await c.query("UPDATE service_request SET approval = 'approved', approval_by = current_actor(), approval_at = now(), approval_by_name = (SELECT display_name FROM app_user WHERE id = current_actor()) WHERE id = $1", [o.task_id]);
+      else {
+        await c.query("UPDATE service_request SET approval = 'approved', approval_by = current_actor(), approval_at = now(), approval_by_name = (SELECT display_name FROM app_user WHERE id = current_actor()) WHERE id = $1", [o.task_id]);
+        await orderReady(c, p.tenantId, o.task_id);
+      }
     });
     return reply.code(204).send();
   });

@@ -1,7 +1,7 @@
 import { NOTIFICATION_EVENTS, type MailLanguage } from "@nexora/domain";
 import { portalUrl, type Config } from "../../config.ts";
 import type { Client } from "../../db.ts";
-import type { Job, JobContext } from "./jobs.ts";
+import { enqueue, type Job, type JobContext } from "./jobs.ts";
 import { loadSettings, queueMail, type MailSettings } from "./mail.ts";
 
 export interface Person { userId: string | null; email: string; name: string; language: MailLanguage | null }
@@ -149,6 +149,8 @@ export async function onTicketMessage(c: Client, job: Job, { config }: JobContex
 
 export async function onTicketStatus(c: Client, job: Job, { config }: JobContext) {
   const e = job.payload as unknown as EventPayload;
+  // Genehmigte Bestellung: Wer Aufgaben daraus hat, erfährt es; andere Tickets übergeht die Aufgabe
+  if (e.from === "approval") await enqueue(c, job.tenant_id, "order.ready", `order.ready:${e.id}`, e.id);
   const [ticket, settings, actor] = [await loadTicket(c, e.id), await loadSettings(c), await actorName(c, e)];
   // Den Stand des Ereignisses melden, nicht einen inzwischen neueren
   const current = { ...ticket, status: e.to!, wait_reason: e.to === ticket.status ? ticket.wait_reason : null };

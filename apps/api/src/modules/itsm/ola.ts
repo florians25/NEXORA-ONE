@@ -32,6 +32,8 @@ export async function ticketOla(c: Client, taskId: string) {
   const r = (await c.query(`SELECT ${FIELDS}, q.name AS queue FROM ola_clock k JOIN ticket_queue q ON q.id = k.queue_id WHERE k.task_id = $1 ORDER BY k.ended_at IS NULL DESC, k.started_at DESC, k.ended_at DESC LIMIT 1`, [taskId])).rows[0] as (Row & { queue: string }) | undefined;
   if (!r) return null;
   const s = evaluate(r);
+  // Die Priorität dieses Tickets hat kein Ziel
+  if (!s.takeover && !s.completion) return null;
   return { queue: r.queue, takeover: show(s.takeover), completion: show(s.completion) };
 }
 
@@ -71,7 +73,7 @@ export function olaRoutes(app: FastifyInstance, { db }: { db: Database }) {
     if (days < 0 || days > 366) assertValid([{ field: "to", code: "INVALID_VALUE" }]);
     const rows = (await db.asPrincipal(requirePrincipal(req), (c) => c.query(
       `SELECT ${FIELDS}, k.queue_id, q.name AS queue FROM ola_clock k JOIN ticket_queue q ON q.id = k.queue_id JOIN tenant n ON n.id = k.tenant_id
-       WHERE k.started_at >= $1::date::timestamp AT TIME ZONE n.time_zone AND k.started_at < ($2::date + 1)::timestamp AT TIME ZONE n.time_zone ORDER BY lower(q.name), k.started_at`, [from, to]))).rows as (Row & { queue_id: string; queue: string })[];
+       WHERE num_nonnulls(k.takeover_minutes, k.completion_minutes) > 0 AND k.started_at >= $1::date::timestamp AT TIME ZONE n.time_zone AND k.started_at < ($2::date + 1)::timestamp AT TIME ZONE n.time_zone ORDER BY lower(q.name), k.started_at`, [from, to]))).rows as (Row & { queue_id: string; queue: string })[];
     const teams = new Map<string, { id: string; name: string; received: number; takeoverMet: number; takeoverTotal: number; completionMet: number; completionTotal: number; late: number }>();
     for (const r of rows) {
       const s = evaluate(r), t = teams.get(r.queue_id) ?? { id: r.queue_id, name: r.queue, received: 0, takeoverMet: 0, takeoverTotal: 0, completionMet: 0, completionTotal: 0, late: 0 };

@@ -41,6 +41,8 @@ export interface SetupConfig {
 	/** Eine Schaltfläche je aktiver Zeile */
 	action?: { label: string | ((row: Row) => string); press: (row: Row) => void };
 	buttons?: () => Control[];
+	/** Controls unter den Feldern des Dialogs, gebunden an das Modell „r“ */
+	extra?: () => Control[];
 	saved?: () => void;
 }
 
@@ -112,6 +114,7 @@ export class SetupTable {
 		if (await openRecord(this.owner, {
 			title: row ? this.config.columns[0].text(row) : this.owner.text(add), data,
 			fields: [...list, ...(active === false ? [] : [{ name: "Active", label: "status", type: "check" as const, hint: "itm.activeHint" }])],
+			...(this.config.extra ? { extra: this.config.extra() } : {}),
 			save: (d) => {
 				if (save) return save(d, row);
 				const payload = { ...body(d, !row), ...(active === false ? {} : { Active: !!d.Active }) };

@@ -12,10 +12,10 @@ import type ComboBox from "sap/m/ComboBox";
 import MessageToast from "sap/m/MessageToast";
 import type Event from "sap/ui/base/Event";
 import type Control from "sap/ui/core/Control";
-import type Context from "sap/ui/model/odata/v4/Context";
 import financeFormatter from "../model/financeFormatter";
 import { request } from "../service/Api";
 import { runBulk } from "../service/bulk";
+import { Picker } from "../service/pick";
 import { INV, openHandover, openStatus, placesOf, sendStatus, startCount, STATUSES, type StatusChange } from "../service/InventoryDialogs";
 import ListSupport, { type State } from "../service/ListSupport";
 import { openRecord, type Option, type Values } from "./RecordDialog";
@@ -35,6 +35,7 @@ const TYPES = ["workstation", "server", "vm", "network", "printer", "mobile", "c
  */
 export default class Assets extends AssetBase {
 	private list: ListSupport;
+	private picker: Picker;
 	private loaded = "";
 	private importer = new AssetImport(this, () => this.list.refresh());
 
@@ -61,13 +62,14 @@ export default class Assets extends AssetBase {
 				{ key: "ReplaceOn", label: "inv.replaceOn", filter: new Filter("ReplaceOn", FilterOperator.NE, null) }
 			],
 			extra: { site: "", room: "", person: "", months: "6" },
-			onState: (state) => { this.json("ui").setProperty("/selected", false); void this.loadOverview(state); },
+			onState: (state) => { this.picker.clear(); void this.loadOverview(state); },
 			groups: [
 				{ key: "type", label: "assetType", path: "Type", text: (r) => this.formatter.ciType.call(this, r.getProperty("Type") as string) },
 				{ key: "status", label: "status", path: "Status", text: (r) => this.formatter.status.call(this, r.getProperty("Status") as string) },
 				{ key: "partner", label: "partner", path: "Partner/Name", text: (r) => (r.getProperty("Partner/Name") as string | null) ?? this.text("own.device") }
 			]
 		});
+		this.picker = new Picker(this, this.list, "toolbar", (count) => this.json("ui").setProperty("/selected", count > 0));
 	}
 	/** Kunde, eingegrenzt auf Standort, Raum und Person */
 	private scope(partner: string) {
@@ -126,11 +128,11 @@ export default class Assets extends AssetBase {
 
 	// ── Mehrere Geräte ──
 	private selection() {
-		const rows = this.list.table().getSelectedItems().map((i) => ({ item: i, c: i.getBindingContext() as Context }));
-		return rows.map(({ item, c }) => ({ id: c.getProperty("ID") as string, name: c.getProperty("Name") as string, number: c.getProperty("Number") as string, etag: c.getProperty("@odata.etag") as string, partnerId: item.data("partner") as string, holder: item.data("holder") as string | null }));
+		return this.picker.rows().map((r) => ({ id: r.ID, name: r.Name as string, number: r.Number as string, etag: r["@odata.etag"], partnerId: r.PartnerID as string, holder: r.ContactID as string | null }));
 	}
 	async onIssueSelected() {
 		const rows = this.selection();
+		if (rows.length > 100) { MessageToast.show(this.text("ls.pickLimit", ["100"])); return; }
 		if (new Set(rows.map((r) => r.partnerId)).size > 1) { MessageToast.show(this.text("inv.oneCustomer")); return; }
 		if (!rows[0].partnerId) { MessageToast.show(this.text("own.noHandover")); return; }
 		if (rows.some((r) => r.holder)) { MessageToast.show(this.text("inv.alreadyHeld")); return; }
@@ -157,7 +159,7 @@ export default class Assets extends AssetBase {
 		}
 		this.done();
 	}
-	private done() { this.list.table().removeSelections(true); this.json("ui").setProperty("/selected", false); this.list.refresh(); void this.loadOverview(this.list.state); }
+	private done() { this.picker.clear(); this.list.refresh(); void this.loadOverview(this.list.state); }
 
 	/** Ablauf (auch bereits abgelaufen) oder Garantieende innerhalb von 60 Tagen */
 	private expiring() {
@@ -173,8 +175,7 @@ export default class Assets extends AssetBase {
 	}
 	updateCount() { this.list.updateCount(); }
 	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("asset", { id: event.getSource().getBindingContext()!.getProperty("ID") as string }); }
-	onSelect() { this.json("ui").setProperty("/selected", this.list.table().getSelectedContexts(true).length > 0); }
-	onLabels() { void printLabels(this, "assets", this.list.table().getSelectedContexts(true).map((c) => c.getProperty("ID") as string)); }
+	onLabels() { void printLabels(this, "assets", this.picker.rows().map((r) => r.ID)); }
 	onImport() { void this.importer.open(); }
 	onExport() { void this.run(async () => { if (await ensureConfirmed()) URLHelper.redirect("/api/v1/exports/items"); }); }
 	onCreate() { void this.openAssetForm({ ...emptyAsset(), own: this.list.state.managed === "own" }); }

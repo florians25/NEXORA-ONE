@@ -26,7 +26,7 @@
 					</SegmentedButton>
 				</OverflowToolbar>
 				<Table id="table" visible="{= ${filter>/mode} !== 'board' }" growing="true" growingThreshold="50" sticky="ColumnHeaders" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>noTickets}"
-					updateFinished=".onUpdateFinished" selectionChange=".onSelection" ariaLabelledBy="tableTitle"
+					updateFinished=".onUpdateFinished" ariaLabelledBy="tableTitle"
 					items="{path: '/Tickets', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 					<columns>
 						<Column importance="High" autoPopinWidth="13" app:key="title"><Text text="{i18n>ticketTitle}"/></Column>

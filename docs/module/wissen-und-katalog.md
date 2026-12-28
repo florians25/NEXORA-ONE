@@ -32,6 +32,7 @@ Genehmigen (intern und Kunde) verlangt `ticket.approve`; intern hat das standard
 - **Häufige Fragen** sind gewöhnliche Artikel mit einem Haken unter „Einstellungen“ (Migration 0080). Die eigene Ansicht ordnet sie nach Kategorie, die Antwort klappt auf und wird erst dann geladen; im Kundenportal stehen sie auf der Hilfeseite oben. Der Haken gilt sofort und ohne neue Version, Sichtbarkeit und Freigabe bleiben unverändert.
 - Die Suche findet auch Wortteile („Drucker“ findet „Netzwerkdrucker“). Ganze Wörter stehen in der Trefferliste vor Wortteilen.
 - Wer einen Artikel zur Prüfung gibt oder eine Leistung mit interner Genehmigung bestellt, löst einen Hinweis an alle aus, die entscheiden dürfen, außer an sich selbst. Fällige Wiedervorlagen meldet ein täglicher Lauf je Artikel und Termin einmal. Beides geht auch per E-Mail, wenn die Person das eingestellt hat.
+- **Wer eine Aufgabe aus einer Bestellung hat**, bekommt einen Hinweis mit seinen Aufgaben, in der Anwendung und per E-Mail, sobald sie bearbeitet werden kann: ohne Genehmigung sofort, sonst nach der letzten, je Bestellung einmal. Sind keine Aufgaben zugewiesen, erfahren nach einer Genehmigung die Zuständigen des Tickets davon; ohne Genehmigung genügt der übliche Hinweis auf das neue Ticket. Wer selbst bestellt, bekommt keinen.
 - Eine Bestellung legt das Ticket über den vorhandenen OData-Weg an (gleiche Transaktion, Nummernkreis, SLA-Uhr). Eingaben, Formularfassung und Preis werden an der Bestellung festgehalten.
 - Bei beiden Genehmigungen entscheidet erst die interne, dann der Kunde. Solange intern offen ist, verhindert ein Datenbank-Trigger die Bearbeitung (`APPROVAL_PENDING`); Ablehnen und Stornieren bleiben möglich.
 - Preise sind Hinweise (`numeric`), es wird nichts abgerechnet. Externe sehen sie nur, wenn freigegeben.
@@ -39,7 +40,6 @@ Genehmigen (intern und Kunde) verlangt `ticket.approve`; intern hat das standard
 
 ## Was fehlt
 
-- Hinweis bei Bestellungen, die keine Genehmigung brauchen; sie erscheinen als Ticket in der Warteschlange.
 - Mehrstufige Genehmigungsketten, Vier-Augen-Zwang beim Veröffentlichen.
 - Kundenauswahl in den Editoren lädt höchstens 200 Kunden; Listen sind auf 500 Einträge begrenzt.
 - Kein Löschen von Kategorien und Leistungen (nur deaktivieren).

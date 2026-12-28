@@ -5,6 +5,7 @@ import Filter from "sap/ui/model/Filter";
 import FilterOperator from "sap/ui/model/FilterOperator";
 import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/ODataListBinding";
 import { request } from "../service/Api";
+import { Picker } from "../service/pick";
 import { runBulk } from "../service/bulk";
 import { berlinDay } from "../service/dates";
 import { customFields } from "../service/customFilter";
@@ -20,6 +21,7 @@ const either = (path: string, values: string[]) => new Filter({ filters: values.
  */
 export default class Projects extends ProjectBase {
 	private list: ListSupport;
+	private picker: Picker;
 
 	onInit() {
 		this.setJson("sum", { ready: false });
@@ -40,6 +42,7 @@ export default class Projects extends ProjectBase {
 			sorts: [{ key: "Number", label: "sort.Number", desc: true }, { key: "Title", label: "prj.title" }, { key: "PlannedEnd", label: "prj.plannedEnd", filter: new Filter("PlannedEnd", FilterOperator.NE, null) }, { key: "Progress", label: "prj.progress", desc: true }, { key: "UpdatedAt", label: "sort.UpdatedAt", desc: true }],
 			groups: [{ key: "status", label: "status", path: "Status", text: (r) => this.pf.status.call(this, r.getProperty("Status") as string) }, { key: "billing", label: "prj.billing", path: "BillingType", text: (r) => this.pf.billing.call(this, r.getProperty("BillingType") as string) }]
 		});
+		this.picker = new Picker(this, this.list, "toolbar", (count) => this.json("filter").setProperty("/selected", count));
 		(this.byId("table") as Table).setMode(this.may("project.write") ? "MultiSelect" : "None");
 		this.router().getRoute("projects")!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 			const query = (event.getParameter("arguments") as Record<string, Record<string, string>>)["?query"] ?? {};
@@ -55,8 +58,7 @@ export default class Projects extends ProjectBase {
 		if (error) this.showError(error);
 		this.updateCount();
 	}
-	updateCount() { this.list.updateCount(); this.onSelection(); }
-	onSelection() { this.json("filter").setProperty("/selected", (this.byId("table") as Table).getSelectedItems().length); }
+	updateCount() { this.list.updateCount(); }
 	onOpen(event: ListItemBase$PressEvent) { this.router().navTo("project", { id: event.getSource().getBindingContext()!.getProperty("ID") as string }); }
 	private async create(preset: Parameters<ProjectBase["createProject"]>[0] = {}) {
 		const id = await this.createProject(preset);
@@ -73,13 +75,12 @@ export default class Projects extends ProjectBase {
 
 	/** Leitung für mehrere Projekte setzen; jedes behält seine eigene Versionsprüfung */
 	async onAssign() {
-		const table = this.byId("table") as Table;
-		const items = table.getSelectedItems().map((i) => i.getBindingContext()!.getObject() as Record<string, string>).map((j) => ({ id: j.ID, label: `${j.Number} ${j.Title}`, etag: j["@odata.etag"] }));
+		const items = this.picker.rows().map((j) => ({ id: j.ID, label: `${j.Number as string} ${j.Title as string}`, etag: j["@odata.etag"] }));
 		let people = [NONE], LeadID = "";
 		if (!(await this.run(async () => { people = [NONE, ...await this.people()]; }))) return;
 		if (!(await openRecord(this, { title: this.text("prj.assignLead"), data: { LeadID: this.session().id }, fields: [{ name: "LeadID", label: "prj.lead", type: "select", options: people }], save: async (v) => { LeadID = v.LeadID as string; } }))) return;
 		await runBulk(this, this.text("prj.assignLead"), items, (i) => request("PATCH", `${O}/Projects(${i.id})`, { LeadID: LeadID || null }, etag(i.etag)));
-		table.removeSelections(true);
+		this.picker.clear();
 		this.list.refresh();
 	}
 }

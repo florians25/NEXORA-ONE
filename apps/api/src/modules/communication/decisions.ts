@@ -4,7 +4,7 @@ import type { Job, JobContext, JobHandler } from "./jobs.ts";
 import { enqueue } from "./jobs.ts";
 import { loadSettings } from "./mail.ts";
 import { dayText, internalUrl } from "./notices.ts";
-import { notify, pick, user, withPermission, type Person } from "./notify.ts";
+import { deliver, loadTicket, notify, pick, responsible, user, withPermission, type Person } from "./notify.ts";
 import { EXPIRING } from "../itsm/jobs.ts";
 
 // Hinweise auf offene Entscheidungen und auf Artikel zur Wiedervorlage, dazu die Sammelmail zu ablaufenden Lizenzen und Geräten
@@ -13,6 +13,9 @@ interface Request { permission: string; type: "article" | "order"; number: strin
 /** Bittet alle mit dem Recht um eine Entscheidung; wer selbst fragt, erhält nichts. */
 export const askForDecision = (c: Client, p: Principal, key: string, request: Request) =>
   enqueue(c, p.tenantId, "decision.ask", `decision.ask:${key}`, null, { ...request, key, actor: p.userId });
+
+/** Eine Bestellung kann bearbeitet werden: ohne Genehmigung sofort, sonst nach der letzten. Je Bestellung einmal. */
+export const orderReady = (c: Client, tenantId: string, ticketId: string) => enqueue(c, tenantId, "order.ready", `order.ready:${ticketId}`, ticketId);
 
 const KIND: Record<Request["type"], [string, string]> = { article: ["Artikel freigeben", "Approve article"], order: ["Bestellung genehmigen", "Approve order"] };
 const LISTED = 50;
@@ -31,6 +34,22 @@ async function onDecision(c: Client, job: Job, { config }: JobContext) {
       "company.name": name, "decision.kind": pick(KIND[r.type], language), "record.number": r.number, "record.title": r.title, "actor.name": actor, "customer.name": r.partner ?? "–", "record.url": internalUrl(config, r.route),
     }),
   });
+}
+
+/** Wer eine Aufgabe der Bestellung hat, erfährt davon. Neue Tickets melden sich schon allgemein; ohne Aufgaben genügt das, nach einer Genehmigung hören die Zuständigen, dass es losgehen kann. */
+async function onOrderReady(c: Client, job: Job, { config }: JobContext) {
+  const ticket = await loadTicket(c, job.ref_id!);
+  if (["resolved", "closed", "rejected", "cancelled", "approval"].includes(ticket.status)) return;
+  const o = (await c.query("SELECT id, service_name, internal_approval <> 'none' OR approval_customer AS approved FROM catalog_order WHERE task_id = $1", [ticket.id])).rows[0];
+  if (!o) return;
+  const tasks = (await c.query("SELECT title, assignee_id FROM fulfillment_task WHERE order_id = $1 AND assignee_id IS NOT NULL AND done_at IS NULL ORDER BY position", [o.id])).rows as { title: string; assignee_id: string }[];
+  const settings = await loadSettings(c), send = (people: Person[], titles: string[]) => deliver(c, {
+    event: "order_ready", key: `order-ready:${o.id}`, ticket, settings, config, people: people.filter((x) => x.userId !== ticket.created_by), template: "staff_order_ready",
+    data: { count: titles.length, task: titles[0] ?? "", partner: ticket.partner_name },
+    values: (language) => ({ "order.tasks": titles.length ? titles.map((t) => `- ${t}`).join("\n") : pick(["Noch niemandem zugewiesen.", "Not assigned to anyone yet."], language) }),
+  });
+  for (const id of new Set(tasks.map((t) => t.assignee_id))) await send(await user(c, id), tasks.filter((t) => t.assignee_id === id).map((t) => t.title));
+  if (!tasks.length && o.approved) await send(await responsible(c, ticket), []);
 }
 
 /** Fällige Wiedervorlagen: an die Person, die den Artikel angelegt hat, sonst an alle, die veröffentlichen dürfen. Je Artikel und Datum einmal. */
@@ -87,4 +106,4 @@ export async function mailExpiry(c: Client, job: Job, { config }: JobContext, da
   });
 }
 
-export const decisionJobs: Record<string, JobHandler> = { "decision.ask": { tx: onDecision }, "knowledge.due": { tx: onKnowledgeDue } };
+export const decisionJobs: Record<string, JobHandler> = { "decision.ask": { tx: onDecision }, "order.ready": { tx: onOrderReady }, "knowledge.due": { tx: onKnowledgeDue } };

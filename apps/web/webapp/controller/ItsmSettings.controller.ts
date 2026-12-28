@@ -1,4 +1,5 @@
 import Button, { type Button$PressEvent } from "sap/m/Button";
+import CheckBox from "sap/m/CheckBox";
 import Column from "sap/m/Column";
 import ColumnListItem from "sap/m/ColumnListItem";
 import Dialog from "sap/m/Dialog";
@@ -27,7 +28,7 @@ import { openRecord, type Field, type Values } from "./RecordDialog";
 
 const O = "/odata/v4", I = "/api/v1/itsm", TABS = ["queues", "rules", "priority", "recurring", "templates", "events", "devices", "telephony"];
 const CI_TYPES = ["workstation", "server", "vm", "network", "printer", "mobile", "cloud_service", "domain", "certificate", "software", "service", "other"];
-const D = "/api/v1/devices/sources";
+const D = "/api/v1/devices/sources", PRIORITIES = [1, 2, 3, 4];
 interface DevicePreview {
 	previewId: string; counts: Record<string, number>;
 	rows: { key: string; status: string; reason: string; safe: boolean; device: { name: string; serial: string; manufacturer: string; model: string; seen: string | null } | null; item: { name: string; number: string } | null; changes: { field: string; from: string; to: string }[] }[];
@@ -80,24 +81,48 @@ export default class ItsmSettings extends ItsmBase {
 
 	// ── Warteschlangen und Tags ──
 	private targets(r: Values) {
-		return ([["takeover", r.TakeoverMinutes], ["completion", r.CompletionMinutes]] as const).filter(([, m]) => m).map(([key, m]) => this.text(`itm.ola.${key}In`, [this.formatter.duration(m as number)])).join(", ") || "–";
+		const line = (takeover: unknown, completion: unknown) => ([["takeover", takeover], ["completion", completion]] as const).filter(([, m]) => m).map(([key, m]) => this.text(`itm.ola.${key}In`, [this.formatter.duration(m as number)])).join(", ");
+		return [line(r.TakeoverMinutes, r.CompletionMinutes), ...PRIORITIES.map((p) => ({ p, text: line(r[`TakeoverP${p}`], r[`CompletionP${p}`]) })).filter((x) => x.text).map((x) => `${this.text(`priority.${x.p}`)}: ${x.text}`)].filter(Boolean).join("\n") || "–";
+	}
+	/** Eine Zeile je Priorität; leer gilt der Wert darüber */
+	private priorityTargets() {
+		const label = (key: string) => new Text({ text: this.text(key) }), input = (name: string, key: string, p: number) => new Input({ value: `{r>/${name}${p}}`, valueLiveUpdate: true, width: "7rem", ariaLabelledBy: [new InvisibleText({ text: `${this.text(`priority.${p}`)}, ${this.text(key)}` }).toStatic()] });
+		const table = new Table({
+			visible: "{r>/byPriority}", ariaLabelledBy: [new InvisibleText({ text: this.text("itm.ola.byPriority") }).toStatic()],
+			columns: [new Column({ header: label("priority") }), new Column({ width: "9rem", header: label("itm.ola.takeoverShort") }), new Column({ width: "9rem", header: label("itm.ola.completionShort") })],
+			items: PRIORITIES.map((p) => new ColumnListItem({ vAlign: "Middle", cells: [new Text({ text: this.text(`priority.${p}`) }), input("takeover", "itm.ola.takeoverHours", p), input("completion", "itm.ola.completionHours", p)] }))
+		});
+		const check = new CheckBox({ text: this.text("itm.ola.byPriority"), selected: "{r>/byPriority}", wrapping: true });
+		const box = new VBox({ renderType: "Bare", items: [check, table] });
+		box.addStyleClass("nxStack sapUiSmallMarginBeginEnd purEditor");
+		return [box];
 	}
 	private queues(setup: (tab: string, config: Omit<SetupConfig, "write">) => void) {
 		type Member = { UserID: string; Agent: { DisplayName: string } };
 		setup("queues", {
 			id: "queueTable", set: "TicketQueues", query: "$expand=Members($expand=Agent($select=DisplayName))&$orderby=Name", title: "itm.queues", add: "itm.queue.add",
 			columns: [{ label: "name", text: (r) => r.Name as string, sub: (r) => r.Description as string }, { label: "itm.members", text: (r) => (r.Members as Member[]).map((m) => m.Agent.DisplayName).sort().join(", ") }, { label: "itm.ola.title", text: (r) => this.targets(r) }],
-			empty: { Name: "", Description: "", memberIds: [], takeover: "", completion: "" },
+			empty: { Name: "", Description: "", memberIds: [], takeover: "", completion: "", HoursPolicyID: "", byPriority: false },
+			extra: () => this.priorityTargets(),
 			fields: async (row) => {
 				row.memberIds = ((row.Members as Member[] | undefined) ?? []).map((m) => m.UserID);
 				row.olaHint = this.text("itm.ola.hint");
 				[row.takeover, row.completion] = [hours(row.TakeoverMinutes), hours(row.CompletionMinutes)];
+				for (const p of PRIORITIES) [row[`takeover${p}`], row[`completion${p}`]] = [hours(row[`TakeoverP${p}`]), hours(row[`CompletionP${p}`])];
+				row.HoursPolicyID ||= "standard"; // ein leerer Schlüssel bliebe in der Auswahl unsichtbar
+				row.byPriority = PRIORITIES.some((p) => row[`takeover${p}`] || row[`completion${p}`]);
+				const { value: policies } = await request<{ value: { id: string; name: string; isDefault: boolean }[] }>("GET", "/api/v1/sla-policies"), standard = policies.find((x) => x.isDefault)?.name ?? "";
 				return [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Description", label: "description", maxLength: 1000 }, { name: "memberIds", label: "itm.members", type: "multi", options: await choices("Agents", false) },
-					{ name: "olaHint", label: "itm.ola.title", type: "strip", hint: "info" }, { name: "takeover", label: "itm.ola.takeoverHours", type: "number" }, { name: "completion", label: "itm.ola.completionHours", type: "number" }];
+					{ name: "olaHint", label: "itm.ola.title", type: "strip", hint: "info" }, { name: "takeover", label: "itm.ola.takeoverHours", type: "number" }, { name: "completion", label: "itm.ola.completionHours", type: "number" },
+					{ name: "HoursPolicyID", label: "itm.ola.hours", type: "select", options: [{ key: "standard", text: this.text("itm.ola.hoursDefault", [standard]) }, ...policies.filter((x) => !x.isDefault || x.id === row.HoursPolicyID).map((x) => ({ key: x.id, text: x.name }))] }];
 			},
 			body: () => ({}),
 			save: async (d, row) => {
-				const body = { Name: d.Name, Description: d.Description, Active: d.Active, TakeoverMinutes: minutesOf(d.takeover, "takeover", this.text("itm.ola.invalid")), CompletionMinutes: minutesOf(d.completion, "completion", this.text("itm.ola.invalid")) };
+				const minutes = (name: string) => minutesOf(d[name], name, this.text("itm.ola.invalid"));
+				const body = {
+					Name: d.Name, Description: d.Description, Active: d.Active, TakeoverMinutes: minutes("takeover"), CompletionMinutes: minutes("completion"), HoursPolicyID: d.HoursPolicyID === "standard" ? null : d.HoursPolicyID,
+					...Object.fromEntries(PRIORITIES.flatMap((p) => [[`TakeoverP${p}`, d.byPriority ? minutes(`takeover${p}`) : null], [`CompletionP${p}`, d.byPriority ? minutes(`completion${p}`) : null]]))
+				};
 				const { ID } = await (row ? request<{ ID: string }>("PATCH", `${O}/TicketQueues(${row.ID})`, body, { "If-Match": row["@odata.etag"] }) : request<{ ID: string }>("POST", `${O}/TicketQueues`, body));
 				await request("PUT", `${I}/queues/${ID}/members`, { userIds: d.memberIds });
 			}

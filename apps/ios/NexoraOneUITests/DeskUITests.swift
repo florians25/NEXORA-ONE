@@ -69,5 +69,13 @@ import XCTest
         XCTAssertTrue(app.navigationBars["Fotos"].waitForExistence(timeout: 20))
         pause(2)
         shoot("76-fotos")
+        // Doppelt tippen vergrößert, noch einmal zeigt wieder das ganze Foto
+        let middle = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)), zoomed = app.descendants(matching: .any).matching(NSPredicate(format: "value == 'Vergrößert'")).firstMatch
+        XCTAssertFalse(zoomed.exists)
+        middle.doubleTap()
+        XCTAssertTrue(zoomed.waitForExistence(timeout: 20))
+        shoot("76b-foto-gross")
+        middle.doubleTap()
+        XCTAssertTrue(zoomed.waitForNonExistence(timeout: 20))
     }
 }

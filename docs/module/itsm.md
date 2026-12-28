@@ -18,7 +18,7 @@ Warteschlangen, Regeln, Major Incidents, Probleme, Changes, Statusseite, Service
 | Problem | Ursache, Workaround, bekannter Fehler; am Ticket erscheinen passende bekannte Fehler. Verknüpft mit Tickets, Geräten, Changes und Major Incidents. |
 | Change | Standard, Normal, Notfall; Risikomatrix mit Begründung aus der CMDB, Genehmigung, Pläne, Wartungsfenster und Sperrzeiten, Kalender mit Konflikthinweis, Durchführung, Prüfung. |
 | Statusseite | Dienste, Störungen, geplante Wartungen, Updates, Abonnement in der Anwendung und auf Wunsch per E-Mail; auf Wunsch zusätzlich öffentlich ohne Anmeldung, siehe unten. |
-| Interne Fristen (OLA) | Ziel je Warteschlange für Übernahme und Abschluss, Stand am Ticket, Hinweis bei Überschreitung in der Anwendung und per E-Mail (je Person abschaltbar), Auswertung je Team; siehe unten. |
+| Interne Fristen (OLA) | Ziel je Warteschlange für Übernahme und Abschluss, auf Wunsch je Priorität und mit eigener Geschäftszeit, Stand am Ticket, Hinweis bei Überschreitung in der Anwendung und per E-Mail (je Person abschaltbar), Auswertung je Team; siehe unten. |
 | Qualität | Fristerfüllung, Erstlösung, Wiedereröffnung, Rückstand und Bewertung nach Monat, Kunde oder Kategorie; Absprung in die Ticketliste, CSV. |
 | CMDB | Lizenzen mit Zuweisung und Über-/Unterlizenzierung, Ablaufliste und Ablaufwarnung, Gerätevorlagen, Geräteimport und -export als CSV. Inventar der Kunden: `docs/module/inventar.md`. |
 | Ereigniseingang | Signierter Webhook für beliebige Überwachungssysteme; Alertmanager, Grafana und Uptime Kuma mit Schlüssel ohne Signatur; Zählerstände und Messwerte, siehe unten. |
@@ -83,7 +83,8 @@ Ab Werk aus. Portalbenutzer schalten sie bei „Benachrichtigungen einstellen“
 Unter ITSM-Einstellungen, Warteschlangen, je Team eintragen, binnen wie vieler Stunden ein Ticket übernommen und weitergegeben oder gelöst sein soll. Leer heißt: keine Frist.
 
 - Die Uhr beginnt, wenn das Ticket in die Warteschlange kommt, auch bei Wiedereröffnung. Übernommen ist es mit der ersten Zuweisung danach; war beim Eintreffen schon ein Mitglied des Teams zuständig, gilt es sofort als übernommen. Sie endet mit Wechsel der Warteschlange, Lösung oder Storno.
-- Gerechnet wird in der Geschäftszeit der Standard-SLA; deren Wartegründe halten auch diese Uhr an. Ziel und Regeln gelten so, wie sie beim Eintreffen waren.
+- Gerechnet wird in der Geschäftszeit der Standard-SLA. Ein Team kann stattdessen eine andere SLA-Regel wählen, etwa für die Bereitschaft; es gelten deren Zeiten, Feiertage und Wartegründe. Diese Regeln gelten so, wie sie beim Eintreffen waren.
+- „Eigene Zeiten je Priorität“ überschreibt die Ziele nur für die eingetragenen Prioritäten (Migration 0081). Wird ein Ticket hoch- oder herabgestuft, gilt das Ziel der neuen Priorität, gerechnet ab dem Eintreffen und nach der aktuellen Einstellung des Teams. Hat eine Priorität kein Ziel, zählt das Ticket in der Auswertung nicht mit.
 - Überschreitungen melden sich einmal, in der Anwendung und per E-Mail (Vorlage „Team: Interne Frist überschritten“; je Person unter Benachrichtigungen abschaltbar): fehlende Übernahme beim Team, fehlender Abschluss bei der zuständigen Person. Hat das Team keine Mitglieder, erfahren es alle mit `ticket.write`.
 - Die Auswertung steht unter Servicequalität und zählt Tickets, die im Zeitraum eintrafen. Sie gilt je Team, nicht je Person. Die Filter für Kunde und Kategorie wirken auf sie nicht.
 - Kunden sehen davon nichts; die Datenbank gibt ihnen keine Zeile heraus.
@@ -159,7 +160,6 @@ Quellen im eigenen Format unterschreiben wie oben, die übrigen senden nur den S
 ## Was fehlt
 
 - Öffentliche Statusseite auf einem eigenen Server und Anmeldung zu Statusmeldungen für Außenstehende.
-- Interne Fristen je Priorität oder mit eigener Geschäftszeit je Team.
 - Benutzerdefinierte Felder und mehrstufige Genehmigungen.
 - Zabbix, Checkmk und andere Systeme mit eigenem Aufbau; sie brauchen ein Skript für das eigene Format.
 - Automatische Inventarisierung (kein Durchsuchen von Netzen) und Abgleich von Lizenzen mit Herstellern.

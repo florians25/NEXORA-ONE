@@ -26,7 +26,7 @@
 				<Text text="{= ${filter>/selected} + ' ' + ${i18n>ls.selected} }" visible="{= ${filter>/selected} > 0 }"/>
 				<Button id="assign" text="{i18n>prj.assignLead}" press=".onAssign" visible="{= ${filter>/selected} > 0 }"/><ToolbarSpacer/>
 			</OverflowToolbar>
-			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>prj.none}" updateFinished=".updateCount" selectionChange=".onSelection" ariaLabelledBy="tableTitle"
+			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" contextualWidth="Auto" autoPopinMode="true" noDataText="{i18n>prj.none}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
 				items="{path: '/Projects', suspended: true, parameters: {$count: true, $expand: 'Partner($select=Name),Lead($select=DisplayName)', $select: 'BillingType'}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<columns>
 					<Column importance="High" autoPopinWidth="14" app:key="title"><Text text="{i18n>prj.title}"/></Column><Column importance="High" autoPopinWidth="10" app:key="partner"><Text text="{i18n>customer}"/></Column>

@@ -18,6 +18,7 @@ import type { ODataListBinding$DataReceivedEvent } from "sap/ui/model/odata/v4/O
 import itsmFormatter from "../model/itsmFormatter";
 import { request } from "../service/Api";
 import { runBulk } from "../service/bulk";
+import { Picker } from "../service/pick";
 import { berlinDay, berlinStart } from "../service/dates";
 import ListSupport, { type State } from "../service/ListSupport";
 import TicketActions, { type TicketRef } from "./TicketActions";
@@ -36,6 +37,7 @@ export default class Tickets extends TicketActions {
 	private internal: boolean;
 	private list: ListSupport;
 	private board: TicketBoard | undefined;
+	private picker: Picker;
 	private selectedId: string | undefined;
 	private narrowed = false;
 	/** Warteschlangen, in denen ich Mitglied bin; null, solange sie laden */
@@ -94,6 +96,7 @@ export default class Tickets extends TicketActions {
 			],
 			onState: (state) => this.showMode(state), tableActive: (state) => state.mode !== "board"
 		});
+		this.picker = new Picker(this, this.list, "toolbar", (count) => this.json("filter").setProperty("/selected", count));
 	}
 
 	// ── Filter ──
@@ -180,8 +183,7 @@ export default class Tickets extends TicketActions {
 		if (this.selectedId) table.getColumns().forEach((c) => c.setVisible(["title", "status"].includes(c.data("key") as string)));
 		// Zwei Spalten passen auch in die schmale Liste; feste Breite verhindert das Umbrechen unter den Betreff
 		table.setContextualWidth(this.selectedId ? "Desktop" : "Auto");
-		this.json("filter").setProperty("/selected", 0);
-		table.removeSelections(true);
+		this.picker.clear();
 		if (state.mode === "board") {
 			this.board ??= new TicketBoard(this, this.byId("board") as HBox, this.internal);
 			this.board.load(this.list.filters(), this.list.order(), this.list.search());
@@ -223,7 +225,6 @@ export default class Tickets extends TicketActions {
 	protected ticketChanged() { this.board?.refresh(); this.list.refresh(); return Promise.resolve(); }
 
 	// ── Mehrfachaktionen ──
-	onSelection() { this.json("filter").setProperty("/selected", (this.byId("table") as Table).getSelectedContexts().length); }
 	async onBulk(event: Button$PressEvent) {
 		const kind = event.getSource().data("kind") as string;
 		await this.run(async () => {
@@ -243,14 +244,12 @@ export default class Tickets extends TicketActions {
 		const f = this.json("bulkForm").getData() as Record<string, string> & { remove: boolean };
 		if (f.kind === "tag" && !f.value) return;
 		const body = f.kind === "assign" ? { AssigneeID: f.value || null } : f.kind === "category" ? { CategoryID: f.value || null } : f.kind === "queue" ? { QueueID: f.value || null } : { Impact: Number(f.Impact), Urgency: Number(f.Urgency) };
-		const table = this.byId("table") as Table;
-		const items = (table.getSelectedContexts() as Context[]).map((c) => ({ id: c.getProperty("ID") as string, label: `${c.getProperty("Number") as string} ${c.getProperty("Title") as string}`, etag: c.getProperty("@odata.etag") as string }));
+		const items = this.picker.rows().map((r) => ({ id: r.ID, label: `${r.Number as string} ${r.Title as string}`, etag: r["@odata.etag"] }));
 		(this.byId("ticketBulk") as Dialog).close();
 		await runBulk(this, f.title, items, (item) => (f.kind === "tag"
 			? request("POST", `/api/v1/tickets/${item.id}/tags`, { [f.remove ? "remove" : "add"]: [f.value] })
 			: request("PATCH", `/odata/v4/Tickets(${item.id})`, body, { "If-Match": item.etag })));
-		table.removeSelections(true);
-		this.onSelection();
+		this.picker.clear();
 		this.list.refresh();
 	}
 }
