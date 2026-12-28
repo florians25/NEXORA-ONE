@@ -67,7 +67,6 @@ test("Arbeitszeitblatt in der Kundenakte: Monat wählen, Eintrag ergänzen, PDF,
   // Entfernen räumt den Monat wieder leer
   await page.getByRole("button", { name: "Eintrag bearbeiten" }).click();
   await edit.getByRole("button", { name: "Löschen" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Löschen" }).click();
   await expect(page.getByText("In diesem Monat gibt es keine Zeiten für diesen Kunden.")).toBeVisible();
   expectClean(page);
 });
