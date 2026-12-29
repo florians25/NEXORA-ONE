@@ -32,7 +32,7 @@ export function renderSalesDocument(d: SalesPdf): Promise<Buffer> {
     const group = i.bundle && i.bundle !== bundle ? i.bundle : "", item = i.kind === "item", rate = taxRateOn(i.taxClass, d.documentDate), gross = item ? add(i.net, percentOf(i.net, rate)) : "0", counted = item && !(i.optional && !i.selected);
     bundle = i.bundle;
     return {
-      cells: item ? [String(++position), `${germanNumber(i.quantity)} ${i.unit}`, i.number, i.name, plain(i.unitPrice), counted ? plain(i.net) : `(${plain(i.net)})`, ...(d.smallBusiness ? [] : [`${germanNumber(rate)} %`, counted ? plain(gross) : `(${plain(gross)})`])] : ["", "", "", i.name, "", "", ...(d.smallBusiness ? [] : ["", ""])],
+      cells: item ? [String(++position), i.number, i.name, `${germanNumber(i.quantity)} ${i.unit}`, plain(i.unitPrice), counted ? plain(i.net) : `(${plain(i.net)})`, ...(d.smallBusiness ? [] : [`${germanNumber(rate)} %`, counted ? plain(gross) : `(${plain(gross)})`])] : ["", "", i.name, "", "", "", ...(d.smallBusiness ? [] : ["", ""])],
       sub: [item && !isZero(i.discountPercent) && `Rabatt: ${germanNumber(i.discountPercent, 2)} %`, i.description, i.optional ? (i.selected ? "Optional, gewählt" : "Optional, nicht in der Summe enthalten") : ""].filter(Boolean).join("\n"),
       ...(counted ? d.smallBusiness ? { carry: i.net } : { carry: gross, net: i.net } : {}), ...(group ? { group } : {}),
     };

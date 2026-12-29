@@ -82,11 +82,9 @@ test("Festpreisprojekt: planen, Balkenplan mit Tastatur, starten, melden, abnehm
 
   // Verschieben und Verlängern mit der Tastatur
   const task = plan.getByRole("button", { name: "Aufnahme" });
-  await task.focus();
-  await page.keyboard.press("Alt+Shift+ArrowRight");
+  await task.press("Alt+Shift+ArrowRight");
   await expect(page.getByText(/^Aufnahme: Dauer jetzt 2 Arbeitstage/)).toBeVisible();
-  await task.focus();
-  await page.keyboard.press("Alt+ArrowRight");
+  await task.press("Alt+ArrowRight");
   await expect(page.getByText(/^Aufnahme beginnt jetzt am/)).toBeVisible();
 
   await press(page, "Projekt starten");

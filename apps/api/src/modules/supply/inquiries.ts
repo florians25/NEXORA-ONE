@@ -114,7 +114,7 @@ async function paper(c: Client, p: Principal, invitationId: string, draft: boole
     facts: [["Datum", germanDay(await today(c))], ["Angebot bis", germanDay(q.due)], ["Liefertermin", germanDay(q.needed)], ["Lieferanten-Nummer", q.supplier_number ?? ""], ["Bearbeiter", q.created_by_name]],
     intro: q.note || "Bitte bieten Sie uns die folgenden Artikel an.",
     columns: UNPRICED,
-    rows: items.map((i) => [String(i.position), `${germanNumber(i.quantity)} ${i.unit}`, i.theirs || i.own || "", [i.name, i.maker && `Herstellerteilenummer: ${i.maker}`, i.theirs && i.own && `Unsere Nummer: ${i.own}`, i.description].filter(Boolean).join("\n")]),
+    rows: items.map((i) => [String(i.position), i.theirs || i.own || "", [i.name, i.maker && `Herstellerteilenummer: ${i.maker}`, i.theirs && i.own && `Unsere Nummer: ${i.own}`, i.description].filter(Boolean).join("\n"), `${germanNumber(i.quantity)} ${i.unit}`]),
     totals: [], closing: [`Bitte nennen Sie je Position den Nettopreis nach Rabatt und den Liefertermin, dazu Versandkosten und die Gültigkeit Ihres Angebots. Geben Sie dabei die Nummer ${q.number} an.`, "Diese Anfrage ist keine Bestellung."],
   };
 }

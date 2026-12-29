@@ -57,12 +57,12 @@ export interface Form {
   finish(watermark?: string | null, note?: string): Promise<Buffer>;
 }
 export const PRICED: Column[] = [
-  { title: "Pos", width: 0.052 }, { title: "Menge", width: 0.113 }, { title: "Art. Nr.", width: 0.12 }, { title: "Bezeichnung", width: 0.338, stack: true }, { title: "E-Preis", width: 0.107, align: "right" },
+  { title: "Pos", width: 0.052 }, { title: "Art. Nr.", width: 0.12 }, { title: "Bezeichnung", width: 0.338, stack: true }, { title: "Menge", width: 0.113, align: "right" }, { title: "E-Preis", width: 0.107, align: "right" },
   { title: "Gesamt\n(Netto)", width: 0.1, align: "right", sum: "net" }, { title: "MwSt", width: 0.07, align: "right" }, { title: "Gesamt", width: 0.1, align: "right" },
 ];
 /** Ohne Steuerausweis gibt es nur einen Gesamtbetrag. */
-export const UNTAXED: Column[] = [...PRICED.slice(0, 3), { title: "Bezeichnung", width: 0.495, stack: true }, { title: "E-Preis", width: 0.11, align: "right" }, { title: "Gesamt", width: 0.11, align: "right" }];
-export const UNPRICED: Column[] = [...PRICED.slice(0, 3), { title: "Bezeichnung", width: 0.715, stack: true }];
+export const UNTAXED: Column[] = [...PRICED.slice(0, 2), { title: "Bezeichnung", width: 0.495, stack: true }, PRICED[3]!, { title: "E-Preis", width: 0.11, align: "right" }, { title: "Gesamt", width: 0.11, align: "right" }];
+export const UNPRICED: Column[] = [...PRICED.slice(0, 2), { title: "Bezeichnung", width: 0.715, stack: true }, PRICED[3]!];
 
 const require = createRequire(import.meta.url);
 const asset = (name: string) => fileURLToPath(new URL(`../../assets/fonts/${name}`, import.meta.url));
@@ -191,8 +191,8 @@ export function createForm(o: { title: string; number?: string; issuer: Issuer; 
   };
   const heading = () => {
     const text = o.title.toUpperCase();
-    line(text, LEFT, 263.5, 15.5, { bold: true, room: 236 });
-    rule(TITLE_RULE, 0.6, INK, 0, BOX_LEFT);
+    line(text, LEFT, 263.5, 15.5, { bold: true, room: 221 });
+    rule(TITLE_RULE, 0.6, INK, 0, 278); // endet vor dem Infokasten
   };
   const corners = () => {
     for (const [x, inner] of [[LEFT, 68], [289, 278]] as const) for (const [y, far] of [[144, 156.5], [249, 236]] as const) doc.moveTo(inner, y).lineTo(x, y).lineTo(x, far).lineWidth(0.85).strokeColor(INK).stroke();

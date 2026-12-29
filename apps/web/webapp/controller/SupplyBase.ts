@@ -77,17 +77,20 @@ export default abstract class SupplyBase extends OrderBase {
 	protected row<T>(source: Control, model = "d") { return source.getBindingContext(model)!.getObject() as T; }
 	/** Führt eine Änderung aus und zeigt danach immer den tatsächlichen Stand. */
 	protected async change(action: () => Promise<unknown>) {
-		const ok = await this.run(action);
-		if (ok) this.toast();
-		await this.refresh();
+		let ok = false;
+		await this.locked(async () => {
+			ok = await this.run(action);
+			if (ok) this.toast();
+			await this.reload();
+		});
 		return ok;
 	}
-	protected async after(saved: Promise<unknown>) { if (await saved) await this.refresh(); }
-	/** Nach einer Änderung ist die Seite bis zum neuen Stand gesperrt; der nächste Klick träfe sonst eine veraltete Fassung. */
-	private async refresh() {
+	protected async after(saved: Promise<unknown>) { if (await saved) await this.locked(() => this.reload()); }
+	/** Vom Senden bis zum neuen Stand ist die Seite gesperrt; der nächste Klick träfe sonst eine veraltete Fassung und meldete eine fremde Änderung. */
+	private async locked(work: () => Promise<unknown>) {
 		const view = this.getView()!;
 		view.setBusyIndicatorDelay(0).setBusy(true);
-		try { await this.reload(); } finally { view.setBusy(false); }
+		try { await work(); } finally { view.setBusy(false); }
 	}
 	protected post(path: string, body?: object, version?: number) { return request("POST", `${R}/${path}`, body, version === undefined ? {} : etag(version)); }
 

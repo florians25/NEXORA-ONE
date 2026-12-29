@@ -80,7 +80,7 @@ async function paper(c: Client, p: Principal, id: string, draft: boolean): Promi
     facts: [["Gültig ab", germanDay(a.start)], ["Gültig bis", a.until ? germanDay(a.until) : "unbefristet"], ["Ihr Zeichen", a.supplier_reference], ["Lieferanten-Nummer", a.supplier_number ?? ""], ["Bearbeiter", a.created_by_name]],
     intro: a.note || "Wir vereinbaren mit Ihnen die folgenden Gesamtmengen und Preise.",
     columns: UNTAXED, carry: nets,
-    rows: items.map((i, k) => [String(i.position), `${germanNumber(i.quantity)} ${i.unit}`, i.theirs || i.own || "", [i.name, i.maker && `Herstellerteilenummer: ${i.maker}`, i.theirs && i.own && `Unsere Nummer: ${i.own}`, i.description].filter(Boolean).join("\n"), germanNumber(i.price, 2), germanNumber(nets[k]!, 2)]),
+    rows: items.map((i, k) => [String(i.position), i.theirs || i.own || "", [i.name, i.maker && `Herstellerteilenummer: ${i.maker}`, i.theirs && i.own && `Unsere Nummer: ${i.own}`, i.description].filter(Boolean).join("\n"), `${germanNumber(i.quantity)} ${i.unit}`, germanNumber(i.price, 2), germanNumber(nets[k]!, 2)]),
     totals: [["Gesamtwert Netto", `${germanNumber(totalOf(items), 2)} €`]],
     closing: ["Alle Preise verstehen sich netto zuzüglich Umsatzsteuer.", `Wir rufen die Mengen in Teilen ab. Jeder Abruf ist eine eigene Bestellung und nennt die Nummer ${a.number}. Diese Rahmenvereinbarung allein löst keine Lieferung aus.`],
   };

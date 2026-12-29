@@ -106,7 +106,7 @@ export async function invoicePdf(d: InvoiceDocument, xml: string | null, created
   form.table(small ? UNTAXED : PRICED, d.lines.map((l, i) => {
     const apart = l.serviceFrom !== days[0] || l.serviceTo !== days.at(-1), gross = add(l.netAmount, percentOf(l.netAmount, l.rate));
     return {
-      cells: [String(i + 1), `${amount(l.quantity, 0)} ${l.unit}`, l.articleNumber, l.name, amount(l.unitPrice), ...(small ? [amount(l.netAmount)] : [amount(l.netAmount), `${amount(l.rate, 0)} %`, amount(gross)])],
+      cells: [String(i + 1), l.articleNumber, l.name, `${amount(l.quantity, 0)} ${l.unit}`, amount(l.unitPrice), ...(small ? [amount(l.netAmount)] : [amount(l.netAmount), `${amount(l.rate, 0)} %`, amount(gross)])],
       sub: [!/^0(\.0*)?$/.test(l.discountPercent) && `Rabatt: ${amount(l.discountPercent)} %`, apart && period(l.serviceFrom, l.serviceTo), l.description].filter(Boolean).join("\n"),
       ...(small ? { carry: l.netAmount } : { carry: gross, net: l.netAmount }),
     };

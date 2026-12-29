@@ -93,7 +93,7 @@ test.skipIf(!hasPdftotext)("Mehrseitiger Beleg: Übertrag, Kopf, Infokasten, Str
     if (!end) continue;
     turns++;
     expect(end).toBe(`${money(printed * 1010)} ${money(printed * 1202)}`);
-    expect(pages[i + 1]).toMatch(new RegExp(`Pos Menge Art\\. Nr\\. Bezeichnung .*Übertrag von Seite ${i + 1} ${end.replaceAll(".", "\\.")}`));
+    expect(pages[i + 1]).toMatch(new RegExp(`Pos Art\\. Nr\\. Bezeichnung Menge .*Übertrag von Seite ${i + 1} ${end.replaceAll(".", "\\.")}`));
   }
   expect(turns).toBeGreaterThan(0);
   expect(pages.at(-1)).toMatch(/Wir nehmen das Angebot AN-7 an\..*Unterschrift/);

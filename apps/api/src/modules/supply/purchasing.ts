@@ -199,7 +199,7 @@ async function paper(c: Client, p: Principal, orderId: string, draft: boolean): 
     recipient: [o.supplier, o.name_addition, o.contact, o.street, `${o.postal_code ?? ""} ${o.city ?? ""}`.trim()].filter(Boolean).join("\n"),
     facts: [["Datum", germanDay(o.ordered_on)], ["Liefertermin", germanDay(o.expected)], ["Lieferanten-Nummer", o.supplier_number ?? ""], ["Zahlungsziel", o.term ?? ""], ["Bearbeiter", o.created_by_name]],
     intro: o.note, columns: PRICED,
-    rows: items.map((i) => [String(i.position), `${germanNumber(i.q)} ${i.unit}`, i.supplier_number || i.own || "", [i.name, compare(i.discount, "0") > 0 && `Rabatt: ${germanNumber(i.discount, 2)} %`, i.manufacturer_number && `Herstellerteilenummer: ${i.manufacturer_number}`, i.supplier_number && i.own && `Unsere Nummer: ${i.own}`, i.description, i.expected && `Liefertermin ${germanDay(i.expected)}`].filter(Boolean).join("\n"),
+    rows: items.map((i) => [String(i.position), i.supplier_number || i.own || "", [i.name, compare(i.discount, "0") > 0 && `Rabatt: ${germanNumber(i.discount, 2)} %`, i.manufacturer_number && `Herstellerteilenummer: ${i.manufacturer_number}`, i.supplier_number && i.own && `Unsere Nummer: ${i.own}`, i.description, i.expected && `Liefertermin ${germanDay(i.expected)}`].filter(Boolean).join("\n"), `${germanNumber(i.q)} ${i.unit}`,
       germanNumber(i.price, 2), germanNumber(i.net, 2), `${germanNumber(rate(i))} %`, germanNumber(gross(i), 2)]), carry: items.map(gross), net: items.map((i) => i.net),
     totals: [["Gesamtpreis Netto", euro(o.net)], ...totals.taxes.map(({ rate, tax }): [string, string] => [`MwSt. ${rate} %`, euro(tax)]), ["Gesamtpreis Brutto", euro(totals.gross)]],
     closing: [

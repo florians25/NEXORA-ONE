@@ -521,7 +521,7 @@ describe("CRM", () => {
     const notices = async () => (await sales.get(`${R}/notifications`)).body.value.filter((n: { data: { title: string } }) => n.data.title === "Nachfassen Test").length;
     await sys.worker.drain(); await sys.worker.drain();
     expect(await notices()).toBe(1);
-    await sales.call("PATCH", `${O}/Activities(${a.ID})`, { DueAt: new Date(Date.now() - 1000).toISOString() }, { "if-match": "*" });
+    expect((await sales.call("PATCH", `${O}/Activities(${a.ID})`, { DueAt: new Date(Date.now() - 1000).toISOString() }, { "if-match": a["@odata.etag"] })).status).toBe(200); // Stand von vor der Erinnerung: Sie zählt nicht als Änderung
     await sys.worker.drain();
     expect(await notices()).toBe(2);
   });

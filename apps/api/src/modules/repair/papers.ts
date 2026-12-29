@@ -81,7 +81,7 @@ export async function estimatePaper(c: Client, p: Principal, estimateId: string)
     ...paper, codes: [["Reparatur Nr:", o.number]], facts: [["Datum", germanDay(e.day)], ...paper.facts, ["Auftrag", o.number], ["Fassung", String(e.revision)], ["Gültig bis", germanDay(e.valid)], ["Gerät", o.device_name], ["Seriennummer", o.serial_number]],
     intro: [o.diagnosis && `Befund: ${o.diagnosis}`, e.note].filter(Boolean).join("\n\n"),
     columns: small ? UNTAXED : PRICED,
-    rows: items.map((i, n) => [String(n + 1), `${germanNumber(i.quantity)} ${i.unit}`, i.product_number, [i.name, i.description].filter(Boolean).join("\n"), germanNumber(i.price, 2), germanNumber(i.net, 2), ...(small ? [] : [`${germanNumber(taxRateOn(i.tax_class, e.day))} %`, germanNumber(gross(i), 2)])]),
+    rows: items.map((i, n) => [String(n + 1), i.product_number, [i.name, i.description].filter(Boolean).join("\n"), `${germanNumber(i.quantity)} ${i.unit}`, germanNumber(i.price, 2), germanNumber(i.net, 2), ...(small ? [] : [`${germanNumber(taxRateOn(i.tax_class, e.day))} %`, germanNumber(gross(i), 2)])]),
     ...(small ? { carry: items.map((i) => i.net) } : { carry: items.map(gross), net: items.map((i) => i.net) }),
     totals: small ? [["Gesamtpreis", euro(e.gross)]] : [["Gesamtpreis Netto", euro(e.net)], [`MwSt.${rates.length === 1 ? ` ${germanNumber(rates[0]!)} % auf ${euro(e.net)}` : ""}`, euro(e.tax)], ["Gesamtpreis Brutto", euro(e.gross)]],
     closing: [...(small ? [TAX_NOTES.small_business] : []), "Wir beginnen erst nach Ihrer Freigabe. Wird es teurer, erhalten Sie vorher einen neuen Kostenvoranschlag.", ...(o.diagnosis_fee === "0.00" ? [] : [`Ohne Reparatur berechnen wir die Diagnosepauschale von ${price(o.diagnosis_fee)}.`])],
