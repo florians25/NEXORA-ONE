@@ -26,21 +26,10 @@
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
-						<IconTabFilter key="overview" text="{i18n>tab.overview}">
+						<IconTabFilter key="overview" text="{i18n>tab.data}">
 							<VBox renderType="Bare" class="nxStack">
 								<Text text="{o>/Description}" renderWhitespace="true" visible="{= !!${o>/Description} }"/><Text class="nxMuted" text="{i18n>sal.noDescription}" visible="{= !${o>/Description} }"/>
-								<Table id="documents" noDataText="{i18n>sal.noDocuments}" autoPopinMode="true" ariaLabelledBy="documentsTitle" items="{path: 'o>/Documents', templateShareable: false}">
-									<headerToolbar><Toolbar><Title id="documentsTitle" text="{i18n>sal.quotesAndOrders}" level="H2"/></Toolbar></headerToolbar>
-									<columns><Column importance="High"><Text text="{i18n>sal.subject}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>sal.documentDate}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column></columns>
-									<items><ColumnListItem type="Navigation" press=".onOpenDocument"><ObjectIdentifier title="{o>Title}" text="{parts: ['o>Number', 'o>Revision'], formatter: '.sf.number'}"/><ObjectStatus text="{path: 'o>Status', formatter: '.sf.status'}" state="{path: 'o>Status', formatter: '.sf.statusState'}"/><Text text="{path: 'o>DocumentDate', formatter: '.of.day'}"/><Text text="{path: 'o>NetTotal', formatter: '.sf.money'}"/></ColumnListItem></items>
-								</Table>
-							</VBox>
-						</IconTabFilter>
-						<IconTabFilter key="activities" text="{i18n>sal.activities}" count="{= ${o>/activities/length} || '' }"><VBox id="activityHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-					</items></IconTabBar>
-				</VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+								<VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
 					<VBox id="customerCard" renderType="Bare" class="nxCard"><Title text="{i18n>customer}" level="H2"/>
 						<Link text="{o>/Partner/Name}" emphasized="true" press=".onOpenPartner" enabled="{= !!${session>/can/partner_read} }"/>
 						<Text text="{o>/contact}" visible="{= !!${o>/ContactID} }"/>
@@ -54,6 +43,17 @@
 						</form:SimpleForm>
 					</VBox>
 				</VBox>
+<Table id="documents" noDataText="{i18n>sal.noDocuments}" autoPopinMode="true" ariaLabelledBy="documentsTitle" items="{path: 'o>/Documents', templateShareable: false}">
+									<headerToolbar><Toolbar><Title id="documentsTitle" text="{i18n>sal.quotesAndOrders}" level="H2"/></Toolbar></headerToolbar>
+									<columns><Column importance="High"><Text text="{i18n>sal.subject}"/></Column><Column importance="High" width="9rem"><Text text="{i18n>status}"/></Column><Column importance="Medium" width="8rem"><Text text="{i18n>sal.documentDate}"/></Column><Column importance="High" width="9rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column></columns>
+									<items><ColumnListItem type="Navigation" press=".onOpenDocument"><ObjectIdentifier title="{o>Title}" text="{parts: ['o>Number', 'o>Revision'], formatter: '.sf.number'}"/><ObjectStatus text="{path: 'o>Status', formatter: '.sf.status'}" state="{path: 'o>Status', formatter: '.sf.statusState'}"/><Text text="{path: 'o>DocumentDate', formatter: '.of.day'}"/><Text text="{path: 'o>NetTotal', formatter: '.sf.money'}"/></ColumnListItem></items>
+								</Table></VBox>
+						</IconTabFilter>
+						<IconTabFilter key="activities" text="{i18n>sal.activities}" count="{= ${o>/activities/length} || '' }"><VBox id="activityHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+					</items></IconTabBar>
+				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 			</VBox></VBox>
 		</f:content>
 	</f:DynamicPage>

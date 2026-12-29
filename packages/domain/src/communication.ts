@@ -21,6 +21,8 @@ export const NOTIFICATION_EVENTS: readonly NotificationEvent[] = [
   { key: "itsm_monitor", external: false, app: true, email: false, mailable: false },
   { key: "itsm_expiry", external: false, app: true, email: true, mailable: true },
   { key: "itsm_status", external: true, app: true, email: false, mailable: true },
+  { key: "ticket_escalated", external: false, app: true, email: false, mailable: false },
+  { key: "ticket_held", external: false, app: true, email: false, mailable: false },
   { key: "ola_overdue", external: false, app: true, email: true, mailable: true },
   { key: "einvoice_received", external: false, app: true, email: false, mailable: false },
   { key: "follow_up_due", external: false, app: true, email: false, mailable: false },

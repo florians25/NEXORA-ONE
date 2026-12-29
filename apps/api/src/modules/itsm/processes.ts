@@ -53,7 +53,7 @@ export async function notify(c: Client, tenantId: string, event: string, key: st
      WHERE NOT EXISTS (SELECT 1 FROM notification_preference o WHERE o.user_id = u AND o.event = $2 AND NOT o.in_app) ON CONFLICT (tenant_id, user_id, event_key) DO NOTHING`,
     [tenantId, event, key, JSON.stringify(data), [...new Set(userIds)]]);
 }
-const notifyLater = (c: Client, p: Principal, event: string, key: string, userIds: string[], data: Notice) =>
+export const notifyLater = (c: Client, p: Principal, event: string, key: string, userIds: string[], data: Notice) =>
   enqueue(c, p.tenantId, "itsm.notify", `itsm.notify:${key}`, null, { event, key, userIds, data });
 export async function runNotify(c: Client, job: Job) {
   const n = job.payload as unknown as { event: string; key: string; userIds: string[]; data: Notice };

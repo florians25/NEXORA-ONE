@@ -1,4 +1,4 @@
-import { assessChange, CHANGE_TYPES, FINAL_STATUSES, isIsoDate, nextOccurrence, STATUS_SEVERITIES, type Issue } from "@nexora/domain";
+import { assessChange, CHANGE_TYPES, FINAL_STATUSES, isIsoDate, nextOccurrence, STATUS_SEVERITIES, TICKET_OUTCOMES, WAIT_REASONS, type Issue } from "@nexora/domain";
 import type { Client } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { EntitySet, Model, Property, Row } from "../../odata/edm.ts";
@@ -17,6 +17,9 @@ const to = (target: string, local: string) => ({ target, collection: false, loca
 const required = (next: Row, ...fields: string[]): Issue[] => fields.filter((f) => next[f] === undefined || next[f] === null || !String(next[f]).trim()).map((field) => ({ field, code: "REQUIRED" }));
 const between = (next: Row, field: string, min: number, max: number): Issue[] =>
   (next[field] === null || next[field] === undefined || (Number.isInteger(next[field]) && (next[field] as number) >= min && (next[field] as number) <= max) ? [] : [{ field, code: "INVALID_VALUE" }]);
+
+const unknownPlaceholders = (body: unknown): Issue[] =>
+  ([...String(body ?? "").matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].some((m) => !REPLY_PLACEHOLDERS.includes(m[1]!)) ? [{ field: "Body", code: "PLACEHOLDER_UNKNOWN" }] : []);
 
 /** Einstellung mit Namen: für das Team lesbar, für Verwalter änderbar. */
 const setting = (name: string, type: string, table: string, properties: EntitySet["properties"], more: Partial<EntitySet> = {}): EntitySet => ({
@@ -126,8 +129,26 @@ export const itsm: Model = {
     prepare(_c, _p, next) {
       defaults(next, { Active: true });
       if (next.NextStatus && !["waiting", "resolved"].includes(next.NextStatus as string)) return [{ field: "NextStatus", code: "INVALID_VALUE" }];
-      const unknown = [...String(next.Body ?? "").matchAll(/\{\{\s*([\w.]+)\s*\}\}/g)].some((m) => !REPLY_PLACEHOLDERS.includes(m[1]!));
-      return [...required(next, "Name", "Body"), ...(unknown ? [{ field: "Body", code: "PLACEHOLDER_UNKNOWN" }] : [])];
+      return [...required(next, "Name", "Body"), ...unknownPlaceholders(next.Body)];
+    },
+  }),
+  TicketMacros: setting("TicketMacros", "TicketMacro", "ticket_macro", {
+    Name: text("name", 100), CategoryID: ref("category_id", nullable), Body: text("body", 10_000), Visibility: text("visibility", 10), NextStatus: text("next_status", 20, nullable), WaitReason: text("wait_reason", 20, nullable), Outcome: text("outcome", 20, nullable),
+    AssignMe: flag("assign_me"), SetAssigneeID: ref("set_assignee_id", nullable), SetQueueID: ref("set_queue_id", nullable), SetPriority: number("set_priority", nullable), SetTagID: ref("set_tag_id", nullable), StepTemplateID: ref("step_template_id", nullable), Active: flag("active"),
+  }, {
+    permissions: editable, navigations: { Category: to("TicketCategories", "CategoryID"), Queue: to("TicketQueues", "SetQueueID"), Assignee: to("Agents", "SetAssigneeID"), Tag: to("TicketTags", "SetTagID"), StepTemplate: to("StepTemplates", "StepTemplateID") },
+    prepare(_c, _p, next) {
+      defaults(next, { Active: true, Body: "", Visibility: "public", AssignMe: false });
+      const status = (next.NextStatus as string | null | undefined) ?? null, wrong = (field: string, code = "INVALID_VALUE"): Issue => ({ field, code });
+      if (status !== "waiting") next.WaitReason = null; else next.WaitReason ??= "customer";
+      if (status !== "resolved") next.Outcome = null;
+      if (next.AssignMe) next.SetAssigneeID = null;
+      return [...required(next, "Name", ...(status === "resolved" ? ["Body"] : [])), ...between(next, "SetPriority", 1, 4), ...unknownPlaceholders(next.Body),
+        ...(["public", "internal"].includes(next.Visibility as string) && !(status === "resolved" && next.Visibility === "internal") ? [] : [wrong("Visibility")]),
+        ...(status === null || ["in_progress", "waiting", "resolved"].includes(status) ? [] : [wrong("NextStatus")]),
+        ...(!next.WaitReason || (WAIT_REASONS as readonly string[]).includes(next.WaitReason as string) ? [] : [wrong("WaitReason")]),
+        ...(!next.Outcome || (TICKET_OUTCOMES as readonly string[]).includes(next.Outcome as string) ? [] : [wrong("Outcome")]),
+        ...(String(next.Body).trim() || status || next.AssignMe || next.SetAssigneeID || next.SetQueueID || next.SetPriority || next.SetTagID || next.StepTemplateID ? [] : [wrong("Body", "MACRO_EMPTY")])];
     },
   }),
   AssignmentRules: setting("AssignmentRules", "AssignmentRule", "assignment_rule", {

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { login, unique, watch, mask, headerAction, popinRules } from "./helpers.ts";
+import { login, unique, watch, mask, headerAction, popinRules, openSection } from "./helpers.ts";
 
 watch();
 test.setTimeout(80_000);
@@ -38,6 +38,7 @@ test("Eigener Status: anlegen, am Ticket setzen, in der Liste sehen und wieder e
     const body = await res.json() as { ID?: string }; if (!body.ID) throw new Error(JSON.stringify(body)); return body.ID;
   }, title);
   await page.goto(`/#/tickets/${id}`);
+  await openSection(page, "Verlauf");
   await headerAction(page, "Eigener Status");
   await choose(page, "Eigener Status", new RegExp(name));
   await button(page, "Sichern").click();

@@ -4,6 +4,7 @@ import type IconTabFilter from "sap/m/IconTabFilter";
 import { loadDocumentFlow } from "../service/documentFlow";
 import { addRelated } from "../service/related";
 import { foldByContent, foldCard } from "../service/foldCard";
+import { startTab } from "../service/shownTab";
 import { calmActions } from "../service/tidyPages";
 import Button from "sap/m/Button";
 import type { Button$PressEvent } from "sap/m/Button";
@@ -37,6 +38,7 @@ import TicketActions from "./TicketActions";
 import TicketAttachments, { type Attachment } from "./TicketAttachments";
 import CoverageCard from "./CoverageCard";
 import TicketPeople from "./TicketPeople";
+import TicketFunctions from "./TicketFunctions";
 import TicketTeam from "./TicketTeam";
 import { berlinDay } from "../service/dates";
 import TicketExtras from "./TicketExtras";
@@ -53,8 +55,8 @@ interface Change<T> { old: T; new: T }
 interface OwnState { ID: string; Name: string; Status: string; WaitReason: string | null }
 interface TimelineEvent { ownState?: string; at: string; actor: string; status: Change<string> | null; waitReason: string | null; priority: Change<number> | null; assignee?: { new: string | null } }
 interface Message { ID: string; CreatedAt: string; AuthorName: string; Body: string; Visibility: string; FromCustomer: boolean }
-interface Entry { customer?: boolean; at: string; actor: string; text: string; kind: "message" | "note" | "event" | "files"; info: string; icon: string; split?: string; id?: string; files?: Attachment[] }
-type Loaded = TicketData & { StateID?: string | null; ownStates: OwnState[] | null; state: string; events: Entry[]; all: Entry[]; show: string; editable?: boolean; assignable?: boolean; CreatedAt: string; CreatedByName: string; Messages: Message[] };
+interface Entry { customer?: boolean; at: string; actor: string; text: string; kind: "message" | "note" | "event" | "files"; info: string; icon: string; split?: string; id?: string; pinned?: boolean; files?: Attachment[] }
+type Loaded = TicketData & { Outcome?: string | null; EscalatedAt?: string | null; pins?: string[]; find?: string; StateID?: string | null; ownStates: OwnState[] | null; state: string; events: Entry[]; all: Entry[]; show: string; editable?: boolean; assignable?: boolean; CreatedAt: string; CreatedByName: string; Messages: Message[] };
 
 /**
  * @namespace nexora.web.controller
@@ -92,18 +94,22 @@ export default class Ticket extends TicketActions {
 			{ id: "toRepair", text: this.text("rel.repair"), model: "t", path: "/toRepair", press: () => this.router().navTo("repairs", { "?query": { newForTicket: this.ticketId } }) },
 			{ id: "toOrder", text: this.text("rel.order"), model: "t", path: "/toOrder", press: () => this.router().navTo("orders", { "?query": { newForTicket: this.ticketId } }) }
 		]);
-		for (const [id, open] of [["customerCard", true], ["detailCard", true], ["deviceCard", false], ["otherCard", false]] as const) { const panel = foldCard(this, id, this.byId(id) as VBox, open); if (id === "deviceCard") this.deviceFold = panel; }
+		for (const [id, open] of [["detailCard", true], ["deviceCard", false], ["otherCard", false]] as const) { const panel = foldCard(this, id, this.byId(id) as VBox, open); if (id === "deviceCard") this.deviceFold = panel; }
 		if (this.may("ticket.internal")) this.people = new TicketPeople(this, this.byId("side") as VBox, (text) => {
 			const old = (this.json("reply").getData() as Draft).Body.trim();
 			this.setReply({ Body: old ? `${old}\n\n${text}` : text, Visibility: "public" }); this.onDraft(); this.onFocusReply();
 		});
 		if (this.may("ticket.internal")) this.team = new TicketTeam(this, () => this.ticketChanged());
+		if (this.may("ticket.internal")) this.functions = new TicketFunctions(this, {
+			changed: () => this.ticketChanged(), pinned: (ids) => { this.json("t").setProperty("/pins", ids); this.onShow(); },
+			reply: (text) => { const old = (this.json("reply").getData() as Draft).Body.trim(); this.setReply({ Body: old ? `${old}\n\n${text}` : text, Visibility: "public" }); this.onDraft(); this.onFocusReply(); }
+		});
 		void this.loadActivities();
 		for (const route of ["ticket", "ticketSplit"])
 			this.router().getRoute(route)!.attachPatternMatched((event: Route$PatternMatchedEvent) => {
 				const { id } = event.getParameter("arguments") as { id: string };
 				if (id !== this.ticketId) {
-					this.json("t").setData({ state: "loading", tab: "talk" });
+					this.json("t").setData({ state: "loading", tab: startTab(this) });
 					const draft = readDraft(this.session().id, id) ?? EMPTY();
 					this.setReply(draft.Visibility === "internal" && !this.may("ticket.internal") ? EMPTY() : draft);
 				}
@@ -115,6 +121,7 @@ export default class Ticket extends TicketActions {
 	private desk: TicketDesk | undefined;
 	private people: TicketPeople | undefined;
 	private team: TicketTeam | undefined;
+	private functions: TicketFunctions | undefined;
 	private deviceFold: Panel;
 
 	/** Lädt über JSON statt Bindung: welche Verknüpfungen erlaubt sind, hängt von den Rechten ab. */
@@ -140,9 +147,10 @@ export default class Ticket extends TicketActions {
 			const final = FINAL.includes(ticket.Status);
 			const editable = !final && this.may("ticket.write");
 			const all = this.entries(ticket, timeline.value);
+			const same = this.json("t").getProperty("/ID") === id;
 			const show = (this.json("t").getProperty("/show") as string | undefined) ?? "all";
 			this.json("t").setData({
-				...ticket, path: this.path(ticket), messageCount: String(all.filter((e) => e.kind !== "event").length), tab: (this.json("t").getProperty("/tab") as string | undefined) ?? "talk", stepCount: this.json("t").getProperty("/stepCount") as string | undefined, ownStates: editable && ["new", "in_progress", "waiting"].includes(ticket.Status) && states.value.length ? states.value : null, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable, assignable: editable && internal && ticket.AssigneeID !== this.session().id,
+				...ticket, path: this.path(ticket), outcomeText: ticket.Outcome ? this.text(`tf.outcome.${ticket.Outcome}`) : "", pins: same ? this.json("t").getProperty("/pins") as string[] | undefined ?? [] : [], find: same ? this.json("t").getProperty("/find") as string | undefined ?? "" : "", messageCount: String(all.filter((e) => e.kind !== "event").length), tab: (this.json("t").getProperty("/tab") as string | undefined) ?? startTab(this), stepCount: this.json("t").getProperty("/stepCount") as string | undefined, ownStates: editable && ["new", "in_progress", "waiting"].includes(ticket.Status) && states.value.length ? states.value : null, state: "ready", internal, canReply: !final && this.may("ticket.create"), editable, assignable: editable && internal && ticket.AssigneeID !== this.session().id,
 				can: Object.fromEntries(transitions.value.map((s) => [s, true])),
 				labels: Object.fromEntries(transitions.value.map((s) => [s, this.actionLabel(ticket.Status, s)])),
 				toQuote: editable && this.may("sales.write"), canFollow: editable && ["new", "in_progress", "waiting"].includes(ticket.Status), toRepair: editable && this.may("repair.write"), toOrder: editable && this.may("order.write"), devices: devices.value.map((x) => ({ ...x, text: (x as { Ci: { Number: string } }).Ci.Number })), others: others.value, all, events: [], show
@@ -158,6 +166,7 @@ export default class Ticket extends TicketActions {
 				void (this.desk ??= new TicketDesk(this, this.byId("side") as VBox)).load({ id, partnerId: ticket.PartnerID, phone: k?.Phone || k?.Mobile || "", person: k ? [k.FirstName, k.LastName].filter(Boolean).join(" ") : "", contactId: ticket.ContactID ?? null });
 			}
 			void this.people?.load({ id, partnerId: ticket.PartnerID, contactId: ticket.ContactID ?? null, open: editable });
+			void this.functions?.load({ id, etag: ticket["@odata.etag"]!, open: editable });
 			void this.team?.load({ id, partnerId: ticket.PartnerID, number: ticket.Number, title: ticket.Title, open: editable });
 			if (internal) void this.loadMailProblems(id, (ticket as { Contact?: { Email: string } | null }).Contact?.Email);
 			void this.coverage.load("ticketId", id);
@@ -232,9 +241,10 @@ export default class Ticket extends TicketActions {
 			.concat({ customer: true, at: ticket.CreatedAt, actor: ticket.CreatedByName, text: ticket.Description, kind: "message", icon: "", info: this.text("originalReport") });
 	}
 	onShow() {
-		const { show, all } = this.ticket();
-		this.json("t").setProperty("/events", all.filter((e) => show === "all" || (show === "notes" ? e.kind === "note" : e.kind !== "event")).map((e) => ({ ...e, files: e.id ? this.files.of(e.id) : [] })));
+		const { show, all, pins, find } = this.ticket(), words = (find ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+		this.json("t").setProperty("/events", all.filter((e) => show === "all" || (show === "notes" ? e.kind === "note" : e.kind !== "event")).filter((e) => words.every((w) => `${e.text} ${e.actor}`.toLowerCase().includes(w))).map((e) => ({ ...e, pinned: !!e.id && !!pins?.includes(e.id), files: e.id ? this.files.of(e.id) : [] })));
 	}
+	onFind() { this.onShow(); }
 	timelineItem(id: string, context: Context) {
 		const entry = context.getObject() as Entry;
 		const at = this.formatter.dateTime(entry.at);
@@ -253,7 +263,8 @@ export default class Ticket extends TicketActions {
 		const avatar = new Avatar({ displaySize: "XS", decorative: true, ...(/^\p{L}{1,2}$/u.test(initials) ? { initials } : { src: "sap-icon://person-placeholder" }), backgroundColor: entry.customer ? "Accent6" : entry.kind === "note" ? "Accent1" : "Accent5" });
 		return new CustomListItem(id, { content: [new HBox({ renderType: "Bare", items: [avatar, new VBox({ renderType: "Bare", items: [
 			new HBox({ renderType: "Bare", wrap: "Wrap", alignItems: "Baseline", items: [say(entry.actor, "nxSayName"), say(entry.info, "nxSayKind"), say(at, "nxSayAt"),
-				...(entry.split ? [new Button({ icon: "sap-icon://split", type: "Transparent", tooltip: this.text("tk.split"), press: () => void this.itsm.split(entry.split!, entry.text) }).addStyleClass("nxSaySplit")] : [])] }).addStyleClass("nxSayHead"),
+				...(entry.pinned ? [new Icon({ src: "sap-icon://pushpin-on", alt: this.text("tf.pinned") })] : []),
+				...(entry.id && this.ticket().editable && this.functions ? [new Button({ icon: "sap-icon://overflow", type: "Transparent", tooltip: this.text("tf.messageActions"), ariaHasPopup: "Menu", press: (event: Button$PressEvent) => this.functions!.messageMenu(event.getSource(), { id: entry.id!, text: entry.text, actor: entry.actor, at: entry.at, pinned: !!entry.pinned, note: entry.kind === "note" }, entry.split ? () => void this.itsm.split(entry.split!, entry.text) : undefined) }).addStyleClass("nxSaySplit")] : [])] }).addStyleClass("nxSayHead"),
 			long ?? say(entry.text),
 			...(files.length ? [new HBox({ renderType: "Bare", wrap: "Wrap", alignItems: "Center", items: [new Icon({ src: "sap-icon://attachment", alt: this.text("comm.files") }), ...files] }).addStyleClass("nxSayFiles")] : [])
 		] }).addStyleClass("nxBubble")] }).addStyleClass("nxSay")] }).addStyleClass(kind);
@@ -311,7 +322,14 @@ export default class Ticket extends TicketActions {
 		this.json("reply").setData({ ...draft });
 		(this.byId("composer") as VBox).toggleStyleClass("nxNote", draft.Visibility === "internal");
 	}
-	onFocusReply() { this.json("t").setProperty("/tab", "talk"); (this.byId("reply") as TextArea).focus(); }
+	onFocusReply() { this.json("t").setProperty("/tab", "talk"); this.focusReply(); }
+	/** Steht der Verlauf erst nach dem Reiterwechsel auf der Seite, folgt der Fokus dem Aufbau. */
+	private focusReply() {
+		const reply = this.byId("reply") as TextArea;
+		if (reply.getDomRef()) { reply.focus(); return; }
+		const once = { onAfterRendering: () => { reply.removeEventDelegate(once); reply.focus(); } };
+		reply.addEventDelegate(once);
+	}
 	onDraft() {
 		const draft = this.json("reply").getData() as Draft;
 		(this.byId("composer") as VBox).toggleStyleClass("nxNote", draft.Visibility === "internal");
@@ -353,6 +371,15 @@ export default class Ticket extends TicketActions {
 			title: this.text("tt.later"), saveText: this.text("tt.laterDo"), data: { until: `${berlinDay(1)}T09:00` }, fields: [{ name: "until", label: "tt.until", type: "datetime", required: true }],
 			save: (v) => { until = toInstant(v.until) ?? ""; if (new Date(until) <= new Date()) throw new ApiError(422, "VALIDATION", this.text("tt.past")); return Promise.resolve(); }
 		})) await this.sendWith("waiting", until);
+	}
+	onMacros(event: Button$PressEvent) { void this.functions?.macros(event.getSource()); }
+	onEscalate() { void this.functions?.escalate(); }
+	onReport(event: Button$PressEvent) { this.functions?.report(event.getSource()); }
+	/** Dateien sind an die Nachricht gebunden, die es erst beim Senden gibt */
+	async onSchedule() {
+		const id = this.ticketId, { Body } = this.json("reply").getData() as Draft;
+		if (this.files.hasPending()) { MessageToast.show(this.text("tf.noFiles")); return; }
+		if (await this.functions?.schedule(Body.trim())) this.resetReply(id);
 	}
 	onAskApproval() { void this.team?.ask(); }
 	onAskExternal() { void this.team?.askExternal(); }

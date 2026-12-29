@@ -1,4 +1,4 @@
-import { allowedTransitions, type TicketStatus, type TicketType } from "@nexora/domain";
+import { allowedTransitions, TICKET_OUTCOMES, type TicketOutcome, type TicketStatus, type TicketType } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
@@ -18,15 +18,16 @@ const object = (properties: object, required: string[] = []) => ({ type: "object
 const internal = (p: Principal) => { if (p.partnerId) throw new AppError(403, "FORBIDDEN"); return p; };
 const need = (p: Principal, permission: string) => { if (!p.permissions.has(permission)) throw new AppError(403, "FORBIDDEN"); };
 
-interface ReplyInput { body: string; visibility?: "public" | "internal"; status?: "waiting" | "resolved" | "in_progress"; waitReason?: "customer" | "supplier" | "appointment"; until?: string; informUserIds?: string[]; minutes?: number; activityTypeId?: string; billable?: boolean }
+export interface ReplyInput { outcome?: TicketOutcome; body: string; visibility?: "public" | "internal"; status?: "waiting" | "resolved" | "in_progress"; waitReason?: "customer" | "supplier" | "appointment"; until?: string; informUserIds?: string[]; minutes?: number; activityTypeId?: string; billable?: boolean }
 
 /** Antwort, Statuswechsel und Arbeitszeit gelten zusammen oder gar nicht. */
-async function reply(odata: ODataService, c: Client, p: Principal, id: string, ifMatch: string | undefined, b: ReplyInput) {
+export async function reply(odata: ODataService, c: Client, p: Principal, id: string, ifMatch: string | undefined, b: ReplyInput) {
   const text = b.body.trim(), visibility = b.visibility ?? "public";
   if (!text) throw invalid("body", "REQUIRED");
   // Die Lösung liest der Kunde; eine interne Notiz kann sie nicht ersetzen
   if (b.status === "resolved" && visibility === "internal") throw invalid("visibility", "INVALID_VALUE");
   if (!!b.minutes !== !!b.activityTypeId) throw invalid(b.minutes ? "activityTypeId" : "minutes", "REQUIRED");
+  if (b.outcome && b.status !== "resolved") throw invalid("outcome", "INVALID_VALUE");
   if (b.until && b.status !== "waiting") throw invalid("until", "INVALID_VALUE");
   if (b.informUserIds?.length && visibility !== "internal") throw invalid("informUserIds", "INVALID_VALUE");
   const task = await lockOpen(c, id);
@@ -46,7 +47,7 @@ async function reply(odata: ODataService, c: Client, p: Principal, id: string, i
     if (now.status !== b.status) {
       // Ein neues Ticket ist mit der Antwort begonnen
       if (!allowed.includes(b.status) && now.status === "new") await changeTicketStatus(c, p, id, "*", { status: "in_progress" });
-      await changeTicketStatus(c, p, id, "*", { status: b.status, ...(b.status === "waiting" ? { waitReason: b.waitReason ?? "customer" } : b.status === "resolved" ? { resolution: text } : {}) });
+      await changeTicketStatus(c, p, id, "*", { status: b.status, ...(b.status === "waiting" ? { waitReason: b.waitReason ?? "customer" } : b.status === "resolved" ? { resolution: text, ...(b.outcome ? { outcome: b.outcome } : {}) } : {}) });
     }
   }
   if (b.until) {
@@ -85,7 +86,7 @@ export function ticketWorkRoutes(app: FastifyInstance, { db, odata }: { db: Data
     config: write, schema: { tags, summary: "Antworten und dabei auf Wunsch den Status wechseln und Arbeitszeit buchen; verlangt If-Match. Beim Lösen wird der Text zur Lösung", params: idParams,
       body: object({ body: { type: "string", minLength: 1, maxLength: 10_000 }, visibility: { type: "string", enum: ["public", "internal"] }, status: { type: "string", enum: ["in_progress", "waiting", "resolved"] }, waitReason: { type: "string", enum: ["customer", "supplier", "appointment"] },
         until: { ...instant, description: "nur beim Warten: ab dann läuft das Ticket von selbst weiter" }, informUserIds: { type: "array", maxItems: 20, uniqueItems: true, items: uuid, description: "nur bei interner Notiz: diese Personen werden Beobachter und erhalten den Hinweis" },
-        minutes: { type: "integer", minimum: 1, maximum: 720 }, activityTypeId: uuid, billable: { type: "boolean" } }, ["body"]) },
+        outcome: { type: "string", enum: TICKET_OUTCOMES, description: "nur beim Lösen: Abschlussart" }, minutes: { type: "integer", minimum: 1, maximum: 720 }, activityTypeId: uuid, billable: { type: "boolean" } }, ["body"]) },
   }, async (req, res) => {
     const p = internal(requirePrincipal(req));
     return res.code(201).send(await db.asPrincipal(p, (c) => reply(odata, c, p, idOf(req), req.headers["if-match"], req.body as ReplyInput)));

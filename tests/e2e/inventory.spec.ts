@@ -77,6 +77,7 @@ test("Gerät: Inventardaten, technische Daten, Ausgabe mit Unterschrift, gesamme
   await page.getByRole("link", { name: "Pia Prüfung" }).click();
 
   await expect(heading(page, "Pia Prüfung")).toBeVisible();
+  await openSection(page, "Aktuell");
   await expect(page.getByRole("row", { name: /Notebook Ausgabe/ })).toBeVisible();
   await accessible(page);
   await page.getByRole("button", { name: "Gesammelt zurücknehmen" }).click();

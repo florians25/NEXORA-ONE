@@ -146,6 +146,7 @@ test("Datenübernahme: Angebot, Ticket und Vertragsguthaben sind übernommen und
   await run("Offene Tickets", "Ticketnummer;Kunde;Titel;Priorität;Erstellt am;Bisheriger Verlauf", `T-${id};10001;Drucker ${id};Hoch;02.02.2026;Patrone bestellt`);
   await expect(page.getByRole("heading", { name: `Drucker ${id}` })).toBeVisible();
   await expect(page.getByText(`bisherige Nummer T-${id}`)).toBeVisible();
+  await openSection(page, "Verlauf");
   await expect(page.getByText(/Patrone bestellt/)).toBeVisible();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-ticket.png` });
 

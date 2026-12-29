@@ -146,6 +146,8 @@
         <Property Name="HandoffCount" Type="Edm.Int32" Nullable="false"/>
         <Property Name="ResponseMet" Type="Edm.Boolean"/>
         <Property Name="ResolutionMet" Type="Edm.Boolean"/>
+        <Property Name="Outcome" Type="Edm.String" MaxLength="20"/>
+        <Property Name="EscalatedAt" Type="Edm.DateTimeOffset" Precision="3"/>
         <Property Name="Source" Type="Edm.String" Nullable="false" MaxLength="10"/>
         <Property Name="CreatedByName" Type="Edm.String" Nullable="false" MaxLength="200"/>
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
@@ -669,6 +671,31 @@
         <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
         <NavigationProperty Name="Category" Type="nexora.TicketCategory"/>
+      </EntityType>
+      <EntityType Name="TicketMacro">
+        <Key><PropertyRef Name="ID"/></Key>
+        <Property Name="ID" Type="Edm.Guid" Nullable="false"/>
+        <Property Name="Name" Type="Edm.String" Nullable="false" MaxLength="100"/>
+        <Property Name="CategoryID" Type="Edm.Guid"/>
+        <Property Name="Body" Type="Edm.String" Nullable="false" MaxLength="10000"/>
+        <Property Name="Visibility" Type="Edm.String" Nullable="false" MaxLength="10"/>
+        <Property Name="NextStatus" Type="Edm.String" MaxLength="20"/>
+        <Property Name="WaitReason" Type="Edm.String" MaxLength="20"/>
+        <Property Name="Outcome" Type="Edm.String" MaxLength="20"/>
+        <Property Name="AssignMe" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="SetAssigneeID" Type="Edm.Guid"/>
+        <Property Name="SetQueueID" Type="Edm.Guid"/>
+        <Property Name="SetPriority" Type="Edm.Int32"/>
+        <Property Name="SetTagID" Type="Edm.Guid"/>
+        <Property Name="StepTemplateID" Type="Edm.Guid"/>
+        <Property Name="Active" Type="Edm.Boolean" Nullable="false"/>
+        <Property Name="CreatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <Property Name="UpdatedAt" Type="Edm.DateTimeOffset" Nullable="false" Precision="3"/>
+        <NavigationProperty Name="Category" Type="nexora.TicketCategory"/>
+        <NavigationProperty Name="Queue" Type="nexora.TicketQueue"/>
+        <NavigationProperty Name="Assignee" Type="nexora.Agent"/>
+        <NavigationProperty Name="Tag" Type="nexora.TicketTag"/>
+        <NavigationProperty Name="StepTemplate" Type="nexora.StepTemplate"/>
       </EntityType>
       <EntityType Name="AssignmentRule">
         <Key><PropertyRef Name="ID"/></Key>
@@ -2169,6 +2196,7 @@
         <EntitySet Name="TicketTemplates" EntityType="nexora.TicketTemplate"><NavigationPropertyBinding Path="Category" Target="TicketCategories"/><NavigationPropertyBinding Path="Queue" Target="TicketQueues"/><NavigationPropertyBinding Path="StepTemplate" Target="StepTemplates"/></EntitySet>
         <EntitySet Name="TicketSchedules" EntityType="nexora.TicketSchedule"><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Category" Target="TicketCategories"/><NavigationPropertyBinding Path="Queue" Target="TicketQueues"/><NavigationPropertyBinding Path="Assignee" Target="Agents"/><NavigationPropertyBinding Path="StepTemplate" Target="StepTemplates"/></EntitySet>
         <EntitySet Name="ReplyTemplates" EntityType="nexora.ReplyTemplate"><NavigationPropertyBinding Path="Category" Target="TicketCategories"/></EntitySet>
+        <EntitySet Name="TicketMacros" EntityType="nexora.TicketMacro"><NavigationPropertyBinding Path="Category" Target="TicketCategories"/><NavigationPropertyBinding Path="Queue" Target="TicketQueues"/><NavigationPropertyBinding Path="Assignee" Target="Agents"/><NavigationPropertyBinding Path="Tag" Target="TicketTags"/><NavigationPropertyBinding Path="StepTemplate" Target="StepTemplates"/></EntitySet>
         <EntitySet Name="AssignmentRules" EntityType="nexora.AssignmentRule"><NavigationPropertyBinding Path="Category" Target="TicketCategories"/><NavigationPropertyBinding Path="Partner" Target="BusinessPartners"/><NavigationPropertyBinding Path="Queue" Target="TicketQueues"/><NavigationPropertyBinding Path="Assignee" Target="Agents"/><NavigationPropertyBinding Path="Tag" Target="TicketTags"/></EntitySet>
         <EntitySet Name="AssignmentLogs" EntityType="nexora.AssignmentLog"><NavigationPropertyBinding Path="Ticket" Target="Tickets"/></EntitySet>
         <EntitySet Name="Problems" EntityType="nexora.Problem"><NavigationPropertyBinding Path="Category" Target="TicketCategories"/><NavigationPropertyBinding Path="Assignee" Target="Agents"/></EntitySet>
@@ -2289,6 +2317,8 @@
       <Annotations Target="nexora.Ticket/HandoffCount"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/ResponseMet"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/ResolutionMet"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Ticket/Outcome"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.Ticket/EscalatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/Source"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/CreatedByName"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.Ticket/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
@@ -2484,6 +2514,9 @@
       <Annotations Target="nexora.ReplyTemplate/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ReplyTemplate/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.ReplyTemplate/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketMacro/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketMacro/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
+      <Annotations Target="nexora.TicketMacro/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.AssignmentRule/ID"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.AssignmentRule/CreatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>
       <Annotations Target="nexora.AssignmentRule/UpdatedAt"><Annotation Term="Org.OData.Core.V1.Computed" Bool="true"/></Annotations>

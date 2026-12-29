@@ -81,6 +81,7 @@ test("Dublette: Begründung, Vergleich, Zusammenführen und Verweis auf das Ziel
   await openSection(page, "Stammdaten");
   await expect(page.getByRole("textbox", { name: "E-Mail" }).first()).toHaveValue(`${name.split(" ")[2]}@zwilling.example`);
   await page.goto(`/#/tickets/${ticket.ID}`);
+  await openSection(page, "Verlauf");
   await expect(page.getByText(`${name} GmbH`).filter({ visible: true }).first()).toBeVisible();
   await page.goto(`/#/partners/${drop.ID}`);
   await expect(page.getByText(`Stillgelegt und überführt in ${keep.Number} ${name} GmbH`)).toBeVisible();

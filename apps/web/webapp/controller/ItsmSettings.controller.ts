@@ -287,6 +287,28 @@ export default class ItsmSettings extends ItsmBase {
 			body: (d) => ({ Name: d.Name, Body: d.Body, CategoryID: orNull(d.CategoryID), NextStatus: orNull(d.NextStatus) })
 		});
 		setup("templates", {
+			id: "macroTable", set: "TicketMacros", query: "$expand=Category($select=Name)&$orderby=Name", title: "tf.macros", hint: "tf.macrosHint", add: "tf.addMacro", active: true, remove: true,
+			columns: [{ label: "name", width: "16rem", text: (r) => r.Name as string, sub: (r) => this.name(r.Category) || this.text("itm.allCategories") }, { label: "itm.templateText", text: (r) => (r.Body as string).slice(0, 200) }, { label: "status", width: "10rem", text: (r) => (r.NextStatus ? this.text(`ticketStatus.${r.NextStatus as string}`) : "–") }],
+			empty: { Name: "", CategoryID: "", Body: "", Visibility: "public", NextStatus: "", WaitReason: "customer", Outcome: "", AssignMe: false, SetAssigneeID: "", SetQueueID: "", SetPriority: "", SetTagID: "", StepTemplateID: "" },
+			fields: async (row) => {
+				const [categories, agents, queues, tags, steps] = await Promise.all([choices("TicketCategories", true, row.CategoryID), choices("Agents", true, row.SetAssigneeID), choices("TicketQueues", true, row.SetQueueID), choices("TicketTags", true, row.SetTagID), choices("StepTemplates", true, row.StepTemplateID)]);
+				const none = { key: "", text: this.text("tf.unchanged") };
+				return [
+					{ name: "Name", group: "tf.g.message", label: "name", required: true, maxLength: 100 }, { name: "CategoryID", label: "itm.onlyCategory", type: "select", options: categories },
+					{ name: "Body", label: "itm.templateText", type: "area", maxLength: 10_000, hint: "itm.placeholders" }, { name: "Visibility", label: "col.visibility", type: "select", options: [{ key: "public", text: this.text("replyPublic") }, { key: "internal", text: this.text("replyInternal") }] },
+					{ name: "NextStatus", group: "tf.g.status", label: "status", type: "select", options: [none, ...enumOptions(this, "ticketStatus.", ["in_progress", "waiting", "resolved"])] },
+					{ name: "WaitReason", label: "waitReason", type: "select", options: enumOptions(this, "waitReason.", ["customer", "supplier", "appointment"]), visible: "${r>/NextStatus} === 'waiting'" },
+					{ name: "Outcome", label: "tf.outcome", type: "select", options: [{ key: "", text: "–" }, ...enumOptions(this, "tf.outcome.", ["fixed", "workaround", "advice", "no_fault", "third_party", "no_response"])], visible: "${r>/NextStatus} === 'resolved'" },
+					{ name: "AssignMe", group: "mc.g.assignment", label: "assignee", type: "check", hint: "tf.assignMe" }, { name: "SetAssigneeID", label: "tf.assignTo", type: "select", options: agents, visible: "!${r>/AssignMe}" }, { name: "SetQueueID", label: "itm.queue", type: "select", options: queues },
+					{ name: "SetPriority", label: "priority", type: "select", options: [none, ...enumOptions(this, "priority.", PRIORITIES)] }, { name: "SetTagID", label: "itm.tag", type: "select", options: tags }, { name: "StepTemplateID", label: "itm.steps", type: "select", options: steps }
+				];
+			},
+			body: (d) => ({
+				Name: d.Name, CategoryID: orNull(d.CategoryID), Body: d.Body, Visibility: d.Visibility, NextStatus: orNull(d.NextStatus), WaitReason: d.NextStatus === "waiting" ? d.WaitReason || "customer" : null, Outcome: d.NextStatus === "resolved" ? orNull(d.Outcome) : null, AssignMe: d.AssignMe,
+				SetAssigneeID: d.AssignMe ? null : orNull(d.SetAssigneeID), SetQueueID: orNull(d.SetQueueID), SetPriority: d.SetPriority ? Number(d.SetPriority) : null, SetTagID: orNull(d.SetTagID), StepTemplateID: orNull(d.StepTemplateID)
+			})
+		});
+		setup("templates", {
 			id: "stepTable", set: "StepTemplates", title: "itm.stepTemplates", add: "itm.stepTemplate.add", remove: true, columns: [{ label: "name", width: "16rem", text: (r) => r.Name as string }, { label: "itm.steps", text: (r) => r.Items as string }], empty: { Name: "", Items: "" },
 			fields: () => [{ name: "Name", label: "name", required: true, maxLength: 100 }, { name: "Items", label: "itm.stepsPerLine", type: "area", required: true, maxLength: 5000 }], body: (d) => ({ Name: d.Name, Items: d.Items })
 		});

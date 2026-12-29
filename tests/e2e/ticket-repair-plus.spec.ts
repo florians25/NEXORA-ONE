@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { choose, expectClean, heading, login, unique, watch, mask, popinRules } from "./helpers.ts";
+import { choose, expectClean, heading, login, unique, watch, mask, popinRules, openSection } from "./helpers.ts";
 
 watch();
 
@@ -27,6 +27,7 @@ test("Ticket: Aufwand planen, Nachricht abtrennen, Wiederholung und Nachfassen e
   const t = await call<{ ID: string }>(page, "POST", "/odata/v4/Tickets", { Type: "incident", PartnerID: bakery, Title: title, Description: "Seit heute" });
   await call(page, "POST", "/odata/v4/TicketMessages", { TicketID: t.ID, Body: extra });
   await page.goto(`/#/tickets/${t.ID}`);
+  await openSection(page, "Verlauf");
   await expect(page.getByText("Nicht geplant, 0 min gebucht")).toBeVisible();
   await page.getByRole("button", { name: "Aufwand planen" }).click();
   await dialog(page, "Aufwand").getByRole("textbox", { name: "Geplante Stunden" }).fill("1,5");

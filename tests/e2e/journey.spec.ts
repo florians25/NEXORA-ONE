@@ -48,6 +48,7 @@ test("Vom Anliegen im Portal bis zur bezahlten Rechnung", async ({ page, browser
   office.setDefaultTimeout(30_000);
   await login(office, "inhaber@nordlicht.example");
   await office.goto(internal(page));
+  await openSection(office, "Verlauf");
   await expect(heading(office, title)).toBeVisible();
   await expect(office.getByText(/Reaktion/).filter({ visible: true }).first()).toBeVisible();
   await headerAction(office, "Auftrag anlegen");

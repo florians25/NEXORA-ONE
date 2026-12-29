@@ -46,6 +46,9 @@ export function validateTicket(t: Record<string, unknown>): Issue[] {
   return issues;
 }
 
+/** Wie ein Ticket endete, für die Auswertung; der Kunde sieht nur die Lösung */
+export const TICKET_OUTCOMES = ["fixed", "workaround", "advice", "no_fault", "third_party", "no_response"] as const;
+export type TicketOutcome = (typeof TICKET_OUTCOMES)[number];
 export interface StatusChange { status: TicketStatus; waitReason?: string | undefined; note?: string | undefined; resolution?: string | undefined }
 
 export function validateStatusChange(from: TicketStatus, change: StatusChange): Issue[] {

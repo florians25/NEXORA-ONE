@@ -27,33 +27,9 @@
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
-						<IconTabFilter key="overview" text="{i18n>tab.overview}">
+						<IconTabFilter key="overview" text="{i18n>tab.data}">
 							<VBox renderType="Bare" class="nxStack">
-								<Table id="contacts" autoPopinMode="true" noDataText="{i18n>noContacts}" updateFinished=".onContactCount" growing="true" items="{path: 'Contacts', parameters: {$count: true, $$ownRequest: true}, templateShareable: false}">
-									<headerToolbar><Toolbar><Title text="{i18n>contacts} ({ui>/contactCount})" level="H2"/><ToolbarSpacer/><Button id="addContact" text="{i18n>addContact}" type="Transparent" press=".onAddContact" visible="{= !!${session>/can/partner_write} }"/></Toolbar></headerToolbar>
-									<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>email}"/></Column><Column importance="Medium"><Text text="{i18n>phone}"/></Column><Column importance="Medium"><Text text="{i18n>mobile}"/></Column><Column importance="Low"><Text text="{i18n>site}"/></Column><Column importance="Medium" width="8rem" visible="{= !!${session>/can/ci_internal} }"><Text text="{i18n>inv.nav}"/></Column></columns>
-									<items><ColumnListItem type="Navigation" press=".onOpenContact">
-										<ObjectIdentifier title="{parts: ['FirstName', 'LastName'], formatter: '.formatter.fullName'}" text="{JobTitle}"/>
-										<VBox renderType="Bare"><Text text="{Email}"/><ObjectStatus text="{i18n>mbx.undeliverable}" state="Error" visible="{parts: [{path: 'Email', targetType: 'any'}, 'undeliverable>/byAddress'], formatter: '.isUndeliverable'}"/></VBox><Text text="{Phone}"/><Text text="{Mobile}"/><Text text="{Site/Name}"/><Link text="{i18n>inv.personLink}" press=".onPersonInventory"/>
-									</ColumnListItem></items>
-								</Table>
-								<Table id="sites" autoPopinMode="true" noDataText="{i18n>noSites}" updateFinished=".onSiteCount" growing="true" items="{path: 'Sites', parameters: {$count: true, $$ownRequest: true}, templateShareable: false}">
-									<headerToolbar><Toolbar><Title text="{i18n>sites} ({ui>/siteCount})" level="H2"/><ToolbarSpacer/><Button id="addSite" text="{i18n>addSite}" type="Transparent" press=".onAddSite" visible="{= !!${session>/can/partner_write} }"/></Toolbar></headerToolbar>
-									<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>address}"/></Column><Column importance="Low"><Text text="{i18n>phone}"/></Column><Column importance="Medium"><Text text="{i18n>usage}"/></Column></columns>
-									<items><ColumnListItem type="Navigation" press=".onOpenSite">
-										<ObjectIdentifier title="{Name}"/>
-										<Text text="{parts: ['Street', 'PostalCode', 'City', 'Country'], formatter: '.formatter.address'}"/>
-										<Text text="{Phone}"/>
-										<Text text="{parts: [{path: 'IsPrimary', targetType: 'any'}, {path: 'IsBilling', targetType: 'any'}, {path: 'IsDelivery', targetType: 'any'}], formatter: '.formatter.siteUse'}"/>
-									</ColumnListItem></items>
-								</Table>
-							</VBox>
-						</IconTabFilter>
-						<IconTabFilter key="service" text="{i18n>tab.service}" visible="{= !!${session>/can/ticket_read} || !!${session>/can/order_read} || !!${session>/can/project_read} || !!${session>/can/time_read} }"><VBox id="serviceHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-						<IconTabFilter key="sales" text="{i18n>tab.salesContracts}" visible="{= !!${session>/can/sales_read} || !!${session>/can/contract_read} }"><VBox id="salesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-						<IconTabFilter key="assets" text="{i18n>inv.nav}" visible="{= !!${session>/can/ci_read} }"><VBox id="assetHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-						<IconTabFilter key="master" text="{i18n>masterData}">
-							<VBox id="masterHost" renderType="Bare" class="nxStack"><Title text="{i18n>masterData}" level="H2"/>
+<VBox id="masterHost" renderType="Bare" class="nxStack"><Title text="{i18n>masterData}" level="H2"/>
 								<form:SimpleForm class="nxForm" editable="true" layout="ResponsiveGridLayout" labelSpanL="12" labelSpanM="12" labelSpanS="12" columnsXL="3" columnsL="3" columnsM="2" singleContainerFullSize="false">
 									<core:Title text="{i18n>general}"/>
 									<Label text="{i18n>companyName}" visible="{= ${path: 'Kind', targetType: 'any'} !== 'person' }"/><Input id="name" value="{Name}" editable="{ui>/edit}" visible="{= ${path: 'Kind', targetType: 'any'} !== 'person' }" />
@@ -73,25 +49,45 @@
 									<Label text="{i18n>buyerReference}" visible="{= ${ui>/edit} || !!${path: 'BuyerReference', targetType: 'any'} }"/><Input visible="{= ${ui>/edit} || !!${path: 'BuyerReference', targetType: 'any'} }" value="{BuyerReference}" editable="{ui>/edit}" />
 								</form:SimpleForm>
 							</VBox>
+								<Table id="contacts" autoPopinMode="true" noDataText="{i18n>noContacts}" updateFinished=".onContactCount" growing="true" items="{path: 'Contacts', parameters: {$count: true, $$ownRequest: true}, templateShareable: false}">
+									<headerToolbar><Toolbar><Title text="{i18n>contacts} ({ui>/contactCount})" level="H2"/><ToolbarSpacer/><Button id="addContact" text="{i18n>addContact}" type="Transparent" press=".onAddContact" visible="{= !!${session>/can/partner_write} }"/></Toolbar></headerToolbar>
+									<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>email}"/></Column><Column importance="Medium"><Text text="{i18n>phone}"/></Column><Column importance="Medium"><Text text="{i18n>mobile}"/></Column><Column importance="Low"><Text text="{i18n>site}"/></Column><Column importance="Medium" width="8rem" visible="{= !!${session>/can/ci_internal} }"><Text text="{i18n>inv.nav}"/></Column></columns>
+									<items><ColumnListItem type="Navigation" press=".onOpenContact">
+										<ObjectIdentifier title="{parts: ['FirstName', 'LastName'], formatter: '.formatter.fullName'}" text="{JobTitle}"/>
+										<VBox renderType="Bare"><Text text="{Email}"/><ObjectStatus text="{i18n>mbx.undeliverable}" state="Error" visible="{parts: [{path: 'Email', targetType: 'any'}, 'undeliverable>/byAddress'], formatter: '.isUndeliverable'}"/></VBox><Text text="{Phone}"/><Text text="{Mobile}"/><Text text="{Site/Name}"/><Link text="{i18n>inv.personLink}" press=".onPersonInventory"/>
+									</ColumnListItem></items>
+								</Table>
+								<Table id="sites" autoPopinMode="true" noDataText="{i18n>noSites}" updateFinished=".onSiteCount" growing="true" items="{path: 'Sites', parameters: {$count: true, $$ownRequest: true}, templateShareable: false}">
+									<headerToolbar><Toolbar><Title text="{i18n>sites} ({ui>/siteCount})" level="H2"/><ToolbarSpacer/><Button id="addSite" text="{i18n>addSite}" type="Transparent" press=".onAddSite" visible="{= !!${session>/can/partner_write} }"/></Toolbar></headerToolbar>
+									<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="High"><Text text="{i18n>address}"/></Column><Column importance="Low"><Text text="{i18n>phone}"/></Column><Column importance="Medium"><Text text="{i18n>usage}"/></Column></columns>
+									<items><ColumnListItem type="Navigation" press=".onOpenSite">
+										<ObjectIdentifier title="{Name}"/>
+										<Text text="{parts: ['Street', 'PostalCode', 'City', 'Country'], formatter: '.formatter.address'}"/>
+										<Text text="{Phone}"/>
+										<Text text="{parts: [{path: 'IsPrimary', targetType: 'any'}, {path: 'IsBilling', targetType: 'any'}, {path: 'IsDelivery', targetType: 'any'}], formatter: '.formatter.siteUse'}"/>
+									</ColumnListItem></items>
+								</Table>
 							<VBox id="extras" renderType="Bare" class="nxStack"/>
+</VBox>
 						</IconTabFilter>
+						<IconTabFilter key="service" text="{i18n>tab.service}" visible="{= !!${session>/can/ticket_read} || !!${session>/can/order_read} || !!${session>/can/project_read} || !!${session>/can/time_read} }"><VBox id="serviceHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="sales" text="{i18n>tab.salesContracts}" visible="{= !!${session>/can/sales_read} || !!${session>/can/contract_read} }"><VBox id="salesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="assets" text="{i18n>inv.nav}" visible="{= !!${session>/can/ci_read} }"><VBox id="assetHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 					</items></IconTabBar>
 				</VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
-					<VBox id="openCard" renderType="Bare" class="nxCard"><Title text="{i18n>ma.openProcesses}" level="H2"/>
-						<List id="openProcesses" showSeparators="None" noDataText="{i18n>ma.openNone}" items="{path: 'open>/value', templateShareable: false}">
-							<StandardListItem title="{open>heading}" description="{open>typeText}" info="{open>statusText}" icon="{open>icon}" wrapping="true" type="Navigation" press=".onOpenProcess"/>
-						</List>
-						<Text class="nxMuted" text="{open>/more}" visible="{= !!${open>/more} }"/>
-					</VBox>
-					<VBox id="reachCard" renderType="Bare" class="nxCard"><Title text="{i18n>communication}" level="H2"/>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"><VBox id="reachCard" renderType="Bare" class="nxCard"><Title text="{i18n>communication}" level="H2"/>
 						<Link text="{Phone}" href="tel:{Phone}" visible="{= !!${path: 'Phone', targetType: 'any'} }"/>
 						<Link text="{Email}" href="mailto:{Email}" visible="{= !!${path: 'Email', targetType: 'any'} }"/>
 						<Link text="{Website}" href="{Website}" target="_blank" visible="{= ('' + (${path: 'Website', targetType: 'any'} || '')).indexOf('http') === 0 }"/>
 						<Text class="nxMuted" text="{i18n>ma.reachNone}" visible="{= !${path: 'Phone', targetType: 'any'} &amp;&amp; !${path: 'Email', targetType: 'any'} &amp;&amp; !${path: 'Website', targetType: 'any'} }"/>
 					</VBox>
-				</VBox>
+					<VBox id="openCard" renderType="Bare" class="nxCard"><Title text="{i18n>ma.openProcesses}" level="H2"/>
+						<List id="openProcesses" growing="true" growingThreshold="5" showSeparators="None" noDataText="{i18n>ma.openNone}" items="{path: 'open>/value', templateShareable: false}">
+							<StandardListItem title="{open>heading}" description="{open>typeText}" info="{open>statusText}" icon="{open>icon}" wrapping="true" type="Navigation" press=".onOpenProcess"/>
+						</List>
+						<Text class="nxMuted" text="{open>/more}" visible="{= !!${open>/more} }"/>
+					</VBox></VBox>
 			</VBox></VBox>
 		</f:content>
 	</f:DynamicPage>

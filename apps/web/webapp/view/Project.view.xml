@@ -33,14 +33,7 @@
 			<VBox renderType="Bare" class="nxWorkHost maWide"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{tab>/key}"><items>
-						<IconTabFilter key="plan" text="{i18n>prj.plan}"><VBox id="planHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-						<IconTabFilter key="milestones" text="{= ${session>/can/project_internal} ? ${i18n>tab.milestonesBudget} : ${i18n>prj.milestoneSection} }" count="{= ${p>/counts/milestones} || '' }"><VBox id="milestoneHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-						<IconTabFilter key="work" text="{i18n>ma.tab.work}" count="{= ${p>/links/length} || '' }"><VBox id="workHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-						<IconTabFilter key="control" text="{i18n>tab.control}" count="{= ( ${p>/counts/openRisks} + ${p>/counts/openIssues} + ${p>/counts/openChanges} ) || '' }"><VBox id="controlHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
-					</items></IconTabBar>
-				</VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
 					<VBox id="frameCard" renderType="Bare" class="nxCard"><Title text="{i18n>prj.frame}" level="H2"/>
 						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
 							<Label text="{i18n>prj.start}"/><Text text="{path: 'p>/head/StartDate', formatter: '.pf.day'}"/>
@@ -60,7 +53,16 @@
 						<HBox renderType="Bare" wrap="Wrap" class="nxRow"><Button id="addMember" text="{i18n>prj.team.add}" press=".onAddMember" visible="{= !!${p>/mayWrite} }"/><Button id="teamLoad" text="{i18n>prj.load}" type="Transparent" press=".onWorkload"/></HBox>
 					</VBox>
 					<VBox id="extras" renderType="Bare"/>
+				</VBox></IconTabFilter>
+
+						<IconTabFilter key="plan" text="{i18n>prj.plan}"><VBox id="planHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="milestones" text="{= ${session>/can/project_internal} ? ${i18n>tab.milestonesBudget} : ${i18n>prj.milestoneSection} }" count="{= ${p>/counts/milestones} || '' }"><VBox id="milestoneHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="work" text="{i18n>ma.tab.work}" count="{= ${p>/links/length} || '' }"><VBox id="workHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="control" text="{i18n>tab.control}" count="{= ( ${p>/counts/openRisks} + ${p>/counts/openIssues} + ${p>/counts/openChanges} ) || '' }"><VBox id="controlHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+						<IconTabFilter key="files" text="{i18n>tab.files}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
+					</items></IconTabBar>
 				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 			</VBox></VBox>
 		</f:content>
 	</f:DynamicPage>

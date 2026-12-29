@@ -69,7 +69,7 @@ function ticketScope(owner: BaseController, view: string, state: State, queues: 
 		all: () => [], waiting: () => [eq("Status", "waiting")], approval: () => [eq("Status", "approval")], resolved: () => [eq("Status", "resolved")],
 		...(may(owner, "ticket.internal") ? {
 			mine: () => [...open, eq("AssigneeID", owner.session().id)], myQueues: () => { const mine = queues(); return [...open, either("QueueID", mine?.length ? mine : [NOBODY])]; },
-			unassigned: () => [...open, eq("AssigneeID", null)], unanswered: () => [...open, eq("Unanswered", true)], overdue: () => [new Filter("DueAt", FilterOperator.LT, now)],
+			unassigned: () => [...open, eq("AssigneeID", null)], unanswered: () => [...open, eq("Unanswered", true)], escalated: () => [set("EscalatedAt")], overdue: () => [new Filter("DueAt", FilterOperator.LT, now)],
 			dueToday: () => [new Filter("DueAt", FilterOperator.GE, now), new Filter("DueAt", FilterOperator.LT, berlinStart(berlinDay(1)))]
 		} : {})
 	} as Record<string, () => Filter[]>)[view]?.() ?? open;
@@ -134,7 +134,7 @@ export const LISTS: Record<string, ListRules> = {
 			const internal = may(owner, "ticket.internal");
 			return [
 				SEARCH,
-				{ key: "view", label: "tk.scope", kind: "select", initial: "open", options: options(owner, "ticketView.", ["open", ...(internal ? ["mine", "myQueues", "unassigned", "overdue", "dueToday", "unanswered"] : []), "waiting", "approval", "resolved", "all"]), filter: ([v], state) => ticketScope(owner, v, state, queues) },
+				{ key: "view", label: "tk.scope", kind: "select", initial: "open", options: options(owner, "ticketView.", ["open", ...(internal ? ["mine", "myQueues", "unassigned", "overdue", "dueToday", "unanswered", "escalated"] : []), "waiting", "approval", "resolved", "all"]), filter: ([v], state) => ticketScope(owner, v, state, queues) },
 				{ key: "status", label: "status", kind: "multi", path: "Status", options: options(owner, "ticketStatus.", ["new", "approval", "in_progress", "waiting", ...TICKET_FINAL]) },
 				{ key: "prio", label: "priority", kind: "multi", path: "Priority", numeric: true, options: options(owner, "priority.", ["1", "2", "3", "4"]) },
 				...(internal ? [

@@ -39,6 +39,7 @@ test("Datei steht direkt unter ihrer Nachricht, im Portal und intern", async ({ 
   const tech = await (await browser.newContext()).newPage();
   await login(tech, "technik@nordlicht.example");
   await tech.goto(internal(page));
+  await openSection(tech, "Verlauf");
   const row = tech.getByRole("listitem").filter({ has: tech.getByRole("link", { name: file }) });
   await expect(row).toHaveCount(1);
   await expect(row).toContainText(said); // Datei und Nachricht in einer Blase

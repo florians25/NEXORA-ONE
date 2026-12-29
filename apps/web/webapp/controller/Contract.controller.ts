@@ -85,7 +85,7 @@ export default class Contract extends ContractBase {
 				})),
 				costs: k.costs && { ...k.costs, planned: (k.costs.planned as { actual: string; difference: string }[]).map((p) => ({ ...p, actualText: this.cf.money(p.actual), differenceText: this.cf.money(p.difference) })) }
 			});
-			this.work.show(id);
+			this.work.show(id, k.status === "draft" ? "items" : undefined);
 			void this.invoice.load(id);
 			await this.loadJournal();
 			void (this.custom ??= new RecordExtras(this, "contract", "extras", () => this.load())).load(id);

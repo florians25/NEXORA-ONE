@@ -55,8 +55,7 @@ export default class Product extends SalesObject {
 		return { ...product, type: typeOf(product), spare, margin: figures.MarginPercent ?? null, hourly: figures.HourlyPrice, prices, usage, history, bundle: product.Kind === "bundle", goods: product.Kind === "goods", editable: this.may("product.write"), internal, maySales: this.may("sales.read"), mayRepair: this.may("repair.read"), mayStock: !!product.Stocked && this.may("stock.read"), mayRequest: product.Kind === "goods" && this.may("stock.write"), costs: "PurchasePrice" in product };
 	}
 	protected shown() { void (this.custom ??= new RecordExtras(this, "item", "side")).load(this.id); this.patchModel("calc", { result: null, day: berlinDay() }); if (this.may("sales.internal")) void this.onCalculate(); void this.showStock().then(() => this.settle()); void this.run(() => loadDocumentFlow(this, "product", this.id)); }
-	/** Lagerware beginnt mit dem Bestand, Leistungen mit dem Preis, Sets mit der Stückliste */
-	private settle() { const p = this.data(); this.work.settle(p.ID, p.Kind === "bundle" ? "components" : p.Stocked ? "goods" : this.may("sales.internal") ? "prices" : "usage"); }
+	private settle() { this.work.settle(this.data().ID); }
 	private onRequest() { const p = this.data(); void this.after(this.supply.demand([{ productId: p.ID, name: p.Name as string, unit: p.Unit as string, quantity: "1" }])); }
 	private async showStock() {
 		const p = this.data();

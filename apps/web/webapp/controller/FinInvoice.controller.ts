@@ -79,7 +79,7 @@ export default class FinInvoice extends FinanceBase {
 		const t = (key: string, args?: string[]) => this.text(key, args), kind = t(`fin.kind.${inv.kind}`), draft = inv.status === "draft" && this.may("invoice.write");
 		const open = inv.openItem?.open, late = !!open && open !== "0.00" && inv.openItem!.dueOn < this.today();
 		this.json("v").setData({
-			...inv, state: "ready", tab: shownTab(this, "v", inv.id, "items"), steps: this.steps(inv), heading: inv.number ? `${kind} ${inv.number}` : `${kind} (${t("fin.status.draft")})`, draft, mayIssue: draft && this.may("invoice.issue"), late, mayDun: late && this.may("finance.read"),
+			...inv, state: "ready", tab: shownTab(this, "v", inv.id, inv.status === "draft" ? "items" : undefined), steps: this.steps(inv), heading: inv.number ? `${kind} ${inv.number}` : `${kind} (${t("fin.status.draft")})`, draft, mayIssue: draft && this.may("invoice.issue"), late, mayDun: late && this.may("finance.read"),
 			mayPay: !!open && open !== "0.00" && this.may("finance.write"), mayCorrect: inv.status === "issued" && !inv.correctsId && this.may("invoice.issue"),
 			formatText: t(`fin.format.${inv.format}`), methodText: t(`fin.method.${inv.paymentMethod}`), discountText: inv.discountDays ? t("fin.cashDiscountText", [this.ff.percent(inv.termsDiscountPercent), String(inv.discountDays)]) : "–", noteRows: inv.notes.map((text) => ({ text })),
 			items: inv.items.map((x) => ({ ...x, info: [x.kind !== "deduction" && this.ff.period(x.serviceFrom, x.serviceTo), x.discountPercent !== "0.00" && `${t("fin.discountLine")} ${this.ff.percent(x.discountPercent)}`, x.description.split("\n")[0]].filter(Boolean).join(" · ") })),

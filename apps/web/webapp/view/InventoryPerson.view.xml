@@ -19,6 +19,18 @@
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content><VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain"><IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs"><items>
+<IconTabFilter key="data" text="{i18n>tab.data}"><VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="personCard" renderType="Bare" class="nxCard"><Title text="{i18n>contact}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>customer}"/><Link text="{d>/partner}" wrapping="true" press=".onNavBack"/>
+							<Label text="{i18n>jobTitle}"/><Text text="{= ${d>/jobTitle} || '–' }"/>
+							<Label text="{i18n>email}" visible="{= !!${d>/email} }"/><Link visible="{= !!${d>/email} }" text="{d>/email}" href="mailto:{d>/email}" wrapping="true"/>
+							<Label text="{i18n>phone}"/><Text text="{= ${d>/phone} || '–' }"/>
+							<Label text="{i18n>mobile}"/><Text text="{= ${d>/mobile} || '–' }"/>
+						</form:SimpleForm>
+					</VBox>
+				</VBox></IconTabFilter>
+
 						<IconTabFilter key="current" text="{i18n>inv.current}" count="{= ( ${d>/devices/length} + ${d>/licenses/length} ) || '' }"><VBox renderType="Bare" class="nxStack" id="tab-current">
 <VBox renderType="Bare" class="nxStack">
 				<Table id="devices" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>inv.noDevices}" items="{path: 'd>/devices', templateShareable: false}">
@@ -60,17 +72,7 @@
 			</VBox>
 						</VBox></IconTabFilter>
 				</items></IconTabBar></VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
-					<VBox id="personCard" renderType="Bare" class="nxCard"><Title text="{i18n>contact}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="6" labelSpanL="6" labelSpanM="6" labelSpanS="6" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>customer}"/><Link text="{d>/partner}" wrapping="true" press=".onNavBack"/>
-							<Label text="{i18n>jobTitle}"/><Text text="{= ${d>/jobTitle} || '–' }"/>
-							<Label text="{i18n>email}" visible="{= !!${d>/email} }"/><Link visible="{= !!${d>/email} }" text="{d>/email}" href="mailto:{d>/email}" wrapping="true"/>
-							<Label text="{i18n>phone}"/><Text text="{= ${d>/phone} || '–' }"/>
-							<Label text="{i18n>mobile}"/><Text text="{= ${d>/mobile} || '–' }"/>
-						</form:SimpleForm>
-					</VBox>
-				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 		</VBox></VBox></f:content>
 	</f:DynamicPage>
 	<BusyIndicator visible="{= ${d>/state} === 'loading' }" class="sapUiLargeMargin"/>

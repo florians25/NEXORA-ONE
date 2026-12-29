@@ -26,7 +26,7 @@
 			<VBox renderType="Bare" class="nxWorkHost"><VBox renderType="Bare" class="nxWork">
 				<VBox id="main" renderType="Bare" class="nxStack nxWorkMain">
 					<IconTabBar id="tabs" headerMode="Inline" expandable="false" backgroundDesign="Transparent" class="nxTabs" selectedKey="{p>/tab}"><items>
-<IconTabFilter key="overview" text="{i18n>tab.overview}"><VBox renderType="Bare" class="nxStack">
+<IconTabFilter key="overview" text="{i18n>tab.data}"><VBox renderType="Bare" class="nxStack">
 	<MessageStrip type="Error" showIcon="true" visible="{= ${p>/record/Status} === 'rejected' }" text="{i18n>itm.rejectedBecause} {p>/record/ApprovalNote}"/>
 	<MessageStrip type="Warning" showIcon="true" visible="{= ${p>/record/Type} === 'emergency' &amp;&amp; ${p>/record/Approval} === 'pending' }" text="{i18n>itm.change.lateApproval}"/>
 	<MessageStrip type="Success" showIcon="true" visible="{= !!${p>/record/Resolution} }" text="{i18n>resolution}: {p>/record/Resolution}"/>
@@ -43,7 +43,24 @@
 		<Label text="{i18n>itm.backoutPlan}" visible="{= ${p>/kind} === 'change' }"/><Text text="{= ${p>/record/BackoutPlan} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'change' }"/>
 		<Label text="{i18n>itm.reviewNote}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/ReviewNote} }"/><Text text="{= ${p>/record/ReviewNote} || '–' }" renderWhitespace="true" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/ReviewNote} }"/>
 	</form:SimpleForm>
-</VBox></IconTabFilter>
+<VBox id="side" renderType="Bare" class="nxStack nxWorkSide nxData">
+					<VBox id="detailCard" renderType="Bare" class="nxCard"><Title text="{i18n>details}" level="H2"/>
+						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
+							<Label text="{i18n>itm.change.template}" visible="{= !!${p>/record/Template/Name} }"/><Text text="{p>/record/Template/Name}" visible="{= !!${p>/record/Template/Name} }"/>
+							<Label text="{i18n>category}" visible="{= ${p>/kind} === 'problem' &amp;&amp; !!${p>/record/Category/Name} }"/><Text visible="{= ${p>/kind} === 'problem' &amp;&amp; !!${p>/record/Category/Name} }" text="{p>/record/Category/Name}"/>
+							<Label text="{i18n>approval}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/approvalText} }"/><ObjectStatus visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/approvalText} }" text="{p>/approvalText}" state="{path: 'p>/record/Approval', formatter: '.itm.state'}"/>
+							<Label text="{i18n>itm.actual}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/ActualStart} }"/><Text visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/ActualStart} }" text="{parts: ['p>/record/ActualStart', 'p>/record/ActualEnd'], formatter: '.itm.span'}"/>
+							<Label text="{i18n>itm.outcome}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/Outcome} }"/><ObjectStatus visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/Outcome} }" text="{parts: [{value: 'itm.outcome.'}, 'p>/record/Outcome'], formatter: '.itm.text'}" state="{path: 'p>/record/Outcome', formatter: '.itm.state'}"/>
+							<Label text="{i18n>itm.resolvedAt}" visible="{= !!${p>/record/ResolvedAt} }"/><Text text="{path: 'p>/record/ResolvedAt', formatter: '.formatter.dateTime'}" visible="{= !!${p>/record/ResolvedAt} }"/>
+							<Label text="{i18n>mc.createdAt}"/><Text text="{path: 'p>/record/CreatedAt', formatter: '.formatter.dateTime'}"/>
+						</form:SimpleForm>
+					</VBox>
+					<VBox id="statusCard" renderType="Bare" class="nxCard" visible="{= ${p>/kind} !== 'problem' }"><HBox renderType="Bare"><Title id="statusEventsTitle" text="{i18n>itm.statusPage}" level="H2"/><Button id="addStatusEvent" text="{i18n>itm.sp.create}" type="Transparent" press=".onStatusEvent" visible="{= !!${p>/may/statusEvent} }"/></HBox>
+						<List id="statusEvents" showSeparators="None" noDataText="{i18n>itm.sp.noneLinked}" ariaLabelledBy="statusEventsTitle" items="{path: 'p>/statusEvents', templateShareable: false}">
+							<StandardListItem type="Navigation" press=".onOpenStatusPage" title="{p>title}" description="{= ${p>published} ? ${i18n>itm.sp.isPublic} : ${i18n>itm.sp.isDraft} }" info="{parts: [{value: 'itm.state.'}, 'p>state'], formatter: '.itm.text'}" infoState="{path: 'p>state', formatter: '.itm.state'}"/>
+						</List>
+					</VBox>
+				</VBox></VBox></IconTabFilter>
 <IconTabFilter key="risk" text="{i18n>mc.tab.riskPlan}" count="{= ${p>/conflicts/length} || '' }" visible="{= ${p>/kind} === 'change' }"><VBox renderType="Bare" class="nxStack">
 	<Text class="nxMuted" text="{i18n>itm.riskHint}"/>
 	<FlexBox wrap="Wrap" class="nxTiles mcRisk">
@@ -122,24 +139,7 @@
 <IconTabFilter key="files" text="{i18n>flow.title}"><VBox id="filesHost" renderType="Bare" class="nxStack"/></IconTabFilter>
 					</items></IconTabBar>
 				</VBox>
-				<VBox id="side" renderType="Bare" class="nxStack nxWorkSide">
-					<VBox id="detailCard" renderType="Bare" class="nxCard"><Title text="{i18n>details}" level="H2"/>
-						<form:SimpleForm layout="ResponsiveGridLayout" labelSpanXL="5" labelSpanL="5" labelSpanM="5" labelSpanS="5" columnsXL="1" columnsL="1" columnsM="1" backgroundDesign="Transparent" ariaLabelledBy="title">
-							<Label text="{i18n>itm.change.template}" visible="{= !!${p>/record/Template/Name} }"/><Text text="{p>/record/Template/Name}" visible="{= !!${p>/record/Template/Name} }"/>
-							<Label text="{i18n>category}" visible="{= ${p>/kind} === 'problem' &amp;&amp; !!${p>/record/Category/Name} }"/><Text visible="{= ${p>/kind} === 'problem' &amp;&amp; !!${p>/record/Category/Name} }" text="{p>/record/Category/Name}"/>
-							<Label text="{i18n>approval}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/approvalText} }"/><ObjectStatus visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/approvalText} }" text="{p>/approvalText}" state="{path: 'p>/record/Approval', formatter: '.itm.state'}"/>
-							<Label text="{i18n>itm.actual}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/ActualStart} }"/><Text visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/ActualStart} }" text="{parts: ['p>/record/ActualStart', 'p>/record/ActualEnd'], formatter: '.itm.span'}"/>
-							<Label text="{i18n>itm.outcome}" visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/Outcome} }"/><ObjectStatus visible="{= ${p>/kind} === 'change' &amp;&amp; !!${p>/record/Outcome} }" text="{parts: [{value: 'itm.outcome.'}, 'p>/record/Outcome'], formatter: '.itm.text'}" state="{path: 'p>/record/Outcome', formatter: '.itm.state'}"/>
-							<Label text="{i18n>itm.resolvedAt}" visible="{= !!${p>/record/ResolvedAt} }"/><Text text="{path: 'p>/record/ResolvedAt', formatter: '.formatter.dateTime'}" visible="{= !!${p>/record/ResolvedAt} }"/>
-							<Label text="{i18n>mc.createdAt}"/><Text text="{path: 'p>/record/CreatedAt', formatter: '.formatter.dateTime'}"/>
-						</form:SimpleForm>
-					</VBox>
-					<VBox id="statusCard" renderType="Bare" class="nxCard" visible="{= ${p>/kind} !== 'problem' }"><HBox renderType="Bare"><Title id="statusEventsTitle" text="{i18n>itm.statusPage}" level="H2"/><Button id="addStatusEvent" text="{i18n>itm.sp.create}" type="Transparent" press=".onStatusEvent" visible="{= !!${p>/may/statusEvent} }"/></HBox>
-						<List id="statusEvents" showSeparators="None" noDataText="{i18n>itm.sp.noneLinked}" ariaLabelledBy="statusEventsTitle" items="{path: 'p>/statusEvents', templateShareable: false}">
-							<StandardListItem type="Navigation" press=".onOpenStatusPage" title="{p>title}" description="{= ${p>published} ? ${i18n>itm.sp.isPublic} : ${i18n>itm.sp.isDraft} }" info="{parts: [{value: 'itm.state.'}, 'p>state'], formatter: '.itm.text'}" infoState="{path: 'p>state', formatter: '.itm.state'}"/>
-						</List>
-					</VBox>
-				</VBox>
+				<VBox id="rail" renderType="Bare" class="nxStack nxWorkSide nxRail"></VBox>
 			</VBox></VBox>
 		</f:content>
 	</f:DynamicPage>

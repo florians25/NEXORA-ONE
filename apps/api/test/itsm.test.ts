@@ -543,8 +543,10 @@ describe("Öffentliche Statusseite", () => {
     expect((await tech.call("POST", `${I}/status-events/${event.body.id}/updates`, { state: "identified", body: "Ursache gefunden." })).status).toBe(201);
 
     const { url } = await get(S), res = await open(url), page = res.json();
-    expect(res.body).not.toMatch(/GEHEIM|Lindental|Voss|Alex|INC-|[0-9a-f]{8}-[0-9a-f]{4}/);
-    expect(Object.keys(page).sort()).toEqual(["checkedAt", "company", "components", "events", "overall"]);
+    expect(res.body).not.toMatch(/GEHEIM|Lindental|Voss|Alex|INC-/);
+    // Kennungen gibt es nur für das Gezeigte: Dienst und Meldung
+    expect(new Set(res.body.match(/[0-9a-f]{8}-[0-9a-f-]{27}/g))).toEqual(new Set([shown.ID, event.body.id]));
+    expect(Object.keys(page).sort()).toEqual(["checkedAt", "company", "components", "events", "overall", "subscribe"]);
     expect(page).toMatchObject({ overall: "major", components: [{ name: "Hosting offen", description: "Webserver", state: "major" }] });
     expect(page.components).toHaveLength(1);
     expect(page.events).toHaveLength(1);

@@ -349,6 +349,7 @@ test("Rückläufer: Ticket, Ansprechpartner und Postausgang zeigen sie, vor dem 
 
   const ticket = (await get("/odata/v4/Tickets?$filter=Status eq 'new' or Status eq 'open'&$top=1")).value[0] ?? (await get("/odata/v4/Tickets?$top=1")).value[0]!;
   await page.goto(`/#/tickets/${ticket.ID}`);
+  await openSection(page, "Verlauf");
   await expect(page.getByText(`${email.toLowerCase()} ist unzustellbar.`)).toBeVisible();
   await expect(page.getByText("E-Mail an voll@example.com: Nicht zugestellt (5.2.2)")).toBeVisible();
 
