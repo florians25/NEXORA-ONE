@@ -26,8 +26,8 @@ async function choose(page: Page, form: Locator, label: string, option: string) 
 test.use({ actionTimeout: 15_000 });
 const press = (scope: Page | Locator, name: string | RegExp) => scope.getByRole("button", { name, exact: true }).filter({ visible: true }).first().click();
 async function add(page: Page, kind: string, name: string, more?: (form: Locator) => Promise<void>) {
-  await press(page, "Hinzufügen");
-  await page.getByRole("menuitem", { name: kind, exact: true }).click();
+  const item = page.getByRole("menuitem", { name: kind, exact: true });
+  await expect(async () => { if (!(await item.isVisible())) await press(page, "Hinzufügen"); await item.click({ timeout: 2_000 }); }).toPass({ timeout: 15_000 });
   const form = mask(page).last();
   await fill(form, "Vorgang", name);
   await more?.(form);

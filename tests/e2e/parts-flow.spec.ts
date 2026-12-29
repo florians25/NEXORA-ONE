@@ -32,7 +32,11 @@ test("Ticket: Teil anfordern, bestellen, Wareneingang buchen und übergeben – 
   const add = mask(page, "Teile für den Kunden"), product = add.getByRole("combobox", { name: /Artikel/ }).or(add.getByRole("textbox", { name: /Artikel/ })).first();
   await product.pressSequentially(name, { delay: 15 });
   await page.getByRole("option", { name: new RegExp(name) }).or(page.getByRole("row", { name: new RegExp(name) })).first().click();
-  await add.getByRole("textbox", { name: /Menge/ }).fill("2");
+  const quantity = add.getByRole("textbox", { name: /Menge/ });
+  await expect(page.getByRole("option", { name: new RegExp(name) }).or(page.getByRole("row", { name: new RegExp(name) }))).toHaveCount(0); // erst danach gibt die Auswahlliste den Fokus frei
+  await expect(product).toHaveValue(new RegExp(`${name}$`));
+  await quantity.fill("2");
+  await expect(quantity).toHaveValue("2");
   await add.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   await expect(row(page, name)).toContainText("2 Stück zu bestellen");
   await accessible(page);

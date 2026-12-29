@@ -447,6 +447,7 @@ test("Verträge: Laufzeit, Guthaben mit Verlauf, Aufstockung wird zum Anliegen",
   await portalLogin(page, "mara@lindental.example");
   await area(page, "Verträge");
   await expect(page.getByText("Hosting und Datensicherung Kanzlei Voss")).toHaveCount(0);
+  await expect(heading(page, "Verträge")).toBeVisible(); // sonst steht noch die Übersicht da
   await main(page).getByText("Managed Services Bäckerei Lindental").click();
   await expect(heading(page, "Managed Services Bäckerei Lindental")).toBeVisible();
   await expect(page.locator("[id$=contract--noticeBy]")).toContainText(/bis \d\d\.\d\d\.\d{4} zum/);
