@@ -177,6 +177,10 @@ erDiagram
 - Buchführung: `ledger_account`, `posting_period`, `journal_entry`, `journal_line`, `receipt`, `receipt_entry`, `expense_refund`, `expense_refund_item` (0056)
 - Prüfnachweise: `vat_check` (0052)
 
+## Kasse (0100)
+
+`cash_register` → `cash_shift` (Kassentag) → `cash_receipt` → `cash_receipt_line` und `cash_receipt_payment`. Ein Beleg nennt Rechnung (`invoice`), Kunde und bei Storno den aufgehobenen Beleg; `payment.cash_receipt_id` führt zurück. Belege und abgeschlossene Kassentage sind unveränderlich.
+
 ## Werkstatt und Wartung (0017)
 
 ```mermaid

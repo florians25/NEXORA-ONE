@@ -2189,7 +2189,7 @@
                   "permissions": {
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": 82,
+                    "maxItems": 84,
                     "uniqueItems": true,
                     "items": {
                       "enum": [
@@ -2248,6 +2248,8 @@
                         "finance.read",
                         "finance.write",
                         "receipt.submit",
+                        "cash.sell",
+                        "cash.manage",
                         "problem.read",
                         "problem.write",
                         "change.read",
@@ -2326,7 +2328,7 @@
                   "permissions": {
                     "type": "array",
                     "minItems": 0,
-                    "maxItems": 82,
+                    "maxItems": 84,
                     "uniqueItems": true,
                     "items": {
                       "enum": [
@@ -2385,6 +2387,8 @@
                         "finance.read",
                         "finance.write",
                         "receipt.submit",
+                        "cash.sell",
+                        "cash.manage",
                         "problem.read",
                         "problem.write",
                         "change.read",
@@ -2465,7 +2469,7 @@
                   "permissions": {
                     "type": "array",
                     "minItems": 1,
-                    "maxItems": 82,
+                    "maxItems": 84,
                     "uniqueItems": true,
                     "items": {
                       "enum": [
@@ -2524,6 +2528,8 @@
                         "finance.read",
                         "finance.write",
                         "receipt.submit",
+                        "cash.sell",
+                        "cash.manage",
                         "problem.read",
                         "problem.write",
                         "change.read",
@@ -20405,6 +20411,1397 @@
         }
       }
     },
+    "/api/v1/cash/registers": {
+      "get": {
+        "summary": "Kassen mit Zustand",
+        "tags": [
+          "cash"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "post": {
+        "summary": "Kasse anlegen; sie beginnt im Übungsbetrieb",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "code",
+                  "name"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[A-Z0-9-]{1,10}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}": {
+      "get": {
+        "summary": "Eine Kasse",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      },
+      "patch": {
+        "summary": "Name, Bontext, Meldung ans Finanzamt oder Stilllegung",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "receiptFooter": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "reportedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date"
+                  },
+                  "active": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/tse": {
+      "post": {
+        "summary": "TSE anbinden (fiskaly SIGN DE)",
+        "tags": [
+          "cash"
+        ],
+        "description": "Richtet mit dem Zugang des Betriebs eine TSE ein und meldet die Kasse dort an. Eine unterbrochene Einrichtung setzt ein erneuter Aufruf fort. Mit tseId und adminPin wird eine vorhandene TSE benutzt. Zugang und PIN liegen verschlüsselt und werden nie ausgegeben.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "key",
+                  "secret"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 200
+                  },
+                  "secret": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 200
+                  },
+                  "tseId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "adminPin": {
+                    "type": "string",
+                    "minLength": 6,
+                    "maxLength": 10
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/live": {
+      "post": {
+        "summary": "Echtbetrieb aufnehmen; lässt sich nicht zurücknehmen",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/open": {
+      "post": {
+        "summary": "Kasse öffnen; der gezählte Bestand des letzten Abschlusses wird übernommen",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/close": {
+      "post": {
+        "summary": "Bargeld zählen und Kassentag abschließen (Z-Bon)",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "counted"
+                ],
+                "properties": {
+                  "counted": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/shifts": {
+      "get": {
+        "summary": "Kassentage, neueste zuerst",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/shifts/{id}": {
+      "get": {
+        "summary": "Kassentag mit Summen, auch vor dem Abschluss",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/products": {
+      "get": {
+        "summary": "Artikel für die Kasse mit Bruttopreis; ohne Suchtext die meistverkauften",
+        "tags": [
+          "cash"
+        ],
+        "description": "Der Bruttopreis gilt für Kunden ohne eigene Preise. Verbindlich ist der Betrag der Vorschau.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/products/{id}/serials": {
+      "get": {
+        "summary": "Verfügbare Exemplare eines Artikels",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/customers": {
+      "get": {
+        "summary": "Kunden für die Kasse",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/invoices": {
+      "get": {
+        "summary": "Offene Ausgangsrechnungen nach Nummer oder Kunde",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/receipts/{receiptId}/start": {
+      "post": {
+        "summary": "Vorgang beginnen, sobald die erste Position erfasst ist",
+        "tags": [
+          "cash"
+        ],
+        "description": "Die Kennung vergibt das Gerät (UUID Version 4). Meldet der TSE den Beginn (§ 2 KassenSichV).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "receiptId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/preview": {
+      "post": {
+        "summary": "Verkauf durchrechnen, ohne zu buchen",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items"
+                ],
+                "properties": {
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "customer": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind"
+                    ],
+                    "description": "Laufkundschaft: legt Kunde, Ansprechpartner und bei Angaben die Anschrift an. `separate` bestätigt, dass ein ähnlicher Kunde nicht gemeint ist",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "company"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "firstName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "lastName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 254
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 50
+                      },
+                      "street": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "postalCode": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "city": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "country": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z]{2}$"
+                      },
+                      "separate": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "payment": {
+                    "type": "string",
+                    "enum": [
+                      "cash",
+                      "card"
+                    ],
+                    "description": "card = Vermerk über eine Zahlung am eigenständigen Kartengerät; Kartendaten werden nie erfasst"
+                  },
+                  "tendered": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                    "description": "bar gegeben"
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "productId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "serials": {
+                          "type": "array",
+                          "maxItems": 500,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        },
+                        "discountPercent": {
+                          "type": "string",
+                          "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/receipts/{receiptId}/sale": {
+      "put": {
+        "summary": "Verkauf abschließen: Lagerabgang, Rechnung, Zahlung und signierter Beleg",
+        "tags": [
+          "cash"
+        ],
+        "description": "Dieselbe Kennung bucht genau einmal. Im Übungsbetrieb entsteht nur der gekennzeichnete Bon.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "items",
+                  "payment"
+                ],
+                "properties": {
+                  "partnerId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "customer": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "kind"
+                    ],
+                    "description": "Laufkundschaft: legt Kunde, Ansprechpartner und bei Angaben die Anschrift an. `separate` bestätigt, dass ein ähnlicher Kunde nicht gemeint ist",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "person",
+                          "company"
+                        ]
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "firstName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "lastName": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 254
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 50
+                      },
+                      "street": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "postalCode": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "city": {
+                        "type": "string",
+                        "maxLength": 100
+                      },
+                      "country": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z]{2}$"
+                      },
+                      "separate": {
+                        "type": "boolean"
+                      }
+                    }
+                  },
+                  "payment": {
+                    "type": "string",
+                    "enum": [
+                      "cash",
+                      "card"
+                    ],
+                    "description": "card = Vermerk über eine Zahlung am eigenständigen Kartengerät; Kartendaten werden nie erfasst"
+                  },
+                  "tendered": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$",
+                    "description": "bar gegeben"
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "productId",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "productId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
+                          "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "serials": {
+                          "type": "array",
+                          "maxItems": 500,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
+                        },
+                        "discountPercent": {
+                          "type": "string",
+                          "pattern": "^\\d{1,3}(\\.\\d{1,2})?$"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "receiptId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/receipts/{receiptId}/invoice": {
+      "put": {
+        "summary": "Offene Rechnung an der Kasse bezahlen",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "invoiceId",
+                  "amount",
+                  "payment"
+                ],
+                "properties": {
+                  "invoiceId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "payment": {
+                    "type": "string",
+                    "enum": [
+                      "cash",
+                      "card"
+                    ]
+                  },
+                  "tendered": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "receiptId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/receipts/{receiptId}/movement": {
+      "put": {
+        "summary": "Geld einlegen oder entnehmen",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "amount"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "transit_in",
+                      "private_in",
+                      "transit_out",
+                      "private_out",
+                      "expense"
+                    ]
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "receiptId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/receipts/{receiptId}/void": {
+      "put": {
+        "summary": "Beleg stornieren: Gegenbeleg mit Stornorechnung, Geld und Ware zurück",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "receiptId",
+                  "reason"
+                ],
+                "properties": {
+                  "receiptId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "goods": {
+                    "type": "string",
+                    "enum": [
+                      "available",
+                      "defective"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "receiptId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/receipts/{receiptId}/abort": {
+      "post": {
+        "summary": "Begonnenen Vorgang abbrechen; bleibt als Beleg ohne Umsatz erhalten",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "receiptId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/receipts": {
+      "get": {
+        "summary": "Belege, neueste zuerst",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{1,6}$"
+            },
+            "in": "query",
+            "name": "skip",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "shiftId",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/receipts/{id}": {
+      "get": {
+        "summary": "Beleg",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/receipts/{id}/print": {
+      "get": {
+        "summary": "Bon anzeigen, als PDF oder für den Bondrucker",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "pdf",
+                "escpos"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "description": "json = Zeilen für die Anzeige, pdf = 80 mm breit, escpos = Rohdaten für Bondrucker"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "80",
+                "58"
+              ]
+            },
+            "in": "query",
+            "name": "width",
+            "required": false,
+            "description": "Papierbreite in mm für escpos"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "drawer",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "copy",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/shifts/{id}/print": {
+      "get": {
+        "summary": "Kassenabschluss oder Zwischenstand drucken",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "pdf",
+                "escpos"
+              ]
+            },
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "description": "json = Zeilen für die Anzeige, pdf = 80 mm breit, escpos = Rohdaten für Bondrucker"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "80",
+                "58"
+              ]
+            },
+            "in": "query",
+            "name": "width",
+            "required": false,
+            "description": "Papierbreite in mm für escpos"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "drawer",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "in": "query",
+            "name": "copy",
+            "required": false
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/export": {
+      "get": {
+        "summary": "Kassendaten nach DSFinV-K 2.4 als ZIP, nur abgeschlossene Kassentage",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "from",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "in": "query",
+            "name": "to",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/tse-exports": {
+      "post": {
+        "summary": "Prüfdaten der TSE (TAR) beim Anbieter anfordern",
+        "tags": [
+          "cash"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/tse-exports/{exportId}": {
+      "get": {
+        "summary": "Stand der angeforderten Prüfdaten",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "exportId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/cash/registers/{id}/tse-exports/{exportId}/file": {
+      "get": {
+        "summary": "Prüfdaten der TSE laden",
+        "tags": [
+          "cash"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "exportId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/finance/settings": {
       "get": {
         "summary": "Finanzeinstellungen mit Steuerzeiträumen, Freigaben, Regeln und Quellen",
@@ -21835,7 +23232,7 @@
                       "direct_debit",
                       "card"
                     ],
-                    "description": "card = Vermerk über eine Zahlung am eigenständigen Kartengerät. Bar gibt es nicht: Dafür wäre eine Kasse mit TSE nötig (§ 146a AO)"
+                    "description": "card = Vermerk über eine Zahlung am eigenständigen Kartengerät. Bar gibt es hier nicht: Das bucht nur die Registrierkasse mit TSE (§ 146a AO)"
                   },
                   "bankAccountId": {
                     "type": [

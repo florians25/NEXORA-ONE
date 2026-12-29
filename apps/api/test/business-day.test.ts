@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 
 // Zwischen 0 und 1 oder 2 Uhr deutscher Zeit ist das UTC-Datum noch der Vortag. „Heute“ kommt deshalb nie aus UTC.
 const root = join(import.meta.dirname, "../../..");
-const FOLDERS = ["apps/api/src", "apps/web/webapp", "apps/portal/src", "packages/domain/src", "packages/ui/src", "apps/api/test", "tests/e2e"];
+const FOLDERS = ["apps/api/src", "apps/web/webapp", "apps/portal/src", "apps/pos/src", "packages/domain/src", "packages/ui/src", "apps/api/test", "tests/e2e"];
 const UTC_TODAY = /\bcurrent_date\b|now\(\)::date|new Date\((?:Date\.now\(\)[^()]*)?\)\.toISOString\(\)\.(?:slice|substring)\(0, 10\)/i;
 
 test("Heutiges Datum immer in Europe/Berlin", () => {

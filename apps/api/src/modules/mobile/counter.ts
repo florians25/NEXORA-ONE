@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { compare, isQuantity, isWhole, SMALL_AMOUNT } from "@nexora/domain";
+import { compare, isQuantity, isWhole, multiply, round, SMALL_AMOUNT, subtract } from "@nexora/domain";
 import type { FastifyInstance } from "fastify";
 import type { Config } from "../../config.ts";
 import type { Client, Database, Principal } from "../../db.ts";
@@ -15,11 +15,11 @@ import { invalid, once, quantitySchema, requirePermission, serialsSchema, today 
 import { completeDelivery, openOrder, resolveLines } from "../supply/deliveries.ts";
 
 // Verkauf im Laden: Auftrag, Lieferung und Rechnungsentwurf in einem Schritt mit der vorhandenen Preis-, Lager- und Steuerlogik.
-// Bargeld nimmt dieser Weg nie an. Ein System, das bare Zahlungen erfasst, hat eine Kassenfunktion und braucht eine TSE (§ 146a AO).
+// Über diese Routen kommt nie Bargeld. Bare Zahlungen erfasst nur die Registrierkasse mit TSE (modules/cash, § 146a AO); sie nutzt `sell` mit.
 
-interface Item { productId: string; quantity: string; serials?: string[] }
-interface Sale { partnerId?: string; customer?: NewCustomer; payment?: "transfer" | "card" | "cash"; items: Item[] }
-interface Drafted { invoiceId: string; version: number; orderNumber: string; needs: "COUNTER_CUSTOMER" | "COUNTER_CUSTOMER_LIMIT" | null }
+export interface Item { productId: string; quantity: string; serials?: string[]; /** Nachlass in Prozent, nur an der Registrierkasse */ discountPercent?: string }
+export interface Sale { partnerId?: string; customer?: NewCustomer; payment?: "transfer" | "card" | "cash"; items: Item[] }
+interface Drafted { invoiceId: string; /** verkaufte Position je Rechnungszeile */ origin: number[]; orderId: string; version: number; orderNumber: string; needs: "COUNTER_CUSTOMER" | "COUNTER_CUSTOMER_LIMIT" | null }
 
 /** Zum Vergleich einer Wiederholung genügt die Prüfsumme; Name und Rufnummer stehen nur beim Kunden selbst. */
 const masked = <T extends { customer?: NewCustomer }>(b: T) => b.customer ? { ...b, customer: createHash("sha256").update(JSON.stringify(Object.entries(b.customer).sort(([x], [y]) => x < y ? -1 : 1))).digest("hex") } : b;
@@ -35,6 +35,9 @@ async function counterCustomer(odata: ODataService, c: Client, p: Principal): Pr
   return id;
 }
 
+/** Nachlass auf den schon vereinbarten Rabatt */
+const combined = (agreed: string, extra: string) => round(subtract("100", multiply([subtract("100", agreed), subtract("100", extra), "0.01"], 6)));
+
 /** Ein Exemplar wird dort entnommen, wo es liegt; geraten wird es nie. */
 async function serialSources(c: Client, productId: string, serials: string[], field: string): Promise<{ locationId: string; serials: string[] }[]> {
   const { rows } = await c.query(
@@ -44,7 +47,7 @@ async function serialSources(c: Client, productId: string, serials: string[], fi
   return [...Map.groupBy(rows, (r) => r.location_id as string)].map(([locationId, list]) => ({ locationId, serials: list.map((r) => r.number as string) }));
 }
 
-async function sell(odata: ODataService, c: Client, p: Principal, b: Sale): Promise<Drafted> {
+export async function sell(odata: ODataService, c: Client, p: Principal, b: Sale): Promise<Drafted> {
   if (b.partnerId && b.customer) throw invalid("partnerId");
   const anonymous = !b.partnerId && !b.customer;
   const partnerId = b.partnerId ?? (b.customer ? (await createWalkIn(odata, c, p, b.customer)).partnerId : await counterCustomer(odata, c, p));
@@ -58,7 +61,7 @@ async function sell(odata: ODataService, c: Client, p: Principal, b: Sale): Prom
     if (!product.active) throw invalid(`${at}/productId`, "PRODUCT_INACTIVE");
     if (!isQuantity(x.quantity) || compare(x.quantity, "0") <= 0) throw invalid(`${at}/quantity`);
     const sold = await productLines(c, product.id, partnerId, x.quantity, day, false);
-    for (const line of sold.lines) { lines.push(complete({ ...line, kind: "item" })); stocked.push(line.stocked); origin.push(index); }
+    for (const line of sold.lines) { lines.push(complete({ ...line, kind: "item", ...(x.discountPercent ? { discountPercent: combined(line.discountPercent, x.discountPercent) } : {}) })); stocked.push(line.stocked); origin.push(index); }
   }
   const order = await openOrder(c, p, { partnerId, title: "Verkauf im Laden", paymentTermId: partner.payment_term_id, day }, lines);
 
@@ -85,16 +88,21 @@ async function sell(odata: ODataService, c: Client, p: Principal, b: Sale): Prom
 
   const billableItemIds = (await c.query("SELECT id FROM billable_item WHERE reference_type = 'order' AND reference_id = $1 AND status = 'open'", [order.id])).rows.map((r) => r.id as string);
   const id = await createDraft(c, p, { partnerId, title: "Verkauf im Laden", billableItemIds, reference: { type: "order", id: order.id, label: order.number } });
+  // Rechnung und Bon in der Reihenfolge des Verkaufs; ein Paket hat mehrere Zeilen
+  const places = (await c.query(
+    `UPDATE invoice_item i SET position = x.n FROM (SELECT i.id, array_position($2::uuid[], coalesce(d.sales_item_id, b.source_id)) AS line, row_number() OVER (ORDER BY array_position($2::uuid[], coalesce(d.sales_item_id, b.source_id)), i.position)::int AS n
+       FROM invoice_item i JOIN billable_item b ON b.id = i.billable_item_id LEFT JOIN delivery_item d ON d.id = b.source_id AND b.source_type = 'delivery_item' WHERE i.invoice_id = $1) x WHERE i.id = x.id RETURNING x.n, x.line`, [id, order.items.map((i) => i.id)])).rows as { n: number; line: number }[];
+  const sold = places.sort((x, y) => x.n - y.n).map((x) => origin[x.line - 1]!);
   // Übergeben wird in Deutschland, auch wenn der Kunde anderswo wohnt
   await c.query("UPDATE invoice SET ship_to_country = 'DE' WHERE id = $1", [id]);
-  if (b.payment === "card") await c.query("UPDATE invoice SET payment_method = 'card', net_days = 0, discount_days = 0, terms_discount_percent = 0 WHERE id = $1", [id]);
+  if (b.payment === "card" || b.payment === "cash") await c.query("UPDATE invoice SET payment_method = $2, net_days = 0, discount_days = 0, terms_discount_percent = 0 WHERE id = $1", [id, b.payment]);
   await recalculate(c, p, id);
   const view = await viewInvoice(c, p, id), small = compare(view.totals.gross, SMALL_AMOUNT) <= 0;
   // Ohne Anschrift lässt sich keine E-Rechnung schreiben; bis 250 € genügt Privatkunden das PDF (§ 33 UStDV)
   if (small && !view.business && view.issues.some((i) => i.code === "INVOICE_BUYER_ADDRESS")) await c.query("UPDATE invoice SET format = 'pdf' WHERE id = $1", [id]);
   // Ohne Namen gibt es niemanden, der später überweist, und über 250 € fehlen der Rechnung Pflichtangaben
   const needs = !anonymous ? null : !small ? "COUNTER_CUSTOMER_LIMIT" as const : b.payment === "transfer" ? "COUNTER_CUSTOMER" as const : null;
-  return { invoiceId: id, version: (await c.query("SELECT version FROM invoice WHERE id = $1", [id])).rows[0].version, orderNumber: order.number, needs };
+  return { invoiceId: id, origin: sold, orderId: order.id, version: (await c.query("SELECT version FROM invoice WHERE id = $1", [id])).rows[0].version, orderNumber: order.number, needs };
 }
 
 const summary = (v: Awaited<ReturnType<typeof viewInvoice>>) => ({

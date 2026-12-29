@@ -18,7 +18,7 @@ import { taxPeriodOn } from "./invoices.ts";
 // Optionale doppelte Buchführung: nur anfügen, je Buchung ausgeglichen. Ohne Aktivierung entsteht kein Journal.
 
 export type Line = JournalLine & { accountId?: string; taxKey?: string };
-export interface Posting { day: string; documentDate?: string | null; note?: string; source: "invoice" | "supplier_invoice" | "payment" | "manual" | "reversal" | "depreciation" | "bank"; sourceId?: string | null; sourceKey?: string; document: string; text: string; reversesId?: string; lines: Line[] }
+export interface Posting { day: string; documentDate?: string | null; note?: string; source: "invoice" | "supplier_invoice" | "payment" | "manual" | "reversal" | "depreciation" | "bank" | "cash"; sourceId?: string | null; sourceKey?: string; document: string; text: string; reversesId?: string; lines: Line[] }
 
 export const ledgerStart = async (c: Client): Promise<string | null> => (await c.query(`SELECT ledger_from::text AS "from" FROM finance_settings`)).rows[0]?.from ?? null;
 
@@ -168,10 +168,13 @@ export const onSupplierInvoice = (c: Client, job: Job) => postSupplierInvoice(c,
 export interface PostedAllocation { side: "receivable" | "payable"; partnerId: string; invoiceId: string | null; supplierInvoiceId: string | null; amount: string; discount: string; writeOff: string; /** offener Betrag vor dieser Zuordnung */ openBefore: string; total: string; /** Angaben eines übernommenen Postens: Satz, enthaltene Steuer, Istversteuerung */ imported?: { rate: string; tax: string; cash: boolean } | null }
 /** Steuer im übernommenen Rest aus dem Satz des Altsystems; ohne Satz bleibt sie unbekannt. */
 export const IMPORTED = (o: string) => `CASE WHEN ${o}.import_id IS NOT NULL AND ${o}.tax_rate IS NOT NULL THEN json_build_object('rate', ${o}.tax_rate::text, 'tax', round(${o}.amount * ${o}.tax_rate / (100 + ${o}.tax_rate), 2)::text, 'cash', ${o}.tax_on_payment) END`;
+/** Wo das Geld liegt: Bankkonto, Kasse oder unterwegs vom Kartenanbieter */
+export type Money = "bank" | "cash" | "card";
+const MONEY_ACCOUNT: Record<Money, string> = { bank: "bank", cash: "cash", card: "transit" };
 /** Zahlung oder spätere Zuordnung. Noch nicht zugeordnetes Geld steht auf "Zahlungen unterwegs". */
-export async function postPaymentEntry(c: Client, p: Principal, x: { id: string; key: string; day: string; reference: string; text: string; bank: string; fee: string; allocations: PostedAllocation[] }) {
+export async function postPaymentEntry(c: Client, p: Principal, x: { id: string; key: string; day: string; reference: string; text: string; bank: string; fee: string; allocations: PostedAllocation[]; money?: Money }) {
   if (!(await ledgerStart(c))) return;
-  const lines: Line[] = [debit("bank", subtract(x.bank, x.fee)), debit("bank_fee", x.fee)];
+  const lines: Line[] = [debit(MONEY_ACCOUNT[x.money ?? "bank"], subtract(x.bank, x.fee)), debit("bank_fee", x.fee)];
   let rest = x.bank;
   for (const a of x.allocations) {
     const receivable = a.side === "receivable", reduction = add(a.amount, a.discount, a.writeOff);

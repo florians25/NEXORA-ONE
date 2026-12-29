@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { buildGateway } from "./gateway.ts";
+import { allowed } from "./routes.ts";
 
 /** Start des getrennten Kundenportals. Braucht keine Zugangsdaten, nur die Adresse der Portal-Schnittstelle. */
 const required = (name: string) => {
@@ -9,7 +10,7 @@ const required = (name: string) => {
 };
 const root = resolve(import.meta.dirname, "../../../..");
 const app = await buildGateway({
-  apiUrl: new URL(required("PORTAL_API_URL")), portalDist: resolve(root, process.env.PORTAL_DIST || "apps/portal/dist"),
+  apiUrl: new URL(required("PORTAL_API_URL")), allowed, dist: resolve(root, process.env.PORTAL_DIST || "apps/portal/dist"),
   maintenanceDir: process.env.MAINTENANCE_DIR || undefined,
   isSecure: new URL(required("PORTAL_URL")).protocol === "https:", logLevel: process.env.LOG_LEVEL || "info",
 });

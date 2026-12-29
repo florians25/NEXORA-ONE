@@ -187,6 +187,16 @@ Zurück unter `/portal/` geht es mit `nexora portal off`. Beim Umstellen beachte
 
 Ohne Proxy (`--domain`) geht es genauso: Der mitgelieferte Proxy holt für beide Domains ein Zertifikat, einen eigenen Port braucht das Portal dann nicht. Auch die zweite Domain muss auf den Server zeigen. Ohne `--portal-domain` liegt das Portal wie bisher unter `/portal/`.
 
+## Kasse unter eigener Adresse
+
+Die [Kasse](module/kasse.md) liegt unter `/kasse/`. Mit eigener Adresse läuft sie als eigener Container ohne Zugang zu Datenbank und Schlüsseln:
+
+```bash
+sudo nexora pos on --domain kasse.meinefirma.de
+```
+
+Mit Proxy Manager danach den Eintrag anlegen, den der Befehl zeigt. `nexora pos status` zeigt Adresse und Port, `nexora pos off` geht zurück zu `/kasse/`. Passkeys gelten dort nicht, das Team meldet sich mit Passwort und Code an.
+
 ## Update
 
 ```bash

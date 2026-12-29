@@ -4,3 +4,5 @@ apps/portal/src/i18n/*.properties merge=union
 # Skripte laufen unter Linux
 nexora text eol=lf
 *.sh text eol=lf
+# Beschreibungsstandard der Finanzverwaltung: Zeilenenden gehören zur Datei
+*.dtd -text

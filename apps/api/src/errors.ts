@@ -396,7 +396,28 @@ const MESSAGES: Record<string, [de: string, en: string]> = {
   DOCUMENT_FINAL: ["Der Beleg ist abgeschlossen und kann nicht mehr geändert werden. Bitte einen Folgebeleg anlegen.", "The document is final and can no longer be changed. Please create a follow-up document."],
   PRODUCT_HAS_STOCK: ["Der Artikel hat bereits Lagerbewegungen. Einheit, Lagerführung und Serienpflicht stehen damit fest.", "The product already has stock movements. Unit, stock keeping and serial tracking are therefore fixed."],
   PRODUCT_INACTIVE: ["Dieser Artikel ist nicht mehr aktiv und lässt sich nicht verkaufen.", "This item is no longer active and cannot be sold."],
-  CASH_NOT_SUPPORTED: ["Barverkäufe gehören in Ihre eigene Kasse. Diese App nimmt kein Bargeld an und ersetzt keine Kasse.", "Cash sales belong in your own till. This app does not take cash and does not replace a till."],
+  CASH_NOT_SUPPORTED: ["Bargeld nimmt nur die Registrierkasse an. Bitte dort verkaufen.", "Only the cash register takes cash. Please sell there."],
+  CASH_FINAL: ["Kassenbelege und abgeschlossene Kassentage lassen sich nicht ändern. Bitte einen Storno oder einen neuen Vorgang buchen.", "Receipts and closed shifts cannot be changed. Please record a void or a new transaction."],
+  CASH_RECEIPT_OPEN: ["An dieser Kasse ist noch ein Vorgang offen.", "A transaction is still open at this register."],
+  CASH_SHIFT_CLOSED: ["Die Kasse ist nicht geöffnet.", "The register is not open."],
+  CASH_SHIFT_OPEN: ["Die Kasse ist noch geöffnet. Bitte zuerst den Kassentag abschließen.", "The register is still open. Please close the shift first."],
+  CASH_SHIFT_CHANGED: ["Seit dem Zählen wurde an der Kasse gebucht. Bitte den Bestand neu zählen.", "The register was used since the count. Please count the cash again."],
+  CASH_UNBALANCED: ["Positionen und Zahlung des Belegs stimmen nicht überein.", "Items and payment of the receipt do not match."],
+  CASH_LIMIT: ["Ab 10.000 € nimmt die Kasse kein Bargeld an. Dafür verlangt das Geldwäschegesetz eine Identifizierung.", "From €10,000 the register does not take cash. The Money Laundering Act requires identification."],
+  CASH_BALANCE: ["So viel Bargeld ist nicht in der Kasse.", "There is not that much cash in the register."],
+  CASH_TENDERED: ["Das gegebene Geld reicht nicht aus.", "The amount given is not enough."],
+  CASH_INACTIVE: ["Diese Kasse ist stillgelegt.", "This register has been retired."],
+  CASH_VOIDED: ["Dieser Beleg ist bereits storniert.", "This receipt has already been voided."],
+  CASH_VOID_KIND: ["Dieser Beleg lässt sich nicht stornieren. Bitte eine Gegenbuchung erfassen.", "This receipt cannot be voided. Please record an opposite entry."],
+  CASH_PAYMENT_FIXED: ["Diese Zahlung kommt aus der Kasse und lässt sich nur dort stornieren.", "This payment was made at the register and can only be voided there."],
+  CASH_INVOICE_PAID: ["Diese Rechnung ist schon bezahlt oder der Betrag ist zu hoch.", "This invoice is already paid or the amount is too high."],
+  CASH_TAX_RATE: ["Diese Position hat eine Steuer, die an der Kasse nicht vorgesehen ist. Bitte eine Rechnung schreiben.", "This item has a tax that the register does not support. Please write an invoice."],
+  CASH_LIVE_FIXED: ["Die Kasse ist in Betrieb. Ihre TSE lässt sich nicht mehr wechseln; für eine neue TSE bitte eine neue Kasse anlegen.", "The register is live. Its security device can no longer be changed; please create a new register for a new device."],
+  CASH_LIVE_TSE: ["Für den Echtbetrieb fehlt eine TSE. Der eingetragene Zugang ist keiner oder gehört zu einer Test-TSE.", "Live operation needs a technical security device. There is none, or it belongs to a test environment."],
+  CASH_LIVE_COMPANY: ["Für den Echtbetrieb fehlen Name, Anschrift oder Steuernummer des Betriebs.", "Live operation needs the company's name, address and tax number."],
+  TSE_PIN_REQUIRED: ["Für eine vorhandene TSE wird die Admin-PIN gebraucht.", "An existing security device needs its admin PIN."],
+  TSE_REFUSED: ["Die TSE hat die Anfrage abgelehnt. Bitte Zugang und Angaben prüfen.", "The security device refused the request. Please check the credentials and details."],
+  TSE_UNAVAILABLE: ["Die TSE ist gerade nicht erreichbar. Bitte später noch einmal versuchen; der bisherige Stand bleibt erhalten.", "The security device cannot be reached right now. Please try again later; progress so far is kept."],
   COUNTER_CUSTOMER: ["Für eine Rechnung zur Überweisung wird ein Kunde gebraucht.", "An invoice to be paid by transfer needs a customer."],
   COUNTER_CUSTOMER_LIMIT: ["Über 250 € braucht die Rechnung den Namen und die Anschrift des Kunden. Bitte einen Kunden wählen.", "Above €250 the invoice needs the customer's name and address. Please choose a customer."],
   COUNTER_ISSUE_RIGHT: ["Ihnen fehlt das Recht, Rechnungen festzuschreiben. Die Buchhaltung schließt den Entwurf ab.", "You are not allowed to issue invoices. Accounting will complete the draft."],
@@ -680,6 +701,11 @@ export function toAppError(error: unknown): AppError {
     case "NX538": return new AppError(409, "WORKTIME_LEFT_CLOSED");
     case "NX539": return new AppError(409, "ABSENCE_OVERLAP");
     case "NX152": return new AppError(409, "IMPORT_IN_USE");
+    // Trigger aus 0100_cash_register.sql
+    case "NX153": return new AppError(409, "CASH_FINAL");
+    case "NX154": return new AppError(409, "CASH_RECEIPT_OPEN");
+    case "NX155": return new AppError(409, "CASH_SHIFT_CLOSED");
+    case "NX156": return new AppError(409, "CASH_UNBALANCED");
     case "NX126": return new AppError(409, "DOCUMENT_IN_USE");
     // Trigger aus 0011_supply.sql
     case "NX111": return new AppError(409, "STOCK_INSUFFICIENT");

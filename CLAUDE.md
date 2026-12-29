@@ -14,12 +14,12 @@ Nexora One: modularer Monolith für kleine IT-Dienstleister. Vor der Arbeit STAT
 - **Migrationen** sind nach dem Einspielen unveränderlich; immer neue Datei `NNNN_name.sql`.
 - **Finale Belege und Audit** nie ändern oder löschen, sondern Folgebeleg.
 - **Steuer und Recht:** Regeln brauchen Quelle, Gültigkeitsdatum und Test in docs/07-compliance-matrix.md. Live-Schaltung erst nach Freigabe durch Steuerberatung.
-- **Oberflächen:** `apps/web` nur mit echten OpenUI5-Bibliotheken (kein `sap.ui.comp`, kein `sap.ushell`). `apps/portal` mit React und IBM Carbon, Farben und Abstände nur aus Carbon-Tokens ([ADR 0008](docs/adr/0008-carbon-im-kundenportal.md)). `packages/ui/.../{service,model}` nutzen beide, dort nichts aus `sap/` importieren. Texte immer in beiden i18n-Dateien.
+- **Oberflächen:** `apps/web` nur mit echten OpenUI5-Bibliotheken (kein `sap.ui.comp`, kein `sap.ushell`). `apps/portal` und `apps/pos` (Kasse) mit React und IBM Carbon, Farben und Abstände nur aus Carbon-Tokens ([ADR 0008](docs/adr/0008-carbon-im-kundenportal.md)). `packages/ui/.../{service,model}` nutzen beide, dort nichts aus `sap/` importieren. Texte immer in beiden i18n-Dateien.
 
 ## Technik
 
 - API-TypeScript läuft direkt in Node (Type Stripping): keine Enums, keine Parameter-Properties, Importe mit `.ts`.
-- Neuer API-Aufruf im Kundenportal: in `apps/api/src/portal/routes.ts` freigeben ([ADR 0009](docs/adr/0009-kundenportal-als-eigener-dienst.md)).
+- Neuer API-Aufruf im Kundenportal: in `apps/api/src/portal/routes.ts` freigeben ([ADR 0009](docs/adr/0009-kundenportal-als-eigener-dienst.md)); in der Kasse: `apps/api/src/pos/routes.ts`.
 - Neue OData-Entität: Tabelle migrieren → `modules/model.ts` → `npm run contracts` → Tests.
 - Vor dem Commit: `npm run lint && npm run lint:ui5 && npm run typecheck && npm test`, bei UI-Änderungen auch `npm run test:e2e`.
 - Definition of Done: Datenmodell, Migration, API, UI, Rechte, Validierung, Audit, Fehlerzustände, Tests, Doku.

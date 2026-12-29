@@ -25,7 +25,7 @@ import { clearItems } from "./payments.ts";
 export interface InvoiceRow {
   id: string; number: string | null; kind: InvoiceKind; status: "draft" | "issued" | "test"; partner_id: string; title: string; day: string | null; reference_type: string; reference_id: string | null; reference_label: string;
   order_reference: string; buyer_reference: string; format: InvoiceFormat; ship_to_country: string | null; net_days: number; discount_days: number; terms_discount_percent: string; due: string | null; discount_until: string | null; discount_percent: string;
-  payment_method: "transfer" | "direct_debit" | "card"; bank_account_id: string | null; mandate_id: string | null; intro_text: string; closing_text: string; internal_note: string; corrects_id: string | null; correction_reason: string;
+  payment_method: "transfer" | "direct_debit" | "card" | "cash"; bank_account_id: string | null; mandate_id: string | null; intro_text: string; closing_text: string; internal_note: string; corrects_id: string | null; correction_reason: string;
   line_total: string; discount_total: string; net_total: string; tax_total: string; gross_total: string; default_notice: boolean; accounting: string | null; seller: SellerSnapshot | null; buyer: PartySnapshot | null;
   pdf_file_id: string | null; xml_file_id: string | null; issued_at: Date | null; issued_by_name: string; version: number;
 }
@@ -119,13 +119,15 @@ async function assertSmallBusiness(c: Client, date: string, net: string) {
   if (over) throw new AppError(409, "SMALL_BUSINESS_LIMIT");
 }
 
+/** Karte oder Kasse: bezahlt bei der Übergabe */
+const paidInShop = (inv: Pick<InvoiceRow, "payment_method">) => inv.payment_method === "card" || inv.payment_method === "cash";
 /** Stellt den Beleg für PDF, XML und Prüfung zusammen. */
 async function assemble(c: Client, p: Principal, inv: InvoiceRow, mode: InvoiceDocument["mode"], at?: { number: string; date: string }): Promise<{ doc: InvoiceDocument; items: ItemRow[]; issues: Issue[]; business: boolean; accounting: string | null; notice: boolean }> {
   const items = await loadItems(c, inv.id), partner = await loadPartner(c, inv.partner_id);
   const taxes = (await c.query("SELECT category, rate, line_total, discount, base, tax FROM invoice_tax WHERE invoice_id = $1 ORDER BY category, rate DESC", [inv.id])).rows;
   const seller = inv.seller ?? await loadIssuer(c, p, inv.bank_account_id), buyer = inv.buyer ?? partner.buyer;
   const date = at?.date ?? inv.day ?? today();
-  const { dueOn, discountOn } = paymentDates(date, { netDays: inv.net_days, discountDays: inv.payment_method === "card" ? 0 : inv.discount_days, discountPercent: inv.terms_discount_percent });
+  const { dueOn, discountOn } = paymentDates(date, { netDays: inv.net_days, discountDays: paidInShop(inv) ? 0 : inv.discount_days, discountPercent: inv.terms_discount_percent });
   const mandate = inv.payment_method === "direct_debit" ? (await c.query("SELECT reference, iban, status FROM sepa_mandate WHERE id = $1", [inv.mandate_id])).rows[0] : null;
   const preceding = inv.corrects_id ? (await c.query("SELECT number, invoice_date::text AS date FROM invoice WHERE id = $1", [inv.corrects_id])).rows : [];
   // Nur die Schlussrechnung zieht ab; ihr Storno nimmt die Abzüge als gewöhnliche Zeilen zurück
@@ -134,7 +136,7 @@ async function assemble(c: Client, p: Principal, inv: InvoiceRow, mode: InvoiceD
   const settings = (await c.query("SELECT default_notice FROM finance_settings")).rows[0];
   const period = await taxPeriodOn(c, date);
   const positive = compare(inv.gross_total, "0") > 0;
-  const notice = !partner.business && settings.default_notice && positive && inv.payment_method !== "card";
+  const notice = !partner.business && settings.default_notice && positive && !paidInShop(inv);
   const notes = [...new Set(items.map((i) => i.tax_note).filter(Boolean))];
   // § 14 Abs. 4 Satz 1 Nr. 6a UStG, siehe TAX_RULES INVOICE-CASH-NOTE
   if (period?.accounting === "cash" && date >= TAX_RULES.find((r) => r.id === "INVOICE-CASH-NOTE")!.validFrom && items.some((i) => i.tax_category === "S")) notes.push("Versteuerung nach vereinnahmten Entgelten");
@@ -355,7 +357,7 @@ async function insertItem(c: Client, p: Principal, invoiceId: string, partnerId:
 const copyTax = (i: ItemRow) => ({ treatment: i.treatment!, category: i.tax_category!, rate: i.tax_rate!, note: i.tax_note, rule: i.tax_rule, version: i.tax_rules_version, reason: i.tax_reason });
 
 /** Folgebeleg mit umgekehrten Mengen; ein Storno nimmt frühere Korrekturen mit zurück. */
-async function createFollowUp(c: Client, p: Principal, original: InvoiceRow, kind: "correction" | "cancellation", reason: string): Promise<string> {
+export async function createFollowUp(c: Client, p: Principal, original: InvoiceRow, kind: "correction" | "cancellation", reason: string): Promise<string> {
   if (original.kind === "correction" || original.kind === "cancellation") throw new AppError(409, "INVOICE_FOLLOW_UP");
   const related = (await c.query("SELECT id, kind, status FROM invoice WHERE corrects_id = $1 AND status <> 'test' ORDER BY created_at", [original.id])).rows;
   if (related.some((r) => r.kind === "cancellation")) throw new AppError(409, "INVOICE_CANCELLED");
@@ -483,7 +485,7 @@ export function invoiceRoutes(app: FastifyInstance, { db, config }: { db: Databa
       tags, summary: "Kopf des Entwurfs ändern; verlangt If-Match", params: idParams, body: {
         type: "object", additionalProperties: false, minProperties: 1, properties: {
           title: string(200), date: nullable(dayType), orderReference: string(100), buyerReference: string(100), format: oneOf(INVOICE_FORMATS), shipToCountry: { type: ["string", "null"], pattern: "^[A-Z]{2}$" }, netDays: { type: "integer", minimum: 0, maximum: 365 }, discountDays: { type: "integer", minimum: 0, maximum: 365 },
-          termsDiscountPercent: percent, discountPercent: percent, paymentMethod: { ...oneOf(["transfer", "direct_debit", "card"]), description: "card = Vermerk über eine Zahlung am eigenständigen Kartengerät. Bar gibt es nicht: Dafür wäre eine Kasse mit TSE nötig (§ 146a AO)" }, bankAccountId: nullable(uuid), mandateId: nullable(uuid), intro: string(4000), closing: string(4000), internalNote: string(4000), correctionReason: string(1000), kind: oneOf(["invoice", "advance", "partial", "final"]),
+          termsDiscountPercent: percent, discountPercent: percent, paymentMethod: { ...oneOf(["transfer", "direct_debit", "card"]), description: "card = Vermerk über eine Zahlung am eigenständigen Kartengerät. Bar gibt es hier nicht: Das bucht nur die Registrierkasse mit TSE (§ 146a AO)" }, bankAccountId: nullable(uuid), mandateId: nullable(uuid), intro: string(4000), closing: string(4000), internalNote: string(4000), correctionReason: string(1000), kind: oneOf(["invoice", "advance", "partial", "final"]),
         },
       },
     },

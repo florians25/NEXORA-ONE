@@ -8,12 +8,14 @@ import staticFiles from "@fastify/static";
 import Fastify, { type FastifyReply, type FastifyRequest } from "fastify";
 import { AppError, errorBody, pickLang, toAppError } from "../errors.ts";
 import { helmetOptions } from "../security-headers.ts";
-import { allowed } from "./routes.ts";
 
 export interface GatewayConfig {
-  /** Portal-Schnittstelle der Anwendung, nur im internen Netz erreichbar */
+  /** Schnittstelle der Anwendung für diesen Dienst, nur im internen Netz erreichbar */
   apiUrl: URL;
-  portalDist: string;
+  /** Was dieser Dienst weiterreicht: Freigaben aus routes.ts des Portals oder der Kasse */
+  allowed: (method: string, url: string) => boolean;
+  /** Seiten, die er ausliefert */
+  dist: string;
   /** Hier hinterlegt ./nexora Ankündigung, Stand und Seite einer Wartung */
   maintenanceDir?: string | undefined;
   isSecure: boolean;
@@ -28,8 +30,8 @@ const TIMEOUT_MS = 120_000;
 const MAINTENANCE_CSP = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'";
 
 /**
- * Kundenportal als eigener Dienst: liefert die Seiten aus und reicht freigegebene API-Aufrufe weiter.
- * Er kennt weder Datenbank noch Schlüssel. Wer ihn übernimmt, kann nicht mehr als ein Browser im Portal.
+ * Kundenportal oder Kasse als eigener Dienst: liefert die Seiten aus und reicht freigegebene API-Aufrufe weiter.
+ * Er kennt weder Datenbank noch Schlüssel. Wer ihn übernimmt, kann nicht mehr als ein Browser auf dieser Seite.
  */
 export async function buildGateway(config: GatewayConfig) {
   const client = config.apiUrl.protocol === "https:" ? https : http;
@@ -56,7 +58,7 @@ export async function buildGateway(config: GatewayConfig) {
   const outage = () => new AppError(503, isMaintained() ? "MAINTENANCE" : "UNAVAILABLE");
 
   function forward(req: FastifyRequest, reply: FastifyReply) {
-    if (!allowed(req.method, req.raw.url!)) throw new AppError(404, "NOT_FOUND");
+    if (!config.allowed(req.method, req.raw.url!)) throw new AppError(404, "NOT_FOUND");
     const headers: http.OutgoingHttpHeaders = { host: config.apiUrl.host };
     for (const name of FORWARDED) if (req.headers[name] !== undefined) headers[name] = req.headers[name];
     const before = req.headers["x-forwarded-for"];
@@ -84,7 +86,7 @@ export async function buildGateway(config: GatewayConfig) {
 
   await app.register(async (pages) => {
     await pages.register(helmet, helmetOptions(config.isSecure));
-    await pages.register(staticFiles, { root: config.portalDist, serve: false, cacheControl: false });
+    await pages.register(staticFiles, { root: config.dist, serve: false, cacheControl: false });
     pages.get("/healthz", { logLevel: "warn" }, async (_req, reply) => { reply.header("cache-control", "no-store"); return { status: "ok" }; });
     pages.get("/readyz", { logLevel: "warn" }, async (_req, reply) => {
       if (isMaintained() || !(await isUp())) throw outage();

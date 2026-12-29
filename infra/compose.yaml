@@ -124,6 +124,8 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-https://${DOMAIN:-localhost}}
       # Eigene Adresse des Kundenportals; leer = unter /portal/ (compose.portal.yaml)
       PORTAL_URL: ${PORTAL_URL:-}
+      # Eigene Adresse der Kasse; leer = unter /kasse/ (compose.pos.yaml)
+      POS_URL: ${POS_URL:-}
       TRUST_PROXY: ${TRUST_PROXY-uniquelocal}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       IMPRINT_URL: ${IMPRINT_URL:-}

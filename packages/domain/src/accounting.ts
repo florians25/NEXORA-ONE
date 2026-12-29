@@ -25,7 +25,7 @@ export const reportGroup = (a: { type: AccountType; reportGroup: string }): stri
 
 /** Zeile der Konten, die das Buchungsschema selbst anspricht; entspricht Migration 0036. */
 export function groupOfRole(role: string): string {
-  const fixed: Record<string, string> = { bank: "cash", transit: "clearing", receivable: "receivables", payable: "payables", advance: "advances", purchase: "unassigned", purchase_discount: "material", bank_fee: "interest", bad_debt: "other_cost" };
+  const fixed: Record<string, string> = { bank: "cash", transit: "clearing", receivable: "receivables", payable: "payables", advance: "advances", purchase: "unassigned", purchase_discount: "material", bank_fee: "interest", bad_debt: "other_cost", cash: "cash", private_in: "equity", private_out: "equity", cash_difference: "other_cost" };
   return fixed[role] ?? (role.startsWith("tax_") ? "tax_payable" : role.startsWith("input_") ? "tax_receivable" : /^(revenue|discount)_/.test(role) ? "revenue" : "");
 }
 
@@ -38,10 +38,7 @@ export const ACCOUNT_SUGGESTIONS: readonly AccountSuggestion[] = [
   s("asset", "0410", "0635", "Geschäftsausstattung und EDV", "fixed_assets"),
   s("asset", "0480", "0670", "Geringwertige Wirtschaftsgüter", "fixed_assets"),
   s("asset", "0980", "1900", "Vorausbezahlte Aufwendungen", "prepaid"),
-  s("asset", "1000", "1600", "Kasse", "cash"),
   s("equity", "0880", "2010", "Eigenkapital", "equity"),
-  s("equity", "1800", "2100", "Privatentnahmen", "equity"),
-  s("equity", "1890", "2180", "Privateinlagen", "equity"),
   s("equity", "9000", "9000", "Eröffnungswerte", "equity"),
   s("liability", "0630", "3150", "Darlehen", "loans"),
   s("liability", "0990", "3900", "Im Voraus erhaltene Erträge", "deferred_income"),

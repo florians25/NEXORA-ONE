@@ -51,6 +51,23 @@
           }
         }
       }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit druckt die App Bons auf einem Bondrucker in Ihrem Netz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app uses this to print receipts on a receipt printer in your network."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -53,6 +53,7 @@ jobs:
       PUBLIC_URL: http://localhost:3000
       WEB_DIST: apps/web/dist
       PORTAL_DIST: apps/portal/dist
+      POS_DIST: apps/pos/dist
       # Ersatzserver der Tests für Geräteabgleich und Telefonanlage
       OUTBOUND_PRIVATE_HOSTS: 127.0.0.1:3198,127.0.0.1:3199
     steps:
@@ -73,10 +74,11 @@ jobs:
           npm run start -w @nexora/api &
           timeout 30 sh -c 'until curl -sf localhost:3000/readyz; do sleep 1; done'
           # Dasselbe mit getrenntem Kundenportal: zweite Anwendung mit PORTAL_URL, davor der Portaldienst
-          PORT=3010 PUBLIC_URL=http://localhost:3010 PORTAL_URL=http://localhost:3012 PORTAL_API_PORT=3011 npm run start -w @nexora/api &
+          PORT=3010 PUBLIC_URL=http://localhost:3010 PORTAL_URL=http://localhost:3012 PORTAL_API_PORT=3011 POS_URL=http://localhost:3014 POS_API_PORT=3013 npm run start -w @nexora/api &
           PORT=3012 PORTAL_URL=http://localhost:3012 PORTAL_API_URL=http://127.0.0.1:3011 node apps/api/src/portal/main.ts &
-          timeout 30 sh -c 'until curl -sf localhost:3012/readyz; do sleep 1; done'
-          E2E_PORTAL_URL=http://localhost:3012 npm run test:e2e
+          PORT=3014 POS_URL=http://localhost:3014 POS_API_URL=http://127.0.0.1:3013 node apps/api/src/pos/main.ts &
+          timeout 30 sh -c 'until curl -sf localhost:3012/readyz && curl -sf localhost:3014/readyz; do sleep 1; done'
+          E2E_PORTAL_URL=http://localhost:3012 E2E_POS_URL=http://localhost:3014 npm run test:e2e
       # Was auf der Seite stand, gleich im Protokoll
       - if: failure()
         run: for f in test-results/*/error-context.md; do echo "== $f"; sed -n '/^```yaml/,/^```$/p' "$f" | head -400; done

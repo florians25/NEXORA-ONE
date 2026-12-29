@@ -21,6 +21,11 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: "PATCH", url: "/api/v1/finance/partner-accounts/:id", reason: "bank" },
   { method: "POST", url: "/api/v1/finance/payment-runs/:id/export", reason: "bank" },
   { method: "GET", url: "/api/v1/finance/payment-runs/:id/file", reason: "bank" },
+  // Kasse: Zugang zur TSE, Echtbetrieb und Prüfdaten
+  { method: "POST", url: "/api/v1/cash/registers/:id/tse", reason: "access" },
+  { method: "POST", url: "/api/v1/cash/registers/:id/live", reason: "invoice" },
+  { method: "GET", url: "/api/v1/cash/registers/:id/export", reason: "export" },
+  { method: "POST", url: "/api/v1/cash/registers/:id/tse-exports", reason: "export" },
   // Zugänge, Rollen, Anmelderegeln
   { method: "POST", url: "/api/v1/users", reason: "access" },
   { method: "PATCH", url: "/api/v1/users/:id", reason: "access" },

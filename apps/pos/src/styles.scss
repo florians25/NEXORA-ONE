@@ -1,0 +1,70 @@
+// Kasse: Farben, Abstände und Schrift aus Carbon wie im Kundenportal; eigene Regeln ordnen nur an.
+@use "../../portal/src/styles";
+@use "@carbon/react/scss/theme" as *;
+@use "@carbon/react/scss/spacing" as *;
+@use "@carbon/react/scss/type" as *;
+@use "@carbon/react/scss/breakpoint" as *;
+
+.pos-header .cds--header__nav { display: block; padding-inline-start: $spacing-05; &::before { display: none; } }
+.pos-header .cds--header__menu-bar { display: flex; }
+.pos-header .cds--header__menu-item { white-space: nowrap; }
+// Auf schmalen Geräten steht das Menü in einer eigenen Zeile und lässt sich wischen
+.pos-header { @include breakpoint-down(md) {
+  .cds--header__nav { position: fixed; block-size: 3rem; inset-block-start: 3rem; inset-inline: 0; padding: 0; background: $background; overflow-x: auto; }
+  .cds--header__menu-bar { block-size: 3rem; }
+  .cds--header__global { margin-inline-start: auto; }
+} }
+.pos-person { align-self: center; padding-inline: $spacing-05; color: $text-secondary; @include type-style("body-compact-01"); @include breakpoint-down(lg) { display: none; } }
+.pos-main.cds--content { margin: 3rem 0 0; padding: 0; min-block-size: calc(100vh - 3rem); background: $background; }
+.pos-main.cds--content { @include breakpoint-down(md) { margin-block-start: 6rem; } }
+.pos-training { padding: $spacing-03 $spacing-05; border-block-end: 1px solid $border-subtle-01; border-inline-start: 4px solid $support-warning; background: $layer-01; @include type-style("body-compact-01"); }
+
+// ── Verkauf: zwei Spalten, die für sich rollen; Summe und Bezahlen bleiben immer sichtbar ──
+.pos-sale { display: grid; grid-template-columns: minmax(0, 1fr) minmax(22rem, 30rem); block-size: calc(100vh - 3rem); @include breakpoint-down(lg) { grid-template-columns: minmax(0, 1fr) 22rem; } @include breakpoint-down(md) { display: block; block-size: auto; } }
+.pos-training + .pos-sale { block-size: calc(100vh - 3rem - 2.125rem); @include breakpoint-down(md) { block-size: auto; } }
+.pos-goods, .pos-cart { display: flex; flex-direction: column; min-block-size: 0; min-inline-size: 0; }
+.pos-goods { padding: $spacing-05 $spacing-06; gap: $spacing-05; @include breakpoint-down(lg) { padding: $spacing-05; } }
+.pos-cart { background: $layer-01; border-inline-start: 1px solid $border-subtle-01; }
+.pos-cart-head { display: flex; align-items: center; justify-content: space-between; gap: $spacing-05; padding: $spacing-04 $spacing-05; border-block-end: 1px solid $border-subtle-01; h1 { @include type-style("heading-03"); } }
+.pos-scroll { flex: 1; min-block-size: 0; overflow-y: auto; }
+.pos-search { position: relative; > svg { position: absolute; inset-inline-start: $spacing-05; inset-block-end: $spacing-05; z-index: 1; fill: $icon-secondary; pointer-events: none; } input { block-size: 3.25rem; padding-inline-start: 3rem; @include type-style("body-compact-02"); } }
+.pos-lines { list-style: none; > li { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(5.5rem, auto); align-items: center; column-gap: $spacing-03; padding: $spacing-03 $spacing-05; border-block-end: 1px solid $border-subtle-01; } }
+.pos-tools { display: flex; }
+.pos-foot { display: flex; flex-direction: column; gap: $spacing-04; padding: $spacing-05; border-block-start: 1px solid $border-strong-01; > .cds--btn--ghost { align-self: center; } }
+.pos-total, .pos-due { display: flex; align-items: baseline; justify-content: space-between; gap: $spacing-05; font-variant-numeric: tabular-nums; strong { @include type-style("heading-05"); font-weight: 600; white-space: nowrap; } }
+.pos-total > span { display: flex; flex-direction: column; @include type-style("heading-03"); .nx-muted { @include type-style("label-01"); } }
+.pos-change strong { @include type-style("heading-06"); font-weight: 600; }
+.pos-pay { display: grid; grid-template-columns: 1fr 1fr; gap: $spacing-03; .cds--btn { inline-size: 100%; max-inline-size: none; } kbd { margin-inline-start: $spacing-03; font: inherit; opacity: 1; } }
+.pos-empty { padding: $spacing-06 $spacing-05; display: block !important; }
+
+// ── Tabellen ──
+.pos-table { inline-size: 100%; border-collapse: collapse; @include type-style("body-compact-01");
+  th { position: sticky; inset-block-start: 0; z-index: 1; padding: $spacing-03 $spacing-04; background: $layer-accent-01; text-align: start; @include type-style("heading-compact-01"); }
+  td { padding: $spacing-03 $spacing-04; border-block-end: 1px solid $border-subtle-01; }
+  tbody tr:hover { background: $layer-hover-01; } tr[aria-current] { background: $layer-selected-01; } }
+.pos-end, .pos-table th.pos-end { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pos-bold { font-weight: 600; }
+.pos-big { @include type-style("heading-04"); }
+.pos-wide { overflow-x: auto; }
+// Die ganze Zeile nimmt die Berührung an, der Knopf bleibt das bedienbare Element
+.pos-table tr, .pos-lines > li { position: relative; }
+.pos-pick { display: flex; flex-direction: column; gap: $spacing-01; inline-size: 100%; min-block-size: 2rem; justify-content: center; padding: 0; border: 0; background: none; color: $text-primary; font: inherit; text-align: start; cursor: pointer; &:focus { outline: 2px solid $focus; outline-offset: 2px; } .pos-table &::after { content: ""; position: absolute; inset: 0; } .nx-muted { @include type-style("label-01"); } }
+
+// ── Fenster und Einrichtung ──
+.pos-pair { display: grid; grid-template-columns: 1fr 1fr; gap: $spacing-05; @include breakpoint-down(sm) { grid-template-columns: 1fr; } }
+.pos-coins { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); gap: $spacing-04; }
+.pos-choices { max-block-size: 18rem; overflow-y: auto; }
+.pos-steps { list-style: none; > li { display: flex; gap: $spacing-05; padding-block: $spacing-05; border-block-start: 1px solid $border-subtle-01; > svg { flex: none; margin-block-start: 2px; } > .nx-stack { gap: $spacing-03; flex: 1; } } }
+.pos-ok { fill: $support-success; }
+
+// ── Bon: immer Schwarz auf Weiß, weil er Papier zeigt ──
+.pos-bon-frame { max-block-size: 20rem; overflow-y: auto; padding: $spacing-05; background: $layer-accent-01; &:focus { outline: 2px solid $focus; } }
+.pos-bon { inline-size: 72mm; max-inline-size: 100%; margin-inline: auto; padding: 4mm; background: #fff; color: #000; font: 9pt/1.35 "IBM Plex Sans", sans-serif; font-variant-numeric: tabular-nums;
+  > div { display: flex; justify-content: space-between; gap: 2mm; white-space: pre-wrap; span:last-child:not(:first-child) { white-space: nowrap; } }
+  .pos-bold { font-weight: 600; } .pos-big { font-size: 12pt; line-height: 1.35; } .pos-center { justify-content: center; text-align: center; } .pos-gap { block-size: 2mm; } hr { border: 0; border-block-start: 1px solid #000; margin-block: 1.5mm; } svg { display: block; inline-size: 40mm; margin: 2mm auto 0; } }
+.pos-print { position: absolute; inset-inline-start: -200mm; inline-size: 80mm; }
+@media print {
+  body:has(> .pos-print) > :not(.pos-print) { display: none !important; }
+  html:has(.pos-print), body:has(> .pos-print) { background: #fff; margin: 0; block-size: auto; }
+  .pos-print { position: static; .pos-bon { inline-size: 80mm; padding: 2mm 4mm; } }
+}

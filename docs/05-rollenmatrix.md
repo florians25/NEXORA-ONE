@@ -1,6 +1,6 @@
 # Rollenmatrix
 
-Quelle im Code: `packages/domain/src/permissions.ts` (78 Rechte, 13 Rollenvorlagen). Mandanten erhalten diese Rollen beim Anlegen. Eigene Rollen lassen sich unter **Sicherheit** anlegen, siehe [Sicherheit](module/sicherheit.md).
+Quelle im Code: `packages/domain/src/permissions.ts` (84 Rechte, 13 Rollenvorlagen). Mandanten erhalten diese Rollen beim Anlegen. Eigene Rollen lassen sich unter **Sicherheit** anlegen, siehe [Sicherheit](module/sicherheit.md).
 
 ## Interne Rollen
 
@@ -95,6 +95,8 @@ Quelle im Code: `packages/domain/src/permissions.ts` (78 Rechte, 13 Rollenvorlag
 | Rechnungen festschreiben und stornieren `invoice.issue` | ● |  |  |  |  |  | ● |  |
 | Offene Posten, Zahlungen und Auswertungen sehen `finance.read` | ● |  |  |  |  |  | ● | ● |
 | Zahlungen, Mahnungen und Buchungen bearbeiten `finance.write` | ● |  |  |  |  |  | ● |  |
+| An der Kasse verkaufen, stornieren und abschließen `cash.sell` | ● | ● |  |  | ● |  | ● |  |
+| Kassen und TSE einrichten, Prüfdaten ausgeben `cash.manage` | ● |  |  |  |  |  | ● |  |
 | Belege einreichen und die eigenen sehen `receipt.submit` | ● | ● | ● | ● | ● | ● | ● |  |
 | Kennzahlen, Ergebnisrechnung, Kostenstellen, Umlagen, Prognose, Cashflow-Vorschau und Berichte sehen `controlling.read` | ● |  |  |  |  |  | ● | ● |
 | Planwerte, Kostenstellen, Umlagen, Annahmen und wiederkehrende Kosten pflegen `controlling.write` | ● |  |  |  |  |  | ● |  |

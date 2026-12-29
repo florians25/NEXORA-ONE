@@ -108,6 +108,8 @@ export async function seed(ownerUrl: string | undefined, appUrl: string, storage
   await seedProjects(db, principals.nord, principals.technician, ids, create);
   await seedControlling(db, principals.nord, principals.technician, ids, create);
   await seedWorkflow(db, principals.nord, principals.technician, cashRegister);
+  // Registrierkasse im Übungsbetrieb; für den Echtbetrieb fehlt mit Absicht die TSE
+  await db.asPrincipal(principals.nord, (c) => c.query("INSERT INTO cash_register (tenant_id, code, name, serial_number) VALUES ($1, 'DEMO', 'Ladentheke', 'NX-DEMO-0000000000A1')", [principals.nord.tenantId]));
   await db.pool.end();
 
   // Externe Benutzer zweier Kunden desselben Mandanten

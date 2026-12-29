@@ -28,7 +28,7 @@ export interface EInvoice {
   buyerReference: string; orderReference?: string; notes: string[];
   preceding: { number: string; date: string }[];
   seller: EParty; buyer: EParty; shipTo?: { name: string; street: string; postalCode: string; city: string; country: string } | null;
-  payment: { method: "transfer" | "direct_debit" | "card"; iban: string; bic: string; holder: string; creditorId?: string; mandateReference?: string; debtorIban?: string };
+  payment: { method: "transfer" | "direct_debit" | "card" | "cash"; iban: string; bic: string; holder: string; creditorId?: string; mandateReference?: string; debtorIban?: string };
   termsText: string;
   discount?: { days: number; percent: string } | null;
   discountPercent: string;
@@ -70,8 +70,8 @@ function common(i: EInvoice) {
   const skonto = i.profile === "xrechnung" && i.discount ? `#SKONTO#TAGE=${i.discount.days}#PROZENT=${round(i.discount.percent)}#\n` : "";
   return {
     days, terms: [i.termsText.replaceAll("#", ""), skonto].filter(Boolean).join("\n"), debit: i.payment.method === "direct_debit",
-    // Code 48 (Karte) verlangt bei XRechnung Angaben zur Karte, die hier nie anfallen: 1 = nicht näher bestimmt, der Text nennt die Karte
-    card: i.payment.method === "card",
+    // Code 48 (Karte) verlangt bei XRechnung Angaben zur Karte, die hier nie anfallen: 1 = nicht näher bestimmt, der Text nennt Karte oder Kasse
+    card: i.payment.method === "card" || i.payment.method === "cash",
     // Zahlungsangaben sind in XRechnung Pflicht (BR-DE-1), auch wenn nichts zu zahlen ist; 1 = Zahlungsart nicht festgelegt
     owed: compare(i.totals.gross, "0") > 0,
   };

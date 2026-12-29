@@ -18,6 +18,8 @@ await assertSchemaMatches(db.pool).catch((error: Error) => {
 const app = await buildApp(config, db);
 // Zweite Instanz für den getrennten Portaldienst: eigene Herkunft, eigene Cookies, nur Kundenzugänge. Davor steht immer mindestens er.
 const portal = config.portalAddress ? await buildApp({ ...config, site: "portal", trustProxy: config.trustProxy || ((_address, hop) => hop === 0), webDist: undefined }, db) : null;
+// Ebenso für die Kasse unter eigener Adresse: eigene Cookies, nur Mitarbeitende
+const pos = config.posAddress ? await buildApp({ ...config, site: "pos", trustProxy: config.trustProxy || ((_address, hop) => hop === 0), webDist: undefined }, db) : null;
 const worker = createWorker(db, config, model, app.log);
 const monitor = startMonitor(db, config, app.log);
 const metrics = await startMetrics(db, config);
@@ -25,6 +27,7 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
   process.once(signal, async () => {
     metrics?.close();
     await portal?.close();
+    await pos?.close();
     await app.close();
     await monitor.stop();
     await worker.stop(); // laufende Aufgaben beenden, bevor die Datenbank schließt
@@ -34,4 +37,5 @@ for (const signal of ["SIGINT", "SIGTERM"] as const)
 app.log.info(buildInfo, "Nexora One startet");
 await app.listen({ host: config.host, port: config.port });
 await portal?.listen({ host: config.host, port: config.portalApiPort! });
+await pos?.listen({ host: config.host, port: config.posApiPort! });
 if (config.worker !== false) worker.start();

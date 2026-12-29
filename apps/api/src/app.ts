@@ -12,6 +12,7 @@ import { AppError, errorBody, pickLang, toAppError } from "./errors.ts";
 import { adminPlugin } from "./modules/admin.ts";
 import { letterheadRoutes } from "./modules/letterhead.ts";
 import { authPlugin } from "./modules/auth.ts";
+import { cashPlugin } from "./modules/cash/index.ts";
 import { catalogPlugin } from "./modules/catalog.ts";
 import { cmdbPlugin } from "./modules/cmdb.ts";
 import { contractsPlugin } from "./modules/contracts/index.ts";
@@ -140,6 +141,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(itsmPlugin, { db, config, model });
   await app.register(deskPlugin, { db, config, odata: new ODataService(model, db) });
   await app.register(workflowPlugin, { db, config, model });
+  await app.register(cashPlugin, { db, config, odata: new ODataService(model, db) });
   await app.register(financePlugin, { db, config, stores });
   await app.register(supplyPlugin, { db, config, model });
   await app.register(repairPlugin, { db, config, odata: new ODataService(model, db) });
@@ -164,17 +166,21 @@ export async function buildApp(config: Config, db: Database) {
     const page = { config: { public: true, rateLimit: false as const }, logLevel: "warn" as const, schema: { hide: true } };
     const file = (req: { params: unknown }) => (req.params as { "*": string })["*"] || "index.html";
     app.get("/*", page, (req, reply) => reply.header("cache-control", "no-cache").sendFile(file(req)));
-    const { portalDist } = config;
+    const { portalDist, posDist } = config;
+    // Namen unter assets/ enthalten eine Prüfsumme des Inhalts und ändern sich mit ihm
+    const part = (at: string, root: string) => {
+      app.get(at, page, (_req, reply) => reply.redirect(`${at}/`, 308));
+      app.get(`${at}/*`, page, (req, reply) => reply.header("cache-control", file(req).startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache").sendFile(file(req), root));
+    };
+    if (config.posAddress) {
+      for (const at of ["/kasse", "/kasse/*"]) app.get(at, page, (_req, reply) => reply.redirect(new URL("/", config.posAddress).href, 302));
+    } else if (posDist) part("/kasse", posDist);
     if (config.portalAddress) {
       // Alte Links führen ins getrennte Portal; was hinter # steht, nimmt der Browser mit
       const away = portalUrl(config, "").split("#")[0]!;
       app.get("/portal", page, (_req, reply) => reply.redirect(away, 302));
       app.get("/portal/*", page, (_req, reply) => reply.redirect(away, 302));
-    } else if (portalDist) {
-      // Namen unter assets/ enthalten eine Prüfsumme des Inhalts und ändern sich mit ihm
-      app.get("/portal", page, (_req, reply) => reply.redirect("/portal/", 308));
-      app.get("/portal/*", page, (req, reply) => reply.header("cache-control", file(req).startsWith("assets/") ? "public, max-age=31536000, immutable" : "no-cache").sendFile(file(req), portalDist));
-    }
+    } else if (portalDist) part("/portal", portalDist);
   }
   app.setNotFoundHandler(() => { throw new AppError(404, "NOT_FOUND"); });
   return app;

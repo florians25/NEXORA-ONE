@@ -24,6 +24,7 @@ export * from "./invoice.ts";
 export * from "./einvoice.ts";
 export * from "./banking.ts";
 export * from "./dunning.ts";
+export * from "./cash.ts";
 export * from "./ledger.ts";
 export * from "./accounting.ts";
 export * from "./quickbooking.ts";

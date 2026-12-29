@@ -61,13 +61,18 @@ enum CounterAction: String, Identifiable, CaseIterable {
 private struct CounterActions: View {
     @Environment(AppModel.self) private var model
     @Binding var action: CounterAction?
+    @State private var isAtRegister = false
     var body: some View {
         let may = { (p: String) in model.workspace?.snapshot.may(p) == true }
         Section {
+            if may("cash.sell") {
+                Button { isAtRegister = true } label: { Label(L("cash.title"), systemImage: "eurosign.square").font(.title3).padding(.vertical, 6) }
+                    .fullScreenCover(isPresented: $isAtRegister) { RegisterView() }
+            }
             ForEach(CounterAction.allCases.filter { may($0.permission) }) { item in
                 Button { action = item } label: { Label(L("counter.action.\(item.rawValue)"), systemImage: item.symbol).font(.title3).padding(.vertical, 6) }
             }
-        } footer: { if !may("invoice.write") { Text(L("counter.noSale")) } }
+        } footer: { if !may("invoice.write"), !may("cash.sell") { Text(L("counter.noSale")) } }
     }
 }
 
@@ -92,7 +97,7 @@ extension View {
 }
 
 /// Suchen, scannen oder mit dem Handscanner schreiben. Scanner senden mit der Eingabetaste.
-private struct ScanSearchField: View {
+struct ScanSearchField: View {
     @FocusState private var hasFocus: Bool
     @State private var isScanning = false
     let title: String

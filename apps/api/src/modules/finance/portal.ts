@@ -16,7 +16,7 @@ import { loadPartner } from "./invoices.ts";
 /** $1 = Kunde, $2 = heute. Der Stand folgt dem offenen Betrag und der Fälligkeit; wer mit Karte bezahlt hat, ist nie überfällig. */
 const INVOICE = `SELECT i.id, i.number, i.kind, i.title, i.invoice_date::text AS date, i.due_on::text AS "dueOn", i.service_from::text AS "serviceFrom", i.service_to::text AS "serviceTo", i.net_total AS net, i.tax_total AS tax, i.gross_total AS gross, i.currency, i.format,
   coalesce(o.open_amount, 0)::text AS open, i.pdf_file_id IS NOT NULL AS "hasPdf", i.xml_file_id IS NOT NULL AS "hasXml",
-  CASE WHEN coalesce(o.open_amount, 0) = 0 THEN 'settled' WHEN o.open_amount < 0 THEN 'credit' WHEN o.due_on < $2::date AND i.payment_method <> 'card' THEN 'overdue' WHEN o.open_amount < o.amount THEN 'partial' ELSE 'open' END AS state,
+  CASE WHEN coalesce(o.open_amount, 0) = 0 THEN 'settled' WHEN o.open_amount < 0 THEN 'credit' WHEN o.due_on < $2::date AND i.payment_method NOT IN ('card', 'cash') THEN 'overdue' WHEN o.open_amount < o.amount THEN 'partial' ELSE 'open' END AS state,
   i.corrects_id AS "correctsId", (SELECT x.number FROM invoice x WHERE x.id = i.corrects_id) AS corrects
   FROM invoice i LEFT JOIN open_item o ON o.invoice_id = i.id WHERE i.partner_id = $1 AND i.status = 'issued'`;
 
@@ -25,7 +25,7 @@ export async function customerOpenItems(c: Client, partnerId: string, limit?: nu
   const now = today();
   const rows = (await c.query(
     `SELECT o.id, o.number, o.invoice_id AS "invoiceId", o.document_date::text AS date, o.due_on::text AS "dueOn", CASE WHEN o.discount_on >= $2::date THEN o.discount_on::text END AS "discountOn", o.discount_percent AS "discountPercent", o.amount, o.open_amount AS open,
-            CASE WHEN o.open_amount < 0 THEN 'credit' WHEN o.due_on < $2::date AND i.payment_method IS DISTINCT FROM 'card' THEN 'overdue' WHEN o.open_amount < o.amount THEN 'partial' ELSE 'open' END AS state
+            CASE WHEN o.open_amount < 0 THEN 'credit' WHEN o.due_on < $2::date AND coalesce(i.payment_method, '') NOT IN ('card', 'cash') THEN 'overdue' WHEN o.open_amount < o.amount THEN 'partial' ELSE 'open' END AS state
      FROM open_item o LEFT JOIN invoice i ON i.id = o.invoice_id WHERE o.partner_id = $1 AND o.side = 'receivable' AND o.open_amount <> 0 ORDER BY o.due_on, o.number`, [partnerId, now])).rows as { open: string; state: string }[];
   const sum = (list: { open: string }[]) => add("0", ...list.map((r) => r.open));
   return { total: sum(rows), overdue: sum(rows.filter((r) => r.state === "overdue")), count: rows.length, value: limit ? rows.slice(0, limit) : rows };

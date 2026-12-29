@@ -49,7 +49,7 @@ check(privacy["NSPrivacyTracking"] is False, "Datenschutzangaben")
 sources = {p: p.read_text() for p in ROOT.glob("NexoraOne/**/*.swift")}
 code = "\n".join(sources.values())
 # Begründung genau für das, was die App benutzt
-for key, pattern in {"NSCameraUsageDescription": r"DataScannerViewController|\.camera", "NSFaceIDUsageDescription": "LAContext", "NSMicrophoneUsageDescription": "AVAudio|SFSpeech", "NSLocationWhenInUseUsageDescription": "CLLocation"}.items():
+for key, pattern in {"NSCameraUsageDescription": r"DataScannerViewController|\.camera", "NSFaceIDUsageDescription": "LAContext", "NSMicrophoneUsageDescription": "AVAudio|SFSpeech", "NSLocationWhenInUseUsageDescription": "CLLocation", "NSLocalNetworkUsageDescription": "NWConnection"}.items():
     check((key in info) == bool(re.search(pattern, code)), f"{key} passt nicht zum Quelltext")
 check("WKWebView" not in code, "WebView ist nicht erlaubt")
 
@@ -113,6 +113,7 @@ shop = {
     "repair.status": "registered received diagnosis waiting_approval parts in_repair external quality ready handed_over closed cancelled", "repair.step": "received diagnosis waiting_approval parts in_repair external quality ready handed_over closed cancelled",
     "repair.issue": "symptom condition accessories serialNumber backupDuty accessDuty diagnosis workSummary note " + " ".join(sorted(set(re.findall(r'"(REPAIR_\w+)"', (ROOT.parent.parent / "packages/domain/src/repair.ts").read_text().split("export function checkRepairChange")[1].split("export function repairProgress")[0])))),
     "repair.outcome": "no_fault not_repairable declined", "repair.backup": "customer provider not_needed", "repair.access": "not_needed customer_present on_request vault", "repair.kind": "diagnosis repair quality", "repair.phase": "diagnosis quality",
+    "cash.method": "cash card", "cash.type": "transit_in private_in transit_out private_out expense", "cash.kind": "sale invoice_payment void opening deposit withdrawal difference aborted",
     "counter.action": " ".join(re.search(r"enum CounterAction.*?case (.*?)\n", code, re.S)[1].split(", ")), "sale.payment": "card transfer", "sale.gap": " ".join(re.search(r"enum Gap.*?case (.*?) \}", "\n".join(swift.values()), re.S)[1].split(", ")),
     "worktime": "in break resume out", "rma.status": "requested approved shipped at_supplier returning received closed rejected cancelled", "rma.step": "approved shipped at_supplier returning received closed rejected cancelled",
     "rma.reaction": "repaired replaced credited rejected quoted", "oldPart.disposition": "customer supplier dispose keep", "rma.costBearer": "supplier own customer",

@@ -36,13 +36,13 @@ function networkOf(ip: string): string {
 }
 
 export function createSessions(db: Database, config: Config) {
-  // Getrenntes Portal: hier nur Kunden (true), dort nur Mitarbeitende (false); gemeinsam betrieben gilt beides (null)
-  const customersOnly = config.portalAddress ? config.site === "portal" : null;
+  // Kasse: nur Mitarbeitende. Getrenntes Portal: hier nur Kunden (true), dort nur Mitarbeitende (false); gemeinsam betrieben gilt beides (null)
+  const customersOnly = config.site === "pos" ? false : config.portalAddress ? config.site === "portal" : null;
   const isWelcome = (partnerId: string | null) => customersOnly === null || customersOnly === (partnerId !== null);
   const secure = siteUrl(config).protocol === "https:";
   const prefix = secure ? "__Host-" : "";
   // Cookies gelten je Rechnername, nicht je Port: Ohne eigenen Namen überschrieben sich beide Anmeldungen
-  const base = `${prefix}nexora${config.site === "portal" ? "-portal" : ""}`;
+  const base = `${prefix}nexora${config.site ? `-${config.site}` : ""}`;
   const cookieName = base;
   const deviceCookie = `${base}-device`;
   const cookieOptions = { path: "/", httpOnly: true, sameSite: "strict", secure } as const;

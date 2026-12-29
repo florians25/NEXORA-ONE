@@ -1,0 +1,31 @@
+# Kasse als eigener Dienst mit eigener Adresse. ./nexora bindet diese Datei selbst ein, sobald POS_URL gesetzt ist,
+# dazu compose.pos-port.yaml (eigener Port) oder compose.pos-domain.yaml (mitgelieferter TLS-Proxy).
+# Er kennt weder Datenbank noch Schlüssel und spricht mit der Kassen-Schnittstelle der Anwendung (app:3003).
+services:
+  pos:
+    image: ${NEXORA_IMAGE:-nexora-one}:${NEXORA_VERSION:-local}
+    restart: unless-stopped
+    init: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 256m
+    pids_limit: 100
+    logging: { driver: json-file, options: { max-size: "10m", max-file: "5" } }
+    command: ["node", "apps/api/src/pos/main.ts"]
+    environment:
+      POS_URL: ${POS_URL}
+      POS_API_URL: http://app:3003
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MAINTENANCE_DIR: /wartung
+    volumes:
+      - ./wartung:/wartung:ro
+    healthcheck:
+      # Nur der Dienst selbst: Steht die Anwendung, zeigt er die Wartungsseite und ist gesund
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 20s
+    networks: [edge]

@@ -324,7 +324,7 @@ async function endAssets(c: Client, serialIds: string[]) {
 
 interface ReturnInput { operationId: string; replacement?: boolean; credit?: boolean; reason: string; items: { itemId: string; quantity: string; locationId: string; state?: "available" | "blocked" | "defective"; serials?: string[] }[] }
 /** Retoure als Gegenbeleg. Mit Ersatzlieferung wird die ursprüngliche Berechnung immer zurückgenommen, weil die Ersatzlieferung neu berechnet wird. */
-async function returnDelivery(c: Client, p: Principal, deliveryId: string, b: ReturnInput) {
+export async function returnDelivery(c: Client, p: Principal, deliveryId: string, b: ReturnInput) {
   const d = (await c.query("SELECT * FROM delivery WHERE id = $1", [deliveryId])).rows[0];
   if (!d) throw new AppError(404, "NOT_FOUND");
   if (d.kind !== "delivery" || d.status !== "posted") throw new AppError(409, "STATE_INVALID");

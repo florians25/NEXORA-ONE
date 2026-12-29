@@ -37,7 +37,7 @@ export function parseOutboundUrl(text: string, config: Hosts, plain = false): UR
   return url;
 }
 export interface OutboundRequest { method?: string; headers?: Record<string, string>; body?: string; timeoutMs?: number; maxBytes?: number }
-export interface OutboundResponse { status: number; headers: Record<string, string>; body: string }
+export interface OutboundResponse { status: number; headers: Record<string, string>; body: string; /** Antwort im Rohzustand, für Dateien */ bytes: Buffer }
 
 export async function outbound(config: Hosts, address: string | URL, request: OutboundRequest = {}): Promise<OutboundResponse> {
   const url = parseOutboundUrl(String(address), config);
@@ -59,7 +59,8 @@ export async function outbound(config: Hosts, address: string | URL, request: Ou
       res.on("error", () => fail("Verbindung abgebrochen"));
       res.on("end", () => {
         clearTimeout(timer);
-        resolve({ status: res.statusCode ?? 0, headers: Object.fromEntries(Object.entries(res.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : v ?? ""])), body: Buffer.concat(chunks).toString("utf8") });
+        const bytes = Buffer.concat(chunks);
+        resolve({ status: res.statusCode ?? 0, headers: Object.fromEntries(Object.entries(res.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : v ?? ""])), body: bytes.toString("utf8"), bytes });
       });
     });
     // Gesamtzeit, nicht nur Leerlauf: ein tröpfelnder Server hält sonst den Dienst auf

@@ -1,0 +1,8 @@
+# Eigene Adresse der Kasse am mitgelieferten TLS-Proxy (compose.pos-domain.yaml)
+{$POS_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy pos:3000
+	handle_errors 502 503 504 {
+		import wartung
+	}
+}

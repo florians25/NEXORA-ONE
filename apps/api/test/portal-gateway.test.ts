@@ -23,7 +23,7 @@ beforeAll(async () => {
   t = await startTestSystem({ config: { publicUrl: new URL("https://intern.nordlicht.example"), portalAddress: new URL(PORTAL) }, webDist: dist, portalDist: dist });
   api = await buildApp({ ...t.config, site: "portal", webDist: undefined }, t.db);
   await api.listen({ host: "127.0.0.1", port: 0 });
-  gateway = await buildGateway({ apiUrl: new URL(`http://127.0.0.1:${(api.server.address() as AddressInfo).port}`), portalDist: dist, isSecure: true, logLevel: "silent" });
+  gateway = await buildGateway({ apiUrl: new URL(`http://127.0.0.1:${(api.server.address() as AddressInfo).port}`), allowed, dist, isSecure: true, logLevel: "silent" });
   await gateway.listen({ host: "127.0.0.1", port: 0 });
   base = `http://127.0.0.1:${(gateway.server.address() as AddressInfo).port}`;
 });
@@ -125,7 +125,7 @@ test("Weitergereicht wird nur Nötiges; steht die Anwendung, antwortet der Diens
   let got: http.IncomingHttpHeaders = {};
   const stub = http.createServer((req, res) => { got = req.headers; res.setHeader("connection", "close"); res.end("{}"); });
   await new Promise<void>((done) => { stub.listen(0, "127.0.0.1", done); });
-  const alone = await buildGateway({ apiUrl: new URL(`http://127.0.0.1:${(stub.address() as AddressInfo).port}`), portalDist: dist, isSecure: false, logLevel: "silent" });
+  const alone = await buildGateway({ apiUrl: new URL(`http://127.0.0.1:${(stub.address() as AddressInfo).port}`), allowed, dist, isSecure: false, logLevel: "silent" });
   try {
     const url = await alone.listen({ host: "127.0.0.1", port: 0 });
     await fetch(`${url}/api/v1/me`, { headers: { authorization: "Bearer abcdefghijklmnopqrstuvwxyz", "x-internal": "1", "x-forwarded-for": "203.0.113.7", cookie: "a=b" } });
@@ -143,7 +143,7 @@ test("Weitergereicht wird nur Nötiges; steht die Anwendung, antwortet der Diens
 test("Während einer Wartung zeigt der Dienst die Wartungsseite", async () => {
   const dir = await mkdtemp(join(tmpdir(), "nexora-wartung-"));
   const port = (api.server.address() as AddressInfo).port;
-  const site = await buildGateway({ apiUrl: new URL(`http://127.0.0.1:${port}`), portalDist: dist, maintenanceDir: dir, isSecure: true, logLevel: "silent" });
+  const site = await buildGateway({ apiUrl: new URL(`http://127.0.0.1:${port}`), allowed, dist, maintenanceDir: dir, isSecure: true, logLevel: "silent" });
   try {
     await writeFile(join(dir, "index.html"), "<title>Wartung</title>");
     const url = await site.listen({ host: "127.0.0.1", port: 0 });

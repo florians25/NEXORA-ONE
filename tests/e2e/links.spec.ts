@@ -15,7 +15,7 @@ const dialog = (page: Page, name: string | RegExp) => mask(page, name);
 const id = async (desk: Desk, set: string, filter: string) => (await desk.get<Rows>(`${O}/${set}?$top=1&$filter=${encodeURIComponent(filter)}`)).value[0]!.ID;
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(Date.now());
 async function choose(page: Page, scope: Locator, label: string, option: string | RegExp) {
-  const wanted = page.getByRole("option", { name: option }).first();
+  const wanted = page.getByRole("option", { name: option }).filter({ visible: true }).first();
   await expect(async () => {
     if (!(await wanted.isVisible())) await scope.getByRole("combobox", { name: new RegExp(`^${label}`) }).first().click({ force: true });
     await expect(wanted).toBeVisible({ timeout: 1_000 });
@@ -186,7 +186,7 @@ test("Eigenes Feld am Projekt anlegen und pflegen", async ({ page, baseURL }) =>
   await desk.send("POST", `${R}/custom-fields`, { object: "project", key, type: "text", labelDe: `Gebäude ${key}` });
   await login(page, OWNER);
   await page.goto("/#/projects");
-  await page.getByText("Netzwerkumbau Backstube").first().click();
+  await page.getByText("Netzwerkumbau Backstube").filter({ visible: true }).first().click();
   await expect(heading(page, "Netzwerkumbau Backstube")).toBeVisible();
   await expect(page.getByText(`Gebäude ${key}`)).toBeAttached();
   await openSection(page, "Eigene Felder und Abläufe");

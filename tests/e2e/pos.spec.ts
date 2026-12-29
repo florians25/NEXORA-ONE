@@ -1,0 +1,151 @@
+import { expect, test, type Page } from "@playwright/test";
+import { expectClean, PASSWORD, problems, watch } from "./helpers";
+
+/** Kasse unter /kasse/ und, wenn E2E_POS_URL gesetzt ist, als eigener Dienst (./nexora pos on) */
+watch();
+const signIn = async (page: Page, url: string, user = "inhaber@nordlicht.example") => {
+  await page.goto(url);
+  await page.getByRole("textbox", { name: "E-Mail" }).fill(user);
+  await page.getByRole("textbox", { name: "Passwort" }).fill(PASSWORD);
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+};
+/** Legt eine eigene Übungskasse an und öffnet sie, damit sich gleichzeitige Tests nicht stören */
+async function openRegister(page: Page, code: string) {
+  await page.getByRole("link", { name: "Einrichtung" }).first().click();
+  await page.locator("#createRegister").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel(/Kürzel/).fill(code);
+  await dialog.getByLabel(/^Name/).fill(`Laden ${code}`);
+  await dialog.getByRole("button", { name: "Kasse anlegen" }).click();
+  await expect(page.getByRole("heading", { name: `${code} Laden ${code}` })).toBeVisible();
+  await page.getByRole("link", { name: "Verkauf" }).click();
+  await page.getByRole("button", { name: "Kasse öffnen" }).click();
+  await expect(page.locator("#find")).toBeFocused();
+}
+const code = () => `T${Date.now().toString(36).slice(-6)}${Math.floor(Math.random() * 90 + 10)}`.toUpperCase();
+const line = (page: Page, name: string) => page.locator(".pos-lines li").filter({ hasText: name });
+
+test("Verkaufen wie am Tresen: scannen, bar bezahlen, Bon, Storno, Abschluss", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signIn(page, "/kasse/");
+  await openRegister(page, code());
+  await expect(page.locator(".pos-training")).toContainText("Übungsbetrieb");
+  await expectClean(page);
+  // Der Scanner tippt den Code und schickt die Eingabetaste
+  for (let i = 0; i < 2; i++) { await page.locator("#find").fill("ART-100003"); await page.keyboard.press("Enter"); await expect(page.locator("#find")).toHaveValue(""); }
+  await page.locator("#find").fill("ART-100024");
+  await page.keyboard.press("Enter");
+  await expect(line(page, "Patchkabel")).toContainText("18,80");
+  await expect(line(page, "Diagnosepauschale")).toContainText("46,41");
+  await expect(page.locator(".pos-total strong")).toHaveText(/65,21/);
+  // Neu laden verliert den Vorgang nicht
+  await page.reload();
+  await expect(page.locator(".pos-total strong")).toHaveText(/65,21/);
+  await expect(page.locator("#payCash")).toBeEnabled();
+  await page.keyboard.press("F8");
+  const pay = page.getByRole("dialog");
+  await pay.locator("#given").fill("50");
+  await expect(pay.getByRole("button", { name: "Buchen" })).toBeDisabled();
+  await pay.getByRole("button", { name: "100,00" }).click();
+  await expect(pay.locator(".pos-due").last()).toContainText("34,79");
+  await expectClean(page);
+  await pay.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.locator(".pos-change")).toContainText("34,79");
+  await expect(page.locator(".pos-bon-frame")).toContainText("ÜBUNG");
+  await expectClean(page);
+  // Gedruckt wird nur der Bon, auf eine Seite in Papierbreite
+  await page.evaluate(() => { window.print = () => { document.body.dataset.printed = "1"; }; });
+  await page.getByRole("button", { name: "Bon drucken" }).click();
+  await expect(page.locator("body")).toHaveAttribute("data-printed", "1");
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".pos-print .pos-bon")).toBeVisible();
+  await expect(page.locator("#app")).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await page.evaluate(() => { window.dispatchEvent(new Event("afterprint")); });
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+
+  await page.getByRole("link", { name: "Belege" }).click();
+  await page.getByRole("row", { name: /Verkauf/ }).getByRole("button").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Stornieren" }).click();
+  await page.getByLabel(/Grund/).fill("Vertippt");
+  await page.getByRole("dialog").getByRole("button", { name: "Stornieren" }).click();
+  await expect(page.locator(".pos-bon-frame")).toContainText("-65,21");
+  await page.getByRole("button", { name: "Weiter", exact: true }).click();
+  await expect(page.getByRole("row", { name: /storniert/ })).toBeVisible();
+  await expectClean(page);
+
+  await page.getByRole("link", { name: "Kassentag" }).click();
+  await page.locator("#move").click();
+  await page.getByLabel(/Was geschieht/).selectOption("transit_in");
+  await page.getByLabel(/Betrag/).fill("20,50");
+  await page.getByRole("dialog").getByRole("button", { name: "Buchen" }).click();
+  await expect(page.locator("#inRegister")).toContainText("20,50");
+  await expectClean(page);
+  await page.locator("#closeDay").click();
+  await page.getByRole("button", { name: /Scheine und Münzen/ }).click();
+  await page.getByLabel("20,00 €", { exact: true }).fill("1");
+  await expect(page.locator("#difference")).toContainText("-0,50");
+  await page.getByLabel(/Erklärung der Differenz/).fill("Münze verloren");
+  await expectClean(page);
+  await page.getByRole("button", { name: "Endgültig abschließen" }).click();
+  await expect(page.locator(".pos-bon-frame")).toContainText("Kassenabschluss Z 1");
+  await page.getByRole("dialog").getByRole("button", { name: "Schließen" }).first().click();
+  await expect(page.getByRole("button", { name: "Kasse öffnen" })).toBeVisible();
+});
+
+test("Seriennummer, Kunde und klare Hinweise", async ({ page }) => {
+  await signIn(page, "/kasse/");
+  await openRegister(page, code());
+  // Nicht vorrätig: Der Hinweis nennt den Artikel, bezahlen geht nicht
+  await page.locator("#find").fill("ART-100021");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".pos-foot")).toContainText("„Fixiereinheit MX 450“ ist nicht vorrätig");
+  await expect(page.locator("#payCash")).toBeDisabled();
+  problems.get(page)!.length = 0; // die Absage des Servers ist gewollt
+  await page.getByRole("button", { name: "Vorgang abbrechen" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Vorgang abbrechen" }).click();
+  await expect(page.locator(".pos-lines")).toContainText("Noch nichts auf dem Bon");
+  // Mehrere Treffer: Es wird nichts geraten, die Auswahl steht in der Liste
+  await page.locator("#find").fill("Arbeitsplatz");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".pos-goods").getByText("Einrichtung je Arbeitsplatz")).toBeVisible();
+  await expect(page.locator(".pos-goods").getByText("Patchkabel")).toHaveCount(0);
+  await expect(page.locator(".pos-lines")).toContainText("Noch nichts auf dem Bon");
+  for (let i = 0; i < 2; i++) { await page.locator("#find").fill("ART-100008"); await page.keyboard.press("Enter"); await expect(page.locator("#find")).toHaveValue(""); }
+  await expect(page.locator(".pos-foot")).toContainText("Über 250 €");
+  await expect(page.locator("#payCard")).toBeDisabled();
+  await page.locator("#customer").click();
+  await page.getByRole("dialog").getByRole("searchbox").fill("Lindental");
+  await expectClean(page);
+  await page.getByRole("button", { name: "Bäckerei Lindental GmbH übernehmen" }).click();
+  await expect(page.locator("#customer")).toContainText("Bäckerei Lindental");
+  await page.locator("#payCard").click();
+  await expect(page.getByRole("dialog")).toContainText("am Kartengerät");
+  await page.getByRole("button", { name: "Zahlung ist erfolgt" }).click();
+  await expect(page.locator(".pos-bon-frame")).toContainText("Bäckerei Lindental GmbH");
+});
+
+test("Ohne Recht kein Zugang; das Menü der Anwendung führt zur Kasse", async ({ page }) => {
+  await signIn(page, "/kasse/", "technik@nordlicht.example");
+  await expect(page.getByText("darf die Kasse nicht bedienen")).toBeVisible();
+  await page.getByRole("button", { name: "Abmelden" }).click();
+  await signIn(page, "/kasse/", "vertrieb@nordlicht.example");
+  await expect(page.getByRole("link", { name: "Kassentag" })).toBeVisible();
+  // Einrichten darf nur, wer Kassen verwaltet
+  await expect(page.getByRole("link", { name: "Einrichtung" })).toHaveCount(0);
+  await page.goto("/");
+  await expect(page.locator("[id$='posNav'] a[href='/kasse/'], a[href='/kasse/']").first()).toBeAttached();
+});
+
+test("Als eigener Dienst unter eigener Adresse", async ({ page }) => {
+  const url = process.env.E2E_POS_URL;
+  test.skip(!url, "E2E_POS_URL fehlt");
+  await signIn(page, `${url}/`);
+  await openRegister(page, code());
+  await page.locator("#find").fill("ART-100024");
+  await page.keyboard.press("Enter");
+  await page.locator("#payCash").click();
+  await page.getByRole("button", { name: "Buchen" }).click();
+  await expect(page.locator(".pos-bon-frame")).toContainText("46,41");
+  expect(problems.get(page)).toEqual([]);
+});

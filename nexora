@@ -18,7 +18,7 @@ ASSUME_YES=0
 
 # Gleichnamige Variablen aus der Shell würden die Werte in infra/.env überstimmen
 # shellcheck disable=SC2086
-unset DOMAIN PUBLIC_URL PORTAL_URL PORTAL_DOMAIN PORTAL_PORT DB_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD APP_ENCRYPTION_KEY BACKUP_PASSPHRASE \
+unset DOMAIN PUBLIC_URL PORTAL_URL PORTAL_DOMAIN PORTAL_PORT POS_URL POS_DOMAIN POS_PORT DB_ADMIN_PASSWORD DB_OWNER_PASSWORD DB_APP_PASSWORD APP_ENCRYPTION_KEY BACKUP_PASSPHRASE \
   NEXORA_IMAGE NEXORA_VERSION NEXORA_BUILD_VERSION NEXORA_COMMIT BACKUP_DIR HTTP_PORT HTTPS_PORT APP_PORT APP_BIND TRUST_PROXY \
   PROXY_REPLICAS LOG_LEVEL DB_VOLUME_SUFFIX PG_MAJOR AUTOBACKUP BACKUP_MAX_AGE_HOURS OUTBOUND_PRIVATE_HOSTS DOCKER_SUBNET \
   ${!OFFSITE_@} ${!ALERT_@} ${!S3_@} ${!METRICS_@} ${!SLOW_@}
@@ -98,16 +98,19 @@ public_url() {
 }
 # Kundenportal als eigener Dienst auf eigenem Port; ohne PORTAL_URL liegt es unter /portal/
 portal_apart() { [ -n "$(env_get PORTAL_URL)" ]; }
-# Adresse des Portals am mitgelieferten TLS-Proxy; ein abweichender Port gilt für beide
-portal_address() { # <Domain>
+# Ebenso die Kasse; ohne POS_URL liegt sie unter /kasse/
+pos_apart() { [ -n "$(env_get POS_URL)" ]; }
+# Adresse von Portal oder Kasse am mitgelieferten TLS-Proxy; ein abweichender Port gilt für alle
+site_address() { # <PORTAL|POS> <Domain>
   local port
   port=$(env_get PUBLIC_URL)
   port=${port#https://}
   case $port in *:*) port=":${port##*:}" ;; *) port="" ;; esac
-  env_set PORTAL_DOMAIN "$1"
-  env_set PORTAL_URL "https://$1$port"
+  env_set "$1_DOMAIN" "$2"
+  env_set "$1_URL" "https://$2$port"
 }
 portal_url() { if portal_apart; then env_get PORTAL_URL; else printf '%s/portal/' "$(public_url)"; fi; }
+pos_url() { if pos_apart; then env_get POS_URL; else printf '%s/kasse/' "$(public_url)"; fi; }
 volume_name() { printf '%s_db%s' "$(project)" "$(env_get DB_VOLUME_SUFFIX)"; }
 # Anhänge im S3-Speicher werden mitgesichert, außer S3_BACKUP=off
 s3_backup() { [ -n "$(env_get S3_ENDPOINT)" ] && [ "$(env_get S3_BACKUP)" != off ]; }
@@ -118,11 +121,14 @@ volume_exists() { docker volume inspect "$(volume_name)" >/dev/null 2>&1; }
 
 compose() {
   local args=(-f "$ROOT/infra/compose.yaml") extra
-  NEXORA_PROXY_SUM=$(cat "$ROOT/infra/Caddyfile" "$ROOT/infra/wartung.caddy" "$ROOT/infra/portal.caddy" 2>/dev/null | cksum | cut -d' ' -f1)
+  NEXORA_PROXY_SUM=$(cat "$ROOT/infra/Caddyfile" "$ROOT/infra/wartung.caddy" "$ROOT/infra/portal.caddy" "$ROOT/infra/pos.caddy" 2>/dev/null | cksum | cut -d' ' -f1)
   export NEXORA_PROXY_SUM
   case $(mode) in local | proxy) args+=(-f "$ROOT/infra/compose.port.yaml") ;; esac
   if portal_apart; then
     args+=(-f "$ROOT/infra/compose.portal.yaml" -f "$ROOT/infra/compose.portal-$([ "$(mode)" = domain ] && echo domain || echo port).yaml")
+  fi
+  if pos_apart; then
+    args+=(-f "$ROOT/infra/compose.pos.yaml" -f "$ROOT/infra/compose.pos-$([ "$(mode)" = domain ] && echo domain || echo port).yaml")
   fi
   [ -z "$(env_get METRICS_TOKEN)" ] || args+=(-f "$ROOT/infra/compose.metrics.yaml")
   ! s3_backup || args+=(-f "$ROOT/infra/compose.s3.yaml")
@@ -170,7 +176,7 @@ check_memory() {
     warn "Nur $((kb / 1024)) MB Arbeitsspeicher. Empfohlen sind mindestens 2 GB (beim Bauen 4 GB oder Swap)."
   fi
 }
-# Port für Anwendung oder Kundenportal: der gewünschte, sonst der erste freie ab der Vorgabe
+# Port für Anwendung, Kundenportal oder Kasse: der gewünschte, sonst der erste freie ab der Vorgabe
 choose_port() { # <Variable: app_port|portal_port> <Vorgabe> <Schalter> <Wofür>
   local -n chosen=$1
   local free
@@ -191,6 +197,7 @@ proxy_table() { # was im Reverse Proxy einzutragen ist
   say "Im Proxy Manager eintragen (Schema http, Zertifikat anfordern, SSL erzwingen):"
   say "  $(public_url)  →  http://$target:$(env_get APP_PORT)   Anwendung"
   if portal_apart; then say "  $(portal_url)  →  http://$target:$(env_get PORTAL_PORT)   Kundenportal"; fi
+  if pos_apart; then say "  $(pos_url)  →  http://$target:$(env_get POS_PORT)   Kasse"; fi
   [ "$(env_get APP_BIND)" != 0.0.0.0 ] || warn "Diese Ports sind jetzt im ganzen Netz erreichbar, auch an ufw vorbei. Im Router nicht freigeben und in der Firewall nur den Proxy zulassen."
 }
 
@@ -292,6 +299,7 @@ long_running() {
   local services=(app watch)
   [ "$(mode)" != domain ] || services+=(proxy)
   ! portal_apart || services+=(portal)
+  ! pos_apart || services+=(pos)
   [ "$(env_get AUTOBACKUP)" != 1 ] || services+=(backup-auto)
   if [ -n "$(offsite_type)" ]; then
     services+=(offsite)
@@ -310,6 +318,7 @@ start_app() { # startet die Anwendung mit dem Abbild $1, ohne zu bauen und ohne 
   wait_healthy app || return 1
   [ "$(mode)" != domain ] || wait_healthy proxy 60 || return 1
   ! portal_apart || wait_healthy portal 60 || return 1
+  ! pos_apart || wait_healthy pos 60 || return 1
   notice_clear
 }
 # shellcheck source=infra/networks.sh
@@ -528,7 +537,7 @@ tenant_count() { psql_db -d nexora -c "SELECT count(*) FROM tenant"; }
 
 # Die Container lesen diese Dateien als anderer Benutzer; auch nach einem Update mit strenger umask
 readable() {
-  chmod a+r "$ROOT"/infra/db-init.sh "$ROOT"/infra/db-roles.sql "$ROOT"/infra/{Caddyfile,Caddyfile.wartung,wartung.caddy,portal.caddy,wartung/index.html} "$ROOT"/infra/{backup,backup-loop,restore,restore-files,restore-erasures,offsite}.sh
+  chmod a+r "$ROOT"/infra/db-init.sh "$ROOT"/infra/db-roles.sql "$ROOT"/infra/{Caddyfile,Caddyfile.wartung,wartung.caddy,portal.caddy,pos.caddy,wartung/index.html} "$ROOT"/infra/{backup,backup-loop,restore,restore-files,restore-erasures,offsite}.sh
   chmod a+rx "$ROOT/infra/wartung"
 }
 
@@ -609,7 +618,7 @@ cmd_install() {
         [ -z "$https_port" ] || env_set HTTPS_PORT "$https_port"
         # Mit Weiterleitung davor bleibt die Adresse ohne Port
         [ -z "$https_port" ] || [ "$https_port" = 443 ] || [ "$forwarded" = 1 ] || env_set PUBLIC_URL "https://$domain:$https_port"
-        [ -z "$portal_domain" ] || portal_address "$portal_domain"
+        [ -z "$portal_domain" ] || site_address PORTAL "$portal_domain"
         ;;
       proxy)
         env_set DOMAIN "$domain"
@@ -987,6 +996,7 @@ cmd_status() {
   need_install
   say "Adresse:      $(public_url) (Betriebsart $(mode))"
   say "Kundenportal: $(portal_url)"
+  say "Kasse:        $(pos_url)"
   say "Version:      $(running_info)"
   ! notice_active || say "Hinweis:      Wartung läuft, die Anwendung ist angehalten (beenden: ./nexora maintenance off)"
   compose_all ps
@@ -1021,16 +1031,19 @@ cmd_ports() {
   say "Frei zum Beispiel: $(ports_free 12 | port_list)"
 }
 
-# Kundenportal auf eigenen Port und eigene Domain legen oder zurück unter /portal/
-cmd_portal() {
-  local domain="" port="" version
+# Kundenportal oder Kasse auf eigenen Port und eigene Domain legen oder zurück unter /portal/ und /kasse/
+cmd_site() { # <PORTAL|POS> on|off|status …
+  local key=$1 what service offset domain="" port="" version other
+  shift
   # shellcheck source=infra/ports.sh
   . "$ROOT/infra/ports.sh"
   need_docker
   need_install
-  local action=${1:-status}
+  if [ "$key" = POS ]; then what="Die Kasse" service=pos offset=2 other=PORTAL_URL; else what="Das Kundenportal" service=portal offset=1 other=POS_URL; fi
+  local action=${1:-status} example
+  example="$service.$(env_get DOMAIN)"
   case $action in
-    status) say "Kundenportal: $(portal_url)"; [ "$(mode)" != proxy ] || proxy_table; return ;;
+    status) say "${what#* }: $("${service}_url")"; [ "$(mode)" != proxy ] || proxy_table; return ;;
     off) ;;
     on)
       shift
@@ -1042,32 +1055,34 @@ cmd_portal() {
         esac
       done
       [ -z "$port" ] || port_valid "$port" || die 2 "Ungültiger Port: $port (möglich sind 1 bis 65535)"
-      [ -z "$port" ] || [ "$(mode)" != domain ] || die 2 "Mit dem mitgelieferten HTTPS braucht das Portal keinen eigenen Port, nur --domain."
+      [ -z "$port" ] || [ "$(mode)" != domain ] || die 2 "Mit dem mitgelieferten HTTPS ist kein eigener Port nötig, nur --domain."
       if [ "$(mode)" != local ]; then
-        [ -n "$domain" ] || die 2 "Bitte die Domain des Portals angeben: ./nexora portal on --domain portal.$(env_get DOMAIN)"
-        domain_valid "$domain" && [ "$domain" != "$(env_get DOMAIN)" ] || die 2 "Das Kundenportal braucht eine eigene Domain, zum Beispiel portal.$(env_get DOMAIN)"
+        [ -n "$domain" ] || die 2 "Bitte die Domain angeben: ./nexora $service on --domain $example"
+        domain_valid "$domain" && [ "$domain" != "$(env_get DOMAIN)" ] && [ "https://$domain" != "$(env_get "$other")" ] && [ "$domain" != "$(env_get "${other%_URL}_DOMAIN")" ] ||
+          die 2 "$what braucht eine eigene Domain, zum Beispiel $example"
       fi
       ;;
-    *) die 2 "Aufruf: ./nexora portal on --domain portal.ihre-firma.de [--port NUMMER] | off | status" ;;
+    *) die 2 "Aufruf: ./nexora $service on --domain $service.ihre-firma.de [--port NUMMER] | off | status" ;;
   esac
   lock
   if [ "$action" = off ]; then
-    portal_apart || { say "Das Kundenportal liegt schon unter $(portal_url)"; return; }
-    compose_all rm -sf portal >/dev/null 2>&1 || true
-    env_set PORTAL_URL ""
-  elif [ "$(mode)" = domain ]; then portal_address "$domain"
+    "${service}_apart" || { say "$what liegt schon unter $("${service}_url")"; return; }
+    compose_all rm -sf "$service" >/dev/null 2>&1 || true
+    env_set "${key}_URL" ""
+  elif [ "$(mode)" = domain ]; then site_address "$key" "$domain"
   else
     # Der eigene, schon laufende Dienst zählt nicht als belegt
-    if ! portal_apart || { [ -n "$port" ] && [ "$port" != "$(env_get PORTAL_PORT)" ]; }; then
-      choose_port port "$(($(env_get APP_PORT) + 1))" --port "Das Kundenportal"
-      env_set PORTAL_PORT "$port"
+    if ! "${service}_apart" || { [ -n "$port" ] && [ "$port" != "$(env_get "${key}_PORT")" ]; }; then
+      choose_port port "$(($(env_get APP_PORT) + offset))" --port "$what"
+      env_set "${key}_PORT" "$port"
     fi
-    if [ "$(mode)" = local ]; then env_set PORTAL_URL "http://localhost:$(env_get PORTAL_PORT)"; else env_set PORTAL_URL "https://$domain"; fi
+    if [ "$(mode)" = local ]; then env_set "${key}_URL" "http://localhost:$(env_get "${key}_PORT")"; else env_set "${key}_URL" "https://$domain"; fi
   fi
   version=$(env_get NEXORA_VERSION)
+  readable
   start_db # das Portal hat ein eigenes Netz; dafür muss Docker noch einen Adressbereich haben
-  start_app "$version" || die "Die Anwendung wird nicht gesund. Siehe: ./nexora logs app portal"
-  say "Kundenportal: $(portal_url)"
+  start_app "$version" || die "Die Anwendung wird nicht gesund. Siehe: ./nexora logs app $service"
+  say "${what#* }: $("${service}_url")"
   [ "$(mode)" != proxy ] || proxy_table
 }
 
@@ -1107,11 +1122,11 @@ cmd_doctor() {
     fi
     if [ "$(mode)" != local ]; then
       getent hosts "$(env_get DOMAIN)" >/dev/null 2>&1 && ok "Domain $(env_get DOMAIN) ist auflösbar" || fail "Domain $(env_get DOMAIN) ist nicht auflösbar (DNS)"
-      if portal_apart; then
-        local portal
-        portal=$(domain_only "$(portal_url)")
-        getent hosts "${portal%%:*}" >/dev/null 2>&1 && ok "Domain $portal ist auflösbar" || fail "Domain $portal ist nicht auflösbar (DNS)"
-      fi
+      local site
+      for site in $(env_get PORTAL_URL) $(env_get POS_URL); do
+        site=$(domain_only "$site")
+        getent hosts "${site%%:*}" >/dev/null 2>&1 && ok "Domain $site ist auflösbar" || fail "Domain $site ist nicht auflösbar (DNS)"
+      done
     fi
   fi
   [ "$bad" = 0 ] || exit 1
@@ -1161,6 +1176,7 @@ Aufruf: ./nexora <Befehl>
   maintenance Wartung von Hand  announce "22:00" | on | off | status  [--message "Text"]
   ports       Zeigt belegte und freie Ports dieses Servers
   portal      Kundenportal auf eigener Domain und eigenem Port  on --domain NAME [--port N, nur hinter Proxy] | off | status
+  pos         Kasse auf eigener Domain und eigenem Port  on --domain NAME [--port N, nur hinter Proxy] | off | status
   backup      Sofort sichern (verschlüsselt)
   offsite     Zweiter Ort für Sicherungen  setup | test | run | list | fetch <datei>
   alarm-test  Testmeldung an Webhook und Totmannschalter
@@ -1184,7 +1200,8 @@ main() {
     update) cmd_update "$@" ;;
     maintenance | wartung) cmd_maintenance "$@" ;;
     ports) cmd_ports ;;
-    portal) cmd_portal "$@" ;;
+    portal) cmd_site PORTAL "$@" ;;
+    pos | kasse) cmd_site POS "$@" ;;
     backup) cmd_backup ;;
     offsite) cmd_offsite "$@" ;;
     alarm-test) need_docker; need_install; compose run --rm -T --no-deps watch test </dev/null ;;

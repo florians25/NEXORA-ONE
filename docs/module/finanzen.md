@@ -22,6 +22,7 @@ Dieses Modul trifft keine Steuer- oder Rechtsentscheidung. Echte Rechnungen blei
 - **Kontoauszug** als PDF mit allen offenen Belegen zum heutigen Tag: im Kundenportal unter „Rechnungen“ und bei den Finanzangaben des Partners; ohne Mahnvermerke.
 - **E-Rechnung zur Bestellung**: Beim Übernehmen ordnet das System Positionen über Bestell-, Artikel-, Hersteller- und EAN-Nummer oder den genauen Namen zu. Mehrdeutiges bleibt offen und wird im Einkauf von Hand zugeordnet.
 - **Verkauf im Laden** (App, `modules/mobile/counter.ts`, Migration `0098`): Auftrag, Lagerabgang und Rechnungsentwurf in einem Schritt über die vorhandene Preis-, Lager- und Steuerlogik, je Vorgangs-UUID genau einmal. Festgeschrieben wird direkt danach, wenn Recht (`invoice.issue`) und Freigabe da sind; sonst bleibt der Entwurf mit Grund.
+- **Kasse** mit TSE, Bon und Kassenabschluss → [Modul Kasse](kasse.md)
 - **Oberfläche**: Finanzübersicht, Rechnungsliste und Detailseite mit Zusammenhang, Fakturavorrat, offene Posten, Zahlungsabgleich, Zahlläufe, Mahnwesen, E-Rechnungseingang, Buchführung, Finanzangaben je Partner, Einstellungen.
 - **Kundenportal**: nur die Endpunkte `/api/v1/portal/invoices` und `/api/v1/portal/open-items` mit fester Spaltenliste.
 
@@ -106,9 +107,9 @@ Erzeugtes UBL wurde am 28.12.2026 geprüft: 12 von 12 eigenen Fällen (`packages
 - **Guthaben am Vertragskonto** folgt der Zuordnung von Zahlungen, siehe [vertraege.md](vertraege.md#anschlüsse).
 - **Vorschläge** beim Zahlungsabgleich bucht ein Mensch, außer in eindeutigen Fällen: Belegnummer oder Ende-zu-Ende-Kennung **und** Betrag treffen genau einen offenen Posten, oder eine dafür freigegebene Regel passt. Das läuft auf Knopfdruck oder, wenn eingeschaltet, nach dem Einlesen; ab Werk ist es aus.
 - **Nie selbsttätig** gebucht werden mögliche Doppel, Vorschläge „wie zuletzt“, widersprüchliche Regeln und Umsätze, die einen offenen oder erledigten Beleg nennen, ohne genau zu passen. Sonst landete eine Doppelzahlung als Ertrag im Journal.
-- **Kein Bargeld bei Verkäufen.** Ohne TSE darf Nexora One keine Kasse sein (§ 146a AO, [Compliance-Matrix](../07-compliance-matrix.md)). Rechnungen kennen nur Überweisung, Lastschrift und Karte; den Rest erledigt die eigene Kasse des Betriebs.
+- **Bargeld nur an der Kasse** mit TSE (§ 146a AO, [Modul Kasse](kasse.md)). Rechnungen selbst kennen Überweisung, Lastschrift und Karte; „bar“ setzt allein die Kasse, und sie bucht die Zahlung gleich mit.
 - **„Karte“ ist ein Vermerk**, keine Zahlung: Der offene Posten bleibt bis zur Zuordnung der Gutschrift stehen, ist für Mahnungen gesperrt und erscheint im Portal nie als überfällig. In der E-Rechnung steht Zahlungsart 1 mit Text, weil Schlüssel 48 Angaben zur Karte verlangt, die hier niemand erfasst.
-- **Verkauf ohne Namen** läuft auf einen einzigen Sammelkunden „Laufkundschaft“, nur mit Karte und nur bis 250 € brutto (§ 33 UStDV).
+- **Verkauf ohne Namen** läuft auf einen einzigen Sammelkunden „Laufkundschaft“, nur sofort bezahlt und nur bis 250 € brutto (§ 33 UStDV).
 - **Barbelege** stehen gegen Kasse oder Privatkonto; Kontoumsätze kommen allein aus dem Auszug.
 - **Belege lesen** geschieht auf dem eigenen Server mit Tesseract und mitgelieferten deutschen Sprachdaten; kein Bild verlässt das Haus. PDF mit Text werden direkt gelesen, gescannte über die Bilder der ersten zwei Seiten. Eine Datei zugleich, höchstens 60 Sekunden und 50 Megapixel.
 - **Einreichen ohne Finanzrechte:** Wer `receipt.submit` hat, reicht Belege über die App ein und sieht nur die eigenen mit Stand, keine Konten und keine Buchungen. Person, Zweck, Auftrag und Zahlweise stehen beim Buchen dabei. Bei Firmenkarte und Auslage ist kein Gegenkonto vorgewählt, damit nichts versehentlich gegen die Kasse läuft. Die Erstattung zahlt das System nicht selbst aus.

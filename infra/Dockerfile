@@ -13,6 +13,7 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/portal/package.json apps/portal/
+COPY apps/pos/package.json apps/pos/
 COPY packages/domain/package.json packages/domain/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/ui/package.json packages/ui/
@@ -20,6 +21,7 @@ RUN npm ci --no-audit --no-fund
 COPY packages/ui packages/ui
 COPY apps/web apps/web
 COPY apps/portal apps/portal
+COPY apps/pos apps/pos
 RUN npm run build
 
 # Die Prüfwerkzeuge sind reines Java und werden nur einmal beschafft; feste Versionen mit Prüfsummen
@@ -44,6 +46,7 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY apps/portal/package.json apps/portal/
+COPY apps/pos/package.json apps/pos/
 COPY packages/domain/package.json packages/domain/
 COPY packages/contracts/package.json packages/contracts/
 COPY packages/ui/package.json packages/ui/
@@ -52,13 +55,14 @@ RUN npm ci --omit=dev --no-audit --no-fund -w @nexora/api -w @nexora/domain
 RUN test -z "$(find node_modules -name '*.node')"
 
 FROM ${NODE_IMAGE}
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 WEB_DIST=apps/web/dist PORTAL_DIST=apps/portal/dist
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 WEB_DIST=apps/web/dist PORTAL_DIST=apps/portal/dist POS_DIST=apps/pos/dist
 WORKDIR /app
 COPY --from=api-deps /src ./
 COPY packages/domain packages/domain
 COPY apps/api apps/api
 COPY --from=web /src/apps/web/dist apps/web/dist
 COPY --from=web /src/apps/portal/dist apps/portal/dist
+COPY --from=web /src/apps/pos/dist apps/pos/dist
 COPY --from=einvoice /opt/einvoice /opt/einvoice
 # Ablage der Anhänge: ein leeres Volume übernimmt diesen Eigentümer
 RUN mkdir -p /data/files && chown node:node /data/files

@@ -39,6 +39,7 @@ Alle Module liegen in `apps/api/src/modules` und laufen in einem Prozess.
 | Nexora Maintenance | Reparatur und Wartung | [Werkstatt](module/werkstatt-und-wartung.md) |
 | Nexora ERP | Vertrieb, Einkauf, Lager | [Vertrieb](module/vertrieb.md), [Einkauf und Lager](module/einkauf-und-lager.md) |
 | Nexora Billing | Verträge, Abos, Guthaben | [Verträge](module/vertraege.md) |
+| Nexora Kasse | Verkauf im Laden mit TSE und Bon | [Kasse](module/kasse.md) |
 | Nexora Finance | Rechnungen, Zahlungen, Buchführung | [Finanzen](module/finanzen.md) |
 | Nexora Analytics | Controlling und Berichte | [Controlling](module/controlling.md) |
 | Dokumente | Ablage, Aufbewahrung, Datenschutz | [Dokumente](module/dokumente.md) |

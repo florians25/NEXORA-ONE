@@ -10,6 +10,7 @@
     "apps/api",
     "apps/web",
     "apps/portal",
+    "apps/pos",
     "packages/*"
   ],
   "scripts": {
@@ -20,11 +21,11 @@
     "db:seed": "npm run seed -w @nexora/api",
     "admin": "npm run admin -w @nexora/api --",
     "contracts": "npm run contracts -w @nexora/api",
-    "build": "npm run build -w @nexora/web -w @nexora/portal",
+    "build": "npm run build -w @nexora/web -w @nexora/portal -w @nexora/pos",
     "lint": "eslint .",
     "licenses": "node infra/licenses.mjs",
     "lint:ui5": "npm run lint -w @nexora/web -w @nexora/ui",
-    "typecheck": "npm run typecheck -w @nexora/domain -w @nexora/api -w @nexora/ui -w @nexora/web -w @nexora/portal",
+    "typecheck": "npm run typecheck -w @nexora/domain -w @nexora/api -w @nexora/ui -w @nexora/web -w @nexora/portal -w @nexora/pos",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off"
   },

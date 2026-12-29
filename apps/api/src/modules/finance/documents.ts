@@ -18,7 +18,7 @@ export interface InvoiceDocument {
   preceding: { number: string; date: string }[]; reason: string;
   /** abgezogene Abschläge mit Entgelt und Steuer (§ 14 Abs. 5 UStG) */
   advances: { number: string; date: string; net: string; tax: string; gross: string }[];
-  payment: { method: "transfer" | "direct_debit" | "card"; mandateReference: string; debtorIban: string };
+  payment: { method: "transfer" | "direct_debit" | "card" | "cash"; mandateReference: string; debtorIban: string };
   lines: DocumentLine[]; discountPercent: string; totals: InvoiceTotals; notes: string[];
 }
 
@@ -51,6 +51,7 @@ export const paymentText = (d: InvoiceDocument): string => {
   if (d.totals.gross.startsWith("-") || /^0\.0*$/.test(d.totals.gross)) return d.totals.gross.startsWith("-") ? "Der Betrag wird mit offenen Rechnungen verrechnet oder erstattet." : "Es ist kein Betrag zu zahlen.";
   if (d.payment.method === "direct_debit") return `Der Betrag wird zum ${day(d.dueOn)} per SEPA-Lastschrift eingezogen (Mandat ${d.payment.mandateReference}, IBAN ${d.payment.debtorIban.slice(0, 4)} … ${d.payment.debtorIban.slice(-4)}, Gläubiger-ID ${d.seller.creditorId}).`;
   if (d.payment.method === "card") return "Betrag mit Karte über ein separates Kartengerät bezahlt.";
+  if (d.payment.method === "cash") return "Betrag an der Kasse bezahlt.";
   return `Zahlbar bis ${day(d.dueOn)} ohne Abzug.${d.discountOn ? ` Bei Zahlung bis ${day(d.discountOn)} gewähren wir ${amount(d.termsDiscountPercent, 0)} % Skonto auf den Rechnungsbetrag.` : ""}`;
 };
 
@@ -96,7 +97,7 @@ export async function invoicePdf(d: InvoiceDocument, xml: string | null, created
     recipient: postal(d.buyer), subject: d.title,
     facts: [
       ["Datum", day(d.date)], ["Rechnungsnummer", correcting ? origin : ""], ["Auftragsnummer", d.orderNumber], [single ? "Leistungsdatum" : "Leistungszeitraum", period(days[0] ?? null, days.at(-1) ?? null)], ["Kunden-Nummer", d.buyer.number],
-      ["Zahlungsart", d.payment.method === "direct_debit" ? "SEPA-Lastschrift" : d.payment.method === "card" ? "Karte" : "Überweisung"], ["Bearbeiter", d.seller.contactName],
+      ["Zahlungsart", d.payment.method === "direct_debit" ? "SEPA-Lastschrift" : d.payment.method === "card" ? "Karte" : d.payment.method === "cash" ? "Kasse" : "Überweisung"], ["Bearbeiter", d.seller.contactName],
     ],
     codes: d.mode !== "issued" ? [] : correcting ? [[d.kind === "correction" ? "Re.Korrektur Nr:" : "Storno Nr:", d.number], ["Rechnungs Nr:", origin]] : [["Auftrags Nr:", d.orderNumber], ["Rechnungs Nr:", d.number]],
   });

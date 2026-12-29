@@ -8,7 +8,7 @@ import type { ApnsConfig } from "./modules/mobile/apns.ts";
 export const portalUrl = (config: Pick<Config, "publicUrl" | "portalAddress">, route: string) =>
   config.portalAddress ? new URL(`/#/${route}`, config.portalAddress).href : new URL(`/portal/#/${route}`, config.publicUrl).href;
 /** Adresse, unter der diese Instanz antwortet: Herkunft, Cookies, Passkeys und Firmenanmeldung richten sich danach */
-export const siteUrl = (config: Config) => (config.site === "portal" ? config.portalAddress! : config.publicUrl);
+export const siteUrl = (config: Config) => (config.site === "portal" ? config.portalAddress! : config.site === "pos" ? config.posAddress! : config.publicUrl);
 
 /** Relative Pfade in .env beziehen sich auf das Repository, nicht auf das Arbeitsverzeichnis. */
 const REPO_ROOT = resolve(import.meta.dirname, "../../..");
@@ -21,8 +21,12 @@ export interface Config {
   portalAddress?: URL | undefined;
   /** Hier hört die Portal-Schnittstelle, wenn portalAddress gesetzt ist; nur der Portaldienst darf sie erreichen */
   portalApiPort?: number;
-  /** "portal" = diese Instanz bedient nur den Portaldienst */
-  site?: "portal";
+  /** Eigene Adresse der Kasse (POS_URL); ohne sie liegt die Kasse unter /kasse/ der Anwendung */
+  posAddress?: URL | undefined;
+  /** Hier hört die Schnittstelle für den Kassendienst, wenn posAddress gesetzt ist */
+  posApiPort?: number;
+  /** "portal" oder "pos" = diese Instanz bedient nur den vorgelagerten Dienst des Kundenportals oder der Kasse */
+  site?: "portal" | "pos";
   host: string;
   port: number;
   /** Adressen des Reverse-Proxys, z. B. "uniquelocal" oder CIDR; false = X-Forwarded-For ignorieren */
@@ -30,6 +34,8 @@ export interface Config {
   webDist: string | undefined;
   /** Kundenportal unter /portal/; wird nur zusammen mit webDist ausgeliefert */
   portalDist?: string | undefined;
+  /** Kasse unter /kasse/ */
+  posDist?: string | undefined;
   logLevel: string;
   /** Pflichtangaben des Betreibers, im Portal vor und nach der Anmeldung verlinkt */
   legalLinks?: { imprint: string | null; privacy: string | null } | undefined;
@@ -45,6 +51,8 @@ export interface Config {
   outboundPrivateHosts?: Set<string>;
   /** Ersatzserver für die Abfrage von USt-IdNrn.; nur Tests setzen ihn, im Betrieb gilt die Adresse des Bundeszentralamts */
   evatrUrl?: string | undefined;
+  /** Ersatzserver für die TSE; nur Tests setzen ihn, im Betrieb gilt die Adresse des Anbieters */
+  tseUrl?: string | undefined;
   /** Abweichende Adresse der Claude-API, z. B. ein eigenes Gateway */
   claudeUrl?: string | undefined;
   /** Anbieter der Firmenanmeldung in privaten Netzen und ohne TLS zulassen; nur für Tests und eigene Netze */
@@ -119,11 +127,12 @@ function milliseconds(env: NodeJS.ProcessEnv, name: string, preset: number): num
   return value;
 }
 
-function loadPortalAddress(env: NodeJS.ProcessEnv, publicUrl: URL): URL | undefined {
-  if (!env.PORTAL_URL) return undefined;
-  const url = new URL(env.PORTAL_URL);
-  if (env.NODE_ENV === "production" && url.protocol !== "https:" && url.hostname !== "localhost") throw new Error("PORTAL_URL muss in Produktion https verwenden");
-  if (url.origin === publicUrl.origin) throw new Error("PORTAL_URL braucht eine andere Adresse oder einen anderen Port als PUBLIC_URL");
+/** Adresse eines Dienstes, der getrennt von der Anwendung läuft. Gleiche Adressen hieße gemeinsame Anmeldung, und die Trennung wäre dahin. */
+function ownAddress(env: NodeJS.ProcessEnv, name: "PORTAL_URL" | "POS_URL", others: Record<string, URL | undefined>): URL | undefined {
+  if (!env[name]) return undefined;
+  const url = new URL(env[name]);
+  if (env.NODE_ENV === "production" && url.protocol !== "https:" && url.hostname !== "localhost") throw new Error(`${name} muss in Produktion https verwenden`);
+  for (const [other, taken] of Object.entries(others)) if (taken?.origin === url.origin) throw new Error(`${name} braucht eine andere Adresse oder einen anderen Port als ${other}`);
   return url;
 }
 
@@ -147,17 +156,21 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const publicUrl = new URL(required("PUBLIC_URL"));
   if (env.NODE_ENV === "production" && publicUrl.protocol !== "https:" && publicUrl.hostname !== "localhost")
     throw new Error("PUBLIC_URL muss in Produktion https verwenden");
+  const portalAddress = ownAddress(env, "PORTAL_URL", { PUBLIC_URL: publicUrl });
   return {
     databaseUrl: required("DATABASE_URL"),
     encryptionKey,
     publicUrl,
-    portalAddress: loadPortalAddress(env, publicUrl),
+    portalAddress,
     portalApiPort: Number(env.PORTAL_API_PORT || 3001),
+    posAddress: ownAddress(env, "POS_URL", { PUBLIC_URL: publicUrl, PORTAL_URL: portalAddress }),
+    posApiPort: Number(env.POS_API_PORT || 3003),
     host: env.HOST ?? "127.0.0.1",
     port: Number(env.PORT ?? 3000),
     trustProxy: env.TRUST_PROXY || false,
     webDist: env.WEB_DIST ? resolve(REPO_ROOT, env.WEB_DIST) : undefined,
     portalDist: env.PORTAL_DIST ? resolve(REPO_ROOT, env.PORTAL_DIST) : undefined,
+    posDist: env.POS_DIST ? resolve(REPO_ROOT, env.POS_DIST) : undefined,
     logLevel: env.LOG_LEVEL ?? "info",
     legalLinks: { imprint: webLink(env, "IMPRINT_URL"), privacy: webLink(env, "PRIVACY_URL") },
     worker: env.WORKER !== "off",

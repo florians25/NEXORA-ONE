@@ -236,6 +236,16 @@ check "Kundenportal ist wieder da" test "$(portal_code /)" = 200
 check "Ohne eigenen Dienst liegt das Portal unter /portal/" test "$(status_code /portal/)$(portal_code /)" = 200000
 "$APP/nexora" portal on --port "$((PORT + 1))"
 check "Kundenportal wieder auf eigenem Port" test "$(portal_code /readyz)" = 200
+"$APP/nexora" pos on --port "$((PORT + 2))"
+KASSE="http://localhost:$((PORT + 2))"
+check "Kasse läuft auf eigenem Port" test "$(curl -s -o /dev/null --max-time 5 -w '%{http_code}' "$KASSE/readyz")" = 200
+check "Kasse liefert ihre Seite" grep -q "<title>Kasse" <<<"$(curl -s --max-time 5 "$KASSE/")"
+check "Dort meldet sich die Inhaberin an" grep -q '"' <<<"$(curl -s -D - -o /dev/null -H 'content-type: application/json' -d "{\"email\":\"chef@example.org\",\"password\":\"$PASSWORD\"}" "$KASSE/api/v1/auth/login" | grep -i 'nexora-pos=' | sed 's/.*/"ok"/')"
+check "Anderes als die Kasse gibt es dort nicht" test "$(curl -s -o /dev/null --max-time 5 -w '%{http_code}' "$KASSE/api/v1/users")" = 404
+check "Kasse kennt keine Zugangsdaten" test "$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(dc "$APP" -f "$APP/infra/compose.pos.yaml" ps -q pos)" | grep -cE 'DATABASE|PASSWORD|ENCRYPTION|SECRET|KEY')" = 0
+check "Kasse erreicht die Datenbank nicht" test -z "$(dc "$APP" -f "$APP/infra/compose.pos.yaml" exec -T pos node -e 'require("dns").lookup("db", (e) => { if (!e) console.log("erreichbar"); })' </dev/null)"
+"$APP/nexora" pos off
+check "Danach liegt sie wieder unter /kasse/" test "$(status_code /kasse/)" = 200
 check "Geheimnisse sind stark und verschieden" test "$(grep -E '^(DB_.*PASSWORD|BACKUP_PASSPHRASE)=' "$APP/infra/.env" | cut -d= -f2 | grep -cE '^[0-9a-f]{48}$')" = 4
 dc "$APP" exec -T app sh -c 'echo anhang > /data/files/probe.txt' </dev/null
 check "Anwendungscontainer ist schreibgeschützt" test "$(docker inspect --format '{{.HostConfig.ReadonlyRootfs}}' "$(dc "$APP" ps -q app)")" = true

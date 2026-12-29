@@ -39,10 +39,9 @@ describe("Verkauf im Laden", () => {
     expect(r).toMatchObject({ status: 409, body: { error: { code: "CASH_NOT_SUPPORTED" } } });
     expect((await owner.call("POST", `${S}/preview`, { payment: "cash", items: [{ productId: cable, quantity: "1" }] })).status).toBe(409);
     expect([await count("sales_document"), await count("invoice")]).toEqual(before);
-    // Auch der Rechnungsentwurf kennt keinen baren Zahlungsweg, weder über die Schnittstelle noch in der Datenbank
+    // Auch der Rechnungsentwurf kennt keinen baren Zahlungsweg; den setzt nur die Registrierkasse
     const inv = (await owner.call("POST", "/api/v1/invoices", { partnerId: bakery })).body;
     expect((await owner.call("PATCH", `/api/v1/invoices/${inv.id}`, { paymentMethod: "cash" }, { "if-match": `W/"${inv.version}"` })).status).toBe(400);
-    await expect(sys.owner.query("UPDATE invoice SET payment_method = 'cash' WHERE id = $1", [inv.id])).rejects.toThrow(/payment_method/);
   });
 
   test("Vorschau rechnet mit Steuer und speichert nichts", async () => {

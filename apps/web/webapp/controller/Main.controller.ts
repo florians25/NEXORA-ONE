@@ -146,7 +146,11 @@ export default class Main extends BaseController {
 		window.addEventListener("pagehide", () => { try { localStorage.setItem(CLOSED_GROUPS, JSON.stringify(this.groups().filter((g) => !g.getExpanded()).map((g) => g.getKey()))); } catch { /* ohne Speicher gilt die Vorgabe */ } });
 	}
 	onToggleMenu() { const page = this.byId("toolPage") as ToolPage; page.setSideExpanded(!page.getSideExpanded()); }
-	onNavigate(event: SideNavigation$ItemSelectEvent) { this.router().navTo((event.getParameter("item") as NavigationListItem).getKey()); }
+	onNavigate(event: SideNavigation$ItemSelectEvent) {
+		const item = event.getParameter("item") as NavigationListItem;
+		// Die Kasse ist eine eigene Anwendung; der Browser folgt ihrem Link selbst
+		if (!item.getHref()) this.router().navTo(item.getKey());
+	}
 
 	/** Strg+K (am Mac Befehl+K) führt von überall ins Suchfeld; offene Dialoge behalten den Fokus. */
 	private readonly onShortcut = (event: KeyboardEvent) => {

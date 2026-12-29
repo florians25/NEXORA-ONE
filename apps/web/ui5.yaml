@@ -39,3 +39,9 @@ server:
       mountPath: /portal
       configuration:
         baseUri: "http://127.0.0.1:3000/portal"
+    # Kasse, aus apps/pos/dist
+    - name: ui5-middleware-simpleproxy
+      afterMiddleware: compression
+      mountPath: /kasse
+      configuration:
+        baseUri: "http://127.0.0.1:3000/kasse"

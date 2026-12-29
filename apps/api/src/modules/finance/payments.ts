@@ -11,7 +11,7 @@ import { nextNumber } from "../fields.ts";
 import { assertVersion, day as dayType, idOf, idParams, uuid } from "../rest.ts";
 import { actorName, bodyBuffer, exactNumber, hash, loadBlob, oneOf, sendBlob, storeBlob, string, today } from "./base.ts";
 import { day } from "./documents.ts";
-import { IMPORTED, postPaymentEntry, type PostedAllocation } from "./ledger.ts";
+import { IMPORTED, postPaymentEntry, type Money, type PostedAllocation } from "./ledger.ts";
 import { autoBooking, bookSure } from "./quickbooking.ts";
 
 // Offene Posten, Zahlungen, Kontoauszüge und SEPA-Dateien. Offene Beträge ändert allein apply_allocation in der Datenbank.
@@ -19,6 +19,7 @@ import { autoBooking, bookSure } from "./quickbooking.ts";
 export interface AllocationInput { openItemId: string; amount: string; discount?: string; writeOff?: string; note?: string }
 interface PaymentInput {
   kind: "payment" | "refund" | "chargeback" | "clearing"; partnerId: string | null; bankAccountId?: string | null; bankTransactionId?: string | null; paidOn: string; amount: string; fee?: string; reference?: string; reversesId?: string;
+  /** Zahlung an der Kasse; ohne Angabe Bankkonto */ money?: Money; cashReceiptId?: string | null;
   allocations: AllocationInput[]; /** Rest als Guthaben des Partners führen */ onAccount?: boolean;
 }
 interface OpenItemRow { id: string; side: "receivable" | "payable"; kind: string; partner_id: string; invoice_id: string | null; supplier_invoice_id: string | null; number: string; amount: string; open_amount: string; discount_day: string | null; discount_percent: string; due: string; payment_blocked: boolean; imported: PostedAllocation["imported"] }
@@ -60,12 +61,12 @@ async function allocateTo(c: Client, p: Principal, paymentId: string, paidOn: st
 export async function recordPayment(c: Client, p: Principal, d: PaymentInput): Promise<string> {
   if (d.paidOn > today()) throw validationError([{ field: "paidOn", code: "INVALID_VALUE" }]);
   const { rows } = await c.query(
-    `INSERT INTO payment (tenant_id, kind, partner_id, bank_account_id, bank_transaction_id, paid_on, amount, fee_amount, reverses_id, reference, created_by_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
-    [p.tenantId, d.kind, d.partnerId, d.bankAccountId ?? null, d.bankTransactionId ?? null, d.paidOn, d.amount, d.fee ?? "0", d.reversesId ?? null, d.reference?.trim() ?? "", await actorName(c, p)]);
+    `INSERT INTO payment (tenant_id, kind, partner_id, bank_account_id, bank_transaction_id, paid_on, amount, fee_amount, reverses_id, reference, created_by_name, money, cash_receipt_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+    [p.tenantId, d.kind, d.partnerId, d.bankAccountId ?? null, d.bankTransactionId ?? null, d.paidOn, d.amount, d.fee ?? "0", d.reversesId ?? null, d.reference?.trim() ?? "", await actorName(c, p), d.money ?? "bank", d.cashReceiptId ?? null]);
   const id = rows[0].id as string;
   const posted = await allocateTo(c, p, id, d.paidOn, d.allocations, d.kind === "payment" || d.kind === "refund");
   if (d.onAccount) posted.push(...await toAccount(c, p, id, d));
-  await postPaymentEntry(c, p, { id, key: "", day: d.paidOn, reference: d.reference ?? "", text: { payment: "Zahlung", refund: "Erstattung", chargeback: "Rückgabe einer Zahlung", clearing: "Verrechnung" }[d.kind], bank: d.amount, fee: d.fee ?? "0", allocations: posted });
+  await postPaymentEntry(c, p, { id, key: "", day: d.paidOn, reference: d.reference ?? "", text: { payment: "Zahlung", refund: "Erstattung", chargeback: "Rückgabe einer Zahlung", clearing: "Verrechnung" }[d.kind], bank: d.amount, fee: d.fee ?? "0", allocations: posted, money: d.money ?? "bank" });
   return id;
 }
 /** Führt den nicht zugeordneten Rest als Guthaben: Eingang bei Kunden, Ausgang bei Lieferanten. */
@@ -89,13 +90,15 @@ export async function clearItems(c: Client, p: Principal, d: { partnerId: string
 /** Zahlungen sind nur anfügbar; eine Zeilensperre würde das Änderungsrecht verlangen */
 const lockPayment = (c: Client, p: Principal, id: string) => c.query("SELECT pg_advisory_xact_lock(hashtextextended('payment' || $1::uuid || $2::uuid, 0))", [p.tenantId, id]);
 
-async function chargeback(c: Client, p: Principal, paymentId: string, d: { returnedOn: string; fee: string; reason: string; bankTransactionId?: string | null }): Promise<string> {
+export async function chargeback(c: Client, p: Principal, paymentId: string, d: { returnedOn: string; fee: string; reason: string; bankTransactionId?: string | null; /** Stornobeleg der Kasse */ cashReceiptId?: string }): Promise<string> {
   await lockPayment(c, p, paymentId);
   const x = (await c.query("SELECT * FROM payment WHERE id = $1", [paymentId])).rows[0];
   if (!x) throw new AppError(404, "NOT_FOUND");
   if (x.kind !== "payment" || (await c.query("SELECT 1 FROM payment WHERE reverses_id = $1", [paymentId])).rowCount) throw new AppError(409, "STATE_INVALID");
+  // Was die Kasse gebucht hat, nimmt nur ein Storno an der Kasse zurück
+  if ((x.money !== "bank") !== !!d.cashReceiptId) throw new AppError(409, "CASH_PAYMENT_FIXED");
   return recordPayment(c, p, {
-    kind: "chargeback", partnerId: x.partner_id, bankAccountId: x.bank_account_id, bankTransactionId: d.bankTransactionId ?? null, paidOn: d.returnedOn, amount: negate(x.amount), fee: d.fee, reference: d.reason, reversesId: paymentId,
+    money: x.money, cashReceiptId: d.cashReceiptId ?? null, kind: "chargeback", partnerId: x.partner_id, bankAccountId: x.bank_account_id, bankTransactionId: d.bankTransactionId ?? null, paidOn: d.returnedOn, amount: negate(x.amount), fee: d.fee, reference: d.reason, reversesId: paymentId,
     allocations: await netAllocations(c, paymentId, d.reason),
   });
 }
@@ -288,8 +291,9 @@ export function paymentRoutes(app: FastifyInstance, { db }: { db: Database }) {
     const p = requirePrincipal(req);
     await db.asPrincipal(p, async (c) => {
       await lockPayment(c, p, idOf(req));
-      const x = (await c.query("SELECT reference, kind FROM payment WHERE id = $1", [idOf(req)])).rows[0];
+      const x = (await c.query("SELECT reference, kind, money FROM payment WHERE id = $1", [idOf(req)])).rows[0];
       if (!x) throw new AppError(404, "NOT_FOUND");
+      if (x.money !== "bank") throw new AppError(409, "CASH_PAYMENT_FIXED");
       if (x.kind === "chargeback" || (await c.query("SELECT 1 FROM payment WHERE reverses_id = $1", [idOf(req)])).rowCount) throw new AppError(409, "STATE_INVALID");
       const list = await netAllocations(c, idOf(req), (req.body as { reason: string }).reason);
       if (!list.length) throw new AppError(409, "STATE_INVALID");

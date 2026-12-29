@@ -230,6 +230,33 @@ extension IntegrationTests {
     }
 
     /// Voranschlag, Herstellervorgang, Stempel und Gerät am Auftrag mit den echten Antworten des Servers
+    /// Kasse im Übungsbetrieb: öffnen, verkaufen, stornieren, abschließen, drucken
+    @Test func registerFromOpenToClose() async throws {
+        let (session, _, _, _) = try await signIn("vertrieb@nordlicht.example"), api = session.api
+        let register = try #require(try await api.cashRegisters().first { $0.code == "DEMO" })
+        #expect(register.isTraining)
+        let open = register.shift == nil ? try await api.openCashRegister(register.id) : register
+        var cart = CashCart()
+        cart.add(try #require(try await api.cashProducts("ART-100003").first)); cart.add(try #require(try await api.cashProducts("ART-100024").first))
+        try await api.startCashReceipt(cart.receipt, at: register.id)
+        let preview = try await api.cashPreview(try #require(cart.body))
+        #expect(preview.lines.count == 2 && !preview.needsCustomer)
+        let order = try #require(CashOrder.sale(cart, at: register.id, by: .cash, given: "100")), sold = try await api.send(order)
+        #expect(sold.gross == preview.gross && sold.change == Cash.change(given: "100", due: preview.gross) && sold.training && !sold.isUnsigned)
+        // Dieselbe Kennung bucht nur einmal
+        #expect(try await api.send(order).number == sold.number)
+        #expect(try await api.cashBon(.receipt(sold.id, copy: false)).lines.contains { $0.text?.contains("ÜBUNG") == true })
+        #expect(try await api.cashBonPDF(.receipt(sold.id, copy: true)).starts(with: Data("%PDF".utf8)))
+        #expect(try await api.cashBonRaw(.receipt(sold.id, copy: false), narrow: false, drawer: true).starts(with: Data([0x1B, 0x40])))
+        let back = try await api.send(.void(sold.id, reason: "Test", defective: false, at: register.id))
+        #expect(back.kind == "void" && back.gross == "-" + sold.gross)
+        #expect(try await api.cashReceipts(register.id).first { $0.id == sold.id }?.voided == true)
+        _ = try await api.send(.movement(.transitIn, amount: "50", note: "Wechselgeld", at: register.id))
+        let shift = try await api.cashShift(try #require(open.shift).id), closed = try await api.closeCashRegister(register.id, counted: shift.expected, note: "")
+        #expect(closed.counted == shift.expected && Quantity.decimal(shift.expected)! >= 50)
+        #expect(try await api.cashRegister(register.id).shift == nil)
+    }
+
     /// Laden: Kunde finden, seine Lage sehen, verkaufen mit verlorener Antwort, Anliegen aufnehmen, Etikett drucken
     @Test func counterFromSearchToSale() async throws {
         let (session, engine, http, _) = try await signIn("inhaber@nordlicht.example"), api = session.api

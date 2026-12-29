@@ -1,0 +1,7 @@
+# Kasse unter eigener Domain am mitgelieferten TLS-Proxy
+services:
+  proxy:
+    environment:
+      POS_DOMAIN: ${POS_DOMAIN}
+    volumes:
+      - ./pos.caddy:/etc/caddy/pos.caddy:ro

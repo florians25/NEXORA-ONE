@@ -1,0 +1,8 @@
+{
+  "extends": "../portal/tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client"],
+    "paths": { "#portal/*": ["../portal/src/*"], "nexora/ui/*": ["../../packages/ui/src/nexora/ui/*"], "sap/base/i18n/Localization": ["../portal/src/lib/localization.ts"] }
+  },
+  "include": ["src"]
+}

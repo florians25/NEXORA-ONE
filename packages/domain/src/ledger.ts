@@ -42,6 +42,10 @@ export const ACCOUNT_TEMPLATES: readonly AccountTemplate[] = [
   a("purchase", "expense", "4900", "6300", "Eingangsrechnungen ohne Zuordnung"),
   a("purchase_discount", "expense", "3730", "5730", "Erhaltene Skonti"),
   a("bank_fee", "expense", "4970", "6855", "Bankentgelte"),
+  a("cash", "asset", "1000", "1600", "Kasse"),
+  a("private_in", "equity", "1890", "2180", "Privateinlagen"),
+  a("private_out", "equity", "1800", "2100", "Privatentnahmen"),
+  a("cash_difference", "expense", "2309", "6969", "Kassendifferenzen"),
 ];
 
 export interface JournalLine { role: string; partnerId?: string | null; costCenterId?: string | null; debit: string; credit: string }
