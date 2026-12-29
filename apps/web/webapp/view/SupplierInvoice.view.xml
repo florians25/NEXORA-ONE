@@ -18,7 +18,8 @@
 				<ObjectAttribute title="{i18n>pur.supplierInvoiceNumber}" text="{d>/supplierNumber}"/>
 				<ObjectAttribute title="{i18n>pur.grossTotal}" text="{path: 'd>/grossTotal', formatter: '.of.money'}"/>
 				<ObjectStatus title="{i18n>pur.dueOn}" text="{parts: ['d>/dueOn'], formatter: '.of.day'}{= ${d>/late} ? ' (' + ${i18n>pur.overdue} + ')' : '' }" state="{= ${d>/late} ? 'Error' : 'None' }" visible="{= !!${d>/dueOn} }"/>
-				<ObjectStatus title="{i18n>pur.match}" text="{= ${d>/deviations/length} > 0 ? ${d>/deviations/length} + ' ' + ${i18n>pur.deviationCount} : ${i18n>pur.matchOk} }" state="{= ${d>/deviations/length} > 0 ? 'Warning' : 'Success' }"/>
+				<ObjectStatus title="{i18n>pur.deviationCount}" text="{= '' + ${d>/deviations/length} }" state="Warning" visible="{= ${d>/deviations/length} > 0 }"/>
+				<ObjectStatus title="{i18n>pur.match}" text="{i18n>pur.matchOk}" state="Success" visible="{= ${d>/deviations/length} === 0 }"/>
 				<ObjectAttribute title="{i18n>pur.corrects}" text="{d>/correctsNumber}" active="true" press=".onCorrected" visible="{= !!${d>/correctsId} }"/>
 			</FlexBox>
 			<MessageStrip type="Warning" showIcon="true" visible="{= !!${d>/statusNote} }" text="{d>/statusNote}"/>

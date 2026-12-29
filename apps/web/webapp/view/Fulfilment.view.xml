@@ -18,7 +18,6 @@
 				<ObjectAttribute title="{i18n>customer}" text="{d>/partnerName}" active="true" press=".onPartner"/>
 				<ObjectAttribute title="{i18n>pur.salesOrder}" text="{d>/number}" active="true" press=".onSalesOrder"/>
 				<ObjectAttribute title="{i18n>pur.wishedOn}" text="{path: 'd>/deliveryDate', formatter: '.of.day'}" visible="{= !!${d>/deliveryDate} }"/>
-				<ObjectStatus title="{i18n>pur.standing}" text="{d>/stateText}" state="{d>/stateState}"/>
 				<ObjectAttribute title="{i18n>pur.customerReference}" text="{d>/customerReference}" visible="{= !!${d>/customerReference} }"/>
 			</FlexBox>
 			<MessageStrip type="Information" showIcon="true" visible="{= !!${d>/completeOnly} }" text="{i18n>pur.ff.completeOnly}"/>
