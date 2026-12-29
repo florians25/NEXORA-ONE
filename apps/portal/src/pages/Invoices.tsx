@@ -54,6 +54,7 @@ interface Data {
 function payText(i: Data) {
   if (!OPEN.includes(i.state)) return i.state === "credit" ? t("por.pay.credit") : "";
   const amount = money(i.open), due = day(i.dueOn);
+  if (i.paymentMethod === "card") return t("por.pay.card", [amount]);
   if (i.paymentMethod === "direct_debit") return t("por.pay.debit", [amount, due]);
   return [t(i.state === "overdue" ? "por.pay.overdue" : "por.pay.transfer", [amount, due]), i.discountOn && t("por.pay.discount", [day(i.discountOn), percent(i.discountPercent)])].filter(Boolean).join(" ");
 }

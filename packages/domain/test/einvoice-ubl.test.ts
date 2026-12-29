@@ -28,6 +28,11 @@ describe("XRechnung in UBL 2.1", () => {
     expect([xmlText(debit, "PaymentMeans/PaymentMandate/ID"), xmlText(debit, "PaymentMeans/PaymentMandate/PayerFinancialAccount/ID")]).toEqual(["M-1", "DE89370400440532013000"]);
     expect(xmlAll(debit, "AccountingSupplierParty/Party/PartyIdentification/ID").find((x) => x.attributes.schemeID === "SEPA")?.text).toBe("DE98ZZZ09999999999");
   });
+  it("nennt bei Kartenzahlung weder Bankverbindung noch Kartendaten, nur den Text", () => {
+    const { invoice } = ublCases.find((x) => x.name === "Karte")!, ubl = parseXml(writeUbl(invoice)), cii = writeCii(invoice);
+    expect([xmlText(ubl, "PaymentMeans/PaymentMeansCode"), xmlText(ubl, "PaymentTerms/Note"), xmlFind(ubl, "PaymentMeans/PayeeFinancialAccount")]).toEqual(["1", "Betrag mit Karte bezahlt.", undefined]);
+    expect(cii).toContain("<ram:SpecifiedTradeSettlementPaymentMeans><ram:TypeCode>1</ram:TypeCode></ram:SpecifiedTradeSettlementPaymentMeans>");
+  });
   it("verlangt dieselben Pflichtangaben wie die CII-Fassung", () => {
     const party = { name: "A", street: "S", postalCode: "1", city: "C", country: "DE", vatId: "", taxNumber: "" };
     const codes = (format: (typeof INVOICE_FORMATS)[number]) => checkInvoice({

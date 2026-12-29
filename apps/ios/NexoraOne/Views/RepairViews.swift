@@ -249,6 +249,7 @@ struct RepairView: View {
             NavigationLink { OldPartsView(repairID: r.id, isOpen: open) } label: { Label(r.open.oldParts > 0 ? L("oldPart.titleOpen", r.open.oldParts) : L("oldPart.title"), systemImage: "arrow.3.trianglepath") }
             NavigationLink { LoansView(repairID: r.id, isOpen: lends) } label: { Label(r.open.loans > 0 ? L("loan.titleOpen", r.open.loans) : L("loan.title"), systemImage: "laptopcomputer.and.arrow.down") }
             NavigationLink { DocumentView(title: L("repair.intakePaper")) { try await model.api.repairPaper(r.id, "intake") } } label: { Label(L("repair.intakePaper"), systemImage: "doc.text") }
+            NavigationLink { DocumentView(title: L("repair.label")) { try await model.api.repairLabel(r.id) } } label: { Label(L("repair.label"), systemImage: "tag") }
             NavigationLink { DocumentView(title: L("repair.reportPaper")) { try await model.api.repairPaper(r.id, "report") } } label: { Label(L("repair.reportPaper"), systemImage: "doc.text") }
         } }
     }
@@ -402,6 +403,8 @@ struct RepairIntakeView: View {
     @State private var opensTicket = true
     var ticket: Ticket?
     var device: Device?
+    /// Schon ausgewählter Kunde
+    var customer: Partner?
     let onDone: @MainActor (ObjectID) -> Void
 
     var body: some View {
@@ -438,13 +441,7 @@ struct RepairIntakeView: View {
             guard device == nil, let partner else { return }
             assets = (try? await model.api.devices(ofPartner: partner.id)) ?? []
         }
-        .task(id: walkIn.searchKeys) {
-            // Erst nach einer Tipppause fragen; ohne Verbindung prüft der Server bei der Übertragung
-            guard isWalkIn, (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
-            var found: [Partner] = []
-            for key in walkIn.searchKeys where key.count >= 6 { found += ((try? await model.api.intakeLookup(key))?.customers ?? []).map(\.partner).filter { hit in !found.contains { $0.id == hit.id } } }
-            if !Task.isCancelled { known = found }
-        }
+        .findsKnown(walkIn, isActive: isWalkIn, known: $known)
         .onChange(of: asset) { _, id in
             guard let chosen = assets.first(where: { $0.id == id }) else { return }
             (form.deviceName, form.serialNumber) = (chosen.name, chosen.serialNumber)
@@ -476,6 +473,7 @@ struct RepairIntakeView: View {
     }
     private func prepare() {
         guard partner == nil, form == RepairForm() else { return }
+        partner = customer
         if let ticket {
             partner = model.workspace?.partner(ticket.partnerId)
             (form.symptom, form.priority) = (ticket.description.isEmpty ? ticket.title : ticket.description, min(max(ticket.priority, 1), 4))
@@ -484,7 +482,26 @@ struct RepairIntakeView: View {
     }
 }
 
-private struct WalkInFields: View {
+extension View {
+    /// Fragt nach einer Tipppause, ob es einen Kunden mit dieser Rufnummer oder E-Mail-Adresse schon gibt. Ohne Verbindung prüft der Server bei der Übertragung.
+    func findsKnown(_ walkIn: WalkIn, isActive: Bool, known: Binding<[Partner]>) -> some View { modifier(KnownCustomers(walkIn: walkIn, isActive: isActive, known: known)) }
+}
+private struct KnownCustomers: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let walkIn: WalkIn
+    let isActive: Bool
+    @Binding var known: [Partner]
+    func body(content: Content) -> some View {
+        content.task(id: walkIn.searchKeys) {
+            guard isActive, (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
+            var found: [Partner] = []
+            for key in walkIn.searchKeys where key.count >= 6 { found += ((try? await model.api.intakeLookup(key))?.customers ?? []).map(\.partner).filter { hit in !found.contains { $0.id == hit.id } } }
+            if !Task.isCancelled { known = found }
+        }
+    }
+}
+
+struct WalkInFields: View {
     @Binding var walkIn: WalkIn
     let known: [Partner]
     let choose: @MainActor (Partner) -> Void
@@ -749,7 +766,7 @@ private struct IssuePartView: View {
     }
 }
 
-private struct RepairHandoverView: View {
+struct RepairHandoverView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var way = "pickup"
@@ -759,9 +776,10 @@ private struct RepairHandoverView: View {
     @State private var note = ""
     @State private var signature = Signature()
     private let repair: Repair
+    private let onDone: @MainActor () -> Void
 
-    init(repair: Repair) {
-        self.repair = repair
+    init(repair: Repair, onDone: @escaping @MainActor () -> Void = {}) {
+        (self.repair, self.onDone) = (repair, onDone)
         _accessories = State(initialValue: repair.accessories)
     }
     var body: some View {
@@ -777,7 +795,10 @@ private struct RepairHandoverView: View {
         }
         .sheetActions(L("handover.title"), confirm: L("handover.confirm"), isValid: !name.trimmingCharacters(in: .whitespaces).isEmpty && (!["pickup", "delivery"].contains(way) || signature.isSet || !note.trimmingCharacters(in: .whitespaces).isEmpty)) {
             let (r, way, name, accessories) = (repair, way, name, accessories), (note, png) = (note, signature.png), number = way == "shipping" ? tracking : ""
-            if await model.submit({ w, now in try w.handOver(r, way: way, name: name, accessories: accessories, tracking: number, note: note, signature: png, at: now) }) != nil { dismiss() }
+            if await model.submit({ w, now in try w.handOver(r, way: way, name: name, accessories: accessories, tracking: number, note: note, signature: png, at: now) }) != nil {
+                dismiss()
+                onDone()
+            }
         }
     }
 }

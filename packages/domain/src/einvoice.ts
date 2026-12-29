@@ -28,7 +28,7 @@ export interface EInvoice {
   buyerReference: string; orderReference?: string; notes: string[];
   preceding: { number: string; date: string }[];
   seller: EParty; buyer: EParty; shipTo?: { name: string; street: string; postalCode: string; city: string; country: string } | null;
-  payment: { method: "transfer" | "direct_debit"; iban: string; bic: string; holder: string; creditorId?: string; mandateReference?: string; debtorIban?: string };
+  payment: { method: "transfer" | "direct_debit" | "card"; iban: string; bic: string; holder: string; creditorId?: string; mandateReference?: string; debtorIban?: string };
   termsText: string;
   discount?: { days: number; percent: string } | null;
   discountPercent: string;
@@ -70,6 +70,8 @@ function common(i: EInvoice) {
   const skonto = i.profile === "xrechnung" && i.discount ? `#SKONTO#TAGE=${i.discount.days}#PROZENT=${round(i.discount.percent)}#\n` : "";
   return {
     days, terms: [i.termsText.replaceAll("#", ""), skonto].filter(Boolean).join("\n"), debit: i.payment.method === "direct_debit",
+    // Code 48 (Karte) verlangt bei XRechnung Angaben zur Karte, die hier nie anfallen: 1 = nicht näher bestimmt, der Text nennt die Karte
+    card: i.payment.method === "card",
     // Zahlungsangaben sind in XRechnung Pflicht (BR-DE-1), auch wenn nichts zu zahlen ist; 1 = Zahlungsart nicht festgelegt
     owed: compare(i.totals.gross, "0") > 0,
   };
@@ -99,7 +101,7 @@ export function writeCii(i: EInvoice): string {
       ]),
     ]);
   });
-  const { days, terms, debit, owed } = common(i);
+  const { days, terms, debit, card, owed } = common(i);
   const body: XmlContent = [
     el("rsm:ExchangedDocumentContext", [
       el("ram:BusinessProcessSpecifiedDocumentContextParameter", [el("ram:ID", "urn:fdc:peppol.eu:2017:poacc:billing:01:1.0")]),
@@ -126,7 +128,7 @@ export function writeCii(i: EInvoice): string {
         el("ram:CreditorReferenceID", debit && owed ? i.payment.creditorId : null),
         el("ram:PaymentReference", i.number),
         el("ram:InvoiceCurrencyCode", i.currency),
-        el("ram:SpecifiedTradeSettlementPaymentMeans", !owed ? [el("ram:TypeCode", "1")] : debit
+        el("ram:SpecifiedTradeSettlementPaymentMeans", !owed || card ? [el("ram:TypeCode", "1")] : debit
           ? [el("ram:TypeCode", "59"), el("ram:PayerPartyDebtorFinancialAccount", [el("ram:IBANID", i.payment.debtorIban)])]
           : [el("ram:TypeCode", "58"), el("ram:PayeePartyCreditorFinancialAccount", [el("ram:IBANID", i.payment.iban), el("ram:AccountName", i.payment.holder)]),
             el("ram:PayeeSpecifiedCreditorFinancialInstitution", [el("ram:BICID", i.payment.bic)])]),
@@ -174,7 +176,7 @@ const ublAddress = (a: { street: string; addition?: string; postalCode: string; 
 /** XRechnung in der Syntax UBL 2.1. Typ 381 wird zur CreditNote, alles andere (auch Korrektur 384 mit negativen Mengen) zur Invoice. */
 export function writeUbl(i: EInvoice): string {
   const credit = i.typeCode === "381", kind = credit ? "CreditNote" : "Invoice", outside = i.lines.some((l) => l.category === "O");
-  const { days, terms, debit, owed } = common(i), t = i.totals;
+  const { days, terms, debit, card, owed } = common(i), t = i.totals;
   const money = (name: string, value: string | null) => el(name, value, { currencyID: i.currency });
   const taxCategory = (tag: string, category: TaxCategory, rate: string, reason?: string[]) => el(tag, [
     el("cbc:ID", category), category === "O" && !reason ? "" : el("cbc:Percent", round(rate)), ...(reason ?? []), el("cac:TaxScheme", [el("cbc:ID", "VAT")])]);
@@ -205,8 +207,8 @@ export function writeUbl(i: EInvoice): string {
     el("cac:Delivery", [el("cbc:ActualDeliveryDate", days.at(-1)), i.shipTo ? el("cac:DeliveryLocation", [el("cac:Address", ublAddress(i.shipTo))]) : "",
       i.shipTo ? el("cac:DeliveryParty", [el("cac:PartyName", [el("cbc:Name", i.shipTo.name)])]) : ""]),
     el("cac:PaymentMeans", [
-      el("cbc:PaymentMeansCode", !owed ? "1" : debit ? "59" : "58"), credit ? el("cbc:PaymentDueDate", i.dueOn) : "", el("cbc:PaymentID", i.number),
-      owed && !debit ? el("cac:PayeeFinancialAccount", [el("cbc:ID", i.payment.iban), el("cbc:Name", i.payment.holder), el("cac:FinancialInstitutionBranch", [el("cbc:ID", i.payment.bic)])]) : "",
+      el("cbc:PaymentMeansCode", !owed || card ? "1" : debit ? "59" : "58"), credit ? el("cbc:PaymentDueDate", i.dueOn) : "", el("cbc:PaymentID", i.number),
+      owed && !debit && !card ? el("cac:PayeeFinancialAccount", [el("cbc:ID", i.payment.iban), el("cbc:Name", i.payment.holder), el("cac:FinancialInstitutionBranch", [el("cbc:ID", i.payment.bic)])]) : "",
       owed && debit ? el("cac:PaymentMandate", [el("cbc:ID", i.payment.mandateReference), el("cac:PayerFinancialAccount", [el("cbc:ID", i.payment.debtorIban)])]) : ""]),
     el("cac:PaymentTerms", [el("cbc:Note", terms || null)]),
     ...t.groups.filter((g) => !isZero(g.discount)).map((g) => el("cac:AllowanceCharge", [
