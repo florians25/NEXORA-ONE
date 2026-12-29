@@ -5,6 +5,7 @@ import Menu from "sap/m/Menu";
 import MenuItem from "sap/m/MenuItem";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
+import type IconTabFilter from "sap/m/IconTabFilter";
 import type MultiComboBox from "sap/m/MultiComboBox";
 import type VBox from "sap/m/VBox";
 import type Event from "sap/ui/base/Event";
@@ -15,6 +16,7 @@ import formatter from "../model/formatter";
 import itm from "../model/itsmFormatter";
 import { ApiError, request } from "../service/Api";
 import { choices, etag, hours, minutesOf, orNull, pick, searchProcesses, searchTickets, type TicketRow } from "../service/itsmTools";
+import { foldCard } from "../service/foldCard";
 import type BaseController from "./BaseController";
 import { openRecord, toLocal, toInstant, type Option } from "./RecordDialog";
 
@@ -103,18 +105,24 @@ export default class TicketItsm {
 			],
 			ratings: data.ratings.map((r) => ({ ...r, scoreText: this.text("itm.ratingOf", [String(r.score)]) }))
 		});
+		this.view.json("t").setProperty("/stepCount", data.steps.length ? `${data.steps.filter((x) => x.doneAt).length}/${data.steps.length}` : "");
 	}
 	/** Eigene Karten vor den Nachbarn einfügen, ohne deren Reihenfolge zu kennen */
 	private async create() {
-		const view = this.view.getView()!, main = this.view.byId("main") as VBox, side = this.view.byId("side") as VBox;
+		const view = this.view.getView()!, talk = this.view.byId("talk") as VBox, side = this.view.byId("side") as VBox;
 		const fragment = async (name: string) => {
 			const content = await Fragment.load({ id: view.getId(), name: `nexora.web.fragment.${name}`, controller: this }) as Control;
 			content.setModel(this.model, "i");
 			return content;
 		};
-		const at = main.indexOfItem(this.view.byId("composer") as Control);
-		main.insertItem(await fragment("TicketItsmMain"), at + 1);
-		side.insertItem(await fragment("TicketItsmSide"), 2);
+		const hints = await fragment("TicketItsmMain") as VBox, steps = hints.removeItem(hints.getItems().length - 1)!;
+		talk.insertItem(hints, talk.indexOfItem(this.view.byId("composer") as Control) + 1);
+		steps.setModel(this.model, "i");
+		(this.view.byId("steps") as VBox).addItem(steps);
+		(this.view.byId("stepsTab") as IconTabFilter).setVisible(true);
+		const groups = await fragment("TicketItsmSide") as VBox;
+		groups.getItems().forEach((card, i) => foldCard(this.view, `itm${i}`, card as VBox, i < 2));
+		side.insertItem(groups, 2);
 		if (this.can("ticket.write")) (this.view.byId("send")!.getParent() as HBox).insertItem(new Button(view.createId("itmReply"), { text: this.text("itm.replyTemplates"), icon: "sap-icon://text-align-justified", type: "Transparent", ariaHasPopup: "Menu", press: (event) => void this.onReplyTemplates(event.getSource()) }), 1);
 	}
 

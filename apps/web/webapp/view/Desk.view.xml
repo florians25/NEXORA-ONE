@@ -1,5 +1,5 @@
 <mvc:View controllerName="nexora.web.controller.Desk" displayBlock="true" height="100%" xmlns="sap.m" xmlns:mvc="sap.ui.core.mvc" xmlns:core="sap.ui.core" xmlns:f="sap.f" xmlns:form="sap.ui.layout.form" xmlns:nx="nexora.web.control" xmlns:app="http://schemas.sap.com/sapui5/extension/sap.ui.core.CustomData/1">
-	<f:DynamicPage id="page">
+	<f:DynamicPage id="page" backgroundDesign="List">
 		<f:dependents><core:CommandExecution command="Save" execute=".onSave"/></f:dependents>
 		<f:title><f:DynamicPageTitle>
 			<f:heading><Title text="{i18n>dsk.title}" level="H1"/></f:heading>
@@ -29,7 +29,7 @@
 				</MessageStrip>
 
 				<VBox renderType="Bare" class="nxWorkHost" visible="{= ${s>/tab} === 'call' }"><VBox renderType="Bare" class="nxWork">
-					<VBox id="callForm" renderType="Bare" class="nxStack nxWorkMain nxDense">
+					<VBox id="callForm" renderType="Bare" class="nxFlat nxStack nxWorkMain nxDense">
 						<VBox renderType="Bare" class="nxCard nxStack">
 							<Title id="callerTitle" text="{i18n>dsk.who}" level="H2"/>
 							<MessageStrip type="Information" showIcon="true" visible="{= !!${c>/closing} }" text="{i18n>dsk.closing}: {c>/closing/subject}"/>

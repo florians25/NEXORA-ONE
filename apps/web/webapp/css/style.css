@@ -519,6 +519,60 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .sapUxAPObjectPageSubSection .sapUxAPObjectPageSubSectionHeaderToolbar.sapMTB.sapMTB { background: transparent; }
 .sapUxAPObjectPageLayout .sapUiFormTitle { font-weight: 700; }
 
+/* ── Ticketseite ── */
+.nxPath { display: flex; margin: 0 0 0.75rem; max-width: 60rem; }
+.nxPath > .sapMText { flex: 1 1 0; min-width: 0; text-align: center; padding: 0.4375rem 0.75rem 0.4375rem 1.25rem; font-size: 0.875rem; line-height: 1.25; background: var(--sapNeutralBackground); color: var(--sapContent_LabelColor); clip-path: polygon(0 0, calc(100% - 0.625rem) 0, 100% 50%, calc(100% - 0.625rem) 100%, 0 100%, 0.625rem 50%); margin-inline-end: -0.375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nxPath > .sapMText:first-child { clip-path: polygon(0 0, calc(100% - 0.625rem) 0, 100% 50%, calc(100% - 0.625rem) 100%, 0 100%); padding-inline-start: 0.75rem; border-radius: 0.25rem 0 0 0.25rem; }
+.nxPath > .sapMText[data-state="done"] { background: var(--nx-p4); color: var(--nx-ink-p4); }
+.nxPath > .sapMText[data-state="current"] { background: var(--nx-p2); color: var(--nx-ink-p2); font-weight: 700; }
+.nxPath > .sapMText[data-state="ended"] { background: var(--nx-bad); color: var(--nx-ink-bad); font-weight: 700; }
+.nxTabs > .sapMITH { background: transparent; box-shadow: none; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); padding: 0; }
+.nxTabs > .sapMITBContainerContent { background: transparent; border: none; }
+.nxTabs > .sapMITBContainerContent > .sapMITBContent { padding: 1rem 0 0; }
+.nxComposer { border: 1px solid var(--sapField_BorderColor); border-radius: 0.5rem; background: var(--sapTile_Background); padding: 0.75rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.nxComposer:focus-within { border-color: var(--sapHighlightColor); }
+.nxComposer.nxNote { border-color: var(--sapCriticalBorderColor); background: var(--sapWarningBackground); }
+.nxComposer > .sapMSegB { align-self: flex-start; }
+.nxComposer .sapMInputBase, .nxComposer .sapMInputBaseContentWrapper { background: transparent; border-color: transparent; box-shadow: none; }
+.nxComposerBar > .sapMBtn:last-child { margin-inline-start: auto; }
+.nxSay { gap: 0.625rem; align-items: flex-start; max-width: 85%; }
+.nxSay > .sapFAvatar { flex: none; margin-top: 0.125rem; }
+.nxBubble { min-width: 0; padding: 0.625rem 0.875rem; border-radius: 0.25rem 0.75rem 0.75rem; background: var(--sapNeutralBackground); }
+.nxTimeline .sapMLIB { border: none; margin-bottom: 0.75rem; }
+.nxTimeline .sapMLIB:hover { background: transparent; }
+.nxSayTeam .nxSay, .nxSayNote .nxSay { flex-direction: row-reverse; margin-inline-start: auto; }
+.nxSayTeam .nxBubble, .nxSayNote .nxBubble { border-radius: 0.75rem 0.25rem 0.75rem 0.75rem; }
+.nxSayTeam .nxBubble { background: var(--sapInformationBackground); }
+.nxSayNote .nxBubble { background: var(--sapWarningBackground); border: 1px solid var(--sapCriticalBorderColor); }
+.nxSayHead { gap: 0 0.625rem; margin-bottom: 0.25rem; }
+.nxSayName.sapMText { font-weight: 700; }
+.nxSayKind.sapMText, .nxSayAt.sapMText { font-size: var(--sapFontSmallSize); color: var(--sapTextColor); opacity: 0.85; }
+.nxSaySplit.sapMBtn { margin: -0.375rem 0 -0.375rem auto; }
+.nxSayFiles { gap: 0.25rem 0.75rem; margin-top: 0.5rem; }
+.nxTimeline .nxEvent { justify-content: center; padding: 0; }
+/* Rechte Spalte: eine ruhige Liste von Themen statt einzelner Karten */
+.nxWorkSide.nxStack { gap: 0; border-inline-start: 1px solid var(--sapGroup_ContentBorderColor); padding-inline-start: 1rem; }
+.nxWorkSide .nxStack:not(.nxCard) { gap: 0; }
+.nxWorkSide .nxCard { border: none; border-bottom: 1px solid var(--sapGroup_ContentBorderColor); border-radius: 0; background: transparent; padding: 0.75rem 0.25rem; }
+.nxWorkSide .nxCard.nxFold { padding: 0; }
+.nxFold > .sapMPanel { border: none; background: transparent; box-shadow: none; }
+.nxFold > .sapMPanel > .sapMPanelContent { padding: 0 0.25rem 0.75rem 0.5rem; border: none; background: transparent; }
+.nxFold > .sapMPanel .sapMPanelWrappingDiv, .nxFold > .sapMPanel .sapMPanelWrappingDivTb { border-bottom: none; background: transparent; }
+@container (max-width: 55.99rem) { .nxWorkSide.nxStack { border-inline-start: none; padding-inline-start: 0; } .nxSay { max-width: 100%; } }
+.nxWorkSide .sapMTitle, .nxTabs .sapMTitle { font-size: 0.9375rem; font-weight: 700; }
+.nxWorkSide .sapMPanel .sapMTB { padding: 0; }
+.nxFold > .sapMPanel > .sapMPanelContent { display: flex; flex-direction: column; align-items: stretch; gap: 0.125rem; }
+.nxFold > .sapMPanel > .sapMPanelContent > .sapMLnk { align-self: flex-start; max-width: 100%; }
+.nxFold > .sapMPanel:not(.sapMPanelExpanded) > .sapMPanelContent[style*="none"] { display: none; }
+
+/* ── Seltene Filter, Startseite und Telefonannahme ── */
+.nxFilterBar > .sapMFlexItem:has(> .nxRare), .nxFilterBar > .nxRare { display: none; }
+.nxHome { display: block; columns: 25rem 3; column-gap: 2.5rem; }
+.nxHome > .nxCard { break-inside: avoid; border: none; border-radius: 0; background: transparent; padding: 0; margin-bottom: 2rem; }
+.nxHome > .nxWide, .nxHome > .salWide { column-span: all; }
+.nxHome .nxCardHead, .nxFlat .nxCard > .sapMTitle:first-child { border-bottom: 1px solid var(--sapGroup_ContentBorderColor); padding-bottom: 0.25rem; margin-bottom: 0.375rem; }
+.nxHome .nxCardHead .sapMTitle, .nxFlat .nxCard > .sapMTitle:first-child { font-size: 1rem; font-weight: 700; }
+.nxFlat .nxCard { border: none; border-radius: 0; background: transparent; padding: 0 0 1rem; }
 /* ── Artikel, Einkauf, Lager, Werkstatt, Inventar ── */
 /* Schritte einer Reparatur: Balken über dem Namen, grün erledigt, blau aktuell */
 .repSteps { display: flex; gap: 0.25rem; width: 100%; }
@@ -547,3 +601,16 @@ button.nxKpi:focus-visible { outline: 2px solid var(--sapContent_FocusColor); ou
 .sapUxAPObjectPageLayout .sapMListTblCellNoData { text-align: left; color: var(--sapContent_LabelColor); }
 /* Abschnitt mit Angaben, von denen keine ausgefüllt ist: ohne Überschrift ins Leere */
 .sapUxAPObjectPageSubSection:has(.sapUiFormElementLbl.nxEmpty):not(:has(.sapUiFormElementLbl:not(.nxEmpty), .sapMListTbl, .sapMList, .sapMBtn:not(.sapUxAPSubSectionSeeMoreContainer .sapMBtn, .sapMTBHiddenElement))) { display: none; }
+
+/* ── Reparaturseite ── */
+.nxPathLong { max-width: none; }
+.nxPath > .sapMText[data-state="skipped"] { color: var(--sapContent_LabelColor); font-style: italic; }
+.nxRead { max-width: 60rem; }
+.nxRead > .sapMTitle, .nxRead > .nxRow { margin-top: 0.75rem; }
+.nxRead > .sapMTitle:first-child { margin-top: 0; }
+.nxRead > .sapMText { max-width: 45rem; }
+@media (max-width: 700px) { .nxPathLong > .sapMText:not([data-state="current"]) { flex: 0 1 1.25rem; padding-inline: 0; text-indent: 3rem; } }
+.nxWorkSide .sapUiFormElementLbl > .sapMLabel, .nxWorkSide .sapUiFormElementLbl { text-align: start; }
+.nxWorkSide .nxKpis { gap: 0.25rem; }
+.nxWorkSide .nxKpiValue { font-size: 1rem; }
+.nxWorkSide .sapMListTbl, .nxWorkSide .sapMListNoData { text-align: start; padding-inline-start: 0; }

@@ -1,0 +1,14 @@
+<VBox xmlns="sap.m" renderType="Bare" class="nxStack">
+	<MessageStrip id="billingState" type="Information" showIcon="true" text="{d>/billingHint}" visible="{= !!${d>/billingHint} }"/>
+	<Table id="billing" autoPopinMode="true" contextualWidth="Auto" noDataText="{i18n>rep.nothingToBill}" ariaLabelledBy="billingTitle" items="{path: 'd>/billLines', templateShareable: false}">
+		<headerToolbar><OverflowToolbar><Title id="billingTitle" text="{= ${d>/billed} ? ${i18n>rep.billTitle} : ${i18n>rep.billingPreview} }" level="H2"/><ToolbarSpacer/><Button id="createInvoice" text="{i18n>rep.createInvoice}" type="Emphasized" press=".onCreateInvoice" visible="{= !!${d>/mayInvoice} }"/></OverflowToolbar></headerToolbar>
+		<columns><Column importance="High"><Text text="{i18n>name}"/></Column><Column importance="Medium" width="7rem" hAlign="End"><Text text="{i18n>pur.quantity}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>rep.net}"/></Column><Column importance="High" width="16rem" visible="{= !!${d>/billed} }"><Text text="{i18n>status}"/></Column></columns>
+		<items><ColumnListItem>
+			<Text text="{d>name}"/>
+			<Text text="{path: 'd>quantity', formatter: '.sf.quantity'} {d>unit}"/>
+			<Text text="{path: 'd>net', formatter: '.of.money'}"/>
+			<VBox renderType="Bare"><ObjectStatus text="{d>statusText}" state="{d>statusState}"/><Link text="{d>invoiceText}" press=".onOpenInvoice" visible="{= !!${d>invoiceId} }"/><Text class="nxMuted" text="{d>blockReason}" visible="{= !!${d>blockReason} }"/></VBox>
+		</ColumnListItem></items>
+	</Table>
+	<HBox renderType="Bare" justifyContent="End"><ObjectNumber id="billSum" number="{path: 'd>/billSum', formatter: '.of.money'}" unit="{i18n>rep.net}" visible="{= !!${d>/billSum} }"/></HBox>
+</VBox>

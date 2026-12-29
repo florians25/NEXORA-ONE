@@ -10,7 +10,7 @@
 | ungeprüft | aus dem Auftrag oder Fachwissen übernommen, Quelle nicht nachgelesen |
 | eigene Festlegung | keine Vorschrift, sondern Wahl des Projekts |
 
-**Freigabe.** Für keine Regel liegt eine fachliche Freigabe vor. Das Festschreiben echter Rechnungen ist gesperrt, bis der Inhaber eine Freigabe einträgt (`finance_release`, Test „ohne Freigabe: Entwurf und Testbeleg ja, Festschreiben nein“).
+**Freigabe.** Der Betreiber hat am 29.12.2026 eine Freigabe durch seine Steuerberatung mitgeteilt; Umfang und Nachweis liegen dem Projekt nicht vor, deshalb bleibt der Stand der einzelnen Regeln unten unverändert. Das Festschreiben echter Rechnungen ist gesperrt, bis der Inhaber eine Freigabe einträgt (`finance_release`, Test „ohne Freigabe: Entwurf und Testbeleg ja, Festschreiben nein“).
 
 ## Umsatzsteuer und Rechnung
 

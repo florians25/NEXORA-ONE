@@ -56,6 +56,7 @@ registerDocumentType({ ...erp, type: "payment", table: "payment", permission: "f
 const LINKS = `(SELECT from_type, from_id, from_item_id, to_type, to_id, to_item_id, quantity, created_at, id FROM document_flow
   UNION ALL SELECT 'ticket', task_id, NULL, 'service_order', id, NULL, NULL, created_at, id FROM service_order WHERE task_id IS NOT NULL
   UNION ALL SELECT 'quote', source_id, NULL, 'quote', id, NULL, NULL, created_at, id FROM sales_document WHERE source_id IS NOT NULL
+  UNION ALL SELECT reference_type, reference_id, NULL, 'invoice', id, NULL, NULL, created_at, id FROM invoice WHERE status = 'draft' AND reference_id IS NOT NULL AND reference_type <> ''
   UNION ALL SELECT 'invoice', o.invoice_id, NULL, 'payment', a.payment_id, NULL, NULL, a.created_at, a.id FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id JOIN payment p ON p.id = a.payment_id
     WHERE o.invoice_id IS NOT NULL AND p.kind <> 'clearing' AND (a.amount <> 0 OR a.discount <> 0)
   UNION ALL SELECT 'supplier_invoice', o.supplier_invoice_id, NULL, 'payment', a.payment_id, NULL, NULL, a.created_at, a.id FROM payment_allocation a JOIN open_item o ON o.id = a.open_item_id JOIN payment p ON p.id = a.payment_id
