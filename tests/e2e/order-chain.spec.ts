@@ -16,7 +16,7 @@ const done = (page: Page) => page.locator(".nxPath [data-state='done']").filter(
 
 test("Ein Auftrag von der Bestätigung bis zur Rechnung, immer mit dem nächsten Schritt", async ({ page, baseURL }) => {
   test.setTimeout(150_000);
-  const desk = await Desk.open(baseURL!), customer = unique("Bäckerei Kette");
+  const desk = await Desk.open(baseURL!), customer = unique("Auftragskette");
   const { ID: PartnerID } = await desk.send("POST", `${O}/BusinessPartners`, { Name: customer, IsCustomer: true });
   await desk.send("POST", `${O}/BusinessPartners(${PartnerID})/Sites`, { Name: "Laden", Street: "Kornweg 3", PostalCode: "20095", City: "Hamburg", Country: "DE" });
   const product = async (name: string) => (await desk.send("POST", `${O}/Products`, { Name: unique(name), Kind: "goods", Unit: "Stück", SalesPrice: "120.00", PurchasePrice: "80.00", Stocked: true })).ID;

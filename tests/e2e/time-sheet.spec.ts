@@ -75,6 +75,7 @@ test("Arbeitszeitblatt in der Kundenakte: Monat wählen, Eintrag ergänzen, PDF,
   await expect(page.getByText("Sie werden ab Anfang des nächsten Monats erinnert.")).toBeVisible();
   await expect(remind).toBeChecked();
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/zeitblatt-erinnern.png` });
+  await expect(remind).toBeEnabled();
   await remind.click();
   await expect(remind).not.toBeChecked();
 

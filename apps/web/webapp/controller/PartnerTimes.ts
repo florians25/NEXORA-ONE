@@ -66,6 +66,7 @@ export default class PartnerTimes {
 	onDue = () => { this.model.setProperty("/month", this.model.getProperty("/due")); void this.load(this.id); };
 	onReminder = async (event: CheckBox$SelectEvent) => {
 		const active = event.getParameter("selected")!, box = event.getSource();
+		this.model.setProperty("/saving", true); // ein zweiter Klick träfe sonst noch die alte Fassung
 		try {
 			await request("PUT", `${this.url}/reminder`, { active }, { "If-Match": `W/"${this.model.getProperty("/version")}"` });
 			MessageToast.show(this.host.text(active ? "ts.reminderOn" : "ts.reminderOff"));
@@ -73,6 +74,7 @@ export default class PartnerTimes {
 			this.host.getView()!.getElementBinding()?.refresh();
 		} catch (e) { box.setSelected(!active); this.host.showError(e); }
 		await this.load(this.id);
+		this.model.setProperty("/saving", false);
 	};
 	onPdf = () => download(`${this.url}/pdf?month=${this.month}`);
 	onSentPdf = (event: Button$PressEvent) => download(`${R}/time-sheets/${this.row<Sent>(event).id}/pdf`);

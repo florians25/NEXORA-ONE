@@ -101,8 +101,13 @@ test("Team: Gruppe und Vorlage anlegen, Meldung aus Vorlage, Nachbetrachtung ver
   // Aufgeräumt; die Gruppe verschwindet ohne Folgen für Dienste
   await page.getByRole("tab", { name: "Einrichtung" }).click();
   for (const name of [group, template]) {
-    await page.getByRole("row", { name: new RegExp(name) }).getByRole("button", { name: "Löschen" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();
+    // Die Tabelle zeichnet sich nach dem ersten Löschen neu; ein Klick mitten hinein geht verloren
+    const ask = page.getByRole("alertdialog").getByRole("button", { name: "OK" });
+    await expect(async () => {
+      if (!(await ask.isVisible())) await page.getByRole("row", { name: new RegExp(name) }).getByRole("button", { name: "Löschen" }).click({ timeout: 3_000 });
+      await expect(ask).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 20_000 });
+    await ask.click();
     await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
   }
   expectClean(page);

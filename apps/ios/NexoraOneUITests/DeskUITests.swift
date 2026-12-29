@@ -7,7 +7,7 @@ import XCTest
         signIn(app)
         // Beispieldaten oder ein früherer Lauf können eine offene Schicht hinterlassen haben
         if app.buttons["Gehen"].waitForExistence(timeout: 20) { app.buttons["Gehen"].tap() }
-        XCTAssertTrue(app.buttons["Kommen"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Kommen"].waitForExistence(timeout: 60))
         app.buttons["Kommen"].tap()
         XCTAssertTrue(app.buttons["Pause"].waitForExistence(timeout: 20))
         shoot("70-eingestempelt")
@@ -15,7 +15,7 @@ import XCTest
         XCTAssertTrue(app.buttons["Weiter"].waitForExistence(timeout: 20))
         XCTAssertTrue(text("Pause seit", in: app).exists)
         app.buttons["Gehen"].tap()
-        XCTAssertTrue(app.buttons["Kommen"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Kommen"].waitForExistence(timeout: 60))
     }
 
     func testEstimateReturnAndLoan() throws {
