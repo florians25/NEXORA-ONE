@@ -333,7 +333,7 @@ test("Öffentliche und Kunden-Statusseite: Verfügbarkeit ja, Ziel, Grund, Prüf
   expect(shown.uptime.days).toHaveLength(90);
   expect(shown.uptime.days.at(0)).toEqual({ day: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), percent: null });
   expect(shown.uptime.days.at(-1).percent).toBe(shown.uptime.percent);
-  expect(Object.keys(shown).sort()).toEqual(["description", "name", "state", "uptime"]);
+  expect(Object.keys(shown).sort()).toEqual(["description", "group", "id", "name", "state", "uptime"]);
   const portal = await mara.get("/api/v1/portal/status");
   expect(portal.body.components.find((k: Json) => k.name === "Webshop offen").uptime).toEqual(shown.uptime);
   for (const text of [res.body, JSON.stringify(portal.body)]) for (const secret of ["GEHEIM", "127.0.0.1", "text_missing", m.id, bakery]) expect(text).not.toContain(secret);

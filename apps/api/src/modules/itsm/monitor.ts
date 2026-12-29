@@ -17,7 +17,7 @@ export type MonitorKind = "http" | "tcp" | "heartbeat";
 export interface Monitor {
   id: string; version: number; name: string; kind: MonitorKind; target: string; method: "GET" | "HEAD"; expect_status: string; must_contain: string; must_not_contain: string;
   interval_seconds: number; timeout_seconds: number; grace_seconds: number; attempts: number; slow_ms: number | null; cert_days: number;
-  partner_id: string | null; component_id: string | null; open_ticket: boolean; queue_id: string | null; publish: boolean; active: boolean;
+  partner_id: string | null; component_id: string | null; open_ticket: boolean; queue_id: string | null; publish: boolean; show_response: boolean; active: boolean;
 }
 type Target = Pick<Monitor, "kind" | "target" | "method" | "expect_status" | "must_contain" | "must_not_contain" | "timeout_seconds">;
 export interface Result { ok: boolean; ms: number | null; error: string; detail: string; certExpiresAt: Date | null }

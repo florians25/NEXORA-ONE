@@ -315,7 +315,7 @@ describe("Statusseite und Zufriedenheit", () => {
     const view = await get("/api/v1/portal/status", mara);
     expect(view.overall).toBe("major");
     expect(view.components.find((k: Json) => k.name === "Kassensystem Lindental").state).toBe("major");
-    expect(Object.keys(view.events[0]).sort()).toEqual(["components", "endsAt", "final", "general", "id", "kind", "severity", "startsAt", "state", "title", "updates"]);
+    expect(Object.keys(view.events[0]).sort()).toEqual(["components", "endsAt", "final", "general", "id", "kind", "review", "severity", "startsAt", "state", "title", "updates"]);
     await sys.worker.drain();
     expect((await notices("itsm_status", mara)).map((n: Json) => n.data.title).sort()).toEqual(["E-Mail verzögert", "Kasse gestört"]);
     expect((await notices("itsm_status", voss)).map((n: Json) => n.data.title).sort()).toEqual(["E-Mail verzögert", "Postfach voll"]);

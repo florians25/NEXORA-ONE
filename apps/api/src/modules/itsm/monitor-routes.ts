@@ -1,9 +1,9 @@
 import type { FastifyInstance } from "fastify";
-import type { Issue } from "@nexora/domain";
+import { toCsv, type Issue } from "@nexora/domain";
 import type { Config } from "../../config.ts";
 import { newToken, sha256 } from "../../crypto.ts";
-import type { Client, Database, Principal } from "../../db.ts";
-import { AppError, assertValid } from "../../errors.ts";
+import { audit, type Client, type Database, type Principal } from "../../db.ts";
+import { AppError, assertValid, pickLang } from "../../errors.ts";
 import type { Model } from "../../odata/edm.ts";
 import { ODataService } from "../../odata/service.ts";
 import { parseOutboundUrl, parseTcpTarget } from "../../outbound.ts";
@@ -22,14 +22,14 @@ const target = {
 const settings = {
   name: { ...text(100), minLength: 1 }, ...target, intervalSeconds: { ...int(60, 2_678_400), description: "http und tcp höchstens 3600; heartbeat bis 31 Tage" }, graceSeconds: { ...int(60, 86_400), description: "nur heartbeat: erlaubte Verspätung" }, attempts: int(1, 10),
   slowMs: { type: ["integer", "null"], minimum: 50, maximum: 30_000 }, certDays: int(0, 90), partnerId: nullableId, componentId: { ...nullableId, description: "Dienst der Statusseite" }, openTicket: { ...flag, description: "nur mit Kunde" }, queueId: nullableId,
-  publish: { ...flag, description: "Statusmeldung zum Dienst selbst veröffentlichen" }, active: flag,
+  publish: { ...flag, description: "Statusmeldung zum Dienst selbst veröffentlichen" }, showResponse: { ...flag, description: "Antwortzeiten des Dienstes auf der Statusseite zeigen; nicht für heartbeat" }, active: flag,
 } as const;
 const kind = { type: "string", enum: ["http", "tcp", "heartbeat"] } as const;
 const body = (properties: object, required: string[]) => ({ type: "object", additionalProperties: false, required, properties });
 
 interface Input {
   kind: MonitorKind; name: string; target?: string; method?: "GET" | "HEAD"; expectStatus?: string; mustContain?: string; mustNotContain?: string; timeoutSeconds?: number; intervalSeconds?: number; graceSeconds?: number; attempts?: number;
-  slowMs?: number | null; certDays?: number; partnerId?: string | null; componentId?: string | null; openTicket?: boolean; queueId?: string | null; publish?: boolean; active?: boolean;
+  slowMs?: number | null; certDays?: number; partnerId?: string | null; componentId?: string | null; openTicket?: boolean; queueId?: string | null; publish?: boolean; showResponse?: boolean; active?: boolean;
 }
 type Row = Omit<Monitor, "id" | "version">;
 
@@ -46,24 +46,24 @@ function clean(b: Input, config: Config): Row {
   if (method === "HEAD" && (must || not)) bad("method", "MONITOR_HEAD_TEXT");
   if (!beats && interval > 3600) bad("intervalSeconds");
   if (b.openTicket && !b.partnerId) bad("partnerId", "REQUIRED");
-  if (b.publish && !b.componentId) bad("componentId", "REQUIRED");
+  if ((b.publish || b.showResponse && !beats) && !b.componentId) bad("componentId", "REQUIRED");
   assertValid(issues);
   return {
     name: b.name.trim(), kind: b.kind, target: address, method, expect_status: codes, must_contain: must, must_not_contain: not, timeout_seconds: b.timeoutSeconds ?? 10, interval_seconds: interval, grace_seconds: b.graceSeconds ?? 300, attempts: beats ? 1 : b.attempts ?? 2,
-    slow_ms: beats ? null : b.slowMs ?? null, cert_days: b.certDays ?? 14, partner_id: b.partnerId ?? null, component_id: b.componentId ?? null, open_ticket: b.openTicket ?? false, queue_id: b.openTicket ? b.queueId ?? null : null, publish: b.publish ?? false, active: b.active ?? true,
+    slow_ms: beats ? null : b.slowMs ?? null, cert_days: b.certDays ?? 14, partner_id: b.partnerId ?? null, component_id: b.componentId ?? null, open_ticket: b.openTicket ?? false, queue_id: b.openTicket ? b.queueId ?? null : null, publish: b.publish ?? false, show_response: !beats && (b.showResponse ?? false), active: b.active ?? true,
   };
 }
 
 const sums = (from: string) => `(SELECT ${PERCENT("sum(d.measured_seconds)", "sum(d.down_seconds)")} FROM monitor_day d WHERE d.monitor_id = m.id AND d.day > ${TODAY} - ${from})`;
 const VIEW = `SELECT m.id, m.version, m.name, m.kind, m.target, m.method, m.expect_status AS "expectStatus", m.must_contain AS "mustContain", m.must_not_contain AS "mustNotContain", m.interval_seconds AS "intervalSeconds", m.timeout_seconds AS "timeoutSeconds",
-  m.grace_seconds AS "graceSeconds", m.attempts, m.slow_ms AS "slowMs", m.cert_days AS "certDays", m.partner_id AS "partnerId", m.component_id AS "componentId", m.open_ticket AS "openTicket", m.queue_id AS "queueId", m.publish, m.active,
+  m.grace_seconds AS "graceSeconds", m.attempts, m.slow_ms AS "slowMs", m.cert_days AS "certDays", m.partner_id AS "partnerId", m.component_id AS "componentId", m.open_ticket AS "openTicket", m.queue_id AS "queueId", m.publish, m.show_response AS "showResponse", m.active,
   b.name AS "partnerName", k.name AS "componentName", q.name AS "queueName",
   CASE WHEN m.active THEN s.state ELSE 'paused' END AS state, CASE WHEN m.active THEN s.since ELSE m.updated_at END AS since, s.failures, s.checked_at AS "checkedAt", s.response_ms AS "responseMs", s.error AS failure, s.detail, s.cert_expires_at AS "certExpiresAt", s.beat_at AS "beatAt",
   (SELECT ${PERCENT("sum(x.seconds)", "coalesce(sum(x.seconds) FILTER (WHERE x.down), 0)")} FROM monitor_sample x WHERE x.monitor_id = m.id AND x.at > now() - interval '24 hours') AS "uptimeDay", ${sums("30")} AS "uptimeMonth", ${sums("90")} AS "uptimeQuarter",
   o.started_at AS "downSince", o.problem AS "ticketProblem", t.id AS "ticketId", t.number AS "ticketNumber", e.id AS "eventId", e.title AS "eventTitle"
   FROM monitor m JOIN monitor_state s ON s.monitor_id = m.id LEFT JOIN business_partner b ON b.id = m.partner_id LEFT JOIN status_component k ON k.id = m.component_id LEFT JOIN ticket_queue q ON q.id = m.queue_id
   LEFT JOIN monitor_outage o ON o.monitor_id = m.id AND o.ended_at IS NULL LEFT JOIN task t ON t.id = o.task_id LEFT JOIN status_event e ON e.id = o.event_id`;
-const FIELDS = ["name", "kind", "target", "method", "expect_status", "must_contain", "must_not_contain", "timeout_seconds", "interval_seconds", "grace_seconds", "attempts", "slow_ms", "cert_days", "partner_id", "component_id", "open_ticket", "queue_id", "publish", "active"] as const;
+const FIELDS = ["name", "kind", "target", "method", "expect_status", "must_contain", "must_not_contain", "timeout_seconds", "interval_seconds", "grace_seconds", "attempts", "slow_ms", "cert_days", "partner_id", "component_id", "open_ticket", "queue_id", "publish", "show_response", "active"] as const;
 
 export function monitorRoutes(app: FastifyInstance, { db, config, model }: { db: Database; config: Config; model: Model }) {
   const tags = ["itsm"], read = { permission: "ticket.internal" }, manage = { permission: "tenant.write" }, x = { db, config, odata: new ODataService(model, db) }, M = "/api/v1/itsm/monitors";
@@ -95,6 +95,30 @@ export function monitorRoutes(app: FastifyInstance, { db, config, model }: { db:
   app.get(M, { config: read, schema: { tags, summary: "Überwachte Anwendungen mit Zustand und Verfügbarkeit" } }, async (req) => ({
     value: (await db.asPrincipal(requirePrincipal(req), (c) => c.query(`${VIEW} ORDER BY NOT m.active, s.state <> 'down', lower(m.name) LIMIT 500`))).rows,
   }));
+
+  app.get("/api/v1/itsm/uptime-report.csv", {
+    config: read, schema: {
+      tags, summary: "Verfügbarkeit eines Monats je Kunde und Prüfung als CSV. Mit partnerId nur dieser Kunde und was für alle gilt",
+      querystring: { type: "object", additionalProperties: false, required: ["month"], properties: { month: { type: "string", pattern: "^\\d{4}-(0[1-9]|1[0-2])$" }, partnerId: { type: "string", format: "uuid" } } },
+    },
+  }, async (req, reply) => {
+    const p = requirePrincipal(req), q = req.query as { month: string; partnerId?: string }, en = pickLang(req.headers["accept-language"]) === "en";
+    const rows = await db.asPrincipal(p, async (c) => {
+      const found = (await c.query(
+        `WITH span AS (SELECT $1::date AS first, ($1::date + interval '1 month')::date AS next, time_zone AS zone FROM tenant WHERE id = current_tenant()),
+           d AS (SELECT x.monitor_id, sum(x.measured_seconds) AS measured, sum(x.down_seconds) AS down FROM monitor_day x, span WHERE x.day >= span.first AND x.day < span.next GROUP BY 1)
+         SELECT coalesce(b.name, '') AS partner, coalesce(k.name, '') AS service, m.name, round(d.measured / 3600, 1)::text AS hours, round(d.down / 60, 1)::text AS minutes, to_char(${PERCENT("d.measured", "d.down")}::numeric, 'FM990.00') AS percent,
+           (SELECT count(*)::int FROM monitor_outage o, span WHERE o.monitor_id = m.id AND o.started_at < span.next::timestamp AT TIME ZONE span.zone AND coalesce(o.ended_at, 'infinity') >= span.first::timestamp AT TIME ZONE span.zone) AS outages
+         FROM d JOIN monitor m ON m.id = d.monitor_id LEFT JOIN status_component k ON k.id = m.component_id LEFT JOIN business_partner b ON b.id = coalesce(m.partner_id, k.partner_id)
+         WHERE d.measured > 0 AND ($2::uuid IS NULL OR b.id IS NULL OR b.id = $2) ORDER BY b.name IS NULL, lower(b.name), lower(k.name), lower(m.name)`, [`${q.month}-01`, q.partnerId ?? null])).rows;
+      await audit(c, p.tenantId, p.userId, "export", "monitor", null, { report: "uptime", month: q.month, rows: found.length });
+      return found;
+    });
+    const number = (v: string) => (en ? v : v.replace(".", ","));
+    const head = en ? ["Customer", "Service", "Check", "Measured (hours)", "Outages", "Downtime (minutes)", "Uptime %"] : ["Kunde", "Dienst", "Prüfung", "Gemessen (Stunden)", "Ausfälle", "Ausfallzeit (Minuten)", "Verfügbarkeit %"];
+    const csv = toCsv([head, ...rows.map((r) => [r.partner || (en ? "All customers" : "Alle Kunden"), r.service, r.name, number(r.hours), String(r.outages), number(r.minutes), number(r.percent)])]);
+    return reply.header("content-type", "text/csv; charset=utf-8").header("content-disposition", `attachment; filename="verfuegbarkeit-${q.month}.csv"`).send(`\uFEFF${csv}`);
+  });
 
   app.get(`${M}/:id`, { config: read, schema: { tags, summary: "Eine Prüfung mit Antwortzeiten der letzten 24 Stunden (je Viertelstunde), Tageswerten und Ausfällen", params: idParams } }, async (req) => {
     const id = idOf(req);

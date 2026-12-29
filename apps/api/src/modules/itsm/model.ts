@@ -1,4 +1,4 @@
-import { assessChange, CHANGE_TYPES, FINAL_STATUSES, isIsoDate, nextOccurrence, type Issue } from "@nexora/domain";
+import { assessChange, CHANGE_TYPES, FINAL_STATUSES, isIsoDate, nextOccurrence, STATUS_SEVERITIES, type Issue } from "@nexora/domain";
 import type { Client } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import type { EntitySet, Model, Property, Row } from "../../odata/edm.ts";
@@ -246,12 +246,23 @@ export const itsm: Model = {
   },
 
   StatusComponents: setting("StatusComponents", "StatusComponent", "status_component", {
-    Name: text("name", 100), Description: text("description", 1000), Position: number("position"), PartnerID: ref("partner_id", nullable), Public: flag("public"), Active: flag("active"),
+    Name: text("name", 100), Description: text("description", 1000), Position: number("position"), GroupID: ref("group_id", nullable), PartnerID: ref("partner_id", nullable), Public: flag("public"), Active: flag("active"),
   }, {
-    navigations: { Partner: to("BusinessPartners", "PartnerID") }, defaultOrder: "Position",
+    navigations: { Group: to("StatusGroups", "GroupID"), Partner: to("BusinessPartners", "PartnerID") }, defaultOrder: "Position",
     prepare(_c, _p, next) {
       defaults(next, { Active: true, Description: "", Position: 10, Public: false });
       return [...required(next, "Name"), ...between(next, "Position", 1, 9999), ...(next.Public && next.PartnerID ? [{ field: "Public", code: "STATUS_PUBLIC_CUSTOMER" }] : [])];
+    },
+  }),
+  // Verschwindet eine Gruppe, bleiben ihre Dienste ohne Gruppe stehen
+  StatusGroups: setting("StatusGroups", "StatusGroup", "status_group", { Name: text("name", 100), Position: number("position") }, {
+    permissions: editable, defaultOrder: "Position", prepare(_c, _p, next) { defaults(next, { Position: 10 }); return [...required(next, "Name"), ...between(next, "Position", 1, 9999)]; },
+  }),
+  StatusTemplates: setting("StatusTemplates", "StatusTemplate", "status_template", { Name: text("name", 100), Kind: text("kind", 20), Title: text("title", 200), Severity: text("severity", 20), Body: text("body", 5000), Active: flag("active") }, {
+    permissions: editable,
+    prepare(_c, _p, next) {
+      defaults(next, { Active: true, Severity: "degraded" });
+      return [...required(next, "Name", "Title", "Body"), ...(["incident", "maintenance"].includes(next.Kind as string) ? [] : [{ field: "Kind", code: "INVALID_VALUE" as const }]), ...((STATUS_SEVERITIES as readonly string[]).includes(next.Severity as string) ? [] : [{ field: "Severity", code: "INVALID_VALUE" as const }])];
     },
   }),
   TicketRatings: readonly("TicketRatings", "TicketRating", "ticket_rating", "ticket.internal", false, "CreatedAt desc", {

@@ -1,13 +1,17 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { componentState, FINAL_STATUS_STATES } from "@nexora/domain";
+import type { MailLanguage } from "@nexora/domain";
 import { portalUrl, type Config } from "../../config.ts";
 import type { Client, Database } from "../../db.ts";
-import { AppError } from "../../errors.ts";
+import { AppError, pickLang } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { systemPrincipal } from "../communication/jobs.ts";
+import { loadSettings } from "../communication/mail.ts";
+import { pick } from "../communication/notify.ts";
 import { assertVersion } from "../rest.ts";
-import { uptimeOf } from "./uptime.ts";
+import { askSubscriber, canSubscribe } from "./status-mail.ts";
+import { OVERVIEW, overview, PUBLIC_AUDIENCE, PUBLIC_EVENT, statusViews } from "./status-view.ts";
+import { STATE_TEXT } from "./status.ts";
 
 // Statusseite ohne Anmeldung, ab Werk aus. Wer die Adresse kennt, sieht nur ausdrücklich öffentliche Dienste und Meldungen.
 // Das Geheimnis leitet der Server aus Kennung und Schlüssel ab, damit die Adresse jederzeit wieder angezeigt werden kann; gespeichert ist nur seine Prüfsumme.
@@ -16,40 +20,26 @@ const secretOf = (config: Config, link: string) => createHmac("sha256", config.e
 const hashOf = (token: string) => createHash("sha256").update(token).digest("hex");
 const SETTINGS = "SELECT version, status_page_enabled AS enabled, status_page_link AS link FROM itsm_settings";
 
-const str = { type: "string" } as const, time = { type: "string", format: "date-time" } as const, list = (properties: object) => ({ type: "array", items: { type: "object", properties } }) as const;
-const percent = (description: string) => ({ type: ["number", "null"], description }) as const;
-/** Zugleich Filter: Was hier nicht steht, verlässt den Server nicht. */
 const PUBLIC = {
   type: "object", properties: {
-    company: str, overall: { ...str, description: "operational, maintenance, degraded, partial oder major" }, checkedAt: time,
-    components: list({
-      name: str, description: str, state: { ...str, description: "wie overall" },
-      uptime: { type: ["object", "null"], description: "nur bei Diensten, die Nexora selbst überwacht", properties: { percent: percent("Verfügbarkeit der letzten 90 Tage in Prozent"), days: list({ day: { type: "string", format: "date" }, percent: percent("null: an diesem Tag nicht gemessen") }) } },
-    }),
-    events: list({
-      kind: { ...str, description: "incident oder maintenance" }, title: str, state: { ...str, description: "investigating, identified, monitoring, resolved, scheduled, in_progress, completed oder cancelled" }, severity: str, startsAt: time, endsAt: { type: ["string", "null"], format: "date-time" }, final: { type: "boolean" },
-      components: { type: "array", items: str }, updates: list({ state: str, body: str, at: time }),
-    }),
+    company: { type: "string" }, checkedAt: { type: "string", format: "date-time" }, subscribe: { type: "boolean", description: "Meldungen lassen sich per E-Mail abonnieren" }, ...OVERVIEW,
   },
 } as const;
+const nameOf = async (c: Client) => (await c.query("SELECT name FROM tenant WHERE id = current_tenant()")).rows[0].name as string;
 
-async function publicView(c: Client) {
-  const components = (await c.query("SELECT id, name, description FROM status_component WHERE active AND public AND partner_id IS NULL ORDER BY position, lower(name)")).rows;
-  const uptime = await uptimeOf(c, components.map((k) => k.id as string));
-  const events = (await c.query(
-    `SELECT e.kind, e.title, e.state, e.severity, e.starts_at AS "startsAt", e.ends_at AS "endsAt", e.state = ANY($1) AS final,
-       ARRAY(SELECT k.id FROM status_event_scope s JOIN status_component k ON k.id = s.component_id WHERE s.event_id = e.id AND k.active AND k.public AND k.partner_id IS NULL ORDER BY k.position, lower(k.name)) AS ids,
-       coalesce((SELECT json_agg(json_build_object('state', u.state, 'body', u.body, 'at', u.created_at) ORDER BY u.seq DESC) FROM status_event_update u WHERE u.event_id = e.id), '[]') AS updates
-     FROM status_event e
-     WHERE e.public AND e.published AND e.general AND (NOT e.state = ANY($1) OR coalesce(e.ends_at, e.updated_at) > now() - interval '30 days')
-       -- Doppelt gesichert: Sobald die Meldung einen einzelnen Kunden betrifft, verschwindet sie
-       AND NOT EXISTS (SELECT 1 FROM status_event_scope s LEFT JOIN status_component k ON k.id = s.component_id WHERE s.event_id = e.id AND coalesce(s.partner_id, k.partner_id) IS NOT NULL)
-     ORDER BY e.state = ANY($1), e.starts_at DESC LIMIT 50`, [FINAL_STATUS_STATES])).rows as { ids: string[]; kind: string; state: string; severity: string; endsAt: Date | null }[];
-  return {
-    company: (await c.query("SELECT name FROM tenant WHERE id = current_tenant()")).rows[0].name as string, checkedAt: new Date().toISOString(), overall: componentState(events),
-    components: components.map((k) => ({ name: k.name, description: k.description, state: componentState(events.filter((e) => e.ids.includes(k.id))), uptime: uptime.get(k.id) ?? null })),
-    events: events.map(({ ids, ...e }) => ({ ...e, endsAt: e.endsAt?.toISOString() ?? null, components: components.filter((k) => ids.includes(k.id)).map((k) => k.name as string) })),
-  };
+const xml = (text: string) => text.replace(/[^\t\n\r -\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, "").replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
+/** Atom nach RFC 4287: je Stand ein Eintrag, damit Leseprogramme auch Fortschreibungen melden */
+async function feed(c: Client, page: string, self: string, lang: MailLanguage): Promise<string> {
+  const { rows } = await c.query(
+    `SELECT u.id, u.state, u.body, u.created_at AS at, e.title FROM status_event_update u JOIN status_event e ON e.id = u.event_id WHERE ${PUBLIC_EVENT} ORDER BY u.seq DESC LIMIT 50`);
+  const company = await nameOf(c), title = `${lang === "en" ? "Service status" : "Status der Dienste"} · ${company}`;
+  const newest = (rows[0]?.at as Date | undefined ?? new Date()).toISOString();
+  return [
+    '<?xml version="1.0" encoding="utf-8"?>', `<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="${lang}">`, `<id>${xml(self)}</id>`, `<title>${xml(title)}</title>`, `<updated>${newest}</updated>`, `<author><name>${xml(company)}</name></author>`,
+    `<link rel="self" type="application/atom+xml" href="${xml(self)}"/>`, `<link rel="alternate" type="text/html" href="${xml(page)}"/>`,
+    ...rows.map((r) => `<entry><id>urn:uuid:${r.id as string}</id><title>${xml(`${pick(STATE_TEXT[r.state as string], lang, r.state as string)}: ${r.title as string}`)}</title><updated>${(r.at as Date).toISOString()}</updated><link rel="alternate" type="text/html" href="${xml(page)}"/><content type="text">${xml(r.body as string)}</content></entry>`),
+    "</feed>", "",
+  ].join("\n");
 }
 
 export function publicStatusRoutes(app: FastifyInstance, { db, config }: { db: Database; config: Config }) {
@@ -73,13 +63,33 @@ export function publicStatusRoutes(app: FastifyInstance, { db, config }: { db: D
   });
 
   // Öffentlich, weil genau das der Zweck ist. Das Geheimnis steht hier in der Adresse, damit Überwachungen sie einfach abrufen können; das Zugriffsprotokoll lässt sie aus.
-  app.get("/api/v1/public/status/:token", {
-    config: { public: true, rateLimit: { max: 120, timeWindow: "1 minute" } }, logLevel: "warn",
-    schema: { tags, security: [], summary: "Öffentliche Statusseite als JSON, ohne Anmeldung", params: { type: "object", required: ["token"], properties: { token: { type: "string", maxLength: 100 } } }, response: { 200: PUBLIC } },
-  }, async (req, reply) => {
-    void reply.header("x-robots-tag", "noindex, nofollow");
-    const tenantId: string | null = (await db.pool.query("SELECT status_page_tenant($1) AS id", [hashOf((req.params as { token: string }).token)])).rows[0].id;
+  const P = "/api/v1/public/status/:token", params = { type: "object", required: ["token"], properties: { token: { type: "string", maxLength: 100 } } } as const;
+  const open = { config: { public: true, rateLimit: { max: 120, timeWindow: "1 minute" } }, logLevel: "warn" as const, schema: { tags, security: [], params } };
+  const tokenOf = (req: { params: unknown }) => (req.params as { token: string }).token;
+  async function viaPage<T>(req: { params: unknown }, fn: (c: Client, tenantId: string) => Promise<T>): Promise<T> {
+    const tenantId: string | null = (await db.pool.query("SELECT status_page_tenant($1) AS id", [hashOf(tokenOf(req))])).rows[0].id;
     if (!tenantId) throw new AppError(404, "LINK_INVALID");
-    return db.asPrincipal(systemPrincipal(tenantId), publicView);
+    return db.asPrincipal(systemPrincipal(tenantId), (c) => fn(c, tenantId));
+  }
+  void app.register(async (pages) => {
+    pages.addHook("onRequest", async (_req, reply) => { void reply.header("x-robots-tag", "noindex, nofollow"); });
+    pages.get(P, { ...open, schema: { ...open.schema, summary: "Öffentliche Statusseite als JSON, ohne Anmeldung", response: { 200: PUBLIC } } }, (req) => viaPage(req, async (c) => ({
+      company: await nameOf(c), checkedAt: new Date().toISOString(), subscribe: canSubscribe(await loadSettings(c), config), ...await overview(c, PUBLIC_AUDIENCE),
+    })));
+    statusViews(pages, P, "Öffentliche Statusseite", open, (req, fn) => viaPage(req, (c) => fn(c, PUBLIC_AUDIENCE)));
+    pages.get(`${P}/feed`, { ...open, schema: { ...open.schema, summary: "Öffentliche Statusseite: Meldungen als Atom-Feed" } }, async (req, reply) => {
+      const origin = config.portalAddress ?? config.publicUrl, self = new URL(`/api/v1/public/status/${tokenOf(req)}/feed`, origin).href;
+      const text = await viaPage(req, (c) => feed(c, portalUrl(config, `status-page/${tokenOf(req)}`), self, pickLang(req.headers["accept-language"])));
+      return reply.type("application/atom+xml; charset=utf-8").send(text);
+    });
+    // Immer dieselbe Antwort: Ob eine Adresse schon angemeldet ist, bleibt offen
+    pages.post(`${P}/subscription`, {
+      ...open, config: { public: true, rateLimit: { max: 5, timeWindow: "10 minutes" } },
+      schema: { ...open.schema, summary: "Meldungen per E-Mail bestellen; wirksam erst nach Bestätigung aus der E-Mail", body: { type: "object", additionalProperties: false, required: ["email", "language"], properties: { email: { type: "string", minLength: 1, maxLength: 254 }, language: { type: "string", enum: ["de", "en"] } } } },
+    }, async (req, reply) => {
+      const { email, language } = req.body as { email: string; language: MailLanguage };
+      await viaPage(req, (c, tenantId) => askSubscriber(c, config, tenantId, email, language));
+      return reply.code(202).send({ accepted: true });
+    });
   });
 }

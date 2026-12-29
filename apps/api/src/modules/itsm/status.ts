@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { portalUrl } from "../../config.ts";
-import { componentState, FINAL_STATUS_STATES, STATUS_SEVERITIES, STATUS_STATES } from "@nexora/domain";
+import { FINAL_STATUS_STATES, STATUS_SEVERITIES, STATUS_STATES } from "@nexora/domain";
 import { elevated, type Client, type Database, type Principal } from "../../db.ts";
 import { AppError, assertValid } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
@@ -8,20 +8,20 @@ import { enqueue, type Job, type JobContext } from "../communication/jobs.ts";
 import { loadSettings } from "../communication/mail.ts";
 import { notify, pick, type Person } from "../communication/notify.ts";
 import { assertVersion, idOf, idParams, instant, uuid } from "../rest.ts";
-import { uptimeOf } from "./uptime.ts";
+import { customerAudience, overview, PUBLIC_EVENT, statusViews, visibleTo } from "./status-view.ts";
+import { mailSubscribers } from "./status-mail.ts";
 
 const tags = ["itsm"];
 const ids = { type: "array", maxItems: 500, uniqueItems: true, items: uuid } as const;
 const body = (properties: object, required: string[] = []) => ({ type: "object", additionalProperties: false, required, properties });
 const nullableId = { type: ["string", "null"], format: "uuid" } as const;
 
-const EVENT = `SELECT e.id, e.version, e.kind, e.title, e.state, e.severity, e.starts_at AS "startsAt", e.ends_at AS "endsAt", e.published, e.general, e.public, e.major_id AS "majorId", e.change_id AS "changeId", e.updated_at AS "updatedAt",
+const EVENT = `SELECT e.id, e.version, e.kind, e.title, e.state, e.severity, e.starts_at AS "startsAt", e.ends_at AS "endsAt", e.published, e.general, e.public, e.major_id AS "majorId", e.change_id AS "changeId", e.updated_at AS "updatedAt", e.cause, e.measures, e.review_published AS "reviewPublished",
   coalesce((SELECT json_agg(json_build_object('id', k.id, 'name', k.name) ORDER BY k.position, k.name) FROM status_event_scope s JOIN status_component k ON k.id = s.component_id WHERE s.event_id = e.id), '[]') AS components,
   coalesce((SELECT json_agg(json_build_object('id', b.id, 'name', b.name) ORDER BY b.name) FROM status_event_scope s JOIN business_partner b ON b.id = s.partner_id WHERE s.event_id = e.id), '[]') AS partners,
   coalesce((SELECT json_agg(json_build_object('state', u.state, 'body', u.body, 'at', u.created_at) ORDER BY u.seq DESC) FROM status_event_update u WHERE u.event_id = e.id), '[]') AS updates
   FROM status_event e`;
 /** `partner` darf nicht mit e, s oder k beginnen, diese Namen sind hier vergeben. Kunde $1 sieht: allgemein freigegeben, ihn ausdrücklich betreffend oder einen nur für ihn eingerichteten Dienst betreffend. */
-const visibleTo = (partner: string) => `e.published AND (e.general OR EXISTS (SELECT 1 FROM status_event_scope s LEFT JOIN status_component k ON k.id = s.component_id WHERE s.event_id = e.id AND ${partner} IN (s.partner_id, k.partner_id)))`;
 
 interface EventBody { kind: "incident" | "maintenance"; title: string; severity?: string; state?: string; startsAt?: string; endsAt?: string | null; published?: boolean; general?: boolean; public?: boolean; componentIds?: string[]; partnerIds?: string[]; majorId?: string | null; changeId?: string | null; body?: string }
 const eventProperties = {
@@ -128,23 +128,35 @@ export function statusRoutes(app: FastifyInstance, { db }: { db: Database }) {
     return reply.code(201).send(event);
   });
 
+  app.put("/api/v1/itsm/status-events/:id/review", {
+    config: write, schema: { tags, summary: "Nachbetrachtung einer gelösten Störung; Kunden sehen sie nur, wenn sie veröffentlicht ist. Verlangt If-Match", params: idParams, body: body({ cause: { type: "string", maxLength: 5000 }, measures: { type: "string", maxLength: 5000 }, published: { type: "boolean" } }, ["cause", "measures", "published"]) },
+  }, async (req) => {
+    const id = idOf(req), b = req.body as { cause: string; measures: string; published: boolean };
+    return db.asPrincipal(requirePrincipal(req), async (c) => {
+      const row = (await c.query("SELECT version, kind, state FROM status_event WHERE id = $1 FOR UPDATE", [id])).rows[0];
+      if (!row) throw new AppError(404, "NOT_FOUND");
+      assertVersion(req.headers["if-match"], row.version);
+      if (row.kind !== "incident" || row.state !== "resolved") throw new AppError(409, "STATE_INVALID");
+      if (b.published && !b.cause.trim()) assertValid([{ field: "cause", code: "REQUIRED" }]);
+      await c.query("UPDATE status_event SET cause = $2, measures = $3, review_published = $4 WHERE id = $1", [id, b.cause.trim(), b.measures.trim(), b.published]);
+      return load(c, id);
+    });
+  });
+
   // ── Kundensicht ──
   const customer = { permission: "partner.read" };
   app.get("/api/v1/portal/status", { config: customer, schema: { tags: ["portal"], summary: "Statusseite: nur eigene und allgemein freigegebene Dienste, Störungen und Wartungen" } }, async (req) => {
     const p = requirePrincipal(req);
     return db.asPrincipal(p, (c) => elevated(c, p, async () => {
-      const mine = p.partnerId;
-      const components = (await c.query(`SELECT id, name, description FROM status_component WHERE active AND ($1::uuid IS NULL OR partner_id IS NULL OR partner_id = $1) ORDER BY position, lower(name)`, [mine])).rows;
-      const known = new Set(components.map((k) => k.id)), uptime = await uptimeOf(c, [...known]);
-      const events = (await c.query(
-        `${EVENT} WHERE ${mine ? visibleTo("$1") : "e.published AND $1::uuid IS NULL"} AND (NOT e.state = ANY($2) OR coalesce(e.ends_at, e.updated_at) > now() - interval '30 days') ORDER BY (e.state = ANY($2)), e.starts_at DESC LIMIT 100`, [mine, FINAL_STATUS_STATES])).rows
-        // Interne Verweise und andere betroffene Kunden bleiben intern
-        .map((e) => ({ id: e.id, kind: e.kind, title: e.title, state: e.state, severity: e.severity, startsAt: e.startsAt, endsAt: e.endsAt, general: e.general, final: FINAL_STATUS_STATES.includes(e.state), components: e.components.filter((k: { id: string }) => known.has(k.id)), updates: e.updates }));
+      const { components, ...view } = await overview(c, customerAudience(p.partnerId));
       const subscriptions = (await c.query("SELECT component_id FROM status_subscription WHERE user_id = $1", [p.userId])).rows.map((s) => s.component_id);
-      const list = components.map((k) => ({ ...k, state: componentState(events.filter((e) => e.components.some((x: { id: string }) => x.id === k.id))), uptime: uptime.get(k.id) ?? null, subscribed: subscriptions.includes(k.id) }));
       const byMail = (await c.query("SELECT email FROM notification_preference WHERE event = 'itsm_status' AND user_id = $1", [p.userId])).rows[0]?.email ?? false;
-      return { overall: componentState(events), byMail, subscribedAll: subscriptions.includes(null), components: list, events };
+      return { ...view, byMail, subscribedAll: subscriptions.includes(null), components: components.map((k) => ({ ...k, subscribed: subscriptions.includes(k.id) })) };
     }));
+  });
+  statusViews(app, "/api/v1/portal/status", "Statusseite des Kunden", { config: customer, schema: { tags: ["portal"] } }, (req, fn) => {
+    const p = requirePrincipal(req);
+    return db.asPrincipal(p, (c) => elevated(c, p, () => fn(c, customerAudience(p.partnerId))));
   });
   app.put("/api/v1/portal/status/subscription", { config: customer, schema: { tags: ["portal"], summary: "Eigenes Abonnement: alle sichtbaren Dienste oder einzelne, auf Wunsch auch per E-Mail", body: body({ all: { type: "boolean" }, componentIds: ids, byMail: { type: "boolean", description: "ohne Angabe bleibt die Einstellung, wie sie ist" } }, ["all", "componentIds"]) } }, async (req, reply) => {
     const p = requirePrincipal(req), b = req.body as { all: boolean; componentIds: string[]; byMail?: boolean };
@@ -186,7 +198,7 @@ export function statusRoutes(app: FastifyInstance, { db }: { db: Database }) {
   });
 }
 
-const STATE_TEXT: Record<string, [string, string]> = {
+export const STATE_TEXT: Record<string, [string, string]> = {
   investigating: ["Wird untersucht", "Investigating"], identified: ["Ursache erkannt", "Identified"], monitoring: ["Wird beobachtet", "Monitoring"], resolved: ["Gelöst", "Resolved"],
   scheduled: ["Wartung geplant", "Maintenance scheduled"], in_progress: ["Wartung läuft", "Maintenance in progress"], completed: ["Wartung beendet", "Maintenance completed"], cancelled: ["Wartung abgesagt", "Maintenance cancelled"],
 };
@@ -196,7 +208,7 @@ const STATE_TEXT: Record<string, [string, string]> = {
  */
 export async function notifySubscribers(c: Client, job: Job, { config }: JobContext) {
   const { updateId } = job.payload as { updateId: string };
-  const e = (await c.query("SELECT e.id, e.title, e.kind, u.state, u.body, n.name AS company FROM status_event_update u JOIN status_event e ON e.id = u.event_id JOIN tenant n ON n.id = e.tenant_id WHERE u.id = $1 AND e.published", [updateId])).rows[0];
+  const e = (await c.query(`SELECT e.id, e.title, e.kind, ${PUBLIC_EVENT} AS public, u.state, u.body, n.name AS company FROM status_event_update u JOIN status_event e ON e.id = u.event_id JOIN tenant n ON n.id = e.tenant_id WHERE u.id = $1 AND e.published`, [updateId])).rows[0];
   if (!e) return;
   const rows = (await c.query(
     `SELECT DISTINCT m.partner_id, u.id AS "userId", u.email, u.display_name AS name, u.language FROM status_subscription a JOIN membership m ON m.user_id = a.user_id AND m.active JOIN app_user u ON u.id = m.user_id, status_event e
@@ -215,4 +227,5 @@ export async function notifySubscribers(c: Client, job: Job, { config }: JobCont
         "status.url": partner ? portalUrl(config, "status") : new URL("/#/status", config.publicUrl).href,
       }),
     });
+  if (e.public) await mailSubscribers(c, config, settings, `status-page:${updateId}`, (language) => ({ "company.name": e.company, "status.title": e.title, "status.state": pick(STATE_TEXT[e.state], language, e.state), "message.text": e.body }));
 }
