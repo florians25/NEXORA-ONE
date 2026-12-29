@@ -638,6 +638,8 @@ struct ProductPicker: View {
     @State private var found: [Product] = []
     @State private var isSearching = false
     @State private var isScanning = false
+    /// Auch Dienstleistungen und Pauschalen finden, nicht nur Lagerware
+    var services = false
     let onPick: @MainActor (Product) -> Void
 
     var body: some View {
@@ -654,7 +656,7 @@ struct ProductPicker: View {
         guard search.count >= 2 else { return }
         isSearching = true
         Task {
-            do { found = try await model.api.searchProducts(search) } catch { if model.workspace?.products(matching: search).isEmpty != false { model.notice = Notice(error) } }
+            do { found = try await model.api.searchProducts(search, services: services) } catch { if model.workspace?.products(matching: search).isEmpty != false { model.notice = Notice(error) } }
             isSearching = false
         }
     }

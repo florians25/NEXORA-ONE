@@ -73,7 +73,7 @@ export async function intakePaper(c: Client, p: Principal, id: string): Promise<
 export async function estimatePaper(c: Client, p: Principal, estimateId: string): Promise<PaperContent> {
   const e = (await c.query("SELECT *, valid_until::text AS valid, net_total::text AS net, tax_total::text AS tax, gross_total::text AS gross, (created_at AT TIME ZONE 'Europe/Berlin')::date::text AS day FROM repair_estimate WHERE id = $1", [estimateId])).rows[0];
   const o = await loadRepair(c, e.order_id), paper = await base(c, p, o, "Kostenvoranschlag", `${o.number}-KV${e.revision}`, "repair_estimate");
-  const items = (await c.query("SELECT name, quantity::text, unit, unit_price::text AS price, net_amount::text AS net, tax_class FROM repair_estimate_item WHERE estimate_id = $1 ORDER BY position", [estimateId])).rows;
+  const items = (await c.query("SELECT product_number, name, description, quantity::text, unit, unit_price::text AS price, net_amount::text AS net, tax_class FROM repair_estimate_item WHERE estimate_id = $1 ORDER BY position", [estimateId])).rows;
   const small = await smallBusinessOn(c, e.day), gross = (i: { net: string; tax_class: TaxClass }) => add(i.net, percentOf(i.net, taxRateOn(i.tax_class, e.day)));
   const price = await customerPrice(c, o.partner_id, e.day);
   const rates = [...new Set(items.map((i) => taxRateOn(i.tax_class, e.day)))];
@@ -81,7 +81,7 @@ export async function estimatePaper(c: Client, p: Principal, estimateId: string)
     ...paper, codes: [["Reparatur Nr:", o.number]], facts: [["Datum", germanDay(e.day)], ...paper.facts, ["Auftrag", o.number], ["Fassung", String(e.revision)], ["Gültig bis", germanDay(e.valid)], ["Gerät", o.device_name], ["Seriennummer", o.serial_number]],
     intro: [o.diagnosis && `Befund: ${o.diagnosis}`, e.note].filter(Boolean).join("\n\n"),
     columns: small ? UNTAXED : PRICED,
-    rows: items.map((i, n) => [String(n + 1), `${germanNumber(i.quantity)} ${i.unit}`, "", i.name, germanNumber(i.price, 2), germanNumber(i.net, 2), ...(small ? [] : [`${germanNumber(taxRateOn(i.tax_class, e.day))} %`, germanNumber(gross(i), 2)])]),
+    rows: items.map((i, n) => [String(n + 1), `${germanNumber(i.quantity)} ${i.unit}`, i.product_number, [i.name, i.description].filter(Boolean).join("\n"), germanNumber(i.price, 2), germanNumber(i.net, 2), ...(small ? [] : [`${germanNumber(taxRateOn(i.tax_class, e.day))} %`, germanNumber(gross(i), 2)])]),
     ...(small ? { carry: items.map((i) => i.net) } : { carry: items.map(gross), net: items.map((i) => i.net) }),
     totals: small ? [["Gesamtpreis", euro(e.gross)]] : [["Gesamtpreis Netto", euro(e.net)], [`MwSt.${rates.length === 1 ? ` ${germanNumber(rates[0]!)} % auf ${euro(e.net)}` : ""}`, euro(e.tax)], ["Gesamtpreis Brutto", euro(e.gross)]],
     closing: [...(small ? [TAX_NOTES.small_business] : []), "Wir beginnen erst nach Ihrer Freigabe. Wird es teurer, erhalten Sie vorher einen neuen Kostenvoranschlag.", ...(o.diagnosis_fee === "0.00" ? [] : [`Ohne Reparatur berechnen wir die Diagnosepauschale von ${price(o.diagnosis_fee)}.`])],

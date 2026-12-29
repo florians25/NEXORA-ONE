@@ -4,7 +4,7 @@ import type { Client, Database, Principal } from "../../db.ts";
 import { AppError } from "../../errors.ts";
 import { requirePrincipal } from "../auth.ts";
 import { assertVersion, idOf, idParams, uuid } from "../rest.ts";
-import { invalid, loadProduct } from "../supply/core.ts";
+import { invalid, loadProduct, nullableUuid } from "../supply/core.ts";
 
 // Ersatzteilkatalog und Einstellungen der Werkstatt
 
@@ -81,18 +81,23 @@ export async function spareRoutes(app: FastifyInstance, { db }: { db: Database }
   app.get("/api/v1/repair-settings", { config: read, schema: meta("Einstellungen der Werkstatt; der Kostensatz nur mit internen Verkaufswerten") }, async (req, reply) => {
     const p = requirePrincipal(req);
     if (p.partnerId) throw new AppError(403, "FORBIDDEN");
-    const s = (await db.asPrincipal(p, (c) => c.query(`SELECT version, diagnosis_fee::text AS "diagnosisFee", labor_rate::text AS "laborRate", labor_cost_rate::text AS "laborCostRate", estimate_valid_days AS "estimateValidDays", pickup_reminder_days AS "pickupReminderDays", rework_months AS "reworkMonths" FROM repair_settings`))).rows[0];
+    const s = (await db.asPrincipal(p, (c) => c.query(`SELECT version, diagnosis_fee::text AS "diagnosisFee", labor_rate::text AS "laborRate", labor_cost_rate::text AS "laborCostRate", estimate_valid_days AS "estimateValidDays", pickup_reminder_days AS "pickupReminderDays", rework_months AS "reworkMonths",
+      labor_product_id AS "laborProductId", coalesce((SELECT name FROM product WHERE id = labor_product_id), '') AS "laborProductName", diagnosis_product_id AS "diagnosisProductId", coalesce((SELECT name FROM product WHERE id = diagnosis_product_id), '') AS "diagnosisProductName" FROM repair_settings`))).rows[0];
     if (!p.permissions.has("sales.internal")) delete s.laborCostRate;
     return reply.header("etag", `W/"${s.version}"`).send(s);
   });
   app.patch("/api/v1/repair-settings", {
-    config: { permission: "tenant.write" }, schema: meta("Einstellungen der Werkstatt ändern; verlangt If-Match", { body: { type: "object", additionalProperties: false, minProperties: 1, properties: { diagnosisFee: { type: "string", pattern: "^\\d{1,10}(\\.\\d{1,2})?$" }, laborRate: amount, laborCostRate: amount, estimateValidDays: { type: "integer", minimum: 1, maximum: 180 }, pickupReminderDays: { type: ["integer", "null"], minimum: 1, maximum: 90 }, reworkMonths: { type: "integer", minimum: 1, maximum: 60 } } } }),
+    config: { permission: "tenant.write" }, schema: meta("Einstellungen der Werkstatt ändern; verlangt If-Match", { body: { type: "object", additionalProperties: false, minProperties: 1, properties: { diagnosisFee: { type: "string", pattern: "^\\d{1,10}(\\.\\d{1,2})?$" }, laborRate: amount, laborCostRate: amount, estimateValidDays: { type: "integer", minimum: 1, maximum: 180 }, pickupReminderDays: { type: ["integer", "null"], minimum: 1, maximum: 90 }, reworkMonths: { type: "integer", minimum: 1, maximum: 60 }, laborProductId: nullableUuid, diagnosisProductId: nullableUuid } } }),
   }, async (req) => {
     const p = requirePrincipal(req), b = req.body as Record<string, string | number | null>;
-    const columns: Record<string, string> = { diagnosisFee: "diagnosis_fee", laborRate: "labor_rate", laborCostRate: "labor_cost_rate", estimateValidDays: "estimate_valid_days", pickupReminderDays: "pickup_reminder_days", reworkMonths: "rework_months" };
+    const columns: Record<string, string> = { diagnosisFee: "diagnosis_fee", laborRate: "labor_rate", laborCostRate: "labor_cost_rate", estimateValidDays: "estimate_valid_days", pickupReminderDays: "pickup_reminder_days", reworkMonths: "rework_months", laborProductId: "labor_product_id", diagnosisProductId: "diagnosis_product_id" };
     return db.asPrincipal(p, async (c) => {
       const s = (await c.query("SELECT version FROM repair_settings FOR UPDATE")).rows[0], keys = Object.keys(b);
       assertVersion(req.headers["if-match"], s.version);
+      const product = async (key: string) => (b[key] ? (await c.query("SELECT kind, unit_code FROM product WHERE id = $1 AND active", [b[key]])).rows[0] : null) as { kind: string; unit_code: string } | null | undefined;
+      const labor = await product("laborProductId");
+      if (labor === undefined || (labor && (labor.kind !== "service" || labor.unit_code !== "HUR"))) throw invalid("laborProductId", "REPAIR_LABOR_PRODUCT");
+      if (await product("diagnosisProductId") === undefined) throw invalid("diagnosisProductId", "ESTIMATE_PRODUCT_REQUIRED");
       return (await c.query(`UPDATE repair_settings SET ${keys.map((k, i) => `${columns[k]} = $${i + 1}`).join(", ")} RETURNING version`, keys.map((k) => (b[k] === "" ? null : b[k])))).rows[0];
     });
   });

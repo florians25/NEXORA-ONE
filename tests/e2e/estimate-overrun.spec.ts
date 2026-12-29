@@ -42,7 +42,8 @@ test("Reparatur: Aufwand über dem Voranschlag, Hinweis in der Glocke, Kunde inf
   const { id } = await call("POST", `${R}/repairs`, { partnerId: await bakery(call), deviceName: device, serialNumber: unique("SN").replace(" ", "-"), symptom: "startet nicht", accessories: "Netzteil", condition: "gut", backupDuty: "not_needed", accessDuty: "not_needed", receive: true });
   await call("POST", `${R}/repairs/${id}/status`, { status: "diagnosis" });
   await call("PATCH", `${R}/repairs/${id}`, { diagnosis: "Hauptplatine defekt" });
-  await call("POST", `${R}/repairs/${id}/estimates`, { items: [{ kind: "flat", name: "Reparatur", quantity: "1", unitPrice: "500" }] });
+  const productId = (await call("GET", `${O}/Products?$select=ID&$filter=${encodeURIComponent("Name eq 'Werkstattarbeit'")}`)).value[0].ID as string;
+  await call("POST", `${R}/repairs/${id}/estimates`, { items: [{ productId, quantity: "1", unitPrice: "500" }] });
   const estimate = (await call("GET", `${R}/repairs/${id}`)).estimates[0];
   await call("POST", `${R}/repair-estimates/${estimate.id}/decision`, { decision: "accept", name: "Mara Lindental", sha256: estimate.sha256, channel: "phone" });
   await call("POST", `${R}/repairs/${id}/charges`, { kind: "external", name: "Datenrettung", amount: "560" });

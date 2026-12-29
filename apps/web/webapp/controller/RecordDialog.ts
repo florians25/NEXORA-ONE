@@ -38,6 +38,8 @@ export interface Field {
 	scan?: boolean;
 	/** Beschriftung aus Daten statt aus den Texten */
 	caption?: string;
+	/** Artikelfeld: Eigenschaft mit dem Namen des Artikels, wenn ein Dialog mehrere davon hat */
+	nameIn?: string;
 }
 export interface Values { [name: string]: unknown }
 export interface RecordOptions {
@@ -103,9 +105,9 @@ export function openRecord(owner: BaseController, options: RecordOptions): Promi
 				},
 				suggestionItems: { path: "r>/partners", templateShareable: false, template: new ListItem({ key: "{r>ID}", text: "{r>Name}", additionalText: "{r>Number}" }) }
 			});
-			// Name steht in productName; `changed` erfährt von der Wahl und übernimmt Vorschläge
+			// Name steht in productName oder nameIn; `changed` erfährt von der Wahl und übernimmt Vorschläge
 			case "product": return new Input({
-				...common, value: "{r>/productName}", selectedKey: `{${path}}`, showSuggestion: true, startSuggestion: 1, filterSuggests: false, placeholder: f.hint && text(f.hint), change,
+				...common, selectedKey: `{${path}}`, value: `{r>/${f.nameIn ?? "productName"}}`, showSuggestion: true, startSuggestion: 1, filterSuggests: false, placeholder: f.hint && text(f.hint), change,
 				suggest: (event: Input$SuggestEvent) => {
 					const term = (event.getParameter("suggestValue") ?? "").trim();
 					clearTimeout(timer);

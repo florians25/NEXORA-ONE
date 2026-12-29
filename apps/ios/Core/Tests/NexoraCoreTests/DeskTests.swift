@@ -72,19 +72,28 @@ private let id = "00000000-0000-4000-8000-0000000000a1"
     }
 
     @Test func estimateCountsInCents() async throws {
-        #expect(EstimateItem(name: "Arbeit", quantity: "1,5", unitPrice: "89,99").net == Decimal(string: "134.99"))
-        #expect(EstimateItem(name: "Kulanz", unitPrice: "0").net == 0 && EstimateItem(name: "offen").net == nil && !EstimateItem(unitPrice: "1").isComplete)
+        #expect(EstimateItem(quantity: "1,5", unitPrice: "89,99").net == Decimal(string: "134.99"))
+        #expect(EstimateItem(unitPrice: "0").net == 0 && EstimateItem(productId: id).net == nil)
+        // Freier Text genügt nicht: Ohne Artikel ist keine Zeile vollständig
+        #expect(!EstimateItem(name: "Kulanz", unitPrice: "1").isComplete && EstimateItem(productId: id, unitPrice: "1").isComplete)
         #expect(Quantity.price("-1") == nil && Quantity.price("1.2.3") == nil && Quantity.price("0,00") == "0" && Quantity.editable("12.5000", locale: Locale(identifier: "de_DE")) == "12,5")
         let fake = FakeServer { r in
-            r.method == "GET" ? ok(["items": [["kind": "labor", "name": "Werkstattarbeit", "quantity": "1", "unit": "Std.", "unitPrice": "95.0000", "taxClass": "standard"]], "net": "95.00", "hourlyRate": "95.0000"]) : ok(["id": .string(id)], status: 201)
+            r.method == "POST" ? ok(["id": .string(id)], status: 201)
+                : r.url.path.contains("estimate-products") ? ok(["productId": .string(id), "number": "ART-9", "name": "Gehäuse", "label": "Gehäuse", "kind": "part", "quantity": "1", "unit": "Stück", "unitPrice": "12.5000", "taxClass": "standard"])
+                : ok(["items": [["productId": .string(id), "number": "ART-1", "name": "Werkstattarbeit", "label": "Werkstattarbeit", "kind": "labor", "quantity": "1", "unit": "Stunde", "unitPrice": "95.0000", "taxClass": "standard"], ["productId": nil, "number": "", "name": "", "label": "Versand", "kind": "charge", "quantity": "2", "unit": "Pauschale", "unitPrice": "9.00", "taxClass": "standard"]], "net": "113.00", "hourlyRate": "95.0000"])
         }
-        let api = try client(fake), items = try await api.estimateDraft(of: id)
-        #expect(items.map(\.name) == ["Werkstattarbeit"] && items[0].net == 95)
-        try await api.issueEstimate(of: id, version: 7, items: items + [EstimateItem(name: " Gehäuse ", quantity: "2", unitPrice: "12,50")], note: "")
+        let api = try client(fake)
+        var items = try await api.estimateDraft(of: id)
+        #expect(items.map(\.name) == ["Werkstattarbeit", ""] && items[0].net == 95 && items[1].label == "Versand" && !items[1].isComplete)
+        let incomplete = items, chosen = try await api.estimateItem(of: id, product: id)
+        await #expect(throws: InputError.required("productId")) { try await api.issueEstimate(of: id, version: 7, items: incomplete, note: "") }
+        items[1].take(chosen)
+        #expect(items[1].isComplete && items[1].name == "Gehäuse" && items[1].net == 25)
+        try await api.issueEstimate(of: id, version: 7, items: items, note: "")
         let sent = try #require(await fake.requests.last)
         #expect(sent.headers["if-match"] == "W/\"7\"" && sent.json?["note"] == nil)
-        #expect(sent.json?["items"] == [["kind": "labor", "name": "Werkstattarbeit", "quantity": "1", "unit": "Std.", "unitPrice": "95", "taxClass": "standard"], ["kind": "flat", "name": "Gehäuse", "quantity": "2", "unit": "Stk", "unitPrice": "12.50", "taxClass": "standard"]])
-        await #expect(throws: InputError.quantity) { try await api.issueEstimate(of: id, version: 7, items: [EstimateItem(name: "leer")], note: "") }
+        #expect(sent.json?["items"] == [["productId": .string(id), "quantity": "1", "unitPrice": "95"], ["productId": .string(id), "quantity": "2", "unitPrice": "12.5"]])
+        await #expect(throws: InputError.quantity) { try await api.issueEstimate(of: id, version: 7, items: [EstimateItem(productId: id)], note: "") }
     }
 
     @Test func rmaAsksForWhatTheStepNeeds() async throws {

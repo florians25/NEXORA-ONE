@@ -39,6 +39,8 @@ export interface LineField {
 	/** Textfeld mit Kamerascan: je Code eine Zeile */
 	scan?: boolean;
 	maxLength?: number;
+	/** Artikelsuche über alle aktiven Artikel statt nur über Lagerware, also auch Dienstleistungen und Pauschalen */
+	allProducts?: boolean;
 }
 export interface LinesOptions {
 	/** Eigenschaft im Dialogmodell mit der Liste */
@@ -77,14 +79,14 @@ export default function linesEditor(owner: BaseController, options: LinesOptions
 				case "select": return new Select({ ...field, selectedKey: `{${path}}`, forceSelection: false, width: "100%", change,
 					items: { path: f.options ? `r>/options/${options.path}.${f.name}` : `r>${f.name}Options`, templateShareable: false, length: 1000, template: new Item({ key: "{r>key}", text: "{r>text}" }) } });
 				case "product": return new Input({
-					...field, value: `{${path}}`, selectedKey: `{r>${f.name}Id}`, showSuggestion: true, startSuggestion: 1, filterSuggests: false, maxLength: 200, placeholder: f.hint && text(f.hint), change,
+					...field, selectedKey: `{r>${f.name}Id}`, value: `{${path}}`, showSuggestion: true, startSuggestion: 1, filterSuggests: false, maxLength: 200, placeholder: f.hint && text(f.hint), change,
 					suggest: (event: Input$SuggestEvent) => {
 						const input = event.getSource(), term = (event.getParameter("suggestValue") ?? "").trim();
 						clearTimeout(timer);
 						timer = setTimeout(async () => {
 							try {
-								const query = new URLSearchParams({ $select: "ID,Number,Name,Unit,Tracking,Available", $top: "20", $filter: "Active eq true", ...(term ? { $search: term } : {}) }).toString();
-								(input.getModel("r") as JSONModel).setProperty("/products", (await request<{ value: Product[] }>("GET", `/odata/v4/StockProducts?${query}`)).value);
+								const query = new URLSearchParams({ $select: `ID,Number,Name,Unit,Tracking${f.allProducts ? "" : ",Available"}`, $top: "20", $filter: "Active eq true", ...(term ? { $search: term } : {}) }).toString();
+								(input.getModel("r") as JSONModel).setProperty("/products", (await request<{ value: Product[] }>("GET", `/odata/v4/${f.allProducts ? "Products" : "StockProducts"}?${query}`)).value);
 							} catch (e) { owner.showError(e); }
 						}, 250);
 					},
@@ -138,3 +140,9 @@ export default function linesEditor(owner: BaseController, options: LinesOptions
 }
 /** Feste Auswahllisten der Positionen für das Dialogmodell */
 export const lineOptions = (path: string, fields: LineField[]) => Object.fromEntries(fields.filter((f) => f.options).map((f) => [`${path}.${f.name}`, f.options]));
+/** Der gewählte Artikel eines Suchfelds. Steht dort anderer Text als sein Name, gilt keine Auswahl: das Feld wird geleert. */
+export function chosenProduct(model: JSONModel, idPath: string, namePath: string): Product | undefined {
+	const id = model.getProperty(idPath) as string, product = (model.getProperty("/products") as Product[] | undefined)?.find((p) => p.ID === id && p.Name === model.getProperty(namePath));
+	if (!product) { model.setProperty(idPath, ""); model.setProperty(namePath, ""); }
+	return product;
+}

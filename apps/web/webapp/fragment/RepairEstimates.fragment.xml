@@ -5,7 +5,7 @@
 			<columns><Column importance="High" width="8rem"><Text text="{i18n>rep.revision}"/></Column><Column importance="Medium"><Text text="{i18n>positions}"/></Column><Column importance="Medium" width="8rem" hAlign="End"><Text text="{i18n>rep.net}"/></Column><Column importance="High" width="8rem" hAlign="End"><Text text="{i18n>rep.gross}"/></Column><Column importance="High"><Text text="{i18n>status}"/></Column><Column importance="High" width="15rem" hAlign="End"><Text text="{i18n>actions}"/></Column></columns>
 			<items><ColumnListItem>
 				<VBox renderType="Bare"><Text text="{d>revision}"/><Text class="nxMuted" text="{i18n>rep.validUntil} {path: 'd>validUntil', formatter: '.of.day'}"/></VBox>
-				<VBox renderType="Bare" items="{path: 'd>items', templateShareable: false}"><Text text="{path: 'd>quantity', formatter: '.sf.quantity'} {d>unit} {d>name}"/></VBox>
+				<VBox renderType="Bare" items="{path: 'd>items', templateShareable: false}"><Text text="{path: 'd>quantity', formatter: '.sf.quantity'} {d>unit} {d>name}{= ${d>description} ? ': ' + ${d>description} : '' }"/></VBox>
 				<Text text="{path: 'd>net', formatter: '.of.money'}"/>
 				<ObjectNumber number="{path: 'd>gross', formatter: '.of.money'}"/>
 				<VBox renderType="Bare"><ObjectStatus text="{path: 'd>status', formatter: '.rf.estimateStatus'}" state="{path: 'd>status', formatter: '.rf.estimateState'}"/><Text class="nxMuted" visible="{= !!${d>decidedBy} }" text="{d>decidedBy} ({path: 'd>channel', formatter: '.rf.channel'}), {path: 'd>decidedAt', formatter: '.formatter.dateTime'}"/><Text class="nxMuted" text="{d>signatureText}" visible="{= !!${d>signatureText} }"/><Text visible="{= !!${d>decisionNote} }" text="{d>decisionNote}"/></VBox>

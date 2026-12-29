@@ -34,6 +34,11 @@ export async function seedRepair(db: Database, p: Principal, technicianId: strin
     const fuser = await part("Fixiereinheit MX 450", "164", "97.50", "PX-F450", "Druckwerk", [["Papyra", "MX 450"]], "0", { deposit: "25", back: true });
     const mainboard = await part("Hauptplatine Kassenterminal K3", "289", "176", "KT-MB3", "Elektronik", [["Kassentec", "K3"]], "1");
 
+    const service = async (kind: string, name: string, unit: string, unitCode: string, price: string, cost: string) => (await c.query("INSERT INTO product (tenant_id, number, kind, name, unit, unit_code, sales_price, purchase_price) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",
+      [p.tenantId, await nextNumber(c, "product"), kind, name, unit, unitCode, price, cost])).rows[0].id as string;
+    const labor = await service("service", "Werkstattarbeit", "Stunde", "HUR", "92", "46"), diagnosis = await service("flat", "Diagnosepauschale Werkstatt", "pauschal", "LS", "39", "23");
+    await c.query("UPDATE repair_settings SET labor_product_id = $1, diagnosis_product_id = $2", [labor, diagnosis]);
+
     const fault = async (code: string) => (await c.query("SELECT id FROM repair_fault_code WHERE code = $1", [code])).rows[0].id as string;
     const intake = { symptom: "", condition: "Leichte Gebrauchsspuren", accessories: "Netzteil", backupDuty: "customer", accessDuty: "customer_present", assigneeId: technicianId };
     const to = async (id: string, status: "diagnosis" | "in_repair" | "quality" | "ready" | "external") => changeStatus(c, p, await lockRepair(c, id, null), { status });
@@ -50,7 +55,7 @@ export async function seedRepair(db: Database, p: Principal, technicianId: strin
     await work(done.id, 30, "diagnosis", "Fehlersuche", office);
     await check(done.id, "diagnosis", "Fehler nachgestellt", "passed");
     const panel = await planPart(c, p, await lockRepair(c, done.id, null), { productId: display.productId, quantity: "1" });
-    const offer = await sendEstimate(c, p, await lockRepair(c, done.id, null), { items: [{ kind: "labor", name: "Werkstattarbeit", quantity: "1.5", unit: "Std.", unitPrice: "92" }, { kind: "part", name: "Display-Einheit 14 Zoll", quantity: "1", unitPrice: "219" }] });
+    const offer = await sendEstimate(c, p, await lockRepair(c, done.id, null), { items: [{ productId: labor, description: "Display-Einheit tauschen und prüfen", quantity: "1.5", unitPrice: "92" }, { productId: display.productId, quantity: "1", unitPrice: "219" }] });
     const sha = (await c.query("SELECT sha256 FROM repair_paper WHERE kind = 'estimate' AND document_id = $1", [offer.id])).rows[0].sha256;
     await decideEstimate(c, p, offer.id, { decision: "accept", name: "Helena Voss", sha256: sha, channel: "phone" });
     const line = (await c.query("SELECT id, version, order_id, product_id, name, quantity::text, reserved::text, issued::text, requested::text FROM repair_part_state WHERE id = $1", [panel.id])).rows[0];
@@ -71,7 +76,7 @@ export async function seedRepair(db: Database, p: Principal, technicianId: strin
     await c.query("UPDATE repair_order SET diagnosis = 'Spannungswandler auf der Hauptplatine instabil, Austausch der Platine nötig.' WHERE id = $1", [waiting.id]);
     await work(waiting.id, 40, "diagnosis", "Spannungen gemessen", bakery);
     await planPart(c, p, await lockRepair(c, waiting.id, null), { productId: mainboard.productId, quantity: "1" });
-    await sendEstimate(c, p, await lockRepair(c, waiting.id, null), { note: "Die Einstellungen des Terminals bleiben erhalten.", items: [{ kind: "labor", name: "Werkstattarbeit", quantity: "2", unit: "Std.", unitPrice: "92" }, { kind: "part", name: "Hauptplatine Kassenterminal K3", quantity: "1", unitPrice: "289" }] });
+    await sendEstimate(c, p, await lockRepair(c, waiting.id, null), { note: "Die Einstellungen des Terminals bleiben erhalten.", items: [{ productId: labor, description: "Hauptplatine tauschen, Einstellungen übernehmen", quantity: "2", unitPrice: "92" }, { productId: mainboard.productId, quantity: "1", unitPrice: "289" }] });
 
     // In Arbeit, das Teil fehlt noch
     const fusing = await createRepair(c, p, { ...intake, partnerId: office, ciId: printer, deviceName: "Etagendrucker 1. OG", symptom: "Toner verwischt, das Papier kommt kalt heraus.", accessories: "keines", backupDuty: "not_needed", accessDuty: "not_needed", budgetLimit: "400", promisedOn: addDays(today, 7), faultCodeId: await fault("THERMIK") });

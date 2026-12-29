@@ -98,8 +98,9 @@ public struct APIClient: Sendable {
         return try await get(List.self, "/api/v1/search", query: ["q": text]).value.filter { $0.type == "partner" }.map { Partner(id: $0.partnerId, number: $0.subtitle, name: $0.title) }
     }
 
-    public func searchProducts(_ text: String) async throws -> [Product] {
-        try await list(Product.self, "Products", ["$search": text, "$filter": "Active eq true and Stocked eq true", "$select": "ID,Number,Name,Unit,Tracking", "$top": "25"])
+    /// Lagerware; mit `services` alle aktiven Artikel, also auch Dienstleistungen und Pauschalen
+    public func searchProducts(_ text: String, services: Bool = false) async throws -> [Product] {
+        try await list(Product.self, "Products", ["$search": text, "$filter": services ? "Active eq true" : "Active eq true and Stocked eq true", "$select": "ID,Number,Name,Unit,Tracking", "$top": "25"])
     }
 
     /// Entwurf des Leistungsnachweises, solange nichts festgeschrieben ist
