@@ -32,7 +32,9 @@ const mode = async (value: string) => {
 test("gebuchte Zeiten des Kunden im Monat: Berliner Uhrzeit, Summen, ohne Abgelehntes und Internes", async () => {
   const type = (await one("SELECT id FROM activity_type WHERE tenant_id = (SELECT tenant_id FROM business_partner WHERE id = $1) AND active LIMIT 1", [bakery])).id;
   const order = (await ok(nord.call("POST", "/odata/v4/ServiceOrders", { PartnerID: bakery, Title: "Netzwerk prüfen", Type: "onsite" }), 201)).ID;
-  const now = new Date(), day = new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10), month = day.slice(0, 7), before = await sheet(month);
+  // Die Beispielbuchungen richten sich nach der Uhrzeit des Laufs: jüngster Tag, an dem dort noch nichts steht
+  const day = (await one(`SELECT d::text AS day FROM (SELECT (now() AT TIME ZONE 'Europe/Berlin')::date - n AS d FROM generate_series(1, 40) n) x
+    WHERE NOT EXISTS (SELECT 1 FROM time_segment t JOIN app_user u ON u.id = t.user_id WHERE u.email = 'technik@nordlicht.example' AND t.started_at < d + interval '6 hours' AND t.ended_at > d) ORDER BY d DESC LIMIT 1`)).day as string, month = day.slice(0, 7), before = await sheet(month);
   const book = (from: string, to: string, description: string) => ok(tech.call("POST", `${R}/time-entries`, {
     id: randomUUID(), orderId: order, activityTypeId: type, description, internalNote: "Geheimnis", segments: [{ kind: "work", startedAt: `${day}T${from}:00Z`, endedAt: `${day}T${to}:00Z` }] }), 201);
   await book("02:00", "03:30", "Switch geprüft");
