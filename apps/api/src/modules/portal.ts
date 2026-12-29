@@ -11,6 +11,7 @@ import { customerOpenItems } from "./finance/portal.ts";
 import { OPEN_APPROVALS } from "./desk/ticket-team.ts";
 import { model } from "./model.ts";
 import { addMembership, issueInvite } from "./provisioning.ts";
+import { homeExtras, portalOverviewRoutes } from "./portal-overview.ts";
 import { waitingRepairs } from "./repair/portal.ts";
 import { assertVersion, idOf, idParams, uuid } from "./rest.ts";
 
@@ -109,9 +110,11 @@ export async function portalPlugin(app: FastifyInstance, { db, config }: { db: D
       } : {};
       const devices = may("ci.read") ? { devices: (await rows("SELECT count(*)::int AS n FROM configuration_item WHERE present"))[0].n as number } : {};
       const invoices = may("invoice.read") ? { invoices: await elevated(c, p, () => customerOpenItems(c, p.partnerId, 5)) } : {};
-      return { waiting: [...waiting, ...repairs], ...tickets, ...appointments, ...devices, ...invoices };
+      return { waiting: [...waiting, ...repairs], ...tickets, ...appointments, ...devices, ...invoices, ...await homeExtras(c, p) };
     });
   });
+
+  portalOverviewRoutes(app, db);
 
   // ── Melden ──
   const tickets = new ODataService(model, db);

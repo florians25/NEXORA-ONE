@@ -1,4 +1,4 @@
-import { Building, Calendar, Chat, CheckmarkOutline, DeliveryTruck, Devices, Document, Gears, Help, Home, Identification, Pen, Receipt, RequestQuote, Roadmap, ShoppingCart, TaskApproved, Tools, UserMultiple, type CarbonIconType } from "@carbon/icons-react";
+import { Building, Calendar, ChartColumn, Chat, CheckmarkOutline, DeliveryTruck, Devices, Document, Gears, Help, Home, Identification, Pen, Receipt, RequestQuote, Roadmap, ShoppingCart, TaskApproved, Tools, UserMultiple, type CarbonIconType } from "@carbon/icons-react";
 
 /**
  * Die Bereiche des Portals in der Reihenfolge der Navigation. Ein neuer Bereich braucht hier einen Eintrag,
@@ -21,6 +21,7 @@ export const AREAS: Area[] = [
   { key: "knowledge", icon: Help, path: "knowledge", permission: "knowledge.read", routes: ["knowledge", "article"] },
   { key: "visits", icon: Calendar, path: "visits", permission: "order.read", routes: ["visits", "visit"] },
   { key: "repairs", icon: Tools, path: "repairs", permission: "repair.read", routes: ["repairs", "repair"] },
+  { key: "report", icon: ChartColumn, path: "report", permission: "ticket.read", routes: ["report"] },
   { key: "projects", icon: Roadmap, path: "projects", permission: "project.read", routes: ["projects", "project"] },
   { key: "invoices", icon: Receipt, path: "invoices", permission: "invoice.read", routes: ["invoices", "invoice"] },
   { key: "quotes", icon: RequestQuote, path: "quotes", permission: "sales.read", routes: ["quotes", "quote"] },

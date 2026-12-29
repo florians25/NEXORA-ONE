@@ -176,3 +176,19 @@ a.nx-row .nx-row-text { flex-basis: 0; }
 // Eingeklappt darf die Navigation auch für Vorleser nicht da sein; Carbon schiebt sie nur zur Seite
 @media (max-width: 65.98rem) { .cds--side-nav:not(.cds--side-nav--expanded) { visibility: hidden; } }
 .nx-error { color: $text-error; }
+
+// ── Startseite und Auswertung ──
+.nx-overall-line { padding: $spacing-04 $spacing-05; gap: $spacing-04; color: $text-primary; text-decoration: none; &:hover { background: $layer-hover-01; } &:focus-visible { outline: 2px solid $focus; outline-offset: -2px; } svg { flex: none; } }
+.nx-contact { display: inline-flex; align-items: center; gap: $spacing-03; align-self: flex-start; }
+.nx-lead { color: $text-secondary; }
+.nx-chart { margin: 0; display: flex; flex-direction: column; gap: $spacing-05; figcaption { display: flex; align-items: center; gap: $spacing-03; @include type-style("label-01"); } summary { cursor: pointer; color: $link-primary; } }
+.nx-key { inline-size: 0.75rem; block-size: 0.75rem; border-radius: 2px; &:not(:first-child) { margin-inline-start: $spacing-05; } }
+.nx-key-in, .nx-bar-in { background: $border-strong-01; }
+.nx-key-out, .nx-bar-out { background: $border-interactive; }
+.nx-bars { display: flex; @include breakpoint-down(md) { .nx-bar-group:nth-last-child(even):nth-last-child(n + 2) .nx-bar-label { visibility: hidden; } .nx-bar-group:nth-last-child(6):first-child ~ .nx-bar-group .nx-bar-label { visibility: visible; } } }
+.nx-bar-group { flex: 1; min-inline-size: 0; display: flex; flex-direction: column; gap: $spacing-02; &:hover .nx-bar { opacity: 0.8; } }
+.nx-bar-pair { display: flex; align-items: flex-end; justify-content: center; gap: 2px; block-size: 9rem; border-block-end: 1px solid $border-subtle-01; }
+.nx-bar { flex: 0 1 1rem; border-radius: 4px 4px 0 0; }
+.nx-bar-label { text-align: center; color: $text-secondary; white-space: nowrap; @include type-style("label-01"); }
+.nx-figures .nx-facts-row { @include breakpoint-down(md) { grid-template-columns: 1fr 1fr; } }
+.nx-table { inline-size: 100%; max-inline-size: 30rem; border-collapse: collapse; margin-block-start: $spacing-04; th, td { padding: $spacing-03; border-block-end: 1px solid $border-subtle-01; text-align: end; font-variant-numeric: tabular-nums; } th:first-child { text-align: start; font-weight: 400; } }

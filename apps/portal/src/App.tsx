@@ -18,6 +18,8 @@ import { DeliveriesPage, DocumentsPage } from "./pages/Papers";
 import { ProjectPage, ProjectsPage } from "./pages/Projects";
 import { QuotePage, QuotesPage } from "./pages/Quotes";
 import { RepairPage, RepairsPage } from "./pages/Repairs";
+import { ReportPage } from "./pages/Report";
+import { SearchPage } from "./pages/Search";
 import { StatusPage } from "./pages/Status";
 import { TicketPage } from "./pages/Ticket";
 import { TicketNewPage } from "./pages/TicketNew";
@@ -29,7 +31,7 @@ import { VisitPage, VisitsPage } from "./pages/Visits";
 const PAGES: Record<string, ComponentType<PageProps>> = {
   home: HomePage, tickets: TicketsPage, ticket: TicketPage, ticketNew: TicketNewPage, catalog: CatalogPage, service: ServicePage, knowledge: KnowledgePage, article: ArticlePage, devices: DevicesPage, device: DevicePage, company: CompanyPage,
   repairs: RepairsPage, repair: RepairPage, projects: ProjectsPage, project: ProjectPage, visits: VisitsPage, visit: VisitPage, profile: AccountPage, users: UsersPage, notifications: NotificationsPage, quotes: QuotesPage, quote: QuotePage,
-  documents: DocumentsPage, status: StatusPage, deliveries: DeliveriesPage, invoices: InvoicesPage, invoice: InvoicePage, contracts: ContractsPage, contract: ContractPage,
+  documents: DocumentsPage, search: SearchPage, report: ReportPage, status: StatusPage, deliveries: DeliveriesPage, invoices: InvoicesPage, invoice: InvoicePage, contracts: ContractsPage, contract: ContractPage,
 };
 const NotFound = () => <div className="nx-page"><Card><h1>{t("por.missing")}</h1><p>{t("por.missingText")}</p><a className="cds--link" href="#/">{t("por.toHome")}</a></Card></div>;
 

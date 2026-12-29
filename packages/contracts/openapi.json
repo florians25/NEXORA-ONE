@@ -48918,6 +48918,59 @@
         }
       }
     },
+    "/api/v1/portal/search": {
+      "get": {
+        "summary": "Suche im eigenen Bestand: Anliegen, Geräte, Termine, Reparaturen, Angebote, Rechnungen, Verträge, Projekte; je Art nur mit Leserecht",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100
+            },
+            "in": "query",
+            "name": "q",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
+    "/api/v1/portal/report": {
+      "get": {
+        "summary": "Auswertung des eigenen Service über volle Monate: Anliegen, eingehaltene Zusagen, Bewertung, Einsätze, Reparaturen",
+        "tags": [
+          "portal"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "3",
+                "6",
+                "12"
+              ]
+            },
+            "in": "query",
+            "name": "months",
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/portal/tickets": {
       "post": {
         "summary": "Anliegen melden, auf Wunsch mit Standort und betroffenen Geräten",

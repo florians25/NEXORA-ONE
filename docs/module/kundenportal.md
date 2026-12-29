@@ -9,6 +9,9 @@ bestätigen; Angebote und Kostenvoranschläge mit optionalen Positionen ansehen,
 Seriennummern und noch Offenem; Rechnungen mit Zahlungsstand, Zahlungsweg, PDF, E-Rechnung (XML) und Kontoauszug als PDF; Verträge mit
 Laufzeit, Kündigungstag, Guthaben und Kontingenten samt Verlauf; Geräte mit freigegebenen Inventarangaben und „Änderung melden“, Unternehmen, Konto, Benachrichtigungen; Portalbenutzer für Kunden-Admins.
 
+- **Startseite** auch mit Stand der Dienste, freien Guthaben, bald endenden Garantien und Kontakt zum Dienstleister.
+- **Suche** (`#/search`) über Anliegen, Geräte, Termine, Reparaturen, Angebote, Rechnungen, Verträge und Projekte; je Art nur mit Leserecht.
+- **Auswertung** (`#/report`) über 3, 6 oder 12 Kalendermonate: gemeldete und gelöste Anliegen, eingehaltene Fristen, mittlere Lösungszeit, Bewertungen, Einsätze, Reparaturen, auffällige Geräte. Fristen zählen erst, wenn sie beendet oder abgelaufen sind.
 - Externe werden aus der internen Anwendung zur gleichen Sache im Portal umgeleitet (`portalAddress`), Interne aus
   dem Portal zur Hauptanwendung. Das ist Bedienkomfort: die Grenze ist allein der Server (Rechte, RLS).
 - Das Portal steht für sich: `PORTAL_DIST` zeigt auf das Bundle, OpenUI5 lädt es nicht. Aus `packages/ui` nutzt es nur die
@@ -29,6 +32,7 @@ Keine Migration, keine neue Tabelle, kein neues Recht.
 | Endpunkt | Zugriff |
 |---|---|
 | `GET /api/v1/portal/home` | externe Benutzer; jeder Abschnitt nur mit dem passenden Leserecht |
+| `GET /api/v1/portal/search`, `GET /api/v1/portal/report` | externe Benutzer; jede Art und jeder Abschnitt nur mit dem passenden Leserecht |
 | `POST /api/v1/portal/tickets` | externe Benutzer mit `ticket.create`; Partner und Quelle setzt der Server |
 | `/api/v1/portal/quotes`, `/:id`, `/:id/pdf`, `/:id/totals` | `sales.read`; `/:id/decision` nur mit `sales.accept` |
 | `/api/v1/portal/deliveries`, `/:id/pdf` | `order.read` |

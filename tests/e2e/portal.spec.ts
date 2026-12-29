@@ -528,7 +528,7 @@ for (const mode of ["dunkel", "Smartphone"] as const) test.describe(mode, () => 
       await expect(heading(page, "Termine und Nachweise")).toBeVisible();
       await expect(nav(page).getByRole("link", { name: "Geräte" })).toBeHidden();
     }
-    for (const path of ["", "tickets", "tickets/new", `tickets/${ticket}`, "catalog", "knowledge", "visits", `visits/${visit}`, "repairs", "devices", "company", "users", "notifications", "account", "quotes", `quotes/${quote}`, "deliveries", "documents", "invoices", `invoices/${invoice}`, "contracts", `contracts/${contract}`, "status"]) {
+    for (const path of ["", "tickets", "tickets/new", `tickets/${ticket}`, "catalog", "knowledge", "visits", `visits/${visit}`, "repairs", "devices", "company", "users", "notifications", "account", "report", "search?q=kasse", "quotes", `quotes/${quote}`, "deliveries", "documents", "invoices", `invoices/${invoice}`, "contracts", `contracts/${contract}`, "status"]) {
       await page.goto(`/portal/#/${path}`);
       await expect(page.getByRole("heading", { level: 1 }).filter({ visible: true })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
@@ -549,4 +549,23 @@ test("Wer beim Seitenwechsel sofort tippt, verliert keine Eingabe", async ({ pag
   // Ohne Eingabe bekommt weiterhin die Überschrift den Fokus
   await page.goto("/portal/#/devices");
   await expect(page.locator("h1").filter({ visible: true })).toBeFocused();
+});
+
+test("Suche und Auswertung im Portal", async ({ page }) => {
+  await portalLogin(page, "mara@lindental.example");
+  await expect(page.getByRole("heading", { name: "So erreichen Sie uns" })).toBeVisible();
+  await page.getByRole("searchbox", { name: /suchen$/ }).fill("Kasse");
+  await page.keyboard.press("Enter");
+  await expect(heading(page, "Suche")).toBeVisible();
+  await page.getByRole("list", { name: "Geräte" }).getByRole("link", { name: /Kasse Filiale Potsdam/ }).click();
+  await expect(heading(page, "Kasse Filiale Potsdam")).toBeVisible();
+  await page.goto("/portal/#/search?q=gibtesnicht");
+  await expect(page.getByRole("heading", { name: "Nichts gefunden" })).toBeVisible();
+  await nav(page).getByRole("link", { name: "Auswertung" }).click();
+  await expect(heading(page, "Ihr Service im Überblick")).toBeVisible();
+  await page.getByText("Zahlen als Tabelle").click();
+  await expect(page.getByRole("row")).toHaveCount(13);
+  await page.getByRole("tab", { name: "3 Monate" }).click();
+  await expect(page.getByRole("row")).toHaveCount(4);
+  await accessible(page);
 });
