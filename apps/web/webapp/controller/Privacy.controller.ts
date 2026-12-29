@@ -36,7 +36,7 @@ export default class Privacy extends DocTabs {
 	// ── Anfragen und Vorfälle ──
 	onRequest() {
 		void this.ask({
-			title: this.text("doc.newRequest"), data: { kind: "access", personName: "", email: "", receivedOn: this.today(), channel: "email", description: "" },
+			title: this.text("doc.newRequest"), page: true, data: { kind: "access", personName: "", email: "", receivedOn: this.today(), channel: "email", description: "" },
 			fields: [
 				{ name: "kind", group: "mc.g.request", label: "doc.requestKind", type: "select", required: true, options: this.options("doc.request.", KINDS) }, { name: "personName", label: "doc.personName", required: true }, { name: "email", label: "email" },
 				{ name: "receivedOn", group: "mc.g.receipt", label: "doc.receivedOn", type: "date", required: true }, { name: "channel", label: "doc.channelLabel", type: "select", required: true, options: this.options("doc.channel.", CHANNELS) }, { name: "description", label: "description", type: "area", maxLength: 5000 }
@@ -46,7 +46,7 @@ export default class Privacy extends DocTabs {
 	}
 	onIncident() {
 		void this.ask({
-			title: this.text("doc.newIncident"), data: { hint: this.text("doc.clockHint"), title: "", role: "controller", knownAt: toLocal(Date.now()), occurredAt: "", description: "" },
+			title: this.text("doc.newIncident"), page: true, data: { hint: this.text("doc.clockHint"), title: "", role: "controller", knownAt: toLocal(Date.now()), occurredAt: "", description: "" },
 			fields: [
 				{ name: "hint", label: "fin.important", type: "strip" }, { name: "title", group: "mc.g.incident", label: "doc.title", required: true }, { name: "knownAt", label: "doc.knownAt", type: "datetime", required: true }, { name: "occurredAt", label: "doc.occurredAt", type: "datetime" },
 				{ name: "role", group: "mc.g.classification", label: "doc.roleLabel", type: "select", required: true, options: this.options("doc.role.", ["controller", "processor"]) }, { name: "description", label: "description", type: "area", maxLength: 10000 }

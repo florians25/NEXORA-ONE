@@ -43,7 +43,7 @@
 							<Button id="addItem" text="{i18n>fin.addItem}" press=".onAddItem" visible="{= !!${v>/draft} &amp;&amp; !${v>/correctsId} }"/></OverflowToolbar></headerToolbar>
 						<columns>
 							<Column width="2.75rem" minScreenWidth="Tablet"><Text text="{i18n>sal.no}"/></Column><Column><Text text="{i18n>fin.service}"/></Column><Column width="7rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>fin.quantity}"/></Column><Column width="7rem" hAlign="End" minScreenWidth="Tablet"><Text text="{i18n>fin.unitPrice}"/></Column>
-							<Column width="5rem" hAlign="End" minScreenWidth="Desktop"><Text text="{i18n>sal.discount}"/></Column><Column width="10rem" minScreenWidth="Tablet"><Text text="{i18n>fin.taxTreatment}"/></Column><Column width="7rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column width="3rem" hAlign="End"><core:InvisibleText text="{i18n>fin.actions}"/></Column>
+							<Column width="5rem" hAlign="End" minScreenWidth="Desktop"><Text text="{i18n>sal.discount}"/></Column><Column width="10rem" minScreenWidth="Desktop"><Text text="{i18n>fin.taxTreatment}"/></Column><Column width="7rem" hAlign="End"><Text text="{i18n>fin.net}"/></Column><Column width="3rem" hAlign="End"><core:InvisibleText text="{i18n>fin.actions}"/></Column>
 						</columns>
 						<items><ColumnListItem vAlign="Middle" type="Navigation" press=".onItemDetail" highlight="{= ${v>treatment} ? 'None' : 'Error' }">
 							<Text class="salNo" text="{v>position}"/>
