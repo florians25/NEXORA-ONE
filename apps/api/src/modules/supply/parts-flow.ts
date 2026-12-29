@@ -7,7 +7,7 @@ import { linkDocuments } from "../erp.ts";
 import { day, idOf, idParams, uuid } from "../rest.ts";
 import { complete, lockDocument } from "../sales/documents.ts";
 import { priceFor } from "../sales/pricing.ts";
-import { invalid, loadProduct, once, quantitySchema, requirePermission, reserveStock, today } from "./core.ts";
+import { invalid, loadProduct, once, quantitySchema, requirePermission, reserveStock, serialsSchema, today } from "./core.ts";
 import { completeDelivery, openOrder, resolveLines } from "./deliveries.ts";
 import { collectRequests, IN_INQUIRY, placePurchaseOrder, submitPurchaseOrder } from "./purchasing.ts";
 
@@ -21,6 +21,7 @@ interface Line {
 }
 
 /** Aufträge am Ticket: direkt angelegt oder aus einem Angebot zum Ticket entstanden */
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const TICKET_ORDERS = `WITH RECURSIVE f AS (
   SELECT to_type, to_id FROM document_flow WHERE from_type = 'ticket' AND from_id = $1 AND to_type IN ('quote', 'order')
   UNION SELECT d.to_type, d.to_id FROM document_flow d JOIN f ON d.from_type = f.to_type AND d.from_id = f.to_id AND d.to_type IN ('quote', 'order')) SELECT DISTINCT to_id FROM f WHERE to_type = 'order'`;
@@ -40,7 +41,11 @@ async function orderLines(c: Client, where: string, id: string): Promise<Line[]>
   return (await c.query(
     `SELECT json_build_object('type', 'order', 'id', d.id, 'number', d.number) AS origin, s.product_id AS "productId", p.number AS "productNumber", i.name, i.unit, (s.ordered - s.closed)::text AS quantity, s.reserved::text, greatest(s.ordered - s.closed - s.open, 0)::text AS done, greatest(s.open - s.reserved, 0)::text AS missing, r.*,
             (SELECT coalesce(json_agg(${PURCHASE} ORDER BY h.number), '[]') FROM purchase_order_item i ${PURCHASE_FROM} WHERE i.sales_item_id = s.id AND g.open > 0) AS purchases,
-            s.id AS "salesItemId", s.open::text, s.planned::text, greatest(s.open - s.reserved - s.on_order - s.requested, 0)::text AS uncovered, (SELECT greatest(available, 0)::text FROM stock_product_list a WHERE a.id = s.product_id) AS available
+            s.id AS "salesItemId", s.open::text, s.planned::text, greatest(s.open - s.reserved - s.on_order - s.requested, 0)::text AS uncovered, (SELECT greatest(available, 0)::text FROM stock_product_list a WHERE a.id = s.product_id) AS available,
+            -- Exemplare zur Auswahl beim Liefern: die eigenen zuerst, ohne das, was schon in einem Entwurf steht
+            CASE WHEN p.tracking = 'serial' THEN ARRAY(SELECT x.number FROM stock_serial x JOIN stock_location l ON l.id = x.location_id LEFT JOIN stock_reservation v ON v.serial_id = x.id AND v.sales_item_id = s.id AND v.open_quantity > 0
+              WHERE x.product_id = p.id AND x.owner_id IS NULL AND (v.id IS NOT NULL OR x.state = 'available' AND l.kind NOT IN ('transit', 'quarantine')) AND NOT EXISTS (SELECT 1 FROM delivery_item_serial y JOIN delivery_item z ON z.id = y.item_id JOIN delivery w ON w.id = z.delivery_id WHERE y.serial_id = x.id AND w.status IN ('draft', 'picked'))
+              ORDER BY v.id IS NULL, x.created_at, x.number LIMIT 200) ELSE '{}' END AS serials
      FROM sales_item_supply s JOIN sales_item i ON i.id = s.id JOIN sales_document d ON d.id = s.document_id JOIN product p ON p.id = s.product_id ${supplyOf("q.sales_item_id = s.id")}
      WHERE ${where} AND d.status <> 'cancelled' AND s.ordered > s.closed ORDER BY d.number, i.position`, [id])).rows;
 }
@@ -118,6 +123,27 @@ export async function partsFlowPlugin(app: FastifyInstance, { db }: { db: Databa
     });
   });
 
+  app.get("/api/v1/parts-flow/orders", {
+    config: { permission: "stock.read" }, schema: { tags, summary: "Stand mehrerer Kundenaufträge in einem Wort für die Auftragsliste, dazu der erwartete Wareneingang. Verlangt zusätzlich sales.read", querystring: obj({ ids: { type: "string", maxLength: 3700 } }, ["ids"]) },
+  }, async (req) => {
+    const p = internal(requirePrincipal(req)), ids = (req.query as { ids: string }).ids.split(",").filter(Boolean);
+    requirePermission(p, "sales.read");
+    if (ids.length > 100 || ids.some((x) => !UUID.test(x))) throw invalid("ids");
+    return db.asPrincipal(p, async (c) => ({ value: (await c.query(
+      `SELECT d.id, x."expectedOn", CASE
+         WHEN coalesce(g.open, false) THEN CASE WHEN f.draft THEN 'planned' WHEN g.ready THEN 'ready' WHEN g.uncovered THEN 'missing' WHEN g.requested THEN 'requested' WHEN x.ordered THEN 'ordered' ELSE 'draft' END
+         WHEN b.unbilled THEN 'unbilled' WHEN v.draft THEN 'invoiceDraft' WHEN v.owed THEN 'owed' WHEN v.issued AND d.status = 'completed' THEN 'paid' WHEN d.status = 'open' THEN 'work' ELSE 'done' END AS stage
+       FROM sales_document d
+       LEFT JOIN LATERAL (SELECT bool_or(s.open > 0) AS open, bool_and(s.reserved + s.free >= s.open) FILTER (WHERE s.open > 0) AS ready, bool_or(s.open > s.reserved + s.free + s.on_order + s.requested) AS uncovered, bool_or(s.requested > 0) AS requested
+         FROM (SELECT i.*, greatest((SELECT available FROM stock_product_list a WHERE a.id = i.product_id), 0) AS free FROM sales_item_supply i WHERE i.document_id = d.id) s) g ON true
+       CROSS JOIN LATERAL (SELECT count(*) > 0 AS ordered, max(coalesce(i.expected_on, o.expected_on))::text AS "expectedOn" FROM purchase_order_item i JOIN purchase_order o ON o.id = i.order_id JOIN sales_item s ON s.id = i.sales_item_id WHERE s.document_id = d.id AND o.status = 'ordered' AND coalesce(g.open, false)) x
+       CROSS JOIN LATERAL (SELECT count(*) > 0 AS draft FROM delivery l JOIN delivery_order o ON o.delivery_id = l.id WHERE o.sales_document_id = d.id AND l.kind = 'delivery' AND l.status IN ('draft', 'picked')) f
+       CROSS JOIN LATERAL (SELECT count(*) > 0 AS unbilled FROM billable_item q WHERE q.reference_type = 'order' AND q.reference_id = d.id AND q.status = 'open') b
+       CROSS JOIN LATERAL (SELECT coalesce(bool_or(i.status = 'draft'), false) AS draft, coalesce(bool_or(i.status = 'issued'), false) AS issued, coalesce(bool_or(o.open_amount > 0), false) AS owed FROM invoice i LEFT JOIN open_item o ON o.invoice_id = i.id
+         WHERE i.status IN ('draft', 'issued') AND i.kind NOT IN ('correction', 'cancellation') AND EXISTS (SELECT 1 FROM invoice_item y JOIN billable_item q ON q.id = y.billable_item_id WHERE y.invoice_id = i.id AND q.reference_type = 'order' AND q.reference_id = d.id)) v
+       WHERE d.id = ANY($1::uuid[]) AND d.kind = 'order' AND d.status <> 'cancelled'`, [ids])).rows }));
+  });
+
   app.post("/api/v1/tickets/:id/parts", {
     config: { permission: "stock.write" }, schema: { tags, summary: "Material für den Kunden des Tickets beschaffen: Kundenauftrag zum Ticket, vorhandener Bestand wird reserviert, der Rest als Bedarf gemeldet. Verlangt zusätzlich sales.write", params: idParams,
       body: op({ items: { type: "array", minItems: 1, maxItems: 50, items: obj({ productId: uuid, quantity: quantitySchema }, ["productId", "quantity"]) } }, ["items"]) },
@@ -188,9 +214,9 @@ export async function partsFlowPlugin(app: FastifyInstance, { db }: { db: Databa
 
   app.post("/api/v1/parts-flow/hand-over", {
     config: { permission: "stock.write" }, schema: { tags, summary: "Ware eines Kundenauftrags übergeben oder ausliefern: Lieferung mit Lieferschein, Lagerabgang und Fakturavorrat in einem Schritt. Ohne items geht alles mit, was bereitliegt; mit items auch freier Bestand",
-      body: op({ salesDocumentId: uuid, shipping: { type: "string", enum: ["pickup", "own", "carrier"] }, deliveredOn: day, items: { type: "array", minItems: 1, maxItems: 300, items: obj({ salesItemId: uuid, quantity: quantitySchema }, ["salesItemId", "quantity"]) } }, ["salesDocumentId"]) },
+      body: op({ salesDocumentId: uuid, shipping: { type: "string", enum: ["pickup", "own", "carrier"] }, deliveredOn: day, items: { type: "array", minItems: 1, maxItems: 300, items: obj({ salesItemId: uuid, quantity: quantitySchema, serials: serialsSchema }, ["salesItemId", "quantity"]) } }, ["salesDocumentId"]) },
   }, async (req, reply) => {
-    const p = internal(requirePrincipal(req)), { operationId, ...b } = req.body as { operationId: string; salesDocumentId: string; shipping?: string; deliveredOn?: string; items?: { salesItemId: string; quantity: string }[] };
+    const p = internal(requirePrincipal(req)), { operationId, ...b } = req.body as { operationId: string; salesDocumentId: string; shipping?: string; deliveredOn?: string; items?: { salesItemId: string; quantity: string; serials?: string[] }[] };
     return reply.code(201).send(await db.asPrincipal(p, (c) => once(c, p, operationId, "parts.hand_over", b, async () => {
       const order = await lockDocument(c, b.salesDocumentId, "order"), now = await today(c), on = b.deliveredOn ?? now;
       if (on > now) throw invalid("deliveredOn");

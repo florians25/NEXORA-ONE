@@ -1,11 +1,13 @@
 import type { Button$PressEvent } from "sap/m/Button";
 import type { ListItemBase$PressEvent } from "sap/m/ListItemBase";
+import type VBox from "sap/m/VBox";
 import MessageBox from "sap/m/MessageBox";
 import MessageToast from "sap/m/MessageToast";
 import { signatureText, signByLink, signHere, withdrawLink, type Signable, type Signature } from "../service/Signing";
 import { showDecimal } from "../model/salesFormatter";
 import { request } from "../service/Api";
 import { berlinDay } from "../service/dates";
+import { orderSteps, type OrderSteps, type StepKind } from "../service/orderSteps";
 import { informOverrun, overrunTexts, type Overrun } from "../service/estimateOverrun";
 import { isUndeliverable, sendAnyway } from "../service/undeliverable";
 import { loadDocumentFlow } from "../service/documentFlow";
@@ -13,6 +15,7 @@ import { R } from "./OrderBase";
 import { openRecord, type Values } from "./RecordDialog";
 import type { Row } from "./SalesBase";
 import SalesLines, { type Line } from "./SalesLines";
+import PartsFlow from "./PartsFlow";
 import SalesObject from "./SalesObject";
 import { openPick, type PickRow } from "./SalesPick";
 import { InvoiceFrom } from "../service/invoiceFrom";
@@ -35,13 +38,16 @@ const has = (value: string | null | undefined) => /[1-9]/.test(value ?? "") && !
 export default class SalesDocument extends SalesObject {
 	private approval: RecordExtras | undefined;
 	private readonly invoice = new InvoiceFrom(this);
+	private goods: PartsFlow | undefined;
+	private step: OrderSteps | undefined;
 	lines: SalesLines;
 
 	onInit() {
 		this.lines = new SalesLines(this);
+		this.setJson("ord", {}); this.setJson("bill", { open: 0 });
 		const step = (id: string, text: string, press: () => void) => ({ id, text: this.text(text), model: "o", path: `/may/${id}`, press });
 		this.startWork(["quote", "salesOrder"], ["customerCard", "moneyCard", "detailCard"], [["sales.read", "SalesProgress", "progressHost"], ["sales.read", "SalesActivities", "activityHost"], ["sales.read", "SalesFiles", "filesHost"]], [
-			step("deliver", "ma.deliver", () => this.router().navTo("fulfilment", { id: this.id })), step("serviceOrder", "sal.createServiceOrder", () => void this.onServiceOrder()), this.invoice.step(),
+			step("deliver", "ord.stockView", () => this.router().navTo("fulfilment", { id: this.id })), step("serviceOrder", "sal.createServiceOrder", () => void this.onServiceOrder()), 
 			step("createProject", "prj.create", () => this.router().navTo("projects", { "?query": { newFor: `doc:${this.id}` } })), step("createContract", "con.create", () => this.router().navTo("contracts", { "?query": { newFor: `doc:${this.id}` } }))
 		]);
 	}
@@ -68,25 +74,16 @@ export default class SalesDocument extends SalesObject {
 		};
 		const billed = sum(items.filter((i) => !i.stocked).map((i) => i.openBilling));
 		return {
-			...doc, ...overrunTexts(this, doc.overrun), activities, history, may, path: this.path(doc, items, billed), internal: this.internal(), isQuote: quote, items: undefined, all: doc.items,
-			progress: items.map((i) => ({ ...i, billedText: has(i.billedPercent) ? `${showDecimal(i.billedPercent)} %` : this.sf.amount(i.billedQuantity, i.unit), billedShare: has(i.billedPercent) ? this.sf.share(i.billedPercent, "100") : this.sf.share(i.billedQuantity, i.quantity) })),
-			openBilling: billed, openText: this.text("sal.openLines", [String(billed), String(items.filter((i) => !i.stocked).length)]), next: this.hint(doc), signatureText: signatureText(this, doc.signature)
+			...doc, hasGoods: !quote && this.may("stock.read") && items.some((i) => i.stocked), ...overrunTexts(this, doc.overrun), activities, history, may, path: quote ? this.quotePath(doc) : [], internal: this.internal(), isQuote: quote, items: undefined, all: doc.items,
+			progress: items.filter((i) => quote || !i.stocked || !this.may("stock.read")).map((i) => ({ ...i, billedText: has(i.billedPercent) ? `${showDecimal(i.billedPercent)} %` : this.sf.amount(i.billedQuantity, i.unit), billedShare: has(i.billedPercent) ? this.sf.share(i.billedPercent, "100") : this.sf.share(i.billedQuantity, i.quantity) })),
+			openBilling: billed, openText: items.some((i) => !i.stocked) ? this.text("sal.openLines", [String(billed), String(items.filter((i) => !i.stocked).length)]) : "", next: this.hint(doc), signatureText: signatureText(this, doc.signature)
 		} as object;
 	}
-	/** Weg des Belegs: das Angebot bis zum Auftrag, der Auftrag über Ausführung und Abrechnung bis zum Abschluss */
-	private path(d: Doc, items: Item[], openBilling: number): PathStep[] {
-		const names = (keys: string[]) => keys.map((k) => this.text(k));
-		if (d.kind === "quote") {
-			const ended = ["rejected", "expired", "superseded"].includes(d.status) || d.expired, steps = names(["sal.status.draft", "sal.status.sent", ended ? `sal.status.${d.expired ? "expired" : d.status}` : "sal.status.accepted", "ma.step.ordered"]);
-			if (ended) return pathOf(steps, 2, "ended");
-			return d.orders.length ? pathOf(steps, 3, "done") : pathOf(steps, ["draft", "sent", "accepted"].indexOf(d.status));
-		}
-		const steps = names(["ma.step.order", "ma.step.fulfil", "ma.step.bill", "sal.status.completed"]);
-		if (d.status === "completed") return pathOf(steps, 3, "done");
-		if (!items.length) return pathOf(steps, 0);
-		// Lagerware rechnet die Lieferung ab; sie ist mit der Ausführung erledigt
-		const waiting = items.some((i) => (i.stocked ? this.sf.share(i.delivered, i.quantity) < 100 : has(i.openSchedule) && has(i.openBilling)));
-		return waiting ? pathOf(steps, 1) : pathOf(steps, 2, openBilling ? "current" : "done");
+	/** Weg des Angebots bis zum Auftrag; den Weg des Auftrags bestimmt `orderSteps` */
+	private quotePath(d: Doc): PathStep[] {
+		const ended = ["rejected", "expired", "superseded"].includes(d.status) || d.expired, steps = ["sal.status.draft", "sal.status.sent", ended ? `sal.status.${d.expired ? "expired" : d.status}` : "sal.status.accepted", "ma.step.ordered"].map((k) => this.text(k));
+		if (ended) return pathOf(steps, 2, "ended");
+		return d.orders.length ? pathOf(steps, 3, "done") : pathOf(steps, ["draft", "sent", "accepted"].indexOf(d.status));
 	}
 	/** Der nächste sinnvolle Schritt als Satz */
 	private hint(d: Doc): string {
@@ -99,9 +96,43 @@ export default class SalesDocument extends SalesObject {
 		const d = this.data<Doc & { all: Item[]; may: { edit: boolean } }>();
 		this.lines.show({ ...d, items: d.all }, d.may.edit);
 		if (d.kind === "quote") void (this.approval ??= new RecordExtras(this, "quote", "extras", () => this.load())).load(d.id); else this.approval?.hide();
-		if (d.kind === "order") void this.invoice.load(d.id); else this.json("bill").setProperty("/open", 0);
+		this.json("ord").setData({});
+		if (d.kind === "order") void this.showOrder(d.id);
 		void this.run(() => loadDocumentFlow(this, d.kind, d.id, Object.fromEntries(d.all.map((i) => [i.id, i.name]))));
 	}
+
+	// ── Weg des Auftrags: ein hervorgehobener nächster Schritt ──
+	/** Ohne Einsicht ins Lager gibt es keinen Weg, nur die Einzelbefehle */
+	private async showOrder(id: string) {
+		if (!this.may("stock.read")) return;
+		const flow = this.goods ??= new PartsFlow(this, this.byId("goodsHost") as VBox, () => this.load());
+		await flow.load({ kind: "order", id, editable: this.doc().status === "open" });
+		const d = this.data<Doc & { all: Item[]; sentAt: string | null; progress: Item[]; openBilling: number }>(), { order } = flow;
+		if (d.id !== id || !order) return;
+		const items = d.all.filter((i) => i.kind === "item" && (!i.optional || i.selected));
+		const x = this.step = orderSteps({ status: d.status, confirmed: !!d.sentAt, hasItems: items.length > 0, goods: flow.goods(), openServices: items.filter((i) => !i.stocked && has(i.openBilling)).length, services: items.filter((i) => !i.stocked).length, progress: order }, (p) => this.may(p));
+		const label = (kind?: StepKind) => (kind ? this.text(`ord.do.${kind}`) : ""), last = order.invoices.at(-1), { hint } = x;
+		this.json("o").setProperty("/path", x.path.map((p) => ({ ...p, name: this.text(p.name) })));
+		this.json("ord").setData({
+			next: x.next ?? "", nextText: label(x.next), alsoText: label(x.also),
+			hint: hint ? this.text(hint.key, [...(hint.values ?? []), hint.date ? this.of.day(hint.date) : ""]) : "", hintType: hint?.key === "ord.hint.overdue" ? "Warning" : hint?.key === "ord.hint.paid" ? "Success" : "Information",
+			invoiceId: last?.id, invoiceText: last ? [last.number ?? this.text("ord.invoiceDraft"), last.status === "draft" ? "" : has(last.open) ? this.text("ord.open", [this.sf.money(last.open)]) : this.text("ord.paid")].filter(Boolean).join(" · ") : ""
+		});
+	}
+	onNextStep() { void this.go(this.step?.next); }
+	onAlsoStep() { void this.go(this.step?.also); }
+	private async go(kind?: StepKind) {
+		const flow = this.goods!;
+		if (!kind || !(await this.settled())) return;
+		const act: Record<StepKind, () => unknown> = {
+			confirm: () => this.onConfirmation(), cover: () => flow.cover(), order: () => flow.onOrder(), release: () => flow.openDraft(), receive: () => flow.onReceive(), deliver: () => flow.deliver(),
+			postDelivery: () => this.router().navTo("delivery", { id: flow.order!.drafts[0].id }), billServices: () => this.onTransferRest(), invoice: () => this.invoice.createFor(this.id),
+			issueInvoice: () => this.router().navTo("finInvoice", { id: flow.order!.invoices.find((i) => i.status === "draft")!.id }),
+			complete: () => this.run(() => this.command("status", { status: "completed", reason: "" })).then(async (ok) => { if (ok) this.toast(); await this.load(); })
+		};
+		await act[kind]();
+	}
+	onOpenInvoice() { this.router().navTo("finInvoice", { id: this.json("ord").getProperty("/invoiceId") as string }); }
 
 	// ── Positionen: Handler löst UI5 schon beim Aufbau der View auf, der Editor entsteht erst danach ──
 	onLineSuggest(event: Parameters<SalesLines["onSuggest"]>[0]) { void this.lines.onSuggest(event); }
@@ -248,12 +279,16 @@ export default class SalesDocument extends SalesObject {
 			save: (v) => { this.needed(v, "percent"); return this.command("transfers", { items: [{ id: item.id, percent: this.decimals(v, ["percent"]).percent }], ...this.period(v) }); }
 		}));
 	}
+	/** Leistungen abrechnen: übergibt den Rest und legt auf Wunsch gleich die Rechnung an */
 	async onTransferRest() {
-		if (!(await this.settled())) return;
-		await this.after(openRecord(this, {
-			title: this.text("sal.transferRest"), saveText: this.text("sal.transferRest"), data: { info: this.text("sal.transferRestHint"), ...this.today() }, fields: [{ name: "info", label: "sal.effect", type: "strip" }, ...this.periodFields],
-			save: (v) => this.command("transfers", { rest: true, ...this.period(v) })
-		}));
+		const direct = this.may("invoice.write") && this.may("invoice.internal");
+		let invoice = false;
+		if (!(await openRecord(this, {
+			title: this.text("ord.do.billServices"), saveText: this.text("ord.do.billServices"), data: { info: this.text("sal.transferRestHint"), ...this.today(), invoice: direct },
+			fields: [{ name: "info", label: "sal.effect", type: "strip" }, ...this.periodFields, ...(direct ? [{ name: "invoice", label: "ord.invoiceNow", type: "check" as const }] : [])],
+			save: (v) => { invoice = v.invoice as boolean; return this.command("transfers", { rest: true, ...this.period(v) }); }
+		}))) return;
+		if (invoice) await this.invoice.createFor(this.id); else await this.load();
 	}
 	onWithdraw(event: Button$PressEvent) {
 		const t = this.rowOf<{ id: string }>(event);
@@ -266,9 +301,11 @@ export default class SalesDocument extends SalesObject {
 	async onStatus(event: Button$PressEvent) {
 		const status = event.getSource().data("to") as string;
 		if (!(await this.settled())) return;
-		const title = this.text(`sal.do.${status}`), left = this.openRows("openBilling").length;
+		const title = this.text(`sal.do.${status}`), waiting = (this.goods?.goods() ?? []).filter((g) => has(g.open)), left = this.openRows("openBilling").length + waiting.length;
+		// Beim Storno wird Zurückgelegtes frei; was schon beim Lieferanten bestellt ist, bleibt bestellt
+		const bought = [...new Set(waiting.flatMap((g) => g.purchases as unknown as { number: string }[]).map((x) => x.number))].join(", ");
 		await this.after(openRecord(this, {
-			title, saveText: title, data: { reason: "", info: status === "completed" && left ? this.text("sal.stillOpen", [String(left)]) : "" },
+			title, saveText: title, data: { reason: "", info: status === "completed" && left ? this.text("sal.stillOpen", [String(left)]) : status === "cancelled" ? this.text(bought ? "ord.cancelBought" : "ord.cancelHint", [bought]) : "" },
 			fields: [{ name: "info", label: "sal.state", type: "strip", visible: "!!${r>/info}" }, { name: "reason", label: "sal.reason", type: "area", required: status !== "completed" || left > 0, hint: "sal.reasonHint" }],
 			save: (v) => this.command("status", { status, reason: v.reason })
 		}));

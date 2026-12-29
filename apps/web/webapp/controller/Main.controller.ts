@@ -14,6 +14,7 @@ import type { Router$RouteMatchedEvent } from "sap/ui/core/routing/Router";
 import searchFormatter, { type Results } from "../model/searchFormatter";
 import { request } from "../service/Api";
 import Favorites from "../service/Favorites";
+import NavCounts from "../service/navCounts";
 import { scanCodes } from "../service/camera";
 import { clearDrafts } from "../service/drafts";
 import BaseController from "./BaseController";
@@ -122,8 +123,10 @@ export default class Main extends BaseController {
 		page.setSideExpanded(!narrow.matches);
 		this.restoreGroups();
 		new Favorites(this);
+		const counts = new NavCounts(this, (this.byId("sideNav") as SideNavigation).getItem());
 		this.router().attachRouteMatched((event: Router$RouteMatchedEvent) => {
 			const route = event.getParameter("name");
+			void counts.load();
 			const nav = this.byId("sideNav") as SideNavigation, key = PARENT[route!] ?? route!;
 			// Gruppe der aktuellen Seite aufklappen, sonst bliebe die Markierung unsichtbar
 			const holds = (item: NavigationListItem): boolean => item.getItems().some((i) => i.getKey() === key || holds(i));

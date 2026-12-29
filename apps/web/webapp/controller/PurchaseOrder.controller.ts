@@ -84,7 +84,12 @@ export default class PurchaseOrder extends SupplyBase {
 		if (await this.confirm(this.text("pur.line.newSupplier"), this.text("sal.reprice"))) await this.lines.onReprice();
 	}
 	async onPdf() { if (await this.lines.settled()) this.open(`${R}/purchase/orders/${this.key}/pdf`); }
-	async onSubmit() { if (await this.lines.settled()) await this.change(() => this.act("submit")); }
+	/** Bestellen in einem Zug; nur über der Freigabegrenze hält die Bestellung davor an */
+	async onSubmit() {
+		if (!(await this.lines.settled()) || !(await this.confirm(this.text("pur.po.submitConfirm"), this.text("pur.po.order")))) return;
+		await this.change(() => this.act("submit"));
+		if (this.order().status === "approved") await this.change(() => this.act("order"));
+	}
 	onApprove() {
 		const own = this.doc<Order>().createdBy === this.session().displayName;
 		void this.after(this.supply.reason(this.text("pur.po.approve"), (note) => this.act("approve", { note }), { required: false, label: "pur.approvalNote", warning: own ? this.text("pur.selfApproval") : undefined }));

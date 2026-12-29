@@ -115,3 +115,91 @@ test("Rechte und Mandantentrennung", async () => {
   expect((await owner.call("GET", "/api/v1/parts-flow")).status).toBe(422);
   expect(buyer).toBeTruthy();
 });
+
+/** Kundenauftrag über angenommenes Angebot; liefert Beleg- und Positionskennungen */
+const salesOrder = async (items: { productId?: string; quantity: string; unitPrice?: string }[]) => {
+  const { ID } = await ok(owner, "POST", "/odata/v4/SalesDocuments", { PartnerID: bakery, Title: "Kassenplatz" });
+  await ok(owner, "PUT", `/api/v1/sales/documents/${ID}/items`, { items: items.map((i) => ({ kind: "item", name: "Position", unitPrice: "25", ...i })) }, { "if-match": "*" });
+  await ok(owner, "POST", `/api/v1/sales/documents/${ID}/send`, {}, { "if-match": "*" });
+  await ok(owner, "POST", `/api/v1/sales/documents/${ID}/decision`, { decision: "accept", name: "Test", channel: "phone" }, { "if-match": "*" });
+  const { id } = await ok(owner, "POST", `/api/v1/sales/documents/${ID}/order`, {}, { "if-match": "*" });
+  return { id: id as string, items: (await sys.owner.query("SELECT id FROM sales_item WHERE document_id = $1 ORDER BY position", [id])).rows.map((r) => r.id as string) };
+};
+const stockUp = (productId: string, quantity: string, serials?: string[]) => ok(owner, "POST", "/api/v1/stock/postings", op({ kind: "opening", productId, quantity, toLocationId: location, unitCost: "8", reason: "Anfangsbestand", ...(serials ? { serials } : {}) }));
+const whole = (id: string, c = owner) => ok(c, "GET", `/api/v1/parts-flow?orderId=${id}`);
+const available = async (id: string) => Number((await one("SELECT coalesce(sum(quantity), 0)::text AS n FROM stock_balance WHERE product_id = $1 AND state = 'available'", id)).n);
+
+test("Kundenauftrag: sichern, bestellen, in Teilen liefern und bis zur Rechnung verfolgen", async () => {
+  const before = await available(fan);
+  await stockUp(fan, "2");
+  const total = before + 2, order = await salesOrder([{ productId: fan, quantity: String(total + 3) }, { quantity: "1", unitPrice: "90" }]);
+  const stage = async (c = owner) => (await ok(c, "GET", `/api/v1/parts-flow/orders?ids=${order.id}`)).value[0]?.stage;
+  expect([await stage(), await stage(other)]).toEqual(["missing", undefined]);
+  expect((await owner.call("GET", "/api/v1/parts-flow/orders?ids=1")).status).toBe(422);
+  let state = await whole(order.id);
+  expect(state.value).toHaveLength(1); // nur Ware, keine Leistung
+  expect([state.value[0].stage, Number(state.value[0].available), Number(state.value[0].uncovered)]).toEqual(["missing", total, total + 3]);
+  expect(state.order).toMatchObject({ drafts: [], unbilled: 0, invoiceDrafts: 0, invoicesIssued: 0, paid: false });
+
+  const cover = op({ salesDocumentId: order.id }), { requestIds } = await ok(owner, "POST", "/api/v1/parts-flow/cover", cover);
+  expect(requestIds).toHaveLength(1);
+  expect(await ok(owner, "POST", "/api/v1/parts-flow/cover", cover)).toEqual({ requestIds });
+  await ok(owner, "POST", "/api/v1/parts-flow/cover", op({ salesDocumentId: order.id })); // schon gesichert: fordert nichts doppelt an
+  state = await whole(order.id);
+  expect([Number(state.value[0].reserved), Number(state.value[0].requested), Number(state.value[0].uncovered)]).toEqual([total, 3, 0]);
+  expect(await stage()).toBe("requested");
+  const placed = await ok(owner, "POST", "/api/v1/parts-flow/order", op({ items: [{ requestId: requestIds[0], supplierId: supplier }], place: true }));
+  expect(await stage()).toBe("ordered");
+
+  const [item] = order.items, handOver = (more: object) => owner.call("POST", "/api/v1/parts-flow/hand-over", op({ salesDocumentId: order.id, shipping: "carrier", ...more }));
+  expect(code(await handOver({ items: [{ salesItemId: item, quantity: String(total + 1) }] }))).toBe("STOCK_INSUFFICIENT");
+  expect((await handOver({ deliveredOn: "2999-01-01", items: [{ salesItemId: item, quantity: "1" }] })).status).toBe(422);
+  expect((await handOver({ items: [{ salesItemId: item, quantity: "1" }] })).status).toBe(201);
+  state = await whole(order.id);
+  expect([Number(state.value[0].done), state.order.unbilled]).toEqual([1, 1]);
+
+  // Zuständige erfahren, wenn alles da ist
+  await sys.owner.query("UPDATE sales_document SET owner_id = (SELECT id FROM app_user WHERE email = 'vertrieb@nordlicht.example') WHERE id = $1", [order.id]);
+  await receive(placed.orders[0].id);
+  await sys.worker.drain();
+  expect((await one("SELECT count(*)::int AS n FROM notification WHERE event = 'parts_ready' AND data->>'route' = $1", `sales-orders/${order.id}`)).n).toBe(1);
+  expect([(await whole(order.id)).value[0].stage, await stage()]).toEqual(["ready", "ready"]);
+  expect((await handOver({})).status).toBe(201);
+  state = await whole(order.id);
+  expect([state.value[0].stage, state.order.unbilled]).toEqual(["done", 2]);
+  expect(await stage()).toBe("unbilled");
+}, 60_000);
+
+test("Exemplare: geliefert wird das gewählte, die Reservierung des anderen entfällt", async () => {
+  await stockUp(board, "2", ["WAHL-1", "WAHL-2"]);
+  const order = await salesOrder([{ productId: board, quantity: "1" }]);
+  await ok(owner, "POST", "/api/v1/parts-flow/cover", op({ salesDocumentId: order.id }));
+  const { value: [line] } = await whole(order.id);
+  expect(line.serials.slice(0, 2)).toEqual(["WAHL-1", "WAHL-2"]);
+  const item = { salesItemId: order.items[0], quantity: "1" }, send = (serials: string[]) => owner.call("POST", "/api/v1/parts-flow/hand-over", op({ salesDocumentId: order.id, items: [{ ...item, serials }] }));
+  expect(code(await send(["GIBTS-NICHT"]))).toBe("SERIAL_UNKNOWN");
+  expect((await send(["WAHL-2"])).status).toBe(201);
+  expect((await sys.owner.query("SELECT number, status, state FROM stock_serial WHERE number LIKE 'WAHL-%' ORDER BY number")).rows).toMatchObject([{ status: "in_stock", state: "available" }, { status: "delivered" }]);
+  // Weg ist weg
+  const next = await salesOrder([{ productId: board, quantity: "1" }]);
+  expect(code(await owner.call("POST", "/api/v1/parts-flow/hand-over", op({ salesDocumentId: next.id, items: [{ salesItemId: next.items[0], quantity: "1", serials: ["WAHL-2"] }] })))).toBe("SERIAL_ELSEWHERE");
+});
+
+test("Storno gibt Ware frei und zieht Bedarf und Lieferentwurf zurück; Rechte und Mandant gelten", async () => {
+  await stockUp(fan, "1");
+  const free = await available(fan), order = await salesOrder([{ productId: fan, quantity: String(free + 2) }]);
+  const { requestIds } = await ok(owner, "POST", "/api/v1/parts-flow/cover", op({ salesDocumentId: order.id }));
+  const draft = await ok(owner, "POST", "/api/v1/deliveries", { salesDocumentId: order.id });
+  expect((await whole(order.id)).order.drafts).toMatchObject([{ id: draft.id, status: "draft" }]);
+  expect(await available(fan)).toBe(0);
+
+  expect((await tech.call("GET", `/api/v1/parts-flow?orderId=${order.id}`)).status).toBe(403);
+  expect((await other.call("GET", `/api/v1/parts-flow?orderId=${order.id}`)).body.value ?? []).toEqual([]);
+  expect((await other.call("POST", "/api/v1/parts-flow/cover", op({ salesDocumentId: order.id }))).status).toBe(404);
+  expect((await mara.call("POST", "/api/v1/parts-flow/cover", op({ salesDocumentId: order.id }))).status).toBeGreaterThanOrEqual(403);
+
+  await ok(owner, "POST", `/api/v1/sales/documents/${order.id}/status`, { status: "cancelled", reason: "Kunde verzichtet" }, { "if-match": "*" });
+  expect(await available(fan)).toBe(free);
+  expect((await one("SELECT status FROM purchase_request WHERE id = $1", requestIds[0])).status).toBe("cancelled");
+  expect((await one("SELECT status FROM delivery WHERE id = $1", draft.id)).status).toBe("cancelled");
+});

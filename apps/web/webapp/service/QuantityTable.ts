@@ -29,7 +29,7 @@ export default function quantityTable(owner: BaseController, options: { title: s
 	const text = (key: string) => owner.text(key), title = new Title({ text: text(options.title), level: "H3", titleStyle: "H5" }), label = new InvisibleText({ text: text(options.quantity) }), serialLabel = new InvisibleText({ text: text("pur.serials") });
 	const fill = (all: boolean) => (event: { getSource(): Button }) => {
 		const model = event.getSource().getModel("r") as JSONModel;
-		model.setProperty("/items", (model.getProperty("/items") as QuantityRow[]).map((x) => ({ ...x, quantity: !all ? "0" : x.extra ? x.quantity : toInput(x.maximum), ...(x.serials?.length ? { picked: all ? x.serials : [] } : {}) })));
+		model.setProperty("/items", (model.getProperty("/items") as QuantityRow[]).map((x) => ({ ...x, quantity: !all ? "0" : x.extra ? x.quantity : toInput(x.maximum), ...(x.serials?.length ? { picked: all ? x.serials.slice(0, Number(x.maximum)) : [] } : {}) })));
 	};
 	const strong = (path: string) => { const t = new Text({ text: path, wrapping: false }); t.addStyleClass("salStrong"); return t; };
 	const muted = (path: string, more = "") => { const t = new Text({ text: path, wrapping: more !== "nxLineInfo" }); t.addStyleClass(`nxMuted ${more}`); return t; };

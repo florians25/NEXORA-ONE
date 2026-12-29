@@ -5,8 +5,8 @@
 			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
 			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.deliveryStatus'}" state="{path: 'd>/status', formatter: '.sf.deliveryState'}"/></f:content>
 			<f:actions>
-					<Button id="pick" text="{i18n>pur.dl.pick}" type="Emphasized" press=".onPick" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/status} === 'draft' }"/>
-					<Button id="post" text="{i18n>pur.dl.post}" type="{= ${d>/status} === 'picked' ? 'Emphasized' : 'Default' }" press=".onPost" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"/>
+					<Button id="pick" text="{i18n>pur.dl.pick}" press=".onPick" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/status} === 'draft' }"/>
+					<Button id="post" text="{i18n>pur.dl.post}" type="Emphasized" press=".onPost" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"/>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} }"/>
 					<Button id="split" text="{i18n>pur.split}" press=".onSplit" visible="{= !!${session>/can/stock_write} &amp;&amp; !!${d>/draft} &amp;&amp; !!${d>/salesDocumentId} }"/>
 					<Button id="handover" text="{i18n>pur.dl.handover}" type="Emphasized" press=".onHandover" visible="{= !!${session>/can/stock_write} &amp;&amp; ${d>/status} === 'posted' &amp;&amp; ${d>/kind} === 'delivery' &amp;&amp; !${d>/receiver} }"/>

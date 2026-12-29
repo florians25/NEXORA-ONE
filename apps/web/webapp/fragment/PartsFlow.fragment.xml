@@ -1,9 +1,9 @@
 <VBox xmlns="sap.m" xmlns:core="sap.ui.core" renderType="Bare" class="nxStack">
 	<Table id="partsFlow" contextualWidth="Auto" noDataText="{pf>/empty}" ariaLabelledBy="partsFlowTitle" items="{path: 'pf>/lines', templateShareable: false}">
-		<headerToolbar><OverflowToolbar><Title id="partsFlowTitle" text="{i18n>pf.title}" level="H2"/><Text class="nxMuted" text="{pf>/summary}"/><ToolbarSpacer/>
-			<Button id="pfOrder" text="{pf>/orderText}" type="Emphasized" press=".onOrder" visible="{= !!${pf>/mayOrder} }"/>
-			<Button id="pfReceive" text="{pf>/receiveText}" type="{= ${pf>/mayOrder} ? 'Default' : 'Emphasized' }" press=".onReceive" visible="{= !!${pf>/mayReceive} }"/>
-			<Button id="pfFinish" text="{pf>/finishText}" type="{= ${pf>/mayOrder} || ${pf>/mayReceive} ? 'Default' : 'Emphasized' }" press=".onFinish" visible="{= !!${pf>/mayFinish} }"/>
+		<headerToolbar><OverflowToolbar><Title id="partsFlowTitle" text="{pf>/title}" level="H2"/><Text class="nxMuted" text="{pf>/summary}"/><ToolbarSpacer/>
+			<Button id="pfOrder" text="{pf>/orderText}" type="Emphasized" press=".onOrder" visible="{= !!${pf>/mayOrder} &amp;&amp; !${pf>/calm} }"/>
+			<Button id="pfReceive" text="{pf>/receiveText}" type="{= ${pf>/mayOrder} ? 'Default' : 'Emphasized' }" press=".onReceive" visible="{= !!${pf>/mayReceive} &amp;&amp; !${pf>/calm} }"/>
+			<Button id="pfFinish" text="{pf>/finishText}" type="{= ${pf>/mayOrder} || ${pf>/mayReceive} ? 'Default' : 'Emphasized' }" press=".onFinish" visible="{= !!${pf>/mayFinish} &amp;&amp; !${pf>/calm} }"/>
 			<Button id="addPart" text="{i18n>pf.add}" icon="sap-icon://add" type="Transparent" press=".onAdd" visible="{= !!${pf>/mayAdd} }"><layoutData><OverflowToolbarLayoutData priority="NeverOverflow"/></layoutData></Button>
 			<Button id="pfInquire" text="{i18n>pur.inq.askMissing}" type="Transparent" press=".onInquire" visible="{= !!${pf>/mayInquire} }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 		</OverflowToolbar></headerToolbar>

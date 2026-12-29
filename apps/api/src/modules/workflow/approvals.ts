@@ -36,28 +36,32 @@ export async function requestDocumentApproval(c: Client, object: Document, id: s
   return (await c.query("SELECT open_approval($1,$2,$3,'',$4,NULL,'',NULL) AS id", [policy, object, id, requesterId])).rows[0].id;
 }
 
+/** Was auf die Entscheidung dieser Person wartet: Genehmigungsketten und Belege mit eigener Freigabe */
+export async function pendingDecisions(c: Client, p: Principal): Promise<{ chain: Record<string, unknown>[]; documents: Record<string, unknown>[] }> {
+  const chain = (await c.query(`${REQUEST} WHERE r.status = 'pending' AND s.id IS NOT NULL AND EXISTS (SELECT 1 FROM approval_deciders(s.id) d WHERE d.user_id = current_actor()) ORDER BY s.due_at NULLS LAST, r.created_at`)).rows;
+  // Vorhandene Genehmigungen bleiben an ihrem Beleg; hier stehen nur Verweise
+  const documents: Record<string, unknown>[] = [], add = (kind: string, rows: Record<string, unknown>[]) => documents.push(...rows.map((r) => ({ kind, ...r })));
+  const may = (right: string) => p.permissions.has(right);
+  if (may("ticket.approve") && may("ticket.internal")) add("ticket", (await c.query(`SELECT t.id, t.number, t.title, b.name AS partner, t.created_by_name AS "requesterName", t.created_at AS "createdAt", NULL AS value FROM task t JOIN business_partner b ON b.id = t.partner_id WHERE t.status = 'approval' ORDER BY t.created_at LIMIT 100`)).rows);
+  if (may("change.approve")) {
+    const rows = (await c.query(`SELECT x.id, x.number, x.title, x.type, x.status, x.approval, x.created_by_name AS "requesterName", x.created_at AS "createdAt", NULL AS value FROM change_request x WHERE x.approval = 'pending' ORDER BY x.created_at LIMIT 100`)).rows;
+    add("change", rows.filter((r) => canDecideChange(r, p)).map(({ id, number, title, requesterName, createdAt, value }) => ({ id, number, title, requesterName, createdAt, value, partner: "" })));
+  }
+  if (may("purchase.approve")) {
+    // Erst wenn eine eingerichtete Kette durchlaufen ist, wartet der Beleg auf die Freigabe im Einkauf
+    add("purchase_order", (await c.query(`SELECT o.id, o.number, b.name AS title, b.name AS partner, o.created_by_name AS "requesterName", o.created_at AS "createdAt", o.net_total::text AS value FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id WHERE o.status = 'approval' AND approval_granted('purchase_order', o.id) ORDER BY o.created_at LIMIT 100`)).rows);
+    add("supplier_invoice", (await c.query(`SELECT v.id, v.number, v.supplier_number AS title, b.name AS partner, v.created_by_name AS "requesterName", v.created_at AS "createdAt", v.net_total::text AS value FROM supplier_invoice v JOIN business_partner b ON b.id = v.supplier_id WHERE v.status IN ('received', 'review') AND approval_granted('supplier_invoice', v.id) ORDER BY v.created_at LIMIT 100`)).rows);
+  }
+  return { chain, documents };
+}
+
 export function approvalRoutes(app: FastifyInstance, { db }: { db: Database }) {
   app.get("/api/v1/approvals", { config: staff, schema: { tags, summary: "Zentrale Genehmigungen: eigene Aufgaben, eigene Anfragen oder alle", querystring: body({ view: { type: "string", enum: ["mine", "requested", "all"], default: "mine" }, status: { type: "string", enum: ["pending", "approved", "rejected", "cancelled"] } }) } }, async (req) => {
     const p = internal(requirePrincipal(req)), q = req.query as { view: "mine" | "requested" | "all"; status?: string };
     if (q.view === "all" && !p.permissions.has("workflow.read")) throw new AppError(403, "FORBIDDEN");
     return db.asPrincipal(p, async (c) => {
-      const chain = q.view === "mine" ? (await c.query(`${REQUEST} WHERE r.status = 'pending' AND s.id IS NOT NULL AND EXISTS (SELECT 1 FROM approval_deciders(s.id) d WHERE d.user_id = current_actor()) ORDER BY s.due_at NULLS LAST, r.created_at`)).rows
-        : (await c.query(`${REQUEST} WHERE ($1::uuid IS NULL OR r.requester_id = $1) AND ($2::text IS NULL OR r.status = $2) ORDER BY r.created_at DESC LIMIT 200`, [q.view === "requested" ? p.userId : null, q.status ?? null])).rows;
-      if (q.view !== "mine") return { chain, documents: [] };
-      // Vorhandene Genehmigungen bleiben an ihrem Beleg; hier stehen nur Verweise
-      const documents: Record<string, unknown>[] = [], add = (kind: string, rows: Record<string, unknown>[]) => documents.push(...rows.map((r) => ({ kind, ...r })));
-      const may = (right: string) => p.permissions.has(right);
-      if (may("ticket.approve") && may("ticket.internal")) add("ticket", (await c.query(`SELECT t.id, t.number, t.title, b.name AS partner, t.created_by_name AS "requesterName", t.created_at AS "createdAt", NULL AS value FROM task t JOIN business_partner b ON b.id = t.partner_id WHERE t.status = 'approval' ORDER BY t.created_at LIMIT 100`)).rows);
-      if (may("change.approve")) {
-        const rows = (await c.query(`SELECT x.id, x.number, x.title, x.type, x.status, x.approval, x.created_by_name AS "requesterName", x.created_at AS "createdAt", NULL AS value FROM change_request x WHERE x.approval = 'pending' ORDER BY x.created_at LIMIT 100`)).rows;
-        add("change", rows.filter((r) => canDecideChange(r, p)).map(({ id, number, title, requesterName, createdAt, value }) => ({ id, number, title, requesterName, createdAt, value, partner: "" })));
-      }
-      if (may("purchase.approve")) {
-        // Erst wenn eine eingerichtete Kette durchlaufen ist, wartet der Beleg auf die Freigabe im Einkauf
-        add("purchase_order", (await c.query(`SELECT o.id, o.number, b.name AS title, b.name AS partner, o.created_by_name AS "requesterName", o.created_at AS "createdAt", o.net_total::text AS value FROM purchase_order o JOIN business_partner b ON b.id = o.supplier_id WHERE o.status = 'approval' AND approval_granted('purchase_order', o.id) ORDER BY o.created_at LIMIT 100`)).rows);
-        add("supplier_invoice", (await c.query(`SELECT v.id, v.number, v.supplier_number AS title, b.name AS partner, v.created_by_name AS "requesterName", v.created_at AS "createdAt", v.net_total::text AS value FROM supplier_invoice v JOIN business_partner b ON b.id = v.supplier_id WHERE v.status IN ('received', 'review') AND approval_granted('supplier_invoice', v.id) ORDER BY v.created_at LIMIT 100`)).rows);
-      }
-      return { chain, documents };
+      if (q.view === "mine") return pendingDecisions(c, p);
+      return { chain: (await c.query(`${REQUEST} WHERE ($1::uuid IS NULL OR r.requester_id = $1) AND ($2::text IS NULL OR r.status = $2) ORDER BY r.created_at DESC LIMIT 200`, [q.view === "requested" ? p.userId : null, q.status ?? null])).rows, documents: [] };
     });
   });
   const visible = async (c: Client, p: Principal, id: string) => {

@@ -18,8 +18,8 @@ import { openRecord } from "./RecordDialog";
 /** Belegarten und ihre Seiten; das nötige Leserecht entscheidet, ob ein Verweis führt. */
 export const PAGES: Record<string, { route: string; permission: string }> = {
 	purchase_agreement: { route: "purchaseAgreement", permission: "purchase.read" }, purchase_order: { route: "purchaseOrder", permission: "purchase.read" }, supplier_inquiry: { route: "supplierInquiry", permission: "purchase.read" }, goods_receipt: { route: "goodsReceipt", permission: "stock.read" }, inbound_delivery: { route: "inboundDelivery", permission: "stock.read" }, delivery: { route: "delivery", permission: "stock.read" }, delivery_return: { route: "delivery", permission: "stock.read" },
-	service_order: { route: "order", permission: "order.read" }, stock_count: { route: "stockCount", permission: "stock.read" }, supplier_invoice: { route: "supplierInvoice", permission: "purchase.read" }, order: { route: "fulfilment", permission: "stock.read" },
-	sales_document: { route: "fulfilment", permission: "stock.read" }, product: { route: "stockProduct", permission: "stock.read" }, serial: { route: "stockSerial", permission: "stock.read" }, asset: { route: "asset", permission: "ci.read" }, configuration_item: { route: "asset", permission: "ci.read" }, partner: { route: "partner", permission: "partner.read" }, repair: { route: "repair", permission: "repair.read" }
+	service_order: { route: "order", permission: "order.read" }, stock_count: { route: "stockCount", permission: "stock.read" }, supplier_invoice: { route: "supplierInvoice", permission: "purchase.read" }, order: { route: "salesOrder", permission: "sales.read" },
+	sales_document: { route: "salesOrder", permission: "sales.read" }, product: { route: "stockProduct", permission: "stock.read" }, serial: { route: "stockSerial", permission: "stock.read" }, asset: { route: "asset", permission: "ci.read" }, configuration_item: { route: "asset", permission: "ci.read" }, partner: { route: "partner", permission: "partner.read" }, repair: { route: "repair", permission: "repair.read" }
 };
 
 /**
@@ -129,7 +129,7 @@ export default abstract class SupplyBase extends OrderBase {
 		if (await this.confirm(this.text("comm.discardConfirm"), this.text("comm.discard"))) await this.change(() => this.post(`purchase/replies/pending/${m.id}/discard`, undefined, m.version));
 	}
 	go(type: string, id: string | null | undefined) {
-		const page = PAGES[type];
+		const known = PAGES[type], page = known?.route === "salesOrder" && !this.may(known.permission) ? { route: "fulfilment", permission: "stock.read" } : known; // ohne Vertriebsrecht bleibt die Lagersicht
 		if (page && id && this.may(page.permission)) this.router().navTo(page.route, { id });
 	}
 	/** Verweise in Tabellen: Zieltyp und Kennung stehen als customData am Steuerelement. */

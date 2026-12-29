@@ -198,7 +198,10 @@ import XCTest
     }
 
     func write(_ text: String, into label: String, in app: XCUIApplication) {
-        let field = app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (label == %@ OR placeholderValue == %@)", XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue, label, label)).firstMatch
+        // Die Suche nach Elementart ist viel billiger als die über den ganzen Baum, die auf langsamen Simulatoren abläuft
+        let named = NSPredicate(format: "label == %@ OR placeholderValue == %@", label, label)
+        let typed = [app.textFields, app.textViews].map { $0.matching(named).firstMatch }.first { $0.exists }
+        let field = typed ?? app.descendants(matching: .any).matching(NSPredicate(format: "(elementType == %d OR elementType == %d) AND (label == %@ OR placeholderValue == %@)", XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue, label, label)).firstMatch
         // Steht die Einfügemarke schon dort, wäre Blättern schädlich: Es schließt Tastatur oder Blatt
         if !(field.waitForExistence(timeout: 2) && NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: field)) {
             reach(field, in: app) // Felder unterhalb des Bildschirms entstehen erst beim Blättern

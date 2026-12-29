@@ -6,18 +6,19 @@
 			<f:heading><Title id="title" text="{o>/title}" level="H1" wrapping="true"/></f:heading>
 			<f:content><HBox renderType="Bare" class="salNumber"><Text wrapping="false" text="{parts: ['o>/number', 'o>/revision'], formatter: '.sf.number'}"/><ObjectStatus id="form" text="{i18n>sal.form.estimate}" visible="{= !!${o>/estimate} }" state="Information"/><ObjectStatus id="status" text="{path: 'o>/status', formatter: '.sf.status'}" state="{path: 'o>/status', formatter: '.sf.statusState'}" inverted="true"/></HBox></f:content>
 			<f:actions>
+				<Button id="nextStep" text="{ord>/nextText}" type="Emphasized" press=".onNextStep" visible="{= !!${ord>/nextText} }"/>
+				<Button id="alsoStep" text="{ord>/alsoText}" press=".onAlsoStep" visible="{= !!${ord>/alsoText} }"/>
 				<Button id="send" text="{i18n>sal.send}" type="Emphasized" press=".onSend" visible="{= !!${o>/may/send} }"/>
 				<Button id="createOrder" text="{i18n>sal.createOrder}" type="Emphasized" press=".onCreateOrder" visible="{= !!${o>/may/order} }"/>
 				<Button id="decide" text="{i18n>sal.recordDecision}" type="Emphasized" press=".onDecision" visible="{= !!${o>/may/decide} }"/>
 				<MenuButton id="sign" text="{i18n>sig.get}" visible="{= !!${o>/may/sign} }"><menu><Menu><MenuItem text="{i18n>sig.here}" icon="sap-icon://signature" press=".onSignHere"/><MenuItem text="{i18n>sig.link}" icon="sap-icon://chain-link" press=".onSignLink" visible="{= !!${o>/remoteSignature} }"/><MenuItem text="{i18n>sig.withdraw}" icon="sap-icon://disconnected" press=".onSignWithdraw" visible="{= ${o>/signature/request/status} === 'open' }"/></Menu></menu></MenuButton>
 				<Button id="remind" text="{i18n>sal.remind}" press=".onRemind" visible="{= !!${o>/may/remind} }"/>
 				<Button id="signedPdf" text="{i18n>sig.signedPdf}" icon="sap-icon://signature" press=".onSignedPdf" visible="{= !!${o>/signature/signed} }"/>
-				<Button id="transferRest" text="{i18n>sal.transferRest}" press=".onTransferRest" visible="{= !!${o>/may/transfer} }"/>
-				<Button id="confirmation" text="{i18n>sal.confirmation}" press=".onConfirmation" visible="{= !!${o>/may/confirm} }"/>
+				<Button id="confirmation" text="{= ${o>/sentAt} ? ${i18n>ord.confirmAgain} : ${i18n>sal.confirmation} }" type="Transparent" press=".onConfirmation" visible="{= !!${o>/may/confirm} &amp;&amp; ${ord>/next} !== 'confirm' }"/>
 				<Button id="revise" text="{i18n>sal.revise}" press=".onRevise" visible="{= !!${o>/may/revise} }"/>
 				<Button id="edit" text="{i18n>edit}" press=".onEditHeader" visible="{= !!${o>/may/edit} }"/>
 				<Button id="preview" text="{i18n>sal.preview}" icon="sap-icon://pdf-attachment" press=".onPreview"/>
-				<Button id="toCompleted" text="{i18n>sal.do.completed}" press=".onStatus" app:to="completed" visible="{= !!${o>/may/complete} }"/>
+				<Button id="toCompleted" type="Transparent" text="{i18n>sal.do.completed}" press=".onStatus" app:to="completed" visible="{= !!${o>/may/complete} &amp;&amp; ${ord>/next} !== 'complete' }"/>
 				<Button id="toOpen" text="{i18n>sal.do.open}" press=".onStatus" app:to="open" visible="{= !!${o>/may/reopen} }"/>
 				<Button id="convert" text="{= ${o>/estimate} ? ${i18n>sal.toQuote} : ${i18n>sal.toEstimate} }" press=".onConvert" visible="{= !!${o>/may/convert} }"/>
 				<Button id="copy" text="{i18n>sal.copy}" type="Transparent" press=".onCopy" visible="{= !!${o>/may/copy} }"/>
@@ -33,10 +34,12 @@
 					<ObjectStatus title="{i18n>sal.validUntil}" text="{path: 'o>/validUntil', formatter: '.of.day'}" state="{parts: ['o>/validUntil', 'o>/status'], formatter: '.sf.validState'}" visible="{= !!${o>/isQuote} &amp;&amp; !!${o>/validUntil} }"/>
 					<ObjectStatus title="{i18n>sal.followUpOn}" text="{path: 'o>/followUpOn', formatter: '.of.day'}" state="{parts: ['o>/followUpOn', 'o>/status'], formatter: '.sf.followState'}" visible="{= !!${o>/isQuote} &amp;&amp; !!${o>/followUpOn} }"/>
 					<ObjectStatus title="{i18n>sal.deliveryDate}" text="{path: 'o>/deliveryDate', formatter: '.of.day'}" state="{parts: ['o>/deliveryDate', 'o>/status'], formatter: '.sf.deliveryState'}" visible="{= !${o>/isQuote} &amp;&amp; !!${o>/deliveryDate} }"/>
-					<ObjectStatus id="openBilling" title="{i18n>sal.openBilling}" text="{o>/openText}" visible="{= !${o>/isQuote} }"/>
+					<ObjectStatus id="openBilling" title="{i18n>sal.openBilling}" text="{o>/openText}" visible="{= !${o>/isQuote} &amp;&amp; !!${o>/openText} }"/>
+					<ObjectAttribute id="invoiceFact" title="{i18n>ord.invoice}" text="{ord>/invoiceText}" active="true" press=".onOpenInvoice" visible="{= !!${ord>/invoiceText} }"/>
 					<ObjectAttribute title="{i18n>sal.owner}" text="{o>/owner/name}" visible="{= !!${o>/owner/name} }"/>
 					<ObjectAttribute id="previousNumber" title="{i18n>tko.importedAs}" text="{i18n>tko.previousWas} {o>/previousNumber}" visible="{= !!${o>/previousNumber} }"/>
 				</FlexBox>
+				<MessageStrip id="orderHint" text="{ord>/hint}" showIcon="true" visible="{= !!${ord>/hint} }" type="{ord>/hintType}"/>
 				<MessageStrip text="{o>/next}" showIcon="true" visible="{= !!${o>/next} }" type="{= ${o>/status} === 'expired' || ${o>/expired} ? 'Warning' : 'Information' }"/>
 				<HBox renderType="Bare" wrap="Wrap" class="mbNote" visible="{= !!${o>/overrunWarn} }"><MessageStrip id="overrun" type="Warning" showIcon="true" text="{o>/overrunWarn}"/><Button id="overrunInform" text="{i18n>est.over.inform}" press=".onOverrunInformed" visible="{= !!${o>/may/inform} }"/></HBox>
 				<MessageStrip id="overrunInformed" type="Information" showIcon="true" text="{o>/overrunInformed}" visible="{= !!${o>/overrunInformed} }"/>
@@ -71,13 +74,13 @@
 						</form:SimpleForm>
 					</VBox>
 					<VBox id="extras" renderType="Bare"/>
-				</VBox></IconTabFilter>
+				</VBox>
 
-						<IconTabFilter key="items" text="{i18n>sal.items}" count="{= ${l>/rows/length} || '' }">
+
 							<VBox renderType="Bare" class="nxStack">
 								<MessageStrip type="Information" showIcon="true" text="{i18n>sal.restored}" visible="{= !!${l>/restored} }"/>
 								<MessageStrip type="Success" showIcon="true" visible="{= !!${o>/decision} }" text="{path: 'o>/decision', formatter: '.decisionText'}"/>
-								<core:InvisibleText id="linesTitle" text="{i18n>sal.items}"/>
+								<Title id="linesTitle" text="{i18n>sal.items} ({= ${l>/rows/length} || 0 })" level="H2"/>
 								<FlexBox renderType="Bare" visible="{= !!${l>/editable} }" class="salEditBar">
 									<Input id="product" width="22rem" placeholder="{i18n>sal.addProduct}" ariaLabelledBy="productLabel" value="{l>/term}" showSuggestion="true" startSuggestion="0" filterSuggests="false" suggest=".onLineSuggest" suggestionItemSelected=".onLineProduct" suggestionItems="{path: 'l>/products', templateShareable: false}">
 										<suggestionItems><core:ListItem key="{l>ID}" text="{l>Name}" additionalText="{l>Number}"/></suggestionItems>

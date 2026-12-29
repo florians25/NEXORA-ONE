@@ -27,7 +27,9 @@ export class InvoiceFrom {
 			this.owner.json("bill").setProperty("/open", this.group?.items.filter((i) => i.status === "open").length ?? 0);
 		});
 	}
-	private async create() {
+	/** Lädt den aktuellen Stand und legt die Rechnung gleich an */
+	async createFor(id: string) { await this.load(id); await this.create(); }
+	async create() {
 		const g = this.group;
 		if (!g) return;
 		let id: string | undefined;

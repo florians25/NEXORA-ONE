@@ -95,8 +95,11 @@ test("Vom Angebot über Annahme und Auftrag bis zur Abrechnung", async ({ page }
   await press(share, "Übergeben");
   await expect(share).toBeHidden();
   await expect(page.getByText("40 %").filter({ visible: true }).first()).toBeVisible();
-  await headerAction(page, "Rest abrechnen");
-  await press(dialog(page, "Rest abrechnen"), "Rest abrechnen");
+  await headerAction(page, "Leistungen abrechnen");
+  const rest = dialog(page, "Leistungen abrechnen");
+  await rest.getByRole("checkbox", { name: /Rechnung gleich anlegen/ }).click(); // hier bleibt es bei der Übergabe
+  await press(rest, "Leistungen abrechnen");
+  await expect(rest).toBeHidden();
   // Der Kopf kann eingeklappt sein, der Wert ist trotzdem aktuell
   await expect(page.getByText("0 von 2 Positionen")).toBeAttached();
   await accessible(page);

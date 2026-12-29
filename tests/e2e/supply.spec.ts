@@ -117,8 +117,9 @@ test("Bestellpositionen: kompakte Zeilen, Details mit Konditionen, Gebinde und S
   await expect(page.getByText(/nicht gespeicherten Änderungen wurden wiederhergestellt/)).toBeVisible();
   await expect(lines.getByRole("textbox", { name: "Rabatt" }).first()).toHaveValue("10");
   await accessible(page);
-  await page.getByRole("button", { name: "Abschließen" }).click();
+  await page.getByRole("button", { name: "Bestellen", exact: true }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Sichern" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Bestellen", exact: true }).click();
   await expect(dirty).toBeHidden();
   await expect(lines).toBeHidden();
 
@@ -150,15 +151,16 @@ test("Bestellen, Ware annehmen, Serienakte ansehen", async ({ page }) => {
   await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
 
   // Über der Grenze: Freigabe nötig, die eigene Freigabe wird ausgewiesen
-  await page.getByRole("button", { name: "Abschließen" }).click();
+  await page.getByRole("button", { name: "Bestellen", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Bestellen", exact: true }).click();
   await page.getByRole("button", { name: "Freigeben" }).click();
   const approve = dialog(page, "Freigeben");
   await expect(approve.getByText(/eigenen Beleg/)).toBeVisible();
   await approve.getByRole("button", { name: "Freigeben" }).click();
   await openSection(page, "Daten");
   await expect(page.getByText(/eigene Freigabe/)).toBeVisible();
-  await page.getByRole("button", { name: "Als bestellt festhalten" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Als bestellt festhalten" }).click();
+  await page.getByRole("button", { name: "Bestellen", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Bestellen", exact: true }).click();
 
   // Teillieferung mit Seriennummer
   await page.getByRole("button", { name: "Wareneingang erfassen" }).click();
@@ -448,9 +450,8 @@ test("Bestellung: Herstellerteilenummer an der freien Position, per E-Mail sende
   await expect(page.locator("[id$='--lines']").getByText(`Hersteller-Nr. ${part}`)).toBeVisible();
   await page.getByRole("button", { name: "Positionen speichern" }).click();
   await expect(page.getByText("Positionen nicht gespeichert")).toBeHidden();
-  await headAction(page, "Abschließen");
-  await headAction(page, "Als bestellt festhalten");
-  await page.getByRole("alertdialog").getByRole("button", { name: "Als bestellt festhalten" }).click();
+  await headAction(page, "Bestellen");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Bestellen", exact: true }).click();
   await mailMode(page, "record");
   await headAction(page, "Per E-Mail senden");
   const mail = dialog(page, /^Per E-Mail senden/), address = mail.getByRole("textbox", { name: "E-Mail-Adresse" });
@@ -612,7 +613,7 @@ test("Sammellieferung: zwei Aufträge eines Kunden auf einem Lieferschein", asyn
   // Vom zweiten Auftrag aus: vollständig geliefert, derselbe Lieferschein
   await page.getByRole("link", { name: `Kundenauftrag ${second.number}` }).click();
   await expect(page).toHaveURL(new RegExp(second.id));
-  await expect(page.getByText("vollständig geliefert").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Rechnung erstellen" })).toBeVisible();
   expectClean(page);
   await desk.close();
 });

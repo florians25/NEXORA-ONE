@@ -139,14 +139,15 @@ export function ticketWorkRoutes(app: FastifyInstance, { db, odata }: { db: Data
     return res.code(204).send();
   });
 
-  app.post("/api/v1/tickets/:id/quote", { config: write, schema: { tags, summary: "Angebot oder Kostenvoranschlag für den Kunden des Tickets beginnen und mit dem Ticket verknüpfen", params: idParams, body: object({ estimate: { type: "boolean" } }) } }, async (req, res) => {
+  app.post("/api/v1/tickets/:id/quote", { config: write, schema: { tags, summary: "Angebot, Kostenvoranschlag oder mit order gleich den Kundenauftrag für den Kunden des Tickets beginnen und mit dem Ticket verknüpfen", params: idParams, body: object({ estimate: { type: "boolean" }, order: { type: "boolean" } }) } }, async (req, res) => {
     const p = internal(requirePrincipal(req));
     need(p, "sales.write");
     const id = await db.asPrincipal(p, async (c) => {
-      const t = (await c.query("SELECT id, number, title, partner_id, contact_id, site_id FROM task WHERE id = $1", [idOf(req)])).rows[0];
+      const t = (await c.query("SELECT id, number, title, partner_id, contact_id, site_id, (SELECT payment_term_id FROM business_partner b WHERE b.id = t.partner_id) AS term FROM task t WHERE id = $1", [idOf(req)])).rows[0];
       if (!t) throw new AppError(404, "NOT_FOUND");
-      const made = await create(odata, c, p, "SalesDocuments", { PartnerID: t.partner_id, ContactID: t.contact_id, SiteID: t.site_id, Title: t.title, CustomerReference: t.number, ...((req.body as { estimate?: boolean } | null)?.estimate ? { Estimate: true } : {}) }, "");
-      await linkDocuments(c, p, { type: "ticket", id: t.id }, { type: "quote", id: made });
+      const { estimate, order } = (req.body ?? {}) as { estimate?: boolean; order?: boolean };
+      const made = await create(odata, c, p, "SalesDocuments", { PartnerID: t.partner_id, ContactID: t.contact_id, SiteID: t.site_id, Title: t.title, CustomerReference: t.number, ...(t.term ? { PaymentTermID: t.term } : {}), ...(order ? { Kind: "order" } : estimate ? { Estimate: true } : {}) }, "");
+      await linkDocuments(c, p, { type: "ticket", id: t.id }, { type: order ? "order" : "quote", id: made });
       return made;
     });
     return res.code(201).send({ id });

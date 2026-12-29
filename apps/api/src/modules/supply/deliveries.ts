@@ -134,6 +134,15 @@ export async function resolveLines(c: Client, p: Principal, documentIds: string[
     const wanted = items.filter((i) => i.salesItemId === x.salesItemId).reduce((sum, i) => add(sum, i.quantity), "0");
     if (!isQuantity(x.quantity) || compare(wanted, supply.free) > 0) throw invalid(`items/${index}/quantity`, "QUANTITY_EXCEEDED");
     const product = await loadProduct(c, supply.product_id);
+    // Genannte Exemplare bestimmen den Ort selbst
+    if (!x.locationId && product.tracking === "serial" && x.serials?.length) {
+      const ids = await findSerials(c, product.id, x.serials, x.quantity);
+      const { rows } = await c.query("SELECT location_id, array_agg(id) AS ids FROM stock_serial WHERE id = ANY($1::uuid[]) AND location_id IS NOT NULL AND state IN ('available', 'reserved') GROUP BY location_id ORDER BY location_id", [ids]);
+      if (rows.reduce((n, r) => n + r.ids.length, 0) !== ids.length) throw invalid(`items/${index}/serials`, "SERIAL_ELSEWHERE");
+      const found = rows.map((r): Line => ({ salesItemId: x.salesItemId, product, quantity: String(r.ids.length), locationId: r.location_id, batchId: null, serialIds: r.ids }));
+      lines.push(...found); used.push(...found);
+      continue;
+    }
     if (!x.locationId) {
       const found = await sourceLines(c, product, x.salesItemId, x.quantity, used);
       if (!found) throw invalid(`items/${index}/quantity`, "STOCK_INSUFFICIENT");

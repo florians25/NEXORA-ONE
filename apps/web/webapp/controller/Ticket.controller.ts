@@ -93,6 +93,7 @@ export default class Ticket extends TicketActions {
 		this.setJson("flow", { rows: [], related: [], nodes: [], edges: [], empty: true });
 		if (this.may("ticket.internal")) addRelated(this, 0, [
 			{ id: "toQuote", text: this.text("rel.quote"), model: "t", path: "/toQuote", press: () => void this.onQuote() },
+			{ id: "toSale", text: this.text("rel.sale"), model: "t", path: "/toQuote", press: () => void this.onQuote(true) },
 			{ id: "toRepair", text: this.text("rel.repair"), model: "t", path: "/toRepair", press: () => this.router().navTo("repairs", { "?query": { newForTicket: this.ticketId } }) },
 			{ id: "toOrder", text: this.text("rel.order"), model: "t", path: "/toOrder", press: () => this.router().navTo("orders", { "?query": { newForTicket: this.ticketId } }) }
 		]);
@@ -420,9 +421,9 @@ export default class Ticket extends TicketActions {
 		this.resetReply(id);
 		await this.ticketChanged();
 	}
-	async onQuote() {
+	async onQuote(order = false) {
 		let made = "";
-		if (await this.run(async () => { made = (await request<{ id: string }>("POST", `/api/v1/tickets/${this.ticketId}/quote`, {})).id; })) this.router().navTo("quote", { id: made });
+		if (await this.run(async () => { made = (await request<{ id: string }>("POST", `/api/v1/tickets/${this.ticketId}/quote`, { order })).id; })) this.router().navTo(order ? "salesOrder" : "quote", { id: made });
 	}
 
 	// ── Geräte ──

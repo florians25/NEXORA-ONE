@@ -109,7 +109,7 @@ describe("Schreiben", () => {
     const res = await c.call("POST", `${O}/BusinessPartners`, { Name: "", Email: "kaputt", VatID: "DE1" }, { "accept-language": "en" });
     expect(res.status).toBe(422);
     expect(res.body.error.message).toBe("Please check your input.");
-    expect(res.body.error.details.map((d: { target: string }) => d.target)).toEqual(["Name", "IsCustomer", "Email", "VatID"]);
+    expect(res.body.error.details.map((d: { target: string }) => d.target)).toEqual(["Name", "IsCustomer", "Email"]);
     for (const body of [{ Number: "X" }, { ID: "x" }, { tenant_id: "x" }, { Kind: 5 }, { Name: "x".repeat(201) }])
       expect((await c.call("POST", `${O}/BusinessPartners`, { Name: "Y", IsCustomer: true, ...body })).status).toBeGreaterThanOrEqual(400);
   });

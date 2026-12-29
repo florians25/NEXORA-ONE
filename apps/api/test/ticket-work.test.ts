@@ -118,6 +118,8 @@ test("Angebot aus dem Ticket: Kunde und Betreff kommen mit, beide verweisen aufe
   const t = await ticket("Fünf weitere Lizenzen"), { id } = await ok(nord.call("POST", `${T}/${t.ID}/quote`, {}));
   expect(await ok(nord.get(`/api/v1/sales/documents/${id}`), 200)).toMatchObject({ kind: "quote", status: "draft", title: "Fünf weitere Lizenzen", customerReference: t.Number });
   expect((await ok(nord.get(`/api/v1/document-flow/ticket/${t.ID}`), 200)).nodes).toContainEqual(expect.objectContaining({ type: "quote", id }));
+  const sale = await ok(nord.call("POST", `${T}/${t.ID}/quote`, { order: true })), made = (await ok(nord.call("GET", `/odata/v4/SalesDocuments(${sale.id})`), 200));
+  expect(made).toMatchObject({ Kind: "order", Status: "open", CustomerReference: expect.stringMatching(/^REQ-/) });
   expect((await sued.call("POST", `${T}/${t.ID}/quote`, {})).status).toBe(404);
 });
 

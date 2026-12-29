@@ -42,6 +42,7 @@ import { timeSheetPlugin } from "./modules/time-sheet.ts";
 import { signingPlugin } from "./modules/signing.ts";
 import { projectsPlugin } from "./modules/projects/index.ts";
 import { salesPlugin } from "./modules/sales/index.ts";
+import { navigationPlugin } from "./modules/navigation.ts";
 import { schedulingPlugin } from "./modules/scheduling.ts";
 import { securityPlugin } from "./modules/security/index.ts";
 import { serviceDeskPlugin } from "./modules/service-desk.ts";
@@ -129,6 +130,7 @@ export async function buildApp(config: Config, db: Database) {
   await app.register(cmdbPlugin, { db });
   await app.register(catalogPlugin, { db });
   await app.register(ordersPlugin, { db });
+  await app.register(navigationPlugin, { db });
   await app.register(schedulingPlugin, { db, config });
   await app.register(timePlugin, { db });
   await app.register(worktimePlugin, { db });

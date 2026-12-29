@@ -14,18 +14,18 @@
 							</VBox>
 							<VBox renderType="Bare" class="nxCard nxStack nxNarrow">
 								<Title text="{i18n>itm.automation}" level="H2"/>
-								<CheckBox id="autoClose" text="{i18n>itm.autoClose}" selected="{m>/autoClose}" enabled="{m>/admin}" wrapping="true"/>
-								<Label text="{i18n>itm.autoCloseDays}" labelFor="closeDays" visible="{m>/autoClose}"/><StepInput id="closeDays" value="{m>/closeDays}" min="1" max="365" width="9rem" visible="{m>/autoClose}" enabled="{m>/admin}"/>
-								<CheckBox id="followup" text="{i18n>itm.followup}" selected="{m>/followup}" enabled="{m>/admin}" wrapping="true"/>
+								<CheckBox id="autoClose" text="{i18n>itm.autoClose}" selected="{m>/autoClose}" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }" wrapping="true"/>
+								<Label text="{i18n>itm.autoCloseDays}" labelFor="closeDays" visible="{m>/autoClose}"/><StepInput id="closeDays" value="{m>/closeDays}" min="1" max="365" width="9rem" visible="{m>/autoClose}" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }"/>
+								<CheckBox id="followup" text="{i18n>itm.followup}" selected="{m>/followup}" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }" wrapping="true"/>
 								<VBox renderType="Bare" class="nxStack" visible="{m>/followup}">
-									<Label text="{i18n>itm.followup.days}" labelFor="followupDays"/><StepInput id="followupDays" value="{m>/followupDays}" min="1" max="90" width="9rem" enabled="{m>/admin}"/>
-									<Label text="{i18n>itm.followup.text}" labelFor="followupText"/><TextArea id="followupText" value="{m>/followupText}" rows="5" width="100%" maxLength="5000" enabled="{m>/admin}"/>
-									<CheckBox id="followupClose" text="{i18n>itm.followup.close}" selected="{m>/followupClose}" enabled="{m>/admin}" wrapping="true"/>
-									<Label text="{i18n>itm.followup.closeDays}" labelFor="followupCloseDays" visible="{m>/followupClose}"/><StepInput id="followupCloseDays" value="{m>/followupCloseDays}" min="1" max="90" width="9rem" visible="{m>/followupClose}" enabled="{m>/admin}"/>
+									<Label text="{i18n>itm.followup.days}" labelFor="followupDays"/><StepInput id="followupDays" value="{m>/followupDays}" min="1" max="90" width="9rem" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }"/>
+									<Label text="{i18n>itm.followup.text}" labelFor="followupText"/><TextArea id="followupText" value="{m>/followupText}" rows="5" width="100%" maxLength="5000" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }"/>
+									<CheckBox id="followupClose" text="{i18n>itm.followup.close}" selected="{m>/followupClose}" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }" wrapping="true"/>
+									<Label text="{i18n>itm.followup.closeDays}" labelFor="followupCloseDays" visible="{m>/followupClose}"/><StepInput id="followupCloseDays" value="{m>/followupCloseDays}" min="1" max="90" width="9rem" visible="{m>/followupClose}" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }"/>
 								</VBox>
-								<Label text="{i18n>itm.expiryDays}" labelFor="expiryDays"/><Input id="expiryDays" value="{m>/expiryDays}" width="16rem" enabled="{m>/admin}" valueState="{m>/expiryState}" valueStateText="{i18n>itm.expiryDaysHint}"/><Text class="nxMuted" text="{i18n>itm.expiryDaysHint}"/>
+								<Label text="{i18n>itm.expiryDays}" labelFor="expiryDays"/><Input id="expiryDays" value="{m>/expiryDays}" width="16rem" enabled="{= ${m>/admin} &amp;&amp; ${m>/ready} }" valueState="{m>/expiryState}" valueStateText="{i18n>itm.expiryDaysHint}"/><Text class="nxMuted" text="{i18n>itm.expiryDaysHint}"/>
 							</VBox>
-							<Button id="saveSettings" text="{i18n>save}" type="Emphasized" press=".onSaveSettings" visible="{m>/admin}"/>
+							<Button id="saveSettings" text="{i18n>save}" type="Emphasized" press=".onSaveSettings" visible="{m>/admin}" enabled="{m>/ready}"/>
 						</VBox>
 					</IconTabFilter>
 					<IconTabFilter key="recurring" text="{i18n>itm.recurringTickets}"><VBox id="recurring-box" renderType="Bare" class="nxStack"><Text class="nxMuted" text="{i18n>itm.sch.hint}"/></VBox></IconTabFilter>

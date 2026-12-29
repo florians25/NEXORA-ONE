@@ -5188,6 +5188,19 @@
         }
       }
     },
+    "/api/v1/navigation/counts": {
+      "get": {
+        "summary": "Offene Vorgänge je Eintrag der Seitennavigation, nur für Bereiche mit Leserecht und ohne Nullwerte",
+        "tags": [
+          "system"
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/appointments/check": {
       "post": {
         "summary": "Planungskonflikte ermitteln, ohne zu speichern",
@@ -17846,7 +17859,7 @@
     },
     "/api/v1/tickets/{id}/quote": {
       "post": {
-        "summary": "Angebot oder Kostenvoranschlag für den Kunden des Tickets beginnen und mit dem Ticket verknüpfen",
+        "summary": "Angebot, Kostenvoranschlag oder mit order gleich den Kundenauftrag für den Kunden des Tickets beginnen und mit dem Ticket verknüpfen",
         "tags": [
           "tickets"
         ],
@@ -17860,6 +17873,9 @@
                 "required": [],
                 "properties": {
                   "estimate": {
+                    "type": "boolean"
+                  },
+                  "order": {
                     "type": "boolean"
                   }
                 }
@@ -34664,6 +34680,30 @@
         }
       }
     },
+    "/api/v1/parts-flow/orders": {
+      "get": {
+        "summary": "Stand mehrerer Kundenaufträge in einem Wort für die Auftragsliste, dazu der erwartete Wareneingang. Verlangt zusätzlich sales.read",
+        "tags": [
+          "supply"
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 3700
+            },
+            "in": "query",
+            "name": "ids",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Default Response"
+          }
+        }
+      }
+    },
     "/api/v1/tickets/{id}/parts": {
       "post": {
         "summary": "Material für den Kunden des Tickets beschaffen: Kundenauftrag zum Ticket, vorhandener Bestand wird reserviert, der Rest als Bedarf gemeldet. Verlangt zusätzlich sales.write",
@@ -34913,6 +34953,14 @@
                           "type": "string",
                           "pattern": "^\\d{1,11}(\\.\\d{1,3})?$",
                           "description": "Menge als Zeichenkette, bis zu drei Nachkommastellen"
+                        },
+                        "serials": {
+                          "type": "array",
+                          "maxItems": 500,
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100
+                          }
                         }
                       }
                     }

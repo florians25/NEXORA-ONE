@@ -61,8 +61,8 @@ export const mask = (page: Page, name?: string | RegExp) => name === undefined
   : page.getByRole("dialog", { name }).or(page.locator(".nxMask").filter({ has: page.getByRole("heading", { level: 1, name }) }));
 /** Reiter, unter denen ein Abschnitt stehen kann (siehe service/tidyPages.ts und die Ansichten mit `tabs`) */
 const TABS: [string, string[]][] = [
-  ["Leistungsnachweise", []],
-  ["Daten", ["Überblick", "Gerät", "Laufzeiten", "Einzelheiten", "Zusammenfassung", "Annahme und Befund", "Prüfungen", "Stammdaten", "Ansprechpartner", "Standorte", "Interne Angaben", "Übersicht", "Termine", "Aufgaben und Checkliste", "Eigene Felder und Abläufe"]],
+  ["Leistungsnachweise", []], ["Abrechnung", ["Positionen"]],
+  ["Daten", ["Überblick", "Gerät", "Laufzeiten", "Einzelheiten", "Zusammenfassung", "Annahme und Befund", "Prüfungen", "Stammdaten", "Ansprechpartner", "Standorte", "Interne Angaben", "Übersicht", "Termine", "Aufgaben und Checkliste", "Eigene Felder und Abläufe", "Positionen"]],
   ["Arbeit und Kosten", ["Ausgeführte Arbeiten"]], ["Teile", ["Entnahmen und Rückgaben"]], ["Technik und Benutzer", ["Herkunft aus dem Lager"]], ["Hersteller und Rückgabe", ["Hersteller und Austausch", "Altteile und Rückgabe"]],
   ["Service", ["Tickets", "Aufträge", "Projekte", "Arbeitszeitblatt"]], ["Vertrieb und Verträge", ["Vertrieb", "Verträge"]], ["Inventar", ["Geräte"]],
   ["Verlauf und Reparaturen", ["Verlauf", "Reparatur und Wartung"]], ["Abhängigkeiten", ["Beziehungen", "Service-Map", "Auswirkung bei Ausfall", "Service Management"]],
@@ -78,7 +78,10 @@ export async function openSection(page: Page, name: string) {
   const more = page.getByRole("navigation", { name: "Abschnittsnavigationsleiste" }).getByRole("button", { name: /^\+\d+$/ }).or(page.locator(".nxTabs .sapMITHEndOverflow [role=button]").filter({ visible: true }));
   const firstVisible = async (role: "tab" | "menuitem" | "option") => { for (const n of names) { const found = page.getByRole(role, { name: n }).filter({ visible: true }); if (await found.count()) return found.first(); } };
   // Die Leiste misst sich nach dem Laden neu: Ein Abschnitt kann aus dem Überlauf in die Leiste rücken, während das Menü aufgeht
+  // Positionen stehen auf den Belegseiten ohne eigenen Reiter unter den Daten
+  const heading = page.locator(".nxTabs").getByRole("heading", { level: 2, name: names[0] }).filter({ visible: true });
   await expect(async () => {
+    if (name === "Positionen" && await heading.count()) return heading.first().scrollIntoViewIfNeeded({ timeout: 3_000 });
     const tab = await firstVisible("tab");
     if (tab) return tab.click({ timeout: 3_000 });
     await more.first().click({ timeout: 3_000 });

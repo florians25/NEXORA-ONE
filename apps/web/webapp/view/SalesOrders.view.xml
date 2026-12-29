@@ -10,16 +10,17 @@
 			<FlexBox id="bar" wrap="Wrap" alignItems="End" class="nxTiles nxFilterBar"/>
 		</VBox></f:DynamicPageHeader></f:header>
 		<f:content>
-			<Table id="table" growing="true" growingThreshold="50" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>sal.noOrders}" updateFinished=".updateCount" ariaLabelledBy="tableTitle"
+			<Table id="table" growing="true" growingThreshold="50" contextualWidth="Auto" hiddenInPopin="Low" sticky="ColumnHeaders" autoPopinMode="true" noDataText="{i18n>sal.noOrders}" updateFinished=".onUpdated" ariaLabelledBy="tableTitle"
 				items="{path: '/SalesDocuments', suspended: true, parameters: {$count: true}, events: {dataReceived: '.onDataReceived'}, templateShareable: false}">
 				<headerToolbar><OverflowToolbar id="toolbar"><Title id="tableTitle" text="{i18n>sal.orders} ({filter>/count})" level="H2"/><ToolbarSpacer/></OverflowToolbar></headerToolbar>
 				<columns>
 					<Column importance="High" app:key="title"><Text text="{i18n>sal.subject}"/></Column>
 					<Column importance="High" app:key="partner"><Text text="{i18n>customer}"/></Column>
-					<Column importance="High" app:key="status" width="9rem"><Text text="{i18n>status}"/></Column>
-					<Column importance="Medium" app:key="delivery" width="9rem"><Text text="{i18n>sal.deliveryDate}"/></Column>
-					<Column importance="High" app:key="net" width="8.5rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column>
-					<Column importance="Low" app:key="date" width="8rem"><Text text="{i18n>sal.documentDate}"/></Column>
+					<Column importance="High" app:key="status" width="7rem"><Text text="{i18n>status}"/></Column>
+					<Column importance="High" app:key="stage" width="11rem"><Text text="{i18n>ord.stage}"/></Column>
+					<Column importance="Medium" app:key="delivery" width="7rem"><Text text="{i18n>sal.deliveryDate}"/></Column>
+					<Column importance="High" app:key="net" width="7rem" hAlign="End"><Text text="{i18n>sal.net}"/></Column>
+					<Column importance="Low" app:key="date" width="7rem"><Text text="{i18n>sal.documentDate}"/></Column>
 					<Column importance="Low" app:key="owner" width="9rem" visible="false"><Text text="{i18n>sal.owner}"/></Column>
 					<Column importance="Low" app:key="reference" visible="false"><Text text="{i18n>sal.reference}"/></Column>
 				</columns>
@@ -27,6 +28,7 @@
 					<ObjectIdentifier title="{Title}" text="{Number}"/>
 					<Text text="{Partner/Name}"/>
 					<ObjectStatus text="{path: 'Status', formatter: '.sf.status'}" state="{path: 'Status', formatter: '.sf.statusState'}"/>
+					<ObjectStatus text="{parts: ['ID', 'stage>/'], formatter: '.stageText'}" state="{parts: ['ID', 'stage>/'], formatter: '.stageState'}"/>
 					<ObjectStatus text="{path: 'DeliveryDate', targetType: 'any', formatter: '.of.day'}" state="{parts: [{path: 'DeliveryDate', targetType: 'any'}, 'Status'], formatter: '.sf.deliveryState'}"/>
 					<Text text="{path: 'NetTotal', targetType: 'any', formatter: '.sf.money'}"/>
 					<Text text="{path: 'DocumentDate', targetType: 'any', formatter: '.of.day'}"/>

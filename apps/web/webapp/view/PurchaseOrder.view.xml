@@ -5,12 +5,12 @@
 			<f:heading><Title id="title" text="{d>/number}" level="H1" wrapping="true"/></f:heading>
 			<f:content><ObjectStatus text="{path: 'd>/status', formatter: '.sf.orderStatus'}" state="{path: 'd>/status', formatter: '.sf.orderState'}"/><ObjectStatus id="newMessages" class="sapUiSmallMarginBegin" text="{d>/newMessages}" state="Information" active="true" press=".onShowMessages" visible="{= !!${d>/newMessages} }"/></f:content>
 			<f:actions>
-					<Button id="submit" text="{i18n>pur.po.submit}" type="Emphasized" press=".onSubmit" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'draft') }"/>
+					<Button id="submit" text="{i18n>pur.po.order}" type="Emphasized" press=".onSubmit" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'draft') }"/>
 					<Button id="approve" text="{i18n>pur.po.approve}" type="Emphasized" press=".onApprove" visible="{= !!${session>/can/purchase_approve} &amp;&amp; (${d>/status} === 'approval') }"/>
 					<Button id="reject" text="{i18n>pur.po.reject}" press=".onReject" visible="{= !!${session>/can/purchase_approve} &amp;&amp; (${d>/status} === 'approval') }"/>
 					<Button id="place" text="{i18n>pur.po.order}" type="Emphasized" press=".onPlace" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'approved') }"/>
-					<Button id="mail" text="{i18n>pur.mail.send}" type="{= ${d>/mailed} ? 'Default' : 'Emphasized' }" press=".onMail" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"/>
-					<Button id="receive" text="{i18n>pur.receive}" type="{= ${d>/mailed} || !${session>/can/purchase_write} ? 'Emphasized' : 'Default' }" press=".onReceive" visible="{= !!${session>/can/stock_write} &amp;&amp; (${d>/status} === 'ordered') }"/>
+					<Button id="mail" text="{i18n>pur.mail.send}" type="{= ${d>/mailed} || ${d>/receivedPercent} > 0 ? 'Default' : 'Emphasized' }" press=".onMail" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"/>
+					<Button id="receive" text="{i18n>pur.receive}" type="{= ${d>/mailed} || ${d>/receivedPercent} > 0 || !${session>/can/purchase_write} ? 'Emphasized' : 'Default' }" press=".onReceive" visible="{= !!${session>/can/stock_write} &amp;&amp; (${d>/status} === 'ordered') }"/>
 					<Button id="supplierLink" text="{i18n>pur.notice.link}" press=".onSupplierLink" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 					<Button id="confirmation" text="{i18n>pur.po.confirm}" press=".onConfirmation" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'ordered') }"><layoutData><OverflowToolbarLayoutData priority="AlwaysOverflow"/></layoutData></Button>
 					<Button id="edit" text="{i18n>edit}" press=".onEdit" visible="{= !!${session>/can/purchase_write} &amp;&amp; (${d>/status} === 'draft') }"/>
@@ -68,9 +68,9 @@
 							<Label text="{i18n>pur.internalNote}"/><Text text="{= ${d>/internalNote} || '–' }" renderWhitespace="true"/>
 						</form:SimpleForm>
 					</VBox>
-				</VBox></IconTabFilter>
+				</VBox>
 
-						<IconTabFilter key="items" text="{i18n>positions}" count="{= ${l>/rows/length} || '' }"><VBox renderType="Bare" class="nxStack" id="tab-items">
+<VBox renderType="Bare" class="nxStack" id="tab-items">
 				<VBox renderType="Bare" class="nxStack">
 					<MessageStrip id="agreementOffer" type="Information" showIcon="true" text="{parts: ['i18n>pur.rv.offer', 'd>/agreementOffers/0/number'], formatter: '.sf.filled'}" visible="{= !!${d>/agreementOffers/0} }"><link><Link text="{i18n>pur.rv.offerOpen}" press=".onOffer"/></link></MessageStrip>
 					<MessageStrip type="Information" showIcon="true" text="{i18n>sal.restored}" visible="{= !!${l>/restored} }"/>

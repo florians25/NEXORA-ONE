@@ -50,7 +50,7 @@ export default class ItsmSettings extends ItsmBase {
 
 	onInit() {
 		const admin = this.may("tenant.write");
-		this.setJson("m", { tab: "queues", admin, autoClose: false, closeDays: 7, followup: false, followupDays: 3, followupClose: false, followupCloseDays: 7, followupText: "", expiryDays: "", expiryState: "None" });
+		this.setJson("m", { tab: "queues", admin, ready: false, autoClose: false, closeDays: 7, followup: false, followupDays: 3, followupClose: false, followupCloseDays: 7, followupText: "", expiryDays: "", expiryState: "None" });
 		const setup = (tab: string, config: Omit<SetupConfig, "write">) => {
 			const table = new SetupTable(this, { ...config, write: admin });
 			(this.tables[tab] ??= []).push(table);
@@ -71,6 +71,8 @@ export default class ItsmSettings extends ItsmBase {
 	onTab() { this.router().navTo("itsmSettings", { tab: this.json("m").getProperty("/tab") as string }, true); }
 	private async load() {
 		const tab = this.json("m").getProperty("/tab") as string;
+		// Solange die gespeicherten Werte fehlen, würden sie eine frühe Eingabe überschreiben
+		if (tab === "priority") this.lockSettings(false);
 		await this.run(async () => {
 			await Promise.all((this.tables[tab] ?? []).map((t) => t.load()));
 			if (tab === "priority") this.showSettings(await request<Settings>("GET", `${I}/settings`));
@@ -235,11 +237,16 @@ export default class ItsmSettings extends ItsmBase {
 		});
 		return ok;
 	}
+	private lockSettings(ready: boolean) {
+		this.json("m").setProperty("/ready", ready);
+		if (this.may("tenant.write")) this.matrix.forEach((select) => select.setEnabled(ready));
+	}
 	private showSettings(s: Settings) {
 		this.version = s.version;
 		this.matrix.forEach((select, i) => select.setSelectedKey(String(s.priorityMatrix[i])));
 		this.checkMatrix();
 		this.patch(this.json("m"), { autoClose: s.autoCloseDays !== null, closeDays: s.autoCloseDays ?? 7, followup: s.followupDays !== null, followupDays: s.followupDays ?? 3, followupClose: s.followupCloseDays !== null, followupCloseDays: s.followupCloseDays ?? 7, followupText: s.followupText, expiryDays: s.expiryDays.join(", "), expiryState: "None" });
+		this.lockSettings(true);
 	}
 	async onSaveSettings() {
 		const m = this.json("m").getData() as { autoClose: boolean; closeDays: number; expiryDays: string; followup: boolean; followupDays: number; followupClose: boolean; followupCloseDays: number; followupText: string };
