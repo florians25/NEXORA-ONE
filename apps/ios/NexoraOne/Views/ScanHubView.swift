@@ -36,7 +36,7 @@ struct ScanHubView: View {
     @Environment(\.horizontalSizeClass) private var width
     @State private var hits: [ScanHit] = []
     @State private var recent: [ScanHit] = []
-    @Binding var path: [Route]
+    @Binding var opened: Route?
 
     var body: some View {
         let may = { (p: String) in model.workspace?.snapshot.may(p) == true }
@@ -70,8 +70,9 @@ struct ScanHubView: View {
             if !recent.isEmpty { Section(L("scan.recent")) { rows(recent) } }
         }
         .navigationTitle(L("tab.scan"))
+        .navigationDestination(item: $opened) { RouteView(route: $0) }
         .sheet(isPresented: $isScanning) { ScannerView { code in Task { await open(code) } } }
-        .sheet(isPresented: $isTakingIn) { RepairIntakeView { path.append(.repair($0)) } }
+        .sheet(isPresented: $isTakingIn) { RepairIntakeView { opened = .repair($0) } }
     }
 
     private func rows(_ hits: [ScanHit]) -> some View {
@@ -87,7 +88,7 @@ struct ScanHubView: View {
         let found = await model.hits(code)
         hits = found ?? []
         if hits.count == 1 {
-            path.append(hits[0].route)
+            opened = hits[0].route
             if !hits[0].number.isEmpty { recent = Array((hits + recent.filter { $0.id != hits[0].id }).prefix(8)) }
         } else if found?.isEmpty == true { model.notice = .key("scan.nothing") }
     }

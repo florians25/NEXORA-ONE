@@ -15,8 +15,10 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var width
     @State private var tab = Tab.today
-    @State private var ticketPath: [Route] = []
-    @State private var scanPath: [Route] = []
+    // Kein gebundener Pfad: Nach einem Ziel ohne Route, etwa einem Beleg, nähme er keine weiteren Schritte an.
+    @State private var ticket: Route?
+    @State private var ticketVisit = 0
+    @State private var scanned: Route?
     @State private var stopping: StoppedTimer?
     private struct StoppedTimer: Identifiable { let id: ObjectID }
 
@@ -26,8 +28,8 @@ struct RootView: View {
             Stack { TodayView() }.tabItem { Label(L("tab.today"), systemImage: "sun.max") }.tag(Tab.today)
             if hasCounter { CounterWorkspace().tabItem { Label(L("counter.title"), systemImage: "storefront") }.tag(Tab.counter) }
             Stack { AppointmentsView() }.tabItem { Label(L("tab.orders"), systemImage: "calendar") }.tag(Tab.orders)
-            NavigationStack(path: $scanPath) { ScanHubView(path: $scanPath).destinations().noticeBanner() }.tabItem { Label(L("tab.scan"), systemImage: "qrcode.viewfinder") }.tag(Tab.scan)
-            NavigationStack(path: $ticketPath) { TicketsView().destinations().noticeBanner() }.tabItem { Label(L("tab.tickets"), systemImage: "tray.full") }.tag(Tab.tickets)
+            Stack { ScanHubView(opened: $scanned) }.tabItem { Label(L("tab.scan"), systemImage: "qrcode.viewfinder") }.tag(Tab.scan)
+            Stack { TicketsView().navigationDestination(item: $ticket) { RouteView(route: $0) } }.id(ticketVisit).tabItem { Label(L("tab.tickets"), systemImage: "tray.full") }.tag(Tab.tickets)
             Stack { MoreView() }.tabItem { Label(L("tab.more"), systemImage: "ellipsis.circle") }.badge(model.state.decisions.count).tag(Tab.more)
         }
         // „Mein Tag“ zeigt den Timer selbst
@@ -36,11 +38,14 @@ struct RootView: View {
         }
         .sheet(item: $stopping) { StopTimerView(timerID: $0.id) }
         // Wird das Fenster schmal, geht es im Reiter „Scannen“ einspaltig weiter
-        .onChange(of: hasCounter) { _, isShown in if !isShown, tab == .counter { (scanPath, tab) = ([.counter], .scan) } }
+        .onChange(of: hasCounter) { _, isShown in if !isShown, tab == .counter { (scanned, tab) = (.counter, .scan) } }
         .onChange(of: model.openTicket, initial: true) { _, id in
             guard let id else { return }
             tab = .tickets
-            ticketPath = [.ticket(id)]
+            // Von vorn beginnen, auch wenn schon ein anderes Ticket offen ist
+            ticket = nil
+            ticketVisit += 1
+            Task { ticket = .ticket(id) }
             model.openTicket = nil
         }
     }

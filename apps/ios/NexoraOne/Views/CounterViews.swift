@@ -5,25 +5,27 @@ import UIKit
 /// Laden in voller Breite: links finden und handeln, rechts der gewählte Vorgang
 struct CounterWorkspace: View {
     @State private var selection: Route?
-    @State private var path: [Route] = []
+    /// Jede Wahl links beginnt rechts von vorn. Ein gebundener Pfad ginge nicht: Nach einem geöffneten Beleg nimmt er keine weiteren Schritte an.
+    @State private var visit = 0
 
     var body: some View {
         NavigationSplitView(columnVisibility: .constant(.all)) {
             CounterList(selected: selection) { route in
                 selection = route
-                path = []
+                visit += 1
             }
             .toolbar(removing: .sidebarToggle)
             .navigationSplitViewColumnWidth(min: 320, ideal: 400, max: 480)
         } detail: {
-            NavigationStack(path: $path) {
+            NavigationStack {
                 Group {
-                    if let selection { RouteView(route: selection).id(selection) }
+                    if let selection { RouteView(route: selection) }
                     else { ContentUnavailableView(L("counter.empty"), systemImage: "storefront", description: Text(L("counter.hint"))) }
                 }
                 .destinations()
                 .noticeBanner()
             }
+            .id(visit)
         }
         .navigationSplitViewStyle(.balanced)
     }
